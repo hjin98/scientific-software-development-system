@@ -619,7 +619,8 @@ question; for Q-G3 the recommended option was to defer (a dialog label, not a pl
   (GR6), each signed by the stakeholder's `ssdp-shadow-3` human key, one request at a time, their outcomes
   (applicable or provisional) reported as found. For `ssds8.manual` the import names `438cb113`. No classification
   runs on that ledger, no `MODE_TRANSITION` and no other disposition. Reading F1's allowlist already admits `LEGACY_ACCEPTANCE` (found at plan revision 5, step 1's survey), so
-  no code is widened and no other kind is admitted there. This settles the scope only: each real-ledger access and each request still comes to the stakeholder before
+  no code is widened for it. The boundary keeps refusing every other kind and every disposition other than SD-69's
+  `ABSORB` there, however the engine's accepted set grows (plan reading GR13). This settles the scope only: each real-ledger access and each request still comes to the stakeholder before
   it happens (plan §8). It does not decide whether the word-for-word application of `438cb113` counts as the
   accepted revision for the `ssds8.manual` import; the author puts that to the stakeholder with that request.
 - **SD-111, Q-G7 (a):** Q-F6 (ii) (the old domain owner's release) and the canonical element form of an adoption
