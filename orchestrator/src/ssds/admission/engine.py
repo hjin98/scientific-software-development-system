@@ -708,11 +708,16 @@ class Admission:
                     elif record["kind"] == "TASK_RESULT" and (record["target"].get("adopts") or []):
                         own.append("SCHEMA_UNSUPPORTED")  # adoption with a candidate stays unsupported (revision 15)
                     elif record["kind"] == "INTAKE_DISPOSITION" and (
-                            record["outcome"] != "ABSORB" or "delta" not in target_type(record)):
-                        own.append("SCHEMA_UNSUPPORTED")  # dispositions beyond SD-69's adoption are step 4's (§1)
+                            "delta" not in target_type(record) or record["outcome"] == "QUARANTINE"):
+                        # a foreign change's disposition is Stage S's (Q-G11); QUARANTINE is step 4b's
+                        own.append("SCHEMA_UNSUPPORTED")
+                    elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] != "ABSORB" \
+                            and not s.delta_began(record["target"]["absorption"], tuple(record["target"]["key"])):
+                        own.append("REF_TARGET")  # an intake object, at some position (catalogue §18.4; plan 4a)
                     elif record["kind"] == "INTAKE_CLASSIFICATION" and not classification_target_exists(s, record):
                         own.append("REF_TARGET")  # the target exists and matches (§8.3 step 2; plan §3.1 2c)
-                    elif record["kind"] == "INTAKE_DISPOSITION" and not adoptable(support, record):
+                    elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] == "ABSORB" \
+                            and not adoptable(support, record, records):
                         own.append("REF_DELTA")  # not the key's current delta, or an adverse one stands (F21)
                     elif referenced_revisions(record) - revisions - (fixed[named] if named is not None else set()):
                         own.append("REF_REVISION")  # a frame record's revisions may also be its frame's
@@ -1012,17 +1017,23 @@ def classification_target_exists(s: Any, record: Mapping[str, Any]) -> bool:
     return bool(paths) and all(p in tree or any(t.startswith(p + "/") for t in tree) for p in paths)
 
 
-def adoptable(support: Any, record: Mapping[str, Any]) -> bool:
+def adoptable(support: Any, record: Mapping[str, Any], request: Any = ()) -> bool:
     """An adopting ``ABSORB`` names its key's current delta at the head (reading F21; revision 15), on which no
-    adverse disposition stands (§18.4)."""
+    adverse disposition stands (§18.4): standing as an adverse judgment does, by existence and without independence
+    (``stands_adverse``, Manual §5.10(d); Phase G plan GR23), or carried by the same request; except one the
+    ``ABSORB`` itself supersedes, whose authority Admission step 3 judges (GR25)."""
 
     s = support.s
     target = record["target"]
     current = s.current_delta(tuple(target["key"]))
     if current is None or current[0] != target["absorption"]:
         return False
-    return not any(s.record(r)["target"] == target and s.record(r)["outcome"] != "ABSORB" and support.j.stands(r)
-                   for r in s.of_kind("INTAKE_DISPOSITION"))
+    if any(isinstance(r, Mapping) and r is not record and r.get("kind") == "INTAKE_DISPOSITION"
+           and r.get("target") == target and r.get("outcome") != "ABSORB" for r in request):
+        return False
+    reassessed = set(record.get("supersedes") or [])
+    return not any(s.record(r)["target"] == target and s.record(r)["outcome"] != "ABSORB" and r not in reassessed
+                   and support.j.stands_adverse(r) for r in s.of_kind("INTAKE_DISPOSITION"))
 
 
 #: What Phase F accepts: each kind, with the target shapes whose every reference a built check verifies (step 2's

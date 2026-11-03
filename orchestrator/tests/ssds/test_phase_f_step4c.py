@@ -1455,7 +1455,9 @@ class IntakeAtAdmission(AdmissionRequests):
         cases = {"a classification": (self.intake("INTAKE_CLASSIFICATION", "PROPOSED", delta), "REF_TARGET"),
                  "a classification of absent paths": (
                      self.intake("INTAKE_CLASSIFICATION", "PROPOSED", {"paths": ["no/such/path.md"]}), "REF_TARGET"),
-                 "a rejection": (self.intake("INTAKE_DISPOSITION", "REJECT", delta), "SCHEMA_UNSUPPORTED"),
+                 # Phase G step 4a admits a delta's dispositions: a rejection of a delta that never existed is
+                 # REF_TARGET (catalogue §18.4; plan §3.4 4a)
+                 "a rejection": (self.intake("INTAKE_DISPOSITION", "REJECT", delta), "REF_TARGET"),
                  "content absorbed": (self.intake("INTAKE_DISPOSITION", "ABSORB", {"digest": "sha256:" + "5" * 64}),
                                       "SCHEMA_UNSUPPORTED"),
                  "no quarantined delta": (self.intake("INTAKE_DISPOSITION", "ABSORB", delta), "REF_DELTA")}
@@ -1504,7 +1506,7 @@ class AdoptionReviewCases(AdmissionRequests):
         f = self.f
         req = f.request(records, base_position=len(f.entries()) - 1, adopted_deltas=adopted)
         req["binding"] = {"human": {"actor": f.human(), "signature": sshsig(f.private, request_message(req))}}
-        with mock.patch("ssds.admission.engine.adoptable", lambda support, record: True), \
+        with mock.patch("ssds.admission.engine.adoptable", lambda support, record, request=(): True), \
                 mock.patch("ssds.admission.engine.adoption_codes", codes), \
                 mock.patch("ssds.admission.engine.authorize", authorize):
             f.admit(req)

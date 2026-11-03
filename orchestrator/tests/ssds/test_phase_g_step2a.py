@@ -32,7 +32,9 @@ def classification(paths: list) -> dict:
 
 
 def disposition(paths: list) -> dict:
-    return record("INTAKE_DISPOSITION", target=DELTA, outcome="ABSORB", fields={"paths": paths})
+    """A QUARANTINE, the one outcome whose ``paths`` have a meaning (plan GR24, step 4a)."""
+
+    return record("INTAKE_DISPOSITION", target=DELTA, outcome="QUARANTINE", fields={"paths": paths})
 
 
 class Grammar(unittest.TestCase):
