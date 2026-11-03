@@ -641,15 +641,20 @@ the stakeholder answered:
   machinery classification is built. The kind is built at its owner and tested with fixture keys. The static
   classifier runs only as an advisory `derivation` query; its output is not submitted as a record. The census's
   classification submission stays unbuilt and is disclosed at G3. Step 9's health-report binding is not part of this
-  decision (plan reading GR12).
+  decision (plan reading GR12). Consequence for SD-109: its condition for a Dispatcher issue key at the pilot
+  genesis (a binding for `INTAKE_CLASSIFICATION`) is not met, so the pilot gets the classifier's advisory output and
+  no Investigator envelope; classification records there only if the stakeholder records them as a human.
 
 On re-reading under the new model, the author corrected two points of option (a) as it was put before recording it,
 and the decision is recorded with these corrections:
-- Option (a) said the classifier's proposals could be submitted by "a human or fixture records". The owner text names
-  only two submitters, "investigator, or the static classifier (machinery, §18.2)" (catalogue §18 kind table), and
-  plan Q-G6 had already said a human-signed proposal would change its actor class. So no human submits a
-  classification. Under SD-112 the only submitter built is the Investigator role, exercised with fixture-signed
-  envelopes (no live agent, G2 workplan §5.1 item 7).
+- Option (a) said the classifier's proposals could be submitted by "a human or fixture records". Plan Q-G6 had
+  already said a human signing the classifier's proposals would change their actor class, so no human signs the
+  classifier's output. The owner text names "investigator, or the static classifier (machinery, §18.2)" as
+  producers (catalogue §3.4 kind table). Under SD-112 the agent route built and tested is the Investigator role,
+  with fixture-signed envelopes (no live agent, G2 workplan §5.1 item 7). An authenticated human's own
+  classification, recorded directly under §3.5 rather than by a role, is admitted by the existing rules and is not
+  changed by this decision. (Corrected at plan revision 10: the first recording said "no human submits a
+  classification" and cited a "catalogue §18 kind table"; both were wrong.)
 - Option (a) said the unbuilt census leaves "SD-82's carried obligations" unexecuted. SD-82 is step 9's binding-health
   check, which Q-G8 no longer covers. What is left unexecuted is the census's classification submission (Manual §18.1,
   §18.2).
