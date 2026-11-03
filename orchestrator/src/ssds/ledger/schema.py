@@ -459,7 +459,8 @@ def record_violations(record: Any) -> list[str]:
         # the execution mode is a realization's recorded execution basis (catalogue §4.1), which an intake record
         # has none of: its one object-typed exposure closed by refusal (D-C7-OBJECTS; Phase G plan GR15)
         problems.append("an intake record carries no execution basis")
-    if record["kind"] == "INTAKE_DISPOSITION" and (record["outcome"] == "QUARANTINE") != bool(fields.get("paths")):
+    if record["kind"] == "INTAKE_DISPOSITION" and ((not fields.get("paths")) if record["outcome"] == "QUARANTINE"
+                                                   else "paths" in fields):
         # a QUARANTINE names observed paths; no other outcome gives them a meaning (Phase G plan GR24)
         problems.append("a QUARANTINE names paths, and no other disposition does")
     if record["kind"] == "GATE_DECISION" and record["outcome"] == "ACCEPT" and fields.get("adequacy") != "ADEQUATE":

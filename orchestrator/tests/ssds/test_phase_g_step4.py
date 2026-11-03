@@ -48,6 +48,8 @@ class Adoptable(unittest.TestCase):
         reject = judgment("INTAKE_DISPOSITION", self.target, "REJECT", actor=OWNER)
         self.assertFalse(adoptable(self.sc.derive(), absorb, [absorb, reject]))
         self.assertTrue(adoptable(self.sc.derive(), absorb, [absorb, finding()]), "an unrelated record does not")
+        other = judgment("INTAKE_DISPOSITION", {**self.target, "key": ["doc", "kind"]}, "REJECT", actor=OWNER)
+        self.assertTrue(adoptable(self.sc.derive(), absorb, [absorb, other]), "an objection to another delta does not")
 
     def test_the_absorb_that_reassesses_the_objection(self) -> None:
         """GR25: the objection the ABSORB itself supersedes does not block it; Admission step 3 judges its authority.
@@ -68,9 +70,11 @@ class Adoptable(unittest.TestCase):
 
     def test_an_objection_superseded_by_another_record_of_the_request_still_blocks(self) -> None:
         first = self.sc.admit(*attested(judgment("INTAKE_DISPOSITION", self.target, "REJECT", actor=OWNER)))[0]
-        second = judgment("INTAKE_DISPOSITION", self.target, "REJECT", actor=OWNER, supersedes=[first["id"]])
         absorb = self.absorb()
-        self.assertFalse(adoptable(self.sc.derive(), absorb, [second, absorb]))
+        for name, superseder in (("another ABSORB", self.absorb(actor=OWNER, supersedes=[first["id"]])),
+                                 ("an unrelated record", {**finding(), "supersedes": [first["id"]]})):
+            with self.subTest(name):  # only the ABSORB's own supersession excuses an objection (GR25)
+                self.assertFalse(adoptable(self.sc.derive(), absorb, [superseder, absorb]))
 
 
 class AtAdmission(RequestFixture):
@@ -119,6 +123,12 @@ class AtAdmission(RequestFixture):
         self.assertEqual(dict(self.submit([rec]).refused).get(rec["id"]), ("REF_TARGET",))
 
     def test_paths_belong_to_quarantine_alone(self) -> None:
+        for paths in ([], ["guide.md"]):
+            with self.subTest(paths=paths):
+                on_absorb = self.disposition("ABSORB", fields={"paths": paths})
+                self.assertIn("a QUARANTINE names paths, and no other disposition does", record_violations(on_absorb))
+        empty = self.disposition("QUARANTINE", fields={"paths": []})
+        self.assertIn("a QUARANTINE names paths, and no other disposition does", record_violations(empty))
         on_reject = self.disposition("REJECT", fields={"paths": ["guide.md"]})
         self.assertIn("a QUARANTINE names paths, and no other disposition does", record_violations(on_reject))
         self.assertIn("SCHEMA_RECORD", dict(self.submit([on_reject]).refused)[on_reject["id"]])
@@ -126,6 +136,33 @@ class AtAdmission(RequestFixture):
         self.assertIn("SCHEMA_RECORD", dict(self.submit([bare]).refused)[bare["id"]])
         named = self.disposition("QUARANTINE", fields={"paths": [".ssds/manifest.toml"]})
         self.assertEqual(dict(self.submit([named]).refused).get(named["id"]), ("SCHEMA_UNSUPPORTED",), "step 4b's")
+
+    def test_an_earlier_runs_delta_can_be_disposed_of(self) -> None:
+        """"The rule concerns targets, never timing" (catalogue §18.4): a delta no longer current is still an intake
+        object."""
+
+        from ._fixtures import commit
+
+        manifest = self.product / ".ssds" / "manifest.toml"
+        manifest.write_text(manifest.read_text().replace('kind = "D2"', 'kind = "D1"', 1))
+        self.observed = commit(self.product, "the same key changed again")
+        self.submit([with_id({**finding(note="again"), "actor": self.human()})])
+        s = derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees).s
+        self.assertNotEqual(s.current_delta(("guide", "kind"))[0], self.target["absorption"], "a later run")
+        rec = self.disposition("REJECT")  # the first run's delta
+        self.assertIn(rec["id"], self.submit([rec]).admitted)
+
+    def test_the_authors_attested_reassessment_passes_step_three(self) -> None:
+        """GR25 at the real owner: the objection's own author, attested, may supersede it with an ABSORB; step 3
+        (``_supersession_authorized``) refuses nothing. The request itself then fails closed on this fixture's
+        key, a kind change (reading F16, Q-F6 (ii)), which is not what this test judges."""
+
+        reject = self.disposition("REJECT")
+        self.assertIn(reject["id"], self.submit(attested(reject)).admitted)
+        absorb = self.disposition("ABSORB", supersedes=[reject["id"]])
+        decision = self.submit(attested(absorb))
+        self.assertNotIn("AUTH_SUPERSEDES", dict(decision.refused).get(absorb["id"], ()), decision.refused)
+        self.assertNotIn("REF_DELTA", dict(decision.refused).get(absorb["id"], ()), "the objection it reassesses")
 
     def test_a_reassessment_by_another_actor_or_unattested_is_refused(self) -> None:
         """GR25 cannot be abused: Admission step 3 admits a supersession only by the author or the owner, and
@@ -142,7 +179,8 @@ class AtAdmission(RequestFixture):
                                                supersedes=[reject["id"]])], base_commit=self.observed)
         decision = self.real.admit(request, self.observed)  # a reviewer agent, not the objection's author
         self.assertNotIn(bound["id"], decision.admitted)
-        self.assertIn("AUTH_SUPERSEDES", dict(decision.refused).get(bound["id"], ()), (decision.reasons, decision.refused))
+        self.assertIn("AUTH_SUPERSEDES", dict(decision.refused).get(bound["id"], ()),
+                      (decision.reasons, decision.refused))
 
 
 class TheBoundary(unittest.TestCase):
