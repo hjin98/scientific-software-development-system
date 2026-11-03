@@ -590,7 +590,7 @@ SD-103. The author asked whether the stakeholder accepts the exit. The stakehold
 **87. Phase G plan questions Q-G1 to Q-G7 (2026-11-02).** The author put the seven questions of the Phase G plan
 (`workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md`, revision 3, §7) to the stakeholder, each with a recommended
 option. The stakeholder answered in the session's question dialog by choosing the recommended option on every
-question, and chose "Defer" on Q-G3. The choices, by their labels:
+question; for Q-G3 the recommended option was to defer (a dialog label, not a plan option). The choices, by their labels:
 
 > Q-G1: "(a) Gate lift first (Recommended)". Q-G2: "(a) Keep off, unbuilt (Recommended)". Q-G3: "Defer (Recommended)".
 > Q-G4: "(a) Replay (Recommended)". Q-G5: "Dedicated home + new key + Case C (Recommended)". Q-G6: "Imports only
@@ -602,8 +602,8 @@ question, and chose "Defer" on Q-G3. The choices, by their labels:
   ledgers only, and no subject of a real ledger changes mode. This decision does not authorize the gate-lift work:
   it needs its own plan and Review.
 - **SD-106, Q-G2 (a):** `intake.neutral_auto` stays off and unbuilt through G2, disclosed at G3.
-- **SD-107, Q-G3 deferred:** no external repository is chosen and no owner permission exists. Steps 1-9 run first on
-  fixtures and scratch repositories. The external pilot (step 11) stays blocked until the stakeholder names the
+- **SD-107, Q-G3 deferred:** no external repository is chosen and no owner permission exists. Steps 1-6, 7a, 8 and 9 run on
+  fixtures and scratch repositories meanwhile. The external pilot (step 11) stays blocked until the stakeholder names the
   repository and records the owner's written permission verbatim under `qualification/ssds80/`, covering the
   clone, the ledger's copies of its objects, what may be committed and pushed here, retention and deletion, and the
   findings. No access to any external repository happens before that.
@@ -618,9 +618,9 @@ question, and chose "Defer" on Q-G3. The choices, by their labels:
 - **SD-110, Q-G6 (imports only):** the scope of Phase G on `ssdp-shadow-3` is the two `LEGACY_ACCEPTANCE` imports
   (GR6), each signed by the stakeholder's `ssdp-shadow-3` human key, one request at a time, their outcomes
   (applicable or provisional) reported as found. For `ssds8.manual` the import names `438cb113`. No classification
-  runs on that ledger, no `MODE_TRANSITION` and no other disposition. Reading F1's allowlist widens for exactly those
-  kinds. This settles the scope only: each real-ledger access and each request still comes to the stakeholder before
-  it happens (plan §8).
+  runs on that ledger, no `MODE_TRANSITION` and no other disposition. Reading F1's allowlist widens for `LEGACY_ACCEPTANCE` alone. This settles the scope only: each real-ledger access and each request still comes to the stakeholder before
+  it happens (plan §8). It does not decide whether the word-for-word application of `438cb113` counts as the
+  accepted revision for the `ssds8.manual` import; the author puts that to the stakeholder with that request.
 - **SD-111, Q-G7 (a):** Q-F6 (ii) (the old domain owner's release) and the canonical element form of an adoption
   set `A` stay failing closed through Phase G and are disclosed.
 
