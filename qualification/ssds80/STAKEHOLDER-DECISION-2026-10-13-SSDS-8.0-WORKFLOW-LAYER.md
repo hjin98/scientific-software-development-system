@@ -629,7 +629,36 @@ question; for Q-G3 the recommended option was to defer (a dialog label, not a pl
 This accepts no Phase G plan revision as a whole, builds nothing, and authorizes no real-ledger operation, external
 repository access, campaign, cutover or live model call beyond SD-55 and SD-59.
 
+**88. Q-G8: the key of a Dispatcher-submitted `INTAKE_CLASSIFICATION` (2026-11-02).** Step 1's survey (Phase G plan
+revision 5, §10) found no owner text naming the key that would authenticate a Dispatcher-submitted classification
+proposal, and the author put Q-G8 (plan revision 7, §7) with option (a) recommended. The author also showed the
+stakeholder that item 87's SD-110 wording had been clarified after the choice. After switching the session's model,
+the stakeholder answered:
+
+> "Proceed with your recommendation. I've just switched the model so some re-assessment may need to be made."
+
+- **SD-112, Q-G8 (a):** through Phase G the Dispatcher submits no `INTAKE_CLASSIFICATION`, and no key binding for a
+  machinery classification is built. The kind is built at its owner and tested with fixture keys. The static
+  classifier runs only as an advisory `derivation` query; its output is not submitted as a record. The census's
+  classification submission stays unbuilt and is disclosed at G3. Step 9's health-report binding is not part of this
+  decision (plan reading GR12).
+
+On re-reading under the new model, the author corrected two points of option (a) as it was put before recording it,
+and the decision is recorded with these corrections:
+- Option (a) said the classifier's proposals could be submitted by "a human or fixture records". The owner text names
+  only two submitters, "investigator, or the static classifier (machinery, §18.2)" (catalogue §18 kind table), and
+  plan Q-G6 had already said a human-signed proposal would change its actor class. So no human submits a
+  classification. Under SD-112 the only submitter built is the Investigator role, exercised with fixture-signed
+  envelopes (no live agent, G2 workplan §5.1 item 7).
+- Option (a) said the unbuilt census leaves "SD-82's carried obligations" unexecuted. SD-82 is step 9's binding-health
+  check, which Q-G8 no longer covers. What is left unexecuted is the census's classification submission (Manual §18.1,
+  §18.2).
+
+The answer does not say whether the stakeholder accepts the clarified SD-110 wording; that stays shown, not
+confirmed. This decision accepts no plan revision as a whole and authorizes no real-ledger operation, external
+repository access, campaign or live model call.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
-- Acceptance of any marked product inspectability surface (none is marked) and of the mechanism catalogue beyond the settled register of the G2 workplan; the shadow genesis gate, campaigns, G3 and G4: these are later decisions. The architecture and the Manual were accepted at G1 (item 46, SD-50); G2 was authorized by item 51 (SD-55); the program name and data home were decided by item 52 (SD-56) and the approval key by item 53 (SD-57); the bounding rule of §6.5 by item 54 (SD-58); the Phase D threat boundary for the SSDS home by item 55 (SD-59); amendments A7 and A8 were accepted by item 56 (SD-60); SC-E1 was resolved by item 57 (SD-61, amendment A9) and A9 accepted by item 58 (SD-62); the SSDP 8.0 Amendment 1 handoff was routed to a later re-derivation by item 59 (SD-63); Phase F's questions and A10's open decisions were settled by item 60 (SD-64); A10 revision 1's re-Review was approved by item 61 (SD-65); A10 was accepted, and Q-F4 and Q-F5 settled, by item 62 (SD-66 to SD-68); Q-F6 and Q-F7 were settled by item 63 (SD-69); Q-F8 and Q-F9 by item 64 (SD-70); Q-F10 by item 65 (SD-71); Q-F11 by item 66 (SD-72); Q-F12 by item 67 (SD-73); Q-F13 and Q-F14 by item 68 (SD-74, SD-75); Q-F16 by item 69 (SD-76); Q-F17 and Q-F18 by item 70 (SD-77, SD-78); Q-F19 to Q-F26 by item 71 (SD-79 to SD-86); Q-F27 to Q-F29 by item 72 (SD-87 to SD-89); the upstream D1/D2 stages by item 77 (SD-90); SC-U4 by item 78 (SD-91); the compendium of open questions by item 79 (SD-92 to SD-95); the successor key by item 80 (SD-96); Q-F30 by item 81 (SD-97); the re-read, G2 revision 4 and the retired tools by item 82 (SD-98 to SD-100); the check of the RC-C1 and RC-D1 repairs by item 83 (SD-101); the route after the re-check of `f97251af` by item 84 (SD-102); Q-F31 by item 85 (SD-103); Phase F's exit by item 86 (SD-104); the Phase G plan's Q-G1 to Q-G7 by item 87 (SD-105 to SD-111). The shadow genesis was approved at Phase D step 7 by the stakeholder's own SSH signature over its digest, which the ledger records (`qualification/ssds80/PHASE-D-STEP7-SHADOW-GENESIS-EVIDENCE-SSDS-8.0.md`); that signature is the record of the approval, so no instruction is reproduced for it here.
+- Acceptance of any marked product inspectability surface (none is marked) and of the mechanism catalogue beyond the settled register of the G2 workplan; the shadow genesis gate, campaigns, G3 and G4: these are later decisions. The architecture and the Manual were accepted at G1 (item 46, SD-50); G2 was authorized by item 51 (SD-55); the program name and data home were decided by item 52 (SD-56) and the approval key by item 53 (SD-57); the bounding rule of §6.5 by item 54 (SD-58); the Phase D threat boundary for the SSDS home by item 55 (SD-59); amendments A7 and A8 were accepted by item 56 (SD-60); SC-E1 was resolved by item 57 (SD-61, amendment A9) and A9 accepted by item 58 (SD-62); the SSDP 8.0 Amendment 1 handoff was routed to a later re-derivation by item 59 (SD-63); Phase F's questions and A10's open decisions were settled by item 60 (SD-64); A10 revision 1's re-Review was approved by item 61 (SD-65); A10 was accepted, and Q-F4 and Q-F5 settled, by item 62 (SD-66 to SD-68); Q-F6 and Q-F7 were settled by item 63 (SD-69); Q-F8 and Q-F9 by item 64 (SD-70); Q-F10 by item 65 (SD-71); Q-F11 by item 66 (SD-72); Q-F12 by item 67 (SD-73); Q-F13 and Q-F14 by item 68 (SD-74, SD-75); Q-F16 by item 69 (SD-76); Q-F17 and Q-F18 by item 70 (SD-77, SD-78); Q-F19 to Q-F26 by item 71 (SD-79 to SD-86); Q-F27 to Q-F29 by item 72 (SD-87 to SD-89); the upstream D1/D2 stages by item 77 (SD-90); SC-U4 by item 78 (SD-91); the compendium of open questions by item 79 (SD-92 to SD-95); the successor key by item 80 (SD-96); Q-F30 by item 81 (SD-97); the re-read, G2 revision 4 and the retired tools by item 82 (SD-98 to SD-100); the check of the RC-C1 and RC-D1 repairs by item 83 (SD-101); the route after the re-check of `f97251af` by item 84 (SD-102); Q-F31 by item 85 (SD-103); Phase F's exit by item 86 (SD-104); the Phase G plan's Q-G1 to Q-G7 by item 87 (SD-105 to SD-111); Q-G8 by item 88 (SD-112). The shadow genesis was approved at Phase D step 7 by the stakeholder's own SSH signature over its digest, which the ledger records (`qualification/ssds80/PHASE-D-STEP7-SHADOW-GENESIS-EVIDENCE-SSDS-8.0.md`); that signature is the record of the approval, so no instruction is reproduced for it here.
