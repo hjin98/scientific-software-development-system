@@ -222,11 +222,12 @@ class Gate(unittest.TestCase):
             for kind, target in (("HUMAN_DECISION", {"obligation": "o"}),
                                  ("EXTERNAL_CONSULTATION", {"external": "e"}), ("RISK_OVERRIDE", {"record": "r"}),
                                  ("GATE_DECISION", {"gate": "g", "subject": {}, "core": "c"}),
-                                 ("REVIEW", {"integrated": "ITEM", "of": "k"}),
-                                 ("RECONSTRUCTION_PROPOSAL", {"units": ["guide"]})):
+                                 ("REVIEW", {"integrated": "ITEM", "of": "k"})):
                 self.assertTrue(gated({}, [{"kind": kind, "target": target}], support, None), kind)
             self.assertFalse(gated({}, [{"kind": "REALIZATION", "target": {"spec": {}, "claim": []}}], support, None),
                              "step 9d-i (F99)")
+            self.assertFalse(gated({}, [{"kind": "RECONSTRUCTION_PROPOSAL", "target": {"units": ["guide"]}}], support,
+                                   None), "Phase G step 6d (GR30)")
             for kind, target in (("EVIDENCE_ASSESSMENT", {"realization": "r", "obligation": "o"}),
                                  ("COMPLETENESS", {"scope": [], "classes": [], "membership": "m"}),
                                  ("IMMATERIALITY", {"records": ["r"]}), ("CUSTODY_ENUMERATION", {"runner": "r"}),

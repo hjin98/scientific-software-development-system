@@ -725,6 +725,10 @@ class Admission:
                             and not set(record["fields"]["paths"]) <= s.delta_paths(
                                 record["target"]["absorption"], tuple(record["target"]["key"])):
                         own.append("REF_TARGET")  # paths of its delta (catalogue §18.4; reading GR24)
+                    elif record["kind"] == "RECONSTRUCTION_PROPOSAL" and (
+                            not record["target"]["units"]
+                            or len(set(record["target"]["units"])) != len(record["target"]["units"])):
+                        own.append("REF_TARGET")  # it names the units it judges, each once (catalogue §3.4; GR30)
                     elif record["kind"] == "INTAKE_CLASSIFICATION" and not classification_target_exists(s, record):
                         own.append("REF_TARGET")  # the target exists and matches (§8.3 step 2; plan §3.1 2c)
                     elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] == "ABSORB" \
@@ -1073,6 +1077,8 @@ _ACCEPTED = {
 _BOUNDARY_KINDS = frozenset(_ACCEPTED)
 # Phase G step 2c: an advisory classification of an observed path set or a quarantined delta (plan §3.1 2c; SD-70)
 _ACCEPTED["INTAKE_CLASSIFICATION"] = {"paths", "delta"}
+# Phase G step 6d: a reconstruction proposal on units of admitted structure, enacting nothing (plan §3.6, GR30)
+_ACCEPTED["RECONSTRUCTION_PROPOSAL"] = {"units"}
 
 
 def _shape(target: Any) -> str | None:

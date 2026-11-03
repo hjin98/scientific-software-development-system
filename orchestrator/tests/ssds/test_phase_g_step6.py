@@ -592,5 +592,117 @@ class PartReliance(unittest.TestCase):
         self.assertNotEqual(a.rev("arch"), b.rev("arch"))
 
 
+class ReconstructionProposals(_requests()):
+    """6d: Manual §19.3 ("recorded by admitted ``RECONSTRUCTION_PROPOSAL`` judgments … proposals alone enact
+    nothing"), §19.5 ("Reconstruction that cannot recover intent records ``PROVISIONAL`` or ``UNKNOWN``"); GR30: on
+    units of admitted structure; F1 unchanged (GR13)."""
+
+    def human_request(self, records):
+        from ssds.admission.request import request_message
+
+        from ._fixtures import sshsig
+
+        req = self.request(records, base_position=len(self.entries()) - 1)
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        return req
+
+    def proposal(self, units, outcome="PROPOSED") -> dict:
+        return with_id({**record("RECONSTRUCTION_PROPOSAL", target={"units": list(units)}, outcome=outcome),
+                        "actor": self.human()})
+
+    def test_a_humans_proposal_is_admitted_and_enacts_nothing(self) -> None:
+        from ssds.derivation import Workflow, derive
+        from ssds.ledger.read import read_chain
+
+        def facts():
+            d = derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees)
+            return (dict(d.s.h.sigma(d.s.n)), {u: d.s.mode(u) for u in ("guide", "code")}, d.valid("guide"),
+                    sorted(o.id for o in Workflow(d).obligations))
+
+        before = facts()
+        for outcome in ("PROPOSED", "PROVISIONAL", "UNKNOWN"):
+            with self.subTest(outcome=outcome):
+                rec = self.proposal(["guide.intro"], outcome)
+                decision = self.admission.admit(self.human_request([rec]), self.baseline)
+                self.assertIn(rec["id"], decision.admitted, (decision.reasons, decision.refused))
+                self.assertEqual(facts(), before, "Σ, modes, validity and obligations unchanged")
+
+    def test_another_roles_proposal_is_refused(self) -> None:
+        """A reviewer on its own obligation: the Reviewer's template does not list the kind (catalogue §12.3)."""
+
+        request, (bound,) = self.bound([record("RECONSTRUCTION_PROPOSAL", target={"units": ["guide.intro"]},
+                                               outcome="PROPOSED")])
+        decision = self.admission.admit(request, self.baseline)
+        self.assertNotIn(bound["id"], decision.admitted)
+        self.assertIn("AUTH_ROLE_KIND", dict(decision.refused).get(bound["id"], ()), (decision.reasons, decision.refused))
+
+    def test_a_target_naming_no_unit_of_admitted_structure_is_refused(self) -> None:
+        """GR30: it names units of admitted structure, each once; an empty list names nothing (as 2c's paths)."""
+
+        for name, units in (("absent", ["guide.missing"]), ("empty", []), ("repeated", ["guide", "guide"])):
+            with self.subTest(name):
+                rec = self.proposal(units)
+                decision = self.admission.admit(self.human_request([rec]), self.baseline)
+                self.assertEqual(dict(decision.refused).get(rec["id"]), ("REF_TARGET",))
+
+    def test_the_real_ledger_still_refuses_it(self) -> None:
+        from ssds.admission.engine import shadow_boundary
+
+        self.assertIn("later phase", shadow_boundary(self.request([self.proposal(["guide"])])))
+
+
+def _investigators():
+    from .test_phase_g_step2d import AnInvestigatorsEnvelope
+
+    return AnInvestigatorsEnvelope
+
+
+class AnInvestigatorsProposal(_investigators()):
+    """The Investigator's role template lists ``RECONSTRUCTION_PROPOSAL`` (catalogue §12.3); a reviewer's does not
+    name the envelope's obligation."""
+
+    def bound_proposal(self, issued) -> dict:
+        rec = self.bind(with_id(record("RECONSTRUCTION_PROPOSAL", target={"units": ["code"]}, outcome="PROPOSED",
+                                       actor=self.human())), issued)
+        return with_id({**rec, "binding": {**rec["binding"], "item": issued.envelope["contract_revision"]}})
+
+    test_an_investigator_classification_is_admitted = None  # step 2d's own test, not repeated here
+
+    test_a_reviewer_cannot_name_it = None  # step 2d's; the role-template refusal is ReconstructionProposals'
+
+    def test_an_investigators_proposal_is_admitted(self) -> None:
+        issued = self.issue_for("INVESTIGATOR")
+        rec = self.bound_proposal(issued)
+        decision = self.real.admit(self.signed(issued, [rec], base_commit=self.observed), self.observed)
+        self.assertIn(rec["id"], decision.admitted, (decision.reasons, decision.refused))
+
+
+class CaseD(unittest.TestCase):
+    """§19.9 Case D: "a production edit makes non-current exactly the reconstruction judgments whose basis named
+    it"."""
+
+    def test_an_edit_makes_exactly_the_proposals_whose_basis_named_it_non_current(self) -> None:
+        """Mixed modes (``code`` LEGACY, ``doc`` NATIVE), and each proposal's basis names the other unit than its
+        target, so "whose basis named it" is told apart from "whose target was edited"."""
+
+        from ssds.derivation import F, T
+
+        from ._scenario import Scenario, attested, content, judgment
+        from .test_phase_f_step4c import LAYERED, LAYERED_FILES
+
+        sc = Scenario(LAYERED, dict(LAYERED_FILES), modes={"code": LEGACY})
+        self.assertNotEqual(sc.derive().s.mode("code"), sc.derive().s.mode("doc"), "the fixture: mixed modes")
+        about_doc = sc.admit(*attested(judgment("RECONSTRUCTION_PROPOSAL", {"units": ["doc"]}, "PROPOSED",
+                                                basis=[content("code", sc.rev("code"))])))[0]
+        about_code = sc.admit(*attested(judgment("RECONSTRUCTION_PROPOSAL", {"units": ["code"]}, "PROPOSED",
+                                                 basis=[content("doc", sc.rev("doc"))])))[0]
+        d = sc.derive()
+        self.assertEqual((d.current(about_doc["id"]), d.current(about_code["id"])), (T, T))
+        sc.absorb({"src/a.py": "a = 2\n"})  # a production edit of the legacy unit, absorbed
+        d = sc.derive()
+        self.assertEqual((d.current(about_doc["id"]), d.current(about_code["id"])), (F, T),
+                         "the proposal whose basis named code, not the one about code")
+
+
 if __name__ == "__main__":
     unittest.main()
