@@ -16,7 +16,7 @@ from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds import analyzers
-from ssds.content import Structure, TreeView, scope_identity
+from ssds.content import GOVERNED_KEY, Structure, TreeView, scope_identity
 from ssds.ledger.read import submits
 
 from .history import History, RecordFact, manifest_decl
@@ -378,6 +378,24 @@ class State:
             before = manifest_decl(self.h.view(p - 1))
             return before is None or before.get(key) != observed.get(key)
         return False
+
+    def delta_paths(self, absorption: str, key: tuple[str, str]) -> frozenset[str]:
+        """The observed paths a ``QUARANTINE`` of the delta ``(absorption, key)`` may name (catalogue §18.4; reading
+        GR24), empty when ``absorption`` begins no delta of ``key``. At the delta's position ``p``, both sides read
+        ``T_p``, under ``Σ_p`` and under ``Σ_p`` with the observed value: for the governed key, the paths whose
+        governed status differs; otherwise the files the unit's scope terms resolve to on either side."""
+
+        if not self.delta_began(absorption, key):
+            return frozenset()
+        p = next(p for p in range(1, self.n + 1) if self.h.chain.entries[p].digest == absorption)
+        before = self.h.view(p)
+        observed = manifest_decl(before)
+        assert observed is not None  # delta_began read it
+        after = TreeView(before.tree, before.structure.override(key, observed.get(key)), before.manifest_path)
+        if key == GOVERNED_KEY:
+            return frozenset(path for path in before.tree if before.governed(path) != after.governed(path))
+        return frozenset(span.path for view in (before, after) for region in view.term_resolutions.get(key[0], ())
+                         if region is not None for span in region)
 
     @cached_property
     def foreign_changes(self) -> tuple[ForeignChange, ...]:

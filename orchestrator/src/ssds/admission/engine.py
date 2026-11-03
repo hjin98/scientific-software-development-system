@@ -707,13 +707,15 @@ class Admission:
                         own.append("REF_TRANSFORMATION")  # names no transformation a result fixes (4c-iii)
                     elif record["kind"] == "TASK_RESULT" and (record["target"].get("adopts") or []):
                         own.append("SCHEMA_UNSUPPORTED")  # adoption with a candidate stays unsupported (revision 15)
-                    elif record["kind"] == "INTAKE_DISPOSITION" and (
-                            "delta" not in target_type(record) or record["outcome"] == "QUARANTINE"):
-                        # a foreign change's disposition is Stage S's (Q-G11); QUARANTINE is step 4b's
-                        own.append("SCHEMA_UNSUPPORTED")
+                    elif record["kind"] == "INTAKE_DISPOSITION" and "delta" not in target_type(record):
+                        own.append("SCHEMA_UNSUPPORTED")  # a foreign change's disposition is Stage S's (SD-115)
                     elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] != "ABSORB" \
                             and not s.delta_began(record["target"]["absorption"], tuple(record["target"]["key"])):
                         own.append("REF_TARGET")  # an intake object, at some position (catalogue §18.4; plan 4a)
+                    elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] == "QUARANTINE" \
+                            and not set(record["fields"]["paths"]) <= s.delta_paths(
+                                record["target"]["absorption"], tuple(record["target"]["key"])):
+                        own.append("REF_TARGET")  # paths of its delta (catalogue §18.4; reading GR24)
                     elif record["kind"] == "INTAKE_CLASSIFICATION" and not classification_target_exists(s, record):
                         own.append("REF_TARGET")  # the target exists and matches (§8.3 step 2; plan §3.1 2c)
                     elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] == "ABSORB" \

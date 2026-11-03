@@ -663,7 +663,53 @@ The answer does not say whether the stakeholder accepts the clarified SD-110 wor
 confirmed. This decision accepts no plan revision as a whole and authorizes no real-ledger operation, external
 repository access, campaign or live model call.
 
+**89. Phase G's batched questions after step 4a (2026-11-03).** With steps 2, 3 and 4a built and checked (Phase G
+plan revision 36, `82c06e38`), the author reported SERIOUS CHALLENGE SC-G1 and the open items: Q-G9 to Q-G13 (plan
+§7), the SD-110 and SD-112 confirmations, reading GR6's question, the Manual clarification batch, the gate-lift plan
+(SD-105), Q-G3 and a Codex round. Asked for recommendations, the author gave one per item; the stakeholder answered:
+
+> "Accept all"
+
+- **SD-113, Q-G9 (SC-G1):** after an enacted `ABSORB`, "realignment where upheld" (Manual §18.4) means restoring the
+  value from before the adoption: an authored change that returns both admitted structure `Σ[k]` and the declaration
+  to their values before the `ABSORB`. That meaning goes to the Manual clarification batch (SD-120). The obligation's
+  kind, holder, target and discharge go to the Stage S round of the gate-lift plan (SD-121), since its discharge needs
+  an integration, refused until the gate lifts (SD-70). Phase G derives no realignment obligation and reports that
+  half of 53669a5 B3 unexecuted.
+- **SD-114, Q-G10:** `RECONCILE` derives no obligation (a D4 reading): "an item or obligation follows" is met by an
+  ordinary item a human authors. A wording fix goes to the Manual clarification batch; no Stage S.
+- **SD-115, Q-G11:** a disposition of a foreign change names a new target type, `{absorption}` (the delta target
+  without its key); its minimum basis is the target itself, only a human is independent of it (its authors are
+  unknown), and a superseding disposition names the same target. Settled in the gate-lift plan's Stage S round; until
+  then a foreign change's `INTAKE` is shown and not answered (plan §6).
+- **SD-116, Q-G12:** an admitted classification bearing on the intake object moves `INTAKE` from the investigator step
+  to a human disposition step, ready at once and discharged when a disposition stands. Settled in the same Stage S
+  round.
+- **SD-117, Q-G13:** confirmed as D4 readings: a delta on unit `u` is in the domain of `u` under admitted structure at
+  the head, and its owner is that domain's owner; a new unit or the `("governed", "ignore")` key has no owner, and the
+  obligation waits with human attention; "upheld" is the owner's standing adverse disposition superseding the vetoed
+  `ABSORB` (catalogue §10.3's route). Confirmed as intended: only a human gives an independent intake disposition
+  (F-b). Step 4c builds the owner's adjudication and makes a target with no unit resolve to no owner, rather than to
+  a policy's `[domains.""]` entry.
+- **SD-118:** the clarified SD-110 wording (item 87) and SD-112's two corrections (item 88) are confirmed.
+- **SD-119, reading GR6:** `438cb113`, the text SD-66's acceptance commit `39ad6f13` applied word for word, counts as
+  the accepted revision for `ssds8.manual`'s `LEGACY_ACCEPTANCE`. Step 10's requests still come to the stakeholder one
+  at a time (plan §8).
+- **SD-120:** the Manual clarification batch (readings GR2, GR16, GR14's removal reading, GR17's trigger, GR21's
+  breadth, SD-113's meaning, SD-114's wording) is sent as one batch at Phase G's exit; none blocks a Phase G step.
+- **SD-121:** the gate-lift plan (SD-105) starts once Phase G's remaining buildable steps (4b, 4c, 5, 6, 8, 9) are
+  built, and carries the Stage S round for SD-113's obligation, SD-115 and SD-116. Its prerequisite, the SSDS PEM
+  lineage reconciliation, may start earlier as separate work; it is not started by this decision.
+- **SD-122, Q-G3:** stays deferred until step 11, but the stakeholder starts seeking an owner's permission now, for a
+  small public scientific Python repository with some notebooks or binary data and a reachable owner. No access
+  happens before the permission is recorded and step 11 is authorized.
+- **SD-123:** no Codex round now; one at Phase G's frozen candidate, at the exit, once the same-family checks are
+  clean.
+
+This decision accepts no plan revision as a whole and authorizes no real-ledger operation, external repository
+access, campaign or live model call.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
-- Acceptance of any marked product inspectability surface (none is marked) and of the mechanism catalogue beyond the settled register of the G2 workplan; the shadow genesis gate, campaigns, G3 and G4: these are later decisions. The architecture and the Manual were accepted at G1 (item 46, SD-50); G2 was authorized by item 51 (SD-55); the program name and data home were decided by item 52 (SD-56) and the approval key by item 53 (SD-57); the bounding rule of §6.5 by item 54 (SD-58); the Phase D threat boundary for the SSDS home by item 55 (SD-59); amendments A7 and A8 were accepted by item 56 (SD-60); SC-E1 was resolved by item 57 (SD-61, amendment A9) and A9 accepted by item 58 (SD-62); the SSDP 8.0 Amendment 1 handoff was routed to a later re-derivation by item 59 (SD-63); Phase F's questions and A10's open decisions were settled by item 60 (SD-64); A10 revision 1's re-Review was approved by item 61 (SD-65); A10 was accepted, and Q-F4 and Q-F5 settled, by item 62 (SD-66 to SD-68); Q-F6 and Q-F7 were settled by item 63 (SD-69); Q-F8 and Q-F9 by item 64 (SD-70); Q-F10 by item 65 (SD-71); Q-F11 by item 66 (SD-72); Q-F12 by item 67 (SD-73); Q-F13 and Q-F14 by item 68 (SD-74, SD-75); Q-F16 by item 69 (SD-76); Q-F17 and Q-F18 by item 70 (SD-77, SD-78); Q-F19 to Q-F26 by item 71 (SD-79 to SD-86); Q-F27 to Q-F29 by item 72 (SD-87 to SD-89); the upstream D1/D2 stages by item 77 (SD-90); SC-U4 by item 78 (SD-91); the compendium of open questions by item 79 (SD-92 to SD-95); the successor key by item 80 (SD-96); Q-F30 by item 81 (SD-97); the re-read, G2 revision 4 and the retired tools by item 82 (SD-98 to SD-100); the check of the RC-C1 and RC-D1 repairs by item 83 (SD-101); the route after the re-check of `f97251af` by item 84 (SD-102); Q-F31 by item 85 (SD-103); Phase F's exit by item 86 (SD-104); the Phase G plan's Q-G1 to Q-G7 by item 87 (SD-105 to SD-111); Q-G8 by item 88 (SD-112). The shadow genesis was approved at Phase D step 7 by the stakeholder's own SSH signature over its digest, which the ledger records (`qualification/ssds80/PHASE-D-STEP7-SHADOW-GENESIS-EVIDENCE-SSDS-8.0.md`); that signature is the record of the approval, so no instruction is reproduced for it here.
+- Acceptance of any marked product inspectability surface (none is marked) and of the mechanism catalogue beyond the settled register of the G2 workplan; the shadow genesis gate, campaigns, G3 and G4: these are later decisions. The architecture and the Manual were accepted at G1 (item 46, SD-50); G2 was authorized by item 51 (SD-55); the program name and data home were decided by item 52 (SD-56) and the approval key by item 53 (SD-57); the bounding rule of §6.5 by item 54 (SD-58); the Phase D threat boundary for the SSDS home by item 55 (SD-59); amendments A7 and A8 were accepted by item 56 (SD-60); SC-E1 was resolved by item 57 (SD-61, amendment A9) and A9 accepted by item 58 (SD-62); the SSDP 8.0 Amendment 1 handoff was routed to a later re-derivation by item 59 (SD-63); Phase F's questions and A10's open decisions were settled by item 60 (SD-64); A10 revision 1's re-Review was approved by item 61 (SD-65); A10 was accepted, and Q-F4 and Q-F5 settled, by item 62 (SD-66 to SD-68); Q-F6 and Q-F7 were settled by item 63 (SD-69); Q-F8 and Q-F9 by item 64 (SD-70); Q-F10 by item 65 (SD-71); Q-F11 by item 66 (SD-72); Q-F12 by item 67 (SD-73); Q-F13 and Q-F14 by item 68 (SD-74, SD-75); Q-F16 by item 69 (SD-76); Q-F17 and Q-F18 by item 70 (SD-77, SD-78); Q-F19 to Q-F26 by item 71 (SD-79 to SD-86); Q-F27 to Q-F29 by item 72 (SD-87 to SD-89); the upstream D1/D2 stages by item 77 (SD-90); SC-U4 by item 78 (SD-91); the compendium of open questions by item 79 (SD-92 to SD-95); the successor key by item 80 (SD-96); Q-F30 by item 81 (SD-97); the re-read, G2 revision 4 and the retired tools by item 82 (SD-98 to SD-100); the check of the RC-C1 and RC-D1 repairs by item 83 (SD-101); the route after the re-check of `f97251af` by item 84 (SD-102); Q-F31 by item 85 (SD-103); Phase F's exit by item 86 (SD-104); the Phase G plan's Q-G1 to Q-G7 by item 87 (SD-105 to SD-111); Q-G8 by item 88 (SD-112); Q-G9 to Q-G13 and the other batched items after step 4a by item 89 (SD-113 to SD-123). The shadow genesis was approved at Phase D step 7 by the stakeholder's own SSH signature over its digest, which the ledger records (`qualification/ssds80/PHASE-D-STEP7-SHADOW-GENESIS-EVIDENCE-SSDS-8.0.md`); that signature is the record of the approval, so no instruction is reproduced for it here.

@@ -786,7 +786,8 @@ class Workflow:
         subject = self._subject_of(o) or (o.target.get("subject") if o.kind == REVISING_REVIEW else None)
         if o.kind in ("ACCEPT", "GATE") and subject is not None:
             if not self.d.ok(subject):
-                waiting.append(f"{subject} is ill-formed or carries quarantined structure")
+                waiting.append(f"{subject} is ill-formed, carries quarantined structure or is under a QUARANTINE "
+                               "disposition")
             if self._revised_kind(subject) and not self.counting(subject):
                 run = self.s.runs.rid(subject)
                 waiting.append(f"REVIEW(s, r): {revising_review_id(subject, self.s.cur(subject), run) if run else subject}")

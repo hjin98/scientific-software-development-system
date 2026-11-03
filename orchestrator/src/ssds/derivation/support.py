@@ -13,6 +13,8 @@ from collections.abc import Callable
 from functools import cached_property, lru_cache
 from typing import Any
 
+from ssds.content import RESIDUAL_SUFFIX
+
 from .assessment import Assessments
 from .frames import Frame, frame_of, frame_state, role_sat, transformation_of
 from .judgment import Judgments
@@ -445,7 +447,38 @@ class Support:
         return eligible
 
     def ok(self, subject: str) -> bool:
-        return self.s.s0.well_formed(subject) and subject not in self.s.s0.affected_subjects
+        """Well-formed, outside ``aff(Q_n)``, and no unit of it under a standing ``QUARANTINE`` (catalogue §5.5)."""
+
+        return self.s.s0.well_formed(subject) and subject not in self.s.s0.affected_subjects \
+            and not self.quarantines(subject)
+
+    @cached_property
+    def _quarantined_owners(self) -> dict[str, frozenset[str]]:
+        """Owner (a unit or a residual part) -> the standing ``QUARANTINE`` dispositions any byte of whose paths it
+        owns in this state's tree (the observed tree; a frame's candidate tree, as for ``aff(Q)``), by innermost
+        ownership (catalogue §18.4: "follows paths, not content"). Standing is ``stands⁻`` (§5.10(d): an adverse
+        disposition needs no independence; reading GR23)."""
+
+        s, out = self.s, {}
+        for rid in s.of_kind("INTAKE_DISPOSITION"):
+            record = s.record(rid)
+            if record["outcome"] != "QUARANTINE" or not s.acts(rid) or not self.j.stands_adverse(rid):
+                continue
+            for path in record["fields"]["paths"]:
+                for segment in s.view.ownership.get(path, ()):
+                    out.setdefault(segment.owner, set()).add(rid)
+        return {owner: frozenset(rids) for owner, rids in out.items()}
+
+    def quarantines(self, subject: str) -> tuple[str, ...]:
+        """The standing ``QUARANTINE`` dispositions some unit of ``subject`` (it, its parts, their residuals) is
+        under."""
+
+        if not self._quarantined_owners:
+            return ()
+        structure = self.s.view.structure
+        units = {u for u in structure.units if u == subject or structure.is_member_of(u, subject)}
+        owners = units | {u + RESIDUAL_SUFFIX for u in units}
+        return tuple(sorted({rid for owner in owners for rid in self._quarantined_owners.get(owner, ())}))
 
     def _valid(self, subject: str, value: Callable[[Node], int]) -> int:
         s = self.s

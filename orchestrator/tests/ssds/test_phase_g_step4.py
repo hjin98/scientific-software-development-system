@@ -1,11 +1,14 @@
-"""Phase G step 4a: dispositions on a quarantined delta (plan §3.4; readings GR23-GR25, GR4 amended; SD-70).
+"""Phase G step 4: dispositions on a quarantined delta (plan §3.4; readings GR23-GR25, GR4 amended; SD-70).
 
 Expected values come from Manual §18.3 (the nine outcomes), §18.4 and catalogue §18.4 ("Admission admits an
 INTAKE_DISPOSITION only on an intake object for which an INTAKE obligation has been derived at some position … The
 rule concerns targets, never timing"; "Admission refuses an ABSORB of a delta on which an adverse disposition already
 stands, so neither order lets enactment outrun a standing objection"), Manual §5.10(d) (an adverse judgment "counts
 by existence … needs no independence") and §5.10(e) (the author's reassessment), and readings GR23-GR25; never from
-the code under test. QUARANTINE is step 4b's and stays refused here.
+the code under test. Step 4b's ``QUARANTINE`` (catalogue §5.5's ``ok``: "no unit of s is under a standing QUARANTINE
+disposition"; §18.4: its paths, "a subject is under it while it owns any byte of those paths in the observed tree
+(innermost ownership)", "A QUARANTINE follows paths, not content"; reading GR24) is ``Quarantine`` and the
+``AtAdmission`` cases that name it.
 """
 
 from __future__ import annotations
@@ -17,9 +20,12 @@ from ssds.derivation import derive
 from ssds.ledger.read import read_chain, record_violations, with_id
 
 from ._fixtures import record
-from ._scenario import OWNER, Scenario, attested, judgment
+from ssds.derivation import F, T, Workflow, queries
+
+from ._scenario import HUMAN_B, OWNER, Scenario, adjudication, agent, attested, challenge, integrate, judgment, submit
 from .test_admission_requests import RequestFixture, finding
-from .test_phase_f_step4c import RecordsOnlyAdoption
+from .test_phase_f_step4c import LAYERED, LAYERED_FILES, NESTED, NESTED_FILES, RecordsOnlyAdoption
+from .test_support import accept
 
 OUTCOMES = ("REJECT", "RECONCILE", "SPLIT", "ARCHIVE", "RETAIN_AS_EVIDENCE", "MARK_GENERATED", "DISPOSABLE")
 
@@ -135,8 +141,34 @@ class AtAdmission(RequestFixture):
         self.assertIn("SCHEMA_RECORD", dict(self.submit([on_reject]).refused)[on_reject["id"]])
         bare = self.disposition("QUARANTINE")
         self.assertIn("SCHEMA_RECORD", dict(self.submit([bare]).refused)[bare["id"]])
-        named = self.disposition("QUARANTINE", fields={"paths": [".ssds/manifest.toml"]})
-        self.assertEqual(dict(self.submit([named]).refused).get(named["id"]), ("SCHEMA_UNSUPPORTED",), "step 4b's")
+
+    def test_a_quarantine_names_paths_of_its_delta(self) -> None:
+        """GR24: for ``(guide, kind)``, the files ``guide``'s scope terms resolve to, ``guide.md``, on either side;
+        the manifest is not among them. Admitted, it takes effect on the subject that owns those bytes."""
+
+        outside = self.disposition("QUARANTINE", fields={"paths": ["guide.md", ".ssds/manifest.toml"]})
+        self.assertEqual(dict(self.submit([outside]).refused).get(outside["id"]), ("REF_TARGET",))
+        named = self.disposition("QUARANTINE", fields={"paths": ["guide.md"]})
+        self.assertIn(named["id"], self.submit([named]).admitted)
+        d = derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees)
+        self.assertEqual((d.quarantines("guide"), d.ok("guide")), ((named["id"],), False))
+
+    def test_a_quarantine_of_the_governed_key(self) -> None:
+        """GR24 for ``("governed", "ignore")``: the paths whose governed status the delta changes, here
+        ``guide.md``, which a foreign manifest now ignores; another path of the tree is refused."""
+
+        from ._fixtures import commit
+
+        manifest = self.product / ".ssds" / "manifest.toml"
+        manifest.write_text(manifest.read_text().replace("schema = 1\n", 'schema = 1\n[governed]\nignore = ["guide.md"]\n', 1))
+        self.observed = commit(self.product, "a foreign ignore")
+        self.submit([with_id({**finding(note="ignore"), "actor": self.human()})])
+        s = derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees).s
+        target = {"absorption": s.current_delta(("governed", "ignore"))[0], "key": ["governed", "ignore"]}
+        other = self.disposition("QUARANTINE", target, {"paths": [".ssds/manifest.toml"]})  # governed either side
+        self.assertEqual(dict(self.submit([other]).refused).get(other["id"]), ("REF_TARGET",))
+        named = self.disposition("QUARANTINE", target, {"paths": ["guide.md"]})
+        self.assertIn(named["id"], self.submit([named]).admitted)
 
     def test_an_earlier_runs_delta_can_be_disposed_of(self) -> None:
         """"The rule concerns targets, never timing" (catalogue §18.4): a delta no longer current is still an intake
@@ -184,6 +216,158 @@ class AtAdmission(RequestFixture):
         self.assertNotIn(bound["id"], decision.admitted)
         self.assertIn("AUTH_SUPERSEDES", dict(decision.refused).get(bound["id"], ()),
                       (decision.reasons, decision.refused))
+
+
+class Quarantine(unittest.TestCase):
+    """Step 4b at the real derivation owner: a foreign manifest widens ``doc``'s scope over ``src/a.py``, which
+    ``code`` owns. ``doc`` is in ``aff(Q)``; ``code`` is not, so only the disposition can take its ``ok``."""
+
+    KEY = ("doc", "scope")
+
+    def setUp(self) -> None:
+        self.sc = Scenario(LAYERED, dict(LAYERED_FILES))
+        self.sc.admit(*attested(accept(self.sc, "code")))
+        self.sc.manifest = LAYERED.replace('scope = [{ path = "doc.md" }]',
+                                           'scope = [{ path = "doc.md" }, { path = "src/a.py" }]')
+        self.sc.absorb({})
+        d = self.sc.derive()
+        self.assertEqual((d.s.s0.affected_subjects, d.valid("code")), (frozenset({"doc"}), T), "the fixture")
+        self.absorption = d.s.current_delta(self.KEY)[0]
+        self.target = {"absorption": self.absorption, "key": list(self.KEY)}
+
+    def quarantine(self, paths=("src/a.py",), actor=OWNER) -> dict:
+        return self.sc.admit(judgment("INTAKE_DISPOSITION", self.target, "QUARANTINE", actor=actor,
+                                      fields={"paths": list(paths)}))[0]
+
+    def test_the_paths_of_a_delta(self) -> None:
+        """GR24's hand-derived sets: a scope key, the files ``doc`` resolves to on either side; the governed key,
+        the paths whose governed status differs; no delta, none."""
+
+        s = self.sc.derive().s
+        self.assertEqual(s.delta_paths(self.absorption, self.KEY), {"doc.md", "src/a.py"})
+        self.assertEqual(s.delta_paths(self.absorption, ("doc", "kind")), frozenset(), "not a delta of that key")
+        self.assertEqual(s.delta_paths("sha256:" + "4" * 64, self.KEY), frozenset())
+
+    def test_the_governed_key_either_way_at_its_position(self) -> None:
+        """For ``("governed", "ignore")``, "the paths whose governed status the delta changes": a path newly
+        ignored and a path no longer ignored alike, among the files of ``T_p``, whatever is later removed."""
+
+        key = ("governed", "ignore")
+        for before, after in (("[]", '["src/"]'), ('["src/"]', "[]")):
+            with self.subTest(before=before, after=after):
+                sc = Scenario(f"[governed]\nignore = {before}\n" + LAYERED, dict(LAYERED_FILES))
+                sc.manifest = f"[governed]\nignore = {after}\n" + LAYERED
+                sc.absorb({})
+                s = sc.derive().s
+                absorption = s.current_delta(key)[0]
+                self.assertEqual(s.delta_paths(absorption, key), {"src/a.py"})
+                later = dict(sc.files)
+                del later["src/a.py"]
+                sc.files = later
+                sc.absorb({"theory.md": "# Theory 2\n"})
+                self.assertEqual(sc.derive().s.delta_paths(absorption, key), {"src/a.py"}, "read at T_p")
+
+    def test_both_sides_of_a_narrowing_delta(self) -> None:
+        """"Before and after the delta" (catalogue §18.4): a file a narrowed scope drops is still quarantinable."""
+
+        wide = LAYERED.replace('scope = [{ path = "doc.md" }]', 'scope = [{ path = "doc.md" }, { path = "more.md" }]')
+        sc = Scenario(wide, {**LAYERED_FILES, "more.md": "m\n"})
+        sc.manifest = LAYERED
+        sc.absorb({})
+        s = sc.derive().s
+        absorption = s.current_delta(self.KEY)[0]
+        self.assertEqual(s.delta_paths(absorption, self.KEY), {"doc.md", "more.md"})
+        theory = LAYERED.replace('scope = [{ path = "doc.md" }]', 'scope = [{ path = "doc.md" }, { path = "theory.md" }]')
+        transformation, candidate, _ = submit(sc, {}, agent("w"), "task", manifest=theory)
+        integrate(sc, transformation, candidate)  # admitted structure moves on: Σ_n differs from Σ_p
+        s = sc.derive().s
+        self.assertNotEqual(s.h.sigma(s.n).get(self.KEY), s.h.sigma(1).get(self.KEY), "the fixture")
+        self.assertEqual(s.delta_paths(absorption, self.KEY), {"doc.md", "more.md"}, "read under Σ_p")
+
+    def test_the_set_is_read_at_the_deltas_position(self) -> None:
+        """Both sides read ``T_p`` and ``Σ_p`` of the delta's own position ``p``: a later absorption that removes a
+        file and gives the key another value leaves the earlier delta's set as it was."""
+
+        later = dict(self.sc.files)
+        del later["src/a.py"]
+        self.sc.files = later
+        self.sc.manifest = LAYERED.replace('scope = [{ path = "doc.md" }]',
+                                           'scope = [{ path = "doc.md" }, { path = "theory.md" }]')
+        self.sc.absorb({"src/b.py": "b = 1\n"})
+        s = self.sc.derive().s
+        self.assertNotEqual(s.current_delta(self.KEY)[0], self.absorption, "a later delta of the key")
+        self.assertEqual(s.delta_paths(self.absorption, self.KEY), {"doc.md", "src/a.py"})
+
+    def test_a_subject_under_a_standing_quarantine_is_not_ok(self) -> None:
+        """An unattested human's ``QUARANTINE``: an adverse disposition needs no independence (§5.10(d), GR23)."""
+
+        q = self.quarantine()
+        w = self.sc.derive()
+        self.assertEqual((w.quarantines("code"), w.ok("code"), w.valid("code")), ((q["id"],), False, F))
+        self.assertEqual((w.quarantines("doc"), w.quarantines("theory"), w.ok("theory")), ((), (), True),
+                         "doc owns no byte of src/a.py; theory is unrelated")
+        work = Workflow(w)
+        self.assertEqual(queries.status(work, "code"), "quarantined")
+        self.assertIn(f"under QUARANTINE disposition {q['id']}", queries.blocked(work, "code")["reasons"])
+        self.assertEqual(queries.explain(work, "code")["under_quarantine"], [q["id"]])
+
+    def test_it_follows_paths_not_content(self) -> None:
+        moved = dict(self.sc.files)
+        del moved["src/a.py"]
+        self.quarantine()
+        self.sc.files = moved
+        self.sc.absorb({"src/b.py": "a = 1\n"})  # the same bytes, now at a path the disposition does not name
+        w = self.sc.derive()
+        self.assertEqual((w.quarantines("code"), w.ok("code")), ((), True))
+
+    def test_it_ends_only_by_a_standing_supersession_or_an_upheld_challenge(self) -> None:
+        q = self.quarantine()
+        self.sc.admit(judgment("INTAKE_DISPOSITION", self.target, "ARCHIVE", actor=OWNER, supersedes=[q["id"]]))
+        self.assertEqual(self.sc.derive().quarantines("code"), (q["id"],), "an unattested reassessment does not stand")
+        self.sc.admit(*attested(judgment("INTAKE_DISPOSITION", self.target, "RETAIN_AS_EVIDENCE", actor=OWNER,
+                                         supersedes=[q["id"]])))
+        self.assertEqual((self.sc.derive().quarantines("code"), self.sc.derive().ok("code")), ((), True))
+        second = self.quarantine(actor="human:SHA256:other")
+        c = self.sc.admit(challenge({"record": second["id"]}, actor=HUMAN_B))[0]
+        self.assertEqual(self.sc.derive().quarantines("code"), (second["id"],), "an open challenge does not end it")
+        self.sc.admit(adjudication(c["id"], "UPHELD"))
+        self.assertEqual(self.sc.derive().quarantines("code"), ())
+
+    def test_the_acceptance_waits_and_its_brief_says_why(self) -> None:
+        """An unaccepted subject under it: its ``ACCEPT`` waits on ``ok`` (as for quarantined structure) and the
+        brief's incompleteness notices name the disposition."""
+
+        from .test_briefs import renderer
+
+        sc = Scenario(LAYERED, dict(LAYERED_FILES))
+        sc.manifest = self.sc.manifest
+        sc.absorb({})
+        target = {"absorption": sc.derive().s.current_delta(self.KEY)[0], "key": list(self.KEY)}
+        q = sc.admit(judgment("INTAKE_DISPOSITION", target, "QUARANTINE", actor=OWNER,
+                              fields={"paths": ["src/a.py"]}))[0]
+        flow = Workflow(sc.derive())
+        (o,) = [o for o in flow.obligations if o.kind == "ACCEPT" and o.target["subject"] == "code"]
+        self.assertIn("code is ill-formed, carries quarantined structure or is under a QUARANTINE disposition",
+                      flow.readiness(o).waiting_on)
+        self.assertIn(f"code is under QUARANTINE disposition {q['id']}", renderer(flow).brief(o).text)
+
+    def test_a_unit_of_the_subject_is_under_it(self) -> None:
+        """"No unit of s" (catalogue §5.5): a composite subject is under a disposition whose paths a part of it, or
+        its residual, owns bytes of."""
+
+        theory = '\n    [[unit]]\n    id = "t"\n    kind = "D1"\n    scope = [{ path = "theory.md" }]\n'
+        for path, owner in (("pkg/sub/u.py", "u"), ("pkg/a.py", "s1.~")):
+            with self.subTest(owner=owner):
+                sc = Scenario(NESTED + theory, dict(NESTED_FILES))
+                sc.manifest = NESTED + theory.replace('{ path = "theory.md" }', f'{{ path = "theory.md" }}, {{ path = "{path}" }}')
+                sc.absorb({})
+                s = sc.derive().s
+                absorption = s.current_delta(("t", "scope"))[0]
+                self.assertEqual(s.view.ownership[path][0].owner, owner, "the fixture")
+                q = sc.admit(judgment("INTAKE_DISPOSITION", {"absorption": absorption, "key": ["t", "scope"]},
+                                      "QUARANTINE", actor=OWNER, fields={"paths": [path]}))[0]
+                d = sc.derive()
+                self.assertEqual((d.quarantines("s1"), d.quarantines("t")), ((q["id"],), ()))
 
 
 class TheBoundary(unittest.TestCase):

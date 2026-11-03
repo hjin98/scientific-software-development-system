@@ -36,7 +36,7 @@ def status(w: Any, unit: str) -> str:
     subject = s.view.structure.subj(unit)
     if subject is None or s.view.structure.kind(subject) == "UNCLASSIFIED":
         return "unclassified"
-    if subject in s.s0.affected_subjects:
+    if subject in s.s0.affected_subjects or d.quarantines(subject):  # structure, or a QUARANTINE disposition (4b)
         return "quarantined"
     if not s.s0.well_formed(subject):
         return "ill-formed"
@@ -188,7 +188,8 @@ def explain(w: Any, ref: str) -> dict[str, Any]:
             out.update(mode=s.mode(subject), valid=_VALUE[d.valid(subject)],
                        acceptances=[{"record": r, "current": _VALUE[d.current(r)]} for r in d.acceptances(subject)],
                        status1=s.status1(triple_key(*s.subject_triple(subject))),
-                       well_formed=s.s0.well_formed(subject), quarantined=subject in s.s0.affected_subjects)
+                       well_formed=s.s0.well_formed(subject), quarantined=subject in s.s0.affected_subjects,
+                       under_quarantine=list(d.quarantines(subject)))
         if ref in s.evidence.lint:  # a subject no specification evidences though its domain requires it (Q-F23)
             out["evidence_lint"] = [f"{f.code}: {f.detail}" for f in s.evidence.lint[ref]]
         if ref in s.specs.units:  # the specification's defect and lint (§17.1; review of a0f2e31b, N1)
@@ -367,6 +368,7 @@ def blocked(w: Any, x: str) -> dict[str, Any]:
                 reasons.append(f"open {'blocking ' if record['fields']['blocking'] else ''}challenge {c}")
         if subject in s.s0.affected_subjects:
             reasons.append("quarantined structure")
+        reasons += [f"under QUARANTINE disposition {rid}" for rid in w.d.quarantines(subject)]
         if not s.s0.well_formed(subject):
             reasons += [f"{d.code}: {d.detail}" for d in s.s0.defects if d.unit == subject]
         for r in w.d.acceptances(subject):

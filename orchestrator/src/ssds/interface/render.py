@@ -402,6 +402,7 @@ class Renderer:
                 continue
             if subject in self.s.s0.affected_subjects:
                 notices.append(f"{subject} carries quarantined structure")
+            notices += [f"{subject} is under QUARANTINE disposition {rid}" for rid in self.d.quarantines(subject)]
             for r in self.d.acceptances(subject):
                 if not self.s.cont(r):
                     notices.append(f"acceptance {r} is withheld by a loss boundary")
