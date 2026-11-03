@@ -37,7 +37,7 @@ def pe() -> bytes:
 
 def tar() -> bytes:
     block = bytearray(512)
-    block[257:262] = b"ustar"
+    block[257:263] = b"ustar\0"
     return bytes(block)
 
 
@@ -72,6 +72,8 @@ class ContentClass(unittest.TestCase):
             "NATIVE_EXECUTABLE PE": ("a.exe", blob(pe())),
             "SERIALIZED pickle": ("a.bin", blob(b"\x80\x04\x95rest")),
             "SERIALIZED by extension": ("a.pkl", blob(b"(dp0\n.")),  # text protocol 0
+            "SERIALIZED by extension .pickle": ("a.pickle", blob(b"(dp0\n.")),
+            "SERIALIZED by extension .joblib": ("a.joblib", blob(b"(dp0\n.")),
             "BINARY NUL": ("a.dat", blob(b"abc\0def")), "BINARY not UTF-8": ("a.txt", blob("café".encode("latin-1"))),
             "NOTEBOOK_WITH_OUTPUTS v4": ("n.ipynb", blob(notebook([{"output_type": "stream"}]))),
             "NOTEBOOK_WITH_OUTPUTS v3": ("n.ipynb", blob(notebook([{"output_type": "stream"}], 3))),
@@ -88,6 +90,9 @@ class ContentClass(unittest.TestCase):
                          "TEXT", "MZ without PE at e_lfanew")
         self.assertEqual(content_class("a.txt", blob(b"BZh, and then more text\n")), "TEXT")
         self.assertEqual(content_class("n.ipynb", blob(notebook([]))), "TEXT", "a notebook without outputs")
+        text = bytearray(b"x" * 300)
+        text[257:262] = b"ustar"
+        self.assertEqual(content_class("a.txt", blob(bytes(text))), "TEXT", "ustar in text is no tar header")
 
     def test_the_bound(self) -> None:
         """GR20: a large file is classed from its prefix; nothing past the bound is seen."""
@@ -111,7 +116,7 @@ class ContentClass(unittest.TestCase):
             marker = pathlib.Path(tmp) / "loaded"
             data = pickle.dumps(_Planted(marker))
             self.assertEqual(content_class("payload.pkl", blob(data)), "SERIALIZED")
-            propose("payload.pkl", blob(data))
+            self.assertEqual(propose("payload.pkl", blob(data)).disposition, "QUARANTINE")
             self.assertFalse(marker.exists(), "nothing was deserialized")
 
 
@@ -120,7 +125,9 @@ class TheProposal(unittest.TestCase):
 
     def test_opaque_is_proposed_quarantine(self) -> None:
         for path, entry in (("a.zip", blob(b"PK\x03\x04")), ("run.sh", blob(b"#!/bin/sh\n", "100755")),
-                            ("a.dat", blob(b"\0")), ("n.ipynb", blob(b"{"))):
+                            ("a.dat", blob(b"\0")), ("n.ipynb", blob(b"{")), ("a.out", blob(b"\x7fELF")),
+                            ("a.bin", blob(b"\x80\x04x")), ("a.pkl", blob(b"(dp0\n.")),
+                            ("n.ipynb", blob(notebook([{"output_type": "stream"}])))):
             with self.subTest(path):
                 self.assertEqual(propose(path, entry).disposition, "QUARANTINE")
         for path, entry in (("a.md", blob(b"x\n")), ("x", blob(b"t", "120000")), ("s", blob(b"a" * 40, "160000"))):
@@ -190,6 +197,52 @@ class RenamesAndTheQuery(unittest.TestCase):
         sc.absorb({})
         self.assertIsNone(self.proposals(sc)["notes/arch.md"]["kind"], "similar, not exact")
 
+    def test_one_to_one_in_each_direction(self) -> None:
+        sc = Scenario(DOC, {**FILES, "impl.md": "a1\n"})  # arch.md and impl.md carry one blob
+        del sc.files["arch.md"], sc.files["impl.md"]
+        sc.files["notes/one.md"] = "a1\n"
+        sc.absorb({})
+        self.assertIsNone(self.proposals(sc)["notes/one.md"]["kind"], "two removed, one added")
+        sc = Scenario(DOC, FILES)
+        del sc.files["arch.md"]
+        sc.files["notes/a.md"] = sc.files["notes/b.md"] = "a1\n"
+        sc.absorb({})
+        self.assertEqual({p["kind"] for p in self.proposals(sc).values()}, {None}, "one removed, two added")
+
+    def test_an_uncovered_file_renamed_proposes_no_kind(self) -> None:
+        """GR22: a path ``ssds.unclassified`` owned gives no kind (it would give ``UNCLASSIFIED``)."""
+
+        sc = Scenario(DOC, {**FILES, "loose.txt": "l\n"})
+        sc.files["notes/loose.txt"] = sc.files.pop("loose.txt")
+        sc.absorb({})
+        self.assertIsNone(self.proposals(sc)["notes/loose.txt"]["kind"])
+
+    def test_only_uncovered_paths_and_the_change_at_its_own_position(self) -> None:
+        sc = Scenario(DOC, FILES)
+        sc.files["notes/arch.md"] = sc.files.pop("arch.md")
+        sc.files["impl.md"] = "i2\n"  # owned by impl: no proposal
+        sc.absorb({})
+        sc.absorb({"notes/arch.md": "a2\n"})  # a later change rewrites the renamed file
+        from ssds.derivation.queries import explain
+
+        w = Workflow(sc.derive())
+        (first,) = [o for o in w.obligations if o.kind == "INTAKE" and o.target == {"change": digest(sc, 1)}]
+        shown = {p["path"]: p for p in explain(w, first.id)["intake"]["proposals"]}
+        self.assertEqual(list(shown), ["notes/arch.md"], "the owned impl.md is not uncovered")
+        self.assertEqual(shown["notes/arch.md"]["kind"], "D3", "the trees at p-1 and p, not at n")
+
+    def test_a_link_and_a_file_are_never_paired(self) -> None:
+        sc = Scenario(DOC, FILES)
+        del sc.files["arch.md"]
+        sc.files["notes/arch.md"] = Entry("120000", b"a1\n")
+        sc.absorb({})
+        self.assertIsNone(self.proposals(sc)["notes/arch.md"]["kind"], "a file to a link")
+        sc = Scenario(DOC, {**FILES, "arch.md": Entry("120000", b"target\n")})  # arch owns a link
+        del sc.files["arch.md"]
+        sc.files["notes/arch.md"] = "target\n"
+        sc.absorb({})
+        self.assertIsNone(self.proposals(sc)["notes/arch.md"]["kind"], "a link to a file")
+
     def test_owners_by_innermost_ownership(self) -> None:
         two = self.moved(FILES, {"doc.md": "notes/doc.md"})
         self.assertIsNone(self.proposals(two)["notes/doc.md"]["kind"], "doc.a's span and doc's residual")
@@ -222,6 +275,21 @@ class RenamesAndTheQuery(unittest.TestCase):
 
         users = [p.name for p in root.glob("*.py") if re.search(r"\bintake_proposals\b|\bclassify\b", p.read_text())]
         self.assertEqual(users, ["queries.py"])
+
+
+class Importing(unittest.TestCase):
+    def test_content_imports_first_in_a_fresh_process(self) -> None:
+        """``ssds.content`` imports ``analyzers`` while it initializes; the classifier must not import it back."""
+
+        import subprocess
+        import sys
+
+        src = pathlib.Path(analyzers.__file__).parent.parent.parent
+        for first in ("ssds.content", "ssds.analyzers", "ssds.derivation"):
+            with self.subTest(first):
+                done = subprocess.run([sys.executable, "-B", "-c", f"import {first}"], capture_output=True, text=True,
+                                      env={"PYTHONPATH": str(src), "PYTHONDONTWRITEBYTECODE": "1"})
+                self.assertEqual(done.returncode, 0, done.stderr)
 
 
 if __name__ == "__main__":

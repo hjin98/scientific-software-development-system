@@ -272,10 +272,10 @@ def exact_renames(before: Tree, after: Tree) -> dict[str, str]:
     removed: dict[bytes, list[str]] = {}
     added: dict[bytes, list[str]] = {}
     for path in before:
-        if path not in after and before[path].data:
+        if path not in after and before[path].data and before[path].is_text_file:  # blobs only, not links or gitlinks
             removed.setdefault(before[path].data, []).append(path)
     for path in after:
-        if path not in before and after[path].data:
+        if path not in before and after[path].data and after[path].is_text_file:
             added.setdefault(after[path].data, []).append(path)
     return {added[blob][0]: paths[0] for blob, paths in removed.items()
             if len(paths) == 1 and len(added.get(blob, ())) == 1}

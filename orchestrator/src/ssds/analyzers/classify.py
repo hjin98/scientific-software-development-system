@@ -7,11 +7,14 @@ anything; it proposes ``QUARANTINE`` for opaque active content, and a kind only 
 
 from __future__ import annotations
 
+import codecs
 import json
 import re
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
-from ssds.content import Entry
+if TYPE_CHECKING:  # annotations only: ``ssds.content`` imports ``analyzers`` while it initializes
+    from ssds.content import Entry
 
 #: The version identity: it covers ``BOUND``, the magic table, the extensions and the precedence (GR20).
 CLASSIFIER_VERSION = "ssds-classifier/1"
@@ -27,7 +30,7 @@ _MACH_O = (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf
 
 
 def _magic(head: bytes) -> str | None:
-    if head.startswith(_ARCHIVES) or _BZIP2.match(head) or head[257:262] == b"ustar":
+    if head.startswith(_ARCHIVES) or _BZIP2.match(head) or head[257:263] in (b"ustar\0", b"ustar "):  # POSIX, GNU
         return "ARCHIVE"
     if head.startswith(b"\x7fELF") or head.startswith(_MACH_O):
         return "NATIVE_EXECUTABLE"
@@ -46,17 +49,8 @@ def _text(data: bytes) -> bool:
     prefix = data[:BOUND]
     if b"\0" in prefix:
         return False
-    try:
-        prefix.decode("utf-8")
-        return True
-    except UnicodeDecodeError as exc:
-        cut = len(data) > BOUND and exc.reason == "unexpected end of data" and exc.start >= len(prefix) - 3
-        return cut and _decodes(prefix[:exc.start])
-
-
-def _decodes(data: bytes) -> bool:
-    try:
-        data.decode("utf-8")
+    try:  # an incremental decoder holds back a sequence the bound cut instead of failing on it
+        codecs.getincrementaldecoder("utf-8")().decode(prefix, final=len(data) <= BOUND)
         return True
     except UnicodeDecodeError:
         return False
