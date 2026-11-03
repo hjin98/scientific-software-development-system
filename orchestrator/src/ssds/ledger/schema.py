@@ -455,6 +455,10 @@ def record_violations(record: Any) -> list[str]:
             problems.append(f"kind field {name} outside its grammar")
     if not all(_basis_entry_ok(e) for e in record["basis"]):
         problems.append("a basis entry is outside its grammar")
+    elif record["kind"].startswith("INTAKE_") and any(e["mode"] == "execution" for e in record["basis"]):
+        # the execution mode is a realization's recorded execution basis (catalogue §4.1), which an intake record
+        # has none of: its one object-typed exposure closed by refusal (D-C7-OBJECTS; Phase G plan GR15)
+        problems.append("an intake record carries no execution basis")
     if record["kind"] == "GATE_DECISION" and record["outcome"] == "ACCEPT" and fields.get("adequacy") != "ADEQUATE":
         problems.append("a gate ACCEPT requires adequacy ADEQUATE")
     try:

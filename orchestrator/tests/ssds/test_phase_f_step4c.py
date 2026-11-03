@@ -1428,7 +1428,8 @@ def sc_entry_digest(d, position: int) -> str:
 
 
 class IntakeAtAdmission(AdmissionRequests):
-    """Step 4c-iv at Admission: intake beyond SD-69's adoption fails closed; an adoption names a current delta."""
+    """Step 4c-iv at Admission: dispositions beyond SD-69's adoption fail closed; an adoption names a current delta.
+    Phase G step 2c admits a classification whose target exists."""
 
     def intake(self, kind: str, outcome: str, target: dict) -> dict:
         return with_id({**record(kind, target=target, outcome=outcome, fields={"kind": "D3"} if kind == "INTAKE_CLASSIFICATION" else {}),
@@ -1449,9 +1450,11 @@ class IntakeAtAdmission(AdmissionRequests):
 
     def test_intake_beyond_adoption_and_an_adoption_of_no_delta(self) -> None:
         delta = {"absorption": "sha256:" + "4" * 64, "key": ["guide", "kind"]}
-        cases = {"a classification": (self.intake("INTAKE_CLASSIFICATION", "PROPOSED", delta), "SCHEMA_UNSUPPORTED"),
-                 "a classification of paths": (self.intake("INTAKE_CLASSIFICATION", "PROPOSED", {"paths": ["guide.md"]}),
-                                               "SCHEMA_UNSUPPORTED"),
+        # Phase G step 2c admits a classification (plan §3.1 2c): of a delta that never existed it is REF_TARGET
+        # (§8.3 step 2); its admission of an existing path set is tested in test_phase_g_step2c
+        cases = {"a classification": (self.intake("INTAKE_CLASSIFICATION", "PROPOSED", delta), "REF_TARGET"),
+                 "a classification of absent paths": (
+                     self.intake("INTAKE_CLASSIFICATION", "PROPOSED", {"paths": ["no/such/path.md"]}), "REF_TARGET"),
                  "a rejection": (self.intake("INTAKE_DISPOSITION", "REJECT", delta), "SCHEMA_UNSUPPORTED"),
                  "content absorbed": (self.intake("INTAKE_DISPOSITION", "ABSORB", {"digest": "sha256:" + "5" * 64}),
                                       "SCHEMA_UNSUPPORTED"),

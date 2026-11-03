@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 17, step 2b repaired after its check (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded: clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 18, step 2c built, its check pending (it also re-checks 2b's repair); revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded: clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -17,8 +17,9 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — Stage D Phase G plan: intake and migration pilot
 
 ```text
-STATUS: DRAFT, revision 17 (2026-11-03). The plan is proposed, not accepted. Built so far: steps 2a (the `paths`
-        grammar) and 2b (intake objects and `INTAKE` obligations), §9; 2a checked; 2b checked NO-PASS (B1-B3), repaired. Checked
+STATUS: DRAFT, revision 18 (2026-11-03). The plan is proposed, not accepted. Built so far: steps 2a (the `paths`
+        grammar), 2b (intake objects and `INTAKE` obligations) and 2c (classification admitted), §9; 2a checked;
+        2b checked NO-PASS (B1-B3), repaired; 2c's check pending. Checked
         so far: steps 1 (survey, §10) and 2's detailing (§3.1, readings GR14-GR16); steps 3-9 are not yet
         detailed. The stakeholder's answers are SD-105 to SD-112 (record items 87-88). Every revision's check and
         repair is in §9. Companion to the G2 shadow workplan, Stage D (§5.2 Phase G row): it concretizes that row
@@ -49,7 +50,7 @@ SETTLED (§7): Q-G1 (a) with GR1 confirmed (SD-105); Q-G2 (a) (SD-106); Q-G3 def
 PRECONDITION: D-C7-OBJECTS (Phase F exit evidence §5) before any Phase G field gains a new producer (§1).
 OPEN:   step 9's binding is a D4 reading to settle in its detailing (GR12). Shown to the stakeholder, not
         confirmed: the clarified SD-110 wording (item 87) and SD-112's corrections (item 88).
-NEXT:   2c, then 2d, each closed by its own check (2a was authorized by "Build 2a"; 2b-2d proceed under the
+NEXT:   2c's check, then 2d, each closed by its own check (2a was authorized by "Build 2a"; 2b-2d proceed under the
         stakeholder's later instruction to continue autonomously, questions batched for their return); steps 3-9 detailed one per revision, each checked,
         before their build. The gate-lift plan and Q-G3 (repository and permission) are the stakeholder's to
         start. Step 4's detailing takes the disposition target of a foreign change to Stage S unless owner text
@@ -429,6 +430,16 @@ So 2a's and GR15's read-time effect on `ssdp-shadow-3` is nil at position 5. A l
 - **B2, the §9 entry said no consumer changes.** Three readers see the new keys (the `derive` report, the difference-study script, the Phase F classifier). Repaired: recorded in the 2b entry, with the rerun binding.
 - **B3, the NEXT line was stale.** Repaired, with the authorization basis.
 Notes taken up: mode-only (N1) and run-start keying (N2) tests added; ungoverned paths are no foreign change (N4), built with a test; the removal reading joins the Manual clarification batch (N5); the mutant named exactly (N9). Left: N3, the latent frame inconsistency (no caller computes S3 obligations on a frame); N8, the revision assertion is weak but correct. The repair's mutants (fence rule, governed rule, data-only comparison) each fail the new tests. After the repair: SSDS suite 1,556 OK (10 skipped). Per the review allocation, a repair of a blocker in the delta gets a further check; it is folded into 2c's check (its brief names the 2b repair).
+
+**Step 2c built (2026-11-03, under the instruction to continue autonomously).**
+- `admission/engine.py`: `_BOUNDARY_KINDS`, Phase F's accepted kinds frozen before Phase G grows `_ACCEPTED`, is what `shadow_boundary` (F1) reads. F1 gains two refusals, a disposition other than an `ABSORB` of a delta, and an `ABSORB` whose delta its request does not adopt, each worded "beyond SD-69" so the Phase F boundary tests pass unchanged. `_ACCEPTED["INTAKE_CLASSIFICATION"] = {"paths", "delta"}`; `_shape` knows `paths`. Validation no longer refuses a classification `SCHEMA_UNSUPPORTED` (dispositions beyond SD-69's adoption still are, for step 4); it refuses `REF_TARGET` unless `classification_target_exists`: a non-empty `paths` set each naming a file or a directory of the observed tree at the head, or a delta `State.delta_began` confirms. `shadow_boundary`'s docstring states the new refusals.
+- `derivation/state.py`: `State.delta_began(absorption, key)`, F21's run identification at the absorption's own position, current or not.
+- `ledger/schema.py`: GR15, an `INTAKE_*` record with an `execution`-mode basis entry violates the schema (refused `SCHEMA_RECORD`, halts on read); the pre-check of `ssdp-shadow-3` found no intake record there.
+- Tests: `orchestrator/tests/ssds/test_phase_g_step2c.py` (11): a human's classification of a file, a directory and both admitted; five absent targets refused `REF_TARGET` (absent path, one absent among present, a prefix that is no directory, an empty set, a delta that never existed); it enacts nothing (workflow obligations, validity and `ok` of every subject unchanged); GR15 at schema and admission, and not on other kinds; a reviewer's envelope `AUTH_ROLE_KIND`; a designated runner's key `AUTH_ACTOR` (SD-112); the boundary refuses a classification, a `REJECT` with and without an adoption, an `ABSORB` adopting nothing, a content `ABSORB`, and passes SD-69's own adoption; `delta_began` for the current run, a historic run, an absorption inside a run, an unquarantined key, an unknown digest, an unparsed previous manifest and an `ADMISSION` entry. `test_phase_f_step4c.py`'s intake test reconciled: a classification of a ghost delta or absent paths is now `REF_TARGET`. `test_phase_f_step10b.py` passes unchanged.
+- Decisions taken at the build: an empty `paths` set is refused (a target that names nothing does not exist, §8.3 step 2); a directory path is allowed (GR14); a historic delta stays classifiable (advisory). Seen while testing: validation (§8.3 step 2) precedes authentication (step 3), so a machinery classification of an absent path is refused `REF_TARGET` before its actor is judged; either way it is refused.
+- Mutants, each failing the 2c tests: the boundary reading `_ACCEPTED`; no existence check (5 failures); no GR15; no `ABSORB`-adoption rule; no disposition rule (caught only after a `REJECT` with no adoption was added to the tests, since the older leaf rule caught the other cases).
+- Checks executed: SSDS suite 1,567 OK (10 skipped; 1,556 plus 11); `git diff --check` clean.
+- Not yet: the Investigator's acceptance (2d, after `INTAKE` is routed).
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 

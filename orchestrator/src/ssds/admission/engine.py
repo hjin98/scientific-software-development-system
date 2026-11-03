@@ -84,9 +84,11 @@ LEAF_FIELDS = frozenset({"kind", "role", "subject", "scope"})
 def shadow_boundary(request: Any) -> str | None:
     """The real shadow ledger's boundary (reading F1, F120): why ``request`` is refused before validation, or None.
     It refuses a candidate; a record whose kind Phase F does not accept, the reading of F1's "records whose checks
-    belong to a later phase"; and an adoption other than SD-69's, an ``ABSORB`` of a reserved leaf's declaration key
-    by a disposition in the same request, on one of the leaf's own fields (``LEAF_FIELDS``). A request that is no
-    object goes to validation, which records its rejection."""
+    belong to a later phase", fixed at Phase F's set however Phase G grows ``_ACCEPTED`` (``_BOUNDARY_KINDS``;
+    Phase G plan reading GR13); a disposition other than an ``ABSORB`` of a delta, and an ``ABSORB`` whose delta
+    its request does not adopt (GR13: both passed this boundary until Phase G); and an adoption other than SD-69's,
+    an ``ABSORB`` of a reserved leaf's declaration key by a disposition in the same request, on one of the leaf's
+    own fields (``LEAF_FIELDS``). A request that is no object goes to validation, which records its rejection."""
 
     if not isinstance(request, Mapping):
         return None
@@ -94,10 +96,18 @@ def shadow_boundary(request: Any) -> str | None:
         return "a candidate: the real shadow ledger observes and never publishes (F1)"
     records = request.get("records") if isinstance(request.get("records"), list) else []
     for record in records:
-        if isinstance(record, Mapping) and record.get("kind") not in _ACCEPTED:
+        if isinstance(record, Mapping) and record.get("kind") not in _BOUNDARY_KINDS:
             return f"a {record.get('kind')} record: its checks belong to a later phase (F1)"
+        if isinstance(record, Mapping) and record.get("kind") == "INTAKE_DISPOSITION" and (
+                record.get("outcome") != "ABSORB" or target_type(record) != {"delta"}):
+            return "a disposition beyond SD-69's ABSORB of a delta: not on the real shadow ledger (F1; GR13)"
     absorbed = [r.get("target") for r in records if isinstance(r, Mapping) and r.get("kind") == "INTAKE_DISPOSITION"
                 and r.get("outcome") == "ABSORB"]
+    adopted = [{"absorption": d.get("absorption"), "key": d.get("key")} for d in request.get("adopted_deltas") or []
+               if isinstance(d, Mapping)]
+    if any(target not in adopted for target in absorbed):
+        return ("an ABSORB beyond SD-69's adoption, with no adopted delta of its own: not on the real shadow ledger "
+                "(F1; GR13)")
     for delta in request.get("adopted_deltas") or []:
         key = delta.get("key") if isinstance(delta, Mapping) else None
         target = {"absorption": delta.get("absorption"), "key": key} if isinstance(delta, Mapping) else None
@@ -697,9 +707,11 @@ class Admission:
                         own.append("REF_TRANSFORMATION")  # names no transformation a result fixes (4c-iii)
                     elif record["kind"] == "TASK_RESULT" and (record["target"].get("adopts") or []):
                         own.append("SCHEMA_UNSUPPORTED")  # adoption with a candidate stays unsupported (revision 15)
-                    elif record["kind"] == "INTAKE_CLASSIFICATION" or record["kind"] == "INTAKE_DISPOSITION" and (
+                    elif record["kind"] == "INTAKE_DISPOSITION" and (
                             record["outcome"] != "ABSORB" or "delta" not in target_type(record)):
-                        own.append("SCHEMA_UNSUPPORTED")  # intake beyond SD-69's adoption is Phase G's (§1)
+                        own.append("SCHEMA_UNSUPPORTED")  # dispositions beyond SD-69's adoption are step 4's (§1)
+                    elif record["kind"] == "INTAKE_CLASSIFICATION" and not classification_target_exists(s, record):
+                        own.append("REF_TARGET")  # the target exists and matches (§8.3 step 2; plan §3.1 2c)
                     elif record["kind"] == "INTAKE_DISPOSITION" and not adoptable(support, record):
                         own.append("REF_DELTA")  # not the key's current delta, or an adverse one stands (F21)
                     elif referenced_revisions(record) - revisions - (fixed[named] if named is not None else set()):
@@ -988,6 +1000,18 @@ def target_type(record: Mapping[str, Any]) -> set[str]:
     return {"content_ref"} if isinstance(target, Mapping) and "digest" in target else set()
 
 
+def classification_target_exists(s: Any, record: Mapping[str, Any]) -> bool:
+    """A classification's target exists and matches (Manual §8.3 step 2; Phase G plan §3.1 2c): a delta whose
+    absorption began a run of the key's observed value (reading F21), current or not; or a non-empty observed path
+    set, each path an entry of the observed tree at the head, a file or a directory holding one."""
+
+    target = record["target"]
+    if "delta" in target_type(record):
+        return s.delta_began(target["absorption"], tuple(target["key"]))
+    paths, tree = target["paths"], s.view.tree
+    return bool(paths) and all(p in tree or any(t.startswith(p + "/") for t in tree) for p in paths)
+
+
 def adoptable(support: Any, record: Mapping[str, Any]) -> bool:
     """An adopting ``ABSORB`` names its key's current delta at the head (reading F21; revision 15), on which no
     adverse disposition stands (§18.4)."""
@@ -1019,6 +1043,11 @@ _ACCEPTED = {
     "CUSTODY_ENUMERATION": {"custody"},  # step 9d-iii: an external custody runner's enumeration (F102)
     "AVAILABILITY": {"content_ref"},  # step 9g-ii: a human's or a designated runner's (SD-82; F117)
 }
+#: The real shadow ledger's boundary (F1, F120): exactly Phase F's accepted kinds, however Phase G grows
+#: ``_ACCEPTED`` below (Phase G plan reading GR13); widening it is the stakeholder's (plan §8).
+_BOUNDARY_KINDS = frozenset(_ACCEPTED)
+# Phase G step 2c: an advisory classification of an observed path set or a quarantined delta (plan §3.1 2c; SD-70)
+_ACCEPTED["INTAKE_CLASSIFICATION"] = {"paths", "delta"}
 
 
 def _shape(target: Any) -> str | None:
@@ -1032,7 +1061,7 @@ def _shape(target: Any) -> str | None:
                           ("units", {"units"}), ("spec", {"spec", "claim"}),
                           ("realization", {"realization", "obligation"}),
                           ("completeness", {"scope", "classes", "membership"}), ("custody", {"runner"}),
-                          ("content_ref", {"digest"})):
+                          ("content_ref", {"digest"}), ("paths", {"paths"})):
         if needed <= keys:
             return shape
     return None

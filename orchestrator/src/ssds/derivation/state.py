@@ -362,6 +362,23 @@ class State:
             return None
         return entry.digest, value
 
+    def delta_began(self, absorption: str, key: tuple[str, str]) -> bool:
+        """``(absorption, key)`` names a delta at some position through ``n`` (reading F21; Phase G plan §3.1
+        2c): ``absorption`` is an ``ABSORPTION`` entry at whose position the key's observed value differs from
+        ``Σ`` there and from the previous position's, an unparsed previous manifest ending a run as a different
+        value does. Currency is not required: a classification of an earlier run's delta is advisory."""
+
+        for p in range(1, self.n + 1):
+            entry = self.h.chain.entries[p]
+            if entry.digest != absorption:
+                continue
+            observed = manifest_decl(self.h.view(p)) if entry.entry.get("entry_kind") == "ABSORPTION" else None
+            if observed is None or observed.get(key) == self.h.sigma(p).get(key):
+                return False
+            before = manifest_decl(self.h.view(p - 1))
+            return before is None or before.get(key) != observed.get(key)
+        return False
+
     @cached_property
     def foreign_changes(self) -> tuple[ForeignChange, ...]:
         """Every foreign change through ``n``, oldest first (Manual §18.1: content not produced by an admitted
