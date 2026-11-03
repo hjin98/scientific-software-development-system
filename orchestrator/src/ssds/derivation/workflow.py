@@ -201,6 +201,24 @@ class Workflow:
         return [make("REISSUE", {"envelope": envelope}, {"records": sorted(records)}, holder=DISPATCHER)
                 for envelope, records in sorted(pending.items())]
 
+    def _intake_obligations(self) -> list[Obligation]:
+        """The investigator step of ``INTAKE``, one per intake object (catalogue §10; Phase G plan reading GR17),
+        from S3's ``Consequences.intake``, in the admitted state only: a frame derives none (SD-70). Its target is
+        the object as JSON, a delta's in the shape a ``delta`` record target has; a foreign change's as
+        ``{"change": absorption}``, which no record target matches. Not a judgment obligation: never answered, its
+        discharge ``OPEN``; the disposition step is step 4's (GR17)."""
+
+        if self.s.frame is not None:
+            return []
+        from .s3 import Consequences
+
+        out = []
+        for o in Consequences(self.d).intake:
+            target = {"absorption": o.about[1], "key": list(o.about[2:])} if o.about[0] == "delta" \
+                else {"change": o.about[1]}
+            out.append(make("INTAKE", target, holder=INVESTIGATOR, detail=o.detail))
+        return out
+
     def _evidence_obligations(self) -> list[Obligation]:
         """``REALIZE``, ``ASSESS``, ``RERUN`` and ``READING`` (§10.2, §6.8-§6.9; reading F95), in the admitted
         state only: a frame derives none (SD-70)."""
@@ -328,6 +346,7 @@ class Workflow:
         found += self._review_obligations()
         found += self._reissue_obligations()
         found += self._evidence_obligations()
+        found += self._intake_obligations()
         for item in self.items.all:
             found.append(item.obligation)
             found.extend(item.route.decisions)
@@ -486,6 +505,7 @@ class Workflow:
             found += self._challenge_obligations()
             found += self._disagreement_obligations()
             found += self._spec_and_invariant_obligations()
+            found += self._intake_obligations()
             for transformation, task in sorted(self.s.submissions.items()):
                 if task not in self.s.integrated:
                     found.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
@@ -755,6 +775,11 @@ class Workflow:
             declared = self.s.specs.declaration(o.params["spec"]["unit"])
             if not isinstance(declared, SpecDeclaration) or declared.runner not in self.s.policy.runners:
                 waiting.append("no designated runner of the specification's class")
+        if o.kind == "INTAKE":  # a fail-closed wait (Phase G plan reading GR18)
+            waiting.append("its task cannot close: the investigator's closing TASK_RESULT is refused until the gate "
+                           "lift (SD-70), and the investigator step has no completion rule (GR17)")
+            if "change" in o.target:
+                waiting.append("its disposition target is unsettled (GR14)")
         subject = self._subject_of(o) or (o.target.get("subject") if o.kind == REVISING_REVIEW else None)
         if o.kind in ("ACCEPT", "GATE") and subject is not None:
             if not self.d.ok(subject):

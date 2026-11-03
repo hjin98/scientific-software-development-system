@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded: clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 22, step 2d-i built; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded: clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -17,10 +17,10 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — Stage D Phase G plan: intake and migration pilot
 
 ```text
-STATUS: DRAFT, revision 21 (2026-11-03). The plan is proposed, not accepted. Built so far: steps 2a (the `paths`
+STATUS: DRAFT, revision 22 (2026-11-03). The plan is proposed, not accepted. Built so far: steps 2a (the `paths`
         grammar), 2b (intake objects and `INTAKE` obligations) and 2c (classification admitted), §9; 2a checked;
         2b checked NO-PASS (B1-B3), repaired, re-checked; 2c checked NO-PASS (two test
-        gaps), repaired, re-checked PASS; 2d detailed (§3.2), checked NO-PASS (GR18, GR19), repaired, unbuilt. Checked
+        gaps), repaired, re-checked PASS; 2d detailed (§3.2), checked NO-PASS (GR18, GR19), repaired; 2d-i built. Checked
         so far: steps 1 (survey, §10) and 2's detailing (§3.1, readings GR14-GR16; 2d's in §3.2 checked twice and repaired, its last repair wording only); steps 3-9 are not yet
         detailed. The stakeholder's answers are SD-105 to SD-112 (record items 87-88). Every revision's check and
         repair is in §9. Companion to the G2 shadow workplan, Stage D (§5.2 Phase G row): it concretizes that row
@@ -51,7 +51,7 @@ SETTLED (§7): Q-G1 (a) with GR1 confirmed (SD-105); Q-G2 (a) (SD-106); Q-G3 def
 PRECONDITION: D-C7-OBJECTS (Phase F exit evidence §5) before any Phase G field gains a new producer (§1).
 OPEN:   step 9's binding is a D4 reading to settle in its detailing (GR12). Shown to the stakeholder, not
         confirmed: the clarified SD-110 wording (item 87) and SD-112's corrections (item 88).
-NEXT:   2d-i to 2d-iii, each closed by its own check (2a was authorized by "Build 2a"; 2b-2d proceed under the
+NEXT:   2d-ii and 2d-iii, then one check of 2d, each closed by its own check (2a was authorized by "Build 2a"; 2b-2d proceed under the
         stakeholder's later instruction to continue autonomously, questions batched for their return); steps 3-9 detailed one per revision, each checked,
         before their build. The gate-lift plan and Q-G3 (repository and permission) are the stakeholder's to
         start. Step 4's detailing takes the disposition target of a foreign change to Stage S unless owner text
@@ -482,6 +482,11 @@ Notes taken up: N1 (why `INTAKE`, not `INVESTIGATE`-from-intake), N2 (a later di
 **Narrow re-check of revision 20 (2026-11-03, the same reviewer, `393ea270`).** No SERIOUS CHALLENGE. The two blockers closed. **NO-PASS** on two new one-sentence blockers from the repair wording, confirmed by the author: **B1**, GR19 left removed paths out on a false reason, since a classification admitted before a change may name a path the change removed; repaired, removed paths match. **B2**, GR17 placed `INVESTIGATE`-from-intake in a plan item against catalogue §13.6's system contract and §10.2's second trigger; repaired, a separate obligation with no owner-defined trigger, not derived, to the clarification batch. Notes taken up: 2d-iii scoped to `TASK_RESULT` outcomes of agent holders with a template, judgment outcomes and the Dispatcher unchanged; GR18's §10.3 sentence aligned with §6 ("can be `READY`"); the visible effect counts quarantined deltas too. These repairs are wording only, checked by grep against the reviewer's lines; they have had no further reviewer round, and 2d's build check will read §3.2 again.
 
 **Revision 21 (2026-11-03).** The repairs above.
+
+**Step 2d-i built (2026-11-03).** `derivation/workflow.py`: `_intake_obligations`, one `INTAKE` per S3 intake object (`Consequences.intake`, one owner), holder `INVESTIGATOR`, target `{"absorption", "key"}` or `{"change"}`, none in a frame; in `base_obligations` and `binding_index`; readiness `WAITING` on GR18's reasons (and GR14's for a change); outside `ANSWER_KIND`, `JUDGED` and `INDEPENDENT`, so never answered and its discharge `OPEN`.
+- Tests: `orchestrator/tests/ssds/test_phase_g_step2d.py` (9): one per intake object held by the Investigator and in the binding index; each waits with exactly its reasons; never answered, discharge `OPEN`; the Dispatcher's own `ready` (`dispatcher/schedule.py`, a qualified-head stand-in) lists none; no `HUMAN_ATTENTION` names one; a frame derives none; none without an intake object; end to end through Admission with a real foreign change, an Investigator's envelope naming the `INTAKE` (contract revision the system contract `INTAKE`, carried in `binding.item` as authentication requires) admits a classification though the obligation waits, and a reviewer's envelope naming it is refused `AUTH_ENVELOPE`. This closes 2c's deferred Investigator acceptance.
+- Mutants, each failing the 2d tests: no frame guard (1), no wait (4), `INTAKE` in `JUDGED` (3).
+- Checks executed: SSDS suite 1,578 OK (10 skipped; 1,569 plus 9). No existing fixture test moved (the survey's F-H risk did not arise, since a waiting obligation is no task).
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 
