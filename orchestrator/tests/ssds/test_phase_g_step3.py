@@ -67,6 +67,7 @@ class ContentClass(unittest.TestCase):
             "ARCHIVE bzip2": ("a.bz2", blob(b"BZh91AY&SYrest")), "ARCHIVE xz": ("a.xz", blob(b"\xfd7zXZ\x00rest")),
             "ARCHIVE zstd": ("a.zst", blob(b"\x28\xb5\x2f\xfdrest")), "ARCHIVE 7z": ("a.7z", blob(b"7z\xbc\xaf\x27\x1c")),
             "ARCHIVE tar": ("a.tar", blob(tar())),
+            "ARCHIVE GNU tar": ("a.tar", blob(bytes(257) + b"ustar  \0" + bytes(246))),
             "NATIVE_EXECUTABLE ELF": ("a.out", blob(b"\x7fELF\x02\x01")),
             "NATIVE_EXECUTABLE Mach-O": ("a", blob(b"\xcf\xfa\xed\xfe\x07")),
             "NATIVE_EXECUTABLE PE": ("a.exe", blob(pe())),
