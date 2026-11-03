@@ -30,6 +30,8 @@ TOKEN_RE = re.compile(r"^[A-Za-z0-9_.:/@+-]{1,200}$")
 TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
 NONCE_RE = re.compile(r"^[0-9a-f]{32}$")
 SSHSIG_RE = re.compile(r"-----BEGIN SSH SIGNATURE-----\n(?:[A-Za-z0-9+/=]{1,76}\n){1,64}-----END SSH SIGNATURE-----\n?")
+CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL and C1
+PATH_BYTES = 4096  # one path's limit, which Manual §25.4 delegates (Phase G plan §3.1 2a)
 
 ACTOR_CLASSES = frozenset({"HUMAN", "AGENT", "MACHINERY", "ADMISSION"})
 BASIS_MODES = frozenset({"content", "validity", "execution", "record", "standing", "identity"})
@@ -60,6 +62,21 @@ def is_unit(v: Any) -> bool:
 
 def is_token(v: Any) -> bool:
     return isinstance(v, str) and bool(TOKEN_RE.fullmatch(v))
+
+
+def is_path(v: Any) -> bool:
+    """A validated repository-relative path (Manual §25.4; Phase G plan §3.1 2a): ``/``-separated, with no empty,
+    ``.`` or ``..`` component (so no leading or trailing ``/``), no backslash or control character, valid UTF-8 of at
+    most ``PATH_BYTES`` bytes. Its own grammar, not a token's: a repository path may hold spaces and non-ASCII names.
+    Whether it names an entry of the observed tree is Admission's check, not grammar."""
+
+    if not isinstance(v, str) or "\\" in v or CONTROL_RE.search(v):
+        return False
+    try:
+        size = len(v.encode("utf-8"))
+    except UnicodeEncodeError:  # a lone surrogate
+        return False
+    return 0 < size <= PATH_BYTES and all(part not in ("", ".", "..") for part in v.split("/"))
 
 
 def is_bool(v: Any) -> bool:
@@ -129,7 +146,7 @@ TARGET_TYPES: dict[str, Check] = {
     # a quarantined delta: the absorption entry that first observed the key's value, and the key (SD-69, F21)
     "delta": shape({"absorption": is_digest, "key": list_of(is_token)}),
     # an observed path set, a classification's other target (catalogue §3.4; SD-70)
-    "paths": shape({"paths": list_of(is_token)}),
+    "paths": shape({"paths": list_of(is_path)}),
     "custody": shape({"runner": is_token}),
     "loss": shape({"loss": is_digest}),
     "none": lambda v: v is None,
@@ -183,7 +200,7 @@ KINDS: dict[str, KindSpec] = {
     "INTAKE_CLASSIFICATION": _k("support", "paths|delta", "PROPOSED", {"kind": is_token}),
     "INTAKE_DISPOSITION": _k("support", "delta|content_ref",
                              "ABSORB RECONCILE SPLIT ARCHIVE RETAIN_AS_EVIDENCE MARK_GENERATED QUARANTINE REJECT "
-                             "DISPOSABLE", {"paths": list_of(is_token)}),
+                             "DISPOSABLE", {"paths": list_of(is_path)}),
     "LEGACY_ACCEPTANCE": _k("support", "triple", "IMPORTED", {"legacy": list_of(is_token)}),
     "EXTERNAL_ACCEPTANCE": _k("support", "external", "IMPORTED"),
     "RECONSTRUCTION_PROPOSAL": _k("support", "units", "PROPOSED PROVISIONAL UNKNOWN"),

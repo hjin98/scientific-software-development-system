@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 13, step 2a's pre-check of ssdp-shadow-3 recorded: clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 14, step 2a built, its check pending; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded: clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -17,7 +17,7 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — Stage D Phase G plan: intake and migration pilot
 
 ```text
-STATUS: DRAFT, revision 13 (2026-11-03). Revision 13 records step 2a's authorized read-only pre-check of
+STATUS: DRAFT, revision 14 (2026-11-03). Step 2a is built (§9); its same-family check is pending. Revision 13 records step 2a's authorized read-only pre-check of
         ssdp-shadow-3: clean (§9). Proposed; not accepted; nothing built. Revision 9 detailed step 2
         in parts (§3.1, readings GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and the corrections of a
         re-read under a new model. Their check was NO-PASS (B1-B5), repaired in revision 10;
@@ -55,8 +55,8 @@ SETTLED (§7): Q-G1 (a) with GR1 confirmed (SD-105); Q-G2 (a) (SD-106); Q-G3 def
 PRECONDITION: D-C7-OBJECTS (Phase F exit evidence §5) before any Phase G field gains a new producer (§1).
 OPEN:   step 9's binding is a D4 reading to settle in its detailing (GR12). Shown to the stakeholder, not
         confirmed: the clarified SD-110 wording (item 87) and SD-112's corrections (item 88).
-NEXT:   build step 2a-2d in order, each closed by its own check, once the stakeholder authorizes the build
-        (it changes orchestrator/); steps 3-9 detailed one per revision, each checked, before their build.
+NEXT:   step 2a's same-family check; then 2b-2d in order, each closed by its own check (the stakeholder
+        authorized building 2a: "Build 2a"; 2b-2d each come back for the go-ahead); steps 3-9 detailed one per revision, each checked, before their build.
         Step 2a's pre-check of ssdp-shadow-3 is done and clean (§9). The gate-lift plan
         and Q-G3 (repository and permission) are the stakeholder's to start. Step 4's detailing takes the
         disposition target of a foreign change to Stage S unless owner text is found (GR14).
@@ -408,11 +408,17 @@ Notes taken up: a directory path is allowed (a `QUARANTINE` owns bytes by prefix
 
 **Narrow re-check of revision 12 (2026-11-02, the same reviewer, read-only, `2a4f5fd3`).** No SERIOUS CHALLENGE. **PASS**: 2c's delta existence matches F21's run identification, a historic delta stays admissible without an added rule, GR14 aligned, notes applied, no stale text. Its two test-level notes are added to 2c's test list after the PASS: the historic `(A1, key)` case, and F21's unparsed-manifest and `ADMISSION`-entry details. Step 2's detailing (§3.1) is checked; its build has not begun.
 
-**Step 2a pre-check of `ssdp-shadow-3` (2026-11-03, authorized by the stakeholder: "Authorize pre-check").** One read-only pass at 2026-11-03T06:09:04Z through the SSDS read API (`Home.check`, `read_chain`, `index_records`, `record_violations`), in the Bash sandbox, which cannot write to the SSDS home; `SSDS_HOME` unset, so the real home `~/.ssds`. Script and output: `qualification/ssds80/PHASE-G-STEP2A-PRECHECK-SSDP-SHADOW-3/` (`precheck_2a.py`, sha256 `a84df82c…`; `result.json`). The script's predicate is 2a's draft grammar, kept outside `orchestrator/` and self-tested (good and bad forms) before the run; a dry run against an empty scratch home exercised the read path first. Result:
+**Step 2a pre-check of `ssdp-shadow-3` (2026-11-03, authorized by the stakeholder: "Authorize pre-check").** One read-only pass at 2026-11-03T06:09:04Z through the SSDS read API (`Home.check`, `read_chain`, `index_records`, `record_violations`), in the Bash sandbox, which cannot write to the SSDS home; `SSDS_HOME` unset, so the real home `~/.ssds`. Script and output: `qualification/ssds80/PHASE-G-STEP2A-PRECHECK-SSDP-SHADOW-3/` (`result.json`; the script `precheck_2a.py`, sha256 `a84df82c…`, blob `c4ddacc7…`, is kept at commit `f82b6690` and retired from the tree at revision 14, since Core's containment fitness forbids Python outside `orchestrator/` that imports `ssds`, as Phase F retired its 10d tools). The script's predicate is 2a's draft grammar, kept outside `orchestrator/` and self-tested (good and bad forms) before the run; a dry run against an empty scratch home exercised the read path first. Result:
 - 6 entries, readable through position 5: 1 `LIFECYCLE` (genesis), 3 `ABSORPTION`, 2 `ADMISSION`; records `GENESIS`, `FINDING`, `AVAILABILITY`, one each;
 - no `paths` value on any record, so 2a's grammar halts nothing there; no `execution`-mode basis on an intake record (there is none), so GR15 halts nothing; no record violates the current closed schema;
 - the ledger repository's files (path, size, mtime) identical before and after.
 So 2a's and GR15's read-time effect on `ssdp-shadow-3` is nil at position 5. A later append before 2a lands would need the check again. Its 3 `ABSORPTION` entries are the foreign changes GR14 will derive (at most 3 open `INTAKE` obligations at this position, fewer if an absorption moved no path).
+
+**Step 2a built (2026-11-03, authorized by the stakeholder: "Build 2a").** `orchestrator/src/ssds/ledger/schema.py`: `is_path` (with `CONTROL_RE` and `PATH_BYTES = 4096`) replaces `is_token` in `TARGET_TYPES["paths"]` and in `INTAKE_DISPOSITION`'s `paths` field; nothing else changes. Tests: `orchestrator/tests/ssds/test_phase_g_step2a.py` (6 tests): every refused form of §3.1 2a and the accepted ones (spaces, non-ASCII, the 4,096-byte bound, names like `a..b`); both sites; `SCHEMA_RECORD` at admission for a classification and a disposition; a halt at authenticated read and a clean read. Expected values are the plan's 2a list and Manual §25.4. A mutation check (both sites put back to `is_token`) fails 24 subtests. `test_phase_f_step4c.py:1440` passes unchanged, as §3.1 predicted.
+- **Checks executed:** SSDS suite 1,543 tests OK (10 skipped; 1,537 before plus 6); Core suite 395 tests OK across 13 modules (`run_core_tests.py`; `test_installed_product` needs pypi.org, reached under the session's network allowance); Protocol snapshot `--check` OK; `git diff --check` clean.
+- **Found and repaired while checking:** Core's `test_layout_and_fitness` failed on the committed pre-check script (Python outside `orchestrator/` importing `ssds`); the script is retired from the tree (above), not the rule weakened.
+- **Notes for later parts:** `list_of(is_path)` accepts an empty list, which 2c's target check meets (an empty `paths` set names nothing to check); genesis's `manifest_path` and `policy_path` are paths still typed `is_token`, which belongs to the optional genesis grammar (§10 D4), not to 2a.
+- `ssdp-shadow-3`'s pre-check holds at position 5 as read at 06:09Z; it was not re-read, so an append after that read would need the check again before 2a reaches that ledger.
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 
