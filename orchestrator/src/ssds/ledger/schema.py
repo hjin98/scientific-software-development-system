@@ -154,7 +154,6 @@ TARGET_TYPES: dict[str, Check] = {
     "gate": shape({"gate": is_token, "subject": TRIPLE, "core": is_digest}),
     "spec": shape({"spec": UNIT_REV, "claim": list_of(UNIT_REV)}),
     "contract": shape({"obligation": is_token, "candidate": is_commit}),
-    "external": shape({"external": is_token}),
     "analyzer": shape({"analyzer": is_token, "inputs": list_of(UNIT_REV)}),
     "content_ref": shape({"digest": is_digest}),
     # a quarantined delta: the absorption entry that first observed the key's value, and the key (SD-69, F21)
@@ -216,7 +215,8 @@ KINDS: dict[str, KindSpec] = {
                              "ABSORB RECONCILE SPLIT ARCHIVE RETAIN_AS_EVIDENCE MARK_GENERATED QUARANTINE REJECT "
                              "DISPOSABLE", {"paths": list_of(is_path)}),
     "LEGACY_ACCEPTANCE": _k("support", "triple", "IMPORTED", {"legacy": list_of(is_token)}),
-    "EXTERNAL_ACCEPTANCE": _k("support", "external", "IMPORTED"),
+    # schema 1 corrected in place for both external kinds (SD-127; Phase G plan §3.7 8b, GR37)
+    "EXTERNAL_ACCEPTANCE": _k("support", "triple", "IMPORTED"),
     "RECONSTRUCTION_PROPOSAL": _k("support", "units", "PROPOSED PROVISIONAL UNKNOWN"),
     # the §12.3 roles' outcomes, and INCOMPLETE, which catalogue §13.7 routes and Stage S settles (SD-67)
     "TASK_RESULT": _k("support", "task", "COMPLETE PARTIAL BLOCKED INFEASIBLE FOUND NONE_FOUND INCONCLUSIVE INCOMPLETE",
@@ -258,7 +258,9 @@ KINDS: dict[str, KindSpec] = {
                       ("execution",)),
     "CHECK_EXECUTION": _k("observation", "contract", "CLEAN SIGNAL VIOLATION",
                           {"template": is_token, "tool": is_token}, ("template",)),
-    "EXTERNAL_CONSULTATION": _k("observation", "external", "ACCEPTED NOT_ACCEPTED FORK ROLLBACK RETIRED UNQUALIFIED"),
+    "EXTERNAL_CONSULTATION": _k("observation", "triple", "ACCEPTED NOT_ACCEPTED FORK ROLLBACK RETIRED UNQUALIFIED",
+                                {"ledger": is_digest, "checkpoints": list_of(is_digest), "head": is_digest, "of": TRIPLE},
+                                ("ledger", "checkpoints")),
     "ANALYZER_OUTPUT": _k("observation", "analyzer", None, {"output": is_digest}, ("output",)),
     "AVAILABILITY": _k("observation", "content_ref", "AVAILABLE UNAVAILABLE"),
     "CUSTODY_ENUMERATION": _k("observation", "custody", None, {"runs": list_of(is_digest)}, ("runs",)),
@@ -474,6 +476,16 @@ def record_violations(record: Any) -> list[str]:
         problems.append("an intake record carries no execution basis")
     elif record["kind"] == "RECONSTRUCTION_PROPOSAL" and any(e["mode"] == "execution" for e in record["basis"]):
         problems.append("a reconstruction proposal carries no execution basis")  # the same closure (plan §3.6 6a)
+    elif record["kind"] == "EXTERNAL_ACCEPTANCE" and any(e["mode"] == "execution" for e in record["basis"]):
+        problems.append("an import carries no execution basis")  # the same closure (plan §3.7 8b)
+    if record["kind"] == "EXTERNAL_CONSULTATION":  # fields by outcome (plan §3.7 8b; review of revision 52, B5)
+        if record["basis"]:
+            problems.append("a consultation carries no basis")  # an observation of another ledger (8b, N7)
+        if record["outcome"] in ("ACCEPTED", "NOT_ACCEPTED"):
+            if "head" not in fields or record["outcome"] == "ACCEPTED" and "of" not in fields:
+                problems.append("a consultation of a qualified head names it, and an ACCEPTED one the triple read")
+        elif "head" in fields or "of" in fields:
+            problems.append("only a consultation of a qualified head names a head or a triple read")
     if record["kind"] == "INTAKE_DISPOSITION" and ((not fields.get("paths")) if record["outcome"] == "QUARANTINE"
                                                    else "paths" in fields):
         # a QUARANTINE names observed paths; no other outcome gives them a meaning (Phase G plan GR24)

@@ -144,7 +144,8 @@ class TreeView:
         initial = self.initial_regions
         absent: set[str] = set()
         findings: list[IntegrityFinding] = []
-        units = sorted(u for u, r in initial.items() if r is not ABSENT and u != UNCLASSIFIED)
+        units = sorted(u for u, r in initial.items() if r is not ABSENT and u != UNCLASSIFIED
+                       and not any(t.is_pin for t in self.structure.units[u].scope))  # a pin owns no bytes (GR35)
         for i, a in enumerate(units):
             for b in units[i + 1 :]:
                 if self.structure.is_member_of(a, b) or self.structure.is_member_of(b, a):
@@ -274,6 +275,8 @@ class TreeView:
 
     def cid(self, term: Term, region: Region | None) -> str:
         args = _jcs(term.to_json())
+        if term.is_pin:  # its content is the pin itself and never changes (§20.1; plan reading GR35)
+            return _hash(b"ssds.cid.v1", b"pin", args, b"", b"PIN")
         if region is ABSENT:
             entry = self.tree.get(term.file) if term.kind != "prefix" else None
             return _hash(b"ssds.cid.v1", term.kind.encode(), args, (entry.mode if entry else "").encode(), b"ABSENT")

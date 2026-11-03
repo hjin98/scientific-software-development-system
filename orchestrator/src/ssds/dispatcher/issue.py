@@ -98,6 +98,13 @@ class Issuer:
 
         return {"id": self.key_id, "public_key": self.public_hex, "role": "ISSUE"}
 
+    def sign(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        """``request`` bound to this issue key: the Dispatcher's own observations (Manual §25.1; Phase G plan GR39),
+        which Admission authenticates for ``DISPATCHER_KINDS`` only."""
+
+        return {**request, "binding": {"dispatcher": {"key": self.key_id,
+                                                      "signature": self._key.sign(request_message(request)).hex()}}}
+
     def issue(self, *, task_id: str, obligation_id: str, role: str, contract_revision: Any, governs: Mapping[str, Any],
               route: str, issued_at_position: int, input_sessions: Sequence[str] = (),
               predecessors: Mapping[str, Any] | None = None, brief: bytes | None = None) -> Issued:

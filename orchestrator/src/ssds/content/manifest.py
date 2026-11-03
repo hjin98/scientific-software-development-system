@@ -8,6 +8,7 @@ against admitted structure (§1.6).
 
 from __future__ import annotations
 
+import json
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -36,11 +37,13 @@ _SEMANTIC_KEYS = frozenset({"defines", "relations", "sdg", "joint_invariants"})
 class Term:
     """One scope term of the closed grammar (§1.3)."""
 
-    kind: str  # path | prefix | heading | symbol | anchor | file
-    file: str  # the path, the prefix, or the file a span term names
-    arg: tuple[str, ...] | str | None = None  # heading path, symbol name or anchor name
+    kind: str  # path | prefix | heading | symbol | anchor | file | pin
+    file: str  # the path, the prefix, or the file a span term names; empty for a pin
+    arg: tuple[str, ...] | str | None = None  # heading path, symbol name or anchor name; a pin's canonical JSON
 
     def to_json(self) -> dict[str, Any]:
+        if self.kind == "pin":
+            return json.loads(str(self.arg))
         if self.kind == "path":
             return {"path": self.file}
         if self.kind == "prefix":
@@ -53,6 +56,10 @@ class Term:
     @property
     def is_span(self) -> bool:
         return self.kind in ("heading", "symbol", "anchor")
+
+    @property
+    def is_pin(self) -> bool:
+        return self.kind == "pin"
 
 
 @dataclass(frozen=True)
@@ -106,6 +113,70 @@ def parse_term(raw: Any) -> Term:
                 raise _Grammar("an anchor name follows the segment grammar")
             return Term("anchor", raw["file"], value)
     raise _Grammar(f"unknown scope term {sorted(keys)}")
+
+
+#: An external unit's pin (Manual §20.1; catalogue §20.1's grammar; plan reading GR35): exactly one of these member
+#: sets. A pin names content outside the tree, so it resolves to no bytes.
+PIN_FORMS = (frozenset({"git", "commit", "path"}), frozenset({"package", "version", "digest"}),
+             frozenset({"dataset", "locator"}), frozenset({"doi", "variant", "locator"}))
+PIN_TEXT_MAX = 512
+PIN_PATH_BYTES = 4096  # the 2a paths grammar's bound (ledger/schema.py PATH_BYTES)
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # C0, DEL and C1, as the 2a paths grammar refuses
+_COMMIT = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+_DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+_RANGE = re.compile(r"[\^~*<>=,\s]")
+_USERINFO = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*@")
+
+
+def _text(value: Any, what: str) -> str:
+    if not isinstance(value, str) or not value or len(value) > PIN_TEXT_MAX or _CONTROL.search(value):
+        raise _Grammar(f"a pin's {what} is a non-empty string of at most {PIN_TEXT_MAX} printable characters")
+    return value
+
+
+def parse_pin(raw: dict[str, Any]) -> Term:
+    """One pin, in the closed grammar of GR35; anything else raises."""
+
+    keys = frozenset(raw)
+    if keys == PIN_FORMS[0]:
+        if _USERINFO.match(_text(raw["git"], "repository identity")):
+            raise _Grammar("a git pin's repository identity carries no user information")
+        if not isinstance(raw["commit"], str) or not _COMMIT.fullmatch(raw["commit"]):
+            raise _Grammar("a git pin names a full commit")
+        _path(raw["path"])  # and the rest of the 2a paths grammar (step 8a check B2)
+        if _CONTROL.search(raw["path"]) or len(raw["path"].encode("utf-8")) > PIN_PATH_BYTES:
+            raise _Grammar("a git pin's path has no control character and at most 4096 bytes")
+    elif keys == PIN_FORMS[1]:
+        ecosystem, _, name = _text(raw["package"], "package").partition(":")
+        if not _TOKEN.fullmatch(ecosystem) or not _TOKEN.fullmatch(name):
+            raise _Grammar("a package pin is <ecosystem>:<name>")
+        if _RANGE.search(_text(raw["version"], "version")):
+            raise _Grammar("a package pin names an exact version, not a range")
+        if not isinstance(raw["digest"], str) or not _DIGEST.fullmatch(raw["digest"]):
+            raise _Grammar("a package pin's digest is sha256")
+    elif keys == PIN_FORMS[2]:
+        if not isinstance(raw["dataset"], str) or not _DIGEST.fullmatch(raw["dataset"]):
+            raise _Grammar("a dataset pin is a sha256 digest")
+        _text(raw["locator"], "locator")
+    elif keys == PIN_FORMS[3]:
+        doi = _text(raw["doi"], "DOI")
+        if not doi.startswith("10.") or "/" not in doi:
+            raise _Grammar("a DOI begins 10. and has a suffix")
+        _text(raw["variant"], "variant")
+        _text(raw["locator"], "locator")
+    else:
+        raise _Grammar(f"unknown pin {sorted(keys)}")
+    return Term("pin", "", json.dumps(raw, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+
+
+def parse_scope_term(raw: Any) -> Term:
+    """A manifest or admitted-structure scope term: the six tree terms, or a pin (GR35). Execution bases read
+    :func:`parse_term`, which stays tree-only (plan §3.7 8a; review of revision 52, B3)."""
+
+    if isinstance(raw, dict) and frozenset(raw) in PIN_FORMS:
+        return parse_pin(raw)
+    return parse_term(raw)
 
 
 def _path(value: Any) -> None:
@@ -193,7 +264,7 @@ def _manifest(raw: dict[str, Any]) -> Manifest:
         terms = unit.get("scope", [])
         if not isinstance(terms, list):
             raise _Grammar("scope is a list of terms")
-        decl[(uid, "scope")] = tuple(parse_term(t) for t in terms)
+        decl[(uid, "scope")] = tuple(parse_scope_term(t) for t in terms)
         if "renamed_from" in unit:
             decl[(uid, "renamed_from")] = _ids(unit["renamed_from"], "renamed_from")
         if "semantic" in unit:

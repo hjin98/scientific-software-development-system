@@ -39,6 +39,8 @@ class Resolution:
 
 
 def resolve(term: Term, tree: Tree, governed: Callable[[str], bool]) -> Resolution:
+    if term.is_pin:
+        return Resolution(())  # content outside the tree: no bytes, never ABSENT (§20.1; plan reading GR35)
     if term.kind == "prefix":
         paths = [p for p in tree if p.startswith(term.file) and governed(p)]
         return Resolution(tuple(Span(p, 0, len(tree[p].data)) for p in paths))

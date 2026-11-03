@@ -207,7 +207,8 @@ class Executor:
             at = support
         basis = execution_basis(at, spec, claims, runner_class)
         if basis is None:
-            raise ValueError(f"{o.id}: nothing may run (an unusable declaration or an undesignated class)")
+            raise ValueError(f"{o.id}: nothing may run (an unusable declaration, an undesignated class, or a run "
+                             "that would read an EXTERNAL unit)")
         key = RunnerKey(self.home, self.ledger_id, runner_class)
         provider = self.providers[runner_class]
         declared = at.s.specs.declaration(spec)

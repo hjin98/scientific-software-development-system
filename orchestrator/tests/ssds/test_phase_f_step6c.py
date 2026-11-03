@@ -163,7 +163,13 @@ class Targets(RequestFixture):
         self.assertEqual(codes, ("AUTH_VERSION",), "this fixture's guide is NATIVE: no legacy protocol governs it")
 
     def test_an_external_import_is_not_yet_accepted(self) -> None:
-        decision, _ = self.refused("EXTERNAL_ACCEPTANCE", {"external": "some-body"}, "IMPORTED")
+        """Its target the triple since Phase G step 8b (SD-127); still gated until step 8c-ii."""
+
+        from .test_phase_f_step4b import derive_state
+
+        subject, scope, rev = derive_state(self).subject_triple("guide")
+        decision, _ = self.refused("EXTERNAL_ACCEPTANCE", {"subject": subject, "scope_id": scope, "rev": rev},
+                                   "IMPORTED")
         self.assertIn("SCHEMA_UNSUPPORTED", decision.reasons)
 
 
@@ -220,7 +226,7 @@ class Gate(unittest.TestCase):
             self.assertTrue(gated({}, [{"kind": "TASK_RESULT", "target": {"task": "t"}}], support, None))
             self.assertTrue(gated({"candidates": ["c"]}, [], support, None))
             for kind, target in (("HUMAN_DECISION", {"obligation": "o"}),
-                                 ("EXTERNAL_CONSULTATION", {"external": "e"}), ("RISK_OVERRIDE", {"record": "r"}),
+                                 ("EXTERNAL_CONSULTATION", {"subject": "s", "scope_id": "i", "rev": "r"}), ("RISK_OVERRIDE", {"record": "r"}),
                                  ("GATE_DECISION", {"gate": "g", "subject": {}, "core": "c"}),
                                  ("REVIEW", {"integrated": "ITEM", "of": "k"})):
                 self.assertTrue(gated({}, [{"kind": kind, "target": target}], support, None), kind)

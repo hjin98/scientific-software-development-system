@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ssds.content import recorded_identity
+from ssds.content import parse_term, recorded_identity
 from ssds.ledger.read import SYSTEM_RULESET, is_commit
 
 INCOMPLETE_REASONS = frozenset({"FAILED_TO_START", "CRASHED", "TIME_BOUND", "MALFORMED_OUTPUT", "CANCELLED"})
@@ -52,11 +52,25 @@ def _strings(value: Any) -> bool:
     return isinstance(value, list) and all(isinstance(v, str) for v in value)
 
 
+def _term(value: Any) -> bool:
+    """A recorded term ``on_minus`` can re-resolve: one of the tree grammar's, or the record-only whole-tree
+    fallback. Anything else (a pin among them) is outside the basis's type, so Admission refuses the record
+    ``SCHEMA_RECORD`` rather than raising while reading it (Manual §25.4; Phase G step 8b's check, Q4)."""
+
+    if value == {"tracked": "*"}:
+        return True
+    try:
+        parse_term(value)
+    except ValueError:
+        return False
+    return True
+
+
 def _identified(value: Any) -> bool:
     """A list of ``[term, identity]`` pairs."""
 
     return isinstance(value, list) and all(isinstance(p, list) and len(p) == 2 and isinstance(p[0], dict)
-                                           and isinstance(p[1], str) for p in value)
+                                           and _term(p[0]) and isinstance(p[1], str) for p in value)
 
 
 def basis_problems(execution: Any) -> list[str]:

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any
 
-from .manifest import GOVERNED_KEY, ID_RE, KINDS, ROLES, UNIT_FIELDS, Term, parse_term
+from .manifest import GOVERNED_KEY, ID_RE, KINDS, ROLES, UNIT_FIELDS, Term, parse_scope_term
 
 #: Reserved system units (§1.8).
 SYSTEM_UNITS = {"ssds.manifest": "MANIFEST", "ssds.policy": "POLICY", "ssds.unclassified": "UNCLASSIFIED"}
@@ -205,6 +205,13 @@ def static_errors(structure: Structure) -> list[StaticError]:
                 err("EMPTY_PREFIX", uid, "only ssds.unclassified uses the empty prefix")
             if term.kind == "symbol" and not term.file.endswith(".py"):
                 err("SYMBOL_ANALYZER", uid, "no pinned analyzer resolves symbols in this file type")
+            if term.is_pin and unit.declared_kind != "EXTERNAL":
+                err("PIN_KIND", uid, "a pin is the scope of an EXTERNAL unit only (§20.1)")
+        if unit.declared_kind == "EXTERNAL":  # §20.1; plan reading GR35
+            if len(unit.scope) != 1 or not unit.scope[0].is_pin:
+                err("EXTERNAL_SCOPE", uid, "an EXTERNAL unit's scope is exactly one pin")
+            if unit.part_of is not None or unit.composite:
+                err("EXTERNAL_MEMBERSHIP", uid, "an EXTERNAL unit is neither a part nor a composite")
         if not unit.scope:
             err("SCOPE_EMPTY", uid, "a unit declares at least one scope term")
         if uid in unit.renamed_from or _lineage_cycle(structure, uid):
@@ -253,8 +260,10 @@ def _covers_file(term: Term, path: str) -> bool:
 
 
 def _statically_overlap(a: Term, b: Term) -> bool:
-    """§1.4 rule 1: nested or equal by declaration."""
+    """§1.4 rule 1: nested or equal by declaration. A pin names no bytes of the tree, so it overlaps nothing."""
 
+    if a.is_pin or b.is_pin:
+        return False
     if not a.is_span and not b.is_span:
         if a.kind == "prefix" and b.kind == "prefix":
             return a.file.startswith(b.file) or b.file.startswith(a.file)
@@ -278,8 +287,10 @@ def _statically_overlap(a: Term, b: Term) -> bool:
 
 
 def _contains(outer: Term, inner: Term) -> bool:
-    """§1.4 rule 2: a member term lies inside a composite term."""
+    """§1.4 rule 2: a member term lies inside a composite term. A pin lies inside nothing and contains nothing."""
 
+    if inner.is_pin or outer.is_pin:
+        return False
     if not inner.is_span:
         if outer.kind == "prefix":
             return inner.file.startswith(outer.file)
@@ -314,7 +325,7 @@ def value_from_json(field: str, value: Any) -> Any:
     if value is None:
         return None
     if field == "scope":
-        return tuple(parse_term(t) for t in value)
+        return tuple(parse_scope_term(t) for t in value)
     if isinstance(value, list):
         return tuple(value)
     return value

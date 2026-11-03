@@ -13,6 +13,7 @@ from .manifest import (
     ManifestFailure,
     Term,
     parse_manifest,
+    parse_scope_term,
     parse_term,
 )
 from .merge import merge3, merge_text
@@ -62,6 +63,6 @@ __all__ = [
     "ITEM_KINDS", "Item", "ItemFailure", "ItemPart", "Plan", "REVIEW", "Ref", "SLOTS", "named_spans", "parse_item", "plans", "GOVERNED_KEY", "GitReadError", "ID_RE", "IntegrityFinding",
     "KINDS", "MODES", "Manifest", "ManifestFailure", "RESIDUAL_SUFFIX", "Region", "SYSTEM_UNITS", "Segment",
     "Span", "StaticError", "Structure", "Term", "Tree", "TreeView", "UNCLASSIFIED", "UNCOVERED", "Unit",
-    "decl_from_json", "decl_to_json", "ignored", "jcs", "merge3", "merge_text", "parse_manifest", "parse_term", "read_tree", "ancestry", "branch_head", "recorded_identity", "scope_identity", "static_errors",
+    "decl_from_json", "decl_to_json", "ignored", "jcs", "merge3", "merge_text", "parse_manifest", "parse_scope_term", "parse_term", "read_tree", "ancestry", "branch_head", "recorded_identity", "scope_identity", "static_errors",
     "value_from_json", "value_to_json", "write_set",
 ]

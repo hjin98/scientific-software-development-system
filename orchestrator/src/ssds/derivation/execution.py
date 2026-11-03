@@ -62,6 +62,8 @@ def execution_basis(support: Any, spec: str, claims: list[str], runner_class: st
                 return True
         return False
 
+    if _reads_external(s.s0, structure, [spec, *claims]):
+        return None  # an external read: not built in Phase G, so nothing may run (plan §3.7 GR35; 8a re-check R-B1)
     reached, unbounded = s.s0.closure([spec, *claims], frozenset({EXEC}), complete)
     basis: dict[str, Any] = {
         "tree": s.h.head(s.n),
@@ -73,12 +75,24 @@ def execution_basis(support: Any, spec: str, claims: list[str], runner_class: st
         basis |= {"units": [], "widened": [[whole, recorded_identity(tree, whole, ())]], "bounded_by": "UNBOUNDED"}
     else:
         units = []
-        for uid in sorted(reached):
-            terms = [term.to_json() for term in structure.units[uid].scope]
+        for uid in sorted(reached):  # a pin unit reached only through a bounding scope owns no tree bytes: its rev alone
+            terms = [term.to_json() for term in structure.units[uid].scope if not term.is_pin]
             units.append({"unit": uid, "rev": s.view.rev(uid),
                           "terms": [[t, recorded_identity(tree, t, ignore)] for t in terms]})
         basis |= {"units": units, "bounded_by": sorted(bounding)}
     return basis
+
+
+def _reads_external(s0: Any, structure: Any, start: list[str]) -> bool:
+    """The run would read an ``EXTERNAL`` unit: one is reachable from ``start`` through ``EXEC`` relations alone
+    (§20.1's external read). A unit inside a bounding judgment's scope is not thereby read."""
+
+    seen, queue = set(start), list(start)
+    while queue:
+        for other in sorted(set(s0.prerequisites(queue.pop(), frozenset({EXEC}))) - seen):
+            seen.add(other)
+            queue.append(other)
+    return any(term.is_pin for uid in seen if uid in structure.units for term in structure.units[uid].scope)
 
 
 def configuration(support: Any, spec: str) -> dict[str, Any] | None:

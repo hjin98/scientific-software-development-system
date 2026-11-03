@@ -54,6 +54,7 @@ from ssds.ledger.read import (
     verify_sshsig,
     with_id,
 )
+from .checks import secret_detected
 
 SHADOW_MODES = ("LEGACY", "UNGOVERNED")
 DEFAULT_POLICY = b"schema = 1\n"
@@ -62,6 +63,20 @@ SYSTEM_ANALYZERS = ("ssds.analyzer.python/1",)
 
 
 # -- the genesis record's own checks --------------------------------------------------------------
+
+
+#: The members of the six tree scope terms (catalogue §1.3); a scope term with any other member is a pin (GR35).
+_TREE_TERM_MEMBERS = frozenset({"path", "prefix", "file", "heading", "symbol", "anchor"})
+
+
+def _pins(structure: Any) -> list[Any]:
+    """The genesis structure's pins: only they are scanned for secrets, so a tree-only genesis is refused for
+    nothing it was not refused for before (check of 8a's repair, R-B3)."""
+
+    units = structure.get("units") if isinstance(structure, Mapping) else None
+    return [term for unit in (units.values() if isinstance(units, Mapping) else ()) if isinstance(unit, Mapping)
+            for term in (unit.get("scope") if isinstance(unit.get("scope"), list) else ())
+            if isinstance(term, Mapping) and set(term) - _TREE_TERM_MEMBERS]
 
 
 def genesis_violations(genesis: Mapping[str, Any]) -> list[str]:
@@ -74,6 +89,8 @@ def genesis_violations(genesis: Mapping[str, Any]) -> list[str]:
         problems += genesis_structure_problems(fields["structure"])
     except (KeyError, TypeError, ValueError) as exc:
         problems.append(f"structure: {exc}")
+    if secret_detected(_pins(fields.get("structure"))):  # §25.4 for every pin entering the ledger (GR35)
+        problems.append("SECRET_DETECTED in a pin")
     for subject, mode in fields["modes"].items():
         if mode.get("mode") not in SHADOW_MODES:
             problems.append(f"shadow genesis declares {subject} {mode.get('mode')}; only LEGACY or UNGOVERNED")

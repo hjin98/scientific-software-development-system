@@ -70,6 +70,10 @@ RUNNER_BINDING = frozenset({"key", "signature"})
 #: What a runner key authenticates (catalogue §17.5, §25.1): its observations, and an external custody runner's
 #: enumeration of its runs.
 RUNNER_KINDS = frozenset({"REALIZATION", "CHECK_EXECUTION", "CUSTODY_ENUMERATION", "AVAILABILITY"})
+DISPATCHER_BINDING = frozenset({"key", "signature"})
+#: What a Dispatcher issue key authenticates beyond envelopes: its own observations (Manual §25.1, "Dispatcher-
+#: submitted observations"), today the consultation of another ledger alone (Phase G plan §3.7 8c-i, GR39).
+DISPATCHER_KINDS = frozenset({"EXTERNAL_CONSULTATION"})
 _COMPONENT = re.compile(r"[a-z][a-z0-9_.-]{0,63}")
 _ATTEMPT = re.compile(r"[0-9]{1,9}")
 _PUBLIC_KEY = re.compile(r"[0-9a-f]{64}")
@@ -290,6 +294,8 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
         return _human(request, binding["human"], records, roots)
     if set(binding) == {"runner"}:
         return _runner(request, binding["runner"], records, roots)
+    if set(binding) == {"dispatcher"}:
+        return _dispatcher(request, binding["dispatcher"], records, roots)
     cosigned = set(binding) == TASK_BINDING | {"human"}
     if (set(binding) != TASK_BINDING and not cosigned) or not _envelope(binding["envelope"], head):
         return NOT_AUTHENTICATED
@@ -441,6 +447,22 @@ def _runner(request: Mapping[str, Any], runner: Any, records: list[dict], roots:
     return Authentication(True, frozenset(), tuple(refused), None, {})
 
 
+def _dispatcher(request: Mapping[str, Any], dispatcher: Any, records: list[dict], roots: TrustRoots) -> Authentication:
+    """The Dispatcher's own binding (GR39): an issue key in force, never declared compromised, signed the request;
+    it covers only ``machinery:dispatcher@<that key>`` records of ``DISPATCHER_KINDS``. F77's envelope-only limit
+    lapses for these kinds alone."""
+
+    if not isinstance(dispatcher, Mapping) or set(dispatcher) != DISPATCHER_BINDING \
+            or not isinstance(dispatcher["key"], str) or dispatcher["key"] not in roots.issue \
+            or dispatcher["key"] in roots.compromised \
+            or not _verify(roots.issue[dispatcher["key"]], request_message(request), dispatcher["signature"]):
+        return NOT_AUTHENTICATED
+    refused = [(r["id"], ("AUTH_ACTOR",)) for r in records
+               if r.get("kind") not in DISPATCHER_KINDS or r.get("actor") != "machinery:dispatcher@" + dispatcher["key"]
+               or r.get("actor_class") != "MACHINERY" or r.get("binding") is not None]
+    return Authentication(True, frozenset(), tuple(refused), None, {})
+
+
 def _human(request: Mapping[str, Any], human: Any, records: list[dict], roots: TrustRoots) -> Authentication:
     if not isinstance(human, Mapping) or set(human) != HUMAN_BINDING or not isinstance(human["actor"], str) \
             or human["actor"] not in roots.humans or not isinstance(human["signature"], str) \
@@ -451,5 +473,5 @@ def _human(request: Mapping[str, Any], human: Any, records: list[dict], roots: T
     return Authentication(True, frozenset(), tuple(refused), None, {})
 
 
-__all__ = ["Authentication", "NOT_AUTHENTICATED", "RUNNER_KINDS", "Retained", "authenticate", "lineage_closure",
+__all__ = ["Authentication", "DISPATCHER_KINDS", "NOT_AUTHENTICATED", "RUNNER_KINDS", "Retained", "authenticate", "lineage_closure",
            "reissued_tasks", "resubmission", "retained", "retained_attestations", "stored_attestations"]
