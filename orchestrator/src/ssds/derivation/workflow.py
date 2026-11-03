@@ -959,7 +959,7 @@ class Workflow:
             if vetoed:
                 routes = self.routes.routes(x, vetoed)
                 return tuple(sorted(routes.admissible))
-            owner = policy.get(self.d.j.domain_of(self.s.record(x)), "owner", None)
+            owner = self.d.j.owner(self.s.record(x))
             return (owner,) if owner else ()
         if o.kind == "ADJUDICATE":
             record = self.s.record(o.target["record"])

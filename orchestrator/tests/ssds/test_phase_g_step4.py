@@ -370,6 +370,110 @@ class Quarantine(unittest.TestCase):
                 self.assertEqual((d.quarantines("s1"), d.quarantines("t")), ((q["id"],), ()))
 
 
+class Contrary(unittest.TestCase):
+    """Step 4c: an adverse disposition after an enacted ``ABSORB`` (Manual §5.10(g), §18.4; catalogue §10.2, §10.3)
+    and the owner of a delta (reading GR26, SD-117). The policy names ``doc``'s domain owner and, as the edge case
+    Q-G13 recorded, a ``[domains.""]`` owner that must not answer for a delta."""
+
+    ROOT = "human:SHA256:root"
+    POLICY = f'schema = 1\n[domains.D3]\nowner = "{OWNER}"\n[domains.""]\nowner = "{ROOT}"\nadjudicators = ["{ROOT}"]\n'
+
+    def enacted(self, manifest: str, after: str, key: tuple[str, str], value) -> tuple[Scenario, dict, dict]:
+        """``after`` absorbed foreign, then an attested human's ``ABSORB`` of the delta enacted with its element."""
+
+        from ._fixtures import admission_body
+
+        sc = Scenario(manifest, {**LAYERED_FILES, "more.md": "m\n"}, policy=self.POLICY)
+        sc.manifest = after
+        sc.absorb({})
+        target = {"absorption": sc.derive().s.current_delta(key)[0], "key": list(key)}
+        absorb = judgment("INTAKE_DISPOSITION", target, "ABSORB")
+        element = {**target, "value": value}
+        sc.entries.append(admission_body(sc.position, sc.head, sc.head, records=attested(absorb), deltas=[element]))
+        d = sc.derive()
+        self.assertEqual((d.s.s0.quarantine, d.passing(absorb["id"]), d.current(absorb["id"])),
+                         (frozenset(), True, T), "the fixture: adopted, its support current")
+        return sc, target, absorb
+
+    def scope_delta(self):
+        wide = LAYERED.replace('scope = [{ path = "doc.md" }]', 'scope = [{ path = "doc.md" }, { path = "more.md" }]')
+        return self.enacted(LAYERED, wide, ("doc", "scope"), [{"path": "doc.md"}, {"path": "more.md"}])
+
+    def test_53669a5_b3_i_an_independent_quarantine_vetoes_the_enacted_absorb(self) -> None:
+        sc, target, absorb = self.scope_delta()
+        q = sc.admit(*attested(judgment("INTAKE_DISPOSITION", target, "QUARANTINE", actor=HUMAN_B,
+                                        fields={"paths": ["more.md"]})))[0]
+        d = sc.derive()
+        self.assertTrue(d.j.vetoed(absorb["id"]))
+        self.assertEqual(d.current(absorb["id"]), F, "its support vetoed; the enactment stays (Σ unchanged)")
+        self.assertEqual(d.s.h.sigma(d.s.n)[("doc", "scope")], sc.derive().s.h.sigma(d.s.n - 1)[("doc", "scope")])
+        flow = Workflow(d)
+        (o,) = flow.of_kind("ADJUDICATE_DISAGREEMENT")
+        self.assertEqual((o.target, o.params), ({"record": q["id"]}, {"vetoes": absorb["id"]}))
+        self.assertEqual(d.j.owner(q), OWNER, "doc's domain owner (GR26), not the [domains.\"\"] owner")
+        self.assertIn("2:owner-supersession", flow.eligible_judges(o))
+
+    def test_upheld_the_owners_adverse_disposition_supersedes_the_absorb(self) -> None:
+        """Catalogue §10.3: "the owner's adverse record superseding the vetoed passing judgment" ends the
+        disagreement. Admission step 3's record codes (``authorize._record_codes``, which ``authorize`` applies to
+        each record of a request) pass the owner's and refuse the ``[domains.""]`` owner's ``AUTH_SUPERSEDES``."""
+
+        from ssds.admission.authorize import _record_codes
+
+        for actor, codes in ((OWNER, set()), (self.ROOT, {"AUTH_SUPERSEDES"})):
+            with self.subTest(actor=actor):
+                sc, target, absorb = self.scope_delta()
+                sc.admit(*attested(judgment("INTAKE_DISPOSITION", target, "QUARANTINE", actor=HUMAN_B,
+                                            fields={"paths": ["more.md"]})))
+                rec = judgment("INTAKE_DISPOSITION", target, "REJECT", actor=actor, supersedes=[absorb["id"]])
+                sc.admit(*attested(rec))  # the trial state holds the request's records, as Admission's does
+                trial = sc.derive()
+                self.assertEqual(_record_codes(rec, None, trial, None, None), codes)
+                if not codes:
+                    self.assertEqual(Workflow(trial).of_kind("ADJUDICATE_DISAGREEMENT"), [], "it ends")
+
+    def test_a_delta_with_no_unit_has_no_owner(self) -> None:
+        """A new unit's delta, before adoption, and the governed key's, after it: no owner and no adjudicator,
+        though the policy has a ``[domains.""]`` table."""
+
+        new = LAYERED + '    [[unit]]\n    id = "extra"\n    kind = "D3"\n    scope = [{ path = "more.md" }]\n'
+        sc = Scenario(LAYERED, {**LAYERED_FILES, "more.md": "m\n"}, policy=self.POLICY)
+        sc.manifest = new
+        sc.absorb({})
+        target = {"absorption": sc.derive().s.current_delta(("extra", "scope"))[0], "key": ["extra", "scope"]}
+        self.assertIsNone(sc.derive().j.owner(judgment("INTAKE_DISPOSITION", target, "REJECT", actor=HUMAN_B)))
+        sc, target, absorb = self.enacted('[governed]\nignore = []\n' + LAYERED,
+                                          '[governed]\nignore = ["more.md"]\n' + LAYERED,
+                                          ("governed", "ignore"), ["more.md"])
+        q = sc.admit(*attested(judgment("INTAKE_DISPOSITION", target, "QUARANTINE", actor=HUMAN_B,
+                                        fields={"paths": ["more.md"]})))[0]
+        d = sc.derive()
+        flow = Workflow(d)
+        (o,) = flow.of_kind("ADJUDICATE_DISAGREEMENT")
+        self.assertIsNone(d.j.owner(q))
+        self.assertEqual(flow.eligible_judges(o), ("1:reassessment",), "the objection's author only")
+
+    def test_a_unit_whose_kind_has_no_domain_has_no_owner(self) -> None:
+        """A delta of an admitted unit whose kind maps to no domain: no owner either, and the ``[domains.""]``
+        owner's supersession of the ``ABSORB`` is refused at step 3."""
+
+        from ssds.admission.authorize import _record_codes
+
+        for kind in ("GENERATED", "EVIDENCE_RECORD"):
+            with self.subTest(kind=kind):
+                base = LAYERED.replace('id = "doc"\n    kind = "D3"', f'id = "doc"\n    kind = "{kind}"')
+                wide = base.replace('scope = [{ path = "doc.md" }]', 'scope = [{ path = "doc.md" }, { path = "more.md" }]')
+                sc, target, absorb = self.enacted(base, wide, ("doc", "scope"), [{"path": "doc.md"}, {"path": "more.md"}])
+                q = sc.admit(*attested(judgment("INTAKE_DISPOSITION", target, "QUARANTINE", actor=HUMAN_B,
+                                                fields={"paths": ["more.md"]})))[0]
+                flow = Workflow(sc.derive())
+                (o,) = flow.of_kind("ADJUDICATE_DISAGREEMENT")
+                self.assertEqual((flow.d.j.owner(q), flow.eligible_judges(o)), (None, ("1:reassessment",)))
+                rec = judgment("INTAKE_DISPOSITION", target, "REJECT", actor=self.ROOT, supersedes=[absorb["id"]])
+                sc.admit(*attested(rec))
+                self.assertEqual(_record_codes(rec, None, sc.derive(), None, None), {"AUTH_SUPERSEDES"})
+
+
 class TheBoundary(unittest.TestCase):
     """GR13: the real shadow ledger still refuses every disposition but SD-69's adoption."""
 

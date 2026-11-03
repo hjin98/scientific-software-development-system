@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any
 
+from ssds.content import GOVERNED_KEY
 from ssds.ledger.read import submits
 
 from .frames import Frame, Transformation, transformation_of
@@ -31,6 +32,16 @@ from .state import UNKNOWN, State, target_key, triple_key
 #: Kinds whose records carry an independence requirement (§5.10 (f)); machinery records never do.
 REQUIREMENT = frozenset({"REVIEW", "CONFORMANCE", "ACCEPTANCE", "PLAN_ACCEPTANCE", "EQUIVALENCE", "COMPLETENESS",
                          "INTAKE_DISPOSITION", "IMMATERIALITY", "ADJUDICATION"})
+
+
+def _delta_key(record: dict[str, Any]) -> tuple[str, str] | None:
+    """The key of a record whose target is a quarantined delta ``{absorption, key}``, else ``None``."""
+
+    target = record.get("target")
+    if isinstance(target, dict) and set(target) == {"absorption", "key"} and isinstance(target["key"], list) \
+            and len(target["key"]) == 2:
+        return target["key"][0], target["key"][1]
+    return None
 
 
 def is_work(record: dict[str, Any]) -> bool:
@@ -225,9 +236,19 @@ class Judgments:
         return False
 
     def owner(self, record: dict[str, Any]) -> str | None:
-        """The actor policy names to adjudicate disagreements in the target's domain (§5.10 (e))."""
+        """The actor policy names to adjudicate disagreements in the target's domain (§5.10 (e)); none for a delta
+        no unit of admitted structure holds (reading GR26)."""
 
+        if self.unowned(record):
+            return None
         return self.s.policy.get(self.domain_of(record), "owner", None)
+
+    def unowned(self, record: dict[str, Any]) -> bool:
+        """A record on a delta with no domain (the governed key, a unit admitted structure does not hold, or one
+        whose kind has no domain): no owner or adjudicators, never a policy's ``[domains.""]`` table (reading GR26,
+        SD-117)."""
+
+        return _delta_key(record) is not None and self.domain_of(record) is None
 
     def domain_of(self, record: dict[str, Any]) -> str | None:
         """The domain whose policy owns the record's disagreements: of what it judged (§5.10 (e))."""
@@ -239,7 +260,10 @@ class Judgments:
     def _policy_units(self, record: dict[str, Any]) -> list[str]:
         target = record["target"]
         units: list[str] = []
-        if is_work(record):
+        key = _delta_key(record)
+        if key is not None:  # a delta (u, f) judged structure of u (reading GR26)
+            units = [] if key == GOVERNED_KEY else [key[0]]
+        elif is_work(record):
             units = sorted(u for u, _ in self.judged_content(record["id"])) if record["id"] in self.s.records else []
             if not units and "transformation" in target:
                 units = sorted(self._binding(target["transformation"]).get("write_scope") or [])
@@ -837,8 +861,8 @@ class RouteEligibility:
         s = self.s
         a, z = s.record(adverse_id), s.record(vetoed_id)
         domain = self.j.domain_of(a)
-        owner = s.policy.get(domain, "owner", None)
-        adjudicators = list(s.policy.get(domain, "adjudicators", [owner] if owner else []))
+        owner = self.j.owner(a)
+        adjudicators = [] if self.j.unowned(a) else list(s.policy.get(domain, "adjudicators", [owner] if owner else []))
         objected = self.j.judged_authors(adverse_id)
         reached = self.j.judged_authors(vetoed_id)
         failing = a["kind"] == "EVIDENCE_ASSESSMENT"
