@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import unittest
 
-from ._fixtures import chain_of
+from ssds.content.tree import Entry
+
+from ._fixtures import absorption_body, chain_of, tree
 from ._scenario import Scenario
 from .test_s3 import view
 from .test_support import TWO
@@ -89,6 +91,38 @@ class ForeignChanges(unittest.TestCase):
         self.assertEqual(intake(view(sc, 1)), [("change", digest(sc, 1))])
 
 
+class WhatIsNoForeignChange(unittest.TestCase):
+    """GR14 as built: a fencing absorption observes SSDS's own published head (catalogue §22.3); a path admitted
+    structure declares ungoverned maps to no effective leaf (§18.2)."""
+
+    def test_a_fencing_absorption_derives_none(self) -> None:
+        sc = Scenario(DOC, FILES)
+        sc.files["impl.md"] = "i2\n"
+        fenced = sc.add_tree(tree(sc.files, sc.manifest))
+        sc.entries.append(dict(absorption_body(sc.position, fenced),
+                               absorption={"fence": {"base": sc.head, "fence_commit": fenced}}))
+        sc.head = fenced
+        c = view(sc)
+        self.assertEqual(c.s.h.head(1), fenced, "the fold moved the head")
+        self.assertEqual((c.s.foreign_changes, intake(c)), ((), []))
+
+    def test_an_ungoverned_path_is_no_foreign_change(self) -> None:
+        sc = Scenario('[governed]\nignore = ["build/"]\n' + DOC, FILES)
+        sc.absorb({"build/out.o": "o\n"})
+        self.assertEqual(view(sc).s.foreign_changes, ())
+        sc.absorb({"build/out.o": "o2\n", "impl.md": "i2\n"})
+        (change,) = view(sc).s.foreign_changes
+        self.assertEqual(change.paths, ("impl.md",))
+
+    def test_a_mode_only_change_is_a_foreign_change(self) -> None:
+        """§1.5: the tree entry is mode and bytes."""
+
+        sc = Scenario(DOC, FILES)
+        sc.absorb({"impl.md": Entry("100755", b"i1\n")})
+        (change,) = view(sc).s.foreign_changes
+        self.assertEqual(change.paths, ("impl.md",))
+
+
 class StructuralOnly(unittest.TestCase):
     """441cf5c N8 (plan §4): a foreign change to structural declarations only, the semantic revision unchanged: it
     is absorbed; each changed key is a quarantined delta classified governance-neutral or governance-affecting;
@@ -135,6 +169,23 @@ class StructuralOnly(unittest.TestCase):
 
 
 class DeltaKeying(unittest.TestCase):
+    def test_a_delta_is_keyed_by_the_absorption_that_began_its_run(self) -> None:
+        """F21: a later absorption that leaves the key's value alone does not re-key it; one that changes the
+        value again starts a new run."""
+
+        sc = Scenario(DOC, FILES)
+        first = DOC.replace('scope = [{ file = "doc.md", heading = ["A"] }]',
+                            'scope = [{ file = "doc.md", heading = ["A"] }, { file = "doc.md", heading = ["C"] }]')
+        sc.manifest = first
+        sc.absorb({})
+        sc.absorb({"impl.md": "i2\n"})
+        keys = lambda c: {o.about[1] for o in c.obligations if o.kind == "INTAKE" and o.about[0] == "delta"}
+        self.assertEqual(keys(view(sc)), {digest(sc, 1)})
+        sc.manifest = DOC.replace('scope = [{ file = "doc.md", heading = ["A"] }]',
+                                  'scope = [{ file = "doc.md", heading = ["B"] }]')
+        sc.absorb({})
+        self.assertEqual(keys(view(sc)), {digest(sc, 3)})
+
     def test_an_unparsed_manifest_keys_its_deltas_without_an_absorption(self) -> None:
         """F21: no absorption began the run of an unparsed manifest's keys, so the delta's absorption is empty."""
 

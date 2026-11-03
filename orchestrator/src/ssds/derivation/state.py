@@ -365,17 +365,23 @@ class State:
     @cached_property
     def foreign_changes(self) -> tuple[ForeignChange, ...]:
         """Every foreign change through ``n``, oldest first (Manual §18.1: content not produced by an admitted
-        request; reading GR14). A function of the ledger and its trees alone; an absorption that leaves the tree
-        as it was is none."""
+        request; reading GR14). A function of the ledger and its trees alone. None is derived from an absorption
+        that leaves the tree as it was, from a fencing absorption (it observes the published head ``B_n``, SSDS's
+        own content, catalogue §22.3), or from paths admitted structure declares ungoverned (§18.2 maps changed
+        paths to effective leaves). The diff base is the previous position's head; after an integration that
+        base can be a commit never observed, which is the gate-lift plan's question, since no integration is
+        admitted until then (SD-70, SD-105)."""
 
         out = []
         for p in range(1, self.n + 1):
             entry = self.h.chain.entries[p]
-            if entry.entry.get("entry_kind") != "ABSORPTION" or self.h.head(p) == self.h.head(p - 1):
+            if entry.entry.get("entry_kind") != "ABSORPTION" or entry.entry["absorption"].get("fence") is not None \
+                    or self.h.head(p) == self.h.head(p - 1):
                 continue
-            before, after = self.h.tree(p - 1), self.h.tree(p)
-            paths = tuple(sorted(path for path in after if before.get(path) != after[path]))
-            removed = tuple(sorted(path for path in before if path not in after))
+            before, after = self.h.view(p - 1), self.h.view(p)
+            paths = tuple(sorted(path for path in after.tree
+                                 if before.tree.get(path) != after.tree[path] and after.governed(path)))
+            removed = tuple(sorted(path for path in before.tree if path not in after.tree and before.governed(path)))
             if paths or removed:
                 out.append(ForeignChange(entry.digest, p, paths, removed))
         return tuple(out)
