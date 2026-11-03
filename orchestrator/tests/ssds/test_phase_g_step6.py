@@ -4,6 +4,14 @@
 ``MODE_TRANSITION`` … any other at its admission. It ends the subject's tenure"), §3.5 (an authenticated human),
 §19.4's second lock through modes, GR1 (never on a real ledger), GR29's refusals.
 
+6c, refinement, demotion, lock 1 and mode mixing, by records-only adoption (SD-69) at the real Admission, and
+§19.3's reliance on parts on a fixture ledger: Manual §19.3 ("A byte-preserving refinement leaves ``scope_id``,
+content identity, signature and tenure unchanged … the acceptance stays valid"; "every ``validity`` reliance on a
+part routes to the subject; ``content`` reliance on a part is local to its bytes"; relations redirected to parts
+are "a semantic change needing a new accepted subject revision"), §19.4 (demotion "ends ``A``'s tenure; ``A``'s
+acceptances leave ``ACC(A)`` permanently"; lock 1, "repository presence never changes ``Σ``"), §19.1 ("neither an
+ordinary request nor an adopted foreign declaration can do it silently").
+
 6a, D-C7-OBJECTS for the migration fields: ``MODE_TRANSITION.mode`` is closed to Manual §19.1's four modes in the
 forms the code already uses (``governs``' ``NATIVE`` and ``LEGACY`` forms, ``UNGOVERNED`` and ``UNCLASSIFIED``
 alone; GR28), refused at admission (``record_violations``) and halting authenticated reading (plan §10 D1 (2));
@@ -312,6 +320,276 @@ class UnmovedKinds(unittest.TestCase):
         problems = mode_transition_problems({"subject": "u", "mode": LEGACY}, state)
         self.assertTrue(any("UNCLASSIFIED" in p for p in problems), problems)
         self.assertEqual(mode_transition_problems({"subject": ["u"], "mode": LEGACY}, state), [])
+
+
+REFINED_PART = '''
+
+[[unit]]
+id = "guide.usage"
+subject = false
+part_of = "guide"
+scope = [{ file = "guide.md", heading = ["Usage"] }]'''
+
+
+class Adopting(object):
+    """A foreign manifest absorbed, then adopted whole by a human's ``ABSORB`` of each quarantined key."""
+
+    def chain_state(self):
+        from ssds.derivation import derive
+        from ssds.ledger.read import read_chain
+
+        return derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees)
+
+    def signed(self, records, **overrides):
+        from ssds.admission.request import request_message
+
+        from ._fixtures import sshsig
+
+        req = self.request(records, base_position=len(self.entries()) - 1, **overrides)
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        return req
+
+    def foreign(self, manifest: str, note: str) -> str:
+        from ._fixtures import commit
+        from .test_admission_requests import finding
+
+        (self.product / ".ssds" / "manifest.toml").write_text(manifest)
+        obs = commit(self.product, note)
+        self.real.admit(self.signed([with_id({**finding(note=note), "actor": self.human()})], base_commit=obs), obs)
+        return obs
+
+    def adopt(self, obs: str):
+        from ssds.content import decl_to_json
+
+        from .test_phase_f_step4c import _decl_value
+
+        s = self.chain_state().s
+        elements, absorbs = [], []
+        for key in sorted(s.s0.quarantine):
+            absorption, value = s.current_delta(key)
+            elements.append({"absorption": absorption, "key": list(key),
+                             "value": _decl_value(decl_to_json({key: value}), key)})
+            absorbs.append(with_id({**record("INTAKE_DISPOSITION", target={"absorption": absorption, "key": list(key)},
+                                             outcome="ABSORB"), "actor": self.human()}))
+        return self.real.admit(self.signed(absorbs, adopted_deltas=elements, base_commit=obs), obs)
+
+    def accept(self, subject: str) -> str:
+        from ._scenario import content
+
+        s = self.chain_state().s
+        subject, scope, rev = s.subject_triple(subject)
+        acceptance = with_id({**record("ACCEPTANCE", target={"subject": subject, "scope_id": scope, "rev": rev},
+                                       outcome="PASS", basis=[content(subject, rev)]), "actor": self.human()})
+        attestation = with_id({**record("NON_AUTHORSHIP_ATTESTATION", target={"record": acceptance["id"]},
+                                        outcome="NOT_AUTHOR"), "actor": self.human()})
+        decision = self.real.admit(self.signed([acceptance, attestation]), self.baseline)
+        self.assertEqual(decision.decision, "ACCEPT", decision)
+        return acceptance["id"]
+
+
+class RefinementAndLockOne(Adopting, _requests()):
+    def setUp(self) -> None:
+        from ssds.admission.engine import Admission
+
+        super().setUp()
+        self.real = Admission(self.home, "demo", self.trees, product=self.product)
+
+    def test_a_byte_preserving_refinement_keeps_the_acceptance(self) -> None:
+        from ssds.derivation import T
+
+        from .test_admission_genesis import MANIFEST
+
+        accepted = self.accept("guide")
+        before = self.chain_state()
+        self.assertEqual(before.valid("guide"), T, "the fixture")
+        decision = self.adopt(self.foreign(MANIFEST + REFINED_PART, "a part declared"))
+        self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
+        after = self.chain_state()
+        self.assertIn("guide.usage", after.s.view.structure.units)
+        self.assertEqual(after.s.subject_triple("guide"), before.s.subject_triple("guide"), "scope_id and rev")
+        self.assertEqual((after.s.tenure("guide"), after.valid("guide")), (before.s.tenure("guide"), T))
+        self.assertIn(accepted, after.acceptances("guide"))
+
+    def test_lock_one_repository_presence_never_changes_sigma(self) -> None:
+        from .test_admission_genesis import MANIFEST
+
+        accepted = self.accept("guide")
+        self.adopt(self.foreign(MANIFEST + REFINED_PART, "a part declared"))
+        state = self.chain_state().s
+        sigma = dict(state.h.sigma(state.n))
+        self.foreign(MANIFEST, "the old declaration's bytes restored")
+        after = self.chain_state()
+        self.assertEqual(dict(after.s.h.sigma(after.s.n)), sigma, "Σ unchanged until an ABSORB")
+        self.assertIn(("guide.usage", "scope"), after.s.s0.quarantine)
+        self.assertIn(accepted, after.acceptances("guide"), "ACC unchanged")
+
+    def test_an_adopted_move_across_modes_is_refused(self) -> None:
+        """``guide`` is NATIVE and ``code`` UNGOVERNED: a foreign ``part_of`` moving ``guide.intro`` under ``code``
+        is refused at Admission with ``STRUCT_MODE_MIXED``, beside the move's other findings (its kind follows its
+        new subject, F16; its region leaves its composite)."""
+
+        from .test_admission_genesis import MANIFEST
+
+        decision = self.adopt(self.foreign(MANIFEST.replace('part_of = "guide"', 'part_of = "code"'), "a move"))
+        self.assertEqual(decision.decision, "REJECT")
+        self.assertIn("STRUCT_MODE_MIXED", decision.reasons)
+        self.assertEqual(self.chain_state().s.view.structure.units["guide.intro"].part_of, "guide", "Σ unchanged")
+
+
+NESTED_SUBJECT_MARK = ('id = "guide.intro"\nsubject = false\npart_of = "guide"',
+                       'id = "guide.intro"\nsubject = true\nkind = "D3"\npart_of = "guide"')
+
+
+class NestedGenesis(Adopting, _requests()):
+    """A fixture genesis in which ``guide.intro`` is a subject nested in NATIVE ``guide``, in ``INTRO_MODE``."""
+
+    INTRO_MODE = {"mode": "NATIVE", "ruleset": "ssds-rules/1"}
+
+    def setUp(self) -> None:
+        from unittest import mock
+
+        from ssds.admission.engine import Admission
+        from ssds.admission.genesis import admit_genesis, prepare_genesis
+
+        from ._fixtures import commit, sshsig
+        from .test_admission_genesis import MANIFEST, GenesisFixture
+
+        GenesisFixture.setUp(self)
+        (self.product / ".ssds" / "manifest.toml").write_text(MANIFEST.replace(*NESTED_SUBJECT_MARK))
+        self.baseline = commit(self.product, "a nested subject")
+        native = {"mode": "NATIVE", "ruleset": "ssds-rules/1"}
+        with mock.patch("ssds.admission.genesis.SHADOW_MODES", ("LEGACY", "UNGOVERNED", "NATIVE")):
+            prepared = prepare_genesis(self.spec(modes={"guide": native, "guide.intro": self.INTRO_MODE,
+                                                        "*": UNGOVERNED}),
+                                       self.home, self.trees)
+            admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
+        self.admission = Admission(self.home, "demo", self.trees)
+        self.real = Admission(self.home, "demo", self.trees, product=self.product)
+
+
+class Demotion(NestedGenesis):
+    def test_demotion_ends_the_tenure_and_its_acceptances_leave(self) -> None:
+        from .test_admission_genesis import MANIFEST
+
+        accepted = self.accept("guide.intro")
+        before = self.chain_state()
+        self.assertEqual((before.s.view.structure.subj("guide.intro"), before.s.tenure("guide.intro")),
+                         ("guide.intro", 0), "the fixture")
+        self.assertIn(accepted, before.acceptances("guide.intro"))
+        decision = self.adopt(self.foreign(MANIFEST, "guide.intro made a part again"))
+        self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
+        after = self.chain_state()
+        self.assertEqual(after.s.view.structure.subj("guide.intro"), "guide", "now a part of guide")
+        self.assertIsNone(after.s.tenure("guide.intro"), "its tenure ended")
+        self.assertEqual(after.acceptances("guide.intro"), [], "its acceptances left ACC(guide.intro)")
+        self.assertIn(accepted, after.s.records, "and stay as history")
+        self.assertNotIn(accepted, after.acceptances("guide"), "it never moves to the subject")
+        self.assertEqual(after.s.subject_triple("guide")[:2], before.s.subject_triple("guide")[:2],
+                         "guide's scope_id is unchanged: guide.intro lies inside it")
+        self.assertEqual(after.s.tenure("guide"), before.s.tenure("guide"))
+
+    def test_the_old_acceptance_never_becomes_current_again(self) -> None:
+        """§19.4: "An old acceptance cannot become current again because structure changed". After the demotion,
+        the nested subject's declaration bytes restored by a foreign commit change nothing (lock 1), and adopting
+        them is a restoration, which fails closed (SD-70; ``test_phase_f_step4c`` re-cited)."""
+
+        from .test_admission_genesis import MANIFEST
+
+        self.accept("guide.intro")
+        self.adopt(self.foreign(MANIFEST, "guide.intro made a part again"))
+        obs = self.foreign(MANIFEST.replace(*NESTED_SUBJECT_MARK), "the nested subject's bytes restored")
+        restored = self.chain_state()
+        self.assertEqual((restored.s.view.structure.subj("guide.intro"), restored.s.tenure("guide.intro"),
+                          restored.acceptances("guide.intro")), ("guide", None, []))
+        self.assertTrue({("guide.intro", "kind"), ("guide.intro", "subject")} <= restored.s.s0.quarantine)
+        decision = self.adopt(obs)
+        self.assertEqual((decision.decision, decision.reasons), ("REJECT", ("SCHEMA_UNSUPPORTED",)), decision)
+        self.assertEqual(self.chain_state().acceptances("guide.intro"), [])
+
+
+class ModesOnly(NestedGenesis):
+    """The same genesis with ``guide.intro`` UNGOVERNED: demoting it would move it into NATIVE ``guide``, and only
+    the modes differ, so the refusal is ``STRUCT_MODE_MIXED`` alone (§19.1; derivation's half is
+    ``test_phase_f_step4c.FrameWriteSet.test_a_governance_signature_changed_only_by_mode_is_in_it``)."""
+
+    INTRO_MODE = UNGOVERNED
+
+    def test_an_adopted_move_across_modes_alone_is_refused(self) -> None:
+        from .test_admission_genesis import MANIFEST
+
+        decision = self.adopt(self.foreign(MANIFEST, "guide.intro made a part of NATIVE guide"))
+        self.assertEqual((decision.decision, decision.reasons), ("REJECT", ("STRUCT_MODE_MIXED",)), decision)
+        self.assertEqual(self.chain_state().s.view.structure.subj("guide.intro"), "guide.intro", "Σ unchanged")
+
+
+PARTS = '''
+    [[unit]]
+    id = "arch"
+    kind = "D3"
+    role = "composite"
+    scope = [{ path = "arch.md" }]
+    [[unit]]
+    id = "arch.a"
+    subject = false
+    part_of = "arch"
+    scope = [{ file = "arch.md", heading = ["A"] }]
+    [[unit]]
+    id = "impl"
+    kind = "D4"
+    scope = [{ path = "impl.md" }]
+'''
+PARTS_FILES = {"arch.md": "# A\n\na\n\n# B\n\nb\n", "impl.md": "i\n"}
+
+
+class PartReliance(unittest.TestCase):
+    """§19.3 on a fixture ledger: a ``validity`` entry on a part reads its subject's validity; a ``content`` entry on
+    a part reads that part's bytes alone; a relation redirected to a part changes the subject's revision."""
+
+    def consumer(self, sc, entry) -> dict:
+        from ._scenario import attested, content, judgment
+
+        t = sc.triple("impl")
+        return sc.admit(*attested(judgment("ACCEPTANCE", t, "PASS", basis=[content("impl", t["rev"]), entry])))[0]
+
+    def test_validity_on_a_part_routes_to_the_subject(self) -> None:
+        from ssds.derivation import F, T
+
+        from ._scenario import Scenario, attested, validity
+        from .test_support import accept
+
+        sc = Scenario(PARTS, PARTS_FILES)
+        z = self.consumer(sc, validity("arch.a", sc.rev("arch.a")))
+        self.assertEqual((sc.derive().valid("arch"), sc.derive().current(z["id"])), (F, F), "arch not yet accepted")
+        sc.admit(*attested(accept(sc, "arch")))
+        self.assertEqual((sc.derive().valid("arch"), sc.derive().current(z["id"])), (T, T))
+
+    def test_content_on_a_part_is_local_to_its_bytes(self) -> None:
+        from ssds.derivation import F, T
+
+        from ._scenario import Scenario, content
+
+        sc = Scenario(PARTS, PARTS_FILES)
+        z = self.consumer(sc, content("arch.a", sc.rev("arch.a")))
+        self.assertEqual(sc.derive().current(z["id"]), T)
+        sc.absorb({"arch.md": "# A\n\na\n\n# B\n\nb changed\n"})
+        self.assertEqual(sc.derive().current(z["id"]), T, "a change outside the part")
+        sc.absorb({"arch.md": "# A\n\na changed\n\n# B\n\nb changed\n"})
+        self.assertEqual(sc.derive().current(z["id"]), F, "a change inside it")
+
+    def test_a_relation_redirected_to_a_part_changes_the_subjects_revision(self) -> None:
+        """An authored relation (§1.7) moved from the subject to its part; the revision's semantic half is
+        ``test_group1_content.SemanticDeclarations`` (re-cited)."""
+
+        from ._fixtures import tree
+        from .test_group1_content import view
+
+        relation = '\n    [unit.semantic]\n    relations = [{ type = "USES_DEFINITION", object = "physics.units" }]'
+        on_subject = PARTS.replace('scope = [{ path = "arch.md" }]', 'scope = [{ path = "arch.md" }]' + relation)
+        on_part = PARTS.replace('scope = [{ file = "arch.md", heading = ["A"] }]',
+                                'scope = [{ file = "arch.md", heading = ["A"] }]' + relation)
+        a, b = view(tree(PARTS_FILES, on_subject)), view(tree(PARTS_FILES, on_part))
+        self.assertEqual(a.content("arch"), b.content("arch"))
+        self.assertNotEqual(a.rev("arch"), b.rev("arch"))
 
 
 if __name__ == "__main__":
