@@ -144,9 +144,28 @@ class Consequences:
     @cached_property
     def obligations(self) -> tuple[Obligation, ...]:
         out = [Obligation("INTEGRITY", f.about, f"{f.code}: {f.detail}") for f in self.findings if f.integrity]
-        out += [Obligation("INTAKE", key, "quarantined delta") for key in sorted(self.s.s0.quarantine)]
+        out += self.intake
         out += self.requalify
         return tuple(sorted(set(out)))
+
+    @cached_property
+    def intake(self) -> tuple[Obligation, ...]:
+        """One ``INTAKE`` per intake object, keyed by the object (Manual §18.2; Phase G plan reading GR14, Phase F
+        review N2): ``("delta", absorption, unit, field)`` per quarantined delta, the absorption ``""`` when no
+        absorption began the key's current run (an unparsed manifest, F21), and ``("change", absorption)`` per
+        foreign change. They schedule and explain only (§18.5); nothing below reads them."""
+
+        out = []
+        for key in sorted(self.s.s0.quarantine):
+            delta = self.s.current_delta(key)
+            out.append(Obligation("INTAKE", ("delta", delta[0] if delta else "", *key),
+                                  "quarantined delta" if delta else "quarantined key; no absorption began its run"))
+        for change in self.s.foreign_changes:
+            uncovered = self.s.uncovered(change)
+            out.append(Obligation("INTAKE", ("change", change.absorption),
+                                  f"foreign change at position {change.position}: {len(change.paths)} changed or "
+                                  f"added, {len(change.removed)} removed, {len(uncovered)} uncovered"))
+        return tuple(out)
 
     @cached_property
     def requalify(self) -> tuple[Obligation, ...]:

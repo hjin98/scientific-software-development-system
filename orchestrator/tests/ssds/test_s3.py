@@ -102,7 +102,7 @@ class ForcedComponents(unittest.TestCase):
 
 
 class IntakeAndExplanation(unittest.TestCase):
-    """§5.8: one intake obligation per quarantined delta; quarantine and ill-formedness explained, not enforced."""
+    """§5.8: one intake obligation per intake object; quarantine and ill-formedness explained, not enforced."""
 
     def test_each_quarantined_delta_has_an_intake_obligation(self) -> None:
         sc = Scenario(TWO, {"arch.md": "a1\n", "impl.md": "i1\n"})
@@ -116,7 +116,11 @@ class IntakeAndExplanation(unittest.TestCase):
         c = view(sc)
         quarantined = sorted(c.s.s0.quarantine)
         self.assertTrue(quarantined, "the unadopted declaration is quarantined")
-        self.assertEqual(sorted(o.about for o in c.obligations if o.kind == "INTAKE"), quarantined)
+        # keyed by intake object since Phase G step 2b (Phase F review N2; plan reading GR14): each delta by its
+        # absorption and key, and the absorbed change itself, which added extra.md and the manifest's declaration
+        absorption = chain_of("demo", sc.entries, sc.objects).entries[1].digest
+        expected = [("change", absorption)] + [("delta", absorption, *k) for k in quarantined]
+        self.assertEqual(sorted(o.about for o in c.obligations if o.kind == "INTAKE"), sorted(expected))
         self.assertEqual({f.code for f in c.findings}, {"QUARANTINED"})
         self.assertFalse([f for f in c.findings if f.integrity], "quarantine is ordinary")
 

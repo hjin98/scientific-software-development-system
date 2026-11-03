@@ -69,6 +69,19 @@ def policy_at(history: Any, position: int) -> "Policy | None":
     return cache[digest]
 
 @dataclass(frozen=True)
+class ForeignChange:
+    """An intake object of the second kind (catalogue §18.4; Phase G plan reading GR14): an ``ABSORPTION`` entry
+    whose observed head moves the observed tree, identified by that entry's digest as a ``delta`` target is. Its
+    ``paths`` are those it changed or added; ``removed`` those it removed, kept apart because a ``QUARANTINE``
+    names observed paths only."""
+
+    absorption: str
+    position: int
+    paths: tuple[str, ...]
+    removed: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class RunnerClass:
     """A designated runner class (catalogue §17.5; Phase F step 9a, reading F76): its kind, the runner keys it
     designates (trust roots, §25.2), the execution attributes it records, and whether it observes every read outside
@@ -348,6 +361,31 @@ class State:
         if entry.entry.get("entry_kind") != "ABSORPTION":
             return None
         return entry.digest, value
+
+    @cached_property
+    def foreign_changes(self) -> tuple[ForeignChange, ...]:
+        """Every foreign change through ``n``, oldest first (Manual §18.1: content not produced by an admitted
+        request; reading GR14). A function of the ledger and its trees alone; an absorption that leaves the tree
+        as it was is none."""
+
+        out = []
+        for p in range(1, self.n + 1):
+            entry = self.h.chain.entries[p]
+            if entry.entry.get("entry_kind") != "ABSORPTION" or self.h.head(p) == self.h.head(p - 1):
+                continue
+            before, after = self.h.tree(p - 1), self.h.tree(p)
+            paths = tuple(sorted(path for path in after if before.get(path) != after[path]))
+            removed = tuple(sorted(path for path in before if path not in after))
+            if paths or removed:
+                out.append(ForeignChange(entry.digest, p, paths, removed))
+        return tuple(out)
+
+    def uncovered(self, change: ForeignChange) -> tuple[str, ...]:
+        """The change's paths that ``ssds.unclassified`` owns bytes of now, by innermost ownership (Manual §18.2,
+        §18.5; reading GR2: keyed on that unit, not on a mode)."""
+
+        owned = self.view.unclassified_owned
+        return tuple(path for path in change.paths if path in owned)
 
     def tenure(self, subject: str) -> int | None:
         """``τ(s)``: the first position of the current run with an unchanged governance signature."""
