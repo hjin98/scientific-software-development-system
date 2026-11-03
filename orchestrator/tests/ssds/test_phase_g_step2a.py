@@ -73,7 +73,8 @@ class AtAdmission(RequestFixture):
             with self.subTest(make.__name__):
                 rec = make(["a b/données.csv"])
                 refused = dict(self.admit(self.request([rec])).refused)
-                self.assertNotIn("SCHEMA_RECORD", refused.get(rec["id"], ()))
+                self.assertIn(rec["id"], refused)  # refused for another reason today (SCHEMA_UNSUPPORTED, REF_DELTA)
+                self.assertNotIn("SCHEMA_RECORD", refused[rec["id"]])
 
 
 class AtRead(test_ledger.LedgerFixture):
@@ -99,8 +100,9 @@ class AtRead(test_ledger.LedgerFixture):
                     body = self.body(raws, [with_id(make([REFUSED[name]]))])
                     chain = verify_chain("demo", [raws[0], self.resigned(raws[1], body)])
                     self.assertEqual((chain.halt, chain.readable_through), (1, 0), chain.halt_reasons)
-                    self.assertTrue(any("paths" in p or "target outside" in p or "kind field" in p
-                                        for p in chain.halt_reasons), chain.halt_reasons)
+                    reason = {"classification": "target outside the INTAKE_CLASSIFICATION target types",
+                              "disposition": "kind field paths outside its grammar"}[make.__name__]
+                    self.assertTrue(any(reason in p for p in chain.halt_reasons), chain.halt_reasons)
 
     def test_an_accepted_path_reads(self) -> None:
         raws = self.raws()
