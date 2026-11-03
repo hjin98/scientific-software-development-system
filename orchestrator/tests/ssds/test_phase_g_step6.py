@@ -1,5 +1,9 @@
 """Phase G step 6: migration records on fixture ledgers (plan §3.6; readings GR28-GR30, GR9 amended; SC-G2).
 
+6b, a non-cutover ``MODE_TRANSITION`` and GR9's guard: Manual §19.1 ("changed only by an admitted
+``MODE_TRANSITION`` … any other at its admission. It ends the subject's tenure"), §3.5 (an authenticated human),
+§19.4's second lock through modes, GR1 (never on a real ledger), GR29's refusals.
+
 6a, D-C7-OBJECTS for the migration fields: ``MODE_TRANSITION.mode`` is closed to Manual §19.1's four modes in the
 forms the code already uses (``governs``' ``NATIVE`` and ``LEGACY`` forms, ``UNGOVERNED`` and ``UNCLASSIFIED``
 alone; GR28), refused at admission (``record_violations``) and halting authenticated reading (plan §10 D1 (2));
@@ -77,6 +81,237 @@ class AtRead(test_ledger.LedgerFixture):
                 chain = verify_chain("demo", [raws[0], self.resigned(raws[1], self.body(raws, transition(mode)))])
                 self.assertEqual((chain.halt, chain.readable_through), ((1, 0) if halts else (None, 1)),
                                  chain.halt_reasons)
+
+
+class Guard(object):
+    """Shared helpers for 6b on ``RequestFixture``: ``guide`` NATIVE, ``code`` and the rest UNGOVERNED by ``"*"``."""
+
+    def transition(self, admission, subject: str, mode, actor=None, actor_class="HUMAN", private=None,
+                   reason=()) -> int:
+        from ._fixtures import sshsig
+
+        rec = record("MODE_TRANSITION", target=None, actor=actor or self.human(), actor_class=actor_class,
+                     fields={"subject": subject, "mode": mode}, reason=reason)
+        return admission.admit_lifecycle(rec, sshsig(private or self.private, admission.lifecycle_message(rec)),
+                                         self.baseline)
+
+    def opted(self, **extra):
+        from ssds.admission.engine import Admission
+
+        return Admission(self.home, "demo", self.trees, lifecycle_kinds=frozenset({"MODE_TRANSITION"}), **extra)
+
+
+LEGACY = {"mode": "LEGACY", "protocol": "7.2.1"}
+UNGOVERNED = {"mode": "UNGOVERNED"}
+
+
+def _requests():
+    from .test_admission_requests import RequestFixture
+
+    return RequestFixture
+
+
+class TheGuard(Guard, _requests()):
+    """GR9 amended: refused on every production composition; the opt-in is per kind and passes the entry policy."""
+
+    def test_every_production_constructor_refuses_it(self) -> None:
+        import importlib.util
+        from pathlib import Path
+
+        from ssds.admission.engine import EntryInvalid
+        from ssds.admission.request import observe_only, shadow_boundary
+
+        scripts = Path(__file__).resolve().parents[2] / "scripts"
+        spec = importlib.util.spec_from_file_location("retire_shadow_6b", scripts / "retire_shadow.py")
+        retire = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(retire)
+        before = len(self.entries())
+        for name, admission in (
+                ("retire_shadow.py", retire.admission(self.home, "demo", self.product)),
+                ("observe_only", observe_only(self.home.root, "demo", self.trees, self.product, None, shadow_boundary)),
+                ("the fixture default", self.admission)):
+            with self.subTest(name):
+                with self.assertRaisesRegex(EntryInvalid, "not admitted through this path"):
+                    self.transition(admission, "code", LEGACY)
+        self.assertEqual(len(self.entries()), before, "nothing appended")
+
+    def test_no_production_code_passes_the_opt_in(self) -> None:
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[2]
+        users = sorted(str(p.relative_to(root)) for p in [*(root / "src").rglob("*.py"), *(root / "scripts").rglob("*.py")]
+                       if "lifecycle_kinds" in p.read_text(encoding="utf-8"))
+        self.assertEqual(users, ["src/ssds/admission/engine.py"], "only its definition and its reader")
+
+    def test_the_opt_in_passes_the_installed_entry_policy_first(self) -> None:
+        from ssds.admission.request import BoundaryRefused, shadow_boundary
+
+        logged = []
+        policy = lambda request: logged.append(shadow_boundary(request)) or logged[-1]  # noqa: E731
+        before = len(self.entries())
+        with self.assertRaises(BoundaryRefused):
+            self.transition(self.opted(entry_policy=policy), "code", LEGACY)
+        self.assertEqual((len(self.entries()), len(logged)), (before, 1))
+        self.assertIn("later phase", logged[0])
+        from ._fixtures import sshsig
+
+        rec = record("MODE_TRANSITION", target=None, actor=self.human(), fields={"subject": "code", "mode": LEGACY})
+        bounded = self.opted(entry_policy=policy)
+        for name, obs, signature in (("a moved head", "0" * 40, sshsig(self.private, bounded.lifecycle_message(rec))),
+                                     ("a bad signature", self.baseline, "not a signature")):
+            with self.subTest(name):  # the policy runs first: before the head, the signature or any state is read
+                with self.assertRaises(BoundaryRefused):
+                    bounded.admit_lifecycle(rec, signature, obs)
+
+    def test_an_opted_kind_is_admitted_at_the_expected_head_only(self) -> None:
+        from ssds.admission.engine import AdmissionHalted
+
+        from ._fixtures import sshsig
+
+        admission = self.opted()
+        rec = record("MODE_TRANSITION", target=None, actor=self.human(), fields={"subject": "code", "mode": LEGACY})
+        with self.assertRaises(AdmissionHalted):
+            admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), "0" * 40)
+
+    def test_the_opt_in_is_per_kind_and_keeps_phase_fs_kinds(self) -> None:
+        from ssds.admission.engine import Admission, EntryInvalid
+
+        from ._fixtures import sshsig
+
+        wide = Admission(self.home, "demo", self.trees, lifecycle_kinds=frozenset({"MODE_TRANSITION", "LEGACY_RELEASE"}))
+        release = record("LEGACY_RELEASE", target=None, actor=self.human(), fields={"scope": ["code"]})
+        with self.assertRaisesRegex(EntryInvalid, "not admitted through this path"):
+            wide.admit_lifecycle(release, sshsig(self.private, wide.lifecycle_message(release)), self.baseline)
+        self.admission = self.opted()
+        self.assertGreater(self.lifecycle("REGISTER", self.issuer_at("opted").trust_root()), 0,
+                           "KEY_LIFECYCLE as before")
+
+
+class ModeTransition(Guard, _requests()):
+    def derive(self):
+        from ssds.derivation import derive
+
+        from ssds.ledger.read import read_chain
+
+        return derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees)
+
+    def import_codes(self):
+        from ssds.admission.request import request_message
+
+        from ._fixtures import sshsig
+
+        subject, scope, rev = self.derive().s.subject_triple("code")
+        rec = with_id({**record("LEGACY_ACCEPTANCE", target={"subject": subject, "scope_id": scope, "rev": rev},
+                                outcome="IMPORTED", fields={"legacy": ["x"]}), "actor": self.human()})
+        req = self.request([rec], base_position=len(self.entries()) - 1)
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        decision = self.admission.admit(req, self.baseline)
+        return rec["id"], dict(decision.refused).get(rec["id"])
+
+    def test_it_acts_at_its_admission_and_ends_the_tenure(self) -> None:
+        _, codes = self.import_codes()
+        self.assertEqual(codes, ("AUTH_VERSION",), "UNGOVERNED: no legacy protocol governs code")
+        position = self.transition(self.opted(), "code", LEGACY)
+        s = self.derive().s
+        self.assertEqual((s.h.mode(position - 1, "code").get("mode"), s.mode("code")), ("UNGOVERNED", "LEGACY"))
+        self.assertEqual(s.tenure("code"), position)
+        imported, codes = self.import_codes()
+        self.assertIsNone(codes, "admitted once code is LEGACY(7.2.1)")
+        self.assertIn(imported, self.derive().acceptances("code"))
+
+    def test_another_legacy_protocol_is_a_change(self) -> None:
+        """GR29 compares the whole mode: ``LEGACY(p)`` → ``LEGACY(p')`` ends the tenure as any transition does."""
+
+        admission = self.opted()
+        self.transition(admission, "code", LEGACY)
+        position = self.transition(admission, "code", {"mode": "LEGACY", "protocol": "8.0.0"})
+        s = self.derive().s
+        self.assertEqual((s.h.mode(s.n, "code"), s.tenure("code")), ({"mode": "LEGACY", "protocol": "8.0.0"}, position))
+
+    def test_lock_two_through_modes(self) -> None:
+        """An import before ``LEGACY(p)`` → ``UNGOVERNED`` → ``LEGACY(p)`` does not count after (§19.4)."""
+
+        admission = self.opted()
+        self.transition(admission, "code", LEGACY)
+        imported, codes = self.import_codes()
+        self.assertIsNone(codes, "the import is admitted first")
+        self.transition(admission, "code", UNGOVERNED)
+        self.transition(admission, "code", LEGACY, reason=["again"])  # a new record: an equal one is a duplicate
+        self.assertNotIn(imported, self.derive().acceptances("code"))
+
+    def test_the_refusals(self) -> None:
+        from ssds.admission.engine import EntryInvalid
+
+        from ._fixtures import human_key
+
+        admission = self.opted()
+        _, stranger = human_key(self.root, "stranger")
+        stranger_private = self.root / "stranger"
+        cases = (("a part", "guide.intro", LEGACY, {}), ("an absent unit", "nowhere", LEGACY, {}),
+                 ("the reserved leaf", "ssds.unclassified", LEGACY, {}), ("the manifest", "ssds.manifest", LEGACY, {}),
+                 ("the same mode", "code", UNGOVERNED, {}), ("from NATIVE", "guide", LEGACY, {}),
+                 ("to NATIVE", "code", {"mode": "NATIVE", "ruleset": "ssds-rules/1"}, {}),
+                 ("to UNCLASSIFIED", "code", {"mode": "UNCLASSIFIED"}, {}),
+                 ("an agent", "code", LEGACY, {"actor": "agent:x", "actor_class": "AGENT"}),
+                 ("an unregistered human", "code", LEGACY,
+                  {"actor": __import__("ssds.ledger.read", fromlist=["human_key_id"]).human_key_id(stranger),
+                   "private": stranger_private}))
+        before = len(self.entries())
+        for name, subject, mode, extra in cases:
+            with self.subTest(name):
+                with self.assertRaises(EntryInvalid):
+                    self.transition(admission, subject, mode, **extra)
+        self.assertEqual(len(self.entries()), before)
+
+
+class UnmovedKinds(unittest.TestCase):
+    def test_an_external_or_reserved_subject_keeps_its_mode(self) -> None:
+        """GR29 at its owner: the kind set, on a state stub (a fixture ledger with an ``EXTERNAL`` unit needs step
+        8's pins)."""
+
+        from types import SimpleNamespace
+
+        from ssds.admission.lifecycle import mode_transition_problems
+
+        for kind in ("EXTERNAL", "UNCLASSIFIED", "MANIFEST", "POLICY", "D3"):
+            with self.subTest(kind=kind):
+                structure = SimpleNamespace(units={"u": None}, subj=lambda u: u, kind=lambda u: kind)
+                state = SimpleNamespace(view=SimpleNamespace(structure=structure), n=0,
+                                        h=SimpleNamespace(mode=lambda n, u: UNGOVERNED))
+                problems = mode_transition_problems({"subject": "u", "mode": LEGACY}, state)
+                self.assertEqual(bool(problems), kind != "D3", problems)
+
+
+    def test_a_current_mode_outside_the_closed_forms_fails_closed(self) -> None:
+        """GR29: a fixture genesis form such as ``{"mode": "LEGACY", "ruleset": …}`` is outside GR28's forms."""
+
+        from types import SimpleNamespace
+
+        from ssds.admission.lifecycle import mode_transition_problems
+
+        structure = SimpleNamespace(units={"u": None}, subj=lambda u: u, kind=lambda u: "D3")
+        for current, refused in (({"mode": "LEGACY", "ruleset": "ssds-rules/1"}, True), (UNGOVERNED, False)):
+            with self.subTest(current=current):
+                state = SimpleNamespace(view=SimpleNamespace(structure=structure), n=0,
+                                        h=SimpleNamespace(mode=lambda n, u: current))
+                problems = mode_transition_problems({"subject": "u", "mode": {"mode": "LEGACY", "protocol": "8"}},
+                                                    state)
+                self.assertEqual(any("outside the closed mode forms" in p for p in problems), refused, problems)
+
+    def test_unclassified_as_the_source_and_a_malformed_subject(self) -> None:
+        """GR29: ``UNCLASSIFIED`` on either side, here the source a fixture genesis's open ``modes`` can set; a
+        subject outside the grammar is the grammar's to report, never a ``TypeError``."""
+
+        from types import SimpleNamespace
+
+        from ssds.admission.lifecycle import mode_transition_problems
+
+        structure = SimpleNamespace(units={"u": None}, subj=lambda u: u, kind=lambda u: "D3")
+        state = SimpleNamespace(view=SimpleNamespace(structure=structure), n=0,
+                                h=SimpleNamespace(mode=lambda n, u: {"mode": "UNCLASSIFIED"}))
+        problems = mode_transition_problems({"subject": "u", "mode": LEGACY}, state)
+        self.assertTrue(any("UNCLASSIFIED" in p for p in problems), problems)
+        self.assertEqual(mode_transition_problems({"subject": ["u"], "mode": LEGACY}, state), [])
 
 
 if __name__ == "__main__":

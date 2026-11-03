@@ -27,7 +27,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ssds.derivation import TrustRoots
-from ssds.ledger.read import human_key_id, is_digest, is_token, is_unit, ledger_ref, record_id
+from ssds.ledger.read import human_key_id, is_digest, is_mode, is_token, is_unit, ledger_ref, record_id
 
 ACTIONS = frozenset({"REGISTER", "ROTATE", "RETIRE", "COMPROMISED"})
 ROLES = frozenset({"ISSUE", "RUNNER", "HUMAN"})
@@ -186,4 +186,37 @@ def redaction_problems(fields: Any, stored: Any) -> list[str]:
 
 
 __all__ = ["ACTIONS", "ROLES", "key_identity", "lifecycle_message", "lifecycle_problems", "migration_problems",
-           "redaction_problems", "replica_problems", "retirement_problems"]
+           "mode_transition_problems", "redaction_problems", "replica_problems", "retirement_problems"]
+
+
+#: Kinds whose subject's mode a ``MODE_TRANSITION`` never changes here (Phase G plan GR29): the reserved leaves, which
+#: carry no authority, and an external unit, accepted only through its pin and consultation (§20.1-§20.2).
+_UNMOVED_KINDS = frozenset({"UNCLASSIFIED", "MANIFEST", "POLICY", "EXTERNAL"})
+
+
+def mode_transition_problems(fields: Any, state: Any) -> list[str]:
+    """A non-cutover ``MODE_TRANSITION`` at the held head (Manual §19.1; Phase G plan GR29): an effective subject of a
+    kind that may move, whose current mode is one of GR28's forms and differs from the new one, neither side
+    ``NATIVE`` (a cutover or a rollback, step 7) nor ``UNCLASSIFIED``."""
+
+    if not isinstance(fields, Mapping) or not isinstance(fields.get("mode"), Mapping):
+        return []  # the record's own grammar reports it
+    subject, mode = fields.get("subject"), dict(fields["mode"])
+    if not isinstance(subject, str):
+        return []  # the record's own grammar reports it
+    structure = state.view.structure
+    if subject not in structure.units or structure.subj(subject) != subject:
+        return [f"{subject!r} is not an effective subject at the held head (a part has no mode)"]
+    if structure.kind(subject) in _UNMOVED_KINDS:
+        return [f"a {structure.kind(subject)} subject's mode is not changed by a MODE_TRANSITION"]
+    current = dict(state.h.mode(state.n, subject))
+    problems = []
+    if not is_mode(current):
+        problems.append(f"{subject}'s current mode {current} is outside the closed mode forms")
+    if current == mode:
+        problems.append(f"{subject} is already in that mode")
+    if "NATIVE" in (current.get("mode"), mode.get("mode")):
+        problems.append("a transition to or from NATIVE is a cutover or a rollback (step 7)")
+    if "UNCLASSIFIED" in (current.get("mode"), mode.get("mode")):
+        problems.append("UNCLASSIFIED has no derived meaning for a subject yet")
+    return problems

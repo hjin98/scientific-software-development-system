@@ -38,8 +38,8 @@ from .checks import (content_identity, on_merits, over_bounds, producing_context
                      referenced_records, referenced_revisions, request_problems, target_references, transformation_named,
                      verified_objects)
 from .genesis import AdmissionHome, host_key
-from .lifecycle import (lifecycle_message, lifecycle_problems, migration_problems, redaction_problems,
-                        retirement_problems)
+from .lifecycle import (lifecycle_message, lifecycle_problems, migration_problems, mode_transition_problems,
+                        redaction_problems, retirement_problems)
 from .loss import evidence as loss_evidence, in_force as loss_in_force, loss_problems, redesignation_problems, \
     report_ref, resolution_problems
 from .currency import Currency
@@ -147,6 +147,9 @@ class Admission:
     #: the composition root's entry policy (reading F1, F120): a reason to refuse a request before validation, or
     #: None; on the real shadow ledger it is ``shadow_boundary`` with its refusals logged in operator state
     entry_policy: Callable[[Any], str | None] | None = None
+    #: tests only (Phase G plan GR9): lifecycle kinds outside Phase F's set this Admission admits, each also one of
+    #: ``OPT_IN_LIFECYCLE``; no production composition passes it, so they stay refused on every real ledger
+    lifecycle_kinds: frozenset[str] = field(default=frozenset(), kw_only=True)
 
     def __post_init__(self) -> None:
         self.home.check(self.ledger_id)
@@ -551,9 +554,12 @@ class Admission:
             # (review 80222c2 N1): §24.2's migration binds a new genesis, so its path may not be the held head at all
             problems = migration_problems(record.get("fields"), self.ledger_id)
             raise EntryInvalid(f"the lifecycle record cannot be admitted: {problems}")
-        if kind not in _HEAD_KINDS and kind not in RECOVERY_STATES:
+        opted = kind in self.lifecycle_kinds and kind in OPT_IN_LIFECYCLE
+        if kind not in _HEAD_KINDS and kind not in RECOVERY_STATES and not opted:
             raise EntryInvalid(f"a lifecycle record of kind {kind!r} is not admitted through this path")
-        if kind in _HEAD_KINDS:
+        if opted:  # the installed entry policy first: F1 where the observe-only composition is in force (GR9)
+            self._entry({"records": [record]})
+        if kind in _HEAD_KINDS or opted:
             chain = self.held_head()
             expected = self.expected_head(chain.entries[: chain.readable_through + 1])
             if obs != expected:
@@ -608,6 +614,9 @@ class Admission:
         elif kind == "REDACTION_NOTICE":
             stored = {d for e in entries for d in e.objects}
             problems = record_violations(record) + redaction_problems(record.get("fields"), stored)
+        elif kind == "MODE_TRANSITION":
+            state = derive(chain, self.trees, ancestry=self.ancestry).s
+            problems = record_violations(record) + mode_transition_problems(record.get("fields"), state)
         elif kind == "WITNESS_SET_REDESIGNATION":
             expected, report = self.loss_evidence(chain)
             unqualified = held.state == "UNQUALIFIED"
@@ -630,7 +639,7 @@ class Admission:
         problems = entry_violations(entry) + record_violations(signed)
         if problems:
             raise EntryInvalid(f"the lifecycle entry would not verify: {problems}")
-        if kind not in _HEAD_KINDS:
+        if kind not in _HEAD_KINDS and not opted:
             trial = self.trial_qualification(chain, entry)
             if not trial.current or trial.head != position or trial.provisional is not None:
                 raise AdmissionHalted(f"the trial qualification of this {kind} is {trial.state} at {trial.head}: "
@@ -956,6 +965,9 @@ RECOVERY_STATES: dict[str, frozenset[str]] = {
 #: Lifecycle kinds that are not recovery entries (§22.1): they carry the expected head as ``obs`` and are admitted at
 #: the held head, as a ``KEY_LIFECYCLE`` is (step 7g, reading F64).
 _HEAD_KINDS = frozenset({"KEY_LIFECYCLE", "REDACTION_NOTICE"})
+#: Lifecycle kinds outside Phase F's set an ``Admission`` may be built to admit, at the held head (Phase G plan GR9,
+#: §3.6 6b): fixture ledgers only, through ``Admission.lifecycle_kinds``.
+OPT_IN_LIFECYCLE = frozenset({"MODE_TRANSITION"})
 #: The step of Phase F that supplies each recovery kind's content check; until then it is refused.
 _UNBUILT: dict[str, str] = {}
 
