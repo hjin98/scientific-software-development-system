@@ -225,9 +225,14 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
 
     from .history import manifest_decl
 
+    def shown(field: str, value: Any) -> Any:
+        return {"state": "ABSENT"} if value is None else {"state": "PRESENT", "value": value_to_json(field, value)}
+
     s = w.s
     if "change" in target:
-        change = next(c for c in s.foreign_changes if c.absorption == target["change"])
+        change = next((c for c in s.foreign_changes if c.absorption == target["change"]), None)
+        if change is None:
+            raise QueryError(f"{target['change']} is no foreign change of this state")
         out = {"foreign_change": change.absorption, "position": change.position, "paths": list(change.paths),
                "removed": list(change.removed), "uncovered": list(s.uncovered(change))}
         named = set(change.paths) | set(change.removed)
@@ -237,18 +242,22 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
         key = tuple(target["key"])
         observed = manifest_decl(s.view)
         out = {"delta": list(key),
-               "observed": value_to_json(key[1], observed.get(key)) if observed is not None else None,
-               "effective": value_to_json(key[1], s.h.sigma(s.n).get(key))}
+               "observed": {"state": "UNPARSED"} if observed is None else shown(key[1], observed.get(key)),
+               "effective": shown(key[1], s.h.sigma(s.n).get(key))}
         if target["absorption"]:
-            out.update(absorption=target["absorption"],
-                       position=next(e.position for e in s.h.chain.entries if e.digest == target["absorption"]))
+            position = next((e.position for e in s.h.chain.entries if e.digest == target["absorption"]), None)
+            if position is None:
+                raise QueryError(f"{target['absorption']} is no entry of this ledger")
+            out.update(absorption=target["absorption"], position=position)
         else:
             out["absorption"] = None
-            out["note"] = "no absorption began its run (an unparsed manifest): it cannot be classified (GR19)"
+            out["note"] = ("no absorption began its run (an unparsed manifest, or a run an admission began): it cannot "
+                           "be classified (GR19)")
         bears = lambda t: t == target  # noqa: E731
     out["classifications"] = [
         {"record": rid, "label": "CANDIDATE", "proposed_kind": s.record(rid)["fields"].get("kind"),
-         "actor": s.record(rid)["actor"], "position": s.position_of(rid), "status": s.status1(rid), "acts": s.acts(rid)}
+         "actor": s.record(rid)["actor"], "position": s.position_of(rid), "status": s.status1(rid), "acts": s.acts(rid),
+         "loss_withheld": not s.cont(rid)}
         for rid in s.of_kind("INTAKE_CLASSIFICATION") if bears(s.record(rid)["target"]) and not s.superseded(rid)]
     return out
 

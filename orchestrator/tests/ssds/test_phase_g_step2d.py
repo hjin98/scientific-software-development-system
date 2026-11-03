@@ -139,8 +139,37 @@ class TheViews(unittest.TestCase):
         view = self.explained({"absorption": a1, "key": ["doc.a", "scope"]})
         self.assertEqual(view["delta"], ["doc.a", "scope"])
         self.assertEqual((view["absorption"], view["position"]), (a1, 1))
-        self.assertEqual(view["effective"], [{"file": "doc.md", "heading": ["A"]}])
-        self.assertEqual(view["observed"], [{"file": "doc.md", "heading": ["A"]}, {"file": "doc.md", "heading": ["C"]}])
+        self.assertEqual(view["effective"], {"state": "PRESENT", "value": [{"file": "doc.md", "heading": ["A"]}]})
+        self.assertEqual(view["observed"], {"state": "PRESENT", "value": [{"file": "doc.md", "heading": ["A"]},
+                                                                          {"file": "doc.md", "heading": ["C"]}]})
+
+    def test_a_unit_added_or_removed_by_a_foreign_change(self) -> None:
+        """A quarantined key with no value on one side (``s0``: the keys of Σ and of the observed declaration):
+        a unit added has no effective scope; a unit removed has no observed one."""
+
+        from ssds.derivation.queries import explain
+
+        for name, manifest, key, absent in (
+                ("added", DOC + '''
+    [[unit]]
+    id = "doc.b"
+    subject = false
+    part_of = "doc"
+    scope = [{ file = "doc.md", heading = ["B"] }]
+''', ["doc.b", "scope"], "effective"),
+                ("removed", DOC.split("    [[unit]]\n    id = \"doc.a\"")[0], ["doc.a", "scope"], "observed")):
+            with self.subTest(name):
+                sc = Scenario(DOC, FILES)
+                sc.manifest = manifest
+                sc.absorb({})
+                w = Workflow(sc.derive())
+                (o,) = [o for o in intake(w) if o.target.get("key") == key]
+                view = explain(w, o.id)["intake"]
+                self.assertEqual(view[absent], {"state": "ABSENT"})
+                self.assertEqual(view["effective" if absent == "observed" else "observed"]["state"], "PRESENT")
+                from .test_briefs import renderer
+
+                self.assertIn("Intake object", renderer(w).brief(o).text)
 
     def test_a_foreign_change_with_its_paths(self) -> None:
         view = self.explained({"change": digest(self.sc, 2)})
@@ -165,6 +194,29 @@ class TheViews(unittest.TestCase):
         self.assertNotIn(disjoint["id"], shown)
         for c in change_view["classifications"] + delta_view["classifications"]:
             self.assertEqual((c["label"], c["proposed_kind"]), ("CANDIDATE", "D3"))
+
+    def test_status_and_loss_withholding_are_shown(self) -> None:
+        """GR19: a classification under a blocking challenge shows ``BLOCKED``; one a loss boundary withholds
+        shows it."""
+
+        from ._fixtures import record
+        from .test_s3 import loss
+
+        a2 = digest(self.sc, 2)
+        challenged = admitted_classification(self.sc, {"paths": ["impl.md"]})
+        self.sc.admit(record("CHALLENGE", target={"record": challenged["id"]}, actor="human:SHA256:other",
+                             fields={"blocking": True, "serious": False, "inquiry": "CONFIRMATORY"}))
+        (shown,) = [c for c in self.explained({"change": a2})["classifications"] if c["record"] == challenged["id"]]
+        self.assertEqual((shown["status"], shown["loss_withheld"]), ("BLOCKED", False))
+        loss(self.sc, 2)  # the ledger retains through position 2, before the classification
+        (shown,) = [c for c in self.explained({"change": a2})["classifications"] if c["record"] == challenged["id"]]
+        self.assertTrue(shown["loss_withheld"])
+
+    def test_a_near_prefix_is_no_directory(self) -> None:
+        self.sc.absorb({"notes2.txt": "x\n"})
+        near = admitted_classification(self.sc, {"paths": ["notes"]})
+        view = self.explained({"change": digest(self.sc, 3)})
+        self.assertNotIn(near["id"], [c["record"] for c in view["classifications"]])
 
     def test_a_removed_path_bears_too(self) -> None:
         early = admitted_classification(self.sc, {"paths": ["arch.md"]})
@@ -202,6 +254,32 @@ class TheBrief(unittest.TestCase):
         self.assertIn("### Intake object", section(brief, "1. Objective, obligation kind and workflow role"))
         self.assertIn(digest(sc, 1), section(brief, "1. Objective, obligation kind and workflow role"))
 
+    def test_its_slots_are_the_intake_contract(self) -> None:
+        """§13.6: the system contract for ``INTAKE`` owes ``claims``, ``findings``, ``unverified_assumptions``."""
+
+        from .test_briefs import renderer
+
+        sc = Scenario(DOC, FILES)
+        quarantining(sc)
+        w = Workflow(sc.derive())
+        brief = renderer(w).brief(intake(w)[0])
+        self.assertEqual({d for d in brief.duties if d.startswith("slot:")},
+                         {"slot:claims", "slot:findings", "slot:unverified_assumptions"})
+
+    def test_an_investigate_items_brief_shows_the_investigators_outcomes(self) -> None:
+        from .test_briefs import renderer, section
+        from .test_lint import FILES as PLAN_FILES, MANIFEST as PLAN_MANIFEST, item_block, plan_text
+        from .test_routes import Flow
+
+        flow = Flow.__new__(Flow)
+        block = item_block(kind="INVESTIGATE", write_scope="[]", affected='["records.md"]', budget=3,
+                           o1_verifier='"REVIEW"', secondary="[]", dependencies="{}")
+        flow.sc = Scenario(PLAN_MANIFEST, {**PLAN_FILES, "plans/work.md": plan_text(block, prose="Investigate.\n")})
+        flow.accept_plan()
+        o = flow.item().obligation
+        self.assertEqual(o.holder, "INVESTIGATOR")
+        self.assertEqual(section(renderer(flow.w()).brief(o), "2. Allowed outcomes"), "FOUND, NONE_FOUND, INCONCLUSIVE")
+
     def test_the_outcomes_follow_the_template(self) -> None:
         from ssds.interface.render import TASK_OUTCOMES, task_outcomes
 
@@ -209,6 +287,25 @@ class TheBrief(unittest.TestCase):
         self.assertEqual(task_outcomes("IMPLEMENTER"), "COMPLETE, PARTIAL, BLOCKED, INFEASIBLE")
         self.assertEqual(task_outcomes("REVIEWER"), "COMPLETE, BLOCKED")
         self.assertEqual(task_outcomes("DISPATCHER"), TASK_OUTCOMES, "no template")
+
+
+class TheCost(unittest.TestCase):
+    """2d-i: the foreign changes are computed once per position of a history, however many states read them."""
+
+    def test_each_position_is_diffed_once(self) -> None:
+        from unittest import mock
+
+        from ssds.derivation import State
+
+        sc = Scenario(DOC, FILES)
+        for i in range(4):
+            sc.absorb({f"f{i}.txt": "x\n"})
+        h = sc.derive().s.h
+        with mock.patch.object(State, "_foreign_change", autospec=True, side_effect=State._foreign_change) as diff:
+            for k in range(sc.position):
+                Workflow.historical(h, k).obligations
+            Workflow(sc.derive()).obligations  # a fresh history: its own positions once more
+        self.assertEqual(diff.call_count, (sc.position - 1) * 2)
 
 
 class AnInvestigatorsEnvelope(RequestFixture):

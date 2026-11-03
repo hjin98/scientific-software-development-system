@@ -389,19 +389,22 @@ class State:
         base can be a commit never observed, which is the gate-lift plan's question, since no integration is
         admitted until then (SD-70, SD-105)."""
 
-        out = []
+        cache = self.h.__dict__.setdefault("_foreign_changes", {})  # per position, shared by every state of h
         for p in range(1, self.n + 1):
-            entry = self.h.chain.entries[p]
-            if entry.entry.get("entry_kind") != "ABSORPTION" or entry.entry["absorption"].get("fence") is not None \
-                    or self.h.head(p) == self.h.head(p - 1):
-                continue
-            before, after = self.h.view(p - 1), self.h.view(p)
-            paths = tuple(sorted(path for path in after.tree
-                                 if before.tree.get(path) != after.tree[path] and after.governed(path)))
-            removed = tuple(sorted(path for path in before.tree if path not in after.tree and before.governed(path)))
-            if paths or removed:
-                out.append(ForeignChange(entry.digest, p, paths, removed))
-        return tuple(out)
+            if p not in cache:
+                cache[p] = self._foreign_change(p)
+        return tuple(cache[p] for p in range(1, self.n + 1) if cache[p] is not None)
+
+    def _foreign_change(self, p: int) -> ForeignChange | None:
+        entry = self.h.chain.entries[p]
+        if entry.entry.get("entry_kind") != "ABSORPTION" or entry.entry["absorption"].get("fence") is not None \
+                or self.h.head(p) == self.h.head(p - 1):
+            return None
+        before, after = self.h.view(p - 1), self.h.view(p)
+        paths = tuple(sorted(path for path in after.tree
+                             if before.tree.get(path) != after.tree[path] and after.governed(path)))
+        removed = tuple(sorted(path for path in before.tree if path not in after.tree and before.governed(path)))
+        return ForeignChange(entry.digest, p, paths, removed) if paths or removed else None
 
     def uncovered(self, change: ForeignChange) -> tuple[str, ...]:
         """The change's paths that ``ssds.unclassified`` owns bytes of now, by innermost ownership (Manual §18.2,

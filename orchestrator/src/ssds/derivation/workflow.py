@@ -210,6 +210,8 @@ class Workflow:
 
         if self.s.frame is not None:
             return []
+        if "_intake" in self.__dict__:  # base_obligations and binding_index both ask
+            return list(self.__dict__["_intake"])
         from .s3 import Consequences
 
         out = []
@@ -217,6 +219,7 @@ class Workflow:
             target = {"absorption": o.about[1], "key": list(o.about[2:])} if o.about[0] == "delta" \
                 else {"change": o.about[1]}
             out.append(make("INTAKE", target, holder=INVESTIGATOR, detail=o.detail))
+        self.__dict__["_intake"] = tuple(out)
         return out
 
     def _evidence_obligations(self) -> list[Obligation]:
