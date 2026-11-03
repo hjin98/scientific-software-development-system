@@ -6,7 +6,7 @@ The analyzer set is pinned by the ruleset (Manual §5.9); a host's installation
 never supplies one.
 """
 
-from . import python
+from . import classify, python
 from .python import (
     Definition,
     ImportFacts,
@@ -47,7 +47,7 @@ def resolve_symbol(path: str, data: bytes, symbol: str) -> tuple[int, int] | Non
 
 
 __all__ = [
-    "ANALYZER_SET", "Definition", "ImportFacts", "TestFacts", "analyzer_for", "declared_requirements", "imports",
+    "ANALYZER_SET", "classify", "Definition", "ImportFacts", "TestFacts", "analyzer_for", "declared_requirements", "imports",
     "is_requirements_file", "is_test_file", "module_names", "parses", "public_interface", "python", "requirement_name", "resolve_symbol",
     "stubs", "test_facts", "UnitFacts", "dimension", "unit_comments", "unit_facts",
 ]

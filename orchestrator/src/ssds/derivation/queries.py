@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from ssds.content import ABSENT, Tree, TreeView, named_spans, value_to_json, write_set
+from ssds import analyzers
+from ssds.content import (ABSENT, RESIDUAL_SUFFIX, UNCLASSIFIED, UNCOVERED, Tree, TreeView, named_spans,
+                          value_to_json, write_set)
 
 from .state import F, P, T, triple_key
 
@@ -234,7 +236,8 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
         if change is None:
             raise QueryError(f"{target['change']} is no foreign change of this state")
         out = {"foreign_change": change.absorption, "position": change.position, "paths": list(change.paths),
-               "removed": list(change.removed), "uncovered": list(s.uncovered(change))}
+               "removed": list(change.removed), "uncovered": list(s.uncovered(change)),
+               "proposals": intake_proposals(w, change)}
         named = set(change.paths) | set(change.removed)
         bears = lambda t: "paths" in t and any(p in named or any(n.startswith(p + "/") for n in named)  # noqa: E731
                                                for p in t["paths"])
@@ -259,6 +262,53 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
          "actor": s.record(rid)["actor"], "position": s.position_of(rid), "status": s.status1(rid), "acts": s.acts(rid),
          "loss_withheld": not s.cont(rid)}
         for rid in s.of_kind("INTAKE_CLASSIFICATION") if bears(s.record(rid)["target"]) and not s.superseded(rid)]
+    return out
+
+
+def exact_renames(before: Tree, after: Tree) -> dict[str, str]:
+    """Added path -> removed path, for each non-empty blob exactly one removed path and exactly one added path carry
+    (Phase G plan §3.3 3c, reading GR22): a pure function of the two observed trees; no Git history is read."""
+
+    removed: dict[bytes, list[str]] = {}
+    added: dict[bytes, list[str]] = {}
+    for path in before:
+        if path not in after and before[path].data:
+            removed.setdefault(before[path].data, []).append(path)
+    for path in after:
+        if path not in before and after[path].data:
+            added.setdefault(after[path].data, []).append(path)
+    return {added[blob][0]: paths[0] for blob, paths in removed.items()
+            if len(paths) == 1 and len(added.get(blob, ())) == 1}
+
+
+def _sole_owner(view: TreeView, path: str) -> str | None:
+    """The one unit owning ``path``'s bytes by innermost ownership, a composite's residual mapped to its unit; None
+    for no owner, more than one, ``ssds.unclassified`` or uncovered bytes (GR22)."""
+
+    owners = {seg.owner[: -len(RESIDUAL_SUFFIX)] if seg.owner.endswith(RESIDUAL_SUFFIX) else seg.owner
+              for seg in view.ownership.get(path, ())}
+    return next(iter(owners)) if len(owners) == 1 and not owners & {UNCLASSIFIED, UNCOVERED} else None
+
+
+def intake_proposals(w: Any, change: Any) -> list[dict[str, Any]]:
+    """The static classifier's advisory proposal for each uncovered path of one foreign change (Manual §18.2; plan
+    §3.3, reading GR3): consumed by no stratum, never submitted (SD-112), shown as a machinery ``CANDIDATE``."""
+
+    s = w.s
+    before_view, after = s.h.view(change.position - 1), s.h.tree(change.position)
+    renames = exact_renames(before_view.tree, after)
+    out = []
+    for path in s.uncovered(change):
+        evidence = None
+        former = renames.get(path)
+        unit = _sole_owner(before_view, former) if former is not None else None
+        if unit is not None:
+            structure = before_view.structure
+            evidence = (former, unit, structure.kind(unit), structure.domain(unit))
+        proposal = analyzers.classify.propose(path, after[path], evidence)
+        out.append({"path": path, "label": "CANDIDATE", "actor": "machinery:classifier",
+                    "class": proposal.content_class, "disposition": proposal.disposition, "kind": proposal.kind,
+                    "domain": proposal.domain, "evidence": list(proposal.evidence), "version": proposal.version})
     return out
 
 
