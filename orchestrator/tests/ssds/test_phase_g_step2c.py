@@ -81,6 +81,38 @@ class ByAHuman(AdmissionRequests):
         self.assertNotIn("an intake record carries no execution basis", record_violations(other))
 
 
+class ADeltaAtAdmission(RequestFixture):
+    """A classification of a real quarantined delta, through Admission end to end (plan §3.1 2c): a foreign change
+    to the manifest is absorbed (§8.6), and the delta it began is then classified."""
+
+    def human_request(self, records, head: str) -> dict:
+        from ssds.admission.request import request_message
+
+        from ._fixtures import sshsig
+
+        req = self.request(records, base_position=len(self.entries()) - 1, base_commit=head)
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        return req
+
+    def test_the_current_delta_is_admitted(self) -> None:
+        from ssds.admission.engine import Admission
+
+        from ._fixtures import commit
+        from .test_admission_requests import finding
+
+        manifest = self.product / ".ssds" / "manifest.toml"
+        manifest.write_text(manifest.read_text().replace('kind = "D3"', 'kind = "D2"', 1))
+        observed = commit(self.product, "a foreign change to the manifest")
+        admission = Admission(self.home, "demo", self.trees, product=self.product)
+        admission.admit(self.human_request([with_id({**finding(), "actor": self.human()})], observed), observed)
+        s = derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees).s
+        current = s.current_delta(("guide", "kind"))
+        self.assertIsNotNone(current, "the absorbed change quarantined guide's kind")
+        rec = classification({"absorption": current[0], "key": ["guide", "kind"]}, self.human())
+        decision = admission.admit(self.human_request([rec], observed), observed)
+        self.assertIn(rec["id"], decision.admitted, (decision.reasons, decision.refused))
+
+
 class ByAnotherRole(RequestFixture):
     def test_a_role_whose_template_lacks_the_kind(self) -> None:
         """A reviewer's envelope: the role template (catalogue §12.3) does not list the kind."""
@@ -158,6 +190,18 @@ class DeltaExistence(unittest.TestCase):
         sc.absorb({})
         self.assertTrue(self.state(sc).delta_began(digest(sc, 2), ("doc.a", "scope")))
         self.assertFalse(self.state(sc).delta_began(digest(sc, 1), ("doc.a", "scope")), "an unparsed manifest")
+
+    def test_a_run_back_to_the_admitted_value_is_no_delta(self) -> None:
+        """A2 restores Σ's value: a new run of the observed value, but not quarantined, so no delta."""
+
+        sc = Scenario(DOC, FILES)
+        sc.manifest = DOC.replace(self.A, 'scope = [{ file = "doc.md", heading = ["B"] }]')
+        sc.absorb({})
+        sc.manifest = DOC
+        sc.absorb({})
+        s, key = self.state(sc), ("doc.a", "scope")
+        self.assertTrue(s.delta_began(digest(sc, 1), key))
+        self.assertFalse(s.delta_began(digest(sc, 2), key))
 
     def test_an_admission_entry_is_no_delta(self) -> None:
         sc = Scenario(DOC, FILES)

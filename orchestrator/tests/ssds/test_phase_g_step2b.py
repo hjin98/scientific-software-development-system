@@ -113,6 +113,9 @@ class WhatIsNoForeignChange(unittest.TestCase):
         sc.absorb({"build/out.o": "o2\n", "impl.md": "i2\n"})
         (change,) = view(sc).s.foreign_changes
         self.assertEqual(change.paths, ("impl.md",))
+        del sc.files["build/out.o"]
+        sc.absorb({})  # removing an ungoverned path is no foreign change either
+        self.assertEqual(len(view(sc).s.foreign_changes), 1)
 
     def test_a_mode_only_change_is_a_foreign_change(self) -> None:
         """§1.5: the tree entry is mode and bytes."""
