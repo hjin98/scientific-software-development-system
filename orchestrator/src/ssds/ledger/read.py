@@ -181,14 +181,14 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
             raise ChainRejected(f"position {position}: entry or signature missing")
         try:
             entry = json.loads(entry_json)
-        except ValueError:
+        except (ValueError, RecursionError):
             raise ChainRejected(f"position {position}: entry is not JSON") from None
         if not isinstance(entry, dict):
             raise ChainRejected(f"position {position}: entry is not an object")
         trusted = accepted if halt is None else accepted[:halt]
         keys, compromised = _keys_in_force(trusted) if trusted else (_genesis_keys(raw), {})
         key_id = entry.get("host_key_id")
-        if key_id not in keys:
+        if not isinstance(key_id, str) or key_id not in keys:  # an unhashable value is no key (Phase G 8d re-check)
             raise ChainRejected(f"position {position}: key not in force")
         if not verify_host(keys[key_id], entry_message(entry_json), signature):
             raise ChainRejected(f"position {position}: invalid signature")
@@ -365,9 +365,10 @@ def read_raw(repo: Path, head: str) -> list[RawEntry]:
             files = objects.tree_files(trees[0])
             raws.append(RawEntry(commit, parents, files))
             try:
-                position = json.loads(files.get("entry.json", b"{}")).get("position")
-            except ValueError:
-                position = None
+                parsed = json.loads(files.get("entry.json", b"{}"))
+            except (ValueError, RecursionError):
+                parsed = None
+            position = parsed.get("position") if isinstance(parsed, dict) else None  # verify_chain refuses the rest
             if position == 0 or not parents or len(raws) > 10_000_000:
                 break
             commit = parents[0]

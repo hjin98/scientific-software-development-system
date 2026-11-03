@@ -10,6 +10,7 @@ and equals derivation from scratch; storing it is its caller's.
 """
 
 from . import queries
+from .queries import consulted, imported_status  # another ledger's consultation (Phase G plan §3.7 8d)
 from .baseline import BaselineStructure, baseline_structure, genesis_structure_problems
 from .execution import configuration as run_configuration
 from .execution import effective_bound_hours, execution_basis, outcome_problems
@@ -50,7 +51,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 __all__ = [
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
-    "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "adverse", "passing", "allowed_outcomes", "queries", "baseline_structure", "consequences", "trust_roots",
+    "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "baseline_structure", "consequences", "trust_roots",
     "derive", "trial", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_state", "transformation_of", "outside_scope", "protected_touched",
     "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "is_reading", "read_reading",

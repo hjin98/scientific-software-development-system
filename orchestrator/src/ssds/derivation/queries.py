@@ -599,3 +599,44 @@ class _Advisory:
         instance.record = {"kind": "TASK_RESULT", "outcome": "PARTIAL", "target": {"task": "advisory"}, "frame": "ADMITTED",
                            "binding": {"item": {"unit": item_unit, "rev": rev}}, "fields": {"slots": {}}, "basis": []}
         return instance
+
+
+# -- consulting another ledger (Manual §20.3; Phase G plan §3.7 8d, GR37, SD-128) -----------------------------
+
+
+def consulted(support: Any, pin: Any, head: int) -> dict[str, str] | None:
+    """The consulted ledger's triple a git pin names (GR37): at the latest position at or below ``head`` whose
+    observed head is the pin's commit, the one effective subject whose region is exactly the pin's path (the whole
+    file, or every governed file under a directory). ``None`` for any other pin, an unreached commit, or no or several
+    such subjects. ``support`` is the consulted ledger's, derived by the caller from a chain it passed in (GR10)."""
+
+    if not isinstance(pin, dict) or set(pin) != {"git", "commit", "path"}:
+        return None
+    h = support.s.h
+    reached = [k for k in range(min(head, support.s.n) + 1) if h.head(k) == pin["commit"]]
+    if not reached:
+        return None
+    view = h.view(reached[-1])
+    path = pin["path"]
+    if path in view.tree and view.governed(path):
+        expected = [(path, 0, len(view.tree[path].data))]
+    else:
+        expected = sorted((p, 0, len(view.tree[p].data)) for p in view.tree if p.startswith(path + "/") and view.governed(p))
+    if not expected:
+        return None
+    found = [u for u, unit in view.structure.units.items() if unit.subject and view.regions.get(u) not in (None, ABSENT)
+             and sorted((s.path, s.start, s.end) for s in view.regions[u]) == expected]
+    if len(found) != 1:
+        return None
+    return {"subject": found[0], "scope_id": view.scope_id(found[0]), "rev": view.rev(found[0])}
+
+
+def imported_status(support: Any, triple: dict[str, str]) -> bool:
+    """SD-128's reading on the consulted ledger's own derived state: some admitted passing ``ACCEPTANCE`` or
+    ``LEGACY_ACCEPTANCE`` on exactly ``triple`` acts, is not superseded, not vetoed, and its own ``status1`` is not
+    ``REVOKED``. A newer accepted revision does not undo it (§20.4)."""
+
+    s = support.s
+    return any(support.passing(rid) and s.record(rid)["target"] == triple and s.acts(rid) and not s.superseded(rid)
+               and not support.j.vetoed(rid) and s.status1(rid) != "REVOKED"
+               for rid in s.of_kind("ACCEPTANCE", "LEGACY_ACCEPTANCE"))
