@@ -116,6 +116,20 @@ def is_json_object(v: Any) -> bool:
 
 
 TRIPLE = shape({"subject": is_unit, "scope_id": is_digest, "rev": is_digest})
+
+
+def is_governs(v: Any) -> bool:
+    return shape({"mode": one_of("NATIVE"), "ruleset": is_token})(v) \
+        or shape({"mode": one_of("LEGACY"), "protocol": is_token})(v)
+
+
+def is_mode(v: Any) -> bool:
+    """A subject's mode (Manual §19.1), closed (D-C7-OBJECTS; Phase G plan GR28): the ``governs`` forms, or
+    ``UNGOVERNED`` or ``UNCLASSIFIED`` alone."""
+
+    return is_governs(v) or shape({"mode": one_of("UNGOVERNED", "UNCLASSIFIED")})(v)
+
+
 UNIT_REV = shape({"unit": is_unit, "rev": is_digest})
 RECORD_REF = shape({"record": is_digest})
 RECORDS_REF = shape({"records": list_of(is_digest)})
@@ -263,7 +277,7 @@ KINDS: dict[str, KindSpec] = {
                             "doctrine": shape({"version": is_token, "source": is_commit})},
                            ("system", "policy", "analyzers")),
     "SCHEMA_MIGRATION": _k("lifecycle", _LIFECYCLE_TARGET, None, {"to": is_int, "rules": is_json_object}, ("to", "rules")),
-    "MODE_TRANSITION": _k("lifecycle", _LIFECYCLE_TARGET, None, {"subject": is_unit, "mode": is_json_object}, ("subject", "mode")),
+    "MODE_TRANSITION": _k("lifecycle", _LIFECYCLE_TARGET, None, {"subject": is_unit, "mode": is_mode}, ("subject", "mode")),
     "LEGACY_RELEASE": _k("lifecycle", _LIFECYCLE_TARGET, None, {"scope": list_of(is_unit)}, ("scope",)),
     "KEY_LIFECYCLE": _k("lifecycle", _LIFECYCLE_TARGET, None,
                         {"action": one_of("REGISTER", "ROTATE", "RETIRE", "COMPROMISED"), "key": is_json_object,
@@ -310,8 +324,7 @@ _ENVELOPE_REQUIRED: dict[str, Check] = {
          or shape({"system": is_token, "version": is_token})(v),  # SD-77: a system contract id, in place
          "item_key": is_digest, "write_scope": list_of(is_unit),
          "envelope": is_digest})),
-    "governs": lambda v: shape({"mode": one_of("NATIVE"), "ruleset": is_token})(v)
-    or shape({"mode": one_of("LEGACY"), "protocol": is_token})(v),
+    "governs": is_governs,
     "provenance": lambda v: v is None or _PROVENANCE(v),
     "refs": list_of(shape({"store": one_of("LEDGER", "REPO", "HOME", "RUNNER"), "digest": is_digest,
                            "media_type": is_token}, {"locator": is_token})),
@@ -459,6 +472,8 @@ def record_violations(record: Any) -> list[str]:
         # the execution mode is a realization's recorded execution basis (catalogue §4.1), which an intake record
         # has none of: its one object-typed exposure closed by refusal (D-C7-OBJECTS; Phase G plan GR15)
         problems.append("an intake record carries no execution basis")
+    elif record["kind"] == "RECONSTRUCTION_PROPOSAL" and any(e["mode"] == "execution" for e in record["basis"]):
+        problems.append("a reconstruction proposal carries no execution basis")  # the same closure (plan §3.6 6a)
     if record["kind"] == "INTAKE_DISPOSITION" and ((not fields.get("paths")) if record["outcome"] == "QUARANTINE"
                                                    else "paths" in fields):
         # a QUARANTINE names observed paths; no other outcome gives them a meaning (Phase G plan GR24)
