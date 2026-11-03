@@ -1,0 +1,21 @@
+{
+  "current_schema_violations": [],
+  "entries": 6,
+  "entry_kinds": {
+    "ABSORPTION": 3,
+    "ADMISSION": 2,
+    "LIFECYCLE": 1
+  },
+  "home": "/home/samjin/.ssds",
+  "intake_execution_basis_entries": 0,
+  "ledger": "ssdp-shadow-3",
+  "paths_values": 0,
+  "paths_violations": [],
+  "readable_through": 5,
+  "record_kinds": {
+    "AVAILABILITY": 1,
+    "FINDING": 1,
+    "GENESIS": 1
+  },
+  "repository_unchanged": true
+}
