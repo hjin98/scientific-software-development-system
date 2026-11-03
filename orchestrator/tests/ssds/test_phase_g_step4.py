@@ -95,12 +95,13 @@ class AtAdmission(RequestFixture):
         absorption, _ = s.current_delta(("guide", "kind"))
         self.target = {"absorption": absorption, "key": ["guide", "kind"]}
 
-    def submit(self, records):
+    def submit(self, records, adopted=()):
         from ssds.admission.request import request_message
 
         from ._fixtures import sshsig
 
-        req = self.request(records, base_position=len(self.entries()) - 1, base_commit=self.observed)
+        req = self.request(records, base_position=len(self.entries()) - 1, base_commit=self.observed,
+                           adopted_deltas=list(adopted))
         req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
         return self.real.admit(req, self.observed)
 
@@ -154,15 +155,17 @@ class AtAdmission(RequestFixture):
 
     def test_the_authors_attested_reassessment_passes_step_three(self) -> None:
         """GR25 at the real owner: the objection's own author, attested, may supersede it with an ABSORB; step 3
-        (``_supersession_authorized``) refuses nothing. The request itself then fails closed on this fixture's
-        key, a kind change (reading F16, Q-F6 (ii)), which is not what this test judges."""
+        (``_supersession_authorized``) refuses nothing, and the ABSORB reaches the adoption check. The request then
+        fails closed on this fixture's key, a kind change, which needs the old owner's release (reading F16, Q-F6
+        (ii); ``derivation/structural.py``): that is not what this test judges."""
 
         reject = self.disposition("REJECT")
         self.assertIn(reject["id"], self.submit(attested(reject)).admitted)
         absorb = self.disposition("ABSORB", supersedes=[reject["id"]])
-        decision = self.submit(attested(absorb))
-        self.assertNotIn("AUTH_SUPERSEDES", dict(decision.refused).get(absorb["id"], ()), decision.refused)
-        self.assertNotIn("REF_DELTA", dict(decision.refused).get(absorb["id"], ()), "the objection it reassesses")
+        element = {**self.target, "value": "D2"}
+        decision = self.submit(attested(absorb), adopted=[element])
+        self.assertEqual(dict(decision.refused).get(absorb["id"]), None, decision.refused)
+        self.assertEqual(tuple(decision.reasons), ("SCHEMA_UNSUPPORTED",), "the kind change, not REF_ADOPTION")
 
     def test_a_reassessment_by_another_actor_or_unattested_is_refused(self) -> None:
         """GR25 cannot be abused: Admission step 3 admits a supersession only by the author or the owner, and
