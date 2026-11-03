@@ -107,6 +107,15 @@ JUDGMENT_OUTCOMES = {"REVIEW": "PASS, NO_PASS", "ACCEPT": "PASS, NO_PASS", "PLAN
                      "REVIEW_REVISION": "PASS, NO_PASS", "ADJUDICATE": "UPHELD, DISMISSED",
                      "ADJUDICATE_DISAGREEMENT": "UPHELD, DISMISSED", "REVALIDATE": "PASS, NO_PASS"}
 TASK_OUTCOMES = "COMPLETE, PARTIAL, BLOCKED, INFEASIBLE"
+_RESULT_OUTCOMES = ("COMPLETE", "PARTIAL", "BLOCKED", "INFEASIBLE", "FOUND", "NONE_FOUND", "INCONCLUSIVE")
+
+
+def task_outcomes(holder: str) -> str:
+    """The task result outcomes the holder's role template allows (catalogue §12.3; Phase G plan §3.2 2d-iii);
+    the generic list for a holder without a template, or one whose template does not narrow them."""
+
+    allowed = derivation.ROLE_TEMPLATES.get(holder, {}).get("TASK_RESULT")
+    return TASK_OUTCOMES if allowed is None else ", ".join(o for o in _RESULT_OUTCOMES if o in allowed)
 
 
 def _json(value: Any) -> str:
@@ -485,7 +494,7 @@ class Renderer:
         sections = (
             ("Header", self._header(o, "TASK", governs)),
             ("1. Objective, obligation kind and workflow role", role_section),
-            ("2. Allowed outcomes", TASK_OUTCOMES),
+            ("2. Allowed outcomes", task_outcomes(o.holder)),
             ("3. Governing content", self._governing_inline([(u, r) for u, r in it.governing])),
             ("4. Contract boundaries, constraints, non-goals and delegated space", boundaries),
             ("5. Obligations, criteria, required evidence and slots", "\n".join(obligations)),
@@ -514,13 +523,21 @@ class Renderer:
         sections = (
             ("Header", self._header(o, "TASK", governs)),
             ("1. Objective, obligation kind and workflow role",
-             "\n\n".join([f"{o.kind} {o.detail or o.target_json}"] + [f"### {t}\n\n{b.strip()}" for t, b in duty_texts])),
-            ("2. Allowed outcomes", JUDGMENT_OUTCOMES.get(o.kind, TASK_OUTCOMES)),
+             "\n\n".join([f"{o.kind} {o.detail or o.target_json}"] + self._intake(o) +
+                         [f"### {t}\n\n{b.strip()}" for t, b in duty_texts])),
+            ("2. Allowed outcomes", JUDGMENT_OUTCOMES.get(o.kind, task_outcomes(o.holder))),
             ("6. Open challenges, findings and provisional states", self._open_states(work)),
             ("7. Incompleteness notices", self._incompleteness(work, notices)),
             ("8. Governing version", self._version_section(governs)),
         )
         return Brief("TASK", o.id, governs, tuple(ids), sections)
+
+    def _intake(self, o: Any) -> list[str]:
+        """An ``INTAKE`` brief names its intake object (Phase G plan §3.2 2d-iii), as ``explain`` shows it."""
+
+        if o.kind != "INTAKE":
+            return []
+        return [f"### Intake object\n\n{_json(derivation.queries.intake_object(self.w, o.target))}"]
 
     def _legacy(self, o: Any, governs: dict[str, Any]) -> Brief:
         sections = (

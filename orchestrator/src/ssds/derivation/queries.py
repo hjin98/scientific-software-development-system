@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ssds.content import ABSENT, Tree, TreeView, named_spans, write_set
+from ssds.content import ABSENT, Tree, TreeView, named_spans, value_to_json, write_set
 
 from .state import F, P, T, triple_key
 
@@ -209,10 +209,48 @@ def explain(w: Any, ref: str) -> dict[str, Any]:
     for o in w.obligations:
         if o.id == ref:
             readiness = w.readiness(o)
-            return {"obligation": ref, "kind": o.kind, "target": o.target, "holder": o.holder, "plan": o.plan,
-                    "readiness": readiness.state, "waiting_on": list(readiness.waiting_on), "discharge": w.discharge(o),
-                    "detail": o.detail}
+            out = {"obligation": ref, "kind": o.kind, "target": o.target, "holder": o.holder, "plan": o.plan,
+                   "readiness": readiness.state, "waiting_on": list(readiness.waiting_on), "discharge": w.discharge(o),
+                   "detail": o.detail}
+            if o.kind == "INTAKE":
+                out["intake"] = intake_object(w, o.target)
+            return out
     raise QueryError(f"{ref} is no unit, record or obligation of this state")
+
+
+def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
+    """An ``INTAKE`` obligation's intake object (Manual §18.5; Phase G plan §3.2 2d-ii, reading GR19): a delta's
+    key, observed and effective values and the absorption that introduced it; a foreign change's position and
+    paths; and the classifications bearing on it, each a ``CANDIDATE``, never the unit's kind."""
+
+    from .history import manifest_decl
+
+    s = w.s
+    if "change" in target:
+        change = next(c for c in s.foreign_changes if c.absorption == target["change"])
+        out = {"foreign_change": change.absorption, "position": change.position, "paths": list(change.paths),
+               "removed": list(change.removed), "uncovered": list(s.uncovered(change))}
+        named = set(change.paths) | set(change.removed)
+        bears = lambda t: "paths" in t and any(p in named or any(n.startswith(p + "/") for n in named)  # noqa: E731
+                                               for p in t["paths"])
+    else:
+        key = tuple(target["key"])
+        observed = manifest_decl(s.view)
+        out = {"delta": list(key),
+               "observed": value_to_json(key[1], observed.get(key)) if observed is not None else None,
+               "effective": value_to_json(key[1], s.h.sigma(s.n).get(key))}
+        if target["absorption"]:
+            out.update(absorption=target["absorption"],
+                       position=next(e.position for e in s.h.chain.entries if e.digest == target["absorption"]))
+        else:
+            out["absorption"] = None
+            out["note"] = "no absorption began its run (an unparsed manifest): it cannot be classified (GR19)"
+        bears = lambda t: t == target  # noqa: E731
+    out["classifications"] = [
+        {"record": rid, "label": "CANDIDATE", "proposed_kind": s.record(rid)["fields"].get("kind"),
+         "actor": s.record(rid)["actor"], "position": s.position_of(rid), "status": s.status1(rid), "acts": s.acts(rid)}
+        for rid in s.of_kind("INTAKE_CLASSIFICATION") if bears(s.record(rid)["target"]) and not s.superseded(rid)]
+    return out
 
 
 def evidence(w: Any, claim: str) -> list[dict[str, Any]]:
