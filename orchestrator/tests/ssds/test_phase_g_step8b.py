@@ -137,14 +137,15 @@ class RecordedTermsAtAdmission(RecordedTerms, Realizations):
 
 
 class Gated(unittest.TestCase):
-    """Until 8c-ii both kinds stay outside ``_ACCEPTED`` (review of revision 52, B4), and F1 refuses them (GR13)."""
+    """8b left both kinds outside ``_ACCEPTED`` (review of revision 52, B4); 8c-ii accepts them on the triple. F1
+    refuses them on a real ledger throughout (GR13)."""
 
-    def test_not_yet_accepted_and_refused_at_the_boundary(self) -> None:
+    def test_accepted_since_8c_ii_and_refused_at_the_boundary(self) -> None:
         from ssds.admission.engine import _ACCEPTED, _BOUNDARY_KINDS
         from ssds.admission.request import shadow_boundary
 
         for kind in ("EXTERNAL_ACCEPTANCE", "EXTERNAL_CONSULTATION"):
-            self.assertNotIn(kind, _ACCEPTED)
+            self.assertEqual(_ACCEPTED[kind], {"triple"})
             self.assertNotIn(kind, _BOUNDARY_KINDS)
         request = {"binding": None, "claims": [], "base_position": 0, "base_commit": "c", "candidates": [],
                    "adopted_deltas": [], "objects": {}, "records": [consultation("FORK", FORMS["FORK"])]}

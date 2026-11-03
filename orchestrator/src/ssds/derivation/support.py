@@ -45,9 +45,19 @@ class Support:
     def base(self, rid: str) -> int:
         s = self.s
         if not s.acts(rid) or s.superseded(rid) or s.status1(rid) in ("REVOKED", "BLOCKED") or not s.cont(rid) \
-                or not s.tgt(rid) or self.j.vetoed(rid) or self.j.nonind(rid):
+                or not s.tgt(rid) or self.j.vetoed(rid) or self.j.nonind(rid) or self._compromised_consultation(rid):
             return F
         return P if s.status1(rid) == "PROVISIONAL" else T
+
+    def _compromised_consultation(self, rid: str) -> bool:
+        """A consultation signed by an issue key declared compromised from a position at or before its admission
+        supports nothing (§25.2; Phase G plan §3.7 8c-ii, 8c-i's check N1), as 9i reads an ``AVAILABLE``."""
+
+        record = self.s.record(rid)
+        if record["kind"] != "EXTERNAL_CONSULTATION":
+            return False
+        compromised = self.a.trust.compromised.get(str(record.get("actor", "")).rsplit("@", 1)[-1])
+        return compromised is not None and self.s.position_of(rid) >= compromised
 
     def passing(self, rid: str) -> bool:
         record = self.s.record(rid)
@@ -147,7 +157,7 @@ class Support:
                     out.update(("current", q) for q in s.of_kind("EQUIVALENCE") if s.record(q)["target"]["unit"] == unit)
             return out
         tenure = s.tenure(key)
-        for rid in s.of_kind(*{k for kinds in ACCEPTANCE_KINDS.values() for k in kinds}):
+        for rid in s.of_kind(*{k for kinds in ACCEPTANCE_KINDS.values() for k in kinds}, "EXTERNAL_ACCEPTANCE"):
             target = s.record(rid)["target"]
             if target.get("subject") != key:
                 continue
@@ -310,8 +320,7 @@ class Support:
         s = self.s
         if subject not in s.view.structure.units:
             return []
-        kinds = ACCEPTANCE_KINDS.get(s.mode(subject), ())
-        candidates = s.of_kind(*kinds)
+        candidates = s.of_kind(*s.acceptance_kinds(subject))
         if not candidates:
             return []
         scope_id, rev = s.view.scope_id(subject), s.cur(subject)

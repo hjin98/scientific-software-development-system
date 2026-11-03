@@ -40,7 +40,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from ssds.derivation import (ROLE_TEMPLATES, Support, frame_state, is_reading, read_reading, role_permits,
+from ssds.derivation import (F, ROLE_TEMPLATES, Support, frame_state, is_reading, read_reading, role_permits,
                               supersession_target, triple_key)
 from ssds.ledger.read import LIFECYCLE_TIER, SUPPORT_TIER
 
@@ -150,6 +150,10 @@ def _record_codes(record: dict, envelope: Mapping[str, Any] | None, trial: Any, 
         subject = (record.get("target") or {}).get("subject")
         if kind == "LEGACY_ACCEPTANCE" and isinstance(subject, str) and trial.s.mode(subject) != "LEGACY":
             codes.add("AUTH_VERSION")
+        if isinstance(subject, str) and trial.s.view.structure.kind(subject) == "EXTERNAL":
+            codes.add("REF_TARGET")  # an EXTERNAL subject is accepted through its imports alone (Phase G plan GR36)
+    if kind in ("EXTERNAL_ACCEPTANCE", "EXTERNAL_CONSULTATION"):
+        codes |= _external_codes(record, trial)
     if any(not _supersession_authorized(record, x, envelope, trial, base, obligation)
            for x in record.get("supersedes") or []):
         codes.add("AUTH_SUPERSEDES")
@@ -241,6 +245,42 @@ def _in_frame(record: dict, trial: Any) -> Any:
     return Support(state) if state is not None else None
 
 
+#: The consultation outcomes that must supersede every standing consultation of their triple (Manual §20.2).
+ADVERSE_CONSULTATION = frozenset({"NOT_ACCEPTED", "FORK", "ROLLBACK", "RETIRED"})
+
+
+def _external_codes(record: dict, trial: Any) -> set[str]:
+    """Phase G plan §3.7 8c-ii (GR36-GR38). Either kind targets the current triple of an ``EXTERNAL`` subject (an
+    import, not one in ``UNCLASSIFIED`` mode). An adverse consultation supersedes exactly the consultations of its
+    triple that act and that nothing else supersedes; any other names none (mandatory supersession, §20.2). An
+    import's basis names its subject's content and an acting, unsuperseded ``ACCEPTED`` consultation of its triple."""
+
+    s = trial.s
+    codes = _acceptance_target(record, trial)
+    target = record["target"]
+    subject = target.get("subject")
+    if not codes and (s.view.structure.kind(subject) != "EXTERNAL"
+                      or record["kind"] == "EXTERNAL_ACCEPTANCE" and s.mode(subject) == "UNCLASSIFIED"):
+        codes.add("REF_TARGET")
+    if record["kind"] == "EXTERNAL_CONSULTATION":
+        standing = sorted(c for c in s.of_kind("EXTERNAL_CONSULTATION") if c != record["id"]
+                          and s.record(c)["target"] == target and s.acts(c)
+                          and not [x for x in s.supersessions.get(c, []) if x != record["id"]])
+        named = sorted(record.get("supersedes") or [])
+        if (named != standing) if record["outcome"] in ADVERSE_CONSULTATION else named:
+            codes.add("AUTH_SUPERSEDES")
+        return codes
+    cited = [e["target"].get("record") for e in record["basis"] if e["mode"] == "record"]
+    if not any(c in s.records and s.record(c)["kind"] == "EXTERNAL_CONSULTATION"
+               and s.record(c)["outcome"] == "ACCEPTED" and s.record(c)["target"] == target and trial.base(c) != F
+               for c in cited):
+        codes.add("REF_RECORD")
+    if not any(e["mode"] == "content" and e["target"] == {"unit": subject, "rev": target.get("rev")}
+               for e in record["basis"]):
+        codes.add("REF_REVISION")
+    return codes
+
+
 def _acceptance_target(record: dict, trial: Any) -> set[str]:
     if trial is None:
         return {"AUTH_TARGET_NOT_EFFECTIVE"}  # its frame does not exist (§7.4)
@@ -273,6 +313,8 @@ def _supersession_authorized(record: dict, superseded: str, envelope: Mapping[st
     if superseded not in s.records:
         return False
     x = s.record(superseded)
+    if x["kind"] == "EXTERNAL_CONSULTATION":  # only Admission's mandatory supersession (§8.3 step 3; GR38)
+        return record["kind"] == x["kind"] and record["outcome"] in ADVERSE_CONSULTATION and record["target"] == x["target"]
     if x["kind"] not in SUPPORT_TIER:  # challenge-tier, observation, admission and lifecycle: never
         return False
     if x["kind"] in REPORT_KINDS:

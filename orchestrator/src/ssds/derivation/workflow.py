@@ -48,7 +48,8 @@ ITEM_KINDS = frozenset({"IMPLEMENT", "REPAIR", "MIGRATE", "AUTHOR", "DOCUMENT", 
 #: Obligation kinds answered by a judgment, which wait on an eligible judge (§10.3).
 JUDGED = frozenset(ANSWER_KIND) | {REVISING_REVIEW, "ADJUDICATE_DISAGREEMENT", "REVALIDATE", "ASSESS", "READING"}
 #: Subject kinds that owe no ACCEPT(s): plans (PLAN_ACCEPT, §11.2) and the system units (§1.8).
-NO_ACCEPT_KINDS = frozenset({"PLAN", "MANIFEST", "POLICY", "UNCLASSIFIED"})
+#: ``EXTERNAL``: an import records another process's acceptance, which no obligation asks for (Phase G plan GR36).
+NO_ACCEPT_KINDS = frozenset({"PLAN", "MANIFEST", "POLICY", "UNCLASSIFIED", "EXTERNAL"})
 #: Kinds whose answer carries an independence requirement (§5.10 (f)).
 INDEPENDENT = frozenset({"ACCEPT", "PLAN_ACCEPT", "SPEC_REVIEW", "JOINT_INVARIANT", REVISING_REVIEW, "ADJUDICATE",
                          "REVIEW"})

@@ -3,8 +3,8 @@
 A ``dispatcher`` binding, ``{key, signature}``, by an issue key in force and never declared compromised, signs the
 request; it authenticates only ``EXTERNAL_CONSULTATION`` records whose actor is ``machinery:dispatcher@<that key>``.
 Every other kind, actor or class under it is ``AUTH_ACTOR``; no human or runner binding carries a consultation. The
-request and envelope signature domains stay apart. Until 8c-ii the kind stays gated, so the real Admission refuses
-an authenticated consultation ``SCHEMA_UNSUPPORTED``, not as unauthenticated.
+request and envelope signature domains stay apart. The real Admission refuses an authenticated consultation of a
+subject that is not ``EXTERNAL`` ``REF_TARGET`` (8c-ii), not as unauthenticated.
 """
 
 from __future__ import annotations
@@ -127,7 +127,7 @@ class Binding(RequestFixture):
         rec = with_id({**self.consultation(), "target": self.triple()})
         decision = self.admission.admit(self.signed([rec]), self.baseline)
         codes = set(decision.reasons) | set(dict(decision.refused).get(rec["id"], ()))
-        self.assertIn("SCHEMA_UNSUPPORTED", codes, decision)
+        self.assertIn("REF_TARGET", codes, decision)  # guide is not EXTERNAL (8c-ii; before it, SCHEMA_UNSUPPORTED)
         self.assertFalse(codes & {"AUTH_ENVELOPE", "AUTH_ACTOR"}, decision)
 
 

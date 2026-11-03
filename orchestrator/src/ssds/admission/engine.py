@@ -1079,6 +1079,10 @@ _BOUNDARY_KINDS = frozenset(_ACCEPTED)
 _ACCEPTED["INTAKE_CLASSIFICATION"] = {"paths", "delta"}
 # Phase G step 6d: a reconstruction proposal on units of admitted structure, enacting nothing (plan §3.6, GR30)
 _ACCEPTED["RECONSTRUCTION_PROPOSAL"] = {"units"}
+# Phase G step 8c-ii: an import of an external subject's acceptance and the Dispatcher's consultation of another
+# ledger, each on the local EXTERNAL subject's current triple (plan §3.7 8c-ii, GR36-GR38; SD-127)
+_ACCEPTED["EXTERNAL_ACCEPTANCE"] = {"triple"}
+_ACCEPTED["EXTERNAL_CONSULTATION"] = {"triple"}
 
 
 def _shape(target: Any) -> str | None:

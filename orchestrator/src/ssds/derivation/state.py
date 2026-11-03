@@ -29,9 +29,10 @@ UNKNOWN = "UNKNOWN"  # authorship with no admitted producing record (catalogue �
 ACCEPTANCE_KINDS = {"NATIVE": ("ACCEPTANCE",), "LEGACY": ("LEGACY_ACCEPTANCE",), "UNGOVERNED": ()}
 #: System floors: kinds that need an authenticated human, whatever policy says (catalogue §3.5).
 HUMAN_FLOOR = frozenset({"GATE_DECISION", "RISK_OVERRIDE", "CONTINUITY_ATTESTATION", "PRODUCT_SCOPE_ACCEPTANCE",
-                         "HUMAN_DECISION", "LINEAGE_ATTESTATION", "NON_AUTHORSHIP_ATTESTATION"})
+                         "HUMAN_DECISION", "LINEAGE_ATTESTATION", "NON_AUTHORSHIP_ATTESTATION",
+                         "EXTERNAL_ACCEPTANCE"})  # the import: a human's only (Phase G plan GR36)
 #: Kinds only machinery produces (catalogue §3.4 "produced by machinery", §17.5; Phase F reading F98).
-MACHINERY_FLOOR = frozenset({"REALIZATION", "CHECK_EXECUTION", "CUSTODY_ENUMERATION"})
+MACHINERY_FLOOR = frozenset({"REALIZATION", "CHECK_EXECUTION", "CUSTODY_ENUMERATION", "EXTERNAL_CONSULTATION"})
 
 
 def triple_key(subject: str, scope_id: str, rev: str) -> str:
@@ -279,6 +280,14 @@ class State:
 
     def mode(self, subject: str) -> str:
         return self.h.mode(self.n, subject).get("mode", "UNGOVERNED")
+
+    def acceptance_kinds(self, subject: str) -> tuple[str, ...]:
+        """The kinds ``ACC(s)`` counts: by mode, except that an ``EXTERNAL`` subject counts its imports alone, in any
+        mode but ``UNCLASSIFIED`` (Manual §19.1, §20.2; Phase G plan GR36)."""
+
+        if self.view.structure.kind(subject) == "EXTERNAL":
+            return () if self.mode(subject) == "UNCLASSIFIED" else ("EXTERNAL_ACCEPTANCE",)
+        return ACCEPTANCE_KINDS.get(self.mode(subject), ())
 
     # -- enactments and the acting rule (§5.2) ---------------------------------------------
 
