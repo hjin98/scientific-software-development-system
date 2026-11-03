@@ -204,11 +204,16 @@ def _custody_actor(record: dict, trial: Any) -> bool:
 
 def _availability_actor(record: dict, trial: Any) -> bool:
     """``AVAILABILITY``'s producers (SD-82; reading F117): a human, or a designated runner, a machinery actor whose
-    signing key, its ``@<key id>``, some runner class the policy in force designates holds."""
+    signing key, its ``@<key id>``, some runner class the policy in force designates holds, on a digest the ledger
+    does not store: a ``LEDGER`` object is always available (§21.4), and no runner could restore one it marked
+    unavailable (SD-129 (ii))."""
 
     if record.get("actor_class") == "HUMAN":
         return True
     key = str(record.get("actor", "")).rsplit("@", 1)[-1]
+    digest = (record.get("target") or {}).get("digest")
+    if any(digest in e.objects for e in trial.s.h.chain.entries):
+        return False
     return record.get("actor_class") == "MACHINERY" and any(key in c.keys for c in trial.s.policy.runners.values())
 
 

@@ -334,8 +334,9 @@ class Execution:
 # scheduling priority (never lowered below the Executor's, which needs a privilege) and the personality (Linux's
 # default, address-space randomization on). Recorded: each bound component's declared identity, ``/dev``, the
 # sandbox's version, the kernel, the architecture, the processor, the usable processors, the memory, the fixed
-# environment, the provider, the identity (with the supplementary group count, which an unprivileged user namespace
-# cannot clear) and every resource limit the platform defines (review of a235ad1a, B1). Unrecorded and disclosed
+# environment, the provider, the identity (with the supplementary groups, which an unprivileged user namespace
+# cannot clear: their count, the host's exact ids and the list the run reads, each id mapped as the namespace maps
+# it, SD-129 (iii)) and every resource limit the platform defines (review of a235ad1a, B1). Unrecorded and disclosed
 # (§6.5): ``/dev/urandom``, address-space randomization, wall-clock time (Q-F27), a host quota the process cannot read,
 # its ``oom_score_adj``, the operator's process count ``RLIMIT_NPROC`` counts, and the processor's microcode and other
 # cores; the quota-like ones can only make a run fail.
@@ -448,6 +449,20 @@ def bubblewrap_version() -> str:
     return found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else "unknown"
 
 
+def seen_groups() -> list[int] | str:
+    """The supplementary group list the sandboxed process reads: bwrap maps the Executor's gid to ``RUNNER_GID``
+    and shows every other host group as the kernel's overflow gid (Phase G step 9c, review B1). When the overflow
+    gid cannot be read, ``unknown:<n>``, ``n`` the groups mapped to ``RUNNER_GID``, so the partition stays recorded
+    (re-check of the repair, N1)."""
+
+    gid, groups = os.getgid(), os.getgroups()
+    try:
+        overflow = int(Path("/proc/sys/kernel/overflowgid").read_text())
+    except (OSError, ValueError):
+        return f"unknown:{sum(g == gid for g in groups)}"
+    return sorted(RUNNER_GID if g == gid else overflow for g in groups)
+
+
 def environment_attributes(provider: RunnerProvider, version: str, limits: tuple[tuple[str, int, int], ...],
                            nice: int) -> tuple[tuple[str, str], ...]:
     """The execution attributes a run in this sandbox records (F118), each ``[name, value]`` with a string value."""
@@ -456,7 +471,9 @@ def environment_attributes(provider: RunnerProvider, version: str, limits: tuple
     declared = dict(provider.components)
     identity = {"uid": RUNNER_UID, "gid": RUNNER_GID, "hostname": HOSTNAME, "umask": f"{UMASK:04o}", "nice": nice,
                 "personality": PER_LINUX, "capabilities": [],  # bwrap keeps none in its user namespace
-                "groups": len(os.getgroups())}  # kept, unmapped: setgroups is denied (review of a235ad1a, B1)
+                "groups": len(os.getgroups()),  # kept, unmapped: setgroups is denied (review of a235ad1a, B1)
+                "group_ids": sorted(os.getgroups()),  # the host's exact ids (SD-129 (iii))
+                "groups_seen": seen_groups()}  # what the run reads (review of step 9, B1)
     shown = {"argv": list(provider.argv), "system": list(provider.system),
              "components": sorted(map(list, declared.items()))}
     return (*((f"env:{d}", declared[d]) for d in provider.system),

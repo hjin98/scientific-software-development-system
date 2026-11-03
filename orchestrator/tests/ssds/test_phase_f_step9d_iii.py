@@ -177,7 +177,7 @@ class AdmittedRuns(GenesisFixture):
         return self.completeness[head]
 
     def realize(self, head: str, outcome: dict, *, pins=("p1",), attributes=(), unpinnable=False, bounded=True,
-                class_attributes=(), claims=("code",)) -> dict:
+                class_attributes=(), claims=("code",), refs=()) -> dict:
         s = self.derive().s
         k = max(p for p in range(s.n + 1) if s.h.head(p) == head)
         view, t = s.h.view(k), self.trees(head)
@@ -206,6 +206,7 @@ class AdmittedRuns(GenesisFixture):
                                  actor_class="MACHINERY",
                                  fields={"execution": execution, "configuration": {"regime": "default"},
                                          "evaluated": digest}),
+                        **({"refs": [dict(r) for r in refs]} if refs else {}),  # Phase G step 9
                         "provenance": {"attempt": self.attempts}})
         self.admit_runner(real, objects={digest: text})
         return real

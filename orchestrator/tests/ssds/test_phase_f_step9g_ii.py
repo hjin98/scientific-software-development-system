@@ -18,6 +18,7 @@ from . import test_phase_f_step9d_iii as harness
 from .test_phase_f_step9f_ii_iii import GOOD, Fixture
 
 DIGEST = "sha256:" + "6" * 64
+RUNNER_REF = {"store": "RUNNER", "digest": DIGEST, "media_type": "text/plain"}
 
 
 class Producers(harness.AdmittedRuns):
@@ -58,15 +59,19 @@ class Producers(harness.AdmittedRuns):
         self.assertNotIn(rec["id"], decision.admitted, "an agent's record under a human's binding")
 
     def test_the_records_effect(self) -> None:
-        """F92: the latest acting record on a reference the realization needs decides its binding health."""
+        """F92: the latest acting record on a reference the realization needs decides its binding health. On a
+        ``RUNNER``-store reference since Phase G step 9: a runner's report on the ledger-stored evaluated outcome is
+        refused (SD-129 (ii); ``test_phase_g_step9.py``)."""
 
-        real = self.realize(self.tree("T0"), {"x": 2, "x_verdict": "PASS"})
+        real = self.realize(self.tree("T0"), {"x": 2, "x_verdict": "PASS"}, refs=[RUNNER_REF])
         self.assertTrue(self.derive().a.standing(real["id"]))
-        self.assertEqual(self.codes(self.runner, self.availability(digest=real["fields"]["evaluated"])), ())
+        self.assertEqual(self.codes(self.runner, self.availability()), ())
         self.assertFalse(self.derive().a.standing(real["id"]), "unavailable: not standing (§17.4)")
-        self.assertEqual(self.codes(self.runner, self.availability("AVAILABLE", digest=real["fields"]["evaluated"])),
-                         ())
+        self.assertEqual(self.codes(self.runner, self.availability("AVAILABLE")), ())
         self.assertTrue(self.derive().a.standing(real["id"]), "the latest record restores it")
+        again = self.availability(actor=f"machinery:custody@{self.custodian.key_id}")  # not the first record again
+        self.assertEqual(self.codes(self.custodian, again), ())  # review of 9265fed8, B1
+        self.assertFalse(self.derive().a.standing(real["id"]), "UNAVAILABLE, AVAILABLE, UNAVAILABLE ends unavailable")
 
 
 class Reported(Fixture):
@@ -78,17 +83,16 @@ class Reported(Fixture):
         ran = ex.run(self.derive(), item)
         real = self.derive().s.record(ran.admitted[0])
         evaluated = real["fields"]["evaluated"]
-        decision = ex.report_availability("ci", evaluated, "UNAVAILABLE")
+        stored = ex.report_availability("ci", evaluated, "UNAVAILABLE")
+        self.assertEqual(stored.admitted, (), "the evaluated outcome is ledger-stored (SD-129 (ii))")
+        self.assertTrue(self.derive().a.standing(real["id"]))
+        decision = ex.report_availability("ci", DIGEST, "UNAVAILABLE")
         self.assertEqual((decision.reasons, decision.refused), ((), ()))
         (rid,) = decision.admitted
         rec = self.derive().s.record(rid)
         self.assertEqual((rec["kind"], rec["target"], rec["actor"]),
-                         ("AVAILABILITY", {"digest": evaluated}, f"machinery:runner@{self.runner.key_id}"))
-        self.assertFalse(self.derive().a.standing(real["id"]))
-        for outcome in ("AVAILABLE", "UNAVAILABLE"):  # review of 9265fed8, B1: the last report decides
-            self.assertEqual(len(ex.report_availability("ci", evaluated, outcome).admitted), 1, outcome)
-        self.assertFalse(self.derive().a.standing(real["id"]), "UNAVAILABLE, AVAILABLE, UNAVAILABLE ends unavailable")
+                         ("AVAILABILITY", {"digest": DIGEST}, f"machinery:runner@{self.runner.key_id}"))
         with self.assertRaises(ValueError):
-            ex.report_availability("ci", evaluated, "GONE")
+            ex.report_availability("ci", DIGEST, "GONE")
         with self.assertRaises(ValueError):
-            ex.report_availability("vault", evaluated, "UNAVAILABLE")  # this Dispatcher holds no key it designates
+            ex.report_availability("vault", DIGEST, "UNAVAILABLE")  # this Dispatcher holds no key it designates

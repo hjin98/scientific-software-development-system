@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from ssds.content import Entry, Tree
@@ -145,6 +146,38 @@ class Recorded(unittest.TestCase):
         self.assertEqual(identity["capabilities"], [], "recorded empty (re-check of 1e0d5c8a, note 1)")
         self.assertEqual(identity["personality"], 0, "Linux's default: address-space randomization on")
         self.assertEqual(identity["groups"], len(os.getgroups()), "the supplementary groups a run keeps, counted")
+        self.assertEqual(identity["group_ids"], sorted(os.getgroups()), "and the host's exact ids (SD-129 (iii))")
+        self.assertEqual(len(identity["groups_seen"]), identity["groups"], "and the list the run reads")
+
+    def test_another_group_list_is_another_attribute(self) -> None:
+        """Phase G step 9c: two hosts whose supplementary groups differ only in their ids record different
+        identities, so their runs are not ext-equal (F118, "fixed or recorded")."""
+
+        with mock.patch("os.getgroups", return_value=[4, 27]):
+            one = attributes()["identity"]
+        with mock.patch("os.getgroups", return_value=[4, 28]):
+            other = attributes()["identity"]
+        self.assertNotEqual(one, other)
+        self.assertEqual((json.loads(one)["groups"], json.loads(other)["groups"]), (2, 2), "the count alone is equal")
+
+    def test_another_executor_gid_is_another_attribute(self) -> None:
+        """Review of step 9, B1: the same host groups entered under another gid map differently in the run."""
+
+        from ssds.dispatcher.runner import seen_groups
+
+        overflow = mock.patch("pathlib.Path.read_text", return_value="99")  # not 65534, not the host's value
+        with mock.patch("os.getgroups", return_value=[4, 27]), mock.patch("os.getgid", return_value=4), overflow:
+            one = json.loads(attributes()["identity"])
+        with mock.patch("os.getgroups", return_value=[4, 27]), mock.patch("os.getgid", return_value=1000), overflow:
+            other = json.loads(attributes()["identity"])
+        self.assertEqual(one["group_ids"], other["group_ids"])
+        self.assertEqual((one["groups_seen"], other["groups_seen"]), ([99, RUNNER_GID], [99, 99]))
+        unreadable = mock.patch("pathlib.Path.read_text", side_effect=OSError)
+        with mock.patch("os.getgroups", return_value=[4, 27]), unreadable:
+            with mock.patch("os.getgid", return_value=4):
+                self.assertEqual(seen_groups(), "unknown:1")
+            with mock.patch("os.getgid", return_value=1000):
+                self.assertEqual(seen_groups(), "unknown:0", "the partition kept (re-check N1)")
 
     def test_the_provider_identity_distinguishes_providers(self) -> None:
         other = RunnerProvider(argv=("/bin/false",), components=USR)
@@ -248,7 +281,8 @@ import json, os, resource, signal, socket
 out = {"uid": os.getuid(), "gid": os.getgid(), "hostname": socket.gethostname(), "umask": os.umask(0),
        "nice": os.getpriority(os.PRIO_PROCESS, 0),
        "mask": sorted(int(s) for s in signal.pthread_sigmask(signal.SIG_BLOCK, ())),
-       "limits": {n: list(resource.getrlimit(getattr(resource, n))) for n in NAMES}, "groups": len(os.getgroups())}
+       "limits": {n: list(resource.getrlimit(getattr(resource, n))) for n in NAMES}, "groups": len(os.getgroups()),
+       "group_ids": sorted(os.getgroups())}
 try:
     os.setuid(0)
     out["setuid"] = "allowed"
@@ -284,6 +318,7 @@ class LiveEnvironment(unittest.TestCase):
         self.assertEqual(seen["mask"], [])
         self.assertEqual(seen["limits"], json.loads(recorded["limits"]), "the recorded limits are the run's")
         self.assertEqual(seen["groups"], identity["groups"], "the supplementary group count as recorded")
+        self.assertEqual(seen["group_ids"], identity["groups_seen"], "the list the run reads, as recorded (9c)")
         self.assertNotEqual(seen["setuid"], "allowed", "no capability kept")
         self.assertNotEqual(seen["chown"], "allowed", "no capability kept")
         self.assertNotEqual(recorded["sandbox"], "unknown", "the package version read on the host")

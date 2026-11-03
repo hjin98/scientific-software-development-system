@@ -599,15 +599,24 @@ class Assessments:
 
     @cached_property
     def _availability(self) -> dict[str, str]:
-        """Digest -> the outcome of the latest acting ``AVAILABILITY`` record on it (§17.4)."""
+        """Digest -> the outcome of the latest acting ``AVAILABILITY`` record on it (§17.4). An ``AVAILABLE`` signed
+        by a machinery key compromised at or before its admission is not read: a restoring use is permissive, so
+        F89 (e) applies to it as ``trusted`` applies it to an observation; an ``UNAVAILABLE`` is adverse and always
+        read (reading F92, amended by SD-129 (i))."""
 
         latest: dict[str, tuple[int, str]] = {}
         for rid in self.s.of_kind("AVAILABILITY"):
             if not self.s.acts(rid):
                 continue
-            digest = (self.s.record(rid).get("target") or {}).get("digest")
+            record = self.s.record(rid)
+            digest = (record.get("target") or {}).get("digest")
             position = self.s.position_of(rid)
-            outcome = self.s.record(rid)["outcome"]
+            outcome = record["outcome"]
+            actor = str(record.get("actor", ""))
+            if outcome == "AVAILABLE" and record.get("actor_class") == "MACHINERY":
+                compromised = self.trust.compromised.get(actor.rsplit("@", 1)[-1])
+                if compromised is not None and position >= compromised:
+                    continue
             if isinstance(digest, str) and (digest not in latest or position > latest[digest][0]
                                             or position == latest[digest][0] and outcome == "UNAVAILABLE"):
                 latest[digest] = (position, outcome)  # a tie at one position falls to UNAVAILABLE (safe side)
