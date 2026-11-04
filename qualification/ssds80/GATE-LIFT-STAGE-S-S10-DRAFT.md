@@ -16,7 +16,7 @@ proposed material with G2 register entries. This draft proposes it item by item,
 with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
 in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
 
-Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (93 cases; settled misses 0; 33 refuted readings, all
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (94 cases; settled misses 0; 37 refuted readings, all
 reproduced; `run_models.py --seeds` OK). The checks' 24 and 26 mutants of the model are all killed (one re-check
 mutant, N22, re-targeted at the revised template-5 check, is killed too). Expected values are
 written from the Manual, A10 §5 and §7 (cited "#n"), SD-65, SD-130 and the real `ssdp-shadow-3` genesis, never from
@@ -510,4 +510,9 @@ scratch mutants and probes left three leads here, each confirmed against the Man
 - **An untested path.** Normative notices as owner-bound candidates had no case (the Review's mutant M10 survived);
   `normative_notice_is_owner_bound` kills it.
 
-93 cases, settled misses 0; the Review's 16 mutants and seven new ones on the repaired code all killed.
+The fresh-context same-family check of these repairs found S-10's repairs faithful and two gaps: the union was
+tested only on the owner-bound path (`overlay_cannot_drop_a_typed_base_match` added), and in a frame the ranking
+count of a base-typed entry came from the tag union; it now comes from the version whose path is used.
+
+94 cases, settled misses 0, 37 refuted readings. Every mutant from the Review attempt, the author and the checker is
+killed, except two the checker judged equivalent or ranking-only.

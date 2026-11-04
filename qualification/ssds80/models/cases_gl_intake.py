@@ -68,14 +68,15 @@ CASES = [
            _rs(_realign_case(last_setter="adopted_later"))),
     S5Case("realignment_answered_only_by_a_decision_naming_it",
            "the decision is owed unanswered when derived, and answered by the first admitted decision naming its "
-           "key (Manual §15.5); a decision naming another delta's realignment does not answer it",
-           (False, True, False),
-           {"settled": lambda: (realign(_realign_case())["answered"],
-                                realign(_realign_case(decisions=[("REALIGN", ("abs1", ("u", "scope")))]))["answered"],
-                                realign(_realign_case(decisions=[("REALIGN", ("abs2", ("u", "scope")))]))["answered"]),
-            "any_decision": lambda: (realign(_realign_case(), "any_decision")["answered"], True,
-                                     realign(_realign_case(decisions=[("REALIGN", ("abs2", ("u", "scope")))]),
-                                             "any_decision")["answered"])},
+           "key (Manual §15.5); a decision naming another delta's realignment, of another absorption or another key, "
+           "does not answer it",
+           (False, True, False, False),
+           {r: (lambda r=r: (
+               realign(_realign_case(), r)["answered"],
+               realign(_realign_case(decisions=[("REALIGN", ("abs1", ("u", "scope")))]), r)["answered"],
+               realign(_realign_case(decisions=[("REALIGN", ("abs2", ("u", "scope")))]), r)["answered"],
+               realign(_realign_case(decisions=[("REALIGN", ("abs1", ("u", "kind")))]), r)["answered"]))
+            for r in ("settled", "any_decision")},
            {"any_decision": "Manual §15.5 (\"answered by the first admitted decision naming it\"); P2 attempt 1 "
                             "mutant M01"}),
     S5Case("no_realignment_without_enactment",

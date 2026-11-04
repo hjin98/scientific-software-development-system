@@ -297,7 +297,7 @@ def candidates(entries, *, bind=(), governing=(), scope_units=(), terms=(), cap=
         if "base_version" in e and reading != "overlay_version":
             bpath, bn = _paths(e["base_version"], set(bind), set(governing), scope_units, nterms, reading)
             if PATH_ORDER[bpath] < PATH_ORDER[path]:
-                path, n = bpath, max(n, bn)
+                path, n = bpath, (n if bpath == "tag" else bn)  # tag counts come from the unioned tags
         if path in ("bound", "owner_bound") and reading != "cap_all":
             out[path].append(e["id"])
         elif path is not None:

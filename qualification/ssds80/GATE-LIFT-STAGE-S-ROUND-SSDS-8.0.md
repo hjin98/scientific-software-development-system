@@ -21,7 +21,7 @@ readings cited per case, never from running the rules; each refuted reading is a
 
 ## Batch 1: intake (S-1, S-2, S-2b, S-3)
 
-Model `models/intake_gl.py`; cases `models/cases_gl_intake.py` (36 cases; settled misses 0, refuted readings all
+Model `models/intake_gl.py`; cases `models/cases_gl_intake.py` (37 cases; settled misses 0, refuted readings all
 reproduced). Revised after its check (§Checks, batch 1).
 
 ### S-1. Realignment after an upheld objection to an enacted `ABSORB` (SC-G1, SD-113)
@@ -431,8 +431,8 @@ SD-67's placeholder. Closes: SD-67's Stage S residual.
 **Where it lives.** S-10 is large enough to keep its own file: `qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md`
 (revision 2). It holds the catalogue §16.11 mechanism item by item (the reader, occasions and the revert predicate,
 route resolution, the staleness query, freshness, the cap, slot schemas, templates, decision keys, closeout
-learning) and the open points (§O). Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (87 cases; settled
-misses 0, 33 refuted readings all reproduced). Its register rows are in the G2 workplan's revision-5 block.
+learning) and the open points (§O). Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (94 cases; settled
+misses 0, 37 refuted readings all reproduced). Its register rows are in the G2 workplan's revision-5 block.
 
 **Two points it leaves to the stakeholder:**
 - **Q-L4:** which genesis field a PEM root's project is compared with. The real genesis names the protocol
@@ -554,5 +554,12 @@ Manual and repaired at the author's level:
 - **A11:** three leads, repaired in its revision 3 (§10 there): the required items re-read at integration, the
   snapshot exemption keyed on the obligation, and an untested coverage condition (M11).
 
-The models: intake 37 cases, PEM 93, A11 95, `run_models.py --seeds` OK. The attempt's 16 mutants (two re-targeted
-where the code moved) and seven new mutants of the repaired code are all killed.
+These repairs (`57512b06`) were checked same-family, fresh context: **NO-PASS on two A11 blockers**, both in the
+repair text, repaired in A11 revision 3 as amended (§10 there): the refusal at integration is now §10.4's new
+iteration, not an invented `REVALIDATE`, and the snapshot-author rule moved into the §5.10 (b) edit. The checker's
+consistency points (stale counts here and in S-10) are fixed, and its surviving mutants got cases (a named offer at
+integration, a review refused at its admission, snapshot authors only for carried and unnamed content, a base-only
+typed match in a frame, a realignment decision on another key). The models: intake 37 cases, PEM 94, A11 99,
+`run_models.py --seeds` OK. The attempt's 16 mutants, my seven and the checker's 17 are killed, except three the
+checker judged equivalent or ranking-only (a human judge sharing an agent's lineage; `<=` on an equal path; the
+count used to order typed matches).

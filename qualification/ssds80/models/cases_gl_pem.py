@@ -483,6 +483,12 @@ CASES = [
            "its binding (§16.11 (d)(2))", ["N"],
            {"settled": lambda: candidates([{"id": "N", "normative": True, "owner_unit": "g", "tags": []}],
                                           governing=["g"])["owner_bound"]}),
+    S5Case("overlay_cannot_drop_a_typed_base_match",
+           "the frame union holds on every path: an entry typed to the task's scope in the publication stays a "
+           "typed candidate when the overlay drops the binding (§16.11 (d))", (["T"], []),
+           {"settled": lambda: (lambda c: (c["typed"], c["tag"]))(candidates(
+               frame_entries([{"id": "T", "typed_units": ["w"], "tags": [], "state": "CURRENT"}],
+                             [{"id": "T", "typed_units": [], "tags": [], "state": "CURRENT"}]), scope_units=["w"]))}),
     S5Case("overlay_cannot_drop_an_owner_bound_base_entry",
            "in a frame the candidates are the union of those derived from the publication and from the overlay "
            "(§16.11 (d)): a candidate that downgrades and retires an AUTHORITY_BOUND entry leaves it owner-bound, "

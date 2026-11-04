@@ -237,7 +237,7 @@ rebase part (the rebased candidate's `INCOMPLETE`, which needs L4). Until Q-L4 s
 
 | Catalogue § | Disposition | Realizes Manual § | Evidence | Closes |
 |---|---|---|---|---|
-| §16.11 (new) | **ACCEPT** as drafted in items 1-10 above, entering the catalogue as proposed material; item 1's foreign mapping pending Q-L4 | §16.11 (a)-(i) | `cases_gl_pem.py`, 93 cases | A10 §4.3's catalogue requirement (mechanism only) |
+| §16.11 (new) | **ACCEPT** as drafted in items 1-10 above, entering the catalogue as proposed material; item 1's foreign mapping pending Q-L4 | §16.11 (a)-(i) | `cases_gl_pem.py`, 94 cases | A10 §4.3's catalogue requirement (mechanism only) |
 | §0.6 / §16.11 (d) cap | **ACCEPT** `pem.match_cap`, a policy parameter, [proposed default] 10, applied to typed and tag matches only | §0.6, §16.11 (d) | `owner_bound_survive_the_cap`, `whole_memory_binding_binds_every_entry`, `cap_ranks_by_matched_terms_then_id` | the cap's mechanism (input to #10) |
 | §3.4 judgment schema (`REVIEW`) | **REPLACE** by adding, on a passing `REVIEW` of work whose result stated a memory uncertainty, the closed member `memory_uncertainty: {obligation, cause}` (template 5) | §16.11 (g)(1), §16.5 | `review_passes_only_with_its_acceptance` | the review's typed acceptance; a closed-schema change, an in-place correction like S-7's `newer` (no ledger holds such a review), for the stakeholder to confirm at L1 |
 | §5.1 policy parameters | **REPLACE** the list by adding `pem_root` `{subject, root, partitions}` with item 1's default and adoption check | §5.1, §16.11 (a) | `no_pem_root_duties_stay_e3` | the plan's L2 (a); a closed object at L1 |

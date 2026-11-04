@@ -171,26 +171,28 @@ def carry(candidate_change: dict, offers: dict, dispositions: dict, named=frozen
 
 
 def integrate_later(candidate_change: dict, review_state: tuple, integration_state: tuple, named=frozenset(),
-                    judge=None, accepted=frozenset(), obligation=None, offer_obligation=None,
+                    judge=None, accepted=frozenset(), obligation=None, offer_obligation=None, offer_actor=None,
                     reading: str = "settled") -> str:
     """Review admitted in one state, integration validated in a later one; each state is (offers, dispositions).
-    The required items are read again in the integrating state: a passing judgment lacking the typed acceptance of
-    an item there is not current, so the integration is refused and the review's REVALIDATE derived
-    (``REVALIDATE_REVIEW``). Reading ``admission_only`` (revision 2) checks the items only at the review's
-    admission."""
+    The review must be admissible where it was admitted, and Admission's named-offer condition holds at the
+    integration. The required items are read again in the integrating state: an integration relying on a passing
+    judgment that lacks the typed acceptance of an item there is refused, and, as every refused integration of a
+    pending candidate, is a new iteration (Manual §10.4; ``NEW_ITERATION``), whose review carries the item.
+    Readings: ``admission_only`` (revision 2) checks the items only at the review's admission; ``revalidate``
+    (revision 3 before its check) derives a REVALIDATE of the review, a route §10.4 gives no such refusal."""
     r_offers, r_disp = review_state
     i_offers, i_disp = integration_state
-    code = review_admit(candidate_change, r_offers, r_disp, named, judge, accepted, obligation, offer_obligation)
+    code = review_admit(candidate_change, r_offers, r_disp, named, judge, accepted, obligation, offer_obligation,
+                        offer_actor)
     if code != "ADMIT":
         return code
     code = integration(candidate_change, i_offers, i_disp, named)
     if code != "ADMIT" or reading == "admission_only":
         return code
-    if review_admit(candidate_change, i_offers, i_disp, named, judge, accepted, obligation,
-                    offer_obligation) != "ADMIT":
-        return "REVALIDATE_REVIEW"
+    if review_admit(candidate_change, i_offers, i_disp, named, judge, accepted, obligation, offer_obligation,
+                    offer_actor) != "ADMIT":
+        return "REVALIDATE_REVIEW" if reading == "revalidate" else "NEW_ITERATION"
     return "ADMIT"
-
 
 def classification_target(target: dict, offers, reading: str = "settled") -> str:
     """SD-70 fixed the target to {paths} or a delta; A11 adds {offer}."""

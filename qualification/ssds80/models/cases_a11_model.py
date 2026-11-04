@@ -251,21 +251,26 @@ CASES = [
             "any_absorbed": lambda: required_paths({"a.py": "A"}, {"o1": {"a.py": "A"}, "o2": {"b.py": "B"}},
                                                    {"o1": [D("REJECT")], "o2": [D("ABSORB")]}, reading="any_absorbed")},
            {"any_absorbed": "A11 §18.1 (\"on any offer that gives that path that blob\"); P2 attempt 1 mutant M11"}),
-    S5Case("offer_recorded_after_the_review_revalidates_it",
+    S5Case("offer_recorded_after_the_review_is_a_new_iteration",
            "A11 §8.3 step 7: the items are read again in the integrating state, so an offer recorded between the "
-           "review and the integration makes the review non-current (its REVALIDATE); a covering human review "
-           "integrates", ("REVALIDATE_REVIEW", "ADMIT"),
+           "review and the integration refuses the integration, which for a pending candidate is a new iteration "
+           "(Manual §10.4), its review carrying the item; a covering human review integrates", ("NEW_ITERATION", "ADMIT"),
            {"settled": lambda: (
                integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=AGENT),
                integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=HUMAN,
                                accepted={"a.py"})),
             "admission_only": lambda: (
                integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=AGENT,
-                               reading="admission_only"), "ADMIT")},
-           {"admission_only": "P2 attempt 1 probe offer_late_history"}),
-    S5Case("absorb_superseded_before_integration_revalidates",
+                               reading="admission_only"), "ADMIT"),
+            "revalidate": lambda: (
+               integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=AGENT,
+                               reading="revalidate"), "ADMIT")},
+           {"admission_only": "P2 attempt 1 probe offer_late_history",
+            "revalidate": "Manual §10.4 (a refused integration is a new iteration), §10.2 (REVALIDATE of an item's "
+                          "review only as §10.4 routes it); revision 3 check B1"}),
+    S5Case("absorb_superseded_before_integration_is_a_new_iteration",
            "A11 §8.3 step 7: an independent ABSORB that covered the path at the review and no longer stands at the "
-           "integration leaves the item uncovered", "REVALIDATE_REVIEW",
+           "integration leaves the item uncovered", "NEW_ITERATION",
            {"settled": lambda: integrate_later({"a.py": "A"}, ({"o1": {"a.py": "A"}}, {"o1": [D("ABSORB")]}),
                                                ({"o1": {"a.py": "A"}}, {"o1": [D("ABSORB", superseded=True)]}),
                                                judge=AGENT)}),
@@ -273,6 +278,29 @@ CASES = [
            "ADMIT", {"settled": lambda: integrate_later({"a.py": "A"}, ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}),
                                                         ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=HUMAN,
                                                         accepted={"a.py"})}),
+    S5Case("named_offer_condition_read_at_integration",
+           "A11 §8.3 step 7: a named offer absorbed at the review but carrying a standing REJECT at the integration "
+           "refuses the carrier", "REF_INTAKE",
+           {"settled": lambda: integrate_later({"a.py": "A"}, ({"o1": {"a.py": "A"}}, {"o1": [D("ABSORB")]}),
+                                               ({"o1": {"a.py": "A"}}, {"o1": [D("ABSORB"), D("REJECT")]}),
+                                               named={"o1"}, judge=AGENT)}),
+    S5Case("review_refused_at_its_admission_stays_refused",
+           "a passing judgment refused at its own admission is never admitted, whatever the integrating state later "
+           "holds", "REF_REVIEW",
+           {"settled": lambda: integrate_later({"a.py": "A"}, ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}),
+                                               ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT"), D("ABSORB")]}),
+                                               judge=AGENT)}),
+    S5Case("snapshot_author_only_for_carried_content",
+           "A11 §5.10 (b): the collected task's actor is an author only of snapshot content the candidate carries; "
+           "a candidate sharing none of it keeps ordinary independence", "ADMIT",
+           {"settled": lambda: carry({"other.py": "Z1"}, LATCH_OFFERS, {}, judge={**AGENT, "lineage": "impl-1"},
+                                     obligation="O", offer_obligation={"w": "O"}, offer_actor={"w": "impl-1"})}),
+    S5Case("named_own_snapshot_adds_no_author",
+           "A11 §5.10 (b) counts the actor only for content carried unnamed; a named, independently absorbed "
+           "snapshot is the carrier's work under open decision 3 (a)", "ADMIT",
+           {"settled": lambda: carry({"scratch.py": "S1"}, LATCH_OFFERS, {"w": [D("ABSORB")]}, named={"w"},
+                                     judge={**AGENT, "lineage": "impl-1"}, obligation="O",
+                                     offer_obligation={"w": "O"}, offer_actor={"w": "impl-1"})}),
     # point 2: reconstruction status ------------------------------------------------------------------------------
     S5Case("no_status_record_is_opaque", "A11 §19.3: default OPAQUE", "OPAQUE",
            {"settled": lambda: status([], ("s", "k1", "r1"), qualified=Q)}),
