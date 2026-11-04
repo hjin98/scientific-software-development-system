@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: draft (revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -18,7 +18,7 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: DRAFT, revision 6 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
+STATUS: DRAFT, revision 7 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -38,10 +38,14 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
-OPEN:   Q-L4 (§7). Q-L5 answered (SD-133, record item 93).
+OPEN:   none of the stakeholder's. Q-L4 answered (SD-134: A11 drafted, revision 2 at e0610200, checked twice and
+        repaired); Q-L5 answered (SD-133).
+P2:     frozen candidate e0610200: this plan, G2 workplan revision 5, the round record, S-10 and A11. Handoff:
+        qualification/ssds80/GATE-LIFT-P2-REVIEW-HANDOFF-SSDS-8.0-E0610200.md (one Codex round, run from the
+        stakeholder's terminal).
 CHECKS: revision 0 NO-PASS (B1-B4); revision 1 re-check closed B2-B4, its residual R-B1 repaired in place (§9).
-NEXT:   the round is complete for P2 (record status). Then the stakeholder's answer to Q-L4; P1 as its own
-        task on `main`; P2, one different-family Review of this plan with G2 workplan revision 5.
+NEXT:   P2's Codex round; then P3, the stakeholder's acceptance of G2 workplan revision 5, this plan and A11. P1,
+        the memory reconciliation, is its own task on `main` (the session card).
 ```
 
 ## 1. Scope and authority
@@ -262,3 +266,10 @@ recurrence conflict is Q-L5. G2 workplan revision 5 now carries S-10's rows.
 **Revision 6 (2026-11-03): SD-133 (record item 93).** Q-L5 answered as recommended: the two unkeyed recurrence
 signals derive one decision per detecting record, owing the memory slots; human-answered decisions owe none (E3,
 wording to SD-120). S-10's revision 3 and the G2 register's §15 row carry it.
+
+**Revision 7 (2026-11-03): frozen for P2.** SD-134 (record item 94) chose to draft A11 now. A11 was drafted,
+checked (NO-PASS B1-B4: blob-matching carry detection latched; a fork's identity; the transition frame; 17 surviving
+mutants), repaired, re-checked (NO-PASS R-B1 to R-B4: naming made leaving an offer unnamed free; 12 surviving
+mutants; §19.3's quantifier; the gate holder) and repaired. In revision 2 an unnamed copy of an offer not yet
+absorbed is a required review item; 89 cases, and every meaningful mutant of the re-checker is killed. The
+candidate for P2 is `e0610200`.
