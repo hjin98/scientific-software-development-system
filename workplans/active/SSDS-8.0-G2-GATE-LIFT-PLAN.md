@@ -1,0 +1,204 @@
+---
+kind: ssds-shadow-phase-plan
+workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
+protocol_version: 7.2.1
+target_system_version: 8.0.0
+status: draft (revision 1, repairs revision 0's check (B1-B4, N1-N10); re-checked NO-PASS on one residual (R-B1), repaired in place; proposed, not accepted, not Reviewed)
+created_date: 2026-11-03
+governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
+governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
+g2_authorization: SD-55 (shadow implementation only)
+opened_by: SD-105 (Q-G1 (a)), SD-121; drafting started on the stakeholder's "Start the gate-lift plan" (record item 91)
+sibling_plan: workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md (its step 7b and exit wait for this plan, SD-105)
+active_serious_challenge: none raised here. SC-G1 (realignment after an enacted ABSORB) brings its obligation here under SD-113; SC-G2 stays with Phase G's exit amendment (SD-125); SC-U4 stays at its owner (G2 workplan §5.7)
+---
+
+Governing SSDP version: 7.2.1.
+
+# SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
+
+```text
+STATUS: DRAFT, revision 1 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
+START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
+        SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
+        needs its own plan and Review. Record item 91 started the drafting only.
+ORDER:  1. P1, the PEM lineage reconciliation: a project-governance change outside this plan (§2; Q-L1).
+        2. The Stage S round (§3): design-model cases for S-1 to S-10, then their register dispositions and the
+           catalogue's §16.11 mechanism in a G2 workplan revision 5. Before P1 only if Q-L2 allows it.
+        3. P2: one different-family Review of this plan with G2 workplan revision 5, as one frozen candidate.
+        4. P3: the stakeholder's acceptance of G2 workplan revision 5 and of this plan.
+        5. Stage D (§4): L1-L9, each detailed and checked before it is built, as Phase G did.
+        6. Hand-back to Phase G step 7b, then the exit (L10).
+SHADOW: fixture and scratch ledgers only. F1 keeps refusing on every real ledger what each step adds (GR13); a
+        lift on ssdp-shadow-3 for any kind is the stakeholder's separate decision. No live agent (TASK_RESULTs are
+        fixture records signed with fixture keys), no campaign, no external repository, no push.
+OPEN:   Q-L1 (the reconciliation's form), Q-L2 (may the Stage S round run before P1 and P2), Q-L3 (one Codex round
+        for this plan's exit and Phase G's). Stage D waits for P1, P2 and P3.
+CHECKS: revision 0 NO-PASS (B1-B4); revision 1 re-check closed B2-B4, its residual R-B1 repaired in place (§9).
+NEXT:   the stakeholder's answers to Q-L1 to Q-L3.
+```
+
+## 1. Scope and authority
+
+SD-70 keeps two kinds of request `SCHEMA_UNSUPPORTED` until A10's D4: a request carrying a `TASK_RESULT`, and one whose acceptance depends on a task result's conformance (an integrating request, or a claimed discharge reading conformance). SD-71, SD-72 and SD-73 send the parts of Admission that only integrations reach to "the phase that lifts SD-70's gate": the rebase (5e), no collateral regression (5f, with F42's adoption rule as its interim complement), fences and settlement (6f), and the publisher (6g). SD-105 made that phase its own planned work, after the SSDS PEM lineage reconciliation; SD-121 gave it the Stage S round for the questions Phase G could not settle from owner text.
+
+This plan therefore builds, shadow only:
+- **A10's D4**: Manual §16.11 and the pointer and consequence edits A10 §4.2 lists (items 1-21 with 3a and 6a; those with a mechanism to build are §5.1's `pem_root`, §8.3 step 7, §10.2's `HUMAN_ATTENTION` trigger, §13.1's contract fields, §13.4's R1/R2 rule, §13.5's three memory slots, §14.1 and §14.3's conformance, §15.5, §15.7, §16.2's `memory(x)`, §16.3, §16.5, and §10.3's waiting route, which the Manual marks as A10's), with `CHECK_EXECUTION`'s template parameters (SD-79);
+- **the gate itself**: admitted `TASK_RESULT`s and accepted integrations;
+- **Phase F's deferred integration machinery**: 5e, 5f, 6f, 6g (SD-71, SD-73), replacing F42's interim rule (SD-72);
+- **the Stage S round** and the D4 of what it settles;
+- **Phase G's integration-dependent pieces** that Phase G's plan sends here (L8);
+- the cases each of these unblocks (§5).
+
+**Register rows.** Stage D builds only what a register row covers (G2 workplan §5.6). The register (G2 workplan §4.2) has rows for the Manual as accepted before A10; those this plan's steps rely on are §7 (frames, the rebase, §7.6's counting), §8-§10, §13-§14, §17, §18-§20 and §22-§23. **A10 has none:** the G2 workplan's register predates it, the catalogue has no §16.11, and Manual §16.11 delegates its mechanism to "catalogue §16.11" (the reader's facts and failure causes, the revert predicate, route resolution before genesis, the historical-view query behind staleness, the dependency-identity fields, term normalization and ranking, the slot schemas, the templates, the decision keys and outcomes). A10 §4.3 requires that mechanism to enter the catalogue "with register entries for G2" and a G2 workplan change placing it in Stage D before any D4. That is S-10 (§3). The S-1 to S-9 items get their rows the same way.
+
+G2 workplan §5.1 applies unchanged:
+- expected values from the register, the Manual decision behind each row and the Stage S cases as written, never from running `qualification/ssds80/models/`; production code never imports them (item 3);
+- real owners (item 4); fixtures alone qualify only mechanical properties (DS-001);
+- Core's suite and the frozen-profile tests pass unchanged (items 1, 6);
+- no live agent run without an authorized campaign (item 7).
+
+**The G2 workplan has no phase row for this work.** Its §5.2 lists Phases D-H; SD-105 placed the gate lift beside Phase G. G2 workplan revision 5 adds the row, its exit evidence and the new register rows, and is Reviewed with this plan (P2) and accepted by the stakeholder (P3), as revision 4 was (SD-99).
+
+**Bindings.**
+
+| Binding | Identity at drafting (`734d82edf4a90b722dcb912bb1407af8c7c6b715`) |
+|---|---|
+| governing protocol | SSDP 7.2.1, from `PROTOCOL-RELEASE-STATE.yaml` (public source `aaeaf8b6…`, recovery `efdd1b59…`) |
+| accepted architecture | Manual blob `438cb113b155c2e79715430338a543615fa7f143` (A1-A10 applied) |
+| governing workplan | G2 workplan blob `5c73256ec58452a3d961e0459fe78e29db5506b0` (revision 4) |
+| mechanism input | catalogue blob `90bf3eae031966bc7f2324082428ef33c381fd46` (binds only through the register; no §16.11 yet) |
+| A10 proposal | blob `3de6a9a219f5265a168223295acf95b301b17bbc` (§4.2 pointer edits, §4.3 what acceptance further requires, §7 discriminators, §8 the reconciliation) |
+| stakeholder record | blob `1a4cd3afc0442caac3bdd40b895303c2546c1b6b` (items 1-90, SD-1 to SD-129); item 91 added with this revision |
+| Phase F carry | exit evidence blob `7bd4dac5338259fb26d25c0b759dac85dab59bb9` §2, §5; Phase F plan blob `b5e2b2b57c3ae65df324ccbdc896d4d051c0b22b` §3.2 (5e, 5f), §3.3 (6f, 6g), §6, readings F38, F41 |
+| Phase G carry | Phase G plan blob `ee81430ec76b80431a52db53672be21fdd74b77c` §1, §3's "Not in step" paragraphs, §6, §7; readings GR13, GR14, GR17, GR18, GR27, GR37 |
+| PEM | `PROJECT-ENGINEERING-MEMORY.md` blob `1561797125622f355f84eb27319f87e8fa4227d9` (`main` at `af045575`); it names the protocol project (P1). PEM stays cold for this plan's own decisions until P1 closes; A10's D4 replaces no mature machinery, and 5e-6g build what Phase F deferred rather than rework it |
+
+**Not in this plan** (each later owner's):
+- Phase G's own steps: 7b's cutover enactment is built under the Phase G plan once L3-L7 are built (L9); steps 10 and 11 keep their authorization gates; SC-G2's amendment and the Manual clarification batch stay at Phase G's exit (SD-120, SD-125);
+- Phase H (SD-75, SD-76): ref restore, recovery under `INTEGRITY_HALT`, replacement lineage, faults beyond group 4's;
+- U1-U4 and everything they gate: Dispatcher predictions, reservations, `AUTO` routes, `HARD`-template qualification (SC-U4), `ENSEMBLE`, campaigns;
+- SD-89's request identity (a signed request names no ledger): the request-identity owner's;
+- Q-F6 (ii), a change of a unit's kind or owning domain, and promotion with a domain change: sent to Stage S by SD-69 with no round named, failing closed (SD-111). No step here needs it: an integration that changes a kind or domain stays refused, and L10 discloses it with its Stage S owner;
+- `f03b15e`'s `PLAN_ACCEPTANCE` overlap (SD-103): waits on the conditional supersession target's owner, not on the gate;
+- item C of the PEM amendment (SD-64 decision 10): the protocol repository's PEM schema owner's;
+- a PEM `LEGACY_ACCEPTANCE` on `ssdp-shadow-3`: outside SD-110's scope, and that ledger declares no PEM subject; not authorized here.
+
+## 2. Prerequisites
+
+**P1. The SSDS PEM lineage reconciliation (SD-63, SD-64 decision 9, SD-66, SD-105, SD-121).** `PROJECT-ENGINEERING-MEMORY.md` records `project_id: hjin98-scientific-software-development-protocol` and `repository: hjin98/scientific-software-development-protocol`, with an accepted base from the protocol line (`23e46543…`). Under the PEM owner's scope rule, inherited entries are external or historical evidence until project governance reconciles lineage, so under §16.11 (a) and (e) every entry is foreign and every owner route external: A10's mechanism would derive no owner-bound candidate and no stale binding here (A10 proposal §8). Project governance chooses one of A10 §8's two forms (Q-L1). Either is a PEM change under PEM governance, published on `main`, the designated line for accepted/base memory (AGENTS.md), made as its own task and accepted by the stakeholder. This plan edits neither the memory nor its validator. In the shadow, an accepted PEM publication also needs an admitted `LEGACY_ACCEPTANCE` of the PEM subject (SD-65); fixture ledgers carry their own.
+
+**P2. This plan's Review (SD-105).** Each revision gets a same-family check. The different-family Review runs once, on this plan together with G2 workplan revision 5 after the Stage S round, as one frozen candidate (review allocation: one Codex round per frozen candidate, run when the same-family checks are clean). A PASS accepts nothing.
+
+**P3. The stakeholder's acceptance** of G2 workplan revision 5 (its register rows and the catalogue's §16.11 mechanism; record "Not covered" keeps acceptance of the catalogue beyond the settled register a later decision) and of this plan. No Stage D step starts before P1, P2 and P3.
+
+## 3. The Stage S round
+
+G2 workplan §5.6: a needed behaviour with no row returns to Stage S, "a design-model case first, then the row's changed disposition in this workplan and its Review, then implementation". Each item below gets cases in `qualification/ssds80/models/` beside the existing S5 families (a new cases module run by `run_models.py`), stating its expected outcomes, then a register disposition in G2 workplan revision 5. If a model needs a semantic the Manual does not state, the item stops and goes to the stakeholder as a Manual amendment (G1 reopen; G2 workplan §7), not a register row. At drafting, `run_models.py --seeds` and `finding_inventory_check.py` both pass (author's run, `734d82ed`).
+
+**When it runs.** SD-121 calls the reconciliation the plan's prerequisite. S-1 to S-9 have no causal link to project memory, and design models change no product, so the author proposes running them before P1 (Q-L2). S-10 is A10's mechanism; its design does not depend on which lineage form P1 takes (the mechanism reads whatever memory policy names), but Q-L2 asks for it separately.
+
+| # | Item | Source | What must be settled | Waits on it |
+|---|---|---|---|---|
+| S-1 | the realignment obligation after an upheld objection to an enacted `ABSORB` | SC-G1, SD-113 (meaning: restore the value from before the adoption) | its kind, holder, target and discharge; its discharge needs an integration | 53669a5 B3's realignment half; L8 |
+| S-2 | a foreign change's disposition | SD-115, Q-G11, GR14 | the `{absorption}` target (the delta target without its key): schema form, minimum basis (the target itself), independence (only a human), supersession by the same target; with it, a quarantined key that a candidate authors to a foreign change's value, refused `STRUCT_REVALIDATE` until Stage S settles it (Phase G §6, Phase F 4c-ii) | a foreign change's `INTAKE`, shown and never answered today (Phase G §6); L3, L8 |
+| S-3 | `INTAKE`'s two steps | SD-116, Q-G12, GR17, GR18 | the human disposition step (ready once an admitted classification bears on the intake object; discharged when a disposition stands) and the investigator step's completion rule, without which every `INTAKE` waits (GR18) | every `INTAKE` obligation; L8 |
+| S-4 | offered-candidate intake | SD-124, Q-G14, GR27 | the offer's record, its intake object, disposition target, basis rule when its merge base is not admitted, provenance, and whether its discharged intake obligations condition its integration. GR27 judged that last point D3 text: expect it to stop at the Manual-amendment rule above | Manual §18.1's second entry path, Case E; L8 |
+| S-5 | reconstruction status and the mode-crossing membership record | SD-126, Q-G16 | `OPAQUE`/`PARTIAL`/`RECONSTRUCTED` with acceptance through the subject's owner (also cutover condition 1 and SC-G2's §19.5 leg); the record that moves a part between subjects of different modes | Phase G 6's unbuilt pieces; 7b's condition 1; L8 |
+| S-6 | the git-repository-to-ledger link | SD-128's fallback, GR37 | what ledger fact ties a pinned repository to the ledger a consultation reads; with it, F1's lift for `EXTERNAL_*` (still the stakeholder's) | step 8's unchecked operator statement; L8 |
+| S-7 | `RECONSULT(external)` and the newer-revision obligation | Phase G step 8's disclosures ("no ledger-held trigger fact; to the gate-lift plan's Stage S round"); SD-128 names the newer-revision obligation as advisory | a ledger-held trigger fact for each | §20.2, §20.4's advisory obligations; L8 |
+| S-8 | the canonical element form of the adoption set `A` | SD-69, SD-111 | `A`'s element form, so an adoption with a candidate and a rebase with `A ≠ ∅` can be judged. SD-111 keeps it failing closed "through Phase G"; this plan, not Phase G, settles it | 5e's `A ≠ ∅` case (L4); the adopted-`A` frame case; L3 |
+| S-9 | `TASK_RESULT` outcome `INCOMPLETE` | SD-67 | catalogue §13.7 routes it but no §12.3 template permits it; which roles may return it and its route | L3: an `INCOMPLETE` result is refused by every role until then |
+| S-10 | A10's mechanism | A10 §4.3, Manual §16.11's delegations | the catalogue's §16.11 (the list in §1) as proposed material, with a register row for each A10 addition that has a mechanism to build (the existing rows accepted those sections before A10): §0.6's cap, §5.1, §8.3 step 7, §10.2 and §10.3, §13.1, §13.4, §13.5, §14.1, §14.3, §15.5, §15.7, §16.2, §16.3, §16.5, §16.11; cases drawn from A10 §7's discriminators | L2, L3 |
+
+S-1 to S-7 are the items SD-113, SD-115, SD-116, SD-124, SD-126, SD-128 and Phase G's step 8 disclosures sent to this round. S-8, S-9 and S-10 are added because steps here reach them. Phase F's other Stage S notes keep their Phase F routing; a step here that reaches one brings it to this round first: F38 (`HEAD_MOVED`'s emission, reached by L3-L4) and F41 (which records are "a human decision on a fenced admission", reached by L6). Those that only need wording (F12, F19, F20, catalogue §7.2's precedence, the corrupt-entry halt) are not reached by any step here.
+
+## 4. Stage D steps, in order
+
+Each step is detailed (owners, readings, tests, fail-closed rules) when it starts, checked by a fresh same-family reviewer, built, and checked again, as in Phase G. No step starts before P1, P2 and P3.
+
+| Step | Builds | Source | Notes |
+|---|---|---|---|
+| **L1** D-C7-OBJECTS for the new producers | the closed-object audit of every object-typed field this plan gives a producer: `TASK_RESULT` `slots` (Phase F exit §5 names it), the contract's `memory` (`bind`, `terms`) and `change_intent`, `CHECK_EXECUTION`'s parameters, and each field S-1 to S-10 add | Phase F F125 | precondition of L2, L3 and L8, each for its fields |
+| **L2** A10's D4, in parts | under S-10's rows: (a) the PEM subject (`pem_root` policy), the pinned reader of repository content and its states, the accepted publication; (b) occasions; (c) the brief's PEM text, reader state and candidates, and the `pem_activation` and `historical_applicability` slots; (d) candidates with the cap of 10; (e) owner bindings, reference positions, `stale`/`current`/`review required`; (f) dependency identities and the freshness `HARD` template, re-evaluated on revalidation; (g) `PEM_UNAVAILABLE` checked against the derived reader state, the standing human acceptance, `HUMAN_ATTENTION` and the waiting route; (h) closeout learning and its slot; (i)'s limits as negative tests; and A10 §4.2's pointer edits | S-10's rows; Manual §16.11, A10 §4.2, §7, and the A10 Reviews' register entries A10-R1 to A10-R4 (qualification obligations, SD-66; not G2 register rows) | (a), (d) and (e) are what P1 gates by name (A10 §8); all of L2 follows P1 under SD-105. A10 §7's discriminators 5 and 16 (frames, rebase) also need L4 |
+| **L3** the gate | Admission accepts a request carrying a `TASK_RESULT` and an integrating request: §8.3 step 7 (legality, clean conformance including §16.11 (f) and (g)); the result-only `HARD` templates at admission; salvage with the result; `CHECK_EXECUTION` template parameters (SD-79); an adoption with a candidate once S-8 settles `A`; `HEAD_MOVED`'s emission (F38, via the round). Its detailing decides each of Phase F §6's "until steps 5-8" refusals: an integrating request bound to anything but its candidate's producing task; a human-produced candidate (no contract, `AUTH_WRITE_SCOPE`); plan units in an integration's write set; more than one candidate per request. Each is built or kept, with its reason | SD-70, SD-79, Q-F9; Phase F §6; S-10's rows for §8.3 step 7 and §10.2-§10.3 | resolves Phase G's known deviation (item obligations `READY` whose results Admission refused); the integrating paths stay refused until L4-L7 give their checks, each failing closed meanwhile |
+| **L4** the rebase (5e) | step 2's pinned-merge check `tree(C') = merge3(tree(B), tree(B'), tree(C))` and `A' = A`; `X'` and its enactment; §7.6's counting (F33); `integration_frame` resolving `C'` | SD-71; Phase F §3.2 | `A ≠ ∅` judged under S-8 |
+| **L5** no collateral regression (5f) | the affected set, the head-versus-merged comparison and reruns on Phase F step 9's runners, the prerequisite-authority exemption's frame | SD-71, SD-72; Phase F §3.2 | replaces F42's interim adoption rule with the real check |
+| **L6** fences and settlement (6f) | fence classification, `settled(n)`, the fence-attention obligation, the kept-fence conditions (E15), `NOT_SETTLED`, and which records are "a human decision on a fenced admission" (F41, via the round) | SD-73; Phase F §3.3 | |
+| **L7** the publisher (6g) | the attempted set, the integration-ref compare-and-swap, the merge commit for `C_n`, fence commits, the takeover-wait policy key, the ABA policy | SD-73; Phase F §3.3 | scratch repositories only: no SSDS process holds a credential that can move a governed ref (G2 §5.1 item 2) |
+| **L8** Phase G's integration-dependent pieces and the Stage S results | the D4 of S-1 to S-7 as revision 5's rows settle them; `ADMISSION` entries as intake objects (GR14) and the intake diff base after an overtaken, unpublished integration ("the gate-lift plan's question", GR14); the `INTAKE` brief's classifier-version input (Phase G §6); promotion, restoration and carve-out end to end (SD-70), with the mode of a subject created after genesis (Phase G "Not in step 6": "to the gate-lift plan, where promotion is built"); §19.1's union of obligations for a change touching several modes (SD-70); multi-repository admissions (SD-70; Phase G "Not in step 8") | §3; Phase G §3, §6 | an item the round did not settle stays failing closed and disclosed |
+| **L9** the unblocked cases, then the hand-back | §5's cases at their real owners; then Phase G step 7b (cutover enactment and rollback at the carrier's integrating admission) is detailed and built under the Phase G plan | SD-103, SD-105 | |
+| **L10** exit | the evidence, the disclosures (Q-F6 (ii) and every item still failing closed, each with its owner), the different-family Review at the frozen candidate, the stakeholder's acceptance | G2 §5.1 item 5 | Q-L3: one round for this exit and Phase G's |
+
+**Placement and fitness.** Owners follow Manual §26.1 and the dependency direction `Content, Analyzers <- Derivation <- {Admission, Interface, Dispatcher}`. L2's reader reads repository content through `content`'s readers, reached from `derivation`. No new edge in `orchestrator/tests/ssds/fitness.py` `ALLOWED` is planned; a step that needs one stops and comes to the stakeholder.
+
+## 5. Acceptance cases this plan carries
+
+Expected values come from the register rows and Stage S cases as written, cited in each test.
+
+| Group | Cases | Deferred by |
+|---|---|---|
+| 2, 3 | `29da56e` B1 (e) chain class; S1 `unknown_lineage_owner_agent` (each needs an admitted integration with a known author) | SD-103 |
+| 3 | S1 `OWNER` `policy_names_resolver`: route 3 (relief by the owner) and the transformation-review form (a task result) | SD-70 (Phase F exit §2) |
+| 4 | `362af9f` N6 (re-application of a fenced or `OVERTAKEN` integration); `61cd09b` N6 (a kept fence and D1/D2 re-gating); `730490d` N2's fence form; `8a75346` N2 (a crash after the compare-and-swap, before the outcome is recorded); `NOT_SETTLED` | SD-73 |
+| 5 | S5 §8 `unclean_result_refuses_passing_judgments` and `clean_request_admits_all` (unexecuted); `rejected_request_salvages_never_lost` with its `tr` (run without it) | SD-70 (Phase F exit §2) |
+| 5 | the five S3 kept-fence cases | SD-73 |
+| PEM | A10 §7's discriminators 1-24 with register A10-R1 to A10-R4, at the real reader, derivation, conformance, Admission and interface owners; 14 is a review-side case, 5 and 16 need L4 | SD-66 |
+| 7 | through Phase G step 7b: group 7's cutover discriminators that need an integrating admission (Phase G §4) | SD-105 |
+
+Plus each Stage S item's cases from §3, once its row is settled.
+
+## 6. Fail closed until built
+
+Until its step is built, each item below keeps its current refusal, toward "not supported":
+- a request carrying a `TASK_RESULT` or depending on a task result's conformance: `SCHEMA_UNSUPPORTED` (SD-70) until L3;
+- Phase F §6's four "until steps 5-8" refusals on integrating requests: until L3 decides each;
+- a rebase frame: `REF_TRANSFORMATION` (SD-71) until L4; with `A ≠ ∅` until S-8 and L4;
+- an adoption with a candidate, a `TASK_RESULT` with non-empty `adopts`: until S-8 and L3;
+- a quarantined key a candidate authors: `STRUCT_REVALIDATE` until S-2 and L3;
+- an adoption while an admitted realization reads its write set: `SCHEMA_UNSUPPORTED` (F42, SD-72) until L5;
+- fences, settlement, the kept-fence route, `NOT_SETTLED`: unbuilt, unreachable while no integration is accepted (SD-73) until L6;
+- the publisher: unbuilt until L7;
+- each Stage S item and each Phase G piece of L8: as Phase G §6 states it, until L8;
+- a change of a unit's kind or owning domain: `SCHEMA_UNSUPPORTED` (SD-111), beyond this plan;
+- on every real ledger: everything this plan adds, by F1 (GR13).
+
+## 7. Questions for the stakeholder
+
+**Q-L1. The PEM lineage reconciliation's form (P1; A10 §8).** The facts:
+- This repository (`hjin98/scientific-software-development-system`) and the protocol repository (`hjin98/scientific-software-development-protocol`, checked out beside it) share history up to `af045575`, which is this repository's `main`. The memory was seeded at `9ffc21ea` (Protocol 6.3), before the split, so both hold it.
+- The protocol repository continued: on 2026-10-19 (`75668de`, merged `28ce56e`) it removed the orchestrator and the Protocol 8 work. It keeps `source/`, the same `PROTOCOL-RELEASE-STATE.yaml` (blob `1ba0135f`) and a byte-identical memory. So the split reads as protocol there, SSDS here, though this repository still carries `source/` and the release state.
+- The entries: SP-002, FF-001 and SP-001 are protocol-release lessons (bootstrap publication, source-to-package routing) whose live owners are plausibly the protocol repository's; PC-001 (frozen-profile preservation) and DS-001 (synthetic fixtures do not prove real owners) are general and cited in SSDS work here.
+
+The options (A10 §8):
+- **Recommended: (b) a fresh memory.** Start this project's own memory, the protocol entries kept as external evidence. It matches the split, avoids two repositories claiming one lineage under the same entry IDs, and needs no decision about which owner each protocol lesson now has. DS-001 and PC-001 stay readable as external evidence and can be admitted locally when this project's own incidence supports them. Cost: until local entries exist, A10's mechanism derives no owner-bound candidate from this repository's memory; since everything here runs on fixture and scratch ledgers anyway, the practical difference is only whether a scratch ledger over this repository's history meets real entries.
+- **(a) continuity.** Declare lineage continuity for the history shared up to `af045575`, change `project_id` and `repository` to this repository, record the split point, and remap each owner route whose owner lives here; the protocol repository's later entries stay external. Cost: two lineages carrying the same entry IDs from the split, with their divergence to manage; and each protocol-release lesson needs a decision on whether its owner now lives here. Fits better if this repository is meant to keep carrying protocol releases.
+- Either way the change is its own task on `main`, accepted by you; Stage D waits for it.
+
+**Q-L2. May the Stage S round run before P1 and the plan's Review?** SD-121 names the reconciliation as this plan's prerequisite; SD-105 says the work runs "after the SSDS PEM lineage reconciliation" and needs its own plan and Review.
+- **Recommended: (a) yes, for S-1 to S-10.** They are design models and register drafts, changing no product; none depends on which lineage form P1 takes. Running them now lets P2 Review the plan with revision 5's rows in one round. Stage D still waits for P1, P2 and P3.
+- **(b) S-1 to S-9 only,** S-10 after P1.
+- **(c) neither** until P1 closes.
+
+**Q-L3. One different-family round for both exits.** SD-123 placed one Codex round at Phase G's frozen candidate, at its exit. Phase G's exit now waits on L9. **Recommended:** one frozen candidate and one round covering this plan's exit (L10) and Phase G's, saving one round; the alternative is two rounds, each at its own exit.
+
+## 8. Authorization and stop rules
+
+- Record item 91 authorizes this plan's drafting and same-family checks only. The Stage S round waits for Q-L2; Stage D for P1, P2 and P3.
+- No real-ledger access, external repository access, live model call, campaign or push happens under this plan; each would come to the stakeholder first.
+- A register row that fails at its real owner, or a needed behaviour with no row, returns to Stage S; a Manual decision that fails in practice reopens G1 (G2 workplan §5.6).
+- A failure family that recurs after a repair triggers simplification before another additive repair.
+- A step needing a new fitness edge or exception stops and comes to the stakeholder.
+
+## 9. Review records
+
+**Revision 0 (2026-11-03): drafted; same-family check NO-PASS (B1-B4).** The checker confirmed all nine binding identities and found no Serious Challenge.
+- **B1.** A10's D4 had no register row or catalogue mechanism to cite (G2 §4.2 has no §16.11 row; the catalogue has no §16.11; A10 §4.3 requires both and a G2 change before D4), and the pointer-edit list was incomplete. Repaired: §1's register paragraph; S-10; L2 under S-10's rows; the pointer edits cited as A10 §4.2 items 1-21.
+- **B2.** Items sent here were missing: group 5's two unexecuted S5 §8 cases and the salvage case's `tr`; S1 `OWNER`'s route 3 and transformation-review form; GR14's diff base; promotion, restoration and carve-out end to end, a post-genesis subject's mode, §19.1's union of obligations; multi-repository admissions; the quarantined key a candidate authors; Phase F §6's four "until steps 5-8" refusals; Q-F6 (ii)'s owner. Repaired: §5, L3, L8, S-2, §6 and "Not in this plan".
+- **B3.** The plan authorized its own Stage S round before P1 and its Review, and let Stage D start on a Review PASS without the stakeholder's acceptance of G2 revision 5. Repaired: item 91 records the instruction as starting the drafting only; Q-L2 asks about the round; P3 adds the acceptance gate; STATUS, §2, §4 and §8 agree.
+- **B4.** Q-L1 left out that the protocol repository continued after the split, that `9ffc21ea` predates it, the duplicate-lineage cost of continuity, and that (b)'s cost was overstated. Repaired: the facts stated; the recommendation changed to (b) with its reasoning, (a) kept with its costs.
+- **Notes taken:** N1 (S-7's source), N2 (S-8 settled by this plan), N3 (S-4's expected stop), N4 (ORDER), N5 (Q-L3), N6 (F38, F41 routed by reach; wording-only notes left with their Phase F routing), N7 (§7 and §20 rows), N8 (discriminators 5, 14, 16), N9 (the harness run stated as the author's), N10 ("Not in this plan").
+
+**Revision 1 (2026-11-03): the repairs above; narrow same-family re-check NO-PASS on one residual (R-B1); B2-B4 closed.** The re-checker confirmed every Q-L1 fact in both repositories (split at `af045575`; `75668de`/`28ce56e`; release-state blob `1ba0135f` and memory blob `15617971` in both; `9ffc21ea` an ancestor of the split), item 91's narrow reading, and A10 §4.2's numbering.
+- **R-B1.** S-10's row list left out A10's additions to §8.3 step 7, §10.2-§10.3 and §16.5, which L3 and L2 build, and L3 cited no S-10 row. Repaired in place: S-10 lists a row for each A10 addition with a mechanism (with §0.6's cap), and L3 cites S-10's rows. A list repair of plan text, verified by the author against A10 §4.2 rather than another round (review allocation).
+- **Notes taken:** N1 (A10-R1 to A10-R4 named as the A10 Reviews' entries, not G2 rows), N2 (§1's register sentence reworded), N3 (Q-L2 quotes SD-105's "after"). N4 (whether route 3 truly needs the gate) is left to L9's detailing; carrying it here is harmless.

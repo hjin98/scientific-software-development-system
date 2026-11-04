@@ -749,6 +749,17 @@ recommendations. The stakeholder answered:
 This decision accepts no plan revision as a whole and authorizes no real-ledger operation, external repository
 access, campaign or live model call.
 
+**91. Starting the gate-lift plan (2026-11-03).** With Phase G's steps 8 and 9 built, checked and committed
+(`734d82ed`), the author reported that every step SD-121 names is built, that the plan's prerequisite, the SSDS PEM
+lineage reconciliation, had not started, and asked whether to start the gate-lift plan next. The stakeholder answered:
+
+> "Start the gate-lift plan"
+
+The author reads this as authorizing the plan's drafting and its same-family checks. It records no SD: whether the
+plan's Stage S round may run before the reconciliation and the plan's Review, and the reconciliation's form, are put
+as Q-L1 and Q-L2 (gate-lift plan §7). It accepts no plan and authorizes no D4, real-ledger operation, external
+repository access, campaign or live model call.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
