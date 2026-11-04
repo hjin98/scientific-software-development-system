@@ -783,6 +783,22 @@ Q-L3 (one different-family round for the plan's exit and Phase G's, recommended)
 This decision accepts no plan revision as a whole and authorizes no D4, real-ledger operation, external repository
 access, campaign or live model call.
 
+**93. Q-L5 (2026-11-03).** With the gate-lift plan's Stage S round complete for Review (plan revision 5,
+`016f54f5`), the author put Q-L4 (a Manual amendment for S-4, S-5, S-6 and S-10's genesis mapping) and Q-L5
+(recurrence's firing points for the project-memory occasion), each with a recommendation. The stakeholder answered:
+
+> "Q-L5 proceed with your recommendation."
+
+- **SD-133, Q-L5:** (a) for the two §15.7 recurrence signals with no settled decision (the same `HARD` template
+  failing on one obligation across iterations; the same finding family across items), derive one `COORDINATE`
+  decision per detecting record, keyed on that record and answered once by the principal (the human with no plan),
+  whose coordination task owes the project-memory slots; (b) for decisions a human answers (held chain decisions, a
+  human-held revert decision), accept E3, and clarify §16.11 (c) in the clarification batch (SD-120) to say a
+  human-answered decision owes no slot.
+
+Q-L4 is not answered by this item. This decision accepts no plan revision as a whole and authorizes no D4,
+real-ledger operation, external repository access, campaign or live model call.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

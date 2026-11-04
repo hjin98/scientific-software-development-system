@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3, item S-10)
 round_record: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (batch 5 when taken in)
-status: revision 2 (revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); not Reviewed, not accepted)
+status: revision 3 (SD-133 applied; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); not Reviewed, not accepted)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -117,11 +117,17 @@ path or a parse".
      since none can be carried and an owed one would strand the decision (Manual §10.3). E3.
   2. *A candidate reverting integrated work*: `recurrence.revert` (§9). The occasion fires on it; a principal's
      coordination task owes the slots (E2); where the holder is the human, as in 1 (E3).
-  3. *The same `HARD` template failing on one obligation across iterations*: within budget the iteration route
-     re-dispatches and no decision is derived; past it, the spent-budget chain of 1. The signal itself creates no
-     decision, so the occasion does not fire mechanically. E3, pending Q-L5 (§O-8).
-  4. *The same finding family across items*: no chain and no settled decision, so the occasion does not fire. E3,
-     pending Q-L5.
+  3. *The same `HARD` template failing on one obligation across iterations* (SD-133 (a)): the second and each later
+     admitted result failing one template on one obligation derives one `COORDINATE` decision, `recurrence.template`,
+     keyed on that result record. It is answered once, by the first decision naming it, and its holder is the
+     principal (the human with no plan); a principal's coordination task owes the slots (E2). A record key cannot
+     reopen; a condition key would answer once and hide later recurrence (d8ab75c B1).
+  4. *The same finding family across items* (SD-133 (a)): a finding that adds a new item to a family already holding
+     a finding on another item derives one decision, `recurrence.family`, keyed on that finding record, with the
+     same holder, answer and slots. A further finding on an item already in the family adds nothing.
+
+  Decisions a human answers (signal 1, and signal 2 where the human holds it) owe no slot; that is E3, accepted by
+  SD-133 (b), whose wording for §16.11 (c) goes to the clarification batch (SD-120).
 
 **Realizes.** "a unit of its effect-keyed write set returns to a revision it held at an earlier admitted position
 other than its current one".
@@ -401,7 +407,8 @@ Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Poin
    crosses a loss boundary "stays review required until its entry is reconciled", which literally overrides stale as
    well. Item 4 keeps stale, then loss, then current, the fail-closed reading: stale is the stronger response (it
    derives decisions) and loss never yields current.
-8. **Recurrence's firing points: to the stakeholder (Q-L5).** This is a Manual-level conflict. Manual §15.7 says
+8. **Recurrence's firing points: answered (Q-L5, SD-133, record item 93).** The stakeholder took the recommendation
+   below; item 2 and §9 now carry it, and its wording point goes to SD-120. What was put: a Manual-level conflict. Manual §15.7 says
    detection "creates a `COORDINATE` decision", §16.11 (b) fires the occasion "on the COORDINATE decision it creates"
    and reserves E3 for occasions machinery *cannot* detect, and A10 §7 #1 and #17 presuppose a principal answering
    that decision with slots. Under the pending register (item 2), recurrence is detected for all four signals, but
@@ -470,3 +477,14 @@ text there is this draft's revision 2 table and its preface.
 - **R-B3.** Eight cases kill N3, N7, N9, N10, N11, N17, N18-N20, N21 and N26. `review_pass_admissible` now checks the
   member's obligation and cause, as template 5 names both. The re-check's N22 no longer matches the revised code;
   re-targeted (cause-only, and any member), it is killed. Both harnesses: every mutant killed.
+
+## Revision 3 (SD-133)
+
+The stakeholder answered Q-L5 with the recommendation (record item 93). Item 2's signals 3 and 4 now derive one
+`COORDINATE` decision per detecting record (`recurrence.template`, `recurrence.family`), answered once by the
+principal, the human with no plan, owing the slots; human-answered decisions owe none (E3, its wording to SD-120).
+Cases `template_recurrence_one_decision_per_detecting_result` (refutes a condition key),
+`template_recurrence_holder_and_outcomes`, `family_recurrence_on_a_new_item` (refutes a decision on every finding)
+and `principal_answered_recurrence_owes_slots`: 91 cases. The §15 row and the §10.2/§15.5 row of the G2 register
+follow. Verified by the author (each new rule's first-failure, non-new-item and key mutants are killed by these
+cases); no further same-family round, the change being the stakeholder's chosen option made concrete.

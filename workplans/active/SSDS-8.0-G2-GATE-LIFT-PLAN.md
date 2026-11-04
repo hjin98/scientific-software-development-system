@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: draft (revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -18,7 +18,7 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: DRAFT, revision 5 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
+STATUS: DRAFT, revision 6 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -38,9 +38,9 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
-OPEN:   Q-L4, Q-L5 (§7).
+OPEN:   Q-L4 (§7). Q-L5 answered (SD-133, record item 93).
 CHECKS: revision 0 NO-PASS (B1-B4); revision 1 re-check closed B2-B4, its residual R-B1 repaired in place (§9).
-NEXT:   the round is complete for P2 (record status). Then the stakeholder's answers to Q-L4 and Q-L5; P1 as its own
+NEXT:   the round is complete for P2 (record status). Then the stakeholder's answer to Q-L4; P1 as its own
         task on `main`; P2, one different-family Review of this plan with G2 workplan revision 5.
 ```
 
@@ -213,7 +213,7 @@ stale bindings derive nothing, and their discriminators stay owed at L2. Their d
 - **(b) Defer it** past G2: the three stay failing closed and are disclosed at the exit. That is cheaper now, but
   step 7b's cutover cases cannot pass condition 1, so group 7 stays partly unexecuted.
 
-**Q-L5. Recurrence's firing points for the project-memory occasion (S-10 §O-8).** Manual §15.7 says recurrence
+[answered, SD-133: as recommended] **Q-L5. Recurrence's firing points for the project-memory occasion (S-10 §O-8).** Manual §15.7 says recurrence
 detection "creates a `COORDINATE` decision", and §16.11 (b) fires the memory occasion on it. But two of §15.7's four
 signals have no settled decision: the same `HARD` template failing on one obligation across iterations, and the
 same finding family across items. The other two end in decisions held for a human, who has no `TASK_RESULT` to carry
@@ -258,3 +258,7 @@ genesis needs the Manual too. It is added to Q-L4.
 **Revision 5 (2026-11-03): the Stage S round complete for P2.** S-10 was checked (NO-PASS B1-B6), repaired,
 re-checked (NO-PASS R-B1 to R-B3) and repaired. Revision 2 was verified against the re-checker's own probes. Its
 recurrence conflict is Q-L5. G2 workplan revision 5 now carries S-10's rows.
+
+**Revision 6 (2026-11-03): SD-133 (record item 93).** Q-L5 answered as recommended: the two unkeyed recurrence
+signals derive one decision per detecting record, owing the memory slots; human-answered decisions owe none (E3,
+wording to SD-120). S-10's revision 3 and the G2 register's §15 row carry it.

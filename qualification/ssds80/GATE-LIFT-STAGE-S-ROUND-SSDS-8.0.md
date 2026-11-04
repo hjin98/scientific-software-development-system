@@ -439,7 +439,8 @@ misses 0, 33 refuted readings all reproduced). Its register rows are in the G2 w
   project in owner/repo form, and the PEM uses a hyphenated token. Until this is settled, every entry is foreign,
   read as an interim stricter-than-Manual default, so A10's owner-bound and stale-binding discriminators stay owed
   at L2.
-- **Q-L5:** recurrence's firing points (§O-8).
+- **Q-L5:** recurrence's firing points (§O-8): answered by SD-133 (record item 93) and applied in S-10's revision 3
+  (91 cases).
 
 **Open points for the PEM schema owner** (§O-1 to §O-5; fail closed until answered):
 - the overlay's base identity;

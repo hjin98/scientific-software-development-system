@@ -14,6 +14,7 @@ from pem_gl import (READABLE, UNREADABLE, accepted_publication, admit, answer_of
                     detected_revert, foreign, frame_entries, has_basis_identity, has_coverage, has_fresh, has_owed,
                     historical_item, memory_amendment_class, memory_duties, obligation_wait, occasions,
                     occasions_answered, reader_state, recurrence_occasion, reference_position, revert_recurrence,
+                    template_recurrence, family_recurrence,
                     review_pass_admissible, review_route, route_class, stale_decisions)
 
 GEN = {"project": "hjin98/scientific-software-development-protocol"}  # ssdp-shadow-3's genesis (shadow_genesis.py)
@@ -403,6 +404,37 @@ CASES = [
            {"settled": lambda: (closeout_decision("UPDATE_PROPOSED", "res1"), closeout_decision("NOT_MATERIAL", "r"))}),
 
     # Revision 1: recurrence (B2), whole-memory binding (B3), route predicate, discriminating cases (B5) ------
+    S5Case("template_recurrence_one_decision_per_detecting_result",
+           "SD-133 (a): the second and each later failure of one HARD template on one obligation derives a decision "
+           "keyed on that result record; a condition key would answer once and hide later recurrence (d8ab75c B1); "
+           "another obligation's first failure derives nothing",
+           (("recurrence.template", "r2"), ("recurrence.template", "r3")),
+           {"settled": lambda: tuple(d["key"] for d in template_recurrence([{"record": "r1", "obligation": "o", "template": "T"}, {"record": "r2", "obligation": "o", "template": "T"}, {"record": "r3", "obligation": "o", "template": "T"}, {"record": "r4", "obligation": "o2", "template": "T"}])),
+            "condition_keyed": lambda: tuple(d["key"] for d in template_recurrence([{"record": "r1", "obligation": "o", "template": "T"}, {"record": "r2", "obligation": "o", "template": "T"}, {"record": "r3", "obligation": "o", "template": "T"}, {"record": "r4", "obligation": "o2", "template": "T"}], reading="condition_keyed"))},
+           {"condition_keyed": "SD-133; d8ab75c B1"}),
+    S5Case("template_recurrence_holder_and_outcomes",
+           "SD-133 (a): answered by the principal, the human with no plan; the detected-recurrence outcomes",
+           ("principal:P", "human", ("AMEND", "DECLINE", "CHALLENGE", "ESCALATE")),
+           {"settled": lambda: (template_recurrence([{"record": "r1", "obligation": "o", "template": "T"}, {"record": "r2", "obligation": "o", "template": "T"}, {"record": "r3", "obligation": "o", "template": "T"}, {"record": "r4", "obligation": "o2", "template": "T"}], "principal:P")[0]["holder"],
+                                template_recurrence([{"record": "r1", "obligation": "o", "template": "T"}, {"record": "r2", "obligation": "o", "template": "T"}, {"record": "r3", "obligation": "o", "template": "T"}, {"record": "r4", "obligation": "o2", "template": "T"}])[0]["holder"],
+                                template_recurrence([{"record": "r1", "obligation": "o", "template": "T"}, {"record": "r2", "obligation": "o", "template": "T"}, {"record": "r3", "obligation": "o", "template": "T"}, {"record": "r4", "obligation": "o2", "template": "T"}])[0]["outcomes"])}),
+    S5Case("family_recurrence_on_a_new_item",
+           "SD-133 (a): a finding that adds a new item to a family derives one decision keyed on it; a further "
+           "finding on an item already in the family adds nothing",
+           (("recurrence.family", "f2"),),
+           {"settled": lambda: tuple(d["key"] for d in family_recurrence([
+               {"record": "f1", "family": "F", "item": "i1"}, {"record": "f2", "family": "F", "item": "i2"},
+               {"record": "f3", "family": "F", "item": "i2"}, {"record": "f4", "family": "G", "item": "i3"}])),
+            "every_finding": lambda: tuple(d["key"] for d in family_recurrence([
+               {"record": "f1", "family": "F", "item": "i1"}, {"record": "f2", "family": "F", "item": "i2"},
+               {"record": "f3", "family": "F", "item": "i2"}, {"record": "f4", "family": "G", "item": "i3"}],
+               reading="every_finding"))},
+           {"every_finding": "Manual §15.7 (across items)"}),
+    S5Case("principal_answered_recurrence_owes_slots",
+           "SD-133: a principal's coordination task owes the memory slots (E2); a human's answer owes none (b)",
+           (True, False),
+           {"settled": lambda: (recurrence_occasion("principal")["slots_owed"],
+                                recurrence_occasion("human")["slots_owed"])}),
     S5Case("revert_recurrence_on_the_admitted_result",
            "\"a candidate that reverts integrated work\" (Manual §15.7, §16.11 (b)): derived when the result carrying "
            "the candidate is admitted, keyed on id(X), whether or not X integrates",

@@ -153,7 +153,7 @@ def recurrence_occasion(answered_by: str, reading="settled") -> dict:
     """The recurrence occasion on the COORDINATE decision recurrence detection creates. A chain decision held for a
     human (pending G2 register §10.2/§15.5 row) is answered with no TASK_RESULT, so its brief carries the owner text
     and candidates but no slot is owed (E3); a principal's coordination task owes the slots."""
-    slots = answered_by != "human" or reading == "slots_on_held"
+    slots = answered_by != "human" or reading == "slots_on_held"  # SD-133 (b): a human's answer owes no slot
     return {"owner_text": True, "candidates": True, "slots_owed": slots}
 
 
@@ -168,6 +168,38 @@ def revert_recurrence(x_id: str, reverted, integrated: bool, plan_principal=None
         return None
     return {"rule": "recurrence.revert", "target": {"transformation": x_id},
             "holder": plan_principal or standing_principal or "human", "outcomes": RECURRENCE_OUTCOMES}
+
+
+def template_recurrence(results, plan_principal=None, standing_principal=None, reading="settled"):
+    """SD-133 (a), §15.7's "the same HARD template failing on one obligation across iterations": results are the
+    admitted results' failures in admission order, [{record, obligation, template}]. The second and each later
+    failure of one (obligation, template) derives one COORDINATE decision keyed on its own result record, answered
+    once; with the condition as key (reading "condition_keyed") a later failure would add nothing once answered."""
+    seen, out = {}, []
+    for r in results:
+        k = (r["obligation"], r["template"])
+        seen[k] = seen.get(k, 0) + 1
+        if seen[k] >= 2:
+            key = ("recurrence.template", k) if reading == "condition_keyed" else ("recurrence.template", r["record"])
+            if key not in [d["key"] for d in out]:
+                out.append({"key": key, "holder": plan_principal or standing_principal or "human",
+                            "outcomes": RECURRENCE_OUTCOMES})
+    return out
+
+
+def family_recurrence(findings, plan_principal=None, standing_principal=None, reading="settled"):
+    """SD-133 (a), §15.7's "the same finding family across items": findings in admission order, [{record, family,
+    item}]. A finding that adds a new item to a family already holding a finding on another item derives one
+    decision keyed on that finding record; a further finding on an item already in the family adds nothing."""
+    items, out = {}, []
+    for f in findings:
+        fam = items.setdefault(f["family"], set())
+        new_item = f["item"] not in fam
+        if fam and (new_item or reading == "every_finding"):
+            out.append({"key": ("recurrence.family", f["record"]), "holder": plan_principal or standing_principal
+                        or "human", "outcomes": RECURRENCE_OUTCOMES})
+        fam.add(f["item"])
+    return out
 
 
 def answer_of(key, decisions, reading="settled"):
