@@ -799,6 +799,20 @@ access, campaign or live model call.
 Q-L4 is not answered by this item. This decision accepts no plan revision as a whole and authorizes no D4,
 real-ledger operation, external repository access, campaign or live model call.
 
+**94. Q-L4 (2026-11-03).** The author asked whether to draft one Manual amendment now (A11) for the four points the
+gate-lift plan's Stage S round routed to the Manual, recommending (a), draft now. The stakeholder answered:
+
+> "Draft A11 now"
+
+- **SD-134, Q-L4 (a):** Manual amendment A11 is drafted now for the four routed points: offered-candidate intake
+  (S-4), reconstruction status and parts crossing modes (S-5), the repository identity a ledger declares (S-6), and
+  the comparison of a project-memory root's project with genesis (S-10). It is Reviewed by a different family with
+  the gate-lift plan and G2 workplan revision 5 (plan P2) and accepted or not by the stakeholder (P3), like A7 to
+  A10. SC-G2's amendment stays at Phase G's exit (SD-125); A11 supplies the reconstruction-status predicate it needs.
+
+This decision accepts no amendment and authorizes no D4, real-ledger operation, external repository access, campaign
+or live model call.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

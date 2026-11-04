@@ -1,0 +1,284 @@
+---
+kind: architecture-manual-amendment-proposal
+amendment: A11
+amends: orchestrator/docs/ssds-8.0-architecture.md (SSDS-ARCHITECTURE-MANUAL 1.0.0, accepted-current, A1-A10), blob 438cb113b155c2e79715430338a543615fa7f143 at c7bfe55807ef8cdd2057355e9a563f86fdaed89b
+status: proposed (revision 0; not Reviewed, not accepted)
+protocol_version: 7.2.1
+target_system_version: 8.0.0
+decision: SD-134 (stakeholder decision record item 94)
+design_input: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (S-4, S-5, S-6 and "Checks"); qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md (item 1 "Foreign", §O-13)
+model: qualification/ssds80/models/a11_model.py, qualification/ssds80/models/cases_a11_model.py (49 cases; settled misses 0; 18 refuted readings, all reproduced; not run by run_models.py while A11 is proposed)
+review: none yet; a different-family Review with the gate-lift plan and G2 workplan revision 5 (gate-lift plan P2), then the stakeholder's acceptance (P3), as SD-134 says
+companion: SC-G2's amendment (SD-125) stays separate; it reads the reconstruction status A11 defines (§19.3)
+d4: not authorized; no register row for S-4, S-5 or S-6 is drafted until A11 is accepted
+active_serious_challenge: none
+---
+
+# SSDS 8 Manual amendment A11 (proposed): offered-candidate intake, reconstruction status and units crossing modes, and the repository identity a ledger declares
+
+```text
+STATUS:      PROPOSED, revision 0. Changes nothing until a different-family Review passes it and the
+             stakeholder accepts it, as A7-A10 were. The accepted Manual is not edited by this file.
+DECISION:    SD-134 (item 94): draft A11 now for the four points the gate-lift plan's Stage S round
+             routed to the Manual (Q-L4): S-4, S-5, S-6 and S-10's genesis mapping.
+GOVERNING:   SSDP 7.2.1 (identities owned by PROTOCOL-RELEASE-STATE.yaml). PEM meaning stays with
+             source/shared/references/project-engineering-memory*.md (S8); A11 changes no PEM field.
+LEVEL:       architecture. Mechanism goes to the catalogue as proposed material settled at G2 (§0.1);
+             §4.11 lists it.
+EFFECT:      two record kinds (INTAKE_OFFER, an observation; REPOSITORY_IDENTITY, a lifecycle record);
+             edits to §3.3, §3.4, §3.5, §5.10 (b) and (c), §7.5, §8.3 steps 4 and 7, §12.3, §12.4,
+             §16.5, §16.11 (a), §18.1-§18.3, §19.1, §19.3, §19.5, §19.9, §20.3, §30, §31.2, §32.2,
+             §32.3. No new primitive, component, store, tier or obligation kind.
+SERIOUS CHALLENGE: none. Each point is incomplete accepted text, not contradictory text.
+```
+
+## 1. Why A11 exists
+
+The gate-lift plan's Stage S round settled ten items as catalogue mechanism. Its checks found that four of them could not be settled there, because each needs Manual D3 text:
+
+- **S-4, offers.** Manual §3.4 closes the record-kind list, and nothing records an offer. SD-70 fixed `INTAKE_CLASSIFICATION`'s target, so an offer cannot be classified and its `INTAKE` would strand. Whether §18.1's "after its intake obligations are discharged" conditions integration is §8.3 text (GR27).
+- **S-5, reconstruction status and units crossing modes.** §19.3 says the status is "accepted through the subject's owner", but an owner may be an agent, and no judgment exists that such an owner can give. The round's catalogue design read the status at the wrong point. It also read cutover conditions on a part, which holds no status, and it let a move out of `LEGACY(p)` bypass the carve-out (SD-126).
+- **S-6, the repository link.** §19.9 lists what genesis records. A ledger's repository identity is not among them, so GR37's link is the operator's unchecked statement (SD-128's fallback).
+- **S-10, the project-memory foreign predicate.** §16.11 (a) compares the memory root's project with "the one genesis records". The real genesis writes the project in owner/repo form, while a root's `project_id` is a hyphenated token. Under SD-130, this repository also starts its own memory, while genesis names the protocol project and cannot change. Until this is settled, the S-10 draft treats every root as foreign, an interim reading stricter than the Manual.
+
+Iterating catalogue designs against D3 text would not converge (round record, "Checks"). A11 supplies the D3 decisions and leaves the mechanism to the catalogue.
+
+## 2. Governing parents
+
+**Manual.** S5 (absence proves nothing); S8 and T3 (memory is data; copying memory manufactures no incidence); S10 (acceptance never transfers by content); C5 and C7 (closed schema, no free text); P2 (no re-adjudication under a newer schema); M3, M5 and M6 (parts share their subject's mode; reconstruction records `PROVISIONAL`/`UNKNOWN`; quiescence); §3.4-§3.6; §4.4 (equivalence paths); §5.5 (the gate term's minimum); §5.10 (judged content, authors, independence, reach); §7.5-§7.6 (frames, enactment); §8.3; §12.3-§12.5; §15.5 (decisions owed with no report); §18 (one intake route); §19 (modes, cutover, carve-out, rollback, genesis); §20 (pins, consultation, another ledger); §16.11 (A10).
+
+**Stakeholder decisions.** SD-70 (classification target), SD-113 to SD-117 (dispositions, standing, the human disposition step, no owner for an ownerless target), SD-124 (offers to Stage S), SD-125 (SC-G2; needs a status predicate), SD-126 (status and units crossing modes), SD-127 (`EXTERNAL_*` schema correction), SD-128 (the link's fallback), SD-130 (this repository's own memory), SD-134 (this amendment).
+
+**Phase G readings.** GR14, GR19, GR26-GR30, GR35-GR40.
+
+## 3. Decisions in brief, and the check findings they answer
+
+### 3.1 What A11 decides
+
+| Point | Decision | Manual text |
+|---|---|---|
+| 1. Offers | An observation kind `INTAKE_OFFER`, recorded by an authenticated human (an external or foreign-agent branch, compared with its latest admitted ancestor) or by the Dispatcher (workspace content a result does not carry, snapshotted to an isolated ref and compared with the result's candidate). Agents never record one. An offer is an intake object; classification gains the target `{offer}`; five dispositions apply. A candidate that **carries** offered content (a blob the offered change added or changed, byte-identical at the same path, whether or not it names the offer) integrates only while an independent `ABSORB` or `RECONCILE` of that offer stands and no `SPLIT`, `RETAIN_AS_EVIDENCE` or `REJECT` stands. | §3.3-§3.5, §5.10, §8.3 step 7, §12.3, §16.5, §18.1-§18.3 |
+| 2. Status | A `RECONSTRUCTION_PROPOSAL` on a subject triple carries a status. It counts only from an authenticated human qualified for the subject's domain. The status is the minimum over the counting, standing records, `OPAQUE` with none. It carries across a revision change only along current `EDITORIAL`, `REPRESENTATION` or `MIGRATION` equivalences, and never across a scope change. Cutover condition 1 reads it on the pre-cutover triple in the integrating state. | §12.4, §19.3, §19.5 |
+| 2. Units crossing modes | Judged on the two subjects, never the unit. Leaving `LEGACY(p)` needs the legacy owner's `LEGACY_RELEASE`. Entering `NATIVE` is a cutover of the unit, read on the source's status and release and on the receiving subject's new revision. Leaving `NATIVE` is a version rollback of the unit. The record travels in frame `id(X)` of the transformation that moves the unit. | §7.5, §8.3 step 4, §19.1, §19.5 |
+| 3. Repository identity | A closed list of exact locator strings, which genesis may state. A human-gated `REPOSITORY_IDENTITY` record replaces the list (for a move, or a first declaration after genesis). A `PROJECT_FORK` states a disjoint list of its own. The list is read at the consulted ledger's qualified head, and is self-asserted. A link failure is recorded as `NOT_ACCEPTED` without `of`, with a reason. A consultation records the `repository` it checked. | §19.9, §20.3 |
+| 4. Memory foreign predicate | The root's `repository` (the PEM schema's owner/name identity) is compared exactly with the repository identities the ledger declares in the evaluated state. The genesis `project` and the root's `project_id` are never compared. A route names this project when its source is a declared identity. | §16.11 (a) |
+
+### 3.2 Each check finding and where A11 answers it
+
+| Finding (round record) | Answer |
+|---|---|
+| S-4 B1: an offer cannot be classified (SD-70's target); the investigator step strands | §18.2: `INTAKE_CLASSIFICATION` targets the offer; S-3's steps run on it (case `offer_can_be_classified`, refuting SD-70's two targets) |
+| S-4 note: a standing `ABSORB` is stronger than "discharged"; a standing `REJECT` also discharges | §8.3 step 7: yes, "discharged" is an integration condition, in the form "discharged by a disposition that lets the offer be carried" (`ABSORB` or `RECONCILE`, independent, with no `SPLIT`, `RETAIN_AS_EVIDENCE` or `REJECT` standing). This is neither bare discharge, which would admit a rejected offer, nor `ABSORB` alone (`standing_reject_discharges_but_refuses`) |
+| S-4 note: a `RECONCILE`d offer can never integrate when named | `RECONCILE` lets a carrier integrate reworked content (`reconcile_lets_reworked_content_integrate`) |
+| S-4 note: `ARCHIVE`, `MARK_GENERATED`, `DISPOSABLE` (and `QUARANTINE`) have no meaning for an offer | §18.3: refused for an offer (`offer_dispositions_that_apply`) |
+| S-4 note: uncommitted workspace content needs a Dispatcher snapshot on an isolated ref | §18.1 (`dispatcher_offer_based_on_the_candidate`) |
+| S-4 note: the model's codes are names | §4.11: reason codes are catalogue §8.4's to fix |
+| S-4 disclosed limit: a candidate copying offered content without naming it is undetected; avoid rewarding it | §18.1: carrying is detected from content, so naming gains or loses nothing (`unnamed_byte_identical_copy_is_carrying`). A copy edited before it is carried is authored work, shown to its reviewer (§16.5) and disclosed (§32.2) |
+| GR27: record kind; carrier; basis when `B` is not admitted; provenance; "agent work outside its result"; the integration condition | §3.4; §18.1 (carrier, base rule, Dispatcher snapshot); provenance §4.11; §8.3 step 7 |
+| S-5 B2: the owner rule fails where the owner is an agent; §12.3's Reviewer template does not permit the kind; producer class and target type change silently | §19.3: an authenticated human qualified for the domain; §12.3 and §12.4 name it as an R3 act; the kind's target type and producer class change explicitly (§4.12) |
+| S-5 B3: the status read at the carrier's base ignores a later downgrade | §19.5 condition 1: in the integrating state, on the pre-cutover triple (`condition_1_reads_the_integrating_state`) |
+| S-5 B4: parts hold no status, so "conditions read for `u`" never hold | §19.5: read on the source's status and release and the receiving subject's new revision (`move_into_native_reads_the_receiving_subject_and_the_source`) |
+| S-5 B4: a move out of `LEGACY(p)` changes its `scope_id` and bypasses the carve-out | §19.1: release required; each subject's new triple needs its own acceptance (`move_out_of_legacy_needs_the_release`) |
+| S-5 B4: a move out of `NATIVE` needs §19.7 | §19.1: a version rollback of the unit (`move_out_of_native_is_a_rollback`) |
+| S-5 B4: a record "in the same request" with an integration has no route in §7.5 | §7.5 and §19.1: frame `id(X)`, acting at the integration (`part_cutover_record_declares_the_carriers_frame`) |
+| S-5 note: binding to the triple resets the status after a `MIGRATION`-class change | §19.3: carried along meaning-preserving equivalences (`representation_only_change_keeps_the_status`) |
+| S-5 note: the model's `STRUCT_MODE` is the code's `STRUCT_MODE_MIXED` | the model now uses `STRUCT_MODE_MIXED`; codes §4.11 |
+| S-6 B5: a link failure must be recorded, or `RECONSULT`'s first trigger strands on every ledger declaring no repository, `ssdp-shadow-3` included | §20.3: `NOT_ACCEPTED` without a triple, with a reason (`link_failure_recorded_so_reconsult_never_strands`) |
+| S-6 B6: identities change (a human-gated change; a `PROJECT_FORK` copy carries the producer's); read at the qualified head; disclose self-assertion | §19.9 and §20.3 (`identity_read_at_the_qualified_head`, `fork_must_not_inherit_an_identity`); §32.2 |
+| S-6: cases to add, a shared-genesis fork and a repository move | `shared_genesis_fork_does_not_link_the_producers_pin`, `identity_read_at_the_qualified_head`, `move_keeping_the_old_locator_still_links`; §8 items 11-12 |
+| S-10 B1 and §O-13: the foreign predicate fails against the real genesis; the mapping is D3 | §16.11 (a) with §19.9 (`declaration_makes_the_new_memory_local_and_keeps_the_protocols_foreign`) |
+| S-10 R-B2: an interim reading stricter than the Manual; A10 §7 #6-#8, #10, #19, #20, #22, #23 stay owed | the foreign rule becomes the Manual's own. Those discriminators become runnable once this ledger declares an identity matching P1's root (§5); until then they stay owed |
+
+## 4. Proposed Manual text
+
+Each edit names the section and the accepted text it changes. On acceptance the text is applied verbatim, each changed place marked *[Amendment A11, SD-134.]*, with lifecycle header and status lines as for A10.
+
+### 4.1 §3.3 and §3.4: two kinds
+
+1. **§3.3 Tiers**, the observation row. Accepted: "`REALIZATION`, `CHECK_EXECUTION`, `EXTERNAL_CONSULTATION`, `ANALYZER_OUTPUT`, `AVAILABILITY`, `CUSTODY_ENUMERATION`". Proposed: append "`, INTAKE_OFFER`".
+2. **§3.4 Record kinds.** In the observation list, after "`CUSTODY_ENUMERATION`", insert "`, INTAKE_OFFER`". In the lifecycle list, after "`PROJECT_FORK`,", insert " `REPOSITORY_IDENTITY`,".
+3. **§3.5 Actor qualifications**, after "the two attestation kinds and every lifecycle record.", add:
+
+   > An offer (`INTAKE_OFFER`) is recorded by an authenticated human or by the Dispatcher as machinery, never by an agent role (§18.1). A reconstruction status counts only from an authenticated human whom policy qualifies for acceptance in the subject's domain (§19.3).
+
+### 4.2 §18.1: offers
+
+Replace the second paragraph ("Two entry paths share one rule set. … after its intake obligations are discharged.") with:
+
+> Two entry paths share one rule set. Content **already on the integration ref** is absorbed (§8.6): the observed tree advances, nothing governing changes, and consequences become obligations. Content **offered as a candidate** is recorded as an **offer** (`INTAKE_OFFER`) [D3 decision; amendment A11]: an observation naming the offered commit, held on an isolated ref, and the base commit it is compared with; its **offered change** is the difference between the two. An authenticated human records an external or foreign-agent branch, compared with the latest admitted position whose head it descends from; with none, it is refused, and unrelated history is offered again rebased. When the Dispatcher collects a task, it commits workspace content the task's result does not carry to an isolated ref and records it as an offer, compared with the result's candidate, or with the task's base where there is none. No agent role records an offer: an agent's own work enters through its result. An offer is an intake object (§18.2). It never reaches the integration ref itself. Its content arrives only as part of an ordinary candidate of an accepted item. The records that judge carried content take the conservative widening of §4.5 from the offer's base, because what its author read is unrecorded. Admission integrates such a candidate only after the offer's intake obligations are discharged by a disposition that lets it be carried (§18.3, §8.3 step 7). A candidate **carries** an offer's content where it gives a path a blob that the offered change added or changed at that path. Whether the candidate's result names the offer does not matter, so nothing is gained by not naming it.
+
+### 4.3 §18.2, §18.3, §8.3 step 7, §5.10 and §16.5: classifying, disposing and carrying an offer
+
+1. **§18.2**, the pipeline's last line. Accepted: "-> obligations (S3): INTAKE per delta and per uncovered or foreign change". Proposed: "-> obligations (S3): INTAKE per delta, per uncovered or foreign change, and per offer". After the code block, add:
+
+   > For an offer the pipeline runs on its offered change, never on the observed tree: the offer is the intake object, its classification (`INTAKE_CLASSIFICATION`) targets the offer, and, because none of its paths is observed, it derives no quarantine. *[Amendment A11, SD-134.]*
+
+2. **§18.3**, after the table, add:
+
+   > **Dispositions of an offer [D3 decision; amendment A11].** An offer's content is nowhere in the tree, so `ARCHIVE`, `MARK_GENERATED`, `QUARANTINE` and `DISPOSABLE` do not apply to it and are refused. The other five enact nothing. `ABSORB` (carry it as it stands) and `RECONCILE` (carry it after rework) let a carrier integrate its content (§8.3 step 7), and only when independent. For content of unknown authors, only an authenticated human can be independent (§5.10 (b), (f)). `SPLIT` asks for its parts to be offered again separately. `RETAIN_AS_EVIDENCE` keeps the offered commit only as evidence a record may cite (§21.4). `REJECT` declines it, with nothing to revert, since nothing reached the tree. While any of these three stands, no carrier of the offer's content integrates. An offer names no unit, so its disagreements have no owner and wait with human attention (§5.10 (f)). A later adverse disposition never undoes an integration that carried the offer: the carried content is then the carrier's admitted work, reverted, if at all, by an ordinary change.
+
+3. **§8.3 step 7 (legality)**, after "An integration whose judged content no longer matches what its judgments judged is refused as a new iteration (§5.10 (b)).", add:
+
+   > An integration whose candidate carries content of an admitted offer (§18.1) is refused unless, for each such offer, an independent `ABSORB` or `RECONCILE` of it stands and no `SPLIT`, `RETAIN_AS_EVIDENCE` or `REJECT` of it stands (§18.3). *[Amendment A11, SD-134.]*
+
+4. **§5.10 (b)**, the authors bullet. Accepted: "(absorbed pushes, legacy imports, restores, manual merges)". Proposed: "(absorbed pushes, offered content, legacy imports, restores, manual merges)". In the subject bullet, accepted: "an intake disposition or product-scope acceptance, the delta or surface it names". Proposed: "an intake disposition or product-scope acceptance, the delta, offered change or surface it names".
+5. **§5.10 (c)**, the table row "`PRODUCT_SCOPE_ACCEPTANCE`, `INTAKE_DISPOSITION` | the same named surface or delta". Proposed: "the same named surface, delta or offer".
+6. **§16.5 Review briefs**, in the list of contents, after the A10 memory clause, add: "the admitted offers whose offered change touches a path the candidate changes, with their standing dispositions, so the reviewer sees offered content that was edited before it was carried (§18.1);".
+7. **§12.3**, the Human row's "May write and submit". Accepted: "every R3 kind; any content as ordinary change that enacts nothing until admitted". Proposed: "every R3 kind; offers (§18.1); any content as ordinary change that enacts nothing until admitted".
+
+### 4.4 §19.3: reconstruction status
+
+Replace the first paragraph ("Authority-bearing subjects carry a reconstruction status, … (proposals alone enact nothing).") with:
+
+> **Reconstruction status [D3 decision; amendment A11].** Authority-bearing subjects carry a reconstruction status, `OPAQUE` < `PARTIAL` < `RECONSTRUCTED`. A `RECONSTRUCTION_PROPOSAL` whose target is the subject's triple and which carries a status records it. Such a record counts only from an authenticated human whom policy qualifies for acceptance in the subject's domain (§3.5), so the status never waits on an owner that cannot give it. An investigator's proposal, or any other actor's, is shown as a candidate and enacts nothing. The status of a subject in a state is the minimum over the counting records that stand there and apply to its current triple, and `OPAQUE` when none does. A record stands until its own author supersedes it or an upheld challenge disposes of it. A record applies to the triple it names. Across a change of revision it applies only where a path of current, unvetoed `EDITORIAL`, `REPRESENTATION` or `MIGRATION` equivalences (§4.4) leads from the recorded revision to the current one, since those classes state that meaning did not change. Any other change of revision, and any change of scope (an equivalence never relates two scopes, §19.4), returns the status to `OPAQUE` until it is recorded again. A status record carries no independence requirement and makes nothing valid: it is a fact that other rules read (cutover condition 1, §19.5), and every acceptance and gate those rules also require keeps its own requirements.
+
+**§12.4**, the R3 row's decisions. After "continuity attestations;", insert " reconstruction status (§19.3);".
+
+### 4.5 §19.1, §7.5 and §8.3 step 4: units crossing modes
+
+1. **§19.1.** Accepted: "Mode is ledger state, set at genesis per subject and changed only by an admitted `MODE_TRANSITION` acting in the state (§5.2): a cutover's at the integration that carries it (§19.5; a cutover record declaring the admitted frame is refused), any other at its admission. It ends the subject's tenure. A membership change that would move a unit between subjects of different modes is a mode transition for that unit and needs its record (§8.3 step 4); neither an ordinary request nor an adopted foreign declaration can do it silently." Proposed:
+
+   > Mode is ledger state, set at genesis per subject and changed only by an admitted `MODE_TRANSITION` acting in the state (§5.2): a cutover's, and a unit's transition, at the integration that carries it (§19.5; such a record declaring the admitted frame is refused), any other at its admission. It ends the subject's tenure. A membership change that would move a unit between subjects of different modes is a mode transition for that unit and needs its record, naming the unit and both modes, in the frame of the transformation whose structure change moves it (§7.5, §8.3 step 4); neither an ordinary request nor an adopted foreign declaration can do it silently. **Units crossing modes [D3 decision; amendment A11].** A part holds no acceptance, status or tenure of its own (§19.3), so the transition is judged on the subjects the unit leaves and enters (for a demotion, the demoted subject is the one left). The move changes the scope, and so the triple, of each of them, and each then needs an acceptance of its new triple under its own mode (§19.4, "after promotion"). A unit leaving a `LEGACY(p)` subject needs the legacy process owner's `LEGACY_RELEASE` of its scope (§19.6), whatever mode it enters, so no membership change bypasses a carve-out's release. A unit entering a `NATIVE` subject is a cutover of that unit (§19.5). A unit leaving a `NATIVE` subject is a version rollback of that unit (§19.7): its record is human-gated and names the baseline from which the receiving subject's process resumes. A move between subjects of one mode needs no transition.
+
+2. **§7.5**, the frame list. Accepted: "a co-submitted product-scope acceptance and a cutover `MODE_TRANSITION` the transformation carries declare frame `id(X)`". Proposed: "a co-submitted product-scope acceptance, a cutover `MODE_TRANSITION` the transformation carries, and a unit's `MODE_TRANSITION` for a move its structure change makes (§19.1) declare frame `id(X)`".
+3. **§8.3 step 4**, accepted: "with no mode mixing without its transition". Proposed: "with no mode mixing without its transition and that transition's conditions (§19.1)".
+
+### 4.6 §19.5: when condition 1 is read, and a unit's cutover
+
+1. Condition (1). Accepted: "(1) reconstruction status at the policy minimum (§0.6);". Proposed: "(1) reconstruction status at the policy minimum (§0.6), read on the subject's pre-cutover triple in the state against which the carrier's integration is validated, so a status recorded or lowered after the carrier's base counts;".
+2. After "conditions 1-6 are enactment conditions checked at the carrier's integration, which enacts the transition.", add:
+
+   > **A unit's cutover [amendment A11].** When the carrier moves a unit from a `LEGACY(p)` or `UNGOVERNED` subject `S` into a `NATIVE` subject `T` (§19.1), conditions 1-6 are read on the subjects, never on the unit: (1) `S`'s status, at the minimum for `T`'s domain; (2) the equivalence, or separately governed change, on the moved unit's content; (3) the owner's prospective acceptance of `T`'s new revision, which includes the unit; (4) from a `LEGACY(p)` source, the `LEGACY_RELEASE` of the unit's scope, with no promotion first, because `T`'s acceptance covers the unit as part of a subject; (5) the in-flight legacy runs that touch the unit; (6) the cutover decision. The unit's `MODE_TRANSITION` is recorded and admitted as a subject's cutover record is, and the carrier is an item naming `T`.
+
+### 4.7 §19.9: the identities genesis records
+
+1. First sentence. Accepted: "Genesis records project identity, ledger id and location, …". Proposed: "Genesis records project identity, optionally the repository identities of the product repository the ledger governs, ledger id and location, …" (the rest unchanged).
+2. After the procedure paragraph ("… A genesis that fails validation publishes nothing."), add:
+
+   > **Project and repository identity [D3 decision; amendment A11].** A ledger's **repository identities** are a closed list of exact locator strings for the product repository it governs. They are compared only by exact equality, never normalized: the list is the mapping, so it holds every spelling by which the repository is known. They are the ledger's own assertion, establishing what it claims to govern, not that it does. Genesis may state them. A human-gated `REPOSITORY_IDENTITY` lifecycle record replaces the list from its position, as when the repository moves or is first declared after genesis. A `PROJECT_FORK` states the fork's project identity and its own list, which shares no identity with the list in force before it, so a fork that copied the producer's ledger never answers for the producer's repository. The list in force is read at a position: on this ledger in the state evaluated, on another ledger at its qualified head (§20.3). The genesis project identity is a name: every comparison between a ledger and a repository or a project memory reads the repository identities (§16.11 (a), §20.3).
+
+### 4.8 §20.3: the repository link
+
+Append:
+
+> **The repository link [D3 decision; amendment A11].** A consultation of a git pin reads a subject only where the pin's repository identity is among those the consulted ledger declares at its qualified head (§19.9). Where it is not, the Dispatcher still records the consultation: `NOT_ACCEPTED`, naming no consulted triple, with the enumerated reason that the ledger does not declare the repository. It supersedes as every adverse consultation does (§20.2), so no import rests on a ledger that does not claim the pinned repository, and re-consultation always has a recorded answer. Every consultation that reads a subject records the repository identity it checked, and Admission refuses one whose identity is not exactly the local pin's. Outcomes that read no subject (`UNQUALIFIED`, `FORK`, `ROLLBACK`, retired) need no link and record none.
+
+### 4.9 §16.11 (a): the foreign predicate
+
+Accepted: "When the publication's root names another project than the one genesis records (§19.9), every entry is **foreign**: shown as external or historical evidence, never an owner-bound or typed candidate, its owner routes external, until project governance reconciles lineage and an accepted publication records it." Proposed:
+
+> When the publication's root `repository` is not one of the repository identities this ledger declares in the state (§19.9), compared exactly, every entry is **foreign**: shown as external or historical evidence, never an owner-bound or typed candidate, its owner routes external, until project governance reconciles lineage and an accepted publication records a declared identity. A route **names this project** when its source is a declared identity. The root's `project_id` is the memory's own token and is never compared. Declaring a repository identity is a claim about the governed repository, never a reconciliation of memory lineage (S8). *[Amendment A11, SD-134.]*
+
+### 4.10 Consequence edits
+
+1. **§30**, "What the refinements changed", append: "Amendment A11 adds two record kinds, `INTAKE_OFFER` (an observation) and `REPOSITORY_IDENTITY` (a lifecycle record); no primitive, component, store or tier."
+2. **§31.2**, append: "Amendment A11 adds the cases of §8 of its proposal (offers, reconstruction status, units crossing modes, the repository link and the memory foreign predicate)."
+3. **§32.2 Residual risks**, new bullet: "Only byte-identical carrying of offered content is detected. Content edited before it is carried is the carrier's authored work; the review brief's list of offers touching the same paths is the mitigation. A candidate that coincides byte for byte with content of a rejected offer is refused until that disposition is superseded (§18.1, §16.5, §8.3 step 7). Repository identities are a ledger's own assertion: two ledgers may claim one repository, and the consumer's pin names the ledger it consults (§19.9, §20.3). A reconstruction status record needs no independence; the acceptances and gate it feeds keep theirs (§19.3)."
+4. **§32.3 Reopen triggers**, new bullet: "*amendment A11:* offered content is routinely carried after small edits, false refusals against rejected offers become a material cost, a repository identity is found asserted by a ledger that does not govern that repository, or statuses stall on a lower record whose author is unavailable."
+
+### 4.11 Mechanism for the catalogue (not Manual text)
+
+These enter the catalogue as proposed material with G2 register entries (§0.1):
+
+- **`INTAKE_OFFER`'s row:** catalogue §3.4's observation-tier heading ("produced by machinery through the Dispatcher; class R0") gains its one exception, a human producer (R3);
+  target `{offer commit, base commit}`; closed provenance (the producing task for the Dispatcher, a locator grammar for a human; D-C7-OBJECTS); objects stored as a candidate's; the Dispatcher's signing binding, as GR39's for consultations.
+- **Base rule:** the latest admitted position whose head is an ancestor of the offered commit, absorption heads included; refusal with no ancestor (the model's `REF_BASE`). The Dispatcher snapshot's parent is the candidate or the task's base.
+- **Carrying predicate:** a path whose candidate blob equals a blob the offered change added or changed at that path; removals carry nothing. Whether trivial blobs (an empty file) are excluded is for G2 to measure.
+- **Classification and disposition:** the `{offer}` target of `INTAKE_CLASSIFICATION` and `INTAKE_DISPOSITION`; "bearing on" (GR19) for an offer is a classification naming it; §4.3's minimum is an `identity` entry on the offer; S-2's standing (only a human is independent of unknown authors); S-3's two `INTAKE` steps.
+- **The widening of §4.5 for carried content**, from the offer's base.
+- **Reason codes** (catalogue §8.4), named here only: an integration refused for an offer (the model's `REF_INTAKE`); an inapplicable outcome (`REF_OUTCOME`); a missing release or rollback (`ENACTMENT_RELEASE`, `ENACTMENT_ROLLBACK`); a mode-crossing move without its record (the code's `STRUCT_MODE_MIXED`); the consultation reason `REPOSITORY_NOT_DECLARED`, beside reasons for 8d's existing no-triple cases (commit not held; no single subject at the path).
+- **Status:** the status-bearing `RECONSTRUCTION_PROPOSAL` form (target the triple, member `status`); the equivalence-path walk (catalogue §4.4); the policy qualification key.
+- **Units crossing modes:** the unit's `MODE_TRANSITION` form (`unit`, `from`, `to`, quiescence list when it is a cutover, the resumed baseline when it is a rollback); GR29's exclusions (no transition into or out of `UNCLASSIFIED`), unchanged.
+- **Identity:** the genesis member `repositories`; `REPOSITORY_IDENTITY {repositories}`; `PROJECT_FORK {project, repositories}`; the locator grammar (GR35's bounds for `git`); the consultation member `repository`; the reading of the list at a qualified head (derivation of the consulted chain, as 8d does).
+- **S-10's revision:** item 1's foreign rule and item 3's "names this project" restated on the declared list. The interim "stricter than the Manual" label is dropped.
+
+### 4.12 Schema changes the stakeholder confirms
+
+| Change | Kind of change | Real ledgers holding the affected record |
+|---|---|---|
+| new kind `INTAKE_OFFER` (observation) | new kind | none can |
+| new kind `REPOSITORY_IDENTITY` (lifecycle) | new kind | none |
+| `INTAKE_CLASSIFICATION` target gains `{offer}` | correction of SD-70's in-place target | none (classification stays unadmitted on real ledgers) |
+| `INTAKE_DISPOSITION` target gains `{offer}`; outcomes restricted for it | target type added | none |
+| `RECONSTRUCTION_PROPOSAL` target gains the subject triple, member `status`, producer class adds an authenticated human (R3) | target type, member, producer class | none (F1 refuses the kind; fixtures only) |
+| `MODE_TRANSITION` names a unit and both modes for a move | target and members | none (refused on real ledgers, GR29) |
+| genesis member `repositories`, optional | member added | every real genesis lacks it and stays valid |
+| `PROJECT_FORK` member `repositories`, required | member added | none |
+| `EXTERNAL_CONSULTATION` member `repository`; reason `REPOSITORY_NOT_DECLARED` | member and reason | none (SD-127) |
+
+Each fits the in-place correction SD-67, SD-69, SD-70 and SD-127 made, since no admitted record changes its validity or identity. Adding kinds goes beyond those precedents, which corrected existing kinds: open decision 8.
+
+## 5. What acceptance further requires
+
+- **Review and acceptance.** A different-family Review with the gate-lift plan and G2 workplan revision 5 (plan P2), then the stakeholder's acceptance (P3). The model cases are design evidence only.
+- **The catalogue and the register.** §4.11's mechanism enters the catalogue as proposed material, and S-4, S-5 and S-6 get register rows in G2 workplan revision 5 or later, drafted from A11's accepted text. S-10's item 1 and item 3 are restated. Stage D builds nothing for these before then.
+- **Schema.** §4.12 is confirmed at L1, in place or by `SCHEMA_MIGRATION`.
+- **This repository's real situation.** `ssdp-shadow-3`'s genesis records `project = "hjin98/scientific-software-development-protocol"` and no repository, and cannot change. Under A11, every memory root stays foreign there until two things happen, neither authorized by A11:
+  1. P1's fresh memory (SD-130) states a `repository` value, presumably `hjin98/scientific-software-development-system`, the repository's owner/name (git remote `origin` is `https://github.com/hjin98/scientific-software-development-system`);
+  2. a human-gated `REPOSITORY_IDENTITY` declaring exactly that value is appended to `ssdp-shadow-3`. This is a real-ledger lifecycle append, which F1 refuses today and the stakeholder authorizes separately.
+
+  Once both hold, the fresh memory is local, while the protocol project's root, whose `repository` is the protocol project, stays foreign, as SD-130 wants. A10 §7 #6-#8, #10, #19, #20, #22 and #23 then become runnable without a hypothetical mapping. Until then they stay owed at L2.
+- **SC-G2.** Its amendment (SD-125) reads §19.3's status for its §19.5 leg. Which threshold it reads (at least `PARTIAL`, or `RECONSTRUCTED`) is that amendment's decision; A11 defines the status and only condition 1's use of it.
+- **Lifecycle lines.** An `amendment_a11` header line and an `AMENDMENT A11` status block.
+
+## 6. What is not carried, and why
+
+- **S-4's closed `offers` field on `TASK_RESULT`.** Naming made the integration condition apply only to candidates that named the offer, which rewards not naming it. Content detection replaces it (open decision 1).
+- **S-4's "a standing `ABSORB`" condition.** It is stronger than §18.1 and leaves `RECONCILE` useless.
+- **Bare discharge as the condition.** It would let a standing `REJECT` admit the content.
+- **A derived principal decision to plan the carrier of an absorbed offer.** It is not carried, consistent with SD-114 (`RECONCILE` derives nothing; an ordinary item follows); open decision 3.
+- **Counting carried content as unknown authorship.** It is not carried: §5.10 (b) unchanged makes the carrier its author, and the human disposition is the independent judgment of the unknown content (open decision 2).
+- **S-5's "latest standing proposal by the owner".** An owner may be an agent, and "latest" lets one peer override another (§5.10 (e)); the minimum, as in §5.5's gate term, replaces it.
+- **Binding the status strictly to the triple.** It would reset the status after a meaning-preserving change.
+- **S-6's "submit nothing" on a link failure.** It strands `RECONSULT` (B5).
+- **Genesis-only identities.** A move or a fork would leave them stale (B6), and the real ledger could never declare one.
+- **Any comparison of genesis `project`.** Comparing it with `project_id` fails on format; comparing it with `repository`, or normalizing `/` to `-`, would make the protocol project's memory local on this ledger, against SD-130 (cases `project_id_equality_fails_on_format` and `declaration_makes_the_new_memory_local_and_keeps_the_protocols_foreign`). No spelling rule fixes a mismatch that is semantic.
+- **Relabelling the genesis project.** `ssdp-shadow-3`'s project label names the protocol project. That is misleading residue, disclosed: it is a name nothing compares, and a project's identity changes only by `PROJECT_FORK`.
+- **Offers from agents; offers of non-git content; transitions into or out of `UNCLASSIFIED`.** Unchanged (GR29).
+- **SC-G2's reliance rule.** It stays in its own amendment.
+
+## 7. Weighed against (per point)
+
+- **Offer record.** A `TASK_RESULT` marker only lets agents offer, and an external branch has no task (S-4). A report kind would route as a report, not as an intake object.
+- **Classification target.** Reading "bearing on" over the offered tree's paths: those paths are never observed, so a `{paths}` target names nothing in the tree.
+- **Status recorder, units crossing modes, identity change.** The alternatives are open decisions 4, 6 and 7. A policy key for identities (7 (b)) mixes a fact with rule parameters (§5.1), and a fork's copied policy carries the producer's identity just as a copied genesis would.
+
+## 8. Qualification discriminators to carry to G2
+
+Each is a case that a shallow realization passes and a correct one fails, exercised at the real Admission, derivation, Dispatcher and reader owners, with the derived index discarded and replay identical.
+
+1. An agent cannot record an offer. A human's offer of unrelated history is refused. A Dispatcher offer compares with the candidate, so the result's own change is never offered content.
+2. An offer is classified (`{offer}`), moves to the human disposition step, and is discharged by a standing disposition. `QUARANTINE`, `ARCHIVE`, `MARK_GENERATED` and `DISPOSABLE` are refused for it.
+3. A candidate carrying offered content integrates after an attested human's `ABSORB` or `RECONCILE`, and is refused with no disposition; with a standing `REJECT`, `SPLIT` or `RETAIN_AS_EVIDENCE` (each also with an `ABSORB`); after an agent's or unattested human's disposition; and after a superseded `ABSORB`.
+4. The same blob carried by a result that does not name the offer is refused alike. A one-byte edit is admitted, and the reviewer's brief lists the offer.
+5. A removal in an offered change conditions nothing. A `REJECT` of an offer admitted after a carrier integrated undoes nothing; it vetoes the `ABSORB` and its disagreement waits with human attention.
+6. With no status record, the status is `OPAQUE`. An investigator's record, and an unqualified human's, count for nothing. Two qualified humans give the minimum; the author's own supersession raises it; an upheld challenge removes a record.
+7. A `MIGRATION`-class (or `EDITORIAL`, `REPRESENTATION`) equivalence keeps the status on the new revision. A `CONSUMER:` equivalence, no equivalence, or a scope change returns it to `OPAQUE`.
+8. A downgrade admitted after the carrier's base fails cutover condition 1 at integration. A status recorded after the base satisfies it.
+9. A unit moved out of `LEGACY(p)` without a release is refused, whatever mode it enters. With the release, the source's triple changes and its import no longer counts. A move from `UNGOVERNED` into `LEGACY(p)` needs no release.
+10. A unit moved into `NATIVE` integrates only when the source's status meets the receiving domain's minimum and every other condition holds, including the receiving subject's prospective acceptance of its new revision. A unit's transition declaring the admitted frame is refused. A move out of `NATIVE` without a rollback record is refused.
+11. *(S-6)* A repository move: after `REPOSITORY_IDENTITY` drops the old locator, a pin naming it is consulted to `NOT_ACCEPTED` with `REPOSITORY_NOT_DECLARED`, which supersedes the earlier `ACCEPTED`, so the import becomes non-current. Keeping both locators keeps it.
+12. *(S-6)* A shared-genesis fork: the fork's copied chain plus `PROJECT_FORK` with its own list. The producer's pin is consulted on the fork to `NOT_ACCEPTED`, and on the producer to `ACCEPTED`. A `PROJECT_FORK` with no list, or one sharing an identity with the list before it, is refused.
+13. On a ledger declaring no repository (`ssdp-shadow-3` as it is), a git-pin consultation is recorded and `RECONSULT`'s first trigger is answered. `FORK`, `ROLLBACK`, `RETIRED` and `UNQUALIFIED` carry no `repository`. A consultation whose `repository` is not the local pin's is refused.
+14. *(S-10)* With the real genesis values: both roots are foreign before a declaration. After `REPOSITORY_IDENTITY` declares the fresh root's `repository`, that root is local and the protocol project's root is foreign. A spelling the list lacks is foreign. A route whose source is another declared spelling names this project.
+
+## 9. Open decisions for the stakeholder
+
+1. **How carrying is recognized.** (a) From content: any candidate with a byte-identical offered blob at the same path (this proposal); (b) S-4's closed `offers` field, checking only named offers; (c) both. Recommended: (a). (b) rewards not naming, and (c) adds a field that decides nothing (a) does not.
+2. **Authorship of carried content.** (a) The carrier is its author, with §5.10 (b) unchanged, and the human disposition is the independent judgment of the unknown content (this proposal); (b) carried content keeps unknown authorship, so every carrier's `REVIEW(X)` needs a human. Recommended: (a). (b) doubles human review of the same content.
+3. **A carrier for an absorbed offer.** (a) Nothing is derived, and an ordinary item follows, as SD-114 decided for `RECONCILE` (this proposal); (b) a principal `COORDINATE` decision keyed on the offer, answered by the first decision naming it (§15.5). Recommended: (a), with the §32.3 trigger if absorbed offers go uncarried.
+4. **Who records status.** (a) An authenticated human qualified for the domain (this proposal); (b) also an independent R2 agent, through a subject-triple `REVIEW` carrying the status, which widens §12.3's Reviewer row. Recommended: (a). Cutover is human-gated anyway, and (b) adds a route for a decision that rarely blocks agents.
+5. **How status records combine.** (a) The minimum over qualified humans' standing records (this proposal, as §5.5's gate term); (b) the latest record by one actor policy designates per domain. Recommended: (a), fail-closed with no new designation. Its cost is a stall on an unavailable author's lower record (a §32.3 trigger).
+6. **Units crossing modes.** (a) Direct moves with §19.1's conditions (this proposal); (b) refuse them, and route through promotion, transition and demotion. Recommended: (a). SD-126 asked for the record, and (b) is often impossible from a `LEGACY(p)` document.
+7. **How identities change.** (a) The lifecycle kind `REPOSITORY_IDENTITY` (this proposal); (b) a policy key through `RULESET_ADOPTION`. Recommended: (a).
+8. **Schema.** (a) Every §4.12 change in place under schema 1, including the two new kinds, since no real ledger holds an affected record (this proposal); (b) the new kinds by `SCHEMA_MIGRATION`, and the rest in place. Recommended: (a), confirmed at L1. (b) is the more conservative reading of §3.6 for added kinds.
+9. **This repository's declaration.** Whether and when to append `REPOSITORY_IDENTITY` to `ssdp-shadow-3`, and with which exact strings (recommended: after P1, exactly P1's root `repository` plus the remote URL form), as its own authorized real-ledger operation.
+10. **Review.** Including A11 in the P2 different-family round with the gate-lift plan and G2 workplan revision 5 (SD-134). Recommended: yes.
+
+## 10. Review record
+
+Revision 0, drafted under SD-134. Not checked, not Reviewed.
+
+- **Same-family check:** none yet.
+- **Different-family Review (plan P2):** none yet.
+- **Model:** `models/a11_model.py`, `models/cases_a11_model.py`, run with a throwaway runner under the SSDS runtime interpreter (`-I`, from `qualification/ssds80/models/`): 49 cases, settled misses 0, 18 refuted readings, all reproduced. The expectations are this proposal's text and the cited decisions, so a misreading shared by both would agree on both sides; Review checks that. The model reduces each rule to the facts its cases vary. It does not model frames, supersession chains, loss boundaries, basis currency, the equivalence judgments themselves or any production owner.
