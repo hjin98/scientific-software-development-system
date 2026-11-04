@@ -273,3 +273,16 @@ mutants), repaired, re-checked (NO-PASS R-B1 to R-B4: naming made leaving an off
 mutants; §19.3's quantifier; the gate holder) and repaired. In revision 2 an unnamed copy of an offer not yet
 absorbed is a required review item; 89 cases, and every meaningful mutant of the re-checker is killed. The
 candidate for P2 is `e0610200`.
+
+**P2 attempt 1 (2026-11-03): no record.** Codex ran from the stakeholder's terminal on the handoff at `dae4994a`
+and stopped at the account's usage limit after 289,372 tokens, before writing its record. There is no verdict.
+Its scratch (`/tmp/ssds80-gate-lift-p2-e0610200/`, outside the repository) holds partial probes, which are leads
+only, not findings:
+- three of its 16 mutants survived:
+  - M01: realignment's `answered` flag is untested;
+  - M10: normative notices can be dropped from owner-bound candidates;
+  - M11: an unrelated absorbed offer suppresses a required review path in A11;
+- a probe suggests A11's unnamed-copy review item is checked when the review is admitted, not at integration, so an
+  offer recorded between the two is missed.
+
+The limit resets on 2026-11-04 at 03:56.
