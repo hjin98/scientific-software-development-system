@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: draft (revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -18,7 +18,8 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: DRAFT, revision 8 (2026-11-04). Proposed, not accepted, not Reviewed. Nothing is built under it.
+STATUS: DRAFT, revision 9 (2026-11-04). Proposed, not accepted. P2 Reviewed it: NO-PASS (§9). Nothing is built
+        under it.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -40,12 +41,15 @@ ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
 OPEN:   none of the stakeholder's. Q-L4 answered (SD-134: A11 drafted, revision 3 at cc7117f5, checked three
         times and repaired); Q-L5 answered (SD-133).
-P2:     frozen candidate cc7117f5: this plan, G2 workplan revision 5, the round record, S-10 and A11. Handoff:
-        qualification/ssds80/GATE-LIFT-P2-REVIEW-HANDOFF-SSDS-8.0-CC7117F5.md (one Codex round, run from the
-        stakeholder's terminal). Attempt 1 on e0610200 left no record (§9).
+P2:     attempt 2 on cc7117f5: NO-PASS. A (this plan) PASS; B (the round, revision 5) and C (A11) NO-PASS.
+        Record: qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md. Blockers GB1
+        (realignment after a consumed decision), GB2 (SERIOUS CHALLENGE: §16.11 (e)'s and §32.2's loss-boundary
+        precedence, owned by the Manual's D3 owner) and GC1 (A11's integration guard weaker than its model).
+        Attempt 1 on e0610200 left no record (§9).
 CHECKS: revision 0 NO-PASS (B1-B4); revision 1 re-check closed B2-B4, its residual R-B1 repaired in place (§9).
-NEXT:   P2's Codex round; then P3, the stakeholder's acceptance of G2 workplan revision 5, this plan and A11. P1,
-        the memory reconciliation, is its own task on `main` (the session card).
+NEXT:   the stakeholder's disposition of GB2; repair of GB1 and GC1, each checked same-family; then a bounded P2
+        re-Review of that delta (Codex usage is spent for the week of 2026-11-04); then P3. P1, the memory
+        reconciliation, is its own task on `main` (the session card).
 ```
 
 ## 1. Scope and authority
@@ -305,3 +309,24 @@ Both were repaired in `cc7117f5` and verified with the checker's own harness: mo
 cases; `run_models.py --seeds` OK; every mutant killed except three judged equivalent or ranking-only. Per the stop
 rule a further same-family round is not run. A11 is now at revision 3 and S-10 at revision 4. The candidate for P2
 attempt 2 is `cc7117f5`, with handoff `qualification/ssds80/GATE-LIFT-P2-REVIEW-HANDOFF-SSDS-8.0-CC7117F5.md`.
+
+**P2 attempt 2 (2026-11-04): NO-PASS.** On the stakeholder's instruction, Codex resumed attempt 1's session
+(`01a1a4ea`) on the new handoff and wrote
+`qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md`. Verdicts:
+- A, this plan: PASS. Every deferred item has a destination, and nothing is authorized beyond its decisions.
+- B, the round and G2 workplan revision 5: NO-PASS.
+- C, A11: NO-PASS.
+
+It reran its 16 attempt-1 mutants against all 281 focused cases and all were killed. Its new mutant M17 survived.
+The blockers:
+- **GB2, a SERIOUS CHALLENGE** at the Manual's D3 owner. §16.11 (e)'s `current iff` and stale clauses and its
+  unconditional loss statement (with §32.2) give different states for a binding that crosses a loss boundary. S-10
+  orders them stale, then review required, then current. The ordering is plausible but chosen by a register row,
+  not by the owner. The disposition is the stakeholder's: a D3 clarification, or a bounded fail-closed exclusion.
+- **GB1**, S-1. Realignment's one coordination key stays answered after a `CHALLENGE` answer is dismissed. The
+  restoration that SD-113 requires is still owed, and no route carries it.
+- **GC1**, A11. The proposed §8.3 step 7 text refuses integration only on missing typed coverage. The model
+  re-runs the whole review admission check. An agent review carrying an advance path acceptance passes the text's
+  guard after a late human offer. M17 shows the gap.
+
+Codex used 366k tokens. The stakeholder's Codex usage is spent for the week.
