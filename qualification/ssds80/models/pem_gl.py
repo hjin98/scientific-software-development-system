@@ -282,12 +282,22 @@ def _paths(e, bind, governing, scope_units, nterms, reading):
     return ("tag", len(hits)) if hits else (None, 0)
 
 
+PATH_ORDER = {"bound": 0, "owner_bound": 1, "typed": 2, "tag": 3, None: 4}
+
+
 def candidates(entries, *, bind=(), governing=(), scope_units=(), terms=(), cap=10, reading="settled"):
+    """In a frame (entries from frame_entries), an entry the overlay changes or retires is a candidate if either
+    version qualifies, on the stronger path (§16.11 (d): the union of the candidates derived from each); reading
+    ``overlay_version`` derives them from the overlay's version only."""
     nterms = {norm(t) for t in terms if norm(t)}
     out = {"bound": [], "owner_bound": [], "typed": [], "tag": [], "omitted": 0}
     ranked = []
     for e in entries:
         path, n = _paths(e, set(bind), set(governing), scope_units, nterms, reading)
+        if "base_version" in e and reading != "overlay_version":
+            bpath, bn = _paths(e["base_version"], set(bind), set(governing), scope_units, nterms, reading)
+            if PATH_ORDER[bpath] < PATH_ORDER[path]:
+                path, n = bpath, max(n, bn)
         if path in ("bound", "owner_bound") and reading != "cap_all":
             out[path].append(e["id"])
         elif path is not None:
@@ -316,7 +326,7 @@ def frame_entries(base, overlay, reading="settled"):
         else:
             mark = "RETIRED_IN_OVERLAY" if o.get("state") == "RETIRED" else "CHANGED_IN_OVERLAY"
             tags = list(e.get("tags", ())) + [t for t in o.get("tags", ()) if t not in e.get("tags", ())]
-            out.append({**o, "tags": tags, "mark": mark})
+            out.append({**o, "tags": tags, "mark": mark, "base_version": e})
     out.extend({**o, "mark": "NEW_IN_OVERLAY"} for o in ov.values())
     return out
 
@@ -426,9 +436,14 @@ def unavailable_reason_ok(reader_eval) -> bool:
     return reader_eval[0] == UNREADABLE
 
 
-def review_route(carries_candidate: bool) -> int:
+def review_route(carries_candidate: bool, carries_decision: bool = False, reading="settled") -> int:
     """Route 1 iff the result carries a candidate, so REVIEW(X) is derived on its clean conformance (catalogue §10.2)
-    and every later item-level or integrated-result review judges that work; route 2 for every other result."""
+    and every later item-level or integrated-result review judges that work, and carries no passing judgment or
+    principal decision (§16.11 (g)(1): "the result itself carries no passing judgment or decision"); route 2 for
+    every other result, a coordination decision with its plan-unit candidate included ((g)(2)). Reading
+    ``candidate_only`` (revision 3 of S-10) routes on the candidate alone."""
+    if carries_decision and reading != "candidate_only":
+        return 2
     return 1 if carries_candidate else 2
 
 

@@ -471,8 +471,31 @@ CASES = [
            _r("settled", "narrowing")(candidates, [_tagged(f"FF-{i:02d}", ["x"]) for i in range(12)], bind=["PEM"],
                                       terms=["x"]),
            {"narrowing": "Manual §13.1, §16.11 (d)(1)"}),
-    S5Case("route_predicate", "route 1 iff the result carries a candidate (REVIEW(X) derived); route 2 otherwise",
-           (1, 2), {"settled": lambda: (review_route(True), review_route(False))}),
+    S5Case("route_predicate",
+           "route 1 iff the result carries a candidate (REVIEW(X) derived) and no passing judgment or principal "
+           "decision (§16.11 (g)(1)); a coordination decision with its plan-unit candidate is route 2 ((g)(2))",
+           (1, 2, 2), {"settled": lambda: (review_route(True), review_route(False), review_route(True, True)),
+                       "candidate_only": lambda: (review_route(True), review_route(False),
+                                                  review_route(True, True, "candidate_only"))},
+           {"candidate_only": "§16.11 (g)(1)-(2); P2 attempt 1 probe candidate_with_coordination_decision"}),
+    S5Case("normative_notice_is_owner_bound",
+           "a normative notice whose owner route resolves to a GOVERNING unit is an owner-bound candidate, whatever "
+           "its binding (§16.11 (d)(2))", ["N"],
+           {"settled": lambda: candidates([{"id": "N", "normative": True, "owner_unit": "g", "tags": []}],
+                                          governing=["g"])["owner_bound"]}),
+    S5Case("overlay_cannot_drop_an_owner_bound_base_entry",
+           "in a frame the candidates are the union of those derived from the publication and from the overlay "
+           "(§16.11 (d)): a candidate that downgrades and retires an AUTHORITY_BOUND entry leaves it owner-bound, "
+           "marked", (["E"], "RETIRED_IN_OVERLAY"),
+           {"settled": lambda: (lambda es: (candidates(es, governing=["g"])["owner_bound"], es[0].get("mark")))(
+               frame_entries([{"id": "E", "binding": "AUTHORITY_BOUND", "owner_unit": "g", "state": "CURRENT"}],
+                             [{"id": "E", "binding": "EVIDENCE_ONLY", "owner_unit": None, "state": "RETIRED"}])),
+            "overlay_version": lambda: (lambda es: (candidates(es, governing=["g"], reading="overlay_version")
+                                                    ["owner_bound"], es[0].get("mark")))(
+               frame_entries([{"id": "E", "binding": "AUTHORITY_BOUND", "owner_unit": "g", "state": "CURRENT"}],
+                             [{"id": "E", "binding": "EVIDENCE_ONLY", "owner_unit": None, "state": "RETIRED"}]))},
+           {"overlay_version": "§16.11 (d) (\"the union of those derived from the accepted publication and from the "
+                               "overlay\"); P2 attempt 1 probe owner_union"}),
     S5Case("publication_cause_before_overlay_cause",
            "the publication is read before any overlay composes against it", "UNPARSEABLE",
            {"settled": lambda: reader_state({"parses": False}, {"composes": False})[1]}),

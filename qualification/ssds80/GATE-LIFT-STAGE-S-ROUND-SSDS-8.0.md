@@ -70,7 +70,7 @@ rules; that is disclosed.
 **Proposed register row.** catalogue §18.4 "realignment" and §10.2's `COORDINATE` row: **REPLACE** "Realignment is
 an ordinary change that makes `decl(T)[k] = Σ[k]`", after an enacted `ABSORB`, by the decision above. Realizes
 Manual §18.4 under SD-113; the meaning's wording is already in the clarification batch (SD-120). Evidence: S-1's
-seven cases. Closes: SC-G1's obligation half; 53669a5 B3 (ii) once built (plan L8).
+eight cases (`realignment_answered_only_by_a_decision_naming_it` added after the P2 attempt, below). Closes: SC-G1's obligation half; 53669a5 B3 (ii) once built (plan L8).
 
 ### S-2. A foreign change's disposition (SD-115)
 
@@ -542,3 +542,17 @@ killed. The 26th no longer matches the revised code; the drafter rebuilt it two 
 also checked the reconciled register rows. This is the third NO-PASS on one item, but each round narrowed: the last
 found only test gaps and one Manual-level conflict, now routed. A further same-family round is not run; the
 different-family Review (plan P2) sees it.
+
+**P2 different-family Review, attempt 1 on `e0610200`: no record.** It stopped at its usage limit before writing a
+verdict (gate-lift plan §9). Its scratch mutants and probes are leads, not findings; each was checked against the
+Manual and repaired at the author's level:
+- **S-1:** whether the decision is answered was a passed-in flag (mutant M01 survived). The model now derives it
+  from the admitted decisions naming its key, as §15.5 states; `realignment_answered_only_by_a_decision_naming_it`
+  refutes "any decision answers it".
+- **S-10:** the frame union of candidates and the route predicate were wrong in the model, and normative notices
+  untested (M10). The draft's revision 4 records the repairs.
+- **A11:** three leads, repaired in its revision 3 (§10 there): the required items re-read at integration, the
+  snapshot exemption keyed on the obligation, and an untested coverage condition (M11).
+
+The models: intake 37 cases, PEM 93, A11 95, `run_models.py --seeds` OK. The attempt's 16 mutants (two re-targeted
+where the code moved) and seven new mutants of the repaired code are all killed.

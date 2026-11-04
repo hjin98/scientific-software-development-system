@@ -1,19 +1,20 @@
-"""Manual amendment A11 (proposed, revision 2) cases: offers, reconstruction status and units crossing modes, the
+"""Manual amendment A11 (proposed, revision 3) cases: offers, reconstruction status and units crossing modes, the
 declared repository identity, and the project-memory foreign predicate.
 
 Expectations are written from the proposal's Manual text (MANUAL-AMENDMENT-A11-PROPOSAL-SSDS-8.0-INTAKE-MIGRATION-
 EXTERNAL.md §4, cited "A11 §x"), the accepted Manual, SD-111, SD-114 to SD-117, SD-124, SD-126, SD-128, SD-130 and
 the real ``ssdp-shadow-3`` genesis and PEM root values, never from running the rules. ``refutes`` names the reading
 each case was raised against: a design the round record's checks (batches 2-4, B1-B6; S-10 B1), revision 0's check
-(B1-B4), revision 1's re-check (R-B1 to R-B4) or this proposal rejected. Not run by run_models.py while A11 is a proposal.
+(B1-B4), revision 1's re-check (R-B1 to R-B4), the P2 Review's attempt 1 (its leads) or this proposal rejected. Run by
+run_models.py as design evidence for a proposal.
 """
 
 from __future__ import annotations
 
 from cases_s5_1 import S5Case
 from a11_model import (admit_consultation, admit_identity, blobs_given, carry, classification_target, condition_1,
-                       consult, declared, foreign, integration, intake_step, offer_disposition, record_offer,
-                       reconsult_owed, required_paths, shared_offers, status, unit_move)
+                       consult, declared, foreign, integrate_later, integration, intake_step, offer_disposition,
+                       record_offer, reconsult_owed, required_paths, shared_offers, status, unit_move)
 
 # ---------------------------------------------------------------- point 1 fixtures
 HEADS = [(3, "c3"), (5, "c5"), (8, "c8")]
@@ -210,15 +211,68 @@ CASES = [
                                       judge=HUMAN, accepted={"pkg/__init__.py"}, reading="content"), "REF_REVIEW")},
            {"content": "revision 0 check, B1 (common blobs latch)"}),
     S5Case("own_snapshot_does_not_bind_the_tasks_next_iteration",
-           "A11 §18.1: a Dispatcher snapshot does not bind its own task's later iterations; another task carrying "
-           "it unnamed meets the required item", ("ADMIT", "REF_REVIEW"),
-           {"settled": lambda: (carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, task="T",
-                                      offer_task={"w": "T"}),
-                                carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, task="T2",
-                                      offer_task={"w": "T"})),
-            "content": lambda: (carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, task="T",
-                                      offer_task={"w": "T"}, reading="content"), "REF_REVIEW")},
-           {"content": "revision 0 check, B1 (the next iteration waits on a human)"}),
+           "A11 §18.1: a Dispatcher snapshot does not bind the obligation it was collected from, whose next "
+           "iteration is a new task (Manual §5.2); a task of another obligation carrying it unnamed meets the "
+           "required item", ("ADMIT", "REF_REVIEW"),
+           {"settled": lambda: (carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, obligation="O",
+                                      offer_obligation={"w": "O"}),
+                                carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, obligation="O2",
+                                      offer_obligation={"w": "O"})),
+            "content": lambda: (carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, obligation="O",
+                                      offer_obligation={"w": "O"}, reading="content"), "REF_REVIEW"),
+            "same_task": lambda: (carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, obligation="O",
+                                        offer_obligation={"w": "O"}, reading="same_task"), "REF_REVIEW")},
+           {"content": "revision 0 check, B1 (the next iteration waits on a human)",
+            "same_task": "Manual §5.2 (a later iteration is a new task); P2 attempt 1 probe snapshot_iteration"}),
+    S5Case("own_snapshot_author_is_not_independent",
+           "A11 §18.1, Manual §5.10 (b): the collected task's actor is an author of the carried snapshot content, so "
+           "it cannot judge the next iteration's review; another agent can", ("REF_REVIEW", "ADMIT"),
+           {"settled": lambda: (
+               carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge={**AGENT, "lineage": "impl-1"}, obligation="O",
+                     offer_obligation={"w": "O"}, offer_actor={"w": "impl-1"}),
+               carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge={**AGENT, "lineage": "rev-2"}, obligation="O",
+                     offer_obligation={"w": "O"}, offer_actor={"w": "impl-1"})),
+            "carrier_only_authors": lambda: (
+               carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge={**AGENT, "lineage": "impl-1"}, obligation="O",
+                     offer_obligation={"w": "O"}, offer_actor={"w": "impl-1"}, reading="carrier_only_authors"),
+               "ADMIT")},
+           {"carrier_only_authors": "Manual §5.10 (b), (f)"}),
+    S5Case("absorbed_snapshot_of_another_obligation_adds_no_author",
+           "A11 §18.1 counts the collected task's actor only for later tasks of its own obligation; another "
+           "obligation's carrier of an independently absorbed snapshot keeps ordinary independence", "ADMIT",
+           {"settled": lambda: carry({"scratch.py": "S1"}, LATCH_OFFERS, {"w": [D("ABSORB")]},
+                                     judge={**AGENT, "lineage": "impl-1"}, obligation="O2",
+                                     offer_obligation={"w": "O"}, offer_actor={"w": "impl-1"})}),
+    S5Case("unrelated_absorbed_offer_covers_nothing",
+           "A11 §18.1: only an ABSORB of an offer that gives that path that blob covers it; an absorbed offer of "
+           "other content leaves the rejected offer's copy a required item", {"a.py"},
+           {"settled": lambda: required_paths({"a.py": "A"}, {"o1": {"a.py": "A"}, "o2": {"b.py": "B"}},
+                                              {"o1": [D("REJECT")], "o2": [D("ABSORB")]}),
+            "any_absorbed": lambda: required_paths({"a.py": "A"}, {"o1": {"a.py": "A"}, "o2": {"b.py": "B"}},
+                                                   {"o1": [D("REJECT")], "o2": [D("ABSORB")]}, reading="any_absorbed")},
+           {"any_absorbed": "A11 §18.1 (\"on any offer that gives that path that blob\"); P2 attempt 1 mutant M11"}),
+    S5Case("offer_recorded_after_the_review_revalidates_it",
+           "A11 §8.3 step 7: the items are read again in the integrating state, so an offer recorded between the "
+           "review and the integration makes the review non-current (its REVALIDATE); a covering human review "
+           "integrates", ("REVALIDATE_REVIEW", "ADMIT"),
+           {"settled": lambda: (
+               integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=AGENT),
+               integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=HUMAN,
+                               accepted={"a.py"})),
+            "admission_only": lambda: (
+               integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=AGENT,
+                               reading="admission_only"), "ADMIT")},
+           {"admission_only": "P2 attempt 1 probe offer_late_history"}),
+    S5Case("absorb_superseded_before_integration_revalidates",
+           "A11 §8.3 step 7: an independent ABSORB that covered the path at the review and no longer stands at the "
+           "integration leaves the item uncovered", "REVALIDATE_REVIEW",
+           {"settled": lambda: integrate_later({"a.py": "A"}, ({"o1": {"a.py": "A"}}, {"o1": [D("ABSORB")]}),
+                                               ({"o1": {"a.py": "A"}}, {"o1": [D("ABSORB", superseded=True)]}),
+                                               judge=AGENT)}),
+    S5Case("unchanged_items_integrate", "nothing new between review and integration: the review stays current",
+           "ADMIT", {"settled": lambda: integrate_later({"a.py": "A"}, ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}),
+                                                        ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=HUMAN,
+                                                        accepted={"a.py"})}),
     # point 2: reconstruction status ------------------------------------------------------------------------------
     S5Case("no_status_record_is_opaque", "A11 §19.3: default OPAQUE", "OPAQUE",
            {"settled": lambda: status([], ("s", "k1", "r1"), qualified=Q)}),

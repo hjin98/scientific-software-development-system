@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3, item S-10)
 round_record: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (batch 5 when taken in)
-status: revision 3 (SD-133 applied; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); not Reviewed, not accepted)
+status: revision 4 (revision 3 applied SD-133; revision 4 repairs the leads of the P2 Review's attempt 1, which ended without a record; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); not Reviewed, not accepted)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -16,7 +16,7 @@ proposed material with G2 register entries. This draft proposes it item by item,
 with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
 in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
 
-Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (87 cases; settled misses 0; 33 refuted readings, all
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (93 cases; settled misses 0; 33 refuted readings, all
 reproduced; `run_models.py --seeds` OK). The checks' 24 and 26 mutants of the model are all killed (one re-check
 mutant, N22, re-targeted at the revised template-5 check, is killed too). Expected values are
 written from the Manual, A10 §5 and §7 (cited "#n"), SD-65, SD-130 and the real `ssdp-shadow-3` genesis, never from
@@ -251,8 +251,9 @@ Cost: see §O-6.
 - **The cap.** Typed and tag matches are listed apart and capped together: ranked by `(typed before tag, −distinct
   matched terms, id)`, the first `pem.match_cap` (default 10) kept, the count of the rest shown.
 - **In a frame.** The base and overlay entries are unioned, with `CHANGED_IN_OVERLAY`, `RETIRED_IN_OVERLAY` and
-  `NEW_IN_OVERLAY` marks. An entry is a candidate if either version qualifies; its matched terms for ranking come
-  from the union of its base and overlay tags.
+  `NEW_IN_OVERLAY` marks. An entry is a candidate if either version qualifies, on the stronger of its two paths, so a
+  candidate's overlay that downgrades or retires an owner-bound entry never removes it from the brief; its matched
+  terms for ranking come from the union of its base and overlay tags.
 - **Rendering.** An empty set is rendered "no candidate".
 
 **Realizes.** "exact equality, after the catalogue's normalization"; "Bound and owner-bound candidates are never
@@ -262,11 +263,12 @@ truncated".
 - Substring search over summaries (the validator's `select_applicable`; `tag_match_exact_after_normalization`).
 - Temperature ranking: temperature is salience only (`cap_ranks_by_matched_terms_then_id`).
 - Owner-bound counted in the cap (`owner_bound_survive_the_cap`, #10).
-- Overlay-only facts (`overlay_retired_entry_still_a_candidate`, #11).
+- Overlay-only facts (`overlay_retired_entry_still_a_candidate`, #11; `overlay_cannot_drop_an_owner_bound_base_entry`,
+  where the overlay's version alone would drop an `AUTHORITY_BOUND` entry).
 
 **Evidence.** Also `bound_entry_outside_the_cap`, `whole_memory_binding_binds_every_entry` (refutes the narrowing
 reading), `foreign_entry_never_typed`, `evidence_only_with_owner_route_not_owner_bound`, `typed_ranks_before_tag`,
-`overlay_marks`.
+`overlay_marks`, `normative_notice_is_owner_bound`.
 
 ## 7. Slot schemas (§16.11 (c), (h); catalogue §13.5)
 
@@ -317,7 +319,11 @@ the result is evaluated in (§14.1).
    cause.
 
 **The routes.** Route 1 iff the result carries a candidate, so `REVIEW(X)` is derived on its clean conformance and
-later item-level or integrated-result reviews judge that work; route 2 for every other result.
+later item-level or integrated-result reviews judge that work, and carries no passing judgment or principal decision
+(Manual (g)(1): "the result itself carries no passing judgment or decision"); route 2 for every other result. A
+coordination result whose `AMEND` decision brings its plan-unit candidate is therefore route 2 ((g)(2) names "a
+coordination decision"): its decision is refused until a standing human acceptance, so the candidate's review cannot
+carry the uncertainty past the decision.
 
 **Admission (§8.3 step 7).** A route-2 result stating a corroborated uncertainty is admitted with its never-lost
 records. Its passing judgments and principal decisions are refused unless it cites, by a `standing` basis entry, a
@@ -488,3 +494,20 @@ Cases `template_recurrence_one_decision_per_detecting_result` (refutes a conditi
 and `principal_answered_recurrence_owes_slots`: 91 cases. The §15 row and the §10.2/§15.5 row of the G2 register
 follow. Verified by the author (each new rule's first-failure, non-new-item and key mutants are killed by these
 cases); no further same-family round, the change being the stakeholder's chosen option made concrete.
+
+## Revision 4 (leads of the P2 Review's attempt 1)
+
+The different-family Review of `e0610200` stopped at its usage limit before writing a record (gate-lift plan §9). Its
+scratch mutants and probes left three leads here, each confirmed against the Manual and repaired:
+- **Owner-bound candidates in a frame.** Item 6 stated "a candidate if either version qualifies", but the model
+  derived candidates from the overlay's version of a changed entry only, so a candidate retiring or downgrading an
+  `AUTHORITY_BOUND` entry removed it from its own brief, against (d)'s "union of those derived from the accepted
+  publication and from the overlay". The model now takes the stronger of the two paths; item 6 says so.
+  `overlay_cannot_drop_an_owner_bound_base_entry` refutes the overlay-only reading.
+- **The route predicate.** Route 1 is now conditioned on the result carrying no passing judgment or principal
+  decision, as (g)(1) states, so a coordination decision with a plan-unit candidate takes route 2 (`route_predicate`,
+  refuting `candidate_only`).
+- **An untested path.** Normative notices as owner-bound candidates had no case (the Review's mutant M10 survived);
+  `normative_notice_is_owner_bound` kills it.
+
+93 cases, settled misses 0; the Review's 16 mutants and seven new ones on the repaired code all killed.

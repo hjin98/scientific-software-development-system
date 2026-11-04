@@ -1,8 +1,9 @@
-"""Manual amendment A11 (proposed, revision 2): offered-candidate intake, reconstruction status and units crossing
+"""Manual amendment A11 (proposed, revision 3): offered-candidate intake, reconstruction status and units crossing
 modes, the repository identity a ledger declares, and the project-memory foreign predicate (SD-134).
 
-Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module, and
-run_models.py does not run it: A11 is a proposal, and its cases are run by a throwaway runner until it is accepted.
+Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
+run_models.py runs its cases with the Stage S round's, as design evidence for a proposal: they bind nothing until
+A11 is accepted.
 
 Each function is the rule the proposal's Manual text states, reduced to the facts the cases vary. A ``reading``
 argument other than ``"settled"`` selects a rejected design the cases refute (``refutes`` in the case module):
@@ -11,9 +12,10 @@ argument other than ``"settled"`` selects a rejected design the cases refute (``
   Admission's condition: a result that names an offer in its closed ``offers`` member integrates only while an
   independent ``ABSORB`` of that offer stands and no adverse disposition of it stands. The review condition: a
   path where the candidate's change (``B`` to ``C``) gives the blob that an admitted offer's change gives it, for an
-  offer the result does not name, recorded by a human or from another task, with no independent ``ABSORB`` standing
-  on any offer giving that path that blob, is a required review item: the passing review must record its typed
-  acceptance of those paths, and only an authenticated (attested) human is independent of them. Rejected readings:
+  offer the result does not name, recorded by a human or from a task of another obligation, with no independent
+  ``ABSORB`` standing on any offer giving that path that blob, is a required review item: the passing review must
+  record its typed acceptance of those paths, and only an authenticated (attested) human is independent of them.
+  The items are read again in the integrating state (``integrate_later``). Rejected readings:
   ``content`` (revision 0: blob matching refuses at Admission, which latches), ``named_only`` (revision 1: unnamed
   content is plain authored work), ``reconcile_permits`` (revision 0), ``discharged``;
 * point 2, reconstruction status (§4.4-§4.6): the minimum over the standing status records on the subject by
@@ -101,39 +103,92 @@ def integration(candidate_change: dict, offers: dict, dispositions: dict, named=
     return "ADMIT"
 
 
-def required_paths(candidate_change: dict, offers: dict, dispositions: dict, named=frozenset(), task=None,
-                   offer_task=None, reading: str = "settled") -> set:
+def required_paths(candidate_change: dict, offers: dict, dispositions: dict, named=frozenset(), obligation=None,
+                   offer_obligation=None, reading: str = "settled") -> set:
     """The review condition's required item (§16.5): paths where the candidate's change gives the blob an unnamed
-    offer gives, that offer recorded by a human or from another task, and no offer giving that path that blob has
-    an independent ABSORB standing. offer_task: offer id -> the task a Dispatcher snapshot came from."""
+    offer gives, that offer recorded by a human or from a task of another obligation, and no offer giving that path
+    that blob has an independent ABSORB standing. obligation: the carrier task's obligation; offer_obligation:
+    offer id -> the obligation of the task a Dispatcher snapshot was collected from. A later iteration or a
+    re-dispatch is a new task of the same obligation (Manual §5.2, §10.4), so reading ``same_task`` (revision 2,
+    keyed on the task) never exempts anything a later task carries."""
     if reading in ("named_only", "content"):
         return set()
-    offer_task = offer_task or {}
+    offer_obligation = offer_obligation or {}
     out = set()
     for p, b in candidate_change.items():
         givers = {o for o, ch in offers.items() if ch.get(p) == b}
-        if any(absorbed(o, dispositions) for o in givers):
+        if any(absorbed(o, dispositions) for o in (offers if reading == "any_absorbed" else givers)):
             continue
-        if any(o not in named and (task is None or offer_task.get(o) != task) for o in givers):
+        if any(o not in named and (obligation is None or reading == "same_task"
+                                   or offer_obligation.get(o) != obligation) for o in givers):
             out.add(p)
     return out
 
 
+def own_snapshot_authors(candidate_change: dict, offers: dict, dispositions: dict, named=frozenset(),
+                         obligation=None, offer_obligation=None, offer_actor=None) -> set:
+    """The actors of the collected tasks whose snapshot content a later task of their obligation carries unnamed:
+    §5.10 (b) counts them among that content's authors for the review's independence."""
+    offer_obligation, offer_actor = offer_obligation or {}, offer_actor or {}
+    out = set()
+    for p, b in candidate_change.items():
+        for o, ch in offers.items():
+            if (ch.get(p) == b and o not in named and obligation is not None
+                    and offer_obligation.get(o) == obligation and o in offer_actor):
+                out.add(offer_actor[o])
+    return out
+
+
+def review_admit(candidate_change: dict, offers: dict, dispositions: dict, named=frozenset(), judge=None,
+                 accepted=frozenset(), obligation=None, offer_obligation=None, offer_actor=None,
+                 reading: str = "settled") -> str:
+    """A passing judgment of the candidate's review, read in a state: ADMIT, or REF_REVIEW when it lacks the typed
+    acceptance of a required path, its judge is not an attested human while some path is required, or its judge
+    is an author of carried snapshot content."""
+    judge = judge or {"human": False, "attested": False}
+    if judge.get("lineage") is not None and reading != "carrier_only_authors" and judge["lineage"] in \
+            own_snapshot_authors(candidate_change, offers, dispositions, named, obligation, offer_obligation,
+                                 offer_actor):
+        return "REF_REVIEW"
+    req = required_paths(candidate_change, offers, dispositions, named, obligation, offer_obligation, reading)
+    if req and (not (judge["human"] and judge["attested"]) or not req <= set(accepted)):
+        return "REF_REVIEW"
+    return "ADMIT"
+
+
 def carry(candidate_change: dict, offers: dict, dispositions: dict, named=frozenset(), judge=None,
-          accepted=frozenset(), task=None, offer_task=None, reading: str = "settled") -> str:
-    """Integration of a candidate whose passing review is by `judge` ({human, attested}) recording typed acceptance
-    of `accepted` paths. REF_INTAKE: Admission's named-offer condition; REF_REVIEW: the passing review is refused
-    (A10 (g) route 1's pattern); ADMIT."""
+          accepted=frozenset(), obligation=None, offer_obligation=None, offer_actor=None,
+          reading: str = "settled") -> str:
+    """Integration of a candidate whose passing review is by `judge` ({human, attested, lineage}) recording typed
+    acceptance of `accepted` paths, with review and integration in one state. REF_INTAKE: Admission's named-offer
+    condition; REF_REVIEW: the passing review is refused (A10 (g) route 1's pattern); ADMIT."""
     code = integration(candidate_change, offers, dispositions, named,
                        "content" if reading == "content" else "settled")
     if code != "ADMIT":
         return code
-    req = required_paths(candidate_change, offers, dispositions, named, task, offer_task, reading)
-    if not req:
-        return "ADMIT"
-    judge = judge or {"human": False, "attested": False}
-    if not (judge["human"] and judge["attested"]) or not req <= set(accepted):
-        return "REF_REVIEW"
+    return review_admit(candidate_change, offers, dispositions, named, judge, accepted, obligation,
+                        offer_obligation, offer_actor, reading)
+
+
+def integrate_later(candidate_change: dict, review_state: tuple, integration_state: tuple, named=frozenset(),
+                    judge=None, accepted=frozenset(), obligation=None, offer_obligation=None,
+                    reading: str = "settled") -> str:
+    """Review admitted in one state, integration validated in a later one; each state is (offers, dispositions).
+    The required items are read again in the integrating state: a passing judgment lacking the typed acceptance of
+    an item there is not current, so the integration is refused and the review's REVALIDATE derived
+    (``REVALIDATE_REVIEW``). Reading ``admission_only`` (revision 2) checks the items only at the review's
+    admission."""
+    r_offers, r_disp = review_state
+    i_offers, i_disp = integration_state
+    code = review_admit(candidate_change, r_offers, r_disp, named, judge, accepted, obligation, offer_obligation)
+    if code != "ADMIT":
+        return code
+    code = integration(candidate_change, i_offers, i_disp, named)
+    if code != "ADMIT" or reading == "admission_only":
+        return code
+    if review_admit(candidate_change, i_offers, i_disp, named, judge, accepted, obligation,
+                    offer_obligation) != "ADMIT":
+        return "REVALIDATE_REVIEW"
     return "ADMIT"
 
 

@@ -39,8 +39,9 @@ from __future__ import annotations
 def realign(h: dict, reading: str = "settled"):
     """h: enacted, upheld (the owner's standing adverse disposition superseding the vetoed ABSORB), vetoed,
     v0 (Σ[k] before the adoption), last_setter ("adoption": the adopting admission is still the last admission
-    that set Σ[k]; "authored", "restored" or "adopted_later" otherwise), answered (a COORDINATION_DECISION
-    answers the decision). Returns None or the decision owed."""
+    that set Σ[k]; "authored", "restored" or "adopted_later" otherwise), decisions (the keys the admitted
+    COORDINATION_DECISIONs name). The decision is answered by the first admitted decision naming its key (§15.5);
+    reading ``any_decision`` lets any decision of the principal answer it. Returns None or the decision owed."""
     trigger = h["vetoed"] if reading == "on_veto" else h["upheld"]
     if not (h["enacted"] and trigger):
         return None
@@ -48,8 +49,11 @@ def realign(h: dict, reading: str = "settled"):
         return None
     if h["last_setter"] != "adoption" and reading != "restore_always":
         return None
-    return {"kind": "COORDINATE", "key": ("REALIGN", h["delta"]), "holder": "principal", "restore": h["v0"],
-            "outcomes": ("AMEND", "CHALLENGE", "ESCALATE"), "answered": h.get("answered", False)}
+    key = ("REALIGN", h["delta"])
+    decisions = h.get("decisions", ())
+    answered = bool(decisions) if reading == "any_decision" else key in decisions
+    return {"kind": "COORDINATE", "key": key, "holder": "principal", "restore": h["v0"],
+            "outcomes": ("AMEND", "CHALLENGE", "ESCALATE"), "answered": answered}
 
 
 def _realign_case(**kw):
