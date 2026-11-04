@@ -1,24 +1,25 @@
 """Gate-lift plan Stage S round, S-10 cases: A10's catalogue §16.11 mechanism.
 
 Expectations are written from the accepted Manual §13.4 and §16.11 (a)-(i), A10 §5 and §7 (its discriminators,
-cited as "A10 §7 #n"), the PEM owners' schema-1 text, and the stakeholder's decisions SD-65 and SD-130, never from
-running the rules. `refutes` names the reading each case was raised against.
+cited as "A10 §7 #n"), the PEM owners' schema-1 text, the stakeholder's decisions SD-65 and SD-130, the real
+`ssdp-shadow-3` genesis (`orchestrator/scripts/shadow_genesis.py`), and the pending G2 register §10.2/§15.5 row, never
+from running the rules. `refutes` names the reading each case was raised against.
 """
 
 from __future__ import annotations
 
 from cases_s5_1 import S5Case
-from pem_gl import (READABLE, UNREADABLE, accepted_publication, admit, binding_state, candidates,
+from pem_gl import (READABLE, UNREADABLE, accepted_publication, admit, answer_of, binding_state, candidates,
                     closed_work_reopened, closeout_decision, closeout_owed, decision_holder, dependency_identity,
-                    detected_revert, frame_entries, has_basis_identity, has_coverage, has_fresh, has_owed,
+                    detected_revert, foreign, frame_entries, has_basis_identity, has_coverage, has_fresh, has_owed,
                     historical_item, memory_amendment_class, memory_duties, obligation_wait, occasions,
-                    occasions_answered, reader_state, reference_position, review_pass_admissible, route_class,
-                    stale_decisions)
+                    occasions_answered, reader_state, recurrence_occasion, reference_position, revert_recurrence,
+                    review_pass_admissible, review_route, route_class, stale_decisions)
 
-GEN = "hjin98-scientific-software-development-system"         # the project genesis records (after P1, SD-130)
-LOCAL = {"project_id": GEN, "repository": "hjin98/scientific-software-development-system"}
+GEN = {"project": "hjin98/scientific-software-development-protocol"}  # ssdp-shadow-3's genesis (shadow_genesis.py)
 PROTO = {"project_id": "hjin98-scientific-software-development-protocol",  # this repository's PEM today (A10 §8)
          "repository": "hjin98/scientific-software-development-protocol"}
+HYPO = ("project", "repository")  # a mapping Q-L4 might fix; used only to exercise the non-foreign branch
 OK = {"present": True}
 ACC = [{"kind": "LEGACY_ACCEPTANCE", "rev": "r1", "actor": "pem-gov", "position": 3},
        {"kind": "LEGACY_ACCEPTANCE", "rev": "r2", "actor": "pem-gov", "position": 9}]
@@ -107,19 +108,29 @@ CASES = [
            {"settled": lambda: (reader_state(OK, {"composes": False}), reader_state(OK)),
             "base_only": lambda: (reader_state(OK, {"composes": False}, "base_only"), reader_state(OK))},
            {"base_only": "§16.11 (a) \"what it cannot read with certainty makes it UNREADABLE\""}),
-    S5Case("foreign_root_makes_every_route_external",
-           "a root naming another project than genesis makes every entry foreign, its routes external: this "
-           "repository's PEM today (§16.11 (a); A10 §7 #8, §8)", "EXTERNAL",
-           _r("settled", "source_only")(route_class, PROTO["repository"], PROTO, GEN, True),
-           {"source_only": "A10 §7 #8"}),
-    S5Case("route_classes", "names this project and locates a unit; names it and locates none; names another",
-           ("RESOLVED", "UNRESOLVED", "EXTERNAL"),
-           {"settled": lambda: (route_class(LOCAL["repository"], LOCAL, GEN, True),
-                                route_class(LOCAL["repository"], LOCAL, GEN, False),
-                                route_class(PROTO["repository"], LOCAL, GEN, True))}),
+    S5Case("foreign_until_q_l4_fixes_the_mapping",
+           "which genesis field (ssdp-shadow-3: project = owner/repo form) is compared with which root field "
+           "(project_id is a hyphenated token) is Q-L4's (with S-6); until then every root is foreign, so on "
+           "ssdp-shadow-3 every route is external and no owner-bound candidate or stale binding is derived "
+           "(§16.11 (a): never a guess)", ("EXTERNAL", True),
+           {"settled": lambda: (route_class(PROTO["repository"], PROTO, GEN, True), foreign(PROTO, GEN)),
+            "guess_repository": lambda: (route_class(PROTO["repository"], PROTO, GEN, True, reading="guess_repository"),
+                                         foreign(PROTO, GEN, reading="guess_repository")),
+            "source_only": lambda: (route_class(PROTO["repository"], PROTO, GEN, True, reading="source_only"),
+                                    foreign(PROTO, GEN))},
+           {"guess_repository": "Q-L4 (S-6: what genesis records is D3)", "source_only": "A10 §7 #8"}),
+    S5Case("project_id_equality_fails_on_format_alone",
+           "comparing genesis project with root project_id makes the same project foreign by spelling, so no exact "
+           "mapping is settled here", True,
+           {"settled": lambda: foreign(PROTO, GEN, ("project", "project_id"))}),
+    S5Case("route_classes", "under a mapping Q-L4 might fix (hypothetical): names this project and locates a unit; "
+           "names it and locates none; names another", ("RESOLVED", "UNRESOLVED", "EXTERNAL"),
+           {"settled": lambda: (route_class(PROTO["repository"], PROTO, GEN, True, HYPO),
+                                route_class(PROTO["repository"], PROTO, GEN, False, HYPO),
+                                route_class("other/repo", PROTO, GEN, True, HYPO))}),
     S5Case("foreign_entry_only_by_tag",
            "foreign entries are never owner-bound or typed candidates; a tag match shows them as external evidence",
-           {"bound": [], "owner_bound": [], "match": ["PC-001"], "omitted": 0},
+           {"bound": [], "owner_bound": [], "typed": [], "tag": ["PC-001"], "omitted": 0},
            {"settled": lambda: candidates(
                [{"id": "PC-001", "foreign": True, "binding": "AUTHORITY_BOUND", "owner_unit": "u",
                  "typed_units": ["w"], "tags": ["frozen profile"]}],
@@ -136,9 +147,11 @@ CASES = [
            ({}, {"owner_text": False, "slots_owed": False, "facts": True}),
            {"settled": lambda: (occasions(), memory_duties(True, occasions()))}),
     S5Case("no_pem_root_duties_stay_e3",
-           "with no PEM root named, no fact is derived and duties stay at the injected owner text (§16.11 (a))",
-           {"owner_text": True, "slots_owed": False, "facts": False},
-           {"settled": lambda: memory_duties(False, occasions(item_kind="MIGRATE"))}),
+           "with no PEM root named (a ruleset fact, fixed at adoption), no fact is derived and duties stay at the "
+           "injected owner text (§16.11 (a): E3, so no E2 slot)", {"owner_text": True, "slots_owed": False,
+                                                                    "facts": False},
+           _r("settled", "slots_anyway")(memory_duties, False, occasions(item_kind="MIGRATE")),
+           {"slots_anyway": "§16.11 (a): a slot would owe a basis no derived fact can check"}),
     S5Case("revert_to_any_earlier_admitted_revision",
            "returns to a revision held at an earlier admitted position, not only the previous one (§16.11 (b))",
            ["u"], _r("settled", "previous_only")(detected_revert, ["u"], {"u": "C"}, {"u": ["A", "B", "C"]},
@@ -201,8 +214,8 @@ CASES = [
     S5Case("owner_bound_survive_the_cap",
            "bound and owner-bound candidates are never truncated and never count against the cap; truncation is "
            "shown with the omitted count (§16.11 (d); A10 §7 #10)",
-           {"bound": [], "owner_bound": ["PC-1", "PC-2", "PC-3"],
-            "match": [f"SP-{i:02d}" for i in range(10)], "omitted": 2},
+           {"bound": [], "owner_bound": ["PC-1", "PC-2", "PC-3"], "typed": [],
+            "tag": [f"SP-{i:02d}" for i in range(10)], "omitted": 2},
            _r("settled", "cap_all")(candidates,
                                     [{"id": f"PC-{i}", "binding": "AUTHORITY_BOUND", "owner_unit": "g", "tags": ["x"]}
                                      for i in (1, 2, 3)] + [_tagged(f"SP-{i:02d}", ["x"]) for i in range(12)],
@@ -210,14 +223,15 @@ CASES = [
            {"cap_all": "A10 §7 #10"}),
     S5Case("cap_ranks_by_matched_terms_then_id",
            "a deterministic function of the terms and PEM facts; temperature is salience only and never selects "
-           "applicability (PEM owner)", {"bound": [], "owner_bound": [], "match": ["FF-3", "FF-1"], "omitted": 1},
+           "applicability (PEM owner)",
+           {"bound": [], "owner_bound": [], "typed": [], "tag": ["FF-3", "FF-1"], "omitted": 1},
            _r("settled", "temperature")(candidates, [_tagged("FF-1", ["a"]), _tagged("FF-2", ["b"], temperature="HOT"),
                                                      _tagged("FF-3", ["a", "b"])], terms=["a", "b"], cap=2),
            {"temperature": "PEM owner: temperature selects nothing"}),
     S5Case("tag_match_exact_after_normalization",
            "exact equality after normalization: case and punctuation fold, a sub-word does not match (§16.11 (d))",
-           ({"bound": [], "owner_bound": [], "match": ["PC-001"], "omitted": 0},
-            {"bound": [], "owner_bound": [], "match": [], "omitted": 0}),
+           ({"bound": [], "owner_bound": [], "typed": [], "tag": ["PC-001"], "omitted": 0},
+            {"bound": [], "owner_bound": [], "typed": [], "tag": [], "omitted": 0}),
            {"settled": lambda: (candidates([_tagged("PC-001", ["frozen profile"])], terms=["Frozen-Profile"]),
                                 candidates([_tagged("PC-001", ["frozen profile"])], terms=["profile"])),
             "substring": lambda: (candidates([_tagged("PC-001", ["frozen profile"])], terms=["Frozen-Profile"],
@@ -226,15 +240,15 @@ CASES = [
                                              reading="substring"))},
            {"substring": "§16.11 (d) \"exact equality\""}),
     S5Case("bound_entry_outside_the_cap", "a bound entry that also matches a tag uses no cap slot",
-           {"bound": ["E1"], "owner_bound": [], "match": ["E2"], "omitted": 0},
+           {"bound": ["E1"], "owner_bound": [], "typed": [], "tag": ["E2"], "omitted": 0},
            {"settled": lambda: candidates([_tagged("E1", ["x"]), _tagged("E2", ["x"])], bind=["E1"], terms=["x"],
                                           cap=1)}),
     S5Case("overlay_retired_entry_still_a_candidate",
            "in a frame the candidates are the union of base and overlay, an entry the overlay retires or narrows "
            "marked (§16.11 (d); A10 §7 #11)", (["FF-1"], "RETIRED_IN_OVERLAY"),
-           {"settled": lambda: (lambda es: (candidates(es, terms=["x"])["match"], es[0].get("mark")))(
+           {"settled": lambda: (lambda es: (candidates(es, terms=["x"])["tag"], es[0].get("mark")))(
                frame_entries([_tagged("FF-1", ["x"], state="CURRENT")], [_tagged("FF-1", [], state="RETIRED")])),
-            "overlay_only": lambda: (lambda es: (candidates(es, terms=["x"])["match"], es[0].get("mark")))(
+            "overlay_only": lambda: (lambda es: (candidates(es, terms=["x"])["tag"], es[0].get("mark")))(
                frame_entries([_tagged("FF-1", ["x"], state="CURRENT")], [_tagged("FF-1", [], state="RETIRED")],
                              "overlay_only"))},
            {"overlay_only": "A10 §7 #11"}),
@@ -386,4 +400,121 @@ CASES = [
            ({"kind": "COORDINATE", "key": ("pem_update_proposed", "res1"), "holder": "principal",
              "outcomes": ("AMEND", "DECLINE"), "writes_memory": False}, None),
            {"settled": lambda: (closeout_decision("UPDATE_PROPOSED", "res1"), closeout_decision("NOT_MATERIAL", "r"))}),
+
+    # Revision 1: recurrence (B2), whole-memory binding (B3), route predicate, discriminating cases (B5) ------
+    S5Case("revert_recurrence_on_the_admitted_result",
+           "\"a candidate that reverts integrated work\" (Manual §15.7, §16.11 (b)): derived when the result carrying "
+           "the candidate is admitted, keyed on id(X), whether or not X integrates",
+           {"rule": "recurrence.revert", "target": {"transformation": "X1"}, "holder": "principal:P",
+            "outcomes": ("AMEND", "DECLINE", "CHALLENGE", "ESCALATE")},
+           _r("settled", "on_integration")(revert_recurrence, "X1", ["u"], False, "principal:P"),
+           {"on_integration": "Manual §15.7 (a candidate, not an enactment)"}),
+    S5Case("revert_recurrence_holder", "the item's plan's principal; else the standing plan's; else the human "
+           "(§12.5); no revert, no decision", ("principal:S", "human", None),
+           {"settled": lambda: (revert_recurrence("X1", ["u"], False, None, "principal:S")["holder"],
+                                revert_recurrence("X1", ["u"], False)["holder"],
+                                revert_recurrence("X1", [], False, "principal:P"))}),
+    S5Case("recurrence_decision_answered_once",
+           "answered by the first admitted COORDINATION_DECISION naming it (catalogue §15.5); a later one answers "
+           "nothing", "DECLINE",
+           _r("settled", "latest_wins")(answer_of, ("recurrence.revert", "X1"),
+                                        [{"names": ("recurrence.revert", "X1"), "outcome": "DECLINE"},
+                                         {"names": ("recurrence.revert", "X1"), "outcome": "AMEND"}]),
+           {"latest_wins": "catalogue §15.5"}),
+    S5Case("held_chain_decision_owes_no_slot",
+           "a chain decision held for a human (pending register §10.2/§15.5 row) is answered with no TASK_RESULT: "
+           "its brief carries the owner text and candidates, the activation judgment is E3; a principal's task "
+           "owes the slots (§10.3: no stranded obligation)",
+           ({"owner_text": True, "candidates": True, "slots_owed": False},
+            {"owner_text": True, "candidates": True, "slots_owed": True}),
+           {"settled": lambda: (recurrence_occasion("human"), recurrence_occasion("principal")),
+            "slots_on_held": lambda: (recurrence_occasion("human", "slots_on_held"),
+                                      recurrence_occasion("principal", "slots_on_held"))},
+           {"slots_on_held": "Manual §10.3 (no stranded obligation)"}),
+    S5Case("whole_memory_binding_binds_every_entry",
+           "\"entries or the project memory bound\" (Manual §13.1, §16.11 (d)(1)): bind [PEM] makes every entry a "
+           "bound candidate, never truncated", {"bound": [f"FF-{i:02d}" for i in range(12)], "owner_bound": [],
+                                                "typed": [], "tag": [], "omitted": 0},
+           _r("settled", "narrowing")(candidates, [_tagged(f"FF-{i:02d}", ["x"]) for i in range(12)], bind=["PEM"],
+                                      terms=["x"]),
+           {"narrowing": "Manual §13.1, §16.11 (d)(1)"}),
+    S5Case("route_predicate", "route 1 iff the result carries a candidate (REVIEW(X) derived); route 2 otherwise",
+           (1, 2), {"settled": lambda: (review_route(True), review_route(False))}),
+    S5Case("publication_cause_before_overlay_cause",
+           "the publication is read before any overlay composes against it", "UNPARSEABLE",
+           {"settled": lambda: reader_state({"parses": False}, {"composes": False})[1]}),
+    S5Case("schema_before_partitions", "an unsupported schema cannot say what a partition is", "UNSUPPORTED_SCHEMA",
+           {"settled": lambda: reader_state({"schema": 2, "partitions": "missing"})[1]}),
+    S5Case("declaration_only_change_is_no_revert",
+           "a write-set unit whose revision is unchanged (a declaration change) returns to no earlier revision", [],
+           {"settled": lambda: detected_revert(["u"], {"u": "B"}, {"u": ["A", "B"]}, {"u": "B"})}),
+    S5Case("mature_tag_outside_scope_no_occasion", "the write scope must intersect a mature-tagged unit", {},
+           {"settled": lambda: occasions(scope=["x"], mature=["m"])}),
+    S5Case("basis_identity_checks_overlay_and_project_state",
+           "a wrong overlay identity fails; an empty accepted_project_state fails", (False, False),
+           {"settled": lambda: (
+               has_basis_identity({"accepted_project_state": "c9", "accepted_pem": "r2",
+                                   "candidate_overlay_semantic_candidate": "NONE"},
+                                  {"accepted_pem": "r2", "overlay": "o4"}),
+               has_basis_identity({"accepted_project_state": "", "accepted_pem": "r2",
+                                   "candidate_overlay_semantic_candidate": "NONE"}, {"accepted_pem": "r2"}))}),
+    S5Case("foreign_entry_never_typed",
+           "foreign entries are never typed candidates (§16.11 (d)); typed and tag are listed apart",
+           {"bound": [], "owner_bound": [], "typed": [], "tag": ["DS-1"], "omitted": 0},
+           {"settled": lambda: candidates([{"id": "DS-1", "foreign": True, "typed_units": ["w"], "tags": ["x"]}],
+                                          scope_units=["w"], terms=["x"])}),
+    S5Case("evidence_only_with_owner_route_not_owner_bound",
+           "only AUTHORITY_BOUND, owner-recorded PROPOSED_FOR_PROMOTION and normative notices are owner-bound",
+           {"bound": [], "owner_bound": ["PC-2"], "typed": [], "tag": [], "omitted": 0},
+           {"settled": lambda: candidates([{"id": "PC-1", "binding": "EVIDENCE_ONLY", "owner_unit": "g"},
+                                           {"id": "PC-2", "binding": "PROPOSED_FOR_PROMOTION", "owner_unit": "g"},
+                                           {"id": "PC-3", "binding": "PROPOSED_FOR_PROMOTION", "owner_unit": None}],
+                                          governing=["g"])}),
+    S5Case("typed_ranks_before_tag", "typed matches rank before tag matches under the cap",
+           {"bound": [], "owner_bound": [], "typed": ["ZZ-1"], "tag": [], "omitted": 1},
+           {"settled": lambda: candidates([_tagged("AA-1", ["x"]), {"id": "ZZ-1", "typed_units": ["w"]}],
+                                          scope_units=["w"], terms=["x"], cap=1)}),
+    S5Case("reference_walks_back_over_the_run",
+           "two publications carrying the same record take effect at the first of the run", 2,
+           {"settled": lambda: reference_position([
+               {"kind": "LEGACY_ACCEPTANCE", "position": 4, "contains_from": 2, "records": {"E": "h"}},
+               {"kind": "LEGACY_ACCEPTANCE", "position": 9, "contains_from": 6, "records": {"E": "h"}}], "E")}),
+    S5Case("change_at_the_reference_position_counts", "\"at its reference position or some later\" (§16.11 (e))",
+           "STALE", {"settled": lambda: binding_state(2, {2: (True, False, "B"), 3: (False, False, "B")}, "A")}),
+    S5Case("provisional_validity_is_no_accepted_change",
+           "a provisional validity at other content is no accepted owner change: no staleness, no decision",
+           ("CURRENT", []),
+           {"settled": lambda: (binding_state(0, {0: (True, False, "A"), 1: (True, True, "B"),
+                                                  2: (True, False, "A")}, "A"),
+                                stale_decisions("E", "u", 0, {0: (True, False, "A"), 1: (True, True, "B"),
+                                                              2: (True, False, "A")}, "A"))}),
+    S5Case("repeated_content_is_one_change", "A->B->B is one owner change, one decision",
+           [("pem_stale_binding", "E", "u", 1)],
+           {"settled": lambda: stale_decisions("E", "u", 0, _hist("A", "B", "B"), "A")}),
+    S5Case("coverage_state_change_stales", "coverage qualifies every entry (§16.11 (f))", False,
+           {"settled": lambda: _fresh([E1], [E1], ["PC-001"], ["PC-001"],
+                                      root_now={**ROOT0, "coverage_state": "RECONCILED_FOR_DECLARED_SCOPE"})}),
+    S5Case("unrelated_change_stales_only_with_root_unchanged",
+           "#5's control holds only while the root's qualifying fields are unchanged (§O-6)", (True, False),
+           {"settled": lambda: (_fresh([E1, E2], [E1, E2_CHANGED], ["PC-001"], ["PC-001"]),
+                                _fresh([E1, E2], [E1, E2_CHANGED], ["PC-001"], ["PC-001"],
+                                       root_now={**ROOT0, "accepted_base": "s2"}))}),
+    S5Case("cited_rejection_admits_nothing",
+           "only a HUMAN_DECISION that accepts admits passing judgments; a cited REJECT leaves them refused", "REFUSE",
+           {"settled": lambda: admit({**UNAVAIL, "cites": "hd4"}, UNR,
+                                     [{"id": "hd4", "outcome": "REJECT", "obligation": "item:o7",
+                                       "cause": "UNPARSEABLE"}], under_review=False)["passing"]}),
+    S5Case("duplicate_answers_fail", "exactly one answer per fired occasion", False,
+           {"settled": lambda: occasions_answered({"migration": "ASSESSMENT"},
+                                                  [{"occasion": "migration", "activates": False},
+                                                   {"occasion": "migration", "activates": True}])}),
+    S5Case("overlay_marks", "an overlay-new entry and a changed (not retired) entry are marked",
+           ["CHANGED_IN_OVERLAY", "NEW_IN_OVERLAY"],
+           {"settled": lambda: [e.get("mark") for e in frame_entries(
+               [_tagged("FF-1", ["x"], state="CURRENT")],
+               [_tagged("FF-1", ["x", "y"], state="CURRENT"), _tagged("FF-2", ["z"], state="CURRENT")])]}),
+    S5Case("native_subject_needs_the_designated_actor",
+           "a NATIVE subject's ACCEPTANCE counts only by the designated actor", None,
+           {"settled": lambda: accepted_publication([{"kind": "ACCEPTANCE", "rev": "r3", "actor": "agent-7",
+                                                      "position": 4}], "pem-gov", "NATIVE")}),
 ]

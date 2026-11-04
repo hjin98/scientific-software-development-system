@@ -5,8 +5,8 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 created_date: 2026-10-18
-revised_date: 2026-10-30
-revision: 4
+revised_date: 2026-11-03
+revision: 5 (proposed, not Reviewed or accepted; revision 4 is the accepted revision, SD-99, blob 5c73256e)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, semantic candidate dddfedf72ed9711b8fcd46865b5c99eb50771ac5; amendments A1-A3 accepted, SD-53, semantic candidate 2a17a8305db5ed312dc453f9d86ccf5faee8ab74)
 governing_workplan: workplans/active/SSDS-8.0-GRAPH-NATIVE-DETERMINISTIC-ORCHESTRATION-ARCHITECTURE.md (design revision 24, accepted at G1)
 mechanism_input: orchestrator/docs/ssds-8.0-mechanism-catalogue.md (non-authoritative; residual register RR-1 to RR-11)
@@ -37,6 +37,10 @@ REVISION 4 (2026-10-30, SD-90; stakeholder-directed, same-family reviewed, no di
         started. SERIOUS CHALLENGE SC-U4 against Manual §14.7's qualification rule is accepted (SD-91) and routed
         through U4; it stays open until §14.7 is resolved and blocks no Phase F work. Each family gates its dependent rules and implementation; U2 and U4 also gate
         campaigns and G3 criteria 9-10. Q-U1 to Q-U5 answered as recommended (SD-95).
+REVISION 5 (2026-11-03, proposed; not Reviewed, not accepted): the gate-lift plan's Stage S round (SD-121,
+        SD-131) adds register rows (§4.2, last block) and the gate-lift phase row (§5.2). It is Reviewed with the
+        gate-lift plan in one different-family round (plan P2) and needs the stakeholder's acceptance (P3) before
+        any Stage D step it governs.
 GOVERNS: the settlement of the mechanism catalogue against executable design models (Stage S, done at revision 1) and
          the plan for shadow implementation, Phases D-H (Stage D, authorized by G2).
 DOES NOT GOVERN: architecture (the accepted Manual owns it), any subject's governance (no SSDS authority
@@ -197,6 +201,31 @@ One row per catalogue subsection: catalogue section, disposition (`ACCEPT`, `REP
 | §32 limits, residual risks, reopen triggers, open uncertainties | **ACCEPT** the catalogue's disclosures as G2 and Stage D runner-design considerations; the Manual's §32 (amended by A3) governs, and the catalogue disclosures it lacks go to the next amendment batch (2a17a83 N1, N2, with A4) | §32 | inspection; comparison in the 2a17a83 Review | findings 085c979 N2, 34803df N4, 47b9f77 N3, 61cd09b N3, 6b986de N3, ad7ece7 N3, b46c250 N2, e810508 N3 (closed by the Manual's text); 83a82df N3 (A3); 82d618c N4 and the trade-off lists 51070e5 N6, 9e5a763 N4, b46c250 N5, e548472 N5, f03b15e N6 (costs); 095ce55 N4, N6, 494c810 N4, c4e8de7 N3 (latch, SD-36) |
 | §33 non-goals | **ACCEPT** | §33 | inspection | — |
 
+**Rows added by the gate-lift plan's Stage S round (revision 5, proposed; not Reviewed, not accepted).**
+- **Sources.** The round runs under §5.6 for the gate-lift plan (`workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md`
+  §3; SD-121, SD-131). Each row's reasoning, the readings weighed and the check record are in
+  `qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md`.
+- **Evidence.** `run_models.py --seeds`, modules `cases_gl_*`.
+- **Rows that replace earlier ones.** These rows replace the §18 and §20 rows above only where they say so.
+- **Routed to a Manual amendment.** The round routed S-4 (offered-candidate intake), S-5 (reconstruction status;
+  parts crossing modes) and S-6 (the repository identity genesis records) to a Manual amendment (plan Q-L4). They
+  have no row here, and each stays failing closed.
+
+| Catalogue § | Disposition | Realizes Manual § | Evidence | Closes |
+|---|---|---|---|---|
+| §18.4 realignment after an enacted `ABSORB`; §10.2 `COORDINATE` row (S-1) | **REPLACE** "realignment makes `decl(T)[k] = Σ[k]`" there by a `COORDINATE` decision of the standing plan's principal (the human with none), keyed `(REALIGN, (a, k))`, outcomes `AMEND` (an ordinary item restoring the value before the adoption in `Σ[k]` and the declaration: `REPAIR`, `AUTHOR` for a D1-D3 unit, a human change for a cross-domain, kind or domain key), `CHALLENGE`, `ESCALATE`, answered by the first decision naming it; derived only while the owner's upholding stands and the adopting admission is the last admission that set `Σ[k]` | §18.4 (SD-113), §15.5, §16.11 (e)'s pattern | `cases_gl_intake` S-1, seven cases | SC-G1's obligation half; 53669a5 B3 (ii) once built |
+| §3.4 `INTAKE_DISPOSITION` "observed content"; §4.3 basis row (S-2) | **REPLACE** by the `{absorption}` target: an absorption that moved the observed tree and derived `INTAKE`; an `identity` basis entry on it (the `identity` grammar gains the type); `QUARANTINE` names non-empty changed or added paths only; supersession names the same target; no owner (disagreements wait with human attention); only an attested human's `ABSORB` stands | §18.3, §18.4, §5.10 (SD-115) | `cases_gl_intake` S-2, thirteen cases | GR14's foreign-change target |
+| §8.3 step 4 per-key classification (S-2b) | **ACCEPT** with the echo rule: for `k ∈ Q_n`, a candidate with `k ∈ Δ_Σ(X)` whose merged value equals the observed `decl(T_n)[k]` is refused `STRUCT_REVALIDATE`; only an `ABSORB` adopts | §7.2, §18.4, §18.5 | `cases_gl_intake` S-2b, six cases | Phase F §6 and Phase G §6's "until Stage S" line |
+| §10.2 `INTAKE(δ)` row (S-3) | **REPLACE** "investigator, then a disposition reviewer" by two steps keyed by `params`: the investigator step, discharged by a standing classification bearing on the object and admitted at or after its position, or a standing disposition (waiting with human attention where nothing can answer it, F-e); the human disposition step, derived by such a classification, ready at once, discharged by a standing disposition | §10.2, §18.2 (SD-116; the holder's wording to the clarification batch) | `cases_gl_intake` S-3, ten cases | GR17; GR18's completion rule |
+| §10.2 `RECONSULT`; §20.4's newer-revision obligation; §5.1 trigger parameters (S-7) | **ACCEPT** `RECONSULT` for a git-pinned `EXTERNAL` unit with no standing consultation of its current triple, or a latest `UNQUALIFIED` one, or one older than the optional `external.reconsult_after` local positions; **REPLACE** the unnamed newer-revision obligation by an advisory `COORDINATE` decision keyed `(NEWER_EXTERNAL, e, newer)`, outcomes `AMEND`, `DECLINE`, `ESCALATE`, answered by the first decision naming it, from a consultation member `newer` (the consulted ledger's current accepted triple when it differs from `of`) | §15.5, §20.2, §20.4 | `cases_gl_external` S-7, eleven cases | Phase G step 8's two disclosures |
+| §7.1 the adoption set `A` (S-8) | **ACCEPT** with Phase F's element form `{absorption, key, value}` (which `ssdp-shadow-2` holds), JCS of the elements sorted by their JCS bytes, two elements on one key refused; a rebase keeps `A` only while each delta is its key's current delta at the new head, else `REF_TRANSFORMATION` | §7.1, §18.4 (SD-69, SD-111) | `cases_gl_adoption_result` S-8, seven cases | SD-69's residual; Phase F 5e's note |
+| §3.4 `TASK_RESULT` outcomes; §13.7 budgets (S-9) | **ACCEPT**: `INCOMPLETE` is a conformance class (§14.4), never a `TASK_RESULT` outcome; schema 1's placeholder is dropped (an in-place correction, for the stakeholder at L1); §13.7's "an `INCOMPLETE` result" is a result whose conformance contains `INCOMPLETE` | catalogue §12.3, §13.5, §13.7, §14.4 | `cases_gl_adoption_result` S-9, seven cases | SD-67's Stage S residual |
+| §16.11 A10's mechanism and its pointer sections (S-10) | (rows pending S-10's repair and re-check; they follow the round record's S-10 section) | §16.11 | `cases_gl_pem` | A10 §4.3's catalogue and register requirement |
+
+Closed-schema changes these rows imply are each an in-place correction for the stakeholder to confirm at the
+gate-lift plan's L1, as SD-67, SD-69 and SD-127 were: the `{absorption}` target and `identity` type, the
+consultation member `newer`, and the `TASK_RESULT` enumeration.
+
 ### 4.3 Stop rules
 
 - A model showing that no mechanism can realize a Manual decision, or that two Manual decisions conflict, stops that step and reopens G1 at the Manual's owner, with the stakeholder choosing the direction.
@@ -318,6 +347,7 @@ Phases run in order; each starts after the previous phase's Review. Register row
 | **E** read-only interface and workflow layer | `interface` (`open`, `ask`, `read`; task, review, decision and gate briefs; the inspector view and digest); S3 conformance, routing and escalation views; contract lint | §10-§16, §29 | groups 5 and 6 (derivation halves), with the routing residual replay on recorded histories (§5.4); live trajectories only under an authorized campaign (§5.1 item 7) |
 | **F** Admission and Dispatcher in shadow | `admission` (validation steps, witness quorum, publication and fencing) and `dispatcher` (scheduling, envelopes, designated-runner realizations in sandboxed workspaces without push credentials), computing decisions beside document control | §8-§9, §17, §22-§25 | group 4; the admission halves of groups 2, 3 and 5; every material difference from document control classified (SSDS defect, baseline ambiguity or defect, deliberate stronger rule, unresolved judgment) and independently reviewed |
 | **G** intake and migration pilot | intake, the migration path for this repository's legacy documents (Case B) and one external scientific repository (Case C/D) on a read-only clone with its owner's permission; external units | §18-§20 | group 7, with cutover cases on shadow ledgers and fixtures only (no subject changes mode) |
+| **G-L** the gate lift (revision 5, proposed; SD-105, SD-121; beside Phase G) | under `workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md`: A10's D4 (§16.11), admitted `TASK_RESULT`s and accepted integrations (lifting SD-70), Phase F's deferred 5e, 5f, 6f, 6g (SD-71 to SD-73), and the D4 of the round's settled rows; after the SSDS PEM lineage reconciliation (SD-130) | §7-§9, §13-§17 (with §16.11), §18-§20's integration-dependent rows, §22-§23 | the cases its plan §5 carries (groups 2-5 and 7's integration halves, A10 §7's discriminators); Phase G step 7b and Phase G's exit follow it |
 | **H** adversarial and fault qualification | adversarial, privacy and fault harnesses over the whole shadow system; and, by SD-75, the Ledger Store's ref restore (Phase F reading F47, with its named extension of fitness B1) and §5.7's recovery under `INTEGRITY_HALT`, built before the fault harnesses exercise them; and, by SD-76, §24.2's replacement lineage with its privacy harnesses (re-encoding, commit identity and pseudonym mapping, `LINEAGE_MIGRATION`'s equal-state qualification) | §26, and §24-§25 under attack and fault | group 8; the G3 package (§5.5) |
 
 ### 5.3 Acceptance groups and the named discriminators
@@ -469,6 +499,10 @@ Every Manual §32.3 trigger applies. In addition: a Stage S model needs a semant
 | Stage D | authorized, shadow only (SD-55); Phase D under `workplans/active/SSDS-8.0-G2-PHASE-D-PLAN.md`: steps 1-7 done (the program renamed `ssds` by SD-56/SD-57, Manual A7; the shadow genesis of this repository admitted by the stakeholder's gate, `qualification/ssds80/PHASE-D-STEP7-SHADOW-GENESIS-EVIDENCE-SSDS-8.0.md`); the Phase D Review of 0e49deb NO-PASS, its blockers repaired and its SERIOUS CHALLENGE SC-1 resolved by SD-58 (Manual A8); five further Reviews found implementation blockers, repaired under the SD-59 threat boundary; the Review of 39fe39b PASS on Phase D's implementation and exit, A7 and A8 confirmed (`qualification/ssds80/PHASE-D-IMPLEMENTATION-REVIEW-SSDS-8.0-39FE39B-DIFFERENT-FAMILY-PASS.md`); Phase D complete. A7 and A8 accepted (SD-60). Phase E under `workplans/active/SSDS-8.0-G2-PHASE-E-PLAN.md`: steps 1-8 done, each step's same-family review repaired; SERIOUS CHALLENGE SC-E1 resolved by SD-61 and Manual amendment A9 accepted (SD-62); the Phase E Review of 09f3505 (different family) passed A9 and found six implementation blockers, repaired with failing-first tests; five re-Reviews and the same-family checks between them found further blockers, each repaired with failing-first tests, the item-level-no-part chain consolidated on SD-54's post-answer rule; the re-Review of c2b1ec2 PASS on Phase E's implementation and exit (`qualification/ssds80/PHASE-E-IMPLEMENTATION-REVIEW-SSDS-8.0-C2B1EC2-DIFFERENT-FAMILY-PASS.md`); Phase E complete |
 | G2 | authorized (SD-55, 2026-10-19): criterion 13 Review PASS (afd3be2), criterion 14 met |
 | upstream D1/D2 (§5.7) | revision 4 (SD-90): U1-U4 warranted, none started; U3 keeps `ENSEMBLE` held; SC-U4 accepted and routed through U4 (SD-91), open until §14.7 is resolved; Q-U1 to Q-U5 answered as recommended (SD-95); revision 4 reviewed (different family, PASS) and accepted (SD-99) |
+
+**Revision 5 (2026-11-03, proposed).** The gate-lift plan's Stage S round adds §4.2's last block of rows
+(S-1 to S-3, S-7 to S-9; S-10's pending its re-check), routes S-4 to S-6 to a Manual amendment (plan Q-L4), and
+adds §5.2's gate-lift row. Proposed, not Reviewed, not accepted; it governs no Stage D step until P2 and P3.
 
 **Revision 1 (2026-10-18, S6).** Revision 0 opened the workplan under SD-50 and recorded Stage S as it ran (§4.4-§4.10). Revision 1 adds the register closure (§4.11) and the concrete Stage D plan (§5, replacing revision 0's outline), brings the Stage S results current with SD-53, and freezes the file for independent Review. Nothing in it authorizes Stage D.
 

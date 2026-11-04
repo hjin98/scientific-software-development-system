@@ -6,10 +6,14 @@ only schema-1 facts those owners or the project's validator name, and invents no
 
 * (a) the reader: the accepted publication from the PEM subject's latest counting acceptance by the designated
   actor, never the observed tree; reader state READABLE, or UNREADABLE with the first failing cause in pipeline
-  order; an overlay that does not compose makes the reader UNREADABLE where it is observed; a root naming another
-  project makes every entry foreign and every route external.
-* (b) occasions, one per row of the Manual's table, and the byte-identical revert predicate.
-* (d) candidates: bound and owner-bound never truncated or counted; match path capped, ranked by (typed first,
+  order; an overlay that does not compose makes the reader UNREADABLE where it is observed. Foreign: which genesis
+  field is compared with which PEM root field is routed to Q-L4 (with S-6); until it is fixed every root is foreign
+  (fail closed), so every route is external.
+* (b) occasions, one per row of the Manual's table, and the byte-identical revert predicate; the revert recurrence
+  decision derived from the admitted result carrying the reverting candidate; a recurrence occasion on a chain
+  decision held for a human owes no slot (E3).
+* (d) candidates: bound (every entry for `bind: [PEM]`) and owner-bound never truncated or counted; typed and tag
+  matches listed apart and capped together, ranked by (typed first,
   most distinct matched terms, entry id), truncation shown with the omitted count; frame union, marked.
 * (e) reference position, stale / current / review required over admitted history, one decision per accepted
   owner change.
@@ -73,10 +77,19 @@ def reader_state(publication, overlay=None, reading="settled"):
     return (READABLE, None)
 
 
-def route_class(source: str, root: dict, genesis_project: str, locates: bool, reading="settled") -> str:
+def foreign(root: dict, genesis: dict, mapping=None, reading="settled") -> bool:
+    """mapping: (genesis field, root field) once Q-L4 fixes it; until then every root is foreign (fail closed)."""
+    if mapping is None and reading == "guess_repository":
+        mapping = ("project", "repository")
+    if mapping is None:
+        return True
+    return genesis.get(mapping[0]) != root.get(mapping[1])
+
+
+def route_class(source: str, root: dict, genesis: dict, locates: bool, mapping=None, reading="settled") -> str:
     """An owner route SOURCE@REV:path#locator: RESOLVED, UNRESOLVED or EXTERNAL (Manual §16.11 (a), (e))."""
-    foreign = root["project_id"] != genesis_project
-    if (foreign and reading != "source_only") or source != root["repository"]:
+    fgn = foreign(root, genesis, mapping, reading)
+    if (fgn and reading != "source_only") or source != root["repository"]:
         return "EXTERNAL"
     return "RESOLVED" if locates else "UNRESOLVED"
 
@@ -129,9 +142,40 @@ def occasions(item_kind="IMPLEMENT", intent=(), scope=(), mature=(), bind=(), re
     return occ
 
 
-def memory_duties(pem_root_named: bool, fired: dict) -> dict:
-    """With no PEM root, no PEM fact is derived and the duties stay at the injected owner text (E3)."""
-    return {"owner_text": bool(fired), "slots_owed": bool(fired) and pem_root_named, "facts": pem_root_named}
+def memory_duties(pem_root_named: bool, fired: dict, reading="settled") -> dict:
+    """With no PEM root (a ruleset fact, fixed at adoption), no PEM fact is derived and the duties stay at the injected
+    owner text (E3)."""
+    slots = bool(fired) and (pem_root_named or reading == "slots_anyway")
+    return {"owner_text": bool(fired), "slots_owed": slots, "facts": pem_root_named}
+
+
+def recurrence_occasion(answered_by: str, reading="settled") -> dict:
+    """The recurrence occasion on the COORDINATE decision recurrence detection creates. A chain decision held for a
+    human (pending G2 register §10.2/§15.5 row) is answered with no TASK_RESULT, so its brief carries the owner text
+    and candidates but no slot is owed (E3); a principal's coordination task owes the slots."""
+    slots = answered_by != "human" or reading == "slots_on_held"
+    return {"owner_text": True, "candidates": True, "slots_owed": slots}
+
+
+RECURRENCE_OUTCOMES = ("AMEND", "DECLINE", "CHALLENGE", "ESCALATE")
+
+
+def revert_recurrence(x_id: str, reverted, integrated: bool, plan_principal=None, standing_principal=None,
+                      reading="settled"):
+    """Manual §15.7 "a candidate that reverts integrated work": derived from the admitted result carrying candidate X,
+    keyed on id(X), whether or not X integrates."""
+    if not reverted or (reading == "on_integration" and not integrated):
+        return None
+    return {"rule": "recurrence.revert", "target": {"transformation": x_id},
+            "holder": plan_principal or standing_principal or "human", "outcomes": RECURRENCE_OUTCOMES}
+
+
+def answer_of(key, decisions, reading="settled"):
+    """The first admitted COORDINATION_DECISION naming the key answers it; a later one answers nothing."""
+    naming = [d["outcome"] for d in decisions if d["names"] == key]
+    if not naming:
+        return None
+    return naming[-1] if reading == "latest_wins" else naming[0]
 
 
 # ---------------------------------------------------------------- (c) slot templates
@@ -192,7 +236,7 @@ def _owner_bound_eligible(e) -> bool:
 
 
 def _paths(e, bind, governing, scope_units, nterms, reading):
-    if e["id"] in bind:
+    if e["id"] in bind or ("PEM" in bind and reading != "narrowing"):
         return ("bound", 0)
     if not e.get("foreign") and _owner_bound_eligible(e) and e.get("owner_unit") in governing:
         return ("owner_bound", 0)
@@ -208,7 +252,7 @@ def _paths(e, bind, governing, scope_units, nterms, reading):
 
 def candidates(entries, *, bind=(), governing=(), scope_units=(), terms=(), cap=10, reading="settled"):
     nterms = {norm(t) for t in terms if norm(t)}
-    out = {"bound": [], "owner_bound": [], "match": [], "omitted": 0}
+    out = {"bound": [], "owner_bound": [], "typed": [], "tag": [], "omitted": 0}
     ranked = []
     for e in entries:
         path, n = _paths(e, set(bind), set(governing), scope_units, nterms, reading)
@@ -219,9 +263,10 @@ def candidates(entries, *, bind=(), governing=(), scope_units=(), terms=(), cap=
                 key = (TEMP_ORDER.get(e.get("temperature"), 9), e["id"])
             else:
                 key = (0 if path == "typed" else 1, -n, e["id"])
-            ranked.append((key, e["id"]))
+            ranked.append((key, e["id"], path))
     ranked.sort()
-    out["match"] = [i for _, i in ranked[:cap]]
+    for _, i, path in ranked[:cap]:
+        out[path].append(i)
     out["omitted"] = max(0, len(ranked) - cap)
     return out
 
@@ -347,6 +392,12 @@ def closed_work_reopened(integrated: bool, fresh_now: bool, reading="settled") -
 
 def unavailable_reason_ok(reader_eval) -> bool:
     return reader_eval[0] == UNREADABLE
+
+
+def review_route(carries_candidate: bool) -> int:
+    """Route 1 iff the result carries a candidate, so REVIEW(X) is derived on its clean conformance (catalogue §10.2)
+    and every later item-level or integrated-result review judges that work; route 2 for every other result."""
+    return 1 if carries_candidate else 2
 
 
 def admit(result: dict, reader_eval, human_decisions=(), *, under_review: bool, reading="settled") -> dict:
