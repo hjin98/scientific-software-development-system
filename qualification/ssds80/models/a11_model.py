@@ -1,4 +1,4 @@
-"""Manual amendment A11 (proposed, revision 1): offered-candidate intake, reconstruction status and units crossing
+"""Manual amendment A11 (proposed, revision 2): offered-candidate intake, reconstruction status and units crossing
 modes, the repository identity a ledger declares, and the project-memory foreign predicate (SD-134).
 
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module, and
@@ -8,17 +8,20 @@ Each function is the rule the proposal's Manual text states, reduced to the fact
 argument other than ``"settled"`` selects a rejected design the cases refute (``refutes`` in the case module):
 
 * point 1, offers (proposal §4.1-§4.3): who may record an offer and against which base; which dispositions apply;
-  the integration condition: a candidate whose result names an offer in its closed ``offers`` field integrates
-  only while an independent ``ABSORB`` of that offer stands and no adverse disposition of it stands. Content the
-  result does not name is the carrier's own authored work; the review brief lists offers whose blobs the
-  candidate's change (``B`` to ``C``) shares, as a labelled signal. Rejected readings: ``content`` (revision 0:
-  carrying detected by matching blobs, which latches), ``reconcile_permits`` (revision 0: ``RECONCILE`` permits),
-  ``discharged`` (any standing disposition permits);
-* point 2, reconstruction status (§4.4-§4.6): the minimum over the standing status records on the subject's
-  triple by authenticated humans qualified for its domain or designated for its cutover decision, carried across a
-  revision change along current ``EDITORIAL``, ``REPRESENTATION`` or ``MIGRATION`` equivalences read in either
-  direction, never across a scope change; cutover condition 1 read in the integrating state. Units crossing
-  modes, every unit transition in frame ``id(X)``;
+  Admission's condition: a result that names an offer in its closed ``offers`` member integrates only while an
+  independent ``ABSORB`` of that offer stands and no adverse disposition of it stands. The review condition: a
+  path where the candidate's change (``B`` to ``C``) gives the blob that an admitted offer's change gives it, for an
+  offer the result does not name, recorded by a human or from another task, with no independent ``ABSORB`` standing
+  on any offer giving that path that blob, is a required review item: the passing review must record its typed
+  acceptance of those paths, and only an authenticated (attested) human is independent of them. Rejected readings:
+  ``content`` (revision 0: blob matching refuses at Admission, which latches), ``named_only`` (revision 1: unnamed
+  content is plain authored work), ``reconcile_permits`` (revision 0), ``discharged``;
+* point 2, reconstruction status (§4.4-§4.6): the minimum over the standing status records on the subject by
+  authenticated humans qualified for its domain, or by the human designated for its cutover decision, that apply
+  to its current triple: same subject and scope, and, for every unit whose revision differs, a path of current
+  ``EDITORIAL``, ``REPRESENTATION`` or ``MIGRATION`` equivalences of that unit, read in either direction,
+  connecting its recorded revision with its current one; cutover condition 1 read in the integrating state.
+  Units crossing modes, every unit transition in frame ``id(X)``, never into or out of ``UNCLASSIFIED``;
 * point 3, repository identity (§4.7-§4.8): the list in force at the consulted ledger's qualified head; after a
   ``PROJECT_FORK``, neither the fork's list nor any later list shares an identity with any list in force before
   a fork; a link failure is recorded as ``NOT_ACCEPTED``;
@@ -56,23 +59,29 @@ def offer_disposition(outcome: str) -> str:
 
 
 def shared_offers(candidate_change: dict, offers: dict) -> set:
-    """The review brief's signal (§16.5): offers whose offered change shares a blob, at the same path, with the
-    candidate's change from B to C. A pointer only; it conditions nothing."""
+    """Offers whose offered change gives some path the same blob as the candidate's change from B to C does (the
+    §16.5 pointer)."""
     return {o for o, ch in offers.items() if any(candidate_change.get(p) == b for p, b in ch.items())}
 
 
 def standing(d: dict) -> bool:
-    """A disposition stands: an adverse one by existence; ABSORB only when independent (an attested human, since an
-    offer's authors are unknown, §5.10 (b), (f))."""
+    """A disposition stands: an adverse one by existence, whoever recorded it; ABSORB only when independent (an
+    attested human, since an offer's authors are unknown, §5.10 (b), (f))."""
     if d.get("superseded"):
         return False
     return d["outcome"] != "ABSORB" or (d["human"] and d["attested"])
 
 
+def absorbed(o: str, dispositions: dict) -> bool:
+    """An independent ABSORB of o stands and no adverse disposition of it stands."""
+    outs = {d["outcome"] for d in dispositions.get(o, []) if standing(d)}
+    return "ABSORB" in outs and not outs & ADVERSE
+
+
 def integration(candidate_change: dict, offers: dict, dispositions: dict, named=frozenset(),
                 reading: str = "settled") -> str:
-    """named: the result's closed ``offers`` field. dispositions: offer id -> [{outcome, human, attested,
-    superseded}]."""
+    """Admission's condition (§8.3 step 7). named: the result's closed ``offers`` member. dispositions: offer id ->
+    [{outcome, human, attested, superseded}]."""
     if reading == "content":
         checked = shared_offers(candidate_change, offers)
     else:
@@ -86,9 +95,45 @@ def integration(candidate_change: dict, offers: dict, dispositions: dict, named=
         elif reading == "reconcile_permits":
             ok = bool(outs & {"ABSORB", "RECONCILE"}) and not outs & {"SPLIT", "RETAIN_AS_EVIDENCE", "REJECT"}
         else:
-            ok = "ABSORB" in outs and not outs & ADVERSE
+            ok = absorbed(o, dispositions)
         if not ok:
             return "REF_INTAKE"
+    return "ADMIT"
+
+
+def required_paths(candidate_change: dict, offers: dict, dispositions: dict, named=frozenset(), task=None,
+                   offer_task=None, reading: str = "settled") -> set:
+    """The review condition's required item (§16.5): paths where the candidate's change gives the blob an unnamed
+    offer gives, that offer recorded by a human or from another task, and no offer giving that path that blob has
+    an independent ABSORB standing. offer_task: offer id -> the task a Dispatcher snapshot came from."""
+    if reading in ("named_only", "content"):
+        return set()
+    offer_task = offer_task or {}
+    out = set()
+    for p, b in candidate_change.items():
+        givers = {o for o, ch in offers.items() if ch.get(p) == b}
+        if any(absorbed(o, dispositions) for o in givers):
+            continue
+        if any(o not in named and (task is None or offer_task.get(o) != task) for o in givers):
+            out.add(p)
+    return out
+
+
+def carry(candidate_change: dict, offers: dict, dispositions: dict, named=frozenset(), judge=None,
+          accepted=frozenset(), task=None, offer_task=None, reading: str = "settled") -> str:
+    """Integration of a candidate whose passing review is by `judge` ({human, attested}) recording typed acceptance
+    of `accepted` paths. REF_INTAKE: Admission's named-offer condition; REF_REVIEW: the passing review is refused
+    (A10 (g) route 1's pattern); ADMIT."""
+    code = integration(candidate_change, offers, dispositions, named,
+                       "content" if reading == "content" else "settled")
+    if code != "ADMIT":
+        return code
+    req = required_paths(candidate_change, offers, dispositions, named, task, offer_task, reading)
+    if not req:
+        return "ADMIT"
+    judge = judge or {"human": False, "attested": False}
+    if not (judge["human"] and judge["attested"]) or not req <= set(accepted):
+        return "REF_REVIEW"
     return "ADMIT"
 
 
@@ -111,26 +156,33 @@ def intake_step(classified: bool, disposition_stands: bool) -> str | None:
 # ---------------------------------------------------------------- point 2: reconstruction status
 
 
-def status(records, triple, equivalences=frozenset(), qualified=frozenset(), reading: str = "settled") -> str:
-    """records: [{actor, human, triple (s, scope_id, rev), status, superseded, position}]; triple: the subject's
-    triple in the state read. equivalences: {(s, rev_a, rev_b, class)} current and unvetoed, read in either
-    direction. qualified: the humans policy qualifies for the domain's acceptance or designates for the cutover."""
-    s, scope, rev = triple
+def _units(x):
+    return (("u1", x),) if isinstance(x, str) else tuple(x)
 
-    def reaches(r_from):
-        if r_from == rev:
+
+def status(records, triple, equivalences=frozenset(), qualified=frozenset(), reading: str = "settled",
+           gate_holder=None) -> str:
+    """records: [{actor, human, triple (s, scope_id, units), status, superseded, position}], units being
+    ((unit, rev), ...) (a bare rev means one unit "u1"); triple: the subject's triple in the state read.
+    equivalences: {(unit, rev_a, rev_b, class)} current and unvetoed, read in either direction. qualified: the
+    humans policy qualifies for the domain's acceptance; gate_holder: the human designated for the cutover."""
+    s, scope, cur = triple
+    cur = dict(_units(cur))
+
+    def path(u, r_from, r_to):
+        if r_from == r_to:
             return True
         if reading == "triple_only":
             return False
         seen, frontier = {r_from}, [r_from]
         while frontier:
             r = frontier.pop()
-            for (u, a, b, cls) in equivalences:
-                if u != s or cls not in MEANING_PRESERVING:
+            for (v, a, b, cls) in equivalences:
+                if v != u or cls not in MEANING_PRESERVING:
                     continue
                 nxt = b if a == r else (a if b == r and reading != "forward_only" else None)
                 if nxt is not None and nxt not in seen:
-                    if nxt == rev:
+                    if nxt == r_to:
                         return True
                     seen.add(nxt)
                     frontier.append(nxt)
@@ -139,10 +191,13 @@ def status(records, triple, equivalences=frozenset(), qualified=frozenset(), rea
     def counts(x):
         if x.get("superseded"):
             return False
-        if reading != "any_record" and not (x["human"] and x["actor"] in qualified):
+        if reading != "any_record" and not (x["human"] and (x["actor"] in qualified or x["actor"] == gate_holder)):
             return False
-        xs, xscope, xrev = x["triple"]
-        return xs == s and xscope == scope and reaches(xrev)
+        xs, xscope, xunits = x["triple"]
+        xunits = dict(_units(xunits))
+        if xs != s or xscope != scope or set(xunits) != set(cur):
+            return False
+        return all(path(u, xunits[u], cur[u]) for u in cur)
 
     live = [x for x in records if counts(x)]
     if not live:
@@ -152,10 +207,11 @@ def status(records, triple, equivalences=frozenset(), qualified=frozenset(), rea
     return min((x["status"] for x in live), key=ORDER.get)
 
 
-def condition_1(records_at_integration, records_at_base, triple, minimum, qualified, reading: str = "settled"):
+def condition_1(records_at_integration, records_at_base, triple, minimum, qualified, reading: str = "settled",
+                gate_holder=None):
     """Cutover condition 1, on the pre-cutover triple, in the integrating state (not at the carrier's base)."""
     recs = records_at_base if reading == "at_base" else records_at_integration
-    return ORDER[status(recs, triple, qualified=qualified)] >= ORDER[minimum]
+    return ORDER[status(recs, triple, qualified=qualified, gate_holder=gate_holder)] >= ORDER[minimum]
 
 
 def unit_move(src_mode: str, dst_mode: str, rec, reading: str = "settled", **facts) -> str:
@@ -166,6 +222,8 @@ def unit_move(src_mode: str, dst_mode: str, rec, reading: str = "settled", **fac
     domain_changes, source_status_ok (condition 1 on S's pre-move triple against T's domain minimum), equivalence
     (2), acceptance_of_T_new (3), quiescence (5), gate (6), rollback (a human-gated rollback naming the resumed
     baseline)."""
+    if "UNCLASSIFIED" in (src_mode, dst_mode):
+        return "REF_MODE"                    # GR29: no transition into or out of UNCLASSIFIED
     if src_mode == dst_mode:
         return "ADMIT"
     if rec is None:

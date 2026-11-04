@@ -1,19 +1,19 @@
-"""Manual amendment A11 (proposed, revision 1) cases: offers, reconstruction status and units crossing modes, the
+"""Manual amendment A11 (proposed, revision 2) cases: offers, reconstruction status and units crossing modes, the
 declared repository identity, and the project-memory foreign predicate.
 
 Expectations are written from the proposal's Manual text (MANUAL-AMENDMENT-A11-PROPOSAL-SSDS-8.0-INTAKE-MIGRATION-
 EXTERNAL.md §4, cited "A11 §x"), the accepted Manual, SD-111, SD-114 to SD-117, SD-124, SD-126, SD-128, SD-130 and
 the real ``ssdp-shadow-3`` genesis and PEM root values, never from running the rules. ``refutes`` names the reading
 each case was raised against: a design the round record's checks (batches 2-4, B1-B6; S-10 B1), revision 0's check
-(B1-B4) or this proposal rejected. Not run by run_models.py while A11 is a proposal.
+(B1-B4), revision 1's re-check (R-B1 to R-B4) or this proposal rejected. Not run by run_models.py while A11 is a proposal.
 """
 
 from __future__ import annotations
 
 from cases_s5_1 import S5Case
-from a11_model import (admit_consultation, admit_identity, blobs_given, classification_target, condition_1, consult,
-                       declared, foreign, integration, intake_step, offer_disposition, record_offer, reconsult_owed,
-                       shared_offers, status, unit_move)
+from a11_model import (admit_consultation, admit_identity, blobs_given, carry, classification_target, condition_1,
+                       consult, declared, foreign, integration, intake_step, offer_disposition, record_offer,
+                       reconsult_owed, required_paths, shared_offers, status, unit_move)
 
 # ---------------------------------------------------------------- point 1 fixtures
 HEADS = [(3, "c3"), (5, "c5"), (8, "c8")]
@@ -35,6 +35,10 @@ LATCH_OFFERS = {"o1": {"pkg/__init__.py": INIT, "x.py": "X1", "y.py": "Y1"},    
                 "p1": {"x.py": "X1"},                                                  # o1's part, re-offered
                 "o2": {"x.py": "X1", "y.py": "Y2"},                                    # o1 fixed and resubmitted
                 "w": {"scratch.py": "S1"}}                                             # a Dispatcher snapshot of T
+
+AGENT = {"human": False, "attested": False}
+HUMAN = {"human": True, "attested": True}
+UNATTESTED = {"human": True, "attested": False}
 
 # ---------------------------------------------------------------- point 2 fixtures
 Q = frozenset({"h1", "h2", "bot"})            # policy-qualified actor ids; "bot" is an agent's id
@@ -77,6 +81,9 @@ CASES = [
     S5Case("dispatcher_offer_based_on_the_candidate",
            "A11 §18.1: agent work outside its result is compared with the result's candidate", ("ADMIT", "C"),
            {"settled": lambda: record_offer("DISPATCHER", HEADS, {"C", "c5"}, candidate="C", task_base="c5")}),
+    S5Case("dispatcher_offer_without_a_candidate_based_on_the_task_base",
+           "A11 §18.1: with no candidate, the task's base (re-check N10)", ("ADMIT", "c5"),
+           {"settled": lambda: record_offer("DISPATCHER", HEADS, {"c5"}, candidate=None, task_base="c5")}),
     S5Case("an_agent_cannot_offer", "A11 §18.1: an agent's work enters through its own result",
            ("AUTH_ROLE", None), {"settled": lambda: record_offer("AGENT", HEADS, {"c5"})}),
     S5Case("a_removal_gives_no_blob", "A11 §16.5: a change gives a path a blob from B to C; a removal gives none",
@@ -131,41 +138,86 @@ CASES = [
            _int([D("ABSORB", superseded=True)])),
     S5Case("superseded_reject_vetoes_nothing", "a superseded REJECT no longer stands", "ADMIT",
            _int([D("ABSORB"), D("REJECT", superseded=True)])),
-    S5Case("unnamed_copy_is_authored_work_and_signalled",
-           "A11 §18.1, §16.5: content the result does not name is the carrier's own authored work; the review "
-           "brief lists the offer whose blob it shares", ("ADMIT", {"o1"}),
-           {"settled": lambda: (integration({"a.py": "A2"}, OFFERS, {"o1": [D("REJECT")]}, frozenset()),
-                                shared_offers({"a.py": "A2"}, OFFERS))}),
-    S5Case("signal_needs_the_same_blob", "A11 §16.5: the same path with another blob is no shared offered content",
-           set(), {"settled": lambda: shared_offers({"a.py": "A3"}, OFFERS)}),
+    S5Case("named_offer_checked_without_a_shared_blob",
+           "A11 §8.3 step 7: naming conditions integration whatever the candidate shares (re-check N1)",
+           "REF_INTAKE", {"settled": lambda: integration({"z.py": "Z"}, OFFERS, {}, frozenset({"o1"}))}),
+    S5Case("agent_reject_vetoes_a_named_absorb",
+           "an adverse disposition stands by existence, an agent reviewer's included (§5.10 (d); re-check N9)",
+           "REF_INTAKE", _int([D("ABSORB"), D("REJECT", human=False, attested=False)])),
+    S5Case("a_change_gives_only_changed_paths", "A11 §4.11: unchanged paths give no blob (re-check N3)",
+           {"b.py": "B2"}, {"settled": lambda: blobs_given({"a.py": "A", "b.py": "B"}, {"a.py": "A", "b.py": "B2"})}),
+    S5Case("pointer_needs_same_path_and_same_blob",
+           "A11 §16.5: another blob at the path, or the blob at another path, shares nothing (re-check N2)",
+           (set(), set()), {"settled": lambda: (shared_offers({"a.py": "A3"}, OFFERS),
+                                                shared_offers({"z.py": "A2"}, OFFERS))}),
+    # point 1: unnamed shared content is a required review item (A11 §16.5; re-check R-B1) --------------------------
+    S5Case("unnamed_copy_of_a_rejected_offer_needs_an_independent_human",
+           "A11 §16.5: not naming gives no cheaper route: an agent's passing review of unnamed offered content is "
+           "refused, since unknown authorship is never disjoint from an agent's lineage (§5.10 (f))",
+           "REF_REVIEW",
+           {"settled": lambda: carry({"a.py": "A2"}, OFFERS, {"o1": [D("REJECT")]}, judge=AGENT),
+            "named_only": lambda: carry({"a.py": "A2"}, OFFERS, {"o1": [D("REJECT")]}, judge=AGENT,
+                                        reading="named_only")},
+           {"named_only": "revision 1 re-check, R-B1 (a REJECT defeated by leaving out one field)"}),
+    S5Case("unnamed_copy_admitted_by_an_accepting_human_review",
+           "A11 §16.5: the item conditions the review, not Admission: an attested human who records acceptance "
+           "admits it, so nothing latches", "ADMIT",
+           {"settled": lambda: carry({"a.py": "A2"}, OFFERS, {"o1": [D("REJECT")]}, judge=HUMAN,
+                                     accepted={"a.py"}),
+            "content": lambda: carry({"a.py": "A2"}, OFFERS, {"o1": [D("REJECT")]}, judge=HUMAN,
+                                     accepted={"a.py"}, reading="content")},
+           {"content": "revision 0 check, B1 (Admission-level blob matching latches)"}),
+    S5Case("unnamed_copy_needs_the_typed_acceptance_and_attestation",
+           "A11 §16.5: a human review without the typed acceptance, or an unattested human's, is refused",
+           ("REF_REVIEW", "REF_REVIEW", "REF_REVIEW"),
+           {"settled": lambda: (carry({"a.py": "A2"}, OFFERS, {}, judge=HUMAN),
+                                carry({"a.py": "A2", "b.py": "B2"}, OFFERS, {}, judge=HUMAN, accepted={"a.py"}),
+                                carry({"a.py": "A2"}, OFFERS, {}, judge=UNATTESTED, accepted={"a.py"}))}),
+    S5Case("unnamed_copy_of_an_absorbed_offer_needs_no_item",
+           "an independent ABSORB already judged that content", ("ADMIT", set()),
+           {"settled": lambda: (carry({"a.py": "A2"}, OFFERS, {"o1": [D("ABSORB")]}, judge=AGENT),
+                                required_paths({"a.py": "A2"}, OFFERS, {"o1": [D("ABSORB")]}))}),
+    S5Case("edited_or_moved_copy_is_not_detected",
+           "A11 §32.2: the honest residue: an edited or renamed copy is no required item", ("ADMIT", "ADMIT"),
+           {"settled": lambda: (carry({"a.py": "A2-edited"}, OFFERS, {"o1": [D("REJECT")]}, judge=AGENT),
+                                carry({"moved/a.py": "A2"}, OFFERS, {"o1": [D("REJECT")]}, judge=AGENT))}),
     # point 1: revision 0's content reading latches (revision 0 check, B1) -----------------------------------------
     S5Case("split_part_reoffered_integrates",
-           "A11 §18.3: a part of a SPLIT offer is offered again and named by its carrier; the SPLIT does not defeat "
-           "it", "ADMIT",
-           {"settled": lambda: integration({"x.py": "X1"}, LATCH_OFFERS,
-                                           {"o1": [D("SPLIT")], "p1": [D("ABSORB")]}, frozenset({"p1"})),
-            "content": lambda: integration({"x.py": "X1"}, LATCH_OFFERS,
-                                           {"o1": [D("SPLIT")], "p1": [D("ABSORB")]}, frozenset({"p1"}), "content")},
+           "A11 §18.3: a part of a SPLIT offer is offered again, absorbed and named by its carrier; the SPLIT does "
+           "not defeat it, and the absorbed part covers its paths", "ADMIT",
+           {"settled": lambda: carry({"x.py": "X1"}, LATCH_OFFERS, {"o1": [D("SPLIT")], "p1": [D("ABSORB")]},
+                                     frozenset({"p1"}), judge=AGENT),
+            "content": lambda: carry({"x.py": "X1"}, LATCH_OFFERS, {"o1": [D("SPLIT")], "p1": [D("ABSORB")]},
+                                     frozenset({"p1"}), judge=AGENT, reading="content")},
            {"content": "revision 0 check, B1 (a SPLIT defeats its own re-offered part)"}),
     S5Case("fixed_resubmission_after_reject_integrates",
-           "a fixed resubmission is a new offer; the unchanged files of the rejected one do not refuse it", "ADMIT",
-           {"settled": lambda: integration({"x.py": "X1", "y.py": "Y2"}, LATCH_OFFERS,
-                                           {"o1": [D("REJECT")], "o2": [D("ABSORB")]}, frozenset({"o2"})),
-            "content": lambda: integration({"x.py": "X1", "y.py": "Y2"}, LATCH_OFFERS,
-                                           {"o1": [D("REJECT")], "o2": [D("ABSORB")]}, frozenset({"o2"}), "content")},
+           "a fixed resubmission is a new offer; the unchanged files of the rejected one neither refuse nor hold it",
+           "ADMIT",
+           {"settled": lambda: carry({"x.py": "X1", "y.py": "Y2"}, LATCH_OFFERS,
+                                     {"o1": [D("REJECT")], "o2": [D("ABSORB")]}, frozenset({"o2"}), judge=AGENT),
+            "content": lambda: carry({"x.py": "X1", "y.py": "Y2"}, LATCH_OFFERS,
+                                     {"o1": [D("REJECT")], "o2": [D("ABSORB")]}, frozenset({"o2"}), judge=AGENT,
+                                     reading="content")},
            {"content": "revision 0 check, B1 (fixed resubmission refused on unchanged files)"}),
-    S5Case("common_blob_of_a_rejected_offer_obstructs_nothing",
-           "an empty __init__.py in a rejected offer does not refuse a later, unrelated candidate", "ADMIT",
-           {"settled": lambda: integration({"pkg/__init__.py": INIT, "z.py": "Z"}, LATCH_OFFERS,
-                                           {"o1": [D("REJECT")]}),
-            "content": lambda: integration({"pkg/__init__.py": INIT, "z.py": "Z"}, LATCH_OFFERS,
-                                           {"o1": [D("REJECT")]}, reading="content")},
+    S5Case("common_blob_of_a_rejected_offer_goes_to_a_human_review",
+           "an empty __init__.py shared with a rejected offer is a required item a human can accept, never an "
+           "Admission refusal (§32.2 discloses the review cost)", ("ADMIT", "REF_REVIEW"),
+           {"settled": lambda: (carry({"pkg/__init__.py": INIT, "z.py": "Z"}, LATCH_OFFERS, {"o1": [D("REJECT")]},
+                                      judge=HUMAN, accepted={"pkg/__init__.py"}),
+                                carry({"pkg/__init__.py": INIT, "z.py": "Z"}, LATCH_OFFERS, {"o1": [D("REJECT")]},
+                                      judge=AGENT)),
+            "content": lambda: (carry({"pkg/__init__.py": INIT, "z.py": "Z"}, LATCH_OFFERS, {"o1": [D("REJECT")]},
+                                      judge=HUMAN, accepted={"pkg/__init__.py"}, reading="content"), "REF_REVIEW")},
            {"content": "revision 0 check, B1 (common blobs latch)"}),
     S5Case("own_snapshot_does_not_bind_the_tasks_next_iteration",
-           "A11 §18.1: a Dispatcher snapshot does not bind its own task's later iterations; carrying those bytes is "
-           "that task's work", "ADMIT",
-           {"settled": lambda: integration({"scratch.py": "S1"}, LATCH_OFFERS, {}),
-            "content": lambda: integration({"scratch.py": "S1"}, LATCH_OFFERS, {}, reading="content")},
+           "A11 §18.1: a Dispatcher snapshot does not bind its own task's later iterations; another task carrying "
+           "it unnamed meets the required item", ("ADMIT", "REF_REVIEW"),
+           {"settled": lambda: (carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, task="T",
+                                      offer_task={"w": "T"}),
+                                carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, task="T2",
+                                      offer_task={"w": "T"})),
+            "content": lambda: (carry({"scratch.py": "S1"}, LATCH_OFFERS, {}, judge=AGENT, task="T",
+                                      offer_task={"w": "T"}, reading="content"), "REF_REVIEW")},
            {"content": "revision 0 check, B1 (the next iteration waits on a human)"}),
     # point 2: reconstruction status ------------------------------------------------------------------------------
     S5Case("no_status_record_is_opaque", "A11 §19.3: default OPAQUE", "OPAQUE",
@@ -199,28 +251,28 @@ CASES = [
            "A11 §19.3: a current MIGRATION-class equivalence carries it to the new revision (round check, batches "
            "1-4 N5: binding to the triple resets it)", "RECONSTRUCTED",
            {"settled": lambda: status([R("h1", "RECONSTRUCTED", rev="r1")], ("s", "k1", "r2"),
-                                      {("s", "r1", "r2", "MIGRATION")}, Q),
+                                      {("u1", "r1", "r2", "MIGRATION")}, Q),
             "triple_only": lambda: status([R("h1", "RECONSTRUCTED", rev="r1")], ("s", "k1", "r2"),
-                                          {("s", "r1", "r2", "MIGRATION")}, Q, "triple_only")},
+                                          {("u1", "r1", "r2", "MIGRATION")}, Q, "triple_only")},
            {"triple_only": "round record S-5 notes and batches 1-4 N5 (reset after a MIGRATION-class change)"}),
     S5Case("editorial_equivalence_carries_it", "A11 §19.3 names EDITORIAL (revision 0 check, M9)", "RECONSTRUCTED",
            {"settled": lambda: status([R("h1", "RECONSTRUCTED")], ("s", "k1", "r2"),
-                                      {("s", "r1", "r2", "EDITORIAL")}, Q)}),
+                                      {("u1", "r1", "r2", "EDITORIAL")}, Q)}),
     S5Case("equivalence_read_in_either_direction",
            "A11 §19.3: equivalences are read in either direction, as §5.10 (c) reads them (revision 0 check, "
            "note 5)", "RECONSTRUCTED",
            {"settled": lambda: status([R("h1", "RECONSTRUCTED", rev="r2")], ("s", "k1", "r1"),
-                                      {("s", "r1", "r2", "REPRESENTATION")}, Q),
+                                      {("u1", "r1", "r2", "REPRESENTATION")}, Q),
             "forward_only": lambda: status([R("h1", "RECONSTRUCTED", rev="r2")], ("s", "k1", "r1"),
-                                           {("s", "r1", "r2", "REPRESENTATION")}, Q, "forward_only")},
+                                           {("u1", "r1", "r2", "REPRESENTATION")}, Q, "forward_only")},
            {"forward_only": "revision 0 check, note 5 (§5.10 (c))"}),
-    S5Case("equivalence_on_another_subject_carries_nothing", "the path is on the subject's own revisions (M10)",
+    S5Case("equivalence_on_another_unit_carries_nothing", "the path is on the unit's own revisions (M10)",
            "OPAQUE", {"settled": lambda: status([R("h1", "RECONSTRUCTED")], ("s", "k1", "r2"),
-                                                {("other", "r1", "r2", "MIGRATION")}, Q)}),
+                                                {("u9", "r1", "r2", "MIGRATION")}, Q)}),
     S5Case("other_change_resets_the_status", "a CONSUMER-class or no equivalence does not carry it",
            ("OPAQUE", "OPAQUE"),
            {"settled": lambda: (status([R("h1", "RECONSTRUCTED")], ("s", "k1", "r2"),
-                                       {("s", "r1", "r2", "CONSUMER:api")}, Q),
+                                       {("u1", "r1", "r2", "CONSUMER:api")}, Q),
                                 status([R("h1", "RECONSTRUCTED")], ("s", "k1", "r2"), frozenset(), Q))}),
     S5Case("scope_change_resets_the_status", "A11 §19.3: an equivalence never relates different scopes (§19.4)",
            "OPAQUE",
@@ -238,6 +290,32 @@ CASES = [
            {"settled": lambda: (condition_1([R("h1", "PARTIAL")], [], ("s", "k1", "r1"), "PARTIAL", Q),
                                 condition_1([R("h1", "RECONSTRUCTED")], [], ("s", "k1", "r1"), "RECONSTRUCTED", Q),
                                 condition_1([R("h1", "PARTIAL")], [], ("s", "k1", "r1"), "RECONSTRUCTED", Q))}),
+    S5Case("multi_hop_equivalence_path_carries_it", "A11 §19.3: a path, not one hop (re-check N8)",
+           "RECONSTRUCTED",
+           {"settled": lambda: status([R("h1", "RECONSTRUCTED")], ("s", "k1", "r3"),
+                                      {("u1", "r1", "r2", "MIGRATION"), ("u1", "r2", "r3", "EDITORIAL")}, Q)}),
+    S5Case("record_on_another_subject_counts_for_nothing", "the same scope token on another subject (N12)",
+           "OPAQUE", {"settled": lambda: status([R("h1", "RECONSTRUCTED", subject="t")], ("s", "k1", "r1"),
+                                                qualified=Q)}),
+    S5Case("every_changed_unit_needs_its_own_path",
+           "A11 §19.3: for every unit whose revision differs, a path for that unit (re-check R-B3)",
+           ("RECONSTRUCTED", "OPAQUE"),
+           {"settled": lambda: (status([R("h1", "RECONSTRUCTED", rev=(("u1", "r1"), ("u2", "q1")))],
+                                       ("s", "k1", (("u1", "r2"), ("u2", "q1"))), {("u1", "r1", "r2", "MIGRATION")},
+                                       Q),
+                                status([R("h1", "RECONSTRUCTED", rev=(("u1", "r1"), ("u2", "q1")))],
+                                       ("s", "k1", (("u1", "r2"), ("u2", "q2"))), {("u1", "r1", "r2", "MIGRATION")},
+                                       Q))}),
+    S5Case("same_authors_two_standing_records_give_the_minimum",
+           "A11 §19.3: an author raises a status only by superseding its own lower record (re-check probe)",
+           "PARTIAL", {"settled": lambda: status([R("h1", "PARTIAL", pos=1), R("h1", "RECONSTRUCTED", pos=2)],
+                                                 ("s", "k1", "r1"), qualified=Q)}),
+    S5Case("cutover_gate_holder_records_status",
+           "A11 §19.3: where policy qualifies no human for the domain, the cutover's designated human records it "
+           "(re-check note 4)", ("PARTIAL", "OPAQUE"),
+           {"settled": lambda: (status([R("g", "PARTIAL")], ("s", "k1", "r1"), qualified=frozenset({"bot"}),
+                                       gate_holder="g"),
+                                status([R("g", "PARTIAL")], ("s", "k1", "r1"), qualified=frozenset({"bot"})))}),
     # point 2: units crossing modes -------------------------------------------------------------------------------
     S5Case("cross_mode_move_needs_the_units_record", "Manual §19.1: never silently", "STRUCT_MODE_MIXED",
            {"settled": lambda: unit_move(L, "UNGOVERNED", None)}),
@@ -253,6 +331,20 @@ CASES = [
                                                                       "frame": "ADMITTED"},
                                                     "frame_native_only"), "ENACTMENT_FRAME")},
            {"frame_native_only": "revision 0 check, B3 (the model checked the frame only into NATIVE)"}),
+    S5Case("frame_checked_whatever_the_modes",
+           "A11 §19.1: leaving NATIVE or LEGACY(p) in the admitted frame is refused too (re-check N5, N6)",
+           ("ENACTMENT_FRAME", "ENACTMENT_FRAME"),
+           {"settled": lambda: (unit_move("NATIVE", L, {"from": "NATIVE", "to": L, "frame": "ADMITTED"},
+                                          rollback=True),
+                                unit_move(L, "UNGOVERNED", {"from": L, "to": "UNGOVERNED", "frame": "ADMITTED"},
+                                          release=True))}),
+    S5Case("domain_release_needed_into_native_too", "§8.3 step 4 applies to every move (re-check N7)",
+           "STRUCT_DOMAIN_RELEASE",
+           {"settled": lambda: unit_move("UNGOVERNED", "NATIVE", TX("UNGOVERNED", "NATIVE"), domain_changes=True,
+                                         **ALL_CUTOVER)}),
+    S5Case("no_unit_transition_into_or_out_of_unclassified", "GR29 (re-check note 7)", ("REF_MODE", "REF_MODE"),
+           {"settled": lambda: (unit_move("UNCLASSIFIED", "UNGOVERNED", TX("UNCLASSIFIED", "UNGOVERNED")),
+                                unit_move("NATIVE", "UNCLASSIFIED", TX("NATIVE", "UNCLASSIFIED"), rollback=True))}),
     S5Case("move_out_of_legacy_needs_the_release",
            "A11 §19.1: a move out of LEGACY(p) changes the source's scope_id and keeps §19.6's release (round check "
            "B4)", ("ENACTMENT_RELEASE", "ADMIT"),
@@ -336,6 +428,15 @@ CASES = [
                                          admit_identity(MOVED_FORK, 8, "REPOSITORY_IDENTITY", [GIT_B],
                                                         "fork_record_only"), "ADMIT")},
            {"fork_record_only": "revision 0 check, B2 (mutant M23 of the fork guarantee)"}),
+    S5Case("fork_of_a_fork_checked_against_the_latest_fork",
+           "A11 §19.9: after a second fork, the first fork's locator may not return (re-check N4)", "REF_TARGET",
+           {"settled": lambda: admit_identity(FORK_CHAIN + [(8, "PROJECT_FORK", {"project": "f2",
+                                                                                "repositories": ["https://x/f2.git"]})],
+                                              10, "REPOSITORY_IDENTITY", ["https://x/f2.git", FORKED])}),
+    S5Case("fork_after_a_move_may_not_retake_the_genesis_locator", "every list before the fork, genesis's included",
+           "REF_TARGET", {"settled": lambda: admit_identity(MOVED, 6, "PROJECT_FORK", [GIT_A])}),
+    S5Case("consultation_reads_exactly_the_qualified_head", "a move at the qualified head itself counts",
+           "NOT_ACCEPTED", {"settled": lambda: consult(GIT_A, MOVED, 4, "ACCEPTED")["outcome"]}),
     S5Case("identity_record_without_a_fork_may_restore_a_locator", "outside a fork, a dropped locator may return",
            "ADMIT", {"settled": lambda: admit_identity(MOVED, 6, "REPOSITORY_IDENTITY", [GIT_A, GIT_B])}),
     S5Case("link_failure_recorded_so_reconsult_never_strands",
