@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 2, records SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: draft (revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -18,7 +18,7 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: DRAFT, revision 2 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
+STATUS: DRAFT, revision 3 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -35,10 +35,12 @@ SHADOW: fixture and scratch ledgers only. F1 keeps refusing on every real ledger
         fixture records signed with fixture keys), no campaign, no external repository, no push.
 SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-131); Q-L3, one round for both
         exits (SD-132). Stage D waits for P1, P2 and P3.
-OPEN:   none of the stakeholder's.
+ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
+        register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
+        S-10 drafted, its check next.
+OPEN:   Q-L4 (§7).
 CHECKS: revision 0 NO-PASS (B1-B4); revision 1 re-check closed B2-B4, its residual R-B1 repaired in place (§9).
-NEXT:   the Stage S round, S-1 to S-10, each batch of cases checked by a fresh same-family reviewer; P1 as its own
-        task on `main`.
+NEXT:   S-10's check and repair; then G2 workplan revision 5's rows; P1 as its own task on `main`.
 ```
 
 ## 1. Scope and authority
@@ -114,6 +116,14 @@ G2 workplan §5.6: a needed behaviour with no row returns to Stage S, "a design-
 | S-9 | `TASK_RESULT` outcome `INCOMPLETE` | SD-67 | catalogue §13.7 routes it but no §12.3 template permits it; which roles may return it and its route | L3: an `INCOMPLETE` result is refused by every role until then |
 | S-10 | A10's mechanism | A10 §4.3, Manual §16.11's delegations | the catalogue's §16.11 (the list in §1) as proposed material, with a register row for each A10 addition that has a mechanism to build (the existing rows accepted those sections before A10): §0.6's cap, §5.1, §8.3 step 7, §10.2 and §10.3, §13.1, §13.4, §13.5, §14.1, §14.3, §15.5, §15.7, §16.2, §16.3, §16.5, §16.11; cases drawn from A10 §7's discriminators | L2, L3 |
 
+**Routing after the round's checks (revision 3).** S-4 (an offer's record kind, classification target and
+integration condition), S-5 (who records reconstruction status; parts crossing modes) and S-6 (the repository
+identity genesis records) each need Manual D3 text: §3.4's closed kind list, §12.3's templates, §19.5's
+conditions, §19.9's genesis contents. They are routed to a Manual amendment (Q-L4), with their designs and check
+findings in the round record as its input. Until it is accepted, each stays failing closed (§6), and L8 builds
+nothing for them. Wording points the round found (§15.5's list of reportless decisions; §10.2 and §12.3's
+`INTAKE` holder under SD-116; the §7.2 / §8.3 echo reading) go to the clarification batch (SD-120).
+
 S-1 to S-7 are the items SD-113, SD-115, SD-116, SD-124, SD-126, SD-128 and Phase G's step 8 disclosures sent to this round. S-8, S-9 and S-10 are added because steps here reach them. Phase F's other Stage S notes keep their Phase F routing; a step here that reaches one brings it to this round first: F38 (`HEAD_MOVED`'s emission, reached by L3-L4) and F41 (which records are "a human decision on a fenced admission", reached by L6). Those that only need wording (F12, F19, F20, catalogue §7.2's precedence, the corrupt-entry halt) are not reached by any step here.
 
 ## 4. Stage D steps, in order
@@ -185,6 +195,16 @@ The options (A10 §8):
 
 [answered, SD-132: as recommended] **Q-L3. One different-family round for both exits.** SD-123 placed one Codex round at Phase G's frozen candidate, at its exit. Phase G's exit now waits on L9. **Recommended:** one frozen candidate and one round covering this plan's exit (L10) and Phase G's, saving one round; the alternative is two rounds, each at its own exit.
 
+**Q-L4. A Manual amendment for S-4, S-5 and S-6.** The round found that offered-candidate intake, reconstruction
+status with parts crossing modes, and the repository identity a ledger declares each need Manual D3 text (§3.4,
+§12.3, §19.5, §19.9), not register rows. Their designs and the checks' findings are in the round record.
+- **Recommended: (a) draft one amendment now (A11)**, beside SC-G2's (SD-125), which needs S-5's status predicate
+  anyway. Review it different-family with this plan and G2 workplan revision 5 (P2), and decide it at P3. L8 then
+  builds what it settles, and the Phase G pieces that wait on it (step 7b's cutover condition 1, Case E, imports
+  under a checked link) can close in G2.
+- **(b) Defer it** past G2: the three stay failing closed and are disclosed at the exit. That is cheaper now, but
+  step 7b's cutover cases cannot pass condition 1, so group 7 stays partly unexecuted.
+
 ## 8. Authorization and stop rules
 
 - Record item 91 authorized this plan's drafting and same-family checks; SD-131 the Stage S round now. Stage D waits for P1, P2 and P3.
@@ -207,3 +227,8 @@ The options (A10 §8):
 - **Notes taken:** N1 (A10-R1 to A10-R4 named as the A10 Reviews' entries, not G2 rows), N2 (§1's register sentence reworded), N3 (Q-L2 quotes SD-105's "after"). N4 (whether route 3 truly needs the gate) is left to L9's detailing; carrying it here is harmless.
 
 **Revision 2 (2026-11-03): SD-130 to SD-132 (record item 92) recorded.** Q-L1 (b): a separate memory, since SSDS's skills will adapt to its machinery while SSDP stays skill-only; Q-L2 (a): the Stage S round runs now; Q-L3: one round for both exits. Consequences only: STATUS, P1, §3's timing, L10, §7's markers, §8. No new mechanism.
+
+**Revision 3 (2026-11-03): the Stage S round's first checks.** Batch 1's check NO-PASS (B1-B4) and batches 1-4's
+check NO-PASS (B1-B8) are repaired in the round record (its "Checks" section). S-4, S-5 and S-6 are routed to a
+Manual amendment, Q-L4, after their designs hit D3 text. S-8 now keeps Phase F's element form, which a real
+ledger holds. Plan changes: STATUS, §3's routing paragraph, §7's Q-L4.

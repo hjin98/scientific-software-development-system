@@ -7,7 +7,7 @@ stakeholder's decisions SD-67, SD-69 and SD-111, and the Phase F readings F21 an
 
 from __future__ import annotations
 
-from adoption_result_gl import a_form, conformance, rebase_keeps, result_outcome, route
+from adoption_result_gl import a_form, a_valid, conformance, rebase_keeps, result_outcome, route
 from cases_s5_1 import S5Case
 
 D1 = {"absorption": "abs1", "key": ["u", "scope"], "value": "src/"}
@@ -24,9 +24,13 @@ CASES = [
            {"key_value": "Phase F F21"}),
     S5Case("a_is_order_free", "A is a set: its encoding does not depend on the order of adoption", True,
            {"settled": lambda: a_form([D1, D2]) == a_form([D2, D1])}),
-    S5Case("element_is_the_delta_target",
-           "the element is SD-69's delta target, so a disposition and its adoption name one identity",
-           b'[{"absorption":"abs1","key":["u","scope"]}]', {"settled": lambda: a_form([D1])}),
+    S5Case("admitted_identity_preserved",
+           "ssdp-shadow-2 admitted adoptions in the form {absorption, key, value} (Phase F 10d); the canonical "
+           "form must reproduce the admitted encoding, never change it", b'[{"absorption":"abs1","key":["u","scope"],"value":"src/"}]',
+           {"settled": lambda: a_form([D1]), "drop_value": lambda: a_form([D1], "drop_value")},
+           {"drop_value": "Manual §3.6 (admitted records never change meaning); Phase F 10d"}),
+    S5Case("two_elements_on_one_key_refused", "A names each delta once; one key has one current delta",
+           ("REF_DELTA", "ADMIT"), {"settled": lambda: (a_valid([D1, D1_LATER]), a_valid([D1, D2]))}),
     S5Case("rebase_keeps_a_current_delta", "A' = A while the delta is still its key's current delta (5e)",
            "A_KEPT", {"settled": lambda: rebase_keeps([D1], {("u", "scope"): "abs1"})}),
     S5Case("rebase_over_a_new_run_refused",
@@ -45,6 +49,12 @@ CASES = [
            {"settled": lambda: (result_outcome("implementer", "INFEASIBLE"),
                                 result_outcome("investigator", "INCONCLUSIVE"),
                                 result_outcome("investigator", "COMPLETE"))}),
+    S5Case("investigator_cannot_claim_incomplete", "no template permits it", "AUTH_ROLE_KIND",
+           {"settled": lambda: result_outcome("investigator", "INCOMPLETE")}),
+    S5Case("missing_required_execution_is_incomplete", "§14.4: a required execution is missing", {"INCOMPLETE"},
+           {"settled": lambda: conformance(False, True, False),
+            "execution_ignored": lambda: conformance(False, True, False, "execution_ignored")},
+           {"execution_ignored": "catalogue §14.4"}),
     S5Case("empty_required_slot_is_incomplete",
            "an empty required slot without a typed reason is INCOMPLETE (§13.5)", {"INCOMPLETE"},
            {"settled": lambda: conformance(False, False, True)}),

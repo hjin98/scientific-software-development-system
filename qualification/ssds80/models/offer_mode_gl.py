@@ -3,6 +3,8 @@ membership (S-5) (Manual §18.1, §19.1, §19.3-§19.5; catalogue §3.4, §8.3 s
 
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
 
+S-4 and S-5 are routed to a Manual amendment (Q-L4): what follows is design input for it, not register rows.
+
 * S-4, an offer (SD-124; GR27). The record kind is a Manual question (§3.4 closes the kind list; Q-L4); modelled
   here as an ``INTAKE_OFFER`` observation, recorded by a human (an external or foreign-agent
   branch) or by the Dispatcher as machinery (agent work outside its result), names the offered commit; its

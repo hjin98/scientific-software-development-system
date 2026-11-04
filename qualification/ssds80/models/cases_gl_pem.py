@@ -1,0 +1,389 @@
+"""Gate-lift plan Stage S round, S-10 cases: A10's catalogue §16.11 mechanism.
+
+Expectations are written from the accepted Manual §13.4 and §16.11 (a)-(i), A10 §5 and §7 (its discriminators,
+cited as "A10 §7 #n"), the PEM owners' schema-1 text, and the stakeholder's decisions SD-65 and SD-130, never from
+running the rules. `refutes` names the reading each case was raised against.
+"""
+
+from __future__ import annotations
+
+from cases_s5_1 import S5Case
+from pem_gl import (READABLE, UNREADABLE, accepted_publication, admit, binding_state, candidates,
+                    closed_work_reopened, closeout_decision, closeout_owed, decision_holder, dependency_identity,
+                    detected_revert, frame_entries, has_basis_identity, has_coverage, has_fresh, has_owed,
+                    historical_item, memory_amendment_class, memory_duties, obligation_wait, occasions,
+                    occasions_answered, reader_state, reference_position, review_pass_admissible, route_class,
+                    stale_decisions)
+
+GEN = "hjin98-scientific-software-development-system"         # the project genesis records (after P1, SD-130)
+LOCAL = {"project_id": GEN, "repository": "hjin98/scientific-software-development-system"}
+PROTO = {"project_id": "hjin98-scientific-software-development-protocol",  # this repository's PEM today (A10 §8)
+         "repository": "hjin98/scientific-software-development-protocol"}
+OK = {"present": True}
+ACC = [{"kind": "LEGACY_ACCEPTANCE", "rev": "r1", "actor": "pem-gov", "position": 3},
+       {"kind": "LEGACY_ACCEPTANCE", "rev": "r2", "actor": "pem-gov", "position": 9}]
+UNR = (UNREADABLE, "UNPARSEABLE")
+
+
+def _r(*readings):
+    """reading -> thunk builder: _r('settled', 'x')(f, *args, **kw)."""
+    def build(f, *a, **kw):
+        return {r: (lambda r=r: f(*a, reading=r, **kw)) for r in readings}
+    return build
+
+
+def _tagged(i, tags, **kw):
+    return {"id": i, "tags": tags, **kw}
+
+
+def _hist(*contents, valid=True):
+    return {p: (valid, False, c) for p, c in enumerate(contents)}
+
+
+ROOT0 = {"memory_schema_version": 1, "coverage_state": "PARTIAL", "coverage_basis": "b", "accepted_base": "s1",
+         "candidate_overlay": "NONE"}
+E1 = {"id": "PC-001", "kind": "PRESERVATION_CAPABILITY", "assessments": ["AS01:ADMISSIBLE"], "tags": ["t"]}
+E2 = {"id": "FF-001", "kind": "FAILURE_FAMILY", "assessments": ["AS01:ADMISSIBLE"], "tags": ["u"]}
+
+
+def _deps(entries, root=ROOT0, routes=None, reading="settled"):
+    return {e["id"]: dependency_identity(e, root, (routes or {}).get(e["id"], ()), reading) for e in entries}
+
+
+def _fresh(basis_entries, now_entries, dispositioned, cands, reading="settled", root_now=ROOT0, routes_now=None,
+           reader_now=READABLE):
+    return has_fresh(dispositioned, cands, _deps(basis_entries, reading=reading),
+                     _deps(now_entries, root_now, routes_now, reading), reader_now,
+                     reading if reading in ("whole_file", "dispositioned_only") else "settled")
+
+
+def _fresh_readings(*readings, **kw):
+    return {r: (lambda r=r: _fresh(reading=r, **kw)) for r in readings}
+
+
+E1_REASSESSED = {**E1, "assessments": ["AS01:ADMISSIBLE", "AS02:CHALLENGED"]}
+E2_CHANGED = {**E2, "assessments": ["AS02:REJECTED_OR_INVALID"]}
+
+UNAVAIL = {"obligation": "item:o7", "unavailable": True, "cites": None}
+HD = [{"id": "hd1", "outcome": "ACCEPT", "obligation": "item:o7", "cause": "UNPARSEABLE"},
+      {"id": "hd2", "outcome": "ACCEPT", "obligation": "item:o7", "cause": "NO_ACCEPTED_PUBLICATION"},
+      {"id": "hd3", "outcome": "ACCEPT", "obligation": "item:o9", "cause": "UNPARSEABLE"}]
+
+PUB_EARLY = {"kind": "LEGACY_ACCEPTANCE", "position": 8, "contains_from": 2, "records": {"E": "h"}}
+PUB_REIMPORT = {"kind": "LEGACY_ACCEPTANCE", "position": 12, "contains_from": 2, "records": {"E": "h"}}
+PUB_CHANGED = {"kind": "LEGACY_ACCEPTANCE", "position": 15, "contains_from": 14, "records": {"E": "h2"}}
+ABA_AFTER_2 = {2: (True, False, "A"), 3: (True, False, "B"), 4: (True, False, "A"), 8: (True, False, "A")}
+
+CASES = [
+    # (a) publication, reader, foreign ---------------------------------------------------------------------
+    S5Case("no_acceptance_no_publication",
+           "never inferred from the observed tree; with no acceptance there is no accepted publication (§16.11 "
+           "(a); SD-65: none in the shadow until a LEGACY_ACCEPTANCE is imported)", None,
+           _r("settled", "observed_tree")(accepted_publication, [], "pem-gov", "LEGACY", observed_rev="r0"),
+           {"observed_tree": "A10 §7 #15 (B1)"}),
+    S5Case("only_the_designated_actor_publishes",
+           "an acceptance counts only by the actor policy designates under PEM governance (§16.11 (a), §3.5)", None,
+           _r("settled", "any_actor")(accepted_publication, [{**ACC[0], "actor": "agent-7"}], "pem-gov", "LEGACY"),
+           {"any_actor": "§16.11 (a)"}),
+    S5Case("latest_counting_acceptance_of_the_mode",
+           "the latest standing acceptance in the tenure; a NATIVE subject counts only ACCEPTANCE", ("r2", None),
+           {"settled": lambda: (accepted_publication(ACC, "pem-gov", "LEGACY"),
+                                accepted_publication(ACC, "pem-gov", "NATIVE"))}),
+    S5Case("reader_without_publication_unreadable",
+           "observed PEM content is an overlay over nothing; the cause is no accepted publication (§16.11 (a))",
+           (UNREADABLE, "NO_ACCEPTED_PUBLICATION"), _r("settled", "observed_tree")(reader_state, None, OK),
+           {"observed_tree": "A10 §7 #15 (B1)"}),
+    S5Case("reader_causes_in_pipeline_order",
+           "the Manual's causes; each later stage needs the earlier one, so the first failure is the cause, and a "
+           "missing partition is not read around (\"never a guess\")",
+           ("ABSENT", "UNPARSEABLE", "UNSUPPORTED_SCHEMA", "PARTIAL_COMPOSITION", "UNPARSEABLE"),
+           {"settled": lambda: tuple(reader_state(c)[1] for c in (
+               {"present": False}, {"parses": False}, {"schema": 2}, {"partitions": "missing"},
+               {"parses": False, "schema": 2}))}),
+    S5Case("invalid_overlay_unreadable_where_observed",
+           "an overlay composes only when it validates; partial or conflicting composition is an UNREADABLE cause, "
+           "and the overlay is seen only where observed (§16.11 (a); PEM schema: conflicting composition is "
+           "REVIEW_REQUIRED)", ((UNREADABLE, "CONFLICTING_COMPOSITION"), (READABLE, None)),
+           {"settled": lambda: (reader_state(OK, {"composes": False}), reader_state(OK)),
+            "base_only": lambda: (reader_state(OK, {"composes": False}, "base_only"), reader_state(OK))},
+           {"base_only": "§16.11 (a) \"what it cannot read with certainty makes it UNREADABLE\""}),
+    S5Case("foreign_root_makes_every_route_external",
+           "a root naming another project than genesis makes every entry foreign, its routes external: this "
+           "repository's PEM today (§16.11 (a); A10 §7 #8, §8)", "EXTERNAL",
+           _r("settled", "source_only")(route_class, PROTO["repository"], PROTO, GEN, True),
+           {"source_only": "A10 §7 #8"}),
+    S5Case("route_classes", "names this project and locates a unit; names it and locates none; names another",
+           ("RESOLVED", "UNRESOLVED", "EXTERNAL"),
+           {"settled": lambda: (route_class(LOCAL["repository"], LOCAL, GEN, True),
+                                route_class(LOCAL["repository"], LOCAL, GEN, False),
+                                route_class(PROTO["repository"], LOCAL, GEN, True))}),
+    S5Case("foreign_entry_only_by_tag",
+           "foreign entries are never owner-bound or typed candidates; a tag match shows them as external evidence",
+           {"bound": [], "owner_bound": [], "match": ["PC-001"], "omitted": 0},
+           {"settled": lambda: candidates(
+               [{"id": "PC-001", "foreign": True, "binding": "AUTHORITY_BOUND", "owner_unit": "u",
+                 "typed_units": ["w"], "tags": ["frozen profile"]}],
+               governing=["u"], scope_units=["w"], terms=["frozen profile"])}),
+    # (b) occasions and the revert predicate ----------------------------------------------------------------
+    S5Case("one_answer_per_occasion_row",
+           "a MIGRATE item, optimization, a mature-tagged write scope and a recurrence decision each need one "
+           "answer; optimization and a mature tag are one row, one occasion (A10 §7 #1, §5 item 4)",
+           {"migration": "ASSESSMENT", "mature_change": "ASSESSMENT", "recurrence": "ASSESSMENT"},
+           _r("settled", "per_source")(occasions, item_kind="MIGRATE", intent=["optimization"], scope=["m"],
+                                       mature=["m"], recurrence=True),
+           {"per_source": "§16.11 (c) \"one answer per fired assessment occasion\""}),
+    S5Case("no_occasion_no_owner_text", "an item with no occasion owes nothing and gets no PEM text (A10 §7 #1)",
+           ({}, {"owner_text": False, "slots_owed": False, "facts": True}),
+           {"settled": lambda: (occasions(), memory_duties(True, occasions()))}),
+    S5Case("no_pem_root_duties_stay_e3",
+           "with no PEM root named, no fact is derived and duties stay at the injected owner text (§16.11 (a))",
+           {"owner_text": True, "slots_owed": False, "facts": False},
+           {"settled": lambda: memory_duties(False, occasions(item_kind="MIGRATE"))}),
+    S5Case("revert_to_any_earlier_admitted_revision",
+           "returns to a revision held at an earlier admitted position, not only the previous one (§16.11 (b))",
+           ["u"], _r("settled", "previous_only")(detected_revert, ["u"], {"u": "C"}, {"u": ["A", "B", "C"]},
+                                                 {"u": "A"}),
+           {"previous_only": "§16.11 (b)"}),
+    S5Case("partial_revert_not_detected",
+           "byte identity only: a partial revert raises no occasion (A10 §7 #4; Manual §32.2)", [],
+           _r("settled", "similar")(detected_revert, ["u"], {"u": "B"}, {"u": ["A", "B"]}, {"u": "A'"}),
+           {"similar": "A10 §7 #4"}),
+    S5Case("deletion_is_no_revert", "absence is no revision a unit held", [],
+           {"settled": lambda: detected_revert(["u"], {"u": "B"}, {"u": ["A", "B"]}, {"u": None})}),
+    S5Case("detected_revert_owes_slots_and_closeout",
+           "a revert detected on the candidate raises the occasion at conformance and owes closeout_learning "
+           "(A10 §7 #4; §16.11 (c), (h))", ({"revert_restoration": "ASSESSMENT"}, True),
+           {"settled": lambda: (occasions(revert=True), closeout_owed(detected_revert_or_restore=True))}),
+    S5Case("declared_revert_answer_covers_detection",
+           "already answered at issue: one answer per occasion covers the detected revert (A10 §5 item 4)", True,
+           {"settled": lambda: occasions_answered(occasions(intent=["revert"], revert=True),
+                                                  [{"occasion": "revert_restoration", "activates": False}])}),
+    # (c) slots and templates -------------------------------------------------------------------------------
+    S5Case("binding_owes_has_assessment_false_does_not",
+           "memory.bind requires a HAS whatever pem_activation says; all-false assessments require none "
+           "(A10 §7 #2)", (True, False),
+           {"settled": lambda: (has_owed({"binding": "ACTIVATED"}, []),
+                                has_owed({"migration": "ASSESSMENT"}, [{"occasion": "migration",
+                                                                        "activates": False}]))}),
+    S5Case("missing_answer_fails", "every fired occasion has an answer (§16.11 (c))", False,
+           {"settled": lambda: occasions_answered({"migration": "ASSESSMENT", "mature_change": "ASSESSMENT"},
+                                                  [{"occasion": "migration", "activates": False}])}),
+    S5Case("coverage_against_recorded_brief",
+           "a HAS missing a listed candidate fails; an entry that became a candidate after issue is freshness's, "
+           "not coverage's (A10 §7 #3)", (False, True),
+           {"settled": lambda: (has_coverage(["PC-001", "NT-001"], [{"id": "PC-001"}]),
+                                has_coverage(["PC-001"], [{"id": "PC-001"}]))}),
+    S5Case("basis_identity_canonical_fields",
+           "the three canonical pem_basis fields, the accepted publication and overlay of the state the HAS was "
+           "made in; aliases are not substituted (PEM owner: HAS shape)", (True, False),
+           {"settled": lambda: (
+               has_basis_identity({"accepted_project_state": "c9", "accepted_pem": "r2",
+                                   "candidate_overlay_semantic_candidate": "NONE"}, {"accepted_pem": "r2"}),
+               has_basis_identity({"accepted_project_state": "c9", "accepted_base": "r2",
+                                   "candidate_overlay_semantic_candidate": "NONE"}, {"accepted_pem": "r2"}))}),
+    S5Case("no_lesson_text_in_records_or_briefs",
+           "identities, digests, enumerations and content references only (§16.11 (i); A10 §7 #13)",
+           {"id": "PC-001", "kind": "PRESERVATION_CAPABILITY", "state": "CURRENT", "path": "owner_bound",
+            "binding_state": "STALE", "record_identity": "d1"},
+           _r("settled", "with_summary")(historical_item, {
+               "id": "PC-001", "kind": "PRESERVATION_CAPABILITY", "state": "CURRENT", "path": "owner_bound",
+               "binding_state": "STALE", "record_identity": "d1", "summary": "Successor work must preserve..."}),
+           {"with_summary": "§16.11 (i)"}),
+    S5Case("terms_change_r2_bind_and_intent_r1",
+           "a memory.terms change is R2 (it can displace a required candidate under the cap); added bind entries "
+           "or intents tighten (Manual §13.4; A10 §7 #18)", ("R2", "R1", "R1", "R2"),
+           {"settled": lambda: tuple(memory_amendment_class(
+               {"terms": ["a"], "bind": ["E1"], "intent": []}, n) for n in (
+               {"terms": ["a", "b"], "bind": ["E1"], "intent": []},
+               {"terms": ["a"], "bind": ["E1", "E2"], "intent": []},
+               {"terms": ["a"], "bind": ["E1"], "intent": ["rework"]}, {"terms": ["a"], "bind": [], "intent": []}))}),
+    # (d) candidates ----------------------------------------------------------------------------------------
+    S5Case("owner_bound_survive_the_cap",
+           "bound and owner-bound candidates are never truncated and never count against the cap; truncation is "
+           "shown with the omitted count (§16.11 (d); A10 §7 #10)",
+           {"bound": [], "owner_bound": ["PC-1", "PC-2", "PC-3"],
+            "match": [f"SP-{i:02d}" for i in range(10)], "omitted": 2},
+           _r("settled", "cap_all")(candidates,
+                                    [{"id": f"PC-{i}", "binding": "AUTHORITY_BOUND", "owner_unit": "g", "tags": ["x"]}
+                                     for i in (1, 2, 3)] + [_tagged(f"SP-{i:02d}", ["x"]) for i in range(12)],
+                                    governing=["g"], terms=["x"]),
+           {"cap_all": "A10 §7 #10"}),
+    S5Case("cap_ranks_by_matched_terms_then_id",
+           "a deterministic function of the terms and PEM facts; temperature is salience only and never selects "
+           "applicability (PEM owner)", {"bound": [], "owner_bound": [], "match": ["FF-3", "FF-1"], "omitted": 1},
+           _r("settled", "temperature")(candidates, [_tagged("FF-1", ["a"]), _tagged("FF-2", ["b"], temperature="HOT"),
+                                                     _tagged("FF-3", ["a", "b"])], terms=["a", "b"], cap=2),
+           {"temperature": "PEM owner: temperature selects nothing"}),
+    S5Case("tag_match_exact_after_normalization",
+           "exact equality after normalization: case and punctuation fold, a sub-word does not match (§16.11 (d))",
+           ({"bound": [], "owner_bound": [], "match": ["PC-001"], "omitted": 0},
+            {"bound": [], "owner_bound": [], "match": [], "omitted": 0}),
+           {"settled": lambda: (candidates([_tagged("PC-001", ["frozen profile"])], terms=["Frozen-Profile"]),
+                                candidates([_tagged("PC-001", ["frozen profile"])], terms=["profile"])),
+            "substring": lambda: (candidates([_tagged("PC-001", ["frozen profile"])], terms=["Frozen-Profile"],
+                                             reading="substring"),
+                                  candidates([_tagged("PC-001", ["frozen profile"])], terms=["profile"],
+                                             reading="substring"))},
+           {"substring": "§16.11 (d) \"exact equality\""}),
+    S5Case("bound_entry_outside_the_cap", "a bound entry that also matches a tag uses no cap slot",
+           {"bound": ["E1"], "owner_bound": [], "match": ["E2"], "omitted": 0},
+           {"settled": lambda: candidates([_tagged("E1", ["x"]), _tagged("E2", ["x"])], bind=["E1"], terms=["x"],
+                                          cap=1)}),
+    S5Case("overlay_retired_entry_still_a_candidate",
+           "in a frame the candidates are the union of base and overlay, an entry the overlay retires or narrows "
+           "marked (§16.11 (d); A10 §7 #11)", (["FF-1"], "RETIRED_IN_OVERLAY"),
+           {"settled": lambda: (lambda es: (candidates(es, terms=["x"])["match"], es[0].get("mark")))(
+               frame_entries([_tagged("FF-1", ["x"], state="CURRENT")], [_tagged("FF-1", [], state="RETIRED")])),
+            "overlay_only": lambda: (lambda es: (candidates(es, terms=["x"])["match"], es[0].get("mark")))(
+               frame_entries([_tagged("FF-1", ["x"], state="CURRENT")], [_tagged("FF-1", [], state="RETIRED")],
+                             "overlay_only"))},
+           {"overlay_only": "A10 §7 #11"}),
+    # (e) bindings, reference position, decisions --------------------------------------------------------------
+    S5Case("owner_change_stale_equivalence_current",
+           "an owner change without an equivalence makes the binding stale; an EDITORIAL hop leaves it current "
+           "(§16.11 (e); A10 §7 #6)", ("STALE", "CURRENT"),
+           {"settled": lambda: (binding_state(0, _hist("A", "B"), "A"),
+                                binding_state(0, _hist("A", "B"), "A", [("A", "B")]))}),
+    S5Case("restored_owner_change_still_counts",
+           "A->B->A, accepted, no equivalence: stale, whatever the owner is now and whatever the reader state was "
+           "meanwhile (§16.11 (e); A10 §7 #7, #19)", "STALE",
+           _r("settled", "endpoint")(binding_state, 0, _hist("A", "B", "A"), "A"),
+           {"endpoint": "A10 §7 #19 (B5)"}),
+    S5Case("owner_not_valid_now_review_required", "owner not valid now, or only provisionally (§16.11 (e))",
+           ("REVIEW_REQUIRED", "REVIEW_REQUIRED"),
+           {"settled": lambda: (binding_state(0, {0: (True, False, "A"), 1: (False, False, "A")}, "A"),
+                                binding_state(0, {0: (True, False, "A"), 1: (True, True, "A")}, "A"))}),
+    S5Case("loss_boundary_review_required",
+           "an interval crossing a recorded loss boundary is review required, not current; a retained owner change "
+           "still makes it stale (§16.11 (e); A10 §7 #22)", ("REVIEW_REQUIRED", "STALE"),
+           {"settled": lambda: (binding_state(0, _hist("A", "A"), "A", crosses_loss=True),
+                                binding_state(0, _hist("A", "B"), "A", crosses_loss=True)),
+            "loss_ignored": lambda: (binding_state(0, _hist("A", "A"), "A", crosses_loss=True, reading="loss_ignored"),
+                                     binding_state(0, _hist("A", "B"), "A", crosses_loss=True,
+                                                   reading="loss_ignored"))},
+           {"loss_ignored": "A10 §7 #22 (N2)"}),
+    S5Case("candidate_content_never_current",
+           "in a frame, a binding to content the candidate changes is review required (§16.11 (e); A10 §7 #15)",
+           "REVIEW_REQUIRED", {"settled": lambda: binding_state(0, _hist("A", "A"), "A", frame_changes_owner=True)}),
+    S5Case("late_import_keeps_reference_position",
+           "a LEGACY_ACCEPTANCE imported after A->B->A takes effect where the head first contained the revision, so "
+           "the change counts (§16.11 (e); A10 §7 #22, N2/B5)", "STALE",
+           {"settled": lambda: binding_state(reference_position([PUB_EARLY], "E"), ABA_AFTER_2, "A"),
+            "record_position": lambda: binding_state(reference_position([PUB_EARLY], "E", reading="record_position"),
+                                                     ABA_AFTER_2, "A")},
+           {"record_position": "A10 §7 #22 (N2)"}),
+    S5Case("reimport_keeps_record_change_moves",
+           "re-importing or requalifying an unchanged publication never moves the reference position; a "
+           "publication changing the entry's record does (§16.11 (e))", (2, 14),
+           {"settled": lambda: (reference_position([PUB_EARLY, PUB_REIMPORT], "E"),
+                                reference_position([PUB_EARLY, PUB_REIMPORT, PUB_CHANGED], "E")),
+            "record_position": lambda: (reference_position([PUB_EARLY, PUB_REIMPORT], "E", reading="record_position"),
+                                        reference_position([PUB_EARLY, PUB_REIMPORT, PUB_CHANGED], "E",
+                                                           reading="record_position"))},
+           {"record_position": "A10 §7 #22 (N2)"}),
+    S5Case("reference_is_the_current_records_run",
+           "\"first carried the entry's current record identity\": the start of its latest run, so a record "
+           "changed and changed back is reconciled at the change back", 10,
+           _r("settled", "earliest_ever")(reference_position, [
+               {"kind": "LEGACY_ACCEPTANCE", "position": 3, "contains_from": 2, "records": {"E": "h"}},
+               {"kind": "LEGACY_ACCEPTANCE", "position": 7, "contains_from": 6, "records": {"E": "h2"}},
+               {"kind": "LEGACY_ACCEPTANCE", "position": 11, "contains_from": 10, "records": {"E": "h"}}], "E"),
+           {"earliest_ever": "§16.11 (e): only an accepted publication that changes the record moves it"}),
+    S5Case("pre_genesis_interval_endpoint_only",
+           "a revision predating genesis takes effect at genesis: a pre-genesis change shows as different content "
+           "there (stale); a pre-genesis A->B->A is not in admitted history (E3, Manual §32.2)",
+           (0, "STALE", "CURRENT"),
+           {"settled": lambda: (
+               reference_position([{"kind": "LEGACY_ACCEPTANCE", "position": 5, "contains_from": None,
+                                    "records": {"E": "h"}}], "E"),
+               binding_state(0, _hist("B", "B"), "A"), binding_state(0, _hist("A", "A"), "A"))}),
+    S5Case("one_decision_per_owner_change",
+           "each accepted owner change derives its own decision, also while already stale; keyed on entry, owner "
+           "unit and position (§16.11 (e); A10 §7 #23)",
+           [("pem_stale_binding", "PC-001", "u", 1), ("pem_stale_binding", "PC-001", "u", 2),
+            ("pem_stale_binding", "PC-001", "u", 4)],
+           _r("settled", "first_only")(stale_decisions, "PC-001", "u", 0, _hist("A", "B", "C", "A", "B"), "A"),
+           {"first_only": "A10 §7 #23 (A10-R2)"}),
+    S5Case("no_standing_plan_decision_to_human", "the human where there is no standing plan (§16.11 (e); A10 §7 #20)",
+           ("human", "principal:P"), {"settled": lambda: (decision_holder(None), decision_holder("principal:P"))}),
+    # (f) freshness -----------------------------------------------------------------------------------------
+    S5Case("unrelated_entry_change_stales_none",
+           "a change to an unrelated entry stales no HAS (§16.11 (f); A10 §7 #5, #16)", True,
+           _fresh_readings("settled", "whole_file", basis_entries=[E1, E2], now_entries=[E1, E2_CHANGED],
+                           dispositioned=["PC-001"], cands=["PC-001"]),
+           {"whole_file": "A10 §10 re-Review note: per entry, never a whole-file digest"}),
+    S5Case("assessment_change_stales_dependants",
+           "a change to a dispositioned entry's evidence assessment alone stales the HAS (A10 §7 #16, B2)", False,
+           _fresh_readings("settled", "listed_fields", basis_entries=[E1, E2], now_entries=[E1_REASSESSED, E2],
+                           dispositioned=["PC-001"], cands=["PC-001"]),
+           {"listed_fields": "A10 §7 #16 (B2)"}),
+    S5Case("new_candidate_stales", "an entry new since the basis that is now a candidate is not fresh (A10 §7 #5)",
+           False, _fresh_readings("settled", "dispositioned_only", basis_entries=[E1], now_entries=[E1, E2],
+                                  dispositioned=["PC-001"], cands=["PC-001", "FF-001"]),
+           {"dispositioned_only": "A10 §7 #5"}),
+    S5Case("root_qualifier_change_stales_every_dependant",
+           "schema, coverage, accepted base and overlay fields qualify every entry (§16.11 (f); A10 §10 re-Review "
+           "note)", False,
+           {"settled": lambda: _fresh([E1], [E1], ["PC-001"], ["PC-001"], root_now={**ROOT0, "accepted_base": "s2"})}),
+    S5Case("route_state_change_stales", "a derived binding state is part of the dependency identity (§16.11 (f))",
+           False, {"settled": lambda: _fresh([E1], [E1], ["PC-001"], ["PC-001"],
+                                             routes_now={"PC-001": ["owner:STALE"]})}),
+    S5Case("unreadable_at_evaluation_not_fresh",
+           "the evaluated state decides (§16.11 (g)); freshness cannot be established while unreadable", False,
+           {"settled": lambda: _fresh([E1], [E1], ["PC-001"], ["PC-001"], reader_now=UNREADABLE)}),
+    S5Case("integrated_verdict_stands", "later memory reopens no closed work (§16.11 (f); A10 §7 #5)", False,
+           _r("settled", "re_evaluate")(closed_work_reopened, True, False), {"re_evaluate": "A10-R1"}),
+    # (g) memory unavailable ----------------------------------------------------------------------------------
+    S5Case("pem_unavailable_only_while_unreadable",
+           "rejected while READABLE; while UNREADABLE, work under review carries it as a required review item "
+           "(§16.11 (g)(1); A10 §7 #9)",
+           ({"result": "ADMIT", "passing": "REFUSE", "conformance": "INCOMPLETE"},
+            {"result": "ADMIT", "passing": "NONE_CARRIED", "review_item": "UNPARSEABLE"}),
+           {"settled": lambda: (admit(UNAVAIL, (READABLE, None), under_review=True),
+                                admit(UNAVAIL, UNR, under_review=True))}),
+    S5Case("records_only_passing_refused_until_human",
+           "a records-only result's passing judgments are refused, the result admitted, human attention keyed on "
+           "obligation and cause (§16.11 (g)(2); A10 §7 #21, N1/B3)",
+           {"result": "ADMIT", "passing": "REFUSE", "attention": ("HUMAN_ATTENTION", "item:o7", "UNPARSEABLE")},
+           _r("settled", "s3_only", "review_brief_only")(admit, UNAVAIL, UNR, under_review=False),
+           {"s3_only": "A10 §7 #21 (N1/B3)", "review_brief_only": "A10 §7 #17 (B3)"}),
+    S5Case("coordination_decline_answers_nothing",
+           "a principal's DECLINE of a recurrence decision stating PEM_UNAVAILABLE is refused, so the decision stays "
+           "unanswered and human attention is derived (A10 §7 #17)",
+           {"result": "ADMIT", "passing": "REFUSE", "attention": ("HUMAN_ATTENTION", "coord:rec1", "UNPARSEABLE")},
+           _r("settled", "s3_only")(admit, {"obligation": "coord:rec1", "unavailable": True, "cites": None}, UNR,
+                                    under_review=False),
+           {"s3_only": "A10 §7 #17 (B3)"}),
+    S5Case("human_acceptance_same_cause_same_obligation",
+           "only a standing HUMAN_DECISION accepting the same cause for the same obligation, cited by a standing "
+           "basis entry (§16.11 (g)(2))", ("REFUSE", "ADMIT", "REFUSE"),
+           {"settled": lambda: tuple(admit({**UNAVAIL, "cites": c}, UNR, HD, under_review=False)["passing"]
+                                     for c in ("hd2", "hd1", "hd3"))}),
+    S5Case("review_passes_only_with_its_acceptance",
+           "the review's passing judgment is admitted only with its typed acceptance of the same cause "
+           "(§16.11 (g)(1), §16.5)", (True, False, False),
+           {"settled": lambda: (review_pass_admissible({"accepts_memory_uncertainty": "UNPARSEABLE"}, "UNPARSEABLE"),
+                                review_pass_admissible({}, "UNPARSEABLE"),
+                                review_pass_admissible({"accepts_memory_uncertainty": "ABSENT"}, "UNPARSEABLE"))}),
+    S5Case("waiting_route", "waits on the human or a readable reader; after a rejection only the reader "
+           "(§16.11 (g)(2), §10.3)", ("WAITING_HUMAN", "READY", "WAITING_READER", "READY"),
+           {"settled": lambda: (obligation_wait(None, UNREADABLE), obligation_wait("ACCEPT", UNREADABLE),
+                                obligation_wait("REJECT", UNREADABLE), obligation_wait("REJECT", READABLE))}),
+    # (h) closeout learning ------------------------------------------------------------------------------------
+    S5Case("closeout_owed_classes",
+           "REPAIR or a listed intent owes closeout_learning; migration alone does not (§16.11 (h); A10 §7 #12)",
+           (True, True, False, False),
+           {"settled": lambda: (closeout_owed("REPAIR"), closeout_owed(intent=["optimization"]),
+                                closeout_owed("MIGRATE", ["migration"]), closeout_owed()),
+            "with_migration": lambda: (closeout_owed("REPAIR", reading="with_migration"),
+                                       closeout_owed(intent=["optimization"], reading="with_migration"),
+                                       closeout_owed("MIGRATE", ["migration"], reading="with_migration"),
+                                       closeout_owed(reading="with_migration"))},
+           {"with_migration": "§16.11 (h)"}),
+    S5Case("update_proposed_derives_a_decision_and_writes_nothing",
+           "UPDATE_PROPOSED derives a principal COORDINATE with AMEND or DECLINE; NOT_MATERIAL derives nothing "
+           "(§16.11 (h); A10 §7 #12)",
+           ({"kind": "COORDINATE", "key": ("pem_update_proposed", "res1"), "holder": "principal",
+             "outcomes": ("AMEND", "DECLINE"), "writes_memory": False}, None),
+           {"settled": lambda: (closeout_decision("UPDATE_PROPOSED", "res1"), closeout_decision("NOT_MATERIAL", "r"))}),
+]

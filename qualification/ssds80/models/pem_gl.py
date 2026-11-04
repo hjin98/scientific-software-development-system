@@ -1,0 +1,398 @@
+"""Gate-lift plan Stage S round, S-10: A10's catalogue §16.11 mechanism (Manual §16.11; A10 §4.3, §7).
+
+Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
+PEM meaning stays with the PEM owners (source/shared/references/project-engineering-memory*.md); the model reads
+only schema-1 facts those owners or the project's validator name, and invents no PEM field.
+
+* (a) the reader: the accepted publication from the PEM subject's latest counting acceptance by the designated
+  actor, never the observed tree; reader state READABLE, or UNREADABLE with the first failing cause in pipeline
+  order; an overlay that does not compose makes the reader UNREADABLE where it is observed; a root naming another
+  project makes every entry foreign and every route external.
+* (b) occasions, one per row of the Manual's table, and the byte-identical revert predicate.
+* (d) candidates: bound and owner-bound never truncated or counted; match path capped, ranked by (typed first,
+  most distinct matched terms, entry id), truncation shown with the omitted count; frame union, marked.
+* (e) reference position, stale / current / review required over admitted history, one decision per accepted
+  owner change.
+* (f) per-entry dependency identities and HAS freshness. (g) PEM_UNAVAILABLE corroboration and its two routes.
+  (h) closeout learning.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+
+READABLE, UNREADABLE = "READABLE", "UNREADABLE"
+CAUSES = ("NO_ACCEPTED_PUBLICATION", "ABSENT", "UNPARSEABLE", "UNSUPPORTED_SCHEMA", "PARTIAL_COMPOSITION",
+          "CONFLICTING_COMPOSITION")
+
+
+def _digest(obj) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+# ---------------------------------------------------------------- (a) publication, reader, foreign
+
+
+def accepted_publication(acceptances, designated: str, mode: str, observed_rev=None, reading="settled"):
+    """acceptances: standing ones of the PEM subject in its current tenure, [{kind, rev, actor, position}]."""
+    kind = "ACCEPTANCE" if mode == "NATIVE" else "LEGACY_ACCEPTANCE"
+    counting = [a for a in acceptances if a["kind"] == kind and (reading == "any_actor" or a["actor"] == designated)]
+    if counting:
+        return max(counting, key=lambda a: a["position"])["rev"]
+    return observed_rev if reading == "observed_tree" else None
+
+
+def _content_cause(c):
+    if not c.get("present", True):
+        return "ABSENT"
+    if not c.get("parses", True):
+        return "UNPARSEABLE"
+    if c.get("schema", 1) != 1:
+        return "UNSUPPORTED_SCHEMA"
+    if c.get("partitions", "ok") != "ok":  # a detail file missing, or its declared digest not matched
+        return "PARTIAL_COMPOSITION"
+    return None
+
+
+def reader_state(publication, overlay=None, reading="settled"):
+    """publication: content at the accepted revision, or None; overlay: differing observed/candidate content."""
+    if publication is None:
+        if reading == "observed_tree" and overlay is not None:
+            publication, overlay = overlay, None
+        else:
+            return (UNREADABLE, "NO_ACCEPTED_PUBLICATION")
+    cause = _content_cause(publication)
+    if cause:
+        return (UNREADABLE, cause)
+    if overlay is not None:
+        cause = _content_cause(overlay) or (None if overlay.get("composes", True) else "CONFLICTING_COMPOSITION")
+        if cause and reading != "base_only":
+            return (UNREADABLE, cause)
+    return (READABLE, None)
+
+
+def route_class(source: str, root: dict, genesis_project: str, locates: bool, reading="settled") -> str:
+    """An owner route SOURCE@REV:path#locator: RESOLVED, UNRESOLVED or EXTERNAL (Manual §16.11 (a), (e))."""
+    foreign = root["project_id"] != genesis_project
+    if (foreign and reading != "source_only") or source != root["repository"]:
+        return "EXTERNAL"
+    return "RESOLVED" if locates else "UNRESOLVED"
+
+
+# ---------------------------------------------------------------- (b) occasions and the revert predicate
+
+MATURE_INTENTS = {"rework", "replacement", "consolidation", "optimization", "scaling"}
+
+
+def detected_revert(write_set, head_rev, held, cand_rev, reading="settled"):
+    """Units of the effect-keyed write set whose candidate revision is one they held at an earlier admitted
+    position, other than their current one. held[u]: revisions u held at admitted positions (absence is no
+    revision)."""
+    out = []
+    for u in write_set:
+        r = cand_rev.get(u)
+        hist = held.get(u, [])
+        if reading == "previous_only":
+            prior = [x for x in hist if x != head_rev.get(u)]
+            hist = prior[-1:]
+        if reading == "similar" and r is not None:
+            r = r.rstrip("'")
+        if r is not None and r != head_rev.get(u) and r in hist:
+            out.append(u)
+    return sorted(out)
+
+
+def occasions(item_kind="IMPLEMENT", intent=(), scope=(), mature=(), bind=(), revert=False, restore=False,
+              recurrence=False, policy=(), reading="settled"):
+    """occasion key -> effect. One occasion per row of Manual §16.11 (b)'s table."""
+    intent = set(intent)
+    occ = {}
+    if bind:
+        occ["binding"] = "ACTIVATED"
+    if item_kind == "MIGRATE" or "migration" in intent:
+        occ["migration"] = "ASSESSMENT"
+    if reading == "per_source":
+        for i in sorted(intent & MATURE_INTENTS):
+            occ["mature_change:" + i] = "ASSESSMENT"
+        if set(scope) & set(mature):
+            occ["mature_change:tag"] = "ASSESSMENT"
+    elif intent & MATURE_INTENTS or set(scope) & set(mature):
+        occ["mature_change"] = "ASSESSMENT"
+    if intent & {"revert", "restoration"} or revert or restore:
+        occ["revert_restoration"] = "ASSESSMENT"
+    if recurrence:
+        occ["recurrence"] = "ASSESSMENT"
+    for p in policy:
+        occ["policy:" + p] = "ASSESSMENT"
+    return occ
+
+
+def memory_duties(pem_root_named: bool, fired: dict) -> dict:
+    """With no PEM root, no PEM fact is derived and the duties stay at the injected owner text (E3)."""
+    return {"owner_text": bool(fired), "slots_owed": bool(fired) and pem_root_named, "facts": pem_root_named}
+
+
+# ---------------------------------------------------------------- (c) slot templates
+
+
+def occasions_answered(fired: dict, answers) -> bool:
+    assessed = {k for k, v in fired.items() if v == "ASSESSMENT"}
+    keys = [a["occasion"] for a in answers]
+    return sorted(keys) == sorted(assessed)
+
+
+def has_owed(fired: dict, answers) -> bool:
+    return "binding" in fired or any(a["activates"] for a in answers)
+
+
+def has_coverage(listed, rows) -> bool:
+    """Against the candidates the recorded brief listed (§16.4), never a recomputed set."""
+    return set(listed) <= {r["id"] for r in rows}
+
+
+def has_basis_identity(basis: dict, state: dict) -> bool:
+    return (set(basis) == {"accepted_project_state", "accepted_pem", "candidate_overlay_semantic_candidate"}
+            and bool(basis["accepted_project_state"]) and basis["accepted_pem"] == state["accepted_pem"]
+            and basis["candidate_overlay_semantic_candidate"] == (state.get("overlay") or "NONE"))
+
+
+def historical_item(entry: dict, reading="settled") -> dict:
+    """What a brief or record carries for an entry: identities, digests, enumerations, references (§16.11 (i))."""
+    item = {k: entry[k] for k in ("id", "kind", "state", "path", "binding_state", "record_identity")}
+    if reading == "with_summary":
+        item["summary"] = entry["summary"]
+    return item
+
+
+def memory_amendment_class(old: dict, new: dict) -> str:
+    """Manual §13.4 for the memory fields only: added bind entries or intents tighten; any terms change is R2."""
+    if old["terms"] != new["terms"]:
+        return "R2"
+    if set(old["bind"]) <= set(new["bind"]) and set(old["intent"]) <= set(new["intent"]):
+        return "R1"
+    return "R2"
+
+
+# ---------------------------------------------------------------- (d) candidates
+
+
+def norm(s: str) -> str:
+    """The PEM validator's presentation-only normalization (`_normalized_semantic_text` for strings)."""
+    return re.sub(r"[\W_]+", " ", s, flags=re.UNICODE).strip().casefold()
+
+
+TEMP_ORDER = {"HOT": 0, "WARM": 1, "COLD": 2, "UNASSESSED": 3}
+
+
+def _owner_bound_eligible(e) -> bool:
+    return (e.get("binding") == "AUTHORITY_BOUND" or (e.get("binding") == "PROPOSED_FOR_PROMOTION"
+                                                      and e.get("owner_unit") is not None) or e.get("normative"))
+
+
+def _paths(e, bind, governing, scope_units, nterms, reading):
+    if e["id"] in bind:
+        return ("bound", 0)
+    if not e.get("foreign") and _owner_bound_eligible(e) and e.get("owner_unit") in governing:
+        return ("owner_bound", 0)
+    if not e.get("foreign") and set(e.get("typed_units", ())) & set(scope_units):
+        return ("typed", 0)
+    if reading == "substring":
+        hay = " ".join([e.get("summary", "")] + [t for t in e.get("tags", ()) if isinstance(t, str)]).lower()
+        hits = {t for t in nterms if t in hay}
+    else:
+        hits = nterms & {norm(t) for t in e.get("tags", ()) if isinstance(t, str)}
+    return ("tag", len(hits)) if hits else (None, 0)
+
+
+def candidates(entries, *, bind=(), governing=(), scope_units=(), terms=(), cap=10, reading="settled"):
+    nterms = {norm(t) for t in terms if norm(t)}
+    out = {"bound": [], "owner_bound": [], "match": [], "omitted": 0}
+    ranked = []
+    for e in entries:
+        path, n = _paths(e, set(bind), set(governing), scope_units, nterms, reading)
+        if path in ("bound", "owner_bound") and reading != "cap_all":
+            out[path].append(e["id"])
+        elif path is not None:
+            if reading == "temperature":
+                key = (TEMP_ORDER.get(e.get("temperature"), 9), e["id"])
+            else:
+                key = (0 if path == "typed" else 1, -n, e["id"])
+            ranked.append((key, e["id"]))
+    ranked.sort()
+    out["match"] = [i for _, i in ranked[:cap]]
+    out["omitted"] = max(0, len(ranked) - cap)
+    return out
+
+
+def frame_entries(base, overlay, reading="settled"):
+    """The union of base- and overlay-derived entries; an entry the overlay changes or retires is marked."""
+    ov = {e["id"]: e for e in overlay}
+    out = []
+    for e in base:
+        o = ov.pop(e["id"], None)
+        if o is None or o == e:
+            out.append(e)
+        elif reading == "overlay_only":
+            out.append(o)
+        else:
+            mark = "RETIRED_IN_OVERLAY" if o.get("state") == "RETIRED" else "CHANGED_IN_OVERLAY"
+            tags = list(e.get("tags", ())) + [t for t in o.get("tags", ()) if t not in e.get("tags", ())]
+            out.append({**o, "tags": tags, "mark": mark})
+    out.extend({**o, "mark": "NEW_IN_OVERLAY"} for o in ov.values())
+    return out
+
+
+# ---------------------------------------------------------------- (e) reference position, binding states, decisions
+
+
+def reference_position(pubs, entry: str, genesis: int = 0, reading="settled") -> int:
+    """pubs: accepted publications in project-history order, re-imports included:
+    [{kind, position (of the acceptance record), contains_from (earliest admitted position whose head contains
+    the revision; None when it predates genesis), records: {entry: record identity}}]."""
+    def effect(p):
+        if p["kind"] == "ACCEPTANCE" or reading == "record_position":
+            return p["position"]
+        return genesis if p["contains_from"] is None else p["contains_from"]
+    if reading == "record_position":
+        return effect(pubs[-1])
+    cur = pubs[-1]["records"][entry]
+    i = len(pubs) - 1
+    if reading == "earliest_ever":
+        return min(effect(p) for p in pubs if p["records"].get(entry) == cur)
+    while i > 0 and pubs[i - 1]["records"].get(entry) == cur:
+        i -= 1
+    return effect(pubs[i])
+
+
+def reach(bound: str, equiv) -> set:
+    """bound plus everything reached by current EDITORIAL/REPRESENTATION judgments in their recorded direction."""
+    seen, todo = {bound}, [bound]
+    while todo:
+        x = todo.pop()
+        for a, b in equiv:
+            if a == x and b not in seen:
+                seen.add(b)
+                todo.append(b)
+    return seen
+
+
+def binding_state(ref: int, history: dict, bound: str, equiv=(), *, crosses_loss=False, frame_changes_owner=False,
+                  reading="settled") -> str:
+    """history: admitted position -> (valid, provisional, owner content), the owner subject's historical views."""
+    r = reach(bound, equiv)
+    now = max(history)
+    past = [p for p in history if p >= ref] if reading != "endpoint" else [now]
+    if any(history[p][0] and not history[p][1] and history[p][2] not in r for p in past):
+        return "STALE"
+    if (crosses_loss and reading != "loss_ignored") or frame_changes_owner:
+        return "REVIEW_REQUIRED"
+    valid, prov, content = history[now]
+    return "CURRENT" if valid and not prov and content in r else "REVIEW_REQUIRED"
+
+
+def stale_decisions(entry: str, owner: str, ref: int, history: dict, bound: str, equiv=(), reading="settled"):
+    """One COORDINATE decision per accepted owner change, at or after the reference position, to content outside
+    the bound content's equivalence reach; keyed on the entry, the owner unit and the change's position."""
+    r = reach(bound, equiv)
+    out, prev = [], None
+    for p in sorted(x for x in history if x >= ref):
+        valid, prov, content = history[p]
+        if not valid or prov:
+            continue
+        if content not in r and content != prev:
+            out.append(("pem_stale_binding", entry, owner, p))
+        prev = content
+    return out[:1] if reading == "first_only" else out
+
+
+def decision_holder(standing_principal):
+    return standing_principal or "human"
+
+
+# ---------------------------------------------------------------- (f) dependency identity and freshness
+
+
+def record_identity(record: dict) -> str:
+    return _digest(record)  # stands for the digest of the canonical record block's bytes
+
+
+def dependency_identity(record: dict, root: dict, route_states=(), reading="settled") -> str:
+    if reading == "listed_fields":
+        record = {k: record.get(k) for k in ("id", "kind", "state", "routes", "tags", "lineage")}
+    qual = {k: root.get(k) for k in ("memory_schema_version", "coverage_state", "coverage_basis", "accepted_base",
+                                     "candidate_overlay")}
+    return _digest([record_identity(record), qual, sorted(route_states)])
+
+
+def has_fresh(dispositioned, candidates_now, deps_basis: dict, deps_now: dict, reader_now=READABLE,
+              reading="settled") -> bool:
+    if reader_now != READABLE:
+        return False
+    if reading == "whole_file":
+        return deps_basis == deps_now
+    check = set(dispositioned) if reading == "dispositioned_only" else set(dispositioned) | set(candidates_now)
+    return all(e in deps_basis and deps_basis[e] == deps_now.get(e) for e in check)
+
+
+def closed_work_reopened(integrated: bool, fresh_now: bool, reading="settled") -> bool:
+    if integrated and reading != "re_evaluate":
+        return False
+    return not fresh_now
+
+
+# ---------------------------------------------------------------- (g) memory unavailable
+
+
+def unavailable_reason_ok(reader_eval) -> bool:
+    return reader_eval[0] == UNREADABLE
+
+
+def admit(result: dict, reader_eval, human_decisions=(), *, under_review: bool, reading="settled") -> dict:
+    """result: {obligation, unavailable: bool, cites: decision id or None}. What Admission does with the request's
+    passing judgments and principal decisions, and what it derives."""
+    if not result["unavailable"]:
+        return {"result": "ADMIT", "passing": "ADMIT"}
+    if not unavailable_reason_ok(reader_eval):
+        return {"result": "ADMIT", "passing": "REFUSE", "conformance": "INCOMPLETE"}
+    cause = reader_eval[1]
+    if under_review or reading == "review_brief_only":
+        return {"result": "ADMIT", "passing": "NONE_CARRIED", "review_item": cause}
+    if reading == "s3_only":
+        return {"result": "ADMIT", "passing": "ADMIT", "answers": False}
+    for d in human_decisions:
+        if (d["id"] == result.get("cites") and d["outcome"] == "ACCEPT" and d["obligation"] == result["obligation"]
+                and d["cause"] == cause):
+            return {"result": "ADMIT", "passing": "ADMIT", "basis": ("standing", d["id"])}
+    return {"result": "ADMIT", "passing": "REFUSE", "attention": ("HUMAN_ATTENTION", result["obligation"], cause)}
+
+
+def review_pass_admissible(review: dict, cause) -> bool:
+    """A passing judgment of the work's review is admitted only with its typed acceptance of the same cause."""
+    return review.get("accepts_memory_uncertainty") == cause
+
+
+def obligation_wait(decision, reader_now) -> str:
+    """After a route-2 result stated an unaccepted uncertainty: READY, WAITING_HUMAN or WAITING_READER."""
+    if reader_now == READABLE or decision == "ACCEPT":
+        return "READY"
+    return "WAITING_READER" if decision == "REJECT" else "WAITING_HUMAN"
+
+
+# ---------------------------------------------------------------- (h) closeout learning
+
+
+CLOSEOUT_INTENTS = {"rework", "replacement", "consolidation", "optimization", "scaling", "revert", "restoration"}
+
+
+def closeout_owed(item_kind="IMPLEMENT", intent=(), detected_revert_or_restore=False, reading="settled") -> bool:
+    intents = CLOSEOUT_INTENTS | ({"migration"} if reading == "with_migration" else set())
+    return item_kind == "REPAIR" or bool(set(intent) & intents) or detected_revert_or_restore
+
+
+def closeout_decision(answer: str, result_id: str):
+    if answer != "UPDATE_PROPOSED":
+        return None
+    return {"kind": "COORDINATE", "key": ("pem_update_proposed", result_id), "holder": "principal",
+            "outcomes": ("AMEND", "DECLINE"), "writes_memory": False}

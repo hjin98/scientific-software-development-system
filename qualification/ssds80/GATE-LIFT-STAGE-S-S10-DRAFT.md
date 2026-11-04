@@ -1,0 +1,379 @@
+---
+kind: ssds-stage-s-round-item-draft
+governing_protocol_version: 7.2.1
+target_system_version: 8.0.0
+plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3, item S-10)
+round_record: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (batch 5 when taken in)
+status: draft (not checked, not Reviewed, not accepted)
+---
+
+Governing SSDP version: 7.2.1.
+
+# S-10. A10's catalogue §16.11 mechanism (draft)
+
+Manual §16.11 (A10) delegates its mechanism to "catalogue §16.11"; A10 §4.3 requires it in the catalogue as
+proposed material with G2 register entries. This draft proposes it item by item, then the rows. PEM meaning stays
+with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
+in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
+
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (54 cases; settled misses 0; 27 refuted readings, all
+reproduced). Expected values are written from the Manual, A10 §5 and §7 (cited "#n") and SD-65, never from running
+the rules.
+
+## 1. The reader: its facts and failure causes (§16.11 (a))
+
+**Settlement.**
+- **The PEM subject.** `pem_root` (Manual §5.1) is `{subject, root, partitions}`. By default the root is the unit
+  owning `PROJECT-ENGINEERING-MEMORY.md` at the repository root, its subject is the PEM subject, and the partitions
+  are the units owning the root's `detail_files` paths. A root and partitions spanning more than one subject fail
+  ruleset adoption. If no unit is named, no fact is derived. Occasions still inject the owner text (§16.3), but no
+  slot is owed and no memory template runs: the duties stay E3.
+- **The accepted publication.** It is the revision named by the latest standing acceptance of the PEM subject in its
+  current tenure, by the actor policy qualifies for it (§3.5). That acceptance is an `ACCEPTANCE` for a `NATIVE`
+  subject and a `LEGACY_ACCEPTANCE` otherwise. An acceptance of the wrong kind or by another actor names nothing.
+  The ledger keeps its content reachable (§21.4).
+- **Parsing.** Parsing is data-only: the front matter and each `yaml pem-family` / `yaml pem-notice` block go through
+  a safe loader that rejects duplicate keys, so no tag constructs an object. The reader runs none of the validator's
+  semantic or Git checks (maturity, counterevidence, route health). Those belong to PEM governance, and the
+  acceptance judged them.
+- **Root facts.** `memory_schema_version`, `project_id`, `repository`, `scope`, `coverage_state`, `coverage_basis`,
+  `accepted_base`, `candidate_overlay`, `detail_files`.
+- **Entry facts.** For each family and notice:
+  - `id`; `kind` (the family kind, or `NOTICE`); `state`;
+  - the authority binding (`authority_binding`; for a notice, `normative_status`);
+  - owner routes (`authority_owner`; a non-`NON_AUTHORITATIVE` notice's `owner`);
+  - tags (the string items of `applicability`); lineage (`relations` of a lineage type);
+  - `binding_health` as declared;
+  - **record identity**: the SHA-256 of the canonical record block's bytes.
+- **Reader state.** The cause is the first failure in pipeline order, since each stage needs the one before:
+  1. `NO_ACCEPTED_PUBLICATION`;
+  2. `ABSENT` (no root file at the revision);
+  3. `UNPARSEABLE` (front matter, blocks, a heading/id mismatch, a duplicate id, or a read fact missing or outside
+     its enumeration);
+  4. `UNSUPPORTED_SCHEMA` (`memory_schema_version` ≠ 1);
+  5. `PARTIAL_COMPOSITION` (a declared partition missing, or its digest not matched: a mixed revision);
+  6. `CONFLICTING_COMPOSITION` (an overlay that does not compose).
+
+  The overlay is checked against the same stages first.
+- **The overlay.** Observed or candidate PEM content that differs from the publication composes only if it parses,
+  names the publication as its base, and retires explicitly, never by omission. Otherwise the reader is
+  `UNREADABLE` (`CONFLICTING_COMPOSITION`) wherever that content is observed. The overlay identity is the PEM
+  subject's revision in that state.
+- **Foreign.** The root is foreign iff its `project_id` ≠ the project genesis records (catalogue §19.9 `project`).
+  A foreign root is `READABLE`, but all its entries are foreign and all its routes external.
+
+**Realizes.** "the **reader state**, `READABLE`, or `UNREADABLE` with a cause (no accepted publication, absent,
+unparseable, unsupported schema, partial or conflicting composition)"; "never inferred from the observed tree, a
+path or a parse".
+
+**Weighed against.**
+- The observed tree as the publication (`no_acceptance_no_publication`, `reader_without_publication_unreadable`;
+  #15).
+- Any actor's acceptance (`only_the_designated_actor_publishes`).
+- A set of causes: later stages cannot run on earlier failures, and (g)'s human acceptance keys on one cause.
+- Reading the root alone when a partition is missing (`reader_causes_in_pipeline_order`).
+- Ignoring an invalid overlay and reading the base. That silently hides the candidate's memory change; refuted by
+  `invalid_overlay_unreadable_where_observed`.
+- A parsed-JSON record identity (YAML typing is interpretation). Cost: a reformat stales dependants (§5).
+
+**Evidence.** The six cases above, plus `latest_counting_acceptance_of_the_mode`,
+`foreign_root_makes_every_route_external` (#8: this repository's PEM today, A10 §8).
+
+## 2. Occasions and the revert predicate (§16.11 (b))
+
+**Settlement.**
+- **Occasion keys.** There is one occasion per row of the table, with keys `binding` (activates), `migration`,
+  `mature_change`, `revert_restoration`, `recurrence` and `policy:<trigger>`. A row fired by several sources (an
+  intent and a `mature` tag, or a declared and a detected revert) is one occasion, owing one answer.
+- **The revert predicate.** On the candidate, unit `u` of the effect-keyed write set (catalogue §1.2) is reverted
+  iff `rev_X(u)` ≠ `rev_head(u)` and `rev_X(u)` equals the revision `u` held at some admitted position, read through
+  historical views from genesis. Revisions are content identities (§1.5).
+  - A deletion is no revert: absence is no revision.
+  - A partial revert is not detected (Manual §32.2).
+  - A restoration is a candidate carrying a §19.4 restoration of a subject.
+- **Revert as recurrence (§15.7).** The same predicate on an integrated enactment derives one `COORDINATE`
+  decision (§9).
+
+**Realizes.** "a unit of its effect-keyed write set returns to a revision it held at an earlier admitted position
+other than its current one".
+
+**Weighed against.**
+- One answer per clause or source (`one_answer_per_occasion_row`, #1): more burden, and a `mature` tag has no clause.
+- Comparing only the previous revision (`revert_to_any_earlier_admitted_revision`).
+- Similarity matching (`partial_revert_not_detected`, #4).
+
+**Evidence.** Also `deletion_is_no_revert`, `detected_revert_owes_slots_and_closeout`,
+`declared_revert_answer_covers_detection` (A10 §5 item 4), `no_occasion_no_owner_text`,
+`no_pem_root_duties_stay_e3`.
+
+## 3. Route resolution, before genesis included (§16.11 (e))
+
+**Settlement.** An owner route has the PEM grammar `SOURCE@REVISION:path[#locator]`.
+- **This project.** A route names this project iff the root is not foreign and `SOURCE` equals the root's
+  `repository` exactly.
+- **Resolved.** It resolves iff, in addition, `REVISION` is a commit in this repository's object store and
+  `path#locator` locates one governed unit by catalogue §1.11, read as follows:
+  - with no locator: the innermost unit owning the whole file;
+  - for a revision at or after genesis: located in `Σ` at the first admitted position whose head contains it;
+  - for an earlier revision: located in `Σ_0`, with genesis's scope terms resolved against that revision's tree.
+- **Bound content.** The located region's bytes at `REVISION`.
+- **Unresolved and external.** A route naming this project that fails any step is unresolved. One naming another
+  source, or any route of a foreign root, is external.
+- **Pre-genesis changes.** An owner change before genesis shows only as different content at genesis (§4). A
+  pre-genesis A→B→A is not seen (E3, Manual §32.2).
+
+**Realizes.** "names this project and its path and section locate a governed unit (§1.11)".
+
+**Weighed against.** A foreign root's routes counted as this project's because `SOURCE` matches its own
+`repository` (`foreign_root_makes_every_route_external`). Validator aliases: §O-4.
+
+**Evidence.** `route_classes`, `foreign_entry_only_by_tag`, `pre_genesis_interval_endpoint_only`.
+
+## 4. The historical-view query behind binding staleness (§16.11 (e))
+
+**Settlement.**
+- **Reference position.** Take the publications in project-history order, re-imports included. The carrying
+  publication is the first of the latest run of publications whose record identity for the entry equals its current
+  one. Its effect position is:
+  - for `ACCEPTANCE`, the record's position;
+  - for `LEGACY_ACCEPTANCE`, the earliest admitted position whose integration head contains the revision, or genesis
+    when the revision predates it.
+- **Reach.** `reach(b)` is the bound content plus every content reached by current, unvetoed `EDITORIAL` or
+  `REPRESENTATION` judgments in their recorded direction (catalogue §4.4).
+- **The query.** It runs over the owner subject's historical views at positions ≥ ref (catalogue §5.8). The binding
+  state is the first of these that holds:
+  1. **stale** if, at some such position, the subject is valid (not provisional) at content ∉ `reach(b)`;
+  2. **review required** if the interval crosses a recorded `LEDGER_LOSS` boundary, or, in a frame, the candidate
+     changes the owner's content or the owner is valid only prospectively;
+  3. **current** if the subject is valid now, not provisionally, at content ∈ `reach(b)`;
+  4. **review required** otherwise.
+- **Display.** Only current is shown healthy.
+
+**Realizes.** "a change later restored still counts"; "the earliest admitted position whose observed integration
+head contains the accepted revision, or genesis".
+
+**Weighed against.**
+- Endpoint comparison (`restored_owner_change_still_counts`; #7, #19).
+- The acceptance record's position for an import (`late_import_keeps_reference_position`,
+  `reimport_keeps_record_change_moves`; #22).
+- The earliest publication ever carrying the record, which keeps a reconciled entry stale
+  (`reference_is_the_current_records_run`).
+- Ignoring the loss boundary (`loss_boundary_review_required`). The ordering "stale before loss before current" is a
+  reading (§O-7).
+
+**Evidence.** Also `owner_change_stale_equivalence_current` (#6), `owner_not_valid_now_review_required`,
+`candidate_content_never_current` (#15).
+
+## 5. Dependency identity and freshness (§16.11 (f))
+
+**Settlement.**
+- **Dependency identity.** `dep(e) = SHA-256(JCS([record identity, {memory_schema_version, coverage_state,
+  coverage_basis, accepted_base, candidate_overlay} of the root, sorted route states]))`.
+- **Route states.** Each owner route's binding state from §4. Each evidence route's availability is included only
+  where this repository's retained objects decide it: a local route's `REVISION:path` exists or does not. External
+  routes are excluded (E3).
+- **Freshness.** A HAS is fresh in the evaluated state iff:
+  - the reader is `READABLE` there;
+  - every dispositioned entry and every current candidate has the same `dep` there as in the state the HAS was made
+    in. That state is the result's basis state, re-derived by historical view, so nothing is stored.
+- **When it is checked.** In the candidate's frame after each clean rebase and at each revalidation, the one after
+  an absorption included. For a result without a candidate, at the admitted head at admission. After integration,
+  never again.
+
+**Realizes.** "a change to an unrelated entry stales none"; "every entry that would now be a candidate".
+
+**Weighed against.**
+- A whole-file digest (`unrelated_entry_change_stales_none`).
+- Listed fields only (`assessment_change_stales_dependants`, #16).
+- Dispositioned entries only (`new_candidate_stales`, #5).
+- Re-evaluating integrated work (`integrated_verdict_stands`).
+
+**Evidence.** Also `root_qualifier_change_stales_every_dependant`, `route_state_change_stales`,
+`unreadable_at_evaluation_not_fresh`. Cost: see §O-6.
+
+## 6. Term normalization, ranking and the cap (§16.11 (d), Manual §0.6)
+
+**Settlement.**
+- **Normalization.** `norm(s) = casefold(strip(sub([\W_]+, " ", s)))`, the validator's presentation-only
+  normalization, so the project has one. A tag matches iff `norm(term) == norm(tag)` for a string tag. Non-string
+  `applicability` items are not tags.
+- **The candidate paths.**
+  - Bound: contract entry ids. Binding the whole memory (`bind: [PEM]`) adds none.
+  - Owner-bound: not foreign; `AUTHORITY_BOUND`, `PROPOSED_FOR_PROMOTION` carrying `authority_owner`, or a normative
+    notice; a resolved route to a `GOVERNING` unit.
+  - Typed: none under schema 1.
+  - Tag.
+- **No filtering.** An entry is placed on its strongest path only. State does not filter, because a retired entry
+  can be decisive history; the state is shown.
+- **The cap.** Match-path entries are ranked by `(typed before tag, −distinct matched terms, id)`, and the first
+  `pem.match_cap` (default 10) are kept. The count of the rest is shown.
+- **In a frame.** The base and overlay entries are unioned, with `CHANGED_IN_OVERLAY`, `RETIRED_IN_OVERLAY` and
+  `NEW_IN_OVERLAY` marks. An entry is a candidate if either version qualifies.
+- **Rendering.** An empty set is rendered "no candidate".
+
+**Realizes.** "exact equality, after the catalogue's normalization"; "Bound and owner-bound candidates are never
+truncated".
+
+**Weighed against.**
+- Substring search over summaries (the validator's `select_applicable`; `tag_match_exact_after_normalization`).
+- Temperature ranking: temperature is salience only (`cap_ranks_by_matched_terms_then_id`).
+- Owner-bound counted in the cap (`owner_bound_survive_the_cap`, #10).
+- Overlay-only facts (`overlay_retired_entry_still_a_candidate`, #11).
+
+**Evidence.** Also `bound_entry_outside_the_cap`.
+
+## 7. Slot schemas (§16.11 (c), (h); catalogue §13.5)
+
+**Settlement.** Each slot may instead be `NONE` with the new typed reason `PEM_UNAVAILABLE` (§8).
+- `pem_activation`: `[{occasion, activates: bool, reason: <content ref>}]`, exactly one entry per fired assessment
+  occasion (keys of §2).
+- `historical_applicability`:
+  - `has: <content ref>` to the HAS in its canonical shape;
+  - `pem_basis` with exactly `accepted_project_state`, `accepted_pem` and `candidate_overlay_semantic_candidate`;
+  - `dispositions: [{id, disposition ∈ APPLICABLE | NOT_APPLICABLE | REVIEW_REQUIRED}]`, with reasons left in the
+    home;
+  - `widened_search: bool`, required iff the brief showed a truncation.
+- `closeout_learning`: `{answer ∈ NOT_MATERIAL | NO_UPDATE | UPDATE_PROPOSED, reasoning: <ref>, proposal: <ref>}`.
+  The `proposal` is present iff the answer is `UPDATE_PROPOSED`.
+- **Contract (§13.1).**
+  - `memory = {bind: [entry id] | [PEM], terms: [string]}` and `change_intent ⊆ {rework, replacement,
+    consolidation, optimization, scaling, migration, revert, restoration}`.
+  - Lint checks the grammar only, since existence is plan acceptance's judgment.
+  - Each is a closed object at L1.
+- **Amendments (§13.4).** Added `bind` entries or intents are R1. Any `terms` change is R2.
+- **Brief items.** A `HISTORICAL` item carries `{id, kind, state, path, binding_state, record_identity, mark}` and
+  nothing else.
+
+**Realizes.** "whose typed part is the three `pem_basis` identities and each dispositioned entry's identity and
+disposition; reasons stay in the home".
+
+**Weighed against.** Carrying summaries in briefs (`no_lesson_text_in_records_or_briefs`, #13).
+`accepted_base` aliases (`basis_identity_canonical_fields`).
+
+**Evidence.** Also `terms_change_r2_bind_and_intent_r1` (#18), `binding_owes_has_assessment_false_does_not` (#2).
+
+## 8. The templates (catalogue §14.3, §8.3 step 7)
+
+**Settlement.** There are five `OBLIGATION` templates, all `HARD`. Each is evaluated with the PEM facts of the state
+the result is evaluated in (§14.1).
+1. `pem_occasions_answered`: one answer per fired assessment occasion. An occasion fired only on the candidate
+   (revert, restoration) is checked at conformance.
+2. `has_coverage_basis`:
+   - the HAS dispositions every candidate the recorded brief listed (never a recomputed set);
+   - `accepted_pem` and the overlay identity are those of the state the HAS was made in;
+   - `accepted_project_state` is present (§O-10).
+3. `has_fresh` (§5).
+4. `pem_unavailable_reason`: `NONE`/`PEM_UNAVAILABLE` only while the reader is `UNREADABLE` in the evaluated state.
+5. `memory_uncertainty_disposition` (result-only, at admission): a passing review judgment of work whose result
+   stated an uncertainty carries the closed member `memory_uncertainty: {obligation, cause}` naming that result's
+   cause.
+
+**Admission (§8.3 step 7).** Any other result stating a corroborated uncertainty is admitted with its never-lost
+records. Its passing judgments and principal decisions are refused unless it cites, by a `standing` basis entry, a
+standing `HUMAN_DECISION ACCEPT` on that obligation and cause.
+
+**Realizes.** "a review's disposition of a memory uncertainty"; "Admission refuses every passing judgment and
+principal decision in the request".
+
+**Weighed against.**
+- Withholding only S3 effects (revision 1; `records_only_passing_refused_until_human`, #21).
+- Sending every uncertainty to a review brief (revision 0, B3; `coordination_decline_answers_nothing`, #17).
+
+**Evidence.** Also `missing_answer_fails`, `coverage_against_recorded_brief` (#3),
+`pem_unavailable_only_while_unreadable` (#9), `human_acceptance_same_cause_same_obligation`,
+`review_passes_only_with_its_acceptance`, `waiting_route`.
+
+## 9. Decision keys and outcome lists (§16.11 (e), (g), (h); §15.5, §15.7)
+
+**Settlement.** Identities follow catalogue §10.2: `sha256("ssds.obligation.v1" ‖ rule ‖ JCS(target) ‖
+JCS(params))`.
+
+| Rule | Target, params | Holder | Outcomes; answered by |
+|---|---|---|---|
+| `pem.stale_binding` | `{entry, owner unit}`, `{position}`: one per admitted position ≥ ref where the owner becomes valid at content ∉ `reach(b)` and different from its previous valid content | standing plan's principal; the human with none | `AMEND` (its plan change in the same request), `CHALLENGE`, `ESCALATE`; the first admitted decision naming it. `ESCALATE` answers it, since it is no item route. The binding stays stale |
+| `pem.update_proposed` | `{result record}` | the item's plan's principal | `AMEND`, `DECLINE` with reason |
+| `recurrence.revert` | `{enactment}` | the plan's principal | as catalogue §15.5 for detected recurrence: `AMEND`, `DECLINE` with reason, `CHALLENGE`, `ESCALATE`; its task is a `recurrence` occasion |
+| `HUMAN_ATTENTION` (`pem.unavailable`) | `{obligation}`, `{cause}` | human | `HUMAN_DECISION` `ACCEPT` or `REJECT` |
+
+**Waiting (§10.3).** While a route-2 uncertainty is unaccepted, the obligation is waiting on the human and is not
+dispatched. After `ACCEPT` it is ready, and its next result cites the decision. After `REJECT`, or with no decision,
+it is ready again once the reader is `READABLE`.
+
+**Realizes.** "one for each accepted owner change after the reference position, keyed on the entry, the owner unit
+and the admitted position of that change".
+
+**Weighed against.** One decision per binding (`one_decision_per_owner_change`, #23).
+
+**Evidence.** Also `no_standing_plan_decision_to_human` (#20),
+`update_proposed_derives_a_decision_and_writes_nothing` (#12).
+
+## 10. Closeout learning (§16.11 (h))
+
+**Settlement.**
+- **Who owes it.** The results of tasks answering the item obligation owe it: each implementer iteration of a
+  `REPAIR` item, or of an item whose `change_intent` meets `{rework, replacement, consolidation, optimization,
+  scaling, revert, restoration}`, or whose candidate carries a detected revert or restoration. Review tasks of the
+  item do not owe it.
+- **What follows.** The answer's schema is §7's. `UPDATE_PROPOSED` derives `pem.update_proposed`. No answer
+  writes, admits or promotes memory.
+
+**Weighed against.** Adding `migration` (`closeout_owed_classes`, #12): the PEM owner's closeout clause omits it.
+
+## O. Open points
+
+None of these needs the Manual to change. Points 1-5 go to the PEM schema owner (none is guessed; each fails
+closed). Points 6-11 are for the stakeholder at P3, or are disclosures.
+
+1. **The overlay's base identity.** The schema text says only that an overlay "preserves its exact base identity".
+   The validator reads `candidate_overlay.{identity, based_on_accepted_pem}`, and this repository's PEM has a free
+   string there. Until the owner fixes the field, an overlay that does not declare its base is
+   `CONFLICTING_COMPOSITION`.
+2. **Partition coherence.** `detail_files[].sha256` and the partitions' `pem_partition` front matter are the
+   validator's. The schema text gives only `detail_files: []`. Without a digest, a partitioned memory cannot be
+   shown coherent and is `PARTIAL_COMPOSITION`.
+3. **"Owner-recorded" `PROPOSED_FOR_PROMOTION`** is read as carrying `authority_owner`, which the schema text
+   requires only for `AUTHORITY_BOUND`.
+4. **Route-source aliases.** The validator's `local`, `repo` and `repository` aliases are not schema text, and
+   are not read as naming this project.
+5. **Typed bindings.** Schema 1 has none, so match path (3) is empty until item C.
+6. **Root qualifiers (cost).** Under (f)'s literal fields, every publication that rewrites the root's
+   `accepted_base` stales every open HAS. This repository's PEM rewrites it on each reconciliation. A10 §7 #5's
+   control ("an unrelated PEM change makes nothing stale") then holds only for publications leaving root fields
+   unchanged. The validator's `validate_has` is stricter still (any basis advance). It is kept as the Manual's text
+   and measured (§31.9, §32.3).
+7. **Order in (e).** Read literally, "current iff it is not stale and…" would let a loss-crossing binding be
+   current. Manual §32.2 ("stays review required until its entry is reconciled") and A10 §10 (N2) fix the order
+   used in §4. This is a wording point for the next amendment batch, not a reopen.
+8. **Recurrence keying.** The register's §10.2/§15.5 row (an author's proposal awaiting the stakeholder) folds the
+   three earlier recurrence signals into item-route chains. A revert of integrated work belongs to no chain, so §9
+   gives it a standalone decision keyed on the enactment. That decision is answered once, so the d8ab75c B1 reopen
+   cannot arise.
+9. **No `pem_root`.** Under it, no slot is owed. This reads (a)'s "stays at the level the injected PEM owner text
+   gives it (E3)" as excluding slots (E2).
+10. **`accepted_project_state`.** The template checks only its presence, because (c) names only the publication and
+    the overlay.
+11. **Shadow.** Under SD-65 the reader is `UNREADABLE` (`NO_ACCEPTED_PUBLICATION`) until the PEM's
+    `LEGACY_ACCEPTANCE` is imported. Under SD-130 that import follows P1's fresh memory, so until then every owed
+    memory slot takes §8's routes.
+
+## Proposed register rows
+
+| Catalogue § | Disposition | Realizes Manual § | Evidence | Closes |
+|---|---|---|---|---|
+| §16.11 (new) | **ACCEPT** as drafted in items 1-10 above, entering the catalogue as proposed material | §16.11 (a)-(i) | `cases_gl_pem.py`, 54 cases | A10 §4.3's catalogue requirement; #1-#13, #15-#23 at design level (#14 is review-side; #24 and A10-R4 are qualification at the real owners) |
+| §0.6 / §16.11 (d) cap | **ACCEPT** `pem.match_cap`, a policy parameter, [proposed default] 10, applied to the typed and tag paths only | §0.6, §16.11 (d) | `owner_bound_survive_the_cap`, `cap_ranks_by_matched_terms_then_id` | #10 |
+| §5.1 policy parameters | **REPLACE** the list by adding `pem_root` `{subject, root, partitions}` with item 1's default and adoption check | §5.1, §16.11 (a) | `no_pem_root_duties_stay_e3` | the plan's L2 (a) |
+| §8.3 step 7 | **REPLACE** by adding §8's route-2 refusal and the result-only template 5, with freshness re-evaluated at each revalidation, the one after an absorption included | §8.3 step 7, §16.11 (f), (g) | `records_only_passing_refused_until_human`, `coordination_decline_answers_nothing`, `review_passes_only_with_its_acceptance` | #17, #21; L3's step-7 row |
+| §10.2-§10.3 | **REPLACE** by adding the `HUMAN_ATTENTION` trigger keyed on `(obligation, cause)`, the two `COORDINATE` triggers of §9, and §9's waiting route | §10.2, §10.3, §16.11 (e), (g), (h) | `waiting_route`, `one_decision_per_owner_change`, `no_standing_plan_decision_to_human` | #20, #23 |
+| §13.1 contract | **REPLACE** the schema by adding `memory` and `change_intent` as in §7 | §13.1 | inspection; L1 closed-object audit | — |
+| §13.4 tightening | **REPLACE** by adding `bind` and intent additions as R1 and any `terms` change as R2 | §13.4 | `terms_change_r2_bind_and_intent_r1` | #18 |
+| §13.5 slots | **REPLACE** the table by adding the three slots of §7 with their triggers, and the `PEM_UNAVAILABLE` reason | §13.5, §16.11 (c), (h) | `binding_owes_has_assessment_false_does_not`, `closeout_owed_classes` | #2, #12 |
+| §14.1 conformance | **REPLACE** the inputs by adding the PEM facts of the evaluated state, the admitted head at admission for a result without a candidate | §14.1 | `unreadable_at_evaluation_not_fresh`, `pem_unavailable_only_while_unreadable` | A10-R1 (timing), at design level |
+| §14.3 library | **REPLACE** the `OBLIGATION` row by adding §8's five templates | §14.3 | §8's cases | #3, #9 |
+| §15.5 decisions with no report | **REPLACE** by adding §9's outcome lists for `pem.stale_binding`, `pem.update_proposed` and `recurrence.revert` | §15.5 | `update_proposed_derives_a_decision_and_writes_nothing` | #12, #20 |
+| §15.7 recurrence | **REPLACE** by adding the revert signal as §9's `recurrence.revert`, outside the item-route chains (§O-8) | §15.7, §16.11 (b) | `revert_to_any_earlier_admitted_revision`, `partial_revert_not_detected` | #4 |
+| §16.2 queries | **REPLACE** by adding `memory(x)` (item 1's facts, §4's binding states, the reader state, the publication and overlay identities; `HISTORICAL`) and re-gating `history(x)` on an occasion | §16.2 | `no_lesson_text_in_records_or_briefs` | #13 |
+| §16.3 injection | **REPLACE** the PEM row: on an occasion, the owner text, the reader state, the candidates as §7's items with the omitted count, and the owed slots | §16.3, §16.11 (c) | `no_occasion_no_owner_text`, `one_answer_per_occasion_row` | #1 |
+| §16.5 review briefs | **REPLACE** by adding the bindings the candidate would make stale (owner units in its write set; also in `impact(diff)`) and the memory-unavailable cause as a required item | §16.5, §16.11 (e), (g) | `candidate_content_never_current`, `pem_unavailable_only_while_unreadable` | #9, #15 |
+
+The PEM schema owner's answers to §O-1 to §O-5 may change items 1, 3 and 6, as register updates.

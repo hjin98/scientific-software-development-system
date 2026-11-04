@@ -2,7 +2,8 @@
 
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
 
-* S-6, the repository-to-ledger link (SD-128's fallback; GR37). A ledger's genesis declares the identities of
+* S-6 is routed to a Manual amendment (Q-L4; genesis contents are Manual §19.9 D3): this is its design input,
+  not a register row. The repository-to-ledger link (SD-128's fallback; GR37). A ledger's genesis declares the identities of
   the product repository it governs (``repository``: exact locator strings). A consultation of a git pin
   proceeds only when the pin's ``git`` is one of the consulted ledger's declared identities; otherwise the
   Dispatcher submits nothing (as for a wrong genesis digest, GR37). An ``ACCEPTED`` or ``NOT_ACCEPTED``
@@ -74,12 +75,17 @@ def newer_field(of, current_accepted):
     return current_accepted
 
 
-def newer_external(consultations, pinned_rev: str):
-    """consultations: standing, of the unit's current triple. Returns None or the advisory obligation."""
+def newer_external(consultations, pinned_rev: str, answered_keys=frozenset(), reading: str = "settled"):
+    """consultations: standing, of the unit's current triple. answered_keys: keys named by admitted
+    COORDINATION_DECISIONs (the first one answers it, Manual §15.5). Returns None or the advisory decision."""
     if not consultations:
         return None
     latest = max(consultations, key=lambda c: c["position"])
     nw = latest.get("newer")
     if nw is None or nw[2] == pinned_rev:
         return None
-    return {"kind": "COORDINATE", "key": ("NEWER_EXTERNAL", nw), "holder": "principal", "blocks": False}
+    key = ("NEWER_EXTERNAL", nw)
+    if key in answered_keys and reading != "latches":
+        return None
+    return {"kind": "COORDINATE", "key": key, "holder": "principal or human", "blocks": False,
+            "outcomes": ("AMEND", "DECLINE", "ESCALATE")}
