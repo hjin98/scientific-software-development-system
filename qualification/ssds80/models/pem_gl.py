@@ -419,9 +419,10 @@ def admit(result: dict, reader_eval, human_decisions=(), *, under_review: bool, 
     return {"result": "ADMIT", "passing": "REFUSE", "attention": ("HUMAN_ATTENTION", result["obligation"], cause)}
 
 
-def review_pass_admissible(review: dict, cause) -> bool:
-    """A passing judgment of the work's review is admitted only with its typed acceptance of the same cause."""
-    return review.get("accepts_memory_uncertainty") == cause
+def review_pass_admissible(review: dict, obligation: str, cause) -> bool:
+    """A passing judgment of the work's review is admitted only with its typed acceptance, the closed member
+    memory_uncertainty: {obligation, cause}, naming the result's obligation and cause (template 5)."""
+    return review.get("memory_uncertainty") == {"obligation": obligation, "cause": cause}
 
 
 def obligation_wait(decision, reader_now) -> str:

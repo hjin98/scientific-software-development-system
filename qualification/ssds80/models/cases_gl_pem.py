@@ -375,10 +375,11 @@ CASES = [
                                      for c in ("hd2", "hd1", "hd3"))}),
     S5Case("review_passes_only_with_its_acceptance",
            "the review's passing judgment is admitted only with its typed acceptance of the same cause "
-           "(§16.11 (g)(1), §16.5)", (True, False, False),
-           {"settled": lambda: (review_pass_admissible({"accepts_memory_uncertainty": "UNPARSEABLE"}, "UNPARSEABLE"),
-                                review_pass_admissible({}, "UNPARSEABLE"),
-                                review_pass_admissible({"accepts_memory_uncertainty": "ABSENT"}, "UNPARSEABLE"))}),
+           "(§16.11 (g)(1), §16.5), on the same obligation (template 5)", (True, False, False, False),
+           {"settled": lambda: tuple(review_pass_admissible(r, "item:o7", "UNPARSEABLE") for r in (
+               {"memory_uncertainty": {"obligation": "item:o7", "cause": "UNPARSEABLE"}}, {},
+               {"memory_uncertainty": {"obligation": "item:o7", "cause": "ABSENT"}},
+               {"memory_uncertainty": {"obligation": "item:o9", "cause": "UNPARSEABLE"}}))}),
     S5Case("waiting_route", "waits on the human or a readable reader; after a rejection only the reader "
            "(§16.11 (g)(2), §10.3)", ("WAITING_HUMAN", "READY", "WAITING_READER", "READY"),
            {"settled": lambda: (obligation_wait(None, UNREADABLE), obligation_wait("ACCEPT", UNREADABLE),
@@ -517,4 +518,38 @@ CASES = [
            "a NATIVE subject's ACCEPTANCE counts only by the designated actor", None,
            {"settled": lambda: accepted_publication([{"kind": "ACCEPTANCE", "rev": "r3", "actor": "agent-7",
                                                       "position": 4}], "pem-gov", "NATIVE")}),
+
+    # Revision 2: the re-check's survivors (R-B3) ------------------------------------------------------------
+    S5Case("revert_holder_item_plan_first", "the item's plan's principal before the standing plan's (§12.5)",
+           "principal:P", {"settled": lambda: revert_recurrence("X1", ["u"], False, "principal:P",
+                                                               "principal:S")["holder"]}),
+    S5Case("each_iteration_derives_a_fresh_decision",
+           "keyed on id(X): a later iteration's reverting candidate X2 derives its own decision, and an answer to "
+           "another key answers nothing here", ({"transformation": "X2"}, "AMEND"),
+           {"settled": lambda: (revert_recurrence("X2", ["u"], False, "principal:P")["target"],
+                                answer_of(("recurrence.revert", "X2"),
+                                          [{"names": ("recurrence.revert", "X1"), "outcome": "DECLINE"},
+                                           {"names": ("recurrence.revert", "X2"), "outcome": "AMEND"}]))}),
+    S5Case("whole_memory_binding_includes_foreign_and_retired",
+           "bind [PEM] binds every entry: foreign ones shown external, retired ones shown with their state (state "
+           "does not filter)", ["DS-1", "FF-9"],
+           {"settled": lambda: candidates([{"id": "DS-1", "foreign": True}, {"id": "FF-9", "state": "RETIRED"}],
+                                          bind=["PEM"])["bound"]}),
+    S5Case("strongest_path_bound_first", "an entry both bound and owner-bound is placed on the bound path",
+           (["PC-1"], []),
+           {"settled": lambda: (lambda c: (c["bound"], c["owner_bound"]))(candidates(
+               [{"id": "PC-1", "binding": "AUTHORITY_BOUND", "owner_unit": "g"}], bind=["PC-1"], governing=["g"]))}),
+    S5Case("no_decision_ready_once_readable", "\"until the human decides or the reader is READABLE\" (§16.11 (g)(2))",
+           "READY", {"settled": lambda: obligation_wait(None, READABLE)}),
+    S5Case("restoration_detected_or_declared",
+           "a candidate restoring a subject (§19.4) and a declared restoration each raise the occasion; closeout is "
+           "owed for a restoration intent (§16.11 (b), (h))",
+           ({"revert_restoration": "ASSESSMENT"}, {"revert_restoration": "ASSESSMENT"}, True),
+           {"settled": lambda: (occasions(restore=True), occasions(intent=["restoration"]),
+                                closeout_owed(intent=["restoration"]))}),
+    S5Case("coverage_is_inclusion", "a HAS may disposition more than the listed candidates", True,
+           {"settled": lambda: has_coverage(["PC-1"], [{"id": "PC-1"}, {"id": "NT-2"}])}),
+    S5Case("removing_an_intent_is_r2", "removing a change_intent value loosens: R2 (§13.4)", "R2",
+           {"settled": lambda: memory_amendment_class({"terms": [], "bind": [], "intent": ["rework"]},
+                                                      {"terms": [], "bind": [], "intent": []})}),
 ]

@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: draft (revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -18,7 +18,7 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: DRAFT, revision 3 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
+STATUS: DRAFT, revision 5 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -37,10 +37,11 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
         exits (SD-132). Stage D waits for P1, P2 and P3.
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
-        S-10 drafted, its check next.
-OPEN:   Q-L4 (§7).
+        S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
+OPEN:   Q-L4, Q-L5 (§7).
 CHECKS: revision 0 NO-PASS (B1-B4); revision 1 re-check closed B2-B4, its residual R-B1 repaired in place (§9).
-NEXT:   S-10's check and repair; then G2 workplan revision 5's rows; P1 as its own task on `main`.
+NEXT:   the round is complete for P2 (record status). Then the stakeholder's answers to Q-L4 and Q-L5; P1 as its own
+        task on `main`; P2, one different-family Review of this plan with G2 workplan revision 5.
 ```
 
 ## 1. Scope and authority
@@ -195,15 +196,33 @@ The options (A10 §8):
 
 [answered, SD-132: as recommended] **Q-L3. One different-family round for both exits.** SD-123 placed one Codex round at Phase G's frozen candidate, at its exit. Phase G's exit now waits on L9. **Recommended:** one frozen candidate and one round covering this plan's exit (L10) and Phase G's, saving one round; the alternative is two rounds, each at its own exit.
 
-**Q-L4. A Manual amendment for S-4, S-5 and S-6.** The round found that offered-candidate intake, reconstruction
-status with parts crossing modes, and the repository identity a ledger declares each need Manual D3 text (§3.4,
-§12.3, §19.5, §19.9), not register rows. Their designs and the checks' findings are in the round record.
-- **Recommended: (a) draft one amendment now (A11)**, beside SC-G2's (SD-125), which needs S-5's status predicate
+**Q-L4. A Manual amendment for S-4, S-5 and S-6, and S-10's genesis mapping.** The round found that four points
+each need Manual D3 text (§3.4, §12.3, §16.11 (a), §19.5, §19.9), not register rows:
+- offered-candidate intake;
+- reconstruction status, with parts crossing modes;
+- the repository identity a ledger declares;
+- which genesis field a PEM root's project is compared with (S-10).
+
+The last one is pressing. The real genesis names the protocol project in owner/repo form, and the PEM uses a
+hyphenated token. Until it is settled, every memory entry reads as foreign, so A10's owner-bound candidates and
+stale bindings derive nothing, and their discriminators stay owed at L2. Their designs and the checks' findings are in the round record.
+- **Recommended: (a) draft one amendment now (A11)**, the genesis mapping included, beside SC-G2's (SD-125), which needs S-5's status predicate
   anyway. Review it different-family with this plan and G2 workplan revision 5 (P2), and decide it at P3. L8 then
   builds what it settles, and the Phase G pieces that wait on it (step 7b's cutover condition 1, Case E, imports
   under a checked link) can close in G2.
 - **(b) Defer it** past G2: the three stay failing closed and are disclosed at the exit. That is cheaper now, but
   step 7b's cutover cases cannot pass condition 1, so group 7 stays partly unexecuted.
+
+**Q-L5. Recurrence's firing points for the project-memory occasion (S-10 §O-8).** Manual §15.7 says recurrence
+detection "creates a `COORDINATE` decision", and §16.11 (b) fires the memory occasion on it. But two of §15.7's four
+signals have no settled decision: the same `HARD` template failing on one obligation across iterations, and the
+same finding family across items. The other two end in decisions held for a human, who has no `TASK_RESULT` to carry
+the memory slots. So the memory duty there drops from a checked answer (E2) to the injected owner text alone (E3).
+- **Recommended:**
+  - (a) for the two unkeyed signals, derive one decision per detecting record, answered once by the principal
+    with the slots. This restores E2 and §15.7's text, and a record key cannot reopen;
+  - (b) for human-answered decisions, accept E3 and clarify §16.11 (c) in the clarification batch (SD-120).
+- **Alternative:** accept E3 for all four and disclose it.
 
 ## 8. Authorization and stop rules
 
@@ -232,3 +251,10 @@ status with parts crossing modes, and the repository identity a ledger declares 
 check NO-PASS (B1-B8) are repaired in the round record (its "Checks" section). S-4, S-5 and S-6 are routed to a
 Manual amendment, Q-L4, after their designs hit D3 text. S-8 now keeps Phase F's element form, which a real
 ledger holds. Plan changes: STATUS, §3's routing paragraph, §7's Q-L4.
+
+**Revision 4 (2026-11-03).** S-10's re-check (R-B2) found that the comparison between a PEM root's project and
+genesis needs the Manual too. It is added to Q-L4.
+
+**Revision 5 (2026-11-03): the Stage S round complete for P2.** S-10 was checked (NO-PASS B1-B6), repaired,
+re-checked (NO-PASS R-B1 to R-B3) and repaired. Revision 2 was verified against the re-checker's own probes. Its
+recurrence conflict is Q-L5. G2 workplan revision 5 now carries S-10's rows.

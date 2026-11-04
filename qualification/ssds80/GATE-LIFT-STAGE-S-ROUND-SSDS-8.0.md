@@ -3,7 +3,7 @@ kind: ssds-stage-s-round-record
 governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
-status: in progress (batches 1-4 checked and repaired; S-4, S-5, S-6 routed to a Manual amendment (Q-L4); batch 5 drafting; not Reviewed, not accepted)
+status: complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); not Reviewed, not accepted)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -426,6 +426,34 @@ above, and schema 1's enumeration corrected. Realizes catalogue §12.3, §13.5, 
 S-9's seven cases. The code agrees: `roles.py` permits `INCOMPLETE` to no role, and `schema.py` keeps it only as
 SD-67's placeholder. Closes: SD-67's Stage S residual.
 
+## Batch 5: A10's mechanism (S-10)
+
+**Where it lives.** S-10 is large enough to keep its own file: `qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md`
+(revision 2). It holds the catalogue §16.11 mechanism item by item (the reader, occasions and the revert predicate,
+route resolution, the staleness query, freshness, the cap, slot schemas, templates, decision keys, closeout
+learning) and the open points (§O). Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (87 cases; settled
+misses 0, 33 refuted readings all reproduced). Its register rows are in the G2 workplan's revision-5 block.
+
+**Two points it leaves to the stakeholder:**
+- **Q-L4:** which genesis field a PEM root's project is compared with. The real genesis names the protocol
+  project in owner/repo form, and the PEM uses a hyphenated token. Until this is settled, every entry is foreign,
+  read as an interim stricter-than-Manual default, so A10's owner-bound and stale-binding discriminators stay owed
+  at L2.
+- **Q-L5:** recurrence's firing points (§O-8).
+
+**Open points for the PEM schema owner** (§O-1 to §O-5; fail closed until answered):
+- the overlay's base identity;
+- partition coherence;
+- "owner-recorded" promotion;
+- route aliases;
+- typed bindings.
+
+**Disclosed costs:**
+- every reconciliation that rewrites the PEM root stales every open HAS;
+- until P1's memory is imported, the reader is `UNREADABLE`, and records-only work waits per obligation on a human
+  `ACCEPT`;
+- a revert made by deletion goes undetected.
+
 ## Checks
 
 **Batch 1, revision 0: same-family check NO-PASS (B1-B4).** The checker ran the harness: 28 cases, seeds OK, case
@@ -490,3 +518,26 @@ must solve. Iterating catalogue designs against D3 text would not converge.
 **Surviving mutants:** S-7's boundary mutant and S-9's two are now killed by new cases. The "reconsult after any
 adverse" mutant is stated as a design choice. The S-4, S-5 and S-6 survivors move with their items to the
 amendment.
+
+**S-10 revision 0: same-family check NO-PASS (B1-B6).** The blockers:
+- B1: the foreign predicate failed against the real genesis;
+- B2: recurrence had no firing point, and the revert was detected at the wrong time;
+- B3: a whole-memory bind bound nothing;
+- B4: an undeclared schema member;
+- B5: 20 of 24 mutants survived;
+- B6: the "Closes" column overclaimed.
+
+Repaired by the drafter in revision 1 (79 cases). The author re-ran the checker's harness: all 24 mutants killed.
+
+**S-10 revision 1: narrow re-check NO-PASS (R-B1 to R-B3).**
+- **R-B1:** the recurrence row contradicted itself, and two §15.7 signals had no firing point. The rows were
+  rewritten and reconciled, and the conflict was routed as Q-L5.
+- **R-B2:** the genesis mapping was not yet in Q-L4. It was added at plan revision 4, and the owed discriminators are
+  listed.
+- **R-B3:** 11 of 26 new mutants survived. Cases were added (87).
+
+The author verified revision 2 with the re-checker's own harness, per the review allocation's stop rule: 25 of 26
+killed. The 26th no longer matches the revised code; the drafter rebuilt it two ways and both are killed. The author
+also checked the reconciled register rows. This is the third NO-PASS on one item, but each round narrowed: the last
+found only test gaps and one Manual-level conflict, now routed. A further same-family round is not run; the
+different-family Review (plan P2) sees it.

@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3, item S-10)
 round_record: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (batch 5 when taken in)
-status: draft revision 1 (revision 0 at 26c51f4e checked NO-PASS, B1-B6; repairs at the end; not Reviewed, not accepted)
+status: revision 2 (revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); not Reviewed, not accepted)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -16,8 +16,9 @@ proposed material with G2 register entries. This draft proposes it item by item,
 with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
 in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
 
-Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (79 cases; settled misses 0; 33 refuted readings, all
-reproduced; `run_models.py --seeds` OK). The check's 24 mutants of the model are all killed. Expected values are
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (87 cases; settled misses 0; 33 refuted readings, all
+reproduced; `run_models.py --seeds` OK). The checks' 24 and 26 mutants of the model are all killed (one re-check
+mutant, N22, re-targeted at the revised template-5 check, is killed too). Expected values are
 written from the Manual, A10 §5 and §7 (cited "#n"), SD-65, SD-130 and the real `ssdp-shadow-3` genesis, never from
 running the rules. The cases are design evidence: no A10 §7 discriminator closes here (see the register rows).
 
@@ -61,14 +62,18 @@ running the rules. The cases are design evidence: no A10 §7 discriminator close
   `UNREADABLE` (`CONFLICTING_COMPOSITION`) wherever that content is observed. The overlay identity is the PEM
   subject's revision in that state. Disclosed: this repository's `candidate_overlay` is a free string naming no base
   (§O-1), so any observed overlay of it is `CONFLICTING_COMPOSITION`.
-- **Foreign: routed to Q-L4.** Which genesis field is compared with which PEM root field is what genesis records
-  (Manual §19.9, D3), so it goes to Q-L4 with S-6's repository identity. The real values do not settle it:
-  `ssdp-shadow-3`'s genesis has `project = "hjin98/scientific-software-development-protocol"` (owner/repo form,
-  `orchestrator/scripts/shadow_genesis.py`), while a PEM root's `project_id` is a hyphenated token, so exact equality
-  makes the same project foreign by spelling alone, and genesis cannot change. Until Q-L4 fixes the mapping, every
-  root is foreign (fail closed: "never a guess"). On `ssdp-shadow-3`, even after the PEM's import, every entry is
-  foreign and every route external, so no owner-bound candidate and no stale binding is derived; bound and tag
-  candidates, freshness, (g) and (h) still work. A foreign root is `READABLE`.
+- **Foreign: routed to Q-L4 (added at gate-lift plan revision 4).** Which genesis field is compared with which PEM
+  root field is what genesis records (Manual §19.9, D3), so it goes to Q-L4 with S-6's repository identity. The real
+  values do not settle it: `ssdp-shadow-3`'s genesis has `project = "hjin98/scientific-software-development-protocol"`
+  (owner/repo form, `orchestrator/scripts/shadow_genesis.py`), while a PEM root's `project_id` is a hyphenated token,
+  so exact equality makes the same project foreign by spelling alone, and genesis cannot change. Until Q-L4 fixes the
+  mapping, every root is foreign. **This is an interim reading, stricter than the Manual:** (a) maps what the reader
+  cannot read with certainty to `UNREADABLE`, not to foreign; foreign keeps the reader `READABLE` (so bound and tag
+  candidates, (g) and (h) work) while withholding everything an owner route would give, which is what is uncertain
+  here. On `ssdp-shadow-3`, even after the PEM's import, every entry is foreign and every route external, so no
+  owner-bound candidate and no stale binding is derived; bound and tag candidates, freshness, (g) and (h) still work.
+  A foreign root is `READABLE`. **L2 consequence:** until Q-L4 settles, A10 §7 #6-#8, #10, #19, #20, #22 and #23 can
+  run only under a hypothetical mapping, which #24 does not accept as qualification; they stay owed.
 
 **Realizes.** "the **reader state**, `READABLE`, or `UNREADABLE` with a cause (no accepted publication, absent,
 unparseable, unsupported schema, partial or conflicting composition)"; "never inferred from the observed tree, a
@@ -104,11 +109,19 @@ path or a parse".
 - **Revert as recurrence (§15.7).** The same predicate on the candidate of an admitted result derives one
   `recurrence.revert` decision keyed on `id(X)`, whether or not `X` integrates (§9): Manual §15.7 names "a
   candidate". It blocks nothing.
-- **Where the recurrence occasion fires.** On the decision recurrence detection creates. For `recurrence.revert`, the
-  principal's coordination task owes the slots. Under the pending G2 register §10.2/§15.5 row, chain recurrence is
-  the chain's later decisions held for a human and answered with no `TASK_RESULT`: there the decision brief carries
-  the PEM owner text, reader state and candidates, but no slot is owed, because no slot can be carried and an owed
-  one would strand the decision (Manual §10.3). The activation judgment on a held decision is E3, disclosed.
+- **Where the recurrence occasion fires, per §15.7 signal** (the G2 register's §10.2/§15.5 and §15 rows, as
+  reconciled in this revision):
+  1. *Repeated discrepancies by one route*, and any item-route condition persisting through `RECURRENCE` answers:
+     recurrence is the chain's later decisions, held for a human and answered with no `TASK_RESULT`. The occasion
+     fires on each held decision: its brief carries the PEM owner text, reader state and candidates; no slot is owed,
+     since none can be carried and an owed one would strand the decision (Manual §10.3). E3.
+  2. *A candidate reverting integrated work*: `recurrence.revert` (§9). The occasion fires on it; a principal's
+     coordination task owes the slots (E2); where the holder is the human, as in 1 (E3).
+  3. *The same `HARD` template failing on one obligation across iterations*: within budget the iteration route
+     re-dispatches and no decision is derived; past it, the spent-budget chain of 1. The signal itself creates no
+     decision, so the occasion does not fire mechanically. E3, pending Q-L5 (§O-8).
+  4. *The same finding family across items*: no chain and no settled decision, so the occasion does not fire. E3,
+     pending Q-L5.
 
 **Realizes.** "a unit of its effect-keyed write set returns to a revision it held at an earlier admitted position
 other than its current one".
@@ -329,7 +342,7 @@ JCS(params))`.
 |---|---|---|---|
 | `pem.stale_binding` | `{entry, owner unit}`, `{position}`: one per admitted position ≥ ref where the owner becomes valid at content ∉ `reach(b)` and different from its previous valid content | standing plan's principal; the human with none | `AMEND` (its plan change in the same request), `CHALLENGE`, `ESCALATE`; the first admitted decision naming it. `ESCALATE` answers it, since it is no item route. The binding stays stale |
 | `pem.update_proposed` | `{result record}` | the item's plan's principal | `AMEND`, `DECLINE` with reason |
-| `recurrence.revert` | `{transformation: id(X)}`, derived when the result carrying the reverting candidate is admitted | the item's plan's principal; else the standing plan's; else the human | as catalogue §15.5 for detected recurrence: `AMEND`, `DECLINE` with reason, `CHALLENGE`, `ESCALATE`; the first admitted decision naming it, once. Its task is a `recurrence` occasion owing the slots |
+| `recurrence.revert` | `{transformation: id(X)}`, derived when the result carrying the reverting candidate is admitted | the item's plan's principal; else the standing plan's; else the human | as catalogue §15.5 for detected recurrence: `AMEND`, `DECLINE` with reason, `CHALLENGE`, `ESCALATE`; the first admitted decision naming it, once. Each iteration's reverting candidate is a new `X`, so it derives a fresh decision. A recurrence occasion: a principal's coordination task owes the slots; the human, holding it with no plan, answers with no task and owes none (item 2, E3) |
 | `HUMAN_ATTENTION` (`pem.unavailable`) | `{obligation}`, `{cause}` | human | `HUMAN_DECISION` `ACCEPT` or `REJECT` |
 
 **Waiting (§10.3).** While a route-2 uncertainty is unaccepted, the obligation is waiting on the human and is not
@@ -388,10 +401,19 @@ Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Poin
    crosses a loss boundary "stays review required until its entry is reconciled", which literally overrides stale as
    well. Item 4 keeps stale, then loss, then current, the fail-closed reading: stale is the stronger response (it
    derives decisions) and loss never yields current.
-8. **Recurrence (stakeholder at P3).** The pending register §10.2/§15.5 row folds the three earlier signals into
-   item-route chains whose later decisions are held for a human; there the recurrence occasion owes no slot (item 2,
-   E3). A revert belongs to no chain, so §9 gives it a standalone decision keyed on `id(X)`, answered once, so the
-   d8ab75c B1 reopen cannot arise. The register row below amends the pending row's text to say both.
+8. **Recurrence's firing points: to the stakeholder (Q-L5).** This is a Manual-level conflict. Manual §15.7 says
+   detection "creates a `COORDINATE` decision", §16.11 (b) fires the occasion "on the COORDINATE decision it creates"
+   and reserves E3 for occasions machinery *cannot* detect, and A10 §7 #1 and #17 presuppose a principal answering
+   that decision with slots. Under the pending register (item 2), recurrence is detected for all four signals, but
+   only a revert held by a principal carries the slots. The effect, plainly: the `pem_activation` duty on recurrence
+   drops from E2 (a typed, checked answer) to E3 (the injected owner text only) for held chain decisions, for
+   template failures across iterations, and for finding families across items. **Recommended answer:** (a) for
+   signals 3 and 4, derive one decision per detecting result (the second and each later result failing the same
+   `HARD` template on one obligation; the finding record that adds an item to a family), keyed on that record and
+   answered once by the principal, owing the slots: this restores E2 and §15.7's text, and a record key cannot
+   reopen (d8ab75c B1); (b) for decisions a human answers (held chain decisions, a human-held `recurrence.revert`),
+   accept E3 and clarify §16.11 (c) to say a human-answered decision owes no slot, in the clarification batch
+   (SD-120). Until Q-L5 is answered, the draft keeps item 2's firing points and discloses the E3.
 9. **No `pem_root`.** Under it, no slot is owed. This reads (a)'s "stays at the level the injected PEM owner text
    gives it (E3)" as excluding slots (E2).
 10. **`accepted_project_state`.** The template checks only its presence, because (c) names only the publication and
@@ -405,44 +427,13 @@ Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Poin
     cause)`, so a human's `ACCEPT` given in one episode of, say, `UNPARSEABLE` governs a later, unrelated episode with
     the same cause on the same obligation: latch-like. The Manual fixes the key ("the same uncertainty, the same
     reader-state cause, for the same obligation"); flagged for the stakeholder.
-13. **Foreign mapping (Q-L4).** Item 1.
+13. **Foreign mapping (Q-L4, added at gate-lift plan revision 4).** Item 1, with its interim reading and its L2
+    consequence.
 
 ## Proposed register rows
 
-"Closes" names what a row settles as mechanism. No A10 §7 discriminator closes at design level: each is owed at L2's
-real owners (#24, A10-R4). The cases give design-level input to #1-#8, #10-#12, #15, #18 and #19. Parts of #9, #13,
-#16, #17 and #20-#23 are not exercised here and are owed whole at L2: #9's "an item owing no slot proceeds"; #13's
-derived index and the removal of every memory template; #16's records-only result and rebase timing; #17's
-authenticated acceptance and the decision's later answer; #20's binding no open task carries and the rejected
-`CHALLENGE`; #21's readiness of the dependent item and task; #22's tenure and `LEDGER_LOSS` controls at the real
-derivation; #23's rejected `CHALLENGE` and delayed reconciliation.
-
-| Catalogue § | Disposition | Realizes Manual § | Evidence | Closes |
-|---|---|---|---|---|
-| §16.11 (new) | **ACCEPT** as drafted in items 1-10 above, entering the catalogue as proposed material; item 1's foreign mapping pending Q-L4 | §16.11 (a)-(i) | `cases_gl_pem.py`, 79 cases | A10 §4.3's catalogue requirement (mechanism only) |
-| §0.6 / §16.11 (d) cap | **ACCEPT** `pem.match_cap`, a policy parameter, [proposed default] 10, applied to typed and tag matches only | §0.6, §16.11 (d) | `owner_bound_survive_the_cap`, `whole_memory_binding_binds_every_entry`, `cap_ranks_by_matched_terms_then_id` | the cap's mechanism (input to #10) |
-| §3.4 judgment schema (`REVIEW`) | **REPLACE** by adding, on a passing `REVIEW` of work whose result stated a memory uncertainty, the closed member `memory_uncertainty: {obligation, cause}` (template 5) | §16.11 (g)(1), §16.5 | `review_passes_only_with_its_acceptance` | the review's typed acceptance; a closed-schema change, an in-place correction like S-7's `newer` (no ledger holds such a review), for the stakeholder to confirm at L1 |
-| §5.1 policy parameters | **REPLACE** the list by adding `pem_root` `{subject, root, partitions}` with item 1's default and adoption check | §5.1, §16.11 (a) | `no_pem_root_duties_stay_e3` | the plan's L2 (a); a closed object at L1 |
-| §8.3 step 7 | **REPLACE** by adding §8's route-2 refusal and the result-only template 5, with freshness re-evaluated at each revalidation, the one after an absorption included | §8.3 step 7, §16.11 (f), (g) | `records_only_passing_refused_until_human`, `cited_rejection_admits_nothing`, `coordination_decline_answers_nothing`, `review_passes_only_with_its_acceptance` | the refusal's mechanism (input to #17, #21); L3's step-7 row |
-| §10.2-§10.3 | **REPLACE** by adding the `HUMAN_ATTENTION` trigger keyed on `(obligation, cause)`, the `pem.stale_binding`, `pem.update_proposed` and `recurrence.revert` triggers of §9, and §9's waiting route | §10.2, §10.3, §16.11 (e), (g), (h), §15.7 | `waiting_route`, `one_decision_per_owner_change`, `revert_recurrence_holder`, `no_standing_plan_decision_to_human` | the triggers and keys (input to #20, #23) |
-| pending §10.2/§15.5 row (SD-54 chain) | **REPLACE** its text by appending: "A decision held for human attention is a recurrence occasion (Manual §16.11 (b)): its brief carries the PEM owner text, reader state and candidates; no memory slot is owed (E3). The revert signal of §15.7 is no chain condition: it derives `recurrence.revert` (S-10 §9)." | §15.5, §15.7, §16.11 (b) | `held_chain_decision_owes_no_slot`, `recurrence_decision_answered_once` | B2's firing point |
-| §13.1 contract | **REPLACE** the schema by adding `memory` and `change_intent` as in §7 | §13.1 | `whole_memory_binding_binds_every_entry`; L1 closed-object audit | — |
-| §13.4 tightening | **REPLACE** by adding `bind` and intent additions as R1 and any `terms` change as R2 | §13.4 | `terms_change_r2_bind_and_intent_r1` | the classification (input to #18) |
-| §13.5 slots | **REPLACE** the table by adding the three slots of §7 with their triggers, and the typed reason `PEM_UNAVAILABLE` (a closed enumeration member at L1) | §13.5, §16.11 (c), (h) | `binding_owes_has_assessment_false_does_not`, `closeout_owed_classes`, `held_chain_decision_owes_no_slot` | the slot schemas (input to #2, #12) |
-| §14.1 conformance | **REPLACE** the inputs by adding the PEM facts of the evaluated state, the admitted head at admission for a result without a candidate | §14.1 | `unreadable_at_evaluation_not_fresh`, `pem_unavailable_only_while_unreadable` | design input to A10-R1 (timing) |
-| §14.3 library | **REPLACE** the `OBLIGATION` row by adding §8's five templates | §14.3 | §8's cases | the templates (input to #3, #9) |
-| §15.5 decisions with no report | **REPLACE** by adding §9's outcome lists for `pem.stale_binding`, `pem.update_proposed` and `recurrence.revert`, each answered by the first admitted decision naming it | §15.5 | `update_proposed_derives_a_decision_and_writes_nothing`, `recurrence_decision_answered_once` | the outcome lists (input to #12, #20) |
-| §15.7 recurrence | **REPLACE** by adding the revert signal, detected on the candidate of an admitted result, as §9's `recurrence.revert`, outside the item-route chains (§O-8) | §15.7, §16.11 (b) | `revert_recurrence_on_the_admitted_result`, `revert_to_any_earlier_admitted_revision`, `partial_revert_not_detected` | the signal (input to #4) |
-| §16.2 queries | **REPLACE** by adding `memory(x)` (item 1's facts, §4's binding states, the reader state, the publication and overlay identities; `HISTORICAL`) and re-gating `history(x)` on an occasion | §16.2 | `no_lesson_text_in_records_or_briefs` | the query (input to #13) |
-| §16.3 injection | **REPLACE** the PEM row: on an occasion, the owner text, the reader state, the publication and overlay identities, the candidates as §7's items with the omitted count, and the owed slots (none on a held chain decision) | §16.3, §16.11 (c) | `no_occasion_no_owner_text`, `one_answer_per_occasion_row`, `held_chain_decision_owes_no_slot` | the injection (input to #1) |
-| §16.5 review briefs | **REPLACE** by adding the bindings the candidate would make stale (owner units in its write set; also in `impact(diff)`) and the memory-unavailable cause as a required item | §16.5, §16.11 (e), (g) | `candidate_content_never_current`, `pem_unavailable_only_while_unreadable` | the review items (input to #9, #15) |
-
-**For L1's closed-object audit:** the contract's `memory` and `change_intent`, `pem_root`, the typed reason
-`PEM_UNAVAILABLE`, the three slots' objects, and the `REVIEW` member `memory_uncertainty`. The last is an in-place
-correction for the stakeholder to confirm, as the round disclosed S-7's `newer`.
-
-The PEM schema owner's answers to §O-1 to §O-5, and Q-L4's mapping, may change items 1, 3 and 6, as register
-updates.
+Moved to the register's owner: G2 workplan §4.2, the last block of rows (revision 5, proposed), "S-10" rows. The
+text there is this draft's revision 2 table and its preface.
 
 ## Revision 1 (repairs of the revision 0 check's NO-PASS)
 
@@ -465,3 +456,17 @@ updates.
   latch (§O-12). Frame ranking from unioned tags (item 6). The §16.3 brief's identities (item 7). The deletion
   disclosure (item 2). SD-130's consequence (§O-11). The free-string overlay disclosure (item 1). The refuted "slots
   anyway" reading with no `pem_root`.
+
+## Revision 2 (repairs of revision 1's re-check NO-PASS)
+
+- **R-B1, recurrence.** The G2 workplan's §10.2/§15.5 row now reads "Recurrence of an item-route condition … is no
+  separate decision" (rewritten, not appended), names the held decision as an E3 occasion and `recurrence.revert` as a
+  separate decision. Its §15 row's §15.7 note now gives the four signals, consistent with it. Item 2 states each
+  signal's firing point. §O-8 frames the two unfired signals and the human-answered decisions as a Manual-level
+  conflict for the stakeholder (Q-L5), states the E2→E3 effect and recommends an answer. §9's `recurrence.revert`
+  row says each iteration's candidate derives a fresh decision and a human holder owes no slot.
+- **R-B2.** Item 1 and §O-13 say the mapping was added to Q-L4 at plan revision 4, label the foreign default an
+  interim reading stricter than the Manual, and state the L2 consequence. #14 and #5's rebase part join the owed list.
+- **R-B3.** Eight cases kill N3, N7, N9, N10, N11, N17, N18-N20, N21 and N26. `review_pass_admissible` now checks the
+  member's obligation and cause, as template 5 names both. The re-check's N22 no longer matches the revised code;
+  re-targeted (cause-only, and any member), it is killed. Both harnesses: every mutant killed.
