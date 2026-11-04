@@ -760,6 +760,29 @@ plan's Stage S round may run before the reconciliation and the plan's Review, an
 as Q-L1 and Q-L2 (gate-lift plan §7). It accepts no plan and authorizes no D4, real-ledger operation, external
 repository access, campaign or live model call.
 
+**92. The gate-lift plan's questions (2026-11-03).** With the gate-lift plan at revision 1 (`405dca52`), checked and
+repaired, the author put Q-L1 (the PEM lineage reconciliation's form, recommending (b), a fresh memory), Q-L2 (whether
+the Stage S round may run before the reconciliation and the plan's Review, recommending (a), yes for S-1 to S-10) and
+Q-L3 (one different-family round for the plan's exit and Phase G's, recommended). The stakeholder answered:
+
+> "Q-L1, the skills in the SSDS is meant to adapt to the new deterministic machinery structure while SSDP remains
+> skill-only, so the divergence is natural. Keep the project memory separate as future skills in SSDS will evolve. For
+> the rest, proceed with your recommendation."
+
+- **SD-130, Q-L1 (b):** this repository's project memory is kept separate from the protocol repository's: SSDS's
+  skills adapt to its deterministic machinery while SSDP stays skill-only, so the two lines diverge by design. The
+  SSDS PEM lineage reconciliation (SD-63, SD-64 decision 9) starts this project's own memory, with the protocol
+  project's entries kept as external evidence. It is a PEM change under PEM governance on `main`, done as its own
+  task and accepted by the stakeholder; it is the gate-lift plan's P1.
+- **SD-131, Q-L2 (a):** the gate-lift plan's Stage S round (S-1 to S-10, design-model cases and the register drafts of
+  G2 workplan revision 5) may run before P1 and before the plan's Review. Stage D still waits for P1, the Review and
+  the stakeholder's acceptance of G2 workplan revision 5 and the plan.
+- **SD-132, Q-L3:** one frozen candidate and one different-family round cover the gate-lift plan's exit and Phase G's,
+  in place of SD-123's round at Phase G's exit alone.
+
+This decision accepts no plan revision as a whole and authorizes no D4, real-ledger operation, external repository
+access, campaign or live model call.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

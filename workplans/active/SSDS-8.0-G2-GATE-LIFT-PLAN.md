@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 1, repairs revision 0's check (B1-B4, N1-N10); re-checked NO-PASS on one residual (R-B1), repaired in place; proposed, not accepted, not Reviewed)
+status: draft (revision 2, records SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -18,13 +18,14 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: DRAFT, revision 1 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
+STATUS: DRAFT, revision 2 (2026-11-03). Proposed, not accepted, not Reviewed. Nothing is built under it.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
-        needs its own plan and Review. Record item 91 started the drafting only.
-ORDER:  1. P1, the PEM lineage reconciliation: a project-governance change outside this plan (§2; Q-L1).
+        needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
+ORDER:  1. P1, the PEM lineage reconciliation: this project's own memory, the protocol entries kept as external
+           evidence (SD-130); a PEM change on `main`, its own task, outside this plan (§2).
         2. The Stage S round (§3): design-model cases for S-1 to S-10, then their register dispositions and the
-           catalogue's §16.11 mechanism in a G2 workplan revision 5. Before P1 only if Q-L2 allows it.
+           catalogue's §16.11 mechanism in a G2 workplan revision 5. Runs now, before P1 and P2 (SD-131).
         3. P2: one different-family Review of this plan with G2 workplan revision 5, as one frozen candidate.
         4. P3: the stakeholder's acceptance of G2 workplan revision 5 and of this plan.
         5. Stage D (§4): L1-L9, each detailed and checked before it is built, as Phase G did.
@@ -32,10 +33,12 @@ ORDER:  1. P1, the PEM lineage reconciliation: a project-governance change outsi
 SHADOW: fixture and scratch ledgers only. F1 keeps refusing on every real ledger what each step adds (GR13); a
         lift on ssdp-shadow-3 for any kind is the stakeholder's separate decision. No live agent (TASK_RESULTs are
         fixture records signed with fixture keys), no campaign, no external repository, no push.
-OPEN:   Q-L1 (the reconciliation's form), Q-L2 (may the Stage S round run before P1 and P2), Q-L3 (one Codex round
-        for this plan's exit and Phase G's). Stage D waits for P1, P2 and P3.
+SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-131); Q-L3, one round for both
+        exits (SD-132). Stage D waits for P1, P2 and P3.
+OPEN:   none of the stakeholder's.
 CHECKS: revision 0 NO-PASS (B1-B4); revision 1 re-check closed B2-B4, its residual R-B1 repaired in place (§9).
-NEXT:   the stakeholder's answers to Q-L1 to Q-L3.
+NEXT:   the Stage S round, S-1 to S-10, each batch of cases checked by a fresh same-family reviewer; P1 as its own
+        task on `main`.
 ```
 
 ## 1. Scope and authority
@@ -86,7 +89,7 @@ G2 workplan §5.1 applies unchanged:
 
 ## 2. Prerequisites
 
-**P1. The SSDS PEM lineage reconciliation (SD-63, SD-64 decision 9, SD-66, SD-105, SD-121).** `PROJECT-ENGINEERING-MEMORY.md` records `project_id: hjin98-scientific-software-development-protocol` and `repository: hjin98/scientific-software-development-protocol`, with an accepted base from the protocol line (`23e46543…`). Under the PEM owner's scope rule, inherited entries are external or historical evidence until project governance reconciles lineage, so under §16.11 (a) and (e) every entry is foreign and every owner route external: A10's mechanism would derive no owner-bound candidate and no stale binding here (A10 proposal §8). Project governance chooses one of A10 §8's two forms (Q-L1). Either is a PEM change under PEM governance, published on `main`, the designated line for accepted/base memory (AGENTS.md), made as its own task and accepted by the stakeholder. This plan edits neither the memory nor its validator. In the shadow, an accepted PEM publication also needs an admitted `LEGACY_ACCEPTANCE` of the PEM subject (SD-65); fixture ledgers carry their own.
+**P1. The SSDS PEM lineage reconciliation (SD-63, SD-64 decision 9, SD-66, SD-105, SD-121).** `PROJECT-ENGINEERING-MEMORY.md` records `project_id: hjin98-scientific-software-development-protocol` and `repository: hjin98/scientific-software-development-protocol`, with an accepted base from the protocol line (`23e46543…`). Under the PEM owner's scope rule, inherited entries are external or historical evidence until project governance reconciles lineage, so under §16.11 (a) and (e) every entry is foreign and every owner route external: A10's mechanism would derive no owner-bound candidate and no stale binding here (A10 proposal §8). SD-130 chose A10 §8's second form: this project starts its own memory, with the protocol project's entries kept as external evidence, because SSDS's skills will adapt to its deterministic machinery while SSDP stays skill-only. It is a PEM change under PEM governance, published on `main`, the designated line for accepted/base memory (AGENTS.md), made as its own task and accepted by the stakeholder. This plan edits neither the memory nor its validator. In the shadow, an accepted PEM publication also needs an admitted `LEGACY_ACCEPTANCE` of the PEM subject (SD-65); fixture ledgers carry their own.
 
 **P2. This plan's Review (SD-105).** Each revision gets a same-family check. The different-family Review runs once, on this plan together with G2 workplan revision 5 after the Stage S round, as one frozen candidate (review allocation: one Codex round per frozen candidate, run when the same-family checks are clean). A PASS accepts nothing.
 
@@ -96,7 +99,7 @@ G2 workplan §5.1 applies unchanged:
 
 G2 workplan §5.6: a needed behaviour with no row returns to Stage S, "a design-model case first, then the row's changed disposition in this workplan and its Review, then implementation". Each item below gets cases in `qualification/ssds80/models/` beside the existing S5 families (a new cases module run by `run_models.py`), stating its expected outcomes, then a register disposition in G2 workplan revision 5. If a model needs a semantic the Manual does not state, the item stops and goes to the stakeholder as a Manual amendment (G1 reopen; G2 workplan §7), not a register row. At drafting, `run_models.py --seeds` and `finding_inventory_check.py` both pass (author's run, `734d82ed`).
 
-**When it runs.** SD-121 calls the reconciliation the plan's prerequisite. S-1 to S-9 have no causal link to project memory, and design models change no product, so the author proposes running them before P1 (Q-L2). S-10 is A10's mechanism; its design does not depend on which lineage form P1 takes (the mechanism reads whatever memory policy names), but Q-L2 asks for it separately.
+**When it runs.** Now, before P1 and P2 (SD-131): S-1 to S-9 have no causal link to project memory, S-10's design does not depend on the lineage form (the mechanism reads whatever memory policy names), and design models change no product.
 
 | # | Item | Source | What must be settled | Waits on it |
 |---|---|---|---|---|
@@ -128,7 +131,7 @@ Each step is detailed (owners, readings, tests, fail-closed rules) when it start
 | **L7** the publisher (6g) | the attempted set, the integration-ref compare-and-swap, the merge commit for `C_n`, fence commits, the takeover-wait policy key, the ABA policy | SD-73; Phase F §3.3 | scratch repositories only: no SSDS process holds a credential that can move a governed ref (G2 §5.1 item 2) |
 | **L8** Phase G's integration-dependent pieces and the Stage S results | the D4 of S-1 to S-7 as revision 5's rows settle them; `ADMISSION` entries as intake objects (GR14) and the intake diff base after an overtaken, unpublished integration ("the gate-lift plan's question", GR14); the `INTAKE` brief's classifier-version input (Phase G §6); promotion, restoration and carve-out end to end (SD-70), with the mode of a subject created after genesis (Phase G "Not in step 6": "to the gate-lift plan, where promotion is built"); §19.1's union of obligations for a change touching several modes (SD-70); multi-repository admissions (SD-70; Phase G "Not in step 8") | §3; Phase G §3, §6 | an item the round did not settle stays failing closed and disclosed |
 | **L9** the unblocked cases, then the hand-back | §5's cases at their real owners; then Phase G step 7b (cutover enactment and rollback at the carrier's integrating admission) is detailed and built under the Phase G plan | SD-103, SD-105 | |
-| **L10** exit | the evidence, the disclosures (Q-F6 (ii) and every item still failing closed, each with its owner), the different-family Review at the frozen candidate, the stakeholder's acceptance | G2 §5.1 item 5 | Q-L3: one round for this exit and Phase G's |
+| **L10** exit | the evidence, the disclosures (Q-F6 (ii) and every item still failing closed, each with its owner), the different-family Review at the frozen candidate, the stakeholder's acceptance | G2 §5.1 item 5 | one frozen candidate and one round for this exit and Phase G's (SD-132) |
 
 **Placement and fitness.** Owners follow Manual §26.1 and the dependency direction `Content, Analyzers <- Derivation <- {Admission, Interface, Dispatcher}`. L2's reader reads repository content through `content`'s readers, reached from `derivation`. No new edge in `orchestrator/tests/ssds/fitness.py` `ALLOWED` is planned; a step that needs one stops and comes to the stakeholder.
 
@@ -165,7 +168,7 @@ Until its step is built, each item below keeps its current refusal, toward "not 
 
 ## 7. Questions for the stakeholder
 
-**Q-L1. The PEM lineage reconciliation's form (P1; A10 §8).** The facts:
+[answered, SD-130: (b), a separate memory] **Q-L1. The PEM lineage reconciliation's form (P1; A10 §8).** The facts:
 - This repository (`hjin98/scientific-software-development-system`) and the protocol repository (`hjin98/scientific-software-development-protocol`, checked out beside it) share history up to `af045575`, which is this repository's `main`. The memory was seeded at `9ffc21ea` (Protocol 6.3), before the split, so both hold it.
 - The protocol repository continued: on 2026-10-19 (`75668de`, merged `28ce56e`) it removed the orchestrator and the Protocol 8 work. It keeps `source/`, the same `PROTOCOL-RELEASE-STATE.yaml` (blob `1ba0135f`) and a byte-identical memory. So the split reads as protocol there, SSDS here, though this repository still carries `source/` and the release state.
 - The entries: SP-002, FF-001 and SP-001 are protocol-release lessons (bootstrap publication, source-to-package routing) whose live owners are plausibly the protocol repository's; PC-001 (frozen-profile preservation) and DS-001 (synthetic fixtures do not prove real owners) are general and cited in SSDS work here.
@@ -175,16 +178,16 @@ The options (A10 §8):
 - **(a) continuity.** Declare lineage continuity for the history shared up to `af045575`, change `project_id` and `repository` to this repository, record the split point, and remap each owner route whose owner lives here; the protocol repository's later entries stay external. Cost: two lineages carrying the same entry IDs from the split, with their divergence to manage; and each protocol-release lesson needs a decision on whether its owner now lives here. Fits better if this repository is meant to keep carrying protocol releases.
 - Either way the change is its own task on `main`, accepted by you; Stage D waits for it.
 
-**Q-L2. May the Stage S round run before P1 and the plan's Review?** SD-121 names the reconciliation as this plan's prerequisite; SD-105 says the work runs "after the SSDS PEM lineage reconciliation" and needs its own plan and Review.
+[answered, SD-131: (a)] **Q-L2. May the Stage S round run before P1 and the plan's Review?** SD-121 names the reconciliation as this plan's prerequisite; SD-105 says the work runs "after the SSDS PEM lineage reconciliation" and needs its own plan and Review.
 - **Recommended: (a) yes, for S-1 to S-10.** They are design models and register drafts, changing no product; none depends on which lineage form P1 takes. Running them now lets P2 Review the plan with revision 5's rows in one round. Stage D still waits for P1, P2 and P3.
 - **(b) S-1 to S-9 only,** S-10 after P1.
 - **(c) neither** until P1 closes.
 
-**Q-L3. One different-family round for both exits.** SD-123 placed one Codex round at Phase G's frozen candidate, at its exit. Phase G's exit now waits on L9. **Recommended:** one frozen candidate and one round covering this plan's exit (L10) and Phase G's, saving one round; the alternative is two rounds, each at its own exit.
+[answered, SD-132: as recommended] **Q-L3. One different-family round for both exits.** SD-123 placed one Codex round at Phase G's frozen candidate, at its exit. Phase G's exit now waits on L9. **Recommended:** one frozen candidate and one round covering this plan's exit (L10) and Phase G's, saving one round; the alternative is two rounds, each at its own exit.
 
 ## 8. Authorization and stop rules
 
-- Record item 91 authorizes this plan's drafting and same-family checks only. The Stage S round waits for Q-L2; Stage D for P1, P2 and P3.
+- Record item 91 authorized this plan's drafting and same-family checks; SD-131 the Stage S round now. Stage D waits for P1, P2 and P3.
 - No real-ledger access, external repository access, live model call, campaign or push happens under this plan; each would come to the stakeholder first.
 - A register row that fails at its real owner, or a needed behaviour with no row, returns to Stage S; a Manual decision that fails in practice reopens G1 (G2 workplan §5.6).
 - A failure family that recurs after a repair triggers simplification before another additive repair.
@@ -202,3 +205,5 @@ The options (A10 §8):
 **Revision 1 (2026-11-03): the repairs above; narrow same-family re-check NO-PASS on one residual (R-B1); B2-B4 closed.** The re-checker confirmed every Q-L1 fact in both repositories (split at `af045575`; `75668de`/`28ce56e`; release-state blob `1ba0135f` and memory blob `15617971` in both; `9ffc21ea` an ancestor of the split), item 91's narrow reading, and A10 §4.2's numbering.
 - **R-B1.** S-10's row list left out A10's additions to §8.3 step 7, §10.2-§10.3 and §16.5, which L3 and L2 build, and L3 cited no S-10 row. Repaired in place: S-10 lists a row for each A10 addition with a mechanism (with §0.6's cap), and L3 cites S-10's rows. A list repair of plan text, verified by the author against A10 §4.2 rather than another round (review allocation).
 - **Notes taken:** N1 (A10-R1 to A10-R4 named as the A10 Reviews' entries, not G2 rows), N2 (§1's register sentence reworded), N3 (Q-L2 quotes SD-105's "after"). N4 (whether route 3 truly needs the gate) is left to L9's detailing; carrying it here is harmless.
+
+**Revision 2 (2026-11-03): SD-130 to SD-132 (record item 92) recorded.** Q-L1 (b): a separate memory, since SSDS's skills will adapt to its machinery while SSDP stays skill-only; Q-L2 (a): the Stage S round runs now; Q-L3: one round for both exits. Consequences only: STATUS, P1, §3's timing, L10, §7's markers, §8. No new mechanism.
