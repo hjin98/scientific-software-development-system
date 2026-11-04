@@ -1,0 +1,404 @@
+---
+kind: ssds-stage-s-round-record
+governing_protocol_version: 7.2.1
+target_system_version: 8.0.0
+plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
+status: in progress (batches 1-4 drafted, batch 1 checked and repaired; not Reviewed, not accepted)
+---
+
+Governing SSDP version: 7.2.1.
+
+# SSDS 8.0 — the gate-lift plan's Stage S round
+
+This record holds the proposed settlement of each item of the gate-lift plan's §3, its design-model evidence and
+its proposed register row. G2 workplan revision 5 takes the rows into its §4.2 and cites this record for the
+reasoning; the different-family Review (plan P2) and the stakeholder's acceptance (P3) judge both. Nothing here is
+accepted, and no production code changes before P3.
+
+Evidence: `python3 -I qualification/ssds80/models/run_models.py --seeds`, module per batch, run with the SSDS
+runtime interpreter. Expected values are written from the Manual, the stakeholder's decisions and the Phase F and G
+readings cited per case, never from running the rules; each refuted reading is a rule a case must fail.
+
+## Batch 1: intake (S-1, S-2, S-2b, S-3)
+
+Model `models/intake_gl.py`; cases `models/cases_gl_intake.py` (36 cases; settled misses 0, refuted readings all
+reproduced). Revised after its check (§Checks, batch 1).
+
+### S-1. Realignment after an upheld objection to an enacted `ABSORB` (SC-G1, SD-113)
+
+**Settlement.** After an enacted `ABSORB` of delta `(a, k)`, when the owner upholds a standing adverse disposition
+of it (GR26: the owner's standing adverse disposition superseding the vetoed `ABSORB`), derivation derives a
+`COORDINATE` decision.
+- **Who owes it:** the standing plan's principal, or the human where there is none (§12.5).
+- **Key:** `(REALIGN, (a, k))`.
+- **Outcomes:**
+  - `AMEND`, whose plan change follows in the same request (§15.5): an ordinary item restoring `v0` (SD-113), the
+    value `Σ[k]` held just before the adopting admission, in both `Σ[k]` and the declaration. That item is a
+    `REPAIR` item, an `AUTHOR` item when `k` belongs to a D1-D3 unit, or, for a cross-domain, kind or domain key,
+    a human change (Manual §13.2's domain rule; a kind or domain change also needs SD-111's release);
+  - `CHALLENGE`, against the upholding;
+  - `ESCALATE`.
+- **Existence:** only while the upholding stands and the adopting admission is still the last admission, authored
+  or adopted, that set `Σ[k]`.
+  - The restoring admission ends it, by ending that fact.
+  - An authored change or a later adoption ends it too: the absorbed value is no longer in effect, and restoring
+    `v0` would revert later work.
+  - A later foreign delta on `k` is its own intake object with its own `INTAKE`, never a reopened realignment, so
+    nothing latches (SD-36).
+
+This is Manual §16.11 (e)'s own pattern for a reverse-impact duty (a principal's `COORDINATE` decision with
+`AMEND`, `CHALLENGE`, `ESCALATE`). It adds no obligation kind, no holder and no `HARD` template: only a trigger
+in catalogue §10.2's `COORDINATE` row. The restoring item's write set, domain rule, challenge freeze and
+quarantine state are its own ordinary checks. While `k` is quarantined again by a later foreign change, that item
+waits for the delta's disposition, as any authored change of a quarantined key does (S-2b).
+
+If the upholding is later relieved, no realignment is owed, and the `ABSORB`'s support follows §5.10's relief
+rules; that is disclosed.
+
+**Weighed against.**
+- The catalogue's literal "realignment makes `decl(T)[k] = Σ[k]`", met at once (SC-G1;
+  `realignment_owed_after_upheld_adoption`).
+- Deriving on the veto alone (`veto_without_upholding_derives_no_realignment`).
+- Restoring after later work (`authored_change_after_adoption_ends_realignment`,
+  `restored_then_new_foreign_change_does_not_reopen`).
+- Revision 0 of this record proposed a new `REALIGN` kind held by an implementer under a system contract. Its
+  check (B1) showed that it would be inadmissible:
+  - the effect-keyed write set includes `u` and every unit whose regions change, not only `ssds.manifest`;
+  - Manual §13.2 gives an agent no non-item route to D1-D3 or cross-domain structure;
+  - it would strand while `k` is quarantined again.
+
+**Proposed register row.** catalogue §18.4 "realignment" and §10.2's `COORDINATE` row: **REPLACE** "Realignment is
+an ordinary change that makes `decl(T)[k] = Σ[k]`", after an enacted `ABSORB`, by the decision above. Realizes
+Manual §18.4 under SD-113; the meaning's wording is already in the clarification batch (SD-120). Evidence: S-1's
+seven cases. Closes: SC-G1's obligation half; 53669a5 B3 (ii) once built (plan L8).
+
+### S-2. A foreign change's disposition (SD-115)
+
+**Settlement.** A disposition of a foreign change names the target `{absorption}`: the digest of an absorption entry
+that moved the observed tree and for which an `INTAKE` obligation was derived (GR14). Admission checks five rules:
+- **target:** a target naming any other absorption, or one carrying a key (that is a delta), is refused
+  `REF_TARGET`;
+- **basis:** the request needs an `identity` basis entry on this target (SD-115: the minimum is the target). The
+  `identity` grammar gains the `{absorption}` type for it, a closed-schema change at L1. The refusal is the
+  model's `BASIS_MINIMUM`; the real code is fixed at L8. Checking a §4.3 minimum for this kind alone is an
+  asymmetry (Phase G F-f), disclosed;
+- **paths:** a `QUARANTINE` is admitted only with non-empty `paths` naming paths the change changed or added
+  (catalogue §18.4), never a path it removed. `paths` on any other outcome is refused (GR24). The model's code is
+  `REF_PATHS`, fixed at L8;
+- **supersession:** a superseding disposition must name the same target, of the same type; the model writes
+  `REF_SUPERSEDES`;
+- **owner:** a foreign change names no unit, so it has no owner. Its disagreements have no owner adjudication and
+  wait with human attention, as SD-117 routes an ownerless delta. The policy's `[domains.""]` table does not
+  serve it, which narrows GR26's "records whose target names no unit" for this target.
+
+Standing follows §5.10: an adverse disposition stands by existence; an `ABSORB` stands only when independent, and
+only an attested human is independent of content of unknown authorship (SD-115; F-b). An agent's or unattested
+human's `ABSORB` is admitted, since admission needs no independence, and stands for nothing. An `ABSORB` of a
+foreign change enacts no structural change.
+
+**Weighed against.**
+- Quarantining removed paths (`quarantine_of_a_removed_path_refused`).
+- Supersession across targets (`supersession_names_the_same_target`, `supersession_across_target_types_refused`).
+- Counting an agent as independent (`only_a_human_absorb_stands`).
+
+**Proposed register row.** catalogue §3.4 `INTAKE_DISPOSITION` target and §4.3's basis row: **REPLACE** "observed
+content" by the `{absorption}` target with the rules above. Realizes Manual §18.3, §18.4 and §5.10 under SD-115.
+Evidence: S-2's thirteen cases. Closes: GR14's foreign-change target; Phase G §6's "a foreign change's `INTAKE` is
+shown and not answered", once built.
+
+### S-2b. A quarantined key a candidate sets to the foreign value (Phase F 4c-ii, §6)
+
+**Settlement.** For a key `k` in `Q_n` (observed `decl(T_n)[k] ≠ Σ_n[k]`), on the request's own facts (base `B`,
+candidate `C`, head `T_n`, merged `M`), the candidate is an **echo** iff both hold:
+- `k ∈ Δ_Σ(X)`, that is, `decl(C)[k] ≠ decl(B)[k]`;
+- `decl(M)[k] = decl(T_n)[k]`.
+
+That is exactly where `Σ_n ⊕ Δ_Σ(X) ≠ Σ_{n+1}`, which `structural.py` already checks. An echo is refused
+`STRUCT_REVALIDATE`. Rebased onto `T_n`, the key is untouched and carries the quarantine, and only an `ABSORB`
+adopts it. Otherwise Phase F 4c-ii's rule is unchanged:
+- a candidate that leaves `k` untouched carries the quarantine, whatever its base;
+- a merged value equal to `Σ_n[k]` realigns;
+- another value authored over the key revalidates;
+- a both-sides change to different values is a §7.2 merge conflict.
+
+**Why.** Adoption needs an R2 disposition (catalogue §18.4). Reading the echo as authoring would let any candidate
+adopt foreign structure without one, and presence never confers authority (Manual §18.5). The cost is one
+revalidation, plus a human `ABSORB` if the requester wants the value.
+
+This settles a §7.2 / §8.3 step 4 tension: §7.2 counts "authors" as a permitted class, and the frame
+un-quarantines the candidate's declarations. Phase F sent the catalogue's precedence to Stage S; the Manual-level
+wording goes to the clarification batch (SD-120).
+
+**Weighed against.** The echo read as authoring (`echo_of_foreign_value_from_older_base_revalidates`).
+
+**Proposed register row.** catalogue §8.3 step 4 per-key classification: **ACCEPT** with the echo rule above, making
+Phase F's interim stronger rule the rule. Realizes Manual §7.2, §18.4 and §18.5. Evidence: S-2b's six cases.
+Closes: Phase F §6 and Phase G §6's "until Stage S" line.
+
+### S-3. `INTAKE`'s two steps (SD-116; GR17, GR18)
+
+**Settlement.** For an intake object `o` (a quarantined delta, or a foreign change, GR14):
+- **the investigator step:** `INTAKE(o)` with `params` `{step: investigate}`.
+  - It is derived while `o` exists. A delta exists while its key is quarantined in that run; a foreign change
+    always exists.
+  - It is **discharged** when a classification bearing on `o` (GR19), admitted at or after `o`'s position,
+    stands, or when a disposition of `o` stands. This is GR18's missing completion rule.
+  - The investigator's `TASK_RESULT` closes the task, not the step. A result with no classification leaves the
+    step open for the next iteration or its escalation (catalogue §13.7).
+  - A delta whose run no absorption began (F-e) can be neither classified nor disposed, so its step waits with
+    human attention (Manual §10.3) rather than spending budget;
+- **the disposition step:** `INTAKE(o)` with `params` `{step: dispose}`.
+  - It is derived once such a classification stands, held by a human (SD-116) and ready at once.
+  - It is discharged when a disposition of `o` stands (S-2's standing).
+
+Both steps vanish when `o` stops existing (a delta adopted or realigned). They share kind and target and differ by
+`params`, as GR17 requires.
+
+**Narrowings, disclosed for P3:**
+- **"Bearing on":** SD-116 says "a classification bearing on" the object, and GR19's view reading includes earlier
+  positions. The trigger keeps only classifications admitted at or after the object's position, since an earlier
+  one judged older bytes. Not covered: a classification of an earlier change admitted after a later change
+  overwrote the same paths. It also judges bytes no longer in the tree, but it bears on the earlier change, whose
+  own `INTAKE` it moves.
+- **The holder:** the human holder follows SD-116. It narrows Manual §10.2's "a disposition reviewer" and §12.3's
+  Reviewer row ("`INTAKE` dispositions"). That wording goes to the clarification batch (SD-120) with SD-116 as its
+  authority.
+
+**Weighed against.**
+- The investigator's result as the trigger (GR17's alternative; `inconclusive_result_does_not_move_intake`).
+- A classification from before the object as the trigger (`stale_classification_does_not_move_a_new_change`).
+
+**Proposed register row.** catalogue §10.2 `INTAKE(δ)` row: **REPLACE** "investigator, then a disposition reviewer"
+by the two steps above. Realizes Manual §10.2 and §18.2 under SD-116, with the Manual wording point above. Evidence:
+S-3's ten cases. Closes: GR17; GR18's completion rule. Every `INTAKE` still waits until L3 admits `TASK_RESULT`s.
+
+## Batch 2: offers and migration (S-4, S-5)
+
+Model `models/offer_mode_gl.py`; cases `models/cases_gl_offer_mode.py` (21 cases; settled misses 0, refuted
+readings all reproduced).
+
+### S-4. Offered-candidate intake (SD-124; GR27)
+
+**Settlement.** GR27's open points, one by one:
+- **what records an offer:** a record kind, which needs the Manual: §3.4 closes the kind list (D3), so it joins Q-L4
+  below. Proposed: an observation kind `INTAKE_OFFER`, recorded by a human (an external or
+  foreign-agent branch offered for import) or by the Dispatcher as machinery (agent work outside its result,
+  found when a workspace is collected). An agent's own work enters through its `TASK_RESULT`, so an agent cannot
+  record an offer (`AUTH_ROLE`). Its target names the offered commit; its provenance is closed, `{offered_by,
+  commit}` (D-C7-OBJECTS); the offered objects are stored like a candidate's;
+- **the basis rule when the merge base is not admitted:** the offer's basis position is the latest admitted
+  position whose head commit is an ancestor of the offered commit. Absorption entries count, since each records
+  its observed head. The offered change is the difference from that position's tree, so any change between it and
+  the true merge base widens the offer: Manual §18.1's "conservatively from its merge base". With no admitted
+  ancestor the offer is refused `REF_BASE`: unrelated history is offered again rebased;
+- **its intake identity and `INTAKE` trigger:** the admitted offer record is the intake object; its admission
+  derives S-3's investigator step, and a classification moves it to the human disposition step;
+- **its disposition target and basis:** `{offer}` naming the record, with an `identity` basis entry on it.
+  `QUARANTINE` is refused (`REF_OUTCOME`): an offer has no observed paths to isolate, and `REJECT` is its adverse
+  disposition. Standing is S-2's: authors unknown, so only an attested human's `ABSORB` stands. An offer names no
+  unit, so it has no owner, and its disagreements wait with human attention (S-2, SD-117);
+- **"agent work outside its result":** uncommitted workspace content the Dispatcher finds at collection, recorded
+  as an offer. It is not a write-scope breach: a breach is a candidate path outside the contract, which
+  `AUTH_WRITE_SCOPE` already refuses;
+- **the carrier:** offered content reaches the integration ref only as an ordinary candidate. An implementer task
+  under an accepted item submits it, its `TASK_RESULT` names the offer (a closed `offers` field, L1), and Admission
+  validates it as that task's authored change with the offer's widened basis. An `INTAKE` task never carries it:
+  its write scope is empty.
+
+**Needs the Manual (Q-L4).** Two points are D3 text that Stage S cannot settle alone: the record kind (Manual
+§3.4's closed list) and whether "after its intake obligations are discharged" (Manual §18.1) is an integration
+condition (GR27). Proposed: the `INTAKE_OFFER` kind, and yes to the condition. A candidate whose result names an offer
+is refused `REF_INTAKE` unless a standing `ABSORB` of that offer stands (case
+`named_offer_integrates_only_after_standing_absorb`), added to §8.3 step 7 by a Manual amendment drafted with
+SC-G2's (SD-125). Disclosed limit: a candidate that copies offered content without naming the offer is reviewed as
+the implementer's own work, as any authored change is. It gets no authority from presence, but nothing detects the
+copy.
+
+**Weighed against.** Basing on the first admitted ancestor, which widens past need (`offer_base_is_latest_admitted_ancestor`); an
+empty base for unrelated history (`offer_with_no_admitted_ancestor_refused`); a `TASK_RESULT` marker instead of a kind. A
+marker would let only agents offer, and an external branch has no task.
+
+**Proposed register row.** catalogue §18.1 "offered as a candidate" and §3.4: **REPLACE** by the rules above,
+conditional on Q-L4's amendment for the kind and the integration condition; until it is accepted, an offer stays
+refused (Phase G 5a). Realizes Manual §18.1 under SD-124. Evidence:
+S-4's ten cases. Closes: GR27's points, except the Manual condition.
+
+### S-5. Reconstruction status and mode-crossing membership (SD-126)
+
+**Settlement, reconstruction status.**
+- **The record:** a `RECONSTRUCTION_PROPOSAL` whose target is a subject triple carries a closed field `status` in
+  `OPAQUE` < `PARTIAL` < `RECONSTRUCTED`. The existing outcomes (`PROPOSED`, `PROVISIONAL`, `UNKNOWN`) stay for
+  proposed units and relations.
+- **"Accepted through the subject's owner":** the status of a triple is that of the latest standing proposal on
+  it by the subject's owner (the owner of its domain, GR26). With no owner, it is the latest standing proposal by
+  an attested human, as SD-117's no-owner rule routes judgments. An investigator's proposal enacts nothing (Manual
+  §19.3) and is shown as a candidate; the owner records the status, citing it by `record`.
+- **Default:** with no counting proposal the status is `OPAQUE`.
+- **Binding:** the status binds to the triple, so a new revision starts at `OPAQUE` until recorded again. Cutover
+  condition 1 reads it on the subject's triple at the carrier's base, against the policy minimum (Manual §0.6:
+  `RECONSTRUCTED` for D1-D3, `PARTIAL` for D4).
+- **SC-G2:** this also supplies the "reconstructed ancestor" predicate SC-G2's §19.5 leg needs (SD-125).
+
+**Settlement, membership across modes.** A membership change that moves unit `u` between subjects of different
+modes needs, in the same request, a `MODE_TRANSITION` targeting `u` whose `from` and `to` equal the two subjects'
+modes. Without it the change is refused `STRUCT_MODE` (Manual §19.1: never silently); with mismatched modes,
+`REF_TARGET`. The record is admitted under the rules of a subject's transition between those modes: into `NATIVE`
+only as a cutover carried by an integration (Manual §19.5, conditions 1-6 read for `u`); any other transition at
+its admission (Phase G 6b). A move between subjects of one mode needs nothing.
+
+**Weighed against.** Any proposal setting status (`investigator_proposal_enacts_nothing`). A move between modes
+without a record (`cross_mode_move_needs_its_record`).
+
+**Proposed register rows.**
+- catalogue §19.3 and §3.4 `RECONSTRUCTION_PROPOSAL`: **REPLACE** the unstated status record by the `status` field
+  and the owner rule above.
+- catalogue §19.1 and §8.3 step 4's mode consistency: **REPLACE** "needs its record" by the unit-targeted
+  `MODE_TRANSITION` above.
+
+Both realize Manual §19.1, §19.3, §19.5 under SD-126. Evidence: S-5's eleven cases. Closes: Q-G16; with Q-L4's
+amendment, SC-G2's §19.5 predicate.
+
+## Batch 3: external units (S-6, S-7)
+
+Model `models/external_gl.py`; cases `models/cases_gl_external.py` (13 cases; settled misses 0, refuted readings
+all reproduced).
+
+### S-6. The git-repository-to-ledger link (SD-128's fallback; GR37)
+
+**Settlement.** A ledger's genesis declares the identities of the product repository it governs, `repository`: a
+closed list of exact locator strings. Today genesis keeps the repository only in a workspace file (GR37).
+- **The Dispatcher:** a consultation of a git pin proceeds only when the pin's `git` is one of the consulted
+  ledger's declared identities. Otherwise the Dispatcher submits nothing, as for a wrong genesis digest (8d's
+  `WrongLedger`).
+- **The record:** an `ACCEPTED` or `NOT_ACCEPTED` consultation records the matched identity in a closed member
+  `repository`.
+- **Admission:** refuses a consultation whose `repository` differs from the local pin's `git` (`REF_TARGET`).
+  `UNQUALIFIED`, `FORK`, `ROLLBACK` and `RETIRED` read no subject: they need no link and carry none.
+- **A ledger declaring no repository:** it can still be consulted to those four outcomes. It can never yield
+  `ACCEPTED`, so it is never an import's basis.
+
+**Why the commit is not enough.** GR37's mapping already requires the pinned commit to be a head the consulted
+ledger holds. But a fork's ledger can hold the same commit, and Manual §20.1 makes the repository identity part of
+the pin. Without the declared identity, an import could cite a fork's acceptance as the producer's
+(`fork_ledger_holding_the_same_commit_refused`).
+
+**Schema.** The genesis member and the consultation member are each a closed-schema change. The genesis member is
+optional and no admitted genesis holds it, and no real ledger holds an `EXTERNAL_CONSULTATION`, so both fit the
+in-place correction SD-67, SD-69 and SD-127 made. That correction is still the stakeholder's to decide, at L1. A
+real ledger's genesis, `ssdp-shadow-3`'s included, then declares nothing, so it can be consulted but never imported
+from. F1's lift for `EXTERNAL_*` on a real ledger stays the stakeholder's (GR13).
+
+**Proposed register row.** catalogue §20.3 and §3.4 `EXTERNAL_CONSULTATION`; §19.9 genesis: **REPLACE** "the pin's
+repository is the consulted ledger's" (unstated) by the declared-identity check above. Realizes Manual §20.1,
+§20.3 under SD-128. Evidence: S-6's five cases. Closes: GR37's routed link.
+
+### S-7. `RECONSULT(external)` and the newer-revision obligation (Phase G step 8's disclosures)
+
+**Settlement.**
+- **`RECONSULT(e)`** (Dispatcher, advisory; Manual §10.2, §20.2) is derived for an `EXTERNAL` unit with a git pin
+  in three cases:
+  - no standing consultation of its current triple exists;
+  - the latest standing one is `UNQUALIFIED`;
+  - only where policy sets the trigger `external.reconsult_after`: the latest is that many local admitted
+    positions old.
+
+  Each is a ledger fact. Wall-clock age is unrecorded variation (SD-87) and is not used. With no policy value, an
+  `ACCEPTED` consultation stands until a pin change or another event.
+- **The newer-revision fact:** an `ACCEPTED` consultation gains a closed member `newer`. It holds the consulted
+  ledger's current accepted triple for the subject the pin maps to (GR37's mapping at the qualified head), when
+  that differs from `of`. The Dispatcher reads it in the same derivation that yields `of`.
+- **The newer-revision obligation:** a standing consultation whose `newer` differs from the pinned revision derives
+  an advisory `COORDINATE` decision of the principal, keyed `(NEWER_EXTERNAL, e, newer)`, since a pin change is
+  ordinary planned work. It blocks nothing (Manual §20.4) and adds no kind, since Manual §10.2 lists the system
+  kinds (batch 1's lesson). It is no longer owed after a pin change or a later consultation without `newer`.
+
+**Weighed against.** A wall-clock staleness trigger (`reconsult_after_policy_positions`). A Dispatcher-held
+"observed newer" memory outside the ledger, which would not replay.
+
+**Proposed register rows.**
+- catalogue §10.2: **ACCEPT** `RECONSULT` with the trigger above.
+- catalogue §10.2's `COORDINATE` row and §20.4: **REPLACE** the unnamed newer-revision obligation with the keyed
+  decision and its fact.
+- catalogue §0.6 or §5.1: add the optional `external.reconsult_after` policy trigger, unset by default.
+
+They realize Manual §20.2, §20.4. Evidence: S-7's eight cases. Closes: Phase G step 8's two disclosures.
+
+## Batch 4: the gate's own items (S-8, S-9)
+
+Model `models/adoption_result_gl.py`; cases `models/cases_gl_adoption_result.py` (11 cases; settled misses 0,
+refuted readings all reproduced).
+
+### S-8. The element form of the adoption set `A` (SD-69, SD-111)
+
+**Settlement.** An element of `A` is a delta's identity, `{absorption, key}` with `key` the `[unit, field]` pair.
+That is exactly SD-69's `delta` target, so a disposition and its adoption name one identity. `A` enters `id(X)`
+as the JCS encoding of its elements, sorted by their JCS bytes, so the encoding is independent of order.
+
+The observed value is left out: it is a function of the absorption and the key. Phase F's interim D4 form,
+`{absorption, key, value}` (Phase F B4), carried it redundantly and would need a consistency check. No ledger
+holds an `A ≠ ∅`, since adoption with a candidate has always been refused (SD-70), so changing the interim form
+costs nothing on any ledger. It is a code change at L3 and L4.
+
+A rebase keeps `A` (`A' = A`, Phase F 5e) only while each adopted delta is still its key's current delta at the
+new head. Otherwise the rebase is refused `REF_TRANSFORMATION`, and the work is a new transformation that adopts
+the current delta if it still wants it. SD-111 kept the form failing closed through Phase G; this plan settles it,
+since L3 and L4 reach it.
+
+**Weighed against.** `{key, value}`, which conflates two runs of one key with the same value
+(`same_value_in_a_later_run_is_another_delta`). The interim form with `value`, which is equivalent but redundant.
+
+**Proposed register row.** catalogue §7.1 `A`: **ACCEPT** with the element form above. Realizes Manual §7.1,
+§18.4. Evidence: S-8's six cases. Closes: SD-69's residual and the Phase F 5e note.
+
+### S-9. `TASK_RESULT` outcome `INCOMPLETE` (SD-67)
+
+**Settlement.** The catalogue is consistent once §13.7 is read with §13.5 and §14.4. `INCOMPLETE` is a conformance
+class: a `HARD` obligation check failed, a required execution is missing, or a required slot is empty without a
+typed reason. It is never a `TASK_RESULT` outcome, and no §12.3 template permits it. §13.7's "an `INCOMPLETE`
+result" is a result whose conformance contains `INCOMPLETE`: the next iteration within budget, the principal
+(`COORDINATE`) beyond it.
+
+Schema 1's `TASK_RESULT` enumeration keeps `INCOMPLETE` only as SD-67's placeholder. The settlement drops it, by the
+in-place correction SD-67 used (no ledger holds a `TASK_RESULT`); that correction is the stakeholder's to confirm at
+L1. A role cannot claim `INCOMPLETE` to buy an iteration: iterations follow derived conformance only.
+
+**Weighed against.** `INCOMPLETE` as an implementer outcome (`incomplete_is_no_role_outcome`).
+
+**Proposed register row.** catalogue §3.4 `TASK_RESULT` outcomes and §13.7 budgets: **ACCEPT** with the reading
+above, and schema 1's enumeration corrected. Realizes catalogue §12.3, §13.5, §13.7 and §14.4 together. Evidence:
+S-9's five cases. Closes: SD-67's Stage S residual.
+
+## Checks
+
+**Batch 1, revision 0: same-family check NO-PASS (B1-B4).** The checker ran the harness: 28 cases, seeds OK, case
+counts accurate.
+- **B1. S-1's implementer holder was inadmissible and could strand.**
+  - The effect-keyed write set includes `u` and region-changed units, not only `ssds.manifest`.
+  - Manual §13.2 gives an agent no non-item route to D1-D3 or cross-domain structure.
+  - A kind or domain key needs SD-111's release.
+  - A re-quarantined `k` makes every answer `STRUCT_REVALIDATE`.
+
+  Repaired: S-1 is a principal's `COORDINATE` decision (Manual §16.11 (e)'s pattern), answered by an ordinary item
+  of the right kind.
+- **B2. Manual D3 text presented as catalogue rows.** That was a new kind and holder for S-1, and the human holder
+  narrowing §10.2 and §12.3 for S-3. Repaired: S-1 adds no kind or holder; S-3's narrowing is routed to the
+  clarification batch under SD-116.
+- **B3. A discharged realignment reopened on a new foreign change.** The model also did not represent a later
+  adoption. Repaired: existence while the adopting admission is the last setter of `Σ[k]`, with cases for
+  restoration, a later adoption and a new foreign change.
+- **B4. S-2b's echo was ill-defined and misjudged an untouched key.** Repaired: the echo is stated on the request's
+  facts (`k ∈ Δ_Σ(X)` and the merge equal to the observed value), with the merge and the untouched-key case
+  modelled; the §7.2 / §8.3 tension is disclosed.
+- **Notes taken:**
+  - N1: the `{absorption}` target has no owner;
+  - N2: the `identity` grammar change; the model's code names; the F-f asymmetry;
+  - N3: the narrowing disclosed;
+  - N4: the F-e wait;
+  - N5: relief disclosed;
+  - N6: the cost;
+  - N7: the citation fixed;
+  - N8: moot, since no new template.
+
+  The mutants that survived are now killed by new cases: an empty `QUARANTINE`, an unattested human's `ABSORB`, a
+  basis on another target, and supersession across target types. "Discharge on `decl = v0` alone" is moot, since
+  S-1 is no longer discharged by state.
