@@ -1,33 +1,41 @@
 ---
 memory_schema_version: 1
-maintained_under_protocol: 6.5.0
-project_id: hjin98-scientific-software-development-protocol
-repository: hjin98/scientific-software-development-protocol
+maintained_under_protocol: 7.2.1
+project_id: hjin98-scientific-software-development-system
+repository: hjin98/scientific-software-development-system
 scope: repository
-coverage_state: PARTIAL
-coverage_basis: "Reconciled through the accepted Protocol 6.5 integrated state, including bounded Protocol 6.2-6.5 bootstrap/recovery, routing, frozen-profile and independent-Review evidence. The Protocol 6.5 cycle's memory content was part of reviewed/ratified semantic candidate 7f7b5e24858e813e45ace867a7f8ea5180f43bf0 and is integrated unchanged on main; its 6.5 release lifecycle episode is not yet recorded as a further SP-002 application. Earlier unrelated project history is not claimed exhaustive."
-reconciled_through: 23e46543c174a8451bbadc402df63538105eab10
+coverage_state: UNINITIALIZED
+coverage_basis: "Fresh project memory for this repository, started at lineage start af0455753e20ee54a969c844872e29e270007211 under stakeholder decision SD-130 (this repository's memory is kept separate from the protocol repository's). No history of this project has been reconciled: nothing after the lineage start is covered, including the unintegrated ssds-8.0-graph-native-architecture work. History up to the lineage start is shared with hjin98/scientific-software-development-protocol; that project's memory entries are retained below only as external evidence with explicit source-project identity, never as local incidence. Absence of an entry does not establish that no relevant lesson exists."
+reconciled_through: af0455753e20ee54a969c844872e29e270007211
 accepted_base:
-  project_state: 23e46543c174a8451bbadc402df63538105eab10
-  basis: "Accepted Protocol 6.5 integrated repository state on main (the project-designated integrated publication line for accepted/base memory) after accepted-current cutover 2b8ce17b1f086dc85e6fa8014c4a7bcc45ef60cb; PEM bytes are identical to reviewed/ratified 6.5 candidate 7f7b5e24858e813e45ace867a7f8ea5180f43bf0. Mutable release identities remain owned by PROTOCOL-RELEASE-STATE.yaml."
-candidate_overlay: "ssdp-6.6-cognitive-operational-optimization candidate overlay; limited to accepted-base metadata reconciliation and the PC-001 owner-route remap to the unchanged accepted 6.5 owner; branch publication is not self-declared accepted."
+  project_state: af0455753e20ee54a969c844872e29e270007211
+  basis: "Accepted repository state on main, the project-designated integrated publication line for accepted/base memory (AGENTS.md), at the SD-130 lineage start. The PEM published there (blob 1561797125622f355f84eb27319f87e8fa4227d9) is the protocol project's memory inherited through shared history; it is not an accepted memory publication of this project. This project has no accepted PEM publication of its own until the stakeholder accepts this reconciliation and publishes it on main. Mutable release identities remain owned by PROTOCOL-RELEASE-STATE.yaml."
+candidate_overlay:
+  identity: ssds-pem-lineage-reconciliation
+  based_on_accepted_pem: "hjin98/scientific-software-development-system@af0455753e20ee54a969c844872e29e270007211:PROJECT-ENGINEERING-MEMORY.md"
 detail_files: []
 ---
 
 # Project Engineering Memory
 
-This is the Scientific Software Development Protocol (SSDP) repository's project-local engineering memory. It records evidence-backed lessons that may improve future engineering decisions, but it is not D1-D4 semantic authority. Current protocol/project/external owners define what must be true. Coverage remains deliberately bounded rather than exhaustive; absence here does not establish that no relevant historical lesson exists.
+This is the Scientific Software Development System (SSDS) repository's project-local engineering memory. It records evidence-backed lessons that may improve future engineering decisions, but it is not D1-D4 semantic authority. Current protocol/project/external owners define what must be true. Coverage remains deliberately bounded rather than exhaustive; absence here does not establish that no relevant historical lesson exists.
+
+## Lineage
+
+This memory starts this project's own lineage at `af0455753e20ee54a969c844872e29e270007211`, the last state this repository shares with `hjin98/scientific-software-development-protocol`. Stakeholder decision SD-130 (record item 92 of `qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md`, recorded on branch `ssds-8.0-graph-native-architecture` at `baf6b0d480a8efec4dac1b705505920e96261c49` and not contained in the lineage start) chose a separate memory: SSDS skills adapt to its deterministic machinery while SSDP stays skill-only, so the two lines diverge by design. Lineage continuity with the protocol project's memory is therefore not declared. That memory's own root record (project `hjin98-scientific-software-development-protocol`, maintained under 6.5.0, `PARTIAL` coverage reconciled through `23e46543c174a8451bbadc402df63538105eab10`) stays at `af0455753e20ee54a969c844872e29e270007211:PROJECT-ENGINEERING-MEMORY.md`, blob `1561797125622f355f84eb27319f87e8fa4227d9`.
+
+Every family below is the protocol project's entry, inherited through shared history and kept as external evidence. Its rows name `hjin98/scientific-software-development-protocol` as `source_project`, its counts and temperature describe only its declared SSDP aggregation scope, and its evidence routes name that project, so their binding health here is `REVIEW_REQUIRED`. Before an entry is used in this project, its applicability needs its own Historical Applicability Set disposition. PC-001 was `AUTHORITY_BOUND` in its source project; its owner route names that project and does not resolve in this project's accepted state, so it carries no authority force here and is held `EVIDENCE_ONLY`. Its recorded owner route is kept as the source project's binding. Whatever this repository's own owners require stays required through those owners, not through this memory. No family of this project's own lineage has been admitted yet.
 
 ## Active summary
 
 <!-- BEGIN DERIVED PEM SUMMARY -->
 | ID | Kind | Temperature | Maturity/state | Binding | Guidance | Current evidence | Bounded lesson |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SP-002 | SUCCESS_PATTERN | HOT | SUPPORTED/CURRENT | EVIDENCE_ONLY/HEALTHY | OBSERVED | 3 supporting / 0 neutral / 0 contradicting / 0 inconclusive | Across accepted Protocol 6.2, 6.3, and 6.4 releases, constructing and qualifying an immutable self-reference-safe source snapshot before a later descendant publishes its exact fallback identity avoided impossible commit self-reference while keeping public fallback distinct from recovery. |
-| FF-001 | FAILURE_FAMILY | WARM | SUPPORTED/CURRENT | EVIDENCE_ONLY/HEALTHY | OBSERVED | 2 confirmed | Publishing an immutable public-source fallback before the source state contains all required repaired routes can freeze a semantically stale bootstrap even when the branch later becomes correct. |
-| DS-001 | DISCOVERY | UNASSESSED | SUPPORTED/CURRENT | EVIDENCE_ONLY/HEALTHY | OBSERVED | 2 evidence route(s) | A self-contained synthetic semantic fixture matrix can remain green while failing to discriminate real-owner semantic defects; qualification evidence must stay bounded to the property its method actually tests, while assembled prose adequacy requires independent semantic Review. |
-| PC-001 | PRESERVATION_CAPABILITY | UNASSESSED | SUPPORTED/CURRENT | AUTHORITY_BOUND/HEALTHY | OBSERVED | 2 evidence route(s) | Successor protocol work must preserve version-bound frozen historical profiles/resources independently; adding a new profile is not permission to mutate prior-version bytes or recovery semantics. |
-| SP-001 | SUCCESS_PATTERN | UNASSESSED | SUPPORTED/CURRENT | EVIDENCE_ONLY/HEALTHY | OBSERVED | 1 supporting / 0 neutral / 0 contradicting / 0 inconclusive | For source-to-package routing defects, repairing the canonical router first and regenerating derived packages restored both activation semantics and transport reachability without creating package-side shadow authority. |
+| SP-002 | SUCCESS_PATTERN | HOT | SUPPORTED/CURRENT | EVIDENCE_ONLY/REVIEW_REQUIRED | OBSERVED | 3 supporting / 0 neutral / 0 contradicting / 0 inconclusive | Across accepted Protocol 6.2, 6.3, and 6.4 releases, constructing and qualifying an immutable self-reference-safe source snapshot before a later descendant publishes its exact fallback identity avoided impossible commit self-reference while keeping public fallback distinct from recovery. |
+| FF-001 | FAILURE_FAMILY | WARM | SUPPORTED/CURRENT | EVIDENCE_ONLY/REVIEW_REQUIRED | OBSERVED | 2 confirmed | Publishing an immutable public-source fallback before the source state contains all required repaired routes can freeze a semantically stale bootstrap even when the branch later becomes correct. |
+| DS-001 | DISCOVERY | UNASSESSED | SUPPORTED/CURRENT | EVIDENCE_ONLY/REVIEW_REQUIRED | OBSERVED | 2 evidence route(s) | A self-contained synthetic semantic fixture matrix can remain green while failing to discriminate real-owner semantic defects; qualification evidence must stay bounded to the property its method actually tests, while assembled prose adequacy requires independent semantic Review. |
+| PC-001 | PRESERVATION_CAPABILITY | UNASSESSED | SUPPORTED/CURRENT | EVIDENCE_ONLY/REVIEW_REQUIRED | OBSERVED | 2 evidence route(s) | Successor protocol work must preserve version-bound frozen historical profiles/resources independently; adding a new profile is not permission to mutate prior-version bytes or recovery semantics. |
+| SP-001 | SUCCESS_PATTERN | UNASSESSED | SUPPORTED/CURRENT | EVIDENCE_ONLY/REVIEW_REQUIRED | OBSERVED | 1 supporting / 0 neutral / 0 contradicting / 0 inconclusive | For source-to-package routing defects, repairing the canonical router first and regenerating derived packages restored both activation semantics and transport reachability without creating package-side shadow authority. |
 <!-- END DERIVED PEM SUMMARY -->
 
 ## Families
@@ -56,14 +64,14 @@ applicability:
   - replacement bootstrap
   - route repair before publication
 authority_binding: EVIDENCE_ONLY
-binding_health: HEALTHY
+binding_health: REVIEW_REQUIRED
 guidance_level: OBSERVED
 relations: []
 occurrences:
   - id: O01
     event_identity: "hjin98/scientific-software-development-protocol@1181c2031710c5d343194d87d08543290fded0ab"
     lifecycle_context: Protocol 6.2 pre-acceptance public-source bootstrap
-    source_project: local
+    source_project: hjin98/scientific-software-development-protocol
     surfaces:
       - source version/fallback mapping
       - software-documentation cold-route reachability
@@ -86,7 +94,7 @@ occurrences:
   - id: O02
     event_identity: "hjin98/scientific-software-development-protocol@1484c1d3caa49d87cc15bc52a5e775399c1dae1b"
     lifecycle_context: Protocol 6.3 pre-acceptance public-source bootstrap
-    source_project: local
+    source_project: hjin98/scientific-software-development-protocol
     surfaces:
       - source version/fallback mapping
       - PEM/bootstrap validation lineage
@@ -131,11 +139,11 @@ applicability:
   - protocol recovery
   - successor profile generation
   - generated snapshot parity
-authority_binding: AUTHORITY_BOUND
+authority_binding: EVIDENCE_ONLY
 authority_owner: "hjin98/scientific-software-development-protocol@7f7b5e24858e813e45ace867a7f8ea5180f43bf0:source/shared/references/protocol-versioning-and-compatibility.md"
 authority_evidence:
   - "hjin98/scientific-software-development-protocol@7f7b5e24858e813e45ace867a7f8ea5180f43bf0:source/shared/references/protocol-versioning-and-compatibility.md"
-binding_health: HEALTHY
+binding_health: REVIEW_REQUIRED
 guidance_level: OBSERVED
 relations: []
 evidence:
@@ -167,7 +175,7 @@ applicability:
   - regenerate dist
   - cold route repair
 authority_binding: EVIDENCE_ONLY
-binding_health: HEALTHY
+binding_health: REVIEW_REQUIRED
 guidance_level: OBSERVED
 positive_guidance_eligible: false
 comparative_basis: NONE
@@ -176,7 +184,7 @@ applications:
   - id: A01
     episode_identity: "source repair dbb0db8c52a3f50a4cb7ee6a30b01028f419ea6a with generated repair 6f71812fe79bb9996fa467cc68dfe8d988d278d6"
     lifecycle_context: Protocol 6.2 documentation cold-route repair and affected requalification
-    source_project: local
+    source_project: hjin98/scientific-software-development-protocol
     surfaces:
       - software-documentation routing owner
       - source Markdown resource closure
@@ -223,7 +231,7 @@ applicability:
   - self-reference-safe publication
   - distinct recovery
 authority_binding: EVIDENCE_ONLY
-binding_health: HEALTHY
+binding_health: REVIEW_REQUIRED
 guidance_level: OBSERVED
 positive_guidance_eligible: false
 comparative_basis: NONE
@@ -234,7 +242,7 @@ applications:
   - id: A01
     episode_identity: "protocol-6.2-publication-5a062ebc472755607b9dc66d33a5ebbc4b7429aa"
     lifecycle_context: accepted Protocol 6.2 publication/recovery lifecycle
-    source_project: local
+    source_project: hjin98/scientific-software-development-protocol
     surfaces: [public-source fallback, exact-ref bootstrap, recovery publication]
     provenance_cluster: ssdp62-release
     subject: immutable candidate first, descendant fallback publication second, recovery later
@@ -254,7 +262,7 @@ applications:
   - id: A02
     episode_identity: "protocol-6.3-publication-86c13cab6bdd1991dffa94e277db8eacf87e2e11"
     lifecycle_context: accepted Protocol 6.3 publication/recovery lifecycle
-    source_project: local
+    source_project: hjin98/scientific-software-development-protocol
     surfaces: [public-source fallback, exact-ref bootstrap, recovery publication]
     provenance_cluster: ssdp63-release
     subject: immutable candidate first, descendant fallback publication second, recovery later
@@ -274,7 +282,7 @@ applications:
   - id: A03
     episode_identity: "protocol-6.4-publication-e09a9d1480211eea2d16d722182bb5c6de1bee12"
     lifecycle_context: accepted Protocol 6.4 publication/recovery lifecycle
-    source_project: local
+    source_project: hjin98/scientific-software-development-protocol
     surfaces: [public-source fallback, exact-ref bootstrap, recovery publication]
     provenance_cluster: ssdp64-release
     subject: immutable candidate first, descendant fallback publication second, recovery later
@@ -317,7 +325,7 @@ applicability:
   - independent Review
   - claim-method alignment
 authority_binding: EVIDENCE_ONLY
-binding_health: HEALTHY
+binding_health: REVIEW_REQUIRED
 guidance_level: OBSERVED
 relations: []
 evidence:
@@ -327,8 +335,10 @@ evidence:
 
 ## Current notices
 
-No current notices are admitted in this initial bounded backfill.
+No current notices are admitted.
 
 ## Coverage note
 
-This reconciliation intentionally favors defensible evidence binding over broad historical recall. The later 6.3 bootstrap defect is a second confirmed mechanism occurrence but is not counted as schema-qualified recurrence because the historical repair-acceptance representation predates the current structured `recurrence_basis` contract. `reconciled_through` is an accepted-state identity horizon, not proof of exhaustive history. Current 6.5 candidate implementation evidence may inform future closeout learning but does not self-ratify a success pattern before acceptance.
+This project's own coverage is `UNINITIALIZED`: `reconciled_through` marks the lineage start only, not reconciled history. The first closeout learning assessment that meets an admission threshold adds this project's first family, from evidence of this repository.
+
+The source project's coverage note for the external entries, kept as it was: this reconciliation intentionally favors defensible evidence binding over broad historical recall. The later 6.3 bootstrap defect is a second confirmed mechanism occurrence but is not counted as schema-qualified recurrence because the historical repair-acceptance representation predates the current structured `recurrence_basis` contract. `reconciled_through` is an accepted-state identity horizon, not proof of exhaustive history. Current 6.5 candidate implementation evidence may inform future closeout learning but does not self-ratify a success pattern before acceptance.
