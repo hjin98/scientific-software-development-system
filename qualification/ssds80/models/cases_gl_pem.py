@@ -14,7 +14,7 @@ from pem_gl import (READABLE, UNREADABLE, accepted_publication, admit, answer_of
                     detected_revert, foreign, frame_entries, has_basis_identity, has_coverage, has_fresh, has_owed,
                     historical_item, memory_amendment_class, memory_duties, obligation_wait, occasions,
                     occasions_answered, reader_state, recurrence_occasion, reference_position, revert_recurrence,
-                    template_recurrence, family_recurrence,
+                    template_recurrence, family_recurrence, discrepancy_recurrence,
                     review_pass_admissible, review_route, route_class, stale_decisions)
 
 GEN = {"project": "hjin98/scientific-software-development-protocol"}  # ssdp-shadow-3's genesis (shadow_genesis.py)
@@ -482,6 +482,24 @@ CASES = [
                {"record": "f3", "family": "F", "item": "i2"}, {"record": "f4", "family": "G", "item": "i3"}],
                reading="every_finding"))},
            {"every_finding": "Manual §15.7 (across items)"}),
+    # SD-150 (Q-L6 (a)): signal 1's discrepancy part ------------------------------------------------------
+    S5Case("discrepancy_recurrence_one_decision_per_detecting_result",
+           "SD-150: the second and each later result of one obligation holding DISCREPANCY (from any HARD template) "
+           "derives a decision keyed on that result record; a result with no DISCREPANCY counts nothing; a record "
+           "already deriving recurrence.template derives no second decision; another obligation's first adds nothing",
+           (("recurrence.discrepancy", "r3"), ("recurrence.discrepancy", "r5")),
+           {"settled": lambda: tuple(d["key"] for d in discrepancy_recurrence([{"record": "r1", "obligation": "o", "discrepancy": True}, {"record": "r2", "obligation": "o", "discrepancy": False}, {"record": "r3", "obligation": "o", "discrepancy": True}, {"record": "r4", "obligation": "o", "discrepancy": True, "template_recurrence": True}, {"record": "r5", "obligation": "o", "discrepancy": True}, {"record": "r6", "obligation": "o2", "discrepancy": True}])),
+            "chain_held": lambda: tuple(d["key"] for d in discrepancy_recurrence([{"record": "r1", "obligation": "o", "discrepancy": True}, {"record": "r2", "obligation": "o", "discrepancy": False}, {"record": "r3", "obligation": "o", "discrepancy": True}, {"record": "r4", "obligation": "o", "discrepancy": True, "template_recurrence": True}, {"record": "r5", "obligation": "o", "discrepancy": True}, {"record": "r6", "obligation": "o2", "discrepancy": True}], reading="chain_held")),
+            "condition_keyed": lambda: tuple(d["key"] for d in discrepancy_recurrence([{"record": "r1", "obligation": "o", "discrepancy": True}, {"record": "r2", "obligation": "o", "discrepancy": False}, {"record": "r3", "obligation": "o", "discrepancy": True}, {"record": "r4", "obligation": "o", "discrepancy": True, "template_recurrence": True}, {"record": "r5", "obligation": "o", "discrepancy": True}, {"record": "r6", "obligation": "o2", "discrepancy": True}], reading="condition_keyed")),
+            "doubled": lambda: tuple(d["key"] for d in discrepancy_recurrence([{"record": "r1", "obligation": "o", "discrepancy": True}, {"record": "r2", "obligation": "o", "discrepancy": False}, {"record": "r3", "obligation": "o", "discrepancy": True}, {"record": "r4", "obligation": "o", "discrepancy": True, "template_recurrence": True}, {"record": "r5", "obligation": "o", "discrepancy": True}, {"record": "r6", "obligation": "o2", "discrepancy": True}], reading="doubled"))},
+           {"chain_held": "SD-150 (SC1: E31 keys DISCREPANCY decisions on records)",
+            "condition_keyed": "SD-150; d8ab75c B1", "doubled": "SD-150 (one decision per detecting record)"}),
+    S5Case("discrepancy_recurrence_holder_and_outcomes",
+           "SD-150: answered by the principal, the human with no plan; the detected-recurrence outcomes",
+           ("principal:P", "human", ("AMEND", "DECLINE", "CHALLENGE", "ESCALATE")),
+           {"settled": lambda: (discrepancy_recurrence([{"record": "r1", "obligation": "o", "discrepancy": True}, {"record": "r2", "obligation": "o", "discrepancy": False}, {"record": "r3", "obligation": "o", "discrepancy": True}, {"record": "r4", "obligation": "o", "discrepancy": True, "template_recurrence": True}, {"record": "r5", "obligation": "o", "discrepancy": True}, {"record": "r6", "obligation": "o2", "discrepancy": True}], "principal:P")[0]["holder"],
+                                discrepancy_recurrence([{"record": "r1", "obligation": "o", "discrepancy": True}, {"record": "r2", "obligation": "o", "discrepancy": False}, {"record": "r3", "obligation": "o", "discrepancy": True}, {"record": "r4", "obligation": "o", "discrepancy": True, "template_recurrence": True}, {"record": "r5", "obligation": "o", "discrepancy": True}, {"record": "r6", "obligation": "o2", "discrepancy": True}])[0]["holder"],
+                                discrepancy_recurrence([{"record": "r1", "obligation": "o", "discrepancy": True}, {"record": "r2", "obligation": "o", "discrepancy": False}, {"record": "r3", "obligation": "o", "discrepancy": True}, {"record": "r4", "obligation": "o", "discrepancy": True, "template_recurrence": True}, {"record": "r5", "obligation": "o", "discrepancy": True}, {"record": "r6", "obligation": "o2", "discrepancy": True}])[0]["outcomes"])}),
     S5Case("principal_answered_recurrence_owes_slots",
            "SD-133: a principal's coordination task owes the memory slots (E2); a human's answer owes none (b)",
            (True, False),

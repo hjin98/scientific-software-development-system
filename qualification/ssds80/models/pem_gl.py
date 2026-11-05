@@ -197,6 +197,30 @@ def template_recurrence(results, plan_principal=None, standing_principal=None, r
     return out
 
 
+def discrepancy_recurrence(results, plan_principal=None, standing_principal=None, reading="settled"):
+    """SD-150 (Q-L6 (a)), §15.7's "repeated discrepancies by one route": results are the admitted results in
+    admission order, [{record, obligation, discrepancy: bool, template_recurrence: bool}], "one route" being one item
+    or part obligation. The second and each later result of one obligation whose conformance holds DISCREPANCY derives
+    one COORDINATE decision keyed on its own result record, answered once, unless that record already derives
+    recurrence.template. Readings refuted: "chain_held" (the accepted rows before SD-150: a held chain decision, which
+    E31's record-keyed DISCREPANCY decisions never reach), "condition_keyed" (one decision per obligation, hiding later
+    recurrence, d8ab75c B1) and "doubled" (a second decision on a record that already derives recurrence.template)."""
+    if reading == "chain_held":
+        return []
+    seen, out = {}, []
+    for r in results:
+        if not r["discrepancy"]:
+            continue
+        seen[r["obligation"]] = seen.get(r["obligation"], 0) + 1
+        if seen[r["obligation"]] < 2 or (r.get("template_recurrence") and reading != "doubled"):
+            continue
+        key = ("recurrence.discrepancy", r["obligation"] if reading == "condition_keyed" else r["record"])
+        if key not in [d["key"] for d in out]:
+            out.append({"key": key, "holder": plan_principal or standing_principal or "human",
+                        "outcomes": RECURRENCE_OUTCOMES})
+    return out
+
+
 def family_recurrence(findings, plan_principal=None, standing_principal=None, reading="settled"):
     """SD-133 (a), §15.7's "the same finding family across items": findings in admission order, [{record, family,
     item}]. A finding that adds a new item to a family already holding a finding on another item derives one

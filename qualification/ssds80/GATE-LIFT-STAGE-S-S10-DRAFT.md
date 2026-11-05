@@ -567,3 +567,26 @@ refuted readings, all reproduced.
 **Different-family Review of `da3ff199` (2026-11-05): PASS**, no blockers (`qualification/ssds80/G2-REVISION-6-REVIEW-SSDS-8.0-DA3FF199-DIFFERENT-FAMILY.md`). Its note 1's missing
 discriminators (a root naming no repository, a root on the list's second spelling, hyphenated and truncated route
 sources under a local root) are added as `declared_list_read_whole_and_exactly`: 99 cases, 41 refuted readings.
+
+## Revision 7 (SD-150: signal 1's discrepancy part)
+
+L2b's same-family check raised SERIOUS CHALLENGE SC1: item 2's signal 1 realized "repeated discrepancies by one
+route" as a condition chain's held decisions, but Phase E's E31 keys each DISCREPANCY decision on its result record
+(catalogue §15.5's record-keyed decisions), so none is ever on a chain or held, and the detection had no mechanism.
+The stakeholder answered gate-lift plan Q-L6 (a) (record item 102, SD-150). So:
+- **Item 2, signal 1, restated.** *Any item-route condition persisting through `RECURRENCE` answers*: recurrence is
+  the chain's later decisions, held for a human, as before (E3). *Repeated discrepancies by one route*: the second
+  and each later admitted result of one item or part obligation (the route) whose conformance holds `DISCREPANCY`,
+  from any `HARD` template, derives one `COORDINATE` decision, `recurrence.discrepancy`, keyed on that result record.
+  A record that already derives `recurrence.template` derives no second decision. It is answered once, by the first
+  decision naming it; its holder is the principal (the human with no plan); a principal's coordination task owes the
+  slots (E2), a human's answer none (E3, SD-133 (b)). A record key cannot reopen (d8ab75c B1).
+- **Item 9 gains a row.** `recurrence.discrepancy`: target `{result record}`, derived when the second or later
+  discrepant result of one obligation is admitted; holder the item's plan's principal, else the standing plan's,
+  else the human; outcomes as catalogue §15.5 for detected recurrence (`AMEND`, `DECLINE` with reason, `CHALLENGE`,
+  `ESCALATE`), answered once.
+
+Model: `pem_gl.discrepancy_recurrence`. Cases `discrepancy_recurrence_one_decision_per_detecting_result` (refuted:
+`chain_held`, the rows before SD-150; `condition_keyed`; `doubled`) and
+`discrepancy_recurrence_holder_and_outcomes`: 101 cases, settled misses 0, all refuted readings reproduced. The G2
+workplan's §10.2/§15.5 and §15 rows follow (its revision 7).
