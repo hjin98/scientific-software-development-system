@@ -3,10 +3,10 @@ kind: ssds-shadow-d3-d4-workplan
 workplan_id: SSDS-8.0-G2-SHADOW-D4-WORKPLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted at revision 5 (SD-136); revision 6 proposed
+status: accepted at revision 6 (SD-140)
 created_date: 2026-10-18
 revised_date: 2026-11-05
-revision: 6 (proposed: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule; not Reviewed or accepted); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
+revision: 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, semantic candidate dddfedf72ed9711b8fcd46865b5c99eb50771ac5; amendments A1-A3 accepted, SD-53, semantic candidate 2a17a8305db5ed312dc453f9d86ccf5faee8ab74)
 governing_workplan: workplans/active/SSDS-8.0-GRAPH-NATIVE-DETERMINISTIC-ORCHESTRATION-ARCHITECTURE.md (design revision 24, accepted at G1)
 mechanism_input: orchestrator/docs/ssds-8.0-mechanism-catalogue.md (non-authoritative; residual register RR-1 to RR-11)
@@ -210,7 +210,7 @@ One row per catalogue subsection: catalogue section, disposition (`ACCEPT`, `REP
 - **Routed to a Manual amendment.** The round routed S-4 (offered-candidate intake), S-5 (reconstruction status;
   parts crossing modes) and S-6 (the repository identity genesis records) to a Manual amendment (plan Q-L4). That
   amendment, A11, is accepted and applied (SD-138); their rows are in the block after this table (revision 6,
-  proposed). Until those rows are accepted, each stays failing closed.
+  accepted, SD-140). Each stays failing closed until L8 builds it.
 
 | Catalogue § | Disposition | Realizes Manual § | Evidence | Closes |
 |---|---|---|---|---|
@@ -222,7 +222,7 @@ One row per catalogue subsection: catalogue section, disposition (`ACCEPT`, `REP
 | §7.1 the adoption set `A` (S-8) | **ACCEPT** with Phase F's element form `{absorption, key, value}` (which `ssdp-shadow-2` holds), JCS of the elements sorted by their JCS bytes, two elements on one key refused; a rebase keeps `A` only while each delta is its key's current delta at the new head, else `REF_TRANSFORMATION` | §7.1, §18.4 (SD-69, SD-111) | `cases_gl_adoption_result` S-8, seven cases | SD-69's residual; Phase F 5e's note |
 | §3.4 `TASK_RESULT` outcomes; §13.7 budgets (S-9) | **ACCEPT**: `INCOMPLETE` is a conformance class (§14.4), never a `TASK_RESULT` outcome; schema 1's placeholder is dropped (an in-place correction, for the stakeholder at L1); §13.7's "an `INCOMPLETE` result" is a result whose conformance contains `INCOMPLETE` | catalogue §12.3, §13.5, §13.7, §14.4 | `cases_gl_adoption_result` S-9, seven cases | SD-67's Stage S residual |
 
-**Rows added after A11's acceptance (revision 6, proposed; not Reviewed, not accepted).**
+**Rows added after A11's acceptance (revision 6; Reviewed at `da3ff199`, accepted by SD-140).**
 - **Sources.** Manual amendment A11, accepted and applied (SD-138): its §4.11 mechanism, which these rows bring in as
   proposed catalogue material (A11 §5), and its §4.12 schema changes. The designs, readings weighed and check
   records are in `qualification/ssds80/MANUAL-AMENDMENT-A11-PROPOSAL-SSDS-8.0-INTAKE-MIGRATION-EXTERNAL.md` (§3, §6,
@@ -569,7 +569,7 @@ Every Manual §32.3 trigger applies. In addition: a Stage S model needs a semant
 (S-10, with SD-133), routes S-4 to S-6 and S-10's genesis mapping to a Manual amendment (plan Q-L4), and adds
 §5.2's gate-lift row. Reviewed in the gate-lift plan's P2 and accepted with it (SD-136).
 
-**Revision 6 (2026-11-05, proposed).** With A11 accepted and applied (SD-138), adds the block of S-4 to S-6 rows
+**Revision 6 (2026-11-05; accepted the same day, SD-140).** With A11 accepted and applied (SD-138), adds the block of S-4 to S-6 rows
 after §4.2's Stage S table (A11 §4.11's mechanism as proposed catalogue material, and §4.12's schema list), and
 updates the S-10 block for S-10 revision 6 (items 1 and 3 on the declared repository identities; 98 cases). Not
 Reviewed, not accepted; the new rows govern no Stage D step until accepted. Its same-family check (`039f762f`)
@@ -579,7 +579,7 @@ adverse disposition standing"), and a case requiring a foreign root's routes to 
 rollback, `PROJECT_FORK`'s required list, §3.5 cites, A10 #6-#8's discharge under #24). Follow-up at acceptance: the
 gate-lift plan's L8 reads "as revision 5's rows settle them" and then takes revision 6's S-4 to S-6 rows too. A bounded different-family Review of `da3ff199` passed it, with no
 blockers (`qualification/ssds80/G2-REVISION-6-REVIEW-SSDS-8.0-DA3FF199-DIFFERENT-FAMILY.md`); its notes are taken: one more PEM case (99), and the superseded S-4 to S-6 design models
-(`offer_mode_gl.py`, `external_gl.py`) labelled as history. Awaiting the stakeholder's acceptance.
+(`offer_mode_gl.py`, `external_gl.py`) labelled as history. Accepted (SD-140, record item 98).
 
 **Revision 1 (2026-10-18, S6).** Revision 0 opened the workplan under SD-50 and recorded Stage S as it ran (§4.4-§4.10). Revision 1 adds the register closure (§4.11) and the concrete Stage D plan (§5, replacing revision 0's outline), brings the Stage S results current with SD-53, and freezes the file for independent Review. Nothing in it authorizes Stage D.
 

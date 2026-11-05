@@ -876,6 +876,31 @@ answered:
 This decision authorizes no real-ledger access or request; step 10 still needs the stakeholder's authorization for
 each.
 
+**98. G2 revision 6, P1's start, step 10's start and Q-G3's request (2026-11-05).** G2 workplan revision 6 adds A11's
+S-4 to S-6 register rows and S-10's restated memory rule; a same-family check (NO-PASS, repaired) and the bounded
+different-family Review of `da3ff199`
+(`qualification/ssds80/G2-REVISION-6-REVIEW-SSDS-8.0-DA3FF199-DIFFERENT-FAMILY.md`, PASS) preceded it. The author put
+four questions; the stakeholder chose the recommended option of each:
+
+> "Do you accept G2 workplan revision 6 …?" — "Accept (Recommended)"
+> "How should P1, the memory reconciliation on main, run?" — "Start its session now (Recommended)"
+> "Do you authorize Phase G step 10 to begin on ssdp-shadow-3: the absorption of the branch head, then the
+> ssds8.manual import, each request prepared and signed by you one at a time?" — "Begin with the absorption
+> (Recommended)"
+> "For Q-G3, should I draft the permission request to an external repository's owner?" — "Draft the request
+> (Recommended)"
+
+- **SD-140:** G2 workplan revision 6 is accepted, blob `7da3f76d5860b6229e315ddcf79298bdc401f252`. The gate-lift plan's L8 builds its S-4 to S-6 rows
+  after L1 and L3, with revision 5's.
+- **SD-141:** P1 runs now as its own session on `main` (SD-130's form); its memory publication comes to the
+  stakeholder for acceptance.
+- **SD-142:** Phase G step 10 begins on `ssdp-shadow-3` with the absorption of the observed branch's head, then the
+  `ssds8.manual` import (SD-139), each request one at a time, the human records prepared for and signed by the
+  stakeholder. Each real-ledger window runs under the product-repository boundary check (Phase G step 10's row), as
+  Phase F's 10d windows did. The `ssdp.protocol` import is not yet authorized by this item.
+- **SD-143, Q-G3:** the author drafts the permission request; the stakeholder chooses the repository and sends it.
+  Q-G3 stays deferred until the owner's written permission is recorded.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

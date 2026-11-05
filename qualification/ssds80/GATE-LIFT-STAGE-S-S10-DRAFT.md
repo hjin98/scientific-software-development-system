@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3, item S-10)
 round_record: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (batch 5 when taken in)
-status: revision 6 (items 1 and 3 restated on A11's declared repository identities, A11 accepted by SD-138; revision 5, item 7's order moved to A11 §4.13 under SD-135, after the P2 Review's attempt 2 GB2; revision 3 applied SD-133; revision 4 repairs the leads of the P2 Review's attempt 1, which ended without a record; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); revision 5 Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136)
+status: revision 6 (accepted with G2 workplan revision 6, SD-140; items 1 and 3 restated on A11's declared repository identities, A11 accepted by SD-138; revision 5, item 7's order moved to A11 §4.13 under SD-135, after the P2 Review's attempt 2 GB2; revision 3 applied SD-133; revision 4 repairs the leads of the P2 Review's attempt 1, which ended without a record; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); revision 5 Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136)
 ---
 
 Governing SSDP version: 7.2.1.
