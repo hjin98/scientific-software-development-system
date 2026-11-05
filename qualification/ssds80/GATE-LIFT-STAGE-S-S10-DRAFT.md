@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3, item S-10)
 round_record: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (batch 5 when taken in)
-status: revision 5 (item 7's order moved to A11 §4.13 under SD-135, after the P2 Review's attempt 2 GB2; revision 3 applied SD-133; revision 4 repairs the leads of the P2 Review's attempt 1, which ended without a record; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); revision 5 Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136)
+status: revision 6 (items 1 and 3 restated on A11's declared repository identities, A11 accepted by SD-138; revision 5, item 7's order moved to A11 §4.13 under SD-135, after the P2 Review's attempt 2 GB2; revision 3 applied SD-133; revision 4 repairs the leads of the P2 Review's attempt 1, which ended without a record; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); revision 5 Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -16,7 +16,7 @@ proposed material with G2 register entries. This draft proposes it item by item,
 with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
 in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
 
-Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (95 cases; settled misses 0; 38 refuted readings, all
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (96 cases; settled misses 0; 40 refuted readings, all
 reproduced; `run_models.py --seeds` OK). The checks' 24 and 26 mutants of the model are all killed (one re-check
 mutant, N22, re-targeted at the revised template-5 check, is killed too). Expected values are
 written from the Manual, A10 §5 and §7 (cited "#n"), SD-65, SD-130 and the real `ssdp-shadow-3` genesis, never from
@@ -62,18 +62,16 @@ running the rules. The cases are design evidence: no A10 §7 discriminator close
   `UNREADABLE` (`CONFLICTING_COMPOSITION`) wherever that content is observed. The overlay identity is the PEM
   subject's revision in that state. Disclosed: this repository's `candidate_overlay` is a free string naming no base
   (§O-1), so any observed overlay of it is `CONFLICTING_COMPOSITION`.
-- **Foreign: routed to Q-L4 (added at gate-lift plan revision 4).** Which genesis field is compared with which PEM
-  root field is what genesis records (Manual §19.9, D3), so it goes to Q-L4 with S-6's repository identity. The real
-  values do not settle it: `ssdp-shadow-3`'s genesis has `project = "hjin98/scientific-software-development-protocol"`
-  (owner/repo form, `orchestrator/scripts/shadow_genesis.py`), while a PEM root's `project_id` is a hyphenated token,
-  so exact equality makes the same project foreign by spelling alone, and genesis cannot change. Until Q-L4 fixes the
-  mapping, every root is foreign. **This is an interim reading, stricter than the Manual:** (a) maps what the reader
-  cannot read with certainty to `UNREADABLE`, not to foreign; foreign keeps the reader `READABLE` (so bound and tag
-  candidates, (g) and (h) work) while withholding everything an owner route would give, which is what is uncertain
-  here. On `ssdp-shadow-3`, even after the PEM's import, every entry is foreign and every route external, so no
-  owner-bound candidate and no stale binding is derived; bound and tag candidates, freshness, (g) and (h) still work.
-  A foreign root is `READABLE`. **L2 consequence:** until Q-L4 settles, A10 §7 #6-#8, #10, #19, #20, #22 and #23 can
-  run only under a hypothetical mapping, which #24 does not accept as qualification; they stay owed.
+- **Foreign (Manual §16.11 (a) as amended by A11, SD-138; restated at revision 6).** A root is foreign unless its
+  `repository` is one of the repository identities the ledger declares in the evaluated state (Manual §19.9: genesis
+  or the latest `REPOSITORY_IDENTITY` or `PROJECT_FORK` at or before that position), compared exactly, never
+  normalized. The root's `project_id` and the genesis project identity are never compared. A foreign root is
+  `READABLE`: bound and tag candidates, freshness, (g) and (h) work, and every owner route is external, so no
+  owner-bound candidate or stale binding is derived. **On `ssdp-shadow-3`**, whose genesis declares no repository,
+  every root stays foreign until P1's fresh memory states its `repository` and a human-gated `REPOSITORY_IDENTITY`
+  declares it there (A11 §5; A11 decision 10, a separate real-ledger authorization). **L2 consequence:** A10 §7 #6-#8,
+  #10, #19, #20, #22 and #23 run at L2 on fixture ledgers that declare a repository; on `ssdp-shadow-3` they wait
+  for that declaration. The interim reading of revisions 1-5 (every root foreign until Q-L4) is retired.
 
 **Realizes.** "the **reader state**, `READABLE`, or `UNREADABLE` with a cause (no accepted publication, absent,
 unparseable, unsupported schema, partial or conflicting composition)"; "never inferred from the observed tree, a
@@ -91,7 +89,7 @@ path or a parse".
 
 **Evidence.** The five cases above, plus `latest_counting_acceptance_of_the_mode`,
 `native_subject_needs_the_designated_actor`, `publication_cause_before_overlay_cause`, `schema_before_partitions`,
-`foreign_until_q_l4_fixes_the_mapping` (refutes guessing the mapping), `project_id_equality_fails_on_format_alone`.
+`undeclared_root_is_foreign` (refutes comparing the genesis project), `project_id_never_compared`.
 
 ## 2. Occasions and the revert predicate (§16.11 (b))
 
@@ -146,8 +144,9 @@ other than its current one".
 ## 3. Route resolution, before genesis included (§16.11 (e))
 
 **Settlement.** An owner route has the PEM grammar `SOURCE@REVISION:path[#locator]`.
-- **This project.** A route names this project iff the root is not foreign (item 1: always foreign until Q-L4) and
-  `SOURCE` equals the root's `repository` exactly.
+- **This project.** A route names this project iff the root is not foreign (item 1) and `SOURCE` is one of the
+  declared repository identities, compared exactly (A11 §4.9: the list holds every spelling, so another declared
+  spelling of the repository also names it).
 - **Resolved.** It resolves iff, in addition, `REVISION` is a commit in this repository's object store and
   `path#locator` locates one governed unit by catalogue §1.11, read as follows:
   - with no locator: the innermost unit owning the whole file;
@@ -162,9 +161,11 @@ other than its current one".
 **Realizes.** "names this project and its path and section locate a governed unit (§1.11)".
 
 **Weighed against.** A foreign root's routes counted as this project's because `SOURCE` matches its own
-`repository` (`foreign_until_q_l4_fixes_the_mapping`). Validator aliases: §O-4.
+`repository` (`undeclared_root_is_foreign`); a route matched against the root's `repository` alone
+(`route_from_another_declared_spelling_names_this_project`). Validator aliases: §O-4.
 
-**Evidence.** `route_classes` (under a hypothetical mapping only), `foreign_entry_only_by_tag`,
+**Evidence.** `route_classes` (under a declared list), `route_from_another_declared_spelling_names_this_project`,
+`foreign_entry_only_by_tag`,
 `pre_genesis_interval_endpoint_only`.
 
 ## 4. The historical-view query behind binding staleness (§16.11 (e))
@@ -386,7 +387,7 @@ and the admitted position of that change".
 ## O. Open points
 
 Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Point 7 is settled in A11 §4.13
-(SD-135) and point 13 in Q-L4's amendment. Points 6, 8-12 are for the stakeholder at P3, or are disclosures.
+(SD-135) and point 13 in A11 (§4.9, SD-138). Points 6, 8-12 are for the stakeholder at P3, or are disclosures.
 
 1. **The overlay's base identity.** The schema text says only that an overlay "preserves its exact base identity".
    The validator reads `candidate_overlay.{identity, based_on_accepted_pem}`, and this repository's PEM has a free
@@ -439,13 +440,14 @@ Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Poin
     `LEGACY_ACCEPTANCE` is imported, which under SD-130 follows P1's fresh memory. Until then: work owing no memory
     slot proceeds; work under review proceeds through the review's acceptance (route 1); records-only work waits, per
     obligation, on a human `ACCEPT` (route 2); after a `REJECT` it waits for the import, with no derived route to it.
-    After the import, item 1's foreign rule still holds on `ssdp-shadow-3` until Q-L4.
+    After the import, every root stays foreign on `ssdp-shadow-3` until a `REPOSITORY_IDENTITY` declares the fresh
+    root's `repository` there (item 1; A11 decision 10).
 12. **The acceptance key (Manual-level, P3).** `HUMAN_ATTENTION` and the acceptance are keyed on `(obligation,
     cause)`, so a human's `ACCEPT` given in one episode of, say, `UNPARSEABLE` governs a later, unrelated episode with
     the same cause on the same obligation: latch-like. The Manual fixes the key ("the same uncertainty, the same
     reader-state cause, for the same obligation"); flagged for the stakeholder.
-13. **Foreign mapping (Q-L4, added at gate-lift plan revision 4).** Item 1, with its interim reading and its L2
-    consequence.
+13. **Foreign mapping: settled by A11 (§4.9, SD-138).** Item 1 and item 3 read the declared repository identities
+    (revision 6).
 
 ## Proposed register rows
 
@@ -532,3 +534,22 @@ order unchanged. Item 7 now cites that edit; the case `loss_boundary_review_requ
 
 The same-family check of this repair found it faithful; its one missing case, stale in a frame, is added
 (`stale_outranks_a_frame`). 95 cases, settled misses 0, 38 refuted readings.
+
+## Revision 6 (A11 accepted: items 1 and 3 restated)
+
+A11 §4.11 asked for S-10's item 1 foreign rule and item 3's "names this project" to be restated on the declared
+list, and the interim "stricter than the Manual" label dropped. A11 was accepted and applied (SD-138), so:
+- item 1: a root is foreign unless its `repository` is a declared identity in the state; `project_id` is never
+  compared; on `ssdp-shadow-3` every root stays foreign until a declaration (A11 decision 10);
+- item 3: a route names this project when the root is not foreign and its source is a declared identity, any
+  declared spelling included;
+- §O-11 and §O-13 follow.
+
+Model: `pem_gl.foreign` and `route_class` read the declared list. Cases: `foreign_until_q_l4_fixes_the_mapping`
+becomes `undeclared_root_is_foreign` (its two refuted readings kept: comparing the genesis project, and matching the
+source alone); `project_id_equality_fails_on_format_alone` becomes `project_id_never_compared` (refuted:
+`project_id_equality`); `route_classes` runs under a declared list instead of a hypothetical mapping; new
+`route_from_another_declared_spelling_names_this_project` (refuted: `root_repository_only`, revisions 1-5's
+source rule). 96 cases, settled misses 0, 40 refuted readings, all reproduced. A11's own cases
+(`cases_a11_model`, point 4) test the declared list's history: the list in force at the state, a declaration's
+position, exact comparison.

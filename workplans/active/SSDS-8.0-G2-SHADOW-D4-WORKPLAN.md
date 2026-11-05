@@ -3,10 +3,10 @@ kind: ssds-shadow-d3-d4-workplan
 workplan_id: SSDS-8.0-G2-SHADOW-D4-WORKPLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted at revision 5 (SD-136); revision 4 accepted earlier (SD-99)
+status: accepted at revision 5 (SD-136); revision 6 proposed
 created_date: 2026-10-18
 revised_date: 2026-11-05
-revision: 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
+revision: 6 (proposed: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule; not Reviewed or accepted); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, semantic candidate dddfedf72ed9711b8fcd46865b5c99eb50771ac5; amendments A1-A3 accepted, SD-53, semantic candidate 2a17a8305db5ed312dc453f9d86ccf5faee8ab74)
 governing_workplan: workplans/active/SSDS-8.0-GRAPH-NATIVE-DETERMINISTIC-ORCHESTRATION-ARCHITECTURE.md (design revision 24, accepted at G1)
 mechanism_input: orchestrator/docs/ssds-8.0-mechanism-catalogue.md (non-authoritative; residual register RR-1 to RR-11)
@@ -208,8 +208,9 @@ One row per catalogue subsection: catalogue section, disposition (`ACCEPT`, `REP
 - **Evidence.** `run_models.py --seeds`, modules `cases_gl_*`.
 - **Rows that replace earlier ones.** These rows replace the §18 and §20 rows above only where they say so.
 - **Routed to a Manual amendment.** The round routed S-4 (offered-candidate intake), S-5 (reconstruction status;
-  parts crossing modes) and S-6 (the repository identity genesis records) to a Manual amendment (plan Q-L4). They
-  have no row here, and each stays failing closed.
+  parts crossing modes) and S-6 (the repository identity genesis records) to a Manual amendment (plan Q-L4). That
+  amendment, A11, is accepted and applied (SD-138); their rows are in the block after this table (revision 6,
+  proposed). Until those rows are accepted, each stays failing closed.
 
 | Catalogue § | Disposition | Realizes Manual § | Evidence | Closes |
 |---|---|---|---|---|
@@ -221,9 +222,30 @@ One row per catalogue subsection: catalogue section, disposition (`ACCEPT`, `REP
 | §7.1 the adoption set `A` (S-8) | **ACCEPT** with Phase F's element form `{absorption, key, value}` (which `ssdp-shadow-2` holds), JCS of the elements sorted by their JCS bytes, two elements on one key refused; a rebase keeps `A` only while each delta is its key's current delta at the new head, else `REF_TRANSFORMATION` | §7.1, §18.4 (SD-69, SD-111) | `cases_gl_adoption_result` S-8, seven cases | SD-69's residual; Phase F 5e's note |
 | §3.4 `TASK_RESULT` outcomes; §13.7 budgets (S-9) | **ACCEPT**: `INCOMPLETE` is a conformance class (§14.4), never a `TASK_RESULT` outcome; schema 1's placeholder is dropped (an in-place correction, for the stakeholder at L1); §13.7's "an `INCOMPLETE` result" is a result whose conformance contains `INCOMPLETE` | catalogue §12.3, §13.5, §13.7, §14.4 | `cases_gl_adoption_result` S-9, seven cases | SD-67's Stage S residual |
 
+**Rows added after A11's acceptance (revision 6, proposed; not Reviewed, not accepted).**
+- **Sources.** Manual amendment A11, accepted and applied (SD-138): its §4.11 mechanism, which these rows bring in as
+  proposed catalogue material (A11 §5), and its §4.12 schema changes. The designs, readings weighed and check
+  records are in `qualification/ssds80/MANUAL-AMENDMENT-A11-PROPOSAL-SSDS-8.0-INTAKE-MIGRATION-EXTERNAL.md` (§3, §6,
+  §7, §10) and the round record's S-4 to S-6.
+- **Evidence.** `models/a11_model.py`, `models/cases_a11_model.py` (101 cases, 31 refuted readings), by the case
+  file's groups. Expected values at Stage D come from these rows and A11 §8's discriminators 1-16, at the real
+  Admission, derivation, Dispatcher and reader owners.
+- **Stage D.** Plan L8 builds them, after L1's closed-object audit of every field they add and L3's gate; until
+  then each stays failing closed. Nothing here authorizes a real-ledger record (GR13).
+
+| Catalogue § | Disposition | Realizes Manual § | Evidence | Closes |
+|---|---|---|---|---|
+| §3.4 `INTAKE_OFFER` (a new observation kind) and the observation tier's producer; `TASK_RESULT`'s closed member `offers` (S-4) | **ACCEPT** A11 §4.11's form: target `{offer commit, base commit}`; producer an authenticated human (R3, the tier's one exception) or the Dispatcher (R0), never an agent role; closed provenance (the producing task for the Dispatcher, a locator grammar for a human); objects stored as a candidate's; the Dispatcher's signing binding as GR39's; base the latest admitted position whose head is an ancestor of the offered commit, absorption heads included, else refused; a Dispatcher snapshot's base its candidate, or the task's base with none; `offers` a member of the result, not a §13.5 slot, naming admitted offers only (`REF_TARGET`), never one twice | §3.3-§3.5, §12.3, §18.1 (A11) | point 1, "recording an offer" | GR27's record, intake object, base and provenance points |
+| §3.4 `INTAKE_CLASSIFICATION` and `INTAKE_DISPOSITION` targets; §4.3 minimum basis; §10.2 `INTAKE` (S-4) | **REPLACE** by adding the `{offer}` target (an admitted offer, else refused); "bearing on" an offer (GR19) as a classification naming it; an `identity` minimum on the offer; S-2's standing (only an attested human is independent of unknown authors) and S-3's two steps; `ARCHIVE`, `MARK_GENERATED`, `QUARANTINE` and `DISPOSABLE` refused for an offer (`REF_OUTCOME`); `RECONCILE` derives nothing (SD-114) | §5.10 (c), §18.2, §18.3 (A11) | point 1, "classification and dispositions" | the S-4 check's B1 (an offer could not be classified) |
+| §8.3 step 7 and §8.4 codes; §16.5 review brief; §3.4 `REVIEW`'s closed member `offer_acceptance`; §4.5 widening (S-4) | **REPLACE** by adding: an integration naming an offer refused (`REF_INTAKE`) unless an independent `ABSORB` of it stands and no adverse disposition does; a change gives a path a blob where its target tree's blob differs from its base tree's, a removal none; a candidate shares an offer's content at a path where both give it the same blob; a required review item for each such path of an unnamed offer recorded by a human or from a task of another obligation, unless an offer giving that blob has an independent standing `ABSORB`; the passing review's `offer_acceptance` (paths accepted), checked by a result-only `HARD` template at admission, A10 (g) route 1's pattern, independence for those paths as for unknown authors (`REF_REVIEW`); the items re-derived in the integrating state, an integration relying on a review lacking an item's acceptance or independence refused as a new iteration (§10.4); the collected task's actor among the authors of own-obligation snapshot content carried unnamed; the widening of §4.5 from a named offer's base | §5.10 (b), (f), §8.3 step 7, §16.5, §18.1 (A11) | point 1, "the integration condition" and "unnamed shared content", with revision 0's latch readings refuted | GR27's integration condition; P2 attempt 2's GC1. Whether trivial blobs are exempt is for G2 to measure (Manual §32.2, "Offers") |
+| §19.3 reconstruction status; §3.4 `RECONSTRUCTION_PROPOSAL`'s status form; §5.1 qualification and cutover-designation keys (S-5) | **REPLACE** by A11 §4.11's form: target the subject triple, member `status`; a record counts only from an authenticated human policy qualifies for the domain's acceptance or designates for its cutover; the status is the minimum over the standing counting records applying to the current triple, `OPAQUE` with none; across a revision it applies only where every changed unit has an undirected path of current, unvetoed `EDITORIAL`, `REPRESENTATION` or `MIGRATION` equivalences of that unit; any other change of revision or of scope gives `OPAQUE`; cutover condition 1 read on the pre-cutover triple in the integrating state | §12.4, §19.3, §19.5 (A11) | point 2, "reconstruction status" | the S-5 check's B2-B4; Phase G 6d's status. SC-G2's threshold stays its own amendment's (SD-125) |
+| §19.1 units crossing modes; §3.4 `MODE_TRANSITION`'s unit form; §7.5 frame list (S-5) | **REPLACE** by A11 §4.11's form: `MODE_TRANSITION {unit, from, to}`, with the quiescence list for a cutover and the resumed baseline for a rollback, in the frame `id(X)` of the transformation that moves the unit (`ENACTMENT_FRAME`); a unit leaving `LEGACY(p)` needs its scope's `LEGACY_RELEASE` (`ENACTMENT_RELEASE`); into `NATIVE` a unit cutover with conditions 1-6 read on the subjects; out of `NATIVE` only to `LEGACY(p)` by a rollback naming the baseline, to `UNGOVERNED` refused (`ENACTMENT_ROLLBACK`); none into or out of `UNCLASSIFIED` (GR29); a move without its record `STRUCT_MODE_MIXED`; a move into another domain needs the old domain owner's release, which stays failing closed while SD-111 holds | §7.5, §8.3 step 4, §19.1, §19.5, §19.6 (A11) | point 2, "units crossing modes" | S-5's membership record. On real ledgers no subject changes mode (G2 row; GR1) |
+| §19.9 genesis member `repositories`; §3.4 `REPOSITORY_IDENTITY` and `PROJECT_FORK`'s members; §20.3 the repository link; §3.4 `EXTERNAL_CONSULTATION`'s member `repository` and reason `REPOSITORY_NOT_DECLARED` (S-6) | **ACCEPT** A11 §4.11's form: genesis `repositories` optional; `REPOSITORY_IDENTITY {repositories}`, human-gated by the designation key or, with none, any authenticated human under the trust roots in force (the fork's after a `PROJECT_FORK`); `PROJECT_FORK {project, repositories}`, its list and every later one on the fork disjoint from every list in force before the latest fork; exact locator strings under GR35's bounds for `git`, never normalized; the list read at a position, another ledger's at its qualified head; a git-pin consultation reads a subject only when the pin's repository is declared there, else `NOT_ACCEPTED` with no triple and `REPOSITORY_NOT_DECLARED`, superseding as every adverse consultation does; `repository` recorded on every subject-reading consultation and checked against the local pin at admission; none on `UNQUALIFIED`, `FORK`, `ROLLBACK` or retired | §16.11 (a), §19.9, §20.3 (A11) | point 3, "the repository identity" | GR37's unchecked operator statement; the S-6 check's B5-B6. F1's lift for `EXTERNAL_*` and a `REPOSITORY_IDENTITY` on any real ledger stay the stakeholder's (GR13; A11 decision 10) |
+| §3.4 schema changes of A11 §4.12 | **ACCEPT** A11 §4.12's list in place under schema 1 (A11 decision 9: no real ledger holds an affected record), confirmed at L1 | §3.4 (A11) | L1's closed-object audit | A11 §5's schema requirement |
+
 **S-10 rows (A10's catalogue §16.11 mechanism).** The mechanism text, the readings weighed and the open points
-are in `qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md` (revision 4). Its §O-8 (recurrence's firing points) is
-answered by SD-133 (gate-lift plan Q-L5) and applied in the draft's revision 3; revision 4 repairs the P2 Review attempt's leads (the frame union of candidates, the route predicate). The PEM-root-to-genesis mapping is Q-L4's.
+are in `qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md` (revision 6). Its §O-8 (recurrence's firing points) is
+answered by SD-133 (gate-lift plan Q-L5) and applied in the draft's revision 3; revision 4 repairs the P2 Review attempt's leads (the frame union of candidates, the route predicate). The PEM-root-to-genesis mapping is A11's (§4.9, SD-138), applied in the draft's revision 6.
 
 "Closes" names what a row settles as mechanism. No A10 §7 discriminator closes at design level: each is owed at L2's
 real owners (#24, A10-R4). The cases give design-level input to #1-#8, #10-#12, #15, #18 and #19. Parts of #9, #13,
@@ -232,12 +254,13 @@ derived index and the removal of every memory template; #16's records-only resul
 authenticated acceptance and the decision's later answer; #20's binding no open task carries and the rejected
 `CHALLENGE`; #21's readiness of the dependent item and task; #22's tenure and `LEDGER_LOSS` controls at the real
 derivation; #23's rejected `CHALLENGE` and delayed reconciliation; #14 (review-side, judged in review); and #5's
-rebase part (the rebased candidate's `INCOMPLETE`, which needs L4). Until Q-L4 settles the foreign mapping, #6-#8,
-#10, #19, #20, #22 and #23 run only under a hypothetical mapping, which #24 does not accept, so they stay owed.
+rebase part (the rebased candidate's `INCOMPLETE`, which needs L4). Under A11's mapping, #6-#8,
+#10, #19, #20, #22 and #23 run at L2 on fixture ledgers that declare a repository; on `ssdp-shadow-3` they wait for a
+`REPOSITORY_IDENTITY` declaring the fresh root's (A11 decision 10), so they stay owed there.
 
 | Catalogue § | Disposition | Realizes Manual § | Evidence | Closes |
 |---|---|---|---|---|
-| §16.11 (new) | **ACCEPT** as drafted in items 1-10 above, entering the catalogue as proposed material; item 1's foreign mapping pending Q-L4; item 4's binding-state order realizes A11 §4.13's proposed §16.11 (e) edit (SD-135), pending A11's acceptance | §16.11 (a)-(i) | `cases_gl_pem.py`, 95 cases | A10 §4.3's catalogue requirement (mechanism only) |
+| §16.11 (new) | **ACCEPT** as drafted in items 1-10 above, entering the catalogue as proposed material; items 1 and 3 read A11's declared repository identities (revision 6); item 4's binding-state order realizes §16.11 (e) as amended by A11 §4.13 (SD-135, SD-138) | §16.11 (a)-(i) | `cases_gl_pem.py`, 96 cases; `cases_a11_model` point 4 | A10 §4.3's catalogue requirement (mechanism only) |
 | §0.6 / §16.11 (d) cap | **ACCEPT** `pem.match_cap`, a policy parameter, [proposed default] 10, applied to typed and tag matches only | §0.6, §16.11 (d) | `owner_bound_survive_the_cap`, `whole_memory_binding_binds_every_entry`, `cap_ranks_by_matched_terms_then_id` | the cap's mechanism (input to #10) |
 | §3.4 judgment schema (`REVIEW`) | **REPLACE** by adding, on a passing `REVIEW` of work whose result stated a memory uncertainty, the closed member `memory_uncertainty: {obligation, cause}` (template 5) | §16.11 (g)(1), §16.5 | `review_passes_only_with_its_acceptance` | the review's typed acceptance; a closed-schema change, an in-place correction like S-7's `newer` (no ledger holds such a review), for the stakeholder to confirm at L1 |
 | §5.1 policy parameters | **REPLACE** the list by adding `pem_root` `{subject, root, partitions}` with item 1's default and adoption check | §5.1, §16.11 (a) | `no_pem_root_duties_stay_e3` | the plan's L2 (a); a closed object at L1 |
@@ -260,8 +283,8 @@ rebase part (the rebased candidate's `INCOMPLETE`, which needs L4). Until Q-L4 s
 `PEM_UNAVAILABLE`, the three slots' objects, and the `REVIEW` member `memory_uncertainty`. The last is an in-place
 correction for the stakeholder to confirm, as the round disclosed S-7's `newer`.
 
-The PEM schema owner's answers to §O-1 to §O-5, and Q-L4's mapping, may change items 1, 3 and 6, as register
-updates.
+The PEM schema owner's answers to §O-1 to §O-5 may change items 1, 3 and 6, as register updates. Q-L4's mapping
+is settled by A11 (SD-138) and applied in S-10 revision 6.
 
 Closed-schema changes these rows imply are each an in-place correction for the stakeholder to confirm at the
 gate-lift plan's L1, as SD-67, SD-69 and SD-127 were: the `{absorption}` target and `identity` type, the
@@ -544,7 +567,12 @@ Every Manual §32.3 trigger applies. In addition: a Stage S model needs a semant
 **Revision 5 (2026-11-03; accepted 2026-11-05, SD-136).** The gate-lift plan's Stage S round adds §4.2's last block of rows
 (S-1 to S-3, S-7 to S-10), rewrites the recurrence sentence of the §10.2/§15.5 row and the §15 row's §15.7 note
 (S-10, with SD-133), routes S-4 to S-6 and S-10's genesis mapping to a Manual amendment (plan Q-L4), and adds
-§5.2's gate-lift row. Proposed, not Reviewed, not accepted; it governs no Stage D step until P2 and P3.
+§5.2's gate-lift row. Reviewed in the gate-lift plan's P2 and accepted with it (SD-136).
+
+**Revision 6 (2026-11-05, proposed).** With A11 accepted and applied (SD-138), adds the block of S-4 to S-6 rows
+after §4.2's Stage S table (A11 §4.11's mechanism as proposed catalogue material, and §4.12's schema list), and
+updates the S-10 block for S-10 revision 6 (items 1 and 3 on the declared repository identities; 96 cases). Not
+Reviewed, not accepted; the new rows govern no Stage D step until accepted.
 
 **Revision 1 (2026-10-18, S6).** Revision 0 opened the workplan under SD-50 and recorded Stage S as it ran (§4.4-§4.10). Revision 1 adds the register closure (§4.11) and the concrete Stage D plan (§5, replacing revision 0's outline), brings the Stage S results current with SD-53, and freezes the file for independent Review. Nothing in it authorizes Stage D.
 

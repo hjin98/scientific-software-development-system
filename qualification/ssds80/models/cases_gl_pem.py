@@ -18,9 +18,12 @@ from pem_gl import (READABLE, UNREADABLE, accepted_publication, admit, answer_of
                     review_pass_admissible, review_route, route_class, stale_decisions)
 
 GEN = {"project": "hjin98/scientific-software-development-protocol"}  # ssdp-shadow-3's genesis (shadow_genesis.py)
+URL = "https://github.com/hjin98/scientific-software-development-system"  # the git remote form (A11 §5)
 PROTO = {"project_id": "hjin98-scientific-software-development-protocol",  # this repository's PEM today (A10 §8)
          "repository": "hjin98/scientific-software-development-protocol"}
-HYPO = ("project", "repository")  # a mapping Q-L4 might fix; used only to exercise the non-foreign branch
+FRESH = {"project_id": "hjin98-scientific-software-development-system",  # P1's fresh memory, as A11 §5 presumes
+         "repository": "hjin98/scientific-software-development-system"}
+DECL = (PROTO["repository"],)  # a declared list holding the root's repository (a fixture, not ssdp-shadow-3)
 OK = {"present": True}
 ACC = [{"kind": "LEGACY_ACCEPTANCE", "rev": "r1", "actor": "pem-gov", "position": 3},
        {"kind": "LEGACY_ACCEPTANCE", "rev": "r2", "actor": "pem-gov", "position": 9}]
@@ -109,26 +112,39 @@ CASES = [
            {"settled": lambda: (reader_state(OK, {"composes": False}), reader_state(OK)),
             "base_only": lambda: (reader_state(OK, {"composes": False}, "base_only"), reader_state(OK))},
            {"base_only": "§16.11 (a) \"what it cannot read with certainty makes it UNREADABLE\""}),
-    S5Case("foreign_until_q_l4_fixes_the_mapping",
-           "which genesis field (ssdp-shadow-3: project = owner/repo form) is compared with which root field "
-           "(project_id is a hyphenated token) is Q-L4's (with S-6); until then every root is foreign, so on "
-           "ssdp-shadow-3 every route is external and no owner-bound candidate or stale binding is derived "
-           "(§16.11 (a): never a guess)", ("EXTERNAL", True),
-           {"settled": lambda: (route_class(PROTO["repository"], PROTO, GEN, True), foreign(PROTO, GEN)),
-            "guess_repository": lambda: (route_class(PROTO["repository"], PROTO, GEN, True, reading="guess_repository"),
-                                         foreign(PROTO, GEN, reading="guess_repository")),
-            "source_only": lambda: (route_class(PROTO["repository"], PROTO, GEN, True, reading="source_only"),
-                                    foreign(PROTO, GEN))},
-           {"guess_repository": "Q-L4 (S-6: what genesis records is D3)", "source_only": "A10 §7 #8"}),
-    S5Case("project_id_equality_fails_on_format_alone",
-           "comparing genesis project with root project_id makes the same project foreign by spelling, so no exact "
-           "mapping is settled here", True,
-           {"settled": lambda: foreign(PROTO, GEN, ("project", "project_id"))}),
-    S5Case("route_classes", "under a mapping Q-L4 might fix (hypothetical): names this project and locates a unit; "
-           "names it and locates none; names another", ("RESOLVED", "UNRESOLVED", "EXTERNAL"),
-           {"settled": lambda: (route_class(PROTO["repository"], PROTO, GEN, True, HYPO),
-                                route_class(PROTO["repository"], PROTO, GEN, False, HYPO),
-                                route_class("other/repo", PROTO, GEN, True, HYPO))}),
+    S5Case("undeclared_root_is_foreign",
+           "a root whose repository the ledger does not declare is foreign (ssdp-shadow-3's genesis declares none), "
+           "so every route is external and no owner-bound candidate or stale binding is derived (§16.11 (a) as "
+           "amended by A11; the genesis project is a name, never compared)", ("EXTERNAL", True),
+           {"settled": lambda: (route_class(PROTO["repository"], PROTO, (), True), foreign(PROTO, ())),
+            "guess_repository": lambda: (route_class(PROTO["repository"], PROTO, (), True, "guess_repository", GEN),
+                                         foreign(PROTO, (), "guess_repository", GEN)),
+            "source_only": lambda: (route_class(PROTO["repository"], PROTO, (), True, "source_only"),
+                                    foreign(PROTO, ()))},
+           {"guess_repository": "A11 §4.7, §4.9 (§19.9: the genesis project identity is a name)",
+            "source_only": "A10 §7 #8"}),
+    S5Case("project_id_never_compared",
+           "a root whose repository is declared is local although its project_id (a hyphenated token) differs from "
+           "every declared identity and the genesis project (§16.11 (a) as amended by A11)", False,
+           {"settled": lambda: foreign(FRESH, (FRESH["repository"],)),
+            "project_id_equality": lambda: foreign(FRESH, (FRESH["repository"],), "project_id_equality", GEN)},
+           {"project_id_equality": "A11 §4.9: the root's project_id is never compared"}),
+    S5Case("route_classes", "under a declared list holding the root's repository: names this project and locates "
+           "a unit; names it and locates none; names another", ("RESOLVED", "UNRESOLVED", "EXTERNAL"),
+           {"settled": lambda: (route_class(PROTO["repository"], PROTO, DECL, True),
+                                route_class(PROTO["repository"], PROTO, DECL, False),
+                                route_class("other/repo", PROTO, DECL, True))}),
+    S5Case("route_from_another_declared_spelling_names_this_project",
+           "a route whose source is another declared spelling of the repository names this project (§16.11 (a) as "
+           "amended by A11: the list holds every spelling); one the list lacks, even a case variant, is external",
+           ("RESOLVED", "EXTERNAL"),
+           {"settled": lambda: (route_class(URL, FRESH, (FRESH["repository"], URL), True),
+                                route_class(FRESH["repository"].upper(), FRESH, (FRESH["repository"], URL), True)),
+            "root_repository_only": lambda: (
+                route_class(URL, FRESH, (FRESH["repository"], URL), True, "root_repository_only"),
+                route_class(FRESH["repository"].upper(), FRESH, (FRESH["repository"], URL), True,
+                            "root_repository_only"))},
+           {"root_repository_only": "A11 §4.9: a route names this project when its source is a declared identity"}),
     S5Case("foreign_entry_only_by_tag",
            "foreign entries are never owner-bound or typed candidates; a tag match shows them as external evidence",
            {"bound": [], "owner_bound": [], "typed": [], "tag": ["PC-001"], "omitted": 0},

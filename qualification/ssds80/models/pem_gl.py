@@ -6,9 +6,10 @@ only schema-1 facts those owners or the project's validator name, and invents no
 
 * (a) the reader: the accepted publication from the PEM subject's latest counting acceptance by the designated
   actor, never the observed tree; reader state READABLE, or UNREADABLE with the first failing cause in pipeline
-  order; an overlay that does not compose makes the reader UNREADABLE where it is observed. Foreign: which genesis
-  field is compared with which PEM root field is routed to Q-L4 (with S-6); until it is fixed every root is foreign
-  (fail closed), so every route is external.
+  order; an overlay that does not compose makes the reader UNREADABLE where it is observed. Foreign (Manual
+  §16.11 (a) as amended by A11, SD-138): a root is foreign unless its `repository` is one of the repository
+  identities the ledger declares in the state, compared exactly; a route names this project when its source is a
+  declared identity. The root's project_id is never compared.
 * (b) occasions, one per row of the Manual's table, and the byte-identical revert predicate; the revert recurrence
   decision derived from the admitted result carrying the reverting candidate; a recurrence occasion on a chain
   decision held for a human owes no slot (E3).
@@ -77,19 +78,26 @@ def reader_state(publication, overlay=None, reading="settled"):
     return (READABLE, None)
 
 
-def foreign(root: dict, genesis: dict, mapping=None, reading="settled") -> bool:
-    """mapping: (genesis field, root field) once Q-L4 fixes it; until then every root is foreign (fail closed)."""
-    if mapping is None and reading == "guess_repository":
-        mapping = ("project", "repository")
-    if mapping is None:
-        return True
-    return genesis.get(mapping[0]) != root.get(mapping[1])
+def foreign(root: dict, declared, reading="settled", genesis=None) -> bool:
+    """declared: the repository identities the ledger declares in the evaluated state (Manual §19.9, A11).
+    genesis: {project}, read only by the refuted readings."""
+    if reading == "guess_repository":
+        return root["repository"] != genesis["project"]
+    if reading == "project_id_equality":
+        return root["project_id"] != genesis["project"]
+    return root["repository"] not in declared
 
 
-def route_class(source: str, root: dict, genesis: dict, locates: bool, mapping=None, reading="settled") -> str:
+def route_class(source: str, root: dict, declared, locates: bool, reading="settled", genesis=None) -> str:
     """An owner route SOURCE@REV:path#locator: RESOLVED, UNRESOLVED or EXTERNAL (Manual §16.11 (a), (e))."""
-    fgn = foreign(root, genesis, mapping, reading)
-    if (fgn and reading != "source_only") or source != root["repository"]:
+    if reading == "source_only":
+        names = source == root["repository"]
+    elif reading == "root_repository_only":
+        names = not foreign(root, declared) and source == root["repository"]
+    else:
+        names = not foreign(root, declared, reading, genesis) and (
+            source in declared if reading != "guess_repository" else source == genesis["project"])
+    if not names:
         return "EXTERNAL"
     return "RESOLVED" if locates else "UNRESOLVED"
 
