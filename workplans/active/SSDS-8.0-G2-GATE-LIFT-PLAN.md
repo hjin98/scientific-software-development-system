@@ -540,7 +540,8 @@ row. Each is checked and disclosed.
 - **R19, the recurrence rework.** `Reports._recurrence` keys template recurrence on `{obligation, of, count}`, derives
   a separate `discrepancy` decision, and keys family recurrence on a set of items. L2b replaces it with S-10 item 2
   and the rows SD-133 rewrote:
-  - signal 1 is the chain's held decisions only (the hold rule `RECURRENCE = 3` stays);
+  - signal 1 is the chain's held decisions only (the hold rule `RECURRENCE = 3` stays); its discrepancy part became
+    `recurrence.discrepancy` (SD-150, below);
   - `recurrence.revert` is keyed on `id(X)`;
   - `recurrence.template` is keyed on the detecting result record;
   - `recurrence.family` is keyed on the finding record that adds an item.
@@ -657,7 +658,8 @@ simplification first (§8). The different-family round stays at L10 (SD-132).
   `fitness.py`'s import-name map gaining `pyyaml` -> `yaml` (no new `ALLOWED` edge).
 - **L2b:** the six occasion keys in `plans.py`; item occasions and memory slots owed in `items.py` (only on a pinned
   ledger with a PEM root); `Frame.reverted` and `Frame.restored`; occasions and memory slots at conformance;
-  `Reports._recurrence` rekeyed (R19), its `discrepancy` decision dropped (SC1); occasion detection in
+  `Reports._recurrence` rekeyed (R19), its `discrepancy` decision dropped (SC1) and, under SD-150, replaced by
+  `recurrence.discrepancy` once C4 lets that build in; occasion detection in
   `briefing.py`, render keeping the wording; §13.4's rule for `memory` and `change_intent`.
 
 Readings the builders took, checked and disclosed:
@@ -1039,3 +1041,10 @@ and overlap consequences are disclosed in S-10 revision 7; two cases kill the mo
 decision that is also a repeated discrepancy names it in its brief text. The checker found that SD-150, unlike
 SD-145/SD-146, gives no separate permission to build before L10's Review, so that is C4. The code (`reports.py`,
 `items.py`, tests) is ready and uncommitted.
+
+Revision 7's narrow re-check (`2fc115a7`, with the uncommitted build): PASS for the register repair (B1, B2 and the
+notes closed; both new cases discriminate) and PASS for the build against S-10 revision 7 items 2 and 9; 16
+mutants, 14 killed. Its notes were taken: tests now guard per-part counting and a record deriving both
+`recurrence.family` and `recurrence.discrepancy` (the two survivors, now killed); three stale "signals 2-4" docstrings
+and two plan lines (R19, the L2b summary) restated. A human-held `recurrence.discrepancy` shares the template
+decision's holder path and its test. The build stays uncommitted until C4 is answered.
