@@ -964,6 +964,22 @@ answer C1–C3?" with the recommended answers first. The stakeholder answered:
   `REPOSITORY_IDENTITY`; it is unbuilt, and, if that ledger's PEM subject is UNGOVERNED, it must precede the import
   (R13). Each remains a separate real-ledger authorization. No admitted record changes. L2a may be built.
 
+**102. Q-L6: signal 1's discrepancy part (2026-11-05).** L2a and L2b were built; their same-family check raised
+SERIOUS CHALLENGE SC1: the accepted G2 rows (§10.2/§15.5 and §15; SD-136, SD-140), S-10 item 2 and the gate-lift
+plan's R19 realize Manual §15.7's "repeated discrepancies by one route" as a condition chain's held decisions, but
+Phase E's E31 keys each DISCREPANCY decision on its result record, so none is on a chain. L2b had dropped the older
+`discrepancy` decision as the rows ordered. The author put Q-L6 ("How do you answer Q-L6?") with (a) recommended.
+The stakeholder answered:
+
+> "(a) Recommended"
+
+- **SD-150, Q-L6 (a):** SD-133 (a)'s pattern extends to discrepancies. The second and each later admitted result of
+  one item obligation whose conformance holds `DISCREPANCY` derives one `COORDINATE` decision,
+  `recurrence.discrepancy`, keyed on that result record, answered once by the principal (the human with no plan),
+  and owing the memory slots. A result that already derives `recurrence.template` derives no second decision. The
+  register change is a G2 workplan revision 7 restating the two rows, with S-10 items 2 and 9, checked same-family
+  and Reviewed in the gate-lift plan's L10 round; it is then built as an L2b repair. No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
