@@ -920,6 +920,26 @@ and fast-forward local main to it?" The stakeholder answered:
   `LEGACY_ACCEPTANCE` of the PEM subject (SD-65), and its root stays foreign there until a `REPOSITORY_IDENTITY`
   declares this repository (A11 decision 10). Each is a separate real-ledger authorization.
 
+**100. L1a: the NONE vocabulary (G1) and L1a's in-place schema changes (2026-11-05).** The gate-lift plan's L1 was
+detailed in §4.1 (revisions 14-16): two same-family checks, NO-PASS each, repaired. The author put two questions:
+
+> "G1: which NONE-reason vocabulary should L1a build?" — "(a) Full set (Recommended)"
+> "Do you confirm L1a's in-place schema-1 changes: REVIEW.memory_uncertainty, genesis `repositories`, and the policy
+> keys `pem_root` and `pem.match_cap`?" — "Confirm (Recommended)"
+
+- **SD-145, G1 (a):** a slot's `NONE` reason is a closed enumeration. A general slot takes `NONE_FOUND`, `NONE_MADE`
+  or `NOT_APPLICABLE`. The three memory slots take only `PEM_UNAVAILABLE`, which no other slot takes. A `NONE` may
+  carry an optional `because`, a catalogue §3.2 content reference to its rationale. A `none` or `ref` object with any
+  other member is refused. An unanswered part stays empty (`INCOMPLETE`). E27's interim open token ends. The G2
+  workplan's §13.5 S-10 row takes this text. As a register change, it joins the next different-family round (the
+  plan's L10 exit round) for Review.
+- **SD-146:** L1a's in-place changes under schema 1 are confirmed, as SD-67, SD-69, SD-127 and SD-138 did:
+  - `REVIEW.memory_uncertainty {obligation, cause}`, optional, on a passing review;
+  - genesis `repositories`, optional;
+  - the policy keys `pem_root` and `pem.match_cap`, which widen policy schema 1.
+
+  No admitted record changes. L1a may be built.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
