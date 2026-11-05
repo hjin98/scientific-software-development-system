@@ -3,10 +3,10 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
-governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
+governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
 g2_authorization: SD-55 (shadow implementation only)
 opened_by: SD-105 (Q-G1 (a)), SD-121; drafting started on the stakeholder's "Start the gate-lift plan" (record item 91)
 sibling_plan: workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md (its step 7b and exit wait for this plan, SD-105)
@@ -18,8 +18,9 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: DRAFT, revision 11 (2026-11-05). Proposed, not accepted. P2 passed on its bounded re-Review of
-        20b4830b (§9); P3, the stakeholder's acceptance, is next. Nothing is built under it.
+STATUS: ACCEPTED, revision 12 (2026-11-05). P2 passed on its bounded re-Review of 20b4830b; P3 met: the
+        stakeholder accepted this plan (SD-137), G2 workplan revision 5 (SD-136) and A11 (SD-138), now applied
+        to the Manual (blob 38f75696). Stage D waits for P1. Nothing is built under it yet.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -39,8 +40,8 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
-OPEN:   P3, the stakeholder's acceptance of G2 workplan revision 5, this plan and A11 (revision 4 at 20b4830b).
-        Q-L4 answered (SD-134: A11 drafted); Q-L5 answered (SD-133).
+OPEN:   none of the stakeholder's for this plan. Q-L4 answered (SD-134; A11 accepted, SD-138); Q-L5 answered
+        (SD-133). A11 decision 10 (REPOSITORY_IDENTITY on ssdp-shadow-3) stays a separate real-ledger decision.
 P2:     attempt 2 on cc7117f5: NO-PASS. A (this plan) PASS; B (the round, revision 5) and C (A11) NO-PASS.
         Record: qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md. Blockers GB1
         (realignment after a consumed decision), GB2 (SERIOUS CHALLENGE: §16.11 (e)'s and §32.2's loss-boundary
@@ -51,8 +52,9 @@ P2:     attempt 2 on cc7117f5: NO-PASS. A (this plan) PASS; B (the round, revisi
         Re-Review of 20b4830b: PASS; A, B and C PASS; GB1, GB2 and GC1 closed; no new blockers. Record:
         qualification/ssds80/GATE-LIFT-P2-REREVIEW-SSDS-8.0-20B4830B-DIFFERENT-FAMILY.md.
 CHECKS: revision 0 NO-PASS (B1-B4); revision 1 re-check closed B2-B4, its residual R-B1 repaired in place (§9).
-NEXT:   P3, the stakeholder's acceptance. P1, the memory reconciliation, is its own task on `main` (the session
-        card). Stage D waits for both.
+NEXT:   P1, the memory reconciliation, its own task on `main` (the session card); then Stage D (§4). A11 §5's
+        further work (its §4.11 catalogue mechanism, S-4 to S-6 register rows, §4.12 at L1) precedes the
+        Stage D steps that rely on it.
 ```
 
 ## 1. Scope and authority
@@ -368,3 +370,15 @@ budget (weekly usage 5% before, 7% after). Record:
 - **Notes taken:** the stale summaries it named (this plan's OPEN line, the round's S-10 introduction, S-10's
   register-location sentence) are refreshed in this revision. A11's application must keep §4.13's SD-135 markers
   distinct from the SD-134 preamble.
+
+**Revision 12 (2026-11-05): accepted (P3).** The stakeholder answered "Accept all three" (record item 96):
+- **SD-136:** G2 workplan revision 5, blob `f55ff774`;
+- **SD-137:** this plan at revision 11, blob `2c2a380c`;
+- **SD-138:** A11 revision 4, blob `6c493596`, applied to the Manual word for word with its markers and lifecycle
+  lines, as A10 was. The Manual moves from blob `438cb113` (A1-A10) to `38f75696` (A1-A11). The bindings table above
+  keeps its drafting identities. A11's §9 decisions 1-9 and 11 take the proposal's options; decision 10 stays a
+  separate real-ledger authorization.
+
+Consequence outside this plan: Phase G step 10's `LEGACY_ACCEPTANCE` of `ssds8.manual` names `438cb113` (SD-119),
+which is no longer the current accepted text. Which blob step 10 imports is the stakeholder's to settle before step
+10 runs; this plan does not edit the Phase G plan.

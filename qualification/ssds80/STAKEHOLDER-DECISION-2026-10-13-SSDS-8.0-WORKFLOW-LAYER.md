@@ -833,6 +833,32 @@ exclusion of loss-crossing bindings from the build. The stakeholder answered:
 This decision accepts no amendment and authorizes no D4, real-ledger operation, external repository access, campaign
 or live model call.
 
+**96. P3: the gate-lift plan, G2 workplan revision 5 and A11 accepted (2026-11-05).** On the stakeholder's instruction
+("Run codex review when needed using the codex CLI"), Codex ran the bounded P2 re-Review of `20b4830b`
+(`qualification/ssds80/GATE-LIFT-P2-REREVIEW-SSDS-8.0-20B4830B-DIFFERENT-FAMILY.md`): PASS, parts A, B and C PASS,
+GB1, GB2 and GC1 closed, no new blockers and no new SERIOUS CHALLENGE. The author asked "Do you accept G2 workplan
+revision 5, the gate-lift plan and A11 (P3)?" The stakeholder answered:
+
+> "Accept all three"
+
+- **SD-136:** G2 workplan revision 5 is accepted, blob `f55ff774ba33f8e647bfe8782271fab3b741010f` (unchanged from
+  candidate `20b4830b`): the gate-lift phase row and its exit evidence, and the Stage S register rows S-1 to S-3,
+  S-7 to S-10, with the catalogue §16.11 mechanism they carry. Acceptance of the catalogue beyond the settled
+  register stays a later decision ("Not covered").
+- **SD-137:** the gate-lift plan is accepted at revision 11, blob `2c2a380cd104c2f854ceca7e6e5b9b8b19553ba9` (its
+  revisions 10 and 11 only record the re-Review's freeze and verdict). P2 and P3 are met; Stage D starts after P1,
+  the SSDS PEM lineage reconciliation, which stays its own task on `main`.
+- **SD-138:** Manual amendment A11 revision 4 is accepted, proposal blob `6c4935961bb4631a0c58d97e4743985da020d48b`
+  against Manual blob `438cb113b155c2e79715430338a543615fa7f143`. It is applied to the Manual word for word, each
+  changed place marked, with lifecycle header and status lines, as A10 was (SD-66); the application resolves GB2.
+  Accepting it as written adopts the proposal's option on each of its §9 decisions 1-9 and 11. Decision 10, appending
+  `REPOSITORY_IDENTITY` to `ssdp-shadow-3`, stays a separate real-ledger authorization. A11 §5's further
+  requirements stand: §4.11's mechanism enters the catalogue as proposed material, S-4 to S-6 get register rows
+  drafted from the accepted text, and §4.12's schema changes are confirmed at L1.
+
+This decision authorizes no D4 beyond the shadow (SD-55), no real-ledger operation, no external repository access,
+campaign or live model call. F1's real-ledger boundary stays frozen (GR13), and Q-G3 stays deferred.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

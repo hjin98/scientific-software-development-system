@@ -2,7 +2,7 @@
 kind: architecture-manual-amendment-proposal
 amendment: A11
 amends: orchestrator/docs/ssds-8.0-architecture.md (SSDS-ARCHITECTURE-MANUAL 1.0.0, accepted-current, A1-A10), blob 438cb113b155c2e79715430338a543615fa7f143 at c7bfe55807ef8cdd2057355e9a563f86fdaed89b
-status: proposed (revision 4, repairing P2 attempt 2's GC1 and adding the §16.11 (e) precedence SD-135 settles; revision 3 at cc7117f5 Reviewed different-family NO-PASS, GC1 and the SERIOUS CHALLENGE GB2; revision 0 at d5542225 checked same-family NO-PASS, B1-B4; revision 1 at 85c8f8af re-checked NO-PASS, R-B1 to R-B4; revision 2 at e0610200 sent to the P2 Review, whose attempt 1 ended without a record, its leads repaired here; all in §10; not Reviewed, not accepted)
+status: accepted (SD-138, stakeholder decision record item 96, 2026-11-05) at revision 4, blob 6c493596, and applied to the Manual (blob 38f75696); history: revision 4, repairing P2 attempt 2's GC1 and adding the §16.11 (e) precedence SD-135 settles; revision 3 at cc7117f5 Reviewed different-family NO-PASS, GC1 and the SERIOUS CHALLENGE GB2; revision 0 at d5542225 checked same-family NO-PASS, B1-B4; revision 1 at 85c8f8af re-checked NO-PASS, R-B1 to R-B4; revision 2 at e0610200 sent to the P2 Review, whose attempt 1 ended without a record, its leads repaired here; all in §10)
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 decision: SD-134 (stakeholder decision record item 94); SD-135 (item 95) adds the loss-boundary precedence of §16.11 (e)
@@ -11,14 +11,15 @@ model: qualification/ssds80/models/a11_model.py, qualification/ssds80/models/cas
 review: revision 0 same-family check NO-PASS (B1-B4, notes 1-8); revision 1 narrow re-check NO-PASS (R-B1 to R-B4, notes 1-8); a different-family Review with the gate-lift plan and G2 workplan revision 5 (gate-lift plan P2), then the stakeholder's acceptance (P3), as SD-134 says
 companion: SC-G2's amendment (SD-125) stays separate; it reads the reconstruction status A11 defines (§19.3)
 d4: not authorized; no register row for S-4, S-5 or S-6 is drafted until A11 is accepted
-active_serious_challenge: P2 attempt 2's GB2 against Manual §16.11 (e) and §32.2, routed here by SD-135 and answered by §4.13; closed only by this amendment's acceptance
+active_serious_challenge: none; P2 attempt 2's GB2 against Manual §16.11 (e) and §32.2, answered by §4.13, closed by this amendment's acceptance and application (SD-138)
 ---
 
-# SSDS 8 Manual amendment A11 (proposed): offered-candidate intake, reconstruction status and units crossing modes, and the repository identity a ledger declares
+# SSDS 8 Manual amendment A11 (accepted): offered-candidate intake, reconstruction status and units crossing modes, and the repository identity a ledger declares
 
 ```text
-STATUS:      PROPOSED, revision 4. Changes nothing until a different-family Review passes it and the
-             stakeholder accepts it, as A7-A10 were. The accepted Manual is not edited by this file.
+STATUS:      ACCEPTED (SD-138, 2026-11-05), revision 4, after the bounded different-family re-Review of
+             20b4830b passed it; applied to the Manual word for word. Below is the text as accepted.
+             History:
              Revision 0 (d5542225) was checked same-family NO-PASS (B1-B4), revision 1 (85c8f8af)
              re-checked NO-PASS (R-B1 to R-B4); revision 3 repaired the leads of the P2 Review's
              attempt 1 on revision 2 (e0610200); attempt 2 on revision 3 (cc7117f5) was NO-PASS (GC1, and
@@ -35,8 +36,8 @@ EFFECT:      two record kinds (INTAKE_OFFER, an observation; REPOSITORY_IDENTITY
              edits to §3.3, §3.4, §3.5, §5.10 (b), (c) and (f), §7.5, §8.3 steps 4 and 7, §12.3,
              §12.4, §16.5, §16.11 (a) and (e), §18.1-§18.3, §19.1, §19.3, §19.5, §19.6, §19.9, §20.3, §30, §31.2,
              §32.2, §32.3. No new primitive, component, store, tier or obligation kind.
-SERIOUS CHALLENGE: GB2 (P2 attempt 2): §16.11 (e) and §32.2 conflict on a loss-crossing binding's
-             state. §4.13 answers it (SD-135). Points 1-4 are incomplete accepted text, not contradictory text.
+SERIOUS CHALLENGE: none open. GB2 (P2 attempt 2): §16.11 (e) and §32.2 conflicted on a loss-crossing
+             binding's state; §4.13 answers it (SD-135), closed by acceptance and application (SD-138). Points 1-4 are incomplete accepted text, not contradictory text.
 ```
 
 ## 1. Why A11 exists
@@ -540,4 +541,6 @@ The expectations are this proposal's text and the cited decisions, so a misreadi
 
 **Revision 4, model:** A11 101 cases and PEM 95 cases, settled misses 0, 31 and 38 refuted readings, all reproduced.
 
-**Pending:** a bounded P2 re-Review of the delta from `cc7117f5`, then the stakeholder's acceptance (P3).
+**Bounded P2 re-Review of `20b4830b` (2026-11-05): PASS** (`qualification/ssds80/GATE-LIFT-P2-REREVIEW-SSDS-8.0-20B4830B-DIFFERENT-FAMILY.md`). GC1 and GB2 closed, no new blockers. The disclosed snapshot over-reach survived as mutant A05, equivalent only on histories where a snapshot is collected before its carrier task.
+
+**Accepted (SD-138, record item 96, 2026-11-05)** on this file's blob `6c493596`, and applied to the Manual word for word (blob `438cb113` to `38f75696`). Two placements the edit text leaves open were resolved without changing words: §4.6's unit-cutover block and §4.5's "Units crossing modes" paragraph follow the paragraph that holds their anchor sentence, and §4.1's ", `INTAKE_OFFER`" is written as a list item. §5's further requirements remain (catalogue §4.11, S-4 to S-6 register rows, §4.12 at L1); decision 10 stays a separate real-ledger authorization.

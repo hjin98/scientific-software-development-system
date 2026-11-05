@@ -3,10 +3,10 @@ kind: ssds-shadow-d3-d4-workplan
 workplan_id: SSDS-8.0-G2-SHADOW-D4-WORKPLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted at revision 4 (SD-99); revision 5 proposed
+status: accepted at revision 5 (SD-136); revision 4 accepted earlier (SD-99)
 created_date: 2026-10-18
-revised_date: 2026-11-04
-revision: 5 (proposed, not Reviewed or accepted; revision 4 is the accepted revision, SD-99, blob 5c73256e)
+revised_date: 2026-11-05
+revision: 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, semantic candidate dddfedf72ed9711b8fcd46865b5c99eb50771ac5; amendments A1-A3 accepted, SD-53, semantic candidate 2a17a8305db5ed312dc453f9d86ccf5faee8ab74)
 governing_workplan: workplans/active/SSDS-8.0-GRAPH-NATIVE-DETERMINISTIC-ORCHESTRATION-ARCHITECTURE.md (design revision 24, accepted at G1)
 mechanism_input: orchestrator/docs/ssds-8.0-mechanism-catalogue.md (non-authoritative; residual register RR-1 to RR-11)
@@ -201,7 +201,7 @@ One row per catalogue subsection: catalogue section, disposition (`ACCEPT`, `REP
 | §32 limits, residual risks, reopen triggers, open uncertainties | **ACCEPT** the catalogue's disclosures as G2 and Stage D runner-design considerations; the Manual's §32 (amended by A3) governs, and the catalogue disclosures it lacks go to the next amendment batch (2a17a83 N1, N2, with A4) | §32 | inspection; comparison in the 2a17a83 Review | findings 085c979 N2, 34803df N4, 47b9f77 N3, 61cd09b N3, 6b986de N3, ad7ece7 N3, b46c250 N2, e810508 N3 (closed by the Manual's text); 83a82df N3 (A3); 82d618c N4 and the trade-off lists 51070e5 N6, 9e5a763 N4, b46c250 N5, e548472 N5, f03b15e N6 (costs); 095ce55 N4, N6, 494c810 N4, c4e8de7 N3 (latch, SD-36) |
 | §33 non-goals | **ACCEPT** | §33 | inspection | — |
 
-**Rows added by the gate-lift plan's Stage S round (revision 5, proposed; not Reviewed, not accepted).**
+**Rows added by the gate-lift plan's Stage S round (revision 5; Reviewed in the gate-lift plan's P2, accepted by SD-136).**
 - **Sources.** The round runs under §5.6 for the gate-lift plan (`workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md`
   §3; SD-121, SD-131). Each row's reasoning, the readings weighed and the check record are in
   `qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md`.
@@ -388,7 +388,7 @@ Phases run in order; each starts after the previous phase's Review. Register row
 | **E** read-only interface and workflow layer | `interface` (`open`, `ask`, `read`; task, review, decision and gate briefs; the inspector view and digest); S3 conformance, routing and escalation views; contract lint | §10-§16, §29 | groups 5 and 6 (derivation halves), with the routing residual replay on recorded histories (§5.4); live trajectories only under an authorized campaign (§5.1 item 7) |
 | **F** Admission and Dispatcher in shadow | `admission` (validation steps, witness quorum, publication and fencing) and `dispatcher` (scheduling, envelopes, designated-runner realizations in sandboxed workspaces without push credentials), computing decisions beside document control | §8-§9, §17, §22-§25 | group 4; the admission halves of groups 2, 3 and 5; every material difference from document control classified (SSDS defect, baseline ambiguity or defect, deliberate stronger rule, unresolved judgment) and independently reviewed |
 | **G** intake and migration pilot | intake, the migration path for this repository's legacy documents (Case B) and one external scientific repository (Case C/D) on a read-only clone with its owner's permission; external units | §18-§20 | group 7, with cutover cases on shadow ledgers and fixtures only (no subject changes mode) |
-| **G-L** the gate lift (revision 5, proposed; SD-105, SD-121; beside Phase G) | under `workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md`: A10's D4 (§16.11), admitted `TASK_RESULT`s and accepted integrations (lifting SD-70), Phase F's deferred 5e, 5f, 6f, 6g (SD-71 to SD-73), and the D4 of the round's settled rows; after the SSDS PEM lineage reconciliation (SD-130) | §7-§9, §13-§17 (with §16.11), §18-§20's integration-dependent rows, §22-§23 | the cases its plan §5 carries (groups 2-5 and 7's integration halves, A10 §7's discriminators); Phase G step 7b and Phase G's exit follow it |
+| **G-L** the gate lift (revision 5, accepted SD-136; SD-105, SD-121; beside Phase G) | under `workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md`: A10's D4 (§16.11), admitted `TASK_RESULT`s and accepted integrations (lifting SD-70), Phase F's deferred 5e, 5f, 6f, 6g (SD-71 to SD-73), and the D4 of the round's settled rows; after the SSDS PEM lineage reconciliation (SD-130) | §7-§9, §13-§17 (with §16.11), §18-§20's integration-dependent rows, §22-§23 | the cases its plan §5 carries (groups 2-5 and 7's integration halves, A10 §7's discriminators); Phase G step 7b and Phase G's exit follow it |
 | **H** adversarial and fault qualification | adversarial, privacy and fault harnesses over the whole shadow system; and, by SD-75, the Ledger Store's ref restore (Phase F reading F47, with its named extension of fitness B1) and §5.7's recovery under `INTEGRITY_HALT`, built before the fault harnesses exercise them; and, by SD-76, §24.2's replacement lineage with its privacy harnesses (re-encoding, commit identity and pseudonym mapping, `LINEAGE_MIGRATION`'s equal-state qualification) | §26, and §24-§25 under attack and fault | group 8; the G3 package (§5.5) |
 
 ### 5.3 Acceptance groups and the named discriminators
@@ -541,7 +541,7 @@ Every Manual §32.3 trigger applies. In addition: a Stage S model needs a semant
 | G2 | authorized (SD-55, 2026-10-19): criterion 13 Review PASS (afd3be2), criterion 14 met |
 | upstream D1/D2 (§5.7) | revision 4 (SD-90): U1-U4 warranted, none started; U3 keeps `ENSEMBLE` held; SC-U4 accepted and routed through U4 (SD-91), open until §14.7 is resolved; Q-U1 to Q-U5 answered as recommended (SD-95); revision 4 reviewed (different family, PASS) and accepted (SD-99) |
 
-**Revision 5 (2026-11-03, proposed).** The gate-lift plan's Stage S round adds §4.2's last block of rows
+**Revision 5 (2026-11-03; accepted 2026-11-05, SD-136).** The gate-lift plan's Stage S round adds §4.2's last block of rows
 (S-1 to S-3, S-7 to S-10), rewrites the recurrence sentence of the §10.2/§15.5 row and the §15 row's §15.7 note
 (S-10, with SD-133), routes S-4 to S-6 and S-10's genesis mapping to a Manual amendment (plan Q-L4), and adds
 §5.2's gate-lift row. Proposed, not Reviewed, not accepted; it governs no Stage D step until P2 and P3.
