@@ -533,7 +533,10 @@ class Workflow:
             self.__dict__["_binding_base"] = base
             # recurrence decisions, answered ones included: a principal's result bound to one names no contract
             # otherwise (S-10 items 2 and 9, SD-133 (a); L2a/L2b review B2)
-            recurrence = {o.id: o for o in Reports(self).recurrence_identities()}
+            try:
+                recurrence = {o.id: o for o in Reports(self).recurrence_identities()}
+            finally:
+                del self.__dict__["_binding_base"]  # a failed detection leaves no half-built index behind (re-check N1)
             self.__dict__["_binding_index"] = {**base, **recurrence}
         return self.__dict__["_binding_index"]
 

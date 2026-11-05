@@ -18,7 +18,7 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: ACCEPTED, revision 13 (2026-11-05). P1, P2 and P3 are met: this project's memory is accepted and
+STATUS: ACCEPTED, revision 21 (2026-11-05). P1, P2 and P3 are met: this project's memory is accepted and
         published on main (SD-144, af02a1ac); P2 passed at 20b4830b; the stakeholder accepted this plan (SD-137),
         G2 workplan revision 5 (SD-136, then 6, SD-140) and A11 (SD-138, applied to the Manual, blob 38f75696).
         Stage D started: L1a built (revision 18, ab7db7be); L2 detailed (revision 19, §4.2), checked and repaired; C1, C2
@@ -1002,3 +1002,20 @@ The narrow re-check of those repairs, with fresh context: B1-B4 closed; NO-PASS 
 **Revision 20 (2026-11-05): C1-C3 decided (SD-147 to SD-149, record item 101).** The stakeholder answered "Accept all
 three": C1's three `[pem]` keys and R8's tightened lint, C2's `pyyaml>=6`, and C3 (a), `SYSTEM_ANALYZERS` gains the
 reader. Consequences only: STATUS, §4.2's confirmations and order. L2a may be built.
+
+**Revision 21 (2026-11-05): L2a and L2b built and checked.** L2a (`0b80d13b`) and L2b (`9955c7b7`) were built under
+SD-147 to SD-149. Their same-family check, with fresh context, was NO-PASS:
+- **SC1 (SERIOUS CHALLENGE):** signal 1's discrepancy part has no realizing mechanism, since E31 keys each
+  DISCREPANCY decision on its record. Put to the stakeholder as Q-L6; disclosed in §6 and R19.
+- **B1:** that loss was undisclosed. Repaired by the disclosure; the pinning test now names SC1.
+- **B2:** recurrence decisions were missing from `binding_index`, so the slots a principal's result owes on one were
+  uncheckable. Repaired with a two-phase index, answered decisions included.
+- Notes taken: N1 (held decisions carry the convergence duty); N3 (a demoted subject promoted again is a
+  restoration; the check's builder called it a SERIOUS CHALLENGE, but the code was wrong against catalogue §7.6 and
+  §19.4, so it is a D4 repair); N4 (the ancestry guard covers every Dispatcher entry point); N5, N12 (citations, the
+  memory copy's blob id). N2, N6-N11 and N13 are disclosed in §4.2.
+
+The narrow re-check of `5bc0e9ac` was PASS: B1, B2, N1, N3, N4, N5 and N12 closed; 19 mutants, 17 killed, 2
+surviving (one equivalent; one, `Conformance.occasions` for a non-item result, read by no production code). Its notes
+were taken: the index guard no longer survives a failed detection; the STATUS line and one test comment were
+corrected. Full suite 1,896 tests, every module green; fitness and design models green.

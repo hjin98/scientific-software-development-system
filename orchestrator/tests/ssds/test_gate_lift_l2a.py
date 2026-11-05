@@ -51,8 +51,8 @@ def digest(identities) -> str:
 
 
 TODAY = digest([PYTHON])  # every existing ledger's: ssdp-shadow-3's, a record it prepared at position 5
-# (qualification/ssds80/PHASE-F-10D-SHADOW-3-WINDOWS/W7a-run.out line 32); ssdp-shadow-2's genesis carries the same
-# (PHASE-F-10D-SHADOW-LEDGER-EVIDENCE-SSDS-8.0.md line 876)
+# (qualification/ssds80/PHASE-F-10D-SHADOW-3-WINDOWS/W7a-run.out line 32); ssdp-shadow-2's head ruleset at position 3
+# carries the same (PHASE-F-10D-SHADOW-LEDGER-EVIDENCE-SSDS-8.0.md line 876)
 SHADOW_3 = "sha256:dd3f77b9bb229bce543e97388fc8cb70ac5b8e3d8315142b0db490e753e73864"
 PINNED = digest([PYTHON, READER])  # C3 (a): a genesis prepared after L2
 REPO = "hjin98/scientific-software-development-system"
