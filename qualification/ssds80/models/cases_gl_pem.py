@@ -145,6 +145,24 @@ CASES = [
                 route_class(FRESH["repository"].upper(), FRESH, (FRESH["repository"], URL), True,
                             "root_repository_only"))},
            {"root_repository_only": "A11 §4.9: a route names this project when its source is a declared identity"}),
+    S5Case("route_of_a_foreign_root_is_external_even_from_a_declared_source",
+           "a foreign root's owner routes are external, even one whose source is a declared identity: the protocol "
+           "project's root on a ledger declaring only the fresh repository (§16.11 (a): every entry foreign, its "
+           "owner routes external)", "EXTERNAL",
+           {"settled": lambda: route_class(FRESH["repository"], PROTO, (FRESH["repository"],), True),
+            "source_declared_only": lambda: route_class(FRESH["repository"], PROTO, (FRESH["repository"],), True,
+                                                        "source_declared_only")},
+           {"source_declared_only": "§16.11 (a): a foreign root's owner routes external"}),
+    S5Case("root_repository_compared_exactly",
+           "the root's repository is compared exactly with the declared list, never normalized: a case variant, a "
+           "hyphenated form, a substring of a declared locator, and a root whose project_id (not repository) equals a "
+           "declared identity are all foreign (§16.11 (a) as amended by A11; §19.9 exact equality)",
+           (True, True, True, True),
+           {"settled": lambda: (
+               foreign({"project_id": "x", "repository": FRESH["repository"].upper()}, (FRESH["repository"],)),
+               foreign({"project_id": "x", "repository": FRESH["project_id"]}, (FRESH["repository"],)),
+               foreign(FRESH, (URL,)),
+               foreign({"project_id": FRESH["repository"], "repository": "other/repo"}, (FRESH["repository"],)))}),
     S5Case("foreign_entry_only_by_tag",
            "foreign entries are never owner-bound or typed candidates; a tag match shows them as external evidence",
            {"bound": [], "owner_bound": [], "typed": [], "tag": ["PC-001"], "omitted": 0},

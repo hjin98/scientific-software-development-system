@@ -16,7 +16,7 @@ proposed material with G2 register entries. This draft proposes it item by item,
 with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
 in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
 
-Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (96 cases; settled misses 0; 40 refuted readings, all
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (98 cases; settled misses 0; 41 refuted readings, all
 reproduced; `run_models.py --seeds` OK). The checks' 24 and 26 mutants of the model are all killed (one re-check
 mutant, N22, re-targeted at the revised template-5 check, is killed too). Expected values are
 written from the Manual, A10 §5 and §7 (cited "#n"), SD-65, SD-130 and the real `ssdp-shadow-3` genesis, never from
@@ -70,8 +70,8 @@ running the rules. The cases are design evidence: no A10 §7 discriminator close
   owner-bound candidate or stale binding is derived. **On `ssdp-shadow-3`**, whose genesis declares no repository,
   every root stays foreign until P1's fresh memory states its `repository` and a human-gated `REPOSITORY_IDENTITY`
   declares it there (A11 §5; A11 decision 10, a separate real-ledger authorization). **L2 consequence:** A10 §7 #6-#8,
-  #10, #19, #20, #22 and #23 run at L2 on fixture ledgers that declare a repository; on `ssdp-shadow-3` they wait
-  for that declaration. The interim reading of revisions 1-5 (every root foreign until Q-L4) is retired.
+  #10, #19, #20, #22 and #23 can run at L2 on fixture ledgers that declare a repository, their discharge still owed
+  under #24 and L2's detailing; on `ssdp-shadow-3` they wait for that declaration. The interim reading of revisions 1-5 (every root foreign until Q-L4) is retired.
 
 **Realizes.** "the **reader state**, `READABLE`, or `UNREADABLE` with a cause (no accepted publication, absent,
 unparseable, unsupported schema, partial or conflicting composition)"; "never inferred from the observed tree, a
@@ -165,6 +165,7 @@ other than its current one".
 (`route_from_another_declared_spelling_names_this_project`). Validator aliases: §O-4.
 
 **Evidence.** `route_classes` (under a declared list), `route_from_another_declared_spelling_names_this_project`,
+`route_of_a_foreign_root_is_external_even_from_a_declared_source`, `root_repository_compared_exactly`,
 `foreign_entry_only_by_tag`,
 `pre_genesis_interval_endpoint_only`.
 
@@ -451,7 +452,7 @@ Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Poin
 
 ## Proposed register rows
 
-Moved to the register's owner: G2 workplan §4.2, the last block of rows (revision 5, proposed), "S-10" rows. The
+Moved to the register's owner: G2 workplan §4.2, the Stage S block's "S-10" rows (revision 5, accepted by SD-136; revision 6 proposes their update). The
 text there began as this draft's revision 2 table and its preface; later revisions changed it there.
 
 ## Revision 1 (repairs of the revision 0 check's NO-PASS)
@@ -553,3 +554,12 @@ source alone); `project_id_equality_fails_on_format_alone` becomes `project_id_n
 source rule). 96 cases, settled misses 0, 40 refuted readings, all reproduced. A11's own cases
 (`cases_a11_model`, point 4) test the declared list's history: the list in force at the state, a declaration's
 position, exact comparison.
+
+**Revision 6's same-family check (fresh context, commit `039f762f`): NO-PASS, two blockers, no SERIOUS CHALLENGE;
+repaired.** B1 (G2 row, below) dropped "with no adverse disposition standing" and "that path" from the required-item
+exemption; restored to A11 §4.11's words. B2: no case required a foreign root before a route names this project
+(its mutant survived); added `route_of_a_foreign_root_is_external_even_from_a_declared_source` (refuted:
+`source_declared_only`). Its other survivors (case-folding, `/` to `-`, a substring match, `project_id` as an
+identity) are killed by the added `root_repository_compared_exactly`; the author reran all five against the repair,
+each now a settled miss. A root naming no `repository` is foreign, not an error. 98 cases, settled misses 0, 41
+refuted readings, all reproduced.

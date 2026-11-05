@@ -85,13 +85,15 @@ def foreign(root: dict, declared, reading="settled", genesis=None) -> bool:
         return root["repository"] != genesis["project"]
     if reading == "project_id_equality":
         return root["project_id"] != genesis["project"]
-    return root["repository"] not in declared
+    return root.get("repository") not in declared  # compared exactly; a root naming none is foreign
 
 
 def route_class(source: str, root: dict, declared, locates: bool, reading="settled", genesis=None) -> str:
     """An owner route SOURCE@REV:path#locator: RESOLVED, UNRESOLVED or EXTERNAL (Manual §16.11 (a), (e))."""
     if reading == "source_only":
         names = source == root["repository"]
+    elif reading == "source_declared_only":
+        names = source in declared
     elif reading == "root_repository_only":
         names = not foreign(root, declared) and source == root["repository"]
     else:
