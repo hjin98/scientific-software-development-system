@@ -268,6 +268,23 @@ CASES = [
            {"admission_only": "P2 attempt 1 probe offer_late_history",
             "revalidate": "Manual §10.4 (a refused integration is a new iteration), §10.2 (REVALIDATE of an item's "
                           "review only as §10.4 routes it); revision 3 check B1"}),
+    S5Case("advance_acceptance_by_an_agent_is_not_independent_at_integration",
+           "A11 §8.3 step 7 (revision 4, P2 attempt 2 GC1): the integrating state re-reads the whole admission "
+           "condition of the relied-on judgment, independence included, so an agent review that recorded an advance "
+           "typed acceptance of a path refuses the integration once a late human offer makes the path an item; the "
+           "same judgment by an attested human integrates", ("NEW_ITERATION", "ADMIT"),
+           {"settled": lambda: (
+               integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=AGENT,
+                               accepted={"a.py"}),
+               integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=HUMAN,
+                               accepted={"a.py"})),
+            "coverage_only": lambda: (
+               integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=AGENT,
+                               accepted={"a.py"}, reading="coverage_only"),
+               integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}), judge=HUMAN,
+                               accepted={"a.py"}, reading="coverage_only"))},
+           {"coverage_only": "P2 attempt 2 GC1 and mutant M17: revision 3's integration sentence checked typed "
+                             "coverage only"}),
     S5Case("absorb_superseded_before_integration_is_a_new_iteration",
            "A11 §8.3 step 7: an independent ABSORB that covered the path at the review and no longer stands at the "
            "integration leaves the item uncovered", "NEW_ITERATION",

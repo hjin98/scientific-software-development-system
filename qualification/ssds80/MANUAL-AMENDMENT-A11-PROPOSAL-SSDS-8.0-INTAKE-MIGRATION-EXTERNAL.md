@@ -2,37 +2,41 @@
 kind: architecture-manual-amendment-proposal
 amendment: A11
 amends: orchestrator/docs/ssds-8.0-architecture.md (SSDS-ARCHITECTURE-MANUAL 1.0.0, accepted-current, A1-A10), blob 438cb113b155c2e79715430338a543615fa7f143 at c7bfe55807ef8cdd2057355e9a563f86fdaed89b
-status: proposed (revision 3; revision 0 at d5542225 checked same-family NO-PASS, B1-B4; revision 1 at 85c8f8af re-checked NO-PASS, R-B1 to R-B4; revision 2 at e0610200 sent to the P2 Review, whose attempt 1 ended without a record, its leads repaired here; all in §10; not Reviewed, not accepted)
+status: proposed (revision 4, repairing P2 attempt 2's GC1 and adding the §16.11 (e) precedence SD-135 settles; revision 3 at cc7117f5 Reviewed different-family NO-PASS, GC1 and the SERIOUS CHALLENGE GB2; revision 0 at d5542225 checked same-family NO-PASS, B1-B4; revision 1 at 85c8f8af re-checked NO-PASS, R-B1 to R-B4; revision 2 at e0610200 sent to the P2 Review, whose attempt 1 ended without a record, its leads repaired here; all in §10; not Reviewed, not accepted)
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-decision: SD-134 (stakeholder decision record item 94)
+decision: SD-134 (stakeholder decision record item 94); SD-135 (item 95) adds the loss-boundary precedence of §16.11 (e)
 design_input: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (S-4, S-5, S-6 and "Checks"); qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md (item 1 "Foreign", §O-13)
-model: qualification/ssds80/models/a11_model.py, qualification/ssds80/models/cases_a11_model.py (revision 3: 99 cases; settled misses 0; 30 refuted readings, all reproduced; the re-check's 18 mutants killed but one equivalent, the author's 52 killed, the P2 attempt's 16 and the author's seven new ones killed, and the revision 3 check's 17 killed but one equivalent)
+model: qualification/ssds80/models/a11_model.py, qualification/ssds80/models/cases_a11_model.py (revision 4: 100 cases, 31 refuted readings; the precedence in models/pem_gl.py, case loss_boundary_review_required; revision 3: 99 cases; settled misses 0; 30 refuted readings, all reproduced; the re-check's 18 mutants killed but one equivalent, the author's 52 killed, the P2 attempt's 16 and the author's seven new ones killed, and the revision 3 check's 17 killed but one equivalent)
 review: revision 0 same-family check NO-PASS (B1-B4, notes 1-8); revision 1 narrow re-check NO-PASS (R-B1 to R-B4, notes 1-8); a different-family Review with the gate-lift plan and G2 workplan revision 5 (gate-lift plan P2), then the stakeholder's acceptance (P3), as SD-134 says
 companion: SC-G2's amendment (SD-125) stays separate; it reads the reconstruction status A11 defines (§19.3)
 d4: not authorized; no register row for S-4, S-5 or S-6 is drafted until A11 is accepted
-active_serious_challenge: none
+active_serious_challenge: P2 attempt 2's GB2 against Manual §16.11 (e) and §32.2, routed here by SD-135 and answered by §4.13; closed only by this amendment's acceptance
 ---
 
 # SSDS 8 Manual amendment A11 (proposed): offered-candidate intake, reconstruction status and units crossing modes, and the repository identity a ledger declares
 
 ```text
-STATUS:      PROPOSED, revision 3. Changes nothing until a different-family Review passes it and the
+STATUS:      PROPOSED, revision 4. Changes nothing until a different-family Review passes it and the
              stakeholder accepts it, as A7-A10 were. The accepted Manual is not edited by this file.
              Revision 0 (d5542225) was checked same-family NO-PASS (B1-B4), revision 1 (85c8f8af)
-             re-checked NO-PASS (R-B1 to R-B4); revision 3 repairs the leads of the P2 Review's
-             attempt 1 on revision 2 (e0610200); §10 records each repair.
+             re-checked NO-PASS (R-B1 to R-B4); revision 3 repaired the leads of the P2 Review's
+             attempt 1 on revision 2 (e0610200); attempt 2 on revision 3 (cc7117f5) was NO-PASS (GC1, and
+             GB2 against the Manual); revision 4 repairs GC1 and adds GB2's D3 edit (§4.13, SD-135).
+             §10 records each repair.
 DECISION:    SD-134 (item 94): draft A11 now for the four points the gate-lift plan's Stage S round
-             routed to the Manual (Q-L4): S-4, S-5, S-6 and S-10's genesis mapping.
+             routed to the Manual (Q-L4): S-4, S-5, S-6 and S-10's genesis mapping. SD-135 (item 95):
+             add the loss-boundary precedence of §16.11 (e) (P2 attempt 2, GB2).
 GOVERNING:   SSDP 7.2.1 (identities owned by PROTOCOL-RELEASE-STATE.yaml). PEM meaning stays with
              source/shared/references/project-engineering-memory*.md (S8); A11 changes no PEM field.
 LEVEL:       architecture. Mechanism goes to the catalogue as proposed material settled at G2 (§0.1);
              §4.11 lists it.
 EFFECT:      two record kinds (INTAKE_OFFER, an observation; REPOSITORY_IDENTITY, a lifecycle record);
-             edits to §3.3, §3.4, §3.5, §5.10 (b) and (c), §7.5, §8.3 steps 4 and 7, §12.3, §12.4,
-             §16.5, §16.11 (a), §18.1-§18.3, §19.1, §19.3, §19.5, §19.6, §19.9, §20.3, §30, §31.2,
+             edits to §3.3, §3.4, §3.5, §5.10 (b), (c) and (f), §7.5, §8.3 steps 4 and 7, §12.3,
+             §12.4, §16.5, §16.11 (a) and (e), §18.1-§18.3, §19.1, §19.3, §19.5, §19.6, §19.9, §20.3, §30, §31.2,
              §32.2, §32.3. No new primitive, component, store, tier or obligation kind.
-SERIOUS CHALLENGE: none. Each point is incomplete accepted text, not contradictory text.
+SERIOUS CHALLENGE: GB2 (P2 attempt 2): §16.11 (e) and §32.2 conflict on a loss-crossing binding's
+             state. §4.13 answers it (SD-135). Points 1-4 are incomplete accepted text, not contradictory text.
 ```
 
 ## 1. Why A11 exists
@@ -50,7 +54,7 @@ Iterating catalogue designs against D3 text would not converge (round record, "C
 
 **Manual.** S5 (absence proves nothing); S8 and T3 (memory is data; copying memory manufactures no incidence); S10 (acceptance never transfers by content); C5 and C7 (closed schema, no free text); P2 (no re-adjudication under a newer schema); M3, M5 and M6 (parts share their subject's mode; reconstruction records `PROVISIONAL`/`UNKNOWN`; quiescence); §3.4-§3.6; §4.4 (equivalence paths); §5.5 (the gate term's minimum); §5.10 (judged content, authors, independence, reach); §7.5-§7.6 (frames, enactment); §8.3; §12.3-§12.5; §15.5 (decisions owed with no report); §18 (one intake route); §19 (modes, cutover, carve-out, rollback, genesis); §20 (pins, consultation, another ledger); §16.11 (A10).
 
-**Stakeholder decisions.** SD-70 (classification target), SD-111 (a kind or domain change fails closed), SD-113 to SD-117 (dispositions, standing, the human disposition step, no owner for an ownerless target), SD-124 (offers to Stage S), SD-125 (SC-G2; needs a status predicate), SD-126 (status and units crossing modes), SD-127 (`EXTERNAL_*` schema correction), SD-128 (the link's fallback), SD-130 (this repository's own memory), SD-134 (this amendment).
+**Stakeholder decisions.** SD-70 (classification target), SD-111 (a kind or domain change fails closed), SD-113 to SD-117 (dispositions, standing, the human disposition step, no owner for an ownerless target), SD-124 (offers to Stage S), SD-125 (SC-G2; needs a status predicate), SD-126 (status and units crossing modes), SD-127 (`EXTERNAL_*` schema correction), SD-128 (the link's fallback), SD-130 (this repository's own memory), SD-134 (this amendment), SD-135 (the loss-boundary precedence, §4.13).
 
 **Phase G readings.** GR14, GR19, GR26-GR30, GR35-GR40.
 
@@ -65,6 +69,7 @@ Iterating catalogue designs against D3 text would not converge (round record, "C
 | 2. Units crossing modes | Judged on the two subjects, never the unit. Every unit transition travels in frame `id(X)` and acts at the integration. Leaving `LEGACY(p)` needs the legacy owner's `LEGACY_RELEASE`. Entering another domain needs the old domain owner's release. Entering `NATIVE` is a cutover of the unit, read on the source's status and release and on the receiving subject's new revision. Leaving `NATIVE` is a version rollback of the unit, and only to `LEGACY(p)`. No unit transition enters or leaves `UNCLASSIFIED`. | §7.5, §8.3 step 4, §19.1, §19.5, §19.6 |
 | 3. Repository identity | A closed list of exact locator strings, which genesis may state. A `REPOSITORY_IDENTITY` record, gated by the human policy designates (with none, an authenticated human under the trust roots in force), replaces the list. After a `PROJECT_FORK`, neither the fork's list nor any later list on its ledger shares an identity with any list in force before the fork. A list never holds a spelling another project's ledger or memory uses. The list is read at the consulted ledger's qualified head, and is self-asserted. A link failure is recorded as `NOT_ACCEPTED` without `of`, with a reason. A consultation records the `repository` it checked. | §19.9, §20.3 |
 | 4. Memory foreign predicate | The root's `repository` (the PEM schema's owner/name identity) is compared exactly with the repository identities the ledger declares in the evaluated state. The genesis `project` and the root's `project_id` are never compared. A route names this project when its source is a declared identity. | §16.11 (a) |
+| 5. Loss-boundary precedence (SD-135) | A binding is stale whenever the stale clause holds, a loss crossing notwithstanding; otherwise a loss crossing or a frame makes it review required; otherwise current or review required as now. Settles P2 attempt 2's GB2. | §16.11 (e), §32.2 |
 
 ### 3.2 Each check finding and where A11 answers it
 
@@ -133,12 +138,13 @@ Replace the second paragraph ("Two entry paths share one rule set. … after its
 
 3. **§8.3 step 7 (legality)**, after "An integration whose judged content no longer matches what its judgments judged is refused as a new iteration (§5.10 (b)).", add:
 
-   > An integration whose result names an offer (§18.1) is refused unless, for each named offer, an independent `ABSORB` of it stands and no adverse disposition of it stands (§18.3). A passing judgment of a review of a candidate is refused unless it records its typed acceptance of every path §18.1 makes a required review item, and its judge is independent of those paths as of content of unknown authors. The items are read again in the state against which an integration of the candidate is validated: an integration is refused while a passing judgment it relies on lacks the typed acceptance of a path that is an item there (an offer recorded after that judgment, an `ABSORB` no longer standing), and that refusal, like every refused integration of a pending candidate, is a new iteration (§10.4), whose review carries the item. *[Amendment A11, SD-134.]*
+   > An integration whose result names an offer (§18.1) is refused unless, for each named offer, an independent `ABSORB` of it stands and no adverse disposition of it stands (§18.3). A passing judgment of a review of a candidate is refused unless it records its typed acceptance of every path §18.1 makes a required review item, and its judge is independent of those paths as of content of unknown authors. The items are read again in the state against which an integration of the candidate is validated (an offer recorded after that judgment, an `ABSORB` no longer standing): an integration is refused while a passing judgment it relies on would be refused there by the preceding sentence, because it lacks the typed acceptance of a path that is an item there or because its judge is not independent of that path as of content of unknown authors. A typed acceptance recorded in advance therefore never stands in for the independence a later item needs. This reclassifies no judgment: its class stays as admitted (§5.10 (f)), and what is refused is the integration that relies on it. That refusal, like every refused integration of a pending candidate, is a new iteration (§10.4), whose review carries the item. *[Amendment A11, SD-134.]*
 
 4. **§5.10 (b)**, the authors bullet. Accepted: "(absorbed pushes, legacy imports, restores, manual merges)". Proposed: "(absorbed pushes, offered content, legacy imports, restores, manual merges); for a review of a candidate, a path that is a required review item as unnamed offered content (§18.1) counts as of unknown authors, and content a Dispatcher offer gives that a later task of the same obligation carries unnamed counts the collected task's actor among its authors". In the subject bullet, accepted: "an intake disposition or product-scope acceptance, the delta or surface it names". Proposed: "an intake disposition or product-scope acceptance, the delta, offered change or surface it names".
-5. **§5.10 (c)**, the table row "`PRODUCT_SCOPE_ACCEPTANCE`, `INTAKE_DISPOSITION` | the same named surface or delta". Proposed: "the same named surface, delta or offer".
-6. **§16.5 Review briefs**, in the list of contents, after the A10 memory clause, add: "the content the candidate shares with admitted offers (§18.1). Each offer is shown with its standing dispositions, adverse ones included, and whether the result names it. Shared content of an unnamed offer that no independent `ABSORB` covers is a required review item whose acceptance the passing judgment records; the rest are labelled pointers;".
-7. **§12.3**, the Human row's "May write and submit". Accepted: "every R3 kind; any content as ordinary change that enacts nothing until admitted". Proposed: "every R3 kind; offers (§18.1); any content as ordinary change that enacts nothing until admitted".
+5. **§5.10 (f)**, the enforcement sentence. Accepted: "Independence is enforced at two points only: Admission refuses an `ADJUDICATION` that is not independent of the authors of its challenge chain's root or whose class is below the chain's (§12.4); and derivation gives every non-independent record (`nonind`) base `F`". Proposed: "Independence is enforced at three points only: Admission refuses an `ADJUDICATION` that is not independent of the authors of its challenge chain's root or whose class is below the chain's (§12.4); Admission refuses a passing review judgment that does not meet §18.1's required review items, and an integration that relies on one that would not meet them in the integrating state (§8.3 step 7); and derivation gives every non-independent record (`nonind`) base `F`".
+6. **§5.10 (c)**, the table row "`PRODUCT_SCOPE_ACCEPTANCE`, `INTAKE_DISPOSITION` | the same named surface or delta". Proposed: "the same named surface, delta or offer".
+7. **§16.5 Review briefs**, in the list of contents, after the A10 memory clause, add: "the content the candidate shares with admitted offers (§18.1). Each offer is shown with its standing dispositions, adverse ones included, and whether the result names it. Shared content of an unnamed offer that no independent `ABSORB` covers is a required review item whose acceptance the passing judgment records; the rest are labelled pointers;".
+8. **§12.3**, the Human row's "May write and submit". Accepted: "every R3 kind; any content as ordinary change that enacts nothing until admitted". Proposed: "every R3 kind; offers (§18.1); any content as ordinary change that enacts nothing until admitted".
 
 ### 4.4 §19.3: reconstruction status
 
@@ -291,6 +297,17 @@ These enter the catalogue as proposed material with G2 register entries (§0.1):
 
 Each fits the in-place correction SD-67, SD-69, SD-70 and SD-127 made, since no admitted record changes its validity or identity. Adding kinds goes beyond those precedents, which corrected existing kinds: open decision 9.
 
+### 4.13 §16.11 (e) and §32.2: the loss-boundary precedence (SD-135)
+
+P2 attempt 2's GB2 found that §16.11 (e) states three binding states whose precedence across a loss boundary it leaves open. The `current iff` bullet does not exclude a loss crossing, while the section's closing sentence and §32.2 make every loss-crossing interval review required, a stale one included. SD-135 settles the order here, as D3 text: **stale, then review required (a loss crossing, a frame), then current.** Stale comes first because its owner change is held in admitted history, and it is the state that derives reverse-impact decisions; demoting it to review required would suppress them. A loss crossing never yields current, because the abandoned positions may hold an owner change.
+
+1. **§16.11 (e)**, the current bullet. Accepted: "- **current** iff it is not stale and the owner's subject is valid now at the bound content or content so reached;". Proposed: "- **current** iff it is not stale, its interval from the reference position crosses no recorded loss boundary (§23.6), and the owner's subject is valid now at the bound content or content so reached;". The review-required bullet ("otherwise") is unchanged and now covers exactly the bindings that are neither stale nor current.
+2. **§16.11 (e)**, the frame sentence. Accepted: "In a frame, a binding to content the candidate changes, or to an owner valid there only by a prospective acceptance, is review required: candidate content never makes an authority binding current." Proposed: "In a frame, a binding that is not stale and is to content the candidate changes, or to an owner valid there only by a prospective acceptance, is review required: candidate content never makes an authority binding current, and never makes a stale one less than stale."
+3. **§16.11 (e)**, the closing sentence. Accepted: "External and unresolved bindings, and the part of an interval before genesis, stay under the inherited reverse-reconciliation duty (E3); an interval across a loss boundary is review required, as above." Proposed: "External and unresolved bindings, and the part of an interval before genesis, stay under the inherited reverse-reconciliation duty (E3); an interval across a loss boundary makes a binding that is not stale review required, as above, and a stale binding stays stale, its decisions still derived."
+4. **§32.2 Residual risks**, the A10 memory bullet. Accepted: "A binding whose interval crosses a loss boundary stays review required until its entry is reconciled (§16.11 (e))." Proposed: "A binding whose interval crosses a loss boundary, and that is not stale, stays review required until its entry is reconciled; one that is stale stays stale (§16.11 (e)). Owner changes in the abandoned positions are not detected, so a loss-crossing binding never shows as current, which is the mitigation."
+
+Each changed place is marked *[Amendment A11, SD-135.]*. Model: `pem_gl.binding_state`; case `loss_boundary_review_required`, with §32.2's literal reading `loss_first` refuted (stale overridden by a loss crossing) beside A10's `loss_ignored`. S-10 item 4's order is this one; its item 7 now cites this edit in place of the clarification batch.
+
 ## 5. What acceptance further requires
 
 - **Review and acceptance.** A different-family Review with the gate-lift plan and G2 workplan revision 5 (plan P2), then the stakeholder's acceptance (P3). The model cases are design evidence only.
@@ -391,6 +408,8 @@ Each is a case that a shallow realization passes and a correct one fails, exerci
     - after `REPOSITORY_IDENTITY` declares the fresh root's `repository`, that root is local and the protocol project's root is foreign;
     - a spelling or case the list lacks is foreign;
     - a route whose source is another declared spelling names this project.
+15. *(GC1)* A late human offer after an agent review that recorded an advance typed acceptance of the shared path: the integration is refused as a new iteration; the same judgment by an attested human integrates (`advance_acceptance_by_an_agent_is_not_independent_at_integration`).
+16. *(§4.13)* A loss-crossing binding with no retained owner change is review required, never current; with a retained owner change it is stale and derives its decision (`loss_boundary_review_required`).
 
 ## 9. Open decisions for the stakeholder
 
@@ -513,4 +532,10 @@ The expectations are this proposal's text and the cited decisions, so a misreadi
 
 **Revision 3, model:** 99 cases, settled misses 0, 30 refuted readings, all reproduced. Every mutant from the attempt (16), the author (7) and the checker (17) is killed, except the checker's K8, a human judge sharing the snapshot actor's lineage, which is equivalent because the actor is an agent.
 
-**Pending:** the different-family Review (plan P2), rerun on revision 3; any further same-family re-check at the coordinator's discretion.
+**Revision 3** (`cc7117f5`). **The P2 different-family Review, attempt 2: NO-PASS** (`qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md`). Its 16 attempt-1 mutants are killed; its new mutant M17 survived. Revision 4 answers its two findings on A11:
+- **GC1: the integration guard was weaker than the model.** Revision 3's §8.3 step 7 refused an integration only when the relied-on judgment lacked the typed acceptance of a path that is an item in the integrating state. An agent review that recorded an advance acceptance of a path therefore passed after a late human offer made that path an item. The model re-ran the whole review condition, so it disagreed with the text (M17). Repair: the integration is refused while the judgment would be refused there by the review condition, independence included; the judgment's class stays as admitted, and only the integration is refused (§4.3 item 3). Because this adds an enforcement point, §5.10 (f)'s "two points only" sentence is amended to name it (§4.3 item 5). Case: `advance_acceptance_by_an_agent_is_not_independent_at_integration`, with M17's reading `coverage_only` refuted.
+- **GB2, a SERIOUS CHALLENGE to the Manual:** §16.11 (e) and §32.2 give a loss-crossing binding different states. The stakeholder chose to settle the order in A11 (SD-135). §4.13 adds the D3 edit: stale, then review required for a loss crossing or a frame, then current. The model's existing order is now that edit's; §32.2's literal reading, `loss_first`, is refuted.
+
+**Revision 4, model:** A11 100 cases and PEM 94 cases, settled misses 0, 31 and 38 refuted readings, all reproduced.
+
+**Pending:** a same-family check of revision 4's delta; then a bounded P2 re-Review of the delta from `cc7117f5`.

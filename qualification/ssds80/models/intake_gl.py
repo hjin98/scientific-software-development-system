@@ -12,6 +12,9 @@ weighed against. The production code never imports this module.
   ``ESCALATE``. It exists only while the upholding stands and the adopting admission is still the last admission
   (authored or adopted) that set ``Σ[k]``; the restoring admission ends it, and a later foreign delta on ``k`` is
   its own intake object. The pattern is Manual §16.11 (e)'s reverse-impact decision; no kind or holder is added.
+  An answer does not end the duty (P2 attempt 2, GB1): the route waits on the answer's own work (an AMEND's plan
+  change and restoring item, a CHALLENGE's adjudication), and when that work ends without ending the duty the
+  chain's next decision is owed, keyed on the answer it follows; an ESCALATE puts the next one to a human.
 * S-2, a foreign change's disposition (SD-115). Target ``{absorption}``: an absorption entry that moved the
   observed tree and for which ``INTAKE`` was derived. Minimum basis: an ``identity`` entry on that target. A
   ``QUARANTINE`` names only paths the change changed or added. Only a human is independent of it (its authors
@@ -39,9 +42,24 @@ from __future__ import annotations
 def realign(h: dict, reading: str = "settled"):
     """h: enacted, upheld (the owner's standing adverse disposition superseding the vetoed ABSORB), vetoed,
     v0 (Σ[k] before the adoption), last_setter ("adoption": the adopting admission is still the last admission
-    that set Σ[k]; "authored", "restored" or "adopted_later" otherwise), decisions (the keys the admitted
-    COORDINATION_DECISIONs name). The decision is answered by the first admitted decision naming its key (§15.5);
-    reading ``any_decision`` lets any decision of the principal answer it. Returns None or the decision owed."""
+    that set Σ[k]; "authored", "restored" or "adopted_later" otherwise), answers (the admitted
+    COORDINATION_DECISIONs, in admission order, each {id, to: the key it names, outcome, state}).
+
+    The route is one chain (the register's post-answer rule for item routes, applied to this duty): the first
+    decision is keyed (REALIGN, delta); each later one (REALIGN, delta, id of the answer it follows). A decision is
+    answered by the first admitted decision naming its key (§15.5). Then the route waits on that answer's own work:
+    an AMEND while its plan change is pending (state "pending") and while the restoring item it adds is open
+    ("open"); a CHALLENGE while its adjudication is pending ("pending"). When that work ends without ending the
+    duty (an AMEND's item closed unrestored, "closed"; a CHALLENGE dismissed, "dismissed"), the chain's next
+    decision is owed. An ESCALATE answers the decision, and the next one is held for an authenticated human.
+    The duty itself ends only as before: the upholding relieved (an upheld CHALLENGE relieves it), or an admission
+    other than the adoption setting Σ[k].
+
+    Returns None (no duty), the decision owed ({kind: COORDINATE, key, holder, ...}) or the route's wait
+    ({kind: WAIT, key: the answered decision, on: AMEND, ITEM or CHALLENGE}). Readings: ``any_decision`` lets any
+    decision answer the key (P2 attempt 1, M01); ``answered_once`` (revision 3, P2 attempt 2 GB1) ends routing at
+    the first answer; ``redispatch`` re-derives the next decision as soon as one is answered, ignoring the
+    answer's pending work; ``escalate_ends`` lets an ESCALATE end the route."""
     trigger = h["vetoed"] if reading == "on_veto" else h["upheld"]
     if not (h["enacted"] and trigger):
         return None
@@ -50,10 +68,28 @@ def realign(h: dict, reading: str = "settled"):
     if h["last_setter"] != "adoption" and reading != "restore_always":
         return None
     key = ("REALIGN", h["delta"])
-    decisions = h.get("decisions", ())
-    answered = bool(decisions) if reading == "any_decision" else key in decisions
-    return {"kind": "COORDINATE", "key": key, "holder": "principal", "restore": h["v0"],
-            "outcomes": ("AMEND", "CHALLENGE", "ESCALATE"), "answered": answered}
+    holder = "principal"
+    answers = list(h.get("answers", ()))
+    while True:
+        owed = {"kind": "COORDINATE", "key": key, "holder": holder, "restore": h["v0"],
+                "outcomes": ("AMEND", "CHALLENGE", "ESCALATE"), "answered": False}
+        ans = next((a for a in answers if reading == "any_decision" or a["to"] == key), None)
+        if ans is None:
+            return owed
+        answers.remove(ans)
+        if reading == "answered_once":
+            return {**owed, "answered": True}
+        nxt = ("REALIGN", h["delta"], ans["id"])
+        if ans["outcome"] == "ESCALATE":
+            if reading == "escalate_ends":
+                return {**owed, "answered": True}
+            key, holder = nxt, "human"
+            continue
+        wait = {("AMEND", "pending"): "AMEND", ("AMEND", "open"): "ITEM",
+                ("CHALLENGE", "pending"): "CHALLENGE"}.get((ans["outcome"], ans["state"]))
+        if wait is not None and reading != "redispatch":
+            return {"kind": "WAIT", "key": key, "on": wait}
+        key, holder = nxt, "principal"
 
 
 def _realign_case(**kw):

@@ -367,8 +367,12 @@ def reach(bound: str, equiv) -> set:
 
 def binding_state(ref: int, history: dict, bound: str, equiv=(), *, crosses_loss=False, frame_changes_owner=False,
                   reading="settled") -> str:
-    """history: admitted position -> (valid, provisional, owner content), the owner subject's historical views."""
+    """history: admitted position -> (valid, provisional, owner content), the owner subject's historical views.
+    Precedence (A11's §16.11 (e) edit, SD-135): stale, then review required for a loss crossing or a frame, then
+    current. Reading ``loss_first`` is §32.2's literal sentence, which lets a loss crossing override stale."""
     r = reach(bound, equiv)
+    if crosses_loss and reading == "loss_first":
+        return "REVIEW_REQUIRED"
     now = max(history)
     past = [p for p in history if p >= ref] if reading != "endpoint" else [now]
     if any(history[p][0] and not history[p][1] and history[p][2] not in r for p in past):

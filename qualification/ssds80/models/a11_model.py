@@ -179,7 +179,9 @@ def integrate_later(candidate_change: dict, review_state: tuple, integration_sta
     judgment that lacks the typed acceptance of an item there is refused, and, as every refused integration of a
     pending candidate, is a new iteration (Manual §10.4; ``NEW_ITERATION``), whose review carries the item.
     Readings: ``admission_only`` (revision 2) checks the items only at the review's admission; ``revalidate``
-    (revision 3 before its check) derives a REVALIDATE of the review, a route §10.4 gives no such refusal."""
+    (revision 3 before its check) derives a REVALIDATE of the review, a route §10.4 gives no such refusal;
+    ``coverage_only`` (revision 3's text, P2 attempt 2 GC1, mutant M17) re-reads only the typed acceptance, so an
+    agent judgment carrying an advance acceptance of a path passes after a late human offer makes that path an item."""
     r_offers, r_disp = review_state
     i_offers, i_disp = integration_state
     code = review_admit(candidate_change, r_offers, r_disp, named, judge, accepted, obligation, offer_obligation,
@@ -189,6 +191,9 @@ def integrate_later(candidate_change: dict, review_state: tuple, integration_sta
     code = integration(candidate_change, i_offers, i_disp, named)
     if code != "ADMIT" or reading == "admission_only":
         return code
+    if reading == "coverage_only":
+        req = required_paths(candidate_change, i_offers, i_disp, named, obligation, offer_obligation)
+        return "NEW_ITERATION" if not req <= set(accepted) else "ADMIT"
     if review_admit(candidate_change, i_offers, i_disp, named, judge, accepted, obligation, offer_obligation,
                     offer_actor) != "ADMIT":
         return "REVALIDATE_REVIEW" if reading == "revalidate" else "NEW_ITERATION"

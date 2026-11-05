@@ -813,6 +813,26 @@ gate-lift plan's Stage S round routed to the Manual, recommending (a), draft now
 This decision accepts no amendment and authorizes no D4, real-ledger operation, external repository access, campaign
 or live model call.
 
+**95. GB2 (2026-11-04).** P2 attempt 2, Codex's different-family Review of `cc7117f5`
+(`qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md`), returned NO-PASS. Its GB2
+raised a SERIOUS CHALLENGE to the accepted Manual: §16.11 (e)'s `current iff` and stale clauses and its loss-boundary
+statement (repeated in §32.2) give different states to a binding whose interval crosses a recorded loss boundary, and
+S-10's register row chose an order the Manual does not state. The author recommended clarifying the precedence in
+A11, adopting S-10's order (stale, then review required for a loss crossing, then current), over a fail-closed
+exclusion of loss-crossing bindings from the build. The stakeholder answered:
+
+> "Proceed with your recommendation."
+
+- **SD-135, GB2:** the loss-boundary precedence of §16.11 (e) is settled by a D3 edit drafted in Manual amendment A11,
+  not by a register row. The proposed order: a binding is stale when the stale clause holds, whether or not its
+  interval crosses a loss boundary; otherwise it is review required while its interval crosses a loss boundary that
+  no later accepted publication changing the entry's record follows; otherwise current or review required as the
+  section says. The edit is Reviewed with A11's repairs in a bounded P2 re-Review and accepted or not at P3. GB1 and
+  GC1 are the author's to repair; each repair gets a same-family check.
+
+This decision accepts no amendment and authorizes no D4, real-ledger operation, external repository access, campaign
+or live model call.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

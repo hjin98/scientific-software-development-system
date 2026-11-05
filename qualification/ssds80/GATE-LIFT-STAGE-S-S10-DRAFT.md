@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3, item S-10)
 round_record: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (batch 5 when taken in)
-status: revision 4 (revision 3 applied SD-133; revision 4 repairs the leads of the P2 Review's attempt 1, which ended without a record; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); not Reviewed, not accepted)
+status: revision 5 (item 7's order moved to A11 §4.13 under SD-135, after the P2 Review's attempt 2 GB2; revision 3 applied SD-133; revision 4 repairs the leads of the P2 Review's attempt 1, which ended without a record; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); not Reviewed, not accepted)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -16,7 +16,7 @@ proposed material with G2 register entries. This draft proposes it item by item,
 with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
 in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
 
-Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (94 cases; settled misses 0; 37 refuted readings, all
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (94 cases; settled misses 0; 38 refuted readings, all
 reproduced; `run_models.py --seeds` OK). The checks' 24 and 26 mutants of the model are all killed (one re-check
 mutant, N22, re-targeted at the revised template-5 check, is killed too). Expected values are
 written from the Manual, A10 §5 and §7 (cited "#n"), SD-65, SD-130 and the real `ssdp-shadow-3` genesis, never from
@@ -407,12 +407,15 @@ Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Poin
    control ("an unrelated PEM change makes nothing stale") then holds only for publications leaving root fields
    unchanged. The validator's `validate_has` is stricter still (any basis advance). It is kept as the Manual's text
    and measured (§31.9, §32.3).
-7. **Order in (e) (clarification batch, SD-120).** Two texts conflict. §16.11 (e) defines "current iff it is not
-   stale and the owner's subject is valid now at the bound content", which literally lets a loss-crossing binding be
-   current, and puts the loss case under "review required otherwise". Manual §32.2 says a binding whose interval
-   crosses a loss boundary "stays review required until its entry is reconciled", which literally overrides stale as
-   well. Item 4 keeps stale, then loss, then current, the fail-closed reading: stale is the stronger response (it
-   derives decisions) and loss never yields current.
+7. **Order in (e): settled by SD-135, in A11 (§4.13).** Two texts conflicted. §16.11 (e) defines "current iff it
+   is not stale and the owner's subject is valid now at the bound content", which literally lets a loss-crossing
+   binding be current, and puts the loss case under "review required otherwise". Manual §32.2 says a binding whose
+   interval crosses a loss boundary "stays review required until its entry is reconciled", which literally
+   overrides stale as well. Item 4 keeps stale, then loss, then current. P2 attempt 2 (GB2) held that a register row
+   cannot choose between accepted meanings; the stakeholder chose to settle the order as D3 text in A11 (SD-135).
+   A11 §4.13 adopts item 4's order: stale is the stronger response (it derives decisions) and loss never yields
+   current. Until A11 is accepted, item 4 realizes a proposed Manual edit, not accepted text. Case
+   `loss_boundary_review_required` refutes §32.2's literal reading (`loss_first`).
 8. **Recurrence's firing points: answered (Q-L5, SD-133, record item 93).** The stakeholder took the recommendation
    below; item 2 and §9 now carry it, and its wording point goes to SD-120. What was put: a Manual-level conflict. Manual §15.7 says
    detection "creates a `COORDINATE` decision", §16.11 (b) fires the occasion "on the COORDINATE decision it creates"
@@ -516,3 +519,14 @@ count of a base-typed entry came from the tag union; it now comes from the versi
 
 94 cases, settled misses 0, 37 refuted readings. Every mutant from the Review attempt, the author and the checker is
 killed, except two the checker judged equivalent or ranking-only.
+
+## Revision 5 (the P2 Review's attempt 2, GB2)
+
+Attempt 2 Reviewed revision 4 at `cc7117f5` (`qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md`).
+It found the candidate-union and route-predicate repairs sound. Its GB2, a SERIOUS CHALLENGE, held that item 7's
+order of (e)'s states for a loss-crossing binding is a choice between accepted meanings, which a register row cannot
+make. The stakeholder chose to settle it as D3 text in A11 (SD-135, record item 95). A11 §4.13 adopts item 4's
+order unchanged. Item 7 now cites that edit; the case `loss_boundary_review_required` gains the refuted reading
+`loss_first`, §32.2's literal sentence. The mechanism does not change.
+
+94 cases, settled misses 0, 38 refuted readings.

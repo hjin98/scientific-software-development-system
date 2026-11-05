@@ -19,6 +19,21 @@ def _rs(h, readings=("settled",)):
     return {r: (lambda r=r: _summ(realign(h, r))) for r in readings}
 
 
+K0 = ("REALIGN", ("abs1", ("u", "scope")))
+
+
+def _ans(id_, to, outcome, state=None):
+    return {"id": id_, "to": to, "outcome": outcome, "state": state}
+
+
+def _route(o):
+    if o is None:
+        return None
+    if o["kind"] == "WAIT":
+        return ("WAIT", o["key"], o["on"])
+    return ("ANSWERED", o["key"]) if o["answered"] else ("OWE", o["key"], o["holder"])
+
+
 STATE = {"changes": {"a1": {"intake": True, "changed": {"src/x.py"}, "added": {"data/new.h5"},
                             "removed": {"old/y.py"}},
                      "a0": {"intake": False, "changed": set(), "added": set(), "removed": set()}}}
@@ -69,16 +84,64 @@ CASES = [
     S5Case("realignment_answered_only_by_a_decision_naming_it",
            "the decision is owed unanswered when derived, and answered by the first admitted decision naming its "
            "key (Manual §15.5); a decision naming another delta's realignment, of another absorption or another key, "
-           "does not answer it",
-           (False, True, False, False),
+           "does not answer it, so the first decision stays owed",
+           (("OWE", K0, "principal"), ("WAIT", K0, "AMEND"), ("OWE", K0, "principal"), ("OWE", K0, "principal")),
            {r: (lambda r=r: (
-               realign(_realign_case(), r)["answered"],
-               realign(_realign_case(decisions=[("REALIGN", ("abs1", ("u", "scope")))]), r)["answered"],
-               realign(_realign_case(decisions=[("REALIGN", ("abs2", ("u", "scope")))]), r)["answered"],
-               realign(_realign_case(decisions=[("REALIGN", ("abs1", ("u", "kind")))]), r)["answered"]))
+               _route(realign(_realign_case(), r)),
+               _route(realign(_realign_case(answers=[_ans("d1", K0, "AMEND", "pending")]), r)),
+               _route(realign(_realign_case(answers=[_ans("d1", ("REALIGN", ("abs2", ("u", "scope"))), "AMEND", "pending")]),
+                              r)),
+               _route(realign(_realign_case(answers=[_ans("d1", ("REALIGN", ("abs1", ("u", "kind"))), "AMEND", "pending")]),
+                              r))))
             for r in ("settled", "any_decision")},
            {"any_decision": "Manual §15.5 (\"answered by the first admitted decision naming it\"); P2 attempt 1 "
                             "mutant M01"}),
+    S5Case("realignment_route_waits_on_its_answer",
+           "an answer is followed by its own work, and the route waits on it, visibly, without a new decision: an "
+           "AMEND while its plan change is pending and while the restoring item is open, a CHALLENGE while its "
+           "adjudication is pending (SD-113: the discharge needs an integration; the register's post-answer rule)",
+           (("WAIT", K0, "AMEND"), ("WAIT", K0, "ITEM"), ("WAIT", K0, "CHALLENGE")),
+           {r: (lambda r=r: (
+               _route(realign(_realign_case(answers=[_ans("d1", K0, "AMEND", "pending")]), r)),
+               _route(realign(_realign_case(answers=[_ans("d1", K0, "AMEND", "open")]), r)),
+               _route(realign(_realign_case(answers=[_ans("d1", K0, "CHALLENGE", "pending")]), r))))
+            for r in ("settled", "redispatch")},
+           {"redispatch": "P2 attempt 2 GB1 (\"do not blindly redispatch an answered decision\")"}),
+    S5Case("realignment_continues_after_a_dismissed_challenge",
+           "a dismissed CHALLENGE leaves the upholding standing and the adoption in effect: the restoration is "
+           "still owed, so the chain's next decision, keyed on the answer it follows, is owed (SD-113; P2 attempt 2 "
+           "GB1); an upheld CHALLENGE relieves the upholding and ends the duty",
+           (("OWE", K0 + ("d1",), "principal"), None),
+           {r: (lambda r=r: (
+               _route(realign(_realign_case(answers=[_ans("d1", K0, "CHALLENGE", "dismissed")]), r)),
+               _route(realign(_realign_case(upheld=False, answers=[_ans("d1", K0, "CHALLENGE", "upheld")]), r))))
+            for r in ("settled", "answered_once")},
+           {"answered_once": "P2 attempt 2 GB1: revision 3 ended routing at the first answer"}),
+    S5Case("realignment_continues_after_its_item_closes_unrestored",
+           "an AMEND whose restoring item closes without integrating the restoration (withdrawn by a later "
+           "amendment, its obligation ended otherwise) leaves the duty: the chain's next decision is owed; a second "
+           "unsuccessful answer derives the third, keyed on the second",
+           (("OWE", K0 + ("d1",), "principal"), ("OWE", K0 + ("d2",), "principal")),
+           {r: (lambda r=r: (
+               _route(realign(_realign_case(answers=[_ans("d1", K0, "AMEND", "closed")]), r)),
+               _route(realign(_realign_case(answers=[_ans("d1", K0, "AMEND", "closed"),
+                                                     _ans("d2", K0 + ("d1",), "CHALLENGE", "dismissed")]), r))))
+            for r in ("settled", "answered_once")},
+           {"answered_once": "P2 attempt 2 GB1"}),
+    S5Case("escalated_realignment_goes_to_a_human",
+           "an ESCALATE answers the decision and puts the chain's next one to an authenticated human, so the duty "
+           "never strands on an escalation (Manual §15.5's ESCALATE: human attention)",
+           ("OWE", K0 + ("d1",), "human"),
+           {r: (lambda r=r: _route(realign(_realign_case(answers=[_ans("d1", K0, "ESCALATE")]), r)))
+            for r in ("settled", "escalate_ends")},
+           {"escalate_ends": "P2 attempt 2 GB1 (an explicit waiting or escalation route)"}),
+    S5Case("restoration_ends_the_chain",
+           "the restoring admission ends the duty, whatever answers the chain holds; so does a later authored "
+           "change", (None, None),
+           {"settled": lambda: (
+               _route(realign(_realign_case(last_setter="restored", answers=[_ans("d1", K0, "AMEND", "open")]))),
+               _route(realign(_realign_case(last_setter="authored",
+                                            answers=[_ans("d1", K0, "CHALLENGE", "dismissed")]))))}),
     S5Case("no_realignment_without_enactment",
            "an upheld objection to an ABSORB that never enacted owes no realignment", None,
            _rs(_realign_case(enacted=False))),
