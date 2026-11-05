@@ -147,8 +147,10 @@ class Frame:
     @cached_property
     def restored(self) -> tuple[str, ...]:
         """The subjects the candidate restores (§19.4): a subject of the frame's structure, not a subject at the head,
-        whose identity or ``renamed_from`` lineage names a former subject absent at the head (the restoration half
-        of the structural owner's ``tenure_starts``; a promotion of a head part is not one)."""
+        whose identity or ``renamed_from`` lineage names a former subject that is not a subject at the head, whether
+        absent there or demoted to a part ("a later restoration starts a new tenure", catalogue §7.6; L2 check N3). A
+        source that is a head subject (an ordinary rename) restores nothing; a promotion of a part that was never a
+        subject is not one."""
 
         head = self.head_view.structure
         earlier = self.h.former_subjects(self.n)
@@ -156,7 +158,8 @@ class Frame:
         for uid, unit in sorted(self.structure.units.items()):
             if not unit.subject or (uid in head.units and head.units[uid].subject):
                 continue
-            if any(src not in head.units and src in earlier for src in {uid, *unit.renamed_from}):
+            if any(src in earlier and not (src in head.units and head.units[src].subject)
+                   for src in {uid, *unit.renamed_from}):
                 out.append(uid)
         return tuple(out)
 

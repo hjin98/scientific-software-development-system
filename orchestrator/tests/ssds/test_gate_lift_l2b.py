@@ -37,7 +37,7 @@ from ssds.ledger.schema import MEMORY_SLOTS, OCCASIONS
 
 from . import test_lint
 from ._fixtures import record, tree
-from ._scenario import HUMAN, OWNER, Scenario, agent, fresh
+from ._scenario import HUMAN, OWNER, Scenario, agent, fresh, judgment
 from ._scenario import submit as submit_unbound
 from .test_briefs import injected, renderer
 from .test_gate_lift_l2a import MANIFEST as PEM_MANIFEST
@@ -238,6 +238,38 @@ class TheRecurrenceOccasion(unittest.TestCase):
                 self.assertEqual(MEMORY_SLOTS & set(w.briefing.owed_slots(found)), owed)
                 self.assertEqual(injected(renderer(w).brief(found)), {"inject:convergence", "inject:pem"})
 
+    def test_a_held_decision_carries_the_convergence_duty(self) -> None:
+        # G2 register §10.2/§15.5 row: a held decision is "held for human attention, its brief carrying the
+        # convergence duty" (L2a/L2b review N1). An item-level chain whose budget clause is neutralized, so only the
+        # held condition can inject it; the unheld decision of the same chain is the control.
+        from ssds.derivation.items import ItemObligation
+
+        from .test_partition import partitioned_and_worked, plan
+
+        f = partitioned_and_worked()
+        f.item_level("NO_PASS")
+
+        def decision():
+            (d,) = [o for o in f.item().route.decisions if o.target.get("condition") == "item-level-no-part"]
+            return d
+
+        def brief(o) -> set:
+            w = f.w()
+            w.items.all  # the routes are derived with the real budget; only the brief's budget clause is masked
+            with mock.patch.object(ItemObligation, "budget_spent", property(lambda self: False)):
+                return injected(renderer(w).brief(o))
+
+        first = decision()
+        self.assertFalse(Briefing.convergence_duty(first))
+        self.assertNotIn("inject:convergence", brief(first))
+        for n in range(3):
+            _, (x, cand) = f.decide(decision(), "AMEND", plan_change={"plans/work.md": plan(f"Adaptive solver {n}.\n")})
+            f.integrate(x, cand)
+        held = decision()
+        self.assertEqual(held.holder, "HUMAN")
+        self.assertTrue(Briefing.convergence_duty(held))
+        self.assertIn("inject:convergence", brief(held))
+
 
 # ---------------------------------------------------------------------------------------------------------------
 # render keeps the wording; the same inputs render the same text
@@ -258,7 +290,7 @@ class RenderUnchanged(unittest.TestCase):
     def assert_same(self, w: Workflow, obligations) -> None:
         now = self.briefs(w, obligations)
         with mock.patch.object(Briefing, "occasions", _before_l2b_occasions), \
-                mock.patch.object(Briefing, "recurrence_decision",
+                mock.patch.object(Briefing, "convergence_duty",
                                   staticmethod(lambda o: o.kind == "COORDINATE" and "recurrence" in o.target)):
             before = self.briefs(Workflow(w.d), obligations)
         self.assertEqual(now, before)
@@ -485,6 +517,14 @@ class TheRevertPredicate(unittest.TestCase):
         later = sc.add_tree(tree({**files, "pkg/a.py": "a = 2\n"}, renamed))
         frame = Frame(d.s.h, d.s.n, Transformation(transformation_id(sc.head, later), sc.head, later), None)
         self.assertEqual(frame.restored, (), "a head subject keeping its lineage restores nothing")
+        fresh, _, _, _, _ = self.nested()
+        y, cy, _ = submit_unbound(fresh, {"pkg/a.py": "a = 3\n"}, agent("maker"), "task-edit")
+        integrate(fresh, y, cy)
+        e = fresh.derive()
+        self.assertIn("q", e.s.h.former_subjects(e.s.n), "q has been a subject since genesis")
+        again = fresh.add_tree(tree({**files, "pkg/a.py": "a = 3\n"}, renamed))
+        moved = Frame(e.s.h, e.s.n, Transformation(transformation_id(fresh.head, again), fresh.head, again), None)
+        self.assertEqual(moved.restored, (), "renaming a head subject that is a former subject too restores nothing")
 
     def test_a_restoration_is_detected_at_conformance(self) -> None:
         # §16.11 (b): "or the candidate restores a subject (§19.4)", with content the subject never held
@@ -519,6 +559,26 @@ class TheRevertPredicate(unittest.TestCase):
         renamed = sc.add_tree(tree(NESTED_FILES, units.replace('id = "q"', 'id = "q2"')))
         fresh_frame = Frame(d.s.h, d.s.n, Transformation(transformation_id(sc.head, renamed), sc.head, renamed), None)
         self.assertEqual(fresh_frame.restored, (), "a new subject is no restoration")
+
+    def test_a_demoted_subject_promoted_again_is_a_restoration(self) -> None:
+        # catalogue §7.6: "A tenure ends when ``s`` is demoted to a part ... a later restoration starts a new tenure";
+        # the demoted subject is still a head part (L2 check N3); a part that never was a subject is no restoration
+        from ._scenario import integrate
+        from .test_phase_f_step4c import NESTED, NESTED_FILES
+
+        subject = '\n    [[unit]]\n    id = "q"\n    kind = "D3"\n    part_of = "s1"\n    scope = [{ file = "pkg/a.py" }]\n'
+        part = subject.replace('kind = "D3"', 'subject = false')
+        sc = Scenario(NESTED + subject, NESTED_FILES)
+        y, cy, _ = submit_unbound(sc, {}, agent("maker"), "task-demote", manifest=NESTED + part)
+        integrate(sc, y, cy)
+        d = sc.derive()
+        self.assertFalse(d.s.view.structure.units["q"].subject)
+        back = sc.add_tree(tree(NESTED_FILES, NESTED + subject))
+        frame = Frame(d.s.h, d.s.n, Transformation(transformation_id(sc.head, back), sc.head, back), None)
+        self.assertEqual(frame.restored, ("q",))
+        never = sc.add_tree(tree(NESTED_FILES, NESTED.replace('subject = false\n    scope = [{ prefix', 'kind = "D3"\n    scope = [{ prefix', 1) + part))
+        fresh = Frame(d.s.h, d.s.n, Transformation(transformation_id(sc.head, never), sc.head, never), None)
+        self.assertEqual(fresh.restored, (), "promoting a part that was never a subject restores nothing")
 
     def test_detection_at_conformance_owes_the_slots_and_closeout(self) -> None:
         # A10 §7 #4: raises the revert occasion at conformance and owes closeout_learning; a partial revert does not
@@ -556,7 +616,8 @@ class TheRevertPredicate(unittest.TestCase):
 
 
 class RevertRecurrence(unittest.TestCase):
-    def history(self, **kw) -> PemFlow:
+    @staticmethod
+    def history(**kw) -> PemFlow:
         f = PemFlow(**kw)
         f.sc.absorb({"records.md": "# Records B\n"})
         return f
@@ -640,8 +701,12 @@ class ResultRecurrence(unittest.TestCase):
         self.assertTrue(f.w().conformance(clean).clean)
         self.assertEqual(recurrences(f.w(), "template"), [])
 
-    def test_no_discrepancy_decision(self) -> None:
-        # R19: the separate discrepancy decision is dropped; signal 1 is the chains' held decisions only
+    def test_no_discrepancy_decision_pending_sc1(self) -> None:
+        """SC1, pending the stakeholder's decision: whether §15.7's repeated discrepancies need a decision of their
+        own beside the chains' held decisions. Until that decision this pins what R19 built (no ``discrepancy``
+        decision; signal 1 is the chains' held decisions only); it is not a settled requirement, and the decision
+        may reverse it."""
+
         f = PemFlow(budget=5)
         for n in (1, 2, 3):
             f.result(f"# Records {n}\n", {"claims": []}, "COMPLETE")  # COMPLETE with an unmet obligation: DISCREPANCY
@@ -679,7 +744,8 @@ class ResultRecurrence(unittest.TestCase):
         third = fail(f.item().parts[0], {"records.md": "# three\n"})
         self.assertEqual([o.target["result"] for o in recurrences(f.w(), "template")], [third])
 
-    def two_items(self) -> Flow:
+    @staticmethod
+    def two_items(pinned: bool = False) -> Flow:
         a = test_lint.item_block(kind="DOCUMENT", write_scope='["records.md"]', affected='["records.md"]', budget=5,
                                  o1_verifier='"REVIEW"', secondary="[]", dependencies="{}")
         b = a.replace('item = "work"', 'item = "other"').replace('"records.md"', '"other/a.md"')
@@ -693,7 +759,14 @@ class ResultRecurrence(unittest.TestCase):
     scope = [{ file = "plans/work.md", heading = ["Second"] }]
 '''
         f = Flow.__new__(Flow)
-        f.sc = Scenario(manifest, {**test_lint.FILES, "plans/work.md": text, "other/a.md": "a\n"})
+        files = {**test_lint.FILES, "plans/work.md": text, "other/a.md": "a\n"}
+        if pinned:  # as PemFlow's ledger: the reader pinned (C3), a PEM root, its publication
+            policy = f'schema = 1\n[pem]\nacceptors = ["{HUMAN}"]\n' + test_lint.RUNNERS
+            f.sc = Scenario(manifest, {**files, ROOT_PATH: memory()}, modes=UNGOVERNED, policy=policy,
+                            analyzers=PINNED, repositories=[REPO])
+            publish(f.sc)
+        else:
+            f.sc = Scenario(manifest, files)
         f.counter = 0
         sc = f.sc
         from ._scenario import attested, content, judgment
@@ -707,7 +780,8 @@ class ResultRecurrence(unittest.TestCase):
                     "items": [{"unit": u, "rev": sc.rev(u)} for u in units]})))
         return f
 
-    def fail(self, f: Flow, unit: str, path: str, n: int) -> str:
+    @staticmethod
+    def fail(f: Flow, unit: str, path: str, n: int) -> str:
         f.counter += 1
         task = f"task-{f.counter}"
         sc = f.sc
@@ -739,6 +813,144 @@ class ResultRecurrence(unittest.TestCase):
         self.assertEqual([o.target["result"] for o in recurrences(w, "template")], [f3],
                          "f3 is the second failure on its own obligation; f1's obligation failed once")
         self.assertNotIn(f1, {o.target.get("finding") for o in recurrences(w, "family")})
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the principal's result bound to a recurrence decision: its contract and the slots it owes (S-10 items 2, 9;
+# SD-133 (a), (b); L2a/L2b review B2)
+
+
+def answer_bound(f: Flow, decision, slots: dict, actor: str = PRINCIPAL) -> str:
+    """The coordination task answering ``decision``: its ``DECLINE`` and its ``TASK_RESULT``, both bound to the
+    decision, in one request (the answer arrives with the result). Returns the result's record id."""
+
+    f.counter += 1
+    task = f"coord-{f.counter}"
+    binding = fresh(actor, task, obligation=decision.id, role="PRINCIPAL")
+    answer = judgment("COORDINATION_DECISION", {"records": [decision.id]}, "DECLINE", actor=actor, actor_class="AGENT",
+                      binding=binding, fields={"tasks": []})
+    result = record("TASK_RESULT", target={"task": task}, outcome="COMPLETE", actor=actor, actor_class="AGENT",
+                    fields={"slots": slots})
+    result["binding"] = binding
+    result = with_id(result)
+    f.sc.admit(answer, result)
+    return result["id"]
+
+
+CLAIMS = {"claims": SLOTS["claims"]}
+
+
+def incomplete(w: Workflow, rid: str) -> set[tuple[str, str]]:
+    return {(h.template, h.finding) for h in w.conformance(rid).hits if h.cls == "INCOMPLETE"}
+
+
+class TheRecurrenceResult(unittest.TestCase):
+    """A principal's result bound to a recurrence decision resolves its system contract through the binding index,
+    the decision answered in the same request included, and owes ``pem_activation`` on a pinned ledger with a PEM
+    root (E2); none where the human holds the decision (E3) or the reader is unpinned (C3)."""
+
+    def revert(self, **kw) -> tuple[PemFlow, object]:
+        f = RevertRecurrence.history(**kw)
+        f.submit(test_lint.FILES["records.md"])
+        (found,) = recurrences(f.w(), "revert")
+        return f, found
+
+    def template(self, **kw) -> tuple[PemFlow, object]:
+        f = PemFlow(budget=5, **kw)
+        for n in (1, 2):
+            f.result(f"# Records {n}\n", {"claims": []}, "PARTIAL")
+        (found,) = recurrences(f.w(), "template")
+        return f, found
+
+    def family(self, pinned: bool = True) -> tuple[Flow, object]:
+        f = ResultRecurrence.two_items(pinned)
+        ResultRecurrence.fail(f, "plan.work.item", "records.md", 1)
+        ResultRecurrence.fail(f, "plan.work.second", "other/a.md", 2)
+        (found,) = recurrences(Workflow(f.sc.derive()), "family")
+        return f, found
+
+    def kinds(self, pinned: bool = True):
+        kw = {} if pinned else {"analyzers": TODAY}
+        return (("revert", lambda: self.revert(**kw)), ("template", lambda: self.template(**kw)),
+                ("family", lambda: self.family(pinned)))
+
+    def test_it_owes_pem_activation_and_only_that(self) -> None:
+        for kind, build in self.kinds():
+            with self.subTest(kind):
+                f, found = build()
+                self.assertEqual(found.holder, "PRINCIPAL")
+                rid = answer_bound(f, found, CLAIMS)
+                w = Workflow(f.sc.derive())
+                self.assertEqual(recurrences(w, kind), [], "answered: no longer derived as open")
+                self.assertIn(found.id, w.binding_index(), "indexed for binding, answered included")
+                self.assertEqual(incomplete(w, rid),
+                                 {("OBLIGATION.slots_filled", "required slot pem_activation is empty or missing")})
+
+    def test_answered_it_is_complete(self) -> None:
+        for kind, build in self.kinds():
+            for activates, slots in ((False, {}), (True, {"historical_applicability": HAS})):
+                with self.subTest(kind, activates=activates):
+                    f, found = build()
+                    rid = answer_bound(f, found, {**CLAIMS, "pem_activation": activation(("recurrence", activates)),
+                                                  **slots})
+                    w = Workflow(f.sc.derive())
+                    self.assertEqual(incomplete(w, rid), set())
+                    self.assertEqual(w.conformance(rid).memory_slots,
+                                     {"historical_applicability"} if activates else set())
+        f, found = self.template()
+        rid = answer_bound(f, found, {**CLAIMS, "pem_activation": activation(("recurrence", True))})
+        self.assertEqual(missing(Workflow(f.sc.derive()), rid), {"historical_applicability"},
+                         "an activating answer owes the HAS (A10 §7 #2)")
+
+    def test_a_human_held_one_owes_none(self) -> None:
+        # E3, SD-133 (b): the revert decision with no item plan and no standing plan is the human's
+        f = RevertRecurrence.history()
+        submit_unbound(f.sc, {"records.md": test_lint.FILES["records.md"]}, agent("maker"), "loose")
+        (found,) = recurrences(f.w(), "revert")
+        self.assertEqual(found.holder, "HUMAN")
+        rid = answer_bound(f, found, CLAIMS)
+        self.assertEqual(incomplete(Workflow(f.sc.derive()), rid), set())
+
+    def test_unpinned_it_owes_none(self) -> None:
+        for kind, build in self.kinds(pinned=False):
+            with self.subTest(kind):
+                f, found = build()
+                rid = answer_bound(f, found, CLAIMS)
+                self.assertEqual(incomplete(Workflow(f.sc.derive()), rid), set())
+
+    def test_an_unknown_obligation_still_names_no_contract(self) -> None:
+        # the control: the index resolves recurrence decisions only, not any id
+        f, found = self.template()
+        rid = answer_bound(f, replace_id(found), CLAIMS)
+        self.assertEqual(incomplete(Workflow(f.sc.derive()), rid),
+                         {("OBLIGATION.slots_filled", "the result names no contract and no derived obligation")})
+
+
+class TheBindingIndexTerminates(unittest.TestCase):
+    def test_an_item_result_naming_no_item_revision(self) -> None:
+        # recurrence detection reads every item result's conformance while the index is built, the route only the
+        # latest's: an earlier one naming no item revision and no candidate resolves its contract through the index,
+        # re-entered, and reads the base index. (The latest one recursing through ``route`` is older than L2b.)
+        f = PemFlow(budget=5)
+        item = f.item()
+        result = record("TASK_RESULT", target={"task": "bare"}, outcome="PARTIAL", actor=agent("maker"),
+                        actor_class="AGENT", fields={"slots": {"claims": []}})
+        result["binding"] = fresh(agent("maker"), "bare", obligation=item.obligation.id)
+        result = with_id(result)
+        f.sc.admit(result)
+        for n in (1, 2):
+            f.result(f"# Records {n}\n", {"claims": []}, "PARTIAL")
+        w = f.w()
+        index = w.binding_index()
+        self.assertIn(item.obligation.id, index)
+        self.assertTrue(recurrences(w, "template"))
+        self.assertIsNotNone(w.conformance(result["id"]).contract[0], "bound to the item obligation, in the base")
+
+
+def replace_id(o):
+    from dataclasses import replace
+
+    return replace(o, id="sha256:" + "0" * 64)
 
 
 # ---------------------------------------------------------------------------------------------------------------

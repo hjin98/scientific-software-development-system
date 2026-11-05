@@ -270,7 +270,7 @@ class Renderer:
             out.append(("evidence", REFERENCES + OWNER["evidence"]))
         if self._declares_definitions(work):
             out.append(("definition", REFERENCES + OWNER["definition"]))
-        recurrence = self.w.briefing.recurrence_decision(o)  # derivation's: §15.7's detected signals
+        recurrence = self.w.briefing.convergence_duty(o)  # derivation's: §15.7's signals, held decisions included
         budget = (work.holder is not None and work.holder.budget_spent and kind not in REVIEW_KINDS) \
             or o.target.get("condition") == "budget-spent"
         if recurrence or budget:

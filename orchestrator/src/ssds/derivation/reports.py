@@ -469,7 +469,15 @@ class Reports:
 
         return self._revert_recurrence() + self._result_recurrence()
 
-    def _revert_recurrence(self) -> list[Any]:
+    def recurrence_identities(self) -> list[Any]:
+        """Every recurrence decision derived, answered ones included, for the binding index (L2a/L2b review B2): the
+        principal's result bound to one arrives in the request carrying its answer, and S-10 items 2 and 9 and
+        SD-133 (a) owe that result its memory slots. Read over item results only, so a result bound to a recurrence
+        decision never needs this detection to find its own contract (``Workflow.binding_index``)."""
+
+        return self._revert_recurrence(every=True) + self._result_recurrence(every=True)
+
+    def _revert_recurrence(self, every: bool = False) -> list[Any]:
         """``recurrence.revert`` (S-10 items 2 and 9): the revert predicate on the candidate of an admitted result,
         read in its frame at that result's admission ("derived when the result carrying the reverting candidate is
         admitted"), whether or not ``X`` integrates; for the item's plan's principal, else the standing plan's, else
@@ -499,11 +507,11 @@ class Reports:
             holder, plan = self.principal(self._plan_of_result(first))
             o = make("COORDINATE", {"recurrence": "revert", "transformation": x_id}, holder=holder, plan=plan,
                      detail=f"recurrence: {x_id[:19]} reverts {', '.join(reverted)}")
-            if not self._answered(o.id):
+            if every or not self._answered(o.id):
                 out.append(o)
         return out
 
-    def _result_recurrence(self) -> list[Any]:
+    def _result_recurrence(self, every: bool = False) -> list[Any]:
         """``recurrence.template`` and ``recurrence.family`` (SD-133 (a)), read over the item obligations' admitted
         results in admission order; each keyed on its detecting result record, so a later recurrence after an
         answer derives a new decision and an answered one never reopens (d8ab75c B1)."""
@@ -533,7 +541,7 @@ class Reports:
                 if templates:
                     o = make("COORDINATE", {"recurrence": signal, member: rid}, holder=holder_, plan=plan,
                              detail=f"recurrence: {signal} {', '.join(templates)} on {rid[:19]}")
-                    if not self._answered(o.id):
+                    if every or not self._answered(o.id):
                         out.append(o)
         return out
 

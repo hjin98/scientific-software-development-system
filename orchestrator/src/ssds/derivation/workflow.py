@@ -500,9 +500,15 @@ class Workflow:
 
     def binding_index(self) -> dict[str, Obligation]:
         """Obligation identity -> obligation, for resolving what a result is bound to without deriving
-        REVIEW(X) through conformance (step 4 review B2): REVIEW(X) is listed for every unintegrated submission."""
+        REVIEW(X) through conformance (step 4 review B2): REVIEW(X) is listed for every unintegrated submission.
+        Recurrence decisions join it last, answered ones included; their detection reads item results' conformance
+        only, never that of a result bound to a recurrence decision (L2a/L2b review B2)."""
 
         if "_binding_index" not in self.__dict__:
+            if "_binding_base" in self.__dict__:
+                # re-entered from recurrence detection below, which reads item results' conformance: an item result
+                # is bound to an item obligation (or a part's), which the base index already holds
+                return self.__dict__["_binding_base"]
             found: list[Obligation] = []
             found += self._plan_obligations()
             found += self._subject_obligations()
@@ -523,7 +529,12 @@ class Workflow:
             from .reports import Reports
 
             found += Reports(self).identities()  # review 879fa490 N1
-            self.__dict__["_binding_index"] = {o.id: o for o in found}
+            base = {o.id: o for o in found}
+            self.__dict__["_binding_base"] = base
+            # recurrence decisions, answered ones included: a principal's result bound to one names no contract
+            # otherwise (S-10 items 2 and 9, SD-133 (a); L2a/L2b review B2)
+            recurrence = {o.id: o for o in Reports(self).recurrence_identities()}
+            self.__dict__["_binding_index"] = {**base, **recurrence}
         return self.__dict__["_binding_index"]
 
     def covers_outputs(self, review: str, transformation: str) -> bool:

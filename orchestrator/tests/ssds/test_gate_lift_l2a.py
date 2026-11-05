@@ -50,7 +50,9 @@ def digest(identities) -> str:
     return "sha256:" + hashlib.sha256(canonical_json(list(identities))).hexdigest()
 
 
-TODAY = digest([PYTHON])  # every existing ledger's (ssdp-shadow-3: PHASE-F-10D-SHADOW-LEDGER-EVIDENCE line 876)
+TODAY = digest([PYTHON])  # every existing ledger's: ssdp-shadow-3's, a record it prepared at position 5
+# (qualification/ssds80/PHASE-F-10D-SHADOW-3-WINDOWS/W7a-run.out line 32); ssdp-shadow-2's genesis carries the same
+# (PHASE-F-10D-SHADOW-LEDGER-EVIDENCE-SSDS-8.0.md line 876)
 SHADOW_3 = "sha256:dd3f77b9bb229bce543e97388fc8cb70ac5b8e3d8315142b0db490e753e73864"
 PINNED = digest([PYTHON, READER])  # C3 (a): a genesis prepared after L2
 REPO = "hjin98/scientific-software-development-system"
@@ -140,9 +142,14 @@ def state_of(f) -> tuple:
 class TheParse(unittest.TestCase):
     def test_the_real_memory_text_parses(self) -> None:
         """``git show main:PROJECT-ENGINEERING-MEMORY.md``, copied to ``data/``: schema 1, five families, read as
-        the validator spells them (S-10 §O-3)."""
+        the validator spells them (S-10 §O-3). The copy is frozen: ``main``'s blob
+        ``e389eea6f0820760d7fe8e0b9ea1d7e4b923b621`` (``git rev-parse main:PROJECT-ENGINEERING-MEMORY.md`` and
+        ``git hash-object`` on the copy agreed when it was taken), asserted below as a git blob id, so a later
+        ``main`` changes nothing here and an edited copy fails."""
 
         data = (Path(__file__).parent / "data" / "pem-main-PROJECT-ENGINEERING-MEMORY.md").read_bytes()
+        blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+        self.assertEqual(blob, "e389eea6f0820760d7fe8e0b9ea1d7e4b923b621", "the frozen copy of main's blob")
         doc = reader.read_root(data)
         self.assertIsNone(doc.cause, doc.detail)
         self.assertEqual(doc.facts["repository"], REPO)
@@ -1090,6 +1097,86 @@ class EveryDeriveCallPassesAncestry(unittest.TestCase):
         for site in ("dispatcher/schedule.py", "dispatcher/requests.py", "dispatcher/consult.py",
                      "dispatcher/realize.py"):
             self.assertTrue(any(w.startswith(site) for w in seen), site)
+
+    #: The Dispatcher's entry points that thread the composition's ancestry into derivation, each defaulting it to
+    #: ``None`` (L2a/L2b review N4): a production call names it, by keyword or at its position (None: keyword-only).
+    THREADING = {"would_issue": 4, "brief_for": 6, "ready": 3, "observe": 3, "rerequest": 6, "reissues": 3,
+                 "consultation": None, "consult": None, "Executor": None}
+
+    @classmethod
+    def threading_calls(cls, path: Path, src: Path) -> tuple[list[str], list[str]]:
+        """The calls in ``path`` of a Dispatcher threading entry point, and those naming no ``ancestry``. A name is
+        the Dispatcher's when it is defined in ``dispatcher/`` or imported from ``ssds.dispatcher``; another
+        module's ``observe`` (``core/git.py``'s) is not."""
+
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        rel = path.relative_to(src)
+        names, modules = set(), set()
+        if rel.parts[0] == "dispatcher":
+            names |= set(cls.THREADING)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("ssds.dispatcher"):
+                for alias in node.names:
+                    if alias.name in cls.THREADING:
+                        names.add(alias.asname or alias.name)
+                    else:
+                        modules.add(alias.asname or alias.name)
+        # inside a threading entry point, ``**kwargs`` forwards its caller's ancestry (``consult`` -> ``consultation``),
+        # and the guard checks that caller instead
+        forwarding = {id(c) for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and f.name in cls.THREADING
+                      for c in ast.walk(f) if isinstance(c, ast.Call)}
+        seen, missing = [], []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in names:
+                name = func.id
+            elif isinstance(func, ast.Attribute) and func.attr in cls.THREADING and isinstance(func.value, ast.Name) \
+                    and func.value.id in modules:
+                name = func.attr
+            else:
+                continue
+            where = f"{rel}:{node.lineno}:{name}"
+            seen.append(where)
+            index = cls.THREADING[name]
+            forwarded = id(node) in forwarding and any(k.arg is None for k in node.keywords)
+            if not forwarded and not any(k.arg == "ancestry" for k in node.keywords) \
+                    and (index is None or len(node.args) <= index):
+                missing.append(where)
+        return seen, missing
+
+    def test_every_threading_call_passes_it(self) -> None:
+        src = Path(__file__).resolve().parents[2] / "src" / "ssds"
+        seen, missing = [], []
+        for path in sorted(src.rglob("*.py")):
+            found, unnamed = self.threading_calls(path, src)
+            seen += found
+            missing += unnamed
+        self.assertEqual(missing, [])
+        for site in ("cli.py", "dispatcher/schedule.py", "dispatcher/requests.py", "dispatcher/consult.py"):
+            self.assertTrue(any(w.startswith(site) for w in seen), site)
+        self.assertFalse(any(w.startswith("core/service.py") for w in seen), "core/git.py's observe is not the Dispatcher's")
+
+    def test_the_threading_guard_discriminates(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as root:
+            src = Path(root)
+            (src / "dispatcher").mkdir()
+            for text, expected in (("ready(c, t, h)\n", 1), ("ready(c, t, h, a)\n", 0), ("ready(c, t, h, ancestry=a)\n", 0),
+                                   ("consult(l, i, s, x, subject=y, **kw)\n", 1), ("consultation(l, s, k, ancestry=a)\n", 0),
+                                   ("def consult(**kw):\n    consultation(l, **kw)\n", 0),
+                                   ("def other(**kw):\n    consultation(l, **kw)\n", 1),
+                                   ("Executor(h, l, c, t, p, s, governs={})\n", 1)):
+                with self.subTest(text):
+                    (src / "dispatcher" / "m.py").write_text(text, encoding="utf-8")
+                    self.assertEqual(len(self.threading_calls(src / "dispatcher" / "m.py", src)[1]), expected)
+            (src / "cli.py").write_text("from ssds.dispatcher import observe\nfrom ssds.dispatcher import schedule\n"
+                                        "observe(c, t, h)\nschedule.brief_for(c, t, h, k, r, d)\n", encoding="utf-8")
+            self.assertEqual(len(self.threading_calls(src / "cli.py", src)[1]), 2)
+            (src / "other.py").write_text("from .git import observe\nobserve(i, remote_mode=m)\n", encoding="utf-8")
+            self.assertEqual(self.threading_calls(src / "other.py", src), ([], []), "another module's observe")
 
     def test_the_dispatcher_threads_it(self) -> None:
         """A spy: ``brief_for``, ``would_issue``, ``rerequest``, ``reissues`` and the executor pass theirs."""
