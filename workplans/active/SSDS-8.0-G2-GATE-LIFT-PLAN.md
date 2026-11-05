@@ -252,8 +252,22 @@ Each is checked and disclosed here.
   "until one is adopted". Adopting a closed vocabulary changes a row, so it goes through Stage S: a model case, the
   row's change, its Review, and the stakeholder's acceptance.
 
-  The author will propose the vocabulary from the reasons the readers and the system contracts use. Revision 14's
-  proposal to keep the token open is withdrawn, because it contradicted that row.
+  Revision 14's proposal to keep the token open is withdrawn, because it contradicted that row.
+
+  **Proposal (author's, for the stakeholder):**
+  - a general slot's `NONE` takes one of `NONE_FOUND` (examined, nothing found), `NONE_MADE` (no such act was made:
+    no deviation, choice, selection or delegation) or `NOT_APPLICABLE` (owed, but its subject does not apply, as
+    §13.3's `o1_content` for an `AUTHOR` item that is not scientific software);
+  - the three memory slots take only `PEM_UNAVAILABLE`, and no other slot takes it (S-10 item 7);
+  - an unanswered part is never a `NONE`: it stays empty, which is `INCOMPLETE` (§13.5; SSDP 7.2.1's "a gap, never
+    a none").
+
+  The fixtures' `NO_DEVIATION` becomes `NONE_MADE`.
+
+  Model: `models/slots_l1.py`, with cases in `models/cases_gl_l1.py`. There are five cases, settled misses 0, and
+  every refuted reading reproduced: E27's open token, `PEM_UNAVAILABLE` on any slot, the general reasons on a memory
+  slot, and a free-string reference (R1). On the stakeholder's acceptance, the G2 §13.5 S-10 row gains the vocabulary
+  (a G2 revision), and L1a builds it.
 - **The older slots' payloads.** These are L1b's, settled at L1b's detailing. Derivation reads typed values from:
   - `deviations` (`conformance.py`);
   - `claims` (`conformance.py` `_citations`; written typed in `test_conformance.py`, `test_briefs.py`,
