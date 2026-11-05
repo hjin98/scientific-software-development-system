@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; confirmations C1-C3 owed to the stakeholder, not built; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -21,7 +21,8 @@ Governing SSDP version: 7.2.1.
 STATUS: ACCEPTED, revision 13 (2026-11-05). P1, P2 and P3 are met: this project's memory is accepted and
         published on main (SD-144, af02a1ac); P2 passed at 20b4830b; the stakeholder accepted this plan (SD-137),
         G2 workplan revision 5 (SD-136, then 6, SD-140) and A11 (SD-138, applied to the Manual, blob 38f75696).
-        Stage D may start at L1. Nothing is built under it yet.
+        Stage D started: L1a built (revision 18, ab7db7be); L2 detailed (revision 19, §4.2), checked and repaired; the
+        stakeholder's C1-C3 pending before L2a is built.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -365,6 +366,278 @@ L1b and L1c are detailed as L3 and L8 approach.
 
 **Placement and fitness.** Owners follow Manual §26.1 and the dependency direction `Content, Analyzers <- Derivation <- {Admission, Interface, Dispatcher}`. L2's reader reads repository content through `content`'s readers, reached from `derivation`. No new edge in `orchestrator/tests/ssds/fitness.py` `ALLOWED` is planned; a step that needs one stops and comes to the stakeholder.
 
+### 4.2 L2 detailed (revision 19; its check NO-PASS B1-B4, repaired)
+
+**What L2 is.** L2 builds Manual §16.11 (a)-(i) as S-10 items 1-10 settle it, under the G2 workplan's S-10 rows
+(revision 6, SD-140), and the mechanisms A10 §4.2 names: items 1-12 with 3a and 6a. Those items are §0.6's cap,
+§5.1, §8.3 step 7, §10.2-§10.3, §13.1, §13.4, §13.5, §14.1, §14.3, §15.5, §15.7, §16.2, §16.3 and §16.5. Items
+13-17 and 19-21 are text only. Item 18 is §31.9's measures, which U2 owns.
+
+L2 builds derivation, conformance and interface. Admission's part of §16.11 (g) is the §8.3 step 7 row: route 2's
+refusal of passing judgments and decisions, the `standing` citation of a `HUMAN_DECISION`, and template 5 at
+admission. That part is L3's ("L3's step-7 row"). So the §4 row's "re-evaluated on revalidation" under (f) and "the standing
+human acceptance" under (g) are built at L3, and the rebase part at L4. Until L3, a `TASK_RESULT` stays `SCHEMA_UNSUPPORTED` (SD-70), so
+L2's tests put results on fixture chains through `tests/ssds/_scenario.py`, which checks records with
+`record_violations` and bypasses Admission. That qualifies derivation and conformance at their real owners. It does
+not qualify Admission (DS-001).
+
+The read-only survey behind this detailing (head `ab7db7be`) is summarized here and not kept as a separate record.
+
+**Placement.** No new `ALLOWED` edge is needed:
+- Derivation gets bytes only through the caller's `TreeSource` and commit ancestry through `History.ancestry` (step
+  6d). `fitness.py` bars derivation from Git readers and from third-party imports (F8).
+- The data-only parse of the memory files is a new analyzer, `analyzers/pem.py`. It turns bytes into facts, the
+  record identity and its stage cause.
+- A new derivation module, `derivation/pem.py`, owns:
+  - the pipeline: publication, content, partitions, overlay;
+  - the foreign rule and route classes;
+  - reference positions and binding states;
+  - dependency identities;
+  - candidates.
+- Occasions and slots owed live in `derivation/plans.py` and `items.py`.
+- The new decisions live in `derivation/reports.py`, and readiness in `workflow.py`.
+- Templates 1-4 live in `derivation/library.py` and `conformance.py`.
+- `memory(x)` and the `HISTORICAL` items live in `derivation/queries.py` and `briefing.py`.
+- The text lives in `interface/render.py`. Its occasion detection (`render.py:259-288`) moves into derivation, and
+  render keeps only the wording.
+
+The §4 placement sentence ("through `content`'s readers, reached from `derivation`") is read this way.
+
+**Split.** L2 is built in six parts, in this order. Each part builds only on the parts before it.
+
+| Part | Builds | §16.11 | Discriminators (A10 §7) |
+|---|---|---|---|
+| **L2a** | the PEM subject (`pem_root`, its default reading, the single-subject check), the pinned reader and its six causes in pipeline order, the accepted publication, the overlay's composition, the foreign rule over genesis's declared `repositories`, the reader's pin (C3), the UNGOVERNED publication (R13) | (a) | #8 (foreign part), #15 (no publication from a candidate or an absorbed change; no acceptance is `UNREADABLE`) |
+| **L2b** | the occasion set, keyed per S-10 item 2, in derivation; the revert predicate on the candidate; the recurrence rework of S-10 item 2 and SD-133; the slots owed (`required_slots`); §13.4's R1/R2 rule for `memory` and `change_intent`, replacing R11 | (b), (c) slots owed, (h) owed classes | #1, #2 (owed part), #4 (detection, and the `closeout_learning` it owes), #18 |
+| **L2c** | candidates on the four paths with the cap, the frame union and its marks; the brief's PEM text, reader state, publication and overlay identities and `HISTORICAL` items; `memory(x)`, and `history(x)` offered on an occasion or on explicit request (§16.2); the closed `NONE` vocabulary in the brief text | (c) brief, (d) | #10, #11, #13 (brief part) |
+| **L2d** | route classes and resolution; reference positions; reach; the binding states in A11 §4.13's order; `pem.stale_binding` for every resolved owner-bound entry, with or without an open task; stale bindings in the review brief and `impact(diff)` | (e) | #6, #7, #8 (routes), #15 (candidate-only owner bytes are review required), #19, #20, #22, #23; A10-R2 |
+| **L2e** | dependency identities; templates 1-4; route 2's `HUMAN_ATTENTION` (`pem.unavailable`, keyed `(obligation, cause)`) and the waiting route; the unavailable cause as a required review item | (c) templates, (f), (g) derivation side | #2, #3, #5 (without the rebase), #9, #17 and #21 (their derivation parts: attention shown, the obligation and the dependent item and task not ready until accepted or readable), #16 (records-only part); A10-R1's derivation part: both reader transitions between issue and evaluation, recovery before a human decision, a change of cause, and dependent readiness, read in derivation; and "historical integrated freshness": a later memory-only advance reopens no integrated work, while later output or evidence failure takes its ordinary route (§10.4) |
+| **L2f** | closeout learning and `pem.update_proposed`; (i)'s limits as negative tests; #24's replay after discarding caches | (h), (i) | #12, #13 (no lesson text in records or caches; the removal of every memory template changes no derived obligation outside memory), #24 (derivation, conformance and interface owners) |
+
+These remain owed after L2:
+- #5's and #16's rebase parts, (f)'s re-evaluation after each clean rebase, and A10-R1's "every rebase check" need L4.
+- L3's Admission owes:
+  - #17's and #21's refusals, and #9's review acceptance;
+  - (f)'s re-evaluation at each revalidation, the one after an absorption included (the §8.3 step 7 row);
+  - #13's "every non-memory admission decision unchanged" when the memory templates are removed;
+  - #24 at the Admission owner;
+  - A10-R1's admission part: both reader transitions between issue and evaluation, recovery before a human decision,
+    acceptance and rejection, a change of cause, and redispatch, each through Admission;
+  - A10-R3's "the standing dependency must reach each permissive record relying on the human exception": each such
+    record carries its own `standing` basis entry, never a result-envelope citation alone;
+  - A10-R4's Admission items: refused judgment bytes kept as data, never-lost adverse records, every passing judgment
+    in a mixed request, and the standing-basis negative controls.
+- #14 is judged in review.
+
+L2 discharges each remaining discriminator, A10-R2, and the derivation parts of A10-R1 and A10-R4, at the derivation,
+conformance and interface owners. It does so on fixture ledgers whose genesis declares a repository and pins the
+reader. Fixture chains bypass Admission, so they could hold passing judgments that Admission would refuse. L2e's
+waiting-route tests hold only records that Admission would admit under (g).
+
+**Real ledgers.** The argument is by construction, with no ledger read. It rests on C3 and on the absence of admitted
+results:
+- Under C3, no existing ledger pins the PEM reader. So on `ssdp-shadow-3`, L2 derives none of these, the same as with
+  no `pem_root` (S-10 §O-9):
+  - no PEM fact, candidate, binding state or stale decision;
+  - no memory slot owed: neither `pem_activation` and `historical_applicability`, whatever a contract's
+    `change_intent` or `memory.bind` says, nor `closeout_learning`, whatever an item's kind (`REPAIR`) or intent.
+
+  Since L1a, absorbed plan content may carry `change_intent` and `memory`. That is harmless there only because of C3.
+- Occasions still inject the owner text (E3). Any occasion they detect fires on an item no admitted result answers,
+  because a `TASK_RESULT` is refused on every real ledger (SD-70, F1). So a brief there may gain owner text, but no
+  owed slot and no derived obligation.
+- The recurrence rework reads enactments, which need admitted `TASK_RESULT`s, so it derives nothing there.
+- R13's widening of Admission is gated on the pin, so `AUTH_VERSION` stays on every unpinned ledger.
+- Checkpoints hold the S0 fold only (`History.checkpoint`). PEM facts are S3, so checkpoint keys and contents do not
+  change.
+- A real genesis prepared after L2 would pin the reader under C3 (a). No new real ledger is authorized. Creating one is
+  the stakeholder's decision, and it would carry this consequence.
+
+Phase G step 10's rehearsal and windows run on the code they were rehearsed with. If L2 lands between a rehearsal and
+its window, the rehearsal is rerun.
+
+**Readings L2 takes, as D4 detailing.** These are inside the S-10 rows, so they are not needed behaviours without a
+row. Each is checked and disclosed.
+- **R12, withdrawn by the check (B1).** The reader's pin changes a disclosed consequence that the stakeholder accepted
+  (S-10 §O-11, SD-65), so it is confirmation C3, not a reading.
+- **R13, an UNGOVERNED PEM subject.** §16.11 (a) and S-10 item 1 name a `LEGACY_ACCEPTANCE` as the publication of an
+  UNGOVERNED subject. Today's code refuses that record:
+  - `authorize.py:151` refuses a `LEGACY_ACCEPTANCE` on any non-`LEGACY` subject (`AUTH_VERSION`);
+  - `ACCEPTANCE_KINDS["UNGOVERNED"]` is empty.
+
+  L2a admits a `LEGACY_ACCEPTANCE` on the subject that `pem_root` names, but only when all of these hold:
+  - that subject is UNGOVERNED;
+  - the ruleset in force pins the reader (C3).
+
+  It names the publication and nothing else. It never enters `ACC(s)`, so the subject gains no validity and no
+  conformance claim (§19.1's UNGOVERNED row). `support.py:160` still records every acceptance-kind record on a
+  subject as a `current` dependency, whatever the mode, so a test shows that such a record changes no validity or
+  currentness. Admission admits it from any actor, because `qualified()` passes every `LEGACY_ACCEPTANCE`. Only
+  derivation filters by C1's `[pem] acceptors`, so a record from another actor names no publication.
+
+  F1 does not refuse a `LEGACY_ACCEPTANCE`: the kind is in `_ACCEPTED` and `_BOUNDARY_KINDS` (`engine.py:1066`,
+  `engine.py:1077`). `shadow_boundary` sees only the request, so it cannot see a mode. Today the refusal is
+  `authorize.py:151`'s alone, and on every unpinned ledger it stays: `AUTH_VERSION`. This is tested through the real
+  composition (`cli.py`). SD-65's later `LEGACY_ACCEPTANCE` on
+  `ssdp-shadow-3` needs this lifted there, if that ledger's PEM subject is UNGOVERNED. That is the stakeholder's
+  separate decision.
+- **R14, the default `pem_root` and the single-subject check.**
+  - **Explicit table.** An explicit `[pem_root]` is checked when its ruleset is adopted. Only genesis adopts today,
+    so the check runs with genesis's structure checks: the root and partitions lie in `subject`, or the genesis is
+    refused.
+  - **Default.** With no table, the root is the unit that owns `PROJECT-ENGINEERING-MEMORY.md` in the evaluated
+    state, and its subject is the PEM subject. The partitions are the units that own the publication's
+    `detail_files`, because that is content. A partition outside the subject is not in the accepted revision, so
+    the reader is `UNREADABLE` (`PARTIAL_COMPOSITION`).
+  - **Neither.** With no table and no owning unit, no fact is derived (R2).
+- **R15, ancestry.** "In this repository's object store" (S-10 item 3) and "whose head contains it" (item 4) are
+  read through `History.ancestry` over admitted integration heads, which is content `L_n` names. A revision that an
+  admitted head contains is located in `Σ` at the first such position. One contained only by genesis's head
+  predates genesis and is located in `Σ_0`. One that no admitted head contains is unresolved.
+
+  The CLI (`cli.py:147`), Admission's trial and the interface supply the graph. Several production Dispatcher
+  derivations do not:
+  - `brief_for` (`dispatcher/schedule.py:127`), which renders the issued brief;
+  - `would_issue` (`schedule.py:47`);
+  - `rerequest` and `reissues` (`dispatcher/requests.py:53`, `:65`);
+  - `consult.py:72`;
+  - `realize.py:205` and `:319`.
+
+  So L2a threads the composition's ancestry into each of them. Otherwise the issued brief would read every route of
+  this project as unresolved, and disagree with template 2 and the interface (re-check NB1). Two tests guard this:
+  - every production `derive` call site passes `ancestry`;
+  - on a fixture with resolvable routes, `brief_for`'s candidate set equals Admission's template-2 set and the
+    interface's.
+
+  An unknown ancestry (`None`, an unreadable graph) fails a step, so the route is unresolved, as S-10 item 3 says.
+  An evidence route whose availability is undecided is left out of the dependency identity, as item 5 says.
+
+  Cost, disclosed: on a host with an unreadable graph, a route that would resolve shows as unresolved. Its binding
+  then falls to the inherited duty (E3), and the brief declares no owner-bound completeness over it (§16.11 (d)).
+  Revision 19's `UNKNOWN` class was a fourth route class against the rows, and is withdrawn (check B4).
+- **R16, the overlay's base (S-10 §O-1).** S-10 §O-1 discloses a free string. The accepted memory on `main` now spells
+  `candidate_overlay` as `{identity, based_on_accepted_pem}`, the validator's form. The reader reads
+  `based_on_accepted_pem` as a route. An overlay composes only when:
+  - that route names this project;
+  - its located bytes equal the publication's root bytes;
+  - the overlay retires entries explicitly.
+
+  Otherwise the reader is `CONFLICTING_COMPOSITION`. This stays for the PEM schema owner to confirm, as §O-1 to §O-5
+  do. The publication's own `candidate_overlay` field is a root qualifier in the dependency identity (S-10 item 5),
+  not an overlay.
+- **R17, the recorded brief.** Template 2's "candidates the recorded brief listed" are the candidates derived in the
+  state at the issue position of the task's envelope (`binding.envelope`, `authenticate.py`), by historical view.
+  That is the recorded brief's set, never one recomputed in the evaluated state. Fixtures need a helper that stores
+  an issued envelope; none exists.
+
+  Disclosed: derivation does not re-render the brief, so it does not check this set against the brief digest the
+  envelope records (§16.4). The check rests on derivation being deterministic.
+- **R18, the derived index.** No derived index exists in code. PEM facts live only in derivation's caches, so #24's
+  "index discarded" is a fresh `History` with no checkpoint, which must derive the same facts as a run from a
+  checkpoint.
+- **R19, the recurrence rework.** `Reports._recurrence` keys template recurrence on `{obligation, of, count}`, derives
+  a separate `discrepancy` decision, and keys family recurrence on a set of items. L2b replaces it with S-10 item 2
+  and the rows SD-133 rewrote:
+  - signal 1 is the chain's held decisions only (the hold rule `RECURRENCE = 3` stays);
+  - `recurrence.revert` is keyed on `id(X)`;
+  - `recurrence.template` is keyed on the detecting result record;
+  - `recurrence.family` is keyed on the finding record that adds an item.
+
+  No real ledger holds an enactment, so no derived decision there changes.
+
+**Confirmations owed to the stakeholder.** L2a widens closed sets, as L1a did (SD-146), and changes one accepted
+consequence. These come to the stakeholder before L2a is built:
+- **C1, policy keys for §16.11 (a) and (b).** Item 1 names "the actor policy qualifies", and item 2 names "units policy
+  tags `mature`" and `policy:<trigger>`. Policy has no key for any of them. `[pem]` takes only `match_cap`, and
+  `concern_tags` is closed to `CONCERNS`. L1a's R8 already accepts `policy:<token>` answers that nothing can fire.
+
+  Proposal:
+  - **`[pem] acceptors`**: a non-empty list of actors or `class:<c>`, in §3.5's form. With none, no publication
+    counts, so the reader is `NO_ACCEPTED_PUBLICATION`.
+
+    The alternative reads the PEM subject's domain `acceptors`. That would make the domain's D1-D4 acceptors memory
+    publishers by default, though PEM is not D1-D4 authority (AGENTS.md). `qualified()` also passes any
+    `LEGACY_ACCEPTANCE` today.
+  - **`[pem] mature`**: a list of unit ids, the units that policy tags `mature`.
+  - **`[pem] triggers`**: a closed list whose only member is `tag_match` (a non-empty tag-match candidate set, the
+    Manual's example). Its occasion key is `policy:tag_match`. Any other trigger is refused at parse, because there
+    is no rule language (§5.1).
+
+  Policy schema 1 widens in place, as for `pem_root`. With C1, L1a's R8 lint is tightened: `pem_activation.occasion`
+  takes `policy:tag_match` only, not any `policy:<token>`.
+- **C2, the YAML dependency.** The safe loader that rejects duplicate keys (S-10 item 1) is a `yaml.SafeLoader`
+  subclass. PyYAML 6.0.3 is installed only because `python-frontmatter` depends on it, and `pyproject.toml` does not
+  declare it, so importing it from `analyzers` is F12.
+
+  Proposal: declare `pyyaml>=6`. The alternative is a stdlib subset parser, which is more code and risks reading valid
+  memory as `UNPARSEABLE`.
+
+- **C3, the reader's pin (§5.9).** The Manual makes the reader "an analyzer in the sense of §5.9". §5.9 says
+  derivation runs exactly the set the ruleset pins, and that changing the set is a human-gated ruleset adoption.
+  Every existing ledger pins `("ssds.analyzer.python/1",)` by digest at genesis.
+
+  Mechanism under either option:
+  - `State.analyzer_set` resolves a genesis digest against a table of known system sets, and keeps today's fallback
+    for an unknown digest;
+  - the host's held set (`S3.missing_analyzers`) is the extension analyzers plus the system readers, so an adopted
+    list naming the reader withholds nothing on a host that has it;
+  - PEM facts are derived at a position only when the set in force contains `ssds.analyzer.pem/1`.
+
+  The consequence: on `ssdp-shadow-3`, SD-65's import alone no longer brings the reader into play. A third
+  precondition joins the import and the `REPOSITORY_IDENTITY`: a `RULESET_ADOPTION` pinning the reader. It is
+  unbuilt (`admit_lifecycle`) and would be its own later work and real-ledger request. Until then, every PEM duty
+  there stays E3. S-10 §O-11's description of the shadow (`UNREADABLE`, then route-2 waiting) holds only once the
+  reader is pinned. If that ledger's PEM subject is UNGOVERNED, R13 gates the import on the pin too, so the adoption
+  must come before the import.
+
+  Options:
+  - **(a), recommended:** `SYSTEM_ANALYZERS` gains the reader, so a genesis prepared after L2 pins it. Existing
+    ledgers wait for an adoption.
+  - **(b):** `SYSTEM_ANALYZERS` stays as it is, so only fixture geneses pin the reader. No production genesis
+    exercises the pin until ruleset adoption is built.
+
+  Not offered: deriving PEM facts on every ledger by system version. That would match §O-11, but it contradicts
+  §5.9's pinned set, since the Manual makes the reader an analyzer.
+
+**Disclosed, not decided here.**
+- S-10 §O-1's "free string" sentence is out of date (R16). The accepted S-10 draft is not edited; the register
+  update that the PEM schema owner's answers would bring carries it.
+- S-10 §O-6's cost holds for this repository's memory too, because its root carries `accepted_base`.
+- R14 departs from S-10 item 1's "fail ruleset adoption" in two places:
+  - the default `pem_root` gets no adoption check, even where the baseline content would show the partitions
+    spread across subjects;
+  - a later structure change that moves a `pem_root` unit out of its subject is checked by nothing.
+
+  In both cases the reader reports `PARTIAL_COMPOSITION` (or `ABSENT` for a moved root) at evaluation, which fails
+  closed.
+
+**L2's tests, per part.**
+- Each part's S-10 cases are rebuilt at the real owner, with their expected values from the rows and the cases as
+  written.
+- Each part's discriminators from the table above are tested on fixture ledgers. Fixtures that declare a repository
+  and pin the reader need `repositories` added to `_fixtures.genesis_body`. It already takes a `ruleset`, but C3's
+  digest-table tests must give `analyzers` in the digest form, because a list bypasses the table.
+- Each part has negative tests:
+  - an unpinned reader derives nothing, and an adopted list naming the reader withholds no assertion (C3);
+  - on an unpinned ledger, an UNGOVERNED publication keeps `AUTH_VERSION` through the real composition (R13);
+  - an unknown ancestry is unresolved, never resolved (R15);
+  - a free-string overlay base is `CONFLICTING_COMPOSITION` (R16);
+  - no lesson text reaches a record, brief or cache (#13).
+- A test for the real-ledger argument: a fixture ledger with today's genesis analyzer digest derives no PEM fact and
+  owes no memory slot, even with contracts carrying `change_intent` and `memory.bind` and a `REPAIR` item.
+- Each new predicate is mutated, as in L1a.
+- The full suite, the frozen-profile tests and the design models stay green.
+
+**Order.**
+1. This detailing gets a same-family check with fresh context.
+2. C1, C2 and C3 go to the stakeholder as one batch.
+3. L2a and L2b are built and checked.
+4. L2c and L2d are built and checked.
+5. L2e and L2f are built and checked.
+
+Each check runs with fresh context and its own mutants. A failure family that recurs after a repair triggers
+simplification first (§8). The different-family round stays at L10 (SD-132).
+
 ## 5. Acceptance cases this plan carries
 
 Expected values come from the register rows and Stage S cases as written, cited in each test.
@@ -393,10 +666,17 @@ Until its step is built, each item below keeps its current refusal, toward "not 
 - fences, settlement, the kept-fence route, `NOT_SETTLED`: unbuilt, unreachable while no integration is accepted (SD-73) until L6;
 - the publisher: unbuilt until L7;
 - each Stage S item and each Phase G piece of L8: as Phase G §6 states it, until L8;
-- a contract `memory` or `change_intent` change counted as an R1 tightening: never; every such change is R2 until L2
+- a contract `memory` or `change_intent` change counted as an R1 tightening: never; every such change is R2 until L2b
   builds S-10's rule (L1a reading R11);
+- PEM facts, candidates, binding states and memory slots on a ledger whose ruleset does not pin the PEM reader:
+  none, with the duties E3, until a human-gated ruleset adoption pins it (L2 confirmation C3);
+- a route whose ancestry is unknown: unresolved, with no owner-bound completeness declared over it (R15);
+- route 2's refusal, the `standing` citation and template 5 at admission: unbuilt until L3, which the
+  `SCHEMA_UNSUPPORTED` refusal of every `TASK_RESULT` covers meanwhile;
+- `policy:<trigger>` occasions other than `policy:tag_match`, if C1 is accepted: refused at policy parse;
 - a change of a unit's kind or owning domain: `SCHEMA_UNSUPPORTED` (SD-111), beyond this plan;
-- on every real ledger: everything this plan adds, by F1 (GR13).
+- on every real ledger: everything this plan adds, by F1 (GR13), or, for L2's R13 widening, which F1 cannot
+  refuse, by the reader's pin (C3).
 
 ## 7. Questions for the stakeholder
 
@@ -605,3 +885,55 @@ project's five families kept as external evidence. The validator passes. The sta
 `main` was fast-forwarded to it. Stage D may start. On `ssdp-shadow-3` the publication counts only after its
 `LEGACY_ACCEPTANCE` (SD-65), and the root stays foreign until a `REPOSITORY_IDENTITY` (A11 decision 10). Both are
 later real-ledger requests. L2's (a), (d) and (e), which P1 gates by name, run on fixture ledgers.
+
+**Revision 19 (2026-11-05): L2 detailed (§4.2).** On the stakeholder's "Detail L2". A read-only survey of the code at
+`ab7db7be` found seven gaps between the accepted text and the code: an UNGOVERNED PEM subject cannot be published; the
+recurrence keys predate SD-133; policy has no key for the PEM acceptor, `mature` tags or triggers; the reader's pin
+would be silent; route checks depend on the host; the default `pem_root` reads content; and the plan's placement
+sentence. They are taken as readings R12-R19, or as confirmations C1 (policy keys) and C2 (the PyYAML
+dependency) for the stakeholder. R12 later became confirmation C3 (below). L2 is split into L2a-L2f, with Admission's part of (g) left to L3. §6 gains
+the fail-closed lines.
+
+The same-family check of the detailing with fresh context: NO-PASS, four blockers. It confirmed every code fact the
+detailing cites.
+- **B1.** R12, the reader's pin, changes S-10 §O-11 and SD-65's accepted consequence on `ssdp-shadow-3` (a third
+  precondition, a ruleset adoption). Its mechanism was also incomplete: `missing_analyzers`, the digest resolution,
+  and a real genesis made after L2. Repaired: it is confirmation C3, with its mechanism, its consequence and two
+  options.
+- **B2.** R13's refusal was placed at F1. But F1 admits `LEGACY_ACCEPTANCE`, and `shadow_boundary` cannot see a mode.
+  Repaired: the widening is gated on the pin, so `AUTH_VERSION` stays on every unpinned ledger. It is tested through
+  the real composition.
+- **B3.** A10-R1 and A10-R3, and the Admission parts of #13, #24 and A10-R4, were unallocated. Repaired: the
+  derivation parts go to L2e, and the Admission parts are listed for L3.
+- **B4.** R15's `UNKNOWN` added a route class against S-10 items 3 and 5. Repaired: an unknown ancestry is unresolved,
+  as the row says, with the cost disclosed.
+
+Notes taken:
+- N1: #15 is split between L2a and L2d.
+- N2: #17's and #21's derivation parts go to L2e, and the fixture chains are limited to records Admission would admit.
+- N3: (f)'s revalidation timing goes to L3 and L4.
+- N4: §16.2's "or on explicit request" is restored.
+- N5: R14's departures are disclosed.
+- N6: R17's unchecked digest is disclosed.
+- N7: the real-ledger argument now rests on C3 and on the absence of admitted results.
+- N8: under C1, L1a's R8 lint is tightened.
+
+The narrow re-check of those repairs, with fresh context: B1-B4 closed; NO-PASS on one new blocker.
+- **NB1.** R15 rested on the claim that production supplies the commit graph. But `brief_for` and five other Dispatcher
+  derivations pass none, so the issued brief would read every route of this project as unresolved. Repaired in R15:
+  L2a threads the ancestry into each call site it lists, with two tests: every production `derive` call passes it,
+  and the brief, template 2 and the interface agree on candidates.
+
+  This is a placement and test repair. The author verified the call sites (`schedule.py:47`, `:127`;
+  `requests.py:53`, `:65`; `consult.py:72`; `realize.py:205`, `:319`) rather than run another round (review
+  allocation).
+- **Notes taken:**
+  - N-a: §6's F1 line.
+  - N-b: the §4 row's (f) and (g) parts pointed to L3 and L4.
+  - N-c: A10-R1's parts are named.
+  - N-d: #13 and #4 are made precise.
+  - N-e: `support.py:160` is tested, and any-actor admission is disclosed.
+  - N-f: R15's `Σ_0` wording.
+  - N-g: R12's later fate is noted.
+  - N-h: the fixture's digest form.
+  - The re-check's ordering note: C3 says the adoption precedes the import.
