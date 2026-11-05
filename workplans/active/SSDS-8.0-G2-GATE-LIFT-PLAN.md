@@ -381,4 +381,5 @@ budget (weekly usage 5% before, 7% after). Record:
 
 Consequence outside this plan: Phase G step 10's `LEGACY_ACCEPTANCE` of `ssds8.manual` names `438cb113` (SD-119),
 which is no longer the current accepted text. Which blob step 10 imports is the stakeholder's to settle before step
-10 runs; this plan does not edit the Phase G plan.
+10 runs; this plan does not edit the Phase G plan. Settled the same day by SD-139 (record item 97): step 10 imports
+the A1-A11 text, `38f75696` (Phase G plan revision 59).

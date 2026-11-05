@@ -859,6 +859,23 @@ revision 5, the gate-lift plan and A11 (P3)?" The stakeholder answered:
 This decision authorizes no D4 beyond the shadow (SD-55), no real-ledger operation, no external repository access,
 campaign or live model call. F1's real-ledger boundary stays frozen (GR13), and Q-G3 stays deferred.
 
+**97. The Manual revision Phase G step 10 imports (2026-11-05).** Applying A11 (SD-138) moved the Manual from blob
+`438cb113` (A1-A10), which SD-119 made the accepted revision for `ssds8.manual`'s `LEGACY_ACCEPTANCE`, to blob
+`38f75696a94a3eb8565fccb3f09f2eba6bbc09c9` (A1-A11), applied word for word by SD-138's acceptance commit `1da5381a`.
+The author asked "Should Phase G step 10 import the Manual as amended by A11 rather than 438cb113?" The stakeholder
+answered:
+
+> "Import A1-A11 text"
+
+- **SD-139, reading GR6 (supersedes SD-119's blob):** `38f75696`, the text SD-138's acceptance commit `1da5381a`
+  applied word for word, counts as the accepted revision for `ssds8.manual`'s `LEGACY_ACCEPTANCE` at Phase G step 10;
+  `438cb113` no longer does. If the Manual changes again before step 10 runs, the import names the accepted text
+  then current, and the author reports the change with the request. Step 10's requests still come to the
+  stakeholder one at a time (Phase G plan §8).
+
+This decision authorizes no real-ledger access or request; step 10 still needs the stakeholder's authorization for
+each.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
