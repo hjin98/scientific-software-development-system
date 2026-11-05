@@ -901,6 +901,25 @@ four questions; the stakeholder chose the recommended option of each:
 - **SD-143, Q-G3:** the author drafts the permission request; the stakeholder chooses the repository and sends it.
   Q-G3 stays deferred until the owner's written permission is recorded.
 
+**99. P1: this project's memory accepted and published (2026-11-05).** The P1 session (SD-141) drafted SD-130's form on
+local branch `ssds-pem-lineage-reconciliation`, commit `af02a1ac6236e51e99fec3b981f88c0fa3317699`, directly on
+`main` (`af045575`). `PROJECT-ENGINEERING-MEMORY.md` (blob `e389eea6f0820760d7fe8e0b9ea1d7e4b923b621`):
+- names `hjin98-scientific-software-development-system` / `hjin98/scientific-software-development-system`,
+  maintained under 7.2.1;
+- is `UNINITIALIZED`, with its lineage starting at `af045575`;
+- keeps the protocol project's five families as external evidence (`REVIEW_REQUIRED`, PC-001 `EVIDENCE_ONLY`).
+
+The author confirmed that the PEM validator passes (schema 1, five families, no notices) and asked "Accept P1's memory
+and fast-forward local main to it?" The stakeholder answered:
+
+> "Accept and publish"
+
+- **SD-144:** the memory at blob `e389eea6` is accepted as this project's first PEM publication. Local `main`, the
+  designated integrated publication line (AGENTS.md), is fast-forwarded to `af02a1ac`; nothing is pushed. This meets
+  the gate-lift plan's P1. In the shadow, `ssdp-shadow-3` counts the publication only after an admitted
+  `LEGACY_ACCEPTANCE` of the PEM subject (SD-65), and its root stays foreign there until a `REPOSITORY_IDENTITY`
+  declares this repository (A11 decision 10). Each is a separate real-ledger authorization.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
