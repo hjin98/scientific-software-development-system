@@ -116,6 +116,10 @@ def is_json_object(v: Any) -> bool:
 
 
 TRIPLE = shape({"subject": is_unit, "scope_id": is_digest, "rev": is_digest})
+#: Catalogue §3.2's content reference, the envelope's ``refs`` element; a slot's ``{"ref": …}`` and a ``NONE``'s
+#: ``because`` take the same predicate (gate-lift plan §4.1, reading R1).
+CONTENT_REF = shape({"store": one_of("LEDGER", "REPO", "HOME", "RUNNER"), "digest": is_digest, "media_type": is_token},
+                    {"locator": is_token})
 
 
 def is_governs(v: Any) -> bool:
@@ -194,10 +198,127 @@ REPORT_REASONS = {
 }
 _LIFECYCLE_TARGET = "none"
 
+
+# -- result slots (catalogue §13.5; reading E27; gate-lift plan §4.1 L1a, readings R1-R5; SD-145) -----------------
+
+#: The general slots of catalogue §13.5, whose typed payloads L1b closes; until then any value without a ``none`` or
+#: ``ref`` member is typed, an empty one included (read as empty, E27).
+GENERAL_SLOTS = frozenset(
+    {"deviations", "unverified_assumptions", "claims", "findings", "null_envelope", "variant_search", "tension_search",
+     "choices", "retention", "delegate_returns", "bidirectional", "o1_content", "revision_assessments",
+     "audit_conclusion"})
+#: The memory slots of S-10 item 7, typed below.
+MEMORY_SLOTS = frozenset({"pem_activation", "historical_applicability", "closeout_learning"})
+#: SD-145: a general slot's ``NONE`` reasons; a memory slot's only reason, which no other slot takes. Exact match.
+GENERAL_NONE_REASONS = frozenset({"NONE_FOUND", "NONE_MADE", "NOT_APPLICABLE"})
+MEMORY_NONE_REASON = "PEM_UNAVAILABLE"
+#: The PEM schema owner's entry ids, ``###`` read as exactly three digits (reading R5).
+PEM_ENTRY_RE = re.compile(r"^(?:FF|SP|DS|PC|NT)-[0-9]{3}$")
+#: S-10 item 1's reader causes, in pipeline order.
+PEM_READER_CAUSES = ("NO_ACCEPTED_PUBLICATION", "ABSENT", "UNPARSEABLE", "UNSUPPORTED_SCHEMA", "PARTIAL_COMPOSITION",
+                     "CONFLICTING_COMPOSITION")
+
+
+def _nonempty_string(v: Any) -> bool:
+    return isinstance(v, str) and bool(v)
+
+
+def is_pem_entry(v: Any) -> bool:
+    return isinstance(v, str) and bool(PEM_ENTRY_RE.fullmatch(v))
+
+
+def _closeout(v: Any) -> bool:
+    """``{answer, reasoning, proposal}``, the ``proposal`` present iff the answer is ``UPDATE_PROPOSED``."""
+
+    if not shape({"answer": one_of("NOT_MATERIAL", "NO_UPDATE", "UPDATE_PROPOSED"), "reasoning": CONTENT_REF},
+                 {"proposal": CONTENT_REF})(v):
+        return False
+    return ("proposal" in v) == (v["answer"] == "UPDATE_PROPOSED")
+
+
+#: S-10 item 2's assessment occasion keys (one per assessment row of Manual §16.11 (b)'s table; ``policy:<trigger>``
+#: names a policy trigger); `pem_activation` holds "one answer per fired assessment occasion" (§16.11 (c)).
+#: Only assessment occasions are answered: the binding row's effect is "memory activated" (§16.11 (b), (c)).
+OCCASIONS = frozenset({"migration", "mature_change", "revert_restoration", "recurrence"})
+
+
+def is_occasion(v: Any) -> bool:
+    return isinstance(v, str) and (v in OCCASIONS or (v.startswith("policy:") and is_token(v[len("policy:"):])))
+
+
+def _activations(v: Any) -> bool:
+    return isinstance(v, list) and bool(v) and all(
+        shape({"occasion": is_occasion, "activates": is_bool, "reason": CONTENT_REF})(e) for e in v)
+
+
+#: S-10 item 7's typed forms; R4's ``pem_basis`` identities are non-empty strings, compared by equality downstream.
+_MEMORY_TYPED: dict[str, Check] = {
+    "pem_activation": _activations,
+    "historical_applicability": shape(
+        {"has": CONTENT_REF,
+         "pem_basis": shape({"accepted_project_state": _nonempty_string, "accepted_pem": _nonempty_string,
+                             "candidate_overlay_semantic_candidate": _nonempty_string}),
+         "dispositions": list_of(shape({"id": is_pem_entry,
+                                        "disposition": one_of("APPLICABLE", "NOT_APPLICABLE", "REVIEW_REQUIRED")}))},
+        {"widened_search": is_bool}),
+    "closeout_learning": _closeout,
+}
+
+
+def slot_value_ok(slot: str, value: Any) -> bool:
+    """One slot's value in its closed form: ``{"none": <reason>}`` with an optional ``because`` content reference;
+    on a general slot, ``{"ref": <content reference>}``; or a typed value. An object with a ``none`` or ``ref``
+    member is one of the first two forms or nothing: any other member refuses it, never making it a typed value."""
+
+    memory = slot in MEMORY_SLOTS
+    if not memory and slot not in GENERAL_SLOTS:
+        return False
+    if value in (None, "", [], {}):
+        return True  # empty, read as unanswered (E27; SD-145: "An unanswered part stays empty"), on every slot
+    if isinstance(value, dict) and ("none" in value or "ref" in value):
+        if "none" in value and set(value) <= {"none", "because"}:
+            reason = value["none"]
+            if not isinstance(reason, str):
+                return False
+            closed = reason == MEMORY_NONE_REASON if memory else reason in GENERAL_NONE_REASONS
+            return closed and ("because" not in value or CONTENT_REF(value["because"]))
+        return not memory and set(value) == {"ref"} and CONTENT_REF(value["ref"])
+    return _MEMORY_TYPED[slot](value) if memory else True
+
+
+def is_slots(v: Any) -> bool:
+    return isinstance(v, dict) and all(isinstance(k, str) and slot_value_ok(k, x) for k, x in v.items())
+
+
+def is_memory_uncertainty(v: Any) -> bool:
+    """SD-146: ``{obligation, cause}``, the obligation in the binding's obligation grammar (a token)."""
+
+    return shape({"obligation": is_token, "cause": one_of(*PEM_READER_CAUSES)})(v)
+
+
+#: Genesis ``repositories`` (SD-146; Manual §19.9): exact locators within GR35's bounds for a ``git`` pin's
+#: repository identity (``content/manifest.py`` ``parse_pin``, which ``ledger`` may not import): non-empty, at most
+#: 512 characters, no C0, DEL or C1 control character, no URL user information. Never normalized.
+LOCATOR_MAX = 512
+_USERINFO_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*@")
+
+
+def is_repository_locator(v: Any) -> bool:
+    return (isinstance(v, str) and 0 < len(v) <= LOCATOR_MAX and not CONTROL_RE.search(v)
+            and not _USERINFO_RE.match(v))
+
+
+def is_repositories(v: Any) -> bool:
+    """A non-empty list of unique locators: absent is the one spelling of "none declared"."""
+
+    return isinstance(v, list) and bool(v) and all(is_repository_locator(x) for x in v) and len(set(v)) == len(v)
+
 KINDS: dict[str, KindSpec] = {
     # support tier
     "ACCEPTANCE": _k("support", "triple", "PASS FAIL"),
-    "REVIEW": _k("support", "transformation|triple|integrated", "PASS NO_PASS"),
+    # SD-146: a passing review may record the memory uncertainty it passed under (S-10 item 1's causes)
+    "REVIEW": _k("support", "transformation|triple|integrated", "PASS NO_PASS",
+                 {"memory_uncertainty": is_memory_uncertainty}),
     "CONFORMANCE": _k("support", "transformation", "CONFORMANT NONCONFORMANT"),
     "EQUIVALENCE": _k("support", "equivalence", "EQUIVALENT NOT_EQUIVALENT"),
     "COMPLETENESS": _k("support", "completeness", "COMPLETE INCOMPLETE"),
@@ -220,7 +341,7 @@ KINDS: dict[str, KindSpec] = {
     "RECONSTRUCTION_PROPOSAL": _k("support", "units", "PROPOSED PROVISIONAL UNKNOWN"),
     # the §12.3 roles' outcomes, and INCOMPLETE, which catalogue §13.7 routes and Stage S settles (SD-67)
     "TASK_RESULT": _k("support", "task", "COMPLETE PARTIAL BLOCKED INFEASIBLE FOUND NONE_FOUND INCONCLUSIVE INCOMPLETE",
-                      {"slots": is_json_object}),
+                      {"slots": is_slots}),  # closed by L1a (SD-145; gate-lift plan §4.1)
     "FINDING": _k("support", "units|records", None, _REPORT_FIELDS, ("materiality",)),
     "AMENDMENT_REQUEST": _k("support", "units|records", None, _REPORT_FIELDS, ("materiality",)),
     "BLOCKER": _k("support", "units|records", None, _REPORT_FIELDS, ("materiality",)),
@@ -269,7 +390,8 @@ KINDS: dict[str, KindSpec] = {
                   {"project": is_token, "ledger_id": is_unit, "location": is_json_object,
                    "trust_roots": is_json_object, "witnesses": is_json_object, "structure": is_json_object,
                    "modes": is_json_object, "baseline_commit": is_commit, "deployment_class": one_of("LOCAL_TRUST", "TEAM", "HARDENED"),
-                   "manifest_path": is_token, "policy_path": is_token, "approval": is_json_object},
+                   "manifest_path": is_token, "policy_path": is_token, "approval": is_json_object,
+                   "repositories": is_repositories},  # optional (SD-146)
                   ("project", "ledger_id", "location", "trust_roots", "witnesses", "structure", "modes",
                    "baseline_commit", "deployment_class", "manifest_path", "policy_path", "approval")),
     # ``doctrine`` pins the SSDP version and immutable public-source commit of native briefs (§16.9, §28;
@@ -328,8 +450,7 @@ _ENVELOPE_REQUIRED: dict[str, Check] = {
          "envelope": is_digest})),
     "governs": is_governs,
     "provenance": lambda v: v is None or _PROVENANCE(v),
-    "refs": list_of(shape({"store": one_of("LEDGER", "REPO", "HOME", "RUNNER"), "digest": is_digest,
-                           "media_type": is_token}, {"locator": is_token})),
+    "refs": list_of(CONTENT_REF),
     "recorded_at": lambda v: isinstance(v, str) and bool(TIMESTAMP_RE.fullmatch(v)),
     "fields": is_json_object,
 }
@@ -478,6 +599,8 @@ def record_violations(record: Any) -> list[str]:
         problems.append("a reconstruction proposal carries no execution basis")  # the same closure (plan §3.6 6a)
     elif record["kind"] == "EXTERNAL_ACCEPTANCE" and any(e["mode"] == "execution" for e in record["basis"]):
         problems.append("an import carries no execution basis")  # the same closure (plan §3.7 8b)
+    elif record["kind"] == "TASK_RESULT" and any(e["mode"] == "execution" for e in record["basis"]):
+        problems.append("a task result carries no execution basis")  # the same closure (gate-lift plan §4.1 L1a, B3)
     if record["kind"] == "EXTERNAL_CONSULTATION":  # fields by outcome (plan §3.7 8b; review of revision 52, B5)
         if record["basis"]:
             problems.append("a consultation carries no basis")  # an observation of another ledger (8b, N7)
@@ -490,6 +613,8 @@ def record_violations(record: Any) -> list[str]:
                                                    else "paths" in fields):
         # a QUARANTINE names observed paths; no other outcome gives them a meaning (Phase G plan GR24)
         problems.append("a QUARANTINE names paths, and no other disposition does")
+    if record["kind"] == "REVIEW" and "memory_uncertainty" in fields and record["outcome"] != "PASS":
+        problems.append("only a passing review records a memory uncertainty")  # SD-146
     if record["kind"] == "GATE_DECISION" and record["outcome"] == "ACCEPT" and fields.get("adequacy") != "ADEQUATE":
         problems.append("a gate ACCEPT requires adequacy ADEQUATE")
     try:

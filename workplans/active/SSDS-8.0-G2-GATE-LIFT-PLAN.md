@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -321,6 +321,46 @@ Each is checked and disclosed here.
 4. L1a is built, then checked. Steps 1-3 are done: G1 (a) and L1a's confirmations were decided by SD-145 and
    SD-146 (record item 100).
 
+**L1a built (revision 18).** The owners:
+- `ledger/schema.py`: `CONTENT_REF` (catalogue §3.2), `slot_value_ok` and `is_slots`, `is_memory_uncertainty`,
+  `is_repositories`, and the occasion keys;
+- `ledger/read.py`;
+- `admission/genesis.py`;
+- `content/plan.py`;
+- `derivation/plans.py`;
+- `derivation/state.py` (`Policy`);
+- `derivation/conformance.py` (`_filled`).
+
+The tests are in `tests/ssds/test_gate_lift_l1a.py`. The readings the build took:
+- **R6:** empty values (`null`, `""`, `[]`, `{}`) are admitted on every slot, memory slots included, and read as
+  unanswered, hence `INCOMPLETE` (E27; SD-145).
+- **R7:** `{"ref": …}` is refused on the memory slots, because their templates read the typed part (§16.11 (c)).
+  This narrows §13.5's "each slot".
+- **R8:** `pem_activation.occasion` takes only S-10 item 2's assessment keys and `policy:<token>`. The binding
+  row's effect is "memory activated" (§16.11 (b), (c)).
+- **R9:** an empty genesis `repositories` is refused, because absence is the one spelling of "none declared". L1c
+  keeps this rule for `REPOSITORY_IDENTITY`.
+- **R10:** the locators are secret-scanned when the signed genesis is admitted, as GR35's pins are. Disclosed: the
+  scan can flag a plausible locator.
+- **R11:** any `memory` or `change_intent` change is R2 until L2 builds S-10's rule. That is stricter than §13.4,
+  which makes added `bind` entries and intents R1. It is listed in §6.
+
+Reconciled fixtures: `NO_DEVIATION` becomes `NONE_MADE`, and F125's bound-alone demonstration moved to
+`REALIZATION.configuration`, which L1 does not reach.
+
+Not built (L2's): the default reading of `pem_root` and its single-subject check, and S-10's R1/R2 rule for memory
+amendments. The brief text (`interface/render.py`, "NONE with a reason") does not yet name the closed vocabulary.
+L2 or L3 fixes that before any agent produces a result.
+
+**Checks.**
+- The builder: the full suite (105 modules, 1,781 tests) passed, and 63 of 63 mutants were killed.
+- The same-family check of the build: NO-PASS, two blockers.
+  - B1: memory slots refused empty values.
+  - B2: `binding` was admitted as an assessment occasion.
+
+  Both are repaired, and its untested secret scan (mutant M32) now has a test. The three mutants that matched these
+  points are killed, and the full suite passes again.
+
 L1b and L1c are detailed as L3 and L8 approach.
 
 **Placement and fitness.** Owners follow Manual §26.1 and the dependency direction `Content, Analyzers <- Derivation <- {Admission, Interface, Dispatcher}`. L2's reader reads repository content through `content`'s readers, reached from `derivation`. No new edge in `orchestrator/tests/ssds/fitness.py` `ALLOWED` is planned; a step that needs one stops and comes to the stakeholder.
@@ -353,6 +393,8 @@ Until its step is built, each item below keeps its current refusal, toward "not 
 - fences, settlement, the kept-fence route, `NOT_SETTLED`: unbuilt, unreachable while no integration is accepted (SD-73) until L6;
 - the publisher: unbuilt until L7;
 - each Stage S item and each Phase G piece of L8: as Phase G §6 states it, until L8;
+- a contract `memory` or `change_intent` change counted as an R1 tightening: never; every such change is R2 until L2
+  builds S-10's rule (L1a reading R11);
 - a change of a unit's kind or owning domain: `SCHEMA_UNSUPPORTED` (SD-111), beyond this plan;
 - on every real ledger: everything this plan adds, by F1 (GR13).
 

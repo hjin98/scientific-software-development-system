@@ -37,6 +37,7 @@ from typing import Any
 
 from ssds import analyzers as py
 from ssds.content import REVIEW, Check, Contract, EvidenceVerifier, Item, TreeView
+from ssds.ledger.read import slot_value_ok
 
 from .frames import Frame, frame_of, integrating_position, transformation_of
 from . import writescope
@@ -120,14 +121,13 @@ def _scientific_review(w: Any, bound: Any) -> bool:
                 and found[1].parsed.contract.scientific == "APPLIES")
 
 
-def _filled(value: Any) -> bool:
-    """A typed value, ``{"none": <reason>}`` or ``{"ref": <content reference>}`` (§13.5; reading E27)."""
+def _filled(slot: str, value: Any) -> bool:
+    """A typed value, ``{"none": <reason>}`` or ``{"ref": <content reference>}`` (§13.5; reading E27), in the slot's
+    closed form (``slot_value_ok``; SD-145, gate-lift plan §4.1 R1): a ``NONE`` reason is the slot's enumerated one,
+    a reference is catalogue §3.2's, and a ``none``/``ref`` object with any other member is not filled. A missing,
+    null or empty value is empty: an unanswered part is a gap, never a ``NONE``."""
 
-    if isinstance(value, dict) and set(value) == {"none"}:
-        return isinstance(value["none"], str) and bool(value["none"])
-    if isinstance(value, dict) and set(value) == {"ref"}:
-        return isinstance(value["ref"], str) and bool(value["ref"])
-    return value not in (None, "", [], {})
+    return value not in (None, "", [], {}) and slot_value_ok(slot, value)
 
 
 class Conformance:
@@ -434,7 +434,7 @@ class Conformance:
 
     def _t_obligation_slots_filled(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         required = set(contract.slots) | (set(required_slots(item)) if item is not None else set())
-        return [f"required slot {name} is empty or missing" for name in sorted(required) if not _filled(self.slots.get(name))]
+        return [f"required slot {name} is empty or missing" for name in sorted(required) if not _filled(name, self.slots.get(name))]
 
     def _t_obligation_required_evidence(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         """Realized by a designated runner on the exact candidate, with a current passing assessment (§14.3)."""

@@ -20,7 +20,7 @@ from .test_lint import FILES, MANIFEST, item_block, plan_text
 
 PRINCIPAL = agent("principal")
 SLOTS = {"claims": [{"claim": "documented", "records": []}], "unverified_assumptions": {"none": "NONE_MADE"},
-         "deviations": {"none": "NO_DEVIATION"}}
+         "deviations": {"none": "NONE_MADE"}}
 
 
 def document_item(budget: int = 3, write_scope: str = '["records.md"]', prose: str = "Document the solver.\n") -> str:

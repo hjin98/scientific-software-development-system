@@ -47,10 +47,13 @@ def signed_long() -> dict:
 
 
 def slot_long() -> dict:
-    """A task result whose slots carry a string beyond a record string's bound: an object-typed field the schema does
-    not type (deferred item D-C7-OBJECTS, F125), so the bound alone refuses it."""
+    """A realization whose ``configuration`` carries a string beyond a record string's bound: an object-typed field the
+    schema does not type (deferred item D-C7-OBJECTS, F125), so the bound alone refuses it. Moved here from a task
+    result's ``slots``, which L1a closes (gate-lift plan §4.1, L1a's tests); ``configuration`` stays untyped through L1
+    (plan §4.1, "Not reached by L1")."""
 
-    return record("TASK_RESULT", target={"task": "t-1"}, outcome="COMPLETE", fields={"slots": {"x": "x" * 5000}})
+    return record("REALIZATION", target={"spec": {"unit": "tests.conv", "rev": "sha256:" + "a" * 64}, "claim": []},
+                  outcome="COMPLETE", fields={"execution": {}, "configuration": {"x": "x" * 5000}})
 
 
 def stored(value) -> dict[str, str]:

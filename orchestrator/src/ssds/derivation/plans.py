@@ -182,6 +182,8 @@ def tightens(old: Item, old_prose: bytes, new: Item, new_prose: bytes, view: Tre
             return False
     if not (set(a.slots) <= set(b.slots) and set(a.triggers) <= set(b.triggers)):
         return False
+    if (a.memory_bind, a.memory_terms, a.change_intent) != (b.memory_bind, b.memory_terms, b.change_intent):
+        return False  # until L2 builds S-10 item 7's rule (added bind entries or intents R1), every change is R2
     return (a.artifacts, a.evidence) == (b.artifacts, b.evidence)
 
 

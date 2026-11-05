@@ -43,6 +43,7 @@ from .schema import (
     transformation_id,
     record_violations,
     is_unit,
+    slot_value_ok,
     tier,
     with_id,
 )

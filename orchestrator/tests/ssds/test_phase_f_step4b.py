@@ -68,7 +68,7 @@ class EnvelopeAndRole(RequestFixture):
         blocked = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="BLOCKED",
                                    fields={"slots": {}}), issued)
         incomplete = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="INCOMPLETE",
-                                      fields={"slots": {"n": 1}}), issued)
+                                      fields={"slots": {"findings": {"none": "NONE_FOUND"}}}), issued)
         refused = dict(self.admit(self.signed(issued, [blocked, incomplete])).refused)
         self.assertNotIn(blocked["id"], refused, "a reviewer's BLOCKED is in schema 1 and its template (SD-67)")
         self.assertEqual(refused.get(incomplete["id"]), ("AUTH_ROLE_KIND",), "INCOMPLETE waits on Stage S: no role")

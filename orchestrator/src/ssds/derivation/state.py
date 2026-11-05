@@ -16,7 +16,7 @@ from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds import analyzers
-from ssds.content import GOVERNED_KEY, Structure, TreeView, scope_identity
+from ssds.content import GOVERNED_KEY, ID_RE, Structure, TreeView, scope_identity
 from ssds.ledger.read import submits
 
 from .history import History, RecordFact, manifest_decl
@@ -118,6 +118,10 @@ def _runners(raw: Any) -> dict[str, RunnerClass]:
     return out
 
 
+#: The default cap on a brief's tag-matched memory entries (S-10 item 6), which ``[pem] match_cap`` replaces.
+PEM_MATCH_CAP = 10
+
+
 @dataclass(frozen=True)
 class Policy:
     """Project policy parameters (catalogue §25.3; closed schema 1).
@@ -130,14 +134,19 @@ class Policy:
     domains: dict[str, dict[str, Any]]
     workflow: dict[str, Any] = field(default_factory=dict)
     runners: dict[str, RunnerClass] = field(default_factory=dict)  # ``[runners.<class>]``: designated classes (§17.5)
+    #: ``[pem_root]`` (Manual §5.1; S-10 item 1; SD-146): ``{subject, root, partitions}``, or None when absent, whose
+    #: default reading (R2, Manual §16.11 (a)) is L2's to build.
+    pem_root: dict[str, Any] | None = None
+    match_cap: int = PEM_MATCH_CAP  # ``[pem] match_cap`` (S-10 item 6; SD-146)
 
     @classmethod
     def parse(cls, data: bytes | None) -> Policy:
         if not data:
             return cls({})
         raw = tomllib.loads(data.decode("utf-8"))
-        if raw.get("schema") != 1 or not set(raw) <= {"schema", "domains", "workflow", "runners"}:
-            raise ValueError("policy schema 1 has only schema, [domains.<D>], [workflow] and [runners.<class>]")
+        if raw.get("schema") != 1 or not set(raw) <= {"schema", "domains", "workflow", "runners", "pem_root", "pem"}:
+            raise ValueError("policy schema 1 has only schema, [domains.<D>], [workflow], [runners.<class>], "
+                             "[pem_root] and [pem]")
         allowed = {"owner", "adjudicators", "acceptors", "required_judgments", "gates", "gate_holders", "evidence",
                    "claim_owner", "humans", "unattested_agents"}
         for name, table in raw.get("domains", {}).items():
@@ -146,7 +155,8 @@ class Policy:
             if "evidence" in table and not isinstance(table["evidence"], bool):
                 raise ValueError(f"[domains.{name}] evidence is a boolean: whether its claims require evidence "
                                  f"(§25.3; Phase F reading F87)")
-        return cls(dict(raw.get("domains", {})), _workflow(raw.get("workflow", {})), _runners(raw.get("runners", {})))
+        return cls(dict(raw.get("domains", {})), _workflow(raw.get("workflow", {})), _runners(raw.get("runners", {})),
+                   _pem_root(raw["pem_root"]) if "pem_root" in raw else None, _match_cap(raw.get("pem", {})))
 
     def get(self, domain: str | None, key: str, default: Any = ()) -> Any:
         return self.domains.get(domain or "", {}).get(key, default)
@@ -155,6 +165,28 @@ class Policy:
         """A ``[workflow]`` value, or its system default."""
 
         return self.workflow.get(key, WORKFLOW_DEFAULTS[key])
+
+
+def _pem_root(raw: Any) -> dict[str, Any]:
+    """``{subject, root, partitions}``, each a unit id; ``partitions`` a list of unique ids, possibly empty."""
+
+    if not isinstance(raw, dict) or set(raw) != {"subject", "root", "partitions"}:
+        raise ValueError("[pem_root] is exactly subject, root and partitions")
+    unit = lambda v: isinstance(v, str) and bool(ID_RE.fullmatch(v))  # noqa: E731
+    partitions = raw["partitions"]
+    if not unit(raw["subject"]) or not unit(raw["root"]) or not isinstance(partitions, list) \
+            or not all(unit(p) for p in partitions) or len(set(partitions)) != len(partitions):
+        raise ValueError("[pem_root] subject and root are unit ids and partitions a list of unique unit ids")
+    return {"subject": raw["subject"], "root": raw["root"], "partitions": tuple(partitions)}
+
+
+def _match_cap(raw: Any) -> int:
+    if not isinstance(raw, dict) or not set(raw) <= {"match_cap"}:
+        raise ValueError("[pem] has only match_cap")
+    cap = raw.get("match_cap", PEM_MATCH_CAP)
+    if not isinstance(cap, int) or isinstance(cap, bool) or cap < 1:
+        raise ValueError("[pem] match_cap is an integer of at least 1")
+    return cap
 
 
 #: System budget cap and the default a policy may lower (catalogue §13.7).

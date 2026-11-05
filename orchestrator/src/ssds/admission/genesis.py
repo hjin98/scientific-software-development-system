@@ -91,6 +91,8 @@ def genesis_violations(genesis: Mapping[str, Any]) -> list[str]:
         problems.append(f"structure: {exc}")
     if secret_detected(_pins(fields.get("structure"))):  # §25.4 for every pin entering the ledger (GR35)
         problems.append("SECRET_DETECTED in a pin")
+    if secret_detected(fields.get("repositories") or []):  # the same scan for the declared locators (SD-146)
+        problems.append("SECRET_DETECTED in a repository locator")
     for subject, mode in fields["modes"].items():
         if mode.get("mode") not in SHADOW_MODES:
             problems.append(f"shadow genesis declares {subject} {mode.get('mode')}; only LEGACY or UNGOVERNED")
@@ -198,6 +200,9 @@ class GenesisSpec:
     policy_path: str = ".ssds/policy.toml"
     deployment_class: str = "LOCAL_TRUST"
     recorded_at: str | None = None  # default: now, in UTC
+    #: The repository identities the ledger declares (SD-146; Manual §19.9), exact locators, never normalized; None
+    #: declares none and leaves the field out, the one spelling of "none declared" (an empty list is refused).
+    repositories: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -311,6 +316,8 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
             "manifest_path": spec.manifest_path,
             "policy_path": spec.policy_path,
         }
+        if spec.repositories is not None:
+            fields["repositories"] = list(spec.repositories)
         genesis = {
             "kind": "GENESIS", "schema": 1, "ruleset": ruleset, "actor": f"admission:{key.key_id}",
             "actor_class": "ADMISSION", "frame": "ADMITTED", "target": None, "basis": [], "outcome": None,

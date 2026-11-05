@@ -19,7 +19,7 @@ from .test_lint import DESIGNATED, FILES, MANIFEST, item_block, plan_text
 
 SECONDARY = '[ { check = "BOUNDARY.write_scope" }, { check = "TEST_INTEGRITY.evidence_specs_untouched" } ]'
 SLOTS = {"claims": [{"claim": "the solver adapts", "records": []}], "unverified_assumptions": {"none": "NONE_MADE"},
-         "deviations": {"none": "NO_DEVIATION"}}
+         "deviations": {"none": "NONE_MADE"}}
 
 
 def accepted_plan(block: str | None = None) -> Scenario:

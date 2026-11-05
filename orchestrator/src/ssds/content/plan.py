@@ -44,10 +44,17 @@ _ITEM_KEYS = frozenset(
     {"item", "kind", "authority", "specialist", "objective", "governing", "acceptance_criteria", "affected", "gates",
      "depends_on", "contract"}
 )
-_CONTRACT_KEYS = frozenset({"scientific", "budget", "boundaries", "obligations", "expectations", "escalation"})
+_CONTRACT_KEYS = frozenset({"scientific", "budget", "boundaries", "obligations", "expectations", "escalation", "memory",
+                            "change_intent"})
 _BOUNDARY_KEYS = frozenset({"write_scope", "frozen", "dependencies", "evidence_specs", "homes"})
 _OBLIGATION_KEYS = frozenset({"id", "statement", "verifier", "secondary"})
 _EXPECTATION_KEYS = frozenset({"artifacts", "evidence", "slots"})
+#: The contract's memory binding (S-10 item 7; gate-lift plan §4.1 readings R3, R5): ``bind`` is the whole memory,
+#: ``["PEM"]``, or PEM entry ids in the schema owner's grammar (``###`` exactly three digits), never a mix.
+PEM_WHOLE = "PEM"
+PEM_ENTRY = re.compile(r"^(?:FF|SP|DS|PC|NT)-[0-9]{3}$")
+CHANGE_INTENTS = frozenset({"rework", "replacement", "consolidation", "optimization", "scaling", "migration", "revert",
+                            "restoration"})
 
 
 @dataclass(frozen=True)
@@ -94,6 +101,9 @@ class Contract:
     evidence: tuple[str, ...]
     slots: tuple[str, ...]
     triggers: tuple[str, ...]
+    memory_bind: tuple[str, ...] = ()  # () when absent; ("PEM",) the whole memory; else entry ids
+    memory_terms: tuple[str, ...] = ()
+    change_intent: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -375,6 +385,26 @@ def _verifier(value: Any) -> Verifier:
     return EvidenceVerifier(table["evidence"], table["runner"])
 
 
+def _nonempty(value: Any, what: str, pattern: re.Pattern[str] | None = None) -> tuple[str, ...]:
+    """A present list key: non-empty, unique strings (R3: with nothing to say, the key is omitted)."""
+
+    found = _strings(value, what, pattern)
+    if not found:
+        raise _Grammar(f"{what} is non-empty when present")
+    return found
+
+
+def _memory(raw: Any) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    table = _keys(raw, frozenset({"bind", "terms"}), frozenset(), "contract.memory")
+    if not table:
+        raise _Grammar("contract.memory has bind, terms or both")
+    bind = _nonempty(table["bind"], "memory.bind") if "bind" in table else ()
+    if bind and bind != (PEM_WHOLE,) and not all(PEM_ENTRY.fullmatch(b) for b in bind):
+        raise _Grammar('memory.bind is ["PEM"] or PEM entry ids (FF-, SP-, DS-, PC-, NT-###), never a mix')
+    terms = _nonempty(table["terms"], "memory.terms") if "terms" in table else ()
+    return bind, terms
+
+
 def _contract(raw: Any) -> Contract:
     table = _keys(raw, _CONTRACT_KEYS, frozenset({"scientific", "budget", "boundaries", "obligations"}), "contract")
     if table["scientific"] not in SCIENTIFIC:
@@ -407,6 +437,10 @@ def _contract(raw: Any) -> Contract:
     if not set(slots) <= SLOTS:
         raise _Grammar(f"unknown slot {sorted(set(slots) - SLOTS)}")
     escalation = _keys(table.get("escalation", {}), frozenset({"triggers"}), frozenset(), "contract.escalation")
+    bind, terms = _memory(table["memory"]) if "memory" in table else ((), ())
+    intent = _nonempty(table["change_intent"], "change_intent") if "change_intent" in table else ()
+    if not set(intent) <= CHANGE_INTENTS:
+        raise _Grammar(f"change_intent outside {sorted(CHANGE_INTENTS)}")
     return Contract(
         scientific=table["scientific"],
         budget=budget,
@@ -420,6 +454,9 @@ def _contract(raw: Any) -> Contract:
         evidence=_strings(expect.get("evidence", []), "evidence", ID_RE),
         slots=slots,
         triggers=_strings(escalation.get("triggers", []), "triggers", _TOKEN),
+        memory_bind=bind,
+        memory_terms=terms,
+        change_intent=intent,
     )
 
 
