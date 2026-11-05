@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: draft (revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -18,8 +18,8 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: DRAFT, revision 10 (2026-11-04). Proposed, not accepted. P2 attempt 2: NO-PASS, its blockers repaired
-        and re-frozen for a bounded re-Review (§9). Nothing is built under it.
+STATUS: DRAFT, revision 11 (2026-11-05). Proposed, not accepted. P2 passed on its bounded re-Review of
+        20b4830b (§9); P3, the stakeholder's acceptance, is next. Nothing is built under it.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -39,8 +39,8 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
-OPEN:   none of the stakeholder's. Q-L4 answered (SD-134: A11 drafted, revision 3 at cc7117f5, checked three
-        times and repaired); Q-L5 answered (SD-133).
+OPEN:   P3, the stakeholder's acceptance of G2 workplan revision 5, this plan and A11 (revision 4 at 20b4830b).
+        Q-L4 answered (SD-134: A11 drafted); Q-L5 answered (SD-133).
 P2:     attempt 2 on cc7117f5: NO-PASS. A (this plan) PASS; B (the round, revision 5) and C (A11) NO-PASS.
         Record: qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md. Blockers GB1
         (realignment after a consumed decision), GB2 (SERIOUS CHALLENGE: §16.11 (e)'s and §32.2's loss-boundary
@@ -48,10 +48,11 @@ P2:     attempt 2 on cc7117f5: NO-PASS. A (this plan) PASS; B (the round, revisi
         Attempt 1 on e0610200 left no record (§9). Repairs: GB2 settled by SD-135 as A11 §4.13; GB1 in S-1; GC1
         in A11 revision 4; checked same-family PASS. Bounded re-Review of cc7117f5..20b4830b: handoff
         qualification/ssds80/GATE-LIFT-P2-REREVIEW-HANDOFF-SSDS-8.0-20B4830B.md.
+        Re-Review of 20b4830b: PASS; A, B and C PASS; GB1, GB2 and GC1 closed; no new blockers. Record:
+        qualification/ssds80/GATE-LIFT-P2-REREVIEW-SSDS-8.0-20B4830B-DIFFERENT-FAMILY.md.
 CHECKS: revision 0 NO-PASS (B1-B4); revision 1 re-check closed B2-B4, its residual R-B1 repaired in place (§9).
-NEXT:   the bounded P2 re-Review, one Codex round from the stakeholder's terminal once usage allows (spent for
-        the week of 2026-11-04); then P3. P1, the memory reconciliation, is its own task on `main` (the session
-        card).
+NEXT:   P3, the stakeholder's acceptance. P1, the memory reconciliation, is its own task on `main` (the session
+        card). Stage D waits for both.
 ```
 
 ## 1. Scope and authority
@@ -352,3 +353,18 @@ surviving mutants were missing cases. They are added and killed in `20b4830b`, w
 The candidate for the bounded re-Review is `20b4830b`, with handoff
 `qualification/ssds80/GATE-LIFT-P2-REREVIEW-HANDOFF-SSDS-8.0-20B4830B.md`. It reviews only the delta from
 `cc7117f5`, to keep within the Codex budget.
+
+**P2 re-Review (2026-11-05): PASS.** On the stakeholder's instruction ("Run codex review when needed using the
+codex CLI"), Codex ran the bounded re-Review of `20b4830b` from the stakeholder's terminal, within the reset week's
+budget (weekly usage 5% before, 7% after). Record:
+`qualification/ssds80/GATE-LIFT-P2-REREVIEW-SSDS-8.0-20B4830B-DIFFERENT-FAMILY.md`.
+- **Verdicts:** overall PASS; A, B and C PASS; GB1, GB2 and GC1 closed; no new blockers and no new Serious
+  Challenge. The GB2 challenge stays a fact about the accepted Manual until the stakeholder accepts A11 (P3) and it
+  is applied.
+- **Evidence:** 292 focused cases, 17 independent mutants (16 killed). The survivor, A05, removes the A11 model's
+  second snapshot-author check; it is equivalent only on histories where a snapshot is collected before its
+  carrier task, as A11 §10 disclosed. It is not counted as killed, and the models prove nothing about a
+  Dispatcher's ordering.
+- **Notes taken:** the stale summaries it named (this plan's OPEN line, the round's S-10 introduction, S-10's
+  register-location sentence) are refreshed in this revision. A11's application must keep §4.13's SD-135 markers
+  distinct from the SD-134 preamble.

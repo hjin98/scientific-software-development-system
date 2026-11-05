@@ -455,7 +455,7 @@ SD-67's placeholder. Closes: SD-67's Stage S residual.
 ## Batch 5: A10's mechanism (S-10)
 
 **Where it lives.** S-10 is large enough to keep its own file: `qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md`
-(revision 2). It holds the catalogue §16.11 mechanism item by item (the reader, occasions and the revert predicate,
+(revision 5). It holds the catalogue §16.11 mechanism item by item (the reader, occasions and the revert predicate,
 route resolution, the staleness query, freshness, the cap, slot schemas, templates, decision keys, closeout
 learning) and the open points (§O). Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (95 cases; settled
 misses 0, 38 refuted readings all reproduced). Its register rows are in the G2 workplan's revision-5 block.

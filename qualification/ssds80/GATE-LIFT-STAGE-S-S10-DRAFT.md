@@ -450,7 +450,7 @@ Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Poin
 ## Proposed register rows
 
 Moved to the register's owner: G2 workplan §4.2, the last block of rows (revision 5, proposed), "S-10" rows. The
-text there is this draft's revision 2 table and its preface.
+text there began as this draft's revision 2 table and its preface; later revisions changed it there.
 
 ## Revision 1 (repairs of the revision 0 check's NO-PASS)
 
