@@ -260,7 +260,7 @@ detailing. On `ssdp-shadow-3` they wait for a `REPOSITORY_IDENTITY` declaring th
 
 | Catalogue § | Disposition | Realizes Manual § | Evidence | Closes |
 |---|---|---|---|---|
-| §16.11 (new) | **ACCEPT** as drafted in items 1-10 above, entering the catalogue as proposed material; items 1 and 3 read A11's declared repository identities (revision 6); item 4's binding-state order realizes §16.11 (e) as amended by A11 §4.13 (SD-135, SD-138) | §16.11 (a)-(i) | `cases_gl_pem.py`, 98 cases; `cases_a11_model` point 4 | A10 §4.3's catalogue requirement (mechanism only) |
+| §16.11 (new) | **ACCEPT** as drafted in items 1-10 above, entering the catalogue as proposed material; items 1 and 3 read A11's declared repository identities (revision 6); item 4's binding-state order realizes §16.11 (e) as amended by A11 §4.13 (SD-135, SD-138) | §16.11 (a)-(i) | `cases_gl_pem.py`, 99 cases; `cases_a11_model` point 4 | A10 §4.3's catalogue requirement (mechanism only) |
 | §0.6 / §16.11 (d) cap | **ACCEPT** `pem.match_cap`, a policy parameter, [proposed default] 10, applied to typed and tag matches only | §0.6, §16.11 (d) | `owner_bound_survive_the_cap`, `whole_memory_binding_binds_every_entry`, `cap_ranks_by_matched_terms_then_id` | the cap's mechanism (input to #10) |
 | §3.4 judgment schema (`REVIEW`) | **REPLACE** by adding, on a passing `REVIEW` of work whose result stated a memory uncertainty, the closed member `memory_uncertainty: {obligation, cause}` (template 5) | §16.11 (g)(1), §16.5 | `review_passes_only_with_its_acceptance` | the review's typed acceptance; a closed-schema change, an in-place correction like S-7's `newer` (no ledger holds such a review), for the stakeholder to confirm at L1 |
 | §5.1 policy parameters | **REPLACE** the list by adding `pem_root` `{subject, root, partitions}` with item 1's default and adoption check | §5.1, §16.11 (a) | `no_pem_root_duties_stay_e3` | the plan's L2 (a); a closed object at L1 |
@@ -577,7 +577,9 @@ was NO-PASS on two blockers, both repaired: the required-item exemption restored
 adverse disposition standing"), and a case requiring a foreign root's routes to stay external; its notes taken
 (reason codes `REF_BASE`, `REF_MODE`, `STRUCT_DOMAIN_RELEASE` and 8d's no-triple reasons named, the human-gated
 rollback, `PROJECT_FORK`'s required list, §3.5 cites, A10 #6-#8's discharge under #24). Follow-up at acceptance: the
-gate-lift plan's L8 reads "as revision 5's rows settle them" and then takes revision 6's S-4 to S-6 rows too.
+gate-lift plan's L8 reads "as revision 5's rows settle them" and then takes revision 6's S-4 to S-6 rows too. A bounded different-family Review of `da3ff199` passed it, with no
+blockers (`qualification/ssds80/G2-REVISION-6-REVIEW-SSDS-8.0-DA3FF199-DIFFERENT-FAMILY.md`); its notes are taken: one more PEM case (99), and the superseded S-4 to S-6 design models
+(`offer_mode_gl.py`, `external_gl.py`) labelled as history. Awaiting the stakeholder's acceptance.
 
 **Revision 1 (2026-10-18, S6).** Revision 0 opened the workplan under SD-50 and recorded Stage S as it ran (§4.4-§4.10). Revision 1 adds the register closure (§4.11) and the concrete Stage D plan (§5, replacing revision 0's outline), brings the Stage S results current with SD-53, and freezes the file for independent Review. Nothing in it authorizes Stage D.
 

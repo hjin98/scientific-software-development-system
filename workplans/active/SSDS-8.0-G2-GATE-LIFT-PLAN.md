@@ -383,3 +383,9 @@ Consequence outside this plan: Phase G step 10's `LEGACY_ACCEPTANCE` of `ssds8.m
 which is no longer the current accepted text. Which blob step 10 imports is the stakeholder's to settle before step
 10 runs; this plan does not edit the Phase G plan. Settled the same day by SD-139 (record item 97): step 10 imports
 the A1-A11 text, `38f75696` (Phase G plan revision 59).
+
+**After P3 (2026-11-05): A11 §5's follow-ups drafted.** G2 workplan revision 6 (proposed) adds the S-4 to S-6 rows
+from A11 §4.11 and §4.12, and S-10 revision 6 restates items 1 and 3 on the declared repository identities. Same-family
+check NO-PASS (two blockers), repaired; different-family Review of `da3ff199` PASS (`qualification/ssds80/G2-REVISION-6-REVIEW-SSDS-8.0-DA3FF199-DIFFERENT-FAMILY.md`). When the
+stakeholder accepts revision 6, L8's "as revision 5's rows settle them" reads revision 6's S-4 to S-6 rows too, and
+L8 builds them after L1 and L3.

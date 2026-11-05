@@ -2,8 +2,9 @@
 
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
 
-* S-6 is routed to a Manual amendment (Q-L4; genesis contents are Manual §19.9 D3): this is its design input,
-  not a register row. The repository-to-ledger link (SD-128's fallback; GR37). A ledger's genesis declares the identities of
+* S-6 was routed to a Manual amendment (Q-L4; genesis contents are Manual §19.9 D3): this is its design input,
+  not a register row. Superseded: A11 (SD-138) settled it, and G2 revision 6's rows and `a11_model.py` point 3 carry
+  the current behavior (a link failure is recorded as `NOT_ACCEPTED`, never submitted as nothing). Kept as history. The repository-to-ledger link (SD-128's fallback; GR37). A ledger's genesis declares the identities of
   the product repository it governs (``repository``: exact locator strings). A consultation of a git pin
   proceeds only when the pin's ``git`` is one of the consulted ledger's declared identities; otherwise the
   Dispatcher submits nothing (as for a wrong genesis digest, GR37). An ``ACCEPTED`` or ``NOT_ACCEPTED``

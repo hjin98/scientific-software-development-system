@@ -62,7 +62,7 @@ CASES = [
            {"settled": lambda: offer_disposition({"r1"}, _od(offer="r9"))}),
     S5Case("named_offer_integrates_only_after_standing_absorb",
            "Manual §18.1: offered content reaches the integration ref after its intake obligations are "
-           "discharged (proposed reading, Q-L4)", ("REF_INTAKE", "ADMIT", "ADMIT"),
+           "discharged (proposed reading, Q-L4; superseded by A11, see cases_a11_model point 1)", ("REF_INTAKE", "ADMIT", "ADMIT"),
            {"settled": lambda: (offer_integration(True, False), offer_integration(True, True),
                                 offer_integration(False, False))}),
     # S-5 reconstruction ------------------------------------------------------------------------------------

@@ -163,6 +163,16 @@ CASES = [
                foreign({"project_id": "x", "repository": FRESH["project_id"]}, (FRESH["repository"],)),
                foreign(FRESH, (URL,)),
                foreign({"project_id": FRESH["repository"], "repository": "other/repo"}, (FRESH["repository"],)))}),
+    S5Case("declared_list_read_whole_and_exactly",
+           "a root naming no repository is foreign; a root whose repository is the list's second spelling is local; "
+           "with a local root, a hyphenated or truncated spelling of a declared identity names nothing (§16.11 (a) "
+           "as amended by A11; §19.9 exact equality; G2 revision 6 Review note 1)",
+           (True, False, "EXTERNAL", "EXTERNAL"),
+           {"settled": lambda: (
+               foreign({"project_id": "x"}, (FRESH["repository"],)),
+               foreign({"project_id": "x", "repository": URL}, (FRESH["repository"], URL)),
+               route_class(FRESH["project_id"], FRESH, (FRESH["repository"],), True),
+               route_class(FRESH["repository"][:-3], FRESH, (FRESH["repository"],), True))}),
     S5Case("foreign_entry_only_by_tag",
            "foreign entries are never owner-bound or typed candidates; a tag match shows them as external evidence",
            {"bound": [], "owner_bound": [], "typed": [], "tag": ["PC-001"], "omitted": 0},

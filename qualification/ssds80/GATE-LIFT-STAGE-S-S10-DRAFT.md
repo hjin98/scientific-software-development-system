@@ -16,7 +16,7 @@ proposed material with G2 register entries. This draft proposes it item by item,
 with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
 in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
 
-Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (98 cases; settled misses 0; 41 refuted readings, all
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (99 cases; settled misses 0; 41 refuted readings, all
 reproduced; `run_models.py --seeds` OK). The checks' 24 and 26 mutants of the model are all killed (one re-check
 mutant, N22, re-targeted at the revised template-5 check, is killed too). Expected values are
 written from the Manual, A10 §5 and §7 (cited "#n"), SD-65, SD-130 and the real `ssdp-shadow-3` genesis, never from
@@ -563,3 +563,7 @@ exemption; restored to A11 §4.11's words. B2: no case required a foreign root b
 identity) are killed by the added `root_repository_compared_exactly`; the author reran all five against the repair,
 each now a settled miss. A root naming no `repository` is foreign, not an error. 98 cases, settled misses 0, 41
 refuted readings, all reproduced.
+
+**Different-family Review of `da3ff199` (2026-11-05): PASS**, no blockers (`qualification/ssds80/G2-REVISION-6-REVIEW-SSDS-8.0-DA3FF199-DIFFERENT-FAMILY.md`). Its note 1's missing
+discriminators (a root naming no repository, a root on the list's second spelling, hyphenated and truncated route
+sources under a local root) are added as `declared_list_read_whole_and_exactly`: 99 cases, 41 refuted readings.
