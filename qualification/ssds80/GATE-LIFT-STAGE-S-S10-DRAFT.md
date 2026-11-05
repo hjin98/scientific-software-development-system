@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3, item S-10)
 round_record: qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md (batch 5 when taken in)
-status: revision 6 (accepted with G2 workplan revision 6, SD-140; items 1 and 3 restated on A11's declared repository identities, A11 accepted by SD-138; revision 5, item 7's order moved to A11 §4.13 under SD-135, after the P2 Review's attempt 2 GB2; revision 3 applied SD-133; revision 4 repairs the leads of the P2 Review's attempt 1, which ended without a record; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); revision 5 Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136)
+status: revision 7 (proposed with G2 workplan revision 7: SD-150's `recurrence.discrepancy` in items 2 and 9; revision 6 accepted with G2 workplan revision 6, SD-140; items 1 and 3 restated on A11's declared repository identities, A11 accepted by SD-138; revision 5, item 7's order moved to A11 §4.13 under SD-135, after the P2 Review's attempt 2 GB2; revision 3 applied SD-133; revision 4 repairs the leads of the P2 Review's attempt 1, which ended without a record; revision 0 NO-PASS, revision 1 re-check NO-PASS, both repaired; revision 2 verified by the author against the re-check's own mutants (25 of 26 killed, the 26th rebuilt and killed); revision 5 Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -16,7 +16,7 @@ proposed material with G2 register entries. This draft proposes it item by item,
 with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
 in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
 
-Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (99 cases; settled misses 0; 41 refuted readings, all
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (103 cases at revision 7; settled misses 0; 41 refuted readings, all
 reproduced; `run_models.py --seeds` OK). The checks' 24 and 26 mutants of the model are all killed (one re-check
 mutant, N22, re-targeted at the revised template-5 check, is killed too). Expected values are
 written from the Manual, A10 §5 and §7 (cited "#n"), SD-65, SD-130 and the real `ssdp-shadow-3` genesis, never from
@@ -109,10 +109,15 @@ path or a parse".
   candidate". It blocks nothing.
 - **Where the recurrence occasion fires, per §15.7 signal** (the G2 register's §10.2/§15.5 and §15 rows, as
   reconciled in this revision):
-  1. *Repeated discrepancies by one route*, and any item-route condition persisting through `RECURRENCE` answers:
-     recurrence is the chain's later decisions, held for a human and answered with no `TASK_RESULT`. The occasion
-     fires on each held decision: its brief carries the PEM owner text, reader state and candidates; no slot is owed,
-     since none can be carried and an owed one would strand the decision (Manual §10.3). E3.
+  1. *Any item-route condition persisting through `RECURRENCE` answers*: recurrence is the chain's later decisions,
+     held for a human and answered with no `TASK_RESULT`. The occasion fires on each held decision: its brief carries
+     the PEM owner text, reader state and candidates; no slot is owed, since none can be carried and an owed one would
+     strand the decision (Manual §10.3). E3.
+     *Repeated discrepancies by one route* (SD-150, revision 7): DISCREPANCY decisions are keyed on their result
+     records (E31), so no chain holds them. The second and each later admitted result of one item or part obligation
+     (the route) whose conformance holds `DISCREPANCY` derives one `COORDINATE` decision, `recurrence.discrepancy`,
+     keyed on that result record, unless that record already derives `recurrence.template`; every such result
+     counts, that one included. Holder, answer and slots as in 3.
   2. *A candidate reverting integrated work*: `recurrence.revert` (§9). The occasion fires on it; a principal's
      coordination task owes the slots (E2); where the holder is the human, as in 1 (E3).
   3. *The same `HARD` template failing on one obligation across iterations* (SD-133 (a)): the second and each later
@@ -124,7 +129,8 @@ path or a parse".
      a finding on another item derives one decision, `recurrence.family`, keyed on that finding record, with the
      same holder, answer and slots. A further finding on an item already in the family adds nothing.
 
-  Decisions a human answers (signal 1, and signal 2 where the human holds it) owe no slot; that is E3, accepted by
+  Decisions a human answers (signal 1's held chain decisions, and signals 2-4 and 1's `recurrence.discrepancy` where
+  the human holds them) owe no slot; that is E3, accepted by
   SD-133 (b), whose wording for §16.11 (c) goes to the clarification batch (SD-120).
 
 **Realizes.** "a unit of its effect-keyed write set returns to a revision it held at an earlier admitted position
@@ -358,6 +364,7 @@ JCS(params))`.
 | `pem.stale_binding` | `{entry, owner unit}`, `{position}`: one per admitted position ≥ ref where the owner becomes valid at content ∉ `reach(b)` and different from its previous valid content | standing plan's principal; the human with none | `AMEND` (its plan change in the same request), `CHALLENGE`, `ESCALATE`; the first admitted decision naming it. `ESCALATE` answers it, since it is no item route. The binding stays stale |
 | `pem.update_proposed` | `{result record}` | the item's plan's principal | `AMEND`, `DECLINE` with reason |
 | `recurrence.revert` | `{transformation: id(X)}`, derived when the result carrying the reverting candidate is admitted | the item's plan's principal; else the standing plan's; else the human | as catalogue §15.5 for detected recurrence: `AMEND`, `DECLINE` with reason, `CHALLENGE`, `ESCALATE`; the first admitted decision naming it, once. Each iteration's reverting candidate is a new `X`, so it derives a fresh decision. A recurrence occasion: a principal's coordination task owes the slots; the human, holding it with no plan, answers with no task and owes none (item 2, E3) |
+| `recurrence.discrepancy` | `{result record}`, derived when the second or a later result of one item or part obligation whose conformance holds `DISCREPANCY` is admitted, unless that record derives `recurrence.template` (SD-150) | the item's plan's principal; else the standing plan's; else the human | as `recurrence.revert`'s: `AMEND`, `DECLINE` with reason, `CHALLENGE`, `ESCALATE`; the first admitted decision naming it, once. A principal's coordination task owes the slots; the human's answer none (E3) |
 | `HUMAN_ATTENTION` (`pem.unavailable`) | `{obligation}`, `{cause}` | human | `HUMAN_DECISION` `ACCEPT` or `REJECT` |
 
 **Waiting (§10.3).** While a route-2 uncertainty is unaccepted, the obligation is waiting on the human and is not
@@ -586,7 +593,26 @@ The stakeholder answered gate-lift plan Q-L6 (a) (record item 102, SD-150). So:
   else the human; outcomes as catalogue §15.5 for detected recurrence (`AMEND`, `DECLINE` with reason, `CHALLENGE`,
   `ESCALATE`), answered once.
 
-Model: `pem_gl.discrepancy_recurrence`. Cases `discrepancy_recurrence_one_decision_per_detecting_result` (refuted:
-`chain_held`, the rows before SD-150; `condition_keyed`; `doubled`) and
-`discrepancy_recurrence_holder_and_outcomes`: 101 cases, settled misses 0, all refuted readings reproduced. The G2
-workplan's §10.2/§15.5 and §15 rows follow (its revision 7).
+Item 2 and item 9 are restated in place above. Model: `pem_gl.discrepancy_recurrence`. Cases
+`discrepancy_recurrence_one_decision_per_detecting_result` (refuted: `chain_held`, the rows before SD-150;
+`condition_keyed`; `doubled`), `discrepancy_recurrence_holder_and_outcomes`,
+`discrepancy_recurrence_counts_a_template_record` (refuted: `skip_template_records`) and
+`discrepancy_recurrence_on_consecutive_results` (refuted: `reset_after_decision`): 103 cases, settled misses 0, all
+refuted readings reproduced. The model's input names no template, so "from any `HARD` template" (not only the same
+one) is discriminated at the real owner. The G2 workplan's §10.2/§15.5 and §15 rows and its S-10 block follow (its
+revision 7).
+
+Disclosed:
+- **Partition.** A `PARTITION` hands the route to the parts (§10.2/§15.5 row), so a discrepancy on the item before
+  the partition and one on a part after it are on different routes and are not counted together.
+- **Overlap.** A record deriving `recurrence.template` for one template that is also the second discrepant result
+  from another gets one decision (SD-150); its target names only the template signal, so its brief text names the
+  discrepancy too. A record may derive both `recurrence.family` and `recurrence.discrepancy`, as SD-133 allowed
+  template and family together.
+
+**Revision 7's same-family check (fresh context, `f7b2559f`): NO-PASS, two blockers, no SERIOUS CHALLENGE;
+repaired.** B1: items 2 and 9 were not restated in place (only this section appended); now restated, with the status
+and case count. B2: the G2 workplan's S-10 block rows for the §10.2/§15.5 and §15 rows still told them to say the
+old rule; restated. Notes taken: item 9's row carries the template exception; the partition and overlap
+consequences are disclosed; the two surviving model mutants (a template record left out of the count; the count
+reset after a decision) are killed by the two added cases.

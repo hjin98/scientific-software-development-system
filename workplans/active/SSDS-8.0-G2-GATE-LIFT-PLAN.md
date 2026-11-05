@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -23,7 +23,8 @@ STATUS: ACCEPTED, revision 21 (2026-11-05). P1, P2 and P3 are met: this project'
         G2 workplan revision 5 (SD-136, then 6, SD-140) and A11 (SD-138, applied to the Manual, blob 38f75696).
         Stage D started: L1a built (revision 18, ab7db7be); L2 detailed (revision 19, §4.2), checked and repaired; C1, C2
         and C3 (a) accepted (SD-147 to SD-149, record item 101); L2a and L2b built (revision 21), their check's
-        SERIOUS CHALLENGE SC1 put as Q-L6.
+        SERIOUS CHALLENGE SC1 put as Q-L6, answered (a) (SD-150); G2
+        workplan and S-10 revision 7 drafted and checked; the build waits for C4.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -43,7 +44,7 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
-OPEN:   Q-L6 (SC1, signal 1's discrepancy part), raised at L2b's check. Q-L4 answered (SD-134; A11 accepted, SD-138); Q-L5 answered
+OPEN:   C4 (§7): may SD-150's `recurrence.discrepancy` be built before L10's Review, as L1a's register change was? Q-L4 answered (SD-134; A11 accepted, SD-138); Q-L5 answered
         (SD-133). A11 decision 10 (REPOSITORY_IDENTITY on ssdp-shadow-3) stays a separate real-ledger decision.
 P2:     attempt 2 on cc7117f5: NO-PASS. A (this plan) PASS; B (the round, revision 5) and C (A11) NO-PASS.
         Record: qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md. Blockers GB1
@@ -549,8 +550,9 @@ row. Each is checked and disclosed.
   Disclosed after L2b's check (SC1): signal 1's "chain's held decisions" cannot realize "repeated discrepancies by
   one route", because Phase E's E31 keys each DISCREPANCY decision on its result record, never on a chain. Dropping
   the `discrepancy` decision therefore loses that detection on fixture and future ledgers wherever the
-  discrepancies come from different templates. The defect is in the accepted register row, not in the code; it goes
-  to the stakeholder as Q-L6, and §6 lists it until then.
+  discrepancies come from different templates. The defect is in the accepted register row, not in the code; it went
+  to the stakeholder as Q-L6, answered (a) by SD-150: `recurrence.discrepancy` on SD-133 (a)'s pattern (G2 workplan
+  and S-10 revision 7). The pinning test is replaced by tests of the new decision.
 
 **Confirmations owed to the stakeholder (decided: SD-147 to SD-149, record item 101, "Accept all three": C1 and C2
 as proposed, C3 (a)).** L2a widens closed sets, as L1a did (SD-146), and changes one accepted
@@ -711,8 +713,8 @@ Until its step is built, each item below keeps its current refusal, toward "not 
 - each Stage S item and each Phase G piece of L8: as Phase G §6 states it, until L8;
 - a contract `memory` or `change_intent` change: S-10's R1/R2 rule since L2b (L1a's R11 ended);
 - repeated discrepancies by one route from different `HARD` templates (Manual §15.7 signal 1's discrepancy part):
-  undetected since L2b, pending Q-L6 (SC1). Each discrepancy keeps its own record-keyed `COORDINATE(plan)` route
-  (§10.4, E31), and the same template failing twice is still signal 3; only their recurrence is not derived;
+  undetected at `f8b15512`, until `recurrence.discrepancy` (SD-150) is committed under C4. Each discrepancy keeps its
+  own record-keyed `COORDINATE(plan)` route (§10.4, E31), and the same template failing twice is still signal 3;
 - PEM facts, candidates, binding states and memory slots on a ledger whose ruleset does not pin the PEM reader:
   none, with the duties E3, until a human-gated ruleset adoption pins it (L2 confirmation C3);
 - a route whose ancestry is unknown: unresolved, with no owner-bound completeness declared over it (R15);
@@ -770,7 +772,7 @@ the memory slots. So the memory duty there drops from a checked answer (E2) to t
   - (b) for human-answered decisions, accept E3 and clarify §16.11 (c) in the clarification batch (SD-120).
 - **Alternative:** accept E3 for all four and disclose it.
 
-**Q-L6 (SERIOUS CHALLENGE SC1, raised by L2's check). Signal 1's discrepancy part.** Manual §15.7 counts
+[answered, SD-150: (a); its build awaits confirmation C4] **Q-L6 (SERIOUS CHALLENGE SC1, raised by L2's check). Signal 1's discrepancy part.** Manual §15.7 counts
 "repeated discrepancies by one route" as recurrence, and catalogue §15.5's DISCREPANCY row says "repetition by one
 route is recurrence". The accepted G2 rows (§10.2/§15.5, §15; SD-136, SD-140), S-10 item 2 and this plan's R19 say
 signal 1 is realized by a condition chain's held decisions. But each DISCREPANCY decision is keyed on its result
@@ -785,6 +787,14 @@ The same template failing twice is still caught by signal 3, and each discrepanc
   as an L2b repair.
 - **(b) accept the narrowing.** Only same-template discrepancies are detected (signal 3). Manual §15.7 then needs a
   clarification in the SD-120 batch, and §6's line stays.
+
+**C4. May SD-150's register change be built now?** SD-150 orders a G2 workplan revision 7, "checked same-family
+and Reviewed in the gate-lift plan's L10 round; it is then built as an L2b repair". Read literally, the build waits
+for L10, the plan's exit Review. For L1a's register change (SD-145) the stakeholder said separately "L1a may be
+built" (SD-146), and the L10 round then Reviews the built code with the register. SD-150 has no such sentence.
+- **Recommended: yes.** Build it now as an L2b repair, after revision 7's same-family check, with the L10 round
+  Reviewing it as built; the build is ready in the working tree (tests pass, mutants killed), uncommitted.
+- **No:** keep §6's line until L10's Review, and build then.
 
 ## 8. Authorization and stop rules
 
@@ -1019,3 +1029,13 @@ The narrow re-check of `5bc0e9ac` was PASS: B1, B2, N1, N3, N4, N5 and N12 close
 surviving (one equivalent; one, `Conformance.occasions` for a non-item result, read by no production code). Its notes
 were taken: the index guard no longer survives a failed detection; the STATUS line and one test comment were
 corrected. Full suite 1,896 tests, every module green; fitness and design models green.
+
+**Revision 22 (2026-11-05): Q-L6 answered (SD-150, record item 102), C4 put.** The stakeholder answered "(a)
+Recommended". G2 workplan revision 7 and S-10 revision 7 restate signal 1's discrepancy part as
+`recurrence.discrepancy` (model `discrepancy_recurrence`, 103 cases). Their same-family check (`f7b2559f`) was
+NO-PASS on two blockers, repaired: S-10 items 2 and 9 restated in place, and the G2 workplan's S-10 block rows for the
+§10.2/§15.5 and §15 rows restated. Its notes were taken: item 9's row carries the template exception; the partition
+and overlap consequences are disclosed in S-10 revision 7; two cases kill the model's surviving mutants; a template
+decision that is also a repeated discrepancy names it in its brief text. The checker found that SD-150, unlike
+SD-145/SD-146, gives no separate permission to build before L10's Review, so that is C4. The code (`reports.py`,
+`items.py`, tests) is ready and uncommitted.

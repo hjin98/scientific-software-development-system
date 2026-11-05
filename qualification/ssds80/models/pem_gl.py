@@ -204,12 +204,14 @@ def discrepancy_recurrence(results, plan_principal=None, standing_principal=None
     one COORDINATE decision keyed on its own result record, answered once, unless that record already derives
     recurrence.template. Readings refuted: "chain_held" (the accepted rows before SD-150: a held chain decision, which
     E31's record-keyed DISCREPANCY decisions never reach), "condition_keyed" (one decision per obligation, hiding later
-    recurrence, d8ab75c B1) and "doubled" (a second decision on a record that already derives recurrence.template)."""
+    recurrence, d8ab75c B1), "doubled" (a second decision on a record that already derives recurrence.template),
+    "skip_template_records" (such a record left out of the count) and "reset_after_decision" (the count restarting
+    after each decision)."""
     if reading == "chain_held":
         return []
     seen, out = {}, []
     for r in results:
-        if not r["discrepancy"]:
+        if not r["discrepancy"] or (reading == "skip_template_records" and r.get("template_recurrence")):
             continue
         seen[r["obligation"]] = seen.get(r["obligation"], 0) + 1
         if seen[r["obligation"]] < 2 or (r.get("template_recurrence") and reading != "doubled"):
@@ -218,6 +220,8 @@ def discrepancy_recurrence(results, plan_principal=None, standing_principal=None
         if key not in [d["key"] for d in out]:
             out.append({"key": key, "holder": plan_principal or standing_principal or "human",
                         "outcomes": RECURRENCE_OUTCOMES})
+            if reading == "reset_after_decision":
+                seen[r["obligation"]] = 0
     return out
 
 
