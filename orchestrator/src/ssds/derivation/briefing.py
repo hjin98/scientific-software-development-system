@@ -225,6 +225,30 @@ class Briefing:
         holder = self.w.item_of(o)
         return list(holder.required_slots) if holder is not None else sorted(system_slots(self.w, o))
 
+    # -- memory occasions (Manual §16.11 (b); gate-lift L2b: detection here, the wording in the renderer) ---------
+
+    def occasions(self, o: Any) -> dict[str, str]:
+        """The memory occasions that fire for ``o``'s brief, over the work it is about (§16.11 (b), (c)): the item's
+        declared occasions (its contract and write scope, as issued) for the item's own work and its reviews, and
+        the recurrence occasion on a decision recurrence detection creates or holds. A non-empty set carries the
+        PEM owner text, whatever the reader (E3 with no PEM root, §16.11 (a)); the slots it owes are
+        ``owed_slots``'. An occasion detected only on a candidate fires at that result's conformance."""
+
+        from .items import recurrence_occasion, tag_match
+        from .plans import occasions
+
+        work = self.work(o)
+        return occasions(work.item, work.written, self.s.policy.pem_mature, recurrence=recurrence_occasion(o),
+                         tag_match=work.item is not None and tag_match(self.s, work.item))
+
+    @staticmethod
+    def recurrence_decision(o: Any) -> bool:
+        """A decision of §15.7's detected signals 2-4, whose brief carries the convergence duty."""
+
+        from .items import recurrence_decision
+
+        return recurrence_decision(o)
+
     @cached_property
     def _reports(self) -> Reports:
         return Reports(self.w)

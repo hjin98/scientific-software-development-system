@@ -53,6 +53,70 @@ ITEM_ROUTE_OUTCOMES = frozenset({"AMEND", "PARTITION", "DECLINE", "CHALLENGE", "
 RECORD_DECISION_ANSWERS = frozenset({"AMEND", "PARTITION"})
 
 
+#: The decisions recurrence detection creates beside the item-route chains (S-10 items 2 and 9; SD-133 (a)):
+#: ``recurrence.revert`` (signal 2), ``recurrence.template`` (3) and ``recurrence.family`` (4), each a ``COORDINATE``
+#: whose target names its signal under ``recurrence``. Signal 1 is the chains' held decisions (``held``).
+RECURRENCE_SIGNALS = frozenset({"revert", "template", "family"})
+
+
+def memory_owed(s: Any) -> bool:
+    """Memory slots are owed in ``s`` only where the PEM reader is pinned and a PEM root is named (C3, SD-149;
+    S-10 §O-9: with no ``pem_root`` every PEM duty stays E3)."""
+
+    return s.pem.named is not None
+
+
+def tag_candidates(s: Any, item: Item | None) -> tuple[str, ...]:
+    """The tag-match candidates of §16.11 (d)(4) for ``item``'s ``memory.terms``: L2c builds them. Until then the set
+    is empty, so ``policy:tag_match`` never fires (fails closed: no duty is derived from an unbuilt match)."""
+
+    return ()
+
+
+def tag_match(s: Any, item: Item | None = None) -> bool:
+    """C1's ``policy:tag_match`` occasion: ``[pem] triggers`` names ``tag_match`` and the set is non-empty."""
+
+    return "tag_match" in s.policy.pem_triggers and bool(tag_candidates(s, item))
+
+
+def recurrence_decision(o: Any) -> bool:
+    """A decision recurrence detection creates (signals 2-4; §15.7, SD-133): its brief carries the convergence duty."""
+
+    target = o.target
+    return o.kind == "COORDINATE" and isinstance(target, dict) and target.get("recurrence") in RECURRENCE_SIGNALS
+
+
+def held(o: Any) -> bool:
+    """A chain decision held for human attention once its chain holds ``RECURRENCE`` answers (SD-55): signal 1 of
+    §15.7 (G2 register §10.2/§15.5 row, SD-133). Chain decisions are keyed on a condition and held by the principal
+    until held for the human (``ItemObligation._held``)."""
+
+    from .workflow import HUMAN
+
+    target = o.target
+    return o.kind == "COORDINATE" and isinstance(target, dict) and "condition" in target and o.holder == HUMAN
+
+
+def recurrence_occasion(o: Any) -> bool:
+    """§16.11 (b)'s recurrence row fires on ``o``: a held chain decision or a decision of signals 2-4."""
+
+    return held(o) or recurrence_decision(o)
+
+
+def decision_memory_slots(s: Any, o: Any) -> frozenset[str]:
+    """The memory slots a coordination task answering ``o`` owes (S-10 items 2 and 9; SD-133): ``pem_activation``
+    on a recurrence decision a principal holds (E2); none on one the human holds, a held chain decision included,
+    since a human's answer carries no ``TASK_RESULT`` (E3, SD-133 (b)). ``historical_applicability`` follows an
+    activating answer, which only the result shows (conformance)."""
+
+    from .plans import ASSESSMENT, RECURRENCE, memory_slots
+    from .workflow import PRINCIPAL
+
+    if not recurrence_decision(o) or o.holder != PRINCIPAL:
+        return frozenset()
+    return memory_slots({RECURRENCE: ASSESSMENT}, owed=memory_owed(s))
+
+
 @dataclass(frozen=True)
 class Enactment:
     task: str
@@ -106,11 +170,23 @@ class ItemObligation:
 
     @property
     def required_slots(self) -> list[str]:
-        """The slots its result owes: those the item triggers and those its contract names (§13.5)."""
+        """The slots its result owes as issued: those the item triggers and those its contract names (§13.5), and
+        the memory slots its occasions owe (§16.11 (c), (h)). The result's conformance adds what only the result
+        shows: an occasion detected on its candidate, and ``historical_applicability`` when an answer activates."""
 
-        from .plans import required_slots
+        from .plans import closeout_owed, memory_slots, required_slots
 
-        return sorted(required_slots(self.item) | set(self.item.contract.slots if self.item.contract else ()))
+        memory = memory_slots(self.occasions, owed=memory_owed(self.s), closeout=closeout_owed(self.item))
+        return sorted(required_slots(self.item) | set(self.item.contract.slots if self.item.contract else ()) | memory)
+
+    @property
+    def occasions(self) -> dict[str, str]:
+        """The memory occasions its contract and write scope fire (§16.11 (b); S-10 item 2): the declared ones, as
+        issued. ``policy:tag_match`` needs L2c's candidates and does not fire before them (fails closed)."""
+
+        from .plans import occasions
+
+        return occasions(self.item, self.write_units, self.s.policy.pem_mature, tag_match=tag_match(self.s, self.item))
 
     @property
     def write_units(self) -> set[str]:

@@ -270,12 +270,12 @@ class Renderer:
             out.append(("evidence", REFERENCES + OWNER["evidence"]))
         if self._declares_definitions(work):
             out.append(("definition", REFERENCES + OWNER["definition"]))
-        recurrence = kind == "COORDINATE" and "recurrence" in o.target
+        recurrence = self.w.briefing.recurrence_decision(o)  # derivation's: §15.7's detected signals
         budget = (work.holder is not None and work.holder.budget_spent and kind not in REVIEW_KINDS) \
             or o.target.get("condition") == "budget-spent"
         if recurrence or budget:
             out.append(("convergence", REFERENCES + OWNER["convergence"]))
-        if recurrence or (item is not None and item.kind == "MIGRATE"):
+        if self.w.briefing.occasions(o):  # derivation detects the memory occasions (§16.11 (b)); this is the wording
             out.append(("pem", REFERENCES + OWNER["pem"]))
         if kind == "GATE" or (kind in REVIEW_KINDS and work.scientific):
             out.append(("channel-c", REFERENCES + OWNER["channel-c"]))

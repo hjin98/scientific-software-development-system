@@ -18,7 +18,7 @@ from __future__ import annotations
 from functools import cached_property
 from typing import Any
 
-from .conformance import DISCREPANCY, FAILING
+from .conformance import FAILING
 from .library import HEURISTIC, TEMPLATES
 from .state import F, MATERIALITY
 
@@ -458,42 +458,94 @@ class Reports:
         return any(c for c in self.w.items.answers_to(obligation_id) if self.s.record(c)["outcome"] in NO_REPORT_OUTCOMES)
 
     def _recurrence(self) -> list[Any]:
-        """The same HARD template failing on one obligation across iterations; the same template failing across
-        items; repeated discrepancies by one route (§15.7). Detection is mechanical; the response is judgment."""
+        """§15.7's signals as S-10 item 2 and SD-133 settle them (gate-lift plan §4.2 R19). Signal 1, repeated
+        discrepancies by one route and any chain condition persisting, is no decision here: it is the chains' held
+        decisions (``items.held``; ``RECURRENCE`` = 3, SD-55). Signal 2, a candidate reverting integrated work, derives
+        ``recurrence.revert`` keyed on ``id(X)``; signal 3, the second and each later admitted result failing one
+        ``HARD`` template on one obligation, ``recurrence.template`` keyed on that result record; signal 4, a result
+        whose failure adds a new item to a template's family already holding a failure on another item,
+        ``recurrence.family`` keyed on that record. Each is answered once, by the first admitted decision naming it,
+        and blocks nothing. Detection is mechanical; the response is judgment."""
+
+        return self._revert_recurrence() + self._result_recurrence()
+
+    def _revert_recurrence(self) -> list[Any]:
+        """``recurrence.revert`` (S-10 items 2 and 9): the revert predicate on the candidate of an admitted result,
+        read in its frame at that result's admission ("derived when the result carrying the reverting candidate is
+        admitted"), whether or not ``X`` integrates; for the item's plan's principal, else the standing plan's, else
+        the human (§12.5)."""
+
+        from .frames import Frame, transformation_of
+        from .workflow import make
+
+        out: list[Any] = []
+        seen: set[str] = set()
+        for rid in self.s.of_kind("TASK_RESULT"):
+            x_id = self.s.record(rid)["target"].get("transformation")
+            if not x_id or x_id in seen:
+                continue
+            seen.add(x_id)
+            x = transformation_of(self.s, x_id)
+            if x is None:
+                continue
+            first = self.w.submitting_result(x_id) or rid
+            position = self.s.position_of(first)
+            cache = self.s.h.__dict__.setdefault("_reverted_at_admission", {})  # a function of the prefix to it
+            if (x_id, position) not in cache:
+                cache[(x_id, position)] = Frame(self.s.h, position, x, self.s.enactment(x_id)).reverted
+            reverted = cache[(x_id, position)]
+            if not reverted:
+                continue
+            holder, plan = self.principal(self._plan_of_result(first))
+            o = make("COORDINATE", {"recurrence": "revert", "transformation": x_id}, holder=holder, plan=plan,
+                     detail=f"recurrence: {x_id[:19]} reverts {', '.join(reverted)}")
+            if not self._answered(o.id):
+                out.append(o)
+        return out
+
+    def _result_recurrence(self) -> list[Any]:
+        """``recurrence.template`` and ``recurrence.family`` (SD-133 (a)), read over the item obligations' admitted
+        results in admission order; each keyed on its detecting result record, so a later recurrence after an
+        answer derives a new decision and an answered one never reopens (d8ab75c B1)."""
 
         from .workflow import make
 
-        out = []
-        by_template: dict[str, set[str]] = {}
-        for item in self.w.items.all:
-            for holder in (item, *item.parts):
-                counts: dict[str, int] = {}
-                discrepancies = 0
-                for e in holder.enactments:
-                    hits = self.w.conformance(e.result).hits
-                    failed = {h.template for h in hits if h.cls in FAILING and TEMPLATES.get(h.template, None) is not None
-                              and TEMPLATES[h.template].force != HEURISTIC}
-                    for template in failed:
-                        counts[template] = counts.get(template, 0) + 1
-                        by_template.setdefault(template, set()).add(item.unit)
-                    discrepancies += any(h.cls == DISCREPANCY for h in hits)
-                keys = [("template", t, n) for t, n in sorted(counts.items()) if n >= 2]
-                if discrepancies >= 2:
-                    keys.append(("discrepancy", "*", discrepancies))
-                for kind, value, count in keys:
-                    # keyed on the occurrence count, so a further failure after an answer is a new recurrence (N5)
-                    o = make("COORDINATE", {"recurrence": kind, "obligation": holder.obligation.id, "of": value, "count": count},
-                             holder="PRINCIPAL", plan=item.plan, detail=f"recurrence: {kind} {value} x{count}")
+        results = sorted(((e.position, e.result, holder, item) for item in self.w.items.all
+                          for holder in (item, *item.parts) for e in holder.enactments), key=lambda r: (r[0], r[1]))
+        counts: dict[tuple[str, str], int] = {}
+        families: dict[str, set[str]] = {}
+        out: list[Any] = []
+        for _, rid, holder, item in results:
+            failed = sorted({h.template for h in self.w.conformance(rid).hits if h.cls in FAILING
+                             and TEMPLATES.get(h.template) is not None and TEMPLATES[h.template].force != HEURISTIC})
+            repeated, widened = [], []
+            for template in failed:
+                key = (holder.obligation.id, template)
+                counts[key] = counts.get(key, 0) + 1
+                if counts[key] >= 2:
+                    repeated.append(template)
+                family = families.setdefault(template, set())
+                if family and item.unit not in family:
+                    widened.append(template)
+                family.add(item.unit)
+            holder_, plan = self.principal(item.plan)
+            for signal, templates, member in (("template", repeated, "result"), ("family", widened, "finding")):
+                if templates:
+                    o = make("COORDINATE", {"recurrence": signal, member: rid}, holder=holder_, plan=plan,
+                             detail=f"recurrence: {signal} {', '.join(templates)} on {rid[:19]}")
                     if not self._answered(o.id):
                         out.append(o)
-        for template, units in sorted(by_template.items()):
-            if len(units) >= 2:
-                holder, plan = self.principal(None)
-                o = make("COORDINATE", {"recurrence": "family", "of": template, "items": sorted(units)}, holder=holder,
-                         plan=plan, detail=f"recurrence across items: {template}")
-                if not self._answered(o.id):
-                    out.append(o)
         return out
+
+    def _plan_of_result(self, rid: str) -> str | None:
+        """The plan of the item a result is bound to, when that item is derived now."""
+
+        named = (self.s.record(rid).get("binding") or {}).get("item")
+        if isinstance(named, dict):
+            for item in self.w.items.all:
+                if item.unit == named.get("unit"):
+                    return item.plan
+        return None
 
     def _refused_reviews(self) -> list[Any]:
         """A REFUSED joint-invariant or specification review derives a coordination decision until one answers

@@ -103,9 +103,12 @@ def system_slots(w: Any, bound: Any) -> tuple[str, ...]:
     """The slots a system contract owes (§13.6): by the bound obligation's kind, and ``bidirectional`` for a
     review of work under a contract with ``scientific = APPLIES``. The one owner, for conformance and briefs."""
 
+    from .items import decision_memory_slots
+
     slots = list(SYSTEM_SLOTS.get(bound.kind, JUDGMENT_SLOTS))
     if bound.kind == "REVIEW" and _scientific_review(w, bound):
         slots.append("bidirectional")
+    slots += sorted(decision_memory_slots(w.s, bound))  # a principal's recurrence decision (§16.11 (c); SD-133)
     return tuple(slots)
 
 
@@ -432,8 +435,56 @@ class Conformance:
 
     # -- OBLIGATION ------------------------------------------------------------------------------
 
+    # -- memory occasions and slots (Manual §16.11 (b), (c), (h); gate-lift L2b) ----------------------------------
+
+    @cached_property
+    def detected(self) -> bool:
+        """The candidate carries a detected revert or restoration (S-10 item 2's predicate, in this frame)."""
+
+        frame = self.frame
+        return frame is not None and bool(frame.reverted or frame.restored)
+
+    @cached_property
+    def occasions(self) -> dict[str, str]:
+        """The memory occasions the result answers (§16.11 (b)): for an item's result, its contract's and write
+        scope's at the task's basis together with one detected only on its candidate ("triggers the slots at
+        conformance", §16.11 (c)); for a coordination task's result, the recurrence occasion of its decision."""
+
+        from .items import recurrence_occasion, tag_match
+        from .plans import ASSESSMENT, RECURRENCE, occasions, units_in
+
+        contract, item, _ = self.contract
+        if contract is None:
+            return {}
+        if item is not None:
+            atoms, _ = resolve(self.s.view, contract.write_scope)
+            return occasions(item, units_in(self.s.view, atoms), self.s.policy.pem_mature, detected=self.detected,
+                             tag_match=tag_match(self.s, item))
+        bound = self.w.binding_index().get((self.record.get("binding") or {}).get("obligation", ""))
+        return {RECURRENCE: ASSESSMENT} if bound is not None and recurrence_occasion(bound) else {}
+
+    @cached_property
+    def memory_slots(self) -> frozenset[str]:
+        """The memory slots this result owes (§16.11 (c), (h); S-10 items 7, 10): an item's result owes them per its
+        occasions and closeout class, and ``historical_applicability`` also when its own ``pem_activation`` answer
+        activates (A10 §7 #2); a coordination task's owes ``pem_activation`` through its system contract
+        (``system_slots``) and the HAS when it activates. None where the reader is unpinned or no PEM root is
+        named (C3, S-10 §O-9)."""
+
+        from .items import memory_owed
+        from .plans import HISTORICAL_APPLICABILITY, PEM_ACTIVATION, activates, closeout_owed, memory_slots
+
+        contract, item, _ = self.contract
+        if contract is None:
+            return frozenset()
+        answered = activates(self.slots.get(PEM_ACTIVATION))
+        if item is not None:
+            return memory_slots(self.occasions, owed=memory_owed(self.s), activates=answered,
+                                closeout=closeout_owed(item, self.detected))
+        return frozenset({HISTORICAL_APPLICABILITY}) if PEM_ACTIVATION in contract.slots and answered else frozenset()
+
     def _t_obligation_slots_filled(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
-        required = set(contract.slots) | (set(required_slots(item)) if item is not None else set())
+        required = set(contract.slots) | (set(required_slots(item)) if item is not None else set()) | self.memory_slots
         return [f"required slot {name} is empty or missing" for name in sorted(required) if not _filled(name, self.slots.get(name))]
 
     def _t_obligation_required_evidence(self, params: dict, contract: Contract, item: Item | None) -> list[str]:

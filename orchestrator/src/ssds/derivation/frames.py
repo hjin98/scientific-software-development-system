@@ -121,6 +121,46 @@ class Frame:
         return write_set(head, self.view, self._modes(head.structure), self._modes(self.structure))
 
     @cached_property
+    def reverted(self) -> tuple[str, ...]:
+        """S-10 item 2's revert predicate on the candidate (Manual §16.11 (b), §15.7; gate-lift L2b): each unit ``u``
+        of the effect-keyed write set (§1.2) with ``rev_X(u) ≠ rev_head(u)`` where ``rev_X(u)`` is a revision ``u``
+        held at some admitted position from genesis to this frame's head, read through historical views (the
+        history's ``productions`` fold). ``rev_X(u)`` is ``u``'s revision in ``M_n(X)`` under ``Σ_n ⊕ Δ_Σ(X)``, the
+        write set's own merged side. Byte identity only: a partial revert is not detected (§32.2), and absence is no
+        revision, so a deletion is never a revert; a unit whose revision is unchanged (a declaration change) is
+        not one either."""
+
+        if self.merged is None:
+            return ()
+        head, merged = self.head_view, self.view
+        out = []
+        for unit in sorted(self.write_set):
+            if unit not in merged.structure.units or merged.regions.get(unit) is None:
+                continue  # absent in the candidate's merge: no revision
+            rev = merged.rev(unit)
+            if unit in head.structure.units and head.regions.get(unit) is not None and head.rev(unit) == rev:
+                continue
+            if any(k <= self.n for k, _ in self.h.productions.get((unit, rev), ())):
+                out.append(unit)
+        return tuple(out)
+
+    @cached_property
+    def restored(self) -> tuple[str, ...]:
+        """The subjects the candidate restores (§19.4): a subject of the frame's structure, not a subject at the head,
+        whose identity or ``renamed_from`` lineage names a former subject absent at the head (the restoration half
+        of the structural owner's ``tenure_starts``; a promotion of a head part is not one)."""
+
+        head = self.head_view.structure
+        earlier = self.h.former_subjects(self.n)
+        out = []
+        for uid, unit in sorted(self.structure.units.items()):
+            if not unit.subject or (uid in head.units and head.units[uid].subject):
+                continue
+            if any(src not in head.units and src in earlier for src in {uid, *unit.renamed_from}):
+                out.append(uid)
+        return tuple(out)
+
+    @cached_property
     def changed_files(self) -> dict[str, tuple[bytes | None, bytes | None]]:
         """Path -> (``T_n`` bytes, ``M_n(X)`` bytes) for every file the merge changes; empty on a conflict."""
 

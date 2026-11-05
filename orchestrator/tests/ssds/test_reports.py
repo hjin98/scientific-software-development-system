@@ -182,7 +182,11 @@ class Recurrence(unittest.TestCase):
         self.assertEqual([o for o in f.w().of_kind("COORDINATE") if o.target.get("recurrence")], [], "once is no recurrence")
         f.submit("# Records 2\n", outcome="PARTIAL", slots={"claims": []})
         (found,) = [o for o in f.w().of_kind("COORDINATE") if o.target.get("recurrence") == "template"]
-        self.assertEqual((found.target["of"], found.holder, found.plan), ("OBLIGATION.slots_filled", "PRINCIPAL", "plan.work"))
+        # SD-133 (a), gate-lift L2b: keyed on the detecting (second) result record, no longer on the template
+        second = f.w().items.all[0].enactments[1].result
+        self.assertEqual((found.target, found.holder, found.plan),
+                         ({"recurrence": "template", "result": second}, "PRINCIPAL", "plan.work"))
+        self.assertIn("OBLIGATION.slots_filled", found.detail)
         f.sc.admit(judgment("COORDINATION_DECISION", {"records": [found.id]}, "DECLINE", actor=agent("principal"),
                             actor_class="AGENT", fields={"tasks": []}))
         self.assertNotIn(found.id, {o.id for o in f.w().obligations})

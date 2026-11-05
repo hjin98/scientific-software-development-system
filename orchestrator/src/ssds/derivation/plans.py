@@ -182,9 +182,24 @@ def tightens(old: Item, old_prose: bytes, new: Item, new_prose: bytes, view: Tre
             return False
     if not (set(a.slots) <= set(b.slots) and set(a.triggers) <= set(b.triggers)):
         return False
-    if (a.memory_bind, a.memory_terms, a.change_intent) != (b.memory_bind, b.memory_terms, b.change_intent):
-        return False  # until L2 builds S-10 item 7's rule (added bind entries or intents R1), every change is R2
+    if not memory_tightens(a.memory_bind, a.memory_terms, a.change_intent, b.memory_bind, b.memory_terms,
+                           b.change_intent):
+        return False
     return (a.artifacts, a.evidence) == (b.artifacts, b.evidence)
+
+
+def memory_tightens(old_bind: tuple[str, ...], old_terms: tuple[str, ...], old_intent: tuple[str, ...],
+                    new_bind: tuple[str, ...], new_terms: tuple[str, ...], new_intent: tuple[str, ...]) -> bool:
+    """Manual §13.4 for the contract's ``memory`` and ``change_intent`` (S-10 item 7; A10 §7 #18; gate-lift L2b,
+    replacing L1a's R11): added ``bind`` entries and added intents tighten (more required candidates and triggers);
+    any ``terms`` change is R2, since under the cap a new term can displace a candidate the accepted revision
+    required (§16.11 (d)); removing an entry or an intent loosens. ``terms`` are compared as written, so a reordering
+    is a change (S-10: "any ``terms`` change"); ``bind: [PEM]`` and a list of entries are different sets, so moving
+    between them is R2 (the narrower reading)."""
+
+    if tuple(old_terms) != tuple(new_terms):
+        return False
+    return set(old_bind) <= set(new_bind) and set(old_intent) <= set(new_intent)
 
 
 def work_key(item: Item, prose: bytes) -> str:
@@ -274,6 +289,88 @@ def required_slots(item: Item) -> frozenset[str]:
     if item.kind == "INVESTIGATE" and item.specialist == "MAINTENANCE_AUDIT":
         slots.add("audit_conclusion")
     return frozenset(slots)
+
+
+# -- memory occasions and the memory slots owed (Manual §16.11 (b), (c), (h); S-10 items 2, 7, 10; L2b) -----------
+
+#: S-10 item 2's occasion keys, one per row of §16.11 (b)'s table. ``binding`` activates; every other is an
+#: assessment occasion, answered in ``pem_activation`` (L1a's R8; ``ssds.ledger.schema.OCCASIONS``).
+BINDING, MIGRATION, MATURE_CHANGE, REVERT_RESTORATION, RECURRENCE = (
+    "binding", "migration", "mature_change", "revert_restoration", "recurrence")
+TAG_MATCH = "policy:tag_match"  # C1: ``[pem] triggers = ["tag_match"]``, a non-empty tag-match candidate set
+ACTIVATED, ASSESSMENT = "ACTIVATED", "ASSESSMENT"
+#: §16.11 (b)'s mature row: "rework of mature semantics or concretization; replacement or consolidation of mature
+#: machinery; optimization or scaling".
+MATURE_INTENTS = frozenset({"rework", "replacement", "consolidation", "optimization", "scaling"})
+REVERT_INTENTS = frozenset({"revert", "restoration"})
+#: §16.11 (h) / S-10 item 10: the intents whose items' results owe ``closeout_learning``; ``migration`` is not one.
+CLOSEOUT_INTENTS = MATURE_INTENTS | REVERT_INTENTS
+PEM_ACTIVATION, HISTORICAL_APPLICABILITY, CLOSEOUT_LEARNING = (
+    "pem_activation", "historical_applicability", "closeout_learning")
+
+
+def occasions(item: Item | None, written: Iterable[str] = (), mature: Iterable[str] = (), *, detected: bool = False,
+              recurrence: bool = False, tag_match: bool = False) -> dict[str, str]:
+    """Occasion key -> effect (``ACTIVATED`` or ``ASSESSMENT``), one per row of Manual §16.11 (b)'s table, however
+    many of its sources fire (S-10 item 2: "a row fired by several sources … is one occasion, owing one answer").
+
+    ``item`` is the item revision the work is bound to (None for work no item names); ``written`` the units its
+    write scope holds; ``mature`` the units ``[pem] mature`` tags (C1); ``detected`` the revert predicate or a
+    restoration on the candidate (§16.11 (b); ``Frame.reverted``, ``Frame.restored``); ``recurrence`` a decision
+    recurrence detection creates or holds (§15.7, SD-133); ``tag_match`` a non-empty tag-match candidate set under
+    ``[pem] triggers`` (C1). Occasions never depend on the reader: the owner text they inject is E3 even with no
+    PEM root (§16.11 (a)); only the slots owed do (``memory_slots``)."""
+
+    contract = item.contract if item is not None else None
+    intent = set(contract.change_intent) if contract is not None else set()
+    out: dict[str, str] = {}
+    if contract is not None and contract.memory_bind:
+        out[BINDING] = ACTIVATED
+    if (item is not None and item.kind == "MIGRATE") or "migration" in intent:
+        out[MIGRATION] = ASSESSMENT
+    if intent & MATURE_INTENTS or set(written) & set(mature):
+        out[MATURE_CHANGE] = ASSESSMENT
+    if intent & REVERT_INTENTS or detected:
+        out[REVERT_RESTORATION] = ASSESSMENT
+    if recurrence:
+        out[RECURRENCE] = ASSESSMENT
+    if tag_match:
+        out[TAG_MATCH] = ASSESSMENT
+    return out
+
+
+def closeout_owed(item: Item | None, detected: bool = False) -> bool:
+    """§16.11 (h), S-10 item 10: a ``REPAIR`` item, a ``change_intent`` meeting the closeout intents, or a candidate
+    carrying a detected revert or restoration owes ``closeout_learning``; ``migration`` alone does not."""
+
+    contract = item.contract if item is not None else None
+    intent = set(contract.change_intent) if contract is not None else set()
+    return item is not None and (item.kind == "REPAIR" or bool(intent & CLOSEOUT_INTENTS) or detected)
+
+
+def memory_slots(fired: dict[str, str], *, owed: bool, activates: bool = False, closeout: bool = False) -> frozenset[str]:
+    """The memory slots a result owes (§16.11 (c), (h); S-10 item 7): ``pem_activation`` when an assessment
+    occasion fires; ``historical_applicability`` when the binding occasion fires or an answer activates (A10 §7 #2);
+    ``closeout_learning`` for the owed classes. None at all unless ``owed``: the reader is pinned and a PEM root is
+    named (C3; S-10 §O-9, §16.11 (a)'s E3). The reader's state does not change what is owed: while it is
+    ``UNREADABLE`` an owed slot may be ``NONE`` with ``PEM_UNAVAILABLE`` (§16.11 (g); SD-145)."""
+
+    if not owed:
+        return frozenset()
+    out = set()
+    if any(effect == ASSESSMENT for effect in fired.values()):
+        out.add(PEM_ACTIVATION)
+    if BINDING in fired or activates:
+        out.add(HISTORICAL_APPLICABILITY)
+    if closeout:
+        out.add(CLOSEOUT_LEARNING)
+    return frozenset(out)
+
+
+def activates(value: Any) -> bool:
+    """A ``pem_activation`` answer that activates memory: any typed entry with ``activates: true`` (§16.11 (c))."""
+
+    return isinstance(value, list) and any(isinstance(e, dict) and e.get("activates") is True for e in value)
 
 
 def _evidence_obligation(verifier: Any) -> bool:

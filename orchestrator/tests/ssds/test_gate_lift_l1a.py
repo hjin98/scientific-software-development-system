@@ -446,16 +446,18 @@ class TheContract(unittest.TestCase):
                                                                                 'change_intent = ["revert"]')), set(),
                          "lint checks the grammar only: whether FF-001 exists is plan acceptance's judgment")
 
-    def test_a_memory_change_is_not_judged_a_tightening_here(self) -> None:
-        # reading (disclosed): until L2 builds S-10 item 7's amendment rule, any memory or intent change is R2
+    def test_a_memory_change_is_classified_by_the_s10_rule(self) -> None:
+        # L1a's reading R11 (any memory or intent change R2) is replaced at L2b by S-10 item 7's rule (Manual §13.4,
+        # A10 §7 #18): a terms change is R2, an added intent R1, a removed binding R2. The full cases are in
+        # test_gate_lift_l2b.TheAmendmentRule.
         amended = test_lint.Tightening.amended  # its fixture only; it reads nothing from its instance
         base = test_lint.item_block(extra_contract='memory = { bind = ["PEM"] }')
         self.assertEqual(amended(None, base, base), "R1")  # type: ignore[arg-type]
-        for after in ('memory = { bind = ["PEM"], terms = ["x"] }',
-                      'memory = { bind = ["PEM"] }\nchange_intent = ["revert"]', ""):
+        for after, expected in (('memory = { bind = ["PEM"], terms = ["x"] }', "R2"),
+                                ('memory = { bind = ["PEM"] }\nchange_intent = ["revert"]', "R1"), ("", "R2")):
             with self.subTest(after):
                 after_block = test_lint.item_block(extra_contract=after)
-                self.assertEqual(amended(None, base, after_block), "R2")  # type: ignore[arg-type]
+                self.assertEqual(amended(None, base, after_block), expected)  # type: ignore[arg-type]
 
 
 # -- policy (R2; SD-146) -------------------------------------------------------------------------------------------

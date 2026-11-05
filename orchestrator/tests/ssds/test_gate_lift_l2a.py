@@ -990,33 +990,72 @@ class TheC3Pin(unittest.TestCase):
 class TheRealLedgerArgument(unittest.TestCase):
     """Plan §4.2 "Real ledgers": a fixture ledger with today's genesis digest derives no PEM fact and owes no memory
     slot, even with a contract carrying ``change_intent`` and ``memory.bind`` on a ``REPAIR`` item, and with a PEM
-    subject, its memory, an acceptor and an acceptance in place."""
+    subject, its memory, an acceptor and an acceptance in place. Live since L2b: the slots owed are read where they
+    are owed, at the item obligation as issued (``ItemObligation.required_slots``, the brief's ``owed_slots``) and at
+    a result's conformance (``slots_filled``), with the same ledger pinned as the control."""
 
     def ledger(self, analyzers: str) -> Scenario:
-        from ssds.derivation.plans import required_slots  # noqa: F401 - imported where it is read
+        from ._scenario import attested, content
 
-        block = test_lint.item_block(kind="REPAIR", extra_contract='memory = { bind = ["PEM"], terms = ["solver"] }\n'
-                                                                    'change_intent = ["revert", "rework"]')
+        block = test_lint.item_block(kind="REPAIR", write_scope='["records.md"]', affected='["records.md"]',
+                                     o1_verifier='"REVIEW"', secondary="[]", dependencies="{}",
+                                     extra_contract='memory = { bind = ["PEM"], terms = ["solver"] }\n'
+                                                    'change_intent = ["revert", "rework"]')
         sc = Scenario(test_lint.MANIFEST + MANIFEST,
                       {**test_lint.FILES, "plans/work.md": test_lint.plan_text(block), ROOT_PATH: memory(),
                        "other/a.md": "a\n"},
                       modes=UNGOVERNED, policy=ACCEPTORS + test_lint.RUNNERS, analyzers=analyzers,
                       repositories=[REPO])
         publish(sc)
+        objective, item = sc.rev("plan.work.objective"), sc.rev("plan.work.item")
+        sc.admit(*attested(judgment("PLAN_ACCEPTANCE", {"units": ["plan.work"]}, "ACCEPTED", actor=OWNER,
+                                    basis=[content("plan.work.objective", objective),
+                                           content("plan.work.item", item, "PLAN_CONTROL")],
+                                    fields={"objective": {"unit": "plan.work.objective", "rev": objective},
+                                            "items": [{"unit": "plan.work.item", "rev": item}]})))
         return sc
 
-    def test_no_fact_no_memory_slot(self) -> None:
-        from ssds.derivation.plans import required_slots
+    def owed(self, analyzers: str) -> tuple:
+        from ssds.derivation import Workflow
+        from ssds.ledger.read import transformation_id, with_id
 
-        d = self.ledger(TODAY).derive()
-        self.assertIsNone(d.s.pem.facts)
-        item = d.s.plans.items["plan.work.item"][1].parsed
-        self.assertEqual((item.kind, item.contract.change_intent, item.contract.memory_bind),
-                         ("REPAIR", ("revert", "rework"), ("PEM",)))
-        self.assertEqual(required_slots(item) & MEMORY_SLOTS, frozenset())
-        self.assertFalse(MEMORY_SLOTS & set(item.contract.slots))
-        pinned = self.ledger(PINNED).derive()
-        self.assertEqual(pinned.s.pem.facts.state, "READABLE", "the control: the same ledger pinned derives facts")
+        from ._fixtures import tree
+        from ._scenario import agent, fresh
+
+        sc = self.ledger(analyzers)
+        w = Workflow(sc.derive())
+        (obligation,) = w.items.all
+        issued = MEMORY_SLOTS & set(obligation.required_slots)
+        briefed = MEMORY_SLOTS & set(w.briefing.owed_slots(obligation.obligation))
+        cand = sc.add_tree(tree({**sc.files, "records.md": "# Records\nRepaired.\n"}, sc.manifest))
+        x = transformation_id(sc.head, cand)
+        result = record("TASK_RESULT", target={"task": "t", "candidate": cand, "transformation": x, "base": sc.head},
+                        outcome="COMPLETE", actor=agent("maker"), actor_class="AGENT", frame={"transformation": x},
+                        fields={"slots": {"claims": [], "unverified_assumptions": {"none": "NONE_MADE"},
+                                          "deviations": {"none": "NONE_MADE"}}})
+        result["binding"] = dict(fresh(agent("maker"), "t"), obligation=obligation.obligation.id,
+                                 item={"unit": "plan.work.item", "rev": sc.rev("plan.work.item")})
+        result = with_id(result)
+        sc.admit(result)
+        w = Workflow(sc.derive())
+        conformance = w.conformance(result["id"])
+        unfilled = {h.finding.split()[2] for h in conformance.hits if h.template == "OBLIGATION.slots_filled"
+                    and h.cls == "INCOMPLETE"}
+        return w.s.pem.facts, obligation, issued, briefed, conformance.memory_slots, unfilled & MEMORY_SLOTS
+
+    def test_no_fact_no_memory_slot(self) -> None:
+        facts_, obligation, issued, briefed, at_conformance, unfilled = self.owed(TODAY)
+        self.assertIsNone(facts_)
+        self.assertEqual((obligation.item.kind, obligation.item.contract.change_intent,
+                          obligation.item.contract.memory_bind), ("REPAIR", ("revert", "rework"), ("PEM",)))
+        self.assertEqual(obligation.occasions, {"binding": "ACTIVATED", "mature_change": "ASSESSMENT",
+                                                "revert_restoration": "ASSESSMENT"}, "the occasions still fire (E3)")
+        self.assertEqual((issued, briefed, at_conformance, unfilled), (set(), set(), set(), set()))
+        self.assertFalse(MEMORY_SLOTS & set(obligation.item.contract.slots))
+        pinned = self.owed(PINNED)
+        self.assertEqual(pinned[0].state, "READABLE", "the control: the same ledger pinned derives facts")
+        self.assertEqual(pinned[2:], (set(MEMORY_SLOTS), set(MEMORY_SLOTS), set(MEMORY_SLOTS), set(MEMORY_SLOTS)),
+                         "the control: pinned, every memory slot is owed and unanswered")
 
 
 # ---------------------------------------------------------------------------------------------------------------
