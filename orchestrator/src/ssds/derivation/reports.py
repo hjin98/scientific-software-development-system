@@ -18,7 +18,7 @@ from __future__ import annotations
 from functools import cached_property
 from typing import Any
 
-from .conformance import FAILING
+from .conformance import DISCREPANCY, FAILING
 from .library import HEURISTIC, TEMPLATES
 from .state import F, MATERIALITY
 
@@ -458,9 +458,11 @@ class Reports:
         return any(c for c in self.w.items.answers_to(obligation_id) if self.s.record(c)["outcome"] in NO_REPORT_OUTCOMES)
 
     def _recurrence(self) -> list[Any]:
-        """§15.7's signals as S-10 item 2 and SD-133 settle them (gate-lift plan §4.2 R19). Signal 1, repeated
-        discrepancies by one route and any chain condition persisting, is no decision here: it is the chains' held
-        decisions (``items.held``; ``RECURRENCE`` = 3, SD-55). Signal 2, a candidate reverting integrated work, derives
+        """§15.7's signals as S-10 item 2 and SD-133 settle them (gate-lift plan §4.2 R19). Signal 1's chain part,
+        any chain condition persisting, is no decision here: it is the chains' held decisions (``items.held``;
+        ``RECURRENCE`` = 3, SD-55). Its discrepancy part, repeated discrepancies by one route, derives
+        ``recurrence.discrepancy`` (SD-150, S-10 revision 7): DISCREPANCY decisions are record-keyed (E31), so no
+        chain holds them. Signal 2, a candidate reverting integrated work, derives
         ``recurrence.revert`` keyed on ``id(X)``; signal 3, the second and each later admitted result failing one
         ``HARD`` template on one obligation, ``recurrence.template`` keyed on that result record; signal 4, a result
         whose failure adds a new item to a template's family already holding a failure on another item,
@@ -512,20 +514,27 @@ class Reports:
         return out
 
     def _result_recurrence(self, every: bool = False) -> list[Any]:
-        """``recurrence.template`` and ``recurrence.family`` (SD-133 (a)), read over the item obligations' admitted
-        results in admission order; each keyed on its detecting result record, so a later recurrence after an
-        answer derives a new decision and an answered one never reopens (d8ab75c B1)."""
+        """``recurrence.template`` and ``recurrence.family`` (SD-133 (a)), and ``recurrence.discrepancy`` (SD-150: the
+        second and each later result of one item or part obligation, the route, holding ``DISCREPANCY`` from any
+        ``HARD`` template, unless that record already derives ``recurrence.template``), read over the item
+        obligations' admitted results in admission order; each keyed on its detecting result record, so a later
+        recurrence after an answer derives a new decision and an answered one never reopens (d8ab75c B1)."""
 
         from .workflow import make
 
         results = sorted(((e.position, e.result, holder, item) for item in self.w.items.all
                           for holder in (item, *item.parts) for e in holder.enactments), key=lambda r: (r[0], r[1]))
         counts: dict[tuple[str, str], int] = {}
+        discrepant: dict[str, int] = {}
         families: dict[str, set[str]] = {}
         out: list[Any] = []
         for _, rid, holder, item in results:
-            failed = sorted({h.template for h in self.w.conformance(rid).hits if h.cls in FAILING
+            hits = self.w.conformance(rid).hits
+            failed = sorted({h.template for h in hits if h.cls in FAILING
                              and TEMPLATES.get(h.template) is not None and TEMPLATES[h.template].force != HEURISTIC})
+            discrepancies = sorted({h.template for h in hits if h.cls == DISCREPANCY})
+            if discrepancies:
+                discrepant[holder.obligation.id] = discrepant.get(holder.obligation.id, 0) + 1
             repeated, widened = [], []
             for template in failed:
                 key = (holder.obligation.id, template)
@@ -537,10 +546,17 @@ class Reports:
                     widened.append(template)
                 family.add(item.unit)
             holder_, plan = self.principal(item.plan)
-            for signal, templates, member in (("template", repeated, "result"), ("family", widened, "finding")):
+            recurs = bool(discrepancies) and discrepant[holder.obligation.id] >= 2
+            again = discrepancies if recurs and not repeated else []
+            # one decision per detecting record (SD-150): a template recurrence that is also a repeated discrepancy
+            # names the discrepancy in its brief text, its target naming the template signal only (S-10 revision 7)
+            also = f"; repeated discrepancy {', '.join(discrepancies)}" if recurs and repeated else ""
+            for signal, templates, member in (("template", repeated, "result"), ("family", widened, "finding"),
+                                              ("discrepancy", again, "result")):
                 if templates:
                     o = make("COORDINATE", {"recurrence": signal, member: rid}, holder=holder_, plan=plan,
-                             detail=f"recurrence: {signal} {', '.join(templates)} on {rid[:19]}")
+                             detail=f"recurrence: {signal} {', '.join(templates)} on {rid[:19]}"
+                                    + (also if signal == "template" else ""))
                     if every or not self._answered(o.id):
                         out.append(o)
         return out

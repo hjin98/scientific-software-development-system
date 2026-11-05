@@ -53,10 +53,11 @@ ITEM_ROUTE_OUTCOMES = frozenset({"AMEND", "PARTITION", "DECLINE", "CHALLENGE", "
 RECORD_DECISION_ANSWERS = frozenset({"AMEND", "PARTITION"})
 
 
-#: The decisions recurrence detection creates beside the item-route chains (S-10 items 2 and 9; SD-133 (a)):
-#: ``recurrence.revert`` (signal 2), ``recurrence.template`` (3) and ``recurrence.family`` (4), each a ``COORDINATE``
-#: whose target names its signal under ``recurrence``. Signal 1 is the chains' held decisions (``held``).
-RECURRENCE_SIGNALS = frozenset({"revert", "template", "family"})
+#: The decisions recurrence detection creates beside the item-route chains (S-10 items 2 and 9; SD-133 (a); SD-150):
+#: ``recurrence.discrepancy`` (signal 1's discrepancy part), ``recurrence.revert`` (signal 2), ``recurrence.template``
+#: (3) and ``recurrence.family`` (4), each a ``COORDINATE`` whose target names its signal under ``recurrence``. Signal
+#: 1's chain part is the chains' held decisions (``held``).
+RECURRENCE_SIGNALS = frozenset({"discrepancy", "revert", "template", "family"})
 
 
 def memory_owed(s: Any) -> bool:
@@ -80,7 +81,8 @@ def tag_match(s: Any, item: Item | None = None) -> bool:
 
 
 def recurrence_decision(o: Any) -> bool:
-    """A decision recurrence detection creates (signals 2-4; §15.7, SD-133): its brief carries the convergence duty."""
+    """A decision recurrence detection creates (§15.7: signals 2-4, SD-133, and signal 1's ``recurrence.discrepancy``,
+    SD-150): its brief carries the convergence duty."""
 
     target = o.target
     return o.kind == "COORDINATE" and isinstance(target, dict) and target.get("recurrence") in RECURRENCE_SIGNALS
@@ -98,7 +100,8 @@ def held(o: Any) -> bool:
 
 
 def recurrence_occasion(o: Any) -> bool:
-    """§16.11 (b)'s recurrence row fires on ``o``: a held chain decision or a decision of signals 2-4."""
+    """§16.11 (b)'s recurrence row fires on ``o``: a held chain decision or a detected recurrence decision (signals
+    2-4, and signal 1's discrepancy part, SD-150)."""
 
     return held(o) or recurrence_decision(o)
 

@@ -243,8 +243,8 @@ class Briefing:
 
     @staticmethod
     def convergence_duty(o: Any) -> bool:
-        """``o``'s brief carries the convergence duty for recurrence (§15.7): a decision of the detected signals 2-4,
-        or a chain decision held for human attention, "its brief carrying the convergence duty" (signal 1; G2
+        """``o``'s brief carries the convergence duty for recurrence (§15.7): a detected recurrence decision (signals 2-4,
+        and signal 1's ``recurrence.discrepancy``, SD-150), or a chain decision held for human attention, "its brief carrying the convergence duty" (signal 1; G2
         register §10.2/§15.5 row, SD-133; L2a/L2b review N1). A spent budget's is the renderer's own condition."""
 
         from .items import recurrence_occasion

@@ -980,6 +980,16 @@ The stakeholder answered:
   register change is a G2 workplan revision 7 restating the two rows, with S-10 items 2 and 9, checked same-family
   and Reviewed in the gate-lift plan's L10 round; it is then built as an L2b repair. No admitted record changes.
 
+**103. C4: SD-150's build before L10 (2026-11-05).** G2 workplan and S-10 revision 7 were checked (NO-PASS B1-B2,
+repaired; re-check PASS), and the build was ready, uncommitted, with the full suite green. SD-150 read literally
+puts the build after L10's Review; SD-146 had given L1a an explicit permission that SD-150 lacks. The author put
+"May SD-150's recurrence.discrepancy be built now, with L10 reviewing it as built (C4)?" The stakeholder answered:
+
+> "Yes, build now"
+
+- **SD-151, C4:** `recurrence.discrepancy` is built now as an L2b repair; the gate-lift plan's L10 round Reviews it
+  as built, with G2 workplan and S-10 revision 7. No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

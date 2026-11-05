@@ -100,6 +100,12 @@ def missing(w: Workflow, rid: str) -> set[str]:
             if h.template == "OBLIGATION.slots_filled" and h.cls == "INCOMPLETE" and h.finding.startswith("required slot")}
 
 
+#: Full slots whose one fault is a DISCREPANCY: a claim citing a record that does not exist
+#: (``FAITHFULNESS.citations_support``), or a declared deviation nothing detects (``FAITHFULNESS.deviations_declared``).
+UNCITED = {**SLOTS, "claims": [{"claim": "measured", "records": ["sha256:" + "e" * 64]}]}
+UNDETECTED = {**SLOTS, "deviations": [{"unit": "other.a"}]}
+
+
 def recurrences(w: Workflow, signal: str) -> list:
     return [o for o in w.of_kind("COORDINATE") if o.target.get("recurrence") == signal]
 
@@ -701,19 +707,53 @@ class ResultRecurrence(unittest.TestCase):
         self.assertTrue(f.w().conformance(clean).clean)
         self.assertEqual(recurrences(f.w(), "template"), [])
 
-    def test_no_discrepancy_decision_pending_sc1(self) -> None:
-        """SC1, pending the stakeholder's decision: whether §15.7's repeated discrepancies need a decision of their
-        own beside the chains' held decisions. Until that decision this pins what R19 built (no ``discrepancy``
-        decision; signal 1 is the chains' held decisions only); it is not a settled requirement, and the decision
-        may reverse it."""
+    def test_repeated_discrepancies_by_one_route(self) -> None:
+        """SD-150 (S-10 revision 7): the second and each later result of one obligation holding DISCREPANCY, from any
+        HARD template, derives ``recurrence.discrepancy`` keyed on that record, unless the record already derives
+        ``recurrence.template``; a result with no DISCREPANCY counts nothing (SC1: E31's record-keyed decisions are
+        never held on a chain)."""
 
-        f = PemFlow(budget=5)
-        for n in (1, 2, 3):
-            f.result(f"# Records {n}\n", {"claims": []}, "COMPLETE")  # COMPLETE with an unmet obligation: DISCREPANCY
+        f = PemFlow(budget=6)
+        deviated = f.result("# Records 1\n", UNDETECTED, "PARTIAL")  # deviations_declared
+        quiet = f.result("# Records 2\n", SLOTS, "PARTIAL")  # no DISCREPANCY
+        cited = f.result("# Records 3\n", UNCITED, "PARTIAL")  # citations_support: the second discrepant result
+        deviated_again = f.result("# Records 4\n", UNDETECTED, "PARTIAL")  # deviations_declared again: template
         w = f.w()
-        self.assertTrue(all("DISCREPANCY" in w.conformance(e.result).classes for e in f.item().enactments))
-        self.assertEqual({o.target.get("recurrence") for o in w.of_kind("COORDINATE") if "recurrence" in o.target},
-                         {"template"})
+        self.assertEqual([sorted(w.conformance(r).classes - {"CLEAN", "SIGNAL"}) for r in (deviated, quiet, cited,
+                                                                                         deviated_again)],
+                         [["DISCREPANCY"], [], ["DISCREPANCY"], ["DISCREPANCY"]])
+        self.assertEqual([o.target for o in recurrences(w, "discrepancy")],
+                         [{"recurrence": "discrepancy", "result": cited}])
+        self.assertEqual([o.target for o in recurrences(w, "template")],
+                         [{"recurrence": "template", "result": deviated_again}], "one decision per detecting record")
+        (found,) = recurrences(w, "discrepancy")
+        self.assertEqual(found.holder, "PRINCIPAL")
+        self.assertIn(found.id, w.binding_index())
+
+    def test_a_template_record_counts_and_names_the_discrepancy(self) -> None:
+        # S-10 revision 7: a discrepant record deriving recurrence.template derives no second decision but counts, and
+        # the template decision's brief text names the discrepancy
+        f = PemFlow(budget=6)
+        f.result("# Records 1\n", {**SLOTS, "claims": []}, "PARTIAL")  # slots_filled, no DISCREPANCY
+        both = f.result("# Records 2\n", {**UNDETECTED, "claims": []}, "PARTIAL")  # slots_filled again + deviation
+        cited = f.result("# Records 3\n", UNCITED, "PARTIAL")
+        w = f.w()
+        (template,) = recurrences(w, "template")
+        self.assertEqual(template.target, {"recurrence": "template", "result": both})
+        self.assertNotIn("repeated discrepancy", template.detail, "the first discrepant result of the route")
+        self.assertEqual([o.target for o in recurrences(w, "discrepancy")],
+                         [{"recurrence": "discrepancy", "result": cited}], "the template record counted")
+        again = f.result("# Records 4\n", {**UNCITED, "deviations": []}, "PARTIAL")  # citations_support again
+        (_, later) = sorted(recurrences(f.w(), "template"), key=lambda o: o.target["result"] != both)
+        self.assertEqual(later.target["result"], again)
+        self.assertIn("repeated discrepancy FAITHFULNESS.citations_support", later.detail)
+
+    def test_one_discrepancy_derives_nothing(self) -> None:
+        f = PemFlow(budget=5)
+        f.result("# Records 1\n", {**SLOTS, "claims": []}, "PARTIAL")  # INCOMPLETE, no DISCREPANCY: counts nothing
+        f.result("# Records 2\n", UNCITED, "PARTIAL")
+        f.result("# Records 3\n", SLOTS, "PARTIAL")
+        self.assertEqual(recurrences(f.w(), "discrepancy"), [])
 
     def test_counted_per_obligation(self) -> None:
         # "the same HARD template failing on one obligation": two parts of one item are two obligations
@@ -724,13 +764,13 @@ class ResultRecurrence(unittest.TestCase):
         f.partition(f.budget_decision(f.item()), [(["o1"], ["records"]), (["o2", "o3"], ["notes.a", "notes.b"])])
         self.assertEqual(recurrences(f.w(), "template"), [])
 
-        def fail(part, files) -> str:
+        def fail(part, files, slots: dict | None = None) -> str:
             f.counter += 1
             task = f"part-{f.counter}"
             base, cand, x, _ = f._candidate(files)
             result = record("TASK_RESULT", target={"task": task, "candidate": cand, "transformation": x, "base": base},
                             outcome="PARTIAL", actor=agent("maker"), actor_class="AGENT", frame={"transformation": x},
-                            fields={"slots": {"claims": []}})
+                            fields={"slots": slots if slots is not None else {"claims": []}})
             result["binding"] = dict(fresh(agent("maker"), task), obligation=part.obligation.id,
                                      write_scope=list(part.share[3]),
                                      item={"unit": "plan.work.item", "rev": f.sc.rev("plan.work.item")})
@@ -743,6 +783,15 @@ class ResultRecurrence(unittest.TestCase):
         self.assertEqual(recurrences(f.w(), "template"), [], "each part's obligation failed once")
         third = fail(f.item().parts[0], {"records.md": "# three\n"})
         self.assertEqual([o.target["result"] for o in recurrences(f.w(), "template")], [third])
+
+        # SD-150, S-10 revision 7: "one route" is one item or part obligation, so discrepancies count per part too
+        self.assertEqual(recurrences(f.w(), "discrepancy"), [])
+        fail(f.item().parts[1], {"notes/a.md": "four\n"}, UNDETECTED)
+        self.assertEqual(recurrences(f.w(), "discrepancy"), [], "the second part's first discrepancy")
+        fail(f.item().parts[0], {"records.md": "# five\n"}, UNDETECTED)
+        self.assertEqual(recurrences(f.w(), "discrepancy"), [], "the first part's first: not counted with the second's")
+        sixth = fail(f.item().parts[0], {"records.md": "# six\n"}, UNCITED)
+        self.assertEqual([o.target["result"] for o in recurrences(f.w(), "discrepancy")], [sixth])
 
     @staticmethod
     def two_items(pinned: bool = False) -> Flow:
@@ -781,7 +830,7 @@ class ResultRecurrence(unittest.TestCase):
         return f
 
     @staticmethod
-    def fail(f: Flow, unit: str, path: str, n: int) -> str:
+    def fail(f: Flow, unit: str, path: str, n: int, slots: dict | None = None) -> str:
         f.counter += 1
         task = f"task-{f.counter}"
         sc = f.sc
@@ -790,12 +839,24 @@ class ResultRecurrence(unittest.TestCase):
         (item,) = [i for i in Workflow(sc.derive()).items.all if i.unit == unit]
         result = record("TASK_RESULT", target={"task": task, "candidate": cand, "transformation": x, "base": sc.head},
                         outcome="PARTIAL", actor=agent("maker"), actor_class="AGENT", frame={"transformation": x},
-                        fields={"slots": {"claims": []}})
+                        fields={"slots": slots if slots is not None else {"claims": []}})
         result["binding"] = dict(fresh(agent("maker"), task), obligation=item.obligation.id,
                                  item={"unit": unit, "rev": sc.rev(unit)})
         result = with_id(result)
         sc.admit(result)
         return result["id"]
+
+    def test_family_and_discrepancy_on_one_record(self) -> None:
+        # S-10 revision 7: a record may derive both recurrence.family and recurrence.discrepancy (only a template
+        # recurrence takes the discrepancy's place)
+        f = self.two_items()
+        self.fail(f, "plan.work.item", "records.md", 1, UNDETECTED)
+        self.fail(f, "plan.work.second", "other/a.md", 2, UNCITED)
+        both = self.fail(f, "plan.work.second", "other/a.md", 3, UNDETECTED)
+        w = Workflow(f.sc.derive())
+        self.assertIn({"recurrence": "family", "finding": both}, [o.target for o in recurrences(w, "family")])
+        self.assertEqual([o.target for o in recurrences(w, "discrepancy")],
+                         [{"recurrence": "discrepancy", "result": both}])
 
     def test_family_on_a_new_item(self) -> None:
         # family_recurrence_on_a_new_item: f2 adds item b to the family; f3 on b adds nothing to it
@@ -869,10 +930,17 @@ class TheRecurrenceResult(unittest.TestCase):
         (found,) = recurrences(Workflow(f.sc.derive()), "family")
         return f, found
 
+    def discrepancy(self, **kw) -> tuple[PemFlow, object]:
+        f = PemFlow(budget=5, **kw)
+        f.result("# Records 1\n", UNDETECTED, "PARTIAL")
+        f.result("# Records 2\n", UNCITED, "PARTIAL")
+        (found,) = recurrences(f.w(), "discrepancy")
+        return f, found
+
     def kinds(self, pinned: bool = True):
         kw = {} if pinned else {"analyzers": TODAY}
         return (("revert", lambda: self.revert(**kw)), ("template", lambda: self.template(**kw)),
-                ("family", lambda: self.family(pinned)))
+                ("family", lambda: self.family(pinned)), ("discrepancy", lambda: self.discrepancy(**kw)))
 
     def test_it_owes_pem_activation_and_only_that(self) -> None:
         for kind, build in self.kinds():
