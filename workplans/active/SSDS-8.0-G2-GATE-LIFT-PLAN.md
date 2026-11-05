@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 14, L1 detailed in §4.1: split into L1a-L1c by consumer, the open forms listed with proposals; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -157,6 +157,58 @@ Each step is detailed (owners, readings, tests, fail-closed rules) when it start
 | **L8** Phase G's integration-dependent pieces and the Stage S results | the D4 of S-1 to S-7 as revision 5's rows settle them, S-4 to S-6 by revision 6's (SD-140); `ADMISSION` entries as intake objects (GR14) and the intake diff base after an overtaken, unpublished integration ("the gate-lift plan's question", GR14); the `INTAKE` brief's classifier-version input (Phase G §6); promotion, restoration and carve-out end to end (SD-70), with the mode of a subject created after genesis (Phase G "Not in step 6": "to the gate-lift plan, where promotion is built"); §19.1's union of obligations for a change touching several modes (SD-70); multi-repository admissions (SD-70; Phase G "Not in step 8") | §3; Phase G §3, §6 | an item the round did not settle stays failing closed and disclosed |
 | **L9** the unblocked cases, then the hand-back | §5's cases at their real owners; then Phase G step 7b (cutover enactment and rollback at the carrier's integrating admission) is detailed and built under the Phase G plan | SD-103, SD-105 | |
 | **L10** exit | the evidence, the disclosures (Q-F6 (ii) and every item still failing closed, each with its owner), the different-family Review at the frozen candidate, the stakeholder's acceptance | G2 §5.1 item 5 | one frozen candidate and one round for this exit and Phase G's (SD-132) |
+
+### 4.1 L1 detailed (revision 14)
+
+**What L1 is.** D-C7-OBJECTS (Phase F exit evidence §5, F125; Phase G step 6a's precedent and readings GR15 and
+GR28) for every field this plan gives a producer. An object-typed field gets a closed form: named members, each typed,
+required or optional. A record or content carrying anything else is refused (`SCHEMA_RECORD` for a record, the
+content parser's error for plan or policy content). A fixture chain holding an open form halts at read. The survey
+(read-only, fresh context) mapped 31 fields to their sources, code and gaps.
+
+**Split by consumer.** L1's row makes it a precondition "of L2, L3 and L8, each for its fields". So L1 is built in
+three parts, each before its consumer starts:
+
+| Part | Before | Fields | Owner files |
+|---|---|---|---|
+| **L1a** | L2 | `TASK_RESULT.slots` container (E27's value form: a typed value, `{"none": reason}` or `{"ref": content reference}`), with the three memory slots typed as S-10 item 7 states; the `NONE` reason `PEM_UNAVAILABLE`; `REVIEW.memory_uncertainty {obligation, cause}`; contract `memory {bind, terms}` and `change_intent`; policy `pem_root {subject, root, partitions}` and `pem.match_cap` | `ledger/schema.py`, `derivation/conformance.py` (`_filled`), `content/plan.py`, `derivation/state.py` (`Policy`) |
+| **L1b** | L3 | `TASK_RESULT` outcomes without `INCOMPLETE` (S-9); the older slots' payloads; `CHECK_EXECUTION`'s parameters (SD-79); the `adopts` element form (S-8) | `ledger/schema.py`, `content/plan.py` |
+| **L1c** | L8 | A11's kinds and members (§4.12; G2 revision 6 rows): `INTAKE_OFFER`, the `{offer}` targets, `REVIEW.offer_acceptance`, `RECONSTRUCTION_PROPOSAL`'s status form, `MODE_TRANSITION`'s unit form, genesis and `PROJECT_FORK` `repositories`, `REPOSITORY_IDENTITY`, `EXTERNAL_CONSULTATION.repository` and its reason; S-2's `{absorption}` target and `identity` type; S-7's `newer`; the S-5 and S-6 policy keys and `external.reconsult_after` | `ledger/schema.py`, `admission/genesis.py`, `derivation/state.py` |
+
+**Real ledgers.** As in step 6a, by construction, with no new ledger read. No record any part closes can be admitted
+on a real ledger today: F1's boundary admits only its frozen kinds (`admission/engine.py` `shadow_boundary`), every
+other kind and target outside `_ACCEPTED` is refused (`gated`), and lifecycle kinds are refused by `admit_lifecycle`.
+Optional members added to an admitted kind invalidate nothing. `ssdp-shadow-3` has not been written since Phase F's
+10d run; step 10 (SD-142) has not run. So every closure is in place under schema 1, by the precedent of SD-67, SD-69,
+SD-127 and A11 decision 9 (SD-138). Catalogue §3.6's "any change … is a new schema version adopted by
+`SCHEMA_MIGRATION`" is not amended. The disagreement is disclosed here and carried to the clarification batch
+(SD-120).
+
+**Forms the sources leave open.** Each blocks only its own part, and only its own fields within that part. Each is
+settled the Stage S way (G2 workplan §5.6): a design-model case first, then the register row's change, then its
+Review and the stakeholder's acceptance. None is guessed in code.
+
+| Gap | Part | What is open | Author's proposal (to be modelled and checked) |
+|---|---|---|---|
+| G1 | L1a, L1b | E27 accepts any non-empty `NONE` reason token "until one is adopted"; the 14 pre-A10 slots have only prose payloads | L1a: keep E27's open reason token, and recognise `PEM_UNAVAILABLE` by exact equality only where template 4 reads it (no vocabulary adopted). L1b: type the two slots that derivation reads (`revision_assessments`, `runs.py:125`; `findings`, `reports.py:444`) from their readers' accepted forms; the other twelve accept only `{"none": …}` or `{"ref": …}` until a row types them |
+| G2 | L1a | content-reference encoding inside the memory slots | E27's `{"ref": <content reference>}`, the same form a whole slot takes |
+| G3 | L1a | `historical_applicability.pem_basis`: the three identities' types; `candidate_overlay_semantic_candidate` with no overlay | a commit id, a blob digest, and a commit id or `null` |
+| G9 | L1a | contract `memory`: the entry-id grammar (the PEM owner's, S-10 §O-3), the spelling of `[PEM]`, empty or repeated `terms`; an empty `change_intent` | ids by the PEM schema's id grammar, the whole memory as the single token `"PEM"` never mixed with ids, `terms` non-empty and unique, `change_intent` a non-empty unique list (omit the key for none) |
+| G10 | L1a | where `pem_root` sits in policy; an absent key | a top-level `pem_root` table; absent means no PEM facts (S-10 item 1's "if no unit is named, no fact is derived"), the default applying only when the table is present with `root` omitted |
+| G4-G8, G11 | L1c | `INTAKE_OFFER`'s target member names, outcome and human locator grammar; `RECONSTRUCTION_PROPOSAL`'s outcome on a status record; `MODE_TRANSITION`'s unit target and the quiescence and baseline members; an empty `repositories`; the consultation's no-triple reason names; the S-5 and S-6 designation keys | settled with L1c's detailing, before L8 |
+| G12 | L1b | `CHECK_EXECUTION`'s per-template parameters (catalogue §14.3 gives prose only) | settled with L1b's detailing, before L3 |
+| b3 | L1b | S-8's element `{absorption, key, value}` against the code, which hashes and submits `{key, value}` (`ledger/schema.py` `transformation_id`, `submits`); S-8 also requires that `ssdp-shadow-2`'s admitted identities do not change | settled with L1b's detailing: the stored element and the hashed projection are separate questions, and the hashed projection is L3's and L4's |
+| b2 | L1c | A11 §4.11's `identity` entry on an offer is missing from §4.12's table | added to L1c's list; it changes no admitted record |
+
+**L1a's tests.** Each closed form is accepted. An extra member, a missing required member, a wrong type and an
+unknown enumeration value are each refused: `SCHEMA_RECORD` for a record, the plan or policy parser's error for
+content. A fixture chain holding an open slot payload halts at read. Every existing fixture that writes an open
+payload (for example `test_phase_f_step4b.py:71`, `test_admission_requests.py:53`) is reconciled to a closed form. The
+full suite runs, and the design models stay green.
+
+**Order.** L1a's open forms G1-G3, G9 and G10 are modelled and checked (cases in `qualification/ssds80/models/`,
+register updates to G2's S-10 rows) and come to the stakeholder as one batch. L1a is built after that. L1b and L1c
+are detailed when L3 and L8 approach.
 
 **Placement and fitness.** Owners follow Manual §26.1 and the dependency direction `Content, Analyzers <- Derivation <- {Admission, Interface, Dispatcher}`. L2's reader reads repository content through `content`'s readers, reached from `derivation`. No new edge in `orchestrator/tests/ssds/fitness.py` `ALLOWED` is planned; a step that needs one stops and comes to the stakeholder.
 
