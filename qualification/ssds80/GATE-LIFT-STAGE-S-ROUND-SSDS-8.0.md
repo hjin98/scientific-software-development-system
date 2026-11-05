@@ -21,7 +21,7 @@ readings cited per case, never from running the rules; each refuted reading is a
 
 ## Batch 1: intake (S-1, S-2, S-2b, S-3)
 
-Model `models/intake_gl.py`; cases `models/cases_gl_intake.py` (42 cases; settled misses 0, refuted readings all
+Model `models/intake_gl.py`; cases `models/cases_gl_intake.py` (45 cases; settled misses 0, refuted readings all
 reproduced). Revised after its check (§Checks, batch 1).
 
 ### S-1. Realignment after an upheld objection to an enacted `ABSORB` (SC-G1, SD-113)
@@ -50,11 +50,14 @@ of it (GR26: the owner's standing adverse disposition superseding the vetoed `AB
   `(REALIGN, (a, k))`, each later one `(REALIGN, (a, k), d)`, where `d` is the answer it follows.
   - `AMEND`: the route waits, visibly, while its plan change is pending and then while the restoring item it adds
     is open. The item's integration restores `v0` and ends the duty. If the item closes without that (withdrawn by
-    a later amendment, its obligation ended otherwise), the chain's next decision is owed.
+    a later amendment, its obligation ended otherwise), or the integrated plan change adds no restoring item, the
+    chain's next decision is owed.
   - `CHALLENGE`: the route waits for its adjudication. An upheld challenge relieves the upholding, which ends the
     duty; a dismissed one leaves it, and the chain's next decision is owed.
-  - `ESCALATE` answers the decision and puts the chain's next one to an authenticated human, the human attention
-    §15.5 gives that outcome.
+  - `ESCALATE` answers the decision, and from then on every decision of the chain is held for an authenticated
+    human: only a human's answer counts for it. This is the author's proposal, not derived: it realizes §15.5's
+    "`ESCALATE` (human attention)" with the register's held-decision pattern. It differs from the item-route rule,
+    where "`ESCALATE` answers nothing": §15.5 says that only of an item route, which realignment is not.
 
   So the restoration SD-113 requires is always carried by restoring work, a pending answer, or an owed decision,
   never by an answer alone. Nothing is redispatched while an answer's work is pending, and the duty ends only as
@@ -79,7 +82,10 @@ rules; that is disclosed.
   redispatch while an answer's work is pending (`redispatch`), and an `ESCALATE` that ends the route
   (`escalate_ends`): `realignment_continues_after_a_dismissed_challenge`,
   `realignment_continues_after_its_item_closes_unrestored`, `realignment_route_waits_on_its_answer`,
-  `escalated_realignment_goes_to_a_human`, `restoration_ends_the_chain`.
+  `escalated_realignment_goes_to_a_human`, `restoration_ends_the_chain`; and, after the repair's check, a hold
+  released after one human answer (`hold_once`) or answered by an agent (`any_answerer`):
+  `realignment_held_for_a_human_stays_held`, `realignment_first_answer_naming_the_key_counts`,
+  `amend_without_a_restoring_item_owes_the_next_decision`.
 - Revision 0 of this record proposed a new `REALIGN` kind held by an implementer under a system contract. Its
   check (B1) showed that it would be inadmissible:
   - the effect-keyed write set includes `u` and every unit whose regions change, not only `ssds.manifest`;
@@ -89,7 +95,7 @@ rules; that is disclosed.
 **Proposed register row.** catalogue §18.4 "realignment" and §10.2's `COORDINATE` row: **REPLACE** "Realignment is
 an ordinary change that makes `decl(T)[k] = Σ[k]`", after an enacted `ABSORB`, by the decision above. Realizes
 Manual §18.4 under SD-113; the meaning's wording is already in the clarification batch (SD-120). Evidence: S-1's
-thirteen cases (`realignment_answered_only_by_a_decision_naming_it` added after P2 attempt 1, the chain's five
+sixteen cases (`realignment_answered_only_by_a_decision_naming_it` added after P2 attempt 1, the chain's eight
 after attempt 2, below). Closes: SC-G1's obligation half; 53669a5 B3 (ii) once built (plan L8).
 
 ### S-2. A foreign change's disposition (SD-115)
@@ -451,7 +457,7 @@ SD-67's placeholder. Closes: SD-67's Stage S residual.
 **Where it lives.** S-10 is large enough to keep its own file: `qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md`
 (revision 2). It holds the catalogue §16.11 mechanism item by item (the reader, occasions and the revert predicate,
 route resolution, the staleness query, freshness, the cap, slot schemas, templates, decision keys, closeout
-learning) and the open points (§O). Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (94 cases; settled
+learning) and the open points (§O). Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (95 cases; settled
 misses 0, 38 refuted readings all reproduced). Its register rows are in the G2 workplan's revision-5 block.
 
 **Two points it leaves to the stakeholder:**
@@ -589,10 +595,20 @@ The attempt-1 repairs held, and its 16 mutants are killed. Three blockers:
 - **GB1, S-1.** Realignment's one decision was answered once, so after a dismissed `CHALLENGE` (or an `AMEND` whose
   item closed unrestored) the restoration SD-113 requires was still owed with no route. Repaired in S-1 ("After an
   answer"): the route is one chain, as the register's post-answer rule; it waits on each answer's own work and owes
-  the next decision when that work ends without ending the duty; `ESCALATE` puts the next one to a human. Five
-  cases, with readings `answered_once`, `redispatch` and `escalate_ends` refuted.
+  the next decision when that work ends without ending the duty; after `ESCALATE` the chain is held for a human.
+  Eight cases, with readings `answered_once`, `redispatch`, `escalate_ends`, `hold_once` and `any_answerer`
+  refuted.
 - **GB2, S-10, a SERIOUS CHALLENGE to Manual §16.11 (e) and §32.2.** Settled as D3 text in A11 §4.13 by the
   stakeholder's SD-135; S-10 revision 5.
 - **GC1, A11.** Repaired in A11 revision 4 (§10 there).
 
-The models: intake 42 cases, PEM 94, A11 100; `run_models.py --seeds` OK.
+These repairs (`b91bfe7c`) were checked same-family, fresh context: **PASS on GC1, GB2 and GB1, no blockers.** Its
+21 mutants left six survivors, two equivalent. The four others were missing cases, now added and killed: a late item
+under a human judge with no typed acceptance; stale in a frame; a second answer to a consumed key (two mutants).
+Its notes are taken: an `AMEND` adding no restoring item is named; the escalation hold is stated as the author's
+proposal, sticky for the chain and answerable only by a human, with its difference from the item-route rule; stale
+lines in S-10 and the A11 model are fixed. One model over-reach is kept and disclosed: `integrate_later` re-checks
+snapshot authorship at integration, which A11's text does not, on histories the Manual cannot produce (a Dispatcher
+offer of the same obligation is recorded before any later task of it exists).
+
+The models: intake 45 cases, PEM 95, A11 101; `run_models.py --seeds` OK.

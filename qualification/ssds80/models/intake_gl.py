@@ -51,7 +51,9 @@ def realign(h: dict, reading: str = "settled"):
     an AMEND while its plan change is pending (state "pending") and while the restoring item it adds is open
     ("open"); a CHALLENGE while its adjudication is pending ("pending"). When that work ends without ending the
     duty (an AMEND's item closed unrestored, "closed"; a CHALLENGE dismissed, "dismissed"), the chain's next
-    decision is owed. An ESCALATE answers the decision, and the next one is held for an authenticated human.
+    decision is owed; so is it after an AMEND whose plan change adds no restoring item ("no_item"). An ESCALATE
+    answers the decision, and from then on every decision of the chain is held for an authenticated human (the
+    register's held-decision pattern): only an answer by a human counts for a held decision.
     The duty itself ends only as before: the upholding relieved (an upheld CHALLENGE relieves it), or an admission
     other than the adoption setting Σ[k].
 
@@ -59,7 +61,8 @@ def realign(h: dict, reading: str = "settled"):
     ({kind: WAIT, key: the answered decision, on: AMEND, ITEM or CHALLENGE}). Readings: ``any_decision`` lets any
     decision answer the key (P2 attempt 1, M01); ``answered_once`` (revision 3, P2 attempt 2 GB1) ends routing at
     the first answer; ``redispatch`` re-derives the next decision as soon as one is answered, ignoring the
-    answer's pending work; ``escalate_ends`` lets an ESCALATE end the route."""
+    answer's pending work; ``escalate_ends`` lets an ESCALATE end the route; ``hold_once`` returns the chain to
+    the principal after a held decision's answer fails; ``any_answerer`` lets an agent answer a held decision."""
     trigger = h["vetoed"] if reading == "on_veto" else h["upheld"]
     if not (h["enacted"] and trigger):
         return None
@@ -73,7 +76,8 @@ def realign(h: dict, reading: str = "settled"):
     while True:
         owed = {"kind": "COORDINATE", "key": key, "holder": holder, "restore": h["v0"],
                 "outcomes": ("AMEND", "CHALLENGE", "ESCALATE"), "answered": False}
-        ans = next((a for a in answers if reading == "any_decision" or a["to"] == key), None)
+        ans = next((a for a in answers if (reading == "any_decision" or a["to"] == key)
+                    and (holder != "human" or a.get("human") or reading == "any_answerer")), None)
         if ans is None:
             return owed
         answers.remove(ans)
@@ -89,7 +93,9 @@ def realign(h: dict, reading: str = "settled"):
                 ("CHALLENGE", "pending"): "CHALLENGE"}.get((ans["outcome"], ans["state"]))
         if wait is not None and reading != "redispatch":
             return {"kind": "WAIT", "key": key, "on": wait}
-        key, holder = nxt, "principal"
+        key = nxt
+        if reading == "hold_once":
+            holder = "principal"
 
 
 def _realign_case(**kw):

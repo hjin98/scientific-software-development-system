@@ -16,7 +16,7 @@ proposed material with G2 register entries. This draft proposes it item by item,
 with the PEM owners (`source/shared/references/project-engineering-memory*.md`); every PEM fact used is named there or
 in the project's validator (`source/project_engineering_memory.py`, not schema authority), and §O says which.
 
-Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (94 cases; settled misses 0; 38 refuted readings, all
+Model `models/pem_gl.py`; cases `models/cases_gl_pem.py` (95 cases; settled misses 0; 38 refuted readings, all
 reproduced; `run_models.py --seeds` OK). The checks' 24 and 26 mutants of the model are all killed (one re-check
 mutant, N22, re-targeted at the revised template-5 check, is killed too). Expected values are
 written from the Manual, A10 §5 and §7 (cited "#n"), SD-65, SD-130 and the real `ssdp-shadow-3` genesis, never from
@@ -196,8 +196,9 @@ head contains the accepted revision, or genesis".
   `reimport_keeps_record_change_moves`; #22).
 - The earliest publication ever carrying the record, which keeps a reconciled entry stale
   (`reference_is_the_current_records_run`).
-- Ignoring the loss boundary (`loss_boundary_review_required`). The ordering "stale before loss before current" is a
-  reading (§O-7).
+- Ignoring the loss boundary (`loss_boundary_review_required`), and letting it override stale (`loss_first`). The
+  ordering "stale before loss or frame before current" is A11 §4.13's proposed Manual edit (SD-135; §O-7), with a
+  stale binding staying stale in a frame (`stale_outranks_a_frame`).
 
 **Evidence.** Also `owner_change_stale_equivalence_current` (#6), `owner_not_valid_now_review_required`,
 `candidate_content_never_current` (#15), `reference_walks_back_over_the_run`, `change_at_the_reference_position_counts`,
@@ -384,8 +385,8 @@ and the admitted position of that change".
 
 ## O. Open points
 
-Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Point 7 goes to the clarification batch
-(SD-120) and point 13 to Q-L4's amendment. Points 6, 8-12 are for the stakeholder at P3, or are disclosures.
+Points 1-5 go to the PEM schema owner (none is guessed; each fails closed). Point 7 is settled in A11 §4.13
+(SD-135) and point 13 in Q-L4's amendment. Points 6, 8-12 are for the stakeholder at P3, or are disclosures.
 
 1. **The overlay's base identity.** The schema text says only that an overlay "preserves its exact base identity".
    The validator reads `candidate_overlay.{identity, based_on_accepted_pem}`, and this repository's PEM has a free
@@ -529,4 +530,5 @@ make. The stakeholder chose to settle it as D3 text in A11 (SD-135, record item 
 order unchanged. Item 7 now cites that edit; the case `loss_boundary_review_required` gains the refuted reading
 `loss_first`, §32.2's literal sentence. The mechanism does not change.
 
-94 cases, settled misses 0, 38 refuted readings.
+The same-family check of this repair found it faithful; its one missing case, stale in a frame, is added
+(`stale_outranks_a_frame`). 95 cases, settled misses 0, 38 refuted readings.

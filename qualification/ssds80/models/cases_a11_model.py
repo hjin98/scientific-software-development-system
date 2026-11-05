@@ -285,6 +285,12 @@ CASES = [
                                accepted={"a.py"}, reading="coverage_only"))},
            {"coverage_only": "P2 attempt 2 GC1 and mutant M17: revision 3's integration sentence checked typed "
                              "coverage only"}),
+    S5Case("late_item_needs_typed_acceptance_even_from_a_human",
+           "A11 §8.3 step 7: an attested human's passing judgment that recorded no typed acceptance of a path refuses "
+           "the integration once a late offer makes the path an item (P2 attempt 2 check, mutant A5)",
+           "NEW_ITERATION",
+           {"settled": lambda: integrate_later({"a.py": "A"}, ({}, {}), ({"o1": {"a.py": "A"}}, {"o1": [D("REJECT")]}),
+                                               judge=HUMAN)}),
     S5Case("absorb_superseded_before_integration_is_a_new_iteration",
            "A11 §8.3 step 7: an independent ABSORB that covered the path at the review and no longer stands at the "
            "integration leaves the item uncovered", "NEW_ITERATION",

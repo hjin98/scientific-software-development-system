@@ -22,8 +22,8 @@ def _rs(h, readings=("settled",)):
 K0 = ("REALIGN", ("abs1", ("u", "scope")))
 
 
-def _ans(id_, to, outcome, state=None):
-    return {"id": id_, "to": to, "outcome": outcome, "state": state}
+def _ans(id_, to, outcome, state=None, human=False):
+    return {"id": id_, "to": to, "outcome": outcome, "state": state, "human": human}
 
 
 def _route(o):
@@ -135,6 +135,32 @@ CASES = [
            {r: (lambda r=r: _route(realign(_realign_case(answers=[_ans("d1", K0, "ESCALATE")]), r)))
             for r in ("settled", "escalate_ends")},
            {"escalate_ends": "P2 attempt 2 GB1 (an explicit waiting or escalation route)"}),
+    S5Case("realignment_held_for_a_human_stays_held",
+           "after an ESCALATE every later decision of the chain stays held for an authenticated human, as the "
+           "register holds a chain's decisions after its recurrence hold; an agent's answer to a held decision "
+           "answers nothing (P2 attempt 2 check, mutant R5)",
+           (("OWE", K0 + ("d2",), "human"), ("OWE", K0 + ("d1",), "human")),
+           {r: (lambda r=r: (
+               _route(realign(_realign_case(answers=[_ans("d1", K0, "ESCALATE"),
+                                                     _ans("d2", K0 + ("d1",), "CHALLENGE", "dismissed", human=True)]),
+                              r)),
+               _route(realign(_realign_case(answers=[_ans("d1", K0, "ESCALATE"),
+                                                     _ans("d2", K0 + ("d1",), "AMEND", "pending")]), r))))
+            for r in ("settled", "hold_once", "any_answerer")},
+           {"hold_once": "the register's held-decision rule (\"each further decision of the same chain is held\")",
+            "any_answerer": "the register's held-decision rule (\"only an authenticated human's answer counts\")"}),
+    S5Case("realignment_first_answer_naming_the_key_counts",
+           "a second decision naming an already answered key answers nothing, neither that key again nor the "
+           "chain's next one (Manual §15.5: \"answered by the first admitted decision naming it\"; mutants R6, R7)",
+           ("OWE", K0 + ("d1",), "principal"),
+           {"settled": lambda: _route(realign(_realign_case(answers=[
+               _ans("d1", K0, "CHALLENGE", "dismissed"), _ans("d2", K0, "AMEND", "pending")])))}),
+    S5Case("amend_without_a_restoring_item_owes_the_next_decision",
+           "an AMEND whose integrated plan change adds no restoring item leaves the duty with no work: the chain's "
+           "next decision is owed", ("OWE", K0 + ("d1",), "principal"),
+           {r: (lambda r=r: _route(realign(_realign_case(answers=[_ans("d1", K0, "AMEND", "no_item")]), r)))
+            for r in ("settled", "answered_once")},
+           {"answered_once": "P2 attempt 2 GB1"}),
     S5Case("restoration_ends_the_chain",
            "the restoring admission ends the duty, whatever answers the chain holds; so does a later authored "
            "change", (None, None),

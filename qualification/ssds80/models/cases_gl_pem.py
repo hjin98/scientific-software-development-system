@@ -281,6 +281,10 @@ CASES = [
                                    binding_state(0, _hist("A", "B"), "A", crosses_loss=True, reading="loss_first"))},
            {"loss_ignored": "A10 §7 #22 (N2)",
             "loss_first": "P2 attempt 2 GB2; SD-135: stale takes precedence over a loss crossing"}),
+    S5Case("stale_outranks_a_frame",
+           "a retained owner change keeps a binding stale in a frame too: a frame never makes a stale binding less "
+           "than stale (A11 §4.13 item 2, SD-135; mutant P1)", "STALE",
+           {"settled": lambda: binding_state(0, _hist("A", "B"), "A", frame_changes_owner=True)}),
     S5Case("candidate_content_never_current",
            "in a frame, a binding to content the candidate changes is review required (§16.11 (e); A10 §7 #15)",
            "REVIEW_REQUIRED", {"settled": lambda: binding_state(0, _hist("A", "A"), "A", frame_changes_owner=True)}),

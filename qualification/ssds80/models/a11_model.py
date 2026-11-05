@@ -1,4 +1,4 @@
-"""Manual amendment A11 (proposed, revision 3): offered-candidate intake, reconstruction status and units crossing
+"""Manual amendment A11 (proposed, revision 4): offered-candidate intake, reconstruction status and units crossing
 modes, the repository identity a ledger declares, and the project-memory foreign predicate (SD-134).
 
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
@@ -176,7 +176,8 @@ def integrate_later(candidate_change: dict, review_state: tuple, integration_sta
     """Review admitted in one state, integration validated in a later one; each state is (offers, dispositions).
     The review must be admissible where it was admitted, and Admission's named-offer condition holds at the
     integration. The required items are read again in the integrating state: an integration relying on a passing
-    judgment that lacks the typed acceptance of an item there is refused, and, as every refused integration of a
+    judgment that would be refused there (no typed acceptance of an item there, or a judge not independent of it)
+    is refused, and, as every refused integration of a
     pending candidate, is a new iteration (Manual §10.4; ``NEW_ITERATION``), whose review carries the item.
     Readings: ``admission_only`` (revision 2) checks the items only at the review's admission; ``revalidate``
     (revision 3 before its check) derives a REVALIDATE of the review, a route §10.4 gives no such refusal;
