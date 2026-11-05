@@ -16,6 +16,7 @@ dependencies = [
     "python-frontmatter>=1.1",
     "packaging>=23.0",
     "cryptography>=42",
+    "pyyaml>=6",  # the PEM reader's safe loader (gate-lift L2a, SD-148)
 ]
 
 [project.optional-dependencies]

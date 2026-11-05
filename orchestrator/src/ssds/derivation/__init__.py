@@ -17,6 +17,7 @@ from .execution import effective_bound_hours, execution_basis, outcome_problems
 from .frames import Frame, Transformation, frame_state, transformation_of
 from .history import DERIVATION_VERSION, CheckpointInvalid, History, TreeSource
 from .outcomes import adverse, passing
+from .pem import pem_root_problems, ungoverned_pem_subject
 from .reading import is_reading
 from .reading import read as read_reading
 from .realization import on_minus
@@ -55,5 +56,6 @@ __all__ = [
     "derive", "trial", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_state", "transformation_of", "outside_scope", "protected_touched",
     "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "is_reading", "read_reading",
-    "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours",
+    "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
+    "ungoverned_pem_subject",
 ]

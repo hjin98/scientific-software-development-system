@@ -66,9 +66,11 @@ class Consequences:
 
     @cached_property
     def missing_analyzers(self) -> frozenset[str]:
-        """Analyzers the ruleset in force pins that this host does not hold (§5.9)."""
+        """Analyzers the ruleset in force pins that this host does not hold (§5.9): it holds the extension analyzers
+        and the system readers (C3, SD-149), so a pin naming the PEM reader withholds nothing here."""
 
-        return frozenset(self.s.analyzer_set) - frozenset(analyzers.ANALYZER_SET.values())
+        held = frozenset(analyzers.ANALYZER_SET.values()) | frozenset(analyzers.SYSTEM_READERS)
+        return frozenset(self.s.analyzer_set) - held
 
     @cached_property
     def assertion_withheld(self) -> tuple[str, ...]:

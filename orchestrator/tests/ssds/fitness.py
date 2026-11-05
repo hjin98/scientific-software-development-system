@@ -83,7 +83,7 @@ ROOT_CORE = CORE_PUBLIC | {f"{CORE}.cli"}
 #: Derivation's row lists no Core module ("imports content, analyzers, ledger (read API) only").
 NO_CORE = frozenset({"derivation"})
 #: Import names of distributions whose names differ from them.
-IMPORT_NAMES = {"python-frontmatter": "frontmatter"}
+IMPORT_NAMES = {"python-frontmatter": "frontmatter", "pyyaml": "yaml"}
 
 #: Pure standard-library modules derivation may import: no clock, network, environment,
 #: process, filesystem or Git access is reachable through them.

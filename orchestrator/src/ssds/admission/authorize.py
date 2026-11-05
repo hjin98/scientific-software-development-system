@@ -41,7 +41,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.derivation import (F, ROLE_TEMPLATES, Support, frame_state, is_reading, read_reading, role_permits,
-                              supersession_target, triple_key)
+                              supersession_target, triple_key, ungoverned_pem_subject)
 from ssds.ledger.read import LIFECYCLE_TIER, SUPPORT_TIER
 
 from .dependency import dependency_codes
@@ -148,7 +148,10 @@ def _record_codes(record: dict, envelope: Mapping[str, Any] | None, trial: Any, 
         # target rules, on a subject the protocol it imports governs (review c80fc6a B1)
         codes |= _acceptance_target(record, _in_frame(record, trial))
         subject = (record.get("target") or {}).get("subject")
-        if kind == "LEGACY_ACCEPTANCE" and isinstance(subject, str) and trial.s.mode(subject) != "LEGACY":
+        if kind == "LEGACY_ACCEPTANCE" and isinstance(subject, str) and trial.s.mode(subject) != "LEGACY" \
+                and not ungoverned_pem_subject(trial.s, subject):
+            # R13 (gate-lift L2a): an UNGOVERNED PEM subject's publication is a LEGACY_ACCEPTANCE (§16.11 (a)),
+            # admitted only while the ruleset in force pins the reader (C3); it never enters ACC(s) (§19.1)
             codes.add("AUTH_VERSION")
         if isinstance(subject, str) and trial.s.view.structure.kind(subject) == "EXTERNAL":
             codes.add("REF_TARGET")  # an EXTERNAL subject is accepted through its imports alone (Phase G plan GR36)

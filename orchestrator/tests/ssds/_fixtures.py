@@ -208,13 +208,18 @@ RUNNER_ROOT = {"id": RUNNER_KEY, "public_key": "00" * 32}
 
 
 def genesis_body(baseline: str, structure: dict, modes: dict | None = None, ruleset: dict | None = None,
-                 manifest_path: str = ".ssds/manifest.toml") -> dict:
+                 manifest_path: str = ".ssds/manifest.toml", repositories: list[str] | None = None) -> dict:
+    """A fixture genesis entry. ``repositories``: the repository identities it declares (SD-146; gate-lift L2a),
+    left out when None, the one spelling of "none declared"."""
+
     fields = {
         "project": "demo", "ledger_id": "demo", "location": {}, "trust_roots": {"admission_keys": [], "runner_keys": [RUNNER_ROOT]},
         "witnesses": {}, "structure": structure, "modes": modes or {}, "baseline_commit": baseline,
         "deployment_class": "LOCAL_TRUST", "manifest_path": manifest_path, "policy_path": ".ssds/policy.toml",
         "approval": {},
     }
+    if repositories is not None:
+        fields["repositories"] = list(repositories)
     genesis = record("GENESIS", target=None, actor="admission:ed25519:test", actor_class="ADMISSION", fields=fields)
     if ruleset:
         from ssds.ledger.read import with_id

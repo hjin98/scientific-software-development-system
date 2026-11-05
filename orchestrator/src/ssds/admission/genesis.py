@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import Policy, baseline_structure, genesis_structure_problems
+from ssds.derivation import Policy, baseline_structure, genesis_structure_problems, pem_root_problems
 from ssds.ledger.append import HostKey, append_entry, create_ledger_repository, import_commits, write_checkpoint
 from ssds.ledger.qualification import (
     FileWitness,
@@ -58,8 +58,10 @@ from .checks import secret_detected
 
 SHADOW_MODES = ("LEGACY", "UNGOVERNED")
 DEFAULT_POLICY = b"schema = 1\n"
-#: The analyzer set the system ruleset pins (catalogue §5.9), recorded with the genesis by digest.
-SYSTEM_ANALYZERS = ("ssds.analyzer.python/1",)
+#: The analyzer set the system ruleset pins (catalogue §5.9), recorded with the genesis by digest; the PEM reader
+#: joined it at gate-lift L2a (C3 (a), SD-149), so a genesis prepared since pins it. Derivation resolves the digest
+#: against its table of known system sets (``State.analyzer_set``).
+SYSTEM_ANALYZERS = ("ssds.analyzer.python/1", "ssds.analyzer.pem/1")
 
 
 # -- the genesis record's own checks --------------------------------------------------------------
@@ -268,9 +270,12 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
         if mode.get("mode") == "LEGACY" and not mode.get("protocol"):
             problems.append(f"LEGACY mode of {subject} names no protocol p")
     try:
-        Policy.parse(policy)
+        parsed = Policy.parse(policy)
     except (ValueError, UnicodeDecodeError) as exc:
         problems.append(f"policy: {exc}")
+    else:
+        if structure is not None:  # R14: an explicit [pem_root] is checked with genesis's structure checks
+            problems.extend(pem_root_problems(structure, parsed))
     humans = []
     for line in spec.human_keys:
         try:
@@ -414,6 +419,10 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str) -> Admi
              "host_key_id": key.key_id, "incarnation_id": secrets.token_hex(16), "obs": None, "admission": None,
              "absorption": None, "lifecycle": record, "records": []}
     problems = genesis_violations(record) + [f"record: {p}" for p in record_violations(record)] + entry_violations(entry)
+    try:  # R14 again at admission, over the objects the ruleset names
+        problems += list(pem_root_problems(genesis["fields"]["structure"], Policy.parse(policy)))
+    except (ValueError, UnicodeDecodeError, KeyError, TypeError) as exc:
+        problems.append(f"policy: {exc}")
     if key.key_id not in {k["id"] for k in genesis["fields"]["trust_roots"]["admission_keys"]}:
         problems.append("the Admission host key is not the genesis trust root")
     if problems:

@@ -40,11 +40,12 @@ def task_id(obligation_id: str, position: int) -> str:
     return f"task-{position}-{obligation_id.removeprefix('sha256:')[:16]}"
 
 
-def would_issue(chain: Any, trees: Any, held: Any, open_tasks: Any = ()) -> tuple[Task, ...]:
+def would_issue(chain: Any, trees: Any, held: Any, open_tasks: Any = (), ancestry: Any = None) -> tuple[Task, ...]:
     """The tasks the Dispatcher would issue at ``held``'s head, the qualified prefix's workflow read there, after
-    the scheduling constraints against the tasks still open (``held_back``)."""
+    the scheduling constraints against the tasks still open (``held_back``); ``ancestry`` is the composition's
+    commit-graph reader (R15: without it, every route of this project reads unresolved)."""
 
-    return issuable(ready(chain, trees, held), open_tasks)[0]
+    return issuable(ready(chain, trees, held, ancestry), open_tasks)[0]
 
 
 def ready(chain: Any, trees: Any, held: Any, ancestry: Any = None) -> tuple[Task, ...]:
@@ -117,14 +118,16 @@ def issue(journal: Any, issuer: Any, task: Task, held: Any, *, governs: Any, rou
     return issued
 
 
-def brief_for(chain: Any, trees: Any, held: Any, task: Task, route: str, doctrine: Any) -> bytes:
+def brief_for(chain: Any, trees: Any, held: Any, task: Task, route: str, doctrine: Any,
+              ancestry: Any = None) -> bytes:
     """The rendered brief a task is issued with (§16.4; reading F69): its obligation's brief at the head it is
-    issued at, naming the task and its route, so ``open(task)`` reproduces these bytes at the task's basis."""
+    issued at, naming the task and its route, so ``open(task)`` reproduces these bytes at the task's basis.
+    ``ancestry`` is the composition's commit-graph reader, as the interface's (R15)."""
 
     from ssds.interface.render import Renderer
 
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
-    workflow = Workflow(derive(prefix, trees))
+    workflow = Workflow(derive(prefix, trees, ancestry=ancestry))
     o = next(o for o in workflow.obligations if o.id == task.obligation_id)
     head = {"label": "QUALIFIED", "position": held.head, "digest": held.head_digest}
     renderer = Renderer(workflow, head, doctrine, {"task_id": task.task_id, "route": route})

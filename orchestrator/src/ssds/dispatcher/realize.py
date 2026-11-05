@@ -110,13 +110,14 @@ class Executor:
                  providers: Mapping[str, RunnerProvider], submit: Callable[[dict[str, Any]], Any], *,
                  governs: Mapping[str, Any], budget: Budget = Budget(), wall: Callable[[], float] = time.time,
                  sandbox: Sandbox | None = None, real_ledger: bool = False,
-                 recorded_at: Callable[[], str] = lambda: RECORDED_AT) -> None:
+                 recorded_at: Callable[[], str] = lambda: RECORDED_AT, ancestry: Any = None) -> None:
         self.home, self.ledger_id, self.chain, self.trees = DispatcherHome(home.root), ledger_id, chain, trees
         self.providers, self.submit, self.budget, self.wall = providers, submit, budget, wall
         self.journal = Journal(home, ledger_id)
         self.workspaces = Workspaces(self.home)
         self.sandbox = sandbox or Sandbox(self.workspaces, (self.home.root,))
         self.real_ledger, self.recorded_at, self.governs = real_ledger, recorded_at, dict(governs)
+        self.ancestry = ancestry  # the composition's commit-graph reader, passed to every derivation (R15)
 
     # -- selection ------------------------------------------------------------------------------------------
 
@@ -202,7 +203,8 @@ class Executor:
         start = support.s
         if o.kind == "RERUN" and o.target["on"] == "FAILING":
             k = max(p for p in range(start.n + 1) if start.h.head(p) == o.params["tree"])
-            at = derive(dataclasses.replace(self.chain(), entries=self.chain().entries[: k + 1]), self.trees)
+            at = derive(dataclasses.replace(self.chain(), entries=self.chain().entries[: k + 1]), self.trees,
+                        ancestry=self.ancestry)
         else:
             at = support
         basis = execution_basis(at, spec, claims, runner_class)
@@ -316,7 +318,7 @@ class Executor:
         return decision
 
     def _latest(self) -> Any:
-        return derive(self.chain(), self.trees).s
+        return derive(self.chain(), self.trees, ancestry=self.ancestry).s
 
     # -- recovery --------------------------------------------------------------------------------------------
 

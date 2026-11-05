@@ -240,10 +240,15 @@ def _closeout(v: Any) -> bool:
 #: names a policy trigger); `pem_activation` holds "one answer per fired assessment occasion" (§16.11 (c)).
 #: Only assessment occasions are answered: the binding row's effect is "memory activated" (§16.11 (b), (c)).
 OCCASIONS = frozenset({"migration", "mature_change", "revert_restoration", "recurrence"})
+#: C1 (SD-147): the closed ``[pem] triggers`` list, whose only member is ``tag_match`` (a non-empty tag-match
+#: candidate set); its occasion key is ``policy:tag_match``. There is no rule language (§5.1).
+PEM_TRIGGERS = frozenset({"tag_match"})
 
 
 def is_occasion(v: Any) -> bool:
-    return isinstance(v, str) and (v in OCCASIONS or (v.startswith("policy:") and is_token(v[len("policy:"):])))
+    """An assessment occasion key; ``policy:<trigger>`` only for a trigger policy can name (C1 tightens R8)."""
+
+    return isinstance(v, str) and (v in OCCASIONS or (v.startswith("policy:") and v[len("policy:"):] in PEM_TRIGGERS))
 
 
 def _activations(v: Any) -> bool:

@@ -48,7 +48,7 @@ CAUSES = ("NO_ACCEPTED_PUBLICATION", "ABSENT", "UNPARSEABLE", "UNSUPPORTED_SCHEM
           "CONFLICTING_COMPOSITION")  # S-10 item 1
 
 ACTIVATION = [{"occasion": "migration", "activates": True, "reason": HOME},
-              {"occasion": "policy:solver", "activates": False, "reason": LEDGER}]
+              {"occasion": "policy:tag_match", "activates": False, "reason": LEDGER}]  # C1 (SD-147) tightens R8
 BASIS = {"accepted_project_state": "sha256:" + "b" * 64, "accepted_pem": "NONE_PROTOCOL_6.2_PRE_PEM",
          "candidate_overlay_semantic_candidate": "NONE"}
 HAS = {"has": HOME, "pem_basis": BASIS,
@@ -166,6 +166,7 @@ REFUSED_SLOTS = {
     "an activation with an empty occasion": {"pem_activation": [{**ACTIVATION[0], "occasion": ""}]},
     "an activation with an unknown occasion": {"pem_activation": [{**ACTIVATION[0], "occasion": "rework"}]},
     "an activation with an empty policy trigger": {"pem_activation": [{**ACTIVATION[0], "occasion": "policy:"}]},
+    "an activation of a trigger policy cannot name (C1)": {"pem_activation": [{**ACTIVATION[0], "occasion": "policy:solver"}]},
     "an activation with a case-variant occasion": {"pem_activation": [{**ACTIVATION[0], "occasion": "Migration"}]},
     "an activation with a free-string reason": {"pem_activation": [{**ACTIVATION[0], "reason": "because"}]},
     # historical_applicability

@@ -9,6 +9,7 @@ earlier targets.
 
 from __future__ import annotations
 
+import hashlib
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -16,8 +17,8 @@ from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds import analyzers
-from ssds.content import GOVERNED_KEY, ID_RE, Structure, TreeView, scope_identity
-from ssds.ledger.read import submits
+from ssds.content import GOVERNED_KEY, ID_RE, Structure, TreeView, jcs, scope_identity
+from ssds.ledger.read import ACTOR_CLASSES, PEM_TRIGGERS, submits
 
 from .history import History, RecordFact, manifest_decl
 from .s0 import StructureFacts, tenure_start
@@ -31,6 +32,14 @@ ACCEPTANCE_KINDS = {"NATIVE": ("ACCEPTANCE",), "LEGACY": ("LEGACY_ACCEPTANCE",),
 HUMAN_FLOOR = frozenset({"GATE_DECISION", "RISK_OVERRIDE", "CONTINUITY_ATTESTATION", "PRODUCT_SCOPE_ACCEPTANCE",
                          "HUMAN_DECISION", "LINEAGE_ATTESTATION", "NON_AUTHORSHIP_ATTESTATION",
                          "EXTERNAL_ACCEPTANCE"})  # the import: a human's only (Phase G plan GR36)
+def analyzer_set_digest(identities: Iterable[str]) -> str:
+    """The digest a genesis records for its analyzer list: ``sha256`` of the list's JCS form (``admission.genesis``)."""
+
+    return "sha256:" + hashlib.sha256(jcs(list(identities))).hexdigest()
+
+
+#: C3 (SD-149): a genesis analyzer digest -> the system set it pins, for every set a system version has pinned.
+KNOWN_ANALYZER_SETS = {analyzer_set_digest(ids): frozenset(ids) for ids in analyzers.SYSTEM_SETS}
 #: Kinds only machinery produces (catalogue §3.4 "produced by machinery", §17.5; Phase F reading F98).
 MACHINERY_FLOOR = frozenset({"REALIZATION", "CHECK_EXECUTION", "CUSTODY_ENUMERATION", "EXTERNAL_CONSULTATION"})
 
@@ -138,6 +147,11 @@ class Policy:
     #: default reading (R2, Manual §16.11 (a)) is L2's to build.
     pem_root: dict[str, Any] | None = None
     match_cap: int = PEM_MATCH_CAP  # ``[pem] match_cap`` (S-10 item 6; SD-146)
+    #: ``[pem] acceptors`` (C1, SD-147): the actors, or ``class:<c>``, whose acceptance of the PEM subject names a
+    #: publication (§3.5's form); empty when absent, so no publication counts.
+    pem_acceptors: tuple[str, ...] = ()
+    pem_mature: tuple[str, ...] = ()  # ``[pem] mature`` (C1): the units policy tags ``mature`` (§16.11 (b))
+    pem_triggers: tuple[str, ...] = ()  # ``[pem] triggers`` (C1): closed to ``tag_match``
 
     @classmethod
     def parse(cls, data: bytes | None) -> Policy:
@@ -155,8 +169,10 @@ class Policy:
             if "evidence" in table and not isinstance(table["evidence"], bool):
                 raise ValueError(f"[domains.{name}] evidence is a boolean: whether its claims require evidence "
                                  f"(§25.3; Phase F reading F87)")
+        pem = _pem(raw.get("pem", {}))
         return cls(dict(raw.get("domains", {})), _workflow(raw.get("workflow", {})), _runners(raw.get("runners", {})),
-                   _pem_root(raw["pem_root"]) if "pem_root" in raw else None, _match_cap(raw.get("pem", {})))
+                   _pem_root(raw["pem_root"]) if "pem_root" in raw else None, pem["match_cap"], pem["acceptors"],
+                   pem["mature"], pem["triggers"])
 
     def get(self, domain: str | None, key: str, default: Any = ()) -> Any:
         return self.domains.get(domain or "", {}).get(key, default)
@@ -180,13 +196,34 @@ def _pem_root(raw: Any) -> dict[str, Any]:
     return {"subject": raw["subject"], "root": raw["root"], "partitions": tuple(partitions)}
 
 
-def _match_cap(raw: Any) -> int:
-    if not isinstance(raw, dict) or not set(raw) <= {"match_cap"}:
-        raise ValueError("[pem] has only match_cap")
+def _pem(raw: Any) -> dict[str, Any]:
+    """``[pem]``: ``match_cap`` (SD-146) and C1's ``acceptors``, ``mature`` and ``triggers`` (SD-147), closed."""
+
+    if not isinstance(raw, dict) or not set(raw) <= {"match_cap", "acceptors", "mature", "triggers"}:
+        raise ValueError("[pem] has only match_cap, acceptors, mature and triggers")
     cap = raw.get("match_cap", PEM_MATCH_CAP)
     if not isinstance(cap, int) or isinstance(cap, bool) or cap < 1:
         raise ValueError("[pem] match_cap is an integer of at least 1")
-    return cap
+
+    def unique(key: str, ok: Any, what: str, nonempty: bool = False) -> tuple[str, ...]:
+        value = raw.get(key, [])
+        if key in raw and (not isinstance(value, list) or (nonempty and not value)
+                           or not all(isinstance(v, str) and ok(v) for v in value) or len(set(value)) != len(value)):
+            raise ValueError(f"[pem] {key} is a {'non-empty ' if nonempty else ''}list of unique {what}")
+        return tuple(value)
+
+    return {"match_cap": cap,
+            "acceptors": unique("acceptors", _acceptor, "actors or class:<c> (§3.5)", nonempty=True),
+            "mature": unique("mature", lambda v: bool(ID_RE.fullmatch(v)), "unit ids"),
+            "triggers": unique("triggers", lambda v: v in PEM_TRIGGERS, f"triggers from {sorted(PEM_TRIGGERS)}")}
+
+
+def _acceptor(value: str) -> bool:
+    """§3.5's form, as ``[domains.<D>] acceptors`` uses it: an actor id, or ``class:<c>`` for an actor class."""
+
+    if value.startswith("class:"):
+        return value[len("class:"):] in ACTOR_CLASSES
+    return bool(value) and not any(c.isspace() for c in value)
 
 
 #: System budget cap and the default a policy may lower (catalogue §13.7).
@@ -564,12 +601,23 @@ class State:
 
     @cached_property
     def analyzer_set(self) -> frozenset[str]:
-        """The analyzer set the ruleset in force pins (§5.9): an adoption's list, else the system ruleset's."""
+        """The analyzer set the ruleset in force pins (§5.9): an adoption's list; else the system set a genesis
+        digest names (C3, SD-149: the table of known system sets); else, for a digest the table does not know, the
+        system ruleset's extension analyzers, as before C3."""
 
         adopted = self.h.ruleset(self.n).get("analyzers")
         if isinstance(adopted, list):
             return frozenset(adopted)
-        return frozenset(analyzers.ANALYZER_SET.values())
+        known = KNOWN_ANALYZER_SETS.get(adopted) if isinstance(adopted, str) else None
+        return known if known is not None else frozenset(analyzers.ANALYZER_SET.values())
+
+    @cached_property
+    def pem(self) -> Any:
+        """The PEM reader's facts in this state (Manual §16.11 (a); gate-lift L2a)."""
+
+        from .pem import Memory
+
+        return Memory(self)
 
     # -- authorship (§5.10 (b)) --------------------------------------------------------------
 

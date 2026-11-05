@@ -40,13 +40,19 @@ def fresh(actor: str, task: str = "task", lineage: list[str] | None = None, **ex
 
 
 class Scenario:
-    def __init__(self, manifest: str, files: dict[str, str], *, modes: dict | None = None, policy: str | None = None) -> None:
+    def __init__(self, manifest: str, files: dict[str, str], *, modes: dict | None = None, policy: str | None = None,
+                 analyzers: str | None = None, repositories: list[str] | None = None) -> None:
+        """``analyzers``: the genesis analyzer digest (default the fixtures' unknown one, which pins the system
+        ruleset's extension analyzers); ``repositories``: the identities genesis declares (gate-lift L2a)."""
+
         self.trees: dict[str, Any] = {}
         self.objects: dict[int, dict[str, bytes]] = {}
         base = tree(files, manifest)
         self.head = self.add_tree(base)
         self.structure = structure_of(base)
         ruleset = dict(RULESET)
+        if analyzers is not None:
+            ruleset["analyzers"] = analyzers
         if policy is not None:
             data = policy.encode("utf-8")
             digest = "sha256:" + hashlib.sha256(data).hexdigest()
@@ -55,7 +61,8 @@ class Scenario:
         all_subjects = {u: {"mode": "NATIVE", "ruleset": "ssds-rules/1"} for u, unit in self.structure.units.items()
                         if unit.subject}
         all_subjects["*"] = {"mode": "NATIVE", "ruleset": "ssds-rules/1"}
-        self.entries = [genesis_body(self.head, decl_to_json(self.structure.decl), {**all_subjects, **(modes or {})}, ruleset)]
+        self.entries = [genesis_body(self.head, decl_to_json(self.structure.decl), {**all_subjects, **(modes or {})},
+                                     ruleset, repositories=repositories)]
         self.files = dict(files)
         self.manifest = manifest
 
@@ -115,9 +122,9 @@ class Scenario:
         self.head = candidate
         return transformation, result
 
-    def derive(self, position: int | None = None):
+    def derive(self, position: int | None = None, ancestry=None):
         chain = chain_of("demo", self.entries, self.objects)
-        return derive(chain, self.trees.__getitem__, position)
+        return derive(chain, self.trees.__getitem__, position, ancestry=ancestry)
 
 
 def judgment(kind: str, target: dict, outcome: str, actor: str = HUMAN, actor_class: str = "HUMAN", basis=(),

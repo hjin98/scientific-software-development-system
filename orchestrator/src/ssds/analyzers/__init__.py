@@ -6,7 +6,7 @@ The analyzer set is pinned by the ruleset (Manual §5.9); a host's installation
 never supplies one.
 """
 
-from . import classify, python
+from . import classify, pem, python
 from .python import (
     Definition,
     ImportFacts,
@@ -29,6 +29,12 @@ from .units import dimension
 
 #: Analyzer identity per file extension in the system ruleset's analyzer set.
 ANALYZER_SET = {".py": python.ANALYZER_ID}
+#: The system's readers of repository content that no file extension selects: the PEM reader (Manual §16.11 (a),
+#: "an analyzer in the sense of §5.9"). A host holds them with the extension analyzers (C3, SD-149).
+SYSTEM_READERS = (pem.ANALYZER_ID,)
+#: The analyzer sets a system version has pinned at genesis, in the order genesis lists them: before gate-lift L2a,
+#: the Python analyzer alone; since (C3 (a), SD-149), the PEM reader too.
+SYSTEM_SETS = ((python.ANALYZER_ID,), (python.ANALYZER_ID, pem.ANALYZER_ID))
 
 
 def analyzer_for(path: str) -> str | None:
@@ -47,7 +53,7 @@ def resolve_symbol(path: str, data: bytes, symbol: str) -> tuple[int, int] | Non
 
 
 __all__ = [
-    "ANALYZER_SET", "classify", "Definition", "ImportFacts", "TestFacts", "analyzer_for", "declared_requirements", "imports",
+    "ANALYZER_SET", "SYSTEM_READERS", "SYSTEM_SETS", "classify", "pem", "Definition", "ImportFacts", "TestFacts", "analyzer_for", "declared_requirements", "imports",
     "is_requirements_file", "is_test_file", "module_names", "parses", "public_interface", "python", "requirement_name", "resolve_symbol",
     "stubs", "test_facts", "UnitFacts", "dimension", "unit_comments", "unit_facts",
 ]
