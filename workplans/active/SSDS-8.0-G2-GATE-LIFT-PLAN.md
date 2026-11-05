@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; confirmations C1-C3 owed to the stakeholder, not built; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -21,8 +21,8 @@ Governing SSDP version: 7.2.1.
 STATUS: ACCEPTED, revision 13 (2026-11-05). P1, P2 and P3 are met: this project's memory is accepted and
         published on main (SD-144, af02a1ac); P2 passed at 20b4830b; the stakeholder accepted this plan (SD-137),
         G2 workplan revision 5 (SD-136, then 6, SD-140) and A11 (SD-138, applied to the Manual, blob 38f75696).
-        Stage D started: L1a built (revision 18, ab7db7be); L2 detailed (revision 19, §4.2), checked and repaired; the
-        stakeholder's C1-C3 pending before L2a is built.
+        Stage D started: L1a built (revision 18, ab7db7be); L2 detailed (revision 19, §4.2), checked and repaired; C1, C2
+        and C3 (a) accepted (SD-147 to SD-149, record item 101).
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -545,8 +545,9 @@ row. Each is checked and disclosed.
 
   No real ledger holds an enactment, so no derived decision there changes.
 
-**Confirmations owed to the stakeholder.** L2a widens closed sets, as L1a did (SD-146), and changes one accepted
-consequence. These come to the stakeholder before L2a is built:
+**Confirmations owed to the stakeholder (decided: SD-147 to SD-149, record item 101, "Accept all three": C1 and C2
+as proposed, C3 (a)).** L2a widens closed sets, as L1a did (SD-146), and changes one accepted
+consequence. These came to the stakeholder before L2a is built:
 - **C1, policy keys for §16.11 (a) and (b).** Item 1 names "the actor policy qualifies", and item 2 names "units policy
   tags `mature`" and `policy:<trigger>`. Policy has no key for any of them. `[pem]` takes only `match_cap`, and
   `concern_tags` is closed to `CONCERNS`. L1a's R8 already accepts `policy:<token>` answers that nothing can fire.
@@ -630,7 +631,7 @@ consequence. These come to the stakeholder before L2a is built:
 
 **Order.**
 1. This detailing gets a same-family check with fresh context.
-2. C1, C2 and C3 go to the stakeholder as one batch.
+2. C1, C2 and C3 go to the stakeholder as one batch. Done: SD-147 to SD-149.
 3. L2a and L2b are built and checked.
 4. L2c and L2d are built and checked.
 5. L2e and L2f are built and checked.
@@ -937,3 +938,7 @@ The narrow re-check of those repairs, with fresh context: B1-B4 closed; NO-PASS 
   - N-g: R12's later fate is noted.
   - N-h: the fixture's digest form.
   - The re-check's ordering note: C3 says the adoption precedes the import.
+
+**Revision 20 (2026-11-05): C1-C3 decided (SD-147 to SD-149, record item 101).** The stakeholder answered "Accept all
+three": C1's three `[pem]` keys and R8's tightened lint, C2's `pyyaml>=6`, and C3 (a), `SYSTEM_ANALYZERS` gains the
+reader. Consequences only: STATUS, §4.2's confirmations and order. L2a may be built.

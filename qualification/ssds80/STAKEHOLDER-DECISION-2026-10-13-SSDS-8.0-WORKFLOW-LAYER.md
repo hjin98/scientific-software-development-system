@@ -940,6 +940,30 @@ detailed in §4.1 (revisions 14-16): two same-family checks, NO-PASS each, repai
 
   No admitted record changes. L1a may be built.
 
+**101. L2's confirmations C1-C3 (2026-11-05).** The gate-lift plan's L2 was detailed in §4.2 (revision 19): a
+same-family check (NO-PASS B1-B4) and a narrow re-check (NO-PASS NB1), each repaired. The author put "How do you
+answer C1–C3?" with the recommended answers first. The stakeholder answered:
+
+> "Accept all three"
+
+- **SD-147, C1:** policy schema 1 widens in place with three `[pem]` keys:
+  - `acceptors`, a non-empty list of actors or `class:<c>` in §3.5's form; with none, no publication counts and the
+    reader is `NO_ACCEPTED_PUBLICATION`;
+  - `mature`, a list of unit ids, the units policy tags `mature`;
+  - `triggers`, a closed list whose only member is `tag_match`, occasion key `policy:tag_match`; any other trigger is
+    refused at parse.
+
+  L1a's R8 lint is tightened: `pem_activation.occasion` takes `policy:tag_match` only.
+- **SD-148, C2:** `pyyaml>=6` is declared as a direct dependency of the SSDS package, for the PEM reader's safe loader
+  that rejects duplicate keys.
+- **SD-149, C3 (a):** the PEM reader is pinned as an analyzer (§5.9). `SYSTEM_ANALYZERS` gains `ssds.analyzer.pem/1`,
+  so a genesis prepared after L2 pins it; `State.analyzer_set` resolves a genesis digest against a table of known
+  system sets; PEM facts are derived only where the set in force holds the reader. This changes SD-65's disclosed
+  consequence (S-10 §O-11): on `ssdp-shadow-3` the PEM `LEGACY_ACCEPTANCE` alone no longer brings the reader into
+  play. A `RULESET_ADOPTION` pinning the reader is a third precondition beside the import and the
+  `REPOSITORY_IDENTITY`; it is unbuilt, and, if that ledger's PEM subject is UNGOVERNED, it must precede the import
+  (R13). Each remains a separate real-ledger authorization. No admitted record changes. L2a may be built.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
