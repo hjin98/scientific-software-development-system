@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 15, L1's detailing in §4.1 repaired after its same-family check (NO-PASS B1-B4), not yet checked again, not built; revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -177,7 +177,7 @@ parts, each before the first step that produces or reads its fields.
 |---|---|---|
 | **L1a** | L2 | `TASK_RESULT`'s `slots` container, in E27's value form: a typed value, `{"none": <reason>}`, or `{"ref": <content reference>}`. The three memory slots are typed as S-10 item 7 states, with the `NONE` reason `PEM_UNAVAILABLE`. Also: `REVIEW.memory_uncertainty {obligation, cause}`, whose first consumer is L3's template 5 (closing it early does no harm); contract `memory {bind, terms}` and `change_intent`; policy `pem_root` and `pem.match_cap`; genesis `repositories` (B2). L2's reader applies S-10 item 1's foreign rule over the declared list, and its discriminators run on fixture ledgers that declare one (G2 workplan's S-10 block). Until L8 builds `REPOSITORY_IDENTITY` and `PROJECT_FORK.repositories`, both stay refused, so the list in force at any position on a fixture ledger is genesis's. Last, the `execution`-mode basis entry on `TASK_RESULT` (B3). |
 | **L1b** | L3 | The `TASK_RESULT` outcomes without `INCOMPLETE` (S-9). The older slots' payloads. `CHECK_EXECUTION`'s parameters (SD-79). The `adopts` element form (S-8). The `execution`-mode basis on `REVIEW` of a transformation and on `CHECK_EXECUTION` (B3). |
-| **L1c** | L8 | A11 §4.12's list and the G2 revision 6 rows: `INTAKE_OFFER` and its provenance members (F125's `_PROVENANCE_MEMBERS` table), `TASK_RESULT.offers`, the `{offer}` targets, the `identity` entry on an offer (A11 §4.11; missing from §4.12's table), `REVIEW.offer_acceptance`, `RECONSTRUCTION_PROPOSAL`'s status form, `MODE_TRANSITION`'s unit form, `REPOSITORY_IDENTITY`, `PROJECT_FORK.repositories`, and `EXTERNAL_CONSULTATION.repository` and its reason. Also: S-2's `{absorption}` target and `identity` type, S-7's `newer`, the S-5 and S-6 policy keys and `external.reconsult_after`, and the `execution`-mode basis on the new lifecycle kinds and the unit `MODE_TRANSITION` (B3). `INTAKE_OFFER` needs no new clause for that basis: `schema.py`'s refusal for every `INTAKE_` kind already covers it. |
+| **L1c** | L8 | A11 §4.12's list and the G2 revision 6 rows: `INTAKE_OFFER` and its provenance members (F125's `_PROVENANCE_MEMBERS` table), `TASK_RESULT.offers`, the `{offer}` targets, the `identity` entry on an offer (A11 §4.11; missing from §4.12's table), `REVIEW.offer_acceptance`, `RECONSTRUCTION_PROPOSAL`'s status form, `MODE_TRANSITION`'s unit form, `REPOSITORY_IDENTITY`, `PROJECT_FORK.repositories`, and `EXTERNAL_CONSULTATION.repository` and its reason. Also: S-2's `{absorption}` target and `identity` type, S-7's `newer`, the S-5 and S-6 policy keys and `external.reconsult_after`, and the `execution`-mode basis on the new lifecycle kinds, `LEGACY_RELEASE` (which S-5's unit moves first produce) and the unit `MODE_TRANSITION` (B3). `INTAKE_OFFER` needs no new clause for that basis: `schema.py`'s refusal for every `INTAKE_` kind already covers it. |
 
 **Not reached by L1.** Some object-typed fields keep the producers they have today, so this plan adds no producer to
 them and L1 does not close them:
@@ -219,16 +219,20 @@ stakeholder to confirm at L1. Each part brings its own before it is built:
 **Readings L1a takes, as D4 detailing.** These are data-format details inside rows that already exist, so they are not
 needed behaviours without a row (G2 workplan §5.6). Phase G settled closures like them as readings (GR15, GR28, GR37).
 Each is checked and disclosed here.
-- **R1, content references.** A memory slot's references use E27's `{"ref": <content reference>}`. The content
-  reference is schema 1's existing closed `content_ref` shape, `{digest}` (`ledger/schema.py`). The inner value is
-  therefore no free string.
+- **R1, content references.** A slot's references use E27's `{"ref": <content reference>}`. The content reference
+  is catalogue §3.2's `{store, digest, media_type, locator?}`, with `store` one of `LEDGER`, `REPO`, `HOME` or
+  `RUNNER`. Schema 1 already closes that shape for the envelope's `refs` (`ledger/schema.py`), and L1a reuses the
+  predicate. The inner value is therefore no free string. Revision 15 took the `content_ref` target type `{digest}`,
+  which cannot locate a `HOME` or `REPO` narrative home; that reading is withdrawn. No fixture writes `{"ref": …}`
+  today.
 - **R2, `pem_root`'s place and default.** `pem_root` is a top-level table of policy. An absent table takes Manual
   §16.11 (a)'s default: the unit owning the project's discovery root, `PROJECT-ENGINEERING-MEMORY.md`, with its
   subject and its `detail_files` units (S-10 item 1). No PEM fact is derived only when no unit is named that way: the
   table is absent and no unit owns that path. Revision 14's "absent means no facts" contradicted the Manual and is
   withdrawn.
-- **R3, the contract's `memory` cardinality.** `bind` is either the single token `"PEM"`, meaning the whole memory, or
-  a list of entry ids, never a mix. `terms` is a non-empty list of unique strings. `change_intent` is a non-empty
+- **R3, the contract's `memory` cardinality.** `memory` has at least one of `bind` and `terms`, and each is optional.
+  `bind` is a non-empty list: either `["PEM"]`, meaning the whole memory, as S-10 items 6 and 7 write it, or unique
+  entry ids, never a mix. `terms`, when present, is a non-empty list of unique strings. `change_intent` is a non-empty
   unique list drawn from the eight intents; with no intent, the key is omitted.
 - **R4, the `pem_basis` identities.** These are spelled as the PEM owner's canonical HAS shape spells them
   (`source/shared/references/project-engineering-memory.md`, the `pem_basis` block):
@@ -236,15 +240,17 @@ Each is checked and disclosed here.
   - `accepted_pem` is the exact accepted publication or `NONE_PROTOCOL_6.2_PRE_PEM`;
   - `candidate_overlay_semantic_candidate` is the exact overlay or `NONE`.
 
-  In SSDS the publication and the overlay are PEM-subject revisions (§16.11 (a), S-10 item 1). The exact identity
-  grammar of each is the PEM schema owner's (S-10 §O). Until that owner answers, L1a accepts what the PEM owner's text
-  names and refuses anything else.
-- **R5, entry ids.** The grammar of entry ids in `memory.bind` and `dispositions[].id` belongs to the PEM schema owner.
-  The project validator's patterns (`FF|SP|DS|PC-n`, `NT-n`) are not schema authority (S-10). Until the owner
-  answers, the grammar is unsettled, so lint refuses any list of entry ids and accepts only `bind: "PEM"`. Lint
-  checks grammar only, because existence is judged at plan acceptance (S-10 item 7). The refusal is disclosed, and it
-  lifts when the owner answers. Typed `dispositions[].id` values are bounded the same way: a string the HAS names
-  verbatim, with no grammar check.
+  In SSDS the publication and the overlay are PEM-subject revisions (§16.11 (a), S-10 item 1). The closed type is a
+  non-empty string, and template 2 compares it by equality with the brief's identities (`pem_gl.has_basis_identity`);
+  `NONE` and `NONE_PROTOCOL_6.2_PRE_PEM` are strings of that type.
+- **R5, entry ids.** The grammar is the PEM schema owner's own text: `FF-###`, `SP-###`, `DS-###`, `PC-###` and
+  `NT-###` (`source/shared/references/project-engineering-memory-schema.md`). Lint checks only that grammar
+  (S-10 item 7); whether an entry exists is judged at plan acceptance. Read strictly, `###` is exactly three digits,
+  which matches every id in use. The project validator's `[0-9]+` is wider and is not schema authority. An id with
+  more than three digits fails closed, and that one point goes to the PEM schema owner. `dispositions[].id` takes the
+  same grammar. Revision 15's refusal of every id list was withdrawn: the grammar was never open, and the refusal
+  would have removed the binding capability of Manual §13.1, §13.4 and §16.11 (b) and (d), and with it L2's #2 and
+  #18.
 
 **Forms that need a decision.**
 - **G1, the `NONE` reason vocabulary.** It is L1a's, and the accepted §13.5 S-10 row says `PEM_UNAVAILABLE` is "a
@@ -258,15 +264,25 @@ Each is checked and disclosed here.
   - a general slot's `NONE` takes one of `NONE_FOUND` (examined, nothing found), `NONE_MADE` (no such act was made:
     no deviation, choice, selection or delegation) or `NOT_APPLICABLE` (owed, but its subject does not apply, as
     §13.3's `o1_content` for an `AUTHOR` item that is not scientific software);
-  - the three memory slots take only `PEM_UNAVAILABLE`, and no other slot takes it (S-10 item 7);
+  - the three memory slots take only `PEM_UNAVAILABLE`, and no other slot takes it (S-10 item 7; Manual §16.11 (g)
+    "and only then");
+  - a `NONE` may carry an optional `because`, a content reference (R1) to its rationale, so that SSDP's "None
+    material, because …" keeps its reason in the narrative home (catalogue §3.2's typed-versus-narrative rule). A
+    `{"none": …}` or `{"ref": …}` object with any other member is refused; it is never read as a typed value.
+    Reasons are matched exactly, case included;
   - an unanswered part is never a `NONE`: it stays empty, which is `INCOMPLETE` (§13.5; SSDP 7.2.1's "a gap, never
     a none").
 
   The fixtures' `NO_DEVIATION` becomes `NONE_MADE`.
 
-  Model: `models/slots_l1.py`, with cases in `models/cases_gl_l1.py`. There are five cases, settled misses 0, and
-  every refuted reading reproduced: E27's open token, `PEM_UNAVAILABLE` on any slot, the general reasons on a memory
-  slot, and a free-string reference (R1). On the stakeholder's acceptance, the G2 §13.5 S-10 row gains the vocabulary
+  - **Narrower alternative (b):** close only the memory slots' `NONE` to `{PEM_UNAVAILABLE}`, which meets the §13.5
+    S-10 row, and keep E27's open token on the general slots until L1b. Recommended: the full vocabulary (a), because
+    an open token on the general slots is a free-string channel that C7 closes anyway, and L1b would face the same
+    decision.
+
+  Model: `models/slots_l1.py`, with cases in `models/cases_gl_l1.py`. Refuted readings: E27's open token,
+  `PEM_UNAVAILABLE` on any slot, the general reasons on a memory slot, a reference without §3.2's shape (R1), and an
+  extra member read as a typed value. On the stakeholder's acceptance, the G2 §13.5 S-10 row gains the vocabulary
   (a G2 revision), and L1a builds it.
 - **The older slots' payloads.** These are L1b's, settled at L1b's detailing. Derivation reads typed values from:
   - `deviations` (`conformance.py`);

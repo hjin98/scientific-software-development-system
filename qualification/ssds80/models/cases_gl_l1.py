@@ -13,6 +13,10 @@ from cases_s5_1 import S5Case
 from slots_l1 import filled
 
 D = "sha256:" + "a" * 64
+HOME = {"store": "HOME", "digest": D, "media_type": "text/markdown", "locator": "issues/12"}
+REFS = (HOME, {"store": "LEDGER", "digest": D, "media_type": "application/json"}, "notes.md", {"digest": D},
+        {"store": "WIKI", "digest": D, "media_type": "text/markdown"},
+        {"store": "REPO", "digest": D, "media_type": "text/plain", "path": "x"})
 
 CASES = [
     S5Case("none_reason_is_closed",
@@ -48,16 +52,33 @@ CASES = [
                                                      "general_set_on_memory"))},
            {"general_set_on_memory": "S-10 item 7"}),
     S5Case("ref_is_a_content_reference",
-           "a slot's reference is schema 1's closed content_ref {digest}; a free string, an extra member or a "
-           "malformed digest is not filled (reading R1)", (True, False, False, False),
-           {"settled": lambda: (filled("claims", {"ref": {"digest": D}}), filled("claims", {"ref": "notes.md"}),
-                                filled("claims", {"ref": {"digest": D, "path": "x"}}),
-                                filled("claims", {"ref": {"digest": "sha256:xyz"}})),
-            "ref_string": lambda: (filled("claims", {"ref": {"digest": D}}, "ref_string"),
-                                   filled("claims", {"ref": "notes.md"}, "ref_string"),
-                                   filled("claims", {"ref": {"digest": D, "path": "x"}}, "ref_string"),
-                                   filled("claims", {"ref": {"digest": "sha256:xyz"}}, "ref_string"))},
-           {"ref_string": "reading R1: a C7 closed reference, never a free string"}),
+           "a slot's reference is catalogue §3.2's content reference {store, digest, media_type, locator?}: a HOME "
+           "reference with a locator is filled; a free string, a bare digest, an unknown store and an extra member are "
+           "not (reading R1; schema 1's envelope refs)", (True, True, False, False, False, False),
+           {"settled": lambda: tuple(filled("claims", {"ref": r}) for r in REFS),
+            "ref_string": lambda: tuple(filled("claims", {"ref": r}, "ref_string") for r in REFS),
+            "digest_only": lambda: tuple(filled("claims", {"ref": r}, "digest_only") for r in REFS)},
+           {"ref_string": "reading R1: a C7 closed reference, never a free string",
+            "digest_only": "catalogue §3.2: a content reference names its store, so a HOME narrative is locatable"}),
+    S5Case("none_carries_an_optional_because",
+           "a NONE may carry a content reference to its rationale ('None material, because ...'); any other member, "
+           "a malformed because, or a lowercase reason is not filled, and is never read as a typed value",
+           (True, True, False, False, False, False),
+           {"settled": lambda: (filled("retention", {"none": "NOT_APPLICABLE"}),
+                                filled("retention", {"none": "NOT_APPLICABLE", "because": HOME}),
+                                filled("retention", {"none": "NOT_APPLICABLE", "because": "see notes"}),
+                                filled("findings", {"none": "BOGUS", "x": 1}),
+                                filled("findings", {"ref": HOME, "x": 1}),
+                                filled("findings", {"none": "none_found"})),
+            "extra_member_typed": lambda: (filled("retention", {"none": "NOT_APPLICABLE"}, "extra_member_typed"),
+                                           filled("retention", {"none": "NOT_APPLICABLE", "because": HOME},
+                                                  "extra_member_typed"),
+                                           filled("retention", {"none": "NOT_APPLICABLE", "because": "see notes"},
+                                                  "extra_member_typed"),
+                                           filled("findings", {"none": "BOGUS", "x": 1}, "extra_member_typed"),
+                                           filled("findings", {"ref": HOME, "x": 1}, "extra_member_typed"),
+                                           filled("findings", {"none": "none_found"}, "extra_member_typed"))},
+           {"extra_member_typed": "C7: a none/ref object is closed, never a typed value by fallthrough"}),
     S5Case("unanswered_is_a_gap_not_none",
            "a missing, null or empty value is empty (INCOMPLETE), and a typed value is filled (§13.5; SSDP 7.2.1 "
            "'a gap, never a none')", (False, False, False, False, True),
