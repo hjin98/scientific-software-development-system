@@ -486,8 +486,9 @@ misses 0, 38 refuted readings all reproduced). Its register rows are in the G2 w
 Gate-lift step L4, the rebase. C9 (SD-157) sent `HEAD_MOVED` here before L4's detailing, under §3's rule. A read-only
 survey at `1ac4ee3c` raised three more points. Revision 0 proposed settlements for all four. Its same-family check
 (NO-PASS B1-B4, below) showed two of them misread accepted texts that already decide the point, and one hiding a
-tension in accepted authority. Model `models/rebase_gl.py`; cases `models/cases_gl_l4.py` (revision 1: 11 cases;
-settled misses 0, 6 refuted readings all reproduced).
+tension in accepted authority. Revision 1's re-check (NO-PASS B1-B2) corrected S-11's evidence and C13's options.
+Model `models/rebase_gl.py`; cases `models/cases_gl_l4.py` (revision 2: 11 cases; settled misses 0; 4 refuted
+readings, each reproduced).
 
 ### S-11. A rebase is a distinct `X'`: decided by the accepted texts, no row change
 
@@ -498,9 +499,12 @@ Phase F's 5e (deferred by SD-71) and the gate-lift plan's L4 row build it. So:
 - a frame-`X` record counts for `X'` only where each entry holds in its role computed from `(B', C')` (F33);
 - a structural record also needs `Δ_Σ(X') = Δ_Σ(X)`.
 
-Revision 0's reading, that a rebase is just the direct merge of `C` onto the latest head, gives a different tree or a
-conflict after two head moves. It also never lets `Δ_Σ` differ, and it would strand every revalidated review, since
-§7.3's roles computed from `(B, C)` fail for a unit the head changed. It is refuted by S-11's three cases.
+Revision 0's reading, that a rebase is just the direct merge of `C` onto the latest head, is refuted by that text: no
+`X'` would exist, so no record could declare the frame step 2 checks. Revision 1 also argued from different trees after
+two head moves and from `Δ_Σ` never differing, but those histories change the candidate's own units, which S-13 makes
+a new iteration. On every rebase §10.4 admits, chaining and the direct merge agree and `Δ_Σ(X') = Δ_Σ(X)`. So L4's
+chaining and `Δ_Σ` checks are defensive there (the re-check's B1). The cases check step 2's reference to a declared
+`X'`.
 
 Left open, which no text names: who produces `C'`. Phase F's 5e says "step 8's machinery", but no Dispatcher part builds
 it. L4's detailing takes it.
@@ -528,8 +532,10 @@ first; that is unbuilt, and is D4 at L4. Revision 0's reading, that a clean merg
 
 ### S-14. The adopting integration: a tension in accepted authority, for the stakeholder
 
-**The tension.** An adopting integration, a candidate whose `X` has `A ≠ ∅`, cannot be realized under the accepted
-texts taken together. Every place the `ABSORB` could be recorded fails one of them:
+**The tension.** An adopting integration, a candidate whose `X` has `A ≠ ∅` adopting a governance-affecting delta,
+cannot be realized under the accepted texts taken together. (`intake.neutral_auto`'s R0 disposition could carry a
+governance-neutral delta, but SD-106 keeps it off and unbuilt.) Every place the `ABSORB` could be recorded fails one
+of them:
 - **A human's records-only `ABSORB` admitted first** enacts at its admission (catalogue §18.4, "An `ABSORB` enacts at
   its admission"), so the key leaves the quarantine. At integration the delta is no longer its key's current delta,
   and S-8 refuses the transformation (`REF_TRANSFORMATION`).
@@ -539,7 +545,9 @@ texts taken together. Every place the `ABSORB` could be recorded fails one of th
 - **No `ABSORB` at all**, the reading behind R32, under which a result's `A` carries none: that is authority by
   presence (Manual §18.5).
 
-The case `no_placement_of_the_absorb_admits_an_adopting_integration` shows each failure.
+The case `no_placement_of_the_absorb_admits_an_adopting_integration` enumerates these. It illustrates the argument
+and is no evidence beyond its cited texts. A reviewer-role agent's disposition fails twice over: it enacts at its own
+admission, and it is not independent (F-b). A frame-`X` `ABSORB` is excluded by §7.5's closed list.
 
 **For the stakeholder (C13 in the gate-lift plan's §4.4).** No row is proposed. Revision 0 proposed a standing
 human `ABSORB`, which cannot stand without enacting.
@@ -691,3 +699,18 @@ Notes N1-N7 are taken or routed as the gate-lift plan's §4.4 records.
 **Batch 6, revision 1.** S-11 and S-13 are recorded as decided by the accepted texts, and their cases are corrected.
 S-12 stays settled. S-14 goes to the stakeholder as a SERIOUS CHALLENGE. 11 cases; settled misses 0; 6 refuted
 readings reproduced.
+
+**Batch 6, revision 1: re-check NO-PASS (B1-B2).**
+- **B1:** S-11's two-move and `Δ_Σ` cases ran on histories S-13 sends to a new iteration. Over 899 reachable two-move
+  histories, chaining and the direct merge never differ. The refutation is now rested on catalogue §8.3 step 2's text.
+- **B2:** C13 was stated unfairly. Option (a)'s "nothing practical is lost" is false: §8.3 step 4 (a) validates authored
+  and adopted changes together, so a delta well formed only with an authored change cannot be adopted first. The option
+  also left out the A11 offer pattern, an `ABSORB` that enacts nothing until that integration.
+
+Notes:
+- the count of refuted readings is corrected;
+- a case is added for the head making the candidate's own change (N2);
+- S-14's enumeration is labelled an illustration (N3);
+- `neutral_auto` is noted.
+
+**Batch 6, revision 2.** It repairs both blockers. 11 cases; settled misses 0; 4 refuted readings reproduced.

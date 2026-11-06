@@ -11,10 +11,12 @@ conflict whenever changed differently on both sides (§7.2: "a declaration key c
 Revision 1, after the batch's check (NO-PASS B1-B4): S-11 and S-13 are decided by the accepted texts, and the
 cases below show them; S-12 is settled; S-14 is a tension in accepted authority, shown here, for the stakeholder.
 
-* S-11, a rebase is a distinct ``X'`` (catalogue §7.6, §8.3 step 2; Phase F 5e, F33): ``X' = (B', C', A)`` with
-  ``tree(C') = merge3(B, B', C)``; a second rebase chains from ``X'``; a structural record needs
-  ``Δ_Σ(X') = Δ_Σ(X)``. ``merge_at_head`` (revision 0's reading, refuted): every rebase is the direct merge of
-  ``C`` from ``B`` onto the latest head.
+* S-11, a rebase is a distinct ``X'`` (catalogue §7.6, §8.3 step 2; Phase F 5e, F33): a record declaring the frame
+  of ``X' = (B', C', A')`` names the transformation it rebases, and Admission admits it iff ``tree(C')`` is the
+  pinned merge ``merge3(B, B', C)`` and ``A' = A``. ``merge_at_head`` (revision 0's reading, refuted by that text):
+  no ``X'`` exists, so every record declaring one is refused. Revision 1's two-move and ``Δ_Σ`` cases ran on
+  histories that S-13's rule sends to a new iteration (the re-check's B1); on every rebase §10.4 admits, chaining and
+  the direct merge agree and ``Δ_Σ(X') = Δ_Σ(X)``, so L4's chaining and ``Δ_Σ`` checks are defensive there.
 * S-12, ``HEAD_MOVED`` is never emitted: a step-9 race absorbs and revalidates; a pending publication halts under
   §22.3 only when an absorption is needed (F39). ``reject_on_move``: refused ``HEAD_MOVED``.
 * S-13, a rebase's iteration (Manual §8.3 step 7, §5.10 (b); catalogue §10.4, which the Manual's §10.4 names the
@@ -75,33 +77,26 @@ def decl_delta(base: dict, cand: dict) -> dict:
 
 
 def rebase(x: tuple, new_base: dict):
-    """``X' = (B', C')`` with ``tree(C') = merge3(B, B', C)`` (catalogue §8.3 step 2), or a new iteration."""
+    """``X' = (B', C')`` with ``tree(C') = merge3(B, B', C)`` (catalogue §8.3 step 2), or a new iteration: a conflict
+    (K3), or a head change to one of the candidate's own changed units (catalogue §10.4; S-13)."""
 
     base, cand = x
     merged = merge3(base, new_base, cand)
-    return "NEW_ITERATION" if merged == CONFLICT else (new_base, merged)
+    if merged == CONFLICT or changed(base, new_base) & changed(base, cand):
+        return "NEW_ITERATION"
+    return (new_base, merged)
 
 
-def after_two_moves(x: tuple, first: dict, second: dict, reading: str = "settled"):
-    """The tree integrated after the head moves twice, the candidate rebased at each move."""
-
-    if reading == "merge_at_head":
-        merged = merge3(x[0], second, x[1])
-        return CONFLICT if merged == CONFLICT else merged
-    once = rebase(x, first)
-    if once == "NEW_ITERATION":
-        return CONFLICT
-    twice = rebase(once, second)
-    return CONFLICT if twice == "NEW_ITERATION" else twice[1]
-
-
-def structural_record_counts(x: tuple, new_base: dict, reading: str = "settled") -> bool:
-    """A structural record of ``X`` counts for the rebase only if ``Δ_Σ(X') = Δ_Σ(X)`` (§7.6)."""
+def rebase_frame_record(x: tuple, a: tuple, declared: dict, reading: str = "settled") -> str:
+    """Step 2's check of a record declaring the frame of ``X' = (B', C', A')`` that rebases ``X = (B, C)`` with
+    adoption set ``a``: ``declared = {base, candidate, adopts}``."""
 
     if reading == "merge_at_head":
-        return True  # X' is X read at the head: Δ_Σ never differs
-    x_prime = rebase(x, new_base)
-    return x_prime != "NEW_ITERATION" and decl_delta(*x_prime) == decl_delta(*x)
+        return "REF_TRANSFORMATION"  # no X' exists: the record names nothing (revision 0)
+    pinned = merge3(x[0], declared["base"], x[1])
+    if pinned == CONFLICT or declared["candidate"] != pinned or tuple(declared["adopts"]) != tuple(a):
+        return "REF_TRANSFORMATION"
+    return "ADMIT"
 
 
 # ---------------------------------------------------------------- S-12
@@ -125,6 +120,8 @@ def rebase_route(base: dict, head: dict, cand: dict, read_units: set, reading: s
     if merge3(base, head, cand) == CONFLICT:
         return "NEW_ITERATION"
     moved = changed(base, head)
+    if reading == "content_equality" and moved & changed(base, cand) and merge3(base, head, cand) == cand:
+        return "RECORDS_HOLD"  # the head made the candidate's own change: the merged content equals W
     if moved & changed(base, cand):
         # the judged content W is its content in the merged tree, which the head changed (§5.10 (b), §8.3 step 7)
         return ("REVALIDATE", "TASK_RESULT_FIRST") if reading == "clean_merge_revalidates" else "NEW_ITERATION"
@@ -135,8 +132,9 @@ def rebase_route(base: dict, head: dict, cand: dict, read_units: set, reading: s
 
 
 def adopting_integration(placement: str) -> str:
-    """Where the ``ABSORB`` of a delta in a candidate's ``A`` is recorded, under the accepted texts, and the outcome
-    of the integration adopting it."""
+    """An enumeration (an illustration, not evidence beyond its cited texts) of where the ``ABSORB`` of a delta in a
+    candidate's ``A`` could be recorded under the accepted texts, and the outcome. ``intake.neutral_auto``'s R0
+    disposition is not listed: it covers governance-neutral deltas only, and SD-106 keeps it off and unbuilt."""
 
     if placement == "human_absorb_first":
         # a records-only ABSORB enacts at its admission (§18.4): the key leaves the quarantine, so at integration

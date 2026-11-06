@@ -1675,8 +1675,8 @@ Routed:
 
 **Why a batch first.** C9 (SD-157) sent `HEAD_MOVED` to Stage S before L4's detailing, under §3's rule. A read-only
 survey of the rebase at `1ac4ee3c` raised three more points. All four are batch 6 of the round
-(`GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md`, S-11 to S-14), revision 1. Model `models/rebase_gl.py`; cases
-`models/cases_gl_l4.py` (11 cases, 6 refuted readings reproduced).
+(`GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md`, S-11 to S-14), revision 2. Model `models/rebase_gl.py`; cases
+`models/cases_gl_l4.py` (11 cases, 4 refuted readings reproduced).
 
 **The batch's check.** Revision 0's check, with fresh context, was NO-PASS on B1-B4:
 - **B1:** S-13 misquoted Manual §11.5.
@@ -1693,10 +1693,19 @@ Notes taken:
 - N2: the model halts only when an absorption is needed.
 - N3: the expected head after an integration goes to L7, which builds the merge commit.
 - N4 and N7: the missing discriminating cases are added for S-11.
+- N5: the model's `AUTH_ROLE_KIND` is gone with revision 0's S-14.
 - N6: the real-ledger effects are stated below.
 
-**SERIOUS CHALLENGE (S-14): no adopting integration is realizable under the accepted texts.** A candidate whose
-`X` adopts quarantined deltas (`A ≠ ∅`) needs an `ABSORB`, and every place one could be recorded fails:
+Revision 1's re-check (NO-PASS B1-B2) led to revision 2:
+- **B1:** S-11's refutation now rests on catalogue §8.3 step 2, not on two-move histories, since §10.4 sends those to
+  a new iteration. On reachable rebases, chaining and `Δ_Σ` are defensive.
+- **B2:** C13 below is restated, with option (d) added.
+
+Its notes are taken, among them the `neutral_auto` qualification and the build list's missing items.
+
+**SERIOUS CHALLENGE (S-14): no adopting integration of a governance-affecting delta is realizable under the accepted
+texts.** (`intake.neutral_auto` could carry a governance-neutral one; SD-106 keeps it off and unbuilt.) A candidate
+whose `X` adopts quarantined deltas (`A ≠ ∅`) needs an `ABSORB`, and every place one could be recorded fails:
 - a human's records-only `ABSORB` admitted first enacts at its admission (catalogue §18.4), so the delta is no longer
   current when the candidate integrates, and S-8 refuses it;
 - an agent's `ABSORB` in the result's request does not stand (F-b, SD-117);
@@ -1708,18 +1717,37 @@ The earliest owner is the catalogue's §7.1 and §18.4 together with S-8's row; 
 
 **Confirmations owed to the stakeholder,** before L4 is detailed. Each recommends (a):
 - **C13, the adopting integration (S-14).**
-  - **(a) A candidate never adopts.** Every candidate's `A` is empty. A quarantined delta is adopted only by a
-    human's records-only `ABSORB` (SD-69, built), and later candidates build on the adopted structure. A result with
-    a non-empty `adopts` is refused `REF_ADOPTION`, which withdraws R32's admission. S-8's rebase rule then applies to
-    nothing. Catalogue §7.1's "its producing request adopts by `ABSORB`" and §8.3 step 4 (a)'s request-carried
-    `ABSORB` with a candidate go to the SD-120 batch as unrealized. Nothing practical is lost: adopt first, then
-    change. No ledger holds a result, so no admitted record changes.
-  - **(b) A co-signed producing request.** The human co-signer's attested `ABSORB` rides in the agent's result
-    request and enacts at the result's admission, which is §7.1 read literally. This widens step 8d's co-signature,
-    which today admits only a `LINEAGE_ATTESTATION`, and it changes `Σ` at the result's admission, before review and
-    integration. Both need catalogue text.
-  - **(c) Keep and disclose.** R32's admission stays, and every adopting integration is refused when integrations
-    open (L7), disclosed at L10.
+  - **(a) The A11 offer pattern for a pending candidate's `A`.** An independent human's `ABSORB` of a delta that a
+    pending candidate's `A` names enacts nothing at its own admission. It stands while the candidate is pending, and
+    it enacts at that candidate's integration, where §8.3 step 4 (a) validates the authored and adopted changes
+    together. This is the shape of A11's offer (Manual §18.1: an independent human `ABSORB` of an offer "enacts
+    nothing" and lets a carrier integrate while it stands).
+
+    It realizes every text that names an adoption with a candidate:
+    - catalogue §7.1;
+    - §8.3 step 4 (a)'s "validated together";
+    - §11.5 (2)'s "promotes, restores or adopts a subject … prospective acceptance in the frame";
+    - Manual §18.4's enactment condition.
+
+    It needs §18.4 text saying such an `ABSORB` enacts at that integration: a Manual amendment (A12) and its
+    catalogue text, Reviewed as A11 was. Until it is accepted, an adopting integration stays refused, which costs
+    nothing now, since integrations open at L7. L3's R32 admission of a result's `A` stays as built.
+  - **(b) A candidate never adopts.** Every candidate's `A` is empty, and deltas are adopted only by a human's
+    records-only `ABSORB` (SD-69), with later candidates building on them. This withdraws R32's admission, so a
+    result with a non-empty `adopts` is refused `REF_ADOPTION`, and its tests are restated.
+
+    It loses real capability: a delta that is well formed only together with an authored change (scope conservation,
+    SDG members) cannot be adopted first, and a promoting delta's prospective acceptance must then cover the content
+    as it stands. It leaves unrealized catalogue §7.1, §8.3 step 4 (a)'s "validated together", §11.5 (2) and Manual
+    §11.5, and §18.4's enactment condition.
+  - **(c) A co-signed producing request.** The human co-signer's attested `ABSORB` rides in the agent's result request
+    and enacts at the result's admission. This widens step 8d's co-signature, which today admits only a
+    `LINEAGE_ATTESTATION`, and it changes `Σ` before review and integration. Both need catalogue text.
+  - **(d) Keep and disclose.** R32's admission stays, and every adopting integration is refused when integrations
+    open, disclosed at L10.
+
+  Recommended: (a). It realizes all four texts with one added rule, modelled on an accepted D3 precedent. It costs a
+  Manual amendment, but nothing in L4 to L6 waits on it.
 - **C14, `HEAD_MOVED` (S-12).**
   - **(a):** never emitted, a reserved code like `CYCLE_WARRANT`. A step-9 race absorbs and revalidates, a stale base
     is rebased or is a new iteration, and an absorption needed during a pending publication halts (§22.3).
@@ -1735,6 +1763,11 @@ integrations stay `gated` until L7.
 - `integration_frame` resolving `C'`.
 - The producer of `C'`, which no step names. L4's detailing proposes the Dispatcher's machinery making the commit
   object on fixture and scratch repositories, with no ref moved.
+- S-8's rebase rule (`A' = A` only while each delta is current, else `REF_TRANSFORMATION`) and the `ABSORB` an
+  adopting integration carries: both as C13 decides.
+- C14's outcome: under (a), a test that nothing emits `HEAD_MOVED`, which exists since L3e.
+- R29's integrating half: (f) re-evaluated at each revalidation of an integrating request, after an absorption
+  included.
 - The `REVALIDATE` of a pending candidate's task result and review after a clean rebase (catalogue §10.4).
 - (f)'s freshness in `X'`'s frame, with #5's and #16's rebase parts and A10-R1's "every rebase check".
 - S-10 §8's template 4 re-run in the new frame.
@@ -2297,8 +2330,12 @@ The narrow re-check of C11 and C12 was NO-PASS on two low-consequence blockers. 
 that checker's own probes: a false refusal code (B1), and the per-record reading R36 (B2). L3 is built and checked.
 L4's detailing is next; L10's round Reviews L3 as built.
 
-**Revision 29 (2026-11-06): L4's Stage S batch.** A read-only survey of the rebase found that the texts already
-integrate a stale-base candidate by its merge at the head. It also found three open points beside `HEAD_MOVED`. Batch
+**Revision 29 (2026-11-06): L4's Stage S batch.** A read-only survey of the rebase raised three open points beside
+`HEAD_MOVED`. Its first finding, that the texts integrate a stale-base candidate by its merge at the head, was
+withdrawn after the batch's check: a rebase is a distinct `X'`. Batch
 6 of the round (S-11 to S-14) models all four. Its check was NO-PASS on B1-B4: two settlements misread accepted texts
 that already decide them (S-11, S-13), and one hid a tension in accepted authority (S-14). Revision 1 repairs them. S-14
 becomes a SERIOUS CHALLENGE, put with `HEAD_MOVED` as C13-C14 (§4.4).
+
+The batch's re-check (NO-PASS B1-B2) led to revision 2. S-11's refutation now rests on catalogue §8.3 step 2, and C13
+adds the A11 offer pattern as its recommended option.
