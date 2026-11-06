@@ -119,6 +119,22 @@ class UpdateProposed(unittest.TestCase):
         f.decide(p, "AMEND")
         self.assertEqual(proposals(f.w()), [])
 
+    def test_a_prose_amendment_keeps_an_unanswered_proposal(self) -> None:
+        """N4 of the check (the ``orphan_decisions`` pattern, RR-8): a prose amendment derives a new item obligation,
+        and the proposal of a result bound to the old one stays derived until answered, for that plan's principal."""
+
+        f = Closeout("REPAIR")
+        rid = f.result("# Records 1\n", {**SLOTS, "closeout_learning": PROPOSED})
+        (o,) = proposals(f.w())
+        old = f.item().obligation.id
+        f.sc.absorb({"plans/work.md": f.text.replace("Make the solver adaptive.", "Make the solver adaptive, again.")})
+        w = f.w()
+        self.assertNotIn(old, {i.obligation.id for i in w.items.all}, "the control: no longer derived")
+        self.assertEqual(proposals(w), [o])
+        self.assertEqual((o.target["result"], o.holder, o.plan), (rid, "PRINCIPAL", "plan.work"))
+        f.decide(o, "DECLINE")
+        self.assertEqual(proposals(f.w()), [])
+
     def test_no_answer_writes_admits_or_promotes_memory(self) -> None:
         """#12, §16.11 (h), (i): the accepted publication, its acceptance, the overlay and every entry's record
         identity are the same before the result, after it, and after the decision's answer."""

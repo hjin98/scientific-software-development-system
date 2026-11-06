@@ -176,7 +176,24 @@ class Workflow:
         base = list(self.base_obligations)
         found = base + reports.obligations + reports.waiting_attention([o for o in base if o.kind in JUDGED])
         unique = {o.id: o for o in found}
+        # §16.11 (g)(2): the HUMAN_ATTENTION (pem.unavailable) is the route of an obligation that waits on it, so it is
+        # derived only while that obligation is derived here and still open (unanswered; an item undischarged)
+        for o in [o for o in unique.values() if o.kind == "HUMAN_ATTENTION" and o.target.get("pem") == "unavailable"]:
+            if not self._open(unique.get(o.target.get("obligation"))):
+                del unique[o.id]
         return tuple(sorted(unique.values()))
+
+    def _open(self, o: Obligation | None) -> bool:
+        """``o`` is derived and open: a judgment obligation unanswered, an item obligation undischarged."""
+
+        if o is None or o.kind == "HUMAN_ATTENTION":
+            return False
+        if o.kind in ANSWER_KIND and self.answer(o) is not None:
+            return False
+        if o.kind in ITEM_KINDS:
+            item = self.items.of(o.id)
+            return item is not None and item.discharge() == OPEN
+        return True
 
     @cached_property
     def unavailable(self) -> list[tuple[str, Obligation, str | None]]:

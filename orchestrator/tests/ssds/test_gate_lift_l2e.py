@@ -299,6 +299,41 @@ class TheDependencyIdentity(unittest.TestCase):
         self.assertNotEqual(there["FF-001"], here["FF-001"])
         self.assertEqual(there["SP-001"], here["SP-001"])
 
+    def test_external_owner_routes_are_excluded(self) -> None:
+        """S-10 item 5: "External routes are excluded (E3)": an owner route naming another source adds no route
+        state, so ``dep(e)`` is its record identity and the qualifiers alone; nor does a foreign root's."""
+
+        f = Flow(lambda f: family("PC-001", "PRESERVATION_CAPABILITY", binding="AUTHORITY_BOUND",
+                                  extra=f"authority_owner: other/repo@{f.sc.head}:design.md\n"))
+        w = f.w()
+        (entry,) = [e for e in w.s.pem.listed if e.id == "PC-001"]
+        self.assertEqual(Bindings.of(w.d)._binding_state(entry), "EXTERNAL", "the control: its route is external")
+        self.assertEqual(Bindings.of(w.d).route_states(entry), ())
+        self.assertEqual(Bindings.of(w.d).dependencies["PC-001"],
+                         dependency_identity(entry.base.identity, w.s.pem.facts.base.root, ()))
+        g = Flow(authority(), repositories=("another/declared",))  # the root's repository undeclared: foreign
+        w = g.w()
+        (entry,) = [e for e in w.s.pem.listed if e.id == "PC-001"]
+        self.assertTrue(w.s.pem.facts.foreign)
+        self.assertEqual(Bindings.of(w.d).route_states(entry), ())
+
+    def test_nested_evidence_routes_are_read(self) -> None:
+        """The validator's material-route names (S-10 §O-3's reading): evidence nested under an occurrence's
+        assessment, its cause evidence and a maturity obligation are collected, an owner route is not."""
+
+        from ssds.analyzers.pem import evidence_routes
+
+        row = {"evidence": ["a@r:x.md"], "authority_owner": "o@r:owner.md",
+               "occurrences": [{"assessments": [{"evidence": ["b@r:y.md"]}], "cause_evidence": ["c@r:z.md"]}],
+               "maturity_basis": {"obligations": [{"evidence": ["d@r:w.md", "a@r:x.md"]}]}}
+        self.assertEqual(evidence_routes(row), ("a@r:x.md", "b@r:y.md", "c@r:z.md", "d@r:w.md"))
+        f = Flow(lambda f: family("FF-001", extra=f"occurrences:\n  - id: O1\n    assessments:\n      - id: AS01\n"
+                                                  f"        evidence:\n          - {REPO}@{f.sc.head}:nowhere.md\n"))
+        w = f.w()
+        (entry,) = [e for e in w.s.pem.listed if e.id == "FF-001"]
+        self.assertEqual(Bindings.of(w.d).route_states(entry),
+                         (f"evidence:{REPO}@{entry.base.evidence[0].split('@')[1]}:UNAVAILABLE",))
+
     def test_unreadable_derives_none(self) -> None:
         f = Flow(family("FF-001"))
         f.sc.absorb({ROOT_PATH: GARBAGE})
@@ -623,6 +658,44 @@ class TemplateThree(unittest.TestCase):
         self.assertEqual(hits(g.w(), rid), set(), "never re-evaluated after its admission")
 
 
+class AMovedRootReopensNothing(unittest.TestCase):
+    """B1 of L2e/L2f's check: whether memory is owed is read in the state the result is evaluated in (§14.1: for a
+    result without a candidate, "the PEM facts of the admitted head at its admission"; S-10 items 5 and 8): a later
+    deletion of the root file (R14's default: no PEM root) neither retires an owed slot nor an open decision."""
+
+    def test_an_item_result(self) -> None:
+        f = Flow(family("FF-001"))
+        rid = f.submit_issued(f.at(), dict(SLOTS), prepared=False)  # owed pem_activation and closeout left empty
+        c = f.w().conformance(rid)
+        before = (c.classes, c.memory_slots, f.item().route.route, c.hits)
+        self.assertIn("INCOMPLETE", before[0])
+        self.assertTrue(before[2].startswith("COORDINATE:conformance:"))
+        self.assertTrue({h.template for h in before[3]} >= set(MEMORY_LEVEL), "the templates ran")
+        del f.sc.files[ROOT_PATH]
+        f.sc.absorb({})
+        w = f.w()
+        self.assertIsNone(w.s.pem.named, "the control: no PEM root now")
+        c = w.conformance(rid)
+        self.assertEqual((c.classes, c.memory_slots, f.item().route.route, c.hits), before)
+
+    def test_a_principals_result(self) -> None:
+        """The same for a coordination result bound to a recurrence decision (its system contract's slots)."""
+
+        f = PemFlow(budget=5)
+        for n in (1, 2):
+            f.result(f"# Records {n}\n", {"claims": []}, "PARTIAL")
+        (found,) = recurrences(f.w(), "template")
+        rid = principal_result(f, found, {"claims": []})
+        before = f.w().conformance(rid).hits
+        self.assertIn(("OBLIGATION.slots_filled", "required slot pem_activation is empty or missing"),
+                      {(h.template, h.finding) for h in before})
+        del f.sc.files[ROOT_PATH]
+        f.sc.absorb({})
+        w = f.w()
+        self.assertIsNone(w.s.pem.named)
+        self.assertEqual(w.conformance(rid).hits, before)
+
+
 class TemplateFour(unittest.TestCase):
     """``pem_unavailable_reason`` (A10 §7 #9; ``pem_unavailable_only_while_unreadable``)."""
 
@@ -646,6 +719,16 @@ class TemplateFour(unittest.TestCase):
                 self.assertEqual(hits(w, rid), set())
                 self.assertTrue(w.conformance(rid).clean)
                 self.assertEqual(w.conformance(rid).uncertainty, (f.item().obligation.id, cause))
+
+    def test_a_carried_slot_owed_by_nothing(self) -> None:
+        """Template 4 judges a memory slot the result carries though it owes none: ``PEM_UNAVAILABLE`` while
+        ``READABLE`` is no corroborated claim, owed or not."""
+
+        f = Flow(family("FF-001"), extra="")
+        rid = f.submit_issued(f.at(), {**SLOTS, "pem_activation": NONE})
+        w = f.w()
+        self.assertEqual(w.conformance(rid).memory_slots, frozenset(), "owed: none")
+        self.assertEqual(templates(w, rid), {"OBLIGATION.pem_unavailable_reason"})
 
     def test_an_item_owing_no_slot_proceeds(self) -> None:
         """A10 §7 #9: an item owing no PEM slot proceeds while memory is unreadable."""
@@ -703,6 +786,25 @@ class TheRoutePredicate(unittest.TestCase):
             actor_class="AGENT", binding=fresh(agent("maker"), task), fields={"tasks": []}),))
         w = f.w()
         self.assertEqual([w.conformance(r).route for r in (with_candidate, records_only, decided)], [1, 2, 2])
+
+
+class APassingJudgmentMakesRouteTwo(unittest.TestCase):
+    def test_a_co_submitted_passing_judgment(self) -> None:
+        """S-10 item 8, (g)(1): route 1 needs a result that "carries no passing judgment or principal decision": a
+        passing judgment of its task co-submitted makes it route 2; an adverse one does not."""
+
+        f = Flow(family("FF-001"))
+        k = f.at()
+
+        def judged(outcome: str):
+            return lambda task: judgment("ACCEPTANCE", f.sc.triple("design"), outcome, actor=agent("maker"),
+                                         actor_class="AGENT", binding=fresh(agent("maker"), task),
+                                         basis=[content("design", f.sc.rev("design"))])
+
+        passing_ = f.submit_issued(k, {**SLOTS, **OWED}, extra=(judged("PASS"),))
+        adverse = f.submit_issued(k, {**SLOTS, **OWED}, extra=(judged("FAIL"),))
+        w = f.w()
+        self.assertEqual([w.conformance(r).route for r in (passing_, adverse)], [2, 1])
 
 
 class RouteTwoWithACandidate(unittest.TestCase):
@@ -786,6 +888,16 @@ class TheWaitingRoute(unittest.TestCase):
         self.assertEqual(readiness.state, WAITING)
         self.assertTrue(any("rejected" in r for r in readiness.waiting_on))
         self.recover(f)
+        self.assertEqual(f.item().readiness().state, READY)
+
+    def test_the_latest_answer_counts(self) -> None:
+        """A ``REJECT`` and then an ``ACCEPT``: the standing answer is the latest, so the obligation is ready."""
+
+        f, _ = self.stated()
+        (a,) = attention(f.w())
+        decide(f.sc, a, "REJECT")
+        self.assertEqual(f.item().readiness().state, WAITING)
+        decide(f.sc, a, "ACCEPT")
         self.assertEqual(f.item().readiness().state, READY)
 
     def test_recovery_before_a_human_decision(self) -> None:
@@ -883,6 +995,18 @@ class RecurrenceDecline(unittest.TestCase):
         self.assertEqual((attention(w), w.readiness(found).state), ([], READY))
         principal_result(f, found, {"claims": [], "pem_activation": NONE}, decline=True, basis=[standing(hd["id"])])
         self.assertEqual(recurrences(f.w(), "template"), [], "answered")
+
+    def test_no_attention_once_the_decision_is_answered_otherwise(self) -> None:
+        """N2 of the check: the attention is the route of a waiting obligation, so it is derived only while that
+        obligation is derived and open: the human answering the decision directly retires it."""
+
+        f, found = self.stated()
+        self.assertEqual(len(attention(f.w())), 1)
+        f.sc.admit(judgment("COORDINATION_DECISION", {"records": [found.id]}, "DECLINE", fields={"tasks": []}))
+        w = f.w()
+        self.assertEqual(recurrences(w, "template"), [], "answered by the human")
+        self.assertEqual(attention(w), [])
+        self.assertEqual(w.s.pem.facts.state, "UNREADABLE", "the reader still unreadable")
 
     def test_a_rejection_leaves_it_open(self) -> None:
         f, found = self.stated()
@@ -993,6 +1117,30 @@ class RouteOne(unittest.TestCase):
         w = f.w()
         self.assertEqual(f.facts().state, "READABLE")
         self.assertEqual(w.conformance(rid).uncertainty, (f.item().obligation.id, "UNPARSEABLE"))
+
+    def test_an_item_level_review_skips_an_accepted_uncertainty(self) -> None:
+        """An item-level review carries each enactment's route-1 uncertainty, unless a passing review of that
+        transformation records it as its ``memory_uncertainty`` (an acceptance binds one uncertainty for one
+        obligation)."""
+
+        from ssds.derivation.workflow import make
+
+        for accepted in (True, False):
+            with self.subTest(accepted=accepted):
+                f = Flow(family("FF-001"))
+                f.sc.absorb({ROOT_PATH: GARBAGE})
+                base, cand, x = f.prepare()
+                f.submit_issued(f.at(), UNAVAILABLE_SLOTS, (base, cand, x))
+                item = f.item()
+                found = {"obligation": item.obligation.id, "cause": "UNPARSEABLE"}
+                fields = {"memory_uncertainty": found} if accepted else None
+                f.sc.admit(judgment("REVIEW", {"transformation": x}, "PASS", actor=agent("checker"),
+                                    actor_class="AGENT", frame={"transformation": x}, fields=fields,
+                                    basis=[content("records", f.sc.rev("records", cand))]))
+                f.integrate(x, cand)
+                w = f.w()
+                level = make("REVIEW", {"integrated": "ITEM", "of": f.item().key})
+                self.assertEqual(w.briefing.memory_uncertainties(level), [] if accepted else [found])
 
     def test_no_review_item_without_an_uncertainty(self) -> None:
         f = Flow(family("FF-001"))

@@ -361,11 +361,12 @@ class Briefing:
         transformation the review judges. A ``REVIEW(X)`` brief carries its submitting result's; an item-level review
         brief carries each of the item's enactments' that no acting passing review of that transformation records as
         its ``memory_uncertainty`` (an acceptance binds one uncertainty for one obligation). Empty for any other
-        brief, and where the reader is unpinned or names no PEM root."""
+        brief, and where the reader is unpinned; the uncertainty itself is decided in the result's evaluated state."""
 
         from .outcomes import passing
+        from .pem import pinned
 
-        if o.kind != "REVIEW" or not isinstance(o.target, dict) or self.s.pem.named is None:
+        if o.kind != "REVIEW" or not isinstance(o.target, dict) or not pinned(self.s):
             return []
         if "transformation" in o.target:
             result = self.w.submitting_result(o.target["transformation"])

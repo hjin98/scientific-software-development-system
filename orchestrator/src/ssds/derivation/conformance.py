@@ -106,7 +106,7 @@ class Hit:
     waits: bool = False  # it waits on an execution or a runner, not on the candidate (Admission's step 7, 5d)
 
 
-def system_slots(w: Any, bound: Any) -> tuple[str, ...]:
+def system_slots(w: Any, bound: Any, memory_state: Any = None) -> tuple[str, ...]:
     """The slots a system contract owes (§13.6): by the bound obligation's kind, and ``bidirectional`` for a
     review of work under a contract with ``scientific = APPLIES``. The one owner, for conformance and briefs."""
 
@@ -115,7 +115,9 @@ def system_slots(w: Any, bound: Any) -> tuple[str, ...]:
     slots = list(SYSTEM_SLOTS.get(bound.kind, JUDGMENT_SLOTS))
     if bound.kind == "REVIEW" and _scientific_review(w, bound):
         slots.append("bidirectional")
-    slots += sorted(decision_memory_slots(w.s, bound))  # a principal's recurrence decision (§16.11 (c); SD-133)
+    # a principal's recurrence decision (§16.11 (c); SD-133); a result's conformance reads whether memory is owed in
+    # its evaluated state (``Conformance.memory_state``), a brief in the state it is rendered in
+    slots += sorted(decision_memory_slots(memory_state if memory_state is not None else w.s, bound))
     return tuple(slots)
 
 
@@ -219,7 +221,8 @@ class Conformance:
         if bound is None:
             return None, None, "the result names no contract and no derived obligation"
         budget = self.s.policy.flow("budget")
-        return Contract("NOT_APPLIES", budget, (), (), (), (), (), (), (), (), system_slots(self.w, bound), ()), None, ""
+        slots = system_slots(self.w, bound, self.memory_state)  # memory owed as decided where it is evaluated
+        return Contract("NOT_APPLIES", budget, (), (), (), (), (), (), (), (), slots, ()), None, ""
 
     @property
     def has_candidate(self) -> bool:
@@ -509,12 +512,13 @@ class Conformance:
         """The state whose PEM facts an item result's occasions and memory slots read (§14.1; S-10 item 8: "evaluated
         with the PEM facts of the state the result is evaluated in"): its evaluated state (``evaluated``), so an
         integrated or records-only result's owed slots, like its templates, are fixed as decided and a later memory
-        advance (a new tag match, a moved PEM root) reopens nothing. This state where the reader is unpinned or names
-        no PEM root here: nothing is owed then, and no frame is built for it."""
+        advance (a new tag match, a moved or deleted PEM root) reopens nothing; whether memory is owed at all is read
+        there too (``memory_owed(memory_state)``). This state where the reader is unpinned here (C3): nothing is
+        owed then, and no frame is built for it, so an unpinned ledger derives as before."""
 
-        from .items import memory_owed
+        from .pem import pinned
 
-        if not memory_owed(self.s):
+        if not pinned(self.s):
             return self.s
         evaluated = self.evaluated
         return evaluated.s if evaluated is not None else self.s
@@ -552,7 +556,7 @@ class Conformance:
 
         from .items import memory_owed
 
-        return memory_owed(self.s) and bool(self.memory_slots or MEMORY_SLOTS & set(self.slots))
+        return memory_owed(self.memory_state) and bool(self.memory_slots or MEMORY_SLOTS & set(self.slots))
 
     @cached_property
     def position(self) -> int:
@@ -762,7 +766,7 @@ class Conformance:
         from .items import memory_owed
 
         obligation = (self.record.get("binding") or {}).get("obligation")
-        if not memory_owed(self.s) or not isinstance(obligation, str) \
+        if not memory_owed(self.memory_state) or not isinstance(obligation, str) \
                 or not any(unavailable(self.slots.get(slot)) for slot in MEMORY_SLOTS):
             return None
         evaluated = self.evaluated

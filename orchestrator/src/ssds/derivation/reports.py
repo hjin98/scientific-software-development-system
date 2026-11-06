@@ -601,37 +601,45 @@ class Reports:
     def _update_proposed(self, every: bool = False) -> list[Any]:
         """``pem.update_proposed`` (Manual §16.11 (h); S-10 items 9 and 10; gate-lift L2f): an item result that owes
         ``closeout_learning`` (L2b's owed classes) and answers it ``UPDATE_PROPOSED`` derives one ``COORDINATE``
-        decision keyed on that result record, for the item's plan's principal, with outcomes ``AMEND`` or ``DECLINE``,
+        decision keyed on that result record, for the principal of the plan holding the item revision the result is
+        bound to (whether or not its obligation is derived now), with outcomes ``AMEND`` or ``DECLINE``,
         answered once by the first admitted decision naming it. Nothing here writes, admits or promotes memory: the
         decision is the only effect, and the accepted publication changes only by its own acceptance (§16.11 (a)).
         Nothing where the reader is unpinned or names no PEM root (C3), and nothing from a result that does not owe
         the slot."""
 
+        from .pem import pinned
         from .plans import CLOSEOUT_LEARNING
         from .workflow import make
 
-        if self.s.pem.named is None:
+        if not pinned(self.s):  # whether the slot was owed is read where the result is evaluated (memory_state)
             return []
+        from ssds.content import Item
+
+        from .plans import plans as plans_of
+
         out: list[Any] = []
-        for item in self.w.items.all:
-            for holder in (item, *item.parts):
-                for e in holder.enactments:
-                    named = (self.s.record(e.result).get("binding") or {}).get("item")
-                    if not isinstance(named, dict) or not {"unit", "rev"} <= set(named):
-                        continue  # only an item's result owes closeout; and this never re-enters the binding index
-                    c = self.w.conformance(e.result)
-                    value = c.slots.get(CLOSEOUT_LEARNING)
-                    if CLOSEOUT_LEARNING not in c.memory_slots or not isinstance(value, dict) \
-                            or value.get("answer") != "UPDATE_PROPOSED":
-                        continue
-                    holder_, plan = self.principal(item.plan)
-                    o = make("COORDINATE", {"pem": "update_proposed", "result": e.result}, holder=holder_, plan=plan,
-                             detail=f"memory: {e.result[:19]} proposes a memory update (closeout learning); answering "
-                                    "it writes no memory")
-                    answered = any(self.s.record(x)["outcome"] in UPDATE_PROPOSED_OUTCOMES
-                                   for x in self.w.items.answers_to(o.id))
-                    if every or not answered:
-                        out.append(o)
+        for rid in self.s.of_kind("TASK_RESULT"):
+            # every item result, its obligation derived now or not: a prose amendment or a superseded part does not
+            # retire an unanswered proposal (the ``orphan_decisions`` pattern, RR-8; review N4)
+            named = (self.s.record(rid).get("binding") or {}).get("item")
+            if not isinstance(named, dict) or not {"unit", "rev"} <= set(named):
+                continue  # only an item's result owes closeout; and this never re-enters the binding index
+            c = self.w.conformance(rid)
+            value = c.slots.get(CLOSEOUT_LEARNING)
+            if CLOSEOUT_LEARNING not in c.memory_slots or not isinstance(value, dict) \
+                    or value.get("answer") != "UPDATE_PROPOSED":
+                continue
+            found = self.s.plans.item_at(named["unit"], named["rev"])
+            plan = next((subject for subject, p in plans_of(found[0]).items() if named["unit"] in p.items), None) \
+                if found is not None and isinstance(found[1].parsed, Item) else None
+            holder_, owner = self.principal(plan)
+            o = make("COORDINATE", {"pem": "update_proposed", "result": rid}, holder=holder_, plan=owner,
+                     detail=f"memory: {rid[:19]} proposes a memory update (closeout learning); answering it writes "
+                            "no memory")
+            answered = any(self.s.record(x)["outcome"] in UPDATE_PROPOSED_OUTCOMES for x in self.w.items.answers_to(o.id))
+            if every or not answered:
+                out.append(o)
         return out
 
     def unavailable(self) -> list[tuple[str, Any, str | None]]:
