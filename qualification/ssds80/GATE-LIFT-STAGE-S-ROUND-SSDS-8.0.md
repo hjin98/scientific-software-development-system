@@ -525,7 +525,8 @@ it. L4's detailing takes it.
 Manual §10.4 makes catalogue §10.4 the one statement of an item obligation's route. Manual §8.3 step 7 refuses, as a
 new iteration, an integration "whose judged content no longer matches what its judgments judged", and §5.10 (b)
 takes `W` from the candidate's merged tree. So a head change to one of the candidate's own changed units is a new
-iteration even when it merges cleanly (`STALE_RETAINED`, built since Phase F 5d). Catalogue §10.4's first clause says
+iteration even when it merges cleanly. The built `STALE_RETAINED` covers this only inside an integrating request with a
+passing review; the derivation route is unbuilt (L4's detailing check, B1). Catalogue §10.4's first clause says
 exactly that. A clean rebase over a change to a unit the records only read derives `REVALIDATE`, the task result's
 first; that is unbuilt, and is D4 at L4. Revision 0's reading, that a clean merge only revalidates, misquoted Manual
 §11.5 and is refuted.
