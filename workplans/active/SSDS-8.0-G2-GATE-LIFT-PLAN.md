@@ -49,7 +49,9 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
-OPEN:   L3's narrow re-check of C11 and C12 as built (SD-159, SD-160). Q-L7 answered (a) (SD-152, record item 104), built at L3. Q-L4 answered (SD-134; A11 accepted, SD-138); Q-L5 answered
+OPEN:   none for L3 before L10. L3 is built and checked; its last re-check's blockers are repaired and confirmed by
+        that checker's own probes. L4's detailing is next. L10's round Reviews L3 as built, with the disclosures §4.3
+        lists. Q-L7 answered (a) (SD-152, record item 104), built at L3. Q-L4 answered (SD-134; A11 accepted, SD-138); Q-L5 answered
         (SD-133). A11 decision 10 (REPOSITORY_IDENTITY on ssdp-shadow-3) stays a separate real-ledger decision.
 P2:     attempt 2 on cc7117f5: NO-PASS. A (this plan) PASS; B (the round, revision 5) and C (A11) NO-PASS.
         Record: qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md. Blockers GB1
@@ -1606,6 +1608,40 @@ record item 106). Built after `563bdc7d`:
   Fixture finding markers now stand as content digests (`_fixtures.finding_digest`). On a real ledger, briefs no
   longer show report reference locators.
 
+**The narrow re-check of C11 and C12 (fresh context, `9693382a..3479fedd`): NO-PASS on B1-B2, low consequence;
+repaired at the commit after `3479fedd`.** No admitted state changes.
+
+Its dump compared `563bdc7d` with `3479fedd` on today's digest and on `SHADOW_3`:
+- 474 briefs are identical, and 44 differ only by stripped references;
+- 311 Admission decisions are identical, and 4 add C11's refusal to a task-bound record with no result.
+
+The blockers:
+- **B1:** when a request's result was refused in an earlier round of the authorization loop, its judgments were also
+  refused `OBLIGATION_RESULT_MISSING`, which is false: the request did carry its task's result. Admission now decides
+  "carries" over the request's authenticated records (`Legality.carried`). C11's codes also now join the record's
+  other step-7 codes rather than replacing them (§8.4; note 5).
+- **B2, a reading recorded (R36):** C11 is built per record. It applies to a record bound to a task, not to every
+  record of a task-bound request. The one unbound record such a request can carry, a co-signer's own
+  `LINEAGE_ATTESTATION` (step 8d, F72), is therefore exempt. The literal request-scoped wording would reject that
+  request, so its finding would be salvaged without its attestation, the defect review 4f5caedb N1 repaired. This
+  narrows SD-159's wording and goes to L10's disclosures. Derived values are the same either way.
+
+Notes taken:
+- an intake classification's `kind` is shown only when it is a unit kind (note 1, a pre-existing path);
+- the inspector's output is sanitized too (note 2);
+- a content reference with no locator also loses its `media_type` (note 13);
+- a second result is shown to be refused only as a duplicate (note 13).
+
+Routed:
+- `explain(record)` returns a never-lost record's raw `execution` basis, which may be any object. That path predates
+  L3 and no brief renders it. It goes to L5's re-examination of the `execution` mode (R21) and to L10 (note 2).
+- C12's real-ledger consequence was stated wrongly. No rendered value on a ledger without results carries a content
+  reference, so briefs on a real ledger do not change. This is corrected here, and L10 discloses it (note 3).
+- Stripping locators removes the drill-down handle for `HOME` and `RUNNER` references, a usability cost SD-160
+  accepts, recorded for L10 (note 4).
+- Equivalent mutants are recorded: the same-task match, which authentication's one-envelope binding makes
+  redundant, and a position check (note 10).
+
 - **C11, a task's judgments and decisions travel with its result (R9).** Catalogue §8.3 step 7: a task "ends with
   exactly one request carrying its one `TASK_RESULT`, together with whatever judgments, decisions or reports the task
   submits (mid-task report requests carry none and claim nothing)". Admission does not enforce this.
@@ -2185,3 +2221,7 @@ accepted grammars allow, go to the stakeholder as C12 with C11. It is the fourth
 loop stops until they are answered (§8).
 
 C11 and C12 were accepted as SD-159 and SD-160 (record item 106) and are built. A narrow re-check of them is next.
+
+The narrow re-check of C11 and C12 was NO-PASS on two low-consequence blockers. Both are repaired and confirmed by
+that checker's own probes: a false refusal code (B1), and the per-record reading R36 (B2). L3 is built and checked.
+L4's detailing is next; L10's round Reviews L3 as built.
