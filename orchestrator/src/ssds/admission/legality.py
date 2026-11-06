@@ -31,7 +31,6 @@ The last two read the record's frame as step 6 locates it (``Currency.locate``).
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -101,7 +100,7 @@ class Legality:
             codes.add("OBLIGATION_NOT_DERIVED")  # a pem.unavailable attention, derived or answered before (R30)
         if record["kind"] != "TASK_RESULT":
             return codes
-        codes |= self._deviation_codes(record, trial)
+        codes |= self._identifier_codes(record, trial)
         binding = record.get("binding") if isinstance(record.get("binding"), Mapping) else {}
         bound = self.w.binding_index().get(binding.get("obligation", ""))
         if bound is not None and self.w.discharge(bound) in _DISCHARGED:
@@ -113,21 +112,17 @@ class Legality:
                 codes.add("OBLIGATION_CONTRACT_STALE")  # F36: the item revision it was issued for is not current
         return codes
 
-    def _deviation_codes(self, record: Mapping[str, Any], trial: Any) -> set[str]:
-        """A declared deviation's ``<path>`` marker names a path the result's candidate changes that no unit owns,
-        the only ``<path>`` conformance emits (``_t_boundary_write_scope``); any other is refused ``REF_TARGET``, so
-        the marker carries no narrative (SD-153; L3's re-check RB1)."""
+    def _identifier_codes(self, record: Mapping[str, Any], trial: Any) -> set[str]:
+        """Every identifier a result's typed general slots name resolves to what it may name, read in the trial
+        (``Conformance.unresolved_identifiers``): a closed form whose identifiers name nothing would carry narrative
+        into the ledger and into briefs (SD-153; L3's re-checks). Otherwise ``REF_TARGET``."""
 
-        deviations = ((record.get("fields") or {}).get("slots") or {}).get("deviations")
-        markers = {d["unit"] for d in deviations if isinstance(d, Mapping) and isinstance(d.get("unit"), str)
-                   and d["unit"].startswith("<") and not _TEMPLATE_MARKER.fullmatch(d["unit"])} if isinstance(deviations, list) else set()
-        if not markers:
-            return set()
+        slots = (record.get("fields") or {}).get("slots") or {}
+        if not any(isinstance(slots.get(n), list) and slots[n] for n in _IDENTIFYING_SLOTS):
+            return set()  # nothing to resolve
         if trial is None or record["id"] not in trial.s.records:
             return {"REF_TARGET"}
-        c = self._trial_workflow(trial).conformance(record["id"])
-        unowned = {f"<{p}>" for p in c.changed_files if c.owners(p) == (f"<{p}>",)}
-        return set() if markers <= unowned else {"REF_TARGET"}
+        return {"REF_TARGET"} if self._trial_workflow(trial).conformance(record["id"]).unresolved_identifiers() else set()
 
     def _decision_codes(self, record: Mapping[str, Any], trial: Any) -> set[str]:
         target = record["target"] if isinstance(record["target"], Mapping) else {}
@@ -230,8 +225,8 @@ def _task(result: Mapping[str, Any]) -> Any:
     return binding.get("task") or result["target"].get("task")
 
 
-#: A template's breach marker in a deviation (``ledger.schema``), which names no path.
-_TEMPLATE_MARKER = re.compile(r"^<[A-Z][A-Z_]*\.[A-Za-z][A-Za-z_]*>$")
+#: The typed general slots whose members name things (``Conformance.unresolved_identifiers``).
+_IDENTIFYING_SLOTS = ("deviations", "claims", "findings", "delegate_returns", "revision_assessments")
 
 #: The kinds §8.3 step 7 calls principal decision records, refused with passing judgments (``CONFORMANCE_RESULT``).
 PRINCIPAL_DECISIONS = frozenset({"COORDINATION_DECISION", "MATERIALITY_RECLASSIFICATION"})

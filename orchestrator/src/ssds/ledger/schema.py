@@ -264,10 +264,9 @@ _MATERIALITY = one_of("ROUTINE", "MATERIAL", "CRITICAL")
 #: A detected breach's marker when it names no unit (``conformance.py``): ``<FAMILY.template>`` for a template's
 #: breach, ``<path>`` for a changed path no unit owns (``_t_boundary_write_scope``).
 _TEMPLATE_MARKER_RE = re.compile(r"^<[A-Z][A-Z_]*\.[A-Za-z][A-Za-z_]*>$")
-#: A UCUM expression's characters (``analyzers/units.py``: prefixes, exponents, ``%``, ``10*n``, ``{annotations}``,
-#: ``[in_i]``),
-#: no whitespace; whether it is in the analyzer's subset is ``DOMAIN.tolerance_declared``'s finding.
-_UCUM_RE = re.compile(r"^[A-Za-z0-9_%*.^/()\[\]{}'+-]{1,64}$")
+#: A UCUM expression's characters (``analyzers/units.py``: prefixes, exponents, ``%``, ``10*n``, ``[in_i]``), no
+#: whitespace and no ``{annotation}``, which is free text; Admission requires the analyzer's subset (step 7).
+_UCUM_RE = re.compile(r"^[A-Za-z0-9_%*.^/()\[\]'+-]{1,64}$")
 
 
 def _deviation_unit(u: Any) -> bool:
@@ -276,11 +275,20 @@ def _deviation_unit(u: Any) -> bool:
     return isinstance(u, str) and u.startswith("<") and u.endswith(">") and is_path(u[1:-1])
 
 
-def _quantity(v: Any) -> bool:
-    """A tolerance or precision: an integer, or a token such as ``1e-6`` or ``float64`` (a record holds no float,
-    ``core.jcs``)."""
+_DECIMAL_RE = re.compile(r"^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]{1,3})?$")
+_DTYPE_RE = re.compile(r"^(?:float|int|uint|complex|bfloat)(?:8|16|32|64|128|256)$")
 
-    return is_int(v) or is_token(v)
+
+def _tolerance(v: Any) -> bool:
+    """An integer, or a decimal number written as a string (a record holds no float, ``core.jcs``): ``1e-6``."""
+
+    return is_int(v) or (isinstance(v, str) and len(v) <= 32 and bool(_DECIMAL_RE.fullmatch(v)))
+
+
+def _precision(v: Any) -> bool:
+    """A count of significant digits, or a machine type such as ``float64``."""
+
+    return is_int(v) or (isinstance(v, str) and bool(_DTYPE_RE.fullmatch(v)))
 
 
 def _finding(v: Any) -> bool:
@@ -306,8 +314,8 @@ _GENERAL_TYPED: dict[str, Check] = {
     "deviations": _listed(shape({"unit": _deviation_unit}, {"because": CONTENT_REF})),
     "claims": _listed(shape({"claim": CONTENT_REF},
                             {"records": list_of(is_digest), "unit": lambda u: isinstance(u, str) and bool(_UCUM_RE.fullmatch(u)),
-                             "tolerance": _quantity,
-                             "precision": _quantity})),
+                             "tolerance": _tolerance,
+                             "precision": _precision})),
     "findings": _listed(_finding),
     "delegate_returns": _listed(_finding),
     "revision_assessments": _listed(shape({"subject": is_unit, "rev": is_digest, "assessment": CONTENT_REF})),

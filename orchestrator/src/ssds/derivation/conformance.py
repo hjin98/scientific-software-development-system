@@ -775,6 +775,59 @@ class Conformance:
         return [f"{slot} is NONE with PEM_UNAVAILABLE while the reader is not UNREADABLE in the evaluated state"
                 for slot in named]
 
+    def unresolved_identifiers(self) -> list[str]:
+        """Every identifier a typed general slot names that resolves to nothing it may name (SD-153: narrative only
+        by content reference; L3's re-checks RB1, B1, B2). Each identifier must name a real thing:
+        - a deviation's ``unit``: a unit of the head's or the frame's structure; ``<T>``, a template of the families
+          conformance reports a breach of by name (``BOUNDARY``, ``TEST_INTEGRITY``); ``<p>``, a path the candidate
+          changes that no unit owns;
+        - a claim's ``unit``: an expression in the analyzer's UCUM subset;
+        - a finding's ``units``: units of that structure; its ``obligation``: an obligation an item contract at the
+          head declares, or a derived obligation's id;
+        - a revision assessment's ``subject``: a unit of that structure.
+        Digests, integers and closed enumerations carry no text. Admission refuses the result ``REF_TARGET``."""
+
+        from ssds.ledger.read import is_digest
+
+        views = [self.s.view] + ([self.frame.view, self.frame.head_view] if self.frame is not None and self.frame.exists
+                                 else [])
+        units = set().union(*(set(v.structure.units) for v in views))
+        out = []
+        deviations = self.slots.get("deviations")
+        for d in deviations if isinstance(deviations, list) else []:
+            unit = d.get("unit") if isinstance(d, dict) else None
+            if not isinstance(unit, str) or unit in units:
+                continue
+            inner = unit[1:-1] if unit.startswith("<") and unit.endswith(">") else None
+            if inner is not None and inner in TEMPLATES and inner.split(".")[0] in ("BOUNDARY", "TEST_INTEGRITY"):
+                continue
+            if inner is not None and inner in self.changed_files and self.owners(inner) == (unit,):
+                continue
+            out.append(f"deviation {unit[:40]!r} names no unit, breach template or unowned changed path")
+        claims = self.slots.get("claims")
+        for claim in claims if isinstance(claims, list) else []:
+            if isinstance(claim, dict) and "unit" in claim and py.dimension(str(claim["unit"])) is None:
+                out.append(f"claim unit {str(claim['unit'])[:40]!r} is outside the analyzer's UCUM subset")
+        declared = None
+        for name in ("findings", "delegate_returns"):
+            entries = self.slots.get(name)
+            for e in entries if isinstance(entries, list) else []:
+                if not isinstance(e, dict):
+                    continue
+                out += [f"{name} unit {u[:40]!r} names no unit" for u in e.get("units") or [] if u not in units]
+                ob = e.get("obligation")
+                if ob is not None and not is_digest(ob):
+                    if declared is None:
+                        declared = {o.id for i in self.w.items.all if i.item.contract is not None
+                                    for o in i.item.contract.obligations}
+                if ob is not None and not is_digest(ob) and ob not in declared:
+                    out.append(f"{name} obligation {str(ob)[:40]!r} names no declared obligation")
+        assessments = self.slots.get("revision_assessments")
+        for e in assessments if isinstance(assessments, list) else []:
+            if isinstance(e, dict) and e.get("subject") not in units:
+                out.append(f"revision assessment subject {str(e.get('subject'))[:40]!r} names no unit")
+        return out
+
     def _t_obligation_memory_uncertainty_disposition(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         """Template 5 (S-10 item 8) is Admission's check of each passing review of ``X`` (``admission.legality``;
         gate-lift R28), never a contract's: as a contract check it finds nothing here, and no runner observes it."""

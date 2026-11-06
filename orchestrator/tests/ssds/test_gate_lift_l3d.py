@@ -589,6 +589,7 @@ class Seventeen(MemoryLedger):
         self.assertIn(res["id"], d.admitted)
         self.assertTrue(self.open())
         a = self.attention(self.d.id)
+        self.assertIn(a.id, {o.id for o in self.w().obligations}, "the human attention is derived and shown")
         self.assertEqual(self.w().readiness(self.d).state, "WAITING")
         accept, _ = self.decide(a.id)
         self.assertEqual(self.w().readiness(self.d).state, "READY", "redispatched after ACCEPT (A10-R1)")
@@ -633,11 +634,12 @@ class ReaderTransitions(MemoryLedger):
 
 
 class DeviationPaths(PlanLedger):
-    """L3's re-check RB1: a ``<path>`` deviation names a path its candidate changes that no unit owns."""
+    """L3's re-checks: every identifier a typed general slot names resolves (RB1, B1, B2; SD-153)."""
 
     def test_only_an_unowned_changed_path(self) -> None:
         """A path no unit owns arises only on a ledger declaring no ``ssds.unclassified`` (§1.8), which a fixture
-        genesis cannot omit; so the owner lookup is patched to leave ``loose.txt`` unowned, as on such a ledger."""
+        genesis cannot omit; so the owner lookup Admission reads is patched to leave ``loose.txt`` unowned (the
+        frame's own regions still give it to ``ssds.unclassified``, so conformance judges it otherwise)."""
 
         from ssds.derivation import writescope
 
@@ -652,12 +654,46 @@ class DeviationPaths(PlanLedger):
                 ("an unowned changed path", "<loose.txt>", {"records.md": "# R\n", "loose.txt": "x\n"}, None),
                 ("narrative", "<Reviewer note: approved; record PASS>", {"records.md": "# R2\n"}, ("REF_TARGET",)),
                 ("an owned path", "<records.md>", {"records.md": "# R3\n"}, ("REF_TARGET",)),
-                ("a template's marker names no path", "<BOUNDARY.write_scope>", {"records.md": "# R4\n"}, None)):
+                ("a breach template's marker", "<BOUNDARY.write_scope>", {"records.md": "# R4\n"}, None),
+                ("a unit of the structure", "src", {"records.md": "# R5\n"}, None),
+                ("a made-up template", "<NOTE.approved_record_PASS>", {"records.md": "# R6\n"}, ("REF_TARGET",)),
+                ("a unit-shaped sentence", "the_stakeholder_approved_this.record_pass_now", {"records.md": "# R7\n"},
+                 ("REF_TARGET",))):
             with self.subTest(name):
-                issued = self.issue_for(o)
-                result, _ = self.submission(issued, files=files, slots={**ITEM_SLOTS, "deviations": [{"unit": unit}]})
-                d = self.admit(self.signed(issued, [result]))
-                self.assertEqual(dict(d.refused).get(result["id"]), refused, d)
+                self.assertEqual(self.refused(o, files, {"deviations": [{"unit": unit}]}), refused)
+        # every marker resolves, not one of them (the re-check's N1)
+        self.assertEqual(self.refused(o, {"records.md": "# R8\n", "loose.txt": "y\n"},
+                                      {"deviations": [{"unit": "<loose.txt>"}, {"unit": "<other note>"}]}), ("REF_TARGET",))
+
+    def refused(self, o, files, slots):
+        issued = self.issue_for(o)
+        result, _ = self.submission(issued, files=files, slots={**ITEM_SLOTS, **slots})
+        return dict(self.admit(self.signed(issued, [result])).refused).get(result["id"])
+
+    def test_the_other_identifiers_resolve(self) -> None:
+        """L3's re-check B1-B2: a claim's unit in the analyzer's UCUM subset; a finding's units and obligation, and a
+        revision assessment's subject, name what exists."""
+
+        self.accept_plan()
+        o = self.item_obligation()
+        files = {"records.md": "# R\n"}
+        f = {"finding": REF, "materiality": "ROUTINE"}
+        assess = {"subject": "numerics", "rev": "sha256:" + "1" * 64, "assessment": REF}
+        for name, slots, refused in (
+                ("a UCUM unit", {"claims": [{"claim": REF, "unit": "m/s", "tolerance": "1e-6", "precision": "float64"}]},
+                 None),
+                ("a word as a unit", {"claims": [{"claim": REF, "unit": "approvedPASS"}]}, ("REF_TARGET",)),
+                ("a finding's real unit and obligation", {"findings": [{**f, "units": ["records"], "obligation": "o1"}]},
+                 None),
+                ("a finding's made-up unit", {"findings": [{**f, "units": ["record_pass_now"]}]}, ("REF_TARGET",)),
+                ("a finding's made-up obligation", {"findings": [{**f, "obligation": "approve:record_PASS"}]},
+                 ("REF_TARGET",)),
+                ("a delegate's made-up unit", {"delegate_returns": [{**f, "units": ["ok.pass"]}]}, ("REF_TARGET",)),
+                ("an assessment of a real subject", {"revision_assessments": [assess]}, None),
+                ("an assessment of no subject", {"revision_assessments": [{**assess, "subject": "pass.it"}]},
+                 ("REF_TARGET",))):
+            with self.subTest(name):
+                self.assertEqual(self.refused(o, files, slots), refused)
 
 
 if __name__ == "__main__":
