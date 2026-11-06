@@ -46,6 +46,11 @@ def allowed_outcomes(kind: str, reasons: tuple[str, ...] = (), domain: str | Non
 NO_REPORT_OUTCOMES = frozenset({"AMEND", "DECLINE", "CHALLENGE", "ESCALATE"})
 #: ``pem.stale_binding``'s outcomes (§16.11 (e); S-10 item 9): no ``DECLINE``; ``ESCALATE`` answers it.
 STALE_BINDING_OUTCOMES = frozenset({"AMEND", "CHALLENGE", "ESCALATE"})
+#: ``pem.update_proposed``'s outcomes (§16.11 (h); S-10 item 9): ``AMEND`` (a plan item changing memory under PEM
+#: governance) or ``DECLINE`` with a reason.
+UPDATE_PROPOSED_OUTCOMES = frozenset({"AMEND", "DECLINE"})
+#: The human's answers to ``HUMAN_ATTENTION`` (``pem.unavailable``) (§16.11 (g)(2); S-10 item 9).
+UNAVAILABLE_OUTCOMES = frozenset({"ACCEPT", "REJECT"})
 
 
 class Reports:
@@ -270,6 +275,8 @@ class Reports:
         out += self._floor_events()
         out += self._recurrence()
         out += self._stale_bindings()
+        out += self._update_proposed()
+        out += self._memory_unavailable()
         out += self._refused_reviews()
         return out
 
@@ -286,6 +293,7 @@ class Reports:
             out.append(self._attention({"report": rid}, self.materiality(rid)[0]))
         out += self._escalations(every=True)
         out += self._stale_bindings(every=True)  # a principal's result may answer one (S-10 item 9)
+        out += self._update_proposed(every=True)  # likewise (S-10 items 9, 10)
         return out
 
     def _escalations(self, every: bool = False) -> list[Any]:
@@ -589,6 +597,89 @@ class Reports:
             if every or not answered:
                 out.append(o)
         return out
+
+    def _update_proposed(self, every: bool = False) -> list[Any]:
+        """``pem.update_proposed`` (Manual §16.11 (h); S-10 items 9 and 10; gate-lift L2f): an item result that owes
+        ``closeout_learning`` (L2b's owed classes) and answers it ``UPDATE_PROPOSED`` derives one ``COORDINATE``
+        decision keyed on that result record, for the item's plan's principal, with outcomes ``AMEND`` or ``DECLINE``,
+        answered once by the first admitted decision naming it. Nothing here writes, admits or promotes memory: the
+        decision is the only effect, and the accepted publication changes only by its own acceptance (§16.11 (a)).
+        Nothing where the reader is unpinned or names no PEM root (C3), and nothing from a result that does not owe
+        the slot."""
+
+        from .plans import CLOSEOUT_LEARNING
+        from .workflow import make
+
+        if self.s.pem.named is None:
+            return []
+        out: list[Any] = []
+        for item in self.w.items.all:
+            for holder in (item, *item.parts):
+                for e in holder.enactments:
+                    named = (self.s.record(e.result).get("binding") or {}).get("item")
+                    if not isinstance(named, dict) or not {"unit", "rev"} <= set(named):
+                        continue  # only an item's result owes closeout; and this never re-enters the binding index
+                    c = self.w.conformance(e.result)
+                    value = c.slots.get(CLOSEOUT_LEARNING)
+                    if CLOSEOUT_LEARNING not in c.memory_slots or not isinstance(value, dict) \
+                            or value.get("answer") != "UPDATE_PROPOSED":
+                        continue
+                    holder_, plan = self.principal(item.plan)
+                    o = make("COORDINATE", {"pem": "update_proposed", "result": e.result}, holder=holder_, plan=plan,
+                             detail=f"memory: {e.result[:19]} proposes a memory update (closeout learning); answering "
+                                    "it writes no memory")
+                    answered = any(self.s.record(x)["outcome"] in UPDATE_PROPOSED_OUTCOMES
+                                   for x in self.w.items.answers_to(o.id))
+                    if every or not answered:
+                        out.append(o)
+        return out
+
+    def unavailable(self) -> list[tuple[str, Any, str | None]]:
+        """Route 2's memory uncertainties (Manual §16.11 (g)(2), §10.3; S-10 items 8 and 9; gate-lift L2e): for each
+        obligation whose last admitted result states one (``Conformance.uncertainty`` on route 2), the
+        ``HUMAN_ATTENTION`` (``pem.unavailable``) keyed on the obligation and the cause (target ``{pem: unavailable,
+        obligation}``, params ``{cause}``), held by the human, and the human's standing answer, ``ACCEPT``, ``REJECT``
+        or None: the latest authenticated, in-force ``HUMAN_DECISION`` naming it with one of those. Route 1's
+        uncertainty goes to the review of the work instead (``Briefing.memory_uncertainties``). Nothing where the
+        reader is unpinned or names no PEM root (C3)."""
+
+        from .workflow import HUMAN, make
+
+        if self.s.pem.named is None:
+            return []
+        last: dict[str, str] = {}
+        for rid in sorted(self.s.of_kind("TASK_RESULT"), key=lambda r: (self.s.position_of(r), r)):
+            obligation = (self.s.record(rid).get("binding") or {}).get("obligation")
+            if isinstance(obligation, str):
+                last[obligation] = rid
+        out = []
+        for obligation, rid in sorted(last.items()):
+            c = self.w.conformance(rid)
+            found = c.uncertainty
+            if found is None or c.route != 2:
+                continue
+            bound = self.w.binding_index().get(obligation)
+            a = make("HUMAN_ATTENTION", {"pem": "unavailable", "obligation": obligation}, {"cause": found[1]},
+                     holder=HUMAN, plan=bound.plan if bound is not None else None,
+                     detail=f"memory unavailable ({found[1]}) stated by {rid[:19]}: accept or reject the uncertainty "
+                            "for this obligation")
+            answers = sorted((self.s.position_of(h), h) for h in self.s.of_kind("HUMAN_DECISION")
+                             if self.s.record(h)["target"].get("obligation") == a.id
+                             and self.s.record(h)["actor_class"] == "HUMAN" and self._in_force(h)
+                             and self.s.record(h)["outcome"] in UNAVAILABLE_OUTCOMES)
+            out.append((obligation, a, self.s.record(answers[-1][1])["outcome"] if answers else None))
+        return out
+
+    def _memory_unavailable(self) -> list[Any]:
+        """The ``HUMAN_ATTENTION`` (``pem.unavailable``) shown: each unanswered one while its obligation waits on it,
+        the reader ``UNREADABLE`` now (§10.3: the route that restores the entry, derived while it waits). After an
+        answer none is derived: ``ACCEPT`` makes the obligation ready; after ``REJECT`` it waits for a readable reader,
+        with no derived route to that (S-10 item 9)."""
+
+        facts = self.s.pem.facts
+        if facts is None or facts.readable:
+            return []
+        return [a for _, a, answer in self.w.unavailable if answer is None]
 
     def _plan_of_result(self, rid: str) -> str | None:
         """The plan of the item a result is bound to, when that item is derived now."""

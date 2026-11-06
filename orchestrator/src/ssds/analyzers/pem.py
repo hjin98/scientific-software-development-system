@@ -105,6 +105,7 @@ class Entry:
     lineage: tuple[tuple[str, str], ...]  # (type, target) of each lineage-typed relation
     binding_health: str | None  # as declared
     identity: str  # the record identity: sha256 of the canonical record block's bytes
+    evidence: tuple[str, ...] = ()  # its evidence routes, unparsed (``evidence_routes``; S-10 item 5)
 
 
 @dataclass(frozen=True)
@@ -183,7 +184,48 @@ def _entry(label: str, heading: str, body: str, row: Any) -> Entry:
         raise _Unreadable(UNPARSEABLE, f"{where}: binding_health {health!r} outside its enumeration")
     identity = "sha256:" + hashlib.sha256(body.encode("utf-8")).hexdigest()
     return Entry(heading, kind, state, binding, tuple(owners), tuple(t for t in applicability if isinstance(t, str)),
-                 tuple(lineage), health, identity)
+                 tuple(lineage), health, identity, evidence_routes(row))
+
+
+def _strings(value: Any) -> list[str]:
+    return [v for v in value if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _member(value: Any, key: str) -> Any:
+    return value.get(key) if isinstance(value, dict) else None
+
+
+def evidence_routes(row: Any) -> tuple[str, ...]:
+    """The evidence routes of one record as the project validator collects a family's material routes
+    (``source/project_engineering_memory.py`` ``_material_routes``), owner routes apart, and a notice's ``evidence``:
+    the read names are the validator's, read as it spells them for the PEM schema owner to confirm (S-10 §O-3). Only
+    the strings are collected, unparsed, in record order, each once; which of them a state can decide is derivation's
+    (S-10 item 5: "a local route's ``REVISION:path`` exists or does not"). The record identity covers their bytes
+    whatever is collected here."""
+
+    if not isinstance(row, dict):
+        return ()
+    out = _strings(row.get("evidence"))
+    for bucket in ("occurrences", "applications"):
+        for raw in row.get(bucket) if isinstance(row.get(bucket), list) else []:
+            for assessment in _member(raw, "assessments") if isinstance(_member(raw, "assessments"), list) else []:
+                out += _strings(_member(assessment, "evidence"))
+            out += _strings(_member(raw, "cause_evidence"))
+            recurrence = _member(raw, "recurrence_basis")
+            out += _strings(_member(recurrence, "repair_acceptance_evidence"))
+            out += _strings(_member(_member(recurrence, "chronology_assessment"), "evidence"))
+    obligations = _member(row.get("maturity_basis"), "obligations")
+    for obligation in obligations if isinstance(obligations, list) else []:
+        out += _strings(_member(obligation, "evidence"))
+    out += _strings(_member(row.get("comparative_basis"), "evidence"))
+    authority = row.get("comparative_authority")
+    if isinstance(_member(authority, "owner"), str):
+        out.append(authority["owner"])
+    out += _strings(_member(authority, "evidence"))
+    out += _strings(row.get("authority_evidence"))
+    for key in ("temperature_override", "counterevidence_search", "semantic_reconciliation"):
+        out += _strings(_member(row.get(key), "evidence"))
+    return tuple(dict.fromkeys(out))
 
 
 def _entries(text: str) -> tuple[Entry, ...]:
@@ -314,4 +356,4 @@ def parse_route(value: Any) -> tuple[str, str, str, str | None] | None:
 
 
 __all__ = ["ANALYZER_ID", "DetailFile", "Document", "Entry", "PARTITION_BASIS", "ROOT_PATH", "UNPARSEABLE",
-           "UNSUPPORTED_SCHEMA", "parse_route", "read_partition", "read_root"]
+           "UNSUPPORTED_SCHEMA", "evidence_routes", "parse_route", "read_partition", "read_root"]

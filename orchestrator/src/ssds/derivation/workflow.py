@@ -178,6 +178,33 @@ class Workflow:
         unique = {o.id: o for o in found}
         return tuple(sorted(unique.values()))
 
+    @cached_property
+    def unavailable(self) -> list[tuple[str, Obligation, str | None]]:
+        """Route 2's memory uncertainties with the human's answers (``Reports.unavailable``), derived once here."""
+
+        from .reports import Reports
+
+        return Reports(self).unavailable()
+
+    @cached_property
+    def memory_waits(self) -> dict[str, str]:
+        """Obligation -> why it waits on memory (Manual §16.11 (g)(2), §10.3; S-10 item 9's waiting rule): its last
+        result stated an unaccepted route-2 uncertainty; it waits on the human while unanswered, and after ``REJECT``
+        on a readable reader; after ``ACCEPT``, or once the reader is ``READABLE`` now, it is ready again."""
+
+        facts = self.s.pem.facts
+        if facts is None or facts.readable:
+            return {}
+        out = {}
+        for obligation, a, answer in self.unavailable:
+            cause = a.params["cause"]
+            if answer is None:
+                out[obligation] = f"memory unavailable ({cause}): waits on the human's decision on {a.id}"
+            elif answer == "REJECT":
+                out[obligation] = f"memory unavailable ({cause}): the human rejected the uncertainty ({a.id}); waits " \
+                                  "for a READABLE PEM reader"
+        return out
+
     def _reissue_obligations(self) -> list[Obligation]:
         """``REISSUE(envelope)`` for the Dispatcher (R0; catalogue §8.3 step 3, §10.2): an admission refused a
         never-lost record under a retired key's envelope its retirement did not list, keeping the record's bytes by
@@ -787,6 +814,8 @@ class Workflow:
         if o.kind in ANSWER_KIND and self.answer(o) is not None:
             return Readiness(ANSWERED)
         waiting: list[str] = []
+        if o.id in self.memory_waits:  # §16.11 (g)(2): never dispatched while it waits on the human or the reader
+            waiting.append(self.memory_waits[o.id])
         if o.kind == "REALIZE":  # no designated runner of the specification's class: nothing can realize it (F95)
             from ssds.content import SpecDeclaration
 

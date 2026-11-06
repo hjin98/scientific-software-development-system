@@ -28,6 +28,8 @@ from .schema import (
     CHALLENGE_TIER,
     KINDS,
     LIFECYCLE_TIER,
+    MEMORY_NONE_REASON,
+    MEMORY_SLOTS,
     OBSERVATION_TIER,
     PEM_READER_CAUSES,
     PEM_TRIGGERS,
@@ -414,6 +416,7 @@ def index_records(chain: Chain, through: int | None = None) -> RecordIndex:
 
 __all__ = [
     "ACTOR_CLASSES", "CHALLENGE_TIER", "Chain", "ChainRejected", "KINDS", "LEDGER_REF_PREFIX", "LIFECYCLE_TIER", "LedgerEntry",
+    "MEMORY_NONE_REASON", "MEMORY_SLOTS",
     "OBSERVATION_TIER", "PEM_READER_CAUSES", "PEM_TRIGGERS", "RECOVERY_LIFECYCLE", "RawEntry", "RecordIndex", "SCHEMA_VERSION", "SUPPORT_TIER",
     "SYSTEM_RULESET", "SchemaViolation", "entry_digest", "entry_violations", "human_key_id", "is_commit", "is_digest", "is_mode", "is_token", "index_records",
     "is_unit", "ledger_head", "ledger_ref", "read_chain", "read_raw", "record_id", "record_violations", "submits", "tier", "transformation_id",

@@ -30,6 +30,7 @@ from unittest import mock
 from ssds.content.plan import parse_item
 from ssds.derivation import Workflow
 from ssds.derivation.briefing import Briefing
+from ssds.derivation.conformance import MEMORY_LEVEL
 from ssds.derivation.frames import Frame, Transformation
 from ssds.derivation.plans import closeout_owed, memory_slots, memory_tightens, occasions
 from ssds.ledger.read import transformation_id, with_id
@@ -967,7 +968,9 @@ class TheRecurrenceResult(unittest.TestCase):
                     rid = answer_bound(f, found, {**CLAIMS, "pem_activation": activation(("recurrence", activates)),
                                                   **slots})
                     w = Workflow(f.sc.derive())
-                    self.assertEqual(incomplete(w, rid), set())
+                    # L2e's templates 2 and 3 judge this fixture HAS (no stored envelope, a made-up basis); the slots
+                    # owed are this test's (test_gate_lift_l2e answers a recurrence decision with a HAS they pass)
+                    self.assertEqual({h for h in incomplete(w, rid) if h[0] not in MEMORY_LEVEL}, set())
                     self.assertEqual(w.conformance(rid).memory_slots,
                                      {"historical_applicability"} if activates else set())
         f, found = self.template()

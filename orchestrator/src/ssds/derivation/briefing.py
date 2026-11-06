@@ -18,7 +18,7 @@ from ssds.content import Item, ItemPart
 from .conformance import system_slots
 from .items import IMPLEMENTER_KINDS, ItemObligation
 from .plans import resolve, units_in, work_key
-from .reports import NO_REPORT_OUTCOMES, STALE_BINDING_OUTCOMES, Reports
+from .reports import NO_REPORT_OUTCOMES, STALE_BINDING_OUTCOMES, UPDATE_PROPOSED_OUTCOMES, Reports
 from .state import F
 
 ROUTE_OUTCOMES = ("AMEND", "ESCALATE", "PARTITION")  # §15.5: an item route's decision; DECLINE for a kept fence
@@ -355,6 +355,45 @@ class Briefing:
                 "route": route.text if route is not None else None,
                 "binding_state": b.states.get(target.get("entry"))}
 
+    def memory_uncertainties(self, o: Any) -> list[dict[str, str]]:
+        """Route 1's required review items (Manual §16.11 (g)(1), §16.5; S-10 item 8; gate-lift L2e): the memory
+        uncertainty ``{obligation, cause}`` a result carrying a candidate stated, its cause read in the frame of the
+        transformation the review judges. A ``REVIEW(X)`` brief carries its submitting result's; an item-level review
+        brief carries each of the item's enactments' that no acting passing review of that transformation records as
+        its ``memory_uncertainty`` (an acceptance binds one uncertainty for one obligation). Empty for any other
+        brief, and where the reader is unpinned or names no PEM root."""
+
+        from .outcomes import passing
+
+        if o.kind != "REVIEW" or not isinstance(o.target, dict) or self.s.pem.named is None:
+            return []
+        if "transformation" in o.target:
+            result = self.w.submitting_result(o.target["transformation"])
+            results = [(result, False)] if result is not None else []
+        elif o.target.get("integrated") == "ITEM":
+            holder = next((i for i in self.w.items.all if i.key == o.target.get("of")), None)
+            results = [(e.result, True) for item in ((holder, *holder.parts) if holder is not None else ())
+                       for e in item.enactments if e.transformation]
+        else:
+            return []
+        out = []
+        for rid, settled_by_review in results:
+            c = self.w.conformance(rid)
+            found = c.uncertainty
+            if found is None or c.route != 1:
+                continue
+            item_ = {"obligation": found[0], "cause": found[1]}
+            x = self.s.record(rid)["target"].get("transformation")
+            if settled_by_review and any(
+                    self.s.acts(r) and passing(self.s.record(r))
+                    and self.s.record(r)["target"].get("transformation") == x
+                    and (self.s.record(r).get("fields") or {}).get("memory_uncertainty") == item_
+                    for r in self.s.of_kind("REVIEW")):
+                continue
+            if item_ not in out:
+                out.append(item_)
+        return out
+
     def lists_stale_binding(self, o: Any) -> bool:
         """``o``'s brief lists a ``pem.stale_binding`` decision: it is one, or it is a decision brief whose plan's owed
         decisions include one (the renderer's "Decisions owed"). Such a brief carries the PEM owner and its
@@ -393,6 +432,8 @@ class Briefing:
             return sorted(NO_REPORT_OUTCOMES)
         if target.get("pem") == "stale_binding":
             return sorted(STALE_BINDING_OUTCOMES)
+        if target.get("pem") == "update_proposed":
+            return sorted(UPDATE_PROPOSED_OUTCOMES)
         if target.get("condition") == "kept-fence":
             return sorted({*ROUTE_OUTCOMES, "DECLINE"})
         return sorted(ROUTE_OUTCOMES)

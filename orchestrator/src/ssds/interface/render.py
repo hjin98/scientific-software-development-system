@@ -621,6 +621,7 @@ class Renderer:
             ("Carried objections (another judge's)", _carried_text(carried)),
             *self._memory_sections(o),
             *self._would_stale_section(o),
+            *self._uncertainty_section(o),
             ("Incompleteness notices", self._incompleteness(work, notices)),
         )
         return Brief("REVIEW", o.id, governs, tuple(ids), sections)
@@ -799,6 +800,18 @@ class Renderer:
         text = "\n".join(f"- {b['entry']} bound to {b['owner']} ({b['route']}): binding {b['binding_state']} now"
                          for b in found) or "none"
         return (("Memory bindings the candidate would make stale", text),)
+
+    def _uncertainty_section(self, o: Any) -> tuple[tuple[str, str], ...]:
+        """§16.11 (g)(1): each memory uncertainty of the judged work as a required review item; nothing otherwise."""
+
+        found = self.w.briefing.memory_uncertainties(o)
+        if not found:
+            return ()
+        text = "\n".join(
+            f"- memory uncertainty: obligation {u['obligation']}, reader cause {u['cause']} (the result answered a "
+            "memory slot NONE with PEM_UNAVAILABLE). A passing review accepts it by recording memory_uncertainty "
+            f"{_json(u)} exactly; a review that rejects it does not pass" for u in found)
+        return (("Required review items", text),)
 
     def _stale_binding_lines(self, x: Any) -> list[str]:
         binding = self.w.briefing.stale_binding(x)

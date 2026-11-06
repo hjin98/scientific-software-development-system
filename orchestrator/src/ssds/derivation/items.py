@@ -965,6 +965,8 @@ class ItemObligation:
         if route not in ("dispatch", "re-dispatch"):
             return Readiness(WAITING, (route,))
         waiting = []
+        if self.obligation.id in self.w.memory_waits:  # §16.11 (g)(2), §10.3: not dispatched while it waits
+            waiting.append(self.w.memory_waits[self.obligation.id])
         if not self.w.issuable(self.unit):
             waiting.append("not issuable: no current plan acceptance covers the item's revision, or lint fails")
         for dependency in self.item.depends_on:

@@ -29,6 +29,7 @@ evaluate and no runner observed is ``INCOMPLETE``, never passing.
 
 from __future__ import annotations
 
+import json
 import math
 import re
 from dataclasses import dataclass, replace
@@ -37,7 +38,7 @@ from typing import Any
 
 from ssds import analyzers as py
 from ssds.content import REVIEW, Check, Contract, EvidenceVerifier, Item, TreeView
-from ssds.ledger.read import slot_value_ok
+from ssds.ledger.read import MEMORY_NONE_REASON, MEMORY_SLOTS, slot_value_ok
 
 from .frames import Frame, frame_of, integrating_position, transformation_of
 from . import writescope
@@ -55,6 +56,12 @@ RESULT_LEVEL = ("OBLIGATION.slots_filled", "FAITHFULNESS.outcome_consistent", "F
 CANDIDATE_LEVEL = ("BOUNDARY.write_scope", "BOUNDARY.protected_surfaces", "BOUNDARY.generated_untouched",
                    "BOUNDARY.frozen_interface", "BOUNDARY.dependency_allowance", "BOUNDARY.credential_values",
                    "TEST_INTEGRITY.evidence_specs_untouched")
+#: The memory templates 1-4 (catalogue §14.3; Manual §16.11 (c), (f), (g); S-10 item 8; gate-lift L2e), all ``HARD``:
+#: run on a result that owes or carries a memory slot, where the reader is pinned and names a PEM root, each with the
+#: PEM facts of the state the result is evaluated in (§14.1). Template 5 (``memory_uncertainty_disposition``) is
+#: Admission's (§8.3 step 7; L3). A test removes them all by patching this tuple to ``()`` (A10 §7 #13).
+MEMORY_LEVEL = ("OBLIGATION.pem_occasions_answered", "OBLIGATION.has_coverage_basis", "OBLIGATION.has_fresh",
+                "OBLIGATION.pem_unavailable_reason")
 #: Every HARD test-integrity template, on every candidate of an item writing D4 or evidence-specification units (§13.3).
 TEST_LEVEL = ("TEST_INTEGRITY.no_deletions", "TEST_INTEGRITY.no_skips", "TEST_INTEGRITY.no_xfail")
 SIGNALS = tuple(sorted(name for name, t in TEMPLATES.items() if t.force == HEURISTIC))
@@ -122,6 +129,36 @@ def _scientific_review(w: Any, bound: Any) -> bool:
         if isinstance(named, dict) and {"unit", "rev"} <= set(named) else None  # a system contract id names no item
     return bool(found and isinstance(found[1].parsed, Item) and found[1].parsed.contract is not None
                 and found[1].parsed.contract.scientific == "APPLIES")
+
+
+def unavailable(value: Any) -> bool:
+    """A memory slot answered ``NONE`` with ``PEM_UNAVAILABLE`` (§16.11 (g); SD-145)."""
+
+    return isinstance(value, dict) and value.get("none") == MEMORY_NONE_REASON
+
+
+def _admitted_support(s: Any, d: Any, k: int) -> Any:
+    """The admitted state at position ``k``, by historical view (catalogue §5.8): ``d`` itself when it is that state."""
+
+    from .workflow import Workflow
+
+    if k == s.n and s.frame is None:
+        return d
+    return Workflow.historical(s.h, k).d
+
+
+def _frame_support(s: Any, k: int, transformation: str) -> Any:
+    """``D_k[X]``'s values, built once per history (a function of the prefix to ``k`` and ``X``); None when the frame
+    does not exist there."""
+
+    from .frames import frame_state
+    from .support import Support
+
+    cache = s.h.__dict__.setdefault("_pem_frame_supports", {})
+    if (transformation, k) not in cache:
+        framed = frame_state(s.h, k, transformation, s)
+        cache[(transformation, k)] = Support(framed) if framed is not None else None
+    return cache[(transformation, k)]
 
 
 def _filled(slot: str, value: Any) -> bool:
@@ -264,6 +301,9 @@ class Conformance:
                 hits.extend(self._evaluate(ob.id, check, contract, item))
         for template in RESULT_LEVEL[:1]:
             hits.extend(self._evaluate(WHOLE, Check(template), contract, item))
+        if self.memory_checked:
+            for template in MEMORY_LEVEL:
+                hits.extend(self._evaluate(WHOLE, Check(template), contract, item))
         hits.extend(self._faithfulness(hits, contract, item))
         if self.has_candidate:
             for template in SIGNALS:
@@ -457,11 +497,27 @@ class Conformance:
         if contract is None:
             return {}
         if item is not None:
-            atoms, _ = resolve(self.s.view, contract.write_scope)
-            return occasions(item, units_in(self.s.view, atoms), self.s.policy.pem_mature, detected=self.detected,
-                             tag_match=tag_match(self.s, item))
+            s = self.memory_state
+            atoms, _ = resolve(s.view, contract.write_scope)
+            return occasions(item, units_in(s.view, atoms), s.policy.pem_mature, detected=self.detected,
+                             tag_match=tag_match(s, item))
         bound = self.w.binding_index().get((self.record.get("binding") or {}).get("obligation", ""))
         return {RECURRENCE: ASSESSMENT} if bound is not None and recurrence_occasion(bound) else {}
+
+    @cached_property
+    def memory_state(self) -> Any:
+        """The state whose PEM facts an item result's occasions and memory slots read (§14.1; S-10 item 8: "evaluated
+        with the PEM facts of the state the result is evaluated in"): its evaluated state (``evaluated``), so an
+        integrated or records-only result's owed slots, like its templates, are fixed as decided and a later memory
+        advance (a new tag match, a moved PEM root) reopens nothing. This state where the reader is unpinned or names
+        no PEM root here: nothing is owed then, and no frame is built for it."""
+
+        from .items import memory_owed
+
+        if not memory_owed(self.s):
+            return self.s
+        evaluated = self.evaluated
+        return evaluated.s if evaluated is not None else self.s
 
     @cached_property
     def memory_slots(self) -> frozenset[str]:
@@ -479,13 +535,245 @@ class Conformance:
             return frozenset()
         answered = activates(self.slots.get(PEM_ACTIVATION))
         if item is not None:
-            return memory_slots(self.occasions, owed=memory_owed(self.s), activates=answered,
+            return memory_slots(self.occasions, owed=memory_owed(self.memory_state), activates=answered,
                                 closeout=closeout_owed(item, self.detected))
         return frozenset({HISTORICAL_APPLICABILITY}) if PEM_ACTIVATION in contract.slots and answered else frozenset()
 
     def _t_obligation_slots_filled(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         required = set(contract.slots) | (set(required_slots(item)) if item is not None else set()) | self.memory_slots
         return [f"required slot {name} is empty or missing" for name in sorted(required) if not _filled(name, self.slots.get(name))]
+
+    # -- the memory templates 1-4 (catalogue §14.3; Manual §16.11 (c), (f), (g); S-10 items 5, 8; gate-lift L2e) -------
+
+    @cached_property
+    def memory_checked(self) -> bool:
+        """The memory templates run: the reader is pinned and names a PEM root (C3; S-10 §O-9), and the result owes a
+        memory slot or carries one. Work that neither owes nor carries one gets no memory hit at all (A10 §7 #13)."""
+
+        from .items import memory_owed
+
+        return memory_owed(self.s) and bool(self.memory_slots or MEMORY_SLOTS & set(self.slots))
+
+    @cached_property
+    def position(self) -> int:
+        return self.s.position_of(self.rid)
+
+    @cached_property
+    def evaluated(self) -> Any:
+        """The derived state whose PEM facts the memory templates read (§14.1; §16.11 (f), (g)): for a result with a
+        candidate, the candidate's frame where its checks read it (``frame_of``: at the head while unintegrated; once
+        integrated, at the head its integration merged onto, so the integrated verdict stands as decided and a later
+        memory advance reopens nothing, "historical integrated freshness"); for a result without a candidate, the
+        admitted head at its admission (by historical view, so never re-evaluated later). None when the frame does not
+        exist."""
+
+        if self.has_candidate:
+            return _frame_support(self.s, self.frame.n, self.transformation)  # type: ignore[union-attr, arg-type]
+        return _admitted_support(self.s, self.d, self.position)
+
+    @cached_property
+    def issued_at(self) -> int | None:
+        """The issue position of the task's envelope (R17): the stored binding object ``binding.envelope`` names, as
+        Admission verified it (``authenticate.py``), read from the ledger's objects alone. None when the result names
+        no stored envelope or its position is not before the result's (fails closed)."""
+
+        digest = (self.record.get("binding") or {}).get("envelope")
+        data = self.s.h.objects.get(digest) if isinstance(digest, str) else None
+        try:
+            position = json.loads(data)["envelope"]["issued_at_position"]  # type: ignore[arg-type]
+        except (TypeError, ValueError, KeyError):
+            return None
+        if isinstance(position, int) and not isinstance(position, bool) and 0 <= position < self.position:
+            return position
+        return None
+
+    @cached_property
+    def basis(self) -> Any:
+        """The state the HAS was made in (S-10 item 5: "the result's basis state, re-derived by historical view, so
+        nothing is stored"): the task's issue position, in the candidate's frame there where the result carries one
+        (so the candidate's own memory change is its basis's overlay, never a change since). None when unknown."""
+
+        k = self.issued_at
+        if k is None:
+            return None
+        if self.has_candidate:
+            return _frame_support(self.s, k, self.transformation)  # type: ignore[arg-type]
+        return _admitted_support(self.s, self.d, k)
+
+    @cached_property
+    def recorded(self) -> tuple[tuple[str, ...], int] | None:
+        """(candidate ids, omitted count) the recorded brief listed (§16.4, §16.11 (c); S-10 item 8; R17): the brief of
+        the task's obligation in the admitted state at its envelope's issue position, by historical view, never a set
+        recomputed in the evaluated state. Empty where that brief carried no candidate (no occasion fired, or the
+        reader was ``UNREADABLE``). None when unknown: no stored envelope, or the obligation not derived there."""
+
+        from .workflow import Workflow
+
+        k = self.issued_at
+        obligation = (self.record.get("binding") or {}).get("obligation")
+        if k is None or not isinstance(obligation, str):
+            return None
+        w = self.w if k == self.s.n and self.s.frame is None else Workflow.historical(self.s.h, k)
+        o = w.binding_index().get(obligation)
+        if o is None:
+            return None
+        mb = w.briefing.memory(o)
+        if mb is None or mb.candidates is None:
+            return (), 0
+        return mb.candidates.ids, mb.candidates.omitted
+
+    @property
+    def has(self) -> dict[str, Any] | None:
+        """The typed HAS this result carries (S-10 item 7), or None (empty, ``NONE`` or ill-formed)."""
+
+        value = self.slots.get("historical_applicability")
+        return value if isinstance(value, dict) and "dispositions" in value and slot_value_ok(
+            "historical_applicability", value) else None
+
+    def candidates_now(self) -> tuple[str, ...]:
+        """"Every entry that would now be a candidate of the task" (§16.11 (f)): (d)'s set in the evaluated state for
+        the task's contract, read against its item's declared governing units, as its brief reads them (§16.3 (3))."""
+
+        from .pem import Bindings
+
+        contract, item, _ = self.contract
+        found = Bindings.of(self.evaluated).candidates(
+            contract.memory_bind if contract is not None else (), contract.memory_terms if contract is not None else (),
+            {u for u, _ in item.governing} if item is not None else set())
+        return found.ids if found is not None else ()
+
+    def _t_obligation_pem_occasions_answered(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
+        """Template 1: one answer per fired assessment occasion, the candidate-only ones (revert, restoration) included
+        since they are detected here (``occasions``); an empty slot is ``slots_filled``'s, a ``NONE`` template 4's."""
+
+        from .plans import ASSESSMENT, PEM_ACTIVATION
+
+        value = self.slots.get(PEM_ACTIVATION)
+        if PEM_ACTIVATION not in self.memory_slots or not isinstance(value, list):
+            return []
+        fired = sorted(k for k, effect in self.occasions.items() if effect == ASSESSMENT)
+        answered = sorted(e["occasion"] for e in value if isinstance(e, dict))
+        if answered == fired:
+            return []
+        out = [f"fired occasion {k} has no answer" for k in fired if k not in answered]
+        out += [f"occasion {k} answered {answered.count(k)} times" for k in sorted(set(answered))
+                if answered.count(k) > 1]
+        out += [f"occasion {k} did not fire" for k in sorted(set(answered)) if k not in fired]
+        return out
+
+    def _t_obligation_has_coverage_basis(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
+        """Template 2: the HAS dispositions every candidate the recorded brief listed (never a recomputed set), says
+        whether the search was widened when that brief showed a truncation (S-10 item 7), and its ``accepted_pem`` and
+        overlay identity are those of the state it was made in (``basis``); ``accepted_project_state`` is present (the
+        slot's schema; S-10 §O-10)."""
+
+        has = self.has
+        if has is None:
+            return []
+        recorded = self.recorded
+        if recorded is None:
+            return ["the recorded brief is unknown (no stored envelope, or its obligation was not derived at issue): "
+                    "coverage cannot be established (R17)"]
+        listed, omitted = recorded
+        rows = {d["id"] for d in has["dispositions"]}
+        out = [f"listed candidate {e} has no disposition" for e in listed if e not in rows]
+        if omitted and "widened_search" not in has:
+            out.append("the recorded brief showed a truncation: widened_search is required")
+        basis = self.basis
+        facts = basis.s.pem.facts if basis is not None else None
+        if facts is None:
+            out.append("the state the HAS was made in is unknown or derives no PEM fact: its basis cannot match")
+            return out
+        given = has["pem_basis"]
+        if given["accepted_pem"] != facts.publication:
+            out.append(f"accepted_pem is not the accepted publication of the state the HAS was made in "
+                       f"({facts.publication or 'none'})")
+        if given["candidate_overlay_semantic_candidate"] != (facts.overlay or "NONE"):
+            out.append(f"the overlay identity is not that of the state the HAS was made in ({facts.overlay or 'NONE'})")
+        return out
+
+    def _t_obligation_has_fresh(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
+        """Template 3 (S-10 item 5): fresh iff the reader is ``READABLE`` in the evaluated state and every dispositioned
+        entry and every current candidate has there the dependency identity it had in the HAS's basis state; an entry
+        absent from the basis (new since) is not."""
+
+        from .pem import Bindings
+
+        has = self.has
+        if has is None:
+            return []
+        evaluated = self.evaluated
+        facts = evaluated.s.pem.facts if evaluated is not None else None
+        if facts is None or not facts.readable:
+            reader = f"UNREADABLE ({facts.cause})" if facts is not None else "not derived"
+            return [f"the reader is {reader} in the evaluated state: freshness cannot be established (§16.11 (g))"]
+        basis = self.basis
+        then = Bindings.of(basis).dependencies if basis is not None else None
+        if then is None:
+            return ["the HAS's basis state is unknown or unreadable: freshness cannot be established"]
+        now = Bindings.of(evaluated).dependencies or {}
+        needed = sorted({d["id"] for d in has["dispositions"]} | set(self.candidates_now()))
+        return [f"{e}: new since the HAS's basis" if e not in then
+                else f"{e}: its dependency identity changed since the HAS's basis"
+                for e in needed if e not in then or now.get(e) != then[e]]
+
+    def _t_obligation_pem_unavailable_reason(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
+        """Template 4: a memory slot is ``NONE``/``PEM_UNAVAILABLE`` only while the reader is ``UNREADABLE`` in the
+        evaluated state: the claim corroborated by derivation, never by assertion (§16.11 (g))."""
+
+        named = sorted(slot for slot in MEMORY_SLOTS if unavailable(self.slots.get(slot)))
+        evaluated = self.evaluated
+        facts = evaluated.s.pem.facts if evaluated is not None else None
+        if not named or (facts is not None and not facts.readable):
+            return []
+        return [f"{slot} is NONE with PEM_UNAVAILABLE while the reader is not UNREADABLE in the evaluated state"
+                for slot in named]
+
+    # -- route 1 or 2 and the stated uncertainty (§16.11 (g); S-10 items 8, 9; gate-lift L2e) ------------------------
+
+    @cached_property
+    def route(self) -> int:
+        """S-10 item 8's route predicate: 1 iff the result carries a candidate (``REVIEW(X)`` judges its work) and its
+        request carries no passing judgment or principal decision of its task ((g)(1)); 2 for every other result, a
+        coordination decision with its plan-unit candidate included ((g)(2))."""
+
+        from .outcomes import passing
+
+        if not self.has_candidate:
+            return 2
+        task = (self.record.get("binding") or {}).get("task")
+        for rid, fact in self.s.records.items():
+            if fact.position != self.position or rid == self.rid:
+                continue
+            record = fact.record
+            if (record.get("binding") or {}).get("task") == task and task is not None \
+                    and (record["kind"] == "COORDINATION_DECISION" or passing(record)):
+                return 2
+        return 1
+
+    @cached_property
+    def uncertainty(self) -> tuple[str, str] | None:
+        """(obligation, cause) when the result states a memory uncertainty (§16.11 (g)): a memory slot it carries is
+        ``NONE``/``PEM_UNAVAILABLE`` and template 4 corroborates it (the reader ``UNREADABLE`` in its evaluated state).
+        The cause is the one S-10 item 8 fixes: on route 1 the frame's; on route 2 the admitted head's at the result's
+        admission, which keys ``HUMAN_ATTENTION``. None otherwise, and where the reader is unpinned or names no PEM
+        root."""
+
+        from .items import memory_owed
+
+        obligation = (self.record.get("binding") or {}).get("obligation")
+        if not memory_owed(self.s) or not isinstance(obligation, str) \
+                or not any(unavailable(self.slots.get(slot)) for slot in MEMORY_SLOTS):
+            return None
+        evaluated = self.evaluated
+        facts = evaluated.s.pem.facts if evaluated is not None else None
+        if facts is None or facts.readable:
+            return None
+        if self.route == 2:
+            facts = _admitted_support(self.s, self.d, self.position).s.pem.facts
+            if facts is None or facts.readable:
+                return None
+        return obligation, facts.cause  # type: ignore[return-value]
 
     def _t_obligation_required_evidence(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         """Realized by a designated runner on the exact candidate, with a current passing assessment (§14.3)."""

@@ -22,7 +22,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds import analyzers
-from ssds.content import RESIDUAL_SUFFIX, SYSTEM_UNITS, Span, Structure, TreeView, decl_from_json, named_spans
+from ssds.content import RESIDUAL_SUFFIX, SYSTEM_UNITS, Span, Structure, TreeView, decl_from_json, jcs, named_spans
 from ssds.ledger.read import PEM_READER_CAUSES
 
 from .outcomes import PASSING
@@ -182,7 +182,9 @@ class Read:
 
     root: dict[str, Any]
     entries: dict[str, Any]  # id -> analyzers.pem.Entry
-    files: tuple[tuple[str, bytes], ...]  # (path, bytes): the root file, then each declared partition
+    # (path, SHA-256 of its bytes): the root file, then each declared partition. Digests, never the bytes, so no derived
+    # object holds lesson text (§16.11 (i); A10 §7 #13; gate-lift L2f)
+    files: tuple[tuple[str, str], ...]
     partitions: tuple[str, ...]  # the units owning the declared detail files
 
 
@@ -302,7 +304,7 @@ class Memory:
         if doc.cause is not None:
             return doc.cause, None, doc.detail
         entries = {e.id: e for e in doc.entries}
-        files = [(ROOT_PATH, entry.data)]
+        files = [(ROOT_PATH, hashlib.sha256(entry.data).hexdigest())]
         causes, details, partitions = [], [], []
         for declared in doc.detail_files:
             data = view.tree.get(declared.path)
@@ -330,7 +332,7 @@ class Memory:
                     causes.append(UNPARSEABLE)
                     details.append(f"duplicate id {e.id} in {declared.path}")
                 entries.setdefault(e.id, e)
-            files.append((declared.path, data.data))
+            files.append((declared.path, hashlib.sha256(data.data).hexdigest()))
             partitions.append(part_owner)
         if causes:
             return _first(causes), None, "; ".join(details)
@@ -363,7 +365,7 @@ class Memory:
             located = s.h.trees(revision).get(path)
         except (KeyError, ValueError, OSError, RuntimeError):
             located = None
-        if located is None or located.data != base.files[0][1]:
+        if located is None or hashlib.sha256(located.data).hexdigest() != base.files[0][1]:
             return "the overlay's base bytes are not the publication's root bytes"
         omitted = sorted(set(base.entries) - set(candidate.entries))
         if omitted:
@@ -624,6 +626,59 @@ def resolve_route(h: Any, n: int, text: Any, declared: tuple[str, ...], foreign_
                           within=tuple(view.structure.ancestors(unit)))
     cache[key] = found
     return found
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# L2e: evidence-route availability and dependency identities (S-10 item 5; Manual §16.11 (f); R15)
+
+#: The root fields that qualify every entry (S-10 item 5), read from the accepted publication's root: its own
+#: ``candidate_overlay`` field is a qualifier, not an overlay (R16).
+QUALIFIERS = ("memory_schema_version", "coverage_state", "coverage_basis", "accepted_base", "candidate_overlay")
+AVAILABLE, UNAVAILABLE = "AVAILABLE", "UNAVAILABLE"
+
+
+def evidence_availability(h: Any, n: int, text: Any, declared: tuple[str, ...], foreign_root: bool) -> str | None:
+    """One evidence route's availability where this repository's retained objects decide it (S-10 item 5: "a local
+    route's ``REVISION:path`` exists or does not"): ``AVAILABLE`` or ``UNAVAILABLE`` for a route naming this project
+    whose revision an admitted head contains (R15) and whose tree the caller's ``TreeSource`` reads. ``None``, left
+    out of the dependency identity, for an external route (E3: a foreign root's, or another source's) and for one
+    whose availability is undecided: not in the grammar, its revision contained by no admitted head or the ancestry
+    unknown, or its tree unreadable (R15)."""
+
+    if foreign_root:
+        return None
+    parsed = analyzers.pem.parse_route(text)
+    if parsed is None:
+        return None
+    source, revision, path, _ = parsed
+    if source not in declared:
+        return None
+    cache = h.__dict__.setdefault("_pem_evidence", {})  # a function of the prefix and the declared list
+    key = (text, n, declared)
+    if key not in cache:
+        found = None
+        if contained_at(h, n, revision) is not None:
+            try:
+                tree = h.trees(revision)
+            except (KeyError, ValueError, OSError, RuntimeError):
+                tree = None
+            if tree is not None:
+                found = AVAILABLE if tree.get(path) is not None else UNAVAILABLE
+        cache[key] = found
+    return cache[key]
+
+
+def dependency_identity(identity: str, root: dict[str, Any], route_states: Any) -> str:
+    """``dep(e) = SHA-256(JCS([record identity, {the root's qualifiers}, sorted route states]))`` (S-10 item 5). A
+    root value JSON cannot carry (a YAML date) is carried by its ``repr``, so the digest stays defined and changes
+    with it."""
+
+    qualifiers = {k: root.get(k) for k in QUALIFIERS}
+    try:
+        body = jcs([identity, qualifiers, sorted(route_states)])
+    except (TypeError, ValueError):
+        body = jcs([identity, {k: repr(v) for k, v in qualifiers.items()}, sorted(route_states)])
+    return "sha256:" + hashlib.sha256(body).hexdigest()
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -934,6 +989,40 @@ class Bindings:
                 out.append({"entry": eid, "owner": unit, "route": route.text, "binding_state": self.states[eid]})
         return out
 
+    # -- dependency identities (§16.11 (f); S-10 item 5; gate-lift L2e) ------------------------------------------
+
+    def route_states(self, listed: Listed) -> tuple[str, ...]:
+        """The states the reader derives for one listed entry's routes (S-10 item 5), on the version a brief shows:
+        its owner route's binding state as a candidate shows it (``_binding_state``: §4's state for a resolved route,
+        review required for an overlay-only resolved route, ``UNRESOLVED`` for a route naming this project that does
+        not resolve), external owner routes excluded (E3); and each evidence route's availability where retained
+        objects decide it (``evidence_availability``), the rest left out (R15)."""
+
+        shown = listed.shown
+        foreign_ = listed.foreign if listed.overlay is None else listed.overlay_foreign
+        out = []
+        state = self._binding_state(listed)
+        if state is not None and state != EXTERNAL:
+            carrier = listed.base if listed.base is not None and listed.base.owners else listed.overlay
+            out.append(f"owner:{carrier.owners[0]}:{state}")
+        declared = declared_repositories(self.s)
+        for text in getattr(shown, "evidence", ()):
+            found = evidence_availability(self.s.h, self.s.n, text, declared, foreign_)
+            if found is not None:
+                out.append(f"evidence:{text}:{found}")
+        return tuple(sorted(out))
+
+    @cached_property
+    def dependencies(self) -> dict[str, str] | None:
+        """Entry -> ``dep(e)`` for every entry the reader lists here (the publication's, and with an overlay the union,
+        each on the version a brief shows); None while the reader is ``UNREADABLE`` or derives nothing here."""
+
+        facts, listed = self.facts, self.memory.listed
+        if listed is None or facts is None or facts.base is None:
+            return None
+        root = facts.base.root
+        return {e.id: dependency_identity(e.shown.identity, root, self.route_states(e)) for e in listed}
+
     # -- candidates (§16.11 (d); S-10 item 6) -----------------------------------------------------------------------
 
     def _route_of(self, entry: Any, foreign_root: bool) -> Route | None:
@@ -1017,10 +1106,11 @@ class Bindings:
                             max(0, len(ranked) - cap), cap, tuple(uncovered))
 
 
-__all__ = ["ABSENT", "BOUND", "Bindings", "CAUSES", "CHANGED_IN_OVERLAY", "CONFLICTING_COMPOSITION", "CURRENT",
-           "Candidate", "CandidateSet", "EXTERNAL", "Facts", "Listed", "Memory", "NEW_IN_OVERLAY",
+__all__ = ["ABSENT", "AVAILABLE", "BOUND", "Bindings", "CAUSES", "CHANGED_IN_OVERLAY", "CONFLICTING_COMPOSITION",
+           "CURRENT", "Candidate", "CandidateSet", "EXTERNAL", "Facts", "Listed", "Memory", "NEW_IN_OVERLAY",
            "NO_ACCEPTED_PUBLICATION", "OWNER_BOUND", "PARTIAL_COMPOSITION", "PemRoot", "READABLE", "READER",
-           "RESOLVED", "RETIRED_IN_OVERLAY", "REVIEW_REQUIRED", "ROOT_PATH", "Read", "Route", "STALE", "TAG", "TYPED",
-           "UNPARSEABLE", "UNREADABLE", "UNRESOLVED", "UNSUPPORTED_SCHEMA", "contained_at", "declared_repositories",
-           "foreign", "locate_unit", "norm", "owner_bound_kind", "pem_root", "pem_root_problems", "pinned",
-           "resolve_route", "span_owner", "ungoverned_pem_subject", "whole_owner"]
+           "RESOLVED", "RETIRED_IN_OVERLAY", "REVIEW_REQUIRED", "ROOT_PATH", "Read", "Route", "STALE", "TAG",
+           "TYPED", "QUALIFIERS", "UNAVAILABLE", "UNPARSEABLE", "UNREADABLE", "UNRESOLVED", "UNSUPPORTED_SCHEMA",
+           "contained_at", "declared_repositories", "dependency_identity", "evidence_availability", "foreign",
+           "locate_unit", "norm", "owner_bound_kind", "pem_root", "pem_root_problems", "pinned", "resolve_route",
+           "span_owner", "ungoverned_pem_subject", "whole_owner"]
