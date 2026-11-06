@@ -467,27 +467,42 @@ class Memory:
         return tuple(sorted(out, key=lambda p: (s.position_of(p[0]), p[0])))
 
     def reference(self, entry: str) -> int | None:
-        """An entry's reference position (§16.11 (e); S-10 item 4): where the first publication of the latest run
-        carrying its current record identity took effect. None when the current publication does not carry it.
+        """An entry's reference position (§16.11 (e): "where the publication that first carried the entry's current
+        record identity took effect in project history"; S-10 item 4: "Take the publications in project-history
+        order, re-imports included"). None when the current publication does not carry it.
 
-        Reading of the "run": a publication the reader cannot read or locate has no record identity to compare, so it
-        is transparent in the walk, neither extending nor ending the run; the earlier reference stands. A change and
-        restoration while the published root was unreadable therefore still counts (§16.11 (e): "does not depend on
-        the reader having been readable in between"; A10 §7 #7, #19), failing closed."""
+        Readings, disclosed:
+        - A publication the reader cannot read or locate has no record identity to compare, so it is transparent:
+          it neither extends nor ends a run (§16.11 (e) "does not depend on the reader having been readable in
+          between"; A10 §7 #7, #19).
+        - Project-history order is effect order, ties by admission: the first of the latest run of the current
+          record there. A ``LEGACY_ACCEPTANCE``'s effect is not monotone in admission order, so the run walked back
+          in admission order (its minimum effect) can differ in either direction. The text does not decide between
+          them, so the reference is the earlier of the two, which fails closed (more of history is read)."""
 
         publications = self.publications
         if not publications or publications[-1][2] is None or entry not in publications[-1][2].entries:
             return None
         identity = publications[-1][2].entries[entry].identity
-        start = len(publications) - 1
-        for i in range(start - 1, -1, -1):
-            earlier = publications[i][2]
-            if earlier is None:
-                continue  # unreadable or unlocated: transparent
-            if entry not in earlier.entries or earlier.entries[entry].identity != identity:
+
+        def carries(read: Read) -> bool:
+            return entry in read.entries and read.entries[entry].identity == identity
+
+        readable = [(effect, i, read) for i, (_, effect, read) in enumerate(publications) if read is not None]
+        # admission order: the latest run, walked back from the current publication
+        run = []
+        for effect, _, read in reversed(readable):
+            if not carries(read):
                 break
-            start = i
-        return publications[start][1]
+            run.append(effect)
+        walked = min(run)
+        # project-history (effect) order: the first of the latest run of the current record
+        ordered = sorted(readable, key=lambda p: (p[0], p[1]))
+        last = max(k for k, (_, _, read) in enumerate(ordered) if carries(read))
+        first = last
+        while first > 0 and carries(ordered[first - 1][2]):
+            first -= 1
+        return min(walked, ordered[first][0])
 
     # -- L2c: the entries candidates are drawn from (S-10 item 6) ------------------------------------------------
 
@@ -547,6 +562,17 @@ class Route:
     located_at: int | None = None  # the admitted position whose structure located it (0: Σ_0)
     content: str | None = None
     detail: str = ""
+    within: tuple[str, ...] = ()  # the composites the unit is part of, in the located structure
+
+    def bears_on(self, governing: Any, structure: Any = None) -> bool:
+        """The located unit, or a composite it is part of, is in ``governing``: a route to a section binds the
+        governing unit that holds it (§16.11 (d)(2); catalogue §1.11 "the unit that owns that region"). The
+        composites are read in the located structure and, where the unit is still declared, in ``structure``."""
+
+        if self.cls != RESOLVED:
+            return False
+        now = structure.ancestors(self.unit) if structure is not None and self.unit in structure.units else ()
+        return any(u in governing for u in (self.unit, *self.within, *now))
 
 
 def locate_unit(view: TreeView, path: str, locator: str | None) -> str | None:
@@ -603,7 +629,8 @@ def resolve_route(h: Any, n: int, text: Any, declared: tuple[str, ...], foreign_
             found = Route(text, UNRESOLVED, revision=revision, located_at=k,
                           detail=f"{path}{'#' + locator if locator else ''} locates no one governed unit")
         else:
-            found = Route(text, RESOLVED, unit, subject, revision, k, view.rev(unit))
+            found = Route(text, RESOLVED, unit, subject, revision, k, view.rev(unit),
+                          within=tuple(view.structure.ancestors(unit)))
     cache[key] = found
     return found
 
@@ -944,7 +971,7 @@ class Bindings:
             return BOUND, 0
         if not foreign_root and owner_bound_kind(entry):
             route = self._route_of(entry, foreign_root)
-            if route is not None and route.cls == RESOLVED and route.unit in governing:
+            if route is not None and route.bears_on(governing, self.s.view.structure):
                 return OWNER_BOUND, 0
         # typed (§16.11 (d)(3)): none under schema 1 (S-10 §O-5)
         hits = terms & {norm(t) for t in tags}
@@ -953,7 +980,7 @@ class Bindings:
     def candidates(self, bind: Any = (), terms: Any = (), governing: Any = (), cap: int | None = None) -> CandidateSet | None:
         """A task's candidates in this state (§16.11 (d); S-10 item 6): bound (``PEM`` binds every entry, a foreign
         one shown external), owner-bound (not foreign; a resolved route to a unit in ``governing``, the units its
-        brief carries as ``GOVERNING``), typed (none under schema 1) and tag (``norm`` exact equality). Each entry
+        brief carries as ``GOVERNING``, or to a part of one), typed (none under schema 1) and tag (``norm`` exact equality). Each entry
         on its strongest path only, its state shown, never filtered; with an overlay, an entry is a candidate if
         either version qualifies, on the stronger path, its tag count from the union of tags. Typed and tag are
         capped together by ``(typed before tag, -distinct matched terms, id)``, the first ``cap`` kept; bound and

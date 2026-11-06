@@ -535,7 +535,7 @@ def memory(w: Any, x: str, *terms: str) -> dict[str, Any]:
     its ``memory.terms``; the units its brief carries as ``GOVERNING``); for a unit, those with ``x`` and, when ``x``
     is a subject, every unit of that subject as the governing units, no binding, and the given terms; None while the
     reader is ``UNREADABLE`` (§16.11 (g)). ``bindings``: the accepted publication's resolved owner bindings (§16.11
-    (e)'s reverse impact) whose owner unit is among those governing units, each with its binding state, ``healthy``
+    (e)'s reverse impact) whose owner unit, or a composite it is part of, is among those units, each with its binding state, ``healthy``
     only when ``CURRENT``, and its reference position. Labeled ``HISTORICAL``; no lesson text (§16.11 (i)). Raises
     ``QueryError`` when ``x`` is neither an obligation derived here nor a unit; ``reader`` None, and nothing else,
     where the reader is unpinned or names no PEM root (C3; S-10 §O-9)."""
@@ -568,7 +568,7 @@ def memory(w: Any, x: str, *terms: str) -> dict[str, Any]:
     out["candidates"] = candidates.to_json() if candidates is not None else None
     out["bindings"] = [{"entry": eid, "owner": route.unit, "route": route.text, "binding_state": b.states[eid],
                         "healthy": b.states[eid] == "CURRENT", "reference": s.pem.reference(eid)}
-                       for eid, route in b.owner_bound if route.unit in governing]
+                       for eid, route in b.owner_bound if route.bears_on(governing, structure)]
     return out
 
 
