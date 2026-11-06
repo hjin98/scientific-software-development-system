@@ -78,12 +78,17 @@ KIND_DUTIES = {
     "out-of-matrix": ("out-of-matrix pass: judge whether the authority under review is itself adequate for the outcome "
                       "it protects, not only whether the work complies with it"),
 }
+#: SD-145's closed NONE vocabulary as a brief words it: a general slot's reasons; a memory slot's only reason.
+GENERAL_NONE = ("NONE with reason NONE_FOUND, NONE_MADE or NOT_APPLICABLE, optionally with because, a content "
+                "reference to the rationale")
+MEMORY_NONE = ("NONE with reason PEM_UNAVAILABLE, optionally with because, a content reference to the rationale, and "
+               "only while the reader is UNREADABLE")
 #: Slot duties (§13.5, §29.4): each owed question, inline, as its typed slot.
 SLOT_DUTIES = {
     "claims": "claims: each factual claim with the records establishing it",
-    "unverified_assumptions": "unverified_assumptions: every assumption the work relies on and did not verify, or NONE with a reason",
-    "deviations": "deviations: every deviation from the contract, or NONE with a reason",
-    "findings": "findings: your material findings, including delegates' and out-of-scope ones, or NONE with a reason",
+    "unverified_assumptions": "unverified_assumptions: every assumption the work relies on and did not verify, or " + GENERAL_NONE,
+    "deviations": "deviations: every deviation from the contract, or " + GENERAL_NONE,
+    "findings": "findings: your material findings, including delegates' and out-of-scope ones, or " + GENERAL_NONE,
     "null_envelope": ("null_envelope: if the work produced, ran or reviewed realized results or prepared gate evidence, "
                       "what you examined and what material areas you did not, with the materiality basis"),
     "variant_search": ("variant_search: if more than one analysis, pipeline, preprocessing, model or parameter variant "
@@ -96,22 +101,19 @@ SLOT_DUTIES = {
     "delegate_returns": "delegate_returns: each delegate's answers to the findings, results, variant and tension questions",
     "bidirectional": ("bidirectional: whether the work is faithful to its authority and whether the authority is "
                       "adequate for the work"),
-    "o1_content": "o1_content: the authority content the revision states, or NONE with a reason",
+    "o1_content": "o1_content: the authority content the revision states, or " + GENERAL_NONE,
     "revision_assessments": ("revision_assessments: the predecessor identity and the revision-scoped tension "
                              "assessments, with asserters, proposed until accepted"),
     "audit_conclusion": "audit_conclusion: HEALTHY, WATCH or ACTION REQUIRED, with per-finding scope and expected improvement",
     # the memory slots (§16.11 (c), (g), (h); S-10 item 7): their NONE takes PEM_UNAVAILABLE only (SD-145)
     "pem_activation": ("pem_activation: one answer per fired assessment occasion, whether it activates memory, with a "
-                       "content reference to the reason; or NONE with reason PEM_UNAVAILABLE, and only while the "
-                       "reader is UNREADABLE"),
+                       "content reference to the reason; or " + MEMORY_NONE),
     "historical_applicability": ("historical_applicability: a content reference to the HAS in its canonical shape, its "
                                  "pem_basis identities and each dispositioned entry's id and disposition (APPLICABLE, "
                                  "NOT_APPLICABLE or REVIEW_REQUIRED), reasons left in the home, and widened_search "
-                                 "when the candidates were truncated; or NONE with reason PEM_UNAVAILABLE, and only "
-                                 "while the reader is UNREADABLE"),
+                                 "when the candidates were truncated; or " + MEMORY_NONE),
     "closeout_learning": ("closeout_learning: NOT_MATERIAL, NO_UPDATE or UPDATE_PROPOSED with a content reference to "
-                          "the reasoning (and to the proposal for UPDATE_PROPOSED); or NONE with reason "
-                          "PEM_UNAVAILABLE, and only while the reader is UNREADABLE"),
+                          "the reasoning (and to the proposal for UPDATE_PROPOSED); or " + MEMORY_NONE),
 }
 REVIEW_KINDS = frozenset({"REVIEW", "ACCEPT", "PLAN_ACCEPT", "SPEC_REVIEW", "JOINT_INVARIANT", "REVIEW_REVISION",
                           "ADJUDICATE", "ADJUDICATE_DISAGREEMENT", "REVALIDATE"})
@@ -290,7 +292,7 @@ class Renderer:
             out.append(("convergence", REFERENCES + OWNER["convergence"]))
         if self.w.briefing.occasions(o):  # derivation detects the memory occasions (§16.11 (b)); this is the wording
             out.append(("pem", REFERENCES + OWNER["pem"]))
-        if self.w.briefing.stale_binding(o) is not None:  # §16.11 (e): the PEM owner and its schema-governance owner
+        if self.w.briefing.lists_stale_binding(o):  # §16.11 (e): the PEM owner and its schema-governance owner
             out.append(("pem", REFERENCES + OWNER["pem"]))
             out.append(("pem-schema", REFERENCES + OWNER["pem-schema"]))
         if kind == "GATE" or (kind in REVIEW_KINDS and work.scientific):

@@ -355,6 +355,18 @@ class Briefing:
                 "route": route.text if route is not None else None,
                 "binding_state": b.states.get(target.get("entry"))}
 
+    def lists_stale_binding(self, o: Any) -> bool:
+        """``o``'s brief lists a ``pem.stale_binding`` decision: it is one, or it is a decision brief whose plan's owed
+        decisions include one (the renderer's "Decisions owed"). Such a brief carries the PEM owner and its
+        schema-governance owner (§16.11 (e))."""
+
+        if self.stale_binding(o) is not None:
+            return True
+        if o.kind not in ("COORDINATE", "CONTRACT") or o.plan is None:
+            return False
+        return any(x.plan == o.plan and isinstance(x.target, dict) and x.target.get("pem") == "stale_binding"
+                   for x in self.w.of_kind("COORDINATE"))
+
     @staticmethod
     def convergence_duty(o: Any) -> bool:
         """``o``'s brief carries the convergence duty for recurrence (§15.7): a detected recurrence decision (signals 2-4,

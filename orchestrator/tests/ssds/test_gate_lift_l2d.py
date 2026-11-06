@@ -185,6 +185,15 @@ class TheRouteClasses(unittest.TestCase):
         self.assertEqual(whole.content, self.sc.rev("design"), "bound content: the located unit at REVISION")
         self.assertEqual(section.content, self.sc.rev("design.solver"))
 
+    def test_a_locator_naming_several_regions_locates_none(self) -> None:
+        """Catalogue §1.11 / S-10 item 3: ``path#locator`` "locates one governed unit"; a heading name repeated in the
+        file names more than one region, so the route is unresolved (B4, mutant M39)."""
+
+        sc = owned(design=A + "\n## Notes\n\nx\n\n## Notes\n\ny\n")
+        h = derived(sc).s.h
+        self.assertEqual(resolve_route(h, h.last, route_to(sc, "design.md#notes"), (REPO,), False).cls, UNRESOLVED)
+        self.assertEqual(resolve_route(h, h.last, route_to(sc, "design.md#solver"), (REPO,), False).cls, RESOLVED)
+
     def test_bound_content_is_the_revisions(self) -> None:
         """"the located region's bytes at REVISION" (S-10 item 3): a route to an earlier revision binds the
         earlier content, wherever the owner is now."""
@@ -323,6 +332,53 @@ class TheReferencePosition(unittest.TestCase):
         sc.absorb({ROOT_PATH: memory(self.entry(sc, genesis, state="REVIEW_REQUIRED"), notice())})
         publish(sc, actor=HUMAN_B)
         sc.absorb({ROOT_PATH: memory(self.entry(sc, genesis), notice("NT-002"))})  # the record h, another revision
+        publish(sc)
+        self.assertEqual(derived(sc).s.pem.reference("PC-001"), first)
+
+    def test_an_unreadable_publication_is_transparent_in_the_run(self) -> None:
+        """B3, the reading of S-10 item 4's "run": a publication the reader cannot read has no record identity to
+        compare, so it neither extends nor ends the run. pub1 carries PC-001's record h; an acceptor publishes an
+        unparseable revision; the owner goes A->B->A, accepted; a parseable publication carries h again: stale, with a
+        decision (§16.11 (e) "does not depend on the reader having been readable in between"; A10 §7 #7, #19)."""
+
+        for mode, kind in (("UNGOVERNED", "LEGACY_ACCEPTANCE"), ("NATIVE", "ACCEPTANCE")):
+            with self.subTest(mode):
+                modes = UNGOVERNED if mode == "UNGOVERNED" else {"pem": {"mode": "NATIVE", "ruleset": "ssds-rules/1"}}
+                sc = owned(modes=modes)
+                entry = bound("PC-001", route_to(sc))
+                first = published(sc, entry, kind=kind)
+                ref = derived(sc).s.pem.reference("PC-001")
+                sc.absorb({ROOT_PATH: "not memory\n"})
+                publish(sc, kind=kind)
+                self.assertEqual(derived(sc).s.pem.facts.cause, "UNPARSEABLE")
+                changed = change(sc, B)
+                change(sc, A)
+                published(sc, entry, notice(), kind=kind)  # the record h again, in a new revision
+                d = derived(sc)
+                self.assertEqual(d.s.pem.reference("PC-001"), ref)
+                if kind == "ACCEPTANCE":
+                    self.assertEqual(ref, d.s.position_of(first["id"]))
+                b = Bindings.of(d)
+                self.assertEqual((b.states["PC-001"], b.stale_decisions()), (STALE, [("PC-001", "design", changed)]))
+
+    def test_a_frame_only_acceptance_is_no_publication(self) -> None:
+        """#15 (B4, mutant M19): an acceptor's acceptance acting only in an unintegrated candidate's frame is not in
+        the publication history, so it does not end the run, even when its revision is later admitted unaccepted."""
+
+        sc = owned()
+        genesis = sc.head
+        sc.absorb({ROOT_PATH: memory(self.entry(sc, genesis))})
+        first = sc.position - 1
+        publish(sc)
+        other = memory(self.entry(sc, genesis, state="REVIEW_REQUIRED"))
+        x, cand, _ = submit(sc, {ROOT_PATH: other}, agent("maker"), "task-o")
+        s = derived(sc).s
+        view = frame_state(s.h, s.n, x, s).view
+        t = {"subject": "pem", "scope_id": view.scope_id("pem"), "rev": view.rev("pem")}
+        sc.admit(judgment("LEGACY_ACCEPTANCE", t, "IMPORTED", actor=HUMAN, frame={"transformation": x},
+                          fields={"legacy": ["PROTOCOL-RELEASE-STATE.yaml"]}))
+        sc.absorb({ROOT_PATH: other})  # the frame's revision admitted (unaccepted): _located could find it
+        sc.absorb({ROOT_PATH: memory(self.entry(sc, genesis), notice())})
         publish(sc)
         self.assertEqual(derived(sc).s.pem.reference("PC-001"), first)
 
@@ -467,6 +523,23 @@ class TheBindingStates(unittest.TestCase):
         s = derived(sc).s
         self.assertEqual(s.pem.reference("PC-001"), sc.position - 3)
         self.assertEqual(self.state(sc), STALE)
+
+    def test_a_change_valid_at_the_reference_itself_counts(self) -> None:
+        """``change_at_the_reference_position_counts`` rebuilt with the owner valid at other content exactly at the
+        reference position (B4, mutant M7): bound to A, the owner accepted at B before a NATIVE publication takes
+        effect, back at A after it; stale, its decision keyed at the reference position."""
+
+        sc = owned(modes={"pem": {"mode": "NATIVE", "ruleset": "ssds-rules/1"}})
+        route = route_to(sc)  # bound content A
+        change(sc, B)  # valid at B from here
+        sc.absorb({ROOT_PATH: memory(bound("PC-001", route))})
+        acceptance = publish(sc, kind="ACCEPTANCE")
+        sc.absorb({"design.md": A})  # back at A: A's acceptance names this triple again
+        d = derived(sc)
+        ref = d.s.position_of(acceptance["id"])
+        self.assertEqual((d.s.pem.reference("PC-001"), d.valid("design")), (ref, T))
+        b = Bindings.of(d)
+        self.assertEqual((b.states["PC-001"], b.stale_decisions()), (STALE, [("PC-001", "design", ref)]))
 
     def test_pre_genesis_interval_endpoint_only(self) -> None:
         """``pre_genesis_interval_endpoint_only``: a pre-genesis change shows as different content at genesis (stale);
@@ -717,6 +790,24 @@ class TheStaleBindingDecision(unittest.TestCase):
         brief = renderer(w).brief(o)
         self.assertLessEqual({"inject:pem", "inject:pem-schema"}, set(injected(brief)))
         self.assertIn("memory binding: entry PC-001, owner design", brief.text)
+
+    def test_any_decision_brief_listing_one_carries_them(self) -> None:
+        """N6: a decision brief of the standing plan lists the plan's owed decisions, the stale binding's included,
+        so it carries the owner texts too; one of another plan does not."""
+
+        from ssds.derivation.workflow import PRINCIPAL, make
+
+        from .test_briefs import injected, renderer
+
+        sc = self.ledger(ACCEPTORS + '[workflow]\nstanding_plan = "other"\n')
+        change(sc, B)
+        w = Workflow(derived(sc))
+        for plan, expected in (("other", True), ("elsewhere", False)):
+            with self.subTest(plan):
+                o = make("COORDINATE", {"report": "sha256:" + "1" * 64}, holder=PRINCIPAL, plan=plan)
+                brief = renderer(w).brief(o)
+                self.assertEqual("inject:pem-schema" in injected(brief), expected)
+                self.assertEqual("memory binding: entry PC-001" in brief.text, expected)
 
 
 # ---------------------------------------------------------------------------------------------------------------

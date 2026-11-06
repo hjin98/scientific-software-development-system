@@ -529,12 +529,16 @@ def history(w: Any, x: str) -> list[dict[str, Any]]:
 
 
 def memory(w: Any, x: str, *terms: str) -> dict[str, Any]:
-    """PEM facts bearing on ``x`` (§16.2; Manual §16.11; gate-lift L2c): the reader state and the accepted
-    publication's and overlay's identities; for a derived obligation, its candidates as its brief reads them (its
-    contract's ``memory.bind``, the given terms or else its ``memory.terms``, the units its brief carries as
-    ``GOVERNING``); for a unit, the owner-bound entries whose resolved route locates it or a unit of its subject, and
-    tag matches for the given terms. Each owner binding with its binding state; only ``CURRENT`` is healthy. Every
-    item ``HISTORICAL``, offered on request or when a memory occasion fires; no lesson text (§16.11 (i))."""
+    """PEM facts bearing on ``x`` (§16.2; Manual §16.11; gate-lift L2c), answered on explicit request: the reader state
+    and cause and the accepted publication's, its acceptance's and the overlay's identities. ``candidates``: for a
+    derived obligation, its candidates as its brief reads them (its contract's ``memory.bind``; the given terms, else
+    its ``memory.terms``; the units its brief carries as ``GOVERNING``); for a unit, those with ``x`` and, when ``x``
+    is a subject, every unit of that subject as the governing units, no binding, and the given terms; None while the
+    reader is ``UNREADABLE`` (§16.11 (g)). ``bindings``: the accepted publication's resolved owner bindings (§16.11
+    (e)'s reverse impact) whose owner unit is among those governing units, each with its binding state, ``healthy``
+    only when ``CURRENT``, and its reference position. Labeled ``HISTORICAL``; no lesson text (§16.11 (i)). Raises
+    ``QueryError`` when ``x`` is neither an obligation derived here nor a unit; ``reader`` None, and nothing else,
+    where the reader is unpinned or names no PEM root (C3; S-10 §O-9)."""
 
     from .pem import Bindings
 

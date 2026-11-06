@@ -159,7 +159,9 @@ class NamespaceTests(unittest.TestCase):
             for dep in config["project"]["dependencies"]
         }
         self.assertEqual(
-            names, {"typer", "pydantic", "python-frontmatter", "packaging", "cryptography"}
+            names,
+            # pyyaml: the PEM reader's duplicate-key-refusing safe loader (gate-lift L2a, SD-148)
+            {"typer", "pydantic", "python-frontmatter", "packaging", "cryptography", "pyyaml"},
         )
 
     def test_clipboard_is_an_optional_extra(self) -> None:

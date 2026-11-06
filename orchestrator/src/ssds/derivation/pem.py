@@ -459,7 +459,7 @@ class Memory:
         for rid in s.of_kind(*kinds):
             if s.position_of(rid) > last or not self._counts(rid):
                 continue
-            key = (rid, self.named)
+            key = (rid, self.named, s.n)  # _located reads productions up to n
             if key not in cache:
                 located = self._located(rid)
                 cache[key] = self.read(located)[1] if located is not None else None
@@ -468,19 +468,26 @@ class Memory:
 
     def reference(self, entry: str) -> int | None:
         """An entry's reference position (§16.11 (e); S-10 item 4): where the first publication of the latest run
-        carrying its current record identity took effect. None when the current publication does not carry it."""
+        carrying its current record identity took effect. None when the current publication does not carry it.
+
+        Reading of the "run": a publication the reader cannot read or locate has no record identity to compare, so it
+        is transparent in the walk, neither extending nor ending the run; the earlier reference stands. A change and
+        restoration while the published root was unreadable therefore still counts (§16.11 (e): "does not depend on
+        the reader having been readable in between"; A10 §7 #7, #19), failing closed."""
 
         publications = self.publications
         if not publications or publications[-1][2] is None or entry not in publications[-1][2].entries:
             return None
         identity = publications[-1][2].entries[entry].identity
-        i = len(publications) - 1
-        while i > 0:
-            earlier = publications[i - 1][2]
-            if earlier is None or entry not in earlier.entries or earlier.entries[entry].identity != identity:
+        start = len(publications) - 1
+        for i in range(start - 1, -1, -1):
+            earlier = publications[i][2]
+            if earlier is None:
+                continue  # unreadable or unlocated: transparent
+            if entry not in earlier.entries or earlier.entries[entry].identity != identity:
                 break
-            i -= 1
-        return publications[i][1]
+            start = i
+        return publications[start][1]
 
     # -- L2c: the entries candidates are drawn from (S-10 item 6) ------------------------------------------------
 
@@ -494,17 +501,20 @@ class Memory:
         if facts is None or not facts.readable or facts.base is None:
             return None
         base, overlay = facts.base.entries, (facts.candidate.entries if facts.candidate is not None else {})
+        # an overlay over a foreign publication stays foreign: candidate content never makes memory non-foreign
+        # (§16.11 (a) "every entry is foreign ... until an accepted publication records a declared identity")
+        foreign_ = bool(facts.foreign)
         out = []
         for eid, entry in base.items():
             other = overlay.get(eid)
             if other is None or other.identity == entry.identity:
-                out.append(Listed(eid, entry, None, None, bool(facts.foreign), False))
+                out.append(Listed(eid, entry, None, None, foreign_, foreign_))
             else:
                 mark = RETIRED_IN_OVERLAY if other.state == "RETIRED" else CHANGED_IN_OVERLAY
-                out.append(Listed(eid, entry, other, mark, bool(facts.foreign), False))
+                out.append(Listed(eid, entry, other, mark, foreign_, foreign_))
         for eid, other in overlay.items():
             if eid not in base:
-                out.append(Listed(eid, None, other, NEW_IN_OVERLAY, bool(facts.foreign), False))
+                out.append(Listed(eid, None, other, NEW_IN_OVERLAY, foreign_, foreign_))
         return tuple(sorted(out, key=lambda e: e.id))
 
     def tag_matches(self, terms: Any) -> tuple[str, ...]:
@@ -624,7 +634,7 @@ class Listed:
     overlay: Any  # the overlay's differing version, or None
     mark: str | None
     foreign: bool  # the publication's root is foreign
-    overlay_foreign: bool  # an overlay composes only from a root that is not foreign (R16)
+    overlay_foreign: bool  # the overlay's version: foreign whenever the publication is (§16.11 (a))
 
     @property
     def shown(self) -> Any:

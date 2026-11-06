@@ -312,14 +312,15 @@ class MemFlow(PemFlow):
     ``design`` accepted and the memory written after genesis (its routes naming genesis's head) and published."""
 
     def __init__(self, *blocks, extra: str = 'change_intent = ["rework"]', governing: bool = True,
-                 analyzers: str = PINNED, pem_policy: str = "", repositories=(REPO,), publish_: bool = True) -> None:
+                 analyzers: str = PINNED, pem_policy: str = "", repositories=(REPO,), publish_: bool = True,
+                 files: dict | None = None) -> None:
         probe = Scenario(MANIFEST, {**test_lint.FILES, "other/a.md": "a\n"})
         item_extra = f'governing = ["design@{probe.rev("design")}"]' if governing else ""
         block = test_lint.item_block(kind="DOCUMENT", write_scope='["records.md"]', affected='["records.md"]',
                                      o1_verifier='"REVIEW"', secondary="[]", dependencies="{}", extra_contract=extra,
                                      extra_item=item_extra)
         self.text = test_lint.plan_text(block)
-        files = {**test_lint.FILES, "plans/work.md": self.text, "other/a.md": "a\n"}
+        files = {**test_lint.FILES, "plans/work.md": self.text, "other/a.md": "a\n", **(files or {})}
         policy = f'schema = 1\n[pem]\nacceptors = ["{HUMAN}"]\n{pem_policy}' + test_lint.RUNNERS
         self.sc = Scenario(MANIFEST, files, modes=UNGOVERNED, policy=policy, analyzers=analyzers,
                            repositories=list(repositories))
@@ -400,15 +401,27 @@ class TheBrief(unittest.TestCase):
         self.assertIn("binding UNRESOLVED (not healthy)", self.memory_text(flow), "only CURRENT is shown healthy")
 
     def test_the_closed_none_vocabulary(self) -> None:
-        """SD-145: the memory slots take NONE only with PEM_UNAVAILABLE (and §16.11 (g): only while UNREADABLE)."""
+        """SD-145: a general slot's NONE takes NONE_FOUND, NONE_MADE or NOT_APPLICABLE, with an optional ``because``;
+        the memory slots take NONE only with PEM_UNAVAILABLE (and §16.11 (g): only while UNREADABLE). The words are
+        checked against the schema's own closed sets, so the brief and Admission's vocabulary cannot drift apart."""
+
+        from ssds.ledger.schema import GENERAL_NONE_REASONS, MEMORY_NONE_REASON
 
         flow = MemFlow(authority(), extra='change_intent = ["rework"]\nmemory = { bind = ["PEM"] }')
         brief, _ = self.brief(flow)
         slots = dict(brief.sections)["5. Obligations, criteria, required evidence and slots"]
         for slot in ("pem_activation", "historical_applicability", "closeout_learning"):
             line = next(line for line in slots.splitlines() if line.startswith(f"- {slot}:"))
-            self.assertIn("NONE with reason PEM_UNAVAILABLE, and only while the reader is UNREADABLE", line)
-            self.assertNotIn("NONE_FOUND", line)
+            self.assertIn(f"NONE with reason {MEMORY_NONE_REASON}, optionally with because", line)
+            self.assertIn("only while the reader is UNREADABLE", line)
+            none_clause = line.split("NONE with reason", 1)[1]  # a disposition may itself be NOT_APPLICABLE
+            self.assertFalse(any(reason in none_clause for reason in GENERAL_NONE_REASONS), line)
+        for slot in ("unverified_assumptions", "deviations"):
+            line = next(line for line in slots.splitlines() if line.startswith(f"- {slot}:"))
+            self.assertIn("NONE with reason NONE_FOUND, NONE_MADE or NOT_APPLICABLE, optionally with because", line)
+            self.assertNotIn(MEMORY_NONE_REASON, line)
+            self.assertNotIn("NONE with a reason", line)
+        self.assertEqual(GENERAL_NONE_REASONS, {"NONE_FOUND", "NONE_MADE", "NOT_APPLICABLE"})
 
     def test_no_lesson_text_reaches_a_brief_query_cache_or_obligation(self) -> None:
         """``no_lesson_text_in_records_or_briefs`` (#13, brief part; refutes ``with_summary``): identities, digests,
@@ -453,6 +466,23 @@ class TheBrief(unittest.TestCase):
         self.assertIn("owner-bound", sections["Project Engineering Memory (§16.11)"])
         self.assertEqual(sections["Memory bindings the candidate would make stale"], "none")
 
+    def test_a_reviews_governing_units_include_its_subjects_governing(self) -> None:
+        """§16.5 / §16.11 (d)(2): the review brief carries as GOVERNING the governing units of every subject the work
+        touches; here ``records`` CONCRETIZES ``design``, which the item does not declare, so PC-001 is owner-bound
+        in the review brief and not in the task brief (B4, mutant M37)."""
+
+        flow = MemFlow(authority(), governing=False, extra='change_intent = ["rework"]',
+                       files={"records.md": "<!-- ssds:rel CONCRETIZES design -->\n# Records\n"})
+        o = flow.item().obligation
+        task = flow.w().briefing.memory(o).candidates
+        self.assertEqual(task.owner_bound, (), "the task brief carries no GOVERNING unit here")
+        flow.submit("<!-- ssds:rel CONCRETIZES design -->\n# Records\nReworked.\n",
+                    slots={**SLOTS, "pem_activation": [], "closeout_learning": {}})
+        w = flow.w()
+        review = next(o for o in w.binding_index().values() if o.kind == "REVIEW" and "transformation" in o.target)
+        self.assertIn("design", {u for u, _ in w.briefing.governing(review)})
+        self.assertEqual([c.id for c in w.briefing.memory(review).candidates.owner_bound], ["PC-001"])
+
     def test_a_review_reads_the_candidates_overlay(self) -> None:
         """The review brief's candidates are read in the candidate's frame, where its overlay is observed: an entry
         it retires is still listed, marked (#11)."""
@@ -478,6 +508,30 @@ class TheBrief(unittest.TestCase):
         text = dict(renderer(w).brief(review).sections)["Project Engineering Memory (§16.11)"]
         self.assertIn('"mark": "RETIRED_IN_OVERLAY"', text)
         self.assertIn(f"Candidate overlay: {Support(frame_state(w.s.h, w.s.n, x, w.s)).s.pem.facts.overlay}", text)
+
+
+class AnOverlayOverAForeignPublication(unittest.TestCase):
+    """B1: an overlay rooted at a declared repository may compose over a foreign publication (L2a's ``composes``
+    checks the overlay's root only); its entries stay foreign, since candidate content never makes memory
+    non-foreign (§16.11 (a) "every entry is foreign ... until an accepted publication records a declared
+    identity"; (d) "Foreign entries are never owner-bound")."""
+
+    def test_its_entries_stay_foreign(self) -> None:
+        sc = owned()
+        published(sc, bound("PC-001", route_to(sc), tags="  - x\n"), repository="hjin98/other")
+        sc.absorb({ROOT_PATH: memory(bound("PC-001", route_to(sc), state="REVIEW_REQUIRED", tags="  - x\n"),
+                                     bound("PC-002", route_to(sc), tags="  - x\n"), overlay=based(sc))})
+        d = sc.derive(ancestry=Graph(sc))
+        self.assertEqual((d.s.pem.facts.state, d.s.pem.facts.foreign, d.s.pem.facts.overlay is not None),
+                         ("READABLE", True, True), "the overlay composes over the foreign publication")
+        b = Bindings.of(d)
+        c = b.candidates((), ["x"], {"design"})
+        self.assertEqual(shape(c), {"bound": [], "owner_bound": [], "typed": [], "tag": ["PC-001", "PC-002"],
+                                    "omitted": 0})
+        self.assertEqual([(x.external, x.binding_state, x.mark) for x in c.tag],
+                         [(True, "EXTERNAL", CHANGED_IN_OVERLAY), (True, "EXTERNAL", NEW_IN_OVERLAY)])
+        self.assertEqual((b.owner_bound, c.uncovered), ((), ()))
+        self.assertTrue(all(x.external for x in b.candidates(("PEM",), (), {"design"}).bound))
 
 
 class RenderUnchangedWithoutPemFacts(unittest.TestCase):
