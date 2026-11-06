@@ -1,4 +1,4 @@
-"""Manual amendment A12 (proposed, revision 0): cases for ``a12_model``.
+"""Manual amendment A12 (proposed, revision 1): cases for ``a12_model``.
 
 Expectations are written from the proposal's text (``MANUAL-AMENDMENT-A12-PROPOSAL-SSDS-8.0-PENDING-CANDIDATE-
 ABSORB.md`` §4) and the accepted texts it cites: Manual §5.2, §5.10, §7.4-§7.6, §8.3 step 4, §10.4, §11.5, §18.4,
@@ -21,6 +21,8 @@ CUR = {K: "abs1"}                    # K's current delta is D
 FIXED = {"X": [D]}                   # X's A names D
 H_FRAME = absorb("ATTESTED_HUMAN", "X")
 H_ADMITTED = absorb("ATTESTED_HUMAN", ADMITTED)
+STALE = {K: "abs7"}                  # a new run of K: abs7 is its current delta
+R1 = adverse("REJECT", "AGENT", id="r1")
 
 CASES = [
     # the record (§4.1-§4.2) --------------------------------------------------------------------------------------
@@ -42,6 +44,14 @@ CASES = [
     S5Case("frame_absorb_naming_no_fixed_transformation_refused",
            "catalogue §8.3 step 2: every identity a record names exists; X is fixed by its task result (§7.1)",
            "REF_TRANSFORMATION", {"settled": lambda: admit_absorb(absorb("ATTESTED_HUMAN", "Y"), FIXED)}),
+    S5Case("frame_absorb_of_a_stale_delta_refused",
+           "proposal §4.8 (8) (note 7): a frame ABSORB names an element of A that is still its key's current delta",
+           "REF_TARGET", {"settled": lambda: admit_absorb(H_FRAME, FIXED, current=STALE)}),
+    S5Case("agents_or_stale_records_only_absorb_enacts_nothing",
+           "S-2 (an agent's ABSORB stands for nothing) and S-8 (only a current delta is adopted)",
+           (({K: "v0"}, ("ADMIT",)), ({K: "v0"}, ("ADMIT",))),
+           {"settled": lambda: (sigma_after([("dispose", absorb("AGENT", ADMITTED))], FIXED, CUR),
+                                sigma_after([("dispose", H_ADMITTED)], FIXED, STALE))}),
     S5Case("absorb_under_a_standing_adverse_disposition_refused_in_either_frame",
            "catalogue §18.4, unchanged: an ABSORB of a delta on which an adverse disposition already stands is "
            "refused", ("REF_ADVERSE", "REF_ADVERSE"),
@@ -117,23 +127,42 @@ CASES = [
            {"settled": lambda: (integration("X", [D], [H_FRAME], CUR, promotes=True),
                                 integration("X", [D], [H_FRAME], CUR, promotes=True, prospective=True),
                                 integration("X", [D], [], CUR, promotes=True, prospective=True))}),
-    S5Case("frame_absorb_after_the_integration_enacts_nothing_more",
-           "proposal §4.2: a frame ABSORB enacts only at its enactment's integration; once that has integrated, "
-           "it adds support and changes no Σ", ({K: "v1"}, ("ADMIT", "ADOPT", "ADMIT")),
+    S5Case("frame_absorb_after_the_integration_is_refused",
+           "proposal §4.4 and §4.8 (8): a frame ABSORB enacts only at its enactment's integration; after it the "
+           "delta is adopted and no longer current, so a further frame ABSORB is refused and Σ is unchanged",
+           ({K: "v1"}, ("ADMIT", "ADOPT", "REF_TARGET")),
            {"settled": lambda: sigma_after([("dispose", H_FRAME), ("integrate", "X"),
                                             ("dispose", absorb("ATTESTED_HUMAN", "X"))], FIXED, CUR)}),
     S5Case("an_empty_a_needs_no_absorb", "proposal §4.3: the condition reads each delta of A", "INTEGRATE",
            {"settled": lambda: integration("X", [], [], CUR)}),
     # the Dispatcher -----------------------------------------------------------------------------------------------
     S5Case("dispatcher_waits_for_the_absorb",
-           "proposal §4.7 (catalogue §11.5 (3)): the Dispatcher submits once the integration's conditions would "
-           "hold, the adoption's included; submitting earlier would be refused and, by Manual §10.4, cost a new "
-           "iteration", "WAIT_ADOPTION",
+           "proposal §4.5 (3), §4.8 (7): the Dispatcher waits while the adoption condition can still hold, the "
+           "intake step showing the candidate; submitting earlier would be refused and cost a new iteration "
+           "(Manual §10.4). ``submit_on_review`` is compared, not refuted", "WAIT_ADOPTION",
            {"settled": lambda: dispatcher("X", [D], [], CUR),
-            "submit_on_review": lambda: dispatcher("X", [D], [], CUR, reading="submit_on_review")},
-           {"submit_on_review": "Manual §10.4; catalogue §11.5 (3) as amended"}),
-    S5Case("dispatcher_integrates_once_the_absorb_stands", "proposal §4.7", "INTEGRATED",
+            "submit_on_review": lambda: dispatcher("X", [D], [], CUR, reading="submit_on_review")}),
+    S5Case("dispatcher_integrates_once_the_absorb_stands", "proposal §4.5 (3)", "INTEGRATED",
            {"settled": lambda: dispatcher("X", [D], [H_FRAME], CUR)}),
+    S5Case("dispatcher_waits_on_nothing_before_review", "catalogue §11.5 (3): review and conformance first", "WAIT",
+           {"settled": lambda: dispatcher("X", [D], [H_FRAME], CUR, review_and_conformance=False)}),
+    S5Case("a_stale_delta_sends_the_candidate_to_a_new_iteration",
+           "catalogue §10.3 (no stranded obligation) and S-8 (the work is a new transformation): the condition can "
+           "never hold again, so the Dispatcher does not wait; the refused integration is a new iteration (§10.4)",
+           "NEW_ITERATION",
+           {"settled": lambda: dispatcher("X", [D], [H_FRAME], STALE),
+            "wait_always": lambda: dispatcher("X", [D], [H_FRAME], STALE, reading="wait_always")},
+           {"wait_always": "catalogue §10.3; catalogue §10.4 route 3 (RR-7); S-8"}),
+    S5Case("an_adverse_disposition_with_no_absorb_sends_it_to_a_new_iteration",
+           "catalogue §18.4 refuses a later ABSORB, and with no vetoed passing judgment §5.10 (g) derives no "
+           "adjudication: nothing could end the wait (catalogue §10.3)", "NEW_ITERATION",
+           {"settled": lambda: dispatcher("X", [D], [R1], CUR),
+            "wait_always": lambda: dispatcher("X", [D], [R1], CUR, reading="wait_always")},
+           {"wait_always": "catalogue §10.3; Manual §5.10 (g)"}),
+    S5Case("a_vetoed_absorb_waits_on_its_adjudication",
+           "Manual §5.10 (g): the veto of an acting ABSORB derives the owner's adjudication in X's frame, whose "
+           "answer may still let the condition hold", "WAIT_ADOPTION",
+           {"settled": lambda: dispatcher("X", [D], [H_FRAME, R1], CUR)}),
     # contrary dispositions (§4.4) --------------------------------------------------------------------------------
     S5Case("an_agents_reject_vetoes_a_pending_absorb",
            "Manual §5.10 (d): an adverse judgment objects by existence, in every state, to every passing judgment "
@@ -142,24 +171,48 @@ CASES = [
             "veto_after_enactment_only": lambda: integration("X", [D], [H_FRAME, adverse("REJECT", "AGENT")], CUR,
                                                              reading="veto_after_enactment_only")},
            {"veto_after_enactment_only": "Manual §5.10 (d), (h) 1"}),
-    S5Case("a_relieved_reject_lets_it_integrate",
-           "Manual §5.10 (e): the owner's adjudication or the author's reassessment ends the objection", "ADOPT",
+    S5Case("an_owners_frame_absorb_superseding_the_reject_relieves_it_for_x",
+           "proposal §4.4 (B2): the owner's adjudication supersedes the REJECT with an ABSORB declaring frame id(X) "
+           "(catalogue §8.3 step 3, same kind); the refusal of an ABSORB under a standing adverse disposition does "
+           "not count the disposition it supersedes; it ends the REJECT only where it acts (catalogue §7.5): in X's "
+           "frame, so X adopts, while in the admitted state the REJECT still stands and discharges the INTAKE",
+           ("ADMIT", "ADOPT", ("DISCHARGED", ())),
+           {"settled": lambda: (admit_absorb(absorb("ATTESTED_HUMAN", "X", supersedes="r1"), FIXED, [H_FRAME, R1], CUR),
+                                integration("X", [D], [H_FRAME, R1, absorb("ATTESTED_HUMAN", "X", supersedes="r1")],
+                                            CUR),
+                                intake_admitted([R1, absorb("ATTESTED_HUMAN", "X", supersedes="r1")]))}),
+    S5Case("an_admitted_frame_superseder_adopts_at_once_and_ends_the_candidates_adoption",
+           "proposal §4.4: a superseding ABSORB declaring the admitted frame is a records-only adoption, enacting at "
+           "its admission (catalogue §18.4), so X's delta is then not current (S-8)",
+           ({K: "v1"}, ("ADMIT", "ADMIT", "ADMIT", "REF_TRANSFORMATION")),
+           {"settled": lambda: sigma_after([("dispose", H_FRAME), ("dispose", R1),
+                                            ("dispose", absorb("ATTESTED_HUMAN", ADMITTED, supersedes="r1")),
+                                            ("integrate", "X")], FIXED, CUR)}),
+    S5Case("an_upheld_challenge_of_the_reject_relieves_it_everywhere",
+           "Manual §5.10 (e) route 4: an upheld challenge against the adverse disposition ends it, needing no ABSORB",
+           "ADOPT",
            {"settled": lambda: integration("X", [D], [H_FRAME, adverse("REJECT", "AGENT", superseded=True)], CUR)}),
+    S5Case("an_agent_owners_superseder_relieves_nothing",
+           "Manual §5.10 (e), (h) 2: only an independent record ends an objection; for a delta only an attested "
+           "human is (F-b), so an agent owner is no eligible judge and the disagreement waits with human attention "
+           "(§5.10 (h) 4)", "ENACTMENT_ADOPTION",
+           {"settled": lambda: integration("X", [D], [H_FRAME, R1, absorb("AGENT", "X", supersedes="r1")], CUR)}),
+    S5Case("an_adverse_disposition_in_another_frame_still_vetoes",
+           "Manual §5.10 (d): an adverse judgment objects in every state, whatever its frame", "ENACTMENT_ADOPTION",
+           {"settled": lambda: integration("X", [D], [H_FRAME, adverse("REJECT", "AGENT", "X2")], CUR)}),
     S5Case("upheld_before_the_integration_owes_no_realignment",
            "SD-117 (upheld: the owner's standing adverse disposition superseding the ABSORB) and S-1 (a realignment "
            "exists only while the adopting admission is the last setter of Σ[k]): nothing was adopted",
            ("ENACTMENT_ADOPTION", False),
-           {"settled": lambda: (integration("X", [D], [absorb("ATTESTED_HUMAN", "X", superseded=True),
-                                                       adverse("REJECT", "ATTESTED_HUMAN")], CUR),
-                                realignment_owed(False, True)),
-            "realign_pending": lambda: (integration("X", [D], [absorb("ATTESTED_HUMAN", "X", superseded=True),
-                                                              adverse("REJECT", "ATTESTED_HUMAN")], CUR),
-                                        realignment_owed(False, True, reading="realign_pending"))},
+           {"settled": lambda: _upheld_before(),
+            "realign_pending": lambda: _upheld_before("realign_pending")},
            {"realign_pending": "S-1 (existence); SD-113"}),
     S5Case("after_the_integration_the_enacted_rule_applies",
            "catalogue §18.4, unchanged for an enacted ABSORB: a later standing adverse disposition vetoes its "
-           "support and does not undo the enactment; an upholding owes S-1's realignment",
-           (("v1", "VETOED"), True), {"settled": lambda: (after_integration(True), realignment_owed(True, True))}),
+           "support and does not undo the enactment; an upholding owes S-1's realignment, ended by a later setter",
+           (("v1", "VETOED"), True, False),
+           {"settled": lambda: (after_integration(True), realignment_owed(True, True),
+                                realignment_owed(True, True, later_setter=True))}),
     S5Case("disagreement_routes_where_the_absorb_acts",
            "Manual §5.10 (g) in the states where the vetoed ABSORB acts (§5.2): X's frame before the integration, "
            "the admitted state after; a delta with no owner waits with human attention (SD-117)",
@@ -170,18 +223,24 @@ CASES = [
     S5Case("pending_frame_absorb_leaves_the_intake_open",
            "SD-116 (discharged when a disposition stands) read with Manual §5.2 (standing and disposition read only "
            "acting records) and §5.10 (h) 5 (a permissive record of a pending enactment changes no admitted value)",
-           ("OPEN_SHOWS_PENDING", "DISCHARGED"),
-           {"settled": lambda: (intake_admitted([H_FRAME]), intake_admitted([H_FRAME], {"X"})),
-            "pending_discharges": lambda: (intake_admitted([H_FRAME], reading="pending_discharges"),
+           (("OPEN", ("X",)), ("DISCHARGED", ())),
+           {"settled": lambda: (intake_admitted([H_FRAME], pending={"X"}), intake_admitted([H_FRAME], {"X"})),
+            "pending_discharges": lambda: (intake_admitted([H_FRAME], pending={"X"}, reading="pending_discharges"),
                                            intake_admitted([H_FRAME], {"X"}))},
            {"pending_discharges": "Manual §5.2; §5.10 (h) 5"}),
+    S5Case("intake_step_shows_a_candidate_before_any_absorb",
+           "proposal §4.4 (B1): the human step shows each pending candidate whose A names the delta", ("OPEN", ("X",)),
+           {"settled": lambda: intake_admitted([], pending={"X"})}),
+    S5Case("superseded_dispositions_discharge_nothing", "SD-116 with Manual §5.10 (e)", (("OPEN", ()), ("OPEN", ())),
+           {"settled": lambda: (intake_admitted([absorb("ATTESTED_HUMAN", superseded=True)]),
+                                intake_admitted([adverse(superseded=True)]))}),
     # S-2b and step 4 (a) (§4.5) ----------------------------------------------------------------------------------
     S5Case("echo_of_a_key_a_names_is_the_adoption",
            "proposal §4.5: for a key A names, a merged value equal to the delta's is the adoption; S-2b's ground "
-           "(no disposition adopts an echo) does not hold where the enactment condition supplies one", "ADOPTS",
+           "(no disposition adopts an echo) does not hold where the enactment condition supplies one; open decision 3 (b), "
+           "``echo_first``, is compared, not refuted", "ADOPTS",
            {"settled": lambda: classify_key("A", "A", "B", "B", named_in_a=True),
-            "echo_first": lambda: classify_key("A", "A", "B", "B", named_in_a=True, reading="echo_first")},
-           {"echo_first": "proposal §4.5; S-2b's 'Why'"}),
+            "echo_first": lambda: classify_key("A", "A", "B", "B", named_in_a=True, reading="echo_first")}),
     S5Case("echo_of_a_key_a_does_not_name_still_revalidates", "S-2b, unchanged", "STRUCT_REVALIDATE",
            {"settled": lambda: classify_key("A", "A", "B", "B")}),
     S5Case("untouched_key_carries_or_is_adopted", "S-2b and catalogue §8.3 step 4 (a)", ("CARRIES", "ADOPTS"),
@@ -189,8 +248,12 @@ CASES = [
     S5Case("another_value_over_a_named_key_revalidates",
            "R32: STRUCT_REVALIDATE for an adopted value that is not the observed delta", "STRUCT_REVALIDATE",
            {"settled": lambda: classify_key("A", "B", "B", "C", True)}),
-    S5Case("realigning_a_named_key_realigns", "catalogue §8.3 step 4 (a): a merged value equal to Σ realigns",
-           "REALIGNS", {"settled": lambda: classify_key("A", "B", "B", "A", True)}),
+    S5Case("realigning_a_named_key_is_refused",
+           "proposal §4.8 (5) and R32: for a key A names the adoption branch decides, and a merged value other than "
+           "the element's (here Σ's) is STRUCT_REVALIDATE; without A it realigns", ("STRUCT_REVALIDATE", "REALIGNS"),
+           {"settled": lambda: (classify_key("A", "B", "B", "A", True), classify_key("A", "B", "B", "A"))}),
+    S5Case("a_conflicting_named_key_has_no_frame", "Manual §7.2, §7.4: a key changed differently on both sides",
+           "CONFLICT", {"settled": lambda: classify_key("A", "C", "B", "D", True)}),
     # R32 (§4.6) --------------------------------------------------------------------------------------------------
     S5Case("result_with_a_and_no_absorb_admitted_and_adopts_nothing",
            "R32 as built (SD-161: it stays) and F42 (a result changes no Σ); A12 makes it a proposal", ("ADMIT", False),
@@ -208,3 +271,13 @@ CASES = [
             "accepted": lambda: tuple(s14_placement(p, "accepted") for p in S14_PLACEMENTS)},
            {"accepted": "SD-161 (S-14: no adopting integration is realizable under the accepted texts)"}),
 ]
+
+
+def _upheld_before(reading: str = "settled"):
+    """The owner upholds an attested human's REJECT before the integration: the upholding adverse disposition
+    supersedes the frame ABSORB (SD-117), so the integration is refused and no adopting admission happened."""
+    sigma, log = sigma_after([("dispose", absorb("ATTESTED_HUMAN", "X", id="a1")),
+                              ("dispose", adverse("REJECT", "ATTESTED_HUMAN")),
+                              ("dispose", adverse("REJECT", "ATTESTED_HUMAN", supersedes="a1")),
+                              ("integrate", "X")], FIXED, CUR)
+    return (log[-1], realignment_owed("ADOPT" in log, True, reading=reading))

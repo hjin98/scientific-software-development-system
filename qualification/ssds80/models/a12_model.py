@@ -1,4 +1,4 @@
-"""Manual amendment A12 (proposed, revision 0): the adoption a pending candidate proposes, enacted by a standing
+"""Manual amendment A12 (proposed, revision 1): the adoption a pending candidate proposes, enacted by a standing
 human ``ABSORB`` at that candidate's integration (SD-161, stakeholder decision record item 107).
 
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
@@ -12,30 +12,46 @@ module):
 * the record (proposal §4.1-§4.2). An ``ABSORB`` of a quarantined delta that a fixed transformation ``X``'s ``A``
   names may declare frame ``id(X)``. It is a frame record (Manual §7.5): it acts only in the frames of ``X``'s
   enactment and, once that enactment integrates, in the admitted state (Manual §5.2). So it enacts nothing at its
-  own admission, and Admission refuses one whose delta ``X``'s ``A`` does not name. An ``ABSORB`` declaring the
-  admitted frame keeps today's meaning: the records-only adoption, enacting at its admission;
+  own admission, and Admission refuses one whose delta ``X``'s ``A`` does not name or that is no longer its key's
+  current delta. An ``ABSORB`` declaring the admitted frame keeps today's meaning: the records-only adoption,
+  enacting at its admission. An agent's or unattested human's is admitted and stands for nothing (S-2);
 * the enactment condition (§4.3). An integration of ``X`` with ``A`` non-empty adopts each delta of ``A`` only while
   that delta is still its key's current delta (S-8's rebase rule, read at the integration), an independent
   ``ABSORB`` of it acting in ``X``'s enactment's frame stands (only an attested human is independent of a delta,
   whose authors are unknown: F-b, SD-115, SD-117), and no adverse disposition of it stands, by anyone, in any frame
   (Manual §5.10 (d)). A promotion the adoption makes also needs its prospective acceptance (§7.6). Otherwise the
-  integration is refused, and the refusal, like every refused integration of a pending candidate, is a new
-  iteration (Manual §10.4). The Dispatcher submits the integration only once the condition would hold;
+  integration is refused: a stale delta with S-8's ``REF_TRANSFORMATION``, any other failure with the enactment code
+  (the model's ``ENACTMENT_ADOPTION``); the refusal, like every refused integration of a pending candidate, is a new
+  iteration (Manual §10.4). The Dispatcher waits while the condition can still hold (the delta current, and no
+  adverse disposition standing in ``X``'s frame unless a vetoed ``ABSORB`` there awaits adjudication); otherwise it
+  submits, and the refusal routes the new iteration (revision 1, B1);
 * contrary dispositions (§4.4): before the integration, a standing adverse disposition vetoes the ``ABSORB`` and
-  nothing has enacted, so an upholding owes no realignment; after it, the rule for an enacted ``ABSORB`` applies
-  unchanged (catalogue §18.4, S-1);
-* S-2b (§4.5): for a key ``A`` names, the merged value equal to the delta's value is the adoption, and the echo rule
-  does not apply; for any other key S-2b is unchanged;
+  nothing has enacted, so an upholding owes no realignment; relief is an upheld challenge, or an independent
+  superseding ``ABSORB`` declaring frame ``id(X)``, which ends the adverse disposition only where it acts (revision 1,
+  B2); after the integration, the rule for an enacted ``ABSORB`` applies unchanged (catalogue §18.4, S-1);
+* S-2b (§4.8 (5)): for a key ``A`` names, the adoption branch decides: a merged value equal to the element's value
+  is the adoption, any other (``Σ``'s included) ``STRUCT_REVALIDATE``, and the echo rule does not apply; for any
+  other key S-2b is unchanged;
 * R32 (§4.6): a result's ``A`` with no ``ABSORB`` is admitted, as built, and adopts nothing.
 
-Rejected or compared readings: ``enact_at_admission`` (catalogue §18.4 as accepted, applied to a frame ``ABSORB``),
-``no_absorb`` (``A`` alone adopts at the integration), ``any_actor`` (an agent's or unattested human's ``ABSORB``
-counts), ``any_enactment`` (an ``ABSORB`` of another enactment's frame counts), ``pending_discharges`` (the frame
-``ABSORB`` discharges the delta's ``INTAKE`` in the admitted state before the integration), ``realign_pending`` (an
-upholding before the integration owes a realignment), ``veto_after_enactment_only`` (catalogue §18.4's "Contrary
-dispositions" read as concerning only an enacted ``ABSORB``, so a pending one is not vetoed), ``echo_first`` (S-2b's echo refused even for a key ``A`` names), ``submit_on_review``
-(the Dispatcher submits once review and conformance hold), ``literal_pending`` (open decision 2 (b): every ``ABSORB``
-of a delta a pending ``A`` names enacts nothing, the admitted-frame one refused).
+Refuted readings:
+* ``enact_at_admission``: catalogue §18.4 as accepted, applied to a frame ``ABSORB``;
+* ``no_absorb``: ``A`` alone adopts at the integration;
+* ``any_actor``: an agent's or unattested human's ``ABSORB`` counts;
+* ``any_enactment``: an ``ABSORB`` of another enactment's frame counts;
+* ``pending_discharges``: the frame ``ABSORB`` discharges the delta's ``INTAKE`` in the admitted state before the
+  integration;
+* ``realign_pending``: an upholding before the integration owes a realignment;
+* ``wait_always``: the Dispatcher waits even when the condition can no longer hold;
+* ``veto_after_enactment_only``: catalogue §18.4's "Contrary dispositions" read as concerning only an enacted
+  ``ABSORB``, so a pending one is not vetoed;
+* ``accepted``: S-14's texts before A12.
+
+Compared readings, not refuted (the proposal's open decisions or its own choices):
+* ``echo_first``: S-2b's echo refused even for a key ``A`` names (decision 3 (b));
+* ``submit_on_review``: the Dispatcher submits once review and conformance hold;
+* ``literal_pending``: every ``ABSORB`` of a delta a pending ``A`` names enacts nothing, the admitted-frame one
+  refused (decision 2 (b)).
 """
 
 from __future__ import annotations
@@ -76,13 +92,28 @@ def acts(d: dict, enactment: str | None, integrated=frozenset()) -> bool:
     return d["frame"] == ADMITTED or d["frame"] in integrated or d["frame"] == enactment
 
 
+def stands_in(d: dict, dispositions, enactment: str | None, integrated=frozenset(), reading: str = "settled") -> bool:
+    """d stands in a state: it stands (``superseded`` marks an ending that acts everywhere: an upheld challenge, or an
+    admitted-frame superseder), and no independent superseder of it (``supersedes`` = its id) acts in that state.
+    A superseder declaring frame id(X) ends d only where it acts (catalogue §7.5): in X's frames, and in the admitted
+    state once X integrates (proposal §4.4, B2)."""
+    if not stands(d, reading):
+        return False
+    return not any(x.get("supersedes") == d.get("id") and d.get("id") is not None and stands(x)
+                   and acts(x, enactment, integrated) for x in dispositions)
+
+
 # ---------------------------------------------------------------- the record (§4.1-§4.2)
 
 
-def admit_absorb(d: dict, fixed: dict, dispositions=(), pending_a=frozenset(), reading: str = "settled") -> str:
+def admit_absorb(d: dict, fixed: dict, dispositions=(), pending_a=frozenset(), current=None,
+                 reading: str = "settled") -> str:
     """Admission of an ABSORB. fixed: enactment id -> the deltas its fixed transformation's A names. dispositions:
-    the admitted dispositions. pending_a: deltas some pending candidate's A names (``literal_pending`` only)."""
-    if any(x["delta"] == d["delta"] and x["outcome"] != "ABSORB" and stands(x) for x in dispositions):
+    the admitted dispositions. current: key -> its current delta's absorption (None: not checked). pending_a: deltas
+    some pending candidate's A names (``literal_pending`` only). An adverse disposition the ABSORB itself supersedes
+    does not count against it (proposal §4.4, the relief route, B2)."""
+    if any(x["delta"] == d["delta"] and x["outcome"] != "ABSORB" and stands(x)
+           and not (x.get("id") is not None and d.get("supersedes") == x["id"]) for x in dispositions):
         return "REF_ADVERSE"  # catalogue §18.4: an ABSORB of a delta under a standing adverse disposition
     if d["frame"] == ADMITTED:
         if reading == "literal_pending" and d["delta"] in pending_a:
@@ -92,6 +123,8 @@ def admit_absorb(d: dict, fixed: dict, dispositions=(), pending_a=frozenset(), r
         return "REF_TRANSFORMATION"  # the declared frame names no fixed transformation (step 2)
     if d["delta"] not in fixed[d["frame"]]:
         return "REF_TARGET"  # a frame ABSORB adopts only a delta its transformation's A names
+    if current is not None and current.get(d["delta"][1]) != d["delta"][0]:
+        return "REF_TARGET"  # ... that is still its key's current delta (note 7)
     return "ADMIT"  # an agent's or unattested human's is admitted and stands for nothing (S-2)
 
 
@@ -116,13 +149,14 @@ def adoption_condition(enactment: str, a, dispositions, current: dict, reading: 
         on = [d for d in dispositions if d["delta"] == delta]
         if reading == "enact_at_admission" and any(d["outcome"] == "ABSORB" and stands(d) for d in on):
             return "REF_TRANSFORMATION"  # the ABSORB enacted at its admission: the key left the quarantine
-        adv = [d for d in on if d["outcome"] != "ABSORB" and stands(d)]
+        adv = [d for d in on if d["outcome"] != "ABSORB" and stands_in(d, dispositions, enactment)]
         if adv and reading != "veto_after_enactment_only":
             return "ENACTMENT_ADOPTION"  # vetoed (§5.10 (d)): an adverse disposition objects in every state
         if reading == "no_absorb":
             continue
         frame_ok = (lambda d: True) if reading == "any_enactment" else (lambda d: acts(d, enactment))
-        if not any(d["outcome"] == "ABSORB" and stands(d, reading) and frame_ok(d) for d in on):
+        if not any(d["outcome"] == "ABSORB" and stands_in(d, dispositions, enactment, reading=reading) and frame_ok(d)
+                   for d in on):
             return "ENACTMENT_ADOPTION"
     return "HOLDS"
 
@@ -143,17 +177,34 @@ def route_after_refusal(code: str) -> str:
     return "INTEGRATED" if code in ("ADOPT", "INTEGRATE") else "NEW_ITERATION"
 
 
+def can_still_hold(enactment: str, a, dispositions, current: dict) -> bool:
+    """The adoption condition can still come to hold for X only where, for every delta of A, the delta is current and
+    either no adverse disposition of it stands in X's frame (an ABSORB may still be recorded) or an independent ABSORB
+    of it stands there, vetoed, so that the disagreement is derived in X's frame and can be adjudicated (§5.10 (g))."""
+    for delta in a:
+        if current.get(delta[1]) != delta[0]:
+            return False
+        on = [d for d in dispositions if d["delta"] == delta]
+        vetoed = any(d["outcome"] != "ABSORB" and stands_in(d, dispositions, enactment) for d in on)
+        absorbed = any(d["outcome"] == "ABSORB" and stands_in(d, dispositions, enactment) and acts(d, enactment)
+                       for d in on)
+        if vetoed and not absorbed:
+            return False
+    return True
+
+
 def dispatcher(enactment: str, a, dispositions, current: dict, review_and_conformance: bool = True,
                reading: str = "settled") -> str:
-    """Catalogue §11.5 (3) as amended: the Dispatcher submits the integration once its conditions would hold,
-    the adoption condition included; otherwise the candidate waits (it is not refused)."""
+    """Catalogue §11.5 (3) as amended (B1): with review and conformance holding, the Dispatcher submits once the
+    adoption condition holds; it waits while the condition can still come to hold, shown on the delta's intake step
+    or the frame's adjudication; otherwise it submits, and the refused integration is a new iteration (§10.4)."""
     if not review_and_conformance:
         return "WAIT"
-    if reading == "submit_on_review":
+    if reading == "submit_on_review" or adoption_condition(enactment, a, dispositions, current) == "HOLDS":
         return route_after_refusal(integration(enactment, a, dispositions, current))
-    if adoption_condition(enactment, a, dispositions, current) != "HOLDS":
-        return "WAIT_ADOPTION"
-    return route_after_refusal(integration(enactment, a, dispositions, current))
+    if reading != "wait_always" and not can_still_hold(enactment, a, dispositions, current):
+        return route_after_refusal(integration(enactment, a, dispositions, current))
+    return "WAIT_ADOPTION"
 
 
 def sigma_after(history, fixed: dict, current: dict, reading: str = "settled") -> tuple:
@@ -165,7 +216,7 @@ def sigma_after(history, fixed: dict, current: dict, reading: str = "settled") -
         if ev[0] == "dispose":
             d = ev[1]
             pending_a = {x for e, a in fixed.items() if e not in integrated for x in a}
-            code = (admit_absorb(d, fixed, dispositions, pending_a, reading) if d["outcome"] == "ABSORB"
+            code = (admit_absorb(d, fixed, dispositions, pending_a, current, reading) if d["outcome"] == "ABSORB"
                     else "ADMIT")
             log.append(code)
             if code != "ADMIT":
@@ -178,7 +229,7 @@ def sigma_after(history, fixed: dict, current: dict, reading: str = "settled") -
         else:
             code = integration(ev[1], fixed[ev[1]], dispositions, current, reading=reading)
             log.append(code)
-            if code == "ADOPT":
+            if code in ("ADOPT", "INTEGRATE"):
                 integrated.add(ev[1])
                 for _, key in fixed[ev[1]]:
                     sigma[key] = "v1"
@@ -189,18 +240,17 @@ def sigma_after(history, fixed: dict, current: dict, reading: str = "settled") -
 # ---------------------------------------------------------------- the admitted state while pending (§4.2)
 
 
-def intake_admitted(dispositions, integrated=frozenset(), reading: str = "settled") -> str:
+def intake_admitted(dispositions, integrated=frozenset(), pending=frozenset(), reading: str = "settled") -> tuple:
     """The delta's INTAKE in the admitted state: discharged when a disposition stands there (SD-116), which reads
     only acting records (§5.2). A frame ABSORB of a pending enactment does not act there: the INTAKE stays open and
     its human step shows the pending candidate."""
+    shown = tuple(sorted(pending))  # B1: every pending candidate whose A names the delta, shown on the step
     for d in dispositions:
-        if not stands(d):
+        if not stands_in(d, dispositions, None, integrated):
             continue
         if acts(d, None, integrated) or (reading == "pending_discharges" and d["outcome"] == "ABSORB"):
-            return "DISCHARGED"
-    if any(d["outcome"] == "ABSORB" and stands(d) for d in dispositions):
-        return "OPEN_SHOWS_PENDING"
-    return "OPEN"
+            return ("DISCHARGED", shown)
+    return ("OPEN", shown)
 
 
 # ---------------------------------------------------------------- contrary dispositions (§4.4)
@@ -245,11 +295,12 @@ def classify_key(sigma, base, observed, cand, named_in_a: bool = False, reading:
         merged = observed
     else:
         return "CONFLICT"  # §7.2: a declaration key changed differently on both sides
+    if named_in_a and not (authored and merged == observed and reading == "echo_first"):
+        # B3: for a key A names the adoption branch decides; a merged value other than the element's is refused
+        return "ADOPTS" if merged == observed else "STRUCT_REVALIDATE"
     if merged == sigma:
         return "REALIGNS"
     if merged == observed:
-        if named_in_a and not (authored and reading == "echo_first"):
-            return "ADOPTS"
         if authored:
             return "STRUCT_REVALIDATE"  # S-2b: an echo
         return "CARRIES"
@@ -281,6 +332,9 @@ def s14_placement(placement: str, reading: str = "settled") -> str:
     a frame ABSORB is outside §7.5's closed list."""
     d = ("abs1", ("u", "scope"))
     cur = {("u", "scope"): "abs1"}
+    if reading == "accepted":
+        from rebase_gl import adopting_integration
+        return "OUTSIDE_7_5" if placement == "human_absorb_in_frame" else adopting_integration(placement)
     if placement == "human_absorb_first":
         # a records-only ABSORB still enacts at its admission, so A is no longer current at the integration
         return "REF_TRANSFORMATION"
