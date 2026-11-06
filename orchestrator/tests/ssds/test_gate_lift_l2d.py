@@ -224,6 +224,36 @@ class TheRouteClasses(unittest.TestCase):
         self.assertEqual([c.id for c in b.candidates((), (), {"design"}).owner_bound], ["PC-001"])
         self.assertNotEqual(b.states["PC-001"], CURRENT)
 
+    def test_a_section_moved_into_a_composite_later_bears_on_it(self) -> None:
+        """F3: at the route's revision ``design.solver`` is its own subject, part of nothing; an accepted structural
+        change later makes it a part of ``design``. The composites are read in the current structure too, so a brief
+        governing ``design`` lists PC-001 owner-bound after the change and not before it."""
+
+        from ._scenario import integrate
+
+        loose = MANIFEST + '''
+    [[unit]]
+    id = "design"
+    kind = "D3"
+    scope = [{ path = "design.md" }]
+    [[unit]]
+    id = "design.solver"
+    kind = "D3"
+    scope = [{ file = "design.md", heading = ["Solver"] }]
+'''
+        sc = Scenario(loose, {"other/a.md": "a\n", "design.md": A}, modes=UNGOVERNED, policy=ACCEPTORS,
+                      analyzers=PINNED, repositories=[REPO])
+        accept(sc)
+        published(sc, bound("PC-001", route_to(sc, "design.md#solver")))
+        b = bindings(sc)
+        self.assertEqual([(e, r.unit, r.within) for e, r in b.owner_bound], [("PC-001", "design.solver", ())])
+        self.assertEqual(b.candidates((), (), {"design"}).owner_bound, (), "before: part of nothing")
+        x, cand, _ = submit(sc, {}, agent("maker"), "task-m", manifest=OWNED)
+        integrate(sc, x, cand)
+        d = derived(sc)
+        self.assertEqual(d.s.view.structure.ancestors("design.solver"), ("design",))
+        self.assertEqual([c.id for c in Bindings.of(d).candidates((), (), {"design"}).owner_bound], ["PC-001"])
+
     def test_a_locator_naming_several_regions_locates_none(self) -> None:
         """Catalogue §1.11 / S-10 item 3: ``path#locator`` "locates one governed unit"; a heading name repeated in the
         file names more than one region, so the route is unresolved (B4, mutant M39)."""
@@ -445,6 +475,31 @@ class TheReferencePosition(unittest.TestCase):
         self.assertEqual((px, py), (2, 11))
         self.assertEqual(s.pem.reference("PC-001"), py)
         self.assertEqual(bindings(sc).states["PC-001"], CURRENT)
+
+    def test_the_current_record_need_not_be_last_in_project_history(self) -> None:
+        """F1 (the checker's probe p8): Ra (h) first held early; A->B->A; Rb (h2, effect 7) and Rc (h3, effect 9)
+        published; Ra re-held and published as the current publication (effect 2). The latest run of h in project
+        history starts at 2, though h2 and h3 took effect later: reference 2, stale."""
+
+        sc = owned()
+        r = route_to(sc)
+        ra = memory(bound("PC-001", r))
+        rb = memory(bound("PC-001", r, state="REVIEW_REQUIRED"))
+        rc = memory(bound("PC-001", r, state="RETIRED"))
+        sc.absorb({ROOT_PATH: ra})
+        held = sc.position - 1
+        change(sc, B)
+        change(sc, A)
+        sc.absorb({ROOT_PATH: rb})
+        publish(sc)
+        sc.absorb({ROOT_PATH: rc})
+        publish(sc)
+        sc.absorb({ROOT_PATH: ra})
+        publish(sc)
+        s = derived(sc).s
+        self.assertEqual([p[1] for p in s.pem.publications], [7, 9, held])
+        self.assertEqual((held, s.pem.reference("PC-001")), (2, 2))
+        self.assertEqual(bindings(sc).states["PC-001"], STALE)
 
     def test_skipping_an_unreadable_publication_never_moves_the_reference_later(self) -> None:
         for mode, kind in (("UNGOVERNED", "LEGACY_ACCEPTANCE"), ("NATIVE", "ACCEPTANCE")):

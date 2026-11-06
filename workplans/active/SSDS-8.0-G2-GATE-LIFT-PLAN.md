@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -18,13 +18,14 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: ACCEPTED, revision 21 (2026-11-05). P1, P2 and P3 are met: this project's memory is accepted and
+STATUS: ACCEPTED, revision 24 (2026-11-05). P1, P2 and P3 are met: this project's memory is accepted and
         published on main (SD-144, af02a1ac); P2 passed at 20b4830b; the stakeholder accepted this plan (SD-137),
         G2 workplan revision 5 (SD-136, then 6, SD-140) and A11 (SD-138, applied to the Manual, blob 38f75696).
         Stage D started: L1a built (revision 18, ab7db7be); L2 detailed (revision 19, §4.2), checked and repaired; C1, C2
         and C3 (a) accepted (SD-147 to SD-149, record item 101); L2a and L2b built (revision 21), their check's
         SERIOUS CHALLENGE SC1 put as Q-L6, answered (a) (SD-150); G2
-        workplan and S-10 revision 7 drafted and checked; built under C4 (SD-151).
+        workplan and S-10 revision 7 drafted and checked; built under C4 (SD-151). L2c and L2d built (revision
+        24), checked and repaired.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -352,8 +353,8 @@ Reconciled fixtures: `NO_DEVIATION` becomes `NONE_MADE`, and F125's bound-alone 
 `REALIZATION.configuration`, which L1 does not reach.
 
 Not built (L2's): the default reading of `pem_root` and its single-subject check, and S-10's R1/R2 rule for memory
-amendments. The brief text (`interface/render.py`, "NONE with a reason") does not yet name the closed vocabulary.
-L2 or L3 fixes that before any agent produces a result.
+amendments. The brief text (`interface/render.py`, "NONE with a reason") did not yet name the closed vocabulary; L2c's
+repair names it (revision 24).
 
 **Checks.**
 - The builder: the full suite (105 modules, 1,781 tests) passed, and 63 of 63 mutants were killed.
@@ -677,12 +678,69 @@ Readings the builders took, checked and disclosed:
 - recurrence decisions are `COORDINATE` targets `{recurrence: revert|template|family, …}`, not S-10 §9's
   `sha256(rule‖…)` string; the key is injective;
 - reviews of an item with an occasion carry the owner text but owe no slot;
-- `policy:tag_match` never fires until L2c builds candidates (fails closed);
+- `policy:tag_match` never fired until L2c built candidates (failed closed); since L2c it fires on a non-empty
+  tag-match set;
 - `terms` compare in order, so a reordering is R2; moving between `[PEM]` and listed entries is R2.
 
 Known and left: an item result naming no item revision and no candidate recurses without end through
 `binding_index` (older than L2); it is reachable only if Admission admits such a binding, which L3 checks.
 `binding_index` now derives conformance for every item result; no slowdown shows in the suite, not measured.
+
+**L2c and L2d built (revision 24).** Built at `9ada8b96`, repaired at `1fe6430e`, `5eaee1aa` and `b80de1f2`. The
+owners:
+- **`derivation/pem.py`:**
+  - route resolution (`resolve_route`, `locate_unit`; S-10 item 3, R15);
+  - the reference position, `reach`, and the binding states in A11 §4.13's order (item 4);
+  - the overlay union and its marks;
+  - `norm` and the candidates on the four paths with the cap (item 6).
+- **`derivation/reports.py`:** `pem.stale_binding`.
+- **`derivation/briefing.py`:** the brief's memory structure, `governing(o)`, and stale bindings in the review
+  brief.
+- **`derivation/queries.py`:** `memory(x)`, and `impact`'s `memory_bindings`.
+- **`derivation/items.py`:** `policy:tag_match`, now firing.
+- **`interface/render.py`:** wording only, SD-145's closed `NONE` reasons on every slot that offers `NONE`.
+
+Readings the builder took, checked and disclosed:
+- `pem.stale_binding` is a `COORDINATE` target `{pem: stale_binding, entry, owner}` with params `{position}` and
+  outcomes AMEND, CHALLENGE and ESCALATE, on L2b's pattern rather than S-10 §9's `sha256(rule‖…)`; it is injective.
+- An import's effect position is the first position where the PEM subject holds the imported revision
+  (`History.productions`), or genesis when genesis holds it.
+- Publications are taken in project-history order: effect order, ties by admission (S-10 item 4). A publication the
+  reader cannot read or locate is transparent in the run, since it has no record identity to compare.
+- Bound content is the located unit's revision identity, bytes and semantic declarations, so a declaration-only
+  change counts as an owner change (fails closed).
+- A locator is a heading slug or anchor pair. An object id through `defines` is not read, so that route stays
+  unresolved. A repeated heading locates nothing. An ungrammatical route from a root that is not foreign is
+  unresolved.
+- An overlay over a foreign publication keeps every entry foreign.
+- A route to bytes only a candidate holds is UNRESOLVED, never current. The L2d row's "#15 … review required" is
+  met only for a candidate change to a resolved owner (check N1).
+- Stale decisions are derived only in the admitted state, never in a frame. An absent owner unit counts as content
+  outside reach.
+- An entry is owner-bound when its route's unit, or a composite that unit is part of (in the located or the current
+  structure), is GOVERNING. GOVERNING is the item's declared `governing` units for a task brief, those plus the
+  work's subjects' governing units for a review brief, and none for other briefs.
+- `policy:tag_match` fires on the raw tag matches, before placement and the cap, and never while UNREADABLE.
+- The brief carries no heading or summary text from the memory. Route strings appear only in the decision brief,
+  `impact` and `memory(x)`.
+- PEM owner texts are injected on any decision brief that lists a `pem.stale_binding` (check N6).
+- L2a's `parse_route` strips surrounding whitespace, so a quoted source with a leading space reads as stripped.
+
+Owed elsewhere:
+- #22's new-tenure control needs a mode or tenure transition fixture. By construction the publication history has no
+  tenure filter, so the reference cannot move with tenure.
+- R15's second guarding test is built for the interface half; Admission's template-2 half is L2e's.
+- AMEND's "plan change in the same request" is L3's.
+
+Real ledgers: on today's analyzer digest and on `ssdp-shadow-3`'s, nothing new is derived. That covers candidates,
+route classes, binding states, stale decisions, the tag-match occasion, `impact`'s key, `memory(x)` facts and brief
+memory text, tested (`TheRealLedgerArgumentForL2cAndL2d`). Of 243 briefs rendered before and after, only pinned-PEM
+fixtures differ; the closed `NONE` wording differs everywhere a general slot offers `NONE`, by design.
+
+Also found: `tests/test_layout_and_fitness.py` (outside `tests/ssds`) had failed since L2a, because its justified
+dependency set lacked `pyyaml`. SD-148 is now cited there. `test_input_binding` (no `hypothesis`) and
+`test_installed_product` (no `build`) fail for environmental reasons, the same at `311f40b7`. The acceptance runs
+now include `tests.test_layout_and_fitness`.
 
 
 ## 5. Acceptance cases this plan carries
@@ -1051,3 +1109,36 @@ stakeholder answered "Yes, build now". The checked build (`reports.py` `_result_
 `RECURRENCE_SIGNALS`, docstrings in `items.py` and `briefing.py`, tests in `test_gate_lift_l2b.py`) is committed;
 §6's line for the gap is removed. Full suite 1,899 tests, every module green; design models green. The L10 round
 Reviews it with G2 workplan and S-10 revision 7.
+
+**Revision 24 (2026-11-05): L2c and L2d built and checked.** On the stakeholder's "Start L2c and L2d", L2c and L2d
+were built at `9ada8b96` (§4.2, "L2c and L2d built"). The same-family check, with fresh context, was NO-PASS:
+- **B1:** an overlay over a foreign publication made its entries non-foreign. Repaired: every version takes the
+  publication's foreign mark.
+- **B2:** the general slots' brief text still offered "NONE with a reason". Repaired: SD-145's closed reasons.
+- **B3:** an unreadable publication ended the reference walk, so a change and restoration while the memory was
+  unparseable read CURRENT (#7, #19). Repaired: such a publication is transparent.
+- **B4:** four of the checker's mutants survived (the change at the reference itself, a frame-only acceptance,
+  the review brief's subjects' governing units, a repeated heading). One test each.
+
+Notes taken: N2 (the `memory(x)` docstring), N5 (the publication-read cache keyed on `n`) and N6 (PEM owner texts on
+every decision brief listing a stale binding). The checker also found `tests/test_layout_and_fitness.py` failing
+since L2a; it is repaired. The rest are disclosed in §4.2.
+
+Re-check of `1fe6430e`: NO-PASS on two more blockers.
+- **NB1:** the reference was walked in admission order, which predates the repair (the check's N4).
+- **NB2:** an owner route to a section of a GOVERNING composite was not owner-bound. This refuted the builder's N3
+  disposition, and failed open.
+
+The repair `5eaee1aa` took the earlier of two orders. Its re-check was NO-PASS:
+- **NB1':** S-10 item 4 settles the order, and the earlier of two kept a reconciled entry stale.
+- **NB2':** a test was owed for a part undeclared after the route's revision.
+
+The family had recurred, so `b80de1f2` simplified to one rule: project-history order alone. It also added the test.
+
+Final re-check of `b80de1f2`: both repairs confirmed at the real owner. It was NO-PASS on one missing test, F1: the
+mutant "the last publication carries the current record" survived and fails open. The test is added (probe p8), and
+the mutant is killed, confirmed independently. F3's test (a part moved into a composite later) is added as well. F4
+(tie order) is equivalent.
+
+The full suite is green: `tests/ssds` 1,996 tests plus `tests.test_layout_and_fitness`. The design models are
+green.
