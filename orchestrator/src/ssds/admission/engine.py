@@ -827,6 +827,7 @@ class Admission:
                 before = passing
                 currency = Currency(support, change)
                 legality = Legality(support, currency.locate)
+                legality.carried = frozenset(_task_of(r) for r in passing if r["kind"] == "TASK_RESULT") - {None}
                 passing, more, ok, alone, last = self.authorized(request, passing, chain, entries, base, auth, change,
                                                                  (currency, legality))
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
@@ -1150,6 +1151,14 @@ def check_execution_ok(support: Any, record: Mapping[str, Any]) -> bool:
     # a contract check (``content.Check``): a review or evidence verifier names no template
     checks = [c for c in (ob.verifier, *ob.secondary) if hasattr(c, "template") and hasattr(c, "params")]
     return any((c.template, params_key(c.params)) == named and runner_read(c.template) for c in checks)
+
+
+def _task_of(record: Mapping[str, Any]) -> Any:
+    """The task a result ends: its authenticated binding's, else its target's (``legality._task``)."""
+
+    binding = record.get("binding") if isinstance(record.get("binding"), Mapping) else {}
+    target = record.get("target") if isinstance(record.get("target"), Mapping) else {}
+    return binding.get("task") or target.get("task")
 
 
 def result_adoptable(support: Any, elements: list, request: Any = ()) -> bool:

@@ -221,6 +221,14 @@ def explain(w: Any, ref: str) -> dict[str, Any]:
     raise QueryError(f"{ref} is no unit, record or obligation of this state")
 
 
+def _closed_kind(kind: Any) -> Any:
+    """A proposed unit kind, shown only when it is one (SD-160: no author-chosen token is rendered)."""
+
+    from ssds.content import KINDS
+
+    return kind if kind in KINDS else "(not a unit kind; not shown)"
+
+
 def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
     """An ``INTAKE`` obligation's intake object (Manual §18.5; Phase G plan §3.2 2d-ii, reading GR19): a delta's
     key, observed and effective values and the absorption that introduced it; a foreign change's position and
@@ -259,7 +267,7 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
                            "be classified (GR19)")
         bears = lambda t: t == target  # noqa: E731
     out["classifications"] = [
-        {"record": rid, "label": "CANDIDATE", "proposed_kind": s.record(rid)["fields"].get("kind"),
+        {"record": rid, "label": "CANDIDATE", "proposed_kind": _closed_kind(s.record(rid)["fields"].get("kind")),
          "actor": s.record(rid)["actor"], "position": s.position_of(rid), "status": s.status1(rid), "acts": s.acts(rid),
          "loss_withheld": not s.cont(rid)}
         for rid in s.of_kind("INTAKE_CLASSIFICATION") if bears(s.record(rid)["target"]) and not s.superseded(rid)]

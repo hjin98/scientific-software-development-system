@@ -52,6 +52,10 @@ class Legality:
         self.locate = locate  # step 6's frame locator: (support, frame) for a record, or None
         self._workflows: dict[int, Any] = {}  # the frame supports step 6 keeps alive, by identity
         self._trial: tuple[Any, Any] | None = None
+        #: the tasks whose ``TASK_RESULT`` the request carries among its authenticated records (C11): set by Admission
+        #: before the authorization loop, so a result refused in an earlier round still counts as carried (the fourth
+        #: re-check's B1); None reads the trial instead
+        self.carried: frozenset[str] | None = None
 
     def request_codes(self, request: Mapping[str, Any], records: list[Mapping[str, Any]], trial: Any = None) -> set[str]:
         """The request-level codes, over the records still passing; ``trial`` is the state after them, where a
@@ -92,10 +96,8 @@ class Legality:
 
         if never_lost(record):
             return set()
-        task = self._task_codes(record, trial)
-        if task:
-            return task
-        codes = self._frame_codes(record, trial) if passing(dict(record)) and self.locate is not None else set()
+        codes = self._task_codes(record, trial)  # beside the record's other step-7 codes (§8.4)
+        codes |= self._frame_codes(record, trial) if passing(dict(record)) and self.locate is not None else set()
         if record["kind"] == "COORDINATION_DECISION":
             codes |= self._decision_codes(record, trial)
         if record["kind"] == "HUMAN_DECISION" and (record.get("target") or {}).get("obligation") \
@@ -129,6 +131,8 @@ class Legality:
             return set()
         if task in {_task(self.head.s.record(rid)) for rid in self.head.s.of_kind("TASK_RESULT")}:
             return {"OBLIGATION_TASK_ENDED"}
+        if self.carried is not None:
+            return set() if task in self.carried else {"OBLIGATION_RESULT_MISSING"}
         s = trial.s if trial is not None else None
         if s is None or record["id"] not in s.records:
             return {"OBLIGATION_RESULT_MISSING"}

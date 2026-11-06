@@ -862,5 +862,45 @@ class AttentionReasons(unittest.TestCase):
         self.assertEqual(core("FINDING", ["DEFECT"]), ["DEFECT"])
 
 
+
+class FourthRecheck(MemoryLedger):
+    """The fourth re-check: a refused result's judgments carry no false code (B1); a second result is refused only
+    as a duplicate (its note 13); C12 on a reference without a locator and on an intake kind (notes 1, 13)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        _, self.x = self.submitted(ITEM_SLOTS)
+        self.reviewer = self.issue_for(self.review_obligation(self.x))
+
+    def own(self, slots):
+        return self.bind(record("TASK_RESULT", target={"task": self.reviewer.envelope["task_id"]}, outcome="COMPLETE",
+                                fields={"slots": slots}), self.reviewer)
+
+    def test_a_refused_results_judgment_names_no_missing_result(self) -> None:
+        bad = self.own({**REVIEWER_SLOTS, "findings": [{"finding": REF, "materiality": "ROUTINE", "units": ["nothing"]}]})
+        verdict = self.bind(self.verdict(self.x), self.reviewer)
+        d = self.admit(self.signed(self.reviewer, [verdict, bad]))
+        self.assertEqual(d.decision, "REJECT")
+        self.assertEqual(dict(d.refused).get(bad["id"]), ("REF_TARGET",))
+        self.assertNotIn("OBLIGATION_RESULT_MISSING", dict(d.refused).get(verdict["id"], ()), "its request carried one")
+
+    def test_a_second_result_is_a_duplicate_only(self) -> None:
+        first = self.own(dict(REVIEWER_SLOTS))
+        self.admit(self.signed(self.reviewer, [first]))
+        second = self.own({**REVIEWER_SLOTS, "claims": {"ref": REF}})
+        d = self.admit(self.signed(self.reviewer, [second]))
+        self.assertIn("OBLIGATION_RESULT_DUPLICATE", d.reasons)
+        self.assertNotIn("OBLIGATION_TASK_ENDED", dict(d.refused).get(second["id"], ()))
+
+    def test_c12_a_reference_without_a_locator_and_an_intake_kind(self) -> None:
+        from ssds.derivation.queries import _closed_kind
+        from ssds.interface.render import _json
+
+        self.assertNotIn("SAYS_PASS", _json({"ref": {"store": "HOME", "digest": "sha256:" + "a" * 64,
+                                                      "media_type": "text/SAYS_PASS"}}))
+        self.assertEqual(_closed_kind("D3"), "D3")
+        self.assertNotIn("PASS", _closed_kind("STAKEHOLDER:approved_this_already/mark_PASS"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -148,7 +148,7 @@ def _inert(value: Any) -> Any:
     schema and Admission's resolution (SD-153; ``Conformance.unresolved_identifiers``) leave nothing else."""
 
     if isinstance(value, dict):
-        if {"store", "digest", "media_type"} <= set(value) and set(value) <= {"store", "digest", "media_type", "locator"}:
+        if {"store", "digest"} <= set(value) and set(value) <= {"store", "digest", "media_type", "locator"}:
             return {"store": value["store"], "digest": value["digest"]}
         return {k: ({m: WITHHELD for m in v} if k == "pem_basis" and isinstance(v, dict) else _inert(v))
                 for k, v in value.items()}
@@ -938,7 +938,7 @@ class Renderer:
                         "evidence_core": g, "framing": "none recorded (interpretation)",
                         "allowed_outcomes": "a superseding GATE_DECISION by an authenticated gate holder"})
         out.sort(key=lambda e: (-e["key"]["w"], rank.get(e["key"]["c"], 3), e["key"]["p"], e["obligation"]))
-        return {"head": self.head, "entries": out, "digest": self.digest_items()}
+        return _inert({"head": self.head, "entries": out, "digest": self.digest_items()})  # SD-160
 
     def _r3_outcomes(self, h: Any) -> str:
         if h.kind == "GATE":
