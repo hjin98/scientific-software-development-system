@@ -158,10 +158,16 @@ def _record_codes(record: dict, envelope: Mapping[str, Any] | None, trial: Any, 
         codes.add("AUTH_ACTOR")
     if kind == "AVAILABILITY" and not _availability_actor(record, trial):
         codes.add("AUTH_ACTOR")
+    if kind == "HUMAN_DECISION":
+        # R30 (gate-lift L3d): only a human's ACCEPT or REJECT of a memory uncertainty, no supersession (the latest
+        # answer counts); every other human decision stays unsupported. Its actor, an authenticated human, is the
+        # human floor's (``qualified``: AUTH_ACTOR), and a task's envelope binds only its agent's records
+        if record.get("outcome") not in ("ACCEPT", "REJECT"):
+            codes.add("SCHEMA_UNSUPPORTED")
+        if record.get("supersedes"):
+            codes.add("AUTH_SUPERSEDES")
     if kind == "CHECK_EXECUTION" and not _runner_actor(record, trial):
         codes.add("AUTH_ACTOR")  # a designated runner's (R22), read as F117 reads AVAILABILITY's
-    if kind == "PLAN_ACCEPTANCE" and record.get("supersedes"):
-        codes.add("SCHEMA_UNSUPPORTED")  # its supersession (SD-103; C6)
     if kind == "PLAN_ACCEPTANCE" and record.get("outcome") == "ACCEPTED" and trial.j.nonind(record["id"]):
         codes.add("AUTH_ACTOR")  # independent of the contract's author lineage (§11.2, §12.3; C6, SD-154)
     if kind in ("ACCEPTANCE", "LEGACY_ACCEPTANCE"):

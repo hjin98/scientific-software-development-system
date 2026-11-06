@@ -50,11 +50,13 @@ TEMPLATES: dict[str, Template] = {t.name: t for t in (
     _t("OBLIGATION.required_evidence", required=("spec",)),
     _t("OBLIGATION.evidence_basis_fields"),
     _t("OBLIGATION.slots_filled"),
-    # the memory templates 1-4 (catalogue §14.3, S-10 item 8; gate-lift L2e); template 5 is Admission's (L3)
+    # the memory templates 1-4 (catalogue §14.3, S-10 item 8; gate-lift L2e); template 5 is Admission's per-record
+    # check of every passing review of X whose result stated an uncertainty on route 1 (gate-lift L3d, R28)
     _t("OBLIGATION.pem_occasions_answered"),
     _t("OBLIGATION.has_coverage_basis"),
     _t("OBLIGATION.has_fresh"),
     _t("OBLIGATION.pem_unavailable_reason"),
+    _t("OBLIGATION.memory_uncertainty_disposition"),
     _t("OBLIGATION.no_new_stubs", optional=("language",)),
     _t("OBLIGATION.mutation_strength", optional=("threshold",)),
     _t("FAITHFULNESS.outcome_consistent"),

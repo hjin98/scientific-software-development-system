@@ -671,12 +671,20 @@ class Reports:
                      holder=HUMAN, plan=bound.plan if bound is not None else None,
                      detail=f"memory unavailable ({found[1]}) stated by {rid[:19]}: accept or reject the uncertainty "
                             "for this obligation")
-            answers = sorted((self.s.position_of(h), h) for h in self.s.of_kind("HUMAN_DECISION")
-                             if self.s.record(h)["target"].get("obligation") == a.id
-                             and self.s.record(h)["actor_class"] == "HUMAN" and self._in_force(h)
-                             and self.s.record(h)["outcome"] in UNAVAILABLE_OUTCOMES)
-            out.append((obligation, a, self.s.record(answers[-1][1])["outcome"] if answers else None))
+            answer = self.pem_answer(a.id)
+            out.append((obligation, a, self.s.record(answer)["outcome"] if answer is not None else None))
         return out
+
+    def pem_answer(self, attention: str) -> str | None:
+        """The human's standing answer to a ``pem.unavailable`` attention: the latest authenticated, in-force
+        ``HUMAN_DECISION`` naming it with ``ACCEPT`` or ``REJECT`` (L2e's "latest counts"), or None. The one owner
+        derivation's waits and Admission's ``standing`` citation read (gate-lift R27, C7)."""
+
+        answers = sorted((self.s.position_of(h), h) for h in self.s.of_kind("HUMAN_DECISION")
+                         if self.s.record(h)["target"].get("obligation") == attention
+                         and self.s.record(h)["actor_class"] == "HUMAN" and self._in_force(h)
+                         and self.s.record(h)["outcome"] in UNAVAILABLE_OUTCOMES)
+        return answers[-1][1] if answers else None
 
     def _memory_unavailable(self) -> list[Any]:
         """The ``HUMAN_ATTENTION`` (``pem.unavailable``) shown: each unanswered one while its obligation waits on it,

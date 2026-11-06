@@ -45,7 +45,7 @@ from .loss import evidence as loss_evidence, in_force as loss_in_force, loss_pro
 from .currency import Currency
 from .evidence import (assessment_references, custody_problems, reading_shape, realization_references,
                        realization_shape)
-from .legality import Legality, conformance_alone
+from .legality import Legality, Retained, conformance_alone
 from .request import REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInvalid, never_lost, request_id
 
 #: How many times a writer that loses the ledger's compare-and-swap re-reads and revalidates before it halts.
@@ -495,7 +495,13 @@ class Admission:
         head = entries[-1]
         refused_x = integrating if decision == "REJECT" and auth is not None and auth.ok and on_merits(reasons) \
             else None  # a refusal of the candidate itself routes a new iteration (F35); nothing else does
-        entry = self.admission_entry(head, obs, rid, decision, reasons, admitted, refused, expected, refused_x)
+        bodies = {r["id"]: r for r in (request.get("records") if isinstance(request, Mapping) else None) or []
+                  if isinstance(r, Mapping) and isinstance(r.get("id"), str)}
+        retained = {r for r, why in refused if isinstance(why, Retained) and r in bodies}
+        for r in retained:  # R31: the (g)-derived refusals keep their record's canonical bytes, inert
+            objects[r] = canonical_json({k: v for k, v in bodies[r].items() if k != "id"})
+        entry = self.admission_entry(head, obs, rid, decision, reasons, admitted, refused, expected, refused_x,
+                                     retained)
         if decision == "ACCEPT" and request.get("adopted_deltas"):
             # the committed entry is the trial's: a records-only adoption carries its frame's deltas and never
             # integrates (6c; reading F27; plan check of 97d9824 N2)
@@ -518,9 +524,11 @@ class Admission:
 
     def admission_entry(self, head: LedgerEntry, obs: str, rid: str, decision: str, reasons: Iterable[str],
                         admitted: list[dict], refused: Iterable[tuple[str, tuple[str, ...]]], expected: str,
-                        integrates: str | None = None) -> dict:
+                        integrates: str | None = None, retained: Iterable[str] = ()) -> dict:
         """The ``ADMISSION`` entry that records a decision after ``head``: what is appended, and what a trial
-        extension derives over (reading F10)."""
+        extension derives over (reading F10). A ``retained`` refusal names its record's stored bytes (R31)."""
+
+        kept = set(retained)
 
         return {"ledger_id": self.ledger_id, "position": head.entry["position"] + 1, "schema": 1, "prev": head.digest,
                 "entry_kind": "ADMISSION", "host_key_id": self.key.key_id, "incarnation_id": self.incarnation_id,
@@ -528,7 +536,8 @@ class Admission:
                 "admission": {"request_id": rid, "decision": decision, "reasons": sorted(reasons),
                               "base_commit": expected, "admitted_commit": expected, "adopted_deltas": [],
                               "integrates": integrates,
-                              "refused": [{"record_id": r, "reasons": list(why)} for r, why in refused]}}
+                              "refused": [{"record_id": r, "reasons": list(why), **({"object": r} if r in kept else {})}
+                                          for r, why in refused]}}
 
     def trial(self, chain, entry: Mapping[str, Any], objects: Mapping[str, bytes] | None = None, frame=None):
         """The derived state as if ``entry`` were appended to ``chain`` (reading F10), after ``frame``'s
@@ -1098,6 +1107,8 @@ _ACCEPTED["TASK_RESULT"] = {"task"}
 _ACCEPTED["REVIEW"] = {"triple", "transformation"}
 _ACCEPTED["PLAN_ACCEPTANCE"] = {"units"}
 _ACCEPTED["CHECK_EXECUTION"] = {"contract"}
+# Gate-lift L3d (R30): a human's ACCEPT or REJECT of a memory uncertainty (§16.11 (g)(2)); any other stays unsupported
+_ACCEPTED["HUMAN_DECISION"] = {"obligation"}
 
 
 def plan_acceptance_target_ok(s: Any, record: Mapping[str, Any]) -> bool:
@@ -1147,7 +1158,7 @@ def result_adoptable(support: Any, elements: list, request: Any = ()) -> bool:
     on which no adverse disposition stands (``adoptable``: F21, GR23). Its ``A`` carries no ``ABSORB``: the adoption
     takes effect at integration (§8.3 step 4 (a), L4)."""
 
-    if not adopted_elements_ok(support.s, elements, per_key=True):
+    if not adopted_elements_ok(support.s, elements):
         return False
     return all(adoptable(support, {"kind": "INTAKE_DISPOSITION", "outcome": "ABSORB", "supersedes": [],
                                    "target": {"absorption": e["absorption"], "key": list(e["key"])}}, request)
@@ -1166,7 +1177,8 @@ def _shape(target: Any) -> str | None:
                           ("realization", {"realization", "obligation"}),
                           ("completeness", {"scope", "classes", "membership"}), ("custody", {"runner"}),
                           ("content_ref", {"digest"}), ("paths", {"paths"}), ("task", {"task"}),
-                          ("transformation", {"transformation"}), ("contract", {"obligation", "candidate"})):
+                          ("transformation", {"transformation"}), ("contract", {"obligation", "candidate"}),
+                          ("obligation", {"obligation"})):
         if needed <= keys:
             return shape
     return None

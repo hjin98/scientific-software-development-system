@@ -41,7 +41,7 @@ REF = {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/mark
 ITEM_SLOTS = {"claims": [{"claim": REF}], "unverified_assumptions": {"none": "NONE_MADE"},
               "deviations": {"none": "NONE_MADE"}}
 MUTATION = "OBLIGATION.mutation_strength"
-SECONDARY = f'[ {{ check = "{MUTATION}", params = {{ threshold = 1 }} }} ]'
+SECONDARY = f'[ {{ check = "{MUTATION}", params = {{ threshold = 1 }} }}, {{ check = "BOUNDARY.write_scope" }} ]'
 BLOCK = item_block(kind="DOCUMENT", write_scope='["records.md"]', affected='["records.md"]', o1_verifier='"REVIEW"',
                    secondary=SECONDARY, dependencies="{}")
 #: an item with no runner check: its result is clean at admission and its review is derived at once
@@ -54,22 +54,28 @@ class PlanLedger(RequestFixture):
     """A real Admission ledger: test_lint's plan, every subject ``NATIVE``, a designated runner class ``ci``."""
 
     BLOCK = PLAIN
+    EXTRA_UNITS = ""
+    EXTRA_FILES: dict = {}
+    MODES = NATIVE
+
+    def extra_policy(self) -> str:
+        return ""
 
     def setUp(self) -> None:
         GenesisFixture.setUp(self)
         self.runner = RunnerKey()
         for gone in ("guide.md", "src/tool.py"):
             (self.product / gone).unlink()
-        manifest = "schema = 1\n" + textwrap.dedent(MANIFEST) + "".join(RESERVED_LEAVES.values())
-        files = {**FILES, "plans/work.md": plan_text(self.BLOCK), ".ssds/manifest.toml": manifest,
+        manifest = "schema = 1\n" + textwrap.dedent(MANIFEST) + self.EXTRA_UNITS + "".join(RESERVED_LEAVES.values())
+        files = {**FILES, **self.EXTRA_FILES, "plans/work.md": plan_text(self.BLOCK), ".ssds/manifest.toml": manifest,
                  ".ssds/policy.toml": (f'schema = 1\n[runners.ci]\nkind = "DISPATCHER"\nkeys = ["{self.runner.key_id}"]\n'
-                                       'attributes = []\nobserves_outside_reads = true\n')}
+                                       'attributes = []\nobserves_outside_reads = true\n' + self.extra_policy())}
         for path, text in files.items():
             (self.product / path).parent.mkdir(parents=True, exist_ok=True)
             (self.product / path).write_text(text)
         self.baseline = commit(self.product, "the plan fixture")
         with mock.patch("ssds.admission.genesis.SHADOW_MODES", ("LEGACY", "UNGOVERNED", "NATIVE")):
-            prepared = prepare_genesis(self.spec(modes=NATIVE), self.home, self.trees)
+            prepared = prepare_genesis(self.spec(modes=self.MODES), self.home, self.trees)
             self.assertTrue(prepared.valid, prepared.problems)
             admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
         self.admission = Admission(self.home, "demo", self.trees, product=self.product)
@@ -117,10 +123,12 @@ class PlanLedger(RequestFixture):
     def issue_for(self, o, contract=None, route="HARNESS"):
         head = len(self.entries()) - 1
         self.branches += 1
-        return self.issuer.issue(task_id=f"t-{self.branches}-{o.kind}", obligation_id=o.id, role=o.holder,
-                                 contract_revision=contract or self.w().contract_revision(o),
-                                 governs={"mode": "NATIVE", "ruleset": "ssds-rules/1"}, route=route,
-                                 issued_at_position=head)
+        issued = self.issuer.issue(task_id=f"t-{self.branches}-{o.kind}", obligation_id=o.id, role=o.holder,
+                                   contract_revision=contract or self.w().contract_revision(o),
+                                   governs={"mode": "NATIVE", "ruleset": "ssds-rules/1"}, route=route,
+                                   issued_at_position=head)
+        self.issued = [*getattr(self, "issued", []), issued]
+        return issued
 
     def candidate(self, files: dict[str, str]) -> str:
         self.branches += 1
@@ -145,6 +153,12 @@ class PlanLedger(RequestFixture):
 
     def head(self) -> str:
         return Admission.expected_head(self.entries())
+
+    def request(self, records, **overrides) -> dict:
+        return super().request(records, **{"base_commit": self.head(), **overrides})
+
+    def admit(self, request):
+        return self.admission.admit(request, self.head())  # the observed head, which a test may move
 
     def bind(self, rec, issued, keep_id=False, keep_actor=False):
         return super().bind(with_id({**rec, "governs": {"mode": "NATIVE", "ruleset": "ssds-rules/1"}}), issued,
@@ -269,7 +283,8 @@ class CheckExecution(PlanLedger):
         for name, rec in (("other parameters", self.check(params={"threshold": 2})),
                           ("no parameters", self.check()),
                           ("another obligation", self.check(obligation="o9", params={"threshold": 1})),
-                          ("a check the obligation does not name", self.check(template="BOUNDARY.write_scope")),
+                          ("a check the obligation does not name", self.check(template="OBLIGATION.no_new_stubs")),
+                          ("a check derivation computes", self.check(template="BOUNDARY.write_scope")),
                           ("another candidate", self.check(params={"threshold": 1}, candidate="0" * 40))):
             with self.subTest(name):
                 self.assertEqual(dict(self.by_runner(rec).refused).get(rec["id"]), ("REF_TARGET",))

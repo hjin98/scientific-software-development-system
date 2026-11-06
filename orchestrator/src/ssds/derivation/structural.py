@@ -291,10 +291,10 @@ def adoption_frame(state: Any, head: str, elements: Any) -> Any:
     return Frame(state.h, state.n, Transformation(transformation_id(head, head, elements), head, head, adopts), None)
 
 
-def adopted_elements_ok(state: Any, elements: Any, per_key: bool = False) -> bool:
+def adopted_elements_ok(state: Any, elements: Any) -> bool:
     """Each element of ``A`` is S-8's ``{absorption, key, value}`` and names its key's current delta at the head with
-    that delta's value (reading F21); ``A`` is a set, one element per delta (review 193b654 N3), and, with
-    ``per_key``, one per key (S-8: "two elements on one key are refused"; a result's ``A``, gate-lift R32)."""
+    that delta's value (reading F21); ``A`` is a set, one element per delta (review 193b654 N3). S-8's "two elements
+    on one key are refused" follows: a key has one current delta (gate-lift R32)."""
 
     seen = set()
     for element in elements if isinstance(elements, list) else [None]:
@@ -302,10 +302,9 @@ def adopted_elements_ok(state: Any, elements: Any, per_key: bool = False) -> boo
                 or not isinstance(element["key"], list) or len(element["key"]) != 2:
             return False
         key = tuple(element["key"])
-        mark = key if per_key else (element["absorption"], key)
-        if mark in seen:
+        if (element["absorption"], key) in seen:
             return False
-        seen.add(mark)
+        seen.add((element["absorption"], key))
         current = state.current_delta(key)
         try:
             if current is None or current[0] != element["absorption"] \

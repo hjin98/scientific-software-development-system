@@ -95,6 +95,9 @@ class Legality:
         codes = self._frame_codes(record, trial) if passing(dict(record)) and self.locate is not None else set()
         if record["kind"] == "COORDINATION_DECISION":
             codes |= self._decision_codes(record, trial)
+        if record["kind"] == "HUMAN_DECISION" and (record.get("target") or {}).get("obligation") \
+                not in self.w.pem_attentions():
+            codes.add("OBLIGATION_NOT_DERIVED")  # a pem.unavailable attention, derived or answered before (R30)
         if record["kind"] != "TASK_RESULT":
             return codes
         binding = record.get("binding") if isinstance(record.get("binding"), Mapping) else {}
@@ -213,21 +216,87 @@ def _task(result: Mapping[str, Any]) -> Any:
 PRINCIPAL_DECISIONS = frozenset({"COORDINATION_DECISION", "MATERIALITY_RECLASSIFICATION"})
 
 
+class Retained(tuple):
+    """A refusal whose record's canonical bytes the entry keeps as a ledger-store object named by
+    ``refused[].object`` (Manual §21.2; A10-R4; gate-lift R31): the (g)-derived ones, which no real ledger can reach.
+    It equals the plain tuple of its codes; S0 and S2 never read the object."""
+
+
+RETAINED = Retained(("CONFORMANCE_RESULT",))
+
+
+def _cites(record: Mapping[str, Any], decision: str) -> bool:
+    """``record`` carries a ``standing`` basis entry on ``decision`` (§8.3 step 7; A10-R3)."""
+
+    return any(isinstance(e, Mapping) and e.get("mode") == "standing" and isinstance(e.get("target"), Mapping)
+               and e["target"].get("record") == decision for e in record.get("basis") or [])
+
+
+def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
+    """Manual §8.3 step 7's A10 clauses, read in the trial's workflow ``w`` (§16.11 (f), (g); S-10 items 8-9):
+    - **route 2 (R27):** a result stating a memory uncertainty on route 2 refuses every passing judgment and principal
+      decision in its request, except where it cites, by a ``standing`` basis entry, the standing ``HUMAN_DECISION
+      ACCEPT`` of that ``(obligation, cause)``, and each such record cites it too; a ``REJECT``, another cause or
+      obligation, or a superseded answer admits nothing;
+    - **template 5 (R28):** a passing ``REVIEW`` of ``X``, whatever its binding, whose submitting result states an
+      uncertainty on route 1 carries ``memory_uncertainty`` equal to it, read in ``X``'s frame at the trial head; a
+      missing, extra or other member refuses it; in its reviewer's request it also stands in the result's
+      result-only templates, refusing the request's other passing judgments and decisions;
+    - **route 2 with a candidate (C7, SD-155):** a passing ``REVIEW`` of such an ``X`` carries its own ``standing``
+      entry on the standing ``ACCEPT`` and no ``memory_uncertainty``.
+    The ids refused; each is refused alone, its bytes retained (R31). Never-lost records stand."""
+
+    permissive = [r for r in records if not never_lost(r) and (passing(dict(r)) or r["kind"] in PRINCIPAL_DECISIONS)]
+    out: set[str] = set()
+    for r in records:
+        if r["kind"] != "TASK_RESULT":
+            continue
+        c = w.conformance(r["id"])
+        if c.uncertainty is None or c.route != 2:
+            continue
+        accepted = w.standing_acceptance(*c.uncertainty)
+        cited = accepted is not None and _cites(r, accepted)
+        out |= {p["id"] for p in permissive if not (cited and _cites(p, accepted))}
+    for p in permissive:
+        target = p["target"] if isinstance(p.get("target"), Mapping) else {}
+        result = w.submitting_result(target["transformation"]) if p["kind"] == "REVIEW" and "transformation" in target \
+            else None
+        if result is None:
+            continue
+        c = w.conformance(result)
+        carried = (p.get("fields") or {}).get("memory_uncertainty")
+        if c.route == 1:
+            expected = {"obligation": c.uncertainty[0], "cause": c.uncertainty[1]} if c.uncertainty else None
+            if carried != expected:  # template 5
+                out.add(p["id"])
+                task = (p.get("binding") or {}).get("task")
+                if task is not None and any(r["kind"] == "TASK_RESULT" and (r.get("binding") or {}).get("task") == task
+                                            for r in records):
+                    out |= {q["id"] for q in permissive}  # the reviewer's result-only template
+        elif c.uncertainty is not None:  # C7
+            accepted = w.standing_acceptance(*c.uncertainty)
+            if carried is not None or accepted is None or not _cites(p, accepted):
+                out.add(p["id"])
+    return out
+
+
 def conformance_alone(records: list[Mapping[str, Any]], trial: Any) -> list[tuple[str, tuple[str, ...]]]:
     """Catalogue §8.3 step 7 (Phase F step 5c, reading F30): when a co-submitted ``TASK_RESULT``'s result-only
     ``HARD`` templates yield ``INCOMPLETE`` or ``DISCREPANCY``, every passing judgment and every principal decision
     record in the request is refused alone (``CONFORMANCE_RESULT``); the result, adverse judgments and the other
-    never-lost records stand, so the iteration counts."""
+    never-lost records stand, so the iteration counts. With A10's clauses (``memory_refusals``), whose refusals keep
+    their bytes (``RETAINED``)."""
 
-    results = [r["id"] for r in records if r["kind"] == "TASK_RESULT"]
-    if trial is None or not results:
-        return []
+    reviewed = any(r["kind"] == "REVIEW" and isinstance(r.get("target"), Mapping) and "transformation" in r["target"]
+                   for r in records)
+    if trial is None or not reviewed and not any(r["kind"] == "TASK_RESULT" for r in records):
+        return []  # nothing here a result's conformance or A10's clauses read
     w = Workflow(trial)
+    retained = memory_refusals(records, w)
+    results = [r["id"] for r in records if r["kind"] == "TASK_RESULT"]
     failing = any(h.cls in ("INCOMPLETE", "DISCREPANCY") for rid in results for h in w.conformance(rid).result_only)
-    if not failing:
-        return []
-    return [(r["id"], ("CONFORMANCE_RESULT",)) for r in records
-            if not never_lost(r) and (passing(dict(r)) or r["kind"] in PRINCIPAL_DECISIONS)]
+    return [(r["id"], RETAINED if r["id"] in retained else ("CONFORMANCE_RESULT",)) for r in records
+            if r["id"] in retained or failing and not never_lost(r) and (passing(dict(r)) or r["kind"] in PRINCIPAL_DECISIONS)]
 
 
-__all__ = ["Legality", "PRINCIPAL_DECISIONS", "conformance_alone"]
+__all__ = ["Legality", "PRINCIPAL_DECISIONS", "RETAINED", "Retained", "conformance_alone", "memory_refusals"]

@@ -775,6 +775,12 @@ class Conformance:
         return [f"{slot} is NONE with PEM_UNAVAILABLE while the reader is not UNREADABLE in the evaluated state"
                 for slot in named]
 
+    def _t_obligation_memory_uncertainty_disposition(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
+        """Template 5 (S-10 item 8) is Admission's check of each passing review of ``X`` (``admission.legality``;
+        gate-lift R28), never a contract's: as a contract check it finds nothing here, and no runner observes it."""
+
+        return []
+
     # -- route 1 or 2 and the stated uncertainty (§16.11 (g); S-10 items 8, 9; gate-lift L2e) ------------------------
 
     @cached_property

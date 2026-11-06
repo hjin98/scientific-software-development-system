@@ -1,0 +1,422 @@
+"""Gate-lift plan L3d: Manual §16.11 (f) and (g) at Admission (plan §4.3; R27-R31; C7, SD-155).
+
+Through the real Admission, on ``MemoryLedger``: ``test_gate_lift_l3c.PlanLedger`` with a PEM subject, the reader
+pinned (a genesis prepared now, C3 (a)) and its root named, and no accepted publication, so the reader is
+``UNREADABLE`` (``NO_ACCEPTED_PUBLICATION``) until a ``LEGACY_ACCEPTANCE`` publishes it (R13).
+- **#9, R28 (template 5):** a passing ``REVIEW`` of ``X`` whose result stated a route-1 uncertainty is admitted with
+  the matching ``memory_uncertainty``; missing or another cause refuses it ``CONFORMANCE_RESULT``; a ``NO_PASS`` is
+  admitted; a human's unbound passing review is judged the same way;
+- **R27, A10-R3:** a route-2 result's passing judgments are refused until a standing human ``ACCEPT`` is cited by
+  the result and by each of them; a result's citation alone admits nothing; negative controls for the citation;
+- **R30:** a ``HUMAN_DECISION`` answers only a ``pem.unavailable`` attention, ``ACCEPT`` or ``REJECT``, by a human,
+  unsuperseding; the latest counts;
+- **R31, A10-R4:** each (g)-derived refusal names its record's bytes in ``refused[].object``, stored, and never read
+  by S0 or S2; C8's refusal and a step-1 refusal store none;
+- **R29, #24:** a cause re-read after an absorption; a decision identical with caches discarded;
+- **#13:** with the memory templates and template 5 removed, decisions on requests owing and carrying no memory slot
+  are unchanged;
+- **R27 fixed:** a refusal stays after the reader recovers.
+
+C7 (route 2 with a candidate) needs a route-2 result with a candidate, which only a principal's plan-unit candidate
+or a co-submitted passing judgment makes; it is tested at its owner (``memory_refusals``) in ``RouteTwoWithACandidate``.
+Expected values come from the plan's R27-R31 and C7, S-10 items 8-9 and A10 §7, never from the code under test.
+"""
+
+from __future__ import annotations
+
+import json
+import unittest
+from unittest import mock
+
+from ssds.ledger.read import human_key_id, with_id
+
+from ._fixtures import commit, record
+from .test_admission_requests import finding
+from .test_gate_lift_l2a import ROOT_PATH, family, memory
+from .test_gate_lift_l3c import ITEM_SLOTS, NATIVE, REF, PlanLedger
+
+NONE = {"none": "PEM_UNAVAILABLE"}
+UNAVAILABLE = {**ITEM_SLOTS, "closeout_learning": NONE}
+CAUSE = "NO_ACCEPTED_PUBLICATION"
+REVIEWER_SLOTS = {"claims": [{"claim": REF}], "findings": {"none": "NONE_FOUND"}}
+
+
+class MemoryLedger(PlanLedger):
+    EXTRA_UNITS = '[[unit]]\nid = "pem"\nkind = "D4"\nscope = [{ path = "PROJECT-ENGINEERING-MEMORY.md" }]\n'
+    EXTRA_FILES = {ROOT_PATH: memory(family("FF-001"))}
+    MODES = {"pem": {"mode": "UNGOVERNED"}, **NATIVE}
+
+    def extra_policy(self) -> str:
+        return f'[pem]\nacceptors = ["{human_key_id(self.public)}"]\n'
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.accept_plan()
+        self.item = self.item_obligation()
+
+    # -- the work and its review ------------------------------------------------------------------------
+
+    def submitted(self, slots=UNAVAILABLE) -> tuple[dict, str]:
+        issued = self.issue_for(self.item)
+        result, x = self.submission(issued, slots=slots)
+        decision = self.admit(self.signed(issued, [result]))
+        self.assertEqual(decision.decision, "ACCEPT", decision)
+        return result, x
+
+    def review_obligation(self, x: str):
+        (o,) = [o for o in self.w().obligations if o.kind == "REVIEW" and o.target.get("transformation") == x]
+        return o
+
+    def verdict(self, x: str, outcome="PASS", uncertainty=None, basis=(), actor=None) -> dict:
+        fields = {"memory_uncertainty": uncertainty} if uncertainty is not None else {}
+        rec = record("REVIEW", target={"transformation": x}, outcome=outcome, frame={"transformation": x},
+                     fields=fields, basis=list(basis))
+        return with_id({**rec, "governs": {"mode": "NATIVE", "ruleset": "ssds-rules/1"},
+                        **({"actor": actor} if actor else {})})
+
+    def reviewer_request(self, x: str, verdict: dict, slots=None, result_basis=()):
+        reviewer = self.issue_for(self.review_obligation(x))
+        bound = self.bind(verdict, reviewer)
+        own = self.bind(record("TASK_RESULT", target={"task": reviewer.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(slots or REVIEWER_SLOTS)}, basis=list(result_basis)), reviewer)
+        return self.signed(reviewer, [bound, own]), bound, own
+
+    def entry(self, position=-1):
+        return self.entries()[position]
+
+    def publish(self):
+        """R13: the human's ``LEGACY_ACCEPTANCE`` of the PEM subject's current triple; the reader reads."""
+
+        s = self.derive().s
+        triple = dict(zip(("subject", "scope_id", "rev"), s.subject_triple("pem")))
+        rec = record("LEGACY_ACCEPTANCE", target=triple, outcome="IMPORTED", actor=self.human(),
+                     fields={"legacy": ["PROTOCOL-RELEASE-STATE.yaml"]})
+        decision = self.by_human(rec)
+        self.assertEqual(decision.refused, (), decision)
+
+    def decide(self, attention: str, outcome="ACCEPT", **kw) -> tuple[dict, object]:
+        self.branches += 1  # a distinct record each time: an identical one would be REF_DUPLICATE
+        rec = record("HUMAN_DECISION", target={"obligation": attention}, outcome=outcome, actor=self.human(), **kw)
+        rec = with_id({**rec, "provenance": {"attempt": self.branches}})
+        return rec, self.by_human(rec)
+
+    def attention(self, obligation: str):
+        found = [a for o, a, _ in self.w().unavailable if o == obligation]
+        return found[0] if found else None
+
+
+def standing(rid: str) -> dict:
+    return {"mode": "standing", "target": {"record": rid}, "class": "EXACT"}
+
+
+class TemplateFive(MemoryLedger):
+    """#9, R28: route 1's typed acceptance on every passing review of the work."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.result, self.x = self.submitted()
+        self.u = {"obligation": self.item.id, "cause": CAUSE}
+
+    def test_the_route_one_uncertainty(self) -> None:
+        c = self.w().conformance(self.result["id"])
+        self.assertEqual((c.route, c.uncertainty), (1, (self.item.id, CAUSE)))
+
+    def test_a_matching_acceptance_is_admitted(self) -> None:
+        req, bound, own = self.reviewer_request(self.x, self.verdict(self.x, uncertainty=self.u))
+        decision = self.admit(req)
+        self.assertEqual((decision.decision, set(decision.admitted)), ("ACCEPT", {bound["id"], own["id"]}), decision)
+
+    def test_missing_or_another_cause_is_refused_and_its_bytes_kept(self) -> None:
+        for name, u in (("missing", None), ("another cause", {**self.u, "cause": "ABSENT"}),
+                        ("another obligation", {**self.u, "obligation": "sha256:" + "5" * 64})):
+            with self.subTest(name):
+                req, bound, own = self.reviewer_request(self.x, self.verdict(self.x, uncertainty=u))
+                decision = self.admit(req)
+                self.assertEqual(dict(decision.refused).get(bound["id"]), ("CONFORMANCE_RESULT",))
+                self.assertIn(own["id"], decision.admitted, "the reviewer's result stands")
+                entry = self.entry()
+                (refusal,) = [r for r in entry.entry["admission"]["refused"] if r["record_id"] == bound["id"]]
+                self.assertEqual(refusal.get("object"), bound["id"], "R31: named by refused[].object")
+                stored = json.loads(entry.objects[bound["id"]])
+                self.assertEqual(with_id(stored)["id"], bound["id"], "its canonical bytes")
+                self.assertNotIn(bound["id"], self.derive().s.records, "S0 and S2 never read it")
+
+    def test_in_its_reviewers_request_it_refuses_the_other_passing_judgments(self) -> None:
+        """R28: template 5 also stands in the reviewer's result's result-only templates (``conformance_alone``)."""
+
+        from ._scenario import content
+
+        s = self.derive().s
+        subject, scope, rev = s.subject_triple("records")
+        req, bound, own = self.reviewer_request(self.x, self.verdict(self.x))
+        reviewer = req["binding"]
+        other = self.bind(record("REVIEW", target={"subject": subject, "scope_id": scope, "rev": rev}, outcome="PASS",
+                                 basis=[content("records", rev)]),
+                          next(i for i in self.issued if i.envelope["task_id"] == bound["binding"]["task"]))
+        req = self.signed(next(i for i in self.issued if i.envelope["task_id"] == bound["binding"]["task"]),
+                          [bound, own, other])
+        decision = self.admit(req)
+        self.assertEqual(dict(decision.refused).get(other["id"]), ("CONFORMANCE_RESULT",), decision)
+        self.assertIn(own["id"], decision.admitted)
+        del reviewer
+
+    def test_a_no_pass_carries_none_and_is_admitted(self) -> None:
+        req, bound, _ = self.reviewer_request(self.x, self.verdict(self.x, "NO_PASS"))
+        self.assertIn(bound["id"], self.admit(req).admitted)
+
+    def test_a_humans_unbound_review_is_judged_the_same_way(self) -> None:  # R28 for a human (catalogue §10.3)
+        bare = self.verdict(self.x, actor=self.human())
+        bare = with_id({**bare, "actor_class": "HUMAN"})
+        decision = self.by_human(bare)
+        self.assertEqual(dict(decision.refused).get(bare["id"]), ("CONFORMANCE_RESULT",))
+        accepted = with_id({**self.verdict(self.x, uncertainty=self.u, actor=self.human()), "actor_class": "HUMAN"})
+        self.assertIn(accepted["id"], self.by_human(accepted).admitted)
+
+    def test_no_uncertainty_no_member(self) -> None:
+        plain, x = self.submitted(ITEM_SLOTS)
+        req, bound, _ = self.reviewer_request(x, self.verdict(x, uncertainty=self.u))
+        self.assertEqual(dict(self.admit(req).refused).get(bound["id"]), ("CONFORMANCE_RESULT",), "an extra member")
+
+
+class RouteTwo(MemoryLedger):
+    """R27, R30, A10-R3, A10-R4: a reviewer's records-only result stating the uncertainty is route 2."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        _, self.x = self.submitted(ITEM_SLOTS)
+        self.review_o = self.review_obligation(self.x)
+        self.slots = {**REVIEWER_SLOTS, "closeout_learning": NONE}
+
+    def first(self):
+        req, bound, own = self.reviewer_request(self.x, self.verdict(self.x), slots=self.slots)
+        return self.admit(req), bound, own
+
+    def test_passing_judgments_are_refused_until_a_standing_acceptance(self) -> None:
+        decision, bound, own = self.first()
+        self.assertEqual(dict(decision.refused).get(bound["id"]), ("CONFORMANCE_RESULT",))
+        self.assertIn(own["id"], decision.admitted, "the result is admitted with its never-lost records")
+        a = self.attention(self.review_o.id)
+        self.assertEqual(a.params, {"cause": CAUSE})
+        accept, d = self.decide(a.id)
+        self.assertEqual(d.admitted, (accept["id"],), d)
+        # the next result and each passing judgment cite the standing acceptance
+        req, bound, own = self.reviewer_request(self.x, self.verdict(self.x, basis=[standing(accept["id"])]),
+                                                slots=self.slots, result_basis=[standing(accept["id"])])
+        decision = self.admit(req)
+        self.assertEqual(set(decision.admitted), {bound["id"], own["id"]}, decision)
+
+    def test_a_results_citation_alone_admits_nothing(self) -> None:  # A10-R3
+        self.first()
+        accept, _ = self.decide(self.attention(self.review_o.id).id)
+        req, bound, _ = self.reviewer_request(self.x, self.verdict(self.x), slots=self.slots,
+                                              result_basis=[standing(accept["id"])])
+        self.assertEqual(dict(self.admit(req).refused).get(bound["id"]), ("CONFORMANCE_RESULT",))
+
+    def test_a_judgments_citation_without_the_results_admits_nothing(self) -> None:  # R27: both cite
+        self.first()
+        accept, _ = self.decide(self.attention(self.review_o.id).id)
+        req, bound, _ = self.reviewer_request(self.x, self.verdict(self.x, basis=[standing(accept["id"])]),
+                                              slots=self.slots)
+        self.assertEqual(dict(self.admit(req).refused).get(bound["id"]), ("CONFORMANCE_RESULT",))
+
+    def test_negative_controls_for_the_citation(self) -> None:  # A10-R4
+        self.first()
+        a = self.attention(self.review_o.id)
+        accept, _ = self.decide(a.id)
+        reject, d = self.decide(a.id, "REJECT")
+        self.assertEqual(d.admitted, (reject["id"],), "an answered attention may be answered again (R30)")
+        for name, cited in (("a superseded acceptance", accept["id"]), ("a rejection", reject["id"])):
+            with self.subTest(name):
+                req, bound, _ = self.reviewer_request(self.x, self.verdict(self.x, basis=[standing(cited)]),
+                                                      slots=self.slots, result_basis=[standing(cited)])
+                self.assertEqual(dict(self.admit(req).refused).get(bound["id"]), ("CONFORMANCE_RESULT",))
+
+    def test_the_refusal_stays_after_recovery(self) -> None:  # R27: fixed at the result's admission
+        decision, bound, _ = self.first()
+        self.publish()
+        self.assertTrue(self.derive().s.pem.facts.readable)
+        self.assertNotIn(bound["id"], self.derive().s.records, "nothing is admitted retroactively")
+        self.assertEqual(dict(decision.refused).get(bound["id"]), ("CONFORMANCE_RESULT",))
+
+
+class HumanDecision(MemoryLedger):
+    """R30: only a human's ACCEPT or REJECT of a pem.unavailable attention."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        _, self.x = self.submitted(ITEM_SLOTS)
+        review_o = self.review_obligation(self.x)
+        # a passing review, refused under route 2, leaves the review open, so its attention is derived
+        req, _, _ = self.reviewer_request(self.x, self.verdict(self.x),
+                                          slots={**REVIEWER_SLOTS, "closeout_learning": NONE})
+        self.admit(req)
+        self.a = self.attention(review_o.id)
+
+    def test_each_refusal(self) -> None:
+        rec, d = self.decide(self.item.id)
+        self.assertEqual(dict(d.refused).get(rec["id"]), ("OBLIGATION_NOT_DERIVED",), "no pem.unavailable attention")
+        rec, d = self.decide(self.a.id, "ACKNOWLEDGE")
+        self.assertIn("SCHEMA_UNSUPPORTED", dict(d.refused).get(rec["id"]) or d.reasons, "every other human decision")
+        accept, d = self.decide(self.a.id)
+        self.assertEqual(d.admitted, (accept["id"],))
+        rec, d = self.decide(self.a.id, "REJECT", supersedes=[accept["id"]])
+        self.assertIn("AUTH_SUPERSEDES", dict(d.refused).get(rec["id"]), "the latest answer counts: no supersession")
+
+    def test_the_latest_answer_counts(self) -> None:
+        accept, _ = self.decide(self.a.id)
+        self.assertEqual(self.w().standing_acceptance(self.a.target["obligation"], CAUSE), accept["id"])
+        self.decide(self.a.id, "REJECT")
+        self.assertIsNone(self.w().standing_acceptance(self.a.target["obligation"], CAUSE))
+        again, _ = self.decide(self.a.id)
+        self.assertEqual(self.w().standing_acceptance(self.a.target["obligation"], CAUSE), again["id"])
+
+
+class Retention(MemoryLedger):
+    """R31: only the (g)-derived refusals keep bytes; C8's and a step-1 refusal store none."""
+
+    def test_c8_and_step_one_store_nothing(self) -> None:
+        _, x = self.submitted(ITEM_SLOTS)
+        reviewer = self.issue_for(self.review_obligation(x))
+        bad = self.bind(finding(units=("records",), note="bad", carrying="ghp_" + "a1B2" * 9), reviewer)
+        decision = self.admit(self.signed(reviewer, [bad, self.bind(finding(units=("records",), note="ok"), reviewer)]))
+        self.assertEqual(decision.decision, "REJECT")
+        refused = self.entry().entry["admission"]["refused"]
+        self.assertTrue(refused)
+        self.assertFalse(any("object" in r for r in refused))
+        self.assertFalse(set(self.entry().objects) & {r["record_id"] for r in refused})
+
+
+class Revalidation(MemoryLedger):
+    """R29 and #24."""
+
+    EXTRA_FILES = {ROOT_PATH: memory(family("FF-001"))}
+
+    def test_a_cause_is_re_read_after_an_absorption(self) -> None:
+        self.publish()
+        self.move({ROOT_PATH: "not a memory\n"})  # UNPARSEABLE
+        result, x = self.submitted()
+        cause = self.w().conformance(result["id"]).uncertainty[1]
+        self.assertEqual(cause, "UNPARSEABLE")
+        req, bound, _ = self.reviewer_request(x, self.verdict(x, uncertainty={"obligation": self.item.id,
+                                                                           "cause": cause}))
+        moved = self.move({ROOT_PATH: None})  # ABSENT at the new head, not yet absorbed
+        decision = self.admission.admit(req, moved)
+        self.assertEqual(dict(decision.refused).get(bound["id"]), ("CONFORMANCE_RESULT",),
+                         "revalidated at the new head, the review's cause no longer matches")
+
+    def move(self, files: dict) -> str:
+        for path, text in files.items():
+            if text is None:
+                (self.product / path).unlink()
+            else:
+                (self.product / path).write_text(text)
+        head = commit(self.product, "the memory changes")
+        self.admission.absorb(self.entries(), head)
+        return head
+
+    def test_identical_with_caches_discarded(self) -> None:  # #24
+        result, x = self.submitted()
+        req, _, _ = self.reviewer_request(x, self.verdict(x))
+        chain = self.admission.held_head()
+        entries = chain.entries[: chain.readable_through + 1]
+        first = self.admission.validate(req, chain, entries)
+        from ssds.admission.engine import Admission
+
+        fresh = Admission(self.home, "demo", self.trees, product=self.product)
+        chain = fresh.held_head()
+        second = fresh.validate(req, chain, chain.entries[: chain.readable_through + 1])
+        self.assertEqual((first[0], first[1], [r["id"] for r in first[2]]),
+                         (second[0], second[1], [r["id"] for r in second[2]]))
+
+
+class Unchanged(unittest.TestCase):
+    """#13 at Admission: on requests whose result neither owes nor carries a memory slot, removing the memory
+    templates and template 5 changes no decision (L3b's group 5 and L3c's item result)."""
+
+    def decisions(self) -> list:
+        from .test_gate_lift_l3b import GroupFive
+
+        out = []
+        for name in ("test_rejected_request_salvages_never_lost", "test_unclean_result_refuses_passing_judgments",
+                     "test_clean_request_admits_all"):
+            case = GroupFive(name)
+            case.setUp()
+            issued = case.issue()
+            recs = case.records(issued, clean=name.endswith("all"))
+            decision = case.admit(case.signed(issued, list(recs.values())))
+            out.append((decision.decision, sorted(decision.reasons), len(decision.admitted), sorted(c for _, c in decision.refused)))
+            case.doCleanups()
+        return out
+
+    def test_removing_the_memory_checks_changes_nothing(self) -> None:
+        before = self.decisions()
+        with mock.patch("ssds.admission.legality.memory_refusals", return_value=set()), \
+                mock.patch("ssds.derivation.conformance.MEMORY_LEVEL", ()):
+            after = self.decisions()
+        self.assertEqual(before, after)
+
+
+class RouteTwoWithACandidate(unittest.TestCase):
+    """C7 (SD-155) at its owner: a route-2 result with a candidate (a co-submitted passing judgment of its task makes
+    it route 2); every passing review of its X needs its own standing citation of a standing ACCEPT."""
+
+    def test_both_outcomes(self) -> None:
+        from types import SimpleNamespace
+
+        from ssds.admission.legality import memory_refusals
+
+        x = "sha256:" + "7" * 64
+        accept = "sha256:" + "a" * 64
+        conformance = SimpleNamespace(route=2, uncertainty=("o-1", CAUSE))
+        for answer, basis, carried, refused in ((accept, [standing(accept)], None, False),
+                                                (accept, [], None, True),
+                                                (accept, [standing(accept)], {"obligation": "o-1", "cause": CAUSE}, True),
+                                                (None, [standing(accept)], None, True)):
+            with self.subTest(answer=answer, basis=bool(basis), carried=carried):
+                w = SimpleNamespace(submitting_result=lambda t: "r" if t == x else None,
+                                    conformance=lambda rid: conformance,
+                                    standing_acceptance=lambda o, c, a=answer: a)
+                review = {"id": "rv", "kind": "REVIEW", "target": {"transformation": x}, "outcome": "PASS",
+                          "basis": basis, "fields": {"memory_uncertainty": carried} if carried else {}}
+                self.assertEqual(memory_refusals([review], w), {"rv"} if refused else set())
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class C7Waits(unittest.TestCase):
+    """C7 (SD-155) in derivation: ``REVIEW(X)`` of a route-2 result with a candidate waits on its attention and is not
+    dispatched; after ``ACCEPT`` it is ready; after ``REJECT`` it stays waiting and ``X`` never passes review."""
+
+    def flow(self):
+        from ._scenario import agent, fresh, judgment
+        from .test_gate_lift_l2e import GARBAGE, UNAVAILABLE_SLOTS, Flow
+
+        f = Flow(family("FF-001"))
+        f.sc.absorb({ROOT_PATH: GARBAGE})
+        prepared = f.prepare()
+        f.submit_issued(f.at(), UNAVAILABLE_SLOTS, prepared, extra=(lambda task: judgment(
+            "COORDINATION_DECISION", {"records": ["sha256:" + "9" * 64]}, "DECLINE", actor=agent("maker"),
+            actor_class="AGENT", binding=fresh(agent("maker"), task), fields={"tasks": []}),))
+        return f, prepared[2]
+
+    def review(self, f, x):
+        (o,) = [o for o in f.w().of_kind("REVIEW") if o.target.get("transformation") == x]
+        return f.w().readiness(o)
+
+    def test_both_outcomes(self) -> None:
+        from .test_gate_lift_l2e import attention, decide
+
+        for outcome, state, text in (("ACCEPT", "READY", None), ("REJECT", "WAITING", "never passes review")):
+            with self.subTest(outcome):
+                f, x = self.flow()
+                waiting = self.review(f, x)
+                self.assertEqual(waiting.state, "WAITING")
+                self.assertTrue(any("waits on the human's decision" in w for w in waiting.waiting_on), waiting)
+                (a,) = attention(f.w())
+                decide(f.sc, a, outcome)
+                after = self.review(f, x)
+                self.assertEqual(after.state, state, after)
+                if text:
+                    self.assertTrue(any(text in w for w in after.waiting_on), after)

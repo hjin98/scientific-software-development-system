@@ -203,6 +203,46 @@ class Workflow:
 
         return Reports(self).unavailable()
 
+    def standing_acceptance(self, obligation: str, cause: str) -> str | None:
+        """The standing ``HUMAN_DECISION ACCEPT`` of the memory uncertainty ``(obligation, cause)`` (§16.11 (g)(2)):
+        the human's standing answer to its ``pem.unavailable`` attention when that is an ``ACCEPT``; None when it is
+        unanswered or the latest answer is a ``REJECT`` (gate-lift R27, C7)."""
+
+        from .reports import Reports
+
+        attention = make("HUMAN_ATTENTION", {"pem": "unavailable", "obligation": obligation}, {"cause": cause},
+                         holder=HUMAN).id
+        answer = Reports(self).pem_answer(attention)
+        return answer if answer is not None and self.s.record(answer)["outcome"] == "ACCEPT" else None
+
+    def review_memory_wait(self, transformation: str) -> str | None:
+        """C7 (SD-155; §16.11 (g)(2), §10.3): ``REVIEW(X)`` of a route-2 result with a candidate stating a memory
+        uncertainty waits on the result's ``pem.unavailable`` attention and is not dispatched; after a ``REJECT`` it
+        stays waiting, and ``X`` never passes review. None once a standing ``ACCEPT`` exists, or with no such result."""
+
+        from .reports import Reports
+
+        result = self.submitting_result(transformation)
+        c = self.conformance(result) if result is not None else None
+        if c is None or c.route != 2 or c.uncertainty is None:
+            return None
+        obligation, cause = c.uncertainty
+        if self.standing_acceptance(obligation, cause) is not None:
+            return None
+        attention = make("HUMAN_ATTENTION", {"pem": "unavailable", "obligation": obligation}, {"cause": cause},
+                         holder=HUMAN).id
+        if Reports(self).pem_answer(attention) is None:
+            return f"memory unavailable ({cause}): waits on the human's decision on {attention}"
+        return f"memory unavailable ({cause}): the human rejected the uncertainty ({attention}); this candidate " \
+               "never passes review"
+
+    def pem_attentions(self) -> frozenset[str]:
+        """The ``pem.unavailable`` attentions a ``HUMAN_DECISION`` may answer here (gate-lift R30): each derived now,
+        or one an earlier admitted decision answered, so a later answer can count (latest counts)."""
+
+        derived = {o.id for o in self.obligations}
+        return frozenset(a.id for _, a, answer in self.unavailable if a.id in derived or answer is not None)
+
     @cached_property
     def memory_waits(self) -> dict[str, str]:
         """Obligation -> why it waits on memory (Manual §16.11 (g)(2), §10.3; S-10 item 9's waiting rule): its last
@@ -833,6 +873,10 @@ class Workflow:
         waiting: list[str] = []
         if o.id in self.memory_waits:  # §16.11 (g)(2): never dispatched while it waits on the human or the reader
             waiting.append(self.memory_waits[o.id])
+        if o.kind == "REVIEW" and "transformation" in o.target:
+            why = self.review_memory_wait(o.target["transformation"])
+            if why is not None:
+                waiting.append(why)
         if o.kind == "REALIZE":  # no designated runner of the specification's class: nothing can realize it (F95)
             from ssds.content import SpecDeclaration
 

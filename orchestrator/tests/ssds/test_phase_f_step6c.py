@@ -231,8 +231,10 @@ class Gate(unittest.TestCase):
             self.assertTrue(gated({}, [{"kind": "TASK_RESULT", "target": {"task": "t"}, "binding": None}], support,
                                   None), "an unbound (a human's) result: R23, until L8")
             self.assertTrue(gated({"candidates": ["c"]}, [], support, None))
-            for kind, target in (("HUMAN_DECISION", {"obligation": "o"}),
-                                 ("RISK_OVERRIDE", {"record": "r"}),
+            # gate-lift L3d (R30): HUMAN_DECISION's shape is accepted; its outcome and attention are step 3's and 7's,
+            # which refuse every other human decision (``test_gate_lift_l3d``)
+            self.assertFalse(gated({}, [{"kind": "HUMAN_DECISION", "target": {"obligation": "o"}}], support, None))
+            for kind, target in (("RISK_OVERRIDE", {"record": "r"}),
                                  ("GATE_DECISION", {"gate": "g", "subject": {}, "core": "c"}),
                                  ("REVIEW", {"integrated": "ITEM", "of": "k"})):
                 self.assertTrue(gated({}, [{"kind": kind, "target": target}], support, None), kind)
