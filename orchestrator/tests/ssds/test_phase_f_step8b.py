@@ -73,8 +73,8 @@ class Binding(Fixture):
 
     def codes(self, issued, item) -> tuple[str, ...]:
         rec = self.bind(with_id({**finding(note=str(item)), "governs": GOVERNS}), issued)
-        if item is not None:
-            rec = with_id({**rec, "binding": {**rec["binding"], "item": item}})
+        binding = {k: v for k, v in rec["binding"].items() if k != "item"}
+        rec = with_id({**rec, "binding": {**binding, "item": item} if item is not None else binding})
         decision = self.admit(self.signed(issued, [rec]))
         return tuple(dict(decision.refused).get(rec["id"], ())) + tuple(decision.reasons)
 

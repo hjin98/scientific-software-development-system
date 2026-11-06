@@ -17,8 +17,8 @@ Expected values come from the texts, cited per test, never from running the code
 - A10 §7 discriminators #2, #3, #5 (without the rebase), #9, #16 (records-only part), #17 and #21 (derivation parts),
   register rows A10-R1 (derivation part) and A10-R4 (derivation part).
 
-Fixture chains go through ``_scenario.Scenario``, which bypasses Admission (DS-001): a ``TASK_RESULT`` stays
-``SCHEMA_UNSUPPORTED`` at Admission until L3 (SD-70). The waiting-route tests hold only records Admission would admit
+Fixture chains go through ``_scenario.Scenario``, which bypasses Admission (DS-001); L3 builds Admission's half
+(gate-lift plan §4.3). The waiting-route tests hold only records Admission would admit
 under (g): a route-2 result stating an uncertainty is admitted with its never-lost records, its passing judgments and
 decisions refused (absent here) until a standing human acceptance is cited. An issued envelope is stored with the
 request that carries the result (``issued``), as Admission stores the binding object (R17).
@@ -551,8 +551,7 @@ class TemplateThree(unittest.TestCase):
         self.assertEqual(hits(f.w(), rid), {("OBLIGATION.has_fresh", "FF-001: its dependency identity changed since "
                                                                      "the HAS's basis")})
         w = f.w()
-        # INCOMPLETE; and, the result having claimed COMPLETE, the existing FAITHFULNESS.outcome_consistent reads the
-        # unmet template as a DISCREPANCY (catalogue §14.3; disclosed in the L2e report)
+        # INCOMPLETE; not a DISCREPANCY, since it arose only after admission (SD-152; test_gate_lift_l3b.SD152)
         self.assertIn("INCOMPLETE", w.conformance(rid).classes)
         brief = renderer(w).brief(f.item().obligation).text
         self.assertIn("FF-001: its dependency identity changed", brief, "the next iteration's brief names it")

@@ -27,8 +27,9 @@ from .test_admission_requests import RequestFixture
 from .test_phase_g_step2b import DOC, FILES, digest
 from .test_phase_g_step2c import classification
 
-GR18 = ("its task cannot close: the investigator's closing TASK_RESULT is refused until the gate lift (SD-70), and "
-        "the investigator step has no completion rule (GR17)")
+# GR18's wait, reworded by the gate-lift plan's R33 once L3 lifts SD-70's gate: no true reason dropped
+GR18 = ("its task cannot close: the investigator step has no completion rule (GR17), and on a real shadow ledger its "
+        "closing TASK_RESULT is refused at the boundary (F1)")
 GR14 = "its disposition target is unsettled (GR14)"
 
 

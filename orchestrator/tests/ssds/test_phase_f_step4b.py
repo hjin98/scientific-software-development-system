@@ -34,7 +34,7 @@ class EnvelopeAndRole(RequestFixture):
     def issue_for(self, obligation: str, role: str = "REVIEWER"):
         head = len(self.entries()) - 1
         return self.issuer.issue(task_id=f"t-{obligation[:12]}-{role}", obligation_id=obligation, role=role,
-                                 contract_revision=None, governs={"mode": "LEGACY", "protocol": "7.2.1"},
+                                 contract_revision=self.contract_of(obligation), governs={"mode": "LEGACY", "protocol": "7.2.1"},
                                  route="HARNESS", issued_at_position=head)
 
     def test_an_envelope_for_no_obligation_or_the_wrong_role_authenticates_nothing(self) -> None:
@@ -223,7 +223,7 @@ class Lineage(RequestFixture):
         head = len(self.entries()) - 1
         inputs = [first.attestation["session"]]
         later = self.issuer.issue(task_id="t-later", obligation_id=self.obligation(), role="REVIEWER",
-                                  contract_revision=None, governs={"mode": "LEGACY", "protocol": "7.2.1"},
+                                  contract_revision=self.contract_of(self.obligation()), governs={"mode": "LEGACY", "protocol": "7.2.1"},
                                   route="HARNESS", issued_at_position=head, input_sessions=inputs)
         closure = [later.attestation["session"], *inputs]
         short = self.bind(finding(), later)
@@ -275,7 +275,7 @@ class Recheck(RequestFixture):
 
         head = len(self.entries()) - 1
         reviewer = self.issuer.issue(task_id="t-r", obligation_id=self.obligation(), role="REVIEWER",
-                                     contract_revision=None, governs={"mode": "LEGACY", "protocol": "7.2.1"},
+                                     contract_revision=self.contract_of(self.obligation()), governs={"mode": "LEGACY", "protocol": "7.2.1"},
                                      route="HARNESS", issued_at_position=head, input_sessions=["session:X"])
         forger = self.issue("MANUAL")
         forged = canonical_json({"attestation": {"session": "session:X", "input_sessions": []}})
@@ -297,7 +297,7 @@ class Recheck(RequestFixture):
     def test_b5_never_lost_records_are_recorded_when_salvage_is_withheld(self) -> None:
         head = len(self.entries()) - 1
         wrong = self.issuer.issue(task_id="t-x", obligation_id=self.obligation(), role="IMPLEMENTER",
-                                  contract_revision=None, governs={"mode": "LEGACY", "protocol": "7.2.1"},
+                                  contract_revision=self.contract_of(self.obligation()), governs={"mode": "LEGACY", "protocol": "7.2.1"},
                                   route="HARNESS", issued_at_position=head)
         report = self.bind(finding(), wrong)
         decision = self.admit(self.signed(wrong, [report]))

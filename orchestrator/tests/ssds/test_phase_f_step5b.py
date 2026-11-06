@@ -289,7 +289,11 @@ class Engine(unittest.TestCase):
 
 
     def test_a_result_is_bound_to_its_envelopes_contract_and_task(self) -> None:
-        """Review fed5d82 B1, B3: the contract revision and the task a result names are the envelope's."""
+        """Review fed5d82 B1, B3: the contract revision and the task a result names are the envelope's; and R24 (gate-
+        lift plan §4.3): the envelope names its obligation's contract. This fixture's obligation is a system one, so an
+        envelope naming an item's revision authenticates nothing. F36 under R24 (an item revision amended away keeps
+        ``OBLIGATION_CONTRACT_STALE``, the never-lost records salvaged) needs an item obligation, which a real
+        Admission fixture has only once ``PLAN_ACCEPTANCE`` is admitted: ``test_gate_lift_l3c``."""
 
         from .test_admission_requests import RequestFixture
 
@@ -299,28 +303,33 @@ class Engine(unittest.TestCase):
         from .test_phase_f_step4b import derive_state
 
         rev = derive_state(fixture).subject_triple("guide")[2]
-        stale = {"unit": "guide", "rev": "sha256:" + "0" * 64}
         head = len(fixture.entries()) - 1
-        issued = fixture.issuer.issue(task_id=f"task-{head}-C", obligation_id=fixture.obligation(), role="REVIEWER",
-                                      contract_revision=stale, governs={"mode": "LEGACY", "protocol": "7.2.1"},
-                                      route="HARNESS", issued_at_position=head)
+        obligation = fixture.obligation()
+        issued = fixture.issuer.issue(task_id=f"task-{head}-C", obligation_id=obligation, role="REVIEWER",
+                                      contract_revision=fixture.contract_of(obligation),
+                                      governs={"mode": "LEGACY", "protocol": "7.2.1"}, route="HARNESS",
+                                      issued_at_position=head)
         task = issued.envelope["task_id"]
 
-        def bound(item, target_task=task):
+        def bound(item, target_task=task, under=issued):
             rec = fixture.bind(record("TASK_RESULT", target={"task": target_task}, outcome="COMPLETE",
-                                      fields={"slots": {}}), issued)
+                                      fields={"slots": {}}), under)
             return with_id({**rec, "binding": {**rec["binding"], "item": item}})
 
         claimed_current = bound({"unit": "guide", "rev": rev})
         self.assertEqual(dict(fixture.admit(fixture.signed(issued, [claimed_current])).refused).get(
-            claimed_current["id"]), ("AUTH_ENVELOPE",), "a self-declared current revision")
-        honest = bound(stale)
-        self.assertEqual(dict(fixture.admit(fixture.signed(issued, [honest])).refused).get(honest["id"]),
-                         ("OBLIGATION_CONTRACT_STALE",))
-        elsewhere = bound(stale, "task-other")
+            claimed_current["id"]), ("AUTH_ENVELOPE",), "a self-declared revision")
+        elsewhere = bound(issued.envelope["contract_revision"], "task-other")
         self.assertIn("AUTH_ENVELOPE", dict(fixture.admit(fixture.signed(issued, [elsewhere])).refused).get(
             elsewhere["id"]), "another task's result")
-
+        item_named = fixture.issuer.issue(task_id=f"task-{head}-D", obligation_id=obligation, role="REVIEWER",
+                                          contract_revision={"unit": "guide", "rev": rev},
+                                          governs={"mode": "LEGACY", "protocol": "7.2.1"}, route="HARNESS",
+                                          issued_at_position=head)
+        honest = bound({"unit": "guide", "rev": rev}, item_named.envelope["task_id"], item_named)
+        decision = fixture.admit(fixture.signed(item_named, [honest]))
+        self.assertIn("AUTH_ENVELOPE", decision.reasons, "R24: a system obligation's envelope names its system contract")
+        self.assertEqual(decision.admitted, ())
 
     def test_an_answered_obligation_refuses_a_later_passing_judgment_through_the_engine(self) -> None:
         """A rejection salvages an adverse acceptance (5a), which answers the obligation (§10.3); a passing one

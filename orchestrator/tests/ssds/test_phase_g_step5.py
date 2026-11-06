@@ -56,7 +56,7 @@ class OfferedCandidate(RequestFixture):
         self.assertEqual(sorted(o.id for o in Workflow(after).obligations), obligations,
                          "no intake object is derived for an offer (Q-G14)")
         alone = self.submit([result], [])
-        self.assertIn("SCHEMA_UNSUPPORTED", alone.reasons, "the result alone is gated (SD-70)")
+        self.assertIn("SCHEMA_UNSUPPORTED", alone.reasons, "a human's unbound result alone stays gated (R23, SD-158)")
         plain = self.submit([with_id({**finding(), "actor": self.human()})], [])
         self.assertTrue(plain.admitted, "the same human's records-only request is admitted: the refusal is the offer's")
 

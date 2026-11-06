@@ -11,9 +11,10 @@ the enactment condition"; reading F18).
   routes to revalidation (``STRUCT_REVALIDATE``). Where ``Σ_n ⊕ Δ_Σ(X)`` would differ from ``Σ_{n+1}`` (a key in
   ``Q_n`` that ``C`` authors to a foreign change's value), Manual §7.2 and the catalogue's precedence disagree,
   and the request is routed to revalidation (plan revision 7, R4). A key in ``Q_n`` that a records-only
-  adoption (``X = (B, B, A)``) adopts by ``ABSORB`` at its observed value is ``ADOPTED``, validated exactly as if
-  authored (§18.4, SD-69); an adopted value that is not the observed delta routes to revalidation, and an
-  adoption with a candidate is ``SCHEMA_UNSUPPORTED`` (plan revision 15).
+  adoption (``X = (B, B, A)``) adopts by ``ABSORB``, or a result's ``A`` with a candidate adopts (gate-lift R32), at
+  its observed value is ``ADOPTED``, validated exactly as if authored (§18.4, SD-69); an adopted value that is not
+  the observed delta routes to revalidation. A key in ``Q_n`` a candidate authors to the observed value is an echo,
+  refused ``STRUCT_REVALIDATE``: the accepted rule (S-2b; gate-lift R35), not an interim refusal.
 - **Well-formedness, over ``Σ_{n+1}`` on ``M``.** §1.9's static checks (``STRUCT_<code>``); scope conservation is
   their containment and sibling-disjointness checks with the residual part (§1.4 rule 2), so it has no code of
   its own; newly declared or changed file and span terms resolve (``STRUCT_TERM_UNRESOLVED``); the reserved
@@ -138,8 +139,6 @@ class StructuralCheck:
             out.append(Finding("STRUCT_MANIFEST_UNPARSED", "ssds.manifest", "the merged manifest does not parse"))
             return tuple(out)
         x = self.frame.x
-        if x.adopts and x.base != x.candidate:
-            out.append(Finding("SCHEMA_UNSUPPORTED", "", "adoption with a candidate (revision 15)"))
         for key, _ in x.adopts:
             if self.classes.get(tuple(key)) != "ADOPTED":
                 out.append(Finding("STRUCT_REVALIDATE", key[0], f"{key[1]}: an adopted value that is not the observed delta"))
@@ -292,6 +291,31 @@ def adoption_frame(state: Any, head: str, elements: Any) -> Any:
     return Frame(state.h, state.n, Transformation(transformation_id(head, head, elements), head, head, adopts), None)
 
 
+def adopted_elements_ok(state: Any, elements: Any, per_key: bool = False) -> bool:
+    """Each element of ``A`` is S-8's ``{absorption, key, value}`` and names its key's current delta at the head with
+    that delta's value (reading F21); ``A`` is a set, one element per delta (review 193b654 N3), and, with
+    ``per_key``, one per key (S-8: "two elements on one key are refused"; a result's ``A``, gate-lift R32)."""
+
+    seen = set()
+    for element in elements if isinstance(elements, list) else [None]:
+        if not isinstance(element, dict) or set(element) != {"absorption", "key", "value"} \
+                or not isinstance(element["key"], list) or len(element["key"]) != 2:
+            return False
+        key = tuple(element["key"])
+        mark = key if per_key else (element["absorption"], key)
+        if mark in seen:
+            return False
+        seen.add(mark)
+        current = state.current_delta(key)
+        try:
+            if current is None or current[0] != element["absorption"] \
+                    or value_from_json(key[1], element["value"]) != current[1]:
+                return False
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return False
+    return True
+
+
 def adoption_codes(state: Any, head: str, elements: Any, named: set[tuple[str, tuple[str, ...]]],
                    support: Any = None) -> set[str]:
     """Step 4's checks of a records-only adoption (Phase F 4c-iv; SD-69, readings F21): ``elements`` are the
@@ -302,20 +326,10 @@ def adoption_codes(state: Any, head: str, elements: Any, named: set[tuple[str, t
     with a records-only request), and step 5's static support graph read in that frame against ``support``, the
     head's (``CYCLE_SUPPORT``; built from ``state`` when not given)."""
 
-    pairs = set()
     elements = elements if isinstance(elements, list) else []
-    for element in elements:
-        if not isinstance(element, dict) or set(element) != {"absorption", "key", "value"} \
-                or not isinstance(element["key"], list) or len(element["key"]) != 2:
-            return {"REF_ADOPTION"}
-        if (element["absorption"], tuple(element["key"])) in pairs:
-            return {"REF_ADOPTION"}  # A is a set: one element per delta (review 193b654 N3)
-        key = tuple(element["key"])
-        current = state.current_delta(key)
-        if current is None or current[0] != element["absorption"] \
-                or value_from_json(key[1], element["value"]) != current[1]:
-            return {"REF_ADOPTION"}
-        pairs.add((element["absorption"], key))
+    if not adopted_elements_ok(state, elements):
+        return {"REF_ADOPTION"}
+    pairs = {(e["absorption"], tuple(e["key"])) for e in elements}
     if not pairs or pairs != named:
         return {"REF_ADOPTION"}
     frame = adoption_frame(state, head, elements)

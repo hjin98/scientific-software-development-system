@@ -563,6 +563,29 @@ class Conformance:
         return self.s.position_of(self.rid)
 
     @cached_property
+    def at_admission(self) -> "Conformance":
+        """This result evaluated in its admission state (SD-152): for a result with a candidate, ``X``'s frame at the
+        result's position; for one without, its evaluated state already is that state."""
+
+        if not self.has_candidate or self.frame.n == self.position:  # type: ignore[union-attr]
+            return self
+        there = Conformance(self.w, self.rid)
+        there.__dict__["evaluated"] = _frame_support(self.s, self.position, self.transformation)  # type: ignore[arg-type]
+        return there
+
+    def _unmet_at_admission(self, template: str) -> bool:
+        """SD-152 (Q-L7 (a)): a memory template's ``INCOMPLETE`` counts in ``outcome_consistent`` only if the template
+        also yields ``INCOMPLETE`` in the result's admission state. One arising only from a later state change (a
+        later publication staling the HAS, the reader recovering) takes its own class's route (§16.11 (f)), as F30
+        narrows "unmet" at admission to what the result and its contract decide."""
+
+        there = self.at_admission
+        contract, item, _ = there.contract
+        if contract is None or not there.memory_checked:
+            return False
+        return any(h.cls == INCOMPLETE for h in there._evaluate(WHOLE, Check(template), contract, item))
+
+    @cached_property
     def evaluated(self) -> Any:
         """The derived state whose PEM facts the memory templates read (§14.1; §16.11 (f), (g)): for a result with a
         candidate, the candidate's frame where its checks read it (``frame_of``: at the head while unintegrated; once
@@ -809,7 +832,8 @@ class Conformance:
 
     def _faithfulness(self, hits: list[Hit], contract: Contract, item: Item | None) -> list[Hit]:
         out = []
-        unmet = any(h.cls == INCOMPLETE for h in hits)
+        unmet = any(h.cls == INCOMPLETE and (h.template not in MEMORY_LEVEL or self._unmet_at_admission(h.template))
+                    for h in hits)
         if self.record["outcome"] == "COMPLETE" and unmet:
             out.append(Hit(WHOLE, "FAITHFULNESS.outcome_consistent", DISCREPANCY, "COMPLETE with an unmet obligation"))
         else:

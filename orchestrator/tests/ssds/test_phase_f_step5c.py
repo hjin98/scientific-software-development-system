@@ -3,8 +3,8 @@
 The result-only ``HARD`` templates (``slots_filled``, ``outcome_consistent`` over those alone, ``citations_support``)
 are evaluated on the trial; when one yields ``INCOMPLETE`` or ``DISCREPANCY``, every passing judgment and principal
 decision record in the request is refused alone (``CONFORMANCE_RESULT``) and the result and never-lost records
-stand. Under SD-70 a request carrying a ``TASK_RESULT`` is not accepted in Phase F, so the decision function and
-the conformance owner are tested on derivation histories.
+stand. The decision function and the conformance owner are tested on derivation histories; since gate-lift L3b a
+bound result reaches them through the real Admission too (``test_gate_lift_l3b.GroupFive``).
 """
 
 from __future__ import annotations

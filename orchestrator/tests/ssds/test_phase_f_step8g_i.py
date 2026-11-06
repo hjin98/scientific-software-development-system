@@ -3,7 +3,7 @@
 
 Retry composes what is built: a finished task whose obligation derivation still finds ``READY`` is issued again at
 the new head, and once derivation stops routing it (its budget spent, §13.7) nothing is issued. An integrating request
-is built from the candidate and the bound ``TASK_RESULT`` and is refused under SD-70. The Dispatcher acts on an
+is built from the candidate and the bound ``TASK_RESULT`` and stays refused until L7 (gate-lift plan §4.3). The Dispatcher acts on an
 overtaken basis only after Admission's outcome: while it is pending no second task is issued for the obligation.
 """
 
@@ -85,16 +85,15 @@ class Integration(Fixture):
         return cand
 
     def test_an_integrating_request_is_built_and_refused(self) -> None:
-        """Review of 26907956, B3: §11.5's two requests. The result is its own records-only request (admitted here
-        with SD-70's gate lifted for it alone); the integrating request is the candidate plus references, carrying no
-        record, and reaches the integration checks of the real owner, which SD-70 then refuses."""
+        """Review of 26907956, B3: §11.5's two requests. The result is its own records-only request, admitted since
+        gate-lift L3b lifted SD-70's gate for it; the integrating request is the candidate plus references, carrying
+        no record, and reaches the integration checks of the real owner; it stays refused until L7 (plan §4.3)."""
 
         issued = self.issue("HARNESS")
         cand = self.candidate()
         x = transformation_id(self.baseline, cand, [])
         result = self.bind(task_result(x, base=self.baseline, candidate=cand, task=issued.envelope["task_id"]), issued)
-        with mock.patch("ssds.admission.engine.gated", return_value=False):
-            first = self.admit(self.signed(issued, [result]))
+        first = self.admit(self.signed(issued, [result]))  # no gate patched: L3b admits it
         self.assertEqual((first.decision, first.admitted), ("ACCEPT", (result["id"],)))
         self.assertIn(x, derive(self.chain(), self.trees).s.submissions, "the result is admitted and fixes X")
         position = len(self.entries()) - 1
@@ -113,7 +112,7 @@ class Integration(Fixture):
         self.assertNotIn("REF_TRANSFORMATION", decision.reasons)
         support = derive(self.chain(), self.trees)
         self.assertFalse(support.s.integrated, "nothing integrates")
-        # SD-70 at its owner: even with every built check passing, a request carrying a candidate fails closed
+        # at its owner: even with every built check passing, a request carrying a candidate fails closed until L7
         self.assertTrue(gated(req, req["records"], support, None))
 
 

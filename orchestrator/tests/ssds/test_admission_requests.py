@@ -99,6 +99,15 @@ class RequestFixture(GenesisFixture):
         support = derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees)
         return next(o.id for o in Workflow(support).obligations if o.holder == holder)
 
+    def contract_of(self, obligation_id: str) -> dict:
+        """The contract an envelope for the obligation names, as the Dispatcher issues it (R24; ``schedule.py``)."""
+
+        from ssds.derivation import Workflow, derive
+
+        w = Workflow(derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees))
+        found = next((o for o in w.obligations if o.id == obligation_id), None)
+        return w.contract_revision(found) if found is not None else None  # an obligation the head does not derive
+
     def human(self) -> str:
         from ssds.ledger.read import human_key_id
 
@@ -129,8 +138,9 @@ class RequestFixture(GenesisFixture):
 
     def issue(self, route="HARNESS", issuer=None):
         head = len(self.entries()) - 1
-        return (issuer or self.issuer).issue(task_id=f"task-{head}-{route}", obligation_id=self.obligation(), role="REVIEWER",
-                                             contract_revision=None, governs={"mode": "LEGACY", "protocol": "7.2.1"},
+        obligation = self.obligation()
+        return (issuer or self.issuer).issue(task_id=f"task-{head}-{route}", obligation_id=obligation, role="REVIEWER",
+                                             contract_revision=self.contract_of(obligation), governs={"mode": "LEGACY", "protocol": "7.2.1"},
                                              route=route, issued_at_position=head)
 
     def bind(self, rec: dict, issued, keep_id: bool = False, keep_actor: bool = False) -> dict:
@@ -145,9 +155,11 @@ class RequestFixture(GenesisFixture):
         if not keep_actor:
             rec = {**rec, "actor": f"agent:{issued.envelope['task_id']}/1", "actor_class": "AGENT"}
         envelope = issued.envelope
-        out = with_id({**rec, "binding": {"task": envelope["task_id"], "obligation": envelope["obligation_id"],
-                                         "role": envelope["role"], "lineage": sessions, "lineage_class": lineage,
-                                         "envelope": binding_digest(issued.binding())}})
+        binding = {"task": envelope["task_id"], "obligation": envelope["obligation_id"], "role": envelope["role"],
+                   "lineage": sessions, "lineage_class": lineage, "envelope": binding_digest(issued.binding())}
+        if isinstance(envelope.get("contract_revision"), dict):
+            binding["item"] = envelope["contract_revision"]  # the contract a record works under is its envelope's
+        out = with_id({**rec, "binding": binding})
         return {**out, "id": rec["id"]} if keep_id else out
 
     def signed(self, issued, records, extra=None, **overrides) -> dict:
@@ -834,7 +846,7 @@ class JournalAndBrief(RequestFixture):
 
         head = len(self.entries()) - 1
         brief = b"# Task brief\n\nDo the thing.\n"
-        issued = self.issuer.issue(task_id="t-brief", obligation_id=self.obligation(), role="REVIEWER", contract_revision=None,
+        issued = self.issuer.issue(task_id="t-brief", obligation_id=self.obligation(), role="REVIEWER", contract_revision=self.contract_of(self.obligation()),
                                    governs={"mode": "LEGACY", "protocol": "7.2.1"}, route="HARNESS",
                                    issued_at_position=head, brief=brief)
         self.assertEqual(issued.envelope["brief"], "sha256:" + hashlib.sha256(brief).hexdigest())
@@ -883,7 +895,7 @@ class StepThreeReview(RequestFixture):
 
     def test_b2_a_binding_carrying_a_secret_is_neither_authenticated_nor_stored(self) -> None:
         head = len(self.entries()) - 1
-        issued = self.issuer.issue(task_id="t-secret", obligation_id=self.obligation(), role="REVIEWER", contract_revision=None,
+        issued = self.issuer.issue(task_id="t-secret", obligation_id=self.obligation(), role="REVIEWER", contract_revision=self.contract_of(self.obligation()),
                                    governs={"mode": "LEGACY", "protocol": "7.2.1"}, route="HARNESS",
                                    issued_at_position=head, predecessors={"note": "Zq8mX3vT9kL2pW7nR4sY6bH1cJ5dF0gA"})
         self.assert_unauthenticated(self.admit(self.signed(issued, [self.bind(finding(), issued)])), "SECRET_DETECTED")

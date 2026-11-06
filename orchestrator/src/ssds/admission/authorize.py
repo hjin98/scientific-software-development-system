@@ -3,7 +3,8 @@
 Admission decides here and derivation supplies every fact, read from the trial extension (reading F10) or the
 workflow at the request's base:
 - the envelope names an obligation existing at the request's base, issued for the role that obligation's kind
-  holds (``AUTH_ENVELOPE``); otherwise the binding authenticates nothing and nothing under it is salvaged;
+  holds, and names that obligation's contract (R24) (``AUTH_ENVELOPE``); otherwise the binding authenticates
+  nothing and nothing under it is salvaged;
 - the bound role's template permits each record's kind and outcome (§12.3, ``AUTH_ROLE_KIND``);
 - each record's actor meets the floors and policy qualifications of §3.5 (``AUTH_ACTOR``);
 - an acceptance targets an effective subject, never a part (``AUTH_TARGET_PART``), never a ``REVOKED`` triple
@@ -75,7 +76,8 @@ def authorize(request: Mapping[str, Any], records: list[dict], trial: Any, base:
             obligation = originals[0].obligation  # one envelope, one original obligation (authentication matched)
         elif base is not None:
             obligation = next((o for o in base.obligations if o.id == envelope["obligation_id"]), None)
-        if obligation is None or obligation.holder != envelope["role"] or envelope["role"] not in ROLE_TEMPLATES:
+        if obligation is None or obligation.holder != envelope["role"] or envelope["role"] not in ROLE_TEMPLATES \
+                or not _names_its_contract(envelope, obligation, base):
             return Authorization(False, frozenset({"AUTH_ENVELOPE"}))
     refused, alone = [], []
     for record in records:
@@ -89,6 +91,19 @@ def authorize(request: Mapping[str, Any], records: list[dict], trial: Any, base:
         elif record["kind"] == "ADJUDICATION" and not _adjudication_eligible(record, trial):
             alone.append((record["id"], ("AUTH_ACTOR",)))
     return Authorization(True, frozenset(), tuple(refused), tuple(alone))
+
+
+def _names_its_contract(envelope: Mapping[str, Any], obligation: Any, base: Any) -> bool:
+    """R24 (gate-lift plan §4.3): the envelope names its obligation's contract (§12.2), read at the base: an item's
+    or a part's obligation names that item's unit, any other names its kind's system contract
+    (``Workflow.contract_revision``). Only the identity: a revision amended between issue and base is step 7's
+    ``OBLIGATION_CONTRACT_STALE`` (F36), which spares the request's never-lost records."""
+
+    named = envelope.get("contract_revision")
+    if not isinstance(named, Mapping):
+        return False
+    own = base.contract_revision(obligation)
+    return named.get("unit") == own["unit"] if "unit" in own else named.get("system") == own["system"]
 
 
 def _cosigners(record: Mapping[str, Any], binding: Mapping[str, Any]) -> bool:

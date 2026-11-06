@@ -1,9 +1,9 @@
 """Phase F step 5d: claims and integration legality (catalogue §8.3 step 7, §11.5 (3), §14.6, SD-26; plan §3.2,
 readings F32, F35, F37).
 
-Under SD-70 neither an integrating request nor a claim reading conformance is accepted in Phase F, and no
-integrating request reaches the engine with an admitted result, so the decisions are tested at their owners on
-derivation histories, and the claim path through the engine by a claim-only request.
+Neither an integrating request nor a claim of an item obligation is accepted until gate-lift L7 (SD-70's gate
+lifted for a task's result alone at L3b), so the decisions are tested at their owners on derivation histories, and
+the claim path through the engine by a claim-only request.
 """
 
 from __future__ import annotations

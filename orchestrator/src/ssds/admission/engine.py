@@ -21,8 +21,8 @@ from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import (Frame, Support, Transformation, TreeSource, Workflow, adoption_codes, adoption_frame,
-                             derive, frame_state, outside_scope, passing, protected_touched, transformation_of, trial,
+from ssds.derivation import (Frame, Support, Transformation, TreeSource, Workflow, adopted_elements_ok, adoption_codes,
+                             adoption_frame, derive, frame_state, outside_scope, passing, protected_touched, transformation_of, trial,
                              trust_roots)
 from ssds.ledger.append import (AppendFailed, AppendRefused, append_entry, import_commits, retirement_statement, seal,
                                write_checkpoint, write_retirement)
@@ -714,8 +714,9 @@ class Admission:
                         # §7.5: a record about a transformation declares its frame (review 23b487a N2); a rebase
                         # frame is step 5's (§6; review 193b654 B3)
                         own.append("REF_TRANSFORMATION")  # names no transformation a result fixes (4c-iii)
-                    elif record["kind"] == "TASK_RESULT" and (record["target"].get("adopts") or []):
-                        own.append("SCHEMA_UNSUPPORTED")  # adoption with a candidate stays unsupported (revision 15)
+                    elif record["kind"] == "TASK_RESULT" and (record["target"].get("adopts") or []) \
+                            and not result_adoptable(support, record["target"]["adopts"], records):
+                        own.append("REF_ADOPTION")  # each element its key's current, adoptable delta (R32; S-8)
                     elif record["kind"] == "INTAKE_DISPOSITION" and "delta" not in target_type(record):
                         own.append("SCHEMA_UNSUPPORTED")  # a foreign change's disposition is Stage S's (SD-115)
                     elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] != "ABSORB" \
@@ -1083,6 +1084,22 @@ _ACCEPTED["RECONSTRUCTION_PROPOSAL"] = {"units"}
 # ledger, each on the local EXTERNAL subject's current triple (plan §3.7 8c-ii, GR36-GR38; SD-127)
 _ACCEPTED["EXTERNAL_ACCEPTANCE"] = {"triple"}
 _ACCEPTED["EXTERNAL_CONSULTATION"] = {"triple"}
+# Gate-lift L3b: a task's result (SD-70's gate lifted; plan §4.3). An unbound one, a human's, stays unsupported until
+# L8 settles a human's content path (R23, SD-158); F1 keeps it off every real ledger (R25)
+_ACCEPTED["TASK_RESULT"] = {"task"}
+
+
+def result_adoptable(support: Any, elements: list, request: Any = ()) -> bool:
+    """A result's ``A`` with a candidate (gate-lift R32; S-8): one element per key, each naming its key's current
+    delta at the head with that delta's value (``adopted_elements_ok``, the records-only path's own element check),
+    on which no adverse disposition stands (``adoptable``: F21, GR23). Its ``A`` carries no ``ABSORB``: the adoption
+    takes effect at integration (§8.3 step 4 (a), L4)."""
+
+    if not adopted_elements_ok(support.s, elements, per_key=True):
+        return False
+    return all(adoptable(support, {"kind": "INTAKE_DISPOSITION", "outcome": "ABSORB", "supersedes": [],
+                                   "target": {"absorption": e["absorption"], "key": list(e["key"])}}, request)
+               for e in elements)
 
 
 def _shape(target: Any) -> str | None:
@@ -1096,7 +1113,7 @@ def _shape(target: Any) -> str | None:
                           ("units", {"units"}), ("spec", {"spec", "claim"}),
                           ("realization", {"realization", "obligation"}),
                           ("completeness", {"scope", "classes", "membership"}), ("custody", {"runner"}),
-                          ("content_ref", {"digest"}), ("paths", {"paths"})):
+                          ("content_ref", {"digest"}), ("paths", {"paths"}), ("task", {"task"})):
         if needed <= keys:
             return shape
     return None
@@ -1104,13 +1121,14 @@ def _shape(target: Any) -> str | None:
 
 def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) -> bool:
     """What Phase F does not yet accept, though every built check passed (plan step 6c): any record outside
-    ``_ACCEPTED``; a request depending on a task result's conformance (candidates, or a claim of an item obligation,
+    ``_ACCEPTED``, and a ``TASK_RESULT`` under no task binding (gate-lift R23); a request depending on a task result's conformance (candidates, or a claim of an item obligation,
     whose discharge reads conformance), until A10's D4 (SD-70, SD-71); and an adoption while any realization is
     admitted, a stricter form of SD-72's rule (F42), until step 8."""
 
     if any(not isinstance(r, Mapping) or _shape(r.get("target")) not in _ACCEPTED.get(r.get("kind"), ())
+           or r.get("kind") == "TASK_RESULT" and not isinstance(r.get("binding"), Mapping)
            for r in records) or request.get("candidates"):
-        return True
+        return True  # an unbound result is a human's: unsupported until L8 (R23, SD-158)
     items = Workflow(support).items if support is not None else None
     if any(items is None or items.of(c) is not None for c in request.get("claims") or []):
         return True

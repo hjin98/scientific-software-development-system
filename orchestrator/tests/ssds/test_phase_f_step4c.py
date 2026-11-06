@@ -414,13 +414,15 @@ class StructuralOwner(unittest.TestCase):
         self.assertFalse(unparsed.exists, "a manifest that does not parse merges by no key: no frame (§7.2)")
 
     def test_adoption_with_a_candidate_or_of_no_delta_fails_closed(self) -> None:
-        """Revision 15: only a records-only adoption (``C = B``) of a quarantined key's observed value."""
+        """Revision 15, replaced by gate-lift R32: an adoption with a candidate is judged as a records-only one is,
+        so an adopted value that is not a quarantined key's observed delta routes to revalidation either way."""
 
         sc = Scenario(LAYERED, LAYERED_FILES)
         d = sc.derive()
         other = sc.add_tree(tree({**LAYERED_FILES, "doc.md": "# Doc 2\n"}, LAYERED))
         with_candidate = Transformation("sha256:" + "a" * 64, sc.head, other, ((("doc", "kind"), "D3"),))
-        self.assertIn("SCHEMA_UNSUPPORTED", codes(Frame(d.s.h, d.s.n, with_candidate, None)))
+        self.assertEqual({"STRUCT_REVALIDATE"} & codes(Frame(d.s.h, d.s.n, with_candidate, None)), {"STRUCT_REVALIDATE"})
+        self.assertNotIn("SCHEMA_UNSUPPORTED", codes(Frame(d.s.h, d.s.n, with_candidate, None)))
         not_quarantined = Transformation("sha256:" + "b" * 64, sc.head, sc.head, ((("doc", "kind"), "D3"),))
         self.assertIn("STRUCT_REVALIDATE", codes(Frame(d.s.h, d.s.n, not_quarantined, None)))
 
@@ -980,7 +982,9 @@ class FrameRecordsAtAdmission(AdmissionRequests):
         x = transformation_id(self.f.baseline, cand, adopts)
         adopting = with_id({**good, "target": {**good["target"], "adopts": adopts, "transformation": x},
                             "frame": {"transformation": x}})
-        self.assertIn("SCHEMA_UNSUPPORTED", dict(self.admit([adopting]).refused).get(adopting["id"]) or ())
+        # gate-lift R32: an adoption with a candidate is admitted only when each element names its key's current
+        # delta; this one names no quarantined delta
+        self.assertEqual(dict(self.admit([adopting]).refused).get(adopting["id"]), ("REF_ADOPTION",))
 
     def test_a_frame_record_is_judged_in_its_frame(self) -> None:
         """Prospective tenure: an acceptance in ``X``'s frame names the frame's triple of a subject ``X`` changes,

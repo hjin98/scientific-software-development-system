@@ -55,7 +55,9 @@ class Accepting(RequestFixture):
     def test_a_task_result_or_a_runners_evidence_is_not_yet_accepted(self) -> None:
         result = with_id({**record("TASK_RESULT", target={"task": "t"}, outcome="COMPLETE", fields={"slots": {}}),
                           "actor": self.human()})
-        self.assertIn("SCHEMA_UNSUPPORTED", self.admit(self.signed_by_human([result])).reasons, "SD-70")
+        # kept, for a new reason: SD-70's gate is lifted for a task's result (gate-lift L3b), but a human's unbound
+        # result stays unsupported until L8 (R23, SD-158)
+        self.assertIn("SCHEMA_UNSUPPORTED", self.admit(self.signed_by_human([result])).reasons, "R23")
 
     def test_a_dropped_reference_rejects_the_request(self) -> None:
         """F40: a record naming one a later step refused is dropped, and the request is rejected."""
@@ -224,7 +226,10 @@ class Gate(unittest.TestCase):
             finding_ = {"kind": "FINDING", "target": {"units": ["guide"]}}
             self.assertFalse(gated({}, [finding_], support, None))
             self.assertTrue(gated({}, [{"kind": "FINDING"}], support, None), "no target shape: not accepted")
-            self.assertTrue(gated({}, [{"kind": "TASK_RESULT", "target": {"task": "t"}}], support, None))
+            self.assertFalse(gated({}, [{"kind": "TASK_RESULT", "target": {"task": "t"}, "binding": {"task": "t"}}],
+                                   support, None), "gate-lift L3b: a task's result")
+            self.assertTrue(gated({}, [{"kind": "TASK_RESULT", "target": {"task": "t"}, "binding": None}], support,
+                                  None), "an unbound (a human's) result: R23, until L8")
             self.assertTrue(gated({"candidates": ["c"]}, [], support, None))
             for kind, target in (("HUMAN_DECISION", {"obligation": "o"}),
                                  ("RISK_OVERRIDE", {"record": "r"}),

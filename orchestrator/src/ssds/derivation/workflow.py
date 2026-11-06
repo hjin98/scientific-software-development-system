@@ -839,9 +839,9 @@ class Workflow:
             declared = self.s.specs.declaration(o.params["spec"]["unit"])
             if not isinstance(declared, SpecDeclaration) or declared.runner not in self.s.policy.runners:
                 waiting.append("no designated runner of the specification's class")
-        if o.kind == "INTAKE":  # a fail-closed wait (Phase G plan reading GR18)
-            waiting.append("its task cannot close: the investigator's closing TASK_RESULT is refused until the gate "
-                           "lift (SD-70), and the investigator step has no completion rule (GR17)")
+        if o.kind == "INTAKE":  # a fail-closed wait (Phase G plan reading GR18; reworded by gate-lift plan R33)
+            waiting.append("its task cannot close: the investigator step has no completion rule (GR17), and on a real "
+                           "shadow ledger its closing TASK_RESULT is refused at the boundary (F1)")
             if "change" in o.target:
                 waiting.append("its disposition target is unsettled (GR14)")
         subject = self._subject_of(o) or (o.target.get("subject") if o.kind == REVISING_REVIEW else None)
