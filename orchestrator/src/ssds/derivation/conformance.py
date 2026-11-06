@@ -780,17 +780,17 @@ class Conformance:
         by content reference; L3's re-checks RB1, B1, B2). Each identifier must name a real thing:
         - a deviation's ``unit``: a unit of the head's or the frame's structure; ``<T>``, a template of the families
           conformance reports a breach of by name (``BOUNDARY``, ``TEST_INTEGRITY``); ``<p>``, a path the candidate
-          changes that no unit owns;
+          changes that no unit owns, or any marker those templates emit for it (a frozen symbol with no home);
         - a claim's ``unit``: an expression in the analyzer's UCUM subset;
-        - a finding's ``units``: units of that structure; its ``obligation``: an obligation an item contract at the
-          head declares, or a derived obligation's id;
+        - a finding's ``units``: units of that structure, or of the frame of the ``X`` a review obligation judges; its
+          ``obligation``: an obligation an item contract at the head declares, or any digest (no text);
         - a revision assessment's ``subject``: a unit of that structure.
         Digests, integers and closed enumerations carry no text. Admission refuses the result ``REF_TARGET``."""
 
         from ssds.ledger.read import is_digest
 
-        views = [self.s.view] + ([self.frame.view, self.frame.head_view] if self.frame is not None and self.frame.exists
-                                 else [])
+        frames = [self.frame] + [self._judged_frame()]
+        views = [self.s.view] + [v for f in frames if f is not None and f.exists for v in (f.view, f.head_view)]
         units = set().union(*(set(v.structure.units) for v in views))
         out = []
         deviations = self.slots.get("deviations")
@@ -803,6 +803,8 @@ class Conformance:
                 continue
             if inner is not None and inner in self.changed_files and self.owners(inner) == (unit,):
                 continue
+            if inner is not None and unit in self._detected_markers():
+                continue  # a marker the boundary templates emit, a frozen symbol with no home included
             out.append(f"deviation {unit[:40]!r} names no unit, breach template or unowned changed path")
         claims = self.slots.get("claims")
         for claim in claims if isinstance(claims, list) else []:
@@ -827,6 +829,23 @@ class Conformance:
             if isinstance(e, dict) and e.get("subject") not in units:
                 out.append(f"revision assessment subject {str(e.get('subject'))[:40]!r} names no unit")
         return out
+
+    def _judged_frame(self) -> Any:
+        """The frame of the ``X`` the result's bound obligation judges (a reviewer's ``REVIEW(X)``): the units its
+        findings name may be ones that candidate creates (L3's third re-check B1)."""
+
+        bound = self.w.binding_index().get((self.record.get("binding") or {}).get("obligation", ""))
+        x = bound.target.get("transformation") if bound is not None and isinstance(bound.target, dict) else None
+        result = self.w.submitting_result(x) if x else None
+        return self.w.conformance(result).frame if result is not None and result != self.rid else None
+
+    def _detected_markers(self) -> set[str]:
+        """The ``<…>`` markers the boundary and test-integrity templates emit for this result, which
+        ``deviations_declared`` requires declared (a frozen symbol with no home, an unowned path; L3's third
+        re-check B2)."""
+
+        return {u for h in self.hits if h.cls == VIOLATION and h.template.split(".")[0] in ("BOUNDARY", "TEST_INTEGRITY")
+                for u in h.units if u.startswith("<")}
 
     def _t_obligation_memory_uncertainty_disposition(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         """Template 5 (S-10 item 8) is Admission's check of each passing review of ``X`` (``admission.legality``;

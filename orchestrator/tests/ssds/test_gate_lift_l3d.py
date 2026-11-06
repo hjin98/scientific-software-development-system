@@ -696,5 +696,80 @@ class DeviationPaths(PlanLedger):
                 self.assertEqual(self.refused(o, files, slots), refused)
 
 
+
+from .test_lint import item_block  # noqa: E402
+
+FRESH_BLOCK = item_block(kind="DOCUMENT", write_scope='["records.md", ".ssds/manifest.toml", "fresh.md"]',
+                         affected='["records.md"]', o1_verifier='"REVIEW"', secondary="[]", dependencies="{}")
+FROZEN_BLOCK = item_block(kind="DOCUMENT", write_scope='["records.md"]', affected='["records.md"]', o1_verifier='"REVIEW"',
+                          secondary="[]", dependencies="{}").replace(
+    "[contract.boundaries]\n", '[contract.boundaries]\nfrozen = ["src.missing.func"]\n')
+
+
+class HonestIdentifiers(PlanLedger):
+    """L3's third re-check B1-B2 and N7: the identifiers an honest result names, which their readers read, resolve."""
+
+    BLOCK = FRESH_BLOCK
+
+    def refused(self, issued, records):
+        return dict(self.admit(self.signed(issued, records)).refused)
+
+    def test_a_finding_on_a_unit_the_reviewed_candidate_creates(self) -> None:
+        import textwrap
+
+        from ._fixtures import RESERVED_LEAVES
+        from .test_lint import MANIFEST
+
+        self.accept_plan()
+        issued = self.issue_for(self.item_obligation())
+        manifest = ("schema = 1\n" + textwrap.dedent(MANIFEST) + '[[unit]]\nid = "fresh"\nkind = "D4"\n'
+                    'scope = [{ path = "fresh.md" }]\n' + "".join(RESERVED_LEAVES.values()))
+        result, x = self.submission(issued, files={"records.md": "# R\n", "fresh.md": "# Fresh\n",
+                                                   ".ssds/manifest.toml": manifest})
+        self.assertEqual(self.admit(self.signed(issued, [result])).decision, "ACCEPT")
+        (review_o,) = [o for o in self.w().obligations if o.kind == "REVIEW" and o.target.get("transformation") == x]
+        reviewer = self.issue_for(review_o)
+        verdict = self.bind(record("REVIEW", target={"transformation": x}, outcome="NO_PASS",
+                                   frame={"transformation": x}), reviewer)
+        f = {"finding": REF, "materiality": "MATERIAL", "units": ["fresh"]}
+        own = self.bind(record("TASK_RESULT", target={"task": reviewer.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": {"claims": [{"claim": REF}], "findings": [f]}}), reviewer)
+        self.assertEqual(self.refused(reviewer, [verdict, own]), {}, "a unit X creates, which out_of_scope reads")
+
+    def test_digest_obligation_and_made_up_template_and_assessment_alone(self) -> None:
+        self.accept_plan()
+        o = self.item_obligation()
+        f = {"finding": REF, "materiality": "ROUTINE", "obligation": "sha256:" + "4" * 64}
+        bare = {"claims": {"ref": REF}, "unverified_assumptions": {"none": "NONE_MADE"}, "deviations": {"none": "NONE_MADE"}}
+        for name, slots, expected in (
+                ("a digest obligation", {**ITEM_SLOTS, "findings": [f]}, None),
+                ("a made-up breach template", {**ITEM_SLOTS, "deviations": [{"unit": "<BOUNDARY.made_up>"}]},
+                 ("REF_TARGET",)),
+                ("an assessment the only identifying slot",
+                 {**bare, "revision_assessments": [{"subject": "pass.it", "rev": "sha256:" + "1" * 64,
+                                                    "assessment": REF}]}, ("REF_TARGET",))):
+            with self.subTest(name):
+                issued = self.issue_for(o)
+                result, _ = self.submission(issued, files={"records.md": f"# {name}\n"}, slots=slots)
+                self.assertEqual(self.refused(issued, [result]).get(result["id"]), expected)
+
+
+class FrozenSymbol(PlanLedger):
+    """L3's third re-check B2: a declared frozen-symbol breach (``<symbol>``, which ``frozen_interface`` emits) is
+    admitted, and its disclosure clears ``deviations_declared``."""
+
+    BLOCK = FROZEN_BLOCK
+
+    def test_declared_breach(self) -> None:
+        self.accept_plan()
+        issued = self.issue_for(self.item_obligation())
+        result, _ = self.submission(issued, files={"records.md": "# R\n"},
+                                    slots={**ITEM_SLOTS, "deviations": [{"unit": "<src.missing.func>"}]})
+        d = self.admit(self.signed(issued, [result]))
+        self.assertIn(result["id"], d.admitted, d)
+        hits = {(h.template, h.cls) for h in self.w().conformance(result["id"]).hits}
+        self.assertNotIn(("FAITHFULNESS.deviations_declared", "DISCREPANCY"), hits)
+
+
 if __name__ == "__main__":
     unittest.main()
