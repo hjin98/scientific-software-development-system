@@ -3,7 +3,7 @@ kind: ssds-stage-s-round-record
 governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
-status: batch 6 (L4's S-11 to S-14) proposed, not checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+status: batch 6 (L4's S-11 to S-14) revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -481,101 +481,68 @@ misses 0, 38 refuted readings all reproduced). Its register rows are in the G2 w
   `ACCEPT`;
 - a revert made by deletion goes undetected.
 
-## Batch 6: L4's items (S-11 to S-14)
+## Batch 6: L4's items (S-11 to S-14), revision 1
 
-Gate-lift step L4, the rebase, reaches four points the accepted texts leave open or state inconsistently. C9
-(SD-157) sent `HEAD_MOVED` here before L4's detailing, under §3's rule. A read-only survey at `1ac4ee3c` found the
-other three. Model `models/rebase_gl.py`; cases `models/cases_gl_l4.py` (14 cases; settled misses 0, 6 refuted
-readings all reproduced).
+Gate-lift step L4, the rebase. C9 (SD-157) sent `HEAD_MOVED` here before L4's detailing, under §3's rule. A read-only
+survey at `1ac4ee3c` raised three more points. Revision 0 proposed settlements for all four. Its same-family check
+(NO-PASS B1-B4, below) showed two of them misread accepted texts that already decide the point, and one hiding a
+tension in accepted authority. Model `models/rebase_gl.py`; cases `models/cases_gl_l4.py` (revision 1: 11 cases;
+settled misses 0, 6 refuted readings all reproduced).
 
-### S-11. What a machinery rebase is (Manual §7.6, §11.5; catalogue §7.6, §8.3 step 2, §11.5 (3); Phase F 5e)
+### S-11. A rebase is a distinct `X'`: decided by the accepted texts, no row change
 
-**The gap.** Catalogue §8.3 step 2 learns a rebase `X' = (B', C', A')` from "a record declaring the frame of a rebase
-`X'`" and checks `tree(C') = merge3(B, B', C)`. Phase F's 5e says "producing `C'` is step 8's machinery", but no step
-8 part builds it. The request schema (catalogue §8.1) has no rebase field, and an integrating request "carries no new
-judgment" (§11.5 (3)), so no record need ever declare `X'`. Meanwhile §7.2 builds `D_n[X]` with `M_n(X)` from base
-`B` at any head, and §7.6 "admits exactly `M_n(X)`".
+Catalogue §7.6 says "A rebase produces `X' = (B', C', A')` for the same task, in the same enactment", and §8.3 step 2
+checks `tree(C') = merge3(B, B', C)` for a record declaring `X'`'s frame. SD-69 put the rebase frame in schema 1, and
+Phase F's 5e (deferred by SD-71) and the gate-lift plan's L4 row build it. So:
+- a second rebase is of `X'`;
+- a frame-`X` record counts for `X'` only where each entry holds in its role computed from `(B', C')` (F33);
+- a structural record also needs `Δ_Σ(X') = Δ_Σ(X)`.
 
-**Settlement.** A machinery rebase is Admission's own merge at the head it validates on. An integrating request for
-`X` whose base `B` is behind the head integrates `M_n(X) = merge3(B, T_n, C)`. `X'` is `X` read at the new head: the
-same task and the same enactment (§7.6). A frame-`X` record counts there only where every entry holds in its role
-(F33), and a structural record also needs `Δ_Σ(X') = Δ_Σ(X)`. A materialized `C'` would be the same tree, since
-`merge3(B, B', C)` at `B' = T_n` is `M_n(X)` (`the_materialized_rebase_is_the_same_tree`). So catalogue §8.3 step 2's
-rebase-frame record stays refused `REF_TRANSFORMATION`, as today, with no producer to make one; the gap goes to the
-SD-120 clarification batch.
+Revision 0's reading, that a rebase is just the direct merge of `C` onto the latest head, gives a different tree or a
+conflict after two head moves. It also never lets `Δ_Σ` differ, and it would strand every revalidated review, since
+§7.3's roles computed from `(B, C)` fail for a unit the head changed. It is refuted by S-11's three cases.
 
-**Weighed against.** `dispatcher_rebase`: the request waits for a Dispatcher-made `C'` and a rebase-frame record.
-Manual §8.2 says "each request is validated against the head it is appended on", and §9.1 says "never rejected
-outright". It would also need an unbuilt producer and a schema change for the record that carries `X'`.
-
-**Proposed register row.** §7.6 rebase; §8.3 step 2's rebase frame; §11.5 (3)'s "if the head moved": **ACCEPT**, with
-the rebase realized as the integration's merge at the head. The rebase-frame record stays refused `REF_TRANSFORMATION`
-(fail closed, disclosed). Realizes Manual §7.2, §7.6, §8.2, §9.1 and §11.5. Evidence: S-11's three cases.
+Left open, which no text names: who produces `C'`. Phase F's 5e says "step 8's machinery", but no Dispatcher part builds
+it. L4's detailing takes it.
 
 ### S-12. `HEAD_MOVED` (F38; C9, SD-157)
 
-**The gap.** Catalogue §8.4 lists `HEAD_MOVED`, but no step says when it is emitted. Phase F emits none (F38).
+**Settlement.** Never emitted. It stays a reserved member of §8.4's closed list, as `CYCLE_WARRANT` is (F25):
+- a step-9 race absorbs and revalidates (§8.3 step 9; Manual §9.1, "never rejected outright");
+- a stale base is rebased (S-11) or, on a conflict, is a new iteration;
+- an absorption needed while the head entry's publication is pending halts under §22.3 (F39).
 
-**Settlement.** `HEAD_MOVED` is never emitted. It stays a reserved member of §8.4's closed list, as `CYCLE_WARRANT`
-is (F25):
-- a step-9 race absorbs and revalidates (§8.3 step 9);
-- a stale base integrates by the merge at the head (S-11);
-- a pending publication halts under §22.3 (F39).
+**Weighed against.** `reject_on_move`, which refuses a request whose observed head moved, against step 9.
 
-F35's "a moved head" names no rejection reason.
+**Proposed register row.** §8.4 `HEAD_MOVED`: **ACCEPT** as reserved and never emitted. Evidence: S-12's two cases.
 
-**Weighed against.** `reject_on_move`: a request whose observed head or base moved is refused `HEAD_MOVED`. That is
-against step 9 and §9.1 ("never rejected outright").
+### S-13. A rebase's iteration: decided by the accepted texts, no row change
 
-**Proposed register row.** §8.4 `HEAD_MOVED`: **ACCEPT** as reserved and never emitted. Realizes §8.3 step 9 and
-§9.1. Evidence: S-12's three cases.
+Manual §10.4 makes catalogue §10.4 the one statement of an item obligation's route. Manual §8.3 step 7 refuses, as a
+new iteration, an integration "whose judged content no longer matches what its judgments judged", and §5.10 (b)
+takes `W` from the candidate's merged tree. So a head change to one of the candidate's own changed units is a new
+iteration even when it merges cleanly (`STALE_RETAINED`, built since Phase F 5d). Catalogue §10.4's first clause says
+exactly that. A clean rebase over a change to a unit the records only read derives `REVALIDATE`, the task result's
+first; that is unbuilt, and is D4 at L4. Revision 0's reading, that a clean merge only revalidates, misquoted Manual
+§11.5 and is refuted.
 
-### S-13. A rebase's iteration (Manual §11.5, §7.2; catalogue §7.3, §10.4)
+### S-14. The adopting integration: a tension in accepted authority, for the stakeholder
 
-**The gap.** Catalogue §10.4 says "a rebase over a change to one of the candidate's own changed units … is a new
-iteration". Manual §11.5 says "a rebase that does not apply cleanly routes to a new implementer iteration; a clean
-rebase has its conformance re-derived, and review is re-requested only where the review's basis no longer holds".
-Catalogue §7.3's output row judges "a unit changed on both sides … at its merged revision". Read alone, §10.4 makes a
-cleanly merging change to a unit the candidate also changed a new iteration; the Manual makes it a revalidation.
+**The tension.** An adopting integration, a candidate whose `X` has `A ≠ ∅`, cannot be realized under the accepted
+texts taken together. Every place the `ABSORB` could be recorded fails one of them:
+- **A human's records-only `ABSORB` admitted first** enacts at its admission (catalogue §18.4, "An `ABSORB` enacts at
+  its admission"), so the key leaves the quarantine. At integration the delta is no longer its key's current delta,
+  and S-8 refuses the transformation (`REF_TRANSFORMATION`).
+- **An agent's `ABSORB` in the result's request:** only a human's disposition stands (F-b, SD-117), and no
+  implementer template holds one (§12.3).
+- **An `ABSORB` in the integrating request:** that request carries no new judgment (§11.5 (3)).
+- **No `ABSORB` at all**, the reading behind R32, under which a result's `A` carries none: that is authority by
+  presence (Manual §18.5).
 
-**Settlement.** The Manual, the owner:
-- a conflict is a new iteration (K3);
-- a clean merge re-derives conformance, and a record whose entries no longer hold in the new frame is not current,
-  so its `REVALIDATE` is derived, the task result's first (catalogue §10.4's own second clause);
-- a unit changed on both sides that merges cleanly is judged at its merged revision.
+The case `no_placement_of_the_absorb_admits_an_adopting_integration` shows each failure.
 
-Catalogue §10.4's first clause is read as the case where the review's own basis fails at the merged revision, and
-goes to the SD-120 batch.
-
-**Weighed against.** `own_unit_is_new_iteration`: catalogue §10.4 read alone, which discards clean work against
-Manual §11.5.
-
-**Proposed register row.** §10.4's rebase routes and §11.5's clean rebase: **ACCEPT** with the Manual's reading. The
-`REVALIDATE` of a pending candidate's task result and review after a clean rebase is D4 (catalogue §10.4; §31's
-read-only-change case). Evidence: S-13's four cases.
-
-### S-14. The adopting integration (catalogue §7.1, §8.1, §8.3 step 4 (a), §11.5 (3); S-2, S-8; gate-lift R32)
-
-**The gap.** Catalogue §7.1 says `A` is what "its producing request adopts by `ABSORB` dispositions". L3's R32 admits
-a result's `A` with no `ABSORB`, since the adoption takes effect at integration. An integrating request carries no new
-judgment (§11.5 (3)), and only an attested human's `ABSORB` stands (S-2). So no text says who records the `ABSORB`, or
-when.
-
-**Settlement.** An integrating request whose `X` adopts (`A ≠ ∅`) carries `adopted_deltas = A` (catalogue §8.1) and no
-record. Each element must pass two checks:
-- it is still its key's current delta at the head (S-8, else `REF_TRANSFORMATION`);
-- a standing attested human `ABSORB` of that delta is already admitted (S-2; Manual §18.5), else `REF_ADOPTION`.
-
-Step 4 (a) then adopts. Catalogue §7.1's "its producing request adopts by `ABSORB`" is read as "adopts the deltas a
-standing `ABSORB` names", and goes to the SD-120 batch.
-
-**Weighed against.**
-- `absorb_in_request`: the agent-bound integration request carries its own `ABSORB`. That is against §11.5 (3) and
-  S-2.
-- `result_a_suffices`: no human `ABSORB` at all, which gives authority by presence, against §18.5.
-
-**Proposed register row.** §7.1 `A` at integration; §8.3 step 4 (a): **ACCEPT** with the standing-human-`ABSORB`
-reading. Evidence: S-14's four cases.
+**For the stakeholder (C13 in the gate-lift plan's §4.4).** No row is proposed. Revision 0 proposed a standing
+human `ABSORB`, which cannot stand without enacting.
 
 ## Checks
 
@@ -708,3 +675,19 @@ snapshot authorship at integration, which A11's text does not, on histories the 
 offer of the same obligation is recorded before any later task of it exists).
 
 The models: intake 45 cases, PEM 95, A11 101; `run_models.py --seeds` OK.
+
+**Batch 6, revision 0: same-family check NO-PASS (B1-B4).** The checker ran the harness (14 cases, seeds OK).
+- **B1:** S-13 misquoted Manual §11.5, which ends "by the routes §10.4 gives a pending candidate"; Manual §10.4 makes
+  catalogue §10.4 the route's one statement, and Manual §8.3 step 7 with §5.10 (b) decides the case as a new
+  iteration.
+- **B2:** S-11 with S-13 left a `REVALIDATE` no record could answer, since §7.3's roles computed from `(B, C)` fail
+  for a unit the head changed.
+- **B3:** S-11 rewrote catalogue §7.6 and §8.3 step 2 and L4's accepted row while calling it ACCEPT. Its "same tree"
+  claim fails after two head moves, and its refuted reading was a strawman.
+- **B4:** S-14's standing human `ABSORB` cannot stand without enacting (catalogue §18.4).
+
+Notes N1-N7 are taken or routed as the gate-lift plan's §4.4 records.
+
+**Batch 6, revision 1.** S-11 and S-13 are recorded as decided by the accepted texts, and their cases are corrected.
+S-12 stays settled. S-14 goes to the stakeholder as a SERIOUS CHALLENGE. 11 cases; settled misses 0; 6 refuted
+readings reproduced.
