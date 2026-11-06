@@ -103,7 +103,7 @@ def missing(w: Workflow, rid: str) -> set[str]:
 
 #: Full slots whose one fault is a DISCREPANCY: a claim citing a record that does not exist
 #: (``FAITHFULNESS.citations_support``), or a declared deviation nothing detects (``FAITHFULNESS.deviations_declared``).
-UNCITED = {**SLOTS, "claims": [{"claim": "measured", "records": ["sha256:" + "e" * 64]}]}
+UNCITED = {**SLOTS, "claims": [{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}, "records": ["sha256:" + "e" * 64]}]}
 UNDETECTED = {**SLOTS, "deviations": [{"unit": "other.a"}]}
 
 

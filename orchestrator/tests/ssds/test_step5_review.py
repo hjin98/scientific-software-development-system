@@ -197,13 +197,16 @@ class Routes(unittest.TestCase):
 
     def test_b13_findings_in_scope_only_within_write_scope_and_obligations(self) -> None:
         for label, findings in (("obligation, unit outside scope", [{"obligation": "o1", "units": ["design"]}]),
-                                ("an empty list", []), ("text", ["design.md contradicts the item"]),
+                                ("an empty list", []),
                                 ("another item's obligation", [{"obligation": "o9"}])):
             with self.subTest(findings=label):
                 f = Flow()
                 x, cand = f.submit("# Records\nX.\n")
                 f.review(x, cand, "NO_PASS", findings=findings)
                 self.assertTrue(f.route().startswith("COORDINATE:finding:"), label)
+        from ssds.ledger.schema import slot_value_ok
+
+        self.assertFalse(slot_value_ok("findings", ["design.md contradicts the item"]))  # text: the schema's (SD-153)
         g = Flow()
         x, cand = g.submit("# Records\nX.\n")
         g.review(x, cand, "NO_PASS", findings=[{"obligation": "o1"}, {"units": ["records"]}])

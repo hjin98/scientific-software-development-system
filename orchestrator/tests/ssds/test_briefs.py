@@ -158,13 +158,17 @@ class Injection(unittest.TestCase):
                          "§16.9: rendered through p's frozen Core profile")
 
 
+#: SD-153: a claim is carried by content reference; the brief shows the reference.
+AUTHOR_CLAIM = {"store": "HOME", "digest": "sha256:" + "d" * 64, "media_type": "text/markdown"}
+
+
 class ReviewBriefs(unittest.TestCase):
     def submitted(self) -> tuple[Flow, str, str, dict]:
         f = Flow()
         base, cand, x, _ = f._candidate({"records.md": "# Records\nDone.\n"})
         result = record("TASK_RESULT", target={"task": "t-1", "candidate": cand, "transformation": x, "base": base},
                         outcome="COMPLETE", actor=agent("maker"), actor_class="AGENT", frame={"transformation": x},
-                        fields={"slots": {**SLOTS, "claims": [{"claim": "AUTHOR-CLAIM-MARKER", "records": []}]}})
+                        fields={"slots": {**SLOTS, "claims": [{"claim": AUTHOR_CLAIM, "records": []}]}})
         result["binding"] = dict(fresh(agent("maker"), "t-1"), obligation=f.item().obligation.id,
                                  item={"unit": "plan.work.item", "rev": f.sc.rev("plan.work.item")})
         result["refs"] = [{"store": "REPO", "digest": "sha256:" + "9" * 64, "media_type": "text/markdown"}]
@@ -179,7 +183,7 @@ class ReviewBriefs(unittest.TestCase):
         (o,) = [o for o in w.of_kind("REVIEW") if o.target.get("transformation") == x]
         brief = renderer(w).brief(o)
         self.assertIn("records.md: changed", section(brief, "Candidate diff and machine-produced facts"))
-        self.assertIn("AUTHOR-CLAIM-MARKER", section(brief, "Disclosure slots (the author's claims to test)"))
+        self.assertIn(AUTHOR_CLAIM["digest"], section(brief, "Disclosure slots (the author's claims to test)"))
         self.assertIn("the author's claim, to test", brief.text)
         for excluded in ("AUTHOR-NARRATIVE-MARKER", "9" * 64, result["id"]):
             self.assertNotIn(excluded, brief.text, "§16.5: never the author's narrative or its references")

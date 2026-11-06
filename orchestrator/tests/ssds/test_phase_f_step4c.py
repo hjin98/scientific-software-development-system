@@ -247,7 +247,8 @@ class FirstSubmittingResult(unittest.TestCase):
         self.assertTrue(judged(False)[0], "the review judges the candidate's change")
 
     def test_malformed_adopted_elements_submit_nothing_and_never_crash(self) -> None:
-        """Review 64a0330 B3: derivation is total over schema-valid ``adopts``; Admission's producing context too."""
+        """Review 64a0330 B3: ``submits`` is total over any data; since R20 (SD-153) schema 1 closes the element
+        to S-8's ``{absorption, key, value}``, so a malformed element is the schema's refusal before any reader."""
 
         from ssds.admission.checks import producing_context
         from ssds.ledger.read import record_violations, submits
@@ -259,10 +260,9 @@ class FirstSubmittingResult(unittest.TestCase):
                   "adopts": [{"note": 1}]}
         odd = with_id({**record("TASK_RESULT", target=target, outcome="COMPLETE", actor=agent("odd"),
                                 actor_class="AGENT", fields={"slots": {}}), "binding": fresh(agent("odd"), "task-odd")})
-        self.assertEqual(record_violations(odd), [], "schema 1 admits any JSON object as an element")
-        self.assertFalse(submits(target))
-        sc.admit(odd)
-        self.assertEqual(sc.derive().s.enactment(target["transformation"]), None)
+        self.assertTrue(record_violations(odd), "an element is S-8's form (R20)")
+        for adopts in ([{"note": 1}], [{"key": ["doc", "kind"], "value": "D3"}], "x", [3]):
+            self.assertFalse(submits({**target, "adopts": adopts}))
         self.assertIsNone(producing_context(odd), "a result that submits nothing claims no producing context")
 
 
@@ -297,12 +297,18 @@ class TransformationIdentity(unittest.TestCase):
         expected = "sha256:" + hashlib.sha256(b"ssds.transformation.v1" + self.B.encode() + self.C.encode()
                                               + b"[]").hexdigest()
         self.assertEqual(transformation_id(self.B, self.C), expected)
-        one = {"key": ["u", "kind"], "value": "D4"}
-        two = {"key": ["v", "kind"], "value": "D3"}
+        one = {"absorption": "sha256:" + "1" * 64, "key": ["u", "kind"], "value": "D4"}
+        two = {"absorption": "sha256:" + "1" * 64, "key": ["v", "kind"], "value": "D3"}
         self.assertNotEqual(transformation_id(self.B, self.C, [one]), expected)
         self.assertEqual(transformation_id(self.B, self.C, [one, two]), transformation_id(self.B, self.C, [two, one]))
         self.assertEqual(transformation_id(self.B, self.C, [one, one]), transformation_id(self.B, self.C, [one]), "a set")
-        self.assertEqual(transformation_id(self.B, self.C, [{**one, "note": "x"}]), transformation_id(self.B, self.C, [one]))
+        # R20 (S-8 same_value_in_a_later_run_is_another_delta): another run of the key is another element
+        later = {**one, "absorption": "sha256:" + "7" * 64}
+        self.assertNotEqual(transformation_id(self.B, self.C, [later]), transformation_id(self.B, self.C, [one]))
+        # S-8 admitted_identity_preserved: A is the JCS of the elements themselves, as the signed request holds them
+        self.assertEqual(transformation_id(self.B, self.C, [one]), "sha256:" + hashlib.sha256(
+            b"ssds.transformation.v1" + self.B.encode() + self.C.encode()
+            + b'[{"absorption":"sha256:' + b"1" * 64 + b'","key":["u","kind"],"value":"D4"}]').hexdigest())
 
     def test_a_result_naming_another_identity_fixes_nothing(self) -> None:
         sc = accepted_plan()
@@ -970,7 +976,7 @@ class FrameRecordsAtAdmission(AdmissionRequests):
         forged = with_id({**good, "target": {**good["target"], "candidate": self.f.baseline, "task": "t-forged"}})
         self.assertEqual(dict(self.admit([good, forged]).refused).get(forged["id"]), ("REF_TRANSFORMATION",),
                          "even beside the result that fixes X, a result naming it with other commits submits nothing")
-        adopts = [{"key": ["guide", "kind"], "value": "D3"}]
+        adopts = [{"absorption": "sha256:" + "1" * 64, "key": ["guide", "kind"], "value": "D3"}]
         x = transformation_id(self.f.baseline, cand, adopts)
         adopting = with_id({**good, "target": {**good["target"], "adopts": adopts, "transformation": x},
                             "frame": {"transformation": x}})

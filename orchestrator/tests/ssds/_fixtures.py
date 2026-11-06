@@ -256,3 +256,26 @@ def commit_id(name: str) -> str:
     import hashlib
 
     return hashlib.sha1(name.encode()).hexdigest()
+
+
+def typed_findings(findings):
+    """SD-153: a ``findings`` entry is ``{finding, materiality, …}``, its narrative by content reference. A fixture's
+    shorthand ``id`` or ``detail`` marker becomes the reference's ``locator``, so a brief showing the entry still
+    shows it; ``materiality`` defaults to ``ROUTINE``. A non-object entry, or a non-list, passes through unchanged,
+    for the schema to refuse."""
+
+    if not isinstance(findings, list):
+        return findings
+    out = []
+    for entry in findings:
+        if not isinstance(entry, dict) or "finding" in entry:
+            out.append(entry)
+            continue
+        entry = dict(entry)
+        marker = entry.pop("id", None) or entry.pop("detail", None)
+        ref = {"store": "HOME", "digest": "sha256:" + "f" * 64, "media_type": "text/markdown"}
+        if marker is not None:
+            ref["locator"] = marker
+        entry = {"finding": ref, "materiality": "ROUTINE", **entry}
+        out.append(entry)
+    return out

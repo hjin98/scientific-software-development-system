@@ -71,7 +71,8 @@ class EnvelopeAndRole(RequestFixture):
                                       fields={"slots": {"findings": {"none": "NONE_FOUND"}}}), issued)
         refused = dict(self.admit(self.signed(issued, [blocked, incomplete])).refused)
         self.assertNotIn(blocked["id"], refused, "a reviewer's BLOCKED is in schema 1 and its template (SD-67)")
-        self.assertEqual(refused.get(incomplete["id"]), ("AUTH_ROLE_KIND",), "INCOMPLETE waits on Stage S: no role")
+        # S-9 (SD-153): INCOMPLETE is a conformance class, never an outcome, so schema 1 refuses it
+        self.assertEqual(refused.get(incomplete["id"]), ("SCHEMA_RECORD",), "INCOMPLETE is no TASK_RESULT outcome")
 
     def test_the_human_floor_refuses_an_agent(self) -> None:
         issued = self.issue()

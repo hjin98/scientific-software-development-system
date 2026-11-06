@@ -140,6 +140,11 @@ RECORDS_REF = shape({"records": list_of(is_digest)})
 TRANSFORMATION = shape({"transformation": is_digest}, {"item": UNIT_REV})
 INTEGRATED = shape({"integrated": one_of("ITEM", "JOINT_INVARIANT", "HIGH_CONSEQUENCE"), "of": is_token,
                     "at": is_digest, "changes": list_of(is_digest)}, {"scope": list_of(is_unit)})
+#: S-8's element of the adoption set ``A`` (catalogue §7.1; gate-lift plan R20): the absorption entry that first
+#: observed the delta, its ``[unit, field]`` key and the observed value, exactly these three members.
+ADOPT_ELEMENT = shape({"absorption": is_digest,
+                       "key": lambda v: isinstance(v, list) and len(v) == 2 and all(is_token(k) for k in v),
+                       "value": lambda v: True})
 TARGET_TYPES: dict[str, Check] = {
     "triple": TRIPLE,
     "transformation": TRANSFORMATION,
@@ -153,7 +158,7 @@ TARGET_TYPES: dict[str, Check] = {
     "units": shape({"units": list_of(is_unit)}),
     "unit_rev": UNIT_REV,
     "task": shape({"task": is_token}, {"candidate": is_commit, "transformation": is_digest, "base": is_commit,
-                                        "adopts": list_of(is_json_object)}),
+                                        "adopts": list_of(ADOPT_ELEMENT)}),
     "obligation": shape({"obligation": is_token}),
     "gate": shape({"gate": is_token, "subject": TRIPLE, "core": is_digest}),
     "spec": shape({"spec": UNIT_REV, "claim": list_of(UNIT_REV)}),
@@ -201,8 +206,7 @@ _LIFECYCLE_TARGET = "none"
 
 # -- result slots (catalogue §13.5; reading E27; gate-lift plan §4.1 L1a, readings R1-R5; SD-145) -----------------
 
-#: The general slots of catalogue §13.5, whose typed payloads L1b closes; until then any value without a ``none`` or
-#: ``ref`` member is typed, an empty one included (read as empty, E27).
+#: The general slots of catalogue §13.5 (SD-153: closed by L1b; their typed forms below).
 GENERAL_SLOTS = frozenset(
     {"deviations", "unverified_assumptions", "claims", "findings", "null_envelope", "variant_search", "tension_search",
      "choices", "retention", "delegate_returns", "bidirectional", "o1_content", "revision_assessments",
@@ -256,6 +260,48 @@ def _activations(v: Any) -> bool:
         shape({"occasion": is_occasion, "activates": is_bool, "reason": CONTENT_REF})(e) for e in v)
 
 
+_MATERIALITY = one_of("ROUTINE", "MATERIAL", "CRITICAL")
+#: A detected breach's marker when it names no unit (``conformance.py``'s ``<FAMILY.template>``).
+_TEMPLATE_MARKER_RE = re.compile(r"^<[A-Z][A-Z_]*\.[A-Za-z][A-Za-z_]*>$")
+
+
+def _quantity(v: Any) -> bool:
+    """A tolerance or precision: an integer, or a token such as ``1e-6`` or ``float64`` (a record holds no float,
+    ``core.jcs``)."""
+
+    return is_int(v) or is_token(v)
+
+
+def _finding(v: Any) -> bool:
+    """A finding (§13.5): its narrative by reference, its materiality, and what its readers read: the ``units`` and
+    item ``obligation`` it names (``items.out_of_scope``), the ``part`` it names (``items`` partition), and, for an
+    earlier review's finding it reports on, ``of`` with ``status`` (``briefing._resolved``), the two together."""
+
+    if not shape({"finding": CONTENT_REF, "materiality": _MATERIALITY},
+                 {"units": lambda u: isinstance(u, list) and bool(u) and all(is_unit(x) for x in u),
+                  "obligation": is_token, "part": is_int, "of": is_digest,
+                  "status": one_of("OPEN", "RESOLVED")})(v):
+        return False
+    return ("of" in v) == ("status" in v)
+
+
+def _listed(check: Check) -> Check:
+    return lambda v: isinstance(v, list) and all(check(x) for x in v)
+
+
+#: SD-153 (C5 (iii) (a)): each general slot a reader reads typed takes its readers' closed object, narrative only by
+#: content reference; a slot absent here takes only ``{"ref": …}`` or ``{"none": …}``.
+_GENERAL_TYPED: dict[str, Check] = {
+    "deviations": _listed(shape({"unit": lambda u: is_unit(u) or (isinstance(u, str) and bool(_TEMPLATE_MARKER_RE.fullmatch(u)))},
+                                {"because": CONTENT_REF})),
+    "claims": _listed(shape({"claim": CONTENT_REF},
+                            {"records": list_of(is_digest), "unit": is_token, "tolerance": _quantity,
+                             "precision": _quantity})),
+    "findings": _listed(_finding),
+    "delegate_returns": _listed(_finding),
+    "revision_assessments": _listed(shape({"subject": is_unit, "rev": is_digest, "assessment": CONTENT_REF})),
+}
+
 #: S-10 item 7's typed forms; R4's ``pem_basis`` identities are non-empty strings, compared by equality downstream.
 _MEMORY_TYPED: dict[str, Check] = {
     "pem_activation": _activations,
@@ -272,7 +318,7 @@ _MEMORY_TYPED: dict[str, Check] = {
 
 def slot_value_ok(slot: str, value: Any) -> bool:
     """One slot's value in its closed form: ``{"none": <reason>}`` with an optional ``because`` content reference;
-    on a general slot, ``{"ref": <content reference>}``; or a typed value. An object with a ``none`` or ``ref``
+    on a general slot, ``{"ref": <content reference>}``; or the slot's typed value, where it has one (SD-153). An object with a ``none`` or ``ref``
     member is one of the first two forms or nothing: any other member refuses it, never making it a typed value."""
 
     memory = slot in MEMORY_SLOTS
@@ -288,7 +334,8 @@ def slot_value_ok(slot: str, value: Any) -> bool:
             closed = reason == MEMORY_NONE_REASON if memory else reason in GENERAL_NONE_REASONS
             return closed and ("because" not in value or CONTENT_REF(value["because"]))
         return not memory and set(value) == {"ref"} and CONTENT_REF(value["ref"])
-    return _MEMORY_TYPED[slot](value) if memory else True
+    typed = _MEMORY_TYPED.get(slot) if memory else _GENERAL_TYPED.get(slot)
+    return typed is not None and typed(value)
 
 
 def is_slots(v: Any) -> bool:
@@ -344,8 +391,8 @@ KINDS: dict[str, KindSpec] = {
     # schema 1 corrected in place for both external kinds (SD-127; Phase G plan §3.7 8b, GR37)
     "EXTERNAL_ACCEPTANCE": _k("support", "triple", "IMPORTED"),
     "RECONSTRUCTION_PROPOSAL": _k("support", "units", "PROPOSED PROVISIONAL UNKNOWN"),
-    # the §12.3 roles' outcomes, and INCOMPLETE, which catalogue §13.7 routes and Stage S settles (SD-67)
-    "TASK_RESULT": _k("support", "task", "COMPLETE PARTIAL BLOCKED INFEASIBLE FOUND NONE_FOUND INCONCLUSIVE INCOMPLETE",
+    # the §12.3 roles' outcomes; INCOMPLETE is a conformance class, never an outcome (S-9; SD-153)
+    "TASK_RESULT": _k("support", "task", "COMPLETE PARTIAL BLOCKED INFEASIBLE FOUND NONE_FOUND INCONCLUSIVE",
                       {"slots": is_slots}),  # closed by L1a (SD-145; gate-lift plan §4.1)
     "FINDING": _k("support", "units|records", None, _REPORT_FIELDS, ("materiality",)),
     "AMENDMENT_REQUEST": _k("support", "units|records", None, _REPORT_FIELDS, ("materiality",)),
@@ -383,7 +430,9 @@ KINDS: dict[str, KindSpec] = {
                       {"execution": is_json_object, "configuration": is_json_object, "evaluated": optional(is_digest)},
                       ("execution",)),
     "CHECK_EXECUTION": _k("observation", "contract", "CLEAN SIGNAL VIOLATION",
-                          {"template": is_token, "tool": is_token}, ("template",)),
+                          # SD-79, SD-153: the template's parameters, which Admission matches to the contract's (R22)
+                          {"template": is_token, "tool": is_token,
+                           "params": lambda v: isinstance(v, dict) and all(is_token(k) for k in v)}, ("template",)),
     "EXTERNAL_CONSULTATION": _k("observation", "triple", "ACCEPTED NOT_ACCEPTED FORK ROLLBACK RETIRED UNQUALIFIED",
                                 {"ledger": is_digest, "checkpoints": list_of(is_digest), "head": is_digest, "of": TRIPLE},
                                 ("ledger", "checkpoints")),
@@ -515,7 +564,7 @@ def _frame_ok(v: Any) -> bool:
     if extra and extra != set(_REBASE_FRAME):
         return False
     return shape({"transformation": is_digest}, {"base": is_commit, "candidate": is_commit,
-                                                 "adopts": list_of(is_json_object), "rebases": is_digest})(v)
+                                                 "adopts": list_of(ADOPT_ELEMENT), "rebases": is_digest})(v)
 
 
 def record_id(record: Mapping[str, Any]) -> str:
@@ -526,10 +575,11 @@ def record_id(record: Mapping[str, Any]) -> str:
 def transformation_id(base: str, candidate: str, adopts: Any = ()) -> str:
     """``id(X) = sha256("ssds.transformation.v1" ‖ B ‖ C ‖ JCS(sorted A))`` (catalogue §7.1). ``‖`` is byte
     concatenation, ``B`` and ``C`` the commits' ASCII hex (fixed-length, so unambiguous), and ``A`` the task
-    result's ``adopts`` elements, each read as exactly ``{key, value}`` (the fields a transformation keeps), a set:
-    duplicates removed and sorted by their own canonical JSON (review 2280eae); an empty ``A`` is ``[]``."""
+    result's ``adopts`` elements, S-8's ``{absorption, key, value}`` each, hashed as they are (R20: a ``{key,
+    value}`` projection would conflate two runs of one key), a set: duplicates removed and sorted by their own
+    canonical JSON (review 2280eae); an empty ``A`` is ``[]``."""
 
-    unique = {canonical_json(e): e for e in ({"key": a["key"], "value": a["value"]} for a in adopts)}
+    unique = {canonical_json(e): e for e in (dict(a) for a in adopts)}
     elements = [unique[k] for k in sorted(unique)]
     data = b"ssds.transformation.v1" + base.encode("ascii") + candidate.encode("ascii") + canonical_json(elements)
     return "sha256:" + hashlib.sha256(data).hexdigest()
@@ -537,7 +587,7 @@ def transformation_id(base: str, candidate: str, adopts: Any = ()) -> str:
 
 def submits(target: Any) -> bool:
     """A task result's target submits the transformation it names: it carries ``B`` and ``C`` and names exactly
-    §7.1's ``id(B, C, A)``, every element of ``A`` exactly ``{key, value}``. The one predicate for the first
+    §7.1's ``id(B, C, A)``, every element of ``A`` S-8's form (R20). The one predicate for the first
     submitting result, total over schema-valid data (reviews 2280eae B1, 64a0330 B1, B3): a result naming
     another candidate's identity fixes nothing, claims no enactment and authors nothing."""
 
@@ -545,7 +595,7 @@ def submits(target: Any) -> bool:
                                                    for k in ("transformation", "base", "candidate")):
         return False
     adopts = target.get("adopts") or []
-    if not isinstance(adopts, list) or not all(isinstance(a, Mapping) and set(a) == {"key", "value"} for a in adopts):
+    if not isinstance(adopts, list) or not all(ADOPT_ELEMENT(a) for a in adopts):
         return False
     return transformation_id(target["base"], target["candidate"], adopts) == target["transformation"]
 
@@ -606,6 +656,9 @@ def record_violations(record: Any) -> list[str]:
         problems.append("an import carries no execution basis")  # the same closure (plan §3.7 8b)
     elif record["kind"] == "TASK_RESULT" and any(e["mode"] == "execution" for e in record["basis"]):
         problems.append("a task result carries no execution basis")  # the same closure (gate-lift plan §4.1 L1a, B3)
+    elif (record["kind"] == "CHECK_EXECUTION" or record["kind"] == "REVIEW" and isinstance(record["target"], dict)
+          and "transformation" in record["target"]) and any(e["mode"] == "execution" for e in record["basis"]):
+        problems.append("only a realization's execution part carries an execution basis")  # catalogue §4.1 (R21)
     if record["kind"] == "EXTERNAL_CONSULTATION":  # fields by outcome (plan §3.7 8b; review of revision 52, B5)
         if record["basis"]:
             problems.append("a consultation carries no basis")  # an observation of another ledger (8b, N7)

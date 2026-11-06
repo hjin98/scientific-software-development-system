@@ -48,7 +48,7 @@ class ResultOnly(unittest.TestCase):
 
     def test_a_citation_of_no_record_fails_result_only(self) -> None:
         sc = accepted_plan()
-        slots = dict(SLOTS, claims=[{"claim": "measured", "records": ["sha256:" + "e" * 64]}])
+        slots = dict(SLOTS, claims=[{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}, "records": ["sha256:" + "e" * 64]}])
         _, _, result = submit(sc, SOLVED, slots=slots)
         self.assertEqual(classes(conformance(sc, result)[1].result_only),
                          {"FAITHFULNESS.citations_support": DISCREPANCY})

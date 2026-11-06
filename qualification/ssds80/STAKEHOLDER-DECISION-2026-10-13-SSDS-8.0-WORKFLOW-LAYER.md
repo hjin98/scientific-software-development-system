@@ -1006,7 +1006,38 @@ memory failure as a discrepancy only if it also held at admission?" with (a) rec
   narrows `outcome_consistent`'s "unmet" at admission to what the result and its contract decide. The L3 build
   carries it as a conformance repair with tests, and the L10 round Reviews it as built. No admitted record changes.
 
+**105. C5-C10: L3's confirmations (2026-11-06).** L3 was detailed with L1b in the gate-lift plan's §4.3 (revision 27),
+checked same-family (NO-PASS B1-B5, repaired; re-check NO-PASS RB1, repaired; confirmation PASS) and committed at
+`c468efa2`. The author put "Accept C5-C10 as recommended?", each confirmation recommending (a). The stakeholder
+answered:
+
+> "Accept all six"
+
+- **SD-153, C5 (a):** L1b's in-place schema corrections under schema 1, as SD-67 was: `TASK_RESULT`'s outcomes drop
+  `INCOMPLETE` (S-9); `CHECK_EXECUTION` gains an optional `params` object keyed by the template's declared
+  parameters; each general slot read typed takes its readers' closed object with narrative only by content
+  reference, and every other general slot takes only `{"ref": ...}` or `{"none": ...}`. No ledger holds a record
+  these change.
+- **SD-154, C6 (a):** L3 admits four co-submitted kinds with the checks the plan's C6 states: a `REVIEW` of a
+  transformation in `X`'s frame (a reviewer's task's or an authenticated human's unbound judgment, under R28 and
+  C7); `HUMAN_DECISION` under R30; `PLAN_ACCEPTANCE`, failing closed unless the build shows `nonind` classifies it
+  against the contract's author lineage; and a designated runner's `CHECK_EXECUTION` under R22, salvageable.
+- **SD-155, C7 (a):** a route-2 result with a candidate: `REVIEW(X)` waits on the result's `pem.unavailable`
+  attention and is not dispatched; every passing `REVIEW` of `X`, whatever its binding, is admitted only with its
+  own `standing` entry on a standing `ACCEPT` for that `(obligation, cause)`, otherwise refused
+  `CONFORMANCE_RESULT` with its bytes retained (R31); after a `REJECT` the review stays waiting and `X` never passes.
+- **SD-156, C8 (a):** Admission refuses a `COORDINATION_DECISION AMEND` whose request carries no `TASK_RESULT` of the
+  same task with a candidate whose write set holds a plan unit, with the new code `OBLIGATION_PLAN_CHANGE_MISSING`,
+  recorded as a Stage S note for the L10 round; its bytes are not retained. Accepted consequence: on a real ledger
+  every later `AMEND` is refused while F1 refuses every `TASK_RESULT`; admitted `AMEND`s keep their meaning.
+- **SD-157, C9 (a):** L3 emits no `HEAD_MOVED`; F38 stands, and the item moves to L4, entering Stage S before L4's
+  detailing.
+- **SD-158, C10 (a):** a human's unbound `TASK_RESULT` stays `SCHEMA_UNSUPPORTED` until L8, which settles a human's
+  content path with the offer and decides whether an unbound result is admitted at all.
+
+No admitted record changes. L3 may be built in the plan's order (L3a to L3e).
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
-- Acceptance of any marked product inspectability surface (none is marked) and of the mechanism catalogue beyond the settled register of the G2 workplan; the shadow genesis gate, campaigns, G3 and G4: these are later decisions. The architecture and the Manual were accepted at G1 (item 46, SD-50); G2 was authorized by item 51 (SD-55); the program name and data home were decided by item 52 (SD-56) and the approval key by item 53 (SD-57); the bounding rule of §6.5 by item 54 (SD-58); the Phase D threat boundary for the SSDS home by item 55 (SD-59); amendments A7 and A8 were accepted by item 56 (SD-60); SC-E1 was resolved by item 57 (SD-61, amendment A9) and A9 accepted by item 58 (SD-62); the SSDP 8.0 Amendment 1 handoff was routed to a later re-derivation by item 59 (SD-63); Phase F's questions and A10's open decisions were settled by item 60 (SD-64); A10 revision 1's re-Review was approved by item 61 (SD-65); A10 was accepted, and Q-F4 and Q-F5 settled, by item 62 (SD-66 to SD-68); Q-F6 and Q-F7 were settled by item 63 (SD-69); Q-F8 and Q-F9 by item 64 (SD-70); Q-F10 by item 65 (SD-71); Q-F11 by item 66 (SD-72); Q-F12 by item 67 (SD-73); Q-F13 and Q-F14 by item 68 (SD-74, SD-75); Q-F16 by item 69 (SD-76); Q-F17 and Q-F18 by item 70 (SD-77, SD-78); Q-F19 to Q-F26 by item 71 (SD-79 to SD-86); Q-F27 to Q-F29 by item 72 (SD-87 to SD-89); the upstream D1/D2 stages by item 77 (SD-90); SC-U4 by item 78 (SD-91); the compendium of open questions by item 79 (SD-92 to SD-95); the successor key by item 80 (SD-96); Q-F30 by item 81 (SD-97); the re-read, G2 revision 4 and the retired tools by item 82 (SD-98 to SD-100); the check of the RC-C1 and RC-D1 repairs by item 83 (SD-101); the route after the re-check of `f97251af` by item 84 (SD-102); Q-F31 by item 85 (SD-103); Phase F's exit by item 86 (SD-104); the Phase G plan's Q-G1 to Q-G7 by item 87 (SD-105 to SD-111); Q-G8 by item 88 (SD-112); Q-G9 to Q-G13 and the other batched items after step 4a by item 89 (SD-113 to SD-123); Q-G14 to Q-G19 by item 90 (SD-124 to SD-129). The shadow genesis was approved at Phase D step 7 by the stakeholder's own SSH signature over its digest, which the ledger records (`qualification/ssds80/PHASE-D-STEP7-SHADOW-GENESIS-EVIDENCE-SSDS-8.0.md`); that signature is the record of the approval, so no instruction is reproduced for it here.
+- Acceptance of any marked product inspectability surface (none is marked) and of the mechanism catalogue beyond the settled register of the G2 workplan; the shadow genesis gate, campaigns, G3 and G4: these are later decisions. The architecture and the Manual were accepted at G1 (item 46, SD-50); G2 was authorized by item 51 (SD-55); the program name and data home were decided by item 52 (SD-56) and the approval key by item 53 (SD-57); the bounding rule of §6.5 by item 54 (SD-58); the Phase D threat boundary for the SSDS home by item 55 (SD-59); amendments A7 and A8 were accepted by item 56 (SD-60); SC-E1 was resolved by item 57 (SD-61, amendment A9) and A9 accepted by item 58 (SD-62); the SSDP 8.0 Amendment 1 handoff was routed to a later re-derivation by item 59 (SD-63); Phase F's questions and A10's open decisions were settled by item 60 (SD-64); A10 revision 1's re-Review was approved by item 61 (SD-65); A10 was accepted, and Q-F4 and Q-F5 settled, by item 62 (SD-66 to SD-68); Q-F6 and Q-F7 were settled by item 63 (SD-69); Q-F8 and Q-F9 by item 64 (SD-70); Q-F10 by item 65 (SD-71); Q-F11 by item 66 (SD-72); Q-F12 by item 67 (SD-73); Q-F13 and Q-F14 by item 68 (SD-74, SD-75); Q-F16 by item 69 (SD-76); Q-F17 and Q-F18 by item 70 (SD-77, SD-78); Q-F19 to Q-F26 by item 71 (SD-79 to SD-86); Q-F27 to Q-F29 by item 72 (SD-87 to SD-89); the upstream D1/D2 stages by item 77 (SD-90); SC-U4 by item 78 (SD-91); the compendium of open questions by item 79 (SD-92 to SD-95); the successor key by item 80 (SD-96); Q-F30 by item 81 (SD-97); the re-read, G2 revision 4 and the retired tools by item 82 (SD-98 to SD-100); the check of the RC-C1 and RC-D1 repairs by item 83 (SD-101); the route after the re-check of `f97251af` by item 84 (SD-102); Q-F31 by item 85 (SD-103); Phase F's exit by item 86 (SD-104); the Phase G plan's Q-G1 to Q-G7 by item 87 (SD-105 to SD-111); Q-G8 by item 88 (SD-112); Q-G9 to Q-G13 and the other batched items after step 4a by item 89 (SD-113 to SD-123); Q-G14 to Q-G19 by item 90 (SD-124 to SD-129); L3's confirmations C5-C10 by item 105 (SD-153 to SD-158). The shadow genesis was approved at Phase D step 7 by the stakeholder's own SSH signature over its digest, which the ledger records (`qualification/ssds80/PHASE-D-STEP7-SHADOW-GENESIS-EVIDENCE-SSDS-8.0.md`); that signature is the record of the approval, so no instruction is reproduced for it here.

@@ -54,7 +54,7 @@ class Disclosure(unittest.TestCase):
     def test_any_boundary_breach(self) -> None:
         breach = {"src/solver.py": "def step(scale):\n    return scale\n"}
         self.assertEqual(run(breach, FROZEN).classes & {VIOLATION, DISCREPANCY}, {VIOLATION, DISCREPANCY})
-        disclosed = dict(SLOTS, deviations=[{"unit": "src", "reason": "SCOPE_DEVIATION"}])
+        disclosed = dict(SLOTS, deviations=[{"unit": "src"}])
         self.assertEqual(run(breach, FROZEN, slots=disclosed).classes & {VIOLATION, DISCREPANCY}, {VIOLATION})
 
 

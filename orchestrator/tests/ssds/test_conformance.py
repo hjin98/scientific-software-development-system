@@ -18,7 +18,7 @@ from ._scenario import OWNER, Scenario, agent, content, designated, fresh, judgm
 from .test_lint import DESIGNATED, FILES, MANIFEST, item_block, plan_text
 
 SECONDARY = '[ { check = "BOUNDARY.write_scope" }, { check = "TEST_INTEGRITY.evidence_specs_untouched" } ]'
-SLOTS = {"claims": [{"claim": "the solver adapts", "records": []}], "unverified_assumptions": {"none": "NONE_MADE"},
+SLOTS = {"claims": [{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}, "records": []}], "unverified_assumptions": {"none": "NONE_MADE"},
          "deviations": {"none": "NONE_MADE"}}
 
 
@@ -104,7 +104,7 @@ class Classes(unittest.TestCase):
         realize(sc, cand)
         self.assertEqual(conformance(sc, result)[1].classes, frozenset({VIOLATION, DISCREPANCY}))
         sc2 = accepted_plan()
-        slots = dict(SLOTS, deviations=[{"unit": "records", "reason": "SCOPE_DEVIATION"}])
+        slots = dict(SLOTS, deviations=[{"unit": "records"}])
         _, cand2, result2 = submit(sc2, {"src/solver.py": "def step():\n    return 2\n", "records.md": "# Records changed\n"},
                                    slots=slots)
         realize(sc2, cand2)
@@ -155,18 +155,21 @@ class Classes(unittest.TestCase):
     def test_signals_change_no_disposition(self) -> None:
         # §14.3: removing every HEURISTIC template leaves every admission decision and discharge unchanged.
         sc = accepted_plan()
-        slots = dict(SLOTS, claims=[{"claim": "this proves the solver is 2.5 times faster", "records": []}])
+        slots = dict(SLOTS, claims=[{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}, "records": []}])
         _, cand, result = submit(sc, {"src/solver.py": "def step():\n    return 2\n"}, slots=slots)
         realize(sc, cand)
         c = conformance(sc, result)[1]
-        self.assertIn(SIGNAL, c.classes)
+        # SD-153: a closed result carries narrative only by reference, so the prose signals find none
+        self.assertNotIn(SIGNAL, c.classes)
+        self.assertEqual({h.cls for h in c.hits if h.template in ("FAITHFULNESS.prose_numbers",
+                                                                 "FAITHFULNESS.certainty_vocabulary")}, {CLEAN})
         self.assertTrue(c.clean)
         failing = {h.cls for h in c.hits if h.cls not in (CLEAN, SIGNAL)}
         self.assertEqual(failing, set())
 
     def test_citations_and_governing_basis(self) -> None:
         sc = accepted_plan(item_block(secondary=SECONDARY, extra_item=f'governing = ["design@sha256:{"b" * 64}"]'))
-        slots = dict(SLOTS, claims=[{"claim": "measured", "records": ["sha256:" + "e" * 64]}])
+        slots = dict(SLOTS, claims=[{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}, "records": ["sha256:" + "e" * 64]}])
         _, cand, result = submit(sc, {"src/solver.py": "def step():\n    return 2\n"}, slots=slots)
         realize(sc, cand)
         c = conformance(sc, result)[1]

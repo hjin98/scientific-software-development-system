@@ -13,13 +13,14 @@ import unittest
 from ssds.derivation.workflow import READY, WAITING, Workflow
 from ssds.ledger.read import transformation_id, with_id
 
+from ._fixtures import typed_findings
 from ._scenario import attested
 from ._fixtures import admission_body, record, tree
 from ._scenario import HUMAN, OWNER, Scenario, agent, content, fresh, judgment
 from .test_lint import FILES, MANIFEST, item_block, plan_text
 
 PRINCIPAL = agent("principal")
-SLOTS = {"claims": [{"claim": "documented", "records": []}], "unverified_assumptions": {"none": "NONE_MADE"},
+SLOTS = {"claims": [{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}, "records": []}], "unverified_assumptions": {"none": "NONE_MADE"},
          "deviations": {"none": "NONE_MADE"}}
 
 
@@ -87,7 +88,7 @@ class Flow:
                            + [content("plan.work.item", self.sc.rev("plan.work.item"))],
                            frame={"transformation": x}, binding=fresh(actor, task))
         result = record("TASK_RESULT", target={"task": task}, outcome="COMPLETE", actor=actor, actor_class="AGENT",
-                        fields={"slots": {"claims": [], "findings": findings if findings is not None else {"none": "NONE_FOUND"}}})
+                        fields={"slots": {"claims": [], "findings": typed_findings(findings) if findings is not None else {"none": "NONE_FOUND"}}})
         result["binding"] = fresh(actor, task)
         self.sc.admit(verdict, with_id(result))
         return verdict

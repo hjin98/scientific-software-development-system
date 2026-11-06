@@ -16,6 +16,7 @@ import unittest
 from ssds.ledger.read import with_id
 
 from ._fixtures import record
+from ._fixtures import typed_findings
 from ._scenario import HUMAN, OWNER, Scenario, agent, content, fresh, judgment
 from .test_lint import FILES, MANIFEST
 from .test_routes import PRINCIPAL, SLOTS, Flow
@@ -128,7 +129,7 @@ class PartFlow(Flow):
         verdict = judgment("REVIEW", target, outcome, actor=actor, actor_class="HUMAN" if actor.startswith("human:") else "AGENT",
                            basis=[content("records", self.sc.rev("records"))], binding=fresh(actor, task))
         result = record("TASK_RESULT", target={"task": task}, outcome="COMPLETE", actor=actor, actor_class="AGENT",
-                        fields={"slots": {"claims": [], "findings": findings if findings is not None else {"none": "NONE_FOUND"}}})
+                        fields={"slots": {"claims": [], "findings": typed_findings(findings) if findings is not None else {"none": "NONE_FOUND"}}})
         result["binding"] = fresh(actor, task)
         self.sc.admit(verdict, with_id(result))
         return verdict

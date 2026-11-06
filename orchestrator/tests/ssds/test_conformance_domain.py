@@ -57,9 +57,9 @@ class ToleranceDeclared(unittest.TestCase):
     template = "DOMAIN.tolerance_declared"
 
     def test_claims_in_units_carry_tolerance_and_precision(self) -> None:
-        bare = dict(SLOTS, claims=[{"claim": "the step is 0.1 s", "unit": "s", "records": []}])
+        bare = dict(SLOTS, claims=[{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}, "unit": "s", "records": []}])
         self.assertEqual(classes_of(self.template, {"src/solver.py": CONSISTENT}, slots=bare), {INCOMPLETE})
-        full = dict(SLOTS, claims=[{"claim": "the step is 0.1 s", "unit": "s", "tolerance": "0.001", "precision": "float64",
+        full = dict(SLOTS, claims=[{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}, "unit": "s", "tolerance": "0.001", "precision": "float64",
                                     "records": []}])
         self.assertEqual(classes_of(self.template, {"src/solver.py": CONSISTENT}, slots=full), {CLEAN})
 

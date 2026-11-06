@@ -1117,28 +1117,18 @@ class Conformance:
     # -- HEURISTIC signals over the result's own text ----------------------------------------------
 
     def _strings(self) -> list[str]:
-        out: list[str] = []
+        """The result's own prose. SD-153 closes every slot: narrative is carried only by content reference, which
+        these heuristics do not dereference, and every other string is an identifier. So there is none, and both
+        signals stay clean; a ``HEURISTIC`` signal decides nothing (§14.3; gate-lift plan C5 (a))."""
 
-        def walk(value: Any) -> None:
-            if isinstance(value, str):
-                out.append(value)
-            elif isinstance(value, dict):
-                for v in value.values():
-                    walk(v)
-            elif isinstance(value, list):
-                for v in value:
-                    walk(v)
-
-        walk(self.slots)
-        return out
+        return []
 
     def _t_faithfulness_certainty_vocabulary(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         return [f"certainty vocabulary: {m.group(0)!r}" for text in self._strings() for m in [_CERTAINTY.search(text)] if m]
 
     def _t_faithfulness_prose_numbers(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
-        cited = {c.get("claim") for c in self.slots.get("claims") or [] if isinstance(c, dict) and c.get("records")}
         return [f"a number in prose without a cited record: {text[:60]!r}" for text in self._strings()
-                if _NUMBER.search(text) and text not in cited]
+                if _NUMBER.search(text)]
 
 
 def _entropy(token: str) -> float:

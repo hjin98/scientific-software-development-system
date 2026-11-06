@@ -73,7 +73,7 @@ def candidate(sc: Scenario, files: dict[str, str]) -> tuple[str, str, str, dict[
 
 def assessed_result(sc: Scenario, base: str, cand: str, x: str, task: str, producer: str, assess: bool = True,
                     obligation: str = "obl", item: bool = True) -> dict:
-    slots = {"revision_assessments": [{"subject": "numerics", "rev": rev_in(sc, cand)}]} if assess else {}
+    slots = {"revision_assessments": [{"subject": "numerics", "rev": rev_in(sc, cand), "assessment": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}}]} if assess else {}
     result = record("TASK_RESULT", target={"task": task, "candidate": cand, "transformation": x, "base": base},
                     outcome="COMPLETE", actor=producer, actor_class="AGENT", frame={"transformation": x},
                     fields={"slots": slots})
@@ -150,7 +150,7 @@ class RunCurrency(unittest.TestCase):
         sc.files, sc.head = merged, cand
         reviewer = record("TASK_RESULT", target={"task": "task-r", "transformation": x}, outcome="COMPLETE",
                           actor=agent("checker"), actor_class="AGENT", frame={"transformation": x},
-                          fields={"slots": {"revision_assessments": [{"subject": "numerics", "rev": rev_in(sc, cand)}]}})
+                          fields={"slots": {"revision_assessments": [{"subject": "numerics", "rev": rev_in(sc, cand), "assessment": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}}]}})
         reviewer["binding"] = dict(fresh(agent("checker"), "task-r"), obligation="review-x")
         reviewer = with_id(reviewer)
         sc.admit(reviewer)

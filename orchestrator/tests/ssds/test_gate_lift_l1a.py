@@ -90,13 +90,15 @@ class TheSlotsAccepted(unittest.TestCase):
                 with self.subTest(slot=slot, ref=ref):
                     self.assertEqual(slot_problems({slot: {"ref": ref}}), [])
 
-    def test_the_older_slots_typed_payloads_stay_open(self) -> None:
-        # L1b closes them; until then a typed payload is any value without a none/ref member, empties included,
-        # which conformance reads as empty (E27; the model's unanswered_is_a_gap_not_none)
-        for value in ([{"claim": "c", "records": []}], [], {}, None, "", "text", 3, {"because": HOME},
-                      {"anything": {"nested": [1, 2]}}):
+    def test_the_older_slots_typed_payloads_are_closed_by_l1b(self) -> None:
+        # L1b (SD-153) closed them; an empty value is still read as unanswered (E27; the model's
+        # unanswered_is_a_gap_not_none), and any other open value is refused. L3a's tests hold the closed forms.
+        for value in ([], {}, None, ""):
             with self.subTest(value=value):
                 self.assertEqual(slot_problems({"claims": value}), [])
+        for value in ("text", 3, {"because": HOME}, {"anything": {"nested": [1, 2]}}, [{"claim": "c", "records": []}]):
+            with self.subTest(value=value):
+                self.assertEqual(slot_problems({"claims": value}), [SLOTS_OUTSIDE])
 
     def test_pem_unavailable_on_each_memory_slot(self) -> None:
         for slot in MEMORY:
@@ -523,7 +525,7 @@ class Filled(unittest.TestCase):
     def test_the_closed_forms_are_filled(self) -> None:
         for slot, value in ([("findings", {"none": r}) for r in REASONS]
                             + [("retention", {"none": "NOT_APPLICABLE", "because": HOME}), ("claims", {"ref": HOME}),
-                               ("claims", [{"claim": "c", "records": []}])]
+                               ("claims", [{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, "media_type": "text/markdown"}, "records": []}])]
                             + [(s, {"none": "PEM_UNAVAILABLE"}) for s in MEMORY] + list(TYPED.items())):
             with self.subTest(slot=slot, value=value):
                 self.assertTrue(_filled(slot, value))

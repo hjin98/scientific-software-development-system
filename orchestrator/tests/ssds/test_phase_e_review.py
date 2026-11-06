@@ -15,6 +15,7 @@ from ssds.derivation import Workflow, queries
 from ssds.ledger.read import transformation_id, with_id
 
 from ssds.derivation.evidence import obligation_token
+from ._fixtures import typed_findings
 from ._scenario import designated, store
 from ._scenario import attested
 from . import test_assessment as ta
@@ -824,7 +825,7 @@ class NoPartTriggers(unittest.TestCase):
     """Re-Review of 9c7d77d: the no-part decision brief shows the adverse review that makes it owed (E-R4), and a
     finding's part selector counts only when it names exactly one judged part, else the principal decides (E-R5)."""
 
-    FINDING = {"id": "JOINT-FAILURE-777", "units": ["records", "notes.a"], "status": "OPEN"}
+    FINDING = {"id": "JOINT-FAILURE-777", "units": ["records", "notes.a"]}  # a status names an earlier finding (SD-153)
 
     def brief(self, f, decision) -> str:
         return section(renderer(f.w()).decision(decision), "Decisions owed")
@@ -860,7 +861,12 @@ class NoPartTriggers(unittest.TestCase):
     def test_e_r5_selectors(self) -> None:
         from .test_partition import partitioned_and_worked
 
-        for selector, principal in ((99, True), (True, True), (None, True), (0, False)):
+        # SD-153: a selector that is no integer (``True``, ``null``) is refused by the schema before any reader
+        from ssds.ledger.schema import slot_value_ok
+
+        for bad in (True, None):
+            self.assertFalse(slot_value_ok("findings", typed_findings([{"units": ["records"], "part": bad}])))
+        for selector, principal in ((99, True), (None, True), (0, False)):
             with self.subTest(part=selector):
                 f = partitioned_and_worked()
                 finding = {"units": ["records"], "id": "PART-SELECTOR-FINDING"}
@@ -908,7 +914,7 @@ class SelectorNaming(unittest.TestCase):
         verdict = judgment("REVIEW", target, outcome, actor=agent(actor), actor_class="AGENT",
                            basis=[content("records", f.sc.rev("records"))], binding=fresh(agent(actor), task))
         result = record("TASK_RESULT", target={"task": task}, outcome="COMPLETE", actor=agent(actor), actor_class="AGENT",
-                        fields={"slots": {"claims": [], "findings": findings}})
+                        fields={"slots": {"claims": [], "findings": typed_findings(findings)}})
         result["binding"] = fresh(agent(actor), task)
         f.sc.admit(verdict, with_id(result))
         return verdict
@@ -936,9 +942,13 @@ class SelectorNaming(unittest.TestCase):
     def test_n2_any_finding_without_a_valid_selector_fails_safe(self) -> None:
         from .test_partition import partitioned_and_worked
 
-        for findings in ([{"part": 0, "units": ["records"]}, {"units": ["notes.a"], "id": "F-NOPART"}],
-                         ["free text about the notes", {"part": 0, "units": ["records"]}],
+        from ssds.ledger.schema import slot_value_ok
+
+        # SD-153: free text and a null selector are refused by the schema before any reader
+        for findings in (["free text about the notes", {"part": 0, "units": ["records"]}],
                          [{"part": None, "units": ["notes.a"]}, {"part": 0, "units": ["records"]}]):
+            self.assertFalse(slot_value_ok("findings", typed_findings(findings)))
+        for findings in ([{"part": 0, "units": ["records"]}, {"units": ["notes.a"], "id": "F-NOPART"}],):
             with self.subTest(findings=findings):
                 f = partitioned_and_worked()
                 f.item_level("NO_PASS", findings=findings)
@@ -1005,7 +1015,11 @@ class ObjectionRetirement(unittest.TestCase):
     def test_a_resolved_entry_beside_a_valid_selector_still_names_the_part(self) -> None:
         from .test_partition import partitioned_and_worked
 
-        for entry, named in (({"of": "sha256:" + "a" * 64, "status": "RESOLVED"}, True), ({"status": "RESOLVED"}, False)):
+        from ssds.ledger.schema import slot_value_ok
+
+        # SD-153: a status names an earlier finding (``of``); one naming none is refused by the schema
+        self.assertFalse(slot_value_ok("findings", typed_findings([{"status": "RESOLVED"}])))
+        for entry, named in (({"of": "sha256:" + "a" * 64, "status": "RESOLVED"}, True),):
             with self.subTest(entry=entry):
                 f = partitioned_and_worked()
                 f.item_level("NO_PASS", findings=[{"part": 0, "units": ["records"]}, entry])
