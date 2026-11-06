@@ -956,7 +956,8 @@ Each part builds only on the parts before it.
   a contract's runner templates on the exact candidate (§14.1, §14.5). No step names that producer. L5, which
   reuses Phase F step 9's runners, takes it at its detailing, or L10 discloses it unbuilt.
 - **L6:** F41.
-- **L7:** it lifts `gated`'s `candidates` term (`engine.py:1112`), because an accepted integration needs the
+- **L7:** it lifts `gated`'s `candidates` term (`engine.py:1112`) and its item-obligation `claims` term
+  (`engine.py:1114-1115`), because an accepted integration needs the
   publisher (6g) as well as 5e, 5f and 6f; so L7's detailing owns refusal 3's replacement and #17's "integrates
   only after a passing review".
 - **L8:** a human's unbound result, with offers (R23, C10); `INTAKE`'s completion rule (S-3);
@@ -978,8 +979,8 @@ validation on a real ledger:
 What L3 does change on a real ledger:
 - R33's wording of the `INTAKE` wait, shown by `ssds status` and `explain` on `ssdp-shadow-3`. This is text only;
   derived state does not change.
-- Under C8 (a), a later `AMEND` there is refused, since no `TASK_RESULT` passes F1, and its bytes are retained as a
-  refused-record object (R31). Records already admitted keep their meaning, because Admission's rules do not reread
+- Under C8 (a), a later `AMEND` there is refused, since no `TASK_RESULT` passes F1; no refused-record object is
+  added (R31). Records already admitted keep their meaning, because Admission's rules do not reread
   history. C8's is the only L3 refusal that can arise on a real ledger.
 - R24: a later envelope-bound request whose envelope names another contract than its obligation's is refused
   `AUTH_ENVELOPE` at step 3, with nothing under it salvaged, as for any envelope failing step 3. The Dispatcher
@@ -1094,13 +1095,15 @@ and L10 discloses it.
   supersession adds nothing. Every other `HUMAN_DECISION` stays `SCHEMA_UNSUPPORTED`.
 - **R31, refused bytes retained.** Manual §21.2 and the catalogue's entry layout list "refused record bytes" among
   the ledger-store objects an entry introduces, and A10-R4 asks for "refused judgment bytes retained as data". So,
-  for the refusals L3 introduces (route 2's `CONFORMANCE_RESULT`, template 5's, C7's and C8's), each refused
+  for the (g)-derived refusals A10-R4 names (route 2's `CONFORMANCE_RESULT`, template 5's and C7's), each refused
   judgment's or decision's canonical bytes are stored as a ledger-store object and named by `refused[].object`
   (`schema.py:642`). S0 and S2 never read them. These records passed their own schema and secret checks before
-  being refused, so nothing unscanned is stored.
-  - The older Phase F refusals, which never set `object`, are not closed here. A uniform closure would store the
+  being refused, so nothing unscanned is stored. None of them can arise on a real ledger, since each needs an
+  admitted or co-submitted `TASK_RESULT`, which F1 refuses.
+  - The older Phase F refusals, which never set `object`, are not closed here, and neither is C8's refusal, which
+    can arise on a real ledger. A uniform closure would store the
     bytes of records refused at step 1 (`SCHEMA_*`, `SECRET_DETECTED`), which must never be stored, and would add
-    objects to future entries on a real ledger. The gap predates L3 and goes to L10's disclosures.
+    objects to future entries on a real ledger. The gap predates L3 and goes to L10's disclosures, with C8's refusal.
 - **R32, the adoption with a candidate.** A `TASK_RESULT` with non-empty `adopts` fixes `X = (B, C, A)` and is
   admitted when every element passes these checks:
   - it has S-8's form;
@@ -1187,7 +1190,7 @@ and L10 discloses it.
     of the same task with a candidate whose write set holds a plan unit. The code is a new `OBLIGATION_*` member,
     `OBLIGATION_PLAN_CHANGE_MISSING`; catalogue §8.4 delegates the member list, and under Phase F's F6 and F34 a new
     `OBLIGATION_*` member is a Stage S note, recorded for the L10 round. Whether the change reconciles the entry is
-    review's. The refused decision's bytes are retained (R31).
+    review's. Like the older refusals, the refused decision's bytes are not retained (R31; L10 discloses it).
 
     Consequence: on a real ledger every later `AMEND` is refused, since no `TASK_RESULT` passes F1. Phase E-G
     admitted `AMEND`s without their change; those keep their meaning.
@@ -1300,7 +1303,7 @@ written and A10 §7, never from running `qualification/ssds80/models/`.
   - `test_phase_g_step2d.py:30`: GR18's text (R33);
   - `test_phase_f_step6c.py:227`: `gated` becomes False for `TASK_RESULT {task}` (L3b);
   - `test_phase_f_step6c.py:229`: `HUMAN_DECISION {obligation}` is no longer gated, since C6 accepts its shape;
-    R30's limits refuse every other decision at step 3, which the restated test shows;
+    every other `HUMAN_DECISION` stays `SCHEMA_UNSUPPORTED` (R30), which the restated test shows;
   - `test_admission_requests.py:130-133`: the helper issues every task with `contract_revision=None`, which R24
     refuses for a system obligation; it issues `Workflow.contract_revision(o)`, and its dependants are reconciled.
 - Kept:
@@ -1836,3 +1839,11 @@ Notes taken:
 - The catalogue §8.3 step 7 and step 6 friction goes to the SD-120 batch (R26).
 
 Confirmations now C5-C10. Not re-checked.
+
+Re-check of `4b3b871a`: B1-B5 and the notes closed; B1's code facts and N1's "never admitted by construction"
+verified; R24's remaining real-ledger effect judged a consequence of authentication, needing no confirmation. One
+blocker from the repair, RB1: R31 retained C8's refused bytes, though C8's refusal can arise on a real ledger and
+R31 gave that as its reason against a uniform closure, and C8's consequence did not say so. Repaired: R31 covers the
+(g)-derived refusals A10-R4 names only; C8's refusal joins L10's disclosure. Its notes taken: R30's other
+`HUMAN_DECISION`s stay `SCHEMA_UNSUPPORTED`, and L7 owns `gated`'s `claims` term too. Same-family check closed;
+C5-C10 go to the stakeholder.
