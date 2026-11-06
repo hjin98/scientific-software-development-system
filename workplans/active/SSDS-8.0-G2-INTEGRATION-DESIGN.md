@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: proposed, revision 1; revision 0 (c630d616) checked same-family, fresh context, NO-PASS (B1-B6, N1-N15), repaired here (§11); not re-checked, not Reviewed, not accepted
+status: proposed, revision 2; revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired here (§11); not re-checked, not Reviewed, not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -15,9 +15,10 @@ d4: not authorized by this document; L4 to L7 are detailed and built from it onl
 # SSDS 8.0 G2 integration design (gate-lift steps L4 to L7)
 
 ```text
-STATUS:      PROPOSED, revision 1. Drafted from the two read-only surveys and the four failed checks of
+STATUS:      PROPOSED, revision 2. Drafted from the two read-only surveys and the four failed checks of
              gate-lift plan revisions 29-31. Revision 0's same-family check was NO-PASS (B1-B6); revision 1
-             repairs each (§11). Not re-checked, not Reviewed, not accepted. No code changes.
+             repairs each (§11); revision 1's re-check was NO-PASS
+             (NB1-NB4), repaired in revision 2. Not re-checked, not Reviewed, not accepted. No code changes.
 GOVERNING:   SSDP 7.2.1. Release identities: PROTOCOL-RELEASE-STATE.yaml.
 SCOPE:       Every mechanism an integration reaches: the pending candidate and its ends, the head moving
              under it, re-attestation, the rebase and the integration commit, the integrating request's
@@ -126,14 +127,16 @@ that has not ended (catalogue §10.4's definition, "neither integrated nor refus
 1. **Integration:** an admitted integration of `X`'s enactment (`OBLIGATION_REENACTED` thereafter, SD-26).
 2. **Merit refusal:** an integrating request refused on merit codes only (F35, kept as built; I6 lists the codes).
 3. **Own-unit move** (I2): at some admitted head from `x`'s admission on, the head changed a unit of `Δ(X)`.
-3a. **No frame** (revision 1; check B1): at some admitted head from `x`'s admission on, `D_n[X]` does not exist for a
-   reason other than a freeze: the merge conflicts (anchor lines, ungoverned paths and every other both-sides change
+3a. **No frame** (revision 1; check B1): at some admitted head from `x`'s admission on, `D_n[X]` does not exist with
+   some structural finding other than `FREEZE_*` (so a freeze together with another finding is this end): the merge
+   conflicts (anchor lines, ungoverned paths and every other both-sides change
    included), or `Δ_Σ(X)` is ill-formed there (§1.9, mode consistency, SDG integrity, relation and cycle legality).
    Catalogue §7.4: "Without a clean merge or well-formedness there is no frame, no record in it can be current, and §11
    routes a new iteration." A latch, as end 3.
 4. **An iteration route of `X`'s current result** (I3): the current result's outcome is not `COMPLETE`; or `X`'s
    conformance has a `VIOLATION` or `DISCREPANCY` (in any template: `CONFORMANCE_FAILED` is a merit, F35) or a
-   result-intrinsic `INCOMPLETE` (below); or a standing adverse review of `X` exists.
+   result-intrinsic `INCOMPLETE` (below); or a standing adverse review of `X`, or a standing adverse prospective
+   acceptance in `X`'s frame of a subject its enactment condition needs (revision 2; re-check N-d), exists.
    Each takes §10.4's ordinary route: the next iteration within budget, else `COORDINATE(plan)`; a `DISCREPANCY` or
    an out-of-scope finding goes to `COORDINATE(plan)`; a `BLOCKED` result goes to its blocker report.
 5. **Out of scope:** `X`'s effect-keyed write set at `n` (§1.2) is not within its item's current write scope, by
@@ -379,11 +382,21 @@ icommit(X, H) = H                              if merge3(tree(B), tree(H), tree(
               = C                              if H = B            (no rebase)
               = commit(tree   = merge3(tree(B), tree(H), tree(C))   (§7.2's pinned merge)
                        parents = [H, C]
-                       author = committer = the SSDS machinery identity, at a fixed time derived from H and C
+                       author = committer = the SSDS machinery identity, at a constant time (C23)
                        message = "ssds integrate <ledger_id> <id(X)> onto <H>")   otherwise
 ```
 
-The object identity is a function of `(ledger_id, X, H)` alone. So every component that computes it for the same head
+The object identity is a function of `(ledger_id, X, H)` and the three trees' contents alone (revision 2; re-check
+NB3):
+- **Constant metadata.** The identity, the time and the message are constants or ledger identities, never values
+  read from the commits `H` and `C`.
+- **Pure encoding.** The merged tree's blob, tree and commit object identities are computed by a pure encoder of
+  Git's loose-object format over the paths, modes and bytes the tree view already holds. The object format is fixed
+  by the system version: SHA-1, the format of this program's repositories. A repository of another object format is
+  refused by the writers.
+
+So Derivation computes `C'`'s identity from its own inputs (`chain`, `trees`, `ancestry`), with no reader of commit
+metadata. So every component that computes it for the same head
 gets the same commit, and writing it twice is idempotent. The metadata is put as C23. The empty case is tested first,
 so an empty drift candidate (`tree(C) = tree(B)`, `C ≠ B`) at `H = B` gives `C_n = B_n`, as §10.4 says, and not `C`
 (design check N10).
@@ -413,10 +426,12 @@ internals". So the commit is computed once and written in two places:
   Derivation already imports: `icommit_spec(X, H)` returns the merged tree's entries and the commit's parents and
   metadata. Derivation writes nothing (§26.1). Admission and the Dispatcher reach it through Derivation, the
   dependency direction §26.1 allows; neither imports `content` (fitness F5).
-- **The Dispatcher's writer** is its execution-effects owner, which already prepares the trees runs execute on. It
-  writes the spec's blobs, tree and commit before a rerun on the merged tree (I7), with an isolated ref
-  (`refs/ssds/integration/<id(X')>`) that keeps the commit reachable until the ledger's entry commit does (§21). This
-  is a new `GIT_WRITERS` row for that module (`tests/ssds/fitness.py`; the runner itself still writes nothing).
+- **The Dispatcher's writer** is a new module, `dispatcher.effects`, the execution-effects owner that prepares the
+  trees runs execute on. It writes the spec's blobs, tree and commit before a rerun on the merged tree (I7), with an
+  isolated ref (`refs/ssds/integration/<id(X')>`) that keeps the commit reachable until the ledger's entry commit does
+  (§21). In G2 it writes to the scratch product repository of a fixture or seam, never a governed one. It needs a new
+  `GIT_WRITERS` row and a `PROCESS_EXCEPTIONS` row for that module (`tests/ssds/fitness.py`; Phase F §2's rule;
+  re-check N-a). The runner itself still writes nothing.
 - **Admission's writer** is `admission.publish`, which Phase F 6g already gives "the merge commit for `C_n`". It
   writes the same spec at validation.
 
@@ -432,9 +447,11 @@ anyway. Catalogue §26.1 and §26.2 are listed in §5, and the cost is stated in
   `X`. It also checks `C' = icommit(X, B')`. That is a narrowing of step 2's text, listed in §5 (design check N9): it
   makes the commit identity unique.
 - **At integration:** the integration entry, with no new field (revision 1; design check B5). Its `integrates` is
-  `id(X')`, its `base_commit` is `B'` and its `admitted_commit` is `C'`. Derivation identifies `X` as the pending
-  transformation with `icommit(X, B') = C'` and `id(B', C', A) = integrates`. That check is deterministic and
-  unique: a commit's parents name `C`, and `id` hashes `(B', C', A)`.
+  `id(X')`, its `base_commit` is `B'` and its `admitted_commit` is `C'`. Derivation identifies `X` as the
+  transformation, pending before that entry, with `icommit_spec(X, B').id = C'` and `id(B', C', A) = integrates`.
+  That check is deterministic, and it reads only the spec Derivation computes (its parents `[B', C]` are the spec's,
+  never read from the commit). It is unique: two transformations with different `C` give specs with different
+  parents, hence different commit identities, and `id` hashes `(B', C', A)`.
 
 Derivation learns `X'` from the first of these (`transformation_of` extended): its enactment is `X`'s, and its roles
 are computed from `(B', C')` (F33). The ledger schema is unchanged: record frames already carry `rebases` (SD-69), and
@@ -486,6 +503,18 @@ leave texts unrealized: C18 states what the rejected alternative would leave unr
 It is bound to the producing task, the task whose result first submitted `X`, and that binding fixes the enactment.
 C11 does not bar it, since it carries no task-bound record.
 
+**Its contract revision** (revision 2; re-check NB1). Catalogue §8.3 step 7 routes "a task result or discharge claim
+bound to ... a non-current contract revision" to revalidation, and §8.1 says the binding fixes the contract revision.
+After an R1 tightening or a covered loosening, the producing envelope still names `r0`, while `X`'s current result
+`x2` re-attests under the current `r1` (I3). Read literally, every integrating request would be routed to
+revalidation, with nothing able to re-bind it. So this design reads step 7's "contract revision" for an integrating
+request as the revision `X`'s current result is bound to, resolved as I3 resolves it. Under that reading:
+- the request is current exactly when `x2`, or `x` before any re-attestation, is current;
+- a contract change that `X` has not yet been re-attested under is the wait for `REVALIDATE(x)` (I3), which has its
+  route.
+
+The reading is listed in §5 and among C20's costs.
+
 **When the Dispatcher submits.** It submits once the discharge predicate would hold on the integration Admission would
 perform at the head it read: clean conformance in `D_n[X'_n]`, current review judgments, the required gates, the
 claimed obligation's evidence holding with any reruns (I7), and step 8 holding (I7). Under A12 the adoption condition
@@ -496,7 +525,8 @@ also counts (I11).
    the integration head (step 9)"):
    - read `L`;
    - if `pub(head)` is `PENDING`, run the publisher's procedure first (I9);
-   - accept `L` if it is `E` or an equivalent publication of it (§22.1);
+   - accept `L` if it is `E`, or an equivalent publication of the head entry's admission effect (§22.1). A fence
+     effect has no equivalent publication (I9);
    - otherwise append an absorption.
 
    `B_n` is the head so reconciled.
@@ -530,9 +560,13 @@ answerable by a derived route, or matched by a derivation latch that ends `X` on
 - a wait on evidence has `REALIZE`, `RERUN`, `READING` or `ASSESS` derived;
 - a wait on a review has its `REVALIDATE` or `REVIEW(X)`;
 - a freeze has the challenge's `ADJUDICATE(c)`;
-- a missing enactment acceptance has its prospective acceptance;
+- a missing enactment acceptance has its prospective acceptance, and an adverse one is I1's end 4 (re-check N-d);
 - an adoption condition that can still hold has the human's `ABSORB` (A12) waiting to be answered, and one that can
-  no longer hold is I1's end 7.
+  no longer hold is I1's end 7;
+- **before A12 is accepted** (re-check N-b), a candidate with `A ≠ ∅` meets `SCHEMA_UNSUPPORTED` on every
+  integration. It is not ended, since its work may integrate once A12 is accepted. Its item is shown waiting on "an
+  adopting integration: unsupported until A12" and is not dispatched. This is the one wait whose bound lies outside
+  the ledger (a stakeholder decision). It is disclosed at L10.
 
 So F35's list stays as built. No refused integration of an ended candidate is needed to end it, because derivation
 ended it first. That differs from A12 revision 1's "the refused integration is a new iteration", which goes to the
@@ -650,7 +684,13 @@ a scratch product repository (§8). The production composition root wires none, 
 - a fencing absorption `k` of `n`: `(B_n, F_k)`.
 
 `pub` classifies each effect by §22.2's table, read with that `(B, C)`. Today's `Publication` classifies admissions,
-and L7 extends it to fencing absorptions. So a paused fence publisher leaves `k`'s effect `PENDING`. The next
+and L7 extends it to fencing absorptions, with one difference (revision 2; re-check NB2): **a fence effect has no
+equivalent publication**. `F_k` has `tree(B_n)` and the built ancestry is reflexive, so `B_n` itself would count as
+"descending from `B_n` with `F_k`'s tree" (probe p4). So for a fence effect only `F_k` itself counts:
+- `pub(k) = PUBLISHED` iff some later `obs` equals `F_k` or reaches it;
+- "the fence landed" (I10) is derived from `F_k` being reached, never from `pub(k)` alone.
+
+A paused fence publisher thus leaves `k`'s effect `PENDING`. The next
 incarnation that finds `L = B_n` is not `k`'s publisher, so it fences again after the takeover wait with a new fence
 commit `F_{k'}`. That is §22.3's failure point "Fence publisher paused: another incarnation fences again with a new
 fence commit." Without this, the next Admission would append a plain absorption of `B_n`, and `n`'s paused publisher
@@ -664,7 +704,8 @@ and `k` in place of `n`:
   `n` attempted, then read `L` again;
 - `L = B_n` otherwise: after the takeover wait, append a fencing absorption `k` (I10); once `k` is admitted, its own
   publisher compare-and-swaps `B_n -> F_k`;
-- `L = C_n`, or an equivalent publication equal to `L`: the next entry is appended with `obs = L`;
+- `L = C_n`, or (for an admission's effect only) an equivalent publication equal to `L`: the next entry is appended
+  with `obs = L`;
 - anything else: an absorption of `L`, classified `PUBLISHED` or `OVERTAKEN` by reachability (built in
   `Publication`).
 
@@ -716,14 +757,21 @@ should not.
 
 **One event, one decision** (design check N12):
 - **A landed fence:** the decision answers the fence attention.
-- **A late publication:** settlement shows that `C_n` landed after all. The `LATE_PUBLICATION` integrity finding's
-  `CRITICAL` attention and its `INTEGRITY(f)` obligation (§22.2, §10.2) then carry the decision. The fence attention
-  is no longer derived once `late(n)` holds, so the event is not decided twice.
+- **A late publication:** settlement shows that `C_n` landed after all. The `LATE_PUBLICATION` integrity finding
+  raises its own `CRITICAL` `HUMAN_ATTENTION` (§15.4, §22.2), and the decision answers that attention (revision 2;
+  re-check NB4: catalogue §3.4 closes `HUMAN_DECISION`'s target to "a human-attention obligation").
+  - **`INTEGRITY(f)`** for that finding is answered by the same decision: its human part is that decision. Its
+    standing principal's part is the `COORDINATE(plan)` that a `REJECT` derives. So no separate principal answer is
+    admitted for it.
+  - **The fence attention** is no longer derived once `late(n)` holds, so the event is not decided twice.
+  - **An earlier decision stands** (re-check N-e). A fence decision already admitted before an ABA return reaches
+    `C_n` keeps its consequences, as ordinary work: a re-dispatched task proceeds, and its integration meets
+    `OBLIGATION_REENACTED` or drift as usual. The late publication is a new event with its own decision.
 
 | What landed | Decision answers | `ACCEPT` | `REJECT` |
 |---|---|---|---|
 | the fence `F_k` | `HUMAN_ATTENTION(fence, n)` | re-apply `n`: the item is re-dispatched as a new task and enactment, an ordinary revalidated admission onto the fence (§22.2, §22.3, R12) | keep the fence: §10.4 route 1's kept fence, `COORDINATE(plan)` until a coordination decision answers it (`AMEND` or `DECLINE`) |
-| `C_n`, late (`late(n)`) | `INTEGRITY(f)` of the `LATE_PUBLICATION` finding | accept the late publication: the product keeps `C_n`, and the absorption reaching `C_n` derives `JOINT_INVARIANT` (§10.2's row) | revert: `COORDINATE(plan)` (`AMEND` adds the revert item, or `DECLINE`). The revert is "an ordinary admission" (§22.3), and this routes it through the item's principal |
+| `C_n`, late (`late(n)`) | the `LATE_PUBLICATION` finding's `CRITICAL` `HUMAN_ATTENTION` | accept the late publication: the product keeps `C_n`, and the absorption reaching `C_n` derives `JOINT_INVARIANT` (§10.2's row) | revert: `COORDINATE(plan)` (`AMEND` adds the revert item, or `DECLINE`). The revert is "an ordinary admission" (§22.3), and this routes it through the item's principal |
 
 Every other outcome on these targets (`ACKNOWLEDGE`, `ANSWER`, `REDIRECT`, `MOOT`) stays `SCHEMA_UNSUPPORTED` (R30),
 since it would answer the attention without making §22.3's choice.
@@ -791,6 +839,9 @@ are decided. Neither is applied here.
 | catalogue §21.2, ledger schema 1's admission section | unchanged: `X'` recovered from `integrates`, `base_commit`, `admitted_commit` | I5, I8 |
 | Phase F 4c-iii's producing context (`write_scope` compared) | **changed**: a re-attestation's producing context is `item_key` and `X`; scope checked at step 3 | I3 |
 | SD-52 (a loosening keeps the obligation; plan acceptance needed) | realized: `REVALIDATE(x)` waits on `PLAN_ACCEPT` | I3 |
+| catalogue §8.3 step 7 ("a non-current contract revision") and §8.1 (the binding fixes the contract revision), for an integrating request | read: the revision `X`'s current result is bound to (C20) | I6 |
+| catalogue §3.4 (`HUMAN_DECISION` targets a human-attention obligation), §10.2 (`INTEGRITY`), §15.4 | realized: the late-publication decision answers the finding's attention and, through it, `INTEGRITY(f)` | I10 |
+| catalogue §22.1-§22.2's equivalent publication | realized for admissions' effects; none for a fence effect (reflexive ancestry) | I9 |
 | catalogue §9.1 ("rebased, re-derived, ... never rejected outright") | realized by Admission's rebase at validation | I6 |
 | catalogue §1.2 and §1.8 (`ssds.manifest` a unit) | realized as written; churn disclosed | I2 |
 | catalogue §4.1 (dependence paragraph) and §4.3 (`REVIEW` row: newest result for the same candidate) | realized | I3, I4 |
@@ -802,7 +853,7 @@ are decided. Neither is applied here.
 | catalogue §6.3 (`tree(o)` a commit), §17.5, §21 (reachability) | realized | I5, I7, I8 |
 | catalogue and Manual §22.1-§22.4 (a fencing absorption's own effect included) | realized | I9, I10 |
 | catalogue §7.6 condition 1 ("or a clean rebase of it") | read by enactment, so a sibling rebase counts | I5 |
-| Phase F 5e, 5f, 6f, 6g; F33, F35, F38, F39, F41, F42 | 5e-6g realized; F33, F35, F41 kept; F38 kept (SD-162); F39 replaced by I9; F42 replaced by I7 for integrating requests, kept at SD-72's wording for records-only adoptions | I5-I10 |
+| Phase F 5e, 5f, 6f, 6g; F33, F35, F38, F39, F41, F42 | 5e-6g realized; F33, F35, F41 kept; F38 kept (SD-162); F39 replaced by I9; F42 replaced by I7 for integrating requests, kept at SD-72's wording for records-only adoptions, which **extends SD-72** beyond "until step 8 is built" (C21) | I5-I10 |
 | SD-162 (the halt under §22.3) | realized by the publisher's procedure | I9 |
 | F36 | unchanged; the re-attestation binds the current revision | I3 |
 | F73 | its "for the same task" re-read as "for the same candidate" | I3 |
@@ -865,6 +916,8 @@ Each recommends (a).
   Costs of (a):
   - it is a reading of SD-77's "the contract of the original record's task", so §13.6's wording goes to SD-120;
   - it changes Phase F 4c-iii's producing context for a re-attestation (`write_scope` no longer compared);
+  - it reads step 7's "contract revision" for an integrating request as the revision `X`'s current result is bound
+    to (I6), not the producing envelope's;
   - F73's "for the same task" is re-read as "for the same candidate";
   - an investigator's stale result ends the candidate until SD-120 (I3).
 - **(b)** The literal reading, the original task's revision. Then an R1 tightening leaves every re-attestation stale
@@ -878,19 +931,23 @@ Each recommends (a).
 - **(a)** `OBLIGATION_EVIDENCE_UNRERUN`, a non-merit member of the delegated `OBLIGATION_*` family, for affected
   evidence not yet rerun and assessed on the merged tree. SD-70's "a frame derives none" is lifted at L5 for frames of
   pending candidates, so the frame derives `REALIZE` and `ASSESS`, and an assessor judges reruns before integration.
-  Records-only adoptions keep F42 at SD-72's wording.
+  Records-only adoptions keep F42 at SD-72's wording. SD-72 bounded F42 "until step 8 is built", so keeping it
+  after L5 extends that decision, and is the stakeholder's to confirm. With `M = T_n` an adoption's realizations
+  often still hold, so this refuses some adoptions that step 8 would admit (re-check N-c).
 
   Costs of (a):
   - a step-8 code in step 7's family strains §8.4's "grouped by step";
   - assessor work before every integration whose change touches evidenced units;
-  - records-only adoptions stay refused while a realization reads their write set (I7).
+  - records-only adoptions stay refused while a realization reads their write set (I7), which extends SD-72's
+    "until step 8 is built".
 - **(b)** Refuse `REGRESSION` whenever affected evidence is unrerun. A merit code would discard every candidate that
   touches evidenced code (F35), which strands sound work.
 
 **C22, the fence decision (I10).**
 - **(a)** `HUMAN_DECISION` `ACCEPT` or `REJECT`, mapped as I10's table:
   - on `HUMAN_ATTENTION(fence, n)`: re-apply or keep a landed fence;
-  - on the `LATE_PUBLICATION` finding's `INTEGRITY(f)`: accept a late publication, or revert it through
+  - on the `LATE_PUBLICATION` finding's `CRITICAL` `HUMAN_ATTENTION`, which also answers its `INTEGRITY(f)`: accept
+    a late publication, or revert it through
     `COORDINATE(plan)`.
 
   One event, one decision. R30 is widened for these targets only, and the other outcomes stay refused.
@@ -905,7 +962,8 @@ Each recommends (a).
 - **(a)** The integration commit:
   - parents `[H, C]`, which descends from `B_n`, as an equivalent publication needs (§22.1);
   - author and committer a fixed SSDS machinery identity, with no person's name or address;
-  - time `max(time(H), time(C))` in UTC;
+  - a constant time (`0 +0000`), so the commit is a function of trees and ledger identities only;
+  - the SHA-1 object format, fixed by the system version, with other formats refused;
   - message `ssds integrate <ledger_id> <id(X)> onto <H>`;
   - an empty merged change gives `C_n = B_n`.
 
@@ -1003,6 +1061,16 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 | Design check N13 | I9, §5: SD-162 realized |
 | Design check N14 | I6 step 7's pending-candidate check |
 | Design check N15 | C18-C22 now state their option (a)'s costs |
+| Re-check NB1 (integrating request bound to a non-current contract) | I6 "its contract revision"; §5; C20's costs |
+| Re-check NB2 (a fence that never landed classified `PUBLISHED`) | I9: no equivalent publication for a fence effect; "landed" from `F_k` reached; I6 step 1 |
+| Re-check NB3 (Derivation cannot compute `icommit`) | I5: constant metadata, pure encoding over the SHA-1 object format; recovery from the spec alone; C23 |
+| Re-check NB4 (late decision's target) | I10: the finding's `HUMAN_ATTENTION`, answering `INTEGRITY(f)` with it |
+| Re-check N-a | I5: `dispatcher.effects`, `GIT_WRITERS` and `PROCESS_EXCEPTIONS` rows, scratch store |
+| Re-check N-b | I6: the adopting candidate's wait before A12, disclosed |
+| Re-check N-c | I7, C21, §5: F42's keeping extends SD-72 |
+| Re-check N-d | I1 end 4: an adverse prospective acceptance |
+| Re-check N-e | I10: an earlier decision stands |
+| Re-check: end 3a's wording | I1: "some structural finding other than `FREEZE_*`" |
 
 ## 10. What this design does not settle, and its residual risks
 
@@ -1055,3 +1123,14 @@ The blockers:
 - C18-C22 state their costs.
 
 Revision 1 is not re-checked.
+
+**Revision 1's narrow re-check** (same checker): NO-PASS. B1, B2 and B6 were closed, and B3-B5 only partly. Four
+blockers:
+- **NB1,** present since revision 0: the integrating request was bound to a non-current contract after a tightening.
+- **NB2:** reflexive ancestry made an unlanded fence `PUBLISHED`.
+- **NB3:** Derivation could not compute `icommit`'s commit time or parents.
+- **NB4:** the late-publication decision targeted `INTEGRITY(f)`, which is not a human-attention obligation.
+
+Notes N-a to N-e. Probe p4 is at `/tmp/claude-1000/probe/p4.py`.
+
+**Revision 2** repairs each, as §9's re-check rows record. Not re-checked.
