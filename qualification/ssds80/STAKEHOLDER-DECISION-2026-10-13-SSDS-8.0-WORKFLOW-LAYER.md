@@ -990,6 +990,22 @@ puts the build after L10's Review; SD-146 had given L1a an explicit permission t
 - **SD-151, C4:** `recurrence.discrepancy` is built now as an L2b repair; the gate-lift plan's L10 round Reviews it
   as built, with G2 workplan and S-10 revision 7. No admitted record changes.
 
+**104. Q-L7: a memory INCOMPLETE arising after admission (2026-11-06).** L2e and L2f were built and checked (gate-lift
+plan revision 25). Their same-family check found (N1) that catalogue §14.3's `outcome_consistent` ("`COMPLETE` with
+an unmet obligation"), composed with §14.4, makes a result whose memory template fails only because the state changed
+after its admission (a later publication staling its HAS; the reader recovering so a corroborated `PEM_UNAVAILABLE`
+no longer holds) also a `DISCREPANCY`. Its route then goes to the principal's decision first, not the class's own
+route that Manual §16.11 (f) names, and it can feed `recurrence.discrepancy`. The author put "Q-L7: count a later
+memory failure as a discrepancy only if it also held at admission?" with (a) recommended. The stakeholder answered:
+
+> "(a) Recommended"
+
+- **SD-152, Q-L7 (a):** as a register reading carried in the SD-120 clarification batch, a memory template's
+  `INCOMPLETE` counts in `outcome_consistent` only if it also holds in the result's admission state; one that arises
+  only from a later state change takes its own class's route (§16.11 (f)). The precedent is Phase F's F30, which
+  narrows `outcome_consistent`'s "unmet" at admission to what the result and its contract decide. The L3 build
+  carries it as a conformance repair with tests, and the L10 round Reviews it as built. No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
