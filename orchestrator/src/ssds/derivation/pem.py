@@ -471,14 +471,14 @@ class Memory:
         record identity took effect in project history"; S-10 item 4: "Take the publications in project-history
         order, re-imports included"). None when the current publication does not carry it.
 
-        Readings, disclosed:
-        - A publication the reader cannot read or locate has no record identity to compare, so it is transparent:
-          it neither extends nor ends a run (§16.11 (e) "does not depend on the reader having been readable in
-          between"; A10 §7 #7, #19).
-        - Project-history order is effect order, ties by admission: the first of the latest run of the current
-          record there. A ``LEGACY_ACCEPTANCE``'s effect is not monotone in admission order, so the run walked back
-          in admission order (its minimum effect) can differ in either direction. The text does not decide between
-          them, so the reference is the earlier of the two, which fails closed (more of history is read)."""
+        Order: S-10 item 4's text, "Take the publications in project-history order, re-imports included": the
+        readable publications in effect order (where each took effect in project history, ``_effect``), ties by
+        admission order; the reference is the first of the latest run carrying the current record there. A
+        ``LEGACY_ACCEPTANCE``'s effect is not monotone in admission order, so admission order is not this order.
+
+        Reading, disclosed: a publication the reader cannot read or locate has no record identity to compare, so it
+        is transparent, neither extending nor ending a run (§16.11 (e) "does not depend on the reader having been
+        readable in between"; A10 §7 #7, #19)."""
 
         publications = self.publications
         if not publications or publications[-1][2] is None or entry not in publications[-1][2].entries:
@@ -488,21 +488,12 @@ class Memory:
         def carries(read: Read) -> bool:
             return entry in read.entries and read.entries[entry].identity == identity
 
-        readable = [(effect, i, read) for i, (_, effect, read) in enumerate(publications) if read is not None]
-        # admission order: the latest run, walked back from the current publication
-        run = []
-        for effect, _, read in reversed(readable):
-            if not carries(read):
-                break
-            run.append(effect)
-        walked = min(run)
-        # project-history (effect) order: the first of the latest run of the current record
-        ordered = sorted(readable, key=lambda p: (p[0], p[1]))
-        last = max(k for k, (_, _, read) in enumerate(ordered) if carries(read))
-        first = last
+        ordered = sorted(((effect, i, read) for i, (_, effect, read) in enumerate(publications) if read is not None),
+                         key=lambda p: (p[0], p[1]))
+        first = max(k for k, (_, _, read) in enumerate(ordered) if carries(read))
         while first > 0 and carries(ordered[first - 1][2]):
             first -= 1
-        return min(walked, ordered[first][0])
+        return ordered[first][0]
 
     # -- L2c: the entries candidates are drawn from (S-10 item 6) ------------------------------------------------
 

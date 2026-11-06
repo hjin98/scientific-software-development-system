@@ -204,6 +204,26 @@ class TheRouteClasses(unittest.TestCase):
         self.assertEqual([c.id for c in bindings(whole).candidates((), (), {"design.solver"}).owner_bound], [],
                          "a route to the composite does not bear on one of its parts")
 
+    def test_a_section_undeclared_later_still_bears_on_its_composite(self) -> None:
+        """NB2': the routed part ``design.solver`` is undeclared by an accepted structural change after the
+        publication; the route is located in the structure of its revision, where the part belongs to ``design``, so
+        a brief governing ``design`` still lists PC-001 owner-bound (the case where the binding is most likely
+        stale or review required)."""
+
+        from ._scenario import integrate
+
+        sc = owned()
+        published(sc, bound("PC-001", route_to(sc, "design.md#solver")))
+        without = OWNED.split('    [[unit]]\n    id = "design.solver"')[0]
+        x, cand, _ = submit(sc, {}, agent("maker"), "task-u", manifest=without)
+        integrate(sc, x, cand)
+        d = derived(sc)
+        self.assertNotIn("design.solver", d.s.view.structure.units, "the part is undeclared now")
+        b = Bindings.of(d)
+        self.assertEqual([(e, r.unit, r.within) for e, r in b.owner_bound], [("PC-001", "design.solver", ("design",))])
+        self.assertEqual([c.id for c in b.candidates((), (), {"design"}).owner_bound], ["PC-001"])
+        self.assertNotEqual(b.states["PC-001"], CURRENT)
+
     def test_a_locator_naming_several_regions_locates_none(self) -> None:
         """Catalogue §1.11 / S-10 item 3: ``path#locator`` "locates one governed unit"; a heading name repeated in the
         file names more than one region, so the route is unresolved (B4, mutant M39)."""
@@ -399,39 +419,32 @@ class TheReferencePosition(unittest.TestCase):
         self.assertEqual(derived(sc).s.pem.reference("PC-001"), p1)
         self.assertEqual(bindings(sc).states["PC-001"], STALE)
 
-    def test_the_two_orders_differ_and_the_earlier_is_taken(self) -> None:
-        """NB1: effect order and the admission-order walk can each give the earlier reference; the text does not
-        decide, so the earlier (fail closed) is taken. Each case kills the reading that drops the other."""
+    def test_a_reconciled_entry_in_project_history_order(self) -> None:
+        """NB1' (the checker's probe p7; ``reference_is_the_current_records_run``, refuting ``earliest_ever``): X
+        carries h' first held at 2, Z carries h held at 3 and is published first, X is published second; the owner
+        goes A->B->A; Y carries h' held at 11 and is published. In project-history order the runs are h'(2), h(3),
+        h'(11): the reference is 11 and the binding current, though X carried h' at 2."""
 
-        def revs(sc):
-            e = bound("PC-001", route_to(sc))
-            return (memory(e, notice("NT-001")), memory(e, notice("NT-002")),
-                    memory(bound("PC-001", route_to(sc), state="REVIEW_REQUIRED")))
-
-        # effect order earlier: Rx (h) published; Ry (h) first held; Rc (h2) published; Ry published again later
         sc = owned()
-        rx, ry, rc = revs(sc)
-        sc.absorb({ROOT_PATH: rx})
-        a = sc.position - 1
+        r = route_to(sc)
+        h1, h0 = bound("PC-001", r, state="REVIEW_REQUIRED"), bound("PC-001", r)
+        x, z, y = memory(h1, notice("NT-001")), memory(h0, notice("NT-002")), memory(h1, notice("NT-003"))
+        sc.absorb({ROOT_PATH: x})
+        px = sc.position - 1
+        sc.absorb({ROOT_PATH: z})
         publish(sc)
-        sc.absorb({ROOT_PATH: ry})
-        sc.absorb({ROOT_PATH: rc})
+        sc.absorb({ROOT_PATH: x})
         publish(sc)
-        sc.absorb({ROOT_PATH: ry})
+        change(sc, B)
+        change(sc, A)
+        sc.absorb({ROOT_PATH: y})
+        py = sc.position - 1
         publish(sc)
-        self.assertEqual(derived(sc).s.pem.reference("PC-001"), a, "effect order's run [Rx, Ry]")
-        # the admission walk earlier: Rc (h2) published; Rx (h, held early) re-published; Ry (h) published
-        sc = owned()
-        rx, ry, rc = revs(sc)
-        sc.absorb({ROOT_PATH: rx})
-        a = sc.position - 1
-        sc.absorb({ROOT_PATH: rc})
-        publish(sc)
-        sc.absorb({ROOT_PATH: rx})
-        publish(sc)
-        sc.absorb({ROOT_PATH: ry})
-        publish(sc)
-        self.assertEqual(derived(sc).s.pem.reference("PC-001"), a, "the admission walk's run [Ry, Rx]")
+        s = derived(sc).s
+        self.assertEqual(sorted(p[1] for p in s.pem.publications), [px, px + 1, py])
+        self.assertEqual((px, py), (2, 11))
+        self.assertEqual(s.pem.reference("PC-001"), py)
+        self.assertEqual(bindings(sc).states["PC-001"], CURRENT)
 
     def test_skipping_an_unreadable_publication_never_moves_the_reference_later(self) -> None:
         for mode, kind in (("UNGOVERNED", "LEGACY_ACCEPTANCE"), ("NATIVE", "ACCEPTANCE")):
