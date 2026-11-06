@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: proposed, revision 2; revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired here (§11); not re-checked, not Reviewed, not accepted
+status: proposed, revision 2, frozen for its different-family Review; revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not Reviewed, not Reviewed, not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -18,7 +18,8 @@ d4: not authorized by this document; L4 to L7 are detailed and built from it onl
 STATUS:      PROPOSED, revision 2. Drafted from the two read-only surveys and the four failed checks of
              gate-lift plan revisions 29-31. Revision 0's same-family check was NO-PASS (B1-B6); revision 1
              repairs each (§11); revision 1's re-check was NO-PASS
-             (NB1-NB4), repaired in revision 2. Not re-checked, not Reviewed, not accepted. No code changes.
+             (NB1-NB4), repaired in revision 2, whose re-check PASSED (D1-D6 carried to
+             detailing). Frozen for a different-family Review. Not Reviewed, not accepted. No code changes.
 GOVERNING:   SSDP 7.2.1. Release identities: PROTOCOL-RELEASE-STATE.yaml.
 SCOPE:       Every mechanism an integration reaches: the pending candidate and its ends, the head moving
              under it, re-attestation, the rebase and the integration commit, the integrating request's
@@ -1134,3 +1135,25 @@ blockers:
 Notes N-a to N-e. Probe p4 is at `/tmp/claude-1000/probe/p4.py`.
 
 **Revision 2** repairs each, as §9's re-check rows record. Not re-checked.
+
+**Revision 2's narrow re-check** (same checker): **PASS.** NB1-NB4 are closed and there is no new blocker. No
+SERIOUS CHALLENGE is confirmed. Its probes:
+- p5: a pure SHA-1 encoder over the built `read_tree` reproduced Git's tree and commit ids, on a scratch repository
+  with executables, symlinks, gitlinks, binary and CRLF bytes, and Git's special name ordering;
+- p6: I9's fence rule as written gives `B_n` and a sibling fence `False`, and `F_k` and its descendants `True`;
+- p4, re-run: the built `Publication` still shows NB2's defect, which stays until L7 builds the rule.
+
+**Carried to L4-L7's detailing** (the checker's D1-D6, none a strand or a contradiction needing the stakeholder now):
+- **D1:** I1 end 4's adverse prospective acceptance should route as §10.2 does (`COORDINATE(plan)`, "an adverse
+  answer to an acceptance obligation"), not as an iteration. Otherwise it is listed in §5 as a departure.
+- **D2:** an integrating request's step 3 write-scope check reads the same resolved contract as step 7 (`X`'s current
+  result), so that end 5 and step 3 agree after a covered loosening.
+- **D3:** Git refuses `0 +0000` as date input. The writers pass `@0 +0000` (or write with `hash-object -w`), and the
+  stored object reads `0 +0000`.
+- **D4:** the built code accepts 64-hex object ids, while the design fixes SHA-1. SHA-1 is stated as a genesis or
+  deployment precondition, or an end is added for a SHA-256 product repository.
+- **D5:** "no separate principal answer for `INTEGRITY(f)`" gets a concrete Admission refusal.
+- **D6:** whether the extended `Publication` raises `LATE_PUBLICATION` for a late-landing fence effect (its tree is
+  `B_n`'s), and the fence rule added to the built `Publication` at L7.
+
+The design is frozen at this revision for its different-family Review (gate-lift plan §4.5, order step 3).
