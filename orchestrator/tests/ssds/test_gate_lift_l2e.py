@@ -696,6 +696,85 @@ class AMovedRootReopensNothing(unittest.TestCase):
         self.assertEqual(w.conformance(rid).hits, before)
 
 
+    def delete_root(self, f) -> None:
+        del f.sc.files[ROOT_PATH]
+        f.sc.absorb({})
+
+    def test_an_open_update_proposal(self) -> None:
+        """An unanswered ``pem.update_proposed`` stays derived: whether its result owed ``closeout_learning`` is read
+        where that result is evaluated (S-10 item 10)."""
+
+        f = Flow(family("FF-001"))
+        f.submit_issued(f.at(), {**SLOTS, **OWED, "closeout_learning": {"answer": "UPDATE_PROPOSED", "reasoning": REF,
+                                                                         "proposal": REF}}, prepared=False)
+        proposal = lambda w: [o for o in w.of_kind("COORDINATE") if o.target.get("pem") == "update_proposed"]  # noqa
+        before = proposal(f.w())
+        self.assertEqual(len(before), 1)
+        self.delete_root(f)
+        w = f.w()
+        self.assertIsNone(w.s.pem.named)
+        self.assertEqual(proposal(w), before)
+
+    def test_route_ones_required_review_item(self) -> None:
+        """An integrated route-1 result's uncertainty and the review item it gives its work's review stand, its
+        cause read in the frame its integration fixed (S-10 item 8)."""
+
+        from ssds.derivation.workflow import make
+
+        f = Flow(family("FF-001"))
+        f.sc.absorb({ROOT_PATH: GARBAGE})
+        base, cand, x = f.prepare()
+        rid = f.submit_issued(f.at(), UNAVAILABLE_SLOTS, (base, cand, x))
+        f.integrate(x, cand)
+        review = make("REVIEW", {"transformation": x})
+        found = {"obligation": f.item().obligation.id, "cause": "UNPARSEABLE"}
+        w = f.w()
+        before = (w.conformance(rid).uncertainty, w.briefing.memory_uncertainties(review))
+        self.assertEqual(before, ((found["obligation"], "UNPARSEABLE"), [found]))
+        self.delete_root(f)
+        w = f.w()
+        self.assertIsNone(w.s.pem.named)
+        self.assertEqual((w.conformance(rid).uncertainty, w.briefing.memory_uncertainties(review)), before)
+
+    def test_an_answered_judgment_obligation_gets_no_attention(self) -> None:
+        """The attention is derived only while its obligation is open: a ``PLAN_ACCEPT`` the human answered (here
+        ``REJECTED``, so the plan stays uncovered and the obligation derived) gets none while the reader is still
+        unreadable."""
+
+        f = ReviewerResult.Unaccepted()
+        (pa,) = f.w().of_kind("PLAN_ACCEPT")
+        f.sc.absorb({ROOT_PATH: GARBAGE})
+        ReviewerResult().reviewer(f, pa)
+        self.assertEqual(len(attention(f.w())), 1)
+        objective, item = f.sc.rev("plan.work.objective"), f.sc.rev("plan.work.item")
+        f.sc.admit(*attested(judgment("PLAN_ACCEPTANCE", {"units": ["plan.work"]}, "REJECTED", actor=OWNER,
+                                      basis=[content("plan.work.objective", objective),
+                                             content("plan.work.item", item, "PLAN_CONTROL")],
+                                      # keys in canonical order, as a record read from the ledger carries them
+                                      fields={"objective": {"rev": objective, "unit": "plan.work.objective"},
+                                              "items": [{"rev": item, "unit": "plan.work.item"}]})))
+        w = f.w()
+        self.assertEqual([o.id for o in w.of_kind("PLAN_ACCEPT")], [pa.id], "the control: still derived")
+        self.assertIsNotNone(w.answer(pa), "and answered")
+        self.assertEqual(w.s.pem.facts.state, "UNREADABLE")
+        self.assertEqual(attention(w), [])
+
+    def test_a_discharged_item_gets_no_attention(self) -> None:
+        """A discharged item's later route-2 result stating an uncertainty derives no attention."""
+
+        f = Flow(family("FF-001"))
+        base, cand, x = f.prepare()
+        f.submit_issued(f.at(), {**SLOTS, **OWED}, (base, cand, x))
+        f.review(x, cand, "PASS")
+        f.integrate(x, cand)
+        f.sc.absorb({ROOT_PATH: GARBAGE})
+        rid = f.submit_issued(f.at(), UNAVAILABLE_SLOTS, prepared=False)
+        w = f.w()
+        self.assertEqual(f.item().discharge(), "DISCHARGED", "the control: discharged")
+        self.assertEqual(w.conformance(rid).uncertainty, (f.item().obligation.id, "UNPARSEABLE"))
+        self.assertEqual(w.conformance(rid).route, 2)
+        self.assertEqual(attention(w), [])
+
 class TemplateFour(unittest.TestCase):
     """``pem_unavailable_reason`` (A10 §7 #9; ``pem_unavailable_only_while_unreadable``)."""
 
