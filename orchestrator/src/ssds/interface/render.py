@@ -48,7 +48,8 @@ OWNER = {"evidence": "evidence-evolution-and-dependencies.md", "definition": "se
          "convergence": "convergence-and-cycle-economy.md", "pem": "project-engineering-memory.md",
          "channel-c": "workflow-and-workplans.md", "inspectability": "scientific-inspectability-and-initiative.md",
          "revising": "scientific-inspectability-and-initiative.md", "kernel-challenge": "abstraction-and-concretization.md",
-         "versioning": "protocol-versioning-and-compatibility.md"}
+         "versioning": "protocol-versioning-and-compatibility.md",
+         "pem-schema": "project-engineering-memory-schema.md"}
 
 #: §12.3's role templates: what the role holds, may write and submit, and may not.
 ROLE_CORE = {
@@ -99,6 +100,18 @@ SLOT_DUTIES = {
     "revision_assessments": ("revision_assessments: the predecessor identity and the revision-scoped tension "
                              "assessments, with asserters, proposed until accepted"),
     "audit_conclusion": "audit_conclusion: HEALTHY, WATCH or ACTION REQUIRED, with per-finding scope and expected improvement",
+    # the memory slots (§16.11 (c), (g), (h); S-10 item 7): their NONE takes PEM_UNAVAILABLE only (SD-145)
+    "pem_activation": ("pem_activation: one answer per fired assessment occasion, whether it activates memory, with a "
+                       "content reference to the reason; or NONE with reason PEM_UNAVAILABLE, and only while the "
+                       "reader is UNREADABLE"),
+    "historical_applicability": ("historical_applicability: a content reference to the HAS in its canonical shape, its "
+                                 "pem_basis identities and each dispositioned entry's id and disposition (APPLICABLE, "
+                                 "NOT_APPLICABLE or REVIEW_REQUIRED), reasons left in the home, and widened_search "
+                                 "when the candidates were truncated; or NONE with reason PEM_UNAVAILABLE, and only "
+                                 "while the reader is UNREADABLE"),
+    "closeout_learning": ("closeout_learning: NOT_MATERIAL, NO_UPDATE or UPDATE_PROPOSED with a content reference to "
+                          "the reasoning (and to the proposal for UPDATE_PROPOSED); or NONE with reason "
+                          "PEM_UNAVAILABLE, and only while the reader is UNREADABLE"),
 }
 REVIEW_KINDS = frozenset({"REVIEW", "ACCEPT", "PLAN_ACCEPT", "SPEC_REVIEW", "JOINT_INVARIANT", "REVIEW_REVISION",
                           "ADJUDICATE", "ADJUDICATE_DISAGREEMENT", "REVALIDATE"})
@@ -277,6 +290,9 @@ class Renderer:
             out.append(("convergence", REFERENCES + OWNER["convergence"]))
         if self.w.briefing.occasions(o):  # derivation detects the memory occasions (§16.11 (b)); this is the wording
             out.append(("pem", REFERENCES + OWNER["pem"]))
+        if self.w.briefing.stale_binding(o) is not None:  # §16.11 (e): the PEM owner and its schema-governance owner
+            out.append(("pem", REFERENCES + OWNER["pem"]))
+            out.append(("pem-schema", REFERENCES + OWNER["pem-schema"]))
         if kind == "GATE" or (kind in REVIEW_KINDS and work.scientific):
             out.append(("channel-c", REFERENCES + OWNER["channel-c"]))
             out.append(("inspectability", REFERENCES + OWNER["inspectability"]))
@@ -499,6 +515,7 @@ class Renderer:
             ("3. Governing content", self._governing_inline([(u, r) for u, r in it.governing])),
             ("4. Contract boundaries, constraints, non-goals and delegated space", boundaries),
             ("5. Obligations, criteria, required evidence and slots", "\n".join(obligations)),
+            *self._memory_sections(o),
             ("6. Open challenges, findings and provisional states", open_states),
             ("7. Incompleteness notices", self._incompleteness(work, notices)),
             ("8. Governing version", self._version_section(governs)),
@@ -527,6 +544,7 @@ class Renderer:
              "\n\n".join([f"{o.kind} {o.detail or o.target_json}"] + self._intake(o) +
                          [f"### {t}\n\n{b.strip()}" for t, b in duty_texts])),
             ("2. Allowed outcomes", JUDGMENT_OUTCOMES.get(o.kind, task_outcomes(o.holder))),
+            *self._memory_sections(o),
             ("6. Open challenges, findings and provisional states", self._open_states(work)),
             ("7. Incompleteness notices", self._incompleteness(work, notices)),
             ("8. Governing version", self._version_section(governs)),
@@ -567,14 +585,7 @@ class Renderer:
         result = self.w.submitting_result(x) if x else None
         conformance = self.w.conformance(result) if result else None
         contract = conformance.contract[0] if conformance is not None else (work.item.contract if work.item else None)
-        governing: set[tuple[str, str | None]] = set()
-        for subject in work.subjects:
-            governing |= {(g["unit"], g["rev"]) for g in derivation.queries.governs(self.w, subject)}
-        asked = self.w.subject_of(o)
-        if asked is not None and asked in self.s.view.structure.units and asked != work.plan:
-            governing.add((asked, self.s.cur(asked)))
-        if work.item is not None:
-            governing |= {(u, r) for u, r in work.item.governing}
+        governing = self.w.briefing.governing(o)  # derivation's: what this brief carries as GOVERNING (§16.5)
         candidate = "none (a judgment of standing content)"
         disclosure = "none"
         if result is not None:
@@ -598,7 +609,7 @@ class Renderer:
             ("Duties", "\n\n".join(f"### {t}\n\n{b.strip()}" for t, b in duty_texts)
              + "\n\nRequired slots:\n" + "\n".join(f"- {SLOT_DUTIES.get(s_, s_)}" for s_ in slots)),
             ("Allowed outcomes", JUDGMENT_OUTCOMES.get(o.kind, "PASS, NO_PASS")),
-            ("Governing content", self._governing_inline(sorted(governing, key=lambda g: (g[0], g[1] or "")))),
+            ("Governing content", self._governing_inline(governing)),
             ("Contract and item", (_json(_contract_json(contract)) if contract is not None else "no contract")
              + "\n\n" + self._item_text(work)),
             ("Candidate diff and machine-produced facts", candidate),
@@ -606,6 +617,8 @@ class Renderer:
             ("Evidence", "\n".join(evidence) or "no evidence obligation required"),
             ("Disclosure slots (the author's claims to test)", disclosure),
             ("Carried objections (another judge's)", _carried_text(carried)),
+            *self._memory_sections(o),
+            *self._would_stale_section(o),
             ("Incompleteness notices", self._incompleteness(work, notices)),
         )
         return Brief("REVIEW", o.id, governs, tuple(ids), sections)
@@ -711,6 +724,7 @@ class Renderer:
                 decisions.append(f"- {x.id}: {x.detail or x.target_json}; allowed {outcomes}")
                 if isinstance(core, dict) and core.get("condition") == "item-level-no-part":
                     decisions += self._no_part_triggers(x)
+                decisions += self._stale_binding_lines(x)
         attention = [f"- {h.id}: {h.target_json} ({h.params.get('materiality')})"
                      for h in self.w.of_kind("HUMAN_ATTENTION") if h.plan == o.plan]
         since = max((self.s.position_of(r) for r in self.s.of_kind("COORDINATION_DECISION")
@@ -728,9 +742,70 @@ class Renderer:
             ("What changed since the previous coordination",
              "\n".join(f"- position {c['position']}: {_json(c['units'])}" for c in changed) or "nothing"),
             ("Duties", "\n\n".join(f"### {t}\n\n{b.strip()}" for t, b in duty_texts)),
+            *self._memory_sections(o),
             ("Incompleteness notices", self._incompleteness(work, notices)),
         )
         return Brief("DECISION", o.id, governs, tuple(ids), sections)
+
+    # -- memory (§16.11 (c)-(e); gate-lift L2c, L2d): derivation's structure, worded here ---------------------------
+
+    def _memory_sections(self, o: Any) -> tuple[tuple[str, str], ...]:
+        """The brief's memory section where an occasion fires and the reader derives PEM facts; nothing otherwise, so
+        a brief with no PEM fact renders as before (the owner text alone, §16.11 (a)'s E3)."""
+
+        mb = self.w.briefing.memory(o)
+        if mb is None:
+            return ()
+        reader = mb.reader if mb.cause is None else f"{mb.reader} ({mb.cause})"
+        lines = [f"Memory occasions fired: {', '.join(mb.occasions)}",
+                 f"Reader state: {reader}",
+                 f"Accepted publication: {mb.publication or 'none'}" + (f" (acceptance {mb.acceptance})" if mb.acceptance else ""),
+                 f"Candidate overlay: {mb.overlay or 'none'}"]
+        if mb.foreign:
+            lines.append("The publication's root is foreign: every entry is external evidence, every owner route "
+                         "external; no owner-bound candidate")
+        c = mb.candidates
+        if c is None:
+            lines.append("Candidates: none derived while the reader is UNREADABLE (§16.11 (g)); a memory slot owed may "
+                         "be NONE with reason PEM_UNAVAILABLE")
+        elif not c.all:
+            lines.append("Candidates: no candidate")
+        else:
+            lines.append("Candidates (HISTORICAL; each binding state shown, only CURRENT is healthy):")
+            for title, group in (("bound", c.bound), ("owner-bound", c.owner_bound), ("typed", c.typed), ("tag", c.tag)):
+                for candidate in group:
+                    item = candidate.item
+                    health = "healthy" if item["binding_state"] == "CURRENT" else "not healthy"
+                    binding = "no owner route" if item["binding_state"] is None else f"{item['binding_state']} ({health})"
+                    lines.append(f"- {title}: {_json(item)}; binding {binding}"
+                                 + ("; external evidence (foreign)" if candidate.external else ""))
+        if c is not None:
+            if c.omitted:
+                lines.append(f"Truncated: {c.omitted} more typed or tag matches beyond the cap of {c.cap}; say in "
+                             "historical_applicability whether you widened the search")
+            lines.append("Completeness is declared only for owner-bound candidates, over resolved routes"
+                         + (": not over " + ", ".join(f"{e} ({cls})" for e, cls in c.uncovered) if c.uncovered else ""))
+        lines.append("Offered (HISTORICAL, §16.2): " + (", ".join(mb.offered) or "history(x) and memory(x) on request"))
+        return (("Project Engineering Memory (§16.11)", "\n".join(lines)),)
+
+    def _would_stale_section(self, o: Any) -> tuple[tuple[str, str], ...]:
+        """§16.5: the memory bindings the candidate would make stale; nothing where the reader derives no PEM fact."""
+
+        found = self.w.briefing.would_stale(o)
+        if found is None:
+            return ()
+        text = "\n".join(f"- {b['entry']} bound to {b['owner']} ({b['route']}): binding {b['binding_state']} now"
+                         for b in found) or "none"
+        return (("Memory bindings the candidate would make stale", text),)
+
+    def _stale_binding_lines(self, x: Any) -> list[str]:
+        binding = self.w.briefing.stale_binding(x)
+        if binding is None:
+            return []
+        return [f"  - memory binding: entry {binding['entry']}, owner {binding['owner']} ({binding['route']}), owner "
+                f"change at position {binding['position']}; binding {binding['binding_state']}. Answering it does not "
+                "make the binding current: only a later accepted publication changing the entry's record moves its "
+                "reference position"]
 
     # -- dispatch -------------------------------------------------------------------------------------------------
 

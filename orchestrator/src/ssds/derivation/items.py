@@ -68,10 +68,15 @@ def memory_owed(s: Any) -> bool:
 
 
 def tag_candidates(s: Any, item: Item | None) -> tuple[str, ...]:
-    """The tag-match candidates of §16.11 (d)(4) for ``item``'s ``memory.terms``: L2c builds them. Until then the set
-    is empty, so ``policy:tag_match`` never fires (fails closed: no duty is derived from an unbuilt match)."""
+    """The tag matches of §16.11 (d)(4) for ``item``'s ``memory.terms`` in ``s`` (gate-lift L2c): every entry the
+    reader lists whose tags equal a term after ``norm``, before placement on a stronger path or the cap (S-10 item
+    6), so the occasion reads the match itself, not the brief's listing. Empty with no terms, where the reader is
+    unpinned or names no PEM root, and while it is ``UNREADABLE`` (§16.11 (g): no candidate is derived)."""
 
-    return ()
+    contract = item.contract if item is not None else None
+    if contract is None or not contract.memory_terms:
+        return ()
+    return s.pem.tag_matches(contract.memory_terms) if s.pem.named is not None else ()
 
 
 def tag_match(s: Any, item: Item | None = None) -> bool:
@@ -185,7 +190,7 @@ class ItemObligation:
     @property
     def occasions(self) -> dict[str, str]:
         """The memory occasions its contract and write scope fire (§16.11 (b); S-10 item 2): the declared ones, as
-        issued. ``policy:tag_match`` needs L2c's candidates and does not fire before them (fails closed)."""
+        issued, and ``policy:tag_match`` where ``[pem] triggers`` names it and the tag matches are not empty (L2c)."""
 
         from .plans import occasions
 

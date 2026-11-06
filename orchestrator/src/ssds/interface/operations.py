@@ -120,7 +120,7 @@ def present(access: LedgerAccess, trees: Callable[[str], Any]) -> Presented:
 
 
 _QUERIES = ("governs", "depends", "explain", "evidence", "blocked", "stale", "impact", "verify", "locate", "tensions",
-            "history", "search", "changed")
+            "history", "memory", "search", "changed")
 
 
 class Session:

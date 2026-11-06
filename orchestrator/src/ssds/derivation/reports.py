@@ -44,6 +44,8 @@ def allowed_outcomes(kind: str, reasons: tuple[str, ...] = (), domain: str | Non
 
 #: Outcomes of a decision owed with no report behind it: detected recurrence, a refused review (§15.5).
 NO_REPORT_OUTCOMES = frozenset({"AMEND", "DECLINE", "CHALLENGE", "ESCALATE"})
+#: ``pem.stale_binding``'s outcomes (§16.11 (e); S-10 item 9): no ``DECLINE``; ``ESCALATE`` answers it.
+STALE_BINDING_OUTCOMES = frozenset({"AMEND", "CHALLENGE", "ESCALATE"})
 
 
 class Reports:
@@ -267,6 +269,7 @@ class Reports:
         out += self._escalations()
         out += self._floor_events()
         out += self._recurrence()
+        out += self._stale_bindings()
         out += self._refused_reviews()
         return out
 
@@ -282,6 +285,7 @@ class Reports:
             out.append(make("COORDINATE", {"report": rid}, holder=holder, plan=owner))
             out.append(self._attention({"report": rid}, self.materiality(rid)[0]))
         out += self._escalations(every=True)
+        out += self._stale_bindings(every=True)  # a principal's result may answer one (S-10 item 9)
         return out
 
     def _escalations(self, every: bool = False) -> list[Any]:
@@ -559,6 +563,31 @@ class Reports:
                                     + (also if signal == "template" else ""))
                     if every or not self._answered(o.id):
                         out.append(o)
+        return out
+
+    def _stale_bindings(self, every: bool = False) -> list[Any]:
+        """``pem.stale_binding`` (Manual §16.11 (e); S-10 item 9; gate-lift L2d): for every resolved owner binding of
+        the accepted publication that is stale, whether or not any task is open, one ``COORDINATE`` decision per
+        accepted owner change at or after its reference position, keyed on ``{entry, owner unit}`` with the change's
+        ``{position}``; for the standing plan's principal, the human with none (§12.5); answered once, by the first
+        admitted decision naming it with ``AMEND``, ``CHALLENGE`` or ``ESCALATE``. The answer leaves the binding
+        stale. Derived in the admitted state only: a frame's candidate never makes a stale binding less than stale,
+        and its owner changes are not admitted. Nothing where the reader is unpinned or names no PEM root (C3)."""
+
+        from .pem import Bindings
+        from .workflow import make
+
+        if self.s.frame is not None or self.s.pem.named is None:
+            return []
+        holder, plan = self.principal(None)
+        out = []
+        for entry, unit, position in Bindings.of(self.w.d).stale_decisions():
+            o = make("COORDINATE", {"pem": "stale_binding", "entry": entry, "owner": unit}, {"position": position},
+                     holder=holder, plan=plan,
+                     detail=f"memory: {entry}'s owner {unit} changed at position {position}; its binding is stale")
+            answered = any(self.s.record(c)["outcome"] in STALE_BINDING_OUTCOMES for c in self.w.items.answers_to(o.id))
+            if every or not answered:
+                out.append(o)
         return out
 
     def _plan_of_result(self, rid: str) -> str | None:

@@ -182,9 +182,14 @@ class TheOccasionsAtTheRealOwner(unittest.TestCase):
         self.check(PemFlow(extra='memory = { bind = ["PEM"] }'), {"binding": M})
         self.check(PemFlow(extra='memory = { terms = ["solver"] }'), {})
 
-    def test_tag_match_waits_for_l2c(self) -> None:
-        # C1's key is built; its firing needs L2c's candidates, so before them it fires nothing (fails closed)
-        self.check(PemFlow(extra='memory = { terms = ["frozen profile"] }', pem_policy='triggers = ["tag_match"]\n'), {})
+    def test_tag_match_fires_on_a_non_empty_tag_match(self) -> None:
+        # L2b pinned this failing closed until L2c built the candidates; since L2c, C1's key fires on a non-empty tag
+        # match when ``[pem] triggers`` names it (memory()'s family carries the tag "frozen profile"; S-10 item 6's
+        # norm folds case and punctuation). The L2c tests carry the rest (test_gate_lift_l2c.TheTagMatchOccasion).
+        self.check(PemFlow(extra='memory = { terms = ["Frozen-Profile"] }', pem_policy='triggers = ["tag_match"]\n'),
+                   {"policy:tag_match": A})
+        self.check(PemFlow(extra='memory = { terms = ["frozen profile"] }'), {})  # no trigger named
+        self.check(PemFlow(extra='memory = { terms = ["profile"] }', pem_policy='triggers = ["tag_match"]\n'), {})
 
     def test_one_occasion_per_row(self) -> None:
         self.check(PemFlow("MIGRATE", 'change_intent = ["migration", "optimization", "scaling"]',

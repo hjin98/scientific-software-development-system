@@ -18,12 +18,32 @@ from ssds.content import Item, ItemPart
 from .conformance import system_slots
 from .items import IMPLEMENTER_KINDS, ItemObligation
 from .plans import resolve, units_in, work_key
-from .reports import NO_REPORT_OUTCOMES, Reports
+from .reports import NO_REPORT_OUTCOMES, STALE_BINDING_OUTCOMES, Reports
 from .state import F
 
 ROUTE_OUTCOMES = ("AMEND", "ESCALATE", "PARTITION")  # §15.5: an item route's decision; DECLINE for a kept fence
 TASK_OUTCOMES = ("COMPLETE", "PARTIAL", "BLOCKED", "INFEASIBLE")
 AUTHORITY = ("D1", "D2", "D3")
+
+
+#: The obligation kinds whose brief is a review brief (§16.5; the renderer's ``REVIEW_KINDS``).
+REVIEW_BRIEF_KINDS = frozenset({"REVIEW", "ACCEPT", "PLAN_ACCEPT", "SPEC_REVIEW", "JOINT_INVARIANT", "REVIEW_REVISION",
+                                "ADJUDICATE", "ADJUDICATE_DISAGREEMENT", "REVALIDATE"})
+
+
+@dataclass(frozen=True)
+class MemoryBrief:
+    """A brief's memory facts (§16.11 (c)): structure only; the renderer words it."""
+
+    reader: str  # READABLE or UNREADABLE
+    cause: str | None
+    acceptance: str | None
+    publication: str | None
+    overlay: str | None
+    foreign: bool
+    candidates: Any  # pem.CandidateSet, or None while UNREADABLE
+    occasions: tuple[str, ...]
+    offered: tuple[str, ...]  # history(x) and memory(x), offered on the occasion (§16.2)
 
 
 @dataclass(frozen=True)
@@ -241,6 +261,100 @@ class Briefing:
         return occasions(work.item, work.written, self.s.policy.pem_mature, recurrence=recurrence_occasion(o),
                          tag_match=work.item is not None and tag_match(self.s, work.item))
 
+    # -- what the brief carries as GOVERNING (§16.3 (3), §16.5) ---------------------------------------------------
+
+    def governing(self, o: Any) -> list[tuple[str, str | None]]:
+        """(unit, revision) of each unit ``o``'s brief carries as ``GOVERNING``: a review's, the governing units of
+        every subject the work touches, the subject asked and the item's declared governing units (§16.5); an item
+        task's, its item's declared governing units (§16.3 (3)); none for any other brief. Owner-bound memory
+        candidates are read against these (§16.11 (d)(2))."""
+
+        from . import queries
+        from .workflow import ITEM_KINDS
+
+        work = self.work(o)
+        if o.kind in REVIEW_BRIEF_KINDS:
+            out: set[tuple[str, str | None]] = set()
+            for subject in work.subjects:
+                out |= {(g["unit"], g["rev"]) for g in queries.governs(self.w, subject)}
+            asked = self.w.subject_of(o)
+            if asked is not None and asked in self.s.view.structure.units and asked != work.plan:
+                out.add((asked, self.s.cur(asked)))
+            if work.item is not None:
+                out |= {(u, r) for u, r in work.item.governing}
+            return sorted(out, key=lambda g: (g[0], g[1] or ""))
+        if o.kind in ITEM_KINDS and work.holder is not None and work.item is not None:
+            return [(u, r) for u, r in work.item.governing]
+        return []
+
+    # -- memory: the brief's PEM facts (Manual §16.11 (c)-(e); S-10 items 6, 7; gate-lift L2c, L2d) --------------
+
+    def _pem_support(self, o: Any) -> Any:
+        """The state a brief's memory facts are read in: a transformation's review reads its frame, where the
+        candidate's overlay is observed (§16.11 (a), (d)); every other brief the presented state."""
+
+        x = o.target.get("transformation") if o.kind == "REVIEW" and isinstance(o.target, dict) else None
+        if x is not None:
+            framed = self.d.frame_support(x)
+            if framed is not None:
+                return framed
+        return self.d
+
+    def memory(self, o: Any) -> MemoryBrief | None:
+        """What ``o``'s brief carries of memory when an occasion fires (§16.11 (c)): the reader state, the accepted
+        publication's and overlay's identities, and the candidates (§16.11 (d)) as ``HISTORICAL`` items with their
+        path, binding state and mark; none while the reader is ``UNREADABLE`` (§16.11 (g)). None where no occasion
+        fires, or where the reader is unpinned or names no PEM root (C3; S-10 §O-9): then the brief carries the
+        owner text alone, as before L2c."""
+
+        from .pem import Bindings
+
+        fired = self.occasions(o)
+        if not fired or self.s.pem.facts is None:
+            return None
+        d = self._pem_support(o)
+        facts = d.s.pem.facts
+        if facts is None:
+            return None
+        work = self.work(o)
+        contract = work.item.contract if work.item is not None else None
+        candidates = Bindings.of(d).candidates(contract.memory_bind if contract is not None else (),
+                                               contract.memory_terms if contract is not None else (),
+                                               {u for u, _ in self.governing(o)})
+        offered = tuple(f"{q}({x})" for x in work.subjects for q in ("history", "memory"))
+        return MemoryBrief(facts.state, facts.cause, facts.acceptance, facts.publication, facts.overlay,
+                           bool(facts.foreign), candidates, tuple(sorted(fired)), offered)
+
+    def would_stale(self, o: Any) -> list[dict[str, Any]] | None:
+        """For a transformation's review, the memory bindings its candidate would make stale (§16.5, §16.11 (e)); None
+        where the reader derives no PEM fact (C3; S-10 §O-9) or reads no publication."""
+
+        from .pem import Bindings
+
+        x = o.target.get("transformation") if o.kind == "REVIEW" and isinstance(o.target, dict) else None
+        facts = self.s.pem.facts
+        if x is None or facts is None or facts.base is None:
+            return None
+        framed = self.d.frame_support(x)
+        if framed is None:
+            return None
+        return Bindings.of(self.d).would_stale(framed.s.view)
+
+    def stale_binding(self, o: Any) -> dict[str, Any] | None:
+        """For a ``pem.stale_binding`` decision, the binding it is about (§16.11 (e)): entry, owner unit, the change's
+        position, the route and its binding state; None for any other obligation."""
+
+        from .pem import Bindings
+
+        target = o.target if isinstance(o.target, dict) else {}
+        if o.kind != "COORDINATE" or target.get("pem") != "stale_binding":
+            return None
+        b = Bindings.of(self.d)
+        route = dict(b.owner_bound).get(target.get("entry"))
+        return {"entry": target.get("entry"), "owner": target.get("owner"), "position": o.params.get("position"),
+                "route": route.text if route is not None else None,
+                "binding_state": b.states.get(target.get("entry"))}
+
     @staticmethod
     def convergence_duty(o: Any) -> bool:
         """``o``'s brief carries the convergence duty for recurrence (§15.7): a detected recurrence decision (signals 2-4,
@@ -265,6 +379,8 @@ class Briefing:
             return sorted(self._reports.report_outcomes(target["report"]))
         if "recurrence" in target or "refused" in target:
             return sorted(NO_REPORT_OUTCOMES)
+        if target.get("pem") == "stale_binding":
+            return sorted(STALE_BINDING_OUTCOMES)
         if target.get("condition") == "kept-fence":
             return sorted({*ROUTE_OUTCOMES, "DECLINE"})
         return sorted(ROUTE_OUTCOMES)
@@ -356,4 +472,4 @@ class Briefing:
         return False
 
 
-__all__ = ["Briefing", "Work"]
+__all__ = ["Briefing", "MemoryBrief", "REVIEW_BRIEF_KINDS", "Work"]

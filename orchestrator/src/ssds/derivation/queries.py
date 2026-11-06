@@ -408,7 +408,15 @@ def impact(w: Any, workspace: Tree) -> dict[str, Any]:
             if r.object == unit and r.subject not in reached and r.subject not in writes:
                 reached.add(r.subject)
                 frontier.append(r.subject)
-    return {"write_set": writes, "impacted": [_item(w, u, ADJACENT) for u in sorted(reached)]}
+    out = {"write_set": writes, "impacted": [_item(w, u, ADJACENT) for u in sorted(reached)]}
+    facts = w.s.pem.facts
+    if facts is not None and facts.base is not None:
+        # §16.11 (e): "a candidate that would make a binding stale lists it ... in impact(diff)" (gate-lift L2d);
+        # absent where the reader derives no PEM fact (C3; S-10 §O-9), so those answers are unchanged
+        from .pem import Bindings
+
+        out["memory_bindings"] = Bindings.of(w.d).would_stale(candidate)
+    return out
 
 
 def lineage(w: Any, unit: str) -> list[str]:
@@ -518,6 +526,46 @@ def history(w: Any, x: str) -> list[dict[str, Any]]:
         if isinstance(target, dict) and (target.get("subject") == x or x in target.get("units", [])):
             out.append({"position": fact.position, "record": rid, "kind": fact.record["kind"], "label": HISTORICAL})
     return sorted(out, key=lambda e: (e["position"], e.get("record", "")))
+
+
+def memory(w: Any, x: str, *terms: str) -> dict[str, Any]:
+    """PEM facts bearing on ``x`` (§16.2; Manual §16.11; gate-lift L2c): the reader state and the accepted
+    publication's and overlay's identities; for a derived obligation, its candidates as its brief reads them (its
+    contract's ``memory.bind``, the given terms or else its ``memory.terms``, the units its brief carries as
+    ``GOVERNING``); for a unit, the owner-bound entries whose resolved route locates it or a unit of its subject, and
+    tag matches for the given terms. Each owner binding with its binding state; only ``CURRENT`` is healthy. Every
+    item ``HISTORICAL``, offered on request or when a memory occasion fires; no lesson text (§16.11 (i))."""
+
+    from .pem import Bindings
+
+    s = w.s
+    facts = s.pem.facts
+    out: dict[str, Any] = {"x": x, "label": HISTORICAL}
+    obligation = next((o for o in w.obligations if o.id == x), None)
+    structure = s.view.structure
+    if obligation is None and x not in structure.units:
+        raise QueryError(f"{x} is neither a derived obligation nor a unit at this head")
+    if facts is None:
+        out["reader"] = None  # the reader is unpinned or names no PEM root here: no PEM fact (C3; S-10 §O-9)
+        return out
+    out["reader"] = {"state": facts.state, "cause": facts.cause, "acceptance": facts.acceptance,
+                     "publication": facts.publication, "overlay": facts.overlay, "foreign": facts.foreign}
+    b = Bindings.of(w.d)
+    if obligation is not None:
+        work = w.briefing.work(obligation)
+        contract = work.item.contract if work.item is not None else None
+        bind = contract.memory_bind if contract is not None else ()
+        terms = terms or (contract.memory_terms if contract is not None else ())
+        governing = {u for u, _ in w.briefing.governing(obligation)}
+    else:
+        bind = ()
+        governing = {x} | {u for u in structure.units if structure.subj(u) == x}
+    candidates = b.candidates(bind, terms, governing)
+    out["candidates"] = candidates.to_json() if candidates is not None else None
+    out["bindings"] = [{"entry": eid, "owner": route.unit, "route": route.text, "binding_state": b.states[eid],
+                        "healthy": b.states[eid] == "CURRENT", "reference": s.pem.reference(eid)}
+                       for eid, route in b.owner_bound if route.unit in governing]
+    return out
 
 
 def search(w: Any, text: str) -> list[dict[str, Any]]:
