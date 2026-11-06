@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 27, L3 detailed (§4.3), proposed, not checked, confirmations C5-C9 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -18,7 +18,7 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: ACCEPTED, revision 26 (2026-11-06). P1, P2 and P3 are met: this project's memory is accepted and
+STATUS: ACCEPTED, revision 27 (2026-11-06). P1, P2 and P3 are met: this project's memory is accepted and
         published on main (SD-144, af02a1ac); P2 passed at 20b4830b; the stakeholder accepted this plan (SD-137),
         G2 workplan revision 5 (SD-136, then 6, SD-140) and A11 (SD-138, applied to the Manual, blob 38f75696).
         Stage D started: L1a built (revision 18, ab7db7be); L2 detailed (revision 19, §4.2), checked and repaired; C1, C2
@@ -27,6 +27,7 @@ STATUS: ACCEPTED, revision 26 (2026-11-06). P1, P2 and P3 are met: this project'
         workplan and S-10 revision 7 drafted and checked; built under C4 (SD-151). L2c and L2d built (revision
         24), checked and repaired. L2e and L2f built (revision 25), checked and repaired; L2 is complete. Q-L7 answered (a)
         (SD-152), built at L3.
+        L3 detailed (revision 27, §4.3), with L1b as L3a; not checked; C5-C9 drafted for the stakeholder.
 START:  SD-121: the plan starts once Phase G's steps 4b, 4c, 5, 6, 8 and 9 are built (done through 734d82ed); the
         SSDS PEM lineage reconciliation is its prerequisite. SD-105: the work runs after that reconciliation and
         needs its own plan and Review. Record item 91 started the drafting; item 92 answered Q-L1 to Q-L3.
@@ -46,7 +47,7 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
-OPEN:   none of the stakeholder's for this plan. Q-L7 answered (a) (SD-152, record item 104), built at L3. Q-L4 answered (SD-134; A11 accepted, SD-138); Q-L5 answered
+OPEN:   C5-C9 (§4.3), L3's confirmations, go to the stakeholder after revision 27's same-family check. Q-L7 answered (a) (SD-152, record item 104), built at L3. Q-L4 answered (SD-134; A11 accepted, SD-138); Q-L5 answered
         (SD-133). A11 decision 10 (REPOSITORY_IDENTITY on ssdp-shadow-3) stays a separate real-ledger decision.
 P2:     attempt 2 on cc7117f5: NO-PASS. A (this plan) PASS; B (the round, revision 5) and C (A11) NO-PASS.
         Record: qualification/ssds80/GATE-LIFT-P2-REVIEW-SSDS-8.0-CC7117F5-DIFFERENT-FAMILY.md. Blockers GB1
@@ -820,6 +821,463 @@ records built in insertion order miss. This predates L2.
 **L2 is complete.** §16.11 (a)-(i)'s derivation, conformance and interface parts are built. The parts the Split
 table assigns to L3 and L4 remain owed.
 
+### 4.3 L3 detailed (revision 27)
+
+**SERIOUS CHALLENGE: none.** No accepted authority L3 relies on was found materially false, contradictory or
+unrealizable. Two accepted texts are unmet as written, and both are handled below:
+- the §4 row's "`HEAD_MOVED`'s emission (F38, via the round)": the round never took F38 up (C9);
+- the S-8 row's encoding of `A` in `id(X)`: the code does not follow it (R20, a D4 repair).
+
+**What L3 is.** L3 lifts SD-70's gate for a request carrying a `TASK_RESULT`, and builds L1b first. It works under
+these register rows:
+- the G2 workplan's §8.3 validation-order row (R9: a non-clean result refuses passing judgments, and never-lost
+  records are salvaged);
+- the S-10 block's §8.3 step 7 and §10.2-§10.3 rows (revision 6, SD-140);
+- the S-8, S-9 and S-2b rows (SD-136);
+- SD-79 and SD-152.
+
+It realizes four things:
+- catalogue §8.3 step 7's legality and result-only `HARD` templates on admitted results, with salvage. These are
+  Phase F 5b-5c, built but unreachable today;
+- Manual §8.3 step 7's A10 clauses: route 2's refusal with the `standing` citation, template 5 for route 1, and
+  §16.11 (f) and (g) read at every revalidation;
+- a result's adoption set under S-8;
+- `CHECK_EXECUTION`'s template parameters.
+
+**L3 does not open integration.** An integrating request stays `SCHEMA_UNSUPPORTED` (`gated`,
+`engine.py:1105-1118`) until L4-L7 give their checks. So does a claim of an item obligation, which catalogue §11.5
+(3) puts only on an integrating request. The read-only survey (head `8861559d`) is summarized here.
+
+**Survey: where the gate is.**
+- `TASK_RESULT` is outside `_ACCEPTED` (`engine.py:1062-1074`). So `gated` refuses every request carrying one,
+  after every built check has passed (`engine.py:847-848`). Phase F 5a-5d's step-7 owners already run:
+  - `Legality` (`legality.py:43-176`);
+  - `conformance_alone` and `Conformance.result_only` (`legality.py:190-204`, `conformance.py:316-332`);
+  - salvage (`engine.py:463-473`).
+- Adoption with a candidate is refused in two places:
+  - a result's non-empty `adopts` (`engine.py:717-718`);
+  - a frame with a candidate and `A ≠ ∅` (`structural.py:141-142`).
+- Phase F §6's four refusals:
+  - `integration_codes` holds three: the producing task (`engine.py:1206-1209`), no contract (`:1214-1216`) and
+    plan units (`:1218-1222`);
+  - `engine.py:798-800` holds the fourth: more than one candidate, or an adoption with a candidate.
+- Kinds L3's own cases need are outside `_ACCEPTED`:
+  - `REVIEW` of a transformation (`REVIEW` is accepted on a triple only);
+  - `PLAN_ACCEPTANCE`;
+  - `HUMAN_DECISION`;
+  - `CHECK_EXECUTION`, which is also unsalvageable (`engine.py:65`).
+- F1 (`shadow_boundary`, `engine.py:84-117`) filters by kind (`_BOUNDARY_KINDS`, `engine.py:1077`), never by target
+  shape.
+- Template 5 and route 2's refusal are unbuilt:
+  - `MEMORY_LEVEL` holds templates 1-4 only (`conformance.py:63-64`);
+  - only derivation reads `route` and `uncertainty` (`conformance.py:738-780`).
+- `outcome_consistent` counts every `INCOMPLETE` hit, memory hits included, in whatever state they hold
+  (`conformance.py:810-816`; Q-L7).
+- `CHECK_EXECUTION` carries only `{template, tool}` (`schema.py:385-386`). Conformance matches an observation on
+  `(candidate, obligation, template)` (`conformance.py:400-405`). Two checks of one template with different
+  parameters are therefore indistinguishable.
+- Schema 1's open points:
+  - `TASK_RESULT` keeps SD-67's `INCOMPLETE` (`schema.py:347-349`);
+  - a general slot's typed value is any value (`schema.py:291`);
+  - an `execution` basis target is any object (`schema.py:488`);
+  - `transformation_id` and `submits` hash and require `adopts` elements of exactly `{key, value}`
+    (`schema.py:526-550`), whereas the accepted S-8 row is `{absorption, key, value}`.
+- The Dispatcher forms no `TASK_RESULT`: agents do, and fixtures sign with fixture keys. It builds the integrating
+  request with no record (`dispatcher/requests.py:35-42`). Nothing produces a `CHECK_EXECUTION`.
+- Authentication equates `binding.item` with the envelope's `contract_revision` (`authenticate.py:392`). It never
+  checks that revision against the bound obligation's own. That gap is how an item result naming no item revision
+  could reach `binding_index`'s recursion (§4.2, "Known and left"; `workflow.py:545-585`).
+- Tests reach results today only through `_scenario.py`, which bypasses Admission (§4.2).
+
+**Placement and fitness.** Owners follow Manual §26.1. No new `ALLOWED` edge in `fitness.py` is needed:
+- the closed forms go in `ledger/schema.py`;
+- template 5 and SD-152's repair go in `derivation/conformance.py`, with the template in `library.py`;
+- C7's review wait goes in `derivation/workflow.py`;
+- the route-2 refusal, the citation check and the reference checks of the kinds C6 admits go in `admission/`
+  (`legality.py`, `authorize.py`, `engine.py`), reading facts from `Conformance` and `Reports`;
+- F1 stays in `engine.py`.
+
+A step that needs a new edge stops and comes to the stakeholder (§8).
+
+**Split.** L1b is built as L3's first part, L3a. It is not a separate step, for three reasons:
+- L3 is its only consumer. §4's L1 row makes it "precondition of L3", and §4.1 settles its open forms "at L1b's
+  detailing, before L3";
+- its in-place schema changes reach the stakeholder in one batch with L3's (C5);
+- one detailing and one check cover both.
+
+L1a was separate because L2 needed it first.
+
+Each part builds only on the parts before it.
+
+| Part | Builds | Realizes | Discharges |
+|---|---|---|---|
+| **L3a** (L1b) | `TASK_RESULT` outcomes without `INCOMPLETE`; the general slots' payloads (C5); `CHECK_EXECUTION.params` (C5, R22); S-8's `adopts` element in `submits` and `id(X)` (R20); an `execution` basis refused on a `REVIEW` of a transformation and on a `CHECK_EXECUTION` (R21) | catalogue §3.4, §3.6, §7.1, §13.5; the S-8 and S-9 rows; SD-79 | S-8's and S-9's cases at the schema owner; D-C7-OBJECTS for these fields (F125) |
+| **L3b** the result gate | `_ACCEPTED["TASK_RESULT"] = {"task"}`; F1 fixed by kind and shape (R25); the envelope's contract revision (R24); an unbound result kept unsupported (R23); step 7's legality and result-only templates made live; salvage with the result (R34); a result with non-empty `adopts` (R32); S-2b's rule made permanent (R35); SD-152's repair (R26); the `INTAKE` wait's wording (R33) | §8.3 steps 6-7 (R9), §11.5 (1), §7.1, §18.4; the S-8 and S-2b rows; SD-152 | group 5's three S5 §8 cases; S-8's admission cases; Q-L7's cases; S-2b's six cases; Phase G's known deviation on fixture ledgers |
+| **L3c** co-submitted kinds (C6) | a `REVIEW` of a transformation in `X`'s frame; `PLAN_ACCEPTANCE`; a designated runner's `CHECK_EXECUTION` with its parameters matched (R22), now salvageable; an `AMEND`'s plan change in the same request (C8) | §8.3 steps 2, 3 and 7; §11.2; §11.5 (2); §14.1; §15.5 | group 3's transformation-review form; F103's `CHECK_EXECUTION` gate; L2d's owed "AMEND's plan change in the same request" |
+| **L3d** §16.11 (f) and (g) at Admission | route 2's refusal and the `standing` citation (R27); a `HUMAN_DECISION` on `pem.unavailable` (R30); template 5 (R28); route 2 with a candidate (C7); re-evaluation at every revalidation, after an absorption included (R29); refused bytes (R31) | Manual §8.3 step 7, §16.11 (f), (g); the S-10 §8.3 step 7 row; S-10 items 8-9 | #9's review acceptance; #17's and #21's refusals, both #21 variants; #13's Admission half; #24 at Admission; A10-R1's Admission part; A10-R3; A10-R4's Admission items; L2e's N3 and its two route-2 items |
+| **L3e** integrating requests | nothing opened: Phase F §6's four refusals decided (below); the adopting integration kept; `HEAD_MOVED` (C9) | Phase F §6; catalogue §11.5 (3); F35, F38 | each refusal's test at its stated reason |
+
+**Phase F §6's four "until steps 5-8" refusals, decided.**
+1. **An integrating request bound to anything but its candidate's producing task: built, permanent.** Catalogue
+   §11.5 (3) binds the integrating request "to the producing task". Phase F 5d made `integration_codes`'s rule
+   permanent (`AUTH_ENVELOPE`). The rule acts once integrations open; until then `gated` refuses first. Its "until
+   steps 5-8" qualifier ends.
+2. **A human-produced candidate (no contract, `AUTH_WRITE_SCOPE`): kept.** Under R23 no human's unbound result is
+   admitted, so no human-produced candidate is ever fixed. Manual §12.3 (A11) gives a human's content its own path,
+   the offer (§18.1), which L8 builds. L8's detailing decides whether an unbound result is ever admitted. If none
+   is, L8 removes `integration_codes`'s human branch (`engine.py:1206-1207`). If the refusal is reached
+   meanwhile, its code stays `AUTH_WRITE_SCOPE`.
+3. **Plan units in an integration's write set: kept until integrations open.** Manual §12.3 and §15.5 let a
+   principal write its plan's units and integrate an `AMEND`'s plan change, so this refusal is not the final rule.
+   Its replacement is integration-only. It needs:
+   - the coordination contract (§13.6, "the plan's units") as the principal's write scope;
+   - plan lint;
+   - §13.4's amendment class;
+   - C7's review wait.
+
+   It is decided at the detailing of the step that opens integrations.
+4. **More than one candidate per request: kept, permanent.** Catalogue §11.5 (3) names "the candidate", and SD-26
+   counts one integration per enactment. No text gives a request several candidates. So `SCHEMA_UNSUPPORTED`
+   stays, under §8.3 step 1's "unknown required semantics fail closed", and is disclosed at L10 for the
+   clarification batch.
+
+**Owed after L3, and to whom.**
+- **L4:** the rebase, `A ≠ ∅` included. Also:
+  - (f)'s re-evaluation after each clean rebase and at each revalidation of an integrating request;
+  - #5's and #16's rebase parts;
+  - A10-R1's "every rebase check";
+  - the `ABSORB` an adopting integration carries (§8.3 step 4 (a));
+  - `HEAD_MOVED`, under C9 (a).
+- **L5:** the replacement of F42. Also the Dispatcher's `CHECK_EXECUTION` producer: a designated runner executing
+  a contract's runner templates on the exact candidate (§14.1, §14.5). No step names that producer. L5, which
+  reuses Phase F step 9's runners, takes it at its detailing, or L10 discloses it unbuilt.
+- **L6:** F41.
+- **The step that opens integrations:** refusal 3's replacement, and #17's "integrates only after a passing review".
+- **L8:** a human's unbound result, with offers (R23); `INTAKE`'s completion rule (S-3); `REVIEW.offer_acceptance`.
+- **L9:**
+  - template 5 on item-level and integrated-result reviews (each needs an integration);
+  - group 3's route 3 (revision 1's N4);
+  - SD-103's two cases;
+  - §5's cases end to end.
+- **L10:** the disclosures below.
+
+**Real ledgers.** The argument is by construction, with no ledger read. No request that L3 newly admits reaches
+validation on a real ledger:
+- `TASK_RESULT`, `PLAN_ACCEPTANCE`, `HUMAN_DECISION` and `CHECK_EXECUTION` are outside `_BOUNDARY_KINDS`.
+- `REVIEW` is inside it, and F1 cannot see a target shape. So R25 fixes F1 at Phase F's `(kind, shape)` pairs, and a
+  `REVIEW` of a transformation is refused at the boundary.
+
+What L3 does change on a real ledger:
+- R33's wording of the `INTAKE` wait, shown by `ssds status` and `explain` on `ssdp-shadow-3`. This is text only;
+  derived state does not change.
+- Under C8 (a), a later `AMEND` there is refused, since no `TASK_RESULT` passes F1. Records already admitted keep
+  their meaning, because Admission's rules do not reread history.
+
+These change nothing on a real ledger:
+- R20's identity: no real ledger holds a `TASK_RESULT`, and a records-only adoption's `id(X)` is never stored.
+  Entries hold `{key, value, source}`, which `History` reads (`history.py:120-122`), and the signed request
+  already holds S-8's form (Phase F 10d evidence).
+- L3a's closures. They apply to records that no real ledger holds (`TASK_RESULT`, `CHECK_EXECUTION`, a `REVIEW` of a
+  transformation), so no admitted record changes meaning and no chain halts at read.
+- SD-152's repair, template 5 and the route predicate. They read admitted results, and there are none on a real
+  ledger.
+
+The tests:
+- Through the real composition (`cli.py`'s entry policy), a request carrying each kind L3 admits is refused at the
+  boundary and logged, and nothing is appended. So is a request carrying a `REVIEW` of a transformation.
+- An independent dump of briefs, results and decisions over a fixture copy of today's analyzer digest and of
+  `ssdp-shadow-3`'s genesis digest is byte-identical before and after L3, except R33's clause.
+
+**Phase G's known deviation.** Item obligations are `READY` while Admission refuses their results. L3 resolves
+this wherever Admission takes the result. On a real ledger, F1 still refuses the result at the boundary. There the
+deviation persists for any item obligation derived, until the stakeholder lifts F1 for `TASK_RESULT` (GR13, §8),
+and L10 discloses it.
+
+**Readings L3 takes, as D4 detailing.** These are inside existing rows. Each is checked and disclosed.
+- **R20, S-8's element.** An `adopts` element is `{absorption, key, value}`, and `id(X)` hashes the elements
+  themselves, sorted by their JCS bytes, as the accepted S-8 row and its model state. This changes
+  `transformation_id`, `submits`, `_fixed_transformations` and `adoption_frame`. The code's `{key, value}`
+  projection conflates two runs of one key with the same value. That is the reading S-8 refuted
+  (`same_value_in_a_later_run_is_another_delta`). The row's "admitted identity" premise is met, because the
+  identity ledgers hold is the request's signed elements (see "Real ledgers").
+- **R21, the `execution` basis.** Catalogue §4.1 confines the mode to "the execution part of a `REALIZATION`". So it
+  is refused on a `REVIEW` of a transformation and on a `CHECK_EXECUTION`, as L1a refused it on a `TASK_RESULT`. A
+  `REVIEW` on a triple is inside F1 and may be held on a real ledger, so it is left to L5's re-examination
+  (§4.1, "Not reached by L1").
+- **R22, `CHECK_EXECUTION`.** The record:
+  - declares `X`'s frame;
+  - names, as `target.candidate`, `X`'s candidate, and as `target.obligation`, an obligation of `X`'s contract.
+
+  Its `(template, params)` must canonically equal a check that obligation names. The template must be one this
+  derivation reads from a runner (`RUNNER`, or one with no derivation method; `conformance.py:370-376`). Otherwise
+  the record is refused `REF_TARGET`. Its actor is a designated runner, a machinery key held by a runner class of
+  the policy in force, as F117 reads `AVAILABILITY`'s actor; otherwise `AUTH_ACTOR`. Conformance matches
+  observations on the parameters too. Since the parameters equal a linted contract's, they open no free channel.
+- **R23, an unbound result.** A `TASK_RESULT` under no task envelope (a human's) stays `SCHEMA_UNSUPPORTED` until
+  L8. Catalogue §8.3 step 7 speaks of tasks "the Dispatcher issues", and A11 gives a human's content the offer.
+  This reading is narrower than F30, which admitted such a result and refused its judgments.
+- **R24, the contract revision.** A request whose envelope's `contract_revision` is not the bound obligation's
+  (`Workflow.contract_revision`) at the base is refused `AUTH_ENVELOPE`, a step 3 check of the envelope (§12.2).
+  This makes an item result naming no item revision unadmittable, so `binding_index`'s recursion is unreachable
+  (§4.2, "Known and left").
+- **R25, F1 by shape.** The boundary admits exactly the `(kind, target shape)` pairs of Phase F's `_ACCEPTED`, as GR13
+  fixed the kinds. A `REVIEW` of a transformation on a real ledger therefore becomes a boundary refusal, logged in
+  operator state. Today it is a ledger `REJECT` with `REF_TRANSFORMATION`. GR13's precedent has the building step
+  state this change, as it is stated here. This narrows F1; widening it stays the stakeholder's (§8).
+- **R26, the memory templates and SD-152.**
+  - Templates 1-4 are not result-only. §8.3 step 7 names three templates, and S-10 item 8 marks only template 5
+    "result-only, at admission". At admission they act only through `slots_filled`'s owed memory slots and through
+    the uncertainty, and their `INCOMPLETE` takes the derived route.
+  - SD-152: a memory template's `INCOMPLETE` counts in `outcome_consistent` only if that template also yields
+    `INCOMPLETE` in the result's admission state. For a candidate result, that state is `X`'s frame at the result's
+    position. For a records-only result, it is the evaluated state already.
+- **R27, route 2's refusal.**
+  - The refused records are every passing judgment and principal decision in the request, each refused
+    `CONFORMANCE_RESULT`, "as for a non-clean result".
+  - The exception holds only when two conditions are met:
+    - the result carries a `standing` basis entry on a standing `HUMAN_DECISION ACCEPT` answering `pem.unavailable`
+      for the same `(obligation, cause)`;
+    - each permissive record carries its own such entry (A10-R3). A result's citation alone admits nothing.
+  - A `standing` entry on a `REJECT`, or on another cause or obligation, admits nothing. "Standing" is L2e's
+    "latest counts".
+  - The refusal is fixed at the result's admission. A later recovery admits nothing retroactively.
+  - L2e's "its next result owes no slot" is read this way: the next result owes no second acceptance of the
+    accepted uncertainty. Its slots are judged as any result's.
+- **R28, template 5.** It is a result-only template of a reviewer's `TASK_RESULT` bound to `REVIEW(X)`, where
+  `X`'s submitting result is route 1 with an uncertainty. Each passing `REVIEW` of `X` in the request must carry a
+  `memory_uncertainty` equal to that uncertainty, read in `X`'s frame at the trial head ("the frame … at the
+  review's admission", S-10 item 8). A missing, extra or other-cause member makes the template `INCOMPLETE`, so
+  `conformance_alone` refuses the passing judgments. A `NO_PASS` carries no member (`schema.py:621`) and is
+  admitted.
+- **R29, revalidation.** Admission derives conformance afresh in every validation, and no cache spans heads. So a
+  request revalidated after an absorption (step 9) re-reads the templates, the route and the cause at the new
+  head. This is (f)'s "every revalidation …, including the one after an absorption" for what L3 admits; the
+  integrating half is L4's.
+- **R30, `HUMAN_DECISION`.** It is admitted only under all of these conditions:
+  - its outcome is `ACCEPT` or `REJECT`;
+  - its actor is an authenticated human, unbound or human-bound;
+  - its `target.obligation` names a `pem.unavailable` attention that is derived at the head, or one that an
+    earlier admitted decision answered, so that a later decision can count (L2e's "latest counts").
+
+  Otherwise it is refused `OBLIGATION_NOT_DERIVED` or `AUTH_ACTOR`. Every other `HUMAN_DECISION` stays
+  `SCHEMA_UNSUPPORTED`.
+- **R31, refused bytes.** A10-R4's "refused judgment bytes retained as data" is read as recording each refused
+  record by content identity and reason in the entry's refusal list, as today, which S0 and S2 never read. No new
+  object is retained. §8.3 step 3's retention is for an unlisted envelope only. If A10-R4 meant the bytes
+  themselves, it is a confirmation, not a reading.
+- **R32, the adoption with a candidate.** A `TASK_RESULT` with non-empty `adopts` fixes `X = (B, C, A)` and is
+  admitted when every element passes these checks:
+  - it has S-8's form;
+  - it names its key's current delta at the head, with that delta's value;
+  - no other element is on its key (`REF_DELTA`);
+  - no adverse disposition stands on it (`adoptable`, F21, GR23).
+
+  Otherwise the result is refused `REF_DELTA`. Structure drops the "adoption with a candidate" finding, and keeps
+  `STRUCT_REVALIDATE` for an adopted value that is not the observed delta. An adopting integration stays with
+  the other integrations, and F42 is unchanged, because a result changes no `Σ`.
+- **R33, the `INTAKE` wait.** GR18's text drops its SD-70 clause, which L3 lifts, and keeps GR17's clause: "the
+  investigator step has no completion rule".
+- **R34, salvage with the result.** A `TASK_RESULT` is not never-lost (catalogue §8.3 step 6). So a request rejected
+  for its own fault salvages only its never-lost records: S5 §8's `{rep, fail, adv}`. The result is admitted
+  without its passing judgments only under `CONFORMANCE_RESULT`.
+- **R35, S-2b.** A quarantined key that a candidate authors to the observed value is refused `STRUCT_REVALIDATE`.
+  That is now the accepted echo rule, not an interim refusal. S-2b's six cases run at the structural owner.
+
+
+**Confirmations owed to the stakeholder.** These come before L3a is built.
+- **C5, L1b's in-place schema changes** (§4.1's list for L1b). No ledger holds a `TASK_RESULT` or a
+  `CHECK_EXECUTION`, so each change is an in-place correction under schema 1, as SD-67 was.
+  - (i) S-9 drops `INCOMPLETE` from `TASK_RESULT`'s outcomes. The S-9 row says this is "for the stakeholder at L1".
+  - (ii) `CHECK_EXECUTION` gains an optional member `params`: an object whose keys are the template's declared
+    parameters (`library.TEMPLATES`, `check_problems`). An absent member means no parameters.
+  - (iii) The general slots' payloads.
+    - **Recommended (a):** each slot read typed takes its readers' closed object, with narrative only by content
+      reference:
+      - `deviations`: `[{unit, because?}]`, with `unit` a unit id or a `<FAMILY.template>` marker
+        (`conformance.py:817-826`);
+      - `claims`: `[{claim, records?, unit?, tolerance?, precision?}]`, with `claim` a content reference
+        (`_citations`, `_t_domain_tolerance_declared`);
+      - `findings` and `delegate_returns`: `[{finding, materiality, status?}]`, with `status` `OPEN` or `RESOLVED`
+        for an earlier finding it names (§13.5; `reports.py:457-463`);
+      - `revision_assessments`: `[{subject, rev, assessment}]` (`runs.py:125-128`).
+
+      The slots that no reader reads typed take only `{"ref": …}` or `{"none": …}`: `unverified_assumptions`,
+      `null_envelope`, `variant_search`, `tension_search`, `choices`, `retention`, `bidirectional`, `o1_content` and
+      `audit_conclusion`. Two `HEURISTIC` templates, `prose_numbers` and `certainty_vocabulary`, then find no record
+      prose. That changes no decision (§14.3). Fixtures are reconciled.
+    - **(b):** close only the slots that are read typed, and leave the others' typed values open until a reader
+      exists. That is disclosed as an open free-text channel against Manual §3.2's C7 rule.
+
+    Recommended: (a), because D-C7-OBJECTS closes the channel anyway and (b) only defers the same decision.
+- **C6, the co-submitted kinds L3 admits.** Each of these failed closed in Phase F or G for its own reason, and
+  L3's row names only the result and the integrating request.
+  - **Recommended (a):** admit four kinds, each with the checks given:
+    - a `REVIEW` of a transformation in `X`'s frame;
+    - `HUMAN_DECISION` (R30);
+    - `PLAN_ACCEPTANCE`, with step 2's references (its plan units, objective and items at the head) and step 3's
+      checks (role, actor floor, independence from the contract's author lineage through `nonind`, §11.2, §12.3).
+      Its supersession stays `SCHEMA_UNSUPPORTED` (SD-103). If the build finds that `nonind` does not cover it, it
+      stays refused and #21's variant stays owed;
+    - `CHECK_EXECUTION` (R22), salvageable.
+
+    The first two are the minimum the step-7 row's own cases need. Every other kind stays as it is.
+  - **(b):** admit only the `REVIEW` of a transformation and the `HUMAN_DECISION`. #21's `PLAN_ACCEPTANCE` variant
+    at Admission would then wait for L9, and SD-79's parameters would be closed but no record carrying them admitted.
+- **C7, route 2 with a candidate (L2e's N3).** A route-2 result with a candidate is a principal's plan-unit
+  candidate, or an investigator's with a classification. `REVIEW(X)` of that candidate is derived with no required
+  review item.
+  - **Recommended (a):** `REVIEW(X)` is shown waiting on the result's `pem.unavailable` attention and is not
+    dispatched (§10.3). A passing `REVIEW` of `X` is admitted only with its own `standing` entry on a standing
+    `ACCEPT` for that `(obligation, cause)` (R27). It never carries `memory_uncertainty`, which is route 1's. After
+    a `REJECT`, the review stays waiting with that reason, and `X` never passes review. The obligation takes a new
+    task once the reader reads (S-10 item 9).
+  - **(b):** template 5 becomes route-agnostic. `REVIEW(X)` carries the uncertainty as a required review item, and a
+    reviewer's typed acceptance passes it. That lets an agent reviewer accept what (g)(2) reserves for a human, and
+    S-10 item 8 says that "the candidate's review cannot carry the uncertainty past the decision".
+
+  Not offered: leaving `REVIEW(X)` unconstrained. `X` could then integrate once integrations open, with no one
+  having accepted, against (g)'s "No permissive effect … before the uncertainty is accepted". C7 matters at L3
+  because L3 admits the passing review, even though `X` integrates nowhere until refusal 3 ends.
+- **C8, an `AMEND`'s plan change "in the same request"** (Manual §15.5, §16.11 (e); L2d's owed item).
+  - **Recommended (a):** Admission refuses any `COORDINATION_DECISION AMEND` whose request carries no `TASK_RESULT`
+    of the same task with a candidate whose write set holds a plan unit. The code is a new `OBLIGATION_*` member,
+    `OBLIGATION_PLAN_CHANGE_MISSING`; catalogue §8.4 delegates the member list. Whether the change reconciles the
+    entry is review's.
+
+    Consequence: on a real ledger every later `AMEND` is refused, since no `TASK_RESULT` passes F1. Phase E-G
+    admitted `AMEND`s without their change; those keep their meaning.
+  - **(b):** Admission is unchanged, and an `AMEND` answers its decision only when its admitted entry carries such
+    a result. That changes derived answers wherever such an `AMEND` is already admitted, which is worse on a real
+    ledger.
+- **C9, `HEAD_MOVED` (F38).** Revision 3 sent F38 "to this round first", since L3-L4 reach it. The round's five
+  batches did not take it up.
+  - **Recommended (a):** L3 emits no `HEAD_MOVED`, so F38 stands. A records-only request whose head moved is
+    absorbed and revalidated (§8.3 step 9), and L3 changes nothing there. The code could concern only an
+    integrating request whose candidate's base moved, which is L4's rebase. The item moves to L4, which enters it
+    in Stage S (a model case, a register row, its Review) before its detailing, under §3's rule.
+  - **(b):** open the Stage S item now, and settle it before L3 is built. That delays L3 for a code that no L3 path
+    emits.
+
+**Fail closed: §6's lines that L3 ends, restated as they will read.**
+- **A request carrying a `TASK_RESULT`:** admitted when the result is bound to a task. An unbound result stays
+  `SCHEMA_UNSUPPORTED` until L8 (R23). An integrating request, and a claim of an item obligation, stay
+  `SCHEMA_UNSUPPORTED` until L4-L7.
+- **Phase F §6's four refusals:**
+  - (1) is permanent and acts once integrations open;
+  - (2) is unreachable and decided at L8;
+  - (3) is kept until integrations open;
+  - (4) is permanent.
+- **Adoption with a candidate:** a result with non-empty `adopts` is admitted (R32). An adopting integration stays
+  refused with the other integrations.
+- **A quarantined key a candidate authors:** `STRUCT_REVALIDATE` is S-2b's accepted rule (R35).
+- **Route 2's refusal, the `standing` citation and template 5 at admission:** built. Template 5 on item-level and
+  integrated-result reviews is unreachable until an integration exists (L9).
+
+New lines:
+- **`HEAD_MOVED`:** never emitted (F38), until L4 under C9 (a).
+- **`HUMAN_DECISION`:** any decision other than R30's stays `SCHEMA_UNSUPPORTED`.
+- **The `CHECK_EXECUTION` producer:** unbuilt, until L5's detailing or L10's disclosure.
+- **More than one candidate per request:** `SCHEMA_UNSUPPORTED`, disclosed at L10.
+
+Kept unchanged: §6's lines for L4-L8 and the real-ledger line. Under R25, F1 refuses by kind and shape.
+
+**L3's tests, per part.** Expected values come from the register rows, the S5, S-8, S-9, S-2b and S-10 cases as
+written and A10 §7, never from running `qualification/ssds80/models/`.
+- **L3a:**
+  - each closed form is accepted;
+  - each of these is refused at `record_violations`: an extra member, a missing member, a wrong type, `INCOMPLETE`,
+    a `{key, value}` element, an `execution` basis on a `REVIEW` of `X` and on a `CHECK_EXECUTION`;
+  - a fixture chain holding an open payload halts at read;
+  - S-8's seven cases and S-9's seven run at the schema owner;
+  - the real-ledger identity check (R20) passes.
+- **L3b,** through the real Admission:
+  - a bound records-only result is admitted;
+  - group 5's three S5 §8 cases run, with `tr`;
+  - R24's refusal is tested, and so is the unreachability of `binding_index`'s recursion;
+  - R23's refusal is tested;
+  - R25's boundary refusal is tested through `cli.py`;
+  - each R32 refusal is tested;
+  - S-2b's six cases run at the structural owner;
+  - for SD-152, a candidate result whose HAS stales after admission is `INCOMPLETE` but not `DISCREPANCY`, and
+    derives no `recurrence.discrepancy`, while one stale at admission is both;
+  - for the known deviation, an item obligation's result is admitted and the item moves on (readiness tested).
+- **L3c:**
+  - a `REVIEW` of `X` is admitted with its `TASK_RESULT`, and refused `REF_TRANSFORMATION` while `X` is unfixed;
+  - group 3's transformation-review form runs;
+  - `PLAN_ACCEPTANCE`'s references, independence and supersession (`SCHEMA_UNSUPPORTED`) are tested;
+  - `CHECK_EXECUTION`'s actor, frame, target and parameter equality are tested, with its salvage, and conformance
+    tells two parameter sets apart;
+  - C8's refusal, and an `AMEND` admitted with its plan change, are tested.
+- **L3d:**
+  - **#9:** a passing review with the matching `memory_uncertainty` is admitted. One with it missing, or with
+    another cause, is refused `CONFORMANCE_RESULT`. A `NO_PASS` is admitted.
+  - **#17:** a principal's `DECLINE` is refused, attention is derived, and then an acceptance answers while a
+    rejection leaves the decision open.
+  - **#21:** both the `PLAN_ACCEPTANCE` and the subject `ACCEPTANCE` variant are tested, with readiness tested
+    through Admission.
+  - **A10-R1's Admission part,** each through Admission:
+    - both reader transitions between issue and evaluation;
+    - recovery before a human decision;
+    - acceptance and rejection;
+    - a change of cause;
+    - redispatch.
+  - **A10-R3:** a result's citation alone admits nothing.
+  - **A10-R4:**
+    - refused records are kept by identity and never read (R31);
+    - never-lost adverse records are admitted;
+    - every passing judgment in a mixed request is refused;
+    - negative controls for the `standing` basis: an entry on a `REJECT`, on another cause, on another obligation
+      and on a superseded decision.
+  - **#13:** with `MEMORY_LEVEL` and template 5 removed, every decision on a request whose result neither owes nor
+    carries a memory slot is unchanged across the Admission tests' requests.
+  - **#24:** Admission decides identically with caches discarded.
+  - **R29:** a cause that changes between two validations of one request is re-read after the absorption.
+  - **C7:** both of its outcomes are tested.
+  - **R27:** the refusal stays fixed after a recovery.
+- **L3e:**
+  - an integrating request is refused `SCHEMA_UNSUPPORTED`;
+  - each of the four refusals is reached at its stated code through `integration_codes` or `engine.py:798-800`;
+  - an adoption with candidates stays refused;
+  - no `HEAD_MOVED` is ever emitted.
+- **Every part:**
+  - each new predicate is mutated;
+  - the full suite, the frozen-profile tests, `tests.test_layout_and_fitness` and the design models stay green.
+
+**Existing tests that pin today's refusals.** Each changes, or keeps its expectation for a new reason.
+- Kept, with a new reason (R23):
+  - `test_phase_f_step6c.py:55-58`;
+  - `test_phase_g_step5.py:58-59`.
+- Changed:
+  - `test_phase_f_step4b.py:66-74`: `AUTH_ROLE_KIND` becomes `SCHEMA_RECORD` (S-9);
+  - `test_phase_f_step5a.py:107`: `CHECK_EXECUTION` becomes salvageable (C6);
+  - `test_phase_f_step4c.py:410-417` and `:973-977`: adoption with a candidate is admitted (R20, R32);
+  - `test_phase_f_step8g_i.py:87-120`: the result's admission no longer needs the gate patched, and the integrating
+    request stays refused;
+  - `test_phase_f_step12.py:373` and `:535`: group 5 runs with `tr`, and group 3's transformation-review form runs;
+  - `test_phase_g_step2d.py:30`: GR18's text (R33).
+- Kept: `test_phase_f_step4c.py:1474-1480`, the adopting integration.
+- Docstrings only:
+  - `test_phase_f_step5c.py`;
+  - `test_phase_f_step5d.py`;
+  - `test_gate_lift_l2e.py:21`.
+- Reconciled:
+  - fixtures carrying typed general slots (C5), for example `test_conformance.py`, `test_conformance_review.py`
+    and `test_briefs.py`;
+  - fixtures carrying `{key, value}` `adopts` elements (R20);
+  - under C8 (a), the Admission tests that admit an `AMEND` without its plan change. These are listed at the
+    build.
+
+**Order.**
+1. This detailing gets a same-family check with fresh context.
+2. C5-C9 go to the stakeholder as one batch.
+3. L3a is built and checked.
+4. L3b and L3c are built and checked.
+5. L3d is built and checked.
+6. L3e is built and checked.
+
+Each check runs with fresh context and its own mutants. A failure family that recurs after a repair triggers
+simplification first (§8). The different-family round stays at L10 (SD-132).
+
 
 ## 5. Acceptance cases this plan carries
 
@@ -1273,3 +1731,23 @@ Full suite green; design models green.
 A memory template's `INCOMPLETE` counts in `outcome_consistent` only if it also holds in the result's admission
 state, as a register reading in the SD-120 batch. L3 builds it as a conformance repair with tests, and the L10
 round Reviews it as built.
+
+**Revision 27 (2026-11-06): L3 detailed (§4.3).** A read-only survey of the code at `8861559d` located the gate
+(`gated`, `_ACCEPTED`), Phase F §6's four refusals, the unbuilt route-2 refusal and template 5, the open schema-1
+forms L1b closes, and the unchecked envelope contract revision behind §4.2's `binding_index` recursion. It found two
+gaps against accepted text:
+- the code hashes `adopts` as `{key, value}` against the S-8 row's `{absorption, key, value}`, repaired as R20;
+- F38 never entered the Stage S round, so it is put as C9.
+
+It also found that F1 filters by kind only, so a `REVIEW` of a transformation would pass it (R25).
+
+L1b is built as L3a. The parts are L3a to L3e. Readings R20-R35 are taken. Confirmations
+C5-C9 are drafted:
+- C5: L1b's in-place schema changes;
+- C6: the co-submitted kinds L3 admits;
+- C7: route 2 with a candidate;
+- C8: an `AMEND`'s plan change in the same request;
+- C9: `HEAD_MOVED` moves to L4.
+
+Phase F §6's four refusals are decided: (1) permanent, (2) kept until L8, (3) kept until integrations open, (4)
+permanent. No SERIOUS CHALLENGE. Not checked; no code changed.
