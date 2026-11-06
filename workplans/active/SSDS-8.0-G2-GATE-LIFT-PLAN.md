@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 31, L4's Stage S batch 7 drafted (§4.4), not checked, C16-C17 drafted; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -18,7 +18,7 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 gate-lift plan: A10's D4, accepted integrations, and the Stage S round
 
 ```text
-STATUS: ACCEPTED, revision 30 (2026-11-06). P1, P2 and P3 are met: this project's memory is accepted and
+STATUS: ACCEPTED, revision 31 (2026-11-06). P1, P2 and P3 are met: this project's memory is accepted and
         published on main (SD-144, af02a1ac); P2 passed at 20b4830b; the stakeholder accepted this plan (SD-137),
         G2 workplan revision 5 (SD-136, then 6, SD-140) and A11 (SD-138, applied to the Manual, blob 38f75696).
         Stage D started: L1a built (revision 18, ab7db7be); L2 detailed (revision 19, §4.2), checked and repaired; C1, C2
@@ -49,8 +49,7 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
-OPEN:   L4's detailing NO-PASS (B1-B4), withdrawn; non-convergence on the rebase's realization: the way forward is the
-        stakeholder's. A12 (C13 (a)'s Manual amendment) owed; until it is
+OPEN:   L4's Stage S batch 7 (§4.4; the round's S-15 to S-17) drafted, not checked; confirmations C16-C17. A12 (C13 (a)'s Manual amendment) owed; until it is
         accepted an adopting integration stays refused. L3 is
         built and checked; L10's round Reviews it as built. Q-L7 answered (a) (SD-152, record item 104), built at L3. Q-L4 answered (SD-134; A11 accepted, SD-138); Q-L5 answered
         (SD-133). A11 decision 10 (REPOSITORY_IDENTITY on ssdp-shadow-3) stays a separate real-ledger decision.
@@ -1890,6 +1889,40 @@ mechanisms they do not specify, which is a Stage S matter under §3's rule:
 The way forward goes to the stakeholder.
 
 
+**L4's Stage S batch 7 (revision 31).** The stakeholder chose a Stage S batch for the four unspecified mechanisms
+("Stage S batch 7"). The round record's batch 7 (S-15 to S-17) models them. Model `models/rebase2_gl.py`; cases
+`models/cases_gl_l4b.py` (9 cases; 3 refuted reading-case pairs reproduced). **SERIOUS CHALLENGE: none.** S-15 is a
+choice between two realizations that the texts allow in outcome but not in wording.
+
+**Confirmations owed to the stakeholder,** before L4 is re-detailed:
+- **C16, how a rebase is realized (S-15).** With S-16, both realizations integrate the same tree, with the same roles,
+  on every history that can still integrate. They differ in which texts are realized.
+  - **(a) Merged:** catalogue §11.5 (3)'s "the candidate is rebased" is the integration's own merge `M_n(X)` (§7.6).
+    SSDS produces no `C'`, and a record declaring a rebase frame stays refused. Left unrealized, and disclosed at
+    L10 and in the SD-120 batch: §5.2's "with its clean machinery rebases" (empty), §7.6's "A rebase produces `X'`",
+    §8.3 step 2's rebase-frame check, and Phase F 5e's producer. L4 is then L4b and L4c only, plus S-16.
+  - **(b) Materialized:** the Dispatcher's machinery makes `C'`, a commit object kept by a non-governed `refs/ssds/`
+    ref in the product repository. `X'` is carried by a new machinery record kind declaring its frame (a schema-1
+    in-place correction, as SD-69 was) or by a request field on the integrating request (catalogue §8.1). Both need
+    catalogue text. All four texts are realized, and L4 also builds the producer, the record or field, step 2's
+    check, `X'`'s enactment, F33's counting and `integration_frame` resolving `C'`.
+
+  Recommended: (a). It is the smaller build and changes no outcome. Its cost is four texts left unrealized and
+  disclosed. Choose (b) if those texts should hold as written.
+- **C17, the rows of S-16 and S-17.**
+  - **(a) Accept them as settled:**
+    - **S-16:** a pending candidate is a new iteration once the head changes any unit of `Δ(X)` since `B`, a region
+      change and an identical change included; derivation routes it, and Admission refuses its integration on its
+      merits.
+    - **S-17:** a stale result's `REVALIDATE` is re-attested by a new task bound to the original contract (§13.6),
+      whose result becomes `X`'s current one, ending the dependence on the old result. The review waits on that
+      `REVALIDATE`, then derives its own, answered by a re-review naming the new result.
+  - **(b) Send either back** for another design.
+
+**Real ledgers.** None reached. F1 refuses every candidate and every `TASK_RESULT` there, and integrations stay
+`gated` until L7.
+
+
 ## 5. Acceptance cases this plan carries
 
 Expected values come from the register rows and Stage S cases as written, cited in each test.
@@ -2463,3 +2496,7 @@ R38 (no materialized `C'`), and confirmation C15. Its same-family check is next.
 
 L4's detailing check was NO-PASS on B1-B4, and the detailing is withdrawn. It is the third NO-PASS on the rebase's
 realization, so the way forward goes to the stakeholder (§8).
+
+**Revision 31 (2026-11-06): L4's Stage S batch 7.** The stakeholder chose a Stage S batch ("Stage S batch 7"). S-15
+(how a rebase is realized), S-16 (the own-unit route) and S-17 (re-attestation) are modelled, and C16-C17 are drafted.
+Its same-family check is next.

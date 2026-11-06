@@ -3,7 +3,7 @@ kind: ssds-stage-s-round-record
 governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
-status: batch 6 (L4's S-11 to S-14) revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+status: batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -552,6 +552,88 @@ admission, and it is not independent (F-b). A frame-`X` `ABSORB` is excluded by 
 
 **For the stakeholder (C13 in the gate-lift plan's §4.4).** No row is proposed. Revision 0 proposed a standing
 human `ABSORB`, which cannot stand without enacting.
+
+## Batch 7: the rebase's mechanisms (S-15 to S-17)
+
+L4's detailing (gate-lift plan revision 30) was NO-PASS a third time on how a rebase is realized. Its check found
+four mechanisms the accepted texts need but do not specify. This batch models them. Model `models/rebase2_gl.py`;
+cases `models/cases_gl_l4b.py` (9 cases; settled misses 0; 3 refuted reading-case pairs, all reproduced).
+
+### S-16. The own-unit route (catalogue §10.4's first clause; Manual §8.3 step 7, §10.4)
+
+**The gap.** S-13 holds that a head change to one of the candidate's own changed units is a new iteration. The built
+code realizes only part of that: `STALE_RETAINED`, which fires inside an integrating request with a passing review,
+when the merged content differs from what was judged. No derivation route ends such a pending candidate. L4's check
+kept one pending, with a revalidation no record could answer.
+
+**Settlement.** A pending candidate `X` (its result admitted, not integrated) is a new iteration once the head has
+changed any unit of `Δ(X)` since `B`, meaning `rev(u, T_n) ≠ rev(u, B)` for some `u ∈ Δ(X)`. Three readings follow:
+- each revision is read under its own view's structure, so a region change counts;
+- `ssds.manifest` is a unit (§1.8);
+- an identical change by the head counts too, as catalogue §10.4 reads.
+
+Derivation routes the item to its next iteration (Manual §11.5's K3). Admission refuses such an integration on its
+merits, so F35 names `X`.
+
+**Weighed against.** `content_equality`, the built `STALE_RETAINED` alone, which leaves the candidate pending when the
+merged content equals the judged one. That is against catalogue §10.4.
+
+**Proposed register row.** §10.4's own-unit route: **ACCEPT** as above. Evidence: S-16's five cases.
+
+### S-15. How a rebase is realized: for the stakeholder
+
+**The fact the models establish.** With S-16, every rebase that can still integrate changes the head only outside
+`Δ(X)`. On such a history `X` and its rebase `X' = (T_n, C')` give every entry the same role (catalogue §7.3), have
+the same `Δ` and `Δ_Σ`, and integrate the same tree (`both_realizations_integrate_the_same_on_every_reachable_history`).
+So the choice changes no outcome. It changes which texts are realized.
+
+**Two realizations:**
+- **Merged:** catalogue §11.5 (3)'s "the candidate is rebased" is the integration's own merge `M_n(X)` (§7.6). SSDS
+  produces no `C'`, and a record declaring a rebase frame stays refused `REF_TRANSFORMATION`. Left unrealized, and
+  disclosed at L10 and in the SD-120 batch:
+  - catalogue §5.2 and Manual §5.2, "with its clean machinery rebases": the set is empty;
+  - catalogue §7.6, "A rebase produces `X'`";
+  - catalogue §8.3 step 2's rebase-frame check;
+  - Phase F 5e's "producing `C'` is step 8's machinery".
+- **Materialized:** the Dispatcher's machinery (R0) makes `C'` with `tree(C') = merge3(B, B', C)`, as a commit object in
+  the product repository kept by a non-governed `refs/ssds/` ref; G2 §5.1 item 2 forbids only governed refs.
+  Something must then carry `X'`:
+  - a new machinery record kind declaring `X'`'s frame;
+  - or a request field naming the rebase on the integrating request (catalogue §8.1).
+
+  Either needs catalogue text, and a new kind is a schema-1 in-place correction as SD-69 was. All four texts above
+  are then realized.
+
+### S-17. Re-attestation (catalogue §4.3, §10.2, §10.3, §10.4, §12.3, §13.6; F73)
+
+**The gap.** Catalogue §4.3 says a stale task result of a pending candidate "derives `REVALIDATE` of that result for
+its implementer or investigator (§12.3), which re-attests the same candidate". The built owners read the first
+submitting result, and no rule ends the original's dependence.
+
+**Settlement.** Four steps:
+- `REVALIDATE(x)` of the candidate's stale result is held by the result's role. A `REVALIDATE` task binds "the
+  contract of the original record's task" (catalogue §13.6), so its result `x2` resubmits the same `X` with the same
+  producing context, and `REF_PRODUCING_CONTEXT` does not refuse it. It is a new task, so C11 does not bar it. F73's
+  "for the same task" means the same candidate.
+- Derivation reads `X`'s current result as the latest admitted re-attestation: in conformance, in the item's
+  pending candidate, and in the integration's checks. So `x` is "no longer depended on", which ends `REVALIDATE(x)`
+  (§10.2). No supersession of a `TASK_RESULT` is needed.
+- A review whose `record` entry names `x` is shown waiting while `REVALIDATE(x)` is open (§10.3). Once `x2` is
+  admitted, the review derives its own `REVALIDATE`, held by a reviewer and answered by a re-review naming `x2`.
+  That is "the task result's first" (§10.4).
+- None of this happens after integration (SD-40).
+
+Catalogue §12.3's investigator row lists no `REVALIDATE`, though §4.3 names the investigator, so this goes to the
+SD-120 batch. §4.3's R1-tightening clause ("revalidated with the new checks run") is built where a contract tightening
+stales the result.
+
+**Weighed against.** `first_result`: the owners keep reading `x`, so `REVALIDATE(x)` never ends.
+
+**Proposed register row.** §10.2 `REVALIDATE` of a pending candidate's task result and review: **ACCEPT** as above.
+Evidence: S-17's three cases.
+
+**`A ≠ ∅`.** Under SD-161 an adopting integration stays refused until A12. S-8's rebase rule (`A' = A` only while
+each delta is current) goes with A12, and a rebase of an `X` with `A ≠ ∅` stays refused until then.
 
 ## Checks
 
