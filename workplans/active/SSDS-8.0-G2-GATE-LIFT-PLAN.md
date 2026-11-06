@@ -49,8 +49,8 @@ SETTLED: Q-L1 (b), a separate memory (SD-130); Q-L2 (a), the round runs now (SD-
 ROUND:  qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md. S-1 to S-3, S-7 to S-9 settled as proposed
         register rows (checked, repaired); S-4 to S-6 need Manual D3 text and are routed to an amendment (Q-L4);
         S-10 checked twice and repaired; its genesis mapping (Q-L4) and recurrence point (Q-L5) to the stakeholder.
-OPEN:   C13 and C14 (§4.4): L4's Stage S batch (the round's S-11 to S-14; S-14 a SERIOUS CHALLENGE), for the
-        stakeholder. L3 is
+OPEN:   C13 and C14 accepted (SD-161, SD-162, record item 107); L4's detailing in progress. A12 (C13 (a)'s Manual
+        amendment) owed; until it is accepted an adopting integration stays refused. L3 is
         built and checked; L10's round Reviews it as built. Q-L7 answered (a) (SD-152, record item 104), built at L3. Q-L4 answered (SD-134; A11 accepted, SD-138); Q-L5 answered
         (SD-133). A11 decision 10 (REPOSITORY_IDENTITY on ssdp-shadow-3) stays a separate real-ledger decision.
 P2:     attempt 2 on cc7117f5: NO-PASS. A (this plan) PASS; B (the round, revision 5) and C (A11) NO-PASS.
@@ -2339,3 +2339,6 @@ becomes a SERIOUS CHALLENGE, put with `HEAD_MOVED` as C13-C14 (§4.4).
 
 The batch's re-check (NO-PASS B1-B2) led to revision 2. S-11's refutation now rests on catalogue §8.3 step 2, and C13
 adds the A11 offer pattern as its recommended option.
+
+C13 and C14 were accepted as recommended ("Accept both"; SD-161, SD-162, record item 107). L4's detailing follows. A
+Manual amendment, A12, is owed for C13 (a).
