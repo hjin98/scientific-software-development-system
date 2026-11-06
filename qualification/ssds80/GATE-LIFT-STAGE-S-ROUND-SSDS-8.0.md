@@ -797,3 +797,9 @@ Notes:
 - `neutral_auto` is noted.
 
 **Batch 6, revision 2.** It repairs both blockers. 11 cases; settled misses 0; 4 refuted readings reproduced.
+
+**Batch 7, revision 0: same-family check NO-PASS (B1-B5).** S-16 fixes no structure for its comparison and names no
+existing refusal code. S-17's binding is unrealizable as built: a `REVALIDATE` task's system contract id leaves a
+candidate-submitting result with no contract, which is possibly a SERIOUS CHALLENGE (catalogue §4.3 against §13.6 and
+SD-77). It also leaves the non-clean re-attestation unrouted. C16 was stated unfairly, and the S-15 equivalence case
+is a tautology in its model. The gate-lift plan's §4.4 records the detail. The round stopped on non-convergence.
