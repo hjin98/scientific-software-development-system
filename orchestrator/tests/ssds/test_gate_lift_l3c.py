@@ -367,11 +367,12 @@ class PlanChange(unittest.TestCase):
             return with_id(r)
 
         plan = sc.files["plans/work.md"] + "\nAmended.\n"
-        self.assertEqual(codes(), {"OBLIGATION_PLAN_CHANGE_MISSING"}, "no result")
+        # with no result of its task, C11 (SD-159, R9) refuses it first; C8 judges an AMEND that carries one
+        self.assertEqual(codes(), {"OBLIGATION_RESULT_MISSING"}, "no result")
         self.assertEqual(codes(result({"records.md": "# Records 2\n"})), {"OBLIGATION_PLAN_CHANGE_MISSING"},
                          "a candidate writing no plan unit")
-        self.assertEqual(codes(result({"plans/work.md": plan}, task="another")), {"OBLIGATION_PLAN_CHANGE_MISSING"},
-                         "another task's result")
+        self.assertEqual(codes(result({"plans/work.md": plan}, task="another")), {"OBLIGATION_RESULT_MISSING"},
+                         "another task's result: none of its own")
         self.assertEqual(codes(result({"plans/work.md": plan})), set(), "its plan change in the same request")
 
 

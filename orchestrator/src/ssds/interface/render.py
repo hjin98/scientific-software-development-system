@@ -134,7 +134,31 @@ def task_outcomes(holder: str) -> str:
 
 
 def _json(value: Any) -> str:
-    return json.dumps(value, sort_keys=True, ensure_ascii=False)
+    return json.dumps(_inert(value), sort_keys=True, ensure_ascii=False)
+
+
+#: The members of a record a brief never shows as written: author-chosen strings that resolve to nothing (SD-160).
+WITHHELD = "(author text not shown)"
+
+
+def _inert(value: Any) -> Any:
+    """SD-160 (C12 (a)): the interface renders no author-chosen token. A content reference (catalogue §3.2) shows its
+    store and digest, never its ``media_type`` or ``locator``; a HAS's ``pem_basis`` identities (R4) are withheld.
+    Every other value a brief shows from a record is a resolved identifier, a digest or a closed value: the closed
+    schema and Admission's resolution (SD-153; ``Conformance.unresolved_identifiers``) leave nothing else."""
+
+    if isinstance(value, dict):
+        if {"store", "digest", "media_type"} <= set(value) and set(value) <= {"store", "digest", "media_type", "locator"}:
+            return {"store": value["store"], "digest": value["digest"]}
+        return {k: ({m: WITHHELD for m in v} if k == "pem_basis" and isinstance(v, dict) else _inert(v))
+                for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_inert(v) for v in value]
+    return value
+
+
+#: The kinds whose reasons the closed schema confines to a vocabulary (catalogue §15.1; ``REPORT_REASONS``).
+CLOSED_REASON_KINDS = frozenset({"FINDING", "AMENDMENT_REQUEST", "BLOCKER", "HUMAN_QUESTION", "CHALLENGE"})
 
 
 def brief_digest(data: bytes) -> str:
@@ -933,8 +957,10 @@ class Renderer:
         rid = target.get("report") or target.get("escalated") if isinstance(target, dict) else None
         if rid in self.s.records:
             record = self.s.record(rid)
+            # a reason is shown only from a closed vocabulary (a report's or a challenge's, §15.1); SD-160
             core["record"] = {"id": rid, "kind": record["kind"], "outcome": record["outcome"], "target": record["target"],
-                              "reason": record.get("reason") or [], "actor": record["actor"]}
+                              "reason": list(record.get("reason") or []) if record["kind"] in CLOSED_REASON_KINDS else [],
+                              "actor": record["actor"]}
         if isinstance(target, dict) and "waiting" in target:
             core["waiting"] = target["waiting"]
         subject = self.w.subject_of(h)

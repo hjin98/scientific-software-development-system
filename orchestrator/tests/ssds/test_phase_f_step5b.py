@@ -356,7 +356,9 @@ class Engine(unittest.TestCase):
         issued = fixture.issue()
         passing_ = fixture.bind(record("ACCEPTANCE", target=triple, outcome="PASS", basis=content), issued)
         self.assertEqual(passing_["binding"]["obligation"], obligation)
-        refused = dict(fixture.admit(fixture.signed(issued, [passing_])).refused)
+        own = fixture.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                                  fields={"slots": {}}), issued)  # its task's result carries it (C11, SD-159)
+        refused = dict(fixture.admit(fixture.signed(issued, [passing_, own])).refused)
         self.assertIn("OBLIGATION_ANSWERED", refused.get(passing_["id"], ()), refused)
 
 

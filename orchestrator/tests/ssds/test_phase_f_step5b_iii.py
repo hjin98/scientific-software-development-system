@@ -34,10 +34,20 @@ def partition(f: PartFlow, decision_id: str, parts) -> tuple[dict, dict[str, byt
     return with_id(rec), {digest: spec}
 
 
+def own_result(rec: dict) -> dict:
+    """The principal's ``TASK_RESULT`` of the decision's task, which carries it (R9; gate-lift C11, SD-159)."""
+
+    task = (rec.get("binding") or {}).get("task") or "coord-x"
+    result = record("TASK_RESULT", target={"task": task}, outcome="COMPLETE", actor=PRINCIPAL, actor_class="AGENT",
+                    fields={"slots": {}})
+    result["binding"] = fresh(PRINCIPAL, task, obligation=(rec.get("binding") or {}).get("obligation"))
+    return with_id(result)
+
+
 def step7(f: PartFlow, rec: dict, objects=None) -> set[str]:
     sc = f.sc
     head = sc.derive()
-    entry = admission_body(sc.position, sc.head, sc.head, records=[rec])
+    entry = admission_body(sc.position, sc.head, sc.head, records=[rec, own_result(rec)])
     tried = trial(chain_of("demo", sc.entries, sc.objects), sc.trees.__getitem__, entry, objects)
     return Legality(head, Currency(head).locate).codes(rec, tried)
 
@@ -73,7 +83,7 @@ class Decisions(unittest.TestCase):
         good, objects = partition(self.f, self.decision.id, [(["o1"], ["records"]), (["o2", "o3"], ["notes.a", "notes.b"])])
 
         def round_(objs):
-            entry = admission_body(sc.position, sc.head, sc.head, records=[good])
+            entry = admission_body(sc.position, sc.head, sc.head, records=[good, own_result(good)])
             return trial(chain_of("demo", sc.entries, sc.objects), sc.trees.__getitem__, entry, objs)
 
         self.assertEqual(legality.codes(good, round_(objects)), set())
@@ -158,7 +168,7 @@ class NamedRecords(unittest.TestCase):
                           "actor": HUMAN})
         rec = self.resolve([report["id"]])
         head = sc.derive()
-        entry = admission_body(sc.position, sc.head, sc.head, records=[report, rec])
+        entry = admission_body(sc.position, sc.head, sc.head, records=[report, rec, own_result(rec)])
         tried = trial(chain_of("demo", sc.entries, sc.objects), sc.trees.__getitem__, entry)
         self.assertEqual(Legality(head, Currency(head).locate).codes(rec, tried), set())
 

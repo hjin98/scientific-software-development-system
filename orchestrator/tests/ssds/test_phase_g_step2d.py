@@ -354,14 +354,32 @@ class AnInvestigatorsEnvelope(RequestFixture):
         rec = self.bind(classification({"paths": ["notes.md"]}, self.human()), issued)
         return with_id({**rec, "binding": {**rec["binding"], "item": issued.envelope["contract_revision"]}})
 
+    def own_result(self, issued) -> dict:
+        """The investigator's ``TASK_RESULT``, which carries its task's records (R9; gate-lift C11, SD-159)."""
+
+        from ssds.ledger.read import with_id
+
+        from ._fixtures import record
+
+        none = {"claims": {"none": "NONE_MADE"}, "findings": {"none": "NONE_FOUND"},
+                "unverified_assumptions": {"none": "NONE_MADE"}}
+        rec = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="FOUND",
+                               fields={"slots": none}), issued)
+        return with_id({**rec, "binding": {**rec["binding"], "item": issued.envelope["contract_revision"]}})
+
     def test_an_investigator_classification_is_admitted(self) -> None:
         self.assertEqual(self.intake.target, {"change": self.intake.target["change"]})
         self.assertEqual(self.workflow.readiness(self.intake).state, WAITING)
         issued = self.issue_for("INVESTIGATOR")
         self.assertEqual(issued.envelope["contract_revision"]["system"], "INTAKE")
         rec = self.bound_classification(issued)
-        decision = self.real.admit(self.signed(issued, [rec], base_commit=self.observed), self.observed)
+        decision = self.real.admit(self.signed(issued, [rec, self.own_result(issued)], base_commit=self.observed),
+                                   self.observed)
         self.assertIn(rec["id"], decision.admitted, (decision.reasons, decision.refused))
+        alone = self.issue_for("INVESTIGATOR")
+        lone = self.bound_classification(alone)
+        refused = self.real.admit(self.signed(alone, [lone], base_commit=self.observed), self.observed).refused
+        self.assertEqual(dict(refused).get(lone["id"]), ("OBLIGATION_RESULT_MISSING",), "alone: C11 (R9)")
 
     def test_a_reviewer_cannot_name_it(self) -> None:
         issued = self.issue_for("REVIEWER")

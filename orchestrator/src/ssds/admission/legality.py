@@ -92,6 +92,9 @@ class Legality:
 
         if never_lost(record):
             return set()
+        task = self._task_codes(record, trial)
+        if task:
+            return task
         codes = self._frame_codes(record, trial) if passing(dict(record)) and self.locate is not None else set()
         if record["kind"] == "COORDINATION_DECISION":
             codes |= self._decision_codes(record, trial)
@@ -111,6 +114,28 @@ class Legality:
             if item["unit"] not in view.structure.units or view.rev(item["unit"]) != item.get("rev"):
                 codes.add("OBLIGATION_CONTRACT_STALE")  # F36: the item revision it was issued for is not current
         return codes
+
+    def _task_codes(self, record: Mapping[str, Any], trial: Any) -> set[str]:
+        """C11 (SD-159), catalogue §8.3 step 7's R9: a task "ends with exactly one request carrying its one
+        ``TASK_RESULT``, together with whatever judgments, decisions or reports the task submits". So a task-bound
+        record that is not never-lost (the caller's) is refused when its task's result is already admitted
+        (``OBLIGATION_TASK_ENDED``), and when its request carries no ``TASK_RESULT`` of its task
+        (``OBLIGATION_RESULT_MISSING``). Mid-task requests carry reports, challenges and the other never-lost records
+        only. Read in the trial, where the request's records stand together."""
+
+        binding = record.get("binding") if isinstance(record.get("binding"), Mapping) else {}
+        task = binding.get("task")
+        if not isinstance(task, str) or record["kind"] == "TASK_RESULT":
+            return set()
+        if task in {_task(self.head.s.record(rid)) for rid in self.head.s.of_kind("TASK_RESULT")}:
+            return {"OBLIGATION_TASK_ENDED"}
+        s = trial.s if trial is not None else None
+        if s is None or record["id"] not in s.records:
+            return {"OBLIGATION_RESULT_MISSING"}
+        position = s.position_of(record["id"])
+        if not any(s.position_of(rid) == position and _task(s.record(rid)) == task for rid in s.of_kind("TASK_RESULT")):
+            return {"OBLIGATION_RESULT_MISSING"}
+        return set()
 
     def _identifier_codes(self, record: Mapping[str, Any], trial: Any) -> set[str]:
         """Every identifier a result's typed general slots name resolves to what it may name, read in the trial

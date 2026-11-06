@@ -670,10 +670,24 @@ class AnInvestigatorsProposal(_investigators()):
 
     test_a_reviewer_cannot_name_it = None  # step 2d's; the role-template refusal is ReconstructionProposals'
 
+    def own_result(self, issued) -> dict:
+        """The investigator's ``TASK_RESULT``, which carries its task's records (R9; gate-lift C11, SD-159)."""
+
+        from ssds.ledger.read import with_id
+
+        from ._fixtures import record
+
+        none = {"claims": {"none": "NONE_MADE"}, "findings": {"none": "NONE_FOUND"},
+                "unverified_assumptions": {"none": "NONE_MADE"}}
+        rec = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="FOUND",
+                               fields={"slots": none}), issued)
+        return with_id({**rec, "binding": {**rec["binding"], "item": issued.envelope["contract_revision"]}})
+
     def test_an_investigators_proposal_is_admitted(self) -> None:
         issued = self.issue_for("INVESTIGATOR")
         rec = self.bound_proposal(issued)
-        decision = self.real.admit(self.signed(issued, [rec], base_commit=self.observed), self.observed)
+        decision = self.real.admit(self.signed(issued, [rec, self.own_result(issued)], base_commit=self.observed),
+                                   self.observed)
         self.assertIn(rec["id"], decision.admitted, (decision.reasons, decision.refused))
 
 

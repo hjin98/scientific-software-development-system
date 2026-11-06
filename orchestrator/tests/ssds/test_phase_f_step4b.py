@@ -98,7 +98,8 @@ class EnvelopeAndRole(RequestFixture):
         self.admit(self.signed(adjudicating, [challenged]))
         ruling = self.bind(record("ADJUDICATION", target={"record": challenged["id"]}, outcome="UPHELD"), adjudicating)
         self.assertEqual(dict(self.admit(self.signed(adjudicating, [ruling])).refused).get(ruling["id"]),
-                         ("DEP_TARGET_KIND",), "an adjudication targets a challenge (§3.4; step 4d)")
+                         ("DEP_TARGET_KIND", "OBLIGATION_RESULT_MISSING"),
+                         "an adjudication targets a challenge (§3.4; step 4d); alone, without its task's result (C11)")
         candidate = self.issue()
         rec = self.bind(finding(), candidate)
         with_candidate = self.admit(self.signed(candidate, [rec], candidates=["0" * 40]))
@@ -118,7 +119,8 @@ class Targets(RequestFixture):
         issued = self.issue()
         rec = self.bind(record("ACCEPTANCE", target={"subject": part, "scope_id": state.view.scope_id(part),
                                                      "rev": state.view.rev(part)}, outcome="PASS"), issued)
-        self.assertEqual(dict(self.admit(self.signed(issued, [rec])).refused)[rec["id"]], ("AUTH_TARGET_PART",))
+        # with C11 (SD-159): a bound judgment travels with its task's result, and this request carries none
+        self.assertEqual(dict(self.admit(self.signed(issued, [rec])).refused)[rec["id"]], ("AUTH_TARGET_PART", "OBLIGATION_RESULT_MISSING"))
 
     def test_a_revoked_or_ill_formed_target_is_refused(self) -> None:
         from ssds.derivation import triple_key
@@ -325,8 +327,8 @@ class Recheck(RequestFixture):
                                                          "rev": "sha256:" + "6" * 64}, outcome="PASS"), issued)
         decision = self.admit(self.signed(issued, [earlier, removed]))
         refused = dict(decision.refused)
-        self.assertIn(refused.get(earlier["id"]), (("AUTH_TARGET_NOT_CURRENT",), ("REF_REVISION",)))
-        self.assertIn(refused.get(removed["id"]), (("AUTH_TARGET_NOT_EFFECTIVE",), ("REF_REVISION",)))
+        self.assertIn(refused.get(earlier["id"]), (("AUTH_TARGET_NOT_CURRENT", "OBLIGATION_RESULT_MISSING"), ("REF_REVISION",)))  # C11
+        self.assertIn(refused.get(removed["id"]), (("AUTH_TARGET_NOT_EFFECTIVE", "OBLIGATION_RESULT_MISSING"), ("REF_REVISION",)))
         sc = Scenario(DOC, {"doc.md": "r0\n"})
         t = sc.triple("doc")
         stale = judgment("ACCEPTANCE", {**t, "scope_id": "sha256:" + "5" * 64}, "PASS", actor=HUMAN)

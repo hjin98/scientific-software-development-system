@@ -260,8 +260,8 @@ def commit_id(name: str) -> str:
 
 def typed_findings(findings):
     """SD-153: a ``findings`` entry is ``{finding, materiality, …}``, its narrative by content reference. A fixture's
-    shorthand ``id`` or ``detail`` marker becomes the reference's ``locator``, so a brief showing the entry still
-    shows it; ``materiality`` defaults to ``ROUTINE``. A non-object entry, or a non-list, passes through unchanged,
+    shorthand ``id`` or ``detail`` marker becomes the reference's digest (``finding_digest``), which a brief shows
+    (SD-160: never a locator); ``materiality`` defaults to ``ROUTINE``. A non-object entry, or a non-list, passes through unchanged,
     for the schema to refuse."""
 
     if not isinstance(findings, list):
@@ -273,9 +273,17 @@ def typed_findings(findings):
             continue
         entry = dict(entry)
         marker = entry.pop("id", None) or entry.pop("detail", None)
-        ref = {"store": "HOME", "digest": "sha256:" + "f" * 64, "media_type": "text/markdown"}
-        if marker is not None:
-            ref["locator"] = marker
+        ref = {"store": "HOME", "digest": finding_digest(marker) if marker else "sha256:" + "f" * 64,
+               "media_type": "text/markdown"}
         entry = {"finding": ref, "materiality": "ROUTINE", **entry}
         out.append(entry)
     return out
+
+
+def finding_digest(marker: str) -> str:
+    """The content digest a fixture's finding marker stands for: what a brief shows of the finding (SD-160)."""
+
+    import hashlib
+
+    return "sha256:" + hashlib.sha256(marker.encode()).hexdigest()
+

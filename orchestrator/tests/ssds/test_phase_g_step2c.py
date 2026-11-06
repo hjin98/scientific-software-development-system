@@ -120,7 +120,7 @@ class ByAnotherRole(RequestFixture):
         rec = classification({"paths": ["guide.md"]}, self.human())
         request, (bound,) = self.bound([rec])
         refused = dict(self.admit(request).refused)
-        self.assertEqual(refused.get(bound["id"]), ("AUTH_ROLE_KIND",))
+        self.assertEqual(refused.get(bound["id"]), ("AUTH_ROLE_KIND", "OBLIGATION_RESULT_MISSING"), "and alone, with no result (C11)")
 
 
 class ByMachinery(harness.AdmittedRuns):

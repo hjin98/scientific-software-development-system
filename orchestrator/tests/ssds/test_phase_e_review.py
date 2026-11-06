@@ -15,7 +15,7 @@ from ssds.derivation import Workflow, queries
 from ssds.ledger.read import transformation_id, with_id
 
 from ssds.derivation.evidence import obligation_token
-from ._fixtures import typed_findings
+from ._fixtures import finding_digest, typed_findings
 from ._scenario import designated, store
 from ._scenario import attested
 from . import test_assessment as ta
@@ -110,7 +110,7 @@ class ReviewBriefs(unittest.TestCase):
         w, o = self.review_of(f, x2)
         carried = w.briefing.carried(o)
         self.assertIn(earlier["id"], [c["record"] for c in carried])
-        self.assertIn("FIRST_FINDING", section(renderer(w).brief(o), "Carried objections (another judge's)"))
+        self.assertIn(finding_digest("FIRST_FINDING"), section(renderer(w).brief(o), "Carried objections (another judge's)"))
 
     def test_b4_the_review_brief_shows_the_actual_edit(self) -> None:
         for value in ("REVIEW_PROBE_ALPHA", "REVIEW_PROBE_BETA"):
@@ -264,7 +264,7 @@ class ReReview(unittest.TestCase):
         w = f.w()
         o = next(o for o in w.of_kind("REVIEW") if o.target.get("integrated") == "ITEM")
         self.assertIn(old["id"], [c["record"] for c in w.briefing.carried(o)])
-        self.assertIn("WHOLE_RESULT_FINDING", section(renderer(w).brief(o), "Carried objections (another judge's)"))
+        self.assertIn(finding_digest("WHOLE_RESULT_FINDING"), section(renderer(w).brief(o), "Carried objections (another judge's)"))
 
     def diff(self, edit, addition: bool = False) -> str:
         from .test_partition import NOTES
@@ -849,7 +849,7 @@ class NoPartTriggers(unittest.TestCase):
                 text = self.brief(f, decision)
                 self.assertIn(f"standing review {review['id']}", text)
                 self.assertIn("NO_PASS on " + json.dumps(record["target"], sort_keys=True), text)
-                self.assertIn("JOINT-FAILURE-777", text)
+                self.assertIn(finding_digest("JOINT-FAILURE-777"), text)
 
     def test_e_r4_no_objection_no_invented_review(self) -> None:
         f, _ = RetainedAcrossRevisions().stranded()
