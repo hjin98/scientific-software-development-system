@@ -1,0 +1,299 @@
+"""Manual amendment A12 (proposed, revision 0): the adoption a pending candidate proposes, enacted by a standing
+human ``ABSORB`` at that candidate's integration (SD-161, stakeholder decision record item 107).
+
+Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
+run_models.py runs its cases with the Stage S round's, as design evidence for a proposal: they bind nothing until
+A12 is accepted.
+
+Each function is the rule the proposal's text states (proposal §4), reduced to the facts the cases vary. A
+``reading`` argument other than ``"settled"`` selects a reading the cases refute or compare (``refutes`` in the case
+module):
+
+* the record (proposal §4.1-§4.2). An ``ABSORB`` of a quarantined delta that a fixed transformation ``X``'s ``A``
+  names may declare frame ``id(X)``. It is a frame record (Manual §7.5): it acts only in the frames of ``X``'s
+  enactment and, once that enactment integrates, in the admitted state (Manual §5.2). So it enacts nothing at its
+  own admission, and Admission refuses one whose delta ``X``'s ``A`` does not name. An ``ABSORB`` declaring the
+  admitted frame keeps today's meaning: the records-only adoption, enacting at its admission;
+* the enactment condition (§4.3). An integration of ``X`` with ``A`` non-empty adopts each delta of ``A`` only while
+  that delta is still its key's current delta (S-8's rebase rule, read at the integration), an independent
+  ``ABSORB`` of it acting in ``X``'s enactment's frame stands (only an attested human is independent of a delta,
+  whose authors are unknown: F-b, SD-115, SD-117), and no adverse disposition of it stands, by anyone, in any frame
+  (Manual §5.10 (d)). A promotion the adoption makes also needs its prospective acceptance (§7.6). Otherwise the
+  integration is refused, and the refusal, like every refused integration of a pending candidate, is a new
+  iteration (Manual §10.4). The Dispatcher submits the integration only once the condition would hold;
+* contrary dispositions (§4.4): before the integration, a standing adverse disposition vetoes the ``ABSORB`` and
+  nothing has enacted, so an upholding owes no realignment; after it, the rule for an enacted ``ABSORB`` applies
+  unchanged (catalogue §18.4, S-1);
+* S-2b (§4.5): for a key ``A`` names, the merged value equal to the delta's value is the adoption, and the echo rule
+  does not apply; for any other key S-2b is unchanged;
+* R32 (§4.6): a result's ``A`` with no ``ABSORB`` is admitted, as built, and adopts nothing.
+
+Rejected or compared readings: ``enact_at_admission`` (catalogue §18.4 as accepted, applied to a frame ``ABSORB``),
+``no_absorb`` (``A`` alone adopts at the integration), ``any_actor`` (an agent's or unattested human's ``ABSORB``
+counts), ``any_enactment`` (an ``ABSORB`` of another enactment's frame counts), ``pending_discharges`` (the frame
+``ABSORB`` discharges the delta's ``INTAKE`` in the admitted state before the integration), ``realign_pending`` (an
+upholding before the integration owes a realignment), ``veto_after_enactment_only`` (catalogue §18.4's "Contrary
+dispositions" read as concerning only an enacted ``ABSORB``, so a pending one is not vetoed), ``echo_first`` (S-2b's echo refused even for a key ``A`` names), ``submit_on_review``
+(the Dispatcher submits once review and conformance hold), ``literal_pending`` (open decision 2 (b): every ``ABSORB``
+of a delta a pending ``A`` names enacts nothing, the admitted-frame one refused).
+"""
+
+from __future__ import annotations
+
+ADMITTED = "ADMITTED"
+ADVERSE = {"RECONCILE", "SPLIT", "ARCHIVE", "RETAIN_AS_EVIDENCE", "MARK_GENERATED", "QUARANTINE", "REJECT",
+           "DISPOSABLE"}  # Manual §5.10 (a): every INTAKE_DISPOSITION other than ABSORB
+
+
+def absorb(actor: str = "ATTESTED_HUMAN", frame: str = ADMITTED, delta=("abs1", ("u", "scope")), **kw) -> dict:
+    return {"outcome": "ABSORB", "actor": actor, "frame": frame, "delta": delta, **kw}
+
+
+def adverse(outcome: str = "REJECT", actor: str = "AGENT", frame: str = ADMITTED, delta=("abs1", ("u", "scope")),
+            **kw) -> dict:
+    assert outcome in ADVERSE
+    return {"outcome": outcome, "actor": actor, "frame": frame, "delta": delta, **kw}
+
+
+def independent(d: dict) -> bool:
+    """A delta's authors are unknown, so only an authenticated human presenting its non-authorship attestation is
+    independent of it (Manual §5.10 (f); F-b, SD-115, SD-117)."""
+    return d["actor"] == "ATTESTED_HUMAN"
+
+
+def stands(d: dict, reading: str = "settled") -> bool:
+    """An adverse disposition stands by existence until ended (§5.10 (d), (e)); an ABSORB only when independent."""
+    if d.get("superseded"):
+        return False
+    if d["outcome"] != "ABSORB":
+        return True
+    return reading == "any_actor" or independent(d)
+
+
+def acts(d: dict, enactment: str | None, integrated=frozenset()) -> bool:
+    """Manual §5.2: a record acts in a state iff it declares the admitted frame, or the frame of an enactment that has
+    integrated, or the frame of the state's own enactment. ``enactment`` is the state's (None: the admitted state)."""
+    return d["frame"] == ADMITTED or d["frame"] in integrated or d["frame"] == enactment
+
+
+# ---------------------------------------------------------------- the record (§4.1-§4.2)
+
+
+def admit_absorb(d: dict, fixed: dict, dispositions=(), pending_a=frozenset(), reading: str = "settled") -> str:
+    """Admission of an ABSORB. fixed: enactment id -> the deltas its fixed transformation's A names. dispositions:
+    the admitted dispositions. pending_a: deltas some pending candidate's A names (``literal_pending`` only)."""
+    if any(x["delta"] == d["delta"] and x["outcome"] != "ABSORB" and stands(x) for x in dispositions):
+        return "REF_ADVERSE"  # catalogue §18.4: an ABSORB of a delta under a standing adverse disposition
+    if d["frame"] == ADMITTED:
+        if reading == "literal_pending" and d["delta"] in pending_a:
+            return "REF_PENDING"
+        return "ADMIT"
+    if d["frame"] not in fixed:
+        return "REF_TRANSFORMATION"  # the declared frame names no fixed transformation (step 2)
+    if d["delta"] not in fixed[d["frame"]]:
+        return "REF_TARGET"  # a frame ABSORB adopts only a delta its transformation's A names
+    return "ADMIT"  # an agent's or unattested human's is admitted and stands for nothing (S-2)
+
+
+def enacts_at_admission(d: dict, reading: str = "settled") -> bool:
+    """Whether an admitted ABSORB changes Σ at its own admission: the records-only path does; a frame ABSORB never
+    does (it does not act in the admitted state, §5.2)."""
+    if not stands(d):
+        return False
+    return d["frame"] == ADMITTED or reading == "enact_at_admission"
+
+
+# ---------------------------------------------------------------- the enactment condition (§4.3)
+
+
+def adoption_condition(enactment: str, a, dispositions, current: dict, reading: str = "settled") -> str:
+    """For each delta (absorption, key) of A: still its key's current delta (S-8), no adverse disposition of it
+    standing (any frame, any actor), and an independent ABSORB of it acting in the enactment's frame standing."""
+    for delta in a:
+        absorption, key = delta
+        if current.get(key) != absorption:
+            return "REF_TRANSFORMATION"  # S-8: no longer its key's current delta
+        on = [d for d in dispositions if d["delta"] == delta]
+        if reading == "enact_at_admission" and any(d["outcome"] == "ABSORB" and stands(d) for d in on):
+            return "REF_TRANSFORMATION"  # the ABSORB enacted at its admission: the key left the quarantine
+        adv = [d for d in on if d["outcome"] != "ABSORB" and stands(d)]
+        if adv and reading != "veto_after_enactment_only":
+            return "ENACTMENT_ADOPTION"  # vetoed (§5.10 (d)): an adverse disposition objects in every state
+        if reading == "no_absorb":
+            continue
+        frame_ok = (lambda d: True) if reading == "any_enactment" else (lambda d: acts(d, enactment))
+        if not any(d["outcome"] == "ABSORB" and stands(d, reading) and frame_ok(d) for d in on):
+            return "ENACTMENT_ADOPTION"
+    return "HOLDS"
+
+
+def integration(enactment: str, a, dispositions, current: dict, promotes: bool = False,
+                prospective: bool = False, reading: str = "settled") -> str:
+    """The integrating admission of X (Manual §7.6, §8.3 step 4): ADOPT, or a refusal code."""
+    c = adoption_condition(enactment, a, dispositions, current, reading)
+    if c != "HOLDS":
+        return c
+    if promotes and not prospective:
+        return "ENACTMENT_MISSING"  # §7.6: a promotion carries a prospective acceptance that counts
+    return "ADOPT" if a else "INTEGRATE"
+
+
+def route_after_refusal(code: str) -> str:
+    """Manual §10.4: a refused integration of a pending candidate is a new iteration."""
+    return "INTEGRATED" if code in ("ADOPT", "INTEGRATE") else "NEW_ITERATION"
+
+
+def dispatcher(enactment: str, a, dispositions, current: dict, review_and_conformance: bool = True,
+               reading: str = "settled") -> str:
+    """Catalogue §11.5 (3) as amended: the Dispatcher submits the integration once its conditions would hold,
+    the adoption condition included; otherwise the candidate waits (it is not refused)."""
+    if not review_and_conformance:
+        return "WAIT"
+    if reading == "submit_on_review":
+        return route_after_refusal(integration(enactment, a, dispositions, current))
+    if adoption_condition(enactment, a, dispositions, current) != "HOLDS":
+        return "WAIT_ADOPTION"
+    return route_after_refusal(integration(enactment, a, dispositions, current))
+
+
+def sigma_after(history, fixed: dict, current: dict, reading: str = "settled") -> tuple:
+    """Σ over a history of events ("dispose", d) and ("integrate", enactment), from Σ[key] = "v0" for every key
+    quarantined with observed value "v1". fixed: enactment id -> its A. Returns (Σ, the outcome of each event)."""
+    sigma = {k: "v0" for k in current}
+    current, dispositions, log, integrated = dict(current), [], [], set()
+    for ev in history:
+        if ev[0] == "dispose":
+            d = ev[1]
+            pending_a = {x for e, a in fixed.items() if e not in integrated for x in a}
+            code = (admit_absorb(d, fixed, dispositions, pending_a, reading) if d["outcome"] == "ABSORB"
+                    else "ADMIT")
+            log.append(code)
+            if code != "ADMIT":
+                continue
+            dispositions.append(d)
+            key = d["delta"][1]
+            if d["outcome"] == "ABSORB" and enacts_at_admission(d, reading) and current.get(key) == d["delta"][0]:
+                sigma[key] = "v1"  # adopted at this admission: the key leaves the quarantine
+                current.pop(key)
+        else:
+            code = integration(ev[1], fixed[ev[1]], dispositions, current, reading=reading)
+            log.append(code)
+            if code == "ADOPT":
+                integrated.add(ev[1])
+                for _, key in fixed[ev[1]]:
+                    sigma[key] = "v1"
+                    current.pop(key)
+    return sigma, tuple(log)
+
+
+# ---------------------------------------------------------------- the admitted state while pending (§4.2)
+
+
+def intake_admitted(dispositions, integrated=frozenset(), reading: str = "settled") -> str:
+    """The delta's INTAKE in the admitted state: discharged when a disposition stands there (SD-116), which reads
+    only acting records (§5.2). A frame ABSORB of a pending enactment does not act there: the INTAKE stays open and
+    its human step shows the pending candidate."""
+    for d in dispositions:
+        if not stands(d):
+            continue
+        if acts(d, None, integrated) or (reading == "pending_discharges" and d["outcome"] == "ABSORB"):
+            return "DISCHARGED"
+    if any(d["outcome"] == "ABSORB" and stands(d) for d in dispositions):
+        return "OPEN_SHOWS_PENDING"
+    return "OPEN"
+
+
+# ---------------------------------------------------------------- contrary dispositions (§4.4)
+
+
+def realignment_owed(adopting_admission_happened: bool, upheld: bool, later_setter: bool = False,
+                     reading: str = "settled") -> bool:
+    """S-1: a realignment decision exists only while the upholding stands and the adopting admission is still the
+    last admission that set Σ[k]. Before the integration nothing was adopted, so none is owed."""
+    if reading == "realign_pending":
+        return upheld
+    return adopting_admission_happened and upheld and not later_setter
+
+
+def disagreement_route(delta_has_unit_owner: bool, integrated: bool) -> tuple:
+    """A standing adverse disposition vetoing an acting ABSORB derives the owner's adjudication in the states where
+    the ABSORB acts (§5.10 (g)): before the integration, X's frame, as REVIEW(X) is derived there; after it, the
+    admitted state. A delta with no owner (a new unit, the governed/ignore key) waits with human attention
+    (SD-117)."""
+    where = "ADMITTED_STATE" if integrated else "FRAME_X"
+    return (where, "ADJUDICATE_OWNER" if delta_has_unit_owner else "HUMAN_ATTENTION")
+
+
+def after_integration(adverse_later: bool) -> tuple:
+    """After the adopting integration, a later standing adverse disposition vetoes the ABSORB's support but does not
+    undo the enactment (catalogue §18.4): Σ keeps the adopted value."""
+    return ("v1", "VETOED" if adverse_later else "SUPPORTS")
+
+
+# ---------------------------------------------------------------- S-2b and step 4 (a) (§4.5)
+
+
+def classify_key(sigma, base, observed, cand, named_in_a: bool = False, reading: str = "settled") -> str:
+    """Step 4 (a) for a key k in Q_n (decl(T_n)[k] = observed ≠ Σ_n[k] = sigma), with S-2b's echo rule. For a key
+    A names, a merged value equal to the observed (the delta's) value is the adoption, whatever the base; its
+    authority is the enactment condition, checked separately."""
+    assert observed != sigma
+    authored = cand != base
+    if base == observed:
+        merged = cand
+    elif cand == base or cand == observed:
+        merged = observed
+    else:
+        return "CONFLICT"  # §7.2: a declaration key changed differently on both sides
+    if merged == sigma:
+        return "REALIGNS"
+    if merged == observed:
+        if named_in_a and not (authored and reading == "echo_first"):
+            return "ADOPTS"
+        if authored:
+            return "STRUCT_REVALIDATE"  # S-2b: an echo
+        return "CARRIES"
+    return "STRUCT_REVALIDATE"  # another value authored over the key (R32: an adopted value not the delta's)
+
+
+# ---------------------------------------------------------------- R32 (§4.6)
+
+
+def result_admission(a, current: dict, dispositions) -> tuple:
+    """L3's R32 as built: a TASK_RESULT whose A names current deltas with no adverse disposition standing is
+    admitted with no ABSORB; it changes no Σ (F42). Returns (code, Σ changed)."""
+    keys = [k for _, k in a]
+    if len(keys) != len(set(keys)):
+        return ("REF_ADOPTION", False)
+    for absorption, key in a:
+        if current.get(key) != absorption:
+            return ("REF_ADOPTION", False)
+        if any(d["delta"] == (absorption, key) and d["outcome"] != "ABSORB" and stands(d) for d in dispositions):
+            return ("REF_ADOPTION", False)
+    return ("ADMIT", False)
+
+
+# ---------------------------------------------------------------- S-14's placements under A12
+
+
+def s14_placement(placement: str, reading: str = "settled") -> str:
+    """S-14's enumeration (cases_gl_l4) with A12's placement added. ``accepted``: the texts before A12, under which
+    a frame ABSORB is outside §7.5's closed list."""
+    d = ("abs1", ("u", "scope"))
+    cur = {("u", "scope"): "abs1"}
+    if placement == "human_absorb_first":
+        # a records-only ABSORB still enacts at its admission, so A is no longer current at the integration
+        return "REF_TRANSFORMATION"
+    if placement == "agent_absorb_with_result":
+        return "NOT_STANDING" if reading == "accepted" else integration("X", [d], [absorb("AGENT", "X")], cur)
+    if placement == "absorb_with_integration":
+        return "NO_NEW_JUDGMENT"  # catalogue §11.5 (3), unchanged
+    if placement == "no_absorb":
+        return "NO_AUTHORITY" if reading == "accepted" else integration("X", [d], [], cur)
+    if placement == "human_absorb_in_frame":
+        return "OUTSIDE_7_5" if reading == "accepted" else integration("X", [d], [absorb("ATTESTED_HUMAN", "X")], cur)
+    raise ValueError(placement)
+
+
+S14_PLACEMENTS = ("human_absorb_first", "agent_absorb_with_result", "absorb_with_integration", "no_absorb",
+                  "human_absorb_in_frame")
