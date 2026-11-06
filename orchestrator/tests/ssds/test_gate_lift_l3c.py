@@ -377,3 +377,35 @@ class PlanChange(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ResultAdoption(PlanLedger):
+    """R32 through Admission (the check's N5): a result with a candidate whose ``A`` adopts a quarantined key's
+    current delta is admitted; one naming a delta that is not current is refused ``REF_ADOPTION``."""
+
+    def test_admitted_and_refused(self) -> None:
+        from ssds.content import decl_to_json
+
+        self.accept_plan()
+        o = self.item_obligation()
+        manifest = self.product / ".ssds" / "manifest.toml"
+        manifest.write_text(manifest.read_text().replace('scope = [{ path = "records.md" }]',
+                                                         'scope = [{ path = "records.md" }, { path = "notes.md" }]'))
+        (self.product / "notes.md").write_text("notes\n")
+        self.admission.absorb(self.entries(), commit(self.product, "a foreign widening"))  # ("records", "scope") in Q_n
+        key = ("records", "scope")
+        absorption, value = self.derive().s.current_delta(key)
+        element = {"absorption": absorption, "key": list(key), "value": decl_to_json({key: value})["units"]["records"]["scope"]}
+        issued = self.issue_for(o)
+        cand = self.candidate({"records.md": "# Records\nDocumented.\n"})
+        head = self.head()
+        for adopts, expected in (([dict(element, absorption="sha256:" + "0" * 64)], ("REF_ADOPTION",)), ([element], None)):
+            with self.subTest(expected=expected):
+                x = transformation_id(head, cand, adopts)
+                rec = record("TASK_RESULT", target={"task": issued.envelope["task_id"], "candidate": cand, "base": head,
+                                                    "transformation": x, "adopts": adopts},
+                             outcome="COMPLETE", frame={"transformation": x}, fields={"slots": dict(ITEM_SLOTS)})
+                rec = self.bind(rec, issued)
+                decision = self.admit(self.signed(issued, [rec]))
+                self.assertEqual(dict(decision.refused).get(rec["id"]), expected, decision)
+        self.assertIn(x, self.derive().s.submissions, "the adopting result fixes X")

@@ -224,9 +224,9 @@ class Workflow:
 
         result = self.submitting_result(transformation)
         c = self.conformance(result) if result is not None else None
-        if c is None or c.route != 2 or c.uncertainty is None:
+        if c is None or c.route != 2 or c.at_admission.uncertainty is None:
             return None
-        obligation, cause = c.uncertainty
+        obligation, cause = c.at_admission.uncertainty  # fixed at the result's admission (SD-155: X never passes)
         if self.standing_acceptance(obligation, cause) is not None:
             return None
         attention = make("HUMAN_ATTENTION", {"pem": "unavailable", "obligation": obligation}, {"cause": cause},

@@ -434,7 +434,8 @@ class AssessmentSupersession(NativeCode):
         overlap = record("PLAN_ACCEPTANCE", target={"units": ["code"]}, outcome="ACCEPTED", actor=self.human(),
                          fields={"objective": items[0], "items": items[:1]}, supersedes=[rejected["id"]])
         decision = self.send(self.genesis_human(), *self.attested(overlap))
-        self.assertTrue(self.codes(decision, overlap))
+        self.assertEqual(self.codes(decision, overlap), ("REF_RECORD", "REF_TARGET"),
+                         "it supersedes a record never admitted, and names no plan")
         self.assertNotIn(overlap["id"], decision.admitted)
 
     def test_equivalence_class_supersession_is_refused(self) -> None:

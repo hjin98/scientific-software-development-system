@@ -368,6 +368,7 @@ class RouteTwoWithACandidate(unittest.TestCase):
         x = "sha256:" + "7" * 64
         accept = "sha256:" + "a" * 64
         conformance = SimpleNamespace(route=2, uncertainty=("o-1", CAUSE))
+        conformance.at_admission = conformance  # the uncertainty fixed at the result's admission
         for answer, basis, carried, refused in ((accept, [standing(accept)], None, False),
                                                 (accept, [], None, True),
                                                 (accept, [standing(accept)], {"obligation": "o-1", "cause": CAUSE}, True),
@@ -420,3 +421,163 @@ class C7Waits(unittest.TestCase):
                 self.assertEqual(after.state, state, after)
                 if text:
                     self.assertTrue(any(text in w for w in after.waiting_on), after)
+
+    def test_after_a_rejection_x_never_passes_a_recovery_included(self) -> None:
+        """SD-155 (the check's N7): the refusal reads the uncertainty fixed at the result's admission."""
+
+        from ssds.admission.legality import memory_refusals
+        from ssds.derivation import Workflow
+
+        from .test_gate_lift_l2e import attention, decide
+
+        f, x = self.flow()
+        (a,) = attention(f.w())
+        decide(f.sc, a, "REJECT")
+        f.sc.absorb({ROOT_PATH: memory(family("FF-001"))})  # the reader recovers
+        review = {"id": "rv", "kind": "REVIEW", "target": {"transformation": x}, "outcome": "PASS", "basis": [],
+                  "fields": {}}
+        self.assertEqual(memory_refusals([review], Workflow(f.sc.derive())), {"rv"})
+
+
+
+FINDING_OUT = [{"finding": REF, "materiality": "ROUTINE", "units": ["design"]}]  # outside the item: the principal's
+
+
+class PrincipalDecision(MemoryLedger):
+    """#17 through Admission: a principal's ``DECLINE`` with a route-2 uncertainty is refused, the attention is
+    derived; an acceptance lets a cited decision answer, a rejection leaves the decision open."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        _, x = self.submitted(ITEM_SLOTS)
+        req, _, _ = self.reviewer_request(x, self.verdict(x, "NO_PASS"),
+                                          slots={"claims": [{"claim": REF}], "findings": FINDING_OUT})
+        self.assertEqual(self.admit(req).decision, "ACCEPT")
+        (self.d,) = [o for o in self.w().obligations if o.kind == "COORDINATE"]
+
+    def principal(self, outcome="DECLINE", basis=()):
+        p = self.issue_for(self.d)
+        res = self.bind(record("TASK_RESULT", target={"task": p.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": {"claims": [{"claim": REF}], "closeout_learning": NONE}},
+                               basis=list(basis)), p)
+        decision = self.bind(record("COORDINATION_DECISION", target={"records": [self.d.id]}, outcome=outcome,
+                                    fields={"tasks": []}, basis=list(basis)), p)
+        return self.admit(self.signed(p, [res, decision])), res, decision
+
+    def test_refused_then_answered_after_an_acceptance(self) -> None:
+        d, res, decline = self.principal()
+        self.assertEqual(dict(d.refused).get(decline["id"]), ("CONFORMANCE_RESULT",))
+        self.assertIn(res["id"], d.admitted)
+        a = self.attention(self.d.id)
+        self.assertEqual(self.w().readiness(self.d).state, "WAITING")
+        accept, _ = self.decide(a.id)
+        self.assertEqual(self.w().readiness(self.d).state, "READY", "redispatched after ACCEPT (A10-R1)")
+        d, _, decline = self.principal(basis=[standing(accept["id"])])
+        self.assertIn(decline["id"], d.admitted, d)
+        self.assertIn(decline["id"], self.w().items.answers_to(self.d.id), "it names the decision")
+
+    def test_a_rejection_leaves_it_open(self) -> None:
+        _, _, _ = self.principal()
+        reject, _ = self.decide(self.attention(self.d.id).id, "REJECT")
+        d, _, decline = self.principal(basis=[standing(reject["id"])])
+        self.assertEqual(dict(d.refused).get(decline["id"]), ("CONFORMANCE_RESULT",))
+        self.assertIn(self.d.id, {o.id for o in self.w().obligations}, "the decision stays open")
+        self.assertEqual(self.w().readiness(self.d).state, "WAITING")
+
+    def test_an_amend_with_its_plan_change_is_not_yet_reachable(self) -> None:
+        """C8's admitted case through Admission: a principal's plan-unit candidate names no item contract, so its
+        result fails ``slots_filled`` and the ``AMEND`` is refused ``CONFORMANCE_RESULT`` (F30): the principal's write
+        scope is the coordination contract L7 builds (refusal 3's replacement). C8 itself is tested at its owner."""
+
+        from ssds.ledger.read import transformation_id
+
+        p = self.issue_for(self.d)
+        cand = self.candidate({"plans/work.md": (self.product / "plans/work.md").read_text() + "\nAmended.\n"})
+        head = self.head()
+        x = transformation_id(head, cand)
+        res = self.bind(record("TASK_RESULT", target={"task": p.envelope["task_id"], "candidate": cand, "base": head,
+                                                      "transformation": x}, outcome="COMPLETE",
+                               frame={"transformation": x}, fields={"slots": {"claims": [{"claim": REF}]}}), p)
+        amend = self.bind(record("COORDINATION_DECISION", target={"records": [self.d.id]}, outcome="AMEND",
+                                 fields={"tasks": []}), p)
+        d = self.admit(self.signed(p, [res, amend]))
+        self.assertEqual(dict(d.refused).get(amend["id"]), ("CONFORMANCE_RESULT",), d)
+
+
+class SubjectAcceptance(MemoryLedger):
+    """#21's subject-``ACCEPTANCE`` variant through Admission, with readiness; A10-R4's other-cause and
+    other-obligation controls; and a mixed request. (#21's ``PLAN_ACCEPTANCE`` variant needs an independent agent's
+    plan acceptance, which a fixture genesis's unknown authorship makes non-independent, and a human's result is
+    unsupported (R23): owed to L9.)"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        (self.o,) = [o for o in self.w().obligations if o.kind == "ACCEPT" and o.target.get("subject") == "records"]
+
+    def acceptance(self, basis=()):
+        from ._scenario import content
+
+        t = self.o.target
+        return record("ACCEPTANCE", target=dict(t), outcome="PASS",
+                      basis=[content("records", t["rev"]), *basis])
+
+    def memory_wait(self) -> list[str]:
+        return [w for w in self.w().readiness(self.o).waiting_on if w.startswith("memory unavailable")]
+
+    def submit_acceptance(self, basis=(), extra=(), slots=None):
+        task = self.issue_for(self.o)
+        acc = self.bind(self.acceptance(basis), task)
+        res = self.bind(record("TASK_RESULT", target={"task": task.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": slots or {**REVIEWER_SLOTS, "closeout_learning": NONE}},
+                               basis=list(basis)), task)
+        more = [self.bind(e, task) for e in extra]
+        return self.admit(self.signed(task, [acc, res, *more])), acc, res, more
+
+    def test_refused_and_waiting_then_ready_after_acceptance(self) -> None:
+        d, acc, res, _ = self.submit_acceptance()
+        self.assertEqual(dict(d.refused).get(acc["id"]), ("CONFORMANCE_RESULT",), d)
+        self.assertTrue(self.memory_wait(), "it waits on the human")
+        accept, _ = self.decide(self.attention(self.o.id).id)
+        self.assertFalse(self.memory_wait(), "after ACCEPT, no memory wait (this fixture's ACCEPT also lacks a judge)")
+        d, acc, _, _ = self.submit_acceptance(basis=[standing(accept["id"])])
+        self.assertIn(acc["id"], d.admitted, d)
+
+    def test_another_obligations_acceptance_admits_nothing(self) -> None:
+        self.submit_acceptance()
+        other = MemoryLedger.attention  # the review obligation's attention, from another task
+        _, x = self.submitted(ITEM_SLOTS)
+        (review_o,) = [o for o in self.w().obligations if o.kind == "REVIEW" and o.target.get("transformation") == x]
+        req, _, _ = self.reviewer_request(x, self.verdict(x), slots={**REVIEWER_SLOTS, "closeout_learning": NONE})
+        self.admit(req)
+        accept, _ = self.decide(other(self, review_o.id).id)
+        d, acc, _, _ = self.submit_acceptance(basis=[standing(accept["id"])])
+        self.assertEqual(dict(d.refused).get(acc["id"]), ("CONFORMANCE_RESULT",), "another obligation's")
+
+    def test_another_causes_acceptance_admits_nothing(self) -> None:
+        self.submit_acceptance()
+        accept, _ = self.decide(self.attention(self.o.id).id)  # NO_ACCEPTED_PUBLICATION
+        self.publish()
+        (self.product / ROOT_PATH).write_text("not a memory\n")
+        self.admission.absorb(self.entries(), commit(self.product, "the memory breaks"))  # UNPARSEABLE now
+        d, acc, res, _ = self.submit_acceptance(basis=[standing(accept["id"])])
+        self.assertEqual(self.w().conformance(res["id"]).uncertainty[1], "UNPARSEABLE")
+        self.assertEqual(dict(d.refused).get(acc["id"]), ("CONFORMANCE_RESULT",), "another cause's")
+
+    def test_every_passing_judgment_in_a_mixed_request_is_refused(self) -> None:
+        from ._scenario import content
+
+        t = self.o.target
+        adverse = record("REVIEW", target=dict(t), outcome="NO_PASS", basis=[content("records", t["rev"])])
+        report = finding(units=("records",), note="mixed")
+        d, acc, res, (adv, rep) = self.submit_acceptance(extra=(adverse, report))
+        refused = dict(d.refused)
+        self.assertEqual(refused.get(acc["id"]), ("CONFORMANCE_RESULT",))
+        self.assertTrue({res["id"], adv["id"], rep["id"]} <= set(d.admitted), d)
+
+    def test_recovery_before_a_human_decision(self) -> None:  # A10-R1
+        self.submit_acceptance()
+        a = self.attention(self.o.id)
+        self.publish()
+        self.assertFalse(self.memory_wait(), "the reader reads: no memory wait")
+        rec, d = self.decide(a.id)
+        self.assertEqual(dict(d.refused).get(rec["id"]), ("OBLIGATION_NOT_DERIVED",), "nothing left to answer")

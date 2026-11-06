@@ -261,8 +261,18 @@ def _activations(v: Any) -> bool:
 
 
 _MATERIALITY = one_of("ROUTINE", "MATERIAL", "CRITICAL")
-#: A detected breach's marker when it names no unit (``conformance.py``'s ``<FAMILY.template>``).
+#: A detected breach's marker when it names no unit (``conformance.py``): ``<FAMILY.template>`` for a template's
+#: breach, ``<path>`` for a changed path no unit owns (``_t_boundary_write_scope``).
 _TEMPLATE_MARKER_RE = re.compile(r"^<[A-Z][A-Z_]*\.[A-Za-z][A-Za-z_]*>$")
+#: A UCUM expression's characters (``analyzers/units.py``: prefixes, exponents, ``%``, ``10*n``, ``{annotations}``),
+#: no whitespace; whether it is in the analyzer's subset is ``DOMAIN.tolerance_declared``'s finding.
+_UCUM_RE = re.compile(r"^[A-Za-z0-9%*.^/()\[\]{}'+-]{1,64}$")
+
+
+def _deviation_unit(u: Any) -> bool:
+    if is_unit(u) or (isinstance(u, str) and bool(_TEMPLATE_MARKER_RE.fullmatch(u))):
+        return True
+    return isinstance(u, str) and u.startswith("<") and u.endswith(">") and is_path(u[1:-1])
 
 
 def _quantity(v: Any) -> bool:
@@ -292,10 +302,10 @@ def _listed(check: Check) -> Check:
 #: SD-153 (C5 (iii) (a)): each general slot a reader reads typed takes its readers' closed object, narrative only by
 #: content reference; a slot absent here takes only ``{"ref": …}`` or ``{"none": …}``.
 _GENERAL_TYPED: dict[str, Check] = {
-    "deviations": _listed(shape({"unit": lambda u: is_unit(u) or (isinstance(u, str) and bool(_TEMPLATE_MARKER_RE.fullmatch(u)))},
-                                {"because": CONTENT_REF})),
+    "deviations": _listed(shape({"unit": _deviation_unit}, {"because": CONTENT_REF})),
     "claims": _listed(shape({"claim": CONTENT_REF},
-                            {"records": list_of(is_digest), "unit": is_token, "tolerance": _quantity,
+                            {"records": list_of(is_digest), "unit": lambda u: isinstance(u, str) and bool(_UCUM_RE.fullmatch(u)),
+                             "tolerance": _quantity,
                              "precision": _quantity})),
     "findings": _listed(_finding),
     "delegate_returns": _listed(_finding),

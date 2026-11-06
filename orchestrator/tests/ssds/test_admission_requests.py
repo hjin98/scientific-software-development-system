@@ -890,7 +890,13 @@ class StepThreeReview(RequestFixture):
         for rec in (human, other):
             self.assertIn("AUTH_ACTOR", refused[rec["id"]])
         # a check execution naming no admitted X is refused at step 2 first (gate-lift R22, SD-154)
-        self.assertIn(refused[runner["id"]], (("AUTH_ACTOR",), ("REF_TARGET",)))
+        self.assertEqual(refused[runner["id"]], ("REF_TARGET",))
+        # a machinery record that passes step 2 reaches authentication: bound to a task, it is not its agent's
+        issued = self.issue()
+        machine = self.bind(with_id({**record("AVAILABILITY", target={"digest": "sha256:" + "6" * 64}, outcome="AVAILABLE"),
+                                     "actor": "machinery:runner@k", "actor_class": "MACHINERY"}), issued, keep_actor=True)
+        bound_machine = self.admit(self.signed(issued, [machine, self.bind(finding(materiality="CRITICAL"), issued)]))
+        self.assertIn("AUTH_ACTOR", dict(bound_machine.refused)[machine["id"]])
         self.assertEqual(decision.admitted, (mine["id"],))
 
     # -- B2: a binding that carries a secret authenticates nothing -------------------------------------------

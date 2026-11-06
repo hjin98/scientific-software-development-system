@@ -243,7 +243,8 @@ def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
       missing, extra or other member refuses it; in its reviewer's request it also stands in the result's
       result-only templates, refusing the request's other passing judgments and decisions;
     - **route 2 with a candidate (C7, SD-155):** a passing ``REVIEW`` of such an ``X`` carries its own ``standing``
-      entry on the standing ``ACCEPT`` and no ``memory_uncertainty``.
+      entry on the standing ``ACCEPT`` and no ``memory_uncertainty``; the uncertainty is the one fixed at the
+      result's admission, so after a ``REJECT`` ``X`` never passes review, a later recovery included.
     The ids refused; each is refused alone, its bytes retained (R31). Never-lost records stand."""
 
     permissive = [r for r in records if not never_lost(r) and (passing(dict(r)) or r["kind"] in PRINCIPAL_DECISIONS)]
@@ -273,8 +274,8 @@ def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
                 if task is not None and any(r["kind"] == "TASK_RESULT" and (r.get("binding") or {}).get("task") == task
                                             for r in records):
                     out |= {q["id"] for q in permissive}  # the reviewer's result-only template
-        elif c.uncertainty is not None:  # C7
-            accepted = w.standing_acceptance(*c.uncertainty)
+        elif c.route == 2 and c.at_admission.uncertainty is not None:  # C7, fixed at the result's admission
+            accepted = w.standing_acceptance(*c.at_admission.uncertainty)
             if carried is not None or accepted is None or not _cites(p, accepted):
                 out.add(p["id"])
     return out
