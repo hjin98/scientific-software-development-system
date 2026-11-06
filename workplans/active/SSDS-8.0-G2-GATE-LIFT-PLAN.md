@@ -967,7 +967,7 @@ Each part builds only on the parts before it.
   - group 3's route 3 (revision 1's N4);
   - SD-103's two cases;
   - §5's cases end to end.
-- **L10:** the disclosures below, and the older refusals whose bytes are not retained (R31).
+- **L10:** the disclosures below, and the older refusals and C8's, whose bytes are not retained (R31).
 
 **Real ledgers.** The argument is by construction, with no ledger read. No request that L3 newly admits reaches
 validation on a real ledger:
@@ -1268,8 +1268,8 @@ written and A10 §7, never from running `qualification/ssds80/models/`.
     - redispatch.
   - **A10-R3:** a result's citation alone admits nothing.
   - **A10-R4:**
-    - each refusal L3 introduces names its record's bytes in `refused[].object`, the object is stored, and S0 and
-      S2 never read it; a step-1 refusal stores none (R31);
+    - each (g)-derived refusal (route 2, template 5, C7) names its record's bytes in `refused[].object`, the object
+      is stored, and S0 and S2 never read it; C8's refusal and a step-1 refusal store none (R31);
     - never-lost adverse records are admitted;
     - every passing judgment in a mixed request is refused;
     - negative controls for the `standing` basis: an entry on a `REJECT`, on another cause, on another obligation
@@ -1846,4 +1846,5 @@ blocker from the repair, RB1: R31 retained C8's refused bytes, though C8's refus
 R31 gave that as its reason against a uniform closure, and C8's consequence did not say so. Repaired: R31 covers the
 (g)-derived refusals A10-R4 names only; C8's refusal joins L10's disclosure. Its notes taken: R30's other
 `HUMAN_DECISION`s stay `SCHEMA_UNSUPPORTED`, and L7 owns `gated`'s `claims` term too. Same-family check closed;
-C5-C10 go to the stakeholder.
+C5-C10 go to the stakeholder. Its final confirmation found two leftover lines (the A10-R4 test, L10's owed item),
+aligned with R31.
