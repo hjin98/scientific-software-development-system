@@ -31,6 +31,7 @@ The last two read the record's frame as step 6 locates it (``Currency.locate``).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -100,6 +101,7 @@ class Legality:
             codes.add("OBLIGATION_NOT_DERIVED")  # a pem.unavailable attention, derived or answered before (R30)
         if record["kind"] != "TASK_RESULT":
             return codes
+        codes |= self._deviation_codes(record, trial)
         binding = record.get("binding") if isinstance(record.get("binding"), Mapping) else {}
         bound = self.w.binding_index().get(binding.get("obligation", ""))
         if bound is not None and self.w.discharge(bound) in _DISCHARGED:
@@ -110,6 +112,22 @@ class Legality:
             if item["unit"] not in view.structure.units or view.rev(item["unit"]) != item.get("rev"):
                 codes.add("OBLIGATION_CONTRACT_STALE")  # F36: the item revision it was issued for is not current
         return codes
+
+    def _deviation_codes(self, record: Mapping[str, Any], trial: Any) -> set[str]:
+        """A declared deviation's ``<path>`` marker names a path the result's candidate changes that no unit owns,
+        the only ``<path>`` conformance emits (``_t_boundary_write_scope``); any other is refused ``REF_TARGET``, so
+        the marker carries no narrative (SD-153; L3's re-check RB1)."""
+
+        deviations = ((record.get("fields") or {}).get("slots") or {}).get("deviations")
+        markers = {d["unit"] for d in deviations if isinstance(d, Mapping) and isinstance(d.get("unit"), str)
+                   and d["unit"].startswith("<") and not _TEMPLATE_MARKER.fullmatch(d["unit"])} if isinstance(deviations, list) else set()
+        if not markers:
+            return set()
+        if trial is None or record["id"] not in trial.s.records:
+            return {"REF_TARGET"}
+        c = self._trial_workflow(trial).conformance(record["id"])
+        unowned = {f"<{p}>" for p in c.changed_files if c.owners(p) == (f"<{p}>",)}
+        return set() if markers <= unowned else {"REF_TARGET"}
 
     def _decision_codes(self, record: Mapping[str, Any], trial: Any) -> set[str]:
         target = record["target"] if isinstance(record["target"], Mapping) else {}
@@ -212,6 +230,9 @@ def _task(result: Mapping[str, Any]) -> Any:
     return binding.get("task") or result["target"].get("task")
 
 
+#: A template's breach marker in a deviation (``ledger.schema``), which names no path.
+_TEMPLATE_MARKER = re.compile(r"^<[A-Z][A-Z_]*\.[A-Za-z][A-Za-z_]*>$")
+
 #: The kinds §8.3 step 7 calls principal decision records, refused with passing judgments (``CONFORMANCE_RESULT``).
 PRINCIPAL_DECISIONS = frozenset({"COORDINATION_DECISION", "MATERIALITY_RECLASSIFICATION"})
 
@@ -244,7 +265,9 @@ def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
       result-only templates, refusing the request's other passing judgments and decisions;
     - **route 2 with a candidate (C7, SD-155):** a passing ``REVIEW`` of such an ``X`` carries its own ``standing``
       entry on the standing ``ACCEPT`` and no ``memory_uncertainty``; the uncertainty is the one fixed at the
-      result's admission, so after a ``REJECT`` ``X`` never passes review, a later recovery included.
+      result's admission, so after a ``REJECT`` ``X`` never passes review, a later recovery included; a recovery
+      before any decision leaves it unpassable too, since no permissive effect precedes an acceptance (§16.11 (g)),
+      and its next iteration is a new ``X``.
     The ids refused; each is refused alone, its bytes retained (R31). Never-lost records stand."""
 
     permissive = [r for r in records if not never_lost(r) and (passing(dict(r)) or r["kind"] in PRINCIPAL_DECISIONS)]

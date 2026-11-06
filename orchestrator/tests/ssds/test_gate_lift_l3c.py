@@ -375,9 +375,6 @@ class PlanChange(unittest.TestCase):
         self.assertEqual(codes(result({"plans/work.md": plan})), set(), "its plan change in the same request")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class ResultAdoption(PlanLedger):
     """R32 through Admission (the check's N5): a result with a candidate whose ``A`` adopts a quarantined key's
@@ -409,3 +406,7 @@ class ResultAdoption(PlanLedger):
                 decision = self.admit(self.signed(issued, [rec]))
                 self.assertEqual(dict(decision.refused).get(rec["id"]), expected, decision)
         self.assertIn(x, self.derive().s.submissions, "the adopting result fixes X")
+
+
+if __name__ == "__main__":
+    unittest.main()

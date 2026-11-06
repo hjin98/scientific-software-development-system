@@ -264,9 +264,10 @@ _MATERIALITY = one_of("ROUTINE", "MATERIAL", "CRITICAL")
 #: A detected breach's marker when it names no unit (``conformance.py``): ``<FAMILY.template>`` for a template's
 #: breach, ``<path>`` for a changed path no unit owns (``_t_boundary_write_scope``).
 _TEMPLATE_MARKER_RE = re.compile(r"^<[A-Z][A-Z_]*\.[A-Za-z][A-Za-z_]*>$")
-#: A UCUM expression's characters (``analyzers/units.py``: prefixes, exponents, ``%``, ``10*n``, ``{annotations}``),
+#: A UCUM expression's characters (``analyzers/units.py``: prefixes, exponents, ``%``, ``10*n``, ``{annotations}``,
+#: ``[in_i]``),
 #: no whitespace; whether it is in the analyzer's subset is ``DOMAIN.tolerance_declared``'s finding.
-_UCUM_RE = re.compile(r"^[A-Za-z0-9%*.^/()\[\]{}'+-]{1,64}$")
+_UCUM_RE = re.compile(r"^[A-Za-z0-9_%*.^/()\[\]{}'+-]{1,64}$")
 
 
 def _deviation_unit(u: Any) -> bool:
