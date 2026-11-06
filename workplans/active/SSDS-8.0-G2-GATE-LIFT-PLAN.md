@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7), B1 put as C11; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; B1 put as C11; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -1501,6 +1501,42 @@ Its other notes are taken:
 
 It found C11 faithful and its deferral justified, and it refined it. The text below is revised.
 
+**The narrow re-check of `a870b8b7` (fresh context): NO-PASS on B1-B2. Consolidated and repaired at
+`ec1f2c39`.** RB1's repair was correct for `<path>`. The re-check found that narrative still entered the ledger, and
+word for word the next brief, through the slots' other identifier-grammar members:
+- **B1:** a bare unit-shaped sentence, or a made-up `<FAMILY.template>`, as a deviation.
+- **B2:** token-shaped `tolerance` and `precision` values, and UCUM `{annotation}`s, in a claim.
+
+This was the third channel of one family, so the repair is one owner rather than a third local patch.
+`Conformance.unresolved_identifiers` resolves every identifier a typed general slot names, and step 7 refuses the
+result `REF_TARGET` otherwise:
+- a deviation's `unit` must be a unit of the head's or frame's structure; or `<T>` for a `BOUNDARY` or
+  `TEST_INTEGRITY` template, the families conformance reports a breach of by name; or `<p>` for a changed path no unit
+  owns;
+- a claim's `unit` must be in the analyzer's UCUM subset;
+- a finding's `units` must be units of that structure, and its `obligation` an obligation an item contract declares
+  (or a derived obligation's digest);
+- a revision assessment's `subject` must be a unit.
+
+The schema narrows the quantities: `tolerance` is an integer or a decimal string, `precision` an integer or a machine
+type (`float64`), and no UCUM annotation is allowed. This narrows SD-153's forms to what can carry no text. It goes to
+L10's disclosures. Digests, integers and closed enumerations carry no text.
+
+Its notes:
+- the two-marker test (N1) is added;
+- the patched-owner docstring is corrected (N2);
+- the wording of "the only `<path>` conformance emits" and of the refusal is made exact here: anything but a changed
+  path no unit owns is refused (N3, N8);
+- #17's attention is asserted shown (N7);
+- a changed unowned path's own name is accepted residue, since it is judged content (N4);
+- refused records keep no bytes and open no side channel (N5);
+- `historical_applicability.pem_basis.accepted_project_state` is any non-empty string. It is a memory slot under R4,
+  never compared and rendered in no brief. It goes to L10 (N10).
+
+C11 (b) needs a new fact (N9): F1 is applied on the CLI operator path (`cli.py` → `shadow_boundary`), not inside
+`Admission.admit`, and no ledger records it. So (b) would need either an Admission input or a ledger fact saying
+whether F1 governs.
+
 - **C11, a task's judgments and decisions travel with its result (R9).** Catalogue §8.3 step 7: a task "ends with
   exactly one request carrying its one `TASK_RESULT`, together with whatever judgments, decisions or reports the task
   submits (mid-task report requests carry none and claim nothing)". Admission does not enforce this.
@@ -1518,7 +1554,10 @@ It found C11 faithful and its deferral justified, and it refined it. The text be
     prospective: no live agent works on `ssdp-shadow-3` (SHADOW line), and admitted records keep their meaning.
   - **(b), scoped:** as (a), but only on a ledger whose boundary admits a `TASK_RESULT`, which today is every ledger
     except a real shadow one. This closes B1 wherever it is reachable, at no real-ledger cost. On a real ledger,
-    task-bound judgments keep today's behaviour, with no result to judge them against.
+    task-bound judgments keep today's behaviour, with no result to judge them against. F1 is applied on the CLI
+    operator path, not inside Admission, and no ledger records it, so (b) also needs a new Admission input or ledger
+    fact saying whether F1 governs. Integrating requests carry references and no new judgment (§11.5 (3)), so
+    neither option touches them.
   - **(c):** Admission stays request-scoped, and derivation reads R27 and F30 per task instead. That changes what
     already-admitted records mean on a real ledger, and moves an Admission refusal named in Manual §8.3 step 7 into
     derivation.
@@ -2068,4 +2107,6 @@ L3's same-family check, with fresh context, was NO-PASS. It raised a SERIOUS CHA
 revision 27 scoped R27's and F30's refusals to one request, against catalogue §8.3 step 7 (R9). That is B1, put to
 the stakeholder as C11. B2, B3 and N3-N7 are repaired at `3190fef6`. §4.3 records the check, its repairs and what is
 owed. The narrow re-check of `3190fef6` was NO-PASS on RB1-RB3; they are repaired at `a870b8b7`, and C11 is revised
-with its notes. A further narrow re-check of `a870b8b7` is next.
+with its notes. Its narrow re-check was NO-PASS on two more narrative
+channels through identifier grammars. On that third channel of one family, the repair was consolidated into one
+owner that resolves every identifier a result's slots name. A narrow re-check of the consolidation is next.
