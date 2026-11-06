@@ -163,6 +163,20 @@ def _frame_support(s: Any, k: int, transformation: str) -> Any:
     return cache[(transformation, k)]
 
 
+def runner_read(template: str) -> bool:
+    """A template this derivation reads from a runner's observation: a runner template, or one it does not compute
+    (``Conformance._evaluate``; gate-lift R22)."""
+
+    return template in RUNNER or getattr(Conformance, "_t_" + template.replace(".", "_").lower(), None) is None
+
+
+def params_key(params: Any) -> str:
+    """A check's parameters compared canonically, as a contract's (TOML, which may hold a float no record can) and an
+    observation's (JSON) both read them: equal only when the same members carry the same typed values (R22)."""
+
+    return json.dumps(dict(params or {}), sort_keys=True)
+
+
 def _filled(slot: str, value: Any) -> bool:
     """A typed value, ``{"none": <reason>}`` or ``{"ref": <content reference>}`` (§13.5; reading E27), in the slot's
     closed form (``slot_value_ok``; SD-145, gate-lift plan §4.1 R1): a ``NONE`` reason is the slot's enumerated one,
@@ -368,12 +382,12 @@ class Conformance:
         spec = TEMPLATES.get(template)
         failing = SIGNAL if spec is not None and spec.force == HEURISTIC else FAMILY_CLASS.get(template.split(".")[0], INCOMPLETE)
         if template in RUNNER:
-            return [self._observed(obligation, template, failing)]
+            return [self._observed(obligation, template, failing, params)]
         method = getattr(self, "_t_" + template.replace(".", "_").lower(), None)
         if method is None:
-            observed = self._observation(obligation, template)
+            observed = self._observation(obligation, template, params)
             if observed is not None:
-                return [self._observed(obligation, template, failing)]
+                return [self._observed(obligation, template, failing, params)]
             if spec is not None and spec.force == HEURISTIC:
                 return []  # a signal this derivation does not compute raises nothing
             return [Hit(obligation, template, INCOMPLETE, "not evaluated by this derivation and not observed by a runner",
@@ -397,22 +411,27 @@ class Conformance:
             return framed.current(rid) if framed is not None else F
         return self.d.current(rid)
 
-    def _observations(self, obligation: str, template: str) -> list[str]:
+    def _observations(self, obligation: str, template: str, params: dict | None = None) -> list[str]:
+        """The current observations of the check on the exact candidate: its obligation, template and parameters
+        (SD-79; gate-lift R22: two parameter sets of one template are two checks)."""
+
         candidate = self.record["target"].get("candidate")
+        named = params_key(params)
         return [rid for rid in self.s.of_kind("CHECK_EXECUTION")
                 if (self.s.record(rid)["target"].get("candidate"), self.s.record(rid)["target"].get("obligation"),
                     self.s.record(rid)["fields"].get("template")) == (candidate, obligation, template)
+                and params_key(self.s.record(rid)["fields"].get("params")) == named
                 and self._current(rid) > F]
 
-    def _observation(self, obligation: str, template: str) -> str | None:
-        found = self._observations(obligation, template)
+    def _observation(self, obligation: str, template: str, params: dict | None = None) -> str | None:
+        found = self._observations(obligation, template, params)
         return found[-1] if found else None
 
-    def _observed(self, obligation: str, template: str, failing: str) -> Hit:
+    def _observed(self, obligation: str, template: str, failing: str, params: dict | None = None) -> Hit:
         """Any current failing observation of the check on the exact candidate fails it; a re-run that passes
         does not hide an earlier failure (B9). A HARD template never yields SIGNAL (§14.2)."""
 
-        found = self._observations(obligation, template)
+        found = self._observations(obligation, template, params)
         if not found:
             return Hit(obligation, template, INCOMPLETE, "a required execution is missing for the exact candidate",
                        waits=True)

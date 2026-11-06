@@ -158,6 +158,12 @@ def _record_codes(record: dict, envelope: Mapping[str, Any] | None, trial: Any, 
         codes.add("AUTH_ACTOR")
     if kind == "AVAILABILITY" and not _availability_actor(record, trial):
         codes.add("AUTH_ACTOR")
+    if kind == "CHECK_EXECUTION" and not _runner_actor(record, trial):
+        codes.add("AUTH_ACTOR")  # a designated runner's (R22), read as F117 reads AVAILABILITY's
+    if kind == "PLAN_ACCEPTANCE" and record.get("supersedes"):
+        codes.add("SCHEMA_UNSUPPORTED")  # its supersession (SD-103; C6)
+    if kind == "PLAN_ACCEPTANCE" and record.get("outcome") == "ACCEPTED" and trial.j.nonind(record["id"]):
+        codes.add("AUTH_ACTOR")  # independent of the contract's author lineage (§11.2, §12.3; C6, SD-154)
     if kind in ("ACCEPTANCE", "LEGACY_ACCEPTANCE"):
         # a legacy import "supplies the acceptance for that (subject, scope_id, rev)" (§19.2), so it meets the same
         # target rules, on a subject the protocol it imports governs (review c80fc6a B1)
@@ -236,6 +242,14 @@ def _availability_actor(record: dict, trial: Any) -> bool:
     digest = (record.get("target") or {}).get("digest")
     if any(digest in e.objects for e in trial.s.h.chain.entries):
         return False
+    return record.get("actor_class") == "MACHINERY" and any(key in c.keys for c in trial.s.policy.runners.values())
+
+
+def _runner_actor(record: dict, trial: Any) -> bool:
+    """A designated runner: a machinery actor whose signing key, its ``@<key id>``, some runner class the policy in
+    force designates holds (gate-lift R22; as F117 reads ``AVAILABILITY``'s machinery producer)."""
+
+    key = str(record.get("actor", "")).rsplit("@", 1)[-1]
     return record.get("actor_class") == "MACHINERY" and any(key in c.keys for c in trial.s.policy.runners.values())
 
 

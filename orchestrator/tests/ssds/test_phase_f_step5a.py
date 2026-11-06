@@ -102,10 +102,9 @@ class Salvage(unittest.TestCase):
         from ssds.admission.engine import salvageable
 
         for kind in ("FINDING", "CHALLENGE", "REVIEW", "ACCEPTANCE", "GATE_DECISION", "REALIZATION",
-                     "EVIDENCE_ASSESSMENT", "CUSTODY_ENUMERATION"):  # 9d (F99)
+                     "EVIDENCE_ASSESSMENT", "CUSTODY_ENUMERATION",  # 9d (F99)
+                     "CHECK_EXECUTION"):  # gate-lift L3c (R22, SD-154): a designated runner's, now checked
             self.assertTrue(salvageable({"kind": kind}), kind)
-        for kind in ("CHECK_EXECUTION",):
-            self.assertFalse(salvageable({"kind": kind}), kind)
 
     def test_an_adverse_judgment_is_salvaged_through_the_engine(self) -> None:
         from ssds.admission.request import request_message

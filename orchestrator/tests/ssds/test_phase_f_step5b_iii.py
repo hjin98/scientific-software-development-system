@@ -107,8 +107,11 @@ class Decisions(unittest.TestCase):
 
     def test_a_non_partition_answer_is_not_linted(self) -> None:
         rec, _ = partition(self.f, self.decision.id, [])
+        decline = with_id({**rec, "outcome": "DECLINE", "refs": []})
+        self.assertEqual(step7(self.f, decline), set())
+        # an AMEND carries its plan change in the same request (gate-lift C8, SD-156); this one carries none
         amend = with_id({**rec, "outcome": "AMEND", "refs": []})
-        self.assertEqual(step7(self.f, amend), set())
+        self.assertEqual(step7(self.f, amend), {"OBLIGATION_PLAN_CHANGE_MISSING"})
 
 
 class Repartition(unittest.TestCase):

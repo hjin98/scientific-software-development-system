@@ -29,6 +29,7 @@ from .trust import TrustRoots, trust_roots
 from .s3 import Consequences, Finding, Obligation
 from .state import UNKNOWN, F, ForeignChange, P, Policy, RunnerClass, T, State, triple_key
 from .structural import adopted_elements_ok, adoption_codes, adoption_frame
+from .conformance import params_key, runner_read
 from .support import Support
 from .extension import trial
 from .writescope import outside_scope, protected_touched
@@ -53,7 +54,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 __all__ = [
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
     "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "baseline_structure", "consequences", "trust_roots",
-    "derive", "trial", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
+    "derive", "trial", "params_key", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_state", "transformation_of", "outside_scope", "protected_touched",
     "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",

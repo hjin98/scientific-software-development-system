@@ -24,7 +24,9 @@ The last two read the record's frame as step 6 locates it (``Currency.locate``).
   is an admitted record or such an obligation, and its bound obligation is derived (``OBLIGATION_NOT_DERIVED``),
   so an answer to a dropped part's decision, or to one never derived, cannot revive work;
 - a ``PARTITION`` answer names a lint-valid split for the holder whose decision it answers, read in the trial
-  where its parts object exists (``OBLIGATION_PARTITION_INVALID``, reading E32).
+  where its parts object exists (``OBLIGATION_PARTITION_INVALID``, reading E32);
+- an ``AMEND`` carries its plan change in the same request: a ``TASK_RESULT`` of its task whose candidate writes a
+  plan unit (``OBLIGATION_PLAN_CHANGE_MISSING``; gate-lift C8, SD-156).
 """
 
 from __future__ import annotations
@@ -121,6 +123,8 @@ class Legality:
         if any(n not in reports and n not in allowed for n in named) \
                 or (binding.get("obligation") and binding["obligation"] not in allowed):
             return {"OBLIGATION_NOT_DERIVED"}  # Phase E plan §6: an answer to a decision no longer derived
+        if record.get("outcome") == "AMEND" and not self._carries_plan_change(record, trial):
+            return {"OBLIGATION_PLAN_CHANGE_MISSING"}
         if record.get("outcome") != "PARTITION" or trial is None:
             return set()
         tried = self._trial_workflow(trial).items
@@ -132,6 +136,28 @@ class Legality:
             if there is None or not there.valid_partition(record["id"]):
                 return {"OBLIGATION_PARTITION_INVALID"}  # an invalid partition answers nothing (reading E32)
         return set()
+
+    def _carries_plan_change(self, record: Mapping[str, Any], trial: Any) -> bool:
+        """C8 (SD-156; Manual §15.5, §16.11 (e)): an ``AMEND`` integrates its plan change "in the same request", so
+        its request carries a ``TASK_RESULT`` of the same task with a candidate whose write set holds a plan unit.
+        Whether the change reconciles what the decision answers is review's. Read in the trial, where the request's
+        records are admitted together."""
+
+        task = (record.get("binding") or {}).get("task") if isinstance(record.get("binding"), Mapping) else None
+        if task is None or trial is None:
+            return False
+        s = trial.s
+        position = s.position_of(record["id"]) if record["id"] in s.records else None
+        w = self._trial_workflow(trial)
+        for rid in s.of_kind("TASK_RESULT"):
+            result = s.record(rid)
+            if s.position_of(rid) != position or (result.get("binding") or {}).get("task") != task:
+                continue
+            c = w.conformance(rid)
+            structure = c.frame.view.structure if c.frame is not None and c.frame.exists else None
+            if structure is not None and any(structure.kind(structure.subj(u) or u) == "PLAN" for u in c.writes):
+                return True
+        return False
 
     def _trial_workflow(self, trial: Any) -> Any:
         if self._trial is None or self._trial[0] is not trial:

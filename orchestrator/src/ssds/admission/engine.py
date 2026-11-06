@@ -59,10 +59,10 @@ def salvageable(record: Mapping[str, Any]) -> bool:
     """A never-lost record is salvaged only when every check it owes is built (Phase F plan §3.1, step 5a): a
     report, a challenge or an adverse judgment, whose own step-3 and step-5 checks now exist (steps 4b-4d; step 6
     exempts them). A runner's realization and a failing assessment are salvaged once their checks exist (steps
-    9d-i and 9d-ii, F99). A check execution stays unsupported (Q-F19), so it is still refused by identity as
-    unsupported (plan review b10018de B1)."""
+    9d-i and 9d-ii, F99), and a designated runner's check execution since gate-lift L3c (R22, SD-154): every
+    never-lost record is now salvageable."""
 
-    return record.get("kind") != "CHECK_EXECUTION"
+    return True
 
 
 def blocking(refused: Iterable[tuple[str, tuple[str, ...]]], alone: Iterable[tuple[str, tuple[str, ...]]]) -> list:
@@ -730,6 +730,10 @@ class Admission:
                             not record["target"]["units"]
                             or len(set(record["target"]["units"])) != len(record["target"]["units"])):
                         own.append("REF_TARGET")  # it names the units it judges, each once (catalogue §3.4; GR30)
+                    elif record["kind"] == "CHECK_EXECUTION" and not check_execution_ok(support, record):
+                        own.append("REF_TARGET")  # its frame's candidate and a runner check its obligation names (R22)
+                    elif record["kind"] == "PLAN_ACCEPTANCE" and not plan_acceptance_target_ok(s, record):
+                        own.append("REF_TARGET")  # a plan, its objective and its items at the head (§11.2; C6)
                     elif record["kind"] == "INTAKE_CLASSIFICATION" and not classification_target_exists(s, record):
                         own.append("REF_TARGET")  # the target exists and matches (§8.3 step 2; plan §3.1 2c)
                     elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] == "ABSORB" \
@@ -1087,6 +1091,54 @@ _ACCEPTED["EXTERNAL_CONSULTATION"] = {"triple"}
 # Gate-lift L3b: a task's result (SD-70's gate lifted; plan §4.3). An unbound one, a human's, stays unsupported until
 # L8 settles a human's content path (R23, SD-158); F1 keeps it off every real ledger (R25)
 _ACCEPTED["TASK_RESULT"] = {"task"}
+# Gate-lift L3c (C6, SD-154): what may be submitted with a result. A review of a transformation in its frame (R28 and
+# C7 at L3d); a plan acceptance (§11.2), its supersession unsupported (SD-103); a designated runner's check execution
+# (R22). Each stays off a real shadow ledger: F1's kinds are Phase F's, and a review of X names an X only an admitted
+# result fixes (R25)
+_ACCEPTED["REVIEW"] = {"triple", "transformation"}
+_ACCEPTED["PLAN_ACCEPTANCE"] = {"units"}
+_ACCEPTED["CHECK_EXECUTION"] = {"contract"}
+
+
+def plan_acceptance_target_ok(s: Any, record: Mapping[str, Any]) -> bool:
+    """C6 (SD-154), step 2: a ``PLAN_ACCEPTANCE`` names one plan subject the head holds, that plan's objective and
+    its items, each at its revision at the head (§11.2), the acceptance's whole target."""
+
+    units = (record.get("target") or {}).get("units")
+    plan = s.plans.plans.get(units[0]) if isinstance(units, list) and len(units) == 1 else None
+    if plan is None or plan.objective is None:
+        return False
+    fields = record.get("fields") or {}
+    objective, items = fields.get("objective") or {}, fields.get("items") or []
+    named = [i.get("unit") for i in items if isinstance(i, Mapping)]
+    if objective.get("unit") != plan.objective or sorted(named) != sorted(plan.items) or len(set(named)) != len(named):
+        return False
+    return all(s.view.rev(e["unit"]) == e.get("rev") for e in [objective, *items])
+
+
+def check_execution_ok(support: Any, record: Mapping[str, Any]) -> bool:
+    """R22 (gate-lift plan §4.3): a ``CHECK_EXECUTION`` declares the frame of an ``X`` an admitted result fixes, names
+    ``X``'s candidate and an obligation of ``X``'s contract, and its ``(template, params)`` canonically equals a
+    check that obligation names, of a template this derivation reads from a runner. A designated runner's actor is
+    step 3's (``authorize``)."""
+
+    from ssds.derivation import params_key, runner_read
+
+    s = support.s
+    frame, target = record.get("frame"), record.get("target")
+    x = transformation_of(s, frame.get("transformation")) if isinstance(frame, Mapping) else None
+    if x is None or not isinstance(target, Mapping) or target.get("candidate") != x.candidate:
+        return False
+    result = Workflow(support).submitting_result(x.id)
+    contract = Workflow(support).conformance(result).contract[0] if result is not None else None
+    ob = next((o for o in contract.obligations if o.id == target.get("obligation")), None) if contract else None
+    if ob is None:
+        return False
+    fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
+    named = (fields.get("template"), params_key(fields.get("params")))
+    # a contract check (``content.Check``): a review or evidence verifier names no template
+    checks = [c for c in (ob.verifier, *ob.secondary) if hasattr(c, "template") and hasattr(c, "params")]
+    return any((c.template, params_key(c.params)) == named and runner_read(c.template) for c in checks)
 
 
 def result_adoptable(support: Any, elements: list, request: Any = ()) -> bool:
@@ -1113,7 +1165,8 @@ def _shape(target: Any) -> str | None:
                           ("units", {"units"}), ("spec", {"spec", "claim"}),
                           ("realization", {"realization", "obligation"}),
                           ("completeness", {"scope", "classes", "membership"}), ("custody", {"runner"}),
-                          ("content_ref", {"digest"}), ("paths", {"paths"}), ("task", {"task"})):
+                          ("content_ref", {"digest"}), ("paths", {"paths"}), ("task", {"task"}),
+                          ("transformation", {"transformation"}), ("contract", {"obligation", "candidate"})):
         if needed <= keys:
             return shape
     return None

@@ -422,18 +422,19 @@ class AssessmentSupersession(NativeCode):
                                                            "the reassessment would have disposed of it")
 
     def test_plan_acceptance_supersession_fails_closed(self) -> None:
-        # f03b15e N5's overlap case is not executed: in Phase F a PLAN_ACCEPTANCE's supersession is refused as
-        # unsupported whatever its items (its conditional target has no built owner, plan review 8a41539 B2), so this
-        # shows only that the kind fails closed
+        # f03b15e N5's overlap case is not executed: a PLAN_ACCEPTANCE's supersession stays unsupported (SD-103;
+        # gate-lift C6), so this shows only that the kind fails closed. Since gate-lift L3c a plan acceptance names a
+        # plan the head holds (step 2), and this fixture holds none: both are refused, the supersession unsupported
+        # where its own target exists (``test_gate_lift_l3c``)
         view = self.derive().s.h.view(self.at("T0"))
         items = [{"unit": u, "rev": view.rev(u)} for u in ("code", "spec")]
         rejected = record("PLAN_ACCEPTANCE", target={"units": ["code", "spec"]}, outcome="REJECTED",
                           actor=self.second[0], fields={"objective": items[0], "items": items})
-        self.assertEqual(self.send(self.second, *self.attested(rejected)).refused, ())
+        self.assertEqual(self.codes(self.send(self.second, *self.attested(rejected)), rejected), ("REF_TARGET",))
         overlap = record("PLAN_ACCEPTANCE", target={"units": ["code"]}, outcome="ACCEPTED", actor=self.human(),
                          fields={"objective": items[0], "items": items[:1]}, supersedes=[rejected["id"]])
         decision = self.send(self.genesis_human(), *self.attested(overlap))
-        self.assertEqual(self.codes(decision, overlap), ("SCHEMA_UNSUPPORTED",))
+        self.assertTrue(self.codes(decision, overlap))
         self.assertNotIn(overlap["id"], decision.admitted)
 
     def test_equivalence_class_supersession_is_refused(self) -> None:

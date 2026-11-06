@@ -887,8 +887,10 @@ class StepThreeReview(RequestFixture):
         mine = self.bind(finding(materiality="CRITICAL"), issued)
         decision = self.admit(self.signed(issued, [human, runner, other, mine]))
         refused = dict(decision.refused)
-        for rec in (human, runner, other):
+        for rec in (human, other):
             self.assertIn("AUTH_ACTOR", refused[rec["id"]])
+        # a check execution naming no admitted X is refused at step 2 first (gate-lift R22, SD-154)
+        self.assertIn(refused[runner["id"]], (("AUTH_ACTOR",), ("REF_TARGET",)))
         self.assertEqual(decision.admitted, (mine["id"],))
 
     # -- B2: a binding that carries a secret authenticates nothing -------------------------------------------
