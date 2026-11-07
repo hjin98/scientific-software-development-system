@@ -97,7 +97,8 @@ DERIVATION_STDLIB = frozenset(
 DERIVATION_IO_BUILTINS = frozenset({"open", "input", "breakpoint", "print"})
 #: Git readers the facades derivation may import also expose (Review 0e49deb N2): derivation takes
 #: trees and chains from its caller and may name none of them, by import or by attribute.
-DERIVATION_IO_NAMES = frozenset({"read_tree", "GitReadError", "read_chain", "read_raw", "ledger_head"})
+DERIVATION_IO_NAMES = frozenset({"read_tree", "GitReadError", "read_chain", "read_raw", "ledger_head", "ancestry",
+                                 "branch_head", "commit_parents"})  # L4a: every content reader (gate-lift plan §4.6)
 #: The facades that expose them (Review 517af45 NF1: only names reached through these count).
 DERIVATION_IO_MODULES = frozenset({f"{SSDS}.content", f"{SSDS}.ledger.read"})
 DYNAMIC_BUILTINS = frozenset({"__import__", "eval", "exec", "compile"})

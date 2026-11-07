@@ -144,6 +144,9 @@ class Admission:
     #: the commit-graph reader publication classification needs (§22.2; reading F119): the composition root sets it
     #: over the ledger repository; unset, a publication not ``obs`` itself is ``UNKNOWN``
     ancestry: Callable[[str, str], bool | None] | None = None
+    #: the product repository's parent reader (gate-lift plan §4.6, L4a): ``REF_REBASE_IDENTITY``'s filter; unset, the
+    #: guard computes the spec for every submitted transformation (the integration design I5)
+    parents: Callable[[str], tuple[str, ...] | None] | None = None
     #: the composition root's entry policy (reading F1, F120): a reason to refuse a request before validation, or
     #: None; on the real shadow ledger it is ``shadow_boundary`` with its refusals logged in operator state
     entry_policy: Callable[[Any], str | None] | None = None
@@ -505,7 +508,7 @@ class Admission:
         if decision == "ACCEPT" and request.get("adopted_deltas"):
             # the committed entry is the trial's: a records-only adoption carries its frame's deltas and never
             # integrates (6c; reading F27; plan check of 97d9824 N2)
-            frame = adoption_frame(derive(chain, self.trees, ancestry=self.ancestry).s, expected,
+            frame = adoption_frame(derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s, expected,
                                    request["adopted_deltas"])
             entry["admission"]["adopted_deltas"] = frame.entry_deltas()
         problems = entry_violations(entry) + [p for r in admitted for p in record_violations(r)]
@@ -543,7 +546,7 @@ class Admission:
         """The derived state as if ``entry`` were appended to ``chain`` (reading F10), after ``frame``'s
         transformation when given (reading F27); nothing is written."""
 
-        return trial(chain, self.trees, entry, objects, frame, self.ancestry)
+        return trial(chain, self.trees, entry, objects, frame, self.ancestry, self.parents)
 
     def admit_lifecycle(self, record: Mapping[str, Any], signature: str, obs: str | None) -> int:
         """Admit a human-gated lifecycle record (§25.2): its actor is a registered human whose signature over the
@@ -624,7 +627,7 @@ class Admission:
             stored = {d for e in entries for d in e.objects}
             problems = record_violations(record) + redaction_problems(record.get("fields"), stored)
         elif kind == "MODE_TRANSITION":
-            state = derive(chain, self.trees, ancestry=self.ancestry).s
+            state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
             problems = record_violations(record) + mode_transition_problems(record.get("fields"), state)
         elif kind == "WITNESS_SET_REDESIGNATION":
             expected, report = self.loss_evidence(chain)
@@ -680,7 +683,7 @@ class Admission:
         salvage = None
         change = None  # the frame of the request's own transformation, when it exists (reading F27)
         integrating = None  # the X an integrating request names, recorded on a rejection on its merits (F35)
-        support = derive(chain, self.trees, ancestry=self.ancestry) if records or not reasons else None
+        support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents) if records or not reasons else None
         s = support.s if support is not None else None
         if s is not None:
             known = set(s.records)
@@ -868,7 +871,7 @@ class Admission:
         result fixes there (a co-submitted result refused fixes nothing; review 23b487a B1), to a fixed point; the
         rest refused ``REF_RECORD`` or ``REF_TRANSFORMATION`` (§8.3 steps 2, 6 and 9; reading F40)."""
 
-        state = derive(chain, self.trees, ancestry=self.ancestry).s
+        state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
         known, fixed_before = set(state.records), set(state.submissions)
         kept: list[dict] = list(records)
         drops: list[tuple[str, tuple[str, ...]]] = []

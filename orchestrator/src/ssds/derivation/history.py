@@ -68,7 +68,8 @@ class History:
     """
 
     def __init__(self, chain: Chain, trees: TreeSource, checkpoint: bytes | None = None,
-                 ancestry: Callable[[str, str], bool | None] | None = None) -> None:
+                 ancestry: Callable[[str, str], bool | None] | None = None,
+                 parents: Callable[[str], tuple[str, ...] | None] | None = None) -> None:
         if chain.genesis is None:
             raise ValueError("derivation needs a readable genesis")
         self.chain = chain
@@ -76,6 +77,10 @@ class History:
         #: ``is_ancestor(a, b)`` over the commit graph, which publication classification reads (§22.2; step 6d);
         #: without it, a publication that is not ``obs`` itself is UNKNOWN
         self.ancestry = ancestry
+        #: ``parents(commit)`` over the product repository (gate-lift plan §4.6, L4a): the filter of
+        #: ``REF_REBASE_IDENTITY`` and the entry's readback (the integration design I5); without it, or where it
+        #: answers ``None``, those compute the spec for every submitted transformation, never deciding by parents
+        self.parents = parents
         self.last = chain.readable_through
         genesis = chain.genesis["fields"]
         self.ledger_id = chain.ledger_id

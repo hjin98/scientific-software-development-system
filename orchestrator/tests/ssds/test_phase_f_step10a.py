@@ -31,9 +31,9 @@ class Graphs:
         original = History.__init__
         seen = self.seen
 
-        def spy(history, chain, trees, checkpoint=None, ancestry=None):
+        def spy(history, chain, trees, checkpoint=None, ancestry=None, parents=None):  # L4a adds ``parents``
             seen.append(ancestry)
-            original(history, chain, trees, checkpoint, ancestry)
+            original(history, chain, trees, checkpoint, ancestry, parents)
 
         self._patch = mock.patch.object(History, "__init__", spy)
         self._patch.start()

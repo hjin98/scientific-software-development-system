@@ -48,14 +48,14 @@ def would_issue(chain: Any, trees: Any, held: Any, open_tasks: Any = (), ancestr
     return issuable(ready(chain, trees, held, ancestry), open_tasks)[0]
 
 
-def ready(chain: Any, trees: Any, held: Any, ancestry: Any = None) -> tuple[Task, ...]:
+def ready(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: Any = None) -> tuple[Task, ...]:
     """Every ``READY`` agent-held obligation at ``held``'s head, as a task, before scheduling."""
 
     if not held.current or held.provisional is not None or held.head is None:
         raise NotIssuable(f"the ledger is {held.state} at {held.head}, provisional {held.provisional}: "
                           f"nothing is issued (§23.4)")
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
-    workflow = Workflow(derive(prefix, trees, ancestry=ancestry))
+    workflow = Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents))
     out = []
     for o in workflow.obligations:
         if o.holder in AGENT_ROLES and workflow.readiness(o).state == READY:
@@ -167,7 +167,7 @@ def judge_provenance(issued: Any, model_family: str | None, toolchain: str | Non
                       "model_family": model_family, "toolchain": toolchain}}
 
 
-def observe(chain: Any, trees: Any, held: Any, ancestry: Any = None) -> dict[str, Any]:
+def observe(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: Any = None) -> dict[str, Any]:
     """``dispatcher serve`` on a shadow ledger: the would-issue set at ``H*``, issuing nothing and writing no run ref
     (reading F8); ``ancestry`` is the composition root's commit-graph reader (reading F119)."""
 
@@ -175,7 +175,7 @@ def observe(chain: Any, trees: Any, held: Any, ancestry: Any = None) -> dict[str
                               "head_digest": held.head_digest, "issued": [],
                               "mode": "observe-only: nothing is issued and no run ref is written (F8)"}
     try:
-        allowed, deferred = issuable(ready(chain, trees, held, ancestry), ())
+        allowed, deferred = issuable(ready(chain, trees, held, ancestry, parents), ())
         report["would_issue"] = [t.to_json() for t in allowed]
         report["held"] = [{**t.to_json(), "because": why} for t, why in deferred]
     except NotIssuable as refused:

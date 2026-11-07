@@ -209,6 +209,18 @@ class DependencyRuleDiscriminatorTests(_Discriminator):
         path = f"{S}/derivation/view.py"
         self.assertViolations({path: "def f(p):\n    return open(p).read()\n"}, {("F8", path)})
 
+    def test_derivation_names_no_content_reader_l4a(self) -> None:
+        """Gate-lift plan §4.6, L4a: the parent reader, ``ancestry`` and ``branch_head`` reach derivation only from its
+        caller, as ``read_tree`` does."""
+
+        path = f"{S}/derivation/view.py"
+        for name in ("commit_parents", "ancestry", "branch_head"):
+            for text in (f"from ssds.content import {name}\n",
+                         f"import ssds.content as c\ndef f(r):\n    return c.{name}(r)\n"):
+                with self.subTest(text=text):
+                    self.assertViolations({path: text}, {("F8", path)})
+        self.assertViolations({path: "def f(h):\n    return h.ancestry\n"}, set())  # the History attribute is pure
+
     def test_derivation_reaches_no_git_reader_through_a_permitted_facade(self) -> None:
         """Review 0e49deb N2: the content facade exposes read_tree; derivation must not use it."""
 

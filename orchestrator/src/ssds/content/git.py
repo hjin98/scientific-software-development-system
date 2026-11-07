@@ -26,8 +26,12 @@ class GitReadError(RuntimeError):
 
 
 def _environment() -> dict[str, str]:
+    """Every reader's environment. ``GIT_NO_REPLACE_OBJECTS`` keeps a ``refs/replace`` entry from changing what is
+    read: a tree, a commit's parents or the graph (gate-lift plan §4.6, R43; the integration design's D8)."""
+
     keep = {name: value for name, value in os.environ.items() if name in ("PATH", "HOME", "SYSTEMROOT")}
-    return {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1"}
+    return {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_NO_REPLACE_OBJECTS": "1"}
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None) -> bytes:
@@ -79,6 +83,35 @@ def branch_head(repo: Path, name: str) -> str | None:
         capture_output=True, check=False, env=_environment())
     head = result.stdout.decode("ascii", "replace").strip()
     return head if result.returncode == 0 and _COMMIT.fullmatch(head) else None
+
+
+def commit_parents(repo: Path):
+    """``parents(commit)`` over ``repo``: the parent identities of ``commit``, in order, or ``None`` when the
+    repository cannot say (a missing object, not a commit, a corrupt repository). The composition root supplies it
+    over the repository the ledger names, beside ``read_tree``, for ``REF_REBASE_IDENTITY``'s filter and the entry's
+    readback (gate-lift plan §4.6, L4a; the integration design I5): an unreadable answer makes those compute the
+    spec, never decide."""
+
+    def parents(commit: str) -> tuple[str, ...] | None:
+        if not _OBJECT_ID.fullmatch(commit):
+            return None  # validated before any Git call (Manual §25.4)
+        result = subprocess.run(  # noqa: S603 - fixed argv; the identity is validated above
+            ["git", "-C", str(repo), "cat-file", "commit", commit],
+            capture_output=True, check=False, env=_environment())
+        if result.returncode != 0:
+            return None
+        found = []
+        for line in result.stdout.split(b"\n"):
+            if not line:
+                break  # the end of the header
+            if line.startswith(b"parent "):
+                oid = line[7:].decode("ascii", "replace")
+                if not _OBJECT_ID.fullmatch(oid):
+                    return None
+                found.append(oid)
+        return tuple(found)
+
+    return parents
 
 
 def read_tree(repo: Path, commit: str) -> Tree:

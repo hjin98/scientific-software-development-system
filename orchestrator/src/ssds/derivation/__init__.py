@@ -37,18 +37,19 @@ from .workflow import AGENT_ROLES, READY, Workflow
 
 
 def derive(chain, trees: TreeSource, position: int | None = None, checkpoint: bytes | None = None,
-           ancestry=None) -> Support:
+           ancestry=None, parents=None) -> Support:
     """The derived state ``D_n`` of a verified chain at ``position`` (default: the last readable position);
-    ``ancestry`` is the commit-graph reader publication classification needs (§22.2)."""
+    ``ancestry`` is the commit-graph reader publication classification needs (§22.2), ``parents`` the product
+    repository's parent reader (L4a)."""
 
-    return Support(State(History(chain, trees, checkpoint, ancestry), position))
+    return Support(State(History(chain, trees, checkpoint, ancestry, parents), position))
 
 
 def consequences(chain, trees: TreeSource, position: int | None = None, checkpoint: bytes | None = None,
-                 ancestry=None) -> Consequences:
+                 ancestry=None, parents=None) -> Consequences:
     """``D_n`` with its S3 kernel: findings, obligations and whether the view may assert currentness."""
 
-    return Consequences(derive(chain, trees, position, checkpoint, ancestry))
+    return Consequences(derive(chain, trees, position, checkpoint, ancestry, parents))
 
 
 __all__ = [

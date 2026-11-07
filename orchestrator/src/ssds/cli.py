@@ -21,7 +21,7 @@ from typer.models import CommandInfo
 
 from ssds.admission.request import REPORT_KINDS, AdmissionHalted, AppendRefused, BoundaryRefused, EntryInvalid, \
     request_id
-from ssds.content import GitReadError, ancestry, branch_head, read_tree
+from ssds.content import GitReadError, ancestry, branch_head, commit_parents, read_tree
 from ssds.core import cli as core_cli
 from ssds.core.api.v1 import ssds_home
 from ssds.derivation import trust_roots
@@ -162,6 +162,11 @@ class Composition:
         except GitReadError as exc:  # the repository named is not the one the ledger records
             raise Refused(f"cannot read {commit} from {self.repository}: {exc}") from None
 
+    def parents(self):
+        """The product repository's parent reader, read-only, beside ``trees`` (gate-lift plan §4.6, L4a)."""
+
+        return commit_parents(self.repository)
+
     def doctrine(self, source: str, path: str) -> bytes | None:
         """A file of the pinned doctrine source, read at its immutable commit from the repository when it holds it
         (reading E37); None otherwise, and the brief says the text is not rendered."""
@@ -203,7 +208,7 @@ class Composition:
         from ssds.admission.request import observe_only
 
         return observe_only(self.access.home.root, self.access.ledger_id, self.trees, self.repository,
-                            self.access.ancestry(), self.boundary)
+                            self.access.ancestry(), self.boundary, self.parents())
 
     def observed(self, name: str, rebind: bool = False) -> tuple[str, dict | None]:
         """The observed ref's head (SD-64 Q-F2 (i)): ``name`` a branch of the repository, resolved to a commit, and
@@ -352,7 +357,7 @@ class Composition:
         witnesses = lineage_witnesses(chain) if chain.genesis is not None else []
         reports, statements = self.access.witness_reports(witnesses) if witnesses else ({}, {})
         held = currentness(chain, reports, statements, self.access.high_water())
-        return observe(chain, self.trees, held, self.access.ancestry())
+        return observe(chain, self.trees, held, self.access.ancestry(), self.parents())
 
 
 def connect(ledger_id: str, repository: Path) -> Session:
