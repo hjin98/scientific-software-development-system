@@ -351,6 +351,7 @@ class EngineWiring(unittest.TestCase):
         frame.exists = exists
         frame.entry_deltas.return_value = []
         frame.enactment = None
+        frame.write_set = {}  # F42 reads the write set (gate-lift plan §4.7, R66)
         return frame
 
     def test_an_integrating_request_passes_its_frame(self) -> None:

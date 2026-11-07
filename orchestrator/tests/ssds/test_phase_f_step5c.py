@@ -32,7 +32,9 @@ class ResultOnly(unittest.TestCase):
         sc = accepted_plan()
         _, _, result = submit(sc, SOLVED)
         c = conformance(sc, result)[1]
-        self.assertEqual(c.classes, frozenset({INCOMPLETE, DISCREPANCY}), "the full templates: evidence unmet")
+        # SD-173 (C29 (a); gate-lift plan §4.7): unrealized evidence is work not yet done, so the full view is
+        # INCOMPLETE alone (it was INCOMPLETE and DISCREPANCY)
+        self.assertEqual(c.classes, frozenset({INCOMPLETE}), "the full templates: evidence not yet realized")
         self.assertEqual(classes(c.result_only), {}, "F30: evidence is met only after a runner runs")
 
     def test_an_empty_required_slot_fails_result_only(self) -> None:
