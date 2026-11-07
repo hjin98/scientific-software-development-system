@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: proposed, revision 4, repairing revision 3's narrow re-check (NO-PASS NB1-NB2; §11), not re-checked; revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: proposed, revision 5, repairing revision 4's narrow re-check (NO-PASS RB1; §11), not re-checked; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -20,8 +20,9 @@ STATUS:      PROPOSED, revision 3. Drafted from the two read-only surveys and th
              repairs each (§11); revision 1's re-check was NO-PASS
              (NB1-NB4), repaired in revision 2, whose re-check PASSED (D1-D6 carried to
              detailing). Revision 2's different-family Review was NO-PASS (V1-V3); revision 3 repairs
-             each (§11); revision 3's re-check was NO-PASS (NB1-NB2), repaired in revision 4. Not
-             re-checked, not accepted. No code changes.
+             each (§11); revision 3's re-check was NO-PASS (NB1-NB2), repaired in revision 4, whose
+             re-check was NO-PASS (RB1), repaired in revision 5. Not re-checked, not accepted. No code
+             changes.
 GOVERNING:   SSDP 7.2.1. Release identities: PROTOCOL-RELEASE-STATE.yaml.
 SCOPE:       Every mechanism an integration reaches: the pending candidate and its ends, the head moving
              under it, re-attestation, the rebase and the integration commit, the integrating request's
@@ -488,10 +489,19 @@ anyway. Catalogue §26.1 and §26.2 are listed in §5, and the cost is stated in
   and the spec), never derivation's pending state. The refusal ends nothing: the task's result is refused, and the
   obligation's next task submits another candidate (§10.3; a re-based drift result, for example).
 
-  **Its cost.** The spec is computed only for pairs where `C2` descends from `C` and from `B2`, which Admission's
-  ancestry reader decides, so ordinary candidates cost nothing. Without an ancestry reader (some fixtures), the check
-  computes the spec for every submitted transformation against `X2`'s base, which is correct and bounded by the
-  fixture's submissions.
+  **Its filter and cost** (revision 5; re-check RB1). The ledger repository's ancestry reader cannot decide it: an
+  unpublished candidate or `C'` is not in that repository, so it answers `None` (F119). The filter reads the product
+  repository instead, the one Admission's tree reader already reads `tree(C2)` from (`cli.py:157-161`, the repository
+  the ledger names). That reader is extended to return a commit's parents as well, which is no new boundary:
+  - where `C2`'s parents read `[B2, C]`, the spec is computed for the submitted transformations with candidate `C`,
+    and only those. The decision is still the spec's equality, never the parents or the message;
+  - where they read anything else, no submitted `X` can match, since the spec's parents are `[B2, C]`, and nothing is
+    computed;
+  - where they cannot be read, the spec is computed against every submitted transformation. That is correct, and
+    bounded by the ledger's submissions per refusal check.
+
+  So an ordinary candidate costs one parent read. Derivation's reading 2 uses the same filter on `admitted_commit`'s
+  parents at a merge-branch entry, with the same fallback (re-check note 3).
 
 Derivation learns `X'` from the first of these (`transformation_of` extended): its enactment is `X`'s, and its roles
 are computed from `(B', C')` (F33). The ledger schema is unchanged: record frames already carry `rebases` (SD-69), and
@@ -766,13 +776,15 @@ integrations it is not, so C24 puts it:
   or `obs`. The built test decides that exactly.
 - **What a false `OVERTAKEN` costs** (revision 4; re-check NB1). Only what depends on the class:
   - `pub(n)` is mislabelled;
-  - a later `obs` reaching `C_n` itself raises a false `CRITICAL` `LATE_PUBLICATION`, with I10's human decision.
+  - a later `obs` reaching `C_n`, or itself an equivalent publication, raises a false `CRITICAL` `LATE_PUBLICATION`,
+    with I10's human decision.
 
   The rest of §22.2's `OVERTAKEN` consequences do not follow here. The admission's records are re-evaluated against
   the new head `obs` whatever the class (§5.2's `E_k`). No new run starts, since a subject's run changes only when its
-  current revision changes (§10.2), and the absorbed tree keeps `n`'s revisions. Its item obligation's predicate
-  still holds, since the absorbed tree carries `n`'s outputs, so a re-application, the source of §22.2's new runs, is
-  refused as a duplicate discharge.
+  current revision changes (§10.2), and the absorbed tree keeps `n`'s revisions where `obs` leaves `n`'s units alone.
+  Its item obligation's predicate then still holds, since the absorbed tree carries `n`'s outputs, so a
+  re-application, the source of §22.2's new runs, is refused as a duplicate discharge. Where `obs` changes `n`'s
+  units, any new run or drift is the absorption's, whatever the class.
 - **Where it can arise:** only where an actor other than this publisher puts `C_n`'s tree on the ref, and another
   commit lands above it before Admission observes. In G2 no governed ref is published (§8), so only fixtures reach it.
 
@@ -936,8 +948,9 @@ Each recommends (a).
 
 **C18, how the rebase is realized (S-15).**
 - **(a) Materialized by one deterministic function (I5).** The integration commit `icommit(X, H)` is `C'` of the
-  rebase `X'_H` whenever the head moved and the merged change is not empty (I5's merge branch). The Dispatcher materializes it for reruns and Admission at validation. Every
-  text in the rebase family is realized (§5's I5 rows). Costs:
+  rebase `X'_H` whenever the head moved and the merged change is not empty (I5's merge branch). The Dispatcher
+  materializes it for reruns and Admission at validation. Every text in the rebase family is realized (§5's I5
+  rows). Costs:
   - a new writer of product-repository commit objects in the Dispatcher's execution-effects owner, a new
     `GIT_WRITERS` row with the governed-repository refusal;
   - `admission.publish`'s stated purpose widened to write `C_n` (Phase F 6g already lists it);
@@ -1062,8 +1075,8 @@ Each recommends (a).
 
   Costs of (a):
   - catalogue §22.2's third row and `late(n)` are narrowed, disclosed at L10;
-  - a false `OVERTAKEN` mislabels `pub(n)`, and a later observation of `C_n` itself raises a false `CRITICAL`
-    `LATE_PUBLICATION` with its human decision (I9). No new run or re-application follows;
+  - a false `OVERTAKEN` mislabels `pub(n)`, and a later observation reaching `C_n`, or itself equivalent, raises a
+    false `CRITICAL` `LATE_PUBLICATION` with its human decision (I9). No new run or re-application follows;
   - it must be reopened before a publisher is wired for a governed ledger.
 
   It costs nothing in G2 (§8): no governed ref is published, so only fixtures reach it.
@@ -1100,8 +1113,9 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 - I5's direct-against-chained equivalence over richer histories than batch 7's toy;
 - I5's branches and I8's readback (Review V1's discriminators): two simultaneous pending empty candidates of different
   tasks at a moved head; the no-move empty case `C ≠ B`; a candidate equal to another transformation's merge
-  commit, submitted in either order, with the other pending, ended or integrated (re-check NB2); readback, acting records, the trial's equality, discharge and SD-26's
-  permanence for each;
+  commit, submitted in either order, with the other pending, ended or integrated (re-check NB2), and with its
+  parents unreadable (RB1); readback, acting records, the trial's equality, discharge and SD-26's permanence for
+  each;
 - C24's case: an equivalent publication below `obs` (Review V2's `deep_equivalent` graph), `OVERTAKEN` under (a);
 - I9 and I10's §22.3 failure-point table as cases, "Fence publisher paused" included.
 
@@ -1187,6 +1201,8 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 | Re-check NB1 (a false `OVERTAKEN`'s cost overstated) | I9 "what a false `OVERTAKEN` costs"; C24 (a)'s costs |
 | Re-check NB2 (`REF_REBASE_IDENTITY` only over pending pairs) | I5: the guard against every submitted transformation; readback over submissions (S0); the models owed |
 | Re-check notes 1-6 | C18 (a)'s wording; §3 steps 4 and 6; I5 "its cost" without ancestry; D7 with RR-2; §5's C24 wording |
+| Re-check RB1 (the guard's filter undecidable by the ledger's ancestry) | I5 "its filter and cost": parents read from the product repository, the fallback stated |
+| Revision 4's re-check notes 1-5 | I9 and C24 `late(n)` wording; I9 where `obs` changes `n`'s units; reading 2's filter; D7 in §10 with its scoping; wrapping |
 
 ## 10. What this design does not settle, and its residual risks
 
@@ -1216,8 +1232,10 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
   reuse"). If a task result may submit `C = B` (`history.py:112` anticipates it), two items' empty drift tasks at
   the same `B` submit the same `id(B, B, ∅)`. Under §5.2 the second joins the first's enactment and its candidate
   ends, and each re-dispatch at an unmoved head repeats it until `COORDINATE(plan)`. Carried to L4's detailing as D7,
-  with RR-2: refuse a repeated identity under a different producing task, or require `C ≠ B` of a submitted
-  candidate.
+  with RR-2. Its options: require `C ≠ B` of a submitted candidate; or refuse a repeated identity under a different
+  obligation or item. That second option departs from §5.2's "a later task resubmitting an identical transformation
+  joins that enactment" and §7.6's "whichever task resubmits it", so it is scoped to another obligation: I3's
+  re-attestation, another task of the same obligation resubmitting the same `X`, stays admitted.
 - **Not designed here, by scope:** human-produced candidates (L8); GR14's `foreign_changes` (L8); template 5 on
   integrated reviews (L9); the Codex exit round (L10).
 
@@ -1284,7 +1302,6 @@ SERIOUS CHALLENGE is confirmed. Its probes:
   `B_n`'s), and the fence rule added to the built `Publication` at L7. The Review adds: a late-landing fence effect
   is attributed to the original ambiguous admission `n` with a checked decision route, and extending `pub` to fence
   effects never conflates a sibling fence with the one that landed.
-- **D7** (revision 4; re-check note 5): identical transformations across producing tasks (§10; register RR-2).
 
 The design is frozen at this revision for its different-family Review (gate-lift plan §4.5, order step 3).
 
@@ -1338,3 +1355,16 @@ found sound; V2's statement of F43 is accurate. No SERIOUS CHALLENGE.
 **Revision 4** repairs each: I9's and C24's costs restated to what depends on the class; `REF_REBASE_IDENTITY`
 against every submitted transformation, so readback is over S0 submissions; the notes as §9's rows say, with note 5
 carried as D7. Not re-checked.
+
+**Revision 4's narrow re-check** (same checker): **NO-PASS** on RB1. NB1 is closed. NB2's logic is closed: each
+entry matches exactly one submitted transformation from S0 facts, and the refusals strand nothing.
+- **RB1:** the guard's filter named Admission's ancestry reader, which is over the ledger repository. An unpublished
+  candidate or `C'` is absent there, so it answers `None`, and the design said neither that `None` means "compute"
+  nor what that costs. Probe `/tmp/claude-1000/ssds80-rev3-check/rev4_ancestry.py`.
+- **Notes:** D7's "refuse a repeated identity under a different producing task" would refuse I3's re-attestation;
+  `late(n)` also fires for an equivalent `obs`; "keeps `n`'s revisions" holds only where `obs` leaves `n`'s units
+  alone; reading 2's cost; D7's placement; wrapping.
+
+**Revision 5** repairs RB1 with a filter on `C2`'s parents, read from the product repository Admission already reads
+trees from, the spec's equality still deciding, and a stated fallback where the parents cannot be read. The notes
+are repaired as §9's last row says, and D7 is now carried in §10 with its options scoped. Not re-checked.
