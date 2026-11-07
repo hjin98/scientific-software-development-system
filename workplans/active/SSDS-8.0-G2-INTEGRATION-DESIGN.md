@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: proposed, revision 6, frozen at 0ddd3ff4 for a bounded different-family re-Review; revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: proposed, revision 7, repairing the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -15,15 +15,16 @@ d4: not authorized by this document; L4 to L7 are detailed and built from it onl
 # SSDS 8.0 G2 integration design (gate-lift steps L4 to L7)
 
 ```text
-STATUS:      PROPOSED, revision 3. Drafted from the two read-only surveys and the four failed checks of
+STATUS:      PROPOSED, revision 7. Drafted from the two read-only surveys and the four failed checks of
              gate-lift plan revisions 29-31. Revision 0's same-family check was NO-PASS (B1-B6); revision 1
              repairs each (§11); revision 1's re-check was NO-PASS
              (NB1-NB4), repaired in revision 2, whose re-check PASSED (D1-D6 carried to
              detailing). Revision 2's different-family Review was NO-PASS (V1-V3); revision 3 repairs
              each (§11); revision 3's re-check was NO-PASS (NB1-NB2), repaired in revision 4, whose
              re-check was NO-PASS (RB1), repaired in revision 5, whose re-check was NO-PASS (RB2, §10's
-             statement of a pre-existing defect), repaired in revision 6. Not re-checked, not accepted.
-             No code changes.
+             statement of a pre-existing defect), repaired in revision 6. The bounded re-Review of
+             revision 6 closed V1-V3 and was NO-PASS on W1 (§10's D7 overstated), repaired in revision
+             7. Not accepted. No code changes.
 GOVERNING:   SSDP 7.2.1. Release identities: PROTOCOL-RELEASE-STATE.yaml.
 SCOPE:       Every mechanism an integration reaches: the pending candidate and its ends, the head moving
              under it, re-attestation, the rebase and the integration commit, the integrating request's
@@ -1089,7 +1090,8 @@ Each recommends (a).
     false `CRITICAL` `LATE_PUBLICATION` with its human decision (I9). No new run or re-application follows;
   - it must be reopened before a publisher is wired for a governed ledger.
 
-  It costs nothing in G2 (§8): no governed ref is published, so only fixtures reach it.
+  In G2 (§8) no governed ref is published, so no governed publication is exposed. Scratch and fixture cases are
+  still misclassified, and can cost debugging effort and a human decision on a false `LATE_PUBLICATION`.
 - **(b)** Realize the full rule at L7. Derivation takes an injected reader of the commits between `B_n` and `obs`
   (an ancestry-path walk over the ledger repository, composed like `content.ancestry`). The third row and `late(n)`
   test each for `C_n`'s tree. Its costs: a new reader in `content` and in the composition root, and a walk per
@@ -1211,6 +1213,8 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 | Re-check NB1 (a false `OVERTAKEN`'s cost overstated) | I9 "what a false `OVERTAKEN` costs"; C24 (a)'s costs |
 | Re-check NB2 (`REF_REBASE_IDENTITY` only over pending pairs) | I5: the guard against every submitted transformation; readback over submissions (S0); the models owed |
 | Re-check notes 1-6 | C18 (a)'s wording; §3 steps 4 and 6; I5 "its cost" without ancestry; D7 with RR-2; §5's C24 wording |
+| Re-Review W1 (D7 called a retry hazard a strand; `C ≠ B` overstated) | §10 restated: an admissible same-head answer exists; the cure is a task-distinguished candidate, convention or obligation, at D7 |
+| Re-Review notes (status label; C24 "costs nothing") | the STATUS block; C24 (a)'s G2 sentence |
 | Re-check RB2 (§10's identical-transformation case misstated) | §10 restated: the built `REF_PRODUCING_CONTEXT` strand, D7's route `C ≠ B` |
 | Revision 5's re-check notes 1-4 | I5 bullet 2's cost; "the parent reader" (separate callable, replace objects disabled, D8); I5's metadata sentence; §7's L4 owners |
 | Re-check RB1 (the guard's filter undecidable by the ledger's ancestry) | I5 "its filter and cost": parents read from the product repository, the fallback stated |
@@ -1239,8 +1243,8 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 - **A machinery commit submitted as a candidate** is refused (`REF_REBASE_IDENTITY`), against every submitted
   transformation (I5). A task that reports a published integration commit over an older base is refused, and its
   obligation's next task submits again.
-- **Identical transformations across items: a pre-existing strand** (revision 6; re-check RB2, correcting revision
-  4's statement). Catalogue register RR-2 leaves open "two producing tasks proposing the same `(B, C, A)` ... must
+- **Identical transformations across items: a pre-existing retry hazard** (revisions 6 and 7; re-check RB2 and
+  re-Review W1, correcting revision 4's and revision 6's statements). Catalogue register RR-2 leaves open "two producing tasks proposing the same `(B, C, A)` ... must
   resolve to one producing context or be prevented from reuse". The built Admission already refuses a second
   producing context `(write_scope, item_key)` for one transformation (`REF_PRODUCING_CONTEXT`,
   `admission/engine.py:700-704, 778-783`). If a task result may submit `C = B` (`history.py:112` anticipates it):
@@ -1248,15 +1252,24 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
      `(B, B, ∅)`;
   2. `o1`'s result is admitted, and `o2`'s is refused `REF_PRODUCING_CONTEXT`. A refused result never enters S0 (F37)
      and is not an iteration (`items.py:247-263`);
-  3. `o1`'s empty integration leaves the head at `B`, so `o2`'s re-dispatch can only submit `(B, B, ∅)` again, which is
-     refused again and spends no budget.
+  3. `o1`'s empty integration leaves the head at `B`. If `o2`'s re-dispatch submits `(B, B, ∅)` again, it is refused
+     again and spends no budget.
 
-  So `o2` is a ready obligation whose every correct answer is refused, unbounded until an unrelated change moves the
-  head: a §10.3 strand. It predates this design, and this design's empty branch makes it reachable at L4. Carried to
-  L4's detailing as D7, with RR-2's owner. The route that avoids it: require `C ≠ B` of a submitted candidate, so
-  each task's empty candidate is its own commit (`tree(C) = tree(B)`, `C ≠ B`, I5's empty branch; design check N10),
-  and so its own identity. Refusing a repeated identity across obligations, which revision 4 listed, is what the
-  built rule already does, and is what strands `o2`.
+  This is **not** a §10.3 strand (re-Review W1): `o2` has an admissible answer at the same head. A fresh immutable
+  commit `C2 ≠ B` with `tree(C2) = tree(B)` gives `(B, C2, ∅)`, a different identity, with no producing-context
+  collision and no copy collision (an ordinary one-parent commit). I5's empty branch integrates it with `C_n = B`
+  and `integrates = id(B, C2, ∅)` (design check N10). The hazard is a loop of refused retries, spending no budget,
+  while a producer keeps resubmitting a colliding identity; it is bounded only by the producer.
+
+  Nor does requiring `C ≠ B` alone cure it, as revision 6 said: two tasks can still submit the same non-base
+  same-tree commit `C1`, and the producing-context collision remains. What does cure it is a **task-distinguished
+  candidate**: the producer makes each task's candidate its own commit (for example, a commit whose metadata names
+  the task's envelope), so no two producing contexts share an identity. Carried to L4's detailing as D7, with RR-2's
+  owner, which decides whether that is:
+  - a producer convention of the Dispatcher's drift and implementer tasks, with the refusal as the backstop; or
+  - an Admission obligation, which would need a rule that reads a candidate's metadata, and text.
+
+  It predates this design; I5's empty branch makes the hazard reachable at L4.
 - **Replace objects** (D8, re-check note 2): `content.git` reads trees without `GIT_NO_REPLACE_OBJECTS`, so a
   `refs/replace` entry in the product repository changes what is read. Pre-existing; the parent reader and
   `read_tree` disable replace objects (I5).
@@ -1405,3 +1418,17 @@ complete and correct, the parent read is no new boundary, and reading 2's filter
 **Revision 6** restates §10's residual as the pre-existing strand it is, with `C ≠ B` as D7's route, and repairs the
 notes (the parent reader as a separate callable with replace objects disabled; D8). Not re-checked: RB2 was a
 statement of a pre-existing defect outside the mechanisms, and its repair changes no mechanism.
+
+**Revision 6's bounded different-family re-Review** (OpenAI Codex, GPT-6 family, 2026-11-06, on the handoff at
+`712fe3fa`; record `qualification/ssds80/INTEGRATION-DESIGN-REREVIEW-SSDS-8.0-0DDD3FF4-DIFFERENT-FAMILY.md`):
+**NO-PASS** on W1 only. **V1, V2 and V3 are closed.** No SERIOUS CHALLENGE. Its probe (14 assertions over I5's
+model on the production merge and identity leaves, the `deep_equivalent` classifier case, and D8's replace-object
+case) passed. Not checked: lifecycle enumeration, the pure encoder, assembled consumers, runtime publication.
+- **W1:** D7 called a pre-existing retry hazard a §10.3 strand. A same-head answer `(B, C2, ∅)` with a fresh
+  same-tree commit `C2 ≠ B` is admissible, and `C ≠ B` alone does not make candidates unique. The author checked it
+  against `ledger/schema.py:594-620`, `admission/checks.py:377-387` and I5's empty branch: confirmed.
+- **Notes:** the STATUS block said "revision 3"; C24 (a)'s "costs nothing in G2" was too strong.
+
+**Revision 7** restates D7 as a retry hazard, with a task-distinguished candidate as its cure and the convention or
+obligation choice left to RR-2's owner at L4, and repairs the two notes. Its change is §10 prose about a pre-existing
+residual and two wording notes; no mechanism changes.
