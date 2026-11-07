@@ -41,8 +41,8 @@ def transformation_of(state: State, transformation_id: str) -> Transformation | 
             adopts = tuple((tuple(a["key"]), a["value"]) for a in target.get("adopts", []))
             return Transformation(transformation_id, target["base"], target["candidate"], adopts)  # type: ignore[arg-type]
     found = state.h.rebases.get(transformation_id)
-    if found is not None and found[4] <= state.n:
-        rebases, base, candidate, adopts, _ = found
+    if found is not None and found[4] <= state.n and found[0] in state.submissions:
+        rebases, base, candidate, adopts, _ = found  # only a rebase of a submitted X (L4b check B2)
         return Transformation(transformation_id, base, candidate, adopts, rebases)
     return None
 
@@ -125,6 +125,7 @@ class Frame:
         """``T_n`` under ``Σ_n``: the write set's head side (§1.2)."""
 
         return self.h.view(self.n)
+
 
     def _modes(self, structure: Structure) -> dict[str, str]:
         return {u: self.h.mode(self.n, structure.subj(u) or u).get("mode", "UNGOVERNED") for u in structure.units}

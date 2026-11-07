@@ -131,6 +131,7 @@ class Assessments:
         if record["frame"] == "ADMITTED":
             return None
         transformation = record["frame"]["transformation"]
+        transformation = self.s.h.rebased(transformation, self.s.n) or transformation  # X''s is X's (F33; L4b)
         for result in self.s.of_kind("TASK_RESULT"):
             target = self.s.record(result)["target"]
             if target.get("transformation") == transformation:
@@ -141,9 +142,10 @@ class Assessments:
         lineage = self.lineage(rid)
         if lineage is None or self.s.frame is None:
             return False
+        framed = self.s.frame.x.rebases or self.s.frame.x.id  # a frame of X' is one of X's lineage (F33; L4b)
         for result in self.s.of_kind("TASK_RESULT"):
             record = self.s.record(result)
-            if record["target"].get("transformation") == self.s.frame.x.id:
+            if record["target"].get("transformation") == framed:
                 return (record["binding"] or {}).get("obligation") == lineage
         return False
 
