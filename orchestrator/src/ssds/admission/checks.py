@@ -385,13 +385,15 @@ def is_reattestation(state: Any, record: Mapping[str, Any]) -> bool:
 
 
 def changes_content(state: Any, record: Mapping[str, Any]) -> bool:
-    """A result bound to ``REVALIDATE`` of a link of ``X``'s chain that submits another transformation: a content
-    change, refused ``REF_TRANSFORMATION`` (the integration design I3; §4.1 "a content change is a new iteration")."""
+    """A result bound to ``REVALIDATE`` of a link of ``X``'s chain that submits another candidate: a content change,
+    refused ``REF_TRANSFORMATION`` (the integration design I3; §4.1 "a content change is a new iteration"). A
+    records-only answer submits none: a non-``COMPLETE`` one is I3's route to the next iteration (I1 end 4), and every
+    one spends the ``REVALIDATE`` task's budget (Astra's W2)."""
 
     from ssds.derivation import reattests
 
-    return record.get("kind") == "TASK_RESULT" and reattests(state, record) is not None \
-        and not is_reattestation(state, record)
+    return record.get("kind") == "TASK_RESULT" and submits(record.get("target") or {}) \
+        and reattests(state, record) is not None and not is_reattestation(state, record)
 
 
 def _issue_position(state: Any, record: Mapping[str, Any], binding: Mapping[str, Any] | None) -> int | None:

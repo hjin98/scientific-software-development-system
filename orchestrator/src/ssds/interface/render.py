@@ -535,9 +535,10 @@ class Renderer:
             "out-of-scope findings and discrepancies go to the principal",
             "workspace and submission: none (NOT ISSUED; the Dispatcher issues tasks in Phase F)"])
         if self.w.briefing.produces_candidate(o):
-            task = self.issued["task_id"] if self.issued is not None else "<task_id>"
-            escalation += (f"\nName this task in the candidate commit trailer: SSDS-Task: {task} "
-                           "(the task_id in the issued envelope).")  # C25 (a), SD-171; reading R53
+            # C25 (a), SD-171, as accepted: the producer names its envelope's identity, which the brief cannot carry
+            # (the envelope covers the brief's digest), so the brief asks for it without interpolating it (R53)
+            escalation += ("\nName this task's envelope in the candidate commit trailer: SSDS-Envelope: <id>, where "
+                           "<id> is the identity (digest) of the envelope this task was issued.")
         sections = (
             ("Header", self._header(o, "TASK", governs)),
             ("1. Objective, obligation kind and workflow role", role_section),

@@ -440,6 +440,53 @@ class AtAdmission(PlanLedger):
         context, codes = producing_context(self.derive().s, unissued)
         self.assertEqual((context, codes), ((self.x, (), None), ("REF_PRODUCING_CONTEXT",)))
 
+    def records_only(self, o, outcome: str) -> dict:
+        answer, issued = self.answer(self.result, o)
+        answer = with_id({**answer, "target": {"task": issued.envelope["task_id"]}, "frame": "ADMITTED",
+                          "outcome": outcome})
+        decision = self.admit(self.signed(issued, [answer]))
+        self.assertEqual((decision.decision, decision.refused), ("ACCEPT", ()), decision)
+        return answer
+
+    def test_records_only_answers_spend_the_revalidate_budget(self) -> None:
+        """Astra's W2, the design I3's budget rule: an answer that restores nothing spends the resolved contract's
+        budget (3 here) while REVALIDATE(x) is unanswered; when it is spent, the route is COORDINATE(plan)."""
+
+        self.move(PLAIN)
+        o = self.revalidate()
+        for _ in range(2):
+            self.records_only(o, "COMPLETE")
+            self.assertEqual(self.w().readiness(o).state, READY)
+        last = self.records_only(o, "COMPLETE")
+        item = self.w().items.all[0]
+        self.assertEqual(item.candidate_end[0], "4 revalidation budget spent")
+        self.assertEqual(item.route.route, f"COORDINATE:revalidation:{last['id']}")
+        self.assertEqual(item.iterations, 1, "no answer is an iteration of the item")
+
+    def test_a_non_complete_records_only_answer_ends_x(self) -> None:
+        """The design I3: "an implementer who finds that X must change returns a non-COMPLETE outcome, so the next
+        iteration follows" (I1 end 4)."""
+
+        self.move(PLAIN)
+        answer = self.records_only(self.revalidate(), "BLOCKED")
+        item = self.w().items.all[0]
+        self.assertEqual(item.candidate_end[:3:2], ("4 revalidation not COMPLETE", answer["id"]))
+        self.assertIsNone(item.pending)
+
+    def test_a_blocked_result_waits_on_its_restoring_route(self) -> None:
+        """Astra's W4: a challenge on x makes it not current with no stale entry; REVIEW(X) waits on its restoring
+        route (any answer naming x is refused STALE_BASIS), and no REVALIDATE(x) bypasses the challenge."""
+
+        c = record("CHALLENGE", target={"record": self.result["id"]}, actor=self.human(),
+                   fields={"blocking": True, "serious": False, "inquiry": "CONFIRMATORY", "materiality": "MATERIAL"})
+        self.assertEqual(self.by_human(c).refused, ())
+        w = self.w()
+        (review,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("transformation") == self.x]
+        readiness = w.readiness(review)
+        self.assertEqual(readiness.state, WAITING)
+        self.assertTrue(any("restoring route" in why for why in readiness.waiting_on), readiness)
+        self.assertEqual([o for o in w.obligations if o.kind == "REVALIDATE"], [])
+
     def test_x3_bound_to_revalidate_x2_derives_xs_key(self) -> None:
         """R41: resolved through the REVALIDATE chain to X's obligation, after REVALIDATE(x) has ended."""
 
@@ -525,6 +572,70 @@ class SameFamilyChecks(unittest.TestCase):
                               frame={"transformation": x}, basis=[content("design", view.rev("design"))])
         f.sc.admit(acceptance)
         self.assertEqual(f.item().candidate_end[0], "4 adverse prospective acceptance")
+
+
+class Memory(unittest.TestCase):
+    """Astra's W5 and W6, on L3b's memory-bearing item (``SD152``): a stale HAS is I3's re-attestation route, and
+    a re-attestation with a fresh HAS resolves its recorded brief at its issue and is clean."""
+
+    def flow(self):
+        from ._scenario import validity
+        from .test_gate_lift_l3b import SD152
+
+        case = SD152()
+        case.setUp()
+        self.addCleanup(case.doCleanups)
+        f = case.flow()
+        k = f.at()
+        rid = f.submit_issued(k, case.slots(f.has(k, "PC-001", "SP-001", "FF-001")))
+        r = f.sc.entries[-1]["records"][0]
+        view = f.sc.view(r["target"]["candidate"])
+        basis = lambda: [content("plan.work.item", f.sc.rev("plan.work.item")), content("pem", f.sc.rev("pem")),  # noqa: E731
+                         content("records", view.rev("records")), validity("design", f.sc.rev("design"))]
+        r = with_id({**r, "basis": basis()})
+        f.sc.entries[-1]["records"][0] = r
+        del rid
+        return case, f, r, basis
+
+    def reattest(self, case, f, r, basis):
+        from .test_gate_lift_l2e import issued
+
+        w = f.w()
+        (o,) = [o for o in w.obligations if o.kind == "REVALIDATE" and o.target.get("record") == r["id"]]
+        self.assertEqual(w.readiness(o).state, READY, w.readiness(o))
+        now = f.at()
+        x2 = {**r, "target": {**r["target"], "task": "reattest"},
+              "fields": {"slots": case.slots(f.has(now, "PC-001", "SP-001", "FF-001"))}, "basis": basis()}
+        x2["binding"] = issued(f.sc, dict(fresh(agent("maker"), "reattest"), obligation=o.id), now)
+        x2 = with_id(x2)
+        f.sc.admit(x2)
+        w = f.w()
+        self.assertEqual(current_result(w.s, r["target"]["transformation"]), x2["id"])
+        self.assertEqual(case.classes(w, x2["id"]), {}, "clean: its recorded brief is found at its issue (W6)")
+        (review,) = [o for o in w.obligations if o.kind == "REVIEW"]
+        self.assertEqual(w.readiness(review).state, READY)
+
+    def test_a_stale_has_routes_to_revalidate(self) -> None:
+        """W5, §16.11 (f), the design I3: not the L5 frame-evidence wait."""
+
+        from .test_gate_lift_l2a import family
+        from .test_gate_lift_l2e import blocks
+
+        case, f, r, basis = self.flow()
+        f.republish(*blocks(), family("FF-001", extra="guidance: tighter\n"))
+        w = f.w()
+        (review,) = [o for o in w.obligations if o.kind == "REVIEW"]
+        waits = " ".join(w.readiness(review).waiting_on)
+        self.assertIn("REVALIDATE", waits)
+        self.assertNotIn("bounded at L5", waits)
+        self.reattest(case, f, r, basis)
+
+    def test_a_memory_bearing_reattestation_after_a_tightening_is_clean(self) -> None:
+        """W6: REVALIDATE(x)'s brief carries the original item's memory context, and conformance resolves it."""
+
+        case, f, r, basis = self.flow()
+        f.sc.absorb({"plans/work.md": f.text.replace("budget = 3", "budget = 2")})
+        self.reattest(case, f, r, basis)
 
 
 if __name__ == "__main__":

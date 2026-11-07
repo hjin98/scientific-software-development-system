@@ -98,6 +98,11 @@ class Briefing:
             holder = next((i for i in w.items.all if i.key == o.target.get("of")), None)
             if holder is not None:
                 item, part, plan = holder.item, holder.part, holder.plan
+        elif w.result_revalidation(o):
+            # a re-attestation is the original task's, under its item's current contract (the design I3; W6)
+            holder = w.items.of(o.params.get("for", ""))
+            if holder is not None:
+                item, part, plan = holder.item, holder.part, holder.plan
         subjects: set[str] = set()
         written: frozenset[str] = frozenset()
         asked = w.subject_of(o)
@@ -302,6 +307,8 @@ class Briefing:
         candidate's overlay is observed (§16.11 (a), (d)); every other brief the presented state."""
 
         x = o.target.get("transformation") if o.kind == "REVIEW" and isinstance(o.target, dict) else None
+        if self.w.result_revalidation(o):  # a re-attestation's candidate exists: its overlay is in X's frame (W6)
+            x = self.s.record(o.target["record"])["target"].get("transformation")
         if x is not None:
             framed = self.d.frame_support(x)
             if framed is not None:

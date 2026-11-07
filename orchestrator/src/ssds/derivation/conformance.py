@@ -689,6 +689,9 @@ class Conformance:
             return None
         w = self.w if k == self.s.n and self.s.frame is None else Workflow.historical(self.s.h, k)
         o = w.binding_index().get(obligation)
+        if o is None and self.transformation:
+            # a re-attestation's REVALIDATE(x), which the binding index does not list (Astra's W6)
+            o = next((c for c in w.obligations if c.id == obligation and w.result_revalidation(c)), None)
         if o is None:
             return None
         mb = w.briefing.memory(o)
@@ -771,25 +774,41 @@ class Conformance:
         entry and every current candidate has there the dependency identity it had in the HAS's basis state; an entry
         absent from the basis (new since) is not."""
 
+        blocked, changes = self._has_freshness
+        return [blocked] if blocked is not None else changes
+
+    @cached_property
+    def _has_freshness(self) -> tuple[str | None, list[str]]:
+        """(why freshness cannot be established, the entries new or changed since the HAS's basis)."""
+
         from .pem import Bindings
 
         has = self.has
         if has is None:
-            return []
+            return None, []
         evaluated = self.evaluated
         facts = evaluated.s.pem.facts if evaluated is not None else None
         if facts is None or not facts.readable:
             reader = f"UNREADABLE ({facts.cause})" if facts is not None else "not derived"
-            return [f"the reader is {reader} in the evaluated state: freshness cannot be established (§16.11 (g))"]
+            return f"the reader is {reader} in the evaluated state: freshness cannot be established (§16.11 (g))", []
         basis = self.basis
         then = Bindings.of(basis).dependencies if basis is not None else None
         if then is None:
-            return ["the HAS's basis state is unknown or unreadable: freshness cannot be established"]
+            return "the HAS's basis state is unknown or unreadable: freshness cannot be established", []
         now = Bindings.of(evaluated).dependencies or {}
         needed = sorted({d["id"] for d in has["dispositions"]} | set(self.candidates_now()))
-        return [f"{e}: new since the HAS's basis" if e not in then
-                else f"{e}: its dependency identity changed since the HAS's basis"
-                for e in needed if e not in then or now.get(e) != then[e]]
+        return None, [f"{e}: new since the HAS's basis" if e not in then
+                      else f"{e}: its dependency identity changed since the HAS's basis"
+                      for e in needed if e not in then or now.get(e) != then[e]]
+
+    @property
+    def has_restorable(self) -> bool:
+        """The HAS went stale (§16.11 (f)) in a way a re-attestation with a fresh HAS restores: the reader readable and
+        the basis known, and some entry new or changed since (the design I3's "the HAS went stale"; Astra's W5). An
+        unreadable reader is the memory wait's, never this route's (§16.11 (g))."""
+
+        blocked, changes = self._has_freshness
+        return blocked is None and bool(changes)
 
     def _t_obligation_pem_unavailable_reason(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         """Template 4: a memory slot is ``NONE``/``PEM_UNAVAILABLE`` only while the reader is ``UNREADABLE`` in the

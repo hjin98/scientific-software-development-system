@@ -177,8 +177,9 @@ class ProducerBriefs(unittest.TestCase):
                 f.sc = Scenario(MANIFEST, {**FILES, "plans/work.md": text})
                 f.accept_plan()
                 brief = self.issued_brief(f).decode()
-                self.assertEqual(brief.count("SSDS-Task: task-producer"), 1)
-                self.assertNotIn("SSDS-Envelope:", brief)
+                self.assertEqual(brief.count("SSDS-Envelope: <id>"), 1, "C25 (a) as accepted (R53)")
+                self.assertNotIn("task-producer", brief.split("SSDS-Envelope:")[1].split("\n")[0],
+                                 "the identity is the producer's to name, never interpolated")
 
     def test_drift_re_dispatch_names_its_new_task(self) -> None:
         f = Flow()
@@ -188,7 +189,7 @@ class ProducerBriefs(unittest.TestCase):
         f.sc.absorb({"records.md": "# Records\nSomeone else.\n"})
         self.assertTrue(f.item().moved)
         self.assertEqual(f.route(), "re-dispatch")
-        self.assertIn("SSDS-Task: task-drift", self.issued_brief(f, "task-drift").decode())
+        self.assertIn("SSDS-Envelope: <id>", self.issued_brief(f, "task-drift").decode())
 
     def test_a_review_brief_carries_no_producer_convention(self) -> None:
         f = Flow()
@@ -197,15 +198,15 @@ class ProducerBriefs(unittest.TestCase):
         (o,) = [o for o in w.of_kind("REVIEW") if o.target.get("transformation") == x]
         r = Renderer(w, {"label": "QUALIFIED", "position": w.s.n, "digest": "sha256:" + "e" * 64},
                      lambda source, path: None, {"task_id": "task-reviewer", "route": "HARNESS"})
-        self.assertNotIn("SSDS-Task:", r.brief(o).text)
-        self.assertNotIn("SSDS-Task:", renderer(w).brief(o).text)
+        self.assertNotIn("SSDS-Envelope:", r.brief(o).text)
+        self.assertNotIn("SSDS-Envelope:", renderer(w).brief(o).text)
 
     def test_the_trailer_line_is_covered_by_the_signed_envelope(self) -> None:
         fixture = step8a.Fixture()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)
         brief = self.issued_brief(Flow())
-        old_brief = b"\n".join(line for line in brief.split(b"\n") if b"SSDS-Task:" not in line)
+        old_brief = b"\n".join(line for line in brief.split(b"\n") if b"SSDS-Envelope:" not in line)
         args = dict(task_id="task-producer", obligation_id="obligation", role="IMPLEMENTER", contract_revision={},
                     governs={}, route="MANUAL", issued_at_position=0)
         issued = fixture.issuer.issue(**args, brief=brief)

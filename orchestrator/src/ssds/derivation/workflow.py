@@ -819,7 +819,20 @@ class Workflow:
         framed = self._frame_support(transformation)
         if framed is None:
             return False
-        return bool(framed.stale_entries(self.s.record(result), framed.frame_of(result)))
+        if framed.stale_entries(self.s.record(result), framed.frame_of(result)):
+            return True
+        return self.conformance(result).has_restorable  # the HAS went stale (§16.11 (f); the design I3; W5)
+
+    def result_blocked(self, transformation: str, result: str) -> bool:
+        """Whether a candidate's result is not current in its frame though none of its own entries fails: a cause a
+        re-attestation cannot restore (a challenge on it, a withheld dependency), whose restoring route answers it
+        (the design I3, N3; Astra's whole-L4 check W4). A new result would only bypass it."""
+
+        framed = self._frame_support(transformation)
+        if framed is None:
+            return False
+        record = self.s.record(result)
+        return framed.current(result) == F and not framed.stale_entries(record, framed.frame_of(result))
 
     def result_revalidation(self, o: Obligation) -> bool:
         """``REVALIDATE`` of a ``TASK_RESULT``: the implementer's own task, not a judged kind (R44)."""
@@ -1058,10 +1071,12 @@ class Workflow:
             return ["not derived"]
         if not self.issuable(item.unit):
             out.append("PLAN_ACCEPT: no current plan acceptance covers the item's revision it would bind (SD-52)")
-        out.extend(item.state_waits())
+        out.extend(item.state_waits(revalidating=True))
         x = o.target["record"]
         transformation = self.s.record(x)["target"].get("transformation")
         framed = self._frame_support(transformation) if transformation else None
+        if any(self.s.record(c)["kind"] == "CHALLENGE" and self.s.open(c) for c in self.s.targeting.get(x, [])):
+            out.append(f"an open challenge on {x[:19]}: its adjudication, not a re-attestation, restores it (W4)")
         if framed is not None:
             entries = self.s.record(x).get("basis") or []
             for i in framed.stale_entries(self.s.record(x), framed.frame_of(x)):
@@ -1079,7 +1094,12 @@ class Workflow:
         from .reattest import current_result, revalidate_id
 
         x = current_result(self.s, transformation)
-        if x is None or not self.result_stale(transformation, x):
+        if x is None:
+            return []
+        if self.result_blocked(transformation, x):
+            return [f"the current result {x[:19]} is not current for a cause a re-attestation cannot restore (a "
+                    "challenge on it, a withheld dependency): its restoring route"]
+        if not self.result_stale(transformation, x):
             return []
         return [f"REVALIDATE: {revalidate_id(x, item.obligation.id)} (the task result's first, §10.4)"]
 

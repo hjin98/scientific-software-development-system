@@ -576,6 +576,19 @@ class ItemObligation:
         result = at_item.current_result(latest) if at_item is not None else latest.result
         if w.s.record(result)["outcome"] != "COMPLETE":
             return ("4 re-attestation not COMPLETE" if result != latest.result else "4 not COMPLETE", k, result)  # I3: x2's outcome takes the iteration route
+        from .reattest import other_answers, revalidate_id
+
+        answers = other_answers(w.s, revalidate_id(result, self.obligation.id))
+        for rid in answers:
+            if w.s.record(rid)["outcome"] != "COMPLETE":
+                # the design I3: an implementer who finds that X must change returns a non-COMPLETE outcome, so the
+                # next iteration follows (I1 end 4), whether or not it re-submits X (Astra's W2)
+                return ("4 revalidation not COMPLETE", k, rid)
+        contract = at_item.item.contract if at_item is not None else None
+        if answers and contract is not None and len(answers) >= contract.budget:
+            # the REVALIDATE task's budget, the resolved contract's, spent by answers that restore nothing: the route
+            # is COORDINATE(plan) (the design I3's budget rule; R54 revised)
+            return ("4 revalidation budget spent", k, answers[-1])
         if (w.s.record(result).get("binding") or {}).get("role") == "INVESTIGATOR" \
                 and w.result_stale(latest.transformation, result):
             return ("4 investigator result stale", k, result)  # I3's interim until SD-120 (§12.3 lists no REVALIDATE)
@@ -625,9 +638,13 @@ class ItemObligation:
                 out.add(view.structure.subj(unit))
         return frozenset(out)
 
-    def state_waits(self) -> tuple[str, ...]:
-        """What a pending candidate waits on at this head (the design I1's waits; SD-165; R49): a live freeze on its
-        challenge's adjudication, a state-dependent ``INCOMPLETE`` on its restoring route."""
+    def state_waits(self, revalidating: bool = False) -> tuple[str, ...]:
+        """What a pending candidate waits on at this head (the design I1's waits; SD-165; R49), each by its cause
+        (Astra's whole-L4 check W5): a live freeze on its challenge's adjudication; a state-dependent ``INCOMPLETE``
+        on evidence a runner realizes in a frame, bounded at L5 (R49); any other state-dependent ``INCOMPLETE`` (a
+        memory template's, §16.11) on its own route, which for a stale HAS is ``REVALIDATE(x)`` (I3).
+        ``revalidating``: the waits of ``REVALIDATE(x)`` itself, which a re-attestation with a fresh HAS answers, so
+        the memory templates' are not among them."""
 
         from .conformance import INCOMPLETE
         from .frames import Frame, transformation_of
@@ -640,9 +657,18 @@ class ItemObligation:
         frame = Frame(self.s.h, self.s.n, x, pending.task) if x is not None else None
         if frame is not None and frame.no_frame == "freeze":
             out.append("ADJUDICATE(c): a challenge freezes the candidate's structure (SD-165)")
-        elif any(h.cls == INCOMPLETE for h in self.w.conformance(self.current_result(pending)).hits):
+            return tuple(out)
+        conformance = self.w.conformance(self.current_result(pending))
+        incomplete = [h for h in conformance.hits if h.cls == INCOMPLETE]
+        if any(h.waits or h.template == "OBLIGATION.required_evidence" for h in incomplete):
             out.append("frame evidence (bounded at L5): the candidate's conformance is INCOMPLETE on evidence no "
                        "frame route can restore until L5 lifts SD-70")
+        other = sorted({h.template for h in incomplete if not h.waits and h.template != "OBLIGATION.required_evidence"})
+        if other and not revalidating:
+            if conformance.has_restorable:
+                out.append("REVALIDATE(x): the result's HAS went stale (§16.11 (f); the design I3)")
+            else:
+                out.append(f"conformance INCOMPLETE on {', '.join(other)}: its own route, not this candidate's review")
         return tuple(out)
 
     # -- the predicate and discharge (§10.4) ---------------------------------------------------------
@@ -1106,6 +1132,10 @@ class ItemObligation:
             o = self._finding_decision("acceptance", ended[2])  # R39: keyed on the acceptance record (RR-8)
             if not self.items.answered(o, self):
                 return Route(f"COORDINATE:acceptance:{ended[2]}", tuple(decisions + [o]))
+        if ended is not None and ended[0] == "4 revalidation budget spent":
+            o = self._finding_decision("revalidation", ended[2])  # I3: keyed on the answer that spent it (RR-8)
+            if not self.items.answered(o, self):
+                return Route(f"COORDINATE:revalidation:{ended[2]}", tuple(decisions + [o]))
         latest_findings = [o for _, o, latest in open_findings if latest]
         if latest_findings:
             return Route(f"COORDINATE:finding:{latest_findings[0].target['finding']}", tuple(decisions))

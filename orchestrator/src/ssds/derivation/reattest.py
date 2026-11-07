@@ -104,6 +104,19 @@ def reattests(state: Any, record: Any) -> tuple[str, str, str] | None:
     return revalidations(state).get(bound) if isinstance(bound, str) else None
 
 
+def other_answers(state: Any, revalidate: str) -> list[str]:
+    """The admitted results bound to ``revalidate`` that are not re-attestations, in admission order: a records-only
+    answer (or a non-``COMPLETE`` one), which restores nothing. Each spends the ``REVALIDATE`` task's budget (the design
+    I3's budget rule; Astra's whole-L4 check W2)."""
+
+    out = []
+    for rid in state.of_kind("TASK_RESULT"):
+        record = state.record(rid)
+        if (record.get("binding") or {}).get("obligation") == revalidate and not is_reattestation(state, record):
+            out.append(rid)
+    return sorted(out, key=state.position_of)
+
+
 def is_reattestation(state: Any, record: Any) -> bool:
     """R46: a result bound to ``REVALIDATE`` of a link of ``X``'s chain, submitting exactly ``X``."""
 
@@ -112,5 +125,6 @@ def is_reattestation(state: Any, record: Any) -> bool:
     return found is not None and isinstance(target, dict) and submits(target) and target["transformation"] == found[1]
 
 
-__all__ = ["chains", "current_result", "is_reattestation", "item_obligation_of", "reattests", "revalidate_id",
+__all__ = ["chains", "current_result", "is_reattestation", "item_obligation_of", "other_answers", "reattests",
+           "revalidate_id",
            "revalidations"]

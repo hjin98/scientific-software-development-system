@@ -82,8 +82,8 @@ class TaskBriefs(unittest.TestCase):
         self.assertEqual(renderer(f.w()).brief(f.item().obligation).text, brief.text, "deterministic")
         submission = section(brief, "9. Escalation triggers, budget, workspace and submission")
         self.assertEqual(submission.splitlines()[-1],
-                         "Name this task in the candidate commit trailer: SSDS-Task: <task_id> "
-                         "(the task_id in the issued envelope).")
+                         "Name this task's envelope in the candidate commit trailer: SSDS-Envelope: <id>, where "
+                         "<id> is the identity (digest) of the envelope this task was issued.")
 
     def test_a_pinned_doctrine_renders_the_cores(self) -> None:
         f = Flow()
