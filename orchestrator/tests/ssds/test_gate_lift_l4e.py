@@ -463,6 +463,37 @@ class AtAdmission(PlanLedger):
         self.assertEqual(item.route.route, f"COORDINATE:revalidation:{last['id']}")
         self.assertEqual(item.iterations, 1, "no answer is an iteration of the item")
 
+    def test_the_budget_decision_is_answered_and_its_partition_enacted(self) -> None:
+        """V1: the record-keyed decision's PARTITION, with the principal's result, is admitted and enacted."""
+
+        import hashlib
+        import json
+
+        self.move(PLAIN)
+        o = self.revalidate()
+        for _ in range(3):
+            self.records_only(o, "COMPLETE")
+        w = self.w()
+        item = w.items.all[0]
+        (decision,) = [d for d in item.route.decisions if d.target.get("revalidation")]
+        issued = self.issue_for(decision)
+        from .test_gate_lift_l3c import REF
+
+        spec = json.dumps({"parts": [{"obligations": ["o1", "o2"], "write_scope": ["records.md"]}], "order": []},
+                          sort_keys=True, separators=(",", ":"))  # a request carries an object as text
+        digest = "sha256:" + hashlib.sha256(spec.encode()).hexdigest()
+        answer = self.bind(record("COORDINATION_DECISION", target={"records": [decision.id]}, outcome="PARTITION",
+                                  fields={"tasks": []}), issued)
+        answer = self.bind(with_id({**answer, "refs": [{"store": "LEDGER", "digest": digest,
+                                                       "media_type": "application/json"}]}), issued)
+        result = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                                  fields={"slots": {"claims": [{"claim": REF}]}}), issued)
+        verdict = self.admit(self.signed(issued, [answer, result], objects={digest: spec}))
+        self.assertEqual((verdict.decision, verdict.refused), ("ACCEPT", ()), verdict)
+        item = self.w().items.all[0]
+        self.assertEqual(len(item.parts), 1)
+        self.assertEqual(item.route.route, f"partitioned:{answer['id']}")
+
     def test_a_non_complete_records_only_answer_ends_x(self) -> None:
         """The design I3: "an implementer who finds that X must change returns a non-COMPLETE outcome, so the next
         iteration follows" (I1 end 4)."""
@@ -572,6 +603,108 @@ class SameFamilyChecks(unittest.TestCase):
                               frame={"transformation": x}, basis=[content("design", view.rev("design"))])
         f.sc.admit(acceptance)
         self.assertEqual(f.item().candidate_end[0], "4 adverse prospective acceptance")
+
+
+class ReCheckOfTheRepairs(unittest.TestCase):
+    """The repairs' checks (same-family T1-T2, Astra's re-check V1-V4) and their survivors, on the derivation side."""
+
+    def test_an_upheld_challenge_on_the_current_result_ends_x(self) -> None:
+        """T1, R56: a revoked current result has no restoring route, and a re-attestation would bypass the ruling;
+        it is an iteration route of X's current result (I1 end 4), latched."""
+
+        from ._scenario import adjudication, attested, challenge
+
+        f = Reattesting()
+        x, _, result = f.submit_x()
+        c = challenge({"record": result["id"]})
+        f.sc.admit(c)
+        self.assertIsNone(f.item().candidate_end, "an open challenge waits")
+        f.sc.admit(*attested(adjudication(c["id"], "UPHELD")))
+        self.assertEqual(f.item().candidate_end[0], "4 current result revoked")
+        f.tighten(budget=2)
+        self.assertEqual(f.revalidations(), [], "nothing about an ended X (R47)")
+
+    def test_a_result_revalidate_s_brief_is_the_implementer_s_task(self) -> None:
+        """T2, V4, R44: the task brief, the task outcomes, the item's slots and no judge's duty."""
+
+        from .test_briefs import renderer
+
+        f = Reattesting()
+        f.submit_x()
+        f.tighten(budget=2)
+        (o,) = f.revalidations()
+        w = f.w()
+        text = renderer(w).brief(o).text
+        self.assertTrue(text.startswith("# TASK brief"), text[:40])
+        self.assertIn("COMPLETE, PARTIAL, BLOCKED, INFEASIBLE", text)
+        self.assertNotIn("PASS, NO_PASS", text)
+        self.assertNotIn("Challenge Pass", text)
+        self.assertEqual(w.briefing.owed_slots(o), f.item().required_slots)
+
+    def test_a_non_blocking_challenge_does_not_hold_the_re_attestation(self) -> None:
+        """V2: only a blocking challenge stops a re-attestation restoring x."""
+
+        from ._scenario import challenge
+
+        for blocking, state in ((False, READY), (True, WAITING)):
+            with self.subTest(blocking=blocking):
+                f = Reattesting()
+                _, _, result = f.submit_x()
+                f.sc.admit(challenge({"record": result["id"]}, blocking=blocking))
+                f.tighten(budget=2)
+                (o,) = f.revalidations()
+                self.assertEqual(f.w().readiness(o).state, state)
+
+    def test_an_answer_admitted_under_an_open_blocking_challenge_is_inert(self) -> None:
+        """V3: an answer issued before a blocking challenge does not become the current result while the challenge
+        is open; once it is adjudicated (dismissed), REVALIDATE(x) is answered afresh."""
+
+        from ._scenario import adjudication, attested, challenge
+
+        f = Reattesting()
+        x, _, result = f.submit_x()
+        f.tighten(budget=2)
+        (o,) = f.revalidations()
+        c = challenge({"record": result["id"]})
+        f.sc.admit(c)
+        early = f.reattest(result, o)
+        self.assertEqual(current_result(f.w().s, x), result["id"], "the open blocking cause is kept")
+        f.sc.admit(*attested(adjudication(c["id"], "DISMISSED")))
+        (o,) = f.revalidations()
+        self.assertEqual(f.w().readiness(o).state, READY)
+        later = f.reattest(result, o)
+        self.assertEqual(current_result(f.w().s, x), later["id"])
+        del early
+
+    def test_the_budget_is_the_resolved_contract_s(self) -> None:
+        """W2's survivor (a fixed budget): with budget 2 the second answer spends it."""
+
+        f = Reattesting(budget=3)
+        _, _, result = f.submit_x()
+        f.tighten(budget=2)
+        (o,) = f.revalidations()
+        for n in range(2):
+            f.counter += 1
+            answer = record("TASK_RESULT", target={"task": f"answer-{n}"}, outcome="COMPLETE", actor=agent("maker"),
+                            actor_class="AGENT", fields={"slots": SLOTS})
+            answer["binding"] = dict(fresh(agent("maker"), f"answer-{n}"), obligation=o.id)
+            f.sc.admit(with_id(answer))
+        self.assertEqual(f.item().candidate_end[0], "4 revalidation budget spent")
+        self.assertTrue(f.route().startswith("COORDINATE:revalidation:"))
+
+    def test_a_stale_x_under_an_open_blocking_challenge_waits(self) -> None:
+        """W4's survivor: REVALIDATE(x) itself waits on a blocking challenge of x, so no re-attestation bypasses
+        it."""
+
+        from ._scenario import challenge
+
+        f = Reattesting()
+        _, _, result = f.submit_x()
+        f.sc.admit(challenge({"record": result["id"]}))
+        f.tighten(budget=2)
+        (o,) = f.revalidations()
+        readiness = f.w().readiness(o)
+        self.assertTrue(any("open challenge" in why for why in readiness.waiting_on), readiness)
 
 
 class Memory(unittest.TestCase):

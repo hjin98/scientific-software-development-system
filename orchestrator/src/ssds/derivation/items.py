@@ -576,6 +576,12 @@ class ItemObligation:
         result = at_item.current_result(latest) if at_item is not None else latest.result
         if w.s.record(result)["outcome"] != "COMPLETE":
             return ("4 re-attestation not COMPLETE" if result != latest.result else "4 not COMPLETE", k, result)  # I3: x2's outcome takes the iteration route
+        revoked = w.d.j.upheld(result)
+        if revoked is not None:
+            # R56: a standing upheld challenge revokes the current result; nothing restores it and a re-attestation
+            # would bypass the ruling, so it is an iteration route of X's current result (I1 end 4; the same-family
+            # check T1), as a freeze on a REVOKED subject is end 3a
+            return ("4 current result revoked", k, revoked)
         from .reattest import other_answers, revalidate_id
 
         answers = other_answers(w.s, revalidate_id(result, self.obligation.id))
@@ -1114,7 +1120,31 @@ class ItemObligation:
             for review in (self.adverse_reviews(last.transformation) if last.transformation else []):
                 if self.out_of_scope(review):
                     out.append(self._finding_decision("finding", review))
+            out += self._end_decisions(last, identities)
         return out if answered else [o for o in out if not self.items.answered(o, self)]
+
+    def _end_decisions(self, last: Enactment, identities: bool) -> list[Any]:
+        """The record-keyed decisions an end of ``last``'s candidate routes to: R39's adverse prospective acceptance
+        and the spent ``REVALIDATE`` budget (revised R54), so their answers, a ``PARTITION`` included, are consumed
+        and a principal's result bound to one names its contract (Astra's re-check V1). ``identities`` names every
+        record that could key one without reading conformance (``candidate_end`` reads it)."""
+
+        if not last.transformation:
+            return []
+        if not identities:
+            ended = self.candidate_end
+            kinds = {"4 adverse prospective acceptance": "acceptance", "4 revalidation budget spent": "revalidation"}
+            return [self._finding_decision(kinds[ended[0]], ended[2])] if ended is not None and ended[0] in kinds \
+                else []
+        from .reattest import chains, other_answers, revalidate_id
+
+        out = [self._finding_decision("acceptance", rid) for rid in self.s.of_kind("ACCEPTANCE")
+               if self.s.record(rid)["outcome"] == "FAIL"
+               and in_enactment_frame(self.s, self.s.record(rid)["frame"], last.transformation)]
+        for link in chains(self.s).get(last.transformation, []):
+            out += [self._finding_decision("revalidation", rid)
+                    for rid in other_answers(self.s, revalidate_id(link, self.obligation.id))]
+        return out
 
     @cached_property
     def route(self) -> Route:

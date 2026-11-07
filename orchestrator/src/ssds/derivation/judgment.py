@@ -82,6 +82,13 @@ class Judgments:
             if self.stands(d):
                 return False
             frontier.extend(s.supersessions.get(d, []))
+        return self.upheld(rid) is None
+
+    def upheld(self, rid: str) -> str | None:
+        """The standing adjudication upholding a challenge of ``rid`` (route 4: in force, continuous, uncontested), if
+        any: the record is revoked by it."""
+
+        s = self.s
         for c in s.targeting.get(rid, []):
             if s.record(c)["kind"] != "CHALLENGE":
                 continue
@@ -89,8 +96,8 @@ class Judgments:
                 record = s.record(a)
                 if record["kind"] == "ADJUDICATION" and record["outcome"] == "UPHELD" and s.in_force(a) \
                         and s.cont(a) and not self.contested(a):
-                    return False
-        return True
+                    return a
+        return None
 
     def contested(self, rid: str) -> bool:
         s = self.s

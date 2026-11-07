@@ -612,6 +612,10 @@ class Workflow:
                 for part in item.parts:
                     found.append(part.obligation)
                     found.extend(part.route.decisions)
+                # record-keyed decisions, answered ones included, as recurrence decisions below: a principal's result
+                # bound to one names its contract after its own answer (Astra's re-check V1)
+                for holder in (item, *item.parts):
+                    found.extend(holder._record_decisions(answered=True, identities=True))
             found += self.items.orphan_decisions
             from .reports import Reports
 
@@ -1075,7 +1079,8 @@ class Workflow:
         x = o.target["record"]
         transformation = self.s.record(x)["target"].get("transformation")
         framed = self._frame_support(transformation) if transformation else None
-        if any(self.s.record(c)["kind"] == "CHALLENGE" and self.s.open(c) for c in self.s.targeting.get(x, [])):
+        if any(self.s.record(c)["kind"] == "CHALLENGE" and self.s.open(c) and self.s.record(c)["fields"].get("blocking")
+               for c in self.s.targeting.get(x, [])):
             out.append(f"an open challenge on {x[:19]}: its adjudication, not a re-attestation, restores it (W4)")
         if framed is not None:
             entries = self.s.record(x).get("basis") or []

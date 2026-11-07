@@ -310,7 +310,8 @@ class Renderer:
         if self._declares_definitions(work):
             out.append(("definition", REFERENCES + OWNER["definition"]))
         recurrence = self.w.briefing.convergence_duty(o)  # derivation's: §15.7's signals, held decisions included
-        budget = (work.holder is not None and work.holder.budget_spent and kind not in REVIEW_KINDS) \
+        reviewing = kind in REVIEW_KINDS and not self.w.result_revalidation(o)  # a result's REVALIDATE is a task (R44)
+        budget = (work.holder is not None and work.holder.budget_spent and not reviewing) \
             or o.target.get("condition") == "budget-spent"
         if recurrence or budget:
             out.append(("convergence", REFERENCES + OWNER["convergence"]))
@@ -319,7 +320,7 @@ class Renderer:
         if self.w.briefing.lists_stale_binding(o):  # §16.11 (e): the PEM owner and its schema-governance owner
             out.append(("pem", REFERENCES + OWNER["pem"]))
             out.append(("pem-schema", REFERENCES + OWNER["pem-schema"]))
-        if kind == "GATE" or (kind in REVIEW_KINDS and work.scientific):
+        if kind == "GATE" or (reviewing and work.scientific):
             out.append(("channel-c", REFERENCES + OWNER["channel-c"]))
             out.append(("inspectability", REFERENCES + OWNER["inspectability"]))
         if kind == "REVIEW_REVISION" or (item is not None and item.kind == "AUTHOR" and work.domain in ("D1", "D2")):
@@ -386,7 +387,7 @@ class Renderer:
                 notices.append(f"domain core {entry[1]} not rendered: {self._why_no_text(governs)}")
                 text = f"(not rendered: {entry[1]})"
             texts.append((f"Domain core ({entry[0]}: {entry[1]})", text))
-        if o.kind in REVIEW_KINDS:
+        if o.kind in REVIEW_KINDS and not self.w.result_revalidation(o):
             ids.append("kind:review")
             texts.append(("Kind duty: Challenge Pass", KIND_DUTIES["review"]))
             if work.authority:
@@ -860,9 +861,9 @@ class Renderer:
             return self.decision(o)
         if o.kind == "HUMAN_ATTENTION":
             return self.attention_brief(o)
-        if o.kind in REVIEW_KINDS:
+        if o.kind in REVIEW_KINDS and not self.w.result_revalidation(o):
             return self.review(o)
-        return self.task(o)
+        return self.task(o)  # a result's REVALIDATE is the implementer's own task, not a judgment (R44; T2)
 
     # -- the inspector view and digest (§16.8) --------------------------------------------------------------------
 

@@ -256,6 +256,8 @@ class Briefing:
 
     def owed_slots(self, o: Any) -> list[str]:
         holder = self.w.item_of(o)
+        if holder is None and self.w.result_revalidation(o):  # the original task's slots (R44; the check's T2)
+            holder = self.w.items.of(o.params.get("for", ""))
         return list(holder.required_slots) if holder is not None else sorted(system_slots(self.w, o))
 
     # -- memory occasions (Manual §16.11 (b); gate-lift L2b: detection here, the wording in the renderer) ---------
@@ -286,7 +288,7 @@ class Briefing:
         from .workflow import ITEM_KINDS
 
         work = self.work(o)
-        if o.kind in REVIEW_BRIEF_KINDS:
+        if o.kind in REVIEW_BRIEF_KINDS and not self.w.result_revalidation(o):
             out: set[tuple[str, str | None]] = set()
             for subject in work.subjects:
                 out |= {(g["unit"], g["rev"]) for g in queries.governs(self.w, subject)}
@@ -296,7 +298,8 @@ class Briefing:
             if work.item is not None:
                 out |= {(u, r) for u, r in work.item.governing}
             return sorted(out, key=lambda g: (g[0], g[1] or ""))
-        if o.kind in ITEM_KINDS and work.holder is not None and work.item is not None:
+        if (o.kind in ITEM_KINDS or self.w.result_revalidation(o)) and work.holder is not None \
+                and work.item is not None:
             return [(u, r) for u, r in work.item.governing]
         return []
 

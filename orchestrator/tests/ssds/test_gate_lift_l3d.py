@@ -374,8 +374,13 @@ class RouteTwoWithACandidate(unittest.TestCase):
                                                 (accept, [standing(accept)], {"obligation": "o-1", "cause": CAUSE}, True),
                                                 (None, [standing(accept)], None, True)):
             with self.subTest(answer=answer, basis=bool(basis), carried=carried):
+                # R46 (revision 56's S2): the review's memory uncertainty is its X's current result's, so a
+                # re-attested X ("r2") is read, never its submitting result "r", whose conformance has none
+                clean = SimpleNamespace(route=1, uncertainty=None)
+                clean.at_admission = clean
                 w = SimpleNamespace(submitting_result=lambda t: "r" if t == x else None,
-                                    conformance=lambda rid: conformance,
+                                    current_result=lambda t: "r2" if t == x else None,
+                                    conformance=lambda rid: conformance if rid == "r2" else clean,
                                     standing_acceptance=lambda o, c, a=answer: a)
                 review = {"id": "rv", "kind": "REVIEW", "target": {"transformation": x}, "outcome": "PASS",
                           "basis": basis, "fields": {"memory_uncertainty": carried} if carried else {}}

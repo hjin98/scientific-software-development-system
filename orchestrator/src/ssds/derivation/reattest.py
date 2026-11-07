@@ -41,6 +41,23 @@ def _submitting_results(state: Any) -> dict[str, tuple[str, str]]:
     return out
 
 
+def _blocked_at(state: Any, link: str, position: int) -> bool:
+    """Whether a blocking challenge of ``link`` was open when a re-attestation of it was admitted at ``position``:
+    admitted before it and not yet adjudicated. Such an answer, issued before the challenge, does not become the current
+    result, so the unresolved cause is kept across the chain (the design I3, N3; Astra's re-check V3); once the
+    challenge is adjudicated, ``REVALIDATE`` of the link is answered afresh."""
+
+    for c in state.targeting.get(link, []):
+        record = state.record(c)
+        if record["kind"] != "CHALLENGE" or not (record.get("fields") or {}).get("blocking") \
+                or state.position_of(c) >= position:
+            continue
+        if not any(state.record(a)["kind"] == "ADJUDICATION" and state.position_of(a) < position
+                   for a in state.targeting.get(c, [])):
+            return True
+    return False
+
+
 def chains(state: Any) -> dict[str, list[str]]:
     """``id(X)`` -> ``[x, x2, ...]``: each pending-or-not candidate's result and its re-attestations, in order. The
     result that first submitted ``X`` is bound to an item obligation; each re-attestation to ``REVALIDATE`` of the
@@ -60,7 +77,8 @@ def chains(state: Any) -> dict[str, list[str]]:
         chain = [first]
         while True:
             following = [r for r in by_obligation.get(revalidate_id(chain[-1], item_obligation), [])
-                         if state.record(r)["target"].get("transformation") == x and submits(state.record(r)["target"])]
+                         if state.record(r)["target"].get("transformation") == x and submits(state.record(r)["target"])
+                         and not _blocked_at(state, chain[-1], state.position_of(r))]
             if not following:
                 break
             chain.append(min(following, key=state.position_of))
