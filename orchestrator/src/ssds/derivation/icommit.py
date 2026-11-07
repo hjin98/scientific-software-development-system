@@ -123,7 +123,9 @@ class IntegrationCommit:
 def icommit_spec(x: Any, head: str, trees: Callable[[str], Tree], manifest_path: str,
                  ledger_id: str) -> IntegrationCommit | None:
     """I5's function for transformation ``x`` (``id``, ``base``, ``candidate``) at admitted head ``head``; ``None``
-    where the merge conflicts (no frame, I1 end 3a) or where the merge branch would need a non-SHA-1 object (R42)."""
+    where the merge conflicts (no frame, I1 end 3a), where the merge branch would need a non-SHA-1 object (R42), or
+    where the merged path map is no Git tree (a file and a directory of one name, which ``merge3`` does not refuse:
+    the frame's owner reconciles that at L4b). A tree the reader cannot supply raises, as ``Frame`` does."""
 
     base_tree, head_tree, cand_tree = trees(x.base), trees(head), trees(x.candidate)
     merged, _ = merge3(base_tree, head_tree, cand_tree, manifest_path)
@@ -138,7 +140,7 @@ def icommit_spec(x: Any, head: str, trees: Callable[[str], Tree], manifest_path:
     try:
         tree_id, objects = tree_objects(merged)
     except ValueError:
-        return None  # a gitlink in another object format
+        return None  # a gitlink in another object format, or a file and a directory of one name
     message = integration_message(ledger_id, x.id, head)
     commit_id, loose = commit_object(tree_id, (head, x.candidate), message)
     return IntegrationCommit("merge", commit_id, (head, x.candidate), merged, message, {**objects, commit_id: loose})

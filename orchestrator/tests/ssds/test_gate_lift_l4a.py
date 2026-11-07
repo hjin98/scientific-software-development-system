@@ -84,6 +84,22 @@ class TheEncoderIsGits(Scratch):
             body = loose.split(b"\0", 1)[1]
             self.assertEqual(git(self.root, "hash-object", "-t", kind, "--stdin", data=body), oid)
 
+    def test_edge_names_and_gitlinks_match_git(self) -> None:
+        """Git's ordering compares a subtree as ``name/`` but a gitlink as a file (L4a check, mutants); names are
+        UTF-8 bytes."""
+
+        self.write({"a.b/f": b"1\n", "a-b": b"2\n", "a0": b"3\n", "é/f": b"4\n", "é.txt": b"5\n", "日本/語": b"6\n",
+                    "x.": b"7\n", "x-": b"8\n", "x0": b"9\n", "x/y": b"0\n"})
+        git(self.root, "add", "-A")
+        git(self.root, "update-index", "--add", "--cacheinfo", "160000,2222222222222222222222222222222222222222,a")
+        tree_id = git(self.root, "write-tree")
+        c = _git_machine(self.root, "commit-tree", tree_id, "-m", "edges")
+        self.assertEqual(tree_objects(read_tree(self.root, c))[0], tree_id)
+        only = Tree({"sub": Entry("160000", b"3333333333333333333333333333333333333333")})
+        self.assertEqual(tree_objects(only)[0], git(self.root, "mktree", data=b"160000 commit "
+                                                    b"3333333333333333333333333333333333333333\tsub\n"))
+        self.assertEqual(tree_objects(Tree({}))[0], "4b825dc642cb6eb9a060e54bf8d69288fbee4904")  # Git's empty tree
+
     def test_the_constant_metadata_is_no_persons(self) -> None:
         """SD-169: a fixed machinery identity, the constant time ``0 +0000``, no name or address of a person."""
 
@@ -181,6 +197,21 @@ class TheThreeBranches(unittest.TestCase):
                          "unmoved")
         self.assertEqual(icommit_spec(Transformation("sha256:e", B, E, ()), H, self.s, MANIFEST, "demo").branch,
                          "empty")
+        C256 = self.s.add("C256b", {"code": b"c1\n", "doc": b"d0\n"}, 64)    # only the candidate in another format
+        self.assertIsNone(icommit_spec(Transformation("sha256:y", self.B, C256, ()), self.H, self.s, MANIFEST, "demo"))
+        G = self.s.add("G", {"code": b"c0\n", "doc": b"d0\n"})
+        self.s.t[G] = Tree({**self.s(self.B), "sub": Entry("160000", b"4" * 64)})  # a gitlink in another format
+        self.assertIsNone(icommit_spec(Transformation("sha256:g", self.B, G, ()), self.H, self.s, MANIFEST, "demo"))
+
+    def test_a_file_and_a_directory_of_one_name_has_no_commit(self) -> None:
+        """L4a check note: ``merge3`` does not refuse head adding ``a`` beside a candidate adding ``a/b``; Git cannot
+        hold that tree, so there is no integration commit."""
+
+        H = self.s.add("Hfile", {"code": b"c0\n", "doc": b"d1\n", "a": b"file\n"})
+        C = self.s.add("Cdir", {"code": b"c0\n", "doc": b"d0\n", "a/b": b"dir\n"})
+        merged, _ = merge3(self.s(self.B), self.s(H), self.s(C), MANIFEST)
+        self.assertIsNotNone(merged)
+        self.assertIsNone(icommit_spec(Transformation("sha256:df", self.B, C, ()), H, self.s, MANIFEST, "demo"))
 
 
 class TheMergeCommitIsGitReadable(Scratch):
@@ -230,6 +261,26 @@ class TheReaders(Scratch):
         self.assertIsNone(parents(blob))                                          # not a commit
         self.assertIsNone(parents("HEAD"))                                        # never a ref name
         self.assertIsNone(commit_parents(self.root / "absent")(merge))            # no repository
+        self.assertIsNone(parents(None))                                          # not an identity at all
+        git(self.root, "tag", "-a", "-m", "t", "t1", merge)
+        self.assertIsNone(parents(git(self.root, "rev-parse", "t1")))             # a tag is not peeled
+
+    def test_the_parent_reader_reads_only_the_header_parents(self) -> None:
+        """Parents follow the tree line directly, as Git reads them; a later ``parent`` line or the message's is
+        none."""
+
+        self.write({"f": b"1\n"})
+        a = commit(self.root, "a")
+        tree = git(self.root, "rev-parse", f"{a}^{{tree}}")
+        sig = b"x <x@x.invalid> 0 +0000"
+        late = (f"tree {tree}\n".encode() + b"author " + sig + b"\n" + f"parent {a}\n".encode()
+                + b"committer " + sig + b"\n\nmsg\n")
+        odd = git(self.root, "hash-object", "-w", "-t", "commit", "--literally", "--stdin", data=late)
+        self.assertEqual(commit_parents(self.root)(odd), ())
+        in_message = (f"tree {tree}\nparent {a}\n".encode() + b"author " + sig + b"\ncommitter " + sig
+                      + f"\n\nparent {a}\n".encode())
+        msg = git(self.root, "hash-object", "-w", "-t", "commit", "--stdin", data=in_message)
+        self.assertEqual(commit_parents(self.root)(msg), (a,))
 
     def test_replace_objects_change_nothing_any_reader_reads(self) -> None:
         """R43: a ``refs/replace`` entry would change what ``cat-file``, ``ls-tree`` and ``merge-base`` see."""
@@ -245,6 +296,10 @@ class TheReaders(Scratch):
         self.assertEqual(read_tree(self.root, b)["f"].data, b"2\n")
         self.assertEqual(commit_parents(self.root)(b), (a,))
         self.assertTrue(ancestry(self.root)(a, c))   # c -> b -> a, whatever b's replacement says
+        git(self.root, "config", "core.useReplaceRefs", "true")  # re-enables them over the variable before Git 2.42
+        self.assertEqual(read_tree(self.root, b)["f"].data, b"2\n")
+        self.assertEqual(commit_parents(self.root)(b), (a,))
+        self.assertTrue(ancestry(self.root)(a, c))
 
 
 class TheReaderIsThreaded(unittest.TestCase):
@@ -264,6 +319,45 @@ class TheReaderIsThreaded(unittest.TestCase):
         from ssds.admission.engine import Admission
 
         self.assertIn("parents", Admission.__dataclass_fields__)
+
+    def test_every_threading_call_passes_it(self) -> None:
+        """L4a check (mutants): each call the plan names passes the reader on, read from the source's syntax."""
+
+        import ast
+
+        src = Path(__file__).resolve().parents[2] / "src" / "ssds"
+
+        def calls(module: str, names: set[str]) -> list[ast.Call]:
+            tree = ast.parse((src / module).read_text())
+            return [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                    and (getattr(n.func, "id", None) or getattr(n.func, "attr", None)) in names]
+
+        def passes(call: ast.Call, position: int) -> bool:
+            return any(k.arg == "parents" for k in call.keywords) or len(call.args) > position
+
+        for module, names, position in (("derivation/__init__.py", {"History"}, 4),
+                                        ("derivation/__init__.py", {"derive"}, 5),
+                                        ("derivation/extension.py", {"History"}, 99),
+                                        ("admission/engine.py", {"derive"}, 99),
+                                        ("dispatcher/schedule.py", {"derive"}, 99)):
+            found = calls(module, names)
+            if module == "dispatcher/schedule.py":
+                found = [c for c in found if any(k.arg == "ancestry" and getattr(k.value, "id", "") == "ancestry"
+                                                 for k in c.keywords)][:1]  # ready()'s, the one the plan threads
+            self.assertTrue(found, module)
+            for call in found:
+                with self.subTest(module=module, line=call.lineno):
+                    self.assertTrue(passes(call, position))
+        trial_calls = [c for c in calls("admission/engine.py", {"trial"}) if isinstance(c.func, ast.Name)]
+        self.assertTrue(trial_calls and all(len(c.args) >= 7 for c in trial_calls))
+        cli = (src / "cli.py").read_text()
+        self.assertIn("return commit_parents(self.repository)", cli)          # the product repository, not the ledger's
+        self.assertIn("self.boundary, self.parents())", cli)
+        self.assertIn("self.access.ancestry(), self.parents())", cli)
+        req = (src / "admission/request.py").read_text()
+        self.assertIn("entry_policy=entry_policy, parents=parents)", req)
+        sched = (src / "dispatcher/schedule.py").read_text()
+        self.assertIn("issuable(ready(chain, trees, held, ancestry, parents), ())", sched)
 
 
 if __name__ == "__main__":

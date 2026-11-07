@@ -34,9 +34,14 @@ def _environment() -> dict[str, str]:
             "GIT_NO_REPLACE_OBJECTS": "1"}
 
 
+#: Before every subcommand: a repository-local ``core.useReplaceRefs=true`` re-enables replace objects over
+#: ``GIT_NO_REPLACE_OBJECTS`` on Git before 2.42; a command-line value wins over the repository's (L4a check B1).
+_NO_REPLACE = ["-c", "core.useReplaceRefs=false"]
+
+
 def _git(repo: Path, args: list[str], data: bytes | None = None) -> bytes:
     result = subprocess.run(  # noqa: S603 - fixed argv
-        ["git", "-C", str(repo), *args],
+        ["git", "-C", str(repo), *_NO_REPLACE, *args],
         input=data,
         capture_output=True,
         check=False,
@@ -62,7 +67,7 @@ def ancestry(repo: Path):
         if not (_COMMIT.fullmatch(a) and _COMMIT.fullmatch(b)):
             return False  # validated before any Git call (Manual §25.4)
         result = subprocess.run(  # noqa: S603 - fixed argv
-            ["git", "-C", str(repo), "merge-base", "--is-ancestor", a, b],
+            ["git", "-C", str(repo), *_NO_REPLACE, "merge-base", "--is-ancestor", a, b],
             capture_output=True, check=False, env=_environment())
         return {0: True, 1: False}.get(result.returncode)
 
@@ -79,7 +84,7 @@ def branch_head(repo: Path, name: str) -> str | None:
     if not _BRANCH.fullmatch(name) or ".." in name or "//" in name or name.endswith(("/", ".lock")):
         return None
     result = subprocess.run(  # noqa: S603 - fixed argv; the name is validated above
-        ["git", "-C", str(repo), "rev-parse", "--verify", "--quiet", f"refs/heads/{name}^{{commit}}"],
+        ["git", "-C", str(repo), *_NO_REPLACE, "rev-parse", "--verify", "--quiet", f"refs/heads/{name}^{{commit}}"],
         capture_output=True, check=False, env=_environment())
     head = result.stdout.decode("ascii", "replace").strip()
     return head if result.returncode == 0 and _COMMIT.fullmatch(head) else None
@@ -93,22 +98,29 @@ def commit_parents(repo: Path):
     spec, never decide."""
 
     def parents(commit: str) -> tuple[str, ...] | None:
-        if not _OBJECT_ID.fullmatch(commit):
+        if not isinstance(commit, str) or not _OBJECT_ID.fullmatch(commit):
             return None  # validated before any Git call (Manual §25.4)
         result = subprocess.run(  # noqa: S603 - fixed argv; the identity is validated above
-            ["git", "-C", str(repo), "cat-file", "commit", commit],
+            ["git", "-C", str(repo), *_NO_REPLACE, "cat-file", "--batch"], input=(commit + "\n").encode("ascii"),
             capture_output=True, check=False, env=_environment())
         if result.returncode != 0:
             return None
+        header, _, rest = result.stdout.partition(b"\n")
+        fields = header.decode("ascii", "replace").split(" ")
+        if len(fields) != 3 or fields[0] != commit or fields[1] != "commit" or not fields[2].isdigit():
+            return None  # missing, or another type: a tag is not peeled
+        body = rest[: int(fields[2])]
+        lines = body.split(b"\n")
+        if not lines or not lines[0].startswith(b"tree "):
+            return None
         found = []
-        for line in result.stdout.split(b"\n"):
-            if not line:
-                break  # the end of the header
-            if line.startswith(b"parent "):
-                oid = line[7:].decode("ascii", "replace")
-                if not _OBJECT_ID.fullmatch(oid):
-                    return None
-                found.append(oid)
+        for line in lines[1:]:  # the parents follow the tree line directly, as Git reads them
+            if not line.startswith(b"parent "):
+                break
+            oid = line[7:].decode("ascii", "replace")
+            if not _OBJECT_ID.fullmatch(oid):
+                return None
+            found.append(oid)
         return tuple(found)
 
     return parents
