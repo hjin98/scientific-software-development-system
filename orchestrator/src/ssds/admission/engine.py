@@ -52,8 +52,9 @@ from .request import REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInvali
 #: How many times a writer that loses the ledger's compare-and-swap re-reads and revalidates before it halts.
 _CAS_ATTEMPTS = 3
 
-#: The validation steps after step 2 that are not realized yet (Phase F steps 3-5).
-UNREALIZED_STEPS = ("regression",)  # step 8, deferred by SD-71 and SD-72
+#: The validation steps after step 2 that are not realized yet (Phase F steps 3-5). Step 8 is built at L5e
+#: (`step8_codes`; SD-71's deferral ended, SD-72's F42 kept for records-only adoptions, SD-167).
+UNREALIZED_STEPS: tuple[str, ...] = ()
 
 
 def salvageable(record: Mapping[str, Any]) -> bool:
@@ -1448,7 +1449,23 @@ def integration_codes(candidate: str, support: Any, binding: Any) -> set[str]:
     framed = frame_state(s.h, s.n, x, s)
     if framed is not None and Support(framed).grows_a_cycle(support):
         codes.add("CYCLE_SUPPORT")  # step 5 read in the frame, where its changes re-route validity (F24)
+    if framed is not None:
+        codes |= step8_codes(support, Support(framed), x, set(frame.write_set))
     return codes
 
+
+def step8_codes(head: Any, framed: Any, x: str, written: set[str]) -> set[str]:
+    """Step 8, no collateral regression (catalogue §8.3 step 8, R15; the integration design I7; SD-167, SD-172;
+    gate-lift plan §4.7, R65), on the frame and current result step 7 read: ``REGRESSION`` (merit) for a demonstrated
+    fall of an affected ``ev`` or ``qual``, else ``OBLIGATION_EVIDENCE_UNRERUN`` (non-merit) while a fall waits only
+    for reruns the frame derives. Derivation's ``regression.collateral`` owns the facts."""
+
+    from ssds.derivation import collateral
+
+    falls = collateral(head, framed, x, written)
+    if any(f.verdict == "REGRESSION" for f in falls):
+        return {"REGRESSION"}
+    return {"OBLIGATION_EVIDENCE_UNRERUN"} if falls else set()
+
 __all__ = ["Admission", "AdmissionHalted", "BoundaryRefused", "Decision", "EntryInvalid", "LEAF_FIELDS",
-           "RESERVED_LEAVES", "UNREALIZED_STEPS", "integration_codes", "integration_frame", "shadow_boundary"]
+           "RESERVED_LEAVES", "UNREALIZED_STEPS", "integration_codes", "integration_frame", "shadow_boundary", "step8_codes"]

@@ -25,6 +25,7 @@ from .reading import read as read_reading
 from .realization import on_minus
 from .realization import read as read_realization
 from .realization import reads_units
+from .regression import Fall, collateral
 from .reports import allowed_outcomes
 from .roles import ROLE_TEMPLATES, role_permits
 from .judgment import supersession_target
@@ -61,7 +62,7 @@ __all__ = [
     "derive", "trial", "params_key", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_state", "transformation_of", "outside_scope", "protected_touched",
     "IntegrationCommit", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "spending_answers",
-    "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "reads_units", "is_reading", "read_reading",
+    "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject",
 ]

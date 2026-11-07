@@ -47,6 +47,7 @@ REASONS = frozenset({
     "OBLIGATION_REVIEW_OPEN", "OBLIGATION_PARTITION_INVALID", "STALE_RETAINED", "CONFORMANCE_RESULT",
     "OBLIGATION_PLAN_CHANGE_MISSING",  # gate-lift C8 (SD-156): a new member, a Stage S note for the L10 round
     "OBLIGATION_RESULT_MISSING", "OBLIGATION_TASK_ENDED",  # gate-lift C11 (SD-159): R9, Stage S notes for L10
+    "OBLIGATION_EVIDENCE_UNRERUN",  # gate-lift L5e (SD-167, C21): step 8's wait for affected reruns, non-merit
     "CONFORMANCE_FAILED", "CONFORMANCE_INCOMPLETE", "NOT_SETTLED",
     # step 8 and step 9
     "REGRESSION", "HEAD_MOVED",
