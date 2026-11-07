@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 61, L5 detailed (§4.7), readings R57-R69, confirmations C26-C27; its check next; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 62, L5's detailing checks NO-PASS (SERIOUS CHALLENGE SC1 against I7, put as C28; D1-D10, E1-E7), repaired, readings R57-R71, confirmations C26-C29 owed (§4.7); revision 61, L5 detailed; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -2355,171 +2355,294 @@ no live model call, no push and no `ssdp.protocol` import is needed.
 L4 then gets one same-family check over the whole delta, with fresh context. Codex reviews at L10's exit round
 (SD-132), unless a check finds a design-level change.
 
-### 4.7 L5 detailed from the integration design (revision 61)
+### 4.7 L5 detailed from the integration design (revision 61; its checks NO-PASS, repaired in revision 62)
 
-**SERIOUS CHALLENGE: none.** L5 realizes the design's I7 as accepted (SD-164, SD-167), with the plan's carries from
-L1, L3 and L4. The read-only survey behind this detailing is Codex `gpt-6.1-sol`'s at `dfa97430`
-(`/tmp/claude-1000/codex-l5survey/survey.md`, scratch: its 21 gaps G1-G21 are answered below, each by a reading or a
-confirmation; the survey's facts are cited by file and line where a reading rests on them).
+**SERIOUS CHALLENGE SC1 (Codex `gpt-6-astra`, check D1), against the design's I7: put to the stakeholder as C28.**
+I7's step 8 selects "every obligation `o' ≠ o` and evidence obligation `e` of `o'` such that some realization current
+for `e` at the head ... reads a unit in the request's write set". But `qual(subject)` counts failures across every
+evidence obligation, retired ones included (catalogue §6.7; `assessment.py:803-810`). The checker's counterexample: a
+bounded failure on old code, later made stale by a passing fix, its requirement then retired; a candidate restoring
+the failing code revives the failure, so `qual` falls from `T` to `P` in the frame while no current required `e` names
+it. A selector over required evidence admits the fall. That is the catalogue's own no-fall rule left unrealized by the
+design's wording, not a D4 choice, so it goes to the design's owner. Step 8 (L5e) waits for it; nothing before L5e
+depends on it.
 
 **What L5 is.** In `D_n[Y]`, the frame of a pending candidate at the head (`Y = X` when `icommit(X, B_n)` is empty or
 unmoved, else `X'_{B_n}`), evidence is derived and produced as in any state (§7.5, §10.2), and Admission's step 8 is
 built. Integrations stay `gated` until L7, so every part is reached through fixtures, frames, conformance and
-`integration_codes` (design §7), never through an accepted integration; F1 (GR13) is unchanged.
+`integration_codes` (design §7), never through an accepted integration; F1 (GR13) is unchanged. The read-only survey
+behind this detailing is Codex `gpt-6.1-sol`'s at `dfa97430` (`/tmp/claude-1000/codex-l5survey/survey.md`, scratch:
+gaps G1-G21). Each gap is answered below by a reading, a confirmation, or a disclosure; G10-G11 wait on C28.
 
 **Readings L5 takes, as D4 detailing** (each inside I7 and the texts it cites):
 - **R57 (G1, frame work identity).** An evidence obligation derived in a frame (`REALIZE`, `ASSESS`, `RERUN`,
-  `READING`) carries `frame: id(Y)` as a member of its target, so its identity differs per frame and an obligation in
-  the admitted state keeps its identity (no `frame` member, so every admitted obligation and every fixture dump is
-  unchanged). The head's `Workflow` derives them: for each item or part whose `pending` candidate is `X`, the
-  evidence routes of `D_n[Y]` (`Workflow._frame_evidence`, over `_frame_support`). The Dispatcher's schedule, the
-  issuer, Admission's obligation lookup and the assessor's brief read them as any derived obligation, and the
-  record answering one declares frame `Y` (a rebase frame record, L4b, for `X'`).
-- **R58 (G2, lifecycle and lookup).** Frame evidence is derived only for frames of pending candidates (I1: not ended,
-  not integrated), never for intake (`workflow.py:290-298` keeps "a frame derives none" for intake). In the frame
-  state the evidence owners read the frame's view (`SpecFacts.declaration_at` already reads the current state first);
-  `required_anywhere` replaces `required_somewhere` there. Admission evaluates a frame realization's and a frame
-  assessment's references in the located frame state (`Currency.locate`), not in admitted history alone, so a
-  specification the candidate introduces has its assessment route.
-- **R59 (G3, G4, the execution context).** A frame realization's execution basis is computed in the frame state, with
-  `tree` the commit the execution ran on (§6.3): `C_n`, materialized by L5b, or `C` in the unmoved branch, or `B_n` in
-  the empty one. Its record declares frame `Y` and its start and end positions are admitted positions. Its execution
-  entries are judged in their roles in `D_n[Y_n]` (§7.3, I7): `Support.sat`'s `execution` mode applies `role_sat` to
-  each unit entry, as `content` already does, so a head move that changes nothing it read leaves it current and
-  reruns are bounded by what moved.
+  `READING`) carries `frame: id(Y)` as a member of its target, so its identity differs per frame and an admitted
+  obligation keeps its identity (every fixture dump unchanged). It is an obligation's address, never a member copied
+  into a record's closed target. The head's `Workflow` derives them, for each item or part whose `pending` candidate
+  is `X`, over `_frame_support` (`Workflow._frame_evidence`). The schedule, the issuer, the brief and Admission's
+  obligation lookup resolve the owning frame from that member; the record answering one declares frame `Y` (a rebase
+  frame record, L4b, for `X'`).
+- **R58 (G2, lifecycle and lookup).** Frame evidence is derived only for frames of pending candidates (I1), never for
+  intake (`workflow.py:290-298` keeps "a frame derives none" for intake). Its population is the union of:
+  - the subjects' required evidence, read in the frame (`required_somewhere` or required in the frame, so a candidate
+    that stops requiring a token keeps the admitted history's latch; same-family note);
+  - **the pending candidate's current contract's required evidence** (check D3): each `EvidenceVerifier` and
+    `OBLIGATION.required_evidence` gives a frame `REALIZE` with target `{obligation: <the contract obligation>,
+    frame: id(Y)}` and params `{spec: {unit, rev in the frame}, claim: []}`, and an `ASSESS` of its realization.
+
+  The evidence owners read the frame's view. Admission evaluates a frame realization's, assessment's and reading's
+  references in the located frame state (`Currency.locate`), not in admitted history alone (`admission/evidence.py`'s
+  realization, assessment and `_reading_references` checks; check E4).
+- **R59 (G3, G4, the execution context).**
+  - **Where it runs.** A frame realization runs on the commit of its branch: `C_n` (merge, written by L5b), `C`
+    (unmoved) or `B_n` (empty), recorded as `execution.tree` (§6.3). Admission checks it: `tree` is
+    `icommit(X, B_s).commit` for the head `B_s` at the run's start position `s`, in frame `Y_s`.
+  - **Its basis** is computed in the frame state at `s`, with every raw read, widened term and bounding condition kept.
+  - **Its roles.** Its execution entries are judged in their roles in `D_n[Y_n]` (§7.3, I7): `Support.sat`'s
+    `execution` mode applies `role_sat` to each unit entry, as `content` does, so a head move during or after the run
+    that changes nothing it read leaves it current, and reruns are bounded by what moved.
+  - **`RERUN(HERE)`** in a frame names the frame's commit, not the admitted head (`workflow.py:368`).
+  - **`RERUN(FAILING)`** of a failure whose tree was a candidate commit, never an admitted head (check D7), runs in
+    the frame state at the failing record's start position, on that recorded tree, with its recorded declaration,
+    structure, pins and attributes, separately from `HERE`. The executor locates it by the record, not by
+    `head(p) == tree`.
 - **R60 (G5, the object forms L1 left).** `REALIZATION.configuration` is closed at its reader (`read_realization`)
-  in the form its one producer writes, `{spec, fixed: [[name, value], ...]}` with scalar values, absent allowed.
-  `REALIZATION.execution` and `EVIDENCE_ASSESSMENT.observations` are already closed (`realization.py:76-109`,
-  `reading.py:53-97`) and are kept. `explain(record)`'s raw `execution` basis (L3 note 2) is an admitted record
-  field under that closed form; it is disclosed at L10, unchanged.
-- **R61 (G6, retry and restart identity).** The executor's hold key, journal intent and duplicate suppression carry
-  the frame and the execution tree, so frame work and admitted work never share a budget or a crash record.
-- **R62 (G7, which executions).** The `CHECK_EXECUTION` producer runs exactly the contract checks derivation reads from
-  a runner and does not compute: the `RUNNER` templates (today `OBLIGATION.mutation_strength`). R22's
-  `runner_read` accepts any template without a method; the four faithfulness templates and
-  `OBLIGATION.evidence_basis_fields` are derivation's own (`_faithfulness`, the `None` method), so `runner_read` is
-  narrowed to the `RUNNER` set (survey §3's table). The producer reaches a check implementation through a provider
-  seam, `CheckProvider(template, params, tree) -> (outcome, tool)`, as `RunnerProvider` serves evidence. No concrete
-  mutation tool is built: **C26**.
-- **R63 (G8, what a check execution reads).** A `CHECK_EXECUTION` carries `content` entries, at their frame
-  revisions, on the units of `Δ(X)` and on the evidence specifications its template reads (§4.3's minimum for a
-  machinery observation), so an unrelated head move leaves it current and one that moves what it read stales it. An
-  incomplete, crashed or timed-out run produces no record: it is journalled and retried within the producer's
-  budget, and its exhaustion derives `HUMAN_ATTENTION`, as the executor's evidence retries do (`realize.py:140-169`).
-- **R64 (G9, the rerun-commit writer).** `ssds.dispatcher.effects` (SD-164's `GIT_WRITERS` and `PROCESS_EXCEPTIONS`
-  row) writes `icommit_spec`'s objects into a scratch product repository's object store, verifies that the written
-  commit's identity equals the spec's, and keeps it reachable by one ref per frame, `refs/ssds/frames/<id(Y)>`, in
-  that scratch repository only. It is idempotent. It refuses before any write a repository the composition names as
-  the governed product repository, a non-SHA-1 repository (R42) and a spec with no merge branch (the empty and
-  unmoved branches write nothing). It is constructed only in tests and an explicitly composed scratch seam; the
-  production composition wires none (design §8).
-- **R65 (G10-G13, step 8).**
+  in the form its one producer writes, `{spec, fixed: [[name, value], ...]}`, `name` and `value` non-empty strings,
+  absent allowed; already-admitted payloads are read under the same form (fixture dumps unchanged).
+  `REALIZATION.execution` and `EVIDENCE_ASSESSMENT.observations` are already closed and are kept. `explain(record)`'s
+  raw `execution` basis (L3 note 2) is disclosed at L10, unchanged.
+- **R61 (G6, retry and restart identity).** The executor's hold key, journal intent and duplicate suppression carry the
+  frame and the execution tree, so frame work and admitted work never share a budget or a crash record.
+- **R62 (G7, which executions; checks D2, E2).** The producer runs exactly the `RUNNER` templates (today
+  `OBLIGATION.mutation_strength`). Every other template a contract may legally name as a check is evaluated by
+  derivation, so none waits on a runner:
+  - the four `FAITHFULNESS` templates, named as contract checks, take their result-level hits (`_faithfulness`);
+  - `OBLIGATION.evidence_basis_fields` is `CLEAN` when every realization serving the contract's required evidence is
+    admitted, since Admission refuses any other shape (F88), and `INCOMPLETE` with the required evidence otherwise
+    (it waits on evidence, R58's route, not on a runner).
+
+  Then `runner_read` is narrowed to the `RUNNER` set. Tests cover each template both at result level and named as a
+  contract check.
+- **R63 (G8, what a check reads and returns; checks D4, E7).**
+  - **The seam.** The producer reaches a check through `CheckProvider`. Its input: the execution tree, the base tree
+    `B` (§14.5's changed lines are `C` against `B`), the template's params and a seed fixed by
+    `(id(X), template, params)`. Its output: the outcome, the tool identity, the units the run read, and its report.
+  - **The record.** The `CHECK_EXECUTION` carries `content` entries, at their frame revisions, on every unit the
+    provider reports it read, and on `Δ(X)`, so a head move that changes a test, fixture or library the run read stales
+    it. A provider that cannot bound its reads reports the whole tracked tree, and the record is then stale on any
+    move (conservative).
+  - **The report** (seed, counts, equivalent and timed-out mutants) is kept as the record's content reference.
+- **R64 (G9, the rerun-commit writer; checks D6, Sol).** `ssds.dispatcher.effects` (SD-164's `GIT_WRITERS` and
+  `PROCESS_EXCEPTIONS` row) writes `icommit_spec`'s objects into a scratch product repository's object store and
+  verifies that the written commit's identity equals the spec's.
+  - **Its ref** is I5's isolated ref, `refs/ssds/integration/<h>`, where `<h>` is the 64 hex digits of `id(X')`. Git
+    forbids `:` in a ref, so the `sha256:` prefix is dropped, a reversible spelling. The ref is kept until the
+    ledger's entry commit keeps the commit reachable (§21, L7); L5 never removes it.
+  - **It is idempotent.** It refuses a conflicting binding.
+  - **What it refuses, before any write:** a repository the composition names as the governed product repository (and
+    any alias of it); a non-SHA-1 repository (R42); and a missing or incomplete merge spec. The empty and unmoved
+    branches write nothing.
+  - **Where it exists:** only in tests and an explicitly composed scratch seam; the production composition wires none
+    (design §8).
+- **R65 (G10-G13, step 8; checks D1, E1).** The affected set's evidence population waits on C28. Under C28 (a):
   - **The affected set** at head `n`: every obligation `o' ≠ o` (an item, a part, or a subject's evidence obligation)
-    and evidence term `e` of `o'` such that some realization current for `e` at the head has an execution entry, a
-    recorded read or widened term, or an assessment `reading`, on a unit of the request's effect-keyed write set
-    (`Frame.write_set`, §1.2), read units mapped to the head's structure.
-  - **The comparison**, for each `(o', e)` whose `ev` or `qual` is `T` or `P` at the head: met if it passes in
-    `D_n[Y]`; `REGRESSION` (merit) if a frame realization of `e` has a failing assessment there, or `ev` falls from `T`
-    to `P`; otherwise `OBLIGATION_EVIDENCE_UNRERUN` (non-merit, SD-167), the frame deriving the `REALIZE` and `ASSESS`
-    that answer it. An `INCOMPLETE` frame realization, or one whose artifacts are unavailable, is no rerun (a wait),
-    never a failure. A head realization still current in `D_n[Y]` by its roles (R59) is the rerun: nothing is owed.
-  - **The exemption**: the request's frame holds a current prospective acceptance, and every required gate decision,
-    of a D1-D3 revision it integrates; exempt are the `o'` whose subject reaches that authority's subject by
-    `s0.prerequisites` (subject to object, the completeness classes the closure uses).
-  - **Its place**: `step8_codes(frame, support)` is called by `integration_codes` after step 7, on the same frame and
-    current result; `UNREALIZED_STEPS` is emptied when it is. `OBLIGATION_EVIDENCE_UNRERUN` joins `checks.REASONS`'
-    `OBLIGATION_*` family (SD-159's precedent) and is not a merit code.
+    and every evidence obligation `e` that `ev` or `qual` of `o'`'s subjects reads, retired ones included, such that
+    some realization of `e` admitted at the head has an execution entry, a recorded read or widened term, or an
+    assessment `reading`, on a unit of the request's effect-keyed write set (`Frame.write_set`, §1.2), read units
+    mapped to the head's structure.
+  - **The comparison**, per `(o', term)` for `term ∈ {ev, qual}` whose head value is `T` or `P`, in this order:
+    1. exempt (below): met;
+    2. no fall (the frame value is at least the head value): met;
+    3. a demonstrated fall: a frame realization of `e` with a failing assessment, or a fall computed from existing
+       records (a failure the candidate's content revives, `T` to `P` of either term): `REGRESSION` (merit);
+    4. a fall only for want of a frame realization or its assessment, an `INCOMPLETE` run, or unavailable artifacts:
+       `OBLIGATION_EVIDENCE_UNRERUN` (non-merit, SD-167). The frame derives the `REALIZE` and `ASSESS` that answer it,
+       or the custody route for unavailable artifacts. A head realization still current in `D_n[Y]` by its roles
+       (R59) is the rerun: nothing is owed.
+  - **The exemption.** The request's frame holds a current prospective acceptance, and every required gate decision,
+    of a D1-D3 revision it integrates. Exempt are the `o'` whose subject (each unit's subject) reaches that
+    authority's subject by `s0.prerequisites`: subject to object, transitively, under the classes `s0.closure` uses.
+  - **Its place.** `step8_codes(frame, support)` is called by `integration_codes` after step 7, on the same frame and
+    current result. L7's validation and trial call the same owner. `UNREALIZED_STEPS` is emptied only when it is
+    built. `OBLIGATION_EVIDENCE_UNRERUN` joins `checks.REASONS`' `OBLIGATION_*` family (SD-159's precedent) and is
+    not a merit code, beside any other code.
 - **R66 (G14, F42 at SD-72's wording).** A records-only adoption is `SCHEMA_UNSUPPORTED` while any admitted
-  `REALIZATION` (current or not, complete or not, SD-72's "any admitted") has an execution entry, recorded read or
-  widened term, or an assessment `reading`, on a unit of the adoption's effect-keyed write set. One reader of "the
-  units a realization reads" serves R65 and R66; the populations differ (current at the head for step 8, every
-  admitted one for F42), and a malformed historical basis counts as reading every unit (fails closed).
-- **R67 (G15, G16, conformance in the frame).** Conformance of `X`'s current result in `D_n[Y]` reads an observation
-  (a check execution, or a realization's tree for required evidence) whose target candidate is `C` while it holds by
-  its roles there, or `C_n` with frame `Y`. R22's contract resolution maps a record declaring `X'` to `X`
-  (`transformation_of`, then `current_result(X)`), the first declaration of `X'` included. D15 (`conformance._current`)
-  is then reachable and is qualified by the producer's records.
-- **R68 (G17, R49's wait replaced).** `state_waits` names the route instead of "bounded at L5": the frame `REALIZE`,
-  `RERUN`, `ASSESS` or `READING` derived for the missing evidence, or "the designated runner's check execution of
-  `<template>` on `<tree>`" for a runner check (the producer's work, bounded by its retry budget and its
-  `HUMAN_ATTENTION`). A step-8 wait is shown the same way on `REVIEW(X)`'s readiness. R49 ends.
-- **R69 (G20, a check not yet run).** `FAITHFULNESS.outcome_consistent` counts as unmet only what is decided: a hit
-  waiting on a runner (`waits=True`) is not an unmet obligation. So a `COMPLETE` result whose runner check has not run
-  is `INCOMPLETE` (`CONFORMANCE_INCOMPLETE`, a wait), never `DISCREPANCY` (`CONFORMANCE_FAILED`, a merit code that
-  would end `X` at integration). This generalizes R52 from end 4 to every reader, and keeps every result-intrinsic
-  `DISCREPANCY`.
+  `REALIZATION` reads a unit of the adoption's effect-keyed write set: current or not, complete or not, SD-72's "any
+  admitted". A read is an execution entry, a recorded read or widened term, or an assessment `reading`.
+  - One reader of "the units a realization reads" serves R65 and R66, and the populations differ: every admitted one
+    for F42, the affected set for step 8.
+  - A malformed historical basis counts as reading every unit (fails closed).
+  - Tests: retired, non-current and incomplete realizations; assessment-only reads; path, prefix and tracked-tree
+    reads; a structural-only ownership change; and a no-intersection control.
+- **R67 (G15, G16, conformance and R22 in the frame; checks D5, E3).** Conformance of `X`'s current result in
+  `D_n[Y]` reads an observation (a check execution, or a realization's tree for required evidence) whose target
+  candidate is either:
+  - `C`, while it holds by its roles there; or
+  - the branch commit of the frame the record declares: `C'` for `X'`, or `B_k` for an empty integration of `X` at a
+    moved head `k`.
+
+  R22 (`check_execution_ok`) accepts exactly these destinations, computing the branch commit with `icommit_spec` at
+  the record's admission head. It resolves the contract from the original `X` (`transformation_of(...).rebases` for
+  `X'`, the first declaration included), then `current_result(X)`. Its negatives: a wrong head, another pending
+  enactment, a parameter mismatch, a stale context, and a still-current failing observation that a later clean one
+  does not hide. D15 (`conformance._current`) is then reachable and qualified by the producer's records.
+- **R68 (G17, R49's wait replaced; checks D3, D9).** `state_waits` names the route instead of "bounded at L5":
+  - the frame `REALIZE`, `RERUN`, `ASSESS` or `READING` derived for the missing evidence (R58);
+  - "the designated runner's check execution of `<template>` on `<tree>`" for a `RUNNER` check (the producer's work);
+  - "no check provider is configured for `<template>`" when none is (C26).
+
+  A stale HAS and runner work are shown together. `REVALIDATE(x)`'s own waits omit evidence and check waits, so a
+  tightening's new checks never block the re-attestation that makes them readable to the producer. A step-8 wait is
+  shown the same way on `REVIEW(X)`'s readiness. R49 ends.
+  - **The producer's bound.** Each provider call runs in the existing sandbox under the runner class's wall-clock bound
+    (`dispatcher/runner.py`). A timeout is a failed attempt. Attempts are budgeted as the executor's are
+    (`realize.py:84-92`), and exhaustion derives `HUMAN_ATTENTION`.
+- **R70 (G3's other half; check E4, D7).** A frame `READING` is admitted in its located frame state. `covered` reads
+  the revisions current in the frame. §6.8's candidate-own exception (`assessment.py:562-571`, failed closed under
+  SD-70) stays failed closed: a failure on candidate-own content needs the R3 class's reading, a human's. This is
+  disclosed at L10 with its cost, a human reading for each such failure.
+- **R71 (check E5, who may answer a frame `ASSESS`).** In a frame, the authors of a revision `X` changes are `X`'s
+  producing lineage (`transformation_authors`, §5.10 (b)), not `UNKNOWN`. So `judged_authors` for an `ASSESS` of a
+  candidate-changed claim is that lineage, and a fresh agent reviewer is eligible. `History.productions` folds only
+  admitted views, which is why it gives `UNKNOWN` today.
 - **Cost (G18, G19).** L5g measures, before choosing any cache: positions 0-200, pending candidates 1-10, frame
-  evidence 1-20 per frame, chains 1-20, repeated derives. A cross-derive cache is built only if a measured cost
-  changes a decision, keyed on the immutable prefix (position, entry digest) and invalidated by any new entry.
+  evidence 1-20 per frame, chains 1-20, and repeated derives. A cross-derive cache is built only if a measured cost
+  changes a decision. If it is, it binds the prefix (position, entry digest), the trees, sources, analyzer, policy and
+  frame identities, and a stated memory bound.
+- **The other carries.** L3's R21: the `execution` basis on a `REVIEW` of a triple is not changed by L5. It may be held
+  on a real ledger, so its refusal is a compatibility question, carried unresolved to L10 with its owner, catalogue
+  §4.1. L4's partition observation: C27.
 
 **Confirmations for the stakeholder.**
-- **C26, the check producer's tool (G7).**
-  - **(a)** L5 builds the producer, its record path and a `CheckProvider` seam, qualified with fixture providers. No
-    concrete mutation-strength tool is built or chosen; a deployment names one. L10 discloses that
-    `OBLIGATION.mutation_strength` has no production implementation, so a contract naming it waits (R68) until one is
-    configured.
-  - **(b)** L5 also builds a concrete mutation tool. Its cost: a tool choice (language, mutation operators, equivalence
-    handling) that §14.5 leaves to the deployment, inside a gate-lift step.
+- **C26, the check producer's tool (G7; checks D9, D4).**
+  - **(a)** L5 builds the producer, R63's record path and the `CheckProvider` seam, qualified with fixture providers.
+    No concrete mutation tool is built or chosen; a deployment configures one.
+    - **Cost:** until one is configured, a contract naming `OBLIGATION.mutation_strength` cannot close. Its candidate
+      waits on "no check provider is configured" (R68), a second wait whose bound lies outside the ledger, beside
+      I6's adopting-integration wait before A12. L10 discloses it.
+  - **(b)** L5 also builds a concrete mutation tool (language, operators, equivalence handling, which §14.5 leaves to
+    the deployment), inside a gate-lift step.
 
   Recommended: (a).
-- **C27, a partition under an R1 tightening (G21; the L4e observation).**
-  - **(a)** The budget-spent decision is keyed on the obligation's identity (the item's work key, §13.4, SD-52) instead
-    of its revision, so an R1 tightening keeps the decision, its `PARTITION` answer and its parts, as it keeps the
-    obligation. An R2 amendment still derives a new obligation and a new decision. Its cost: a decision's identity
-    changes for every fixture holding one (no real ledger holds one, F1).
-  - **(b)** Keep the revision key: a tightening asks the principal again, and the parts of the old answer end.
+- **C27, a partition under an R1 tightening (G21; checks D10).**
+  - **(a)** The budget-spent decision is keyed on the obligation's identity (the item's work key, §13.4, SD-52), not
+    its revision. Then:
+    - **A still-valid partition is kept.** Under the tightened item, partition lint still passes, so the `PARTITION`
+      answer stands and its parts are kept, a part's re-attestation after the tightening included.
+    - **An invalidated partition reopens the decision.** One whose share is no longer inside the tightened scope, or
+      whose obligations no longer match, no longer answers it, so the principal decides again.
+    - **Discharged parts stay discharged.** Parts already discharged keep §13.7's standing.
+    - An R2 amendment derives a new obligation and a new decision.
+    - **Costs:** a decision's identity changes for every fixture holding one (no real ledger holds one, F1), and
+      L5g implements it.
+  - **(b)** Keep the revision key. Every tightening asks the principal again, and the old answer's parts end, together
+    with any part's pending candidate.
 
-  Recommended: (a). It is the reading SD-52 gives the obligation, applied to its decision, and it makes check B3's
-  part re-attestation after a tightening reachable.
+  Recommended: (a).
+- **C28, SC1: the step-8 population (checks D1, E1).**
+  - **(a)** Read I7's "evidence obligation `e` of `o'`" as every evidence obligation that `ev` or `qual` of `o'`'s
+    subjects reads, retired ones included. A demonstrated `T`-to-`P` fall of either term is `REGRESSION`, in R65's
+    order. This realizes catalogue §8.3 step 8 and R15 ("no `ev` or `qual` that passes at the current head falls ...
+    a fall from `T` to `P` counts as failing").
+    - **Cost:** a candidate that revives an old, retired failure is refused, even though no current requirement names
+      it.
+  - **(b)** The design's literal wording, required evidence only. A revived retired failure integrates, and `qual`
+    falls after integration.
+
+  Recommended: (a). I7 is amended by the design's owner to say so.
+- **C29, R69: a check not yet run is no discrepancy (checks D8, E6).** Catalogue §14.3 calls `COMPLETE` with an unmet
+  obligation a `DISCREPANCY`, and §14.4 puts missing executions in `INCOMPLETE`.
+  - **(a)** In every reader, `FAITHFULNESS.outcome_consistent` counts as unmet only what is decided: a hit Admission's
+    single wait predicate (`engine._waits`: `waits=True`, or `OBLIGATION.required_evidence` unrealized or unassessed)
+    treats as waiting is not unmet. So a `COMPLETE` result with a check, realization or assessment not yet made is
+    `INCOMPLETE`, a wait. A completed failing run, an intrinsic slot failure and every other result-intrinsic
+    `DISCREPANCY` stay. SD-152 is the analogous, bounded precedent for memory templates.
+    - **Cost:** a HARD template's class changes for every reader, recurrence and principal decisions included.
+  - **(b)** Keep the full view's `DISCREPANCY`. Only R52's end-4 reader and `conformance_codes` distinguish it. Then
+    every pending candidate awaiting evidence also derives a principal's `COORDINATE` conformance decision
+    (`items.py:1119-1120`; check E6's probe), which the evidence's arrival makes moot.
+
+  Recommended: (a).
 
 **Parts, in order** (each tested at its owner, mutated, the full suite, frozen-profile and fitness tests, the design
 models; checked same-family; Codex when clean):
 
 | Part | Builds | Owners | Depends on |
 |---|---|---|---|
-| **L5a** frame evidence in derivation | R57, R58 (derivation), R59's `role_sat` for execution entries, R67's observation reading, R69 | `derivation/workflow.py`, `evidence.py`, `support.py`, `conformance.py` | — |
-| **L5b** the rerun-commit writer | R64, the fitness rows | `dispatcher/effects.py` (new), `tests/ssds/fitness.py` | — (Codex Sol) |
-| **L5c** frame execution and assessment | R59 (Dispatcher), R60, R61, R58 (Admission's frame references) | `dispatcher/realize.py`, `derivation/execution.py`, `derivation/realization.py`, `admission/evidence.py` | L5a, L5b |
-| **L5d** the check producer | R62, R63, R67's R22 mapping | `dispatcher/checks.py` (new), `admission/engine.py` (`check_execution_ok`), `derivation/conformance.py` (`runner_read`) | L5a-L5c; C26 |
-| **L5e** step 8 | R65 | `derivation/evidence.py` (the read units), `admission/engine.py` (`step8_codes`, `UNREALIZED_STEPS`), `admission/checks.py` | L5a-L5d |
-| **L5f** F42 and the waits | R66, R68 | `admission/engine.py` (`gated`'s last branch), `derivation/items.py` (`state_waits`) | L5e |
-| **L5g** cost and assembled qualification | the cost envelope; the carries' dispositions; L10's disclosures | tests | all; C27 for the partition case |
+| **L5a** frame evidence in derivation | R57, R58 (derivation; the contract population), R59's roles and `RERUN` trees, R62's local evaluators, R67's observation reading, R71 | `derivation/workflow.py`, `evidence.py`, `support.py`, `conformance.py`, `history.py` | — |
+| **L5b** the rerun-commit writer | R64, the fitness rows | `dispatcher/effects.py` (new), `tests/ssds/fitness.py` | — (built by Codex Sol; ref per R64) |
+| **L5c** frame execution, assessment and reading | R59 (Dispatcher and Admission's tree check), R60, R61, R58 (Admission), R70 | `dispatcher/realize.py`, `derivation/execution.py`, `realization.py`, `assessment.py`, `admission/evidence.py` | L5a, L5b |
+| **L5d** the check producer | R62's narrowing, R63, R67's R22, R68's producer bound | `dispatcher/checks.py` (new), `admission/engine.py`, `derivation/conformance.py` | L5a-L5c; C26 |
+| **L5e** step 8 | R65 | `derivation/evidence.py` (the read units), `admission/engine.py` (`step8_codes`, `UNREALIZED_STEPS`), `admission/checks.py` | L5a-L5d; C28 |
+| **L5f** F42, the waits, R69 | R66, R68, C29 | `admission/engine.py` (`gated`'s last branch), `derivation/items.py`, `derivation/conformance.py` | L5e; C29 |
+| **L5g** C27, cost and assembled qualification | C27's decision key; the cost table; the carries' dispositions; L10's disclosures | `derivation/items.py`, tests | all; C27 |
 
 **Tests owed, by part** (expected values from the texts cited, never from the code under test):
-- **L5a:** a pending candidate's frame derives `REALIZE` with `frame: id(Y)`, an ended one none, intake none, and the
-  admitted state's obligations byte-identical (a fixture dump before and after); `ASSESS` of a frame realization; a
-  specification the candidate introduces assessed in its frame; an execution entry stale by its role after a head
-  move that changed what it read, and current after one that did not; conformance of `X` reading an observation on
-  `C_n` in frame `Y` and one on `C` still holding; R69: a `COMPLETE` result with an unrun runner check is
-  `INCOMPLETE`, a result-intrinsic `DISCREPANCY` stays.
-- **L5b:** the written commit's identity equals the spec's (merge branch), the empty and unmoved branches write
-  nothing, a repeat write is a no-op, the governed repository and a non-SHA-1 one are refused before any write, the
-  scratch ref names the frame, and both fitness rows hold (and a writer outside them is a fitness failure).
-- **L5c:** a frame `REALIZE` run on `C_n` records tree `C_n`, frame `Y` and the frame's terms, and is admitted; a
-  realization labelled with the head commit for merged bytes is refused; the hold key distinguishes frames; a crash
-  in a frame run recovers to the same work; `configuration`'s closed form refuses an open one.
-- **L5d:** the producer runs a `RUNNER` template through a fixture provider and its record is admitted (R22), current
-  after an unrelated move and stale after one touching `Δ(X)`; a faithfulness template is not produced and its
-  record refused; an incomplete run yields no record and its budget's exhaustion `HUMAN_ATTENTION`; a record declaring
-  `X'` resolves `X`'s current contract, the first declaration included; D15's mutant is killed.
-- **L5e:** each row of R65's comparison (met, `REGRESSION`, `OBLIGATION_EVIDENCE_UNRERUN`, an `INCOMPLETE` frame
-  realization waiting, a head realization still current owing nothing); the exemption for a dependent and not for an
-  unrelated or reversed dependency or a missing gate; a judgment made non-current is no regression (§8.3 step 8's
-  last sentence); `OBLIGATION_EVIDENCE_UNRERUN` non-merit beside other codes.
-- **L5f:** F42 refuses an adoption whose write set a realization's read reaches and admits one it does not (the
-  inherited `test_phase_f_step6c.py:256-266` re-expressed under SD-72's wording); R68's waits name their routes and
-  the L4d R49 test re-derived.
-- **L5g:** the cost table; C27's case once decided.
+- **L5a:**
+  - a pending candidate's frame derives `REALIZE` with `frame: id(Y)`, an ended one none, intake none, and the
+    admitted state's obligations byte-identical (a fixture dump before and after);
+  - a contract-only required evidence (no `EVIDENCES` edge) gets its frame `REALIZE` and `ASSESS`;
+  - two pending frames' identities are distinct;
+  - an execution entry is stale by its role after a head move that changed what it read, and current after one that
+    did not;
+  - `RERUN(HERE)` names the frame's commit;
+  - each derivation-evaluated template is not a runner wait, both at result level and named as a contract check;
+  - an `ASSESS` of a candidate-changed claim has a fresh agent reviewer eligible (R71);
+  - conformance reads an observation on each branch's commit and on `C` while it still holds.
+- **L5b:**
+  - the written identity equals the spec's (merge branch);
+  - the empty and unmoved branches write nothing;
+  - a repeat write is a no-op, and a conflicting binding is refused;
+  - the governed repository and its aliases, and a non-SHA-1 repository, are refused before any write;
+  - the ref is `refs/ssds/integration/<hex of id(X')>`, created and read back;
+  - the objects are readable through `content.git`;
+  - both fitness rows hold, and a writer outside them is a failure;
+  - the production composition does not import the writer.
+- **L5c:**
+  - a frame `REALIZE` runs on each branch's commit, records that tree, frame `Y` and the frame's terms, and is admitted;
+  - one labelled with the head commit for merged bytes is refused;
+  - a head move during a run that leaves its reads current, and one that does not;
+  - `RERUN(FAILING)` on a candidate tree that was never an admitted head;
+  - the hold key distinguishes frames, and a crash in a frame run recovers to the same work;
+  - `configuration`'s closed form refuses an open one and reads admitted payloads;
+  - a frame `READING` is admitted, and the candidate-own exception stays R3.
+- **L5d:**
+  - a `RUNNER` template is run through a fixture provider and its record is admitted;
+  - the record is current after an unrelated move and stale after a move of a unit the provider read outside `Δ(X)`;
+  - a provider that cannot bound its reads gives a record stale on any move;
+  - a hanging provider times out, an absent one waits naming it, and exhausted attempts give `HUMAN_ATTENTION`;
+  - R67's destinations and negatives, the first `X'` declaration and the empty moved-head case;
+  - D15's mutant is killed.
+- **L5e** (under C28): each row of R65's order for `ev` and for `qual` independently, a retired revived failure
+  included; item, part and subject obligations; structural-only effects; each of the three branches; the exemption for
+  a transitive dependent, and not for an unrelated or reversed dependency or a missing gate; a judgment made
+  non-current is no regression (§8.3 step 8's last sentence); `OBLIGATION_EVIDENCE_UNRERUN` non-merit beside other
+  codes.
+- **L5f:**
+  - R66's tests, with the inherited `test_phase_f_step6c.py:256-266` re-expressed under SD-72's wording;
+  - R68's waits name their routes (a stale HAS with runner work together; `REVALIDATE(x)` not blocked by a new
+    check), and the L4d R49 test is re-derived;
+  - under C29: a missing check, a missing realization and a missing assessment are each `INCOMPLETE`; a completed
+    failing run and an intrinsic slot failure stay `DISCREPANCY`; the principal and recurrence consumers are tested.
+- **L5g:** C27's three cases (valid kept, invalidated reopened, discharged part kept), and the cost table.
+- **Assembled (L5g):** the scheduler, issuer and brief, then a frame realization, its admitted assessment and the
+  current result's conformance, for a candidate-only specification, two pending frames, and a head move while work is
+  in flight; the original admitted dump unchanged.
 
-**Fail closed while L5 is built.** Integrations stay `gated` (L7). A frame evidence obligation is derived only for a
-pending candidate's frame. Until L5b, no frame `REALIZE` is runnable (its tree is not materialized), and it waits
-naming the writer. Until L5d, a runner check waits naming the producer. Until L5e, `UNREALIZED_STEPS` keeps
-`regression`. Real ledgers: F1 refuses every candidate, so no frame, rerun or step-8 evaluation arises there; the
-production composition wires no writer and no producer.
+**Fail closed while L5 is built.**
+- Integrations stay `gated` (L7).
+- A frame evidence obligation is derived only for a pending candidate's frame.
+- Until L5b, no frame `REALIZE` on a merge-branch commit is runnable; it waits naming the writer.
+- Until L5d, a `RUNNER` check waits naming the producer.
+- Until L5e, `UNREALIZED_STEPS` keeps `regression`.
+- Real ledgers: F1 refuses every candidate, so no frame, rerun or step-8 evaluation arises there. The production
+  composition wires no writer and no producer.
 
-**Existing tests that change:** `test_phase_f_step6c.py:256-266` (F42's any-realization refusal, under SD-72's
-wording); `test_gate_lift_l4d.py`'s R49 wait test (R68); any test asserting a `COMPLETE` result with an unrun runner
-check is a `DISCREPANCY` (R69); the evidence tests asserting a frame derives no `REALIZE` (`workflow.py:311-316`).
+**Existing tests that change:**
+- `test_phase_f_step6c.py:256-266` (R66);
+- `test_gate_lift_l4d.py`'s R49 wait test (R68);
+- under C29, any test asserting a `COMPLETE` result with an unrun check is a `DISCREPANCY`;
+- the evidence tests asserting a frame derives no `REALIZE` (`workflow.py:311-316`).
 
 ## 5. Acceptance cases this plan carries
 
@@ -3676,3 +3799,41 @@ read-only survey at `dfa97430` (21 gaps, G1-G21, each answered in §4.7). Readin
 check producer's tool) and C27 (a partition under an R1 tightening), each with a recommendation; parts L5a-L5g. Its
 check is next: Codex `gpt-6-astra` and a same-family reviewer, concurrently. L5b (the writer, R64) is built by Codex
 `gpt-6.1-sol` in its own worktree meanwhile, since it depends on no other part; it is applied only after the check.
+
+**L5's detailing checks (on `68d94ae8`): Codex `gpt-6-astra` NO-PASS with SERIOUS CHALLENGE SC1 and D1-D10;
+same-family NO-PASS on E1-E7; Codex `gpt-6.1-sol`'s L5b build found the ref spelling (= D6). Repaired in revision 62.**
+Astra's record: `/tmp/claude-1000/codex-l5check/record.md`; Sol's report: `/tmp/claude-1000/codex-l5b/report.md`
+(scratch; transcribed in §4.7).
+- **SC1 = D1 = E1 (`qual`):** I7's step-8 population omits the retired evidence `qual` counts, and R65's comparison
+  read only `ev`'s fall. The population is put to the stakeholder as C28. R65's comparison now reads both terms, in a
+  stated order: exempt, no fall, a demonstrated fall (`REGRESSION`), a fall for want of reruns
+  (`OBLIGATION_EVIDENCE_UNRERUN`), with unavailable artifacts a wait on their custody route.
+- **D2 = E2:** narrowing `runner_read` stranded a contract naming `evidence_basis_fields` or a faithfulness template as
+  a check. Derivation now evaluates them (R62).
+- **D3:** contract-required evidence had no frame route. R58 adds the current contract's required evidence to the
+  frame's population.
+- **D4 = E7:** R63's basis missed what a mutation run reads outside `Δ(X)`. The provider now reports its reads, with the
+  whole tree as the conservative fallback, and returns its report.
+- **D5 = E3:** the empty integration at a moved head reruns on `B_k`, which R22 refused. R67 now names each branch's
+  destination, with its negatives.
+- **D6 (and Sol):** `refs/ssds/frames/<id(Y)>` is not a Git ref, and I5 names `refs/ssds/integration/<id(X')>`. R64
+  now uses I5's ref, spelled with the hex digits, kept until L7's entry commit.
+- **D7:** `RERUN(FAILING)` on a never-admitted candidate tree had no execution context. Its context is now in R59.
+  §6.8's candidate-own exception stays failed closed, and that is disclosed (R70).
+- **D8 = E6:** R69 changes a HARD template for every reader, and its premise missed `required_evidence`'s waits. It is
+  now C29, with the single wait predicate.
+- **D9:** C26's cost now states its outside-ledger wait, and R68 gives the producer a wall-clock bound.
+- **D10:** C27 now distinguishes a partition that is still valid from one that is invalidated. L5g implements it.
+- **E4:** a frame `READING` was refused at Admission (R58, R70).
+- **E5:** no eligible judge for a frame `ASSESS` of a candidate-changed claim (R71).
+- **Notes taken:**
+  - `RERUN(HERE)`'s tree (R59);
+  - R60's string values;
+  - Admission's frame-realization tree check (R59);
+  - a stale HAS shown beside runner work, and `REVALIDATE(x)` not blocked by new checks (R68);
+  - the admitted latch kept (R58);
+  - R21's triple-`REVIEW` carry disposed to L10;
+  - the cost cache's full identity basis;
+  - the assembled test.
+- **Next:** the stakeholder's C26-C29, and a narrow re-check of revision 62. L5a-L5c depend on none of C26-C29, and
+  may be built once the re-check passes. Sol's L5b is applied with R64's ref.
