@@ -477,7 +477,8 @@ class ItemObligation:
         """``(end, position, record)``: the first of I1's latched ends of the latest candidate, scanning the admitted
         positions from its result's admission on where something it reads changed, or ``None`` while it is pending.
         Ends 3, 3a, 4, 5 and 8 latch (the design I1; R48): a revert or a later relief revives nothing. End 7 is inert
-        until A12: an adopting result is admissible (R32), but adopting integrations are refused (I11); end 6 is the obligation itself no longer derived."""
+        until A12: an adopting result is admissible (R32), but adopting integrations are refused (I11). End 6 is the
+        obligation itself no longer derived."""
 
         if not self.enactments:
             return None
@@ -574,7 +575,7 @@ class ItemObligation:
         at_item = w.items.of(self.obligation.id) if k != self.s.n else self
         result = at_item.current_result(latest) if at_item is not None else latest.result
         if w.s.record(result)["outcome"] != "COMPLETE":
-            return ("4 re-attestation not COMPLETE", k, result)  # I3: x2's outcome takes the iteration route
+            return ("4 re-attestation not COMPLETE" if result != latest.result else "4 not COMPLETE", k, result)  # I3: x2's outcome takes the iteration route
         if (w.s.record(result).get("binding") or {}).get("role") == "INVESTIGATOR" \
                 and w.result_stale(latest.transformation, result):
             return ("4 investigator result stale", k, result)  # I3's interim until SD-120 (§12.3 lists no REVALIDATE)
@@ -656,7 +657,7 @@ class ItemObligation:
         if self.share is None and self.partition is not None:
             return self._composite_predicate
         latest = self.latest_integrated
-        if latest is None or not self.w.conformance(latest.result).clean:
+        if latest is None or not self.w.conformance(self.current_result(latest)).clean:  # R46
             return F
         if self.share is not None and self.whole._objections_naming(self):
             return F  # an adverse item-level review naming this part is a standing adverse review of it (§13.7)

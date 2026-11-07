@@ -864,7 +864,7 @@ class Conformance:
 
         bound = self.w.binding_index().get((self.record.get("binding") or {}).get("obligation", ""))
         x = bound.target.get("transformation") if bound is not None and isinstance(bound.target, dict) else None
-        result = self.w.submitting_result(x) if x else None
+        result = self.w.current_result(x) if x else None  # R46
         return self.w.conformance(result).frame if result is not None and result != self.rid else None
 
     def _detected_markers(self) -> set[str]:

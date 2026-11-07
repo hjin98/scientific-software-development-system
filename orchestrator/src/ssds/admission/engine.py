@@ -734,7 +734,11 @@ class Admission:
                         # §7.5: a record about a transformation declares its frame (review 23b487a N2); a rebase
                         # frame is step 5's (§6; review 193b654 B3)
                         own.append("REF_TRANSFORMATION")  # names no transformation a result fixes (4c-iii)
-                    elif record["kind"] == "TASK_RESULT" and submits(target) and not is_reattestation(s, record) \
+                    elif changes_content(s, record):
+                        # a re-attestation cannot change content (the design I3; §4.1), even when the candidate it
+                        # submits is fixed by an earlier result (same-family check S3)
+                        own.append("REF_TRANSFORMATION")
+                    elif record["kind"] == "TASK_RESULT" and submits(target) \
                             and self._rebase_identity(s, target, passing, submitted):
                         own.append("REF_REBASE_IDENTITY")  # the merge-branch rebase of a submitted X, or X of one (I5)
                     elif record["kind"] == "TASK_RESULT" and (record["target"].get("adopts") or []) \
@@ -928,8 +932,8 @@ class Admission:
         for record in records:
             if isinstance(record, Mapping) and record.get("kind") == "TASK_RESULT" and submits(record.get("target")) \
                     and not changes_content(s, record):
-                # a re-attestation cannot change content (the design I3; §4.1): one submitting another candidate
-                # fixes nothing, so it, and every record naming its transformation, is refused REF_TRANSFORMATION
+                # a content-changing re-attestation fixes nothing it alone would fix, so every record naming only
+                # that transformation is refused REF_TRANSFORMATION with it (the step-2 branch refuses the result)
                 found.setdefault(record["target"]["transformation"], record["target"])
         named = {transformation_named(r) for r in records if isinstance(r, Mapping)} - {None}
         out: dict[str, set[tuple[str, str]]] = {}
@@ -1258,7 +1262,7 @@ def check_execution_ok(support: Any, record: Mapping[str, Any]) -> bool:
     x = transformation_of(s, frame.get("transformation")) if isinstance(frame, Mapping) else None
     if x is None or not isinstance(target, Mapping) or target.get("candidate") != x.candidate:
         return False
-    result = Workflow(support).submitting_result(x.id)
+    result = Workflow(support).current_result(x.id)  # R46: X's current contract (a re-attestation's may add checks)
     contract = Workflow(support).conformance(result).contract[0] if result is not None else None
     ob = next((o for o in contract.obligations if o.id == target.get("obligation")), None) if contract else None
     if ob is None:
@@ -1417,7 +1421,7 @@ def integration_codes(candidate: str, support: Any, binding: Any) -> set[str]:
     if not producing:
         return {"AUTH_ENVELOPE"}  # §11.5 (3): an integration request is bound to the producing task (step 5d)
     codes = {f.code for f in frame.structural.findings}
-    conformance = workflow.conformance(workflow.submitting_result(x))
+    conformance = workflow.conformance(workflow.current_result(x))  # R46
     codes |= conformance_codes(conformance)
     codes |= review_codes(x, support, workflow)
     contract = conformance.contract[0]

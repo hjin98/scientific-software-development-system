@@ -390,6 +390,56 @@ class AtAdmission(PlanLedger):
         self.assertIn(report["id"], decision.admitted, "the never-lost records are salvaged")
         self.assertEqual(current_result(self.derive().s, self.x), self.result["id"])
 
+    def test_the_runner_checks_what_x2_s_contract_adds(self) -> None:
+        """S2, R46: Admission's R22 check reads X's current contract, so evidence for a check a tightening added is
+        admitted in frame X."""
+
+        from .test_gate_lift_l3c import MUTATION
+
+        tight = item_block(kind="DOCUMENT", write_scope='["records.md", "records"]', affected='["records.md"]',
+                           o1_verifier='"REVIEW"', secondary=f'[ {{ check = "{MUTATION}", params = {{ threshold = 1 }} }} ]',
+                           dependencies="{}")
+        self.move(tight)
+        x2, issued = self.answer(self.result, self.revalidate())
+        self.assertEqual(self.admit(self.signed(issued, [x2])).refused, ())
+        check = record("CHECK_EXECUTION", target={"obligation": "o1", "candidate": self.result["target"]["candidate"]},
+                       outcome="CLEAN", fields={"template": MUTATION, "params": {"threshold": 1}},
+                       frame={"transformation": self.x}, actor=f"machinery:runner-ci@{self.runner.key_id}",
+                       actor_class="MACHINERY")
+        decision = self.by_runner(check)
+        self.assertEqual((decision.decision, decision.refused), ("ACCEPT", ()), decision)
+
+    def test_an_answer_submitting_an_already_submitted_candidate_is_refused(self) -> None:
+        """S3, the design I3: a content change is refused REF_TRANSFORMATION even when the candidate it submits is
+        fixed by an earlier result."""
+
+        issued_w = self.issue_for(self.item_obligation())
+        earlier, _ = self.submission(issued_w, files={"records.md": "# Records\nFirst.\n"})
+        earlier = self.with_item_entry(with_id({**earlier, "outcome": "PARTIAL"}), issued_w)  # W, an iteration
+        decision = self.admit(self.signed(issued_w, [earlier]))
+        self.assertEqual(decision.refused, ())
+        issued = self.issue_for(self.item_obligation())
+        again, self.x = self.submission(issued, files={"records.md": "# Records\nSecond.\n"})
+        again = self.with_item_entry(again, issued)
+        self.assertEqual(self.admit(self.signed(issued, [again])).refused, ())
+        self.move(PLAIN)
+        o = self.revalidate()
+        self.assertEqual(o.target, {"record": again["id"]})
+        answer, issued = self.answer(with_id({**earlier, "outcome": "COMPLETE"}), o)
+        decision = self.admit(self.signed(issued, [answer]))
+        self.assertEqual(dict(decision.refused).get(answer["id"]), ("REF_TRANSFORMATION",), decision)
+        self.assertEqual(current_result(self.derive().s, self.x), again["id"])
+
+    def test_a_reattestation_without_an_issue_position_is_refused(self) -> None:
+        """R41 (RRB2): its key always resolves through the chain at its issue; with none, it fails closed (the
+        ``pc_reattest_open`` survivor)."""
+
+        self.move(PLAIN)
+        x2, _ = self.answer(self.result, self.revalidate())
+        unissued = with_id({**x2, "binding": {**x2["binding"], "envelope": "sha256:" + "0" * 64}})
+        context, codes = producing_context(self.derive().s, unissued)
+        self.assertEqual((context, codes), ((self.x, (), None), ("REF_PRODUCING_CONTEXT",)))
+
     def test_x3_bound_to_revalidate_x2_derives_xs_key(self) -> None:
         """R41: resolved through the REVALIDATE chain to X's obligation, after REVALIDATE(x) has ended."""
 
@@ -406,6 +456,75 @@ class AtAdmission(PlanLedger):
         s = self.derive().s
         self.assertEqual(producing_context(s, x3)[0][2], fixture_key())
         self.assertEqual(current_result(s, self.x), x3["id"])
+
+
+class SameFamilyChecks(unittest.TestCase):
+    """The same-family check of L4e (S1) and its undiscriminated survivors, on the derivation side."""
+
+    def test_a_validity_entry_restorable_by_re_attestation_does_not_wait(self) -> None:
+        """S1, the design N3: only a prerequisite not valid now waits on its restoring route; a stale entry whose
+        subject is valid at its new revision is restored by a re-attestation citing it."""
+
+        from ._scenario import HUMAN, attested, validity
+
+        f = Reattesting()
+
+        def accept() -> None:
+            t = f.sc.triple("design")
+            f.sc.admit(*attested(judgment("ACCEPTANCE", t, "PASS", actor=HUMAN, basis=[content("design", t["rev"])])))
+
+        accept()
+        f.submit_x(extra_basis=[validity("design", f.sc.rev("design"))])
+        f.sc.absorb({"design.md": "# Design\nmoved\n"})
+        (o,) = f.revalidations()
+        readiness = f.w().readiness(o)
+        self.assertTrue(any("design is not valid" in w for w in readiness.waiting_on), readiness)
+        accept()  # design valid again at its new revision
+        (o,) = f.revalidations()
+        self.assertEqual(f.w().readiness(o).state, READY)
+
+    def test_the_contract_is_resolved_at_the_envelope_s_issue(self) -> None:
+        """I3: at ``issued_at_position``, never at the head (the ``contract_at_head`` survivor)."""
+
+        f = Reattesting(budget=5)
+        _, _, result = f.submit_x()
+        f.tighten(budget=4)
+        x2 = f.reattest(result, f.revalidations()[0])
+        f.tighten(budget=3)  # a later tightening: x2's contract stays the one at its issue
+        contract, _, why = f.w().conformance(x2["id"]).contract
+        self.assertEqual((contract.budget, why), (4, ""))
+
+    def test_an_uncovered_revision_at_issue_binds_no_contract(self) -> None:
+        """I3 (check B6), SD-52: no re-attestation binds an unaccepted contract (the ``contract_no_issuable``
+        survivor)."""
+
+        f = Reattesting(budget=3)
+        _, _, result = f.submit_x()
+        f.tighten(budget=5)  # a loosening, not covered
+        x2 = f.reattest(result, f.revalidations()[0])
+        contract, _, why = f.w().conformance(x2["id"]).contract
+        self.assertIsNone(contract)
+        self.assertIn("plan acceptance", why)
+
+    def test_an_adverse_acceptance_of_a_governing_subject_ends_it(self) -> None:
+        """R55's governing half: an item's governing unit is a subject X's enactment condition needs."""
+
+        from ._scenario import OWNER
+
+        rev = Scenario(MANIFEST, dict(FILES)).rev("design")
+        block = item_block(kind="DOCUMENT", write_scope='["records.md"]', affected='["records.md"]',
+                           o1_verifier='"REVIEW"', secondary="[]", dependencies="{}",
+                           extra_item=f'governing = ["design@{rev}"]')
+        f = Reattesting()
+        f.sc = Scenario(MANIFEST, {**FILES, "plans/work.md": plan_text(block)})
+        f.accept_plan()
+        x, cand, _ = f.submit_x()
+        view = f.sc.view(cand)
+        acceptance = judgment("ACCEPTANCE", {"subject": "design", "scope_id": view.scope_id("design"),
+                                             "rev": view.rev("design")}, "FAIL", actor=OWNER,
+                              frame={"transformation": x}, basis=[content("design", view.rev("design"))])
+        f.sc.admit(acceptance)
+        self.assertEqual(f.item().candidate_end[0], "4 adverse prospective acceptance")
 
 
 if __name__ == "__main__":

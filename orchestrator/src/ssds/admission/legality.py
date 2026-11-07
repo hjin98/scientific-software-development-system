@@ -307,7 +307,7 @@ def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
         out |= {p["id"] for p in permissive if not (cited and _cites(p, accepted))}
     for p in permissive:
         target = p["target"] if isinstance(p.get("target"), Mapping) else {}
-        result = w.submitting_result(target["transformation"]) if p["kind"] == "REVIEW" and "transformation" in target \
+        result = w.current_result(target["transformation"]) if p["kind"] == "REVIEW" and "transformation" in target \
             else None
         if result is None:
             continue

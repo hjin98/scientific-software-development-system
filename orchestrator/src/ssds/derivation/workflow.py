@@ -223,7 +223,7 @@ class Workflow:
 
         from .reports import Reports
 
-        result = self.submitting_result(transformation)
+        result = self.current_result(transformation)
         c = self.conformance(result) if result is not None else None
         if c is None or c.route != 2 or c.at_admission.uncertainty is None:
             return None
@@ -685,11 +685,17 @@ class Workflow:
         return out
 
     def _item_bound(self, result: str) -> bool:
-        """Whether a candidate-submitting result was bound to an item (or part) obligation: its binding names the
-        item revision whose contract it binds (§12.2; ``Conformance.contract``), whether or not that obligation is
-        still derived. Never-item results (a system contract) carry none."""
+        """Whether a candidate-submitting result was bound to an item (or part) obligation, whether or not that
+        obligation is still derived (check K3): the obligation it is bound to is an item obligation in the state it
+        was admitted to. ``binding.item`` alone is no signal: a system-bound result carries ``{system, version}``
+        there (``authenticate.py``), and a fixture may name an item revision under an obligation no state derives."""
 
-        return isinstance((self.s.record(result).get("binding") or {}).get("item"), dict)
+        bound = (self.s.record(result).get("binding") or {}).get("obligation")
+        if not isinstance(bound, str):
+            return False
+        position = self.s.position_of(result)
+        there = self if position == self.s.n and self.s.frame is None else Workflow.historical(self.s.h, position)
+        return there.items.of(bound) is not None
 
     def _standing_adverse_reviews(self, transformation: str) -> list[str]:
         from .frames import in_enactment_frame
@@ -698,6 +704,15 @@ class Workflow:
                 if self.s.record(r)["target"].get("transformation") == transformation
                 and (self.s.acts(r) or in_enactment_frame(self.s, self.s.record(r)["frame"], transformation))
                 and self.s.record(r)["outcome"] == "NO_PASS" and self.d.j.stands_adverse(r)]
+
+    def current_result(self, transformation: str) -> str | None:
+        """``X``'s current result (R46): its latest admitted re-attestation, else its submitting result. Conformance,
+        the contract, a review's brief and memory reading, and L7's integrating checks read it; who produced ``X`` and
+        which item it was bound to stay ``submitting_result``'s."""
+
+        from .reattest import current_result
+
+        return current_result(self.s, transformation) or self.submitting_result(transformation)
 
     def _item_of_result(self, result: str) -> Any:
         """The item (or part) obligation a candidate-submitting result was bound to, if any."""
@@ -1050,7 +1065,8 @@ class Workflow:
         if framed is not None:
             entries = self.s.record(x).get("basis") or []
             for i in framed.stale_entries(self.s.record(x), framed.frame_of(x)):
-                if entries[i]["mode"] == "validity":
+                unit = entries[i]["target"].get("unit")
+                if entries[i]["mode"] == "validity" and unit is not None and framed.valid(unit) == F:
                     out.append(f"the prerequisite {entries[i]['target'].get('unit')} is not valid: its restoring "
                                "route, not a re-attestation, answers it")
         return out

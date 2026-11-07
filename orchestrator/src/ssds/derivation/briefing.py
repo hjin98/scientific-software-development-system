@@ -92,6 +92,8 @@ class Briefing:
                 item, part = found[1].parsed, found[1]
                 plan = structure.subj(named["unit"]) if named["unit"] in structure.units else plan
             holder = w.items.of(binding.get("obligation", "")) if binding.get("obligation") else None
+            if holder is not None and w.current_result(o.target["transformation"]) != result:
+                item, part = holder.item, holder.part  # re-attested (R46): the revision its current result binds
         elif o.kind == "REVIEW" and o.target.get("integrated") == "ITEM":
             holder = next((i for i in w.items.all if i.key == o.target.get("of")), None)
             if holder is not None:
@@ -375,7 +377,7 @@ class Briefing:
         if o.kind != "REVIEW" or not isinstance(o.target, dict) or not pinned(self.s):
             return []
         if "transformation" in o.target:
-            result = self.w.submitting_result(o.target["transformation"])
+            result = self.w.current_result(o.target["transformation"])  # R46
             results = [(result, False)] if result is not None else []
         elif o.target.get("integrated") == "ITEM":
             holder = next((i for i in self.w.items.all if i.key == o.target.get("of")), None)

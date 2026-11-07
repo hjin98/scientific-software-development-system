@@ -612,7 +612,7 @@ class Renderer:
                            "a human judge's is independent only with a NON_AUTHORSHIP_ATTESTATION (the human rule, "
                            "§5.10 (f)), or is the owner's")
         x = o.target.get("transformation") if isinstance(o.target, dict) else None
-        result = self.w.submitting_result(x) if x else None
+        result = self.w.current_result(x) if x else None  # R46
         conformance = self.w.conformance(result) if result else None
         contract = conformance.contract[0] if conformance is not None else (work.item.contract if work.item else None)
         governing = self.w.briefing.governing(o)  # derivation's: what this brief carries as GOVERNING (§16.5)
