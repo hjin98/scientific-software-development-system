@@ -102,6 +102,8 @@ def derive(s: State, reading: str = "settled") -> tuple[dict, str]:
         obs["REVIEW(X)"] = ("WAITING", blocker) if blocker else ("READY", "REVIEWER")
     elif s.review == "pass" and not s.review_current:
         obs["REVALIDATE(review)"] = ("WAITING", blocker) if blocker else ("READY", "REVIEWER")
+    if s.evidence == "missing_frame":
+        obs["EVIDENCE(X)"] = ("WAITING", "frame evidence (bounded at L5)")   # R49: shown beside any other wait
     obs["INTEGRATE(X)"] = ("WAITING", blocker or "gated (bounded at L7)")
     return obs, "WAITING pending-candidate"
 
@@ -128,7 +130,13 @@ def admissible(s: State, name: str, holder: str) -> bool:
         return (holder == "IMPLEMENTER" and frame_exists and s.scope_ok              # the write scope (R40)
                 and covered(s)                                                        # an issuable contract
                 and s.stale == "restorable")                                          # it restores what went stale
-    return name in ("ADJUDICATE(c)", "PLAN_ACCEPT", "ACCEPT(prerequisite)")         # a human or owner decision
+    if name == "PLAN_ACCEPT":                # derivable only while no current acceptance covers the item (§11.2, §11.4)
+        return holder == "HUMAN" and not covered(s)
+    if name == "ADJUDICATE(c)":              # the owner's adjudication of a standing freeze (§5.10)
+        return holder == "OWNER" and s.frame == "freeze"
+    if name == "ACCEPT(prerequisite)":       # the restoring route of an entry re-attestation cannot restore (§4.1)
+        return holder == "HUMAN" and s.stale == "prerequisite"
+    return False
 
 
 def _waits_routed(obs: dict) -> bool:

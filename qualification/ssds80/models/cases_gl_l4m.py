@@ -65,6 +65,10 @@ XFAKE = (H, CFAKE, ())
 C5U = Bm.commit({"code": "c0", "doc": "d1", "other": "o"}, (H,), "an ordinary change\n\nSSDS-Envelope: e6")
 X5U = (H, C5U, ())
 HEADS = {Bc, H, B2c}
+CC = Bm.commit({"code": "c0", "doc": "d9"}, (Bc,), "a change conflicting with H\n\nSSDS-Envelope: e7")
+XC = (Bc, CC, ())                                            # a transformation that conflicts onto H
+X8 = (Bc, C3, ("k",))                                        # an adopting candidate (A ≠ ∅), refused until A12
+_, C8H = Bm.icommit(X8, H)
 HNOT = Bm.commit({"code": "c0", "doc": "d2"}, (Bc,), "a commit that was never an admitted head")
 _, C3N = Bm.icommit(X3, HNOT)
 
@@ -193,6 +197,14 @@ CASES = [
     S5Case("a_re_attestation_leaves_a_review_naming_x_non_current", "design I4 ('once x2 is admitted ... non-current')",
            ("READY", "REVIEWER"),
            {"settled": lambda: _obs(["review_pass", "has_stale", "reattest_clean"])["REVALIDATE(review)"]}),
+    S5Case("a_tightening_after_a_covered_loosening_is_dispatched",
+           "catalogue §11.4 (a control tightening keeps the acceptance current), §13.4; L4m re-check RB1",
+           ("READY", "IMPLEMENTER"),
+           {"settled": lambda: _obs(["loosen", "plan_accept", "tighten_in_scope"])["REVALIDATE(x)"]}),
+    S5Case("missing_frame_evidence_is_shown_beside_a_stale_HAS", "R49 ('both are shown')",
+           (("READY", "IMPLEMENTER"), ("WAITING", "frame evidence (bounded at L5)")),
+           {"settled": lambda: (_obs(["evidence_missing", "has_stale"])["REVALIDATE(x)"],
+                                _obs(["evidence_missing", "has_stale"])["EVIDENCE(X)"])}),
     S5Case("a_clean_candidate_waits_for_integration_until_L7", "gate-lift plan §4.6 (gated until L7)",
            ("WAITING", "gated (bounded at L7)"),
            {"settled": lambda: _obs(["review_pass"])["INTEGRATE(X)"]}),
@@ -226,7 +238,7 @@ CASES = [
     S5Case("an_ordinary_candidate_is_not_refused", "design I5 (the guard costs nothing for ordinary candidates)",
            (False, False),
            {"settled": lambda: (Bm.rebase_identity_refused(X5, [X3], {}),
-                                Bm.rebase_identity_refused(X5U, [X3], {}, readable=False))}),
+                                Bm.rebase_identity_refused(X5U, [X3, XC], {}, readable=False))}),
     S5Case("matching_parents_alone_never_refuse", "design I5 ('the decision is still the spec's equality')", False,
            {"settled": lambda: Bm.rebase_identity_refused(XFAKE, [X3], {})}),
     S5Case("the_spec's_message_names_id_X_so_one_candidate_on_two_bases_reads_back_once",
@@ -234,7 +246,7 @@ CASES = [
            {"settled": lambda: Bm.readback(Bm.entry(X3, H), [X3, X7])}),
     S5Case("step_2_admits_a_rebase_frame_only_in_the_merge_branch",
            "catalogue §8.3 step 2; design I5; gate-lift plan §4.6 L4b (checks B5, RB2, RRB3)",
-           (True, False, False, False, False, False, True),
+           (True, False, False, False, False, False, True, False, False, False, False),
            {"settled": lambda: (
                Bm.rebase_frame_admitted(_frame(X3, H, C3H), [X3], HEADS),                       # merge branch
                Bm.rebase_frame_admitted(_frame(X1, H, H), [X1], HEADS),                         # empty: no X'
@@ -242,7 +254,11 @@ CASES = [
                Bm.rebase_frame_admitted(_frame(X3, H, C3H, transformation=Bm.tid(*X3)), [X3], HEADS),  # X' = X
                Bm.rebase_frame_admitted(_frame(X3, HNOT, C3N), [X3], HEADS),                    # B' not a head
                Bm.rebase_frame_admitted(_frame(X3, H, C3H), [X3], HEADS, {Bm.tid(*X3)}),         # passing, integrated
-               Bm.rebase_frame_admitted(_frame(X3, H, C3H), [X3], HEADS, {Bm.tid(*X3)}, True))}),  # never-lost
+               Bm.rebase_frame_admitted(_frame(X3, H, C3H), [X3], HEADS, {Bm.tid(*X3)}, True),   # never-lost
+               Bm.rebase_frame_admitted(_frame(X3, H, C3H, transformation=Bm.tid(H, C5)), [X3], HEADS),  # bogus X' field
+               Bm.rebase_frame_admitted({**_frame(X3, H, C3H), "rebases": "X-never-submitted"}, [X3], HEADS),
+               Bm.rebase_frame_admitted(_frame(X8, H, C8H, adopts=()), [X8], HEADS),             # A' ≠ A
+               Bm.rebase_frame_admitted(_frame(X8, H, C8H, adopts=("k",)), [X8], HEADS))}),      # A ≠ ∅ until A12
     S5Case("a_frame_X'_record_counts_in_X's_enactment", "catalogue §5.2, §7.6, F33; L4 re-check RRB1", True,
            {"settled": lambda: Bm.in_enactment_frame(X3P, Bm.tid(*X3)),
             "exact_frame": lambda: Bm.in_enactment_frame(X3P, Bm.tid(*X3), "exact_frame")},
