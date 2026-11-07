@@ -113,13 +113,16 @@ PROCESS_OS_CALLS = frozenset(
     | {f"spawn{s}" for s in ("l", "le", "lp", "lpe", "v", "ve", "vp", "vpe")}
 )
 LEDGER_APPEND = f"{SSDS}.ledger.append"
-#: Phase F's named exceptions to B1 (Phase F plan §2): modules beyond content and ledger that may start a process,
+#: Named exceptions to B1 (Phase F plan §2; SD-164/R64): modules beyond content and ledger that may start a process,
 #: each confining its target at run time (the governed product repository is never one).
 PROCESS_EXCEPTIONS = frozenset({f"{SSDS}.admission.publish", f"{SSDS}.interface.envelope",
-                                f"{SSDS}.dispatcher.runner", f"{SSDS}.dispatcher.harness"})
+                                f"{SSDS}.dispatcher.runner", f"{SSDS}.dispatcher.harness",
+                                f"{SSDS}.dispatcher.effects"})  # SD-164, R64: materialize rerun commits in scratch only
 #: The modules that may run a writing Git subcommand: the ledger append, the integration ref's compare-and-swap and
-#: fence commits, and the Git-envelope transport's run refs in scratch repositories.
-GIT_WRITERS = frozenset({LEDGER_APPEND, f"{SSDS}.admission.publish", f"{SSDS}.interface.envelope"})
+#: fence commits, the Git-envelope transport's run refs, and the rerun-commit writer's frame refs/objects in scratch
+#: repositories (SD-164; gate-lift plan §4.7 R64).
+GIT_WRITERS = frozenset({LEDGER_APPEND, f"{SSDS}.admission.publish", f"{SSDS}.interface.envelope",
+                         f"{SSDS}.dispatcher.effects"})
 #: Git subcommands that write objects, refs, the index or files.
 WRITING_GIT = frozenset(
     {
