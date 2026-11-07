@@ -132,5 +132,41 @@ class RevivedRetiredFailure(unittest.TestCase):
         self.assertEqual(step8_codes(head, framed, x, set(framed.s.frame.write_set)), {"REGRESSION"})
 
 
+class QualPerObligation(unittest.TestCase):
+    """R65 on ``qual`` (plan §4.7; L5g's merge review): a failure stale at the head by a fix, under a requirement still
+    in force. A candidate writing new content un-stales it only for want of a run on the frame's tree, which the
+    frame's own ``REALIZE`` answers: ``UNRERUN``. A candidate restoring the failing content revives it, a fall
+    computed from existing records: ``REGRESSION``."""
+
+    def fixed(self) -> Runs:
+        r = Runs()
+        t0, t1 = r.tree("T0"), r.tree("T1", **{"a.py": "v = 2\n"})
+        failing = r.fail(r.run(t0, BAD))
+        r.run(t0, BAD)
+        assess(r, r.run(t1, GOOD), "PASS")
+        self.assertTrue(r.stale(failing, "T1"))
+        d = Support(r.sc.derive().s)
+        self.assertEqual(d.a.qual("code", lambda n: d.values.get(n, 0), d.base, d.j.nonind), 2, "qual passes")
+        return r
+
+    def verdicts(self, r: Runs, content: str):
+        x, _, _ = submit(r.sc, {"a.py": content}, agent("maker"), "t-q")
+        s = r.sc.derive().s
+        head, framed = Support(s), Support(frame_state(s.h, s.n, x, s))
+        written = set(framed.s.frame.write_set)
+        falls = {(f.term, f.verdict) for f in collateral(head, framed, x, written) if f.subject == "code"}
+        return falls, step8_codes(head, framed, x, written)
+
+    def test_new_content_waits_for_the_frame_rerun(self) -> None:
+        falls, codes = self.verdicts(self.fixed(), "v = 3\n")
+        self.assertIn(("qual", "UNRERUN"), falls)
+        self.assertEqual(codes, {"OBLIGATION_EVIDENCE_UNRERUN"})
+
+    def test_restored_failing_content_is_a_regression(self) -> None:
+        falls, codes = self.verdicts(self.fixed(), "v = 1\n")
+        self.assertIn(("qual", "REGRESSION"), falls)
+        self.assertEqual(codes, {"REGRESSION"})
+
+
 if __name__ == "__main__":
     unittest.main()

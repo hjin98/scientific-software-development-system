@@ -497,7 +497,7 @@ class Reports:
         admitted"), whether or not ``X`` integrates; for the item's plan's principal, else the standing plan's, else
         the human (§12.5)."""
 
-        from .frames import Frame, transformation_of
+        from .frames import frame_at, transformation_of
         from .workflow import make
 
         out: list[Any] = []
@@ -514,7 +514,7 @@ class Reports:
             position = self.s.position_of(first)
             cache = self.s.h.__dict__.setdefault("_reverted_at_admission", {})  # a function of the prefix to it
             if (x_id, position) not in cache:
-                cache[(x_id, position)] = Frame(self.s.h, position, x, self.s.enactment(x_id)).reverted
+                cache[(x_id, position)] = frame_at(self.s.h, position, x, self.s.enactment(x_id)).reverted
             reverted = cache[(x_id, position)]
             if not reverted:
                 continue

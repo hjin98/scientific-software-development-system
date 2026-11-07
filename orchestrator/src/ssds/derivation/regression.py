@@ -117,6 +117,43 @@ def _exempt(head: Any, framed: Any, x: str, written: set[str]) -> set[str]:
     return out
 
 
+def _failure_obligations(support: Any, subject: str) -> set[str]:
+    """The evidence obligations whose failures ``qual`` of ``subject`` reads (§5.5), retired ones included."""
+
+    a = support.a
+    return {e for e, records in a.by_obligation.items()
+            if any(a.failing(y) and a.starts(y) and a.about(y, subject) for y in records)}
+
+
+def _undisputed(support: Any, subject: str, e: str) -> int:
+    return support.a.undisputed(subject, e, _value(support), support.base, support.j.nonind)
+
+
+def _qual_verdict(head: Any, framed: Any, x: str, subject: str, e: str) -> str | None:
+    """R65 on one obligation ``e`` of ``qual``: None when its undisputed meet does not fall; ``UNRERUN`` when it
+    falls only because failures stale at the head are no longer stale in the frame for want of a frame realization
+    of ``e`` the frame derives (``e`` is required there, none is assessed, and no such failure's own realization
+    holds on the frame's tree, which would revive it); otherwise ``REGRESSION`` (a failing frame rerun, a revived
+    failure, or a disposition the frame makes non-current: SC2)."""
+
+    if _undisputed(framed, subject, e) >= _undisputed(head, subject, e):
+        return None
+    assessed, failing = _frame_runs(framed, x, e)
+    fs, fa = framed.s, framed.a
+    routed = subject in fs.view.structure.units and e in fs.evidence.required(subject)
+    if failing or assessed or not routed:
+        return "REGRESSION"
+    was = set(head.a.adverse(subject, e, head.base, _value(head)))
+    new = [y for y in fa.adverse(subject, e, framed.base, _value(framed)) if y not in was]
+    if not new:
+        return "REGRESSION"  # the same failures, a lower disposition: computed from existing records (SC2)
+    for y in new:
+        real = fa.real(y)
+        if real is None or fa.on_minus(real, fs.view.tree):
+            return "REGRESSION"  # the candidate's content revives the failure
+    return "UNRERUN"
+
+
 def collateral(head: Any, framed: Any, x: str, written: set[str]) -> list[Fall]:
     """Every affected term that falls between the head (``head``, an admitted ``Support``) and the frame
     (``framed``, ``D_n[Y]``'s ``Support``) for a request integrating ``X`` (``x``) with effect-keyed write set
@@ -157,15 +194,13 @@ def collateral(head: Any, framed: Any, x: str, written: set[str]) -> list[Fall]:
         h, f = _qual(head, subject), _qual(framed, subject)
         if h == F or f >= h:
             continue
-        verdict = "REGRESSION"
-        for e in sorted(affected):
-            assessed, failing = _frame_runs(framed, x, e)
-            if failing:
-                verdict = "REGRESSION"
-                break
-            if not assessed and subject in fs.view.structure.units and e in fs.evidence.required(subject):
-                verdict = "UNRERUN"  # a rerun the frame derives would restore it
-        out.append(Fall(subject, "qual", None, h, f, verdict))
+        verdicts = [_qual_verdict(head, framed, x, subject, e) for e in sorted(_failure_obligations(framed, subject)
+                                                                             | _failure_obligations(head, subject))]
+        verdicts = [v for v in verdicts if v is not None]
+        # each obligation whose undisputed meet falls is judged on its own (R65): a fall a derived rerun answers waits,
+        # any other is demonstrated; a qual fall with no obligation falling alone is computed from existing records
+        out.append(Fall(subject, "qual", None, h, f,
+                        "UNRERUN" if verdicts and all(v == "UNRERUN" for v in verdicts) else "REGRESSION"))
     return out
 
 

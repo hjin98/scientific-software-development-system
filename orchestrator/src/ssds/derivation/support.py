@@ -16,7 +16,7 @@ from typing import Any
 from ssds.content import RESIDUAL_SUFFIX
 
 from .assessment import Assessments
-from .frames import Frame, frame_of, frame_state, role_sat, transformation_of
+from .frames import Frame, frame_at, frame_of, frame_state, role_sat, transformation_of
 from .judgment import Judgments
 from .outcomes import PASSING, covers
 from .realization import basis_problems
@@ -367,7 +367,7 @@ class Support:
         enactment = s.enactment(made_in)
         if x0 is None or enactment is None:
             return False
-        delta0 = Frame(s.h, s.position_of(rid), x0, enactment).structure_delta
+        delta0 = frame_at(s.h, s.position_of(rid), x0, enactment).structure_delta
         for k in sorted(p for p in s.h.integrations if s.position_of(rid) < p <= s.n):
             integration = s.h.integrations[k]
             if not integration.transformation or s.enactment(integration.transformation) != enactment:
@@ -408,7 +408,7 @@ class Support:
             x0 = transformation_of(s, made_in)
             if x0 is None or s.enactment(made_in) != enactment:
                 continue
-            if Frame(s.h, s.position_of(rid), x0, enactment).structure_delta != framed.frame.structure_delta:
+            if frame_at(s.h, s.position_of(rid), x0, enactment).structure_delta != framed.frame.structure_delta:
                 continue
             if support.current(rid) != 0:
                 return True

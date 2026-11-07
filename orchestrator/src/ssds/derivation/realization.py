@@ -253,8 +253,14 @@ def reads_units(state: Any, rid: str, units: Any) -> bool:
     for unit in wanted:
         if unit not in structure.units:
             continue
-        scope = [found for term in structure.units[unit].scope if not term.is_pin
-                 and (found := _term_path(term.to_json())) is not None]
+        # The outermost unit owns only its residual region, not its declared
+        # whole-tree prefix (§1.8). Otherwise any read intersects every adoption
+        # that transfers bytes between it and an explicitly scoped unit (R66).
+        if unit == "ssds.unclassified":
+            scope = [(span.path, False) for span in state.view.regions.get(unit) or ()]
+        else:
+            scope = [found for term in structure.units[unit].scope if not term.is_pin
+                     and (found := _term_path(term.to_json())) is not None]
         if any(_overlap(a, b) for a in paths for b in scope):
             return True
     for a in state.of_kind("EVIDENCE_ASSESSMENT"):

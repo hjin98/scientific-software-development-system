@@ -137,7 +137,7 @@ class Runs:
         """The result of an ``AUTHOR`` task whose candidate yields ``r`` for ``s``: the task that first submitted
         the candidate (its enactment), bound to an ``AUTHOR`` item's contract revision (§10.2)."""
 
-        from .frames import Frame, transformation_of
+        from .frames import frame_at, transformation_of
 
         record = self.s.record(rid)
         target = record["target"]
@@ -153,7 +153,7 @@ class Runs:
         x = transformation_of(self.s, transformation)
         if x is None:
             return False
-        frame = Frame(self.s.h, self.s.position_of(rid), x, self.s.enactment(transformation))
+        frame = frame_at(self.s.h, self.s.position_of(rid), x, self.s.enactment(transformation))
         return frame.candidate_rev(subject) == rev
 
     def _revising_review(self, rid: str, subject: str, rev: str) -> bool:

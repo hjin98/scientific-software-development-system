@@ -299,7 +299,7 @@ def frame_of(state: State, x: Transformation) -> Frame:
     admitted state (catalogue §7.3)."""
 
     k = integrating_position(state, x.id)
-    return Frame(state.h, state.n if k is None else k - 1, x, state.enactment(x.id))
+    return frame_at(state.h, state.n if k is None else k - 1, x, state.enactment(x.id))
 
 
 def role_sat(frame: Frame, unit: str, rev: str, in_frame: bool, ordinary: int) -> int:
@@ -341,16 +341,34 @@ def frame_destination(history: History, position: int, x: Transformation) -> tup
     return transformation_id(head, spec.commit), spec.commit
 
 
+def frame_at(history: History, position: int, x: Transformation, enactment: str | None) -> Frame:
+    """``Frame(history, position, x, enactment)``, one per History: a Frame and its frame state are pure functions of
+    these, and nothing writes either after construction, so the readers of one derivation share them (gate-lift plan
+    §4.7, L5g's cost: a within-derive memo, not a cross-derive cache, G18)."""
+
+    frames = history.__dict__.setdefault("_frames", {})
+    key = (position, x.id, x.base, x.candidate, x.rebases, enactment)
+    for frame in frames.get(key, ()):
+        if frame.x == x:
+            return frame
+    frame = Frame(history, position, x, enactment)
+    frames.setdefault(key, []).append(frame)
+    return frame
+
+
 def frame_state(history: History, position: int, transformation_id: str, base_state: State) -> State | None:
     """The state ``D_n[X]``, or None when ``X`` is unknown or its frame does not exist."""
 
     x = transformation_of(base_state, transformation_id)
     if x is None:
         return None
-    frame = Frame(history, position, x, base_state.enactment(transformation_id))
+    frame = frame_at(history, position, x, base_state.enactment(transformation_id))
     if not frame.exists:
         return None
-    return State(history, position, frame)
+    states = history.__dict__.setdefault("_frame_states", {})
+    if id(frame) not in states:
+        states[id(frame)] = State(history, position, frame)
+    return states[id(frame)]
 
 
 def frame_submission(support: Any, frame_id: str) -> Transformation | None:

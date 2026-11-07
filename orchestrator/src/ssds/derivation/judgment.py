@@ -23,7 +23,7 @@ from typing import Any
 from ssds.content import GOVERNED_KEY
 from ssds.ledger.read import submits
 
-from .frames import Frame, Transformation, transformation_of
+from .frames import Frame, Transformation, frame_at, transformation_of
 from .outcomes import ADVERSE, PASSING, adverse, covers, passing
 from .reading import is_reading
 from .reading import read as read_reading
@@ -492,7 +492,7 @@ class Judgments:
         base = head if head is not None else self._base_position(x)
         if base is None:
             return frozenset(), {}
-        frame = Frame(s.h, base, x, s.enactment(transformation))
+        frame = frame_at(s.h, base, x, s.enactment(transformation))
         if frame.merged is None:
             return frozenset(), {}
         key = binding.get("item_key")

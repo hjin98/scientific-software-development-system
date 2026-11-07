@@ -500,7 +500,7 @@ class ItemObligation:
         return list(range(latest.position, self.s.n + 1))
 
     def _end_at(self, latest: Enactment, k: int) -> tuple[str, int, str | None] | None:
-        from .frames import Frame, transformation_of
+        from .frames import frame_at, transformation_of
         from .trust import trust_roots
         from .workflow import Workflow
         from .writescope import outside_scope
@@ -510,7 +510,7 @@ class ItemObligation:
         if x is None:
             return None
         try:
-            frame = Frame(h, k, x, latest.task)
+            frame = frame_at(h, k, x, latest.task)
             reason = frame.no_frame
         except Exception:  # an unreadable tree: no frame can be read, so nothing in it can be current (§7.4)
             return ("3a no frame (unreadable)", k, None)
@@ -628,12 +628,12 @@ class ItemObligation:
         needs"; check K5): those of the units ``X`` changes (``Δ_F(X)``, I2) and those its item names as governing.
         An acceptance in ``X``'s frame of any other subject is not a condition of ``X``; it stays at its own owner."""
 
-        from .frames import Frame, transformation_of
+        from .frames import frame_at, transformation_of
 
         x = transformation_of(self.s, latest.transformation)
         out: set[str] = set()
         try:
-            frame = Frame(self.s.h, k, x, latest.task) if x is not None else None
+            frame = frame_at(self.s.h, k, x, latest.task) if x is not None else None
         except Exception:
             frame = None
         if frame is not None:
@@ -655,14 +655,14 @@ class ItemObligation:
         the memory templates' are not among them."""
 
         from .conformance import INCOMPLETE
-        from .frames import Frame, transformation_of
+        from .frames import frame_at, transformation_of
 
         pending = self.pending
         if pending is None:
             return ()
         out = []
         x = transformation_of(self.s, pending.transformation)
-        frame = Frame(self.s.h, self.s.n, x, pending.task) if x is not None else None
+        frame = frame_at(self.s.h, self.s.n, x, pending.task) if x is not None else None
         if frame is not None and frame.no_frame == "freeze":
             out.append("ADJUDICATE(c): a challenge freezes the candidate's structure (SD-165)")
             return tuple(out)
