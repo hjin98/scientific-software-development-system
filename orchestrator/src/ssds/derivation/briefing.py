@@ -70,6 +70,11 @@ class Briefing:
 
     # -- the work ------------------------------------------------------------------------------------------
 
+    def produces_candidate(self, o: Any) -> bool:
+        """C25 (SD-171): implementer items produce candidates, including their drift re-dispatches."""
+
+        return o.kind in IMPLEMENTER_KINDS
+
     def work(self, o: Any) -> Work:
         w, s = self.w, self.s
         structure = s.view.structure

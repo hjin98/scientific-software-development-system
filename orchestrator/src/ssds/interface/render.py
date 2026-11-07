@@ -534,6 +534,10 @@ class Renderer:
             "escalation triggers: a BLOCKER, AMENDMENT_REQUEST, FINDING or CHALLENGE report; budget exhaustion, "
             "out-of-scope findings and discrepancies go to the principal",
             "workspace and submission: none (NOT ISSUED; the Dispatcher issues tasks in Phase F)"])
+        if self.w.briefing.produces_candidate(o):
+            task = self.issued["task_id"] if self.issued is not None else "<task_id>"
+            escalation += (f"\nName this task in the candidate commit trailer: SSDS-Task: {task} "
+                           "(the task_id in the issued envelope).")  # C25 (a), SD-171; reading R53
         sections = (
             ("Header", self._header(o, "TASK", governs)),
             ("1. Objective, obligation kind and workflow role", role_section),

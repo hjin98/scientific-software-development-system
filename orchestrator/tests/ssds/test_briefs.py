@@ -80,6 +80,10 @@ class TaskBriefs(unittest.TestCase):
             self.assertIn(SLOT_DUTIES[slot], slots, "each owed question inline")
         self.assertIn("not rendered: the ruleset pins no doctrine", section(brief, "7. Incompleteness notices"))
         self.assertEqual(renderer(f.w()).brief(f.item().obligation).text, brief.text, "deterministic")
+        submission = section(brief, "9. Escalation triggers, budget, workspace and submission")
+        self.assertEqual(submission.splitlines()[-1],
+                         "Name this task in the candidate commit trailer: SSDS-Task: <task_id> "
+                         "(the task_id in the issued envelope).")
 
     def test_a_pinned_doctrine_renders_the_cores(self) -> None:
         f = Flow()
