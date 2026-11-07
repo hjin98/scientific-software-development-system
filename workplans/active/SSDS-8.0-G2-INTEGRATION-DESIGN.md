@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: proposed, revision 7, repairing the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: accepted for detailing at revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -15,7 +15,7 @@ d4: not authorized by this document; L4 to L7 are detailed and built from it onl
 # SSDS 8.0 G2 integration design (gate-lift steps L4 to L7)
 
 ```text
-STATUS:      PROPOSED, revision 7. Drafted from the two read-only surveys and the four failed checks of
+STATUS:      ACCEPTED FOR DETAILING, revision 7 (C18-C24 as SD-164 to SD-170, record item 109). Drafted from the two read-only surveys and the four failed checks of
              gate-lift plan revisions 29-31. Revision 0's same-family check was NO-PASS (B1-B6); revision 1
              repairs each (§11); revision 1's re-check was NO-PASS
              (NB1-NB4), repaired in revision 2, whose re-check PASSED (D1-D6 carried to
@@ -24,7 +24,7 @@ STATUS:      PROPOSED, revision 7. Drafted from the two read-only surveys and th
              re-check was NO-PASS (RB1), repaired in revision 5, whose re-check was NO-PASS (RB2, §10's
              statement of a pre-existing defect), repaired in revision 6. The bounded re-Review of
              revision 6 closed V1-V3 and was NO-PASS on W1 (§10's D7 overstated), repaired in revision
-             7. Not accepted. No code changes.
+             7. No code changes.
 GOVERNING:   SSDP 7.2.1. Release identities: PROTOCOL-RELEASE-STATE.yaml.
 SCOPE:       Every mechanism an integration reaches: the pending candidate and its ends, the head moving
              under it, re-attestation, the rebase and the integration commit, the integrating request's
@@ -33,7 +33,7 @@ SCOPE:       Every mechanism an integration reaches: the pending candidate and i
 SERIOUS CHALLENGE: none confirmed. Batch 7's B3 (catalogue §4.1 against §13.6 and SD-77) has a reading
              that reconciles the three texts (I3); it goes to the stakeholder as C20, with the
              SERIOUS CHALLENGE route as its alternative. S-14 stays open until A12 is accepted (I11).
-CONFIRMATIONS OWED: C18-C24 (§6). Each recommends one option and states the others fairly.
+CONFIRMATIONS: C18-C24 (§6), each accepted at (a) as SD-164 to SD-170. Each recommends one option and states the others fairly.
 REAL LEDGERS: none reached. F1 (GR13) refuses every candidate and TASK_RESULT on a real ledger, and the
              production composition wires none of the writers this design adds (§8).
 ```
@@ -1432,3 +1432,7 @@ case) passed. Not checked: lifecycle enumeration, the pure encoder, assembled co
 **Revision 7** restates D7 as a retry hazard, with a task-distinguished candidate as its cure and the convention or
 obligation choice left to RR-2's owner at L4, and repairs the two notes. Its change is §10 prose about a pre-existing
 residual and two wording notes; no mechanism changes.
+
+**Accepted for detailing** (2026-11-06; stakeholder record item 109: "Accept all seven"). C18-C24 are accepted at
+their option (a) as SD-164 to SD-170. L4 to L7 are detailed and built from this design under gate-lift plan §4.5,
+with D1-D8 carried to their detailing; D7 goes with register RR-2's owner. The A12 session owes I11's two alignments.
