@@ -31,7 +31,7 @@ class Fixture(Declared):
                                "attributes": [list(a) for a in attributes], "bounded_by": "UNBOUNDED",
                                "context": {"system": "ssds-rules/1", "ignore": [],
                                            "analyzers": ["ssds.analyzer.python/1"]}}), **(execution or {})}
-        fields = {"execution": basis, "configuration": {}}
+        fields = {"execution": basis, "configuration": {"spec": "spec", "fixed": []}}
         if outcome_record == "COMPLETE":
             fields["evaluated"] = store(self.sc, outcome or {"x": 2, "y": "0.0"})
         else:

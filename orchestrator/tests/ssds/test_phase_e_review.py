@@ -63,7 +63,7 @@ class Discharge(unittest.TestCase):
                                                      "claim": [{"unit": "records", "rev": view.rev("records")}]},
                               outcome="COMPLETE", actor="machinery:runner-ci@ed25519:test", actor_class="MACHINERY",
                               fields={"execution": designated({"tree": cand, "units": [], "reads": []}),
-                                      "configuration": {}, "evaluated": store(f.sc, {"x": 2, "x_verdict": "PASS"})}))
+                                      "configuration": {"spec": "spec", "fixed": []}, "evaluated": store(f.sc, {"x": 2, "x_verdict": "PASS"})}))
         f.sc.admit(real)
         f.assessment(real, "PASS")
         f.review(x, cand, "PASS")
@@ -200,7 +200,7 @@ def _realization(f, unit: str = "records") -> dict:
                                                  "claim": [{"unit": unit, "rev": f.sc.rev(unit)}]},
                           outcome="COMPLETE", actor="machinery:runner-ci@ed25519:test", actor_class="MACHINERY",
                           fields={"execution": designated({"tree": f.sc.head, "units": [], "reads": []}),
-                                  "configuration": {}, "evaluated": store(f.sc, {"x": 2, "x_verdict": "PASS"})}))
+                                  "configuration": {"spec": "spec", "fixed": []}, "evaluated": store(f.sc, {"x": 2, "x_verdict": "PASS"})}))
     f.sc.admit(real)
     return real
 

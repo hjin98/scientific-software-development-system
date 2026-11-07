@@ -554,7 +554,9 @@ class Assessments:
                         and self.restricted(r.passing, failing) == self.restricted(r.failing, failing)):
                 continue
             claims = [(c["unit"], c["rev"]) for c in self.s.record(r.passing)["target"].get("claim") or []]
-            if not all(self.s.specs.revision_integrated(u, v) for u, v in [r.pass_reading, *claims]):
+            if not all(self.s.specs.revision_integrated(u, v)
+                       or (self.s.frame is not None and u in self.s.view.structure.units
+                           and self.s.view.rev(u) == v) for u, v in [r.pass_reading, *claims]):
                 continue  # a reading under a revision held only by absorption covers nothing there (§6.6)
             if self.restricted(r.passing, failing) == outcome:
                 return True
@@ -563,7 +565,7 @@ class Assessments:
     def needs_r3(self, rid: str) -> bool:
         """§6.8's R3: a subject failure ``rid`` is about is, or has been, D1 or D2 (its home, and ``about``), the one
         predicate dispositions, readings and ``READING`` read (reading F108). The candidate-own exception is failed
-        closed: under SD-70 every reachable failure is admitted-state evidence."""
+        closed within this authority predicate (gate-lift plan §4.7, R70)."""
 
         structure = self.s.view.structure
         subjects = [u for u, unit in structure.units.items() if unit.subject]

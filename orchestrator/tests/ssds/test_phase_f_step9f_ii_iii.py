@@ -188,7 +188,7 @@ class FailingTree(Fixture):
     def test_a_rerun_on_the_failing_tree(self) -> None:
         self.bound("code"), self.bound("spec")
         bad = Execution({"x": 1, "x_verdict": "FAIL"}, None, 0)
-        ex = self.executor(bad, bad)
+        ex = self.executor(bad, bad, budget=Budget(base_seconds=0))  # R61: this is the same configuration budget
         first = ex.run(self.derive(), next(r for r in ex.runs(self.derive()) if r.obligation.kind == "REALIZE"))
         failing_real = self.derive().s.record(first.admitted[0])
         self.assertNotEqual(failing_real["fields"]["execution"]["bounded_by"], "UNBOUNDED", "a bounded basis")
@@ -284,13 +284,17 @@ class CrashWindows(Fixture):
         """Review of cc7abfed, note 1: keyed on the configuration and tree, not the obligation."""
 
         ex = self.executor()
+        failure = self.fail(self.realize(self.tree("T0"), harness.BAD))
+        old = self.head()
+        self.tree("T1", **{"a.py": "v = 2\n"})
         realize = SimpleNamespace(kind="REALIZE", target={"obligation": "e"}, params={})
-        here = SimpleNamespace(kind="RERUN", target={"record": "a", "on": "HERE"}, params={"tree": "t1"})
-        failing = SimpleNamespace(kind="RERUN", target={"record": "b", "on": "FAILING"}, params={"tree": "t0"})
-        other = SimpleNamespace(kind="RERUN", target={"record": "c", "on": "FAILING"}, params={"tree": "t0"})
-        self.assertEqual(ex._hold_key(realize, "spec"), ex._hold_key(here, "spec"), "both on the head")
-        self.assertEqual(ex._hold_key(failing, "spec"), ex._hold_key(other, "spec"), "two failures, one tree")
+        here = SimpleNamespace(kind="RERUN", target={"record": failure["id"], "on": "HERE"}, params={"tree": self.head()})
+        failing = SimpleNamespace(kind="RERUN", target={"record": failure["id"], "on": "FAILING"}, params={"tree": old})
+        other = SimpleNamespace(kind="RERUN", target=dict(failing.target), params=dict(failing.params))
+        self.assertEqual(ex._hold_key(realize, "spec"), ex._hold_key(here, "spec"), "both on the actual head")
+        self.assertEqual(ex._hold_key(failing, "spec"), ex._hold_key(other, "spec"), "one recorded frame and tree")
         self.assertNotEqual(ex._hold_key(realize, "spec"), ex._hold_key(failing, "spec"))
+
 
 
 class ReadingClose(Fixture):

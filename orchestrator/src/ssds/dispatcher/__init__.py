@@ -3,6 +3,9 @@ effects. Phase F step 8a: what it would issue at a named ``H*``, and the journal
 scheduling constraints, per-worktree leases, suspension and resumption.
 """
 
+# Load the envelope module before binding the public scheduling function below. A later Executor import must not
+# replace ``dispatcher.issue`` with this same-named module.
+from . import issue as _issue_module
 from .home import DispatcherHome
 from . import issue as _issue  # load the namesake submodule before exporting schedule.issue below
 from .leases import Leases

@@ -204,7 +204,7 @@ class AdmittedRuns(GenesisFixture):
                                                         "claim": [{"unit": u, "rev": view.rev(u)} for u in claims]},
                                  outcome="COMPLETE", actor=f"machinery:dispatcher@{self.runner.key_id}",
                                  actor_class="MACHINERY",
-                                 fields={"execution": execution, "configuration": {"regime": "default"},
+                                 fields={"execution": execution, "configuration": {"spec": "spec", "fixed": []},
                                          "evaluated": digest}),
                         **({"refs": [dict(r) for r in refs]} if refs else {}),  # Phase G step 9
                         "provenance": {"attempt": self.attempts}})

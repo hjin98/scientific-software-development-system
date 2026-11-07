@@ -30,7 +30,7 @@ def framed_evidence(sc, x: str, candidate: str) -> None:
     real = with_id(record("REALIZATION", target={"spec": {"unit": "tests.conv", "rev": spec_rev}, "claim": []},
                           outcome="COMPLETE", actor="machinery:runner-ci@ed25519:test", actor_class="MACHINERY",
                           fields={"execution": designated({"tree": candidate, "units": [], "reads": []}),
-                                  "configuration": {}, "evaluated": store(sc, {"x": 2, "x_verdict": "PASS"})},
+                                  "configuration": {"spec": "spec", "fixed": []}, "evaluated": store(sc, {"x": 2, "x_verdict": "PASS"})},
                           frame={"transformation": x}))
     sc.admit(real)
     sc.admit(judgment("EVIDENCE_ASSESSMENT", {"realization": real["id"], "obligation": "o1"}, "PASS", actor=OWNER,

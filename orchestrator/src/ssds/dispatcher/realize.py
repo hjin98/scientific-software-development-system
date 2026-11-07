@@ -25,7 +25,7 @@ for a class of kind ``DISPATCHER`` whose runner key it holds, through ``runner.S
 
 from __future__ import annotations
 
-import dataclasses
+import copy
 import hashlib
 import secrets
 import time
@@ -37,8 +37,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 
 from ssds.admission.request import request_message
-from ssds.derivation import (Workflow, derive, effective_bound_hours, execution_basis, outcome_problems,
-                             run_configuration)
+from ssds.derivation import (Support, Workflow, derive, effective_bound_hours, execution_basis, frame_destination,
+                             frame_state, frame_submission, icommit_spec, outcome_problems, run_configuration,
+                             transformation_of)
 from ssds.ledger.qualification import Home
 
 from .home import DispatcherHome
@@ -110,13 +111,15 @@ class Executor:
                  providers: Mapping[str, RunnerProvider], submit: Callable[[dict[str, Any]], Any], *,
                  governs: Mapping[str, Any], budget: Budget = Budget(), wall: Callable[[], float] = time.time,
                  sandbox: Sandbox | None = None, real_ledger: bool = False,
-                 recorded_at: Callable[[], str] = lambda: RECORDED_AT, ancestry: Any = None) -> None:
+                 recorded_at: Callable[[], str] = lambda: RECORDED_AT, ancestry: Any = None,
+                 writer: Any = None) -> None:
         self.home, self.ledger_id, self.chain, self.trees = DispatcherHome(home.root), ledger_id, chain, trees
         self.providers, self.submit, self.budget, self.wall = providers, submit, budget, wall
         self.journal = Journal(home, ledger_id)
         self.workspaces = Workspaces(self.home)
         self.sandbox = sandbox or Sandbox(self.workspaces, (self.home.root,))
         self.real_ledger, self.recorded_at, self.governs = real_ledger, recorded_at, dict(governs)
+        self.writer = writer  # explicit scratch capability only (L5b); production supplies none
         self.ancestry = ancestry  # the composition's commit-graph reader, passed to every derivation (R15)
 
     # -- selection ------------------------------------------------------------------------------------------
@@ -131,7 +134,12 @@ class Executor:
             if o.kind not in ("REALIZE", "RERUN"):
                 continue
             spec, claims, real = self._subject(support, o)
-            declared = s.specs.declaration(spec) if spec else None
+            try:
+                at, frame, tree, start = self._context(support, o)
+            except ValueError as exc:
+                out.append(Run(o, None, str(exc)))
+                continue
+            declared = at.s.specs.declaration(spec) if spec else None
             runner_class = getattr(declared, "runner", None)
             cls = s.policy.runners.get(runner_class) if runner_class else None
             out.append(Run(o, runner_class, self._held(support, o, cls, runner_class, real, spec, outstanding)))
@@ -159,9 +167,17 @@ class Executor:
             if basis.get("pins") or dict(map(tuple, basis.get("attributes") or [])) \
                     != dict(self.sandbox.attributes(provider)):
                 return "no run here records real(a⁻)'s pins and attributes: none ext-equal"
-        if self._hold_key(o, spec) in outstanding:
+        at, frame, tree, start = self._context(support, o)
+        if frame != "ADMITTED" and o.target.get("on") != "FAILING":
+            x = frame_submission(support, o.target["frame"])
+            commit = icommit_spec(x, support.s.h.head(support.s.n), self.trees,
+                                  support.s.h.manifest_path, support.s.h.ledger_id)
+            if commit.branch == "merge" and self.writer is None:
+                return "no IntegrationCommitWriter for the frame's merge commit"
+        hold = self._hold_key(o, spec, support)
+        if hold in outstanding:
             return "an execution of this configuration is outstanding"
-        made = self.journal.attempts(o.id)
+        made = self.journal.attempts(hold=hold)
         if len(made) >= self.budget.attempts:
             return f"the retry budget is spent ({len(made)} attempts)"
         if self.wall() < self.budget.not_before(made):
@@ -178,14 +194,53 @@ class Executor:
         record = s.record(real)
         return record["target"]["spec"]["unit"], [c["unit"] for c in record["target"]["claim"]], real
 
-    def _hold_key(self, o: Any, spec: str | None) -> str:
-        """One outstanding execution per configuration (§6.9; review of cc7abfed, note 1): the specification (its
-        configuration's fixed attributes are its declaration's), no pins, the frame (always ``ADMITTED`` here), and
-        the tree it runs on: the failing tree for a reproduction there, else the head."""
+    def _context(self, support: Any, o: Any) -> tuple[Any, Any, str, int]:
+        """R59: a frame's current commit, or the failing record's own start state and declaration."""
 
-        on_failing = o.kind == "RERUN" and o.target.get("on") == "FAILING"
-        tree = o.params.get("tree") if on_failing else "HEAD"
-        return hashlib.sha256(repr((spec, "ADMITTED", tree)).encode()).hexdigest()
+        s = support.s
+        if o.kind == "RERUN" and o.target.get("on") == "FAILING":
+            _, _, real = self._subject(support, o)
+            record = s.record(real)
+            execution = record["fields"]["execution"]
+            at = derive(self.chain(), self.trees, position=execution["start"], ancestry=self.ancestry)
+            frame = record["frame"]
+            if frame != "ADMITTED":
+                x = frame.get("rebases") or frame["transformation"]
+                known = transformation_of(at.s, x)
+                if known is not None and known.rebases is not None:
+                    x = known.rebases
+                state = frame_state(at.s.h, at.s.n, x, at.s)
+                if state is None:
+                    raise ValueError("the failing realization's frame at its start is unavailable")
+                at = Support(state)
+            else:
+                positions = [k for k in range(at.s.n + 1) if at.s.h.head(k) == execution["tree"]]
+                if not positions:
+                    raise ValueError("the failing admitted realization's tree is unavailable")
+                at = derive(self.chain(), self.trees, position=positions[-1], ancestry=self.ancestry)
+            return at, frame, execution["tree"], execution["start"]
+        if "frame" not in o.target:
+            return support, "ADMITTED", s.h.head(s.n), s.n
+        x = frame_submission(support, o.target["frame"])
+        if x is None:
+            raise ValueError("no pending submission owns the frame")
+        state = frame_state(s.h, s.n, x.id, s)
+        destination = frame_destination(s.h, s.n, x)
+        if state is None or destination is None:
+            raise ValueError("the pending submission's frame is unavailable")
+        y, tree = destination
+        frame = {"transformation": y}
+        if y != x.id and transformation_of(s, y) is None:
+            frame |= {"base": s.h.head(s.n), "candidate": tree, "adopts": [], "rebases": x.id}
+        return Support(state), frame, tree, s.n
+
+    def _hold_key(self, o: Any, spec: str | None, support: Any = None) -> str:
+        """R61: one outstanding execution/budget per (specification, declared frame, actual tree)."""
+
+        support = support or derive(self.chain(), self.trees, ancestry=self.ancestry)
+        _, frame, tree, _ = self._context(support, o)
+        frame_id = frame["transformation"] if isinstance(frame, dict) else frame
+        return hashlib.sha256(repr((spec, frame_id, tree)).encode()).hexdigest()
 
     # -- one run ---------------------------------------------------------------------------------------------
 
@@ -200,14 +255,23 @@ class Executor:
             raise ValueError(f"{item.obligation.id} is held: {item.held}")
         o, runner_class = item.obligation, item.runner_class
         spec, claims, real = self._subject(support, o)
-        start = support.s
-        if o.kind == "RERUN" and o.target["on"] == "FAILING":
-            k = max(p for p in range(start.n + 1) if start.h.head(p) == o.params["tree"])
-            at = derive(dataclasses.replace(self.chain(), entries=self.chain().entries[: k + 1]), self.trees,
-                        ancestry=self.ancestry)
+        at, frame, tree, start = self._context(support, o)
+        if frame != "ADMITTED" and o.target.get("on") != "FAILING":
+            x = frame_submission(support, o.target["frame"])
+            commit = icommit_spec(x, support.s.h.head(support.s.n), self.trees,
+                                  support.s.h.manifest_path, support.s.h.ledger_id)
+            if commit.branch == "merge":
+                if self.writer is None:
+                    raise ValueError("no IntegrationCommitWriter for the frame's merge commit")
+                if self.writer.write(commit, frame["transformation"]) != tree:
+                    raise ValueError("the frame writer returned a different commit")
+        if o.kind == "RERUN" and o.target.get("on") == "FAILING":
+            # Reproduce the recorded basis, not a newly bounded closure (R59).
+            basis = copy.deepcopy(support.a.basis(real))
+            for field in ("runner", "start", "end", "incomplete"):
+                basis.pop(field, None)
         else:
-            at = support
-        basis = execution_basis(at, spec, claims, runner_class)
+            basis = execution_basis(at, spec, claims, runner_class)
         if basis is None:
             raise ValueError(f"{o.id}: nothing may run (an unusable declaration, an undesignated class, or a run "
                              "that would read an EXTERNAL unit)")
@@ -218,16 +282,16 @@ class Executor:
         n = support.s.n
         execution = {**basis, "runner": {"class": runner_class, "key": key.key_id},
                      "attributes": [list(a) for a in self.sandbox.attributes(provider)], "pins": [],
-                     "unpinnable": not basis["observes_outside_reads"], "start": n, "end": n}
+                     "unpinnable": not basis["observes_outside_reads"], "start": start, "end": n}
         view = at.s.view
         target = {"spec": {"unit": spec, "rev": view.rev(spec)}, "claim": [{"unit": c, "rev": view.rev(c)} for c in claims]}
-        crashed = self._record(key, target, {**execution, "incomplete": "CRASHED"}, at, spec, None, run_id)
-        self.journal.attempt(o.id, self.wall())
-        self.journal.exec_intent(run_id, o.id, self._hold_key(o, spec), crashed)
+        crashed = self._record(key, target, {**execution, "incomplete": "CRASHED"}, at, spec, None, run_id, frame=frame)
+        self.journal.attempt(o.id, self.wall(), hold=self._hold_key(o, spec, support))
+        self.journal.exec_intent(run_id, o.id, self._hold_key(o, spec, support), crashed)
         try:
             ws = self.workspaces.materialize(self.ledger_id, self.trees(basis["tree"]))
         except MaterializeRefused:
-            record = self._record(key, target, {**execution, "incomplete": "FAILED_TO_START"}, at, spec, None, run_id)
+            record = self._record(key, target, {**execution, "incomplete": "FAILED_TO_START"}, at, spec, None, run_id, frame=frame)
             return self._finish(run_id, "FAILED_TO_START", record, {})
         self.journal.exec_started(run_id, ws.run_id)  # where a restart finds its outputs (review of cc7abfed, B2)
         found = self.sandbox.execute(ws, self.trees(basis["tree"]), provider,
@@ -239,8 +303,10 @@ class Executor:
         refs = []
         if incomplete is not None and found.raw is not None:
             refs = [self._keep(found.raw)]  # a failing outcome written before the end stays visible (F114)
-        done = execution if incomplete is None else {**execution, "incomplete": incomplete}
-        record = self._record(key, target, done, at, spec, outcome, run_id, refs, objects)
+        done = {**execution, "end": self._latest().n}
+        if incomplete is not None:
+            done["incomplete"] = incomplete
+        record = self._record(key, target, done, at, spec, outcome, run_id, refs, objects, frame=frame)
         decision = self._finish(run_id, incomplete, record, objects)
         self.workspaces.remove(ws)
         return decision
@@ -254,7 +320,7 @@ class Executor:
 
     def _record(self, key: RunnerKey, target: dict[str, Any], execution: dict[str, Any], at: Any, spec: str,
                 outcome: dict[str, Any] | None, run_id: str, refs: list[dict[str, Any]] = (),
-                objects: dict[str, str] | None = None) -> dict[str, Any]:
+                objects: dict[str, str] | None = None, *, frame: Any = "ADMITTED") -> dict[str, Any]:
         from ssds.core.api.v1 import canonical_json
 
         fields: dict[str, Any] = {"execution": execution, "configuration": run_configuration(at, spec)}
@@ -266,7 +332,7 @@ class Executor:
                 objects[digest] = text
         latest = self._latest()
         return _with_id({"kind": "REALIZATION", "schema": 1, "ruleset": dict(latest.h.ruleset(latest.n)),
-                        "actor": f"machinery:runner@{key.key_id}", "actor_class": "MACHINERY", "frame": "ADMITTED",
+                        "actor": f"machinery:runner@{key.key_id}", "actor_class": "MACHINERY", "frame": frame,
                         "target": target, "basis": [], "outcome": "INCOMPLETE" if "incomplete" in execution else "COMPLETE",
                         "reason": [], "supersedes": [], "binding": None, "governs": dict(self.governs),
                         "provenance": {"run": run_id}, "refs": list(refs), "recorded_at": self.recorded_at(),

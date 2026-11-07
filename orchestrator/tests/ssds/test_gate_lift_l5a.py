@@ -129,7 +129,7 @@ def frame_realization(f, x: str, frame: str, tree: str, outcome: dict) -> dict:
     real = judgment("REALIZATION", {"spec": {"unit": "tests.conv", "rev": fs.view.rev("tests.conv")},
                                     "claim": [{"unit": "src", "rev": fs.view.rev("src")}]}, "COMPLETE",
                     actor="machinery:dispatcher@ed25519:test", actor_class="MACHINERY", frame={"transformation": frame},
-                    fields={"execution": designated(basis), "configuration": {"regime": "default"},
+                    fields={"execution": designated(basis), "configuration": {"spec": "tests.conv", "fixed": []},
                             "evaluated": store(f.sc, outcome)})
     f.sc.admit(real)
     return real
@@ -176,7 +176,7 @@ class TheSameFamilyCheck(unittest.TestCase):
         sc.admit(judgment("REALIZATION", {"spec": {"unit": "tests.conv", "rev": view.rev("tests.conv")},
                                           "claim": [{"unit": "src", "rev": view.rev("src")}]}, "COMPLETE",
                           actor="machinery:dispatcher@ed25519:test", actor_class="MACHINERY",
-                          fields={"execution": designated(basis), "configuration": {"regime": "default"},
+                          fields={"execution": designated(basis), "configuration": {"spec": "tests.conv", "fixed": []},
                                   "evaluated": store(sc, {"x": 2, "x_verdict": "PASS"})}))  # an admitted run on the head
         x, _ = submit_files(f, {"records.md": "# Records\nchanged\n"})  # the candidate leaves src unchanged
         (o,) = evidence(f.w())

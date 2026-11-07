@@ -77,7 +77,7 @@ class Fixture(RequestFixture):
                                     "class_attributes": [], "observes_outside_reads": True,
                                     "context": {"system": "ssds-rules/1", "ignore": [],
                                                 "analyzers": sorted(s.analyzer_set)}},
-                      "configuration": {}, "evaluated": OUTCOME_DIGEST}
+                      "configuration": {"spec": "spec", "fixed": []}, "evaluated": OUTCOME_DIGEST}
         rec = record(kind, target=target, outcome="COMPLETE", actor=f"machinery:{component}@{key or self.runner.key_id}",
                      actor_class="MACHINERY", fields=fields)
         return with_id({**rec, **changes})

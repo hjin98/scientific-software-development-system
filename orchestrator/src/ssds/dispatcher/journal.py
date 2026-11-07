@@ -161,11 +161,14 @@ class Journal:
     def exec_ended(self, run_id: str, incomplete: str | None) -> None:
         self._append({"kind": "EXEC_ENDED", "run_id": run_id, "incomplete": incomplete})
 
-    def attempt(self, obligation_id: str, at: float, *, bound_seconds: float | None = None) -> None:
-        """One attempt at an obligation, for the retry budget (F95, F114)."""
+    def attempt(self, obligation_id: str, at: float, *, bound_seconds: float | None = None,
+                hold: str | None = None) -> None:
+        """One attempt, retaining the obligation, its configuration budget key (R61) and a check's wall bound (R68)
+        (F95, F114)."""
 
         self._append({"kind": "ATTEMPT", "obligation_id": obligation_id, "at": at,
-                      **({"bound_seconds": bound_seconds} if bound_seconds is not None else {})})
+                      **({"bound_seconds": bound_seconds} if bound_seconds is not None else {}),
+                      **({"hold": hold} if hold is not None else {})})
 
     def open_executions(self) -> list[dict[str, Any]]:
         """Executions intended and never ended: running, or lost to a crash."""
@@ -173,8 +176,9 @@ class Journal:
         ended = {e["run_id"] for e in self.entries() if e["kind"] == "EXEC_ENDED"}
         return [e for e in self.entries() if e["kind"] == "EXEC_INTENT" and e["run_id"] not in ended]
 
-    def attempts(self, obligation_id: str) -> list[float]:
-        return [e["at"] for e in self.entries() if e["kind"] == "ATTEMPT" and e["obligation_id"] == obligation_id]
+    def attempts(self, obligation_id: str | None = None, *, hold: str | None = None) -> list[float]:
+        return [e["at"] for e in self.entries() if e["kind"] == "ATTEMPT"
+                and (e.get("hold") == hold if hold is not None else e["obligation_id"] == obligation_id)]
 
     def close_reading(self, task_id: str, obligation_id: str, failure: str) -> None:
         """A reviewer's ``READING`` task ended declaring the disagreement: the obligation closes into the owner's

@@ -164,7 +164,7 @@ class Evidence(unittest.TestCase):
         spec_rev = sc.rev("tests.conv")
         real = with_id(record("REALIZATION", target={"spec": {"unit": "tests.conv", "rev": spec_rev}, "claim": []},
                               outcome="COMPLETE", actor=agent("maker"), actor_class="AGENT",
-                              fields={"execution": {"tree": cand, "units": [], "reads": []}, "configuration": {}}))
+                              fields={"execution": {"tree": cand, "units": [], "reads": []}, "configuration": {"spec": "spec", "fixed": []}}))
         sc.admit(real)
         sc.admit(judgment("EVIDENCE_ASSESSMENT", {"realization": real["id"], "obligation": "o1"}, "PASS", actor=OWNER,
                           fields={"mode": "ORDINARY", "reading": {"unit": "tests.conv", "rev": spec_rev}}))

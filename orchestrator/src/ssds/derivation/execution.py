@@ -33,7 +33,7 @@ EXEC = "EXEC"
 
 def execution_basis(support: Any, spec: str, claims: list[str], runner_class: str) -> dict[str, Any] | None:
     """The state-decided part of a run's execution basis for ``spec`` on ``claims`` by ``runner_class`` at this
-    state's head, or ``None`` when nothing may run: an unusable or ensemble declaration, or an undesignated class."""
+    state's head (its branch commit for a frame, R59), or ``None`` when nothing may run: an unusable or ensemble declaration, or an undesignated class."""
 
     s = support.s
     structure = s.view.structure
@@ -65,8 +65,13 @@ def execution_basis(support: Any, spec: str, claims: list[str], runner_class: st
     if _reads_external(s.s0, structure, [spec, *claims]):
         return None  # an external read: not built in Phase G, so nothing may run (plan §3.7 GR35; 8a re-check R-B1)
     reached, unbounded = s.s0.closure([spec, *claims], frozenset({EXEC}), complete)
+    from .frames import frame_destination
+
+    destination = frame_destination(s.h, s.n, s.frame.x) if s.frame is not None else None
+    if s.frame is not None and destination is None:
+        return None
     basis: dict[str, Any] = {
-        "tree": s.h.head(s.n),
+        "tree": destination[1] if destination is not None else s.h.head(s.n),
         "context": {"system": SYSTEM_RULESET, "ignore": list(ignore), "analyzers": sorted(s.analyzer_set)},
         "class_attributes": list(cls.attributes), "observes_outside_reads": cls.observes_outside_reads,
     }

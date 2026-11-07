@@ -103,7 +103,7 @@ class Steps1And2(unittest.TestCase):
         r = Readings()
         rec = reading_of(r)
         q = r.sc.derive().s.record(rec["fields"]["observations"][1]["observation"])
-        other = with_id({**q, "fields": {**q["fields"], "configuration": {"regime": "other"}}})
+        other = with_id({**q, "fields": {**q["fields"], "configuration": {"spec": "spec", "fixed": [["regime", "other"]]}}})
         r.sc.admit(other)
         moved = with_id({**rec, "fields": {**rec["fields"], "observations": [
             rec["fields"]["observations"][0], {**rec["fields"]["observations"][1], "observation": other["id"]}]}})

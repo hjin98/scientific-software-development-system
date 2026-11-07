@@ -5,10 +5,10 @@ Admission decides here and derivation owns the facts: the realization's closed s
 derivation's one reader (``read_realization``, ``on_minus``; F88), never re-implemented.
 
 - **Step 1.** An execution outside the closed shape is ``SCHEMA_RECORD`` (F78).
-- **Step 2.** The record is in the admitted state and ``tree(o)`` is the head of an admitted position ``k``; otherwise
-  it is evidence on a candidate or merged tree, ``SCHEMA_UNSUPPORTED`` (SD-70). ``k`` is the latest such position no
-  later than ``start``. A late run on an older admitted head is admitted (§6.9). The specification's and every
-  claim's revision are ``view(k)``'s (``REF_TARGET``); every recorded
+- **Step 2.** An admitted-state run names an admitted head at the latest position ``k ≤ start`` holding it; a
+  late run on an older head is admitted (§6.9). A frame run names a pending candidate's destination at its recorded
+  start (plan §4.7, R58-R59), and its references use that frame view. The specification's and every claim's revision
+  are that view's (``REF_TARGET``); every recorded
   term re-resolves in ``tree(o)`` (``REF_EXECUTION``), a recorded context the host lacks being ``SCHEMA_UNSUPPORTED``
   (§6.3); each bounding judgment is admitted (``REF_RECORD``); ``k ≤ start ≤ end ≤ n`` (``REF_EXECUTION``); and the
   evaluated outcome is a stored or co-submitted JSON object (``REF_OBJECT``, ``SCHEMA_OBJECT``).
@@ -41,16 +41,21 @@ def realization_references(record: Mapping[str, Any], s: Any, known: Container[s
         return []
     execution = record["fields"]["execution"]
     if record.get("frame") != "ADMITTED":
-        return ["SCHEMA_UNSUPPORTED"]  # frame evidence (SD-70)
-    heads = [p for p in range(s.n + 1) if s.h.head(p) == execution["tree"]]
-    if not heads:
-        return ["SCHEMA_UNSUPPORTED"]  # a candidate's or merged tree's evidence (SD-70)
-    # k: the state the run started from, the latest admitted position no later than its start whose head is its
-    # tree, so a recurring tree is read under the structure then (review of 885a949c, note 1)
-    started = [p for p in heads if p <= execution["start"]]
-    k = started[-1] if started else heads[0]
+        located = _frame_run(record, s)  # a pending candidate's frame (SD-70 lifted by SD-167; plan §4.7, R59)
+        if isinstance(located, str):
+            return [located]
+        k, view = located
+        started = [k]
+    else:
+        heads = [p for p in range(s.n + 1) if s.h.head(p) == execution["tree"]]
+        if not heads:
+            return ["SCHEMA_UNSUPPORTED"]  # a candidate's or merged tree's evidence outside a frame (SD-70)
+        # k: the state the run started from, the latest admitted position no later than its start whose head is its
+        # tree, so a recurring tree is read under the structure then (review of 885a949c, note 1)
+        started = [p for p in heads if p <= execution["start"]]
+        k = started[-1] if started else heads[0]
+        view = s.h.view(k)
     codes = []
-    view = s.h.view(k)
     target = record["target"]
     named = [target["spec"], *target.get("claim", [])]
     if any(not isinstance(n, Mapping) or n.get("unit") not in view.structure.units or view.rev(n["unit"]) != n.get("rev")
@@ -77,6 +82,37 @@ def realization_references(record: Mapping[str, Any], s: Any, known: Container[s
     return codes
 
 
+def _frame_run(record: Mapping[str, Any], s: Any) -> tuple[int, Any] | str:
+    """Where a frame realization ran (plan §4.7, R59): ``(k, the frame's view at k)``, ``k`` the admitted head at its
+    start, or its refusal code. Its declared frame is a pending candidate's (an unintegrated enactment), its tree is
+    the frame's commit at ``k`` (``frame_destination``: ``C``, ``B_k`` or ``C'_k``) and the frame it declares is that
+    ``Y_k``. A head move during the run is its currency's question, by its roles, not this one's."""
+
+    from ssds.derivation import Frame, State, Support, frame_destination, frame_submission, transformation_of
+
+    frame = record.get("frame")
+    if not isinstance(frame, Mapping) or not isinstance(frame.get("transformation"), str):
+        return "REF_TRANSFORMATION"
+    named = frame.get("rebases") or frame["transformation"]
+    x = transformation_of(s, named)
+    if x is not None and x.rebases is not None:  # a later record naming an admitted X' by its identity (L4b)
+        x = transformation_of(s, x.rebases)
+    if x is None:
+        return "SCHEMA_UNSUPPORTED"  # evidence only in a pending candidate's frame (SD-167)
+    execution = record["fields"]["execution"]
+    start = execution.get("start")
+    if not isinstance(start, int) or isinstance(start, bool) or not 0 <= start <= s.n:
+        return "REF_EXECUTION"
+    k = start
+    pending = frame_submission(Support(State(s.h, k)), frame["transformation"])
+    if pending is None or pending.id != x.id:
+        return "SCHEMA_UNSUPPORTED"  # R58: pending in the run's start state, not merely an arbitrary submission
+    destination = frame_destination(s.h, k, x)
+    if destination is None or destination != (frame["transformation"], execution["tree"]):
+        return "REF_EXECUTION"  # it ran on its frame's commit at its start head, in that frame (I5, I7)
+    return k, Frame(s.h, k, x, s.enactment(x.id)).view
+
+
 def reading_shape(record: Mapping[str, Any]) -> list[str]:
     """Step 1: a discriminating reading outside its closed shape (reading F106)."""
 
@@ -94,6 +130,24 @@ def assessment_references(record: Mapping[str, Any], s: Any, passing: Mapping[st
     mode = (record.get("fields") or {}).get("mode")
     if record.get("kind") != "EVIDENCE_ASSESSMENT" or mode not in ("ORDINARY", "DISCRIMINATING"):
         return []
+    if record.get("frame") != "ADMITTED":
+        from ssds.derivation import Frame, State, Support, Transformation, transformation_of
+        from .currency import Currency
+
+        head = Support(State(s.h, s.n))
+        declared = record["frame"]
+        change = None
+        if transformation_of(s, declared["transformation"]) is None and declared.get("rebases"):
+            x = Transformation(declared["transformation"], declared["base"], declared["candidate"], (),
+                               declared["rebases"])
+            change = Frame(s.h, s.n, x, s.enactment(declared["rebases"]))
+            if not change.exists:
+                return ["SCHEMA_UNSUPPORTED"]
+        located = Currency(head, change).locate(record, Support(s))
+        if located is None:
+            return ["SCHEMA_UNSUPPORTED"]
+        located_support, _ = located
+        s, a = located_support.s, located_support.a
     if mode == "DISCRIMINATING":
         return _reading_references(record, s, a) or _assessment_references(record, s, passing, ordinary=False)
     return _assessment_references(record, s, passing, ordinary=True)
@@ -102,12 +156,18 @@ def assessment_references(record: Mapping[str, Any], s: Any, passing: Mapping[st
 def _reading_references(record: Mapping[str, Any], s: Any, a: Any) -> list[str]:
     """F109's step 2 for a reading: ``a⁻`` an assessor-read failure for its obligation, ``p`` and ``q`` complete
     runs of ``conf(a⁻)``, the failing item read under ``a⁻``'s reading, and ``q`` showing ``a⁻``'s outcome on
-    ``F(a⁻)`` ("``a⁻``'s reproduced outcome"). A reading in a frame is ``SCHEMA_UNSUPPORTED`` (SD-70)."""
+    ``F(a⁻)`` ("``a⁻``'s reproduced outcome"). A frame reading reads its own frame's failure in the located state
+    (plan §4.7, R70)."""
 
-    if record.get("frame") != "ADMITTED":
-        return ["SCHEMA_UNSUPPORTED"]
     r = read_reading(str(record.get("id")), dict(record))
     failure = s.record(r.failure) if r.failure in s.records else None
+    if record.get("frame") != "ADMITTED":
+        from ssds.derivation import in_enactment_frame
+
+        declared = record["frame"]
+        x = declared.get("rebases") or s.h.rebased(declared["transformation"], s.n) or declared["transformation"]
+        if failure is None or not in_enactment_frame(s, failure.get("frame"), x):
+            return ["SCHEMA_UNSUPPORTED"]  # R70, L4b/F33: this enactment's frames, never another candidate's
     if failure is None or failure["kind"] != "EVIDENCE_ASSESSMENT" or failure.get("outcome") != "FAIL" \
             or failure["target"].get("obligation") != (record.get("target") or {}).get("obligation"):
         return ["REF_TARGET"]
@@ -145,6 +205,8 @@ def _assessment_references(record: Mapping[str, Any], s: Any, passing: Mapping[s
     reading = fields.get("reading")
     known_revs = {s.h.view(k).rev(spec.get("unit")) for k in range(s.n + 1)
                   if spec.get("unit") in s.h.view(k).structure.units}
+    if observed.get("frame") != "ADMITTED":
+        known_revs.add(spec.get("rev"))  # a frame run's own specification revision, which R59 checked (plan §4.7, R58)
     if not (isinstance(reading, Mapping) and reading.get("unit") == spec.get("unit") and reading.get("rev") in known_revs):
         codes.append("REF_TARGET")  # a revision of the realization's specification
         return codes

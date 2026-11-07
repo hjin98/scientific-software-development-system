@@ -8,6 +8,8 @@ recorded basis (``tree``, ``context``, ``units``, ``reads``, ``widened``, ``pins
 ``INCOMPLETE``, as ``evaluated`` is exactly when it is ``COMPLETE``. The basis members are typed, ``tree``,
 ``context``, ``units`` and ``bounded_by`` required (F96), so no consumer indexes an unchecked value. A shape outside
 this is not well formed: it serves no permissive use, and its adverse uses are unchanged (F88).
+``configuration``, when present, is exactly ``{spec, fixed: [[name, value], ...]}`` with non-empty strings
+(gate-lift plan §4.7, R60); stored payloads use this same reader.
 """
 
 from __future__ import annotations
@@ -139,6 +141,15 @@ def read(rid: str, record: dict[str, Any]) -> Realization:
     problems: list[str] = basis_problems(execution)
     if set(execution) - _EXECUTION:
         problems.append(f"unknown execution members {sorted(set(execution) - _EXECUTION)}")
+    if "configuration" in fields:
+        configuration = fields["configuration"]
+        if not (isinstance(configuration, dict) and set(configuration) == {"spec", "fixed"}
+                and isinstance(configuration["spec"], str) and configuration["spec"]
+                and isinstance(configuration["fixed"], list)
+                and all(isinstance(pair, list) and len(pair) == 2
+                        and all(isinstance(value, str) and value for value in pair)
+                        for pair in configuration["fixed"])):
+            problems.append("configuration is {spec, fixed: [[non-empty name, non-empty value], ...]}")
     runner = execution.get("runner")
     if not (isinstance(runner, dict) and set(runner) == {"class", "key"}
             and all(isinstance(runner[k], str) and runner[k] for k in ("class", "key"))):

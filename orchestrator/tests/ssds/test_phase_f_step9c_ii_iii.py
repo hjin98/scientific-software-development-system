@@ -40,7 +40,7 @@ def narrow_incomplete(r: Runs, head: str) -> dict:
     real = judgment("REALIZATION", {"spec": {"unit": "spec", "rev": view.rev("spec")},
                                     "claim": [{"unit": "code", "rev": view.rev("code")}]}, "INCOMPLETE",
                     actor=f"machinery:dispatcher@{RUNNER_KEY}", actor_class="MACHINERY",
-                    fields={"execution": basis, "configuration": {"regime": "default"}})
+                    fields={"execution": basis, "configuration": {"spec": "spec", "fixed": []}})
     real = with_id({**real, "provenance": {"attempt": 1}})
     r.sc.admit(real)
     return real
@@ -63,7 +63,7 @@ def other_anchor(r: Runs, head: str) -> dict:
     real = judgment("REALIZATION", {"spec": {"unit": "spec", "rev": view.rev("spec")},
                                     "claim": [{"unit": "code", "rev": view.rev("code")}]}, "INCOMPLETE",
                     actor=f"machinery:dispatcher@{RUNNER_KEY}", actor_class="MACHINERY",
-                    fields={"execution": basis, "configuration": {"regime": "default"}})
+                    fields={"execution": basis, "configuration": {"spec": "spec", "fixed": []}})
     real = with_id({**real, "provenance": {"attempt": int(head[:7], 16)}})
     r.sc.admit(real)
     return real

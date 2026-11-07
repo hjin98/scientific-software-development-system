@@ -56,7 +56,7 @@ def realize(sc: Scenario, candidate: str, outcome: str = "PASS", key: str = "ed2
                           outcome="COMPLETE", actor=f"machinery:runner-ci@{key}", actor_class="MACHINERY",
                           fields={"execution": {**designated({"tree": candidate, "units": [], "reads": []}),
                                                 "runner": {"class": "ci", "key": key}},
-                                  "configuration": {}, "evaluated": store(sc, {"x": 2, "x_verdict": "PASS"})}))
+                                  "configuration": {"spec": "spec", "fixed": []}, "evaluated": store(sc, {"x": 2, "x_verdict": "PASS"})}))
     sc.admit(real)
     sc.admit(judgment("EVIDENCE_ASSESSMENT", {"realization": real["id"], "obligation": "o1"}, outcome,
                       actor=OWNER, fields={"mode": "ORDINARY", "reading": {"unit": "tests.conv", "rev": spec_rev}}))

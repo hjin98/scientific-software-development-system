@@ -351,3 +351,22 @@ def frame_state(history: History, position: int, transformation_id: str, base_st
     if not frame.exists:
         return None
     return State(history, position, frame)
+
+
+def frame_submission(support: Any, frame_id: str) -> Transformation | None:
+    """Resolve R57's evidence address through pending items (R58), never through an ended submission."""
+
+    from .workflow import Workflow
+
+    w = Workflow(support)
+    seen: set[str] = set()
+    for item in [*w.items.all, *(p for i in w.items.all for p in i.parts)]:
+        pending = item.pending
+        if pending is None or pending.transformation in seen:
+            continue
+        seen.add(pending.transformation)
+        x = transformation_of(support.s, pending.transformation)
+        destination = frame_destination(support.s.h, support.s.n, x) if x is not None else None
+        if destination is not None and destination[0] == frame_id:
+            return x
+    return None

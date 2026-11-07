@@ -93,7 +93,7 @@ class Runs:
         realization = judgment("REALIZATION", {"spec": {"unit": "spec", "rev": view.rev("spec")},
                                                "claim": [{"unit": "code", "rev": view.rev("code")}]}, "COMPLETE",
                                actor="machinery:dispatcher@ed25519:test", actor_class="MACHINERY",
-                               fields={"execution": designated(basis), "configuration": {"regime": "default"},
+                               fields={"execution": designated(basis), "configuration": {"spec": "spec", "fixed": []},
                                        "evaluated": digest})
         from ssds.ledger.read import with_id
 
