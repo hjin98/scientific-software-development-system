@@ -451,17 +451,152 @@ class ItemObligation:
 
     @cached_property
     def pending(self) -> Enactment | None:
-        """The latest iteration's candidate while it is open (RR-7): complete, clean, not integrated or
-        refused, no adverse answer to its review."""
+        """The latest iteration's candidate while it has not ended (the integration design I1; gate-lift plan §4.6,
+        L4d): its current result complete, not integrated (end 1), not refused on its merits (end 2), and no latched
+        end (``candidate_end``). A state-dependent ``INCOMPLETE`` and a live freeze leave it pending (SD-165, R49)."""
 
         if not self.enactments:
             return None
         latest = self.enactments[-1]
         if latest.outcome != "COMPLETE" or not latest.transformation or latest.integrated is not None or latest.refused:
             return None
-        if not self.w.conformance(latest.result).clean or self.adverse_reviews(latest.transformation):
+        return None if self.candidate_end is not None else latest
+
+    @cached_property
+    def candidate_end(self) -> tuple[str, int, str | None] | None:
+        """``(end, position, record)``: the first of I1's latched ends of the latest candidate, scanning the admitted
+        positions from its result's admission on where something it reads changed, or ``None`` while it is pending.
+        Ends 3, 3a, 4, 5 and 8 latch (the design I1; R48): a revert or a later relief revives nothing. End 7 is inert
+        until A12 (adopting candidates are refused today); end 6 is the obligation itself no longer derived."""
+
+        if not self.enactments:
             return None
-        return latest
+        latest = self.enactments[-1]
+        if not latest.transformation or latest.integrated is not None:
+            return None
+        for k in self._candidate_positions(latest):
+            found = self._end_at(latest, k)
+            if found is not None:
+                return found
+        return None
+
+    def _candidate_positions(self, latest: Enactment) -> list[int]:
+        """The admitted positions an end can first hold at: the result's admission, every head move, every entry
+        admitting a record in the candidate's enactment or a lifecycle record, and the state at hand."""
+
+        h, start = self.s.h, latest.position
+        out = {start, self.s.n}
+        for k in range(start + 1, self.s.n + 1):
+            entry = h.chain.entries[k].entry
+            if h.head(k) != h.head(k - 1) or entry.get("lifecycle") is not None:
+                out.add(k)
+        for rid, fact in h.records.items():
+            if start < fact.position <= self.s.n:
+                record = fact.record
+                if in_enactment_frame(self.s, record.get("frame"), latest.transformation) or (
+                        isinstance(record.get("target"), dict)
+                        and record["target"].get("transformation") == latest.transformation):
+                    out.add(fact.position)
+        return sorted(out)
+
+    def _end_at(self, latest: Enactment, k: int) -> tuple[str, int, str | None] | None:
+        from .frames import Frame, transformation_of
+        from .trust import trust_roots
+        from .workflow import Workflow
+        from .writescope import outside_scope
+
+        s, h = self.s, self.s.h
+        x = transformation_of(s, latest.transformation)
+        if x is None:
+            return None
+        try:
+            frame = Frame(h, k, x, latest.task)
+            reason = frame.no_frame
+        except Exception:  # an unreadable tree: no frame can be read, so nothing in it can be current (§7.4)
+            return ("3a no frame (unreadable)", k, None)
+        if reason in ("conflict", "ill-formed"):
+            return (f"3a no frame ({reason})", k, None)
+        if reason == "freeze":
+            at = Workflow.historical(h, k).s
+            for finding in frame.structural.findings:
+                subject = at.view.structure.subj(finding.unit) if finding.unit in at.view.structure.units else None
+                if subject and at.status1(triple_key(*at.subject_triple(subject))) == "REVOKED":
+                    return ("3a no frame (REVOKED)", k, None)  # a freeze that can no longer lift (the design I1)
+        elif frame.own_unit_moved:
+            return ("3 own-unit move", k, None)
+        if reason is None:
+            entries = self.share[3] if self.share is not None else (
+                self.item.contract.write_scope if self.item.contract else ())
+            if self.item.contract is not None and outside_scope(frame, entries):
+                return ("5 out of scope", k, None)
+        key = self._issue_key(latest.result)
+        if key is not None:
+            roots = trust_roots(h.chain.entries[: k + 1])
+            if key in roots.retired or key in roots.compromised:
+                # the producing envelope's key retired, rotated away or compromised: no integrating request bound to
+                # it can authenticate (§8.3 step 3, §11.5 (3); the design I1 end 8)
+                return ("8 unbindable", k, None)
+        return self._iteration_end(latest, k)
+
+    def _issue_key(self, result: str) -> str | None:
+        digest = (self.s.record(result).get("binding") or {}).get("envelope")
+        data = self.s.h.objects.get(digest) if isinstance(digest, str) else None
+        try:
+            key = json.loads(data)["envelope"]["issue_key_id"]  # type: ignore[arg-type]
+        except (TypeError, ValueError, KeyError):
+            return None
+        return key if isinstance(key, str) else None
+
+    def _iteration_end(self, latest: Enactment, k: int) -> tuple[str, int, str | None] | None:
+        """I1's end 4 at position ``k``: an iteration route of the current result (catalogue §10.4). A result-intrinsic
+        ``INCOMPLETE``, a ``VIOLATION`` or ``DISCREPANCY``, a standing adverse review of X, or a standing adverse
+        prospective acceptance in X's frame (R39, which routes ``COORDINATE(plan)``). A state-dependent ``INCOMPLETE``
+        is a wait, not an end (SD-165)."""
+
+        from .conformance import DISCREPANCY, INCOMPLETE, VIOLATION
+        from .workflow import Workflow
+
+        w = self.w if k == self.s.n else Workflow.historical(self.s.h, k)
+        if latest.result not in w.s.records:
+            return None
+        conformance = w.conformance(latest.result)
+        # R52: outcome_consistent read in its result-intrinsic form (step 7's, whose "unmet" counts only what the
+        # result decides), so evidence a runner has yet to realize is a wait, never a DISCREPANCY ending X (SD-165)
+        failing = {h.cls for h in conformance.hits if h.template != "FAITHFULNESS.outcome_consistent"} | {
+            h.cls for h in conformance.result_only}
+        if {VIOLATION, DISCREPANCY} & failing:
+            return ("4 conformance", k, latest.result)
+        if any(hit.cls == INCOMPLETE for hit in conformance.result_only):
+            return ("4 result-intrinsic INCOMPLETE", k, latest.result)
+        at = w.items.of(self.obligation.id) if k != self.s.n else self
+        if at is not None and at.adverse_reviews(latest.transformation):
+            return ("4 adverse review", k, at.adverse_reviews(latest.transformation)[0])
+        for rid in w.s.of_kind("ACCEPTANCE"):
+            record = w.s.record(rid)
+            if record["outcome"] == "FAIL" and in_enactment_frame(w.s, record["frame"], latest.transformation) \
+                    and w.d.j.stands_adverse(rid):
+                return ("4 adverse prospective acceptance", k, rid)  # R39: §10.2's COORDINATE(plan)
+        return None
+
+    def state_waits(self) -> tuple[str, ...]:
+        """What a pending candidate waits on at this head (the design I1's waits; SD-165; R49): a live freeze on its
+        challenge's adjudication, a state-dependent ``INCOMPLETE`` on its restoring route."""
+
+        from .conformance import INCOMPLETE
+        from .frames import Frame, transformation_of
+
+        pending = self.pending
+        if pending is None:
+            return ()
+        out = []
+        x = transformation_of(self.s, pending.transformation)
+        frame = Frame(self.s.h, self.s.n, x, pending.task) if x is not None else None
+        if frame is not None and frame.no_frame == "freeze":
+            out.append("ADJUDICATE(c): a challenge freezes the candidate's structure (SD-165)")
+        elif any(h.cls == INCOMPLETE for h in self.w.conformance(pending.result).hits):
+            out.append("frame evidence (bounded at L5): the candidate's conformance is INCOMPLETE on evidence no "
+                       "frame route can restore until L5 lifts SD-70")
+        return tuple(out)
 
     # -- the predicate and discharge (§10.4) ---------------------------------------------------------
 
@@ -919,6 +1054,11 @@ class ItemObligation:
             return Route("discharged", tuple(decisions))
         if self.pending is not None:
             return Route("pending-candidate", tuple(decisions))
+        ended = self.candidate_end
+        if ended is not None and ended[0] == "4 adverse prospective acceptance":
+            o = self._finding_decision("acceptance", ended[2])  # R39: keyed on the acceptance record (RR-8)
+            if not self.items.answered(o, self):
+                return Route(f"COORDINATE:acceptance:{ended[2]}", tuple(decisions + [o]))
         latest_findings = [o for _, o, latest in open_findings if latest]
         if latest_findings:
             return Route(f"COORDINATE:finding:{latest_findings[0].target['finding']}", tuple(decisions))

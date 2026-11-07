@@ -1291,13 +1291,17 @@ class TheRealLedgerArgumentForL2e(unittest.TestCase):
         f.sc.absorb({ROOT_PATH: GARBAGE})
         prepared = f.prepare()
         candidate = f.submit_issued(f.at(), UNAVAILABLE_SLOTS, prepared)
+        # REVIEW(X) is derived while X is the item's pending candidate (gate-lift R47, L4d), so its review items are
+        # read before the obligation's later result makes another iteration the latest
+        w0 = f.w()
+        reviews = [o for o in w0.of_kind("REVIEW") if o.target.get("transformation") == prepared[2]]
+        review_items = [w0.briefing.memory_uncertainties(r) for r in reviews]
         records_only = f.submit_issued(f.at(), UNAVAILABLE_SLOTS, prepared=False)  # the obligation's last result
         w = f.w()
-        reviews = [o for o in w.of_kind("REVIEW") if o.target.get("transformation") == prepared[2]]
         return {"deps": deps, "hits": {r: hits(w, r, None) for r in (has, records_only, candidate)},
                 "attention": attention(w), "waits": w.memory_waits,
                 "uncertainty": [w.conformance(r).uncertainty for r in (records_only, candidate)],
-                "review_items": [w.briefing.memory_uncertainties(r) for r in reviews]}
+                "review_items": review_items}
 
     def test_nothing_on_an_unpinned_ledger(self) -> None:
         for digest in (TODAY, SHADOW_3):

@@ -655,16 +655,33 @@ class Workflow:
         return None
 
     def _review_obligations(self) -> list[Obligation]:
-        """``REVIEW(X)``: a task result whose conformance is CLEAN, while ``X`` is unintegrated (§10.2)."""
+        """``REVIEW(X)``: a task result whose conformance is CLEAN, while ``X`` is unintegrated (§10.2). For an
+        item's candidate (gate-lift plan §4.6, L4d; R47): derived only while ``X`` is the item's pending candidate,
+        shown waiting on what the candidate waits on (``readiness``), and kept once a standing adverse answer
+        answers it, so a finding is never retired (§10.4)."""
 
         out = []
         for transformation, task in sorted(self.s.submissions.items()):
             if task in self.s.integrated:
                 continue
             result = self.submitting_result(transformation)
-            if result is not None and self.s.record(result)["outcome"] == "COMPLETE" and self.conformance(result).clean:
+            if result is None or self.s.record(result)["outcome"] != "COMPLETE":
+                continue
+            item = self._item_of_result(result)
+            if item is None:
+                if self.conformance(result).clean:
+                    out.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
+                continue
+            pending = item.pending is not None and item.pending.transformation == transformation
+            if pending or item.adverse_reviews(transformation):
                 out.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
         return out
+
+    def _item_of_result(self, result: str) -> Any:
+        """The item (or part) obligation a candidate-submitting result was bound to, if any."""
+
+        bound = (self.s.record(result).get("binding") or {}).get("obligation")
+        return self.items.of(bound) if isinstance(bound, str) else None
 
     def _frame_support(self, transformation: str) -> Any:
         from .frames import frame_state
@@ -884,6 +901,10 @@ class Workflow:
             why = self.review_memory_wait(o.target["transformation"])
             if why is not None:
                 waiting.append(why)
+            result = self.submitting_result(o.target["transformation"])
+            item = self._item_of_result(result) if result is not None else None
+            if item is not None:  # the candidate's own waits (the design I1, I4; L4d): a freeze, a state INCOMPLETE
+                waiting.extend(item.state_waits())
         if o.kind == "REALIZE":  # no designated runner of the specification's class: nothing can realize it (F95)
             from ssds.content import SpecDeclaration
 

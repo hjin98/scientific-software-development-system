@@ -621,3 +621,67 @@ class DeeperFileAndDirectory(unittest.TestCase):
         h = Tree({"x": Entry("100644", b"1\n"), "d/a/b": Entry("100644", b"file\n")})
         c = Tree({"x": Entry("100644", b"1\n"), "d/a/b/c": Entry("100644", b"dir\n")})
         self.assertIsNone(merge3(b, h, c, M)[0])
+
+
+# ---------------------------------------------------------------- L4b's re-check (Codex, gpt-6-astra): R1, R2
+
+
+class CascadeAtAdmission(RebaseAtAdmission):
+    """Re-check R1: X fixed at first (a valid base, a readable candidate), then its own result refused, so the frame
+    declaring X' must be dropped by ``cascade`` and no declaration reaches ``History.rebases``."""
+
+    def test_a_rebase_frame_falls_with_its_x(self) -> None:
+        from ssds.derivation import derive
+        from ssds.ledger.read import read_chain
+
+        report = with_id({**_finding(), "actor": self.f.human(), "frame": self.frame()})
+        decision = self.admit_at(self.h, [self.result, report])
+        self.assertIn("REF_TRANSFORMATION", dict(decision.refused).get(report["id"], ()))
+        s = derive(read_chain(self.f.home.ledger_repository("demo"), "demo"), self.f.trees).s
+        self.assertNotIn(report["frame"]["transformation"], s.h.rebases)
+
+
+class CascadeOnAScenario(StepTwoOnAScenario):
+    """Re-checks R1 and R2: ``cascade`` keeps a declaration whose X is fixed and drops an orphan; a repeated identical
+    declaration keeps the first position; an unreadable declared rebase fixes nothing."""
+
+    def test_cascade_keeps_a_fixed_declaration_and_drops_an_orphan(self) -> None:
+        r = self.review()
+        kept, drops = self.adm.cascade([r], self.sc.derive().s.h.chain)
+        self.assertEqual((kept, drops), ([r], []))
+        self.sc.entries = [e for e in self.sc.entries if not e.get("records")]  # no X submitted any more
+        kept, drops = self.adm.cascade([r], self.sc.derive().s.h.chain)
+        self.assertEqual(kept, [])
+        self.assertIn((r["id"], ("REF_TRANSFORMATION",)), drops)
+
+    def test_a_repeated_valid_declaration_keeps_its_first_position(self) -> None:
+        """I5 lets rerun records carry the same frame: the first declaration stands (``History.rebases``)."""
+
+        first = self.review()
+        self.assertIsNone(self.code(first))
+        self.sc.admit(first)
+        at = self.sc.position - 1
+        second = self.review("NO_PASS")
+        self.assertIsNone(self.code(second))
+        self.sc.admit(second)
+        historical = self.sc.derive(at).s
+        xp = first["frame"]["transformation"]
+        self.assertEqual(historical.h.rebased(xp, at), self.x)
+        self.assertIsNotNone(transformation_of(historical, xp))
+
+    def test_an_unreadable_declared_rebase_fixes_nothing(self) -> None:
+        self.sc.admit(self.review())
+        s = self.sc.derive().s
+        rec = with_id({**self.review(), "frame": {"transformation": self.frame()["transformation"]}})
+        del self.sc.trees[self.spec.commit]
+        self.assertNotIn(rec["frame"]["transformation"], self.adm._fixed_transformations(s, [rec]))
+
+    def test_an_orphan_declaration_names_nothing_until_its_x_is_submitted(self) -> None:
+        r = self.review()
+        xp = r["frame"]["transformation"]
+        submission = self.sc.entries[1]
+        self.sc.entries = [self.sc.entries[0], self.sc.entries[2]]
+        self.sc.admit(r)
+        self.assertIsNone(transformation_of(self.sc.derive().s, xp))
+        self.sc.entries.append(submission)
+        self.assertIsNotNone(transformation_of(self.sc.derive().s, xp))
