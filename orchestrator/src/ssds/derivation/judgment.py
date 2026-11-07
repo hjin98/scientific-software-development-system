@@ -473,9 +473,11 @@ class Judgments:
         return judged, {piece: at.authors(*piece) for piece in judged}
 
     def _transformation_work(self, transformation: str, head: int | None) -> tuple[frozenset[tuple[str, str]], dict]:
-        """``W`` of a transformation: fixed by ``id(X)`` at its base, or recomputed over ``M_n(X)`` at ``head``."""
+        """``W`` of a transformation: fixed by ``id(X)`` at its base, or recomputed over ``M_n(X)`` at ``head``. A
+        rebase ``X'`` judges ``X``'s content: its ``W`` and makers are ``X``'s (L4b, check B4; §5.10 (a))."""
 
         s = self.s
+        transformation = s.h.rebased(transformation, s.n) or transformation
         x = transformation_of(s, transformation)
         binding = self._binding(transformation)
         if x is None:
@@ -522,7 +524,7 @@ class Judgments:
                 and submits(self.s.record(r)["target"])]
 
     def _binding(self, transformation: str) -> dict[str, Any]:
-        found = self._submitting(transformation)
+        found = self._submitting(self.s.h.rebased(transformation, self.s.n) or transformation)
         return dict(self.s.record(found[0])["binding"] or {}) if found else {}
 
     def _makers(self, transformation: str) -> list[str]:

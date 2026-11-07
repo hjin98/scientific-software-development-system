@@ -372,7 +372,13 @@ class State:
         return out
 
     def enactment(self, transformation: str) -> str | None:
-        return self.submissions.get(transformation)
+        """The task whose result first submitted ``X``; a rebase ``X'``'s is ``X``'s (§5.2; L4b)."""
+
+        found = self.submissions.get(transformation)
+        if found is None:
+            original = self.h.rebased(transformation, self.n)
+            found = self.submissions.get(original) if original is not None else None
+        return found
 
     @cached_property
     def integrated(self) -> dict[str, int]:

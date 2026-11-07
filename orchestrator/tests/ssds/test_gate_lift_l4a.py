@@ -204,13 +204,13 @@ class TheThreeBranches(unittest.TestCase):
         self.assertIsNone(icommit_spec(Transformation("sha256:g", self.B, G, ()), self.H, self.s, MANIFEST, "demo"))
 
     def test_a_file_and_a_directory_of_one_name_has_no_commit(self) -> None:
-        """L4a check note: ``merge3`` does not refuse head adding ``a`` beside a candidate adding ``a/b``; Git cannot
-        hold that tree, so there is no integration commit."""
+        """L4a check note, then R51 (L4b): head adding ``a`` beside a candidate adding ``a/b`` is a merge Git cannot
+        hold, so the pinned merge refuses it, and there is no frame and no integration commit."""
 
         H = self.s.add("Hfile", {"code": b"c0\n", "doc": b"d1\n", "a": b"file\n"})
         C = self.s.add("Cdir", {"code": b"c0\n", "doc": b"d0\n", "a/b": b"dir\n"})
         merged, _ = merge3(self.s(self.B), self.s(H), self.s(C), MANIFEST)
-        self.assertIsNotNone(merged)
+        self.assertIsNone(merged)
         self.assertIsNone(icommit_spec(Transformation("sha256:df", self.B, C, ()), H, self.s, MANIFEST, "demo"))
 
 

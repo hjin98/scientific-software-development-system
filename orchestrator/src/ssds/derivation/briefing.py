@@ -16,6 +16,7 @@ from typing import Any
 from ssds.content import Item, ItemPart
 
 from .conformance import system_slots
+from .frames import in_enactment_frame
 from .items import IMPLEMENTER_KINDS, ItemObligation
 from .plans import resolve, units_in, work_key
 from .reports import NO_REPORT_OUTCOMES, STALE_BINDING_OUTCOMES, UPDATE_PROPOSED_OUTCOMES, Reports
@@ -205,7 +206,7 @@ class Briefing:
         for later in s.of_kind("REVIEW"):
             record = s.record(later)
             x = record["target"].get("transformation") if isinstance(record["target"], dict) else None
-            acting = s.acts(later) or (x is not None and record["frame"] == {"transformation": x})  # in its own frame
+            acting = s.acts(later) or (x is not None and in_enactment_frame(s, record["frame"], x))  # its own frame
             if s.position_of(later) <= position or not acting or j.nonind(later) or j.vetoed(later):
                 continue
             for finding in self.w.items.findings_of(later) or []:

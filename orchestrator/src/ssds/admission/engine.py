@@ -22,15 +22,15 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import (Frame, Support, Transformation, TreeSource, Workflow, adopted_elements_ok, adoption_codes,
-                             adoption_frame, derive, frame_state, outside_scope, passing, protected_touched, transformation_of, trial,
-                             trust_roots)
+                             adoption_frame, derive, frame_state, icommit_spec, outside_scope, passing, protected_touched,
+                             rebase_identity_refused, transformation_of, trial, trust_roots)
 from ssds.ledger.append import (AppendFailed, AppendRefused, append_entry, import_commits, retirement_statement, seal,
                                write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
 from ssds.ledger.read import (LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
-                              submits, verify_sshsig, with_id)
+                              submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
@@ -706,6 +706,8 @@ class Admission:
                 if context is not None:
                     admitted_contexts.setdefault(context[0], set()).add(context[1:])
             fixed = self._fixed_transformations(s, records)
+            rebase_codes = self._rebase_frames(s, records, fixed)
+            submitted = [x for x in (transformation_of(s, t) for t in s.submissions) if x is not None]
             for record in records:
                 own = record_problems(record, record_violations)
                 if not own:
@@ -719,13 +721,27 @@ class Admission:
                         own.append("REF_RECORD")
                     named = transformation_named(record)
                     target = record["target"] if isinstance(record["target"], Mapping) else {}
-                    if named is not None and named not in fixed or record["kind"] == "TASK_RESULT" and \
+                    rebase_code = rebase_codes.get(record["id"])
+                    if rebase_code is not None:
+                        own.append(rebase_code)  # a rebase frame step 2 does not admit (L4b; SD-164)
+                    elif named is not None and named not in fixed or record["kind"] == "TASK_RESULT" and \
                             ("base" in target or "candidate" in target) and not submits(target) or \
                             named is not None and record["frame"] == "ADMITTED" or \
-                            isinstance(record["frame"], Mapping) and set(record["frame"]) != {"transformation"}:
+                            isinstance(record["frame"], Mapping) and set(record["frame"]) != {"transformation"} \
+                            and record["id"] not in rebase_codes:
                         # §7.5: a record about a transformation declares its frame (review 23b487a N2); a rebase
                         # frame is step 5's (§6; review 193b654 B3)
                         own.append("REF_TRANSFORMATION")  # names no transformation a result fixes (4c-iii)
+                    elif record["kind"] == "TASK_RESULT" and submits(target) and rebase_identity_refused(
+                            Transformation(target["transformation"], target["base"], target["candidate"],
+                                           tuple((tuple(a["key"]), a["value"]) for a in target.get("adopts") or [])),
+                            submitted + [Transformation(p["target"]["transformation"], p["target"]["base"],
+                                                        p["target"]["candidate"],
+                                                        tuple((tuple(a["key"]), a["value"])
+                                                              for a in p["target"].get("adopts") or []))
+                                         for p in passing if p["kind"] == "TASK_RESULT" and submits(p["target"])],
+                            self.trees, s.h.manifest_path, self.ledger_id, self.parents):
+                        own.append("REF_REBASE_IDENTITY")  # the merge-branch rebase of a submitted X, or X of one (I5)
                     elif record["kind"] == "TASK_RESULT" and (record["target"].get("adopts") or []) \
                             and not result_adoptable(support, record["target"]["adopts"], records):
                         own.append("REF_ADOPTION")  # each element its key's current, adoptable delta (R32; S-8)
@@ -872,14 +888,15 @@ class Admission:
         rest refused ``REF_RECORD`` or ``REF_TRANSFORMATION`` (§8.3 steps 2, 6 and 9; reading F40)."""
 
         state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
-        known, fixed_before = set(state.records), set(state.submissions)
+        known, fixed_before = set(state.records), set(state.submissions) | set(state.h.rebases)
         kept: list[dict] = list(records)
         drops: list[tuple[str, tuple[str, ...]]] = []
         while True:
             ids = {r["id"] for r in kept}
             dangling = [r for r in kept if referenced_records(r) - known - ids]
             fixed = fixed_before | {r["target"]["transformation"] for r in kept
-                                    if r["kind"] == "TASK_RESULT" and submits(r["target"])}
+                                    if r["kind"] == "TASK_RESULT" and submits(r["target"])} \
+                | {r["frame"]["transformation"] for r in kept if isinstance(r["frame"], Mapping) and "rebases" in r["frame"]}
             unfixed = [r for r in kept if r not in dangling
                        and transformation_named(r) is not None and transformation_named(r) not in fixed]
             if not dangling and not unfixed:
@@ -905,6 +922,12 @@ class Admission:
                 found.setdefault(record["target"]["transformation"], record["target"])
         named = {transformation_named(r) for r in records if isinstance(r, Mapping)} - {None}
         out: dict[str, set[tuple[str, str]]] = {}
+        for x in named & set(s.h.rebases):  # an admitted rebase X' is fixed (L4b): its declaring record passed step 2
+            rebase = transformation_of(s, x)
+            if rebase is not None:
+                frame = Frame(s.h, s.n, rebase, s.enactment(x))
+                views = [frame.base_view, frame.candidate_view] + ([frame.view] if frame.merged is not None else [])
+                out[x] = {(u, v.rev(u)) for v in views for u in v.structure.units}
         for x, target in found.items():
             if x not in named:
                 continue  # only the transformations this request names are judged: frames built lazily (review 23b487a)
@@ -919,6 +942,61 @@ class Admission:
             views = [frame.base_view, frame.candidate_view] + ([frame.view] if frame.merged is not None else [])
             out[x] = {(u, v.rev(u)) for v in views for u in v.structure.units}
         return out
+
+    def _rebase_frames(self, s: Any, records: list, fixed: dict[str, set[tuple[str, str]]]) -> dict[str, str | None]:
+        """Step 2 on each record declaring a rebase frame ``{transformation: X', base: B', candidate: C', adopts: A',
+        rebases: X}`` (catalogue §8.3 step 2; the integration design I5; gate-lift plan §4.6, L4b, checks B5, RB2,
+        RRB3). Record id -> ``None`` when admitted (``X'`` is then added to ``fixed``), or its refusal code. It is
+        admitted iff ``X'``'s field is ``id(B', C', A')`` and differs from ``id(X)``, ``B'`` is an admitted head,
+        ``X`` is submitted (and not integrated, unless the record is never-lost), ``icommit(X, B')`` is the merge
+        branch with ``C'`` its commit and ``tree(C')`` its merged tree, and ``A' = A``. ``A ≠ ∅`` is refused
+        ``SCHEMA_UNSUPPORTED`` until A12 (SD-161)."""
+
+        heads = {s.h.head(k) for k in range(s.n + 1)}
+        out: dict[str, str | None] = {}
+        for record in records:
+            frame = record.get("frame") if isinstance(record, Mapping) else None
+            if not isinstance(frame, Mapping) or "rebases" not in frame:
+                continue
+            code = self._rebase_frame_code(s, record, frame, heads, records)
+            out[record["id"]] = code
+            if code is None:
+                rebase = Transformation(frame["transformation"], frame["base"], frame["candidate"],
+                                        tuple((tuple(a["key"]), a["value"]) for a in frame["adopts"]), frame["rebases"])
+                f = Frame(s.h, s.n, rebase, s.enactment(frame["rebases"]))
+                views = [f.base_view, f.candidate_view] + ([f.view] if f.merged is not None else [])
+                fixed[rebase.id] = {(u, v.rev(u)) for v in views for u in v.structure.units}
+        return out
+
+    def _rebase_frame_code(self, s: Any, record: Mapping, frame: Mapping, heads: set, records: list) -> str | None:
+        x = transformation_of(s, frame["rebases"])
+        if x is None:  # or fixed by a co-submitted result, as ``_fixed_transformations`` reads it (§7.1)
+            x = next((Transformation(r["target"]["transformation"], r["target"]["base"], r["target"]["candidate"],
+                                     tuple((tuple(a["key"]), a["value"]) for a in r["target"].get("adopts") or []))
+                      for r in records if isinstance(r, Mapping) and r.get("kind") == "TASK_RESULT"
+                      and submits(r.get("target")) and r["target"]["transformation"] == frame["rebases"]), None)
+        if x is None or x.rebases is not None or s.h.rebased(frame["transformation"], s.n) not in (None, x.id):
+            return "REF_TRANSFORMATION"  # X submitted, and X' declares no other transformation's rebase
+        base, candidate, adopts = frame["base"], frame["candidate"], frame["adopts"]
+        if frame["transformation"] != transformation_id(base, candidate, adopts) or frame["transformation"] == x.id:
+            return "REF_TRANSFORMATION"  # X''s field is id(B', C', A'), never id(X) (check B5)
+        if base not in heads:
+            return "REF_TRANSFORMATION"  # B' an admitted head
+        if s.enactment(x.id) in s.integrated and not never_lost(record):
+            return "REF_TRANSFORMATION"  # a passing record for an integrated X (check RRB3)
+        if tuple((tuple(a["key"]), a["value"]) for a in adopts) != x.adopts:
+            return "REF_TRANSFORMATION"  # A' = A
+        if x.adopts:
+            return "SCHEMA_UNSUPPORTED"  # an adopting rebase frame waits for A12 (SD-161; I11)
+        try:
+            spec = icommit_spec(x, base, self.trees, s.h.manifest_path, self.ledger_id)
+            merged = self.trees(candidate) if spec is not None and spec.rebase else None
+        except Exception:  # an unreadable tree has no spec
+            return "REF_TRANSFORMATION"
+        if spec is None or not spec.rebase or spec.commit != candidate or merged is None \
+                or dict(merged.items()) != dict(spec.tree.items()):
+            return "REF_TRANSFORMATION"  # the merge branch only, C' = icommit(X, B'), tree(C') the pinned merge (N9)
+        return None
 
     def authorized(self, request: Mapping[str, Any], passing: list[dict], chain, entries, base, auth, change=None,
                    checks: tuple = ()):

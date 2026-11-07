@@ -26,6 +26,7 @@ from typing import Any
 from ssds.content import Item
 from ssds.ledger.read import submits
 
+from .frames import in_enactment_frame
 from .judgment import RouteEligibility
 from .obligations import obligation_id
 from .outcomes import ADVERSE, PASSING
@@ -742,7 +743,7 @@ class Workflow:
         for rid in self.s.of_kind(kind):
             # A review of X declares frame id(X) (§11.5): it answers REVIEW(X) in that frame, the obligation's state.
             in_frame = o.kind == "REVIEW" and "transformation" in o.target and \
-                self.s.record(rid)["frame"] == {"transformation": o.target["transformation"]}
+                in_enactment_frame(self.s, self.s.record(rid)["frame"], o.target["transformation"])  # or X''s (L4b)
             if not (self.s.acts(rid) or in_frame) or not self._on_target(o, rid):
                 continue
             if subject and self._revised_kind(subject) and self.s.runs.named(rid, subject) != self.s.runs.rid(subject):

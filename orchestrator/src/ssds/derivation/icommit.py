@@ -146,5 +146,35 @@ def icommit_spec(x: Any, head: str, trees: Callable[[str], Tree], manifest_path:
     return IntegrationCommit("merge", commit_id, (head, x.candidate), merged, message, {**objects, commit_id: loose})
 
 
+def is_rebase_of(y: Any, x: Any, trees: Callable[[str], Tree], manifest_path: str, ledger_id: str,
+                 parents: Callable[[str], tuple[str, ...] | None] | None = None) -> bool:
+    """Whether transformation ``y = (B2, C2, A2)`` is the merge-branch rebase of ``x`` onto ``B2``: ``C2`` is
+    ``icommit(x, B2)``'s commit and ``A2 = A`` (the integration design I5; ``REF_REBASE_IDENTITY``). The parents of
+    ``C2`` only filter: where they read anything but ``[B2, C]`` no spec can match, and where they cannot be read the
+    spec is computed. The spec's equality decides (gate-lift plan §4.6, L4b; re-check RB1)."""
+
+    if y.adopts != x.adopts or y.id == x.id:
+        return False
+    read = parents(y.candidate) if parents is not None else None
+    if read is not None and read != (y.base, x.candidate):
+        return False
+    try:
+        spec = icommit_spec(x, y.base, trees, manifest_path, ledger_id)
+    except Exception:  # an unreadable tree: no spec, so no match (the guard never refuses on what it cannot read)
+        return False
+    return spec is not None and spec.rebase and spec.commit == y.candidate
+
+
+def rebase_identity_refused(new: Any, submitted: Any, trees: Callable[[str], Tree], manifest_path: str,
+                            ledger_id: str, parents: Callable[[str], tuple[str, ...] | None] | None = None) -> bool:
+    """``REF_REBASE_IDENTITY`` (I5, revisions 3-4; re-check NB2): ``new`` is the merge-branch rebase of some submitted
+    transformation, or some submitted transformation is ``new``'s, whatever the other's state. So each integration
+    entry reads back to exactly one submitted transformation."""
+
+    pool = [x for x in submitted if x.id != new.id]
+    return any(is_rebase_of(new, x, trees, manifest_path, ledger_id, parents) for x in pool) or \
+        any(is_rebase_of(x, new, trees, manifest_path, ledger_id, parents) for x in pool)
+
+
 __all__ = ["CONSTANT_TIME", "IntegrationCommit", "MACHINERY_IDENTITY", "blob", "commit_object", "icommit_spec",
-           "integration_message", "tree_objects"]
+           "integration_message", "is_rebase_of", "rebase_identity_refused", "tree_objects"]

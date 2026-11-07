@@ -105,6 +105,13 @@ def merge3(base: Tree, head: Tree, candidate: Tree, manifest_path: str) -> tuple
         if text is None:
             return None, f"{path}: overlapping hunks"
         merged[path] = Entry(b.mode, text)  # type: ignore[union-attr]
+    files = set(merged)
+    for path in files:  # Git cannot hold a file and a directory of one name: a conflict, as Git's merge reports
+        head_part = path
+        while "/" in head_part:
+            head_part = head_part.rsplit("/", 1)[0]
+            if head_part in files:
+                return None, f"{head_part}: a file and a directory of one name (gate-lift plan §4.6, L4b)"
     decls = [_decl(t, manifest_path) for t in (base, head, candidate)]
     if any(d is None for d in decls):
         return None, "a manifest that does not parse cannot be merged by key"

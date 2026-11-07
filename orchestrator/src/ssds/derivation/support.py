@@ -234,7 +234,9 @@ class Support:
             content = self.content(target["unit"], target["rev"], cls, value)
             frame = frame if frame is not None else self.frame_of(rid)
             if frame is not None and mode == "content":
-                in_frame = self.s.frame is not None and self.s.frame.x.id == frame.x.id
+                # in a frame of the record's own enactment: any frame of it, X's or a rebase's (F33; L4b)
+                in_frame = self.s.frame is not None and (self.s.frame.x.id == frame.x.id or (
+                    frame.enactment is not None and self.s.frame.enactment == frame.enactment))
                 content = role_sat(frame, target["unit"], target["rev"], in_frame, content)
             if mode == "content" or content == F:
                 return content

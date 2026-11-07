@@ -40,7 +40,7 @@ from ssds import analyzers as py
 from ssds.content import REVIEW, Check, Contract, EvidenceVerifier, Item, TreeView
 from ssds.ledger.read import MEMORY_NONE_REASON, MEMORY_SLOTS, slot_value_ok
 
-from .frames import Frame, frame_of, integrating_position, transformation_of
+from .frames import Frame, frame_of, in_enactment_frame, integrating_position, transformation_of
 from . import writescope
 from .library import HEURISTIC, TEMPLATES
 from .plans import required_slots, resolve
@@ -404,7 +404,7 @@ class Conformance:
     def _current(self, rid: str) -> int:
         """Currency of a record, in the candidate's frame when it declares that frame (§11.5)."""
 
-        if self.transformation and self.s.record(rid)["frame"] == {"transformation": self.transformation} \
+        if self.transformation and in_enactment_frame(self.s, self.s.record(rid)["frame"], self.transformation) \
                 and integrating_position(self.s, self.transformation) is None:
             # once integrated, the enactment's records are current in the admitted state (catalogue §7.3)
             framed = self.w._frame_support(self.transformation)

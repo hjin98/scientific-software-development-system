@@ -44,6 +44,7 @@ from typing import Any
 from ssds.content import Item, ItemPart
 
 from .plans import contained, partition_violations, resolve, work_key
+from .frames import in_enactment_frame
 from .state import F, P, T, triple_key
 
 RECURRENCE = 3  # SD-55
@@ -405,7 +406,7 @@ class ItemObligation:
             record = self.s.record(rid)
             if record["target"].get("transformation") != transformation:
                 continue
-            if self.s.acts(rid) or record["frame"] == {"transformation": transformation}:
+            if self.s.acts(rid) or in_enactment_frame(self.s, record["frame"], transformation):  # X's or X''s (L4b)
                 out.append(rid)
         return out
 

@@ -26,17 +26,36 @@ class Transformation:
     base: str
     candidate: str
     adopts: tuple[tuple[tuple[str, str], Any], ...] = field(default=())
+    #: for a rebase ``X'``, the transformation it rebases (SD-69; L4b); ``None`` for a submitted ``X``
+    rebases: str | None = None
 
 
 def transformation_of(state: State, transformation_id: str) -> Transformation | None:
-    """``X`` as the task result that first submitted it fixed it (§7.1)."""
+    """``X`` as the task result that first submitted it fixed it (§7.1), or a rebase ``X' = (B', C', A)`` as the
+    admitted frame record that first declared it (catalogue §8.3 step 2; gate-lift plan §4.6, L4b). ``X'``'s roles are
+    computed from ``(B', C')`` (F33) and its enactment is ``X``'s."""
 
     for rid in state.of_kind("TASK_RESULT"):
         target = state.record(rid)["target"]
         if target.get("transformation") == transformation_id and submits(target):
             adopts = tuple((tuple(a["key"]), a["value"]) for a in target.get("adopts", []))
             return Transformation(transformation_id, target["base"], target["candidate"], adopts)  # type: ignore[arg-type]
+    found = state.h.rebases.get(transformation_id)
+    if found is not None and found[4] <= state.n:
+        rebases, base, candidate, adopts, _ = found
+        return Transformation(transformation_id, base, candidate, adopts, rebases)
     return None
+
+
+def in_enactment_frame(state: State, frame: Any, transformation_id: str) -> bool:
+    """Whether a record's declared ``frame`` is ``X``'s, or a rebase of ``X`` (gate-lift plan §4.6, L4b; re-check
+    RRB1): the one frame test the item's reviews, ``REVIEW(X)``'s answers, conformance's current observations and the
+    brief read, so a frame-``X'`` record counts in ``X``'s enactment (§5.2, §7.6, F33)."""
+
+    if not isinstance(frame, dict) or not isinstance(frame.get("transformation"), str):
+        return False
+    named = frame["transformation"]
+    return named == transformation_id or state.h.rebased(named, state.n) == transformation_id
 
 
 class Frame:

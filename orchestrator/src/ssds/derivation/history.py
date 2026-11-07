@@ -305,9 +305,32 @@ class History:
                 out[transformation] = (fact.position, list(binding.get("lineage") or [record["actor"]]))
         return out
 
-    def makers(self, transformation: str, position: int) -> list[str]:
-        """The lineage of the first task result, admitted at or before ``position``, producing a transformation."""
+    @cached_property
+    def rebases(self) -> dict[str, tuple[str, str, str, tuple, int]]:
+        """``id(X')`` -> ``(id(X), B', C', A', position)`` for every rebase ``X'`` an admitted frame record declares
+        (catalogue §8.3 step 2, SD-69's ``rebases``; gate-lift plan §4.6, L4b): the first declaration, which Admission
+        checked against ``icommit(X, B')``. ``X'`` is in ``X``'s enactment (§5.2)."""
 
+        out: dict[str, tuple[str, str, str, tuple, int]] = {}
+        for fact in sorted(self.records.values(), key=lambda f: f.position):
+            frame = fact.record.get("frame")
+            if isinstance(frame, Mapping) and isinstance(frame.get("rebases"), str):
+                adopts = tuple((tuple(a["key"]), a["value"]) for a in frame.get("adopts") or [])
+                out.setdefault(frame["transformation"],
+                               (frame["rebases"], frame["base"], frame["candidate"], adopts, fact.position))
+        return out
+
+    def rebased(self, transformation: str, position: int) -> str | None:
+        """``id(X)`` when ``transformation`` is a rebase ``X'`` declared at or before ``position``, else ``None``."""
+
+        found = self.rebases.get(transformation)
+        return found[0] if found is not None and found[4] <= position else None
+
+    def makers(self, transformation: str, position: int) -> list[str]:
+        """The lineage of the first task result, admitted at or before ``position``, producing a transformation; a
+        rebase ``X'``'s are ``X``'s (L4b: its makers are the producing task's, §5.2)."""
+
+        transformation = self.rebased(transformation, position) or transformation
         found = self._producing_results.get(transformation)
         return list(found[1]) if found is not None and found[0] <= position else []
 
