@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: proposed, revision 3, repairing revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE; §11), not re-checked; revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: proposed, revision 4, repairing revision 3's narrow re-check (NO-PASS NB1-NB2; §11), not re-checked; revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -20,7 +20,8 @@ STATUS:      PROPOSED, revision 3. Drafted from the two read-only surveys and th
              repairs each (§11); revision 1's re-check was NO-PASS
              (NB1-NB4), repaired in revision 2, whose re-check PASSED (D1-D6 carried to
              detailing). Revision 2's different-family Review was NO-PASS (V1-V3); revision 3 repairs
-             each (§11). Not re-checked, not accepted. No code changes.
+             each (§11); revision 3's re-check was NO-PASS (NB1-NB2), repaired in revision 4. Not
+             re-checked, not accepted. No code changes.
 GOVERNING:   SSDP 7.2.1. Release identities: PROTOCOL-RELEASE-STATE.yaml.
 SCOPE:       Every mechanism an integration reaches: the pending candidate and its ends, the head moving
              under it, re-attestation, the rebase and the integration commit, the integrating request's
@@ -106,7 +107,7 @@ not Reviewed and not merged here. I11 states how it composes with this design.
    The rebase is in `X`'s enactment (§5.2) and counts `X`'s records where their entries hold in its frame (§7.6, F33).
    Where conformance or another obligation's evidence needs runs on the merged tree, the Dispatcher materializes
    `C'_n` and runs them there, in frame `X'_n` (I7). Those records carry the rebase frame, which Admission checks at
-   step 2.
+   step 2. For an empty change at a moved head the runs are on `E_n` itself, in frame `X` (I7).
 5. **Integrating request** (I6). It names `X`, is bound to the producing task, claims its obligation and carries no
    records.
    - Admission first reconciles the integration head (step 9's observation, the pending publication, I9).
@@ -114,8 +115,8 @@ not Reviewed and not merged here. I11 states how it composes with this design.
      `B_n = B`, else the rebase onto `B_n`, computed by the same function.
    - A head move during validation is an absorption and a revalidation, so there is never a `HEAD_MOVED` (SD-162).
    - Merit failures end `X` (F35). Waits leave it pending.
-6. **Integration entry** (I8). One entry carries `integrates` (the integrated transformation), its rebase frame when
-   there is one, `adopted_deltas`, `base_commit = B_n` and `admitted_commit = C_n`, the commit carrying `M_n(X)`.
+6. **Integration entry** (I8). One entry carries `integrates` (the integrated transformation, from which derivation
+   reads `X`, I5), `adopted_deltas`, `base_commit = B_n` and `admitted_commit = C_n`, the commit carrying `M_n(X)`.
 7. **Publication** (I9). Once a witness quorum holds the entry, its incarnation compare-and-swaps `B_n -> C_n` at most
    once. Every other outcome follows §22.3: published, overtaken, or fenced after the takeover wait.
 8. **Fence** (I10). A fenced admission is settled once some later entry observes a head other than `B_n`. The human's
@@ -463,8 +464,8 @@ anyway. Catalogue §26.1 and §26.2 are listed in §5, and the cost is stated in
   makes the commit identity unique.
 - **At integration:** the integration entry, with no new field (revision 1; design check B5). In the merge branch its
   `integrates` is `id(X')`, its `base_commit` is `B'` and its `admitted_commit` is `C'`. In the empty and unmoved
-  branches `integrates` is `id(X)` (above). Derivation identifies `X` as the transformation pending before that entry
-  for which either:
+  branches `integrates` is `id(X)` (above). Derivation identifies `X` as the submitted transformation (one a
+  `TASK_RESULT` admitted before that entry submitted, an S0 fact) for which either:
   - `id(X) = integrates` (the empty and unmoved branches); or
   - `icommit_spec(X, B').id = C'` and `id(B', C', A) = integrates` (the merge branch), read from the spec Derivation
     computes, never from the commit.
@@ -473,17 +474,24 @@ anyway. Catalogue §26.1 and §26.2 are listed in §5, and the cost is stated in
   message names `id(X)` and its parents are `[B', C]`, so distinct transformations give distinct commits (revision 3:
   the parents alone do not decide it, since two candidates can share `C` with different `A`).
 
-  **The two readings never both match** (revision 3; Review V1). They could only if some pending `X2` were itself the
-  merge-branch rebase of a pending `X` onto `X2`'s base: a candidate whose commit copies the machinery's integration
-  commit, whose message names this ledger and `id(X)`. Step 2 refuses a `TASK_RESULT` that would make that so, in
-  either order (`REF_REBASE_IDENTITY`, a new member of the delegated `REF_*` family; catalogue §8.4 delegates "the
-  exact member list of each `*` family", and SD-159 is the precedent):
-  - its transformation `X2 = (B2, C2, A2)` has `id(X2) = id(X'_{B2})` for some transformation `X` pending at the head;
-    or
-  - its transformation is such an `X` for some pending `X2`.
+  **The two readings never both match** (revisions 3 and 4; Review V1, re-check NB2). They could only if some
+  submitted `X2` were itself the merge-branch rebase of a submitted `X` onto `X2`'s base: a candidate whose commit
+  is the machinery's integration commit, whose message names this ledger and `id(X)`. That can happen honestly, for
+  example a drift task that syncs to a published `C'` and reports an older issued base `B'`. Step 2 refuses a
+  `TASK_RESULT` that would make that so, against **every** submitted transformation, whether pending, ended or
+  integrated, and in either order (`REF_REBASE_IDENTITY`, a new member of the delegated `REF_*` family; catalogue
+  §8.4 delegates "the exact member list of each `*` family", and SD-159 is the precedent):
+  - its transformation `X2 = (B2, C2, A2)` has `id(X2) = id(X'_{B2})` for some submitted transformation `X`; or
+  - its transformation is such an `X` for some submitted `X2`.
 
-  The spec is computed only for pairs where `C2` descends from `C` and from `B2`, which the ancestry reader decides, so
-  the check costs nothing for ordinary candidates.
+  So each entry matches exactly one submitted transformation, and the readback reads only S0 facts (the submissions
+  and the spec), never derivation's pending state. The refusal ends nothing: the task's result is refused, and the
+  obligation's next task submits another candidate (§10.3; a re-based drift result, for example).
+
+  **Its cost.** The spec is computed only for pairs where `C2` descends from `C` and from `B2`, which Admission's
+  ancestry reader decides, so ordinary candidates cost nothing. Without an ancestry reader (some fixtures), the check
+  computes the spec for every submitted transformation against `X2`'s base, which is correct and bounded by the
+  fixture's submissions.
 
 Derivation learns `X'` from the first of these (`transformation_of` extended): its enactment is `X`'s, and its roles
 are computed from `(B', C')` (F33). The ledger schema is unchanged: record frames already carry `rebases` (SD-69), and
@@ -756,10 +764,15 @@ row 10a defers it. Before integrations the class was vacuous, since a records-on
 integrations it is not, so C24 puts it:
 - **Unaffected:** the table's second row and step 9's acceptance, which need an equivalent publication equal to `L`
   or `obs`. The built test decides that exactly.
-- **The cost of a false `OVERTAKEN`** (§22.2): the admission's records are re-evaluated against the absorbed tree, and
-  every `NATIVE` D1/D2 subject it changed takes a new run with its revising review, acceptance and gate. A later
-  `obs` reaching `C_n` itself raises `LATE_PUBLICATION`. Its item obligation's predicate still holds, since the
-  absorbed tree carries `C_n`'s tree, so a re-application is refused as a duplicate discharge (§22.2).
+- **What a false `OVERTAKEN` costs** (revision 4; re-check NB1). Only what depends on the class:
+  - `pub(n)` is mislabelled;
+  - a later `obs` reaching `C_n` itself raises a false `CRITICAL` `LATE_PUBLICATION`, with I10's human decision.
+
+  The rest of §22.2's `OVERTAKEN` consequences do not follow here. The admission's records are re-evaluated against
+  the new head `obs` whatever the class (§5.2's `E_k`). No new run starts, since a subject's run changes only when its
+  current revision changes (§10.2), and the absorbed tree keeps `n`'s revisions. Its item obligation's predicate
+  still holds, since the absorbed tree carries `n`'s outputs, so a re-application, the source of §22.2's new runs, is
+  refused as a duplicate discharge.
 - **Where it can arise:** only where an actor other than this publisher puts `C_n`'s tree on the ref, and another
   commit lands above it before Admission observes. In G2 no governed ref is published (§8), so only fixtures reach it.
 
@@ -898,7 +911,7 @@ are decided. Neither is applied here.
 | SD-52 (a loosening keeps the obligation; plan acceptance needed) | realized: `REVALIDATE(x)` waits on `PLAN_ACCEPT` | I3 |
 | catalogue §8.3 step 7 ("a non-current contract revision") and §8.1 (the binding fixes the contract revision), for an integrating request | read: the revision `X`'s current result is bound to (C20) | I6 |
 | catalogue §3.4 (`HUMAN_DECISION` targets a human-attention obligation), §10.2 (`INTEGRITY`), §15.4 | realized: the late-publication decision answers the finding's attention and, through it, `INTEGRITY(f)` | I10 |
-| catalogue §22.1-§22.2's equivalent publication | realized for admissions' effects where it equals `obs` (the second row, step 9); **narrowed** for the third row and `late(n)` by F43's conservative class, kept through G2 (C24); none for a fence effect (reflexive ancestry) | I9 |
+| catalogue §22.1-§22.2's equivalent publication | realized for admissions' effects where it equals `obs` (the second row, step 9); **narrowed** for the third row and `late(n)` by F43's conservative class, kept through G2 under C24 (a), realized under C24 (b); none for a fence effect (reflexive ancestry) | I9 |
 | catalogue §9.1 ("rebased, re-derived, ... never rejected outright") | realized by Admission's rebase at validation | I6 |
 | catalogue §1.2 and §1.8 (`ssds.manifest` a unit) | realized as written; churn disclosed | I2 |
 | catalogue §4.1 (dependence paragraph) and §4.3 (`REVIEW` row: newest result for the same candidate) | realized | I3, I4 |
@@ -910,7 +923,7 @@ are decided. Neither is applied here.
 | catalogue §6.3 (`tree(o)` a commit), §17.5, §21 (reachability) | realized | I5, I7, I8 |
 | catalogue and Manual §22.1-§22.4 (a fencing absorption's own effect included) | realized, with F43's narrowing above (C24) | I9, I10 |
 | catalogue §7.6 condition 1 ("or a clean rebase of it") | read by enactment, so a sibling rebase counts | I5 |
-| Phase F 5e, 5f, 6f, 6g; F33, F35, F38, F39, F41, F42, F43 | 5e-6g realized; F33, F35, F41 kept; F43 kept through G2, now reachable by integrations (C24); F38 kept (SD-162); F39 replaced by I9; F42 replaced by I7 for integrating requests, kept at SD-72's wording for records-only adoptions, which **extends SD-72** beyond "until step 8 is built" (C21) | I5-I10 |
+| Phase F 5e, 5f, 6f, 6g; F33, F35, F38, F39, F41, F42, F43 | 5e-6g realized; F33, F35, F41 kept; F43 kept through G2 under C24 (a), now reachable by integrations; F38 kept (SD-162); F39 replaced by I9; F42 replaced by I7 for integrating requests, kept at SD-72's wording for records-only adoptions, which **extends SD-72** beyond "until step 8 is built" (C21) | I5-I10 |
 | SD-162 (the halt under §22.3) | realized by the publisher's procedure | I9 |
 | F36 | unchanged; the re-attestation binds the current revision | I3 |
 | F73 | its "for the same task" re-read as "for the same candidate" | I3 |
@@ -923,7 +936,7 @@ Each recommends (a).
 
 **C18, how the rebase is realized (S-15).**
 - **(a) Materialized by one deterministic function (I5).** The integration commit `icommit(X, H)` is `C'` of the
-  rebase `X'_H` whenever the head moved. The Dispatcher materializes it for reruns and Admission at validation. Every
+  rebase `X'_H` whenever the head moved and the merged change is not empty (I5's merge branch). The Dispatcher materializes it for reruns and Admission at validation. Every
   text in the rebase family is realized (§5's I5 rows). Costs:
   - a new writer of product-repository commit objects in the Dispatcher's execution-effects owner, a new
     `GIT_WRITERS` row with the governed-repository refusal;
@@ -1049,8 +1062,8 @@ Each recommends (a).
 
   Costs of (a):
   - catalogue §22.2's third row and `late(n)` are narrowed, disclosed at L10;
-  - a false `OVERTAKEN` re-evaluates the admission's records and gives each `NATIVE` D1/D2 subject it changed a new
-    run, with its revising review, acceptance and gate (I9);
+  - a false `OVERTAKEN` mislabels `pub(n)`, and a later observation of `C_n` itself raises a false `CRITICAL`
+    `LATE_PUBLICATION` with its human decision (I9). No new run or re-application follows;
   - it must be reopened before a publisher is wired for a governed ledger.
 
   It costs nothing in G2 (§8): no governed ref is published, so only fixtures reach it.
@@ -1086,8 +1099,8 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
   candidate deletes, a region change, a manifest change, an identical change;
 - I5's direct-against-chained equivalence over richer histories than batch 7's toy;
 - I5's branches and I8's readback (Review V1's discriminators): two simultaneous pending empty candidates of different
-  tasks at a moved head; the no-move empty case `C ≠ B`; a candidate copying another pending transformation's
-  merge commit, submitted in either order; readback, acting records, the trial's equality, discharge and SD-26's
+  tasks at a moved head; the no-move empty case `C ≠ B`; a candidate equal to another transformation's merge
+  commit, submitted in either order, with the other pending, ended or integrated (re-check NB2); readback, acting records, the trial's equality, discharge and SD-26's
   permanence for each;
 - C24's case: an equivalent publication below `obs` (Review V2's `deep_equivalent` graph), `OVERTAKEN` under (a);
 - I9 and I10's §22.3 failure-point table as cases, "Fence publisher paused" included.
@@ -1171,6 +1184,9 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 | Review V2 (F43's limit dropped) | I9 "equivalence below `obs`"; §5 rows; C24 |
 | Review V3 (C19 (d)'s budget claim) | C19 (d) restated: refused retries spend no budget |
 | Review notes (C18 (b)'s merit; D6's attribution) | C18 (b); D6 |
+| Re-check NB1 (a false `OVERTAKEN`'s cost overstated) | I9 "what a false `OVERTAKEN` costs"; C24 (a)'s costs |
+| Re-check NB2 (`REF_REBASE_IDENTITY` only over pending pairs) | I5: the guard against every submitted transformation; readback over submissions (S0); the models owed |
+| Re-check notes 1-6 | C18 (a)'s wording; §3 steps 4 and 6; I5 "its cost" without ancestry; D7 with RR-2; §5's C24 wording |
 
 ## 10. What this design does not settle, and its residual risks
 
@@ -1192,8 +1208,16 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 - **The freeze wait** departs from §7.4's wording (C19); it is disclosed at L10 and sent to SD-120.
 - **F43's conservative class** (C24 (a)): a deeper equivalent publication reads `OVERTAKEN`. Disclosed at L10, and
   reopened before a publisher is wired for a governed ledger.
-- **A copied machinery commit** is refused (`REF_REBASE_IDENTITY`). An honest task never produces one, since its
-  message names this ledger and another transformation's identity.
+- **A machinery commit submitted as a candidate** is refused (`REF_REBASE_IDENTITY`), against every submitted
+  transformation (I5). A task that reports a published integration commit over an older base is refused, and its
+  obligation's next task submits again.
+- **Identical transformations across tasks** (re-check note 5; pre-existing, catalogue register RR-2's "two
+  producing tasks proposing the same `(B, C, A)` ... must resolve to one producing context or be prevented from
+  reuse"). If a task result may submit `C = B` (`history.py:112` anticipates it), two items' empty drift tasks at
+  the same `B` submit the same `id(B, B, ∅)`. Under §5.2 the second joins the first's enactment and its candidate
+  ends, and each re-dispatch at an unmoved head repeats it until `COORDINATE(plan)`. Carried to L4's detailing as D7,
+  with RR-2: refuse a repeated identity under a different producing task, or require `C ≠ B` of a submitted
+  candidate.
 - **Not designed here, by scope:** human-produced candidates (L8); GR14's `foreign_changes` (L8); template 5 on
   integrated reviews (L9); the Codex exit round (L10).
 
@@ -1260,6 +1284,7 @@ SERIOUS CHALLENGE is confirmed. Its probes:
   `B_n`'s), and the fence rule added to the built `Publication` at L7. The Review adds: a late-landing fence effect
   is attributed to the original ambiguous admission `n` with a checked decision route, and extending `pub` to fence
   effects never conflates a sibling fence with the one that landed.
+- **D7** (revision 4; re-check note 5): identical transformations across producing tasks (§10; register RR-2).
 
 The design is frozen at this revision for its different-family Review (gate-lift plan §4.5, order step 3).
 
@@ -1297,3 +1322,19 @@ enumeration, the pure encoder's parity, runtime integration, crash and ABA execu
 - **Notes:** C18 (b)'s merit is stated; D6 carries the Review's attribution point.
 
 Not re-checked.
+
+**Revision 3's narrow re-check** (fresh context): **NO-PASS** on NB1-NB2. V3 is closed; V1's counterexample is
+closed, and the merge inverse, the rebase-frame narrowing, the consumers and frame-`X` evidence at a moved head were
+found sound; V2's statement of F43 is accurate. No SERIOUS CHALLENGE.
+- **NB1:** I9 and C24 (a) overstated a false `OVERTAKEN`'s cost. The records are re-evaluated against `obs` whatever
+  the class, no run changes, and the re-application that would start new runs is refused as a duplicate. The real
+  cost is a mislabelled `pub(n)` and a possible false `LATE_PUBLICATION`. This biased C24 against its recommendation.
+- **NB2:** `REF_REBASE_IDENTITY` covered pending pairs only. A later honest result submitting an integrated `X'`'s
+  commit over its older base was admitted, and both readings then matched the earlier entry.
+- **Notes:** C18 (a)'s "whenever the head moved"; §3 steps 4 and 6; the guard without ancestry; identical
+  transformations across tasks (RR-2, pre-existing); §5's C24 wording. Probe
+  `/tmp/claude-1000/ssds80-rev3-check/rev3_branches.py`.
+
+**Revision 4** repairs each: I9's and C24's costs restated to what depends on the class; `REF_REBASE_IDENTITY`
+against every submitted transformation, so readback is over S0 submissions; the notes as §9's rows say, with note 5
+carried as D7. Not re-checked.
