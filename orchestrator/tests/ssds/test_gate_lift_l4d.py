@@ -145,12 +145,12 @@ class EachEndAtItsEvent(unittest.TestCase):
         adverse = f.review(x, cand, "NO_PASS", findings=[{"obligation": "o1", "units": ["records"]}])
         self.assertEqual(end(f), "4 adverse review")
         self.assertEqual(len(reviews_of(f, x)), 1, "R47: a REFUSED REVIEW(X) stays derived")
-        relief = judgment("REVIEW", {"transformation": x}, "PASS", actor=agent("checker"), actor_class="AGENT",
-                          supersedes=[adverse["id"]], frame={"transformation": x},
-                          basis=[content("records", f.sc.view(cand).rev("records")),
-                                 content("plan.work.item", f.sc.rev("plan.work.item"))],
-                          binding=fresh(agent("checker"), "relief"))
-        f.sc.admit(relief)
+        from ._scenario import adjudication, attested, challenge
+
+        c = challenge({"record": adverse["id"]})  # relief by route 4: an upheld challenge (§5.10 (d))
+        f.sc.admit(c)
+        f.sc.admit(*attested(adjudication(c["id"], "UPHELD")))
+        self.assertFalse(f.w().d.j.stands_adverse(adverse["id"]), "the relief holds at the head")
         self.assertEqual(end(f), "4 adverse review", "R48: end 4 latched at the head where it held")
 
     def test_an_adverse_prospective_acceptance_coordinates(self) -> None:
@@ -226,6 +226,120 @@ class Waits(unittest.TestCase):
         x, _ = f.submit("# Records\nThe solver adapts.\n", slots={})
         self.assertTrue(end(f).startswith("4 "), end(f))  # with COMPLETE, outcome_consistent's DISCREPANCY too
         self.assertIsNone(f.item().pending)
+
+
+class AstraChecks(unittest.TestCase):
+    """The L4c-L4d check's blockers K1-K5 (Codex Astra, on 1f0e6370), each from the design's text."""
+
+    def test_end_5_reads_the_item_at_each_position_and_latches(self) -> None:
+        """K1, I1 end 5: the narrowing ends X where it is admitted; restoring the scope revives nothing."""
+
+        from .test_routes import document_item
+
+        f = Flow()
+        f.submit("# Records\nThe solver adapts.\n")
+        self.assertIsNone(end(f))
+        narrowed_at = f.sc.position
+        f.sc.absorb({"plans/work.md": document_item(write_scope="[]")})
+        self.assertEqual(f.item().candidate_end[:2], ("5 out of scope", narrowed_at))
+        f.sc.absorb({"plans/work.md": document_item()})  # the accepted item restored
+        self.assertEqual(f.item().candidate_end[:2], ("5 out of scope", narrowed_at), "a latch (I1)")
+
+    def test_a_revocation_by_adjudication_alone_latches(self) -> None:
+        """K2, I1 end 3a (R45): a freeze on a subject a challenge's adjudication REVOKES ends X at that
+        adjudication, though it moves no head and names no transformation; later relief revives nothing."""
+
+        from ssds.ledger.read import transformation_id
+
+        from ._scenario import Scenario, adjudication, attested, challenge
+        from .test_lint import FILES, MANIFEST, item_block, plan_text
+
+        f = Flow()
+        scope = '["records.md", "extra.md", ".ssds/manifest.toml"]'
+        plan = plan_text(item_block(kind="DOCUMENT", write_scope=scope, affected=scope, o1_verifier='"REVIEW"',
+                                    secondary="[]", dependencies="{}"))
+        f.sc = Scenario(MANIFEST, {**FILES, "extra.md": "extra\n", "plans/work.md": plan})
+        f.accept_plan()
+        widened = MANIFEST.replace('scope = [{ path = "records.md" }]',
+                                   'scope = [{ path = "records.md" }, { path = "extra.md" }]')
+        base = f.sc.head
+        cand = f.sc.add_tree(tree(f.sc.files, widened))  # the candidate widens the records unit's region
+        x = transformation_id(base, cand)
+        result = record("TASK_RESULT", target={"task": "t", "base": base, "candidate": cand, "transformation": x},
+                        outcome="COMPLETE", actor=agent("maker"), actor_class="AGENT", frame={"transformation": x},
+                        fields={"slots": SLOTS})
+        result["binding"] = dict(fresh(agent("maker"), "t"), obligation=f.item().obligation.id,
+                                 item={"unit": "plan.work.item", "rev": f.sc.rev("plan.work.item")})
+        f.sc.admit(with_id(result))
+        self.assertIsNone(end(f), "clean and pending")
+        c = challenge(f.sc.triple("records"))
+        f.sc.admit(c)
+        self.assertIsNone(end(f), "a live freeze waits")
+        (review,) = reviews_of(f, x)
+        readiness = f.w().readiness(review)
+        self.assertEqual(readiness.state, WAITING)
+        self.assertTrue(any(w.startswith("ADJUDICATE(c)") for w in readiness.waiting_on),
+                        "shown waiting on the adjudication (SD-165), not on frame evidence")
+        revoked_at = f.sc.position
+        f.sc.admit(*attested(adjudication(c["id"], "UPHELD")))
+        self.assertEqual(f.item().candidate_end[:2], ("3a no frame (REVOKED)", revoked_at))
+        upheld = next(r for e in f.sc.entries for r in e["records"] if r["kind"] == "ADJUDICATION")
+        counter = challenge({"record": upheld["id"]})
+        f.sc.admit(counter)
+        f.sc.admit(*attested(adjudication(counter["id"], "UPHELD")))
+        f.sc.admit(*attested(adjudication(c["id"], "DISMISSED")))
+        self.assertEqual(f.item().candidate_end[:2], ("3a no frame (REVOKED)", revoked_at), "a latch (I1 end 3a)")
+        self.assertEqual(reviews_of(f, x), [], "R47")
+
+    def test_an_r2_amendment_derives_no_review_of_the_old_candidate(self) -> None:
+        """K3, I1 end 6, R47: the old obligation is no longer derived, so X has ended; no REVIEW(X) is derived
+        unless a standing adverse answer keeps it."""
+
+        from .test_routes import document_item
+
+        f = Flow()
+        x, cand = f.submit("# Records\nThe solver adapts.\n")
+        self.assertEqual(len(reviews_of(f, x)), 1)
+        f.sc.absorb({"plans/work.md": document_item(prose="Document the solver differently.\n")})  # R2
+        self.assertEqual(reviews_of(f, x), [])
+
+    def test_an_r2_amendment_keeps_a_refused_review(self) -> None:
+        from .test_routes import document_item
+
+        f = Flow()
+        x, cand = f.submit("# Records\nWrong.\n")
+        f.review(x, cand, "NO_PASS", findings=[{"obligation": "o1", "units": ["records"]}])
+        f.sc.absorb({"plans/work.md": document_item(prose="Document the solver differently.\n")})
+        self.assertEqual(len(reviews_of(f, x)), 1, "a finding is never retired (§10.4)")
+
+    def test_a_compromise_after_the_envelope_is_issued_does_not_end_it(self) -> None:
+        """K4, catalogue §25.2: envelopes signed from the declared position are untrusted, not earlier ones."""
+
+        from ssds.derivation.trust import TrustRoots
+
+        f = Flow()
+        envelope = json.dumps({"envelope": {"issue_key_id": "issue:k1", "issued_at_position": 1}}).encode()
+        submit_files(f, {"records.md": "# Records\nkeyed\n"}, envelope=envelope)
+        with mock.patch("ssds.derivation.trust.trust_roots",
+                        lambda entries: TrustRoots(issue={"issue:k1": "00"}, compromised={"issue:k1": 2})):
+            self.assertIsNone(end(f), "issued at 1, compromised from 2: it still authenticates")
+        with mock.patch("ssds.derivation.trust.trust_roots",
+                        lambda entries: TrustRoots(issue={"issue:k1": "00"}, compromised={"issue:k1": 1})):
+            self.assertEqual(end(f), "8 unbindable", "issued at the compromised position")
+
+    def test_an_adverse_acceptance_of_an_unrelated_subject_does_not_end_it(self) -> None:
+        """K5, I1 end 4: only "a subject its enactment condition needs"; the candidate changes records, not
+        design."""
+
+        f = Flow()
+        x, cand = f.submit("# Records\nThe solver adapts.\n")
+        view = f.sc.view(cand)
+        acceptance = judgment("ACCEPTANCE", {"subject": "design", "scope_id": view.scope_id("design"),
+                                             "rev": view.rev("design")}, "FAIL", actor=OWNER,
+                              frame={"transformation": x}, basis=[content("design", view.rev("design"))])
+        f.sc.admit(acceptance)
+        self.assertIsNone(end(f))
+        self.assertEqual(f.route(), "pending-candidate")
 
 
 if __name__ == "__main__":

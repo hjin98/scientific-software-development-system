@@ -192,9 +192,12 @@ class Revalidation(unittest.TestCase):
         """R40: end 5 is derived before REVALIDATE(x) is ready, so no REVALIDATE is ready whose answer step 3
         must refuse."""
 
-        f = Reattesting(write_scope='["records.md", "design.md"]')
-        f.submit_x({"records.md": "# Records\nmine\n", "design.md": "# Design\nmine\n"})
+        f = Reattesting(write_scope='["records.md", "loose.txt"]')
+        f.submit_x({"records.md": "# Records\nmine\n", "loose.txt": "mine\n"})
+        self.assertIsNone(f.item().candidate_end, "clean and within scope at its admission")
+        admitted = f.sc.position - 1
         f.tighten(write_scope='["records.md"]')
+        self.assertEqual(f.item().candidate_end[1], admitted + 1, "at the narrowing, never backdated (check K1)")
         self.assertEqual(f.item().candidate_end[0], "5 out of scope")
         self.assertEqual(f.revalidations(), [])
 

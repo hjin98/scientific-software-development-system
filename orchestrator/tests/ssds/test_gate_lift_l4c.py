@@ -238,6 +238,39 @@ class CoverageByContainment(unittest.TestCase):
         sc.admit(rec)
         self.assertFalse(Workflow(sc.derive()).covers_outputs(rec["id"], x))
 
+    def test_an_entry_on_one_unit_does_not_cover_an_unrelated_one(self) -> None:
+        """Containment is by region (I2), never "any entry at its revision" (the L4c-L4d check's over-cover
+        survivor): with independent impl and notes changed, an entry on impl leaves notes uncovered."""
+
+        sc = Scenario(THREE, dict(FILES))
+        x, _, _ = submit(sc, {"impl.md": "i2\n", "notes.md": "n2\n"}, agent("maker"), "t")
+        f = frame(sc, x)
+        self.assertLessEqual({"impl", "notes"}, set(f.changed))
+        rec = judgment("REVIEW", {"transformation": x}, "PASS", actor=agent("checker"), actor_class="AGENT",
+                       basis=[content("impl", f.candidate_rev("impl"))], frame={"transformation": x})
+        sc.admit(rec)
+        self.assertFalse(Workflow(sc.derive()).covers_outputs(rec["id"], x))
+
+
+class AbsentRevision(unittest.TestCase):
+    """I2: ``rev_F`` is ``ABSENT`` (``None``) where a unit's terms resolve to nothing, the sentinel the predicate
+    compares (the L4c-L4d check's ``c_absent`` survivor), and a revision where they resolve."""
+
+    def test_the_absent_sentinel(self) -> None:
+        sc = Scenario(GHOST, dict(FILES))  # ghost.md does not exist
+        s = sc.derive().s
+        self.assertIsNone(Frame.rev_f(s.view, "ghost"))
+        self.assertIsNone(Frame.rev_f(s.view, "no-such-unit"))
+        self.assertEqual(Frame.rev_f(s.view, "impl"), s.view.rev("impl"))
+
+    def test_a_unit_created_by_the_candidate_is_absent_before(self) -> None:
+        sc = Scenario(GHOST, dict(FILES))
+        x, _, _ = submit(sc, {"ghost.md": "g\n"}, agent("maker"), "t")
+        f = frame(sc, x)
+        self.assertIsNone(Frame.rev_f(f.base_view, "ghost"))
+        self.assertIsNotNone(Frame.rev_f(f.candidate_view, "ghost"))
+        self.assertIn("ghost", f.own_units, "ABSENT to present is a change of rev_F")
+
 
 if __name__ == "__main__":
     unittest.main()

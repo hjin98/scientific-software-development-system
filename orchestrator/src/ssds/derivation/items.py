@@ -477,7 +477,7 @@ class ItemObligation:
         """``(end, position, record)``: the first of I1's latched ends of the latest candidate, scanning the admitted
         positions from its result's admission on where something it reads changed, or ``None`` while it is pending.
         Ends 3, 3a, 4, 5 and 8 latch (the design I1; R48): a revert or a later relief revives nothing. End 7 is inert
-        until A12 (adopting candidates are refused today); end 6 is the obligation itself no longer derived."""
+        until A12: an adopting result is admissible (R32), but adopting integrations are refused (I11); end 6 is the obligation itself no longer derived."""
 
         if not self.enactments:
             return None
@@ -491,23 +491,12 @@ class ItemObligation:
         return None
 
     def _candidate_positions(self, latest: Enactment) -> list[int]:
-        """The admitted positions an end can first hold at: the result's admission, every head move, every entry
-        admitting a record in the candidate's enactment or a lifecycle record, and the state at hand."""
+        """Every admitted position from the result's admission on (Astra's L4c-L4d check K2): an end can first hold
+        at any entry, not only at a head move or a record in the candidate's frame. A challenge's adjudication, for
+        one, revokes a frozen subject without moving the head or naming ``X`` (I1 end 3a), and a latch must not
+        depend on which later positions happen to be sampled."""
 
-        h, start = self.s.h, latest.position
-        out = {start, self.s.n}
-        for k in range(start + 1, self.s.n + 1):
-            entry = h.chain.entries[k].entry
-            if h.head(k) != h.head(k - 1) or entry.get("lifecycle") is not None:
-                out.add(k)
-        for rid, fact in h.records.items():
-            if start < fact.position <= self.s.n:
-                record = fact.record
-                if in_enactment_frame(self.s, record.get("frame"), latest.transformation) or (
-                        isinstance(record.get("target"), dict)
-                        and record["target"].get("transformation") == latest.transformation):
-                    out.add(fact.position)
-        return sorted(out)
+        return list(range(latest.position, self.s.n + 1))
 
     def _end_at(self, latest: Enactment, k: int) -> tuple[str, int, str | None] | None:
         from .frames import Frame, transformation_of
@@ -535,27 +524,40 @@ class ItemObligation:
         elif frame.own_unit_moved:
             return ("3 own-unit move", k, None)
         if reason is None:
-            entries = self.share[3] if self.share is not None else (
-                self.item.contract.write_scope if self.item.contract else ())
-            if self.item.contract is not None and outside_scope(frame, entries):
-                return ("5 out of scope", k, None)
-        key = self._issue_key(latest.result)
-        if key is not None:
+            # the item (or part) as it is at k, never today's: a later amendment neither backdates nor erases an end
+            # (check K1)
+            at = self if k == s.n else Workflow.historical(h, k).items.of(self.obligation.id)
+            contract = at.item.contract if at is not None else None
+            if contract is not None:
+                entries = at.share[3] if at.share is not None else contract.write_scope
+                if outside_scope(frame, entries):
+                    return ("5 out of scope", k, None)
+        issued = self._issue_key(latest.result)
+        if issued is not None:
+            key, issued_at = issued
             roots = trust_roots(h.chain.entries[: k + 1])
-            if key in roots.retired or key in roots.compromised:
-                # the producing envelope's key retired, rotated away or compromised: no integrating request bound to
-                # it can authenticate (§8.3 step 3, §11.5 (3); the design I1 end 8)
+            compromised = roots.compromised.get(key)
+            if key in roots.retired or compromised is not None and isinstance(issued_at, int) \
+                    and issued_at >= compromised:
+                # the producing envelope's key retired or rotated away, or compromised from a position at or before
+                # the envelope's issue (catalogue §25.2; authenticate.py's boundary, check K4): no integrating request
+                # bound to it can authenticate (§8.3 step 3, §11.5 (3); the design I1 end 8)
                 return ("8 unbindable", k, None)
         return self._iteration_end(latest, k)
 
-    def _issue_key(self, result: str) -> str | None:
+    def _issue_key(self, result: str) -> tuple[str, int | None] | None:
+        """The producing envelope's ``(issue_key_id, issued_at_position)``, read from the stored binding object."""
+
         digest = (self.s.record(result).get("binding") or {}).get("envelope")
         data = self.s.h.objects.get(digest) if isinstance(digest, str) else None
         try:
-            key = json.loads(data)["envelope"]["issue_key_id"]  # type: ignore[arg-type]
+            envelope = json.loads(data)["envelope"]  # type: ignore[arg-type]
+            key = envelope["issue_key_id"]
         except (TypeError, ValueError, KeyError):
             return None
-        return key if isinstance(key, str) else None
+        position = envelope.get("issued_at_position")
+        position = position if isinstance(position, int) and not isinstance(position, bool) else None
+        return (key, position) if isinstance(key, str) else None
 
     def _iteration_end(self, latest: Enactment, k: int) -> tuple[str, int, str | None] | None:
         """I1's end 4 at position ``k``: an iteration route of the current result (catalogue §10.4). A result-intrinsic
@@ -588,12 +590,39 @@ class ItemObligation:
         at = at_item
         if at is not None and at.adverse_reviews(latest.transformation):
             return ("4 adverse review", k, at.adverse_reviews(latest.transformation)[0])
+        needed = None
         for rid in w.s.of_kind("ACCEPTANCE"):
             record = w.s.record(rid)
             if record["outcome"] == "FAIL" and in_enactment_frame(w.s, record["frame"], latest.transformation) \
                     and w.d.j.stands_adverse(rid):
-                return ("4 adverse prospective acceptance", k, rid)  # R39: §10.2's COORDINATE(plan)
+                if needed is None:
+                    needed = self._needed_subjects(latest, k, at)
+                if record["target"].get("subject") in needed:
+                    return ("4 adverse prospective acceptance", k, rid)  # R39: §10.2's COORDINATE(plan)
         return None
+
+    def _needed_subjects(self, latest: Enactment, k: int, at: "ItemObligation | None") -> frozenset[str]:
+        """The subjects ``X``'s enactment condition needs (the design I1 end 4, "of a subject its enactment condition
+        needs"; check K5): those of the units ``X`` changes (``Δ_F(X)``, I2) and those its item names as governing.
+        An acceptance in ``X``'s frame of any other subject is not a condition of ``X``; it stays at its own owner."""
+
+        from .frames import Frame, transformation_of
+
+        x = transformation_of(self.s, latest.transformation)
+        out: set[str] = set()
+        try:
+            frame = Frame(self.s.h, k, x, latest.task) if x is not None else None
+        except Exception:
+            frame = None
+        if frame is not None:
+            structure = frame.structure
+            out |= {structure.subj(u) for u in frame.own_units if u in structure.units and structure.subj(u)}
+        item = at.item if at is not None else self.item
+        view = self.s.h.view(k)
+        for unit, _ in getattr(item, "governing", ()) or ():
+            if unit in view.structure.units and view.structure.subj(unit):
+                out.add(view.structure.subj(unit))
+        return frozenset(out)
 
     def state_waits(self) -> tuple[str, ...]:
         """What a pending candidate waits on at this head (the design I1's waits; SD-165; R49): a live freeze on its

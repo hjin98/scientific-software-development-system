@@ -671,13 +671,33 @@ class Workflow:
                 continue
             item = self._item_of_result(result)
             if item is None:
-                if self.conformance(result).clean:
+                if self._item_bound(result):
+                    # bound to an item obligation no longer derived: X has ended (I1 end 6; check K3), so only a
+                    # standing adverse answer keeps REVIEW(X) derived, as REFUSED (R47)
+                    if self._standing_adverse_reviews(transformation):
+                        out.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
+                elif self.conformance(result).clean:
                     out.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
                 continue
             pending = item.pending is not None and item.pending.transformation == transformation
             if pending or item.adverse_reviews(transformation):
                 out.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
         return out
+
+    def _item_bound(self, result: str) -> bool:
+        """Whether a candidate-submitting result was bound to an item (or part) obligation: its binding names the
+        item revision whose contract it binds (§12.2; ``Conformance.contract``), whether or not that obligation is
+        still derived. Never-item results (a system contract) carry none."""
+
+        return isinstance((self.s.record(result).get("binding") or {}).get("item"), dict)
+
+    def _standing_adverse_reviews(self, transformation: str) -> list[str]:
+        from .frames import in_enactment_frame
+
+        return [r for r in self.s.of_kind("REVIEW")
+                if self.s.record(r)["target"].get("transformation") == transformation
+                and (self.s.acts(r) or in_enactment_frame(self.s, self.s.record(r)["frame"], transformation))
+                and self.s.record(r)["outcome"] == "NO_PASS" and self.d.j.stands_adverse(r)]
 
     def _item_of_result(self, result: str) -> Any:
         """The item (or part) obligation a candidate-submitting result was bound to, if any."""
