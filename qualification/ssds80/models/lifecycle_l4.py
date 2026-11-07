@@ -3,27 +3,38 @@
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
 
 A pending candidate ``X`` of an item obligation ``o`` (its result ``x`` admitted, not integrated) meets head moves,
-contract amendments, re-attestations, reviews, prospective acceptances, key retirements and refused integration
-attempts. ``derive`` states, for one state and one reading, which obligations are derived about ``X`` and whether each
-is ``READY`` (with its holder) or ``WAITING`` (and on what), and the item's own route. ``admissible`` is the
-Admission-side oracle: whether some answer to a ready obligation passes the catalogue's checks (§8.3 steps 2, 3, 6
-and 7), written from those checks and not from ``derive``. ``strands`` explores every event sequence up to a depth and
-returns each reachable state where a ready obligation has no admissible answer, or a wait has no route (§10.3).
+contract amendments, re-attestations, reviews (passing, and adverse ones arriving from tasks in flight at any time,
+since adverse judgments are never-lost, §8.3 step 6, §10.4), prospective acceptances, key retirements, investigator
+results and refused integration attempts. ``derive`` states, for one state and one reading, which obligations are
+derived about ``X`` and whether each is ``READY`` (with its holder) or ``WAITING`` (and on what), and the item's own
+route. The Admission-side oracle (``admissible``, ``stranded``) is written from catalogue §8.3, §10.3, §11.2 and
+§13.4, not from ``derive``; for plan coverage it reads its own record of the amendments since the last plan
+acceptance (``amended``), never ``derive``'s contract label. ``strands`` explores every event sequence up to a depth
+and returns each reachable state where:
+* a pending ``X`` has no derived obligation at all;
+* ``X``'s current result, or a review of ``X``, is non-current with no ``REVALIDATE`` derived for it (§10.3);
+* an unanswered ``REVIEW(X)`` is not derived;
+* a ready obligation has no admissible answer;
+* a wait does not reach, through a chain of waits, a ready obligation or an accepted bounded wait.
 
 Readings:
 * ``settled``: gate-lift plan §4.6 (R39-R49) over the accepted design (SD-164 to SD-171).
 * ``no_conflict_end`` (refuted, L4 check B6): a merge conflict is not end 3a, since it has no structural findings.
 * ``reviewer_holds_revalidate`` (refuted, R44; catalogue §12.3): a result's ``REVALIDATE`` goes to a fresh reviewer.
 * ``no_plan_wait`` (refuted, design check B6; SD-52): ``REVALIDATE(x)`` is ready under an uncovered loosening.
+* ``tighten_covers`` (refuted, catalogue §13.4, §11.2; L4m check B2): a tightening of an uncovered loosening counts as
+  covered.
 * ``end5_late`` (refuted, I1 end 5): an out-of-scope tightening derives ``REVALIDATE(x)`` instead of ending ``X``.
 * ``freeze_ready`` (refuted, design check B1): a freeze leaves ``REVIEW(X)`` ready.
 * ``x2_counts`` (refuted, I3): a re-attestation counts as an iteration of ``o``.
 * ``built_pending`` (refuted, I1's waits; design N4): any ``INCOMPLETE`` ends ``X``, as the built ``pending`` does.
+* ``end4_state`` (refuted, R48): end 4 is a state, so relief of the adverse review revives ``X``.
 
-What it can discriminate: whether the derivation rules leave a ready obligation unanswerable or a wait unrouted, and
-whether each end fires at its event. What it cannot: unit structure, merges, roles, acting records, evidence
-semantics or any production consumer (those are L4a-L4e's tests). Its oracle is the author's reading of §8.3, so a
-misreading shared by the oracle and ``derive`` would agree on both sides; the same-family check and Review check that.
+What it can discriminate: whether the derivation rules leave a pending candidate, a ready obligation or a non-current
+judgment without a route, and whether each end fires at its event with its route. What it cannot: unit structure,
+merges, roles, acting records, evidence semantics, partitions, the ``REVALIDATE`` budget or any production consumer
+(those are L4a-L4e's tests). Its oracle is the author's reading of §8.3, so a misreading shared with ``derive`` on a
+field both read would agree on both sides; the same-family check and Review check that.
 """
 
 from __future__ import annotations
@@ -38,15 +49,16 @@ BOUNDED_WAITS = {"gated (bounded at L7)", "frame evidence (bounded at L5)"}  # a
 class State:
     end: str | None = None           # the latched end, or None while pending
     route: str | None = None         # the item's route after an end: ITERATE or COORDINATE
-    current: int = 0                 # index of X's current result (0 = x, 1 = x2, ...)
-    stale: str | None = None         # None, "restorable" or "prerequisite" (re-attestation cannot restore it)
-    review: str = "none"             # "none", "pass", "pass_stale", "refused"
-    review_names: int = 0            # which result the review's record entry names
+    stale: str | None = None         # X's current result: None, "restorable" or "prerequisite"
+    review: str = "none"             # "none", "pass", "refused"
+    review_current: bool = True      # a passing review's record entry names the current result, and its entries hold
     frame: str = "ok"                # "ok", "freeze", "conflict" (only under no_conflict_end)
-    contract: str = "r0"             # "r0", "r1" (covered tightening), "loose_uncovered", "loose_covered"
+    contract: str = "r0"             # derive's label: "r0", "r1", "loose_uncovered", "loose_covered"
+    amended: frozenset = frozenset() # the oracle's record: amendment kinds ("T", "L") since the last plan acceptance
     scope_ok: bool = True
     evidence: str = "ok"             # "ok", "missing_frame"
     iterations: int = 1              # admitted results bound to o; x is the first
+    relieved: bool = False           # an adverse review was relieved after the end
 
 
 def _end(s: State, why: str, coordinate: bool = False) -> State:
@@ -67,14 +79,13 @@ def derive(s: State, reading: str = "settled") -> tuple[dict, str]:
         if s.review == "refused":
             obs["REVIEW(X)"] = ("REFUSED", None)  # §10.4: a standing adverse answer stays derived (R47)
         return obs, s.route or "ITERATE"
+    blocker = None                                 # what X's review and integration wait on, by precedence
     if s.frame == "freeze" and reading != "freeze_ready":
         obs["ADJUDICATE(c)"] = ("READY", "OWNER")
-        if s.review == "none":
-            obs["REVIEW(X)"] = ("WAITING", "ADJUDICATE(c)")
+        blocker = "ADJUDICATE(c)"
         if s.stale:
             obs["REVALIDATE(x)"] = ("WAITING", "ADJUDICATE(c)")
-        return obs, "WAITING pending-candidate"
-    if s.stale:
+    elif s.stale:
         if s.stale == "prerequisite":
             obs["ACCEPT(prerequisite)"] = ("READY", "HUMAN")
             obs["REVALIDATE(x)"] = ("WAITING", "ACCEPT(prerequisite)")
@@ -84,38 +95,38 @@ def derive(s: State, reading: str = "settled") -> tuple[dict, str]:
         else:
             holder = "REVIEWER" if reading == "reviewer_holds_revalidate" else "IMPLEMENTER"
             obs["REVALIDATE(x)"] = ("READY", holder)
-        if s.review == "none":
-            obs["REVIEW(X)"] = ("WAITING", "REVALIDATE(x)")
-        elif s.review in ("pass", "pass_stale"):
-            obs["REVALIDATE(review)"] = ("WAITING", "REVALIDATE(x)")
-        return obs, "WAITING pending-candidate"
-    if s.evidence == "missing_frame":
-        if s.review == "none":
-            obs["REVIEW(X)"] = ("WAITING", "frame evidence (bounded at L5)")
-        return obs, "WAITING pending-candidate"
+        blocker = "REVALIDATE(x)"
+    elif s.evidence == "missing_frame":
+        blocker = "frame evidence (bounded at L5)"
     if s.review == "none":
-        obs["REVIEW(X)"] = ("READY", "REVIEWER")
-    elif s.review == "pass_stale" or (s.review == "pass" and s.review_names != s.current):
-        obs["REVALIDATE(review)"] = ("READY", "REVIEWER")
-    else:
-        obs["INTEGRATE(X)"] = ("WAITING", "gated (bounded at L7)")
+        obs["REVIEW(X)"] = ("WAITING", blocker) if blocker else ("READY", "REVIEWER")
+    elif s.review == "pass" and not s.review_current:
+        obs["REVALIDATE(review)"] = ("WAITING", blocker) if blocker else ("READY", "REVIEWER")
+    obs["INTEGRATE(X)"] = ("WAITING", blocker or "gated (bounded at L7)")
     return obs, "WAITING pending-candidate"
 
 
-# ---------------------------------------------------------------- the Admission-side oracle (§8.3)
+# ---------------------------------------------------------------- the Admission-side oracle (§8.3, §10.3)
+
+
+def covered(s: State) -> bool:
+    """§11.2, §13.4: an item is issuable while a current plan acceptance covers it; r ⊑ r' is checked against the
+    accepted revision, so a loosening since the last acceptance is uncovered whatever tightened after it."""
+
+    return "L" not in s.amended
 
 
 def admissible(s: State, name: str, holder: str) -> bool:
     """Whether some answer to a ready obligation passes Admission, read from §8.3, not from ``derive``."""
 
     frame_exists = s.frame == "ok"           # step 6: a frame record is current only in an existing D_n[X]
-    if name == "REVIEW(X)":                  # a review in frame X naming the current result in its record entry
+    if name == "REVIEW(X)":                  # a review in frame X naming the current result, after clean conformance
         return holder == "REVIEWER" and frame_exists and not s.stale and s.evidence == "ok"
     if name == "REVALIDATE(review)":         # a re-review naming the current result
-        return holder == "REVIEWER" and frame_exists and not s.stale
+        return holder == "REVIEWER" and frame_exists and not s.stale and s.evidence == "ok"
     if name == "REVALIDATE(x)":              # a re-attestation x2: the same X, by its implementer (§12.3)
-        return (holder == "IMPLEMENTER" and frame_exists and s.scope_ok              # step 3's write scope (R40)
-                and s.contract in ("r0", "r1", "loose_covered")                       # an accepted contract (SD-52)
+        return (holder == "IMPLEMENTER" and frame_exists and s.scope_ok              # the write scope (R40)
+                and covered(s)                                                        # an issuable contract
                 and s.stale == "restorable")                                          # it restores what went stale
     return name in ("ADJUDICATE(c)", "PLAN_ACCEPT", "ACCEPT(prerequisite)")         # a human or owner decision
 
@@ -124,21 +135,32 @@ def _waits_routed(obs: dict) -> bool:
     """Every wait reaches, through a chain of waits, a ready obligation or an accepted bounded wait (§10.3)."""
 
     for name, (status, on) in obs.items():
+        if status != "WAITING":
+            continue
         seen = {name}
         while status == "WAITING" and on not in BOUNDED_WAITS:
             if on in seen or on not in obs:
                 return False
             seen.add(on)
             status, on = obs[on]
-        if status not in ("READY", "WAITING", "REFUSED"):
+        if status == "WAITING" and on in BOUNDED_WAITS:
+            continue
+        if status != "READY":
             return False
     return True
 
 
 def stranded(s: State, reading: str = "settled") -> bool:
     obs, route = derive(s, reading)
-    if s.end is None and s.stale and "REVALIDATE(x)" not in obs:
-        return True                          # a non-current result X depends on, with no route
+    if s.end is None:
+        if not obs:
+            return True                      # a pending candidate with no route at all
+        if s.stale and "REVALIDATE(x)" not in obs:
+            return True                      # a non-current result X depends on, with no route
+        if s.review == "pass" and not s.review_current and "REVALIDATE(review)" not in obs:
+            return True                      # a non-current review, with no route
+        if s.review == "none" and "REVIEW(X)" not in obs:
+            return True                      # an unanswered review obligation not derived
     if not _waits_routed(obs):
         return True
     return any(status == "READY" and not admissible(s, name, holder) for name, (status, holder) in obs.items())
@@ -147,27 +169,39 @@ def stranded(s: State, reading: str = "settled") -> bool:
 # ---------------------------------------------------------------- events
 
 
+def _amend(s: State, kind: str) -> frozenset:
+    return s.amended | {kind}
+
+
 def apply(s: State, event: str, reading: str = "settled") -> State | None:
     """The state after ``event``, or None where it cannot happen."""
 
     if s.end is not None:
+        if event == "adverse_relieved" and s.review == "refused" and not s.relieved:
+            if reading == "end4_state" and s.end.startswith("4 adverse review"):
+                return replace(s, end=None, route=None, review="none", relieved=True)
+            return replace(s, relieved=True)  # R48: end 4 is latched, so relief revives nothing
         return None
     obs, _ = derive(s, reading)
+    ready = {n for n, (st, _) in obs.items() if st == "READY"}
     if event == "unrelated":
         return s
     if event == "context":                    # a context or validity entry falls; the review's too
-        return replace(s, stale=s.stale or "restorable",
-                       review="pass_stale" if s.review == "pass" else s.review)
+        return replace(s, stale=s.stale or "restorable", review_current=False if s.review == "pass" else True)
     if event == "context_review_only":
-        return replace(s, review="pass_stale") if s.review == "pass" else None
+        return replace(s, review_current=False) if s.review == "pass" and s.review_current else None
+    if event == "has_stale":                  # §16.11 (f): the HAS went stale, so x is non-current
+        return replace(s, stale=s.stale or "restorable")
     if event == "own_unit":
         return _end(s, "3 own-unit move")
-    if event in ("conflict", "anchor_line", "ungoverned_conflict"):
-        if reading == "no_conflict_end" and event != "anchor_line":
+    if event in ("conflict", "ungoverned_conflict"):
+        if reading == "no_conflict_end":
             return replace(s, frame="conflict")
-        return _end(s, "3a no frame")
+        return _end(s, "3a no frame (conflict)")
+    if event == "anchor_line":
+        return _end(s, "3a no frame (conflict)")
     if event == "ill_forming":
-        return _end(s, "3a no frame")
+        return _end(s, "3a no frame (ill-formed)")
     if event == "freeze":
         return replace(s, frame="freeze") if s.frame == "ok" else None
     if event == "unfreeze":
@@ -175,15 +209,20 @@ def apply(s: State, event: str, reading: str = "settled") -> State | None:
     if event == "revoke":
         return _end(s, "3a no frame (REVOKED)") if s.frame == "freeze" else None
     if event == "tighten_in_scope":
-        return replace(s, contract="r1", stale=s.stale or "restorable")
+        keeps = s.contract == "loose_uncovered" and reading != "tighten_covers"
+        return replace(s, contract="loose_uncovered" if keeps else "r1", amended=_amend(s, "T"),
+                       stale=s.stale or "restorable", review_current=False if s.review == "pass" else True)
     if event == "tighten_out_of_scope":
         if reading == "end5_late":
-            return replace(s, contract="r1", scope_ok=False, stale=s.stale or "restorable")
+            return replace(s, contract="r1", amended=_amend(s, "T"), scope_ok=False, stale=s.stale or "restorable")
         return _end(s, "5 out of scope")
     if event == "loosen":
-        return replace(s, contract="loose_uncovered", stale=s.stale or "restorable")
+        return replace(s, contract="loose_uncovered", amended=_amend(s, "L"), stale=s.stale or "restorable",
+                       review_current=False if s.review == "pass" else True)
     if event == "plan_accept":
-        return replace(s, contract="loose_covered") if s.contract == "loose_uncovered" else None
+        if s.contract != "loose_uncovered":
+            return None
+        return replace(s, contract="loose_covered", amended=frozenset())
     if event == "r2":
         return _end(s, "6 gone")
     if event == "prerequisite_invalid":
@@ -193,20 +232,24 @@ def apply(s: State, event: str, reading: str = "settled") -> State | None:
     if event == "evidence_missing":
         if reading == "built_pending":
             return _end(s, "built: INCOMPLETE")
-        return replace(s, evidence="missing_frame")
+        return replace(s, evidence="missing_frame") if s.evidence == "ok" else None
     if event == "reattest_clean":
-        if obs.get("REVALIDATE(x)", ("",))[0] != "READY":
+        if "REVALIDATE(x)" not in ready:
             return None
-        return replace(s, current=s.current + 1, stale=None,
+        return replace(s, stale=None, review_current=False if s.review == "pass" else True,
                        iterations=s.iterations + (1 if reading == "x2_counts" else 0))
-    if event == "reattest_unclean":
-        return _end(s, "4 result not COMPLETE") if obs.get("REVALIDATE(x)", ("",))[0] == "READY" else None
+    if event == "reattest_unclean":            # x2's outcome is not COMPLETE
+        return _end(s, "4 result not COMPLETE") if "REVALIDATE(x)" in ready else None
+    if event == "reattest_content_change":     # refused REF_TRANSFORMATION, the task ends, REVALIDATE(x) stays
+        return s if "REVALIDATE(x)" in ready else None
+    if event == "investigator_stale":          # I3's interim: a stale investigator result ends X (I1 end 4)
+        return _end(s, "4 investigator result stale")
     if event == "review_pass":
-        if obs.get("REVIEW(X)", ("",))[0] == "READY" or obs.get("REVALIDATE(review)", ("",))[0] == "READY":
-            return replace(s, review="pass", review_names=s.current)
+        if "REVIEW(X)" in ready or "REVALIDATE(review)" in ready:
+            return replace(s, review="pass", review_current=True)
         return None
-    if event == "review_adverse":
-        if obs.get("REVIEW(X)", ("",))[0] == "READY":
+    if event == "review_adverse":              # never-lost: arrives from a task in flight, whatever the readiness
+        if "REVIEW(X)" in obs or "REVALIDATE(review)" in obs:
             return _end(replace(s, review="refused"), "4 adverse review")
         return None
     if event == "adverse_acceptance":
@@ -214,18 +257,21 @@ def apply(s: State, event: str, reading: str = "settled") -> State | None:
     if event == "key_retired":
         return _end(s, "8 unbindable")
     if event == "integrate_attempt":
-        return s                              # refused gated until L7: a wait, not a state change
+        return s                               # refused gated until L7: a wait, not a state change
+    if event == "adverse_relieved":
+        return None
     raise ValueError(event)
 
 
-EVENTS = ("unrelated", "context", "context_review_only", "own_unit", "conflict", "anchor_line", "ungoverned_conflict",
-          "ill_forming", "freeze", "unfreeze", "revoke", "tighten_in_scope", "tighten_out_of_scope", "loosen",
-          "plan_accept", "r2", "prerequisite_invalid", "prerequisite_restored", "evidence_missing", "reattest_clean",
-          "reattest_unclean", "review_pass", "review_adverse", "adverse_acceptance", "key_retired",
-          "integrate_attempt")
+EVENTS = ("unrelated", "context", "context_review_only", "has_stale", "own_unit", "conflict", "anchor_line",
+          "ungoverned_conflict", "ill_forming", "freeze", "unfreeze", "revoke", "tighten_in_scope",
+          "tighten_out_of_scope", "loosen", "plan_accept", "r2", "prerequisite_invalid", "prerequisite_restored",
+          "evidence_missing", "reattest_clean", "reattest_unclean", "reattest_content_change", "investigator_stale",
+          "review_pass", "review_adverse", "adverse_acceptance", "key_retired", "integrate_attempt",
+          "adverse_relieved")
 
 
-def reachable(depth: int = 6, reading: str = "settled") -> set[State]:
+def reachable(depth: int = 8, reading: str = "settled") -> set[State]:
     seen = {State()}
     frontier = {State()}
     for _ in range(depth):
@@ -237,10 +283,12 @@ def reachable(depth: int = 6, reading: str = "settled") -> set[State]:
                     nxt.add(t)
         seen |= nxt
         frontier = nxt
+        if not frontier:
+            break
     return seen
 
 
-def strands(depth: int = 6, reading: str = "settled") -> list[State]:
+def strands(depth: int = 8, reading: str = "settled") -> list[State]:
     return sorted((s for s in reachable(depth, reading) if stranded(s, reading)), key=repr)
 
 

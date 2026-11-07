@@ -132,6 +132,33 @@ def rebase_identity_refused(x2: tuple, submitted: list[tuple], status: dict, rea
     return any(is_rebase_of(x2, x, readable) for x in pool) or any(is_rebase_of(x, x2, readable) for x in pool)
 
 
+# ---------------------------------------------------------------- step 2's rebase frame (L4b)
+
+
+def rebase_frame_admitted(frame: dict, submitted: list[tuple], heads: set, integrated: set = frozenset(),
+                          never_lost: bool = False) -> bool:
+    """Step 2 admits a frame record ``{transformation: X', base: B', candidate: C', adopts: A', rebases: X}`` iff
+    ``X'``'s field is ``id(B', C', A')`` and differs from ``id(X)``, ``B'`` is an admitted head, ``X`` is submitted
+    (and not integrated, unless the record is never-lost), ``icommit(X, B')`` is the merge branch with ``C'`` its
+    commit, ``A' = A``, and ``A = ∅`` until A12 (gate-lift plan §4.6, L4b; checks B5, RB2, RRB3)."""
+
+    b2, c2, a2 = frame["base"], frame["candidate"], tuple(frame["adopts"])
+    x = next((y for y in submitted if tid(*y) == frame["rebases"]), None)
+    if x is None or b2 not in heads:
+        return False
+    if frame["transformation"] != tid(b2, c2, a2) or frame["transformation"] == tid(*x):
+        return False
+    if tid(*x) in integrated and not never_lost:
+        return False
+    if a2 != x[2] or x[2]:
+        return False                                             # A' = A, and A = ∅ until A12
+    try:
+        branch, cn = icommit(x, b2)
+    except ValueError:
+        return False
+    return branch == "merge" and cn == c2
+
+
 # ---------------------------------------------------------------- acting in a rebase frame
 
 

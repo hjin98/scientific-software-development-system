@@ -12,7 +12,7 @@ from cases_s5_1 import S5Case
 import branches_l4 as Bm
 from lifecycle_l4 import run, strands
 
-DEPTH = 7
+DEPTH = 8
 WAIT = "WAITING pending-candidate"
 
 
@@ -53,9 +53,25 @@ def _distinct_empty(reading="settled"):
 
 
 def _refused_both_orders(status, readable=True, reading="settled"):
-    st = {Bm.tid(*X3): status, Bm.tid(*X4): "pending"}
-    return (Bm.rebase_identity_refused(X4, [X3], st, readable, reading),
-            Bm.rebase_identity_refused(X3, [X4], st, readable, reading))
+    """Order 1: X4 arrives with X3 earlier in ``status``; order 2: X3 arrives with X4 earlier in ``status``."""
+    return (Bm.rebase_identity_refused(X4, [X3], {Bm.tid(*X3): status}, readable, reading),
+            Bm.rebase_identity_refused(X3, [X4], {Bm.tid(*X4): status}, readable, reading))
+
+
+B2c = Bm.commit(BT, (Bc,), "another admitted head with the base's tree")
+X7 = (B2c, C3, ())                                           # the same candidate on another base
+CFAKE = Bm.commit({"code": "c9", "doc": "d1"}, (H, C3), "parents [H, C3] but not the machinery's merge")
+XFAKE = (H, CFAKE, ())
+C5U = Bm.commit({"code": "c0", "doc": "d1", "other": "o"}, (H,), "an ordinary change\n\nSSDS-Envelope: e6")
+X5U = (H, C5U, ())
+HEADS = {Bc, H, B2c}
+HNOT = Bm.commit({"code": "c0", "doc": "d2"}, (Bc,), "a commit that was never an admitted head")
+_, C3N = Bm.icommit(X3, HNOT)
+
+
+def _frame(x, b2, c2, adopts=(), transformation=None):
+    return {"transformation": transformation or Bm.tid(b2, c2, adopts), "base": b2, "candidate": c2,
+            "adopts": list(adopts), "rebases": Bm.tid(*x)}
 
 
 CASES = [
@@ -68,21 +84,23 @@ CASES = [
             "reviewer_holds_revalidate": lambda: not strands(DEPTH, "reviewer_holds_revalidate"),
             "no_plan_wait": lambda: not strands(DEPTH, "no_plan_wait"),
             "end5_late": lambda: not strands(DEPTH, "end5_late"),
-            "freeze_ready": lambda: not strands(DEPTH, "freeze_ready")},
+            "freeze_ready": lambda: not strands(DEPTH, "freeze_ready"),
+            "tighten_covers": lambda: not strands(DEPTH, "tighten_covers")},
            {"no_conflict_end": "L4 check B6; design I1 end 3a ('every conflict')",
             "reviewer_holds_revalidate": "catalogue §12.3 (REVALIDATE of its own result); R44",
             "no_plan_wait": "SD-52; design check B6; catalogue §10.3 (plan coverage)",
             "end5_late": "design I1 end 5; catalogue §10.3",
-            "freeze_ready": "catalogue §7.4; design check B1; SD-165"}),
+            "freeze_ready": "catalogue §7.4; design check B1; SD-165",
+            "tighten_covers": "catalogue §13.4 (checked against the accepted revision), §11.2; L4m check B2"}),
     S5Case("an_own_unit_move_ends_X_into_the_next_iteration", "design I1 end 3, I2; catalogue §10.4",
            ("3 own-unit move", "ITERATE"),
            {"settled": lambda: (_end(["own_unit"]), _route(["own_unit"]))}),
     S5Case("a_conflict_on_an_ungoverned_path_ends_X_by_3a",
-           "design I1 end 3a ('every conflict'), I2; catalogue §7.4; L4 check B6", "3a no frame",
+           "design I1 end 3a ('every conflict'), I2; catalogue §7.4; L4 check B6", "3a no frame (conflict)",
            {"settled": lambda: _end(["ungoverned_conflict"]),
             "no_conflict_end": lambda: _end(["ungoverned_conflict"], "no_conflict_end")},
            {"no_conflict_end": "L4 check B6"}),
-    S5Case("an_anchor_line_conflict_ends_X_by_3a", "design I2 (probe p2); catalogue §7.2, §7.4", "3a no frame",
+    S5Case("an_anchor_line_conflict_ends_X_by_3a", "design I2 (probe p2); catalogue §7.2, §7.4", "3a no frame (conflict)",
            {"settled": lambda: _end(["anchor_line"])}),
     S5Case("a_freeze_waits_on_its_adjudication", "design I1 'a freeze waits'; SD-165",
            ("WAITING", "ADJUDICATE(c)"),
@@ -135,11 +153,49 @@ CASES = [
     S5Case("an_unrestorable_entry_waits_on_its_route", "design I3 (check N3); catalogue §4.1, §10.3",
            ("WAITING", "ACCEPT(prerequisite)"),
            {"settled": lambda: _obs(["prerequisite_invalid"])["REVALIDATE(x)"]}),
+    S5Case("each_end_fires_at_its_event_with_its_route",
+           "design I1 ends 3a (conflict, ill-formed), 4 (unclean re-attestation, adverse review, investigator), 5, 6, 8; "
+           "catalogue §10.4's ordinary route",
+           (("3a no frame (conflict)", "ITERATE"), ("3a no frame (ill-formed)", "ITERATE"),
+            ("4 result not COMPLETE", "ITERATE"), ("4 adverse review", "ITERATE"),
+            ("4 investigator result stale", "ITERATE"), ("5 out of scope", "ITERATE"), ("6 gone", "ITERATE"),
+            ("8 unbindable", "ITERATE")),
+           {"settled": lambda: tuple((_end(e), _route(e)) for e in (
+               ["conflict"], ["ill_forming"], ["context", "reattest_unclean"], ["review_adverse"],
+               ["investigator_stale"], ["tighten_out_of_scope"], ["r2"], ["key_retired"]))}),
+    S5Case("a_tightening_after_an_uncovered_loosening_still_waits",
+           "catalogue §13.4 (r ⊑ r' against the accepted revision), §11.2; L4m check B2", ("WAITING", "PLAN_ACCEPT"),
+           {"settled": lambda: _obs(["loosen", "tighten_in_scope"])["REVALIDATE(x)"],
+            "tighten_covers": lambda: _obs(["loosen", "tighten_in_scope"], "tighten_covers")["REVALIDATE(x)"]},
+           {"tighten_covers": "catalogue §13.4, §11.2"}),
+    S5Case("an_adverse_review_in_flight_ends_X_whatever_the_wait",
+           "catalogue §8.3 step 6 (never-lost), §10.4 ('a never-lost record from a task in flight'); design I1 end 4",
+           ("4 adverse review", "4 adverse review", "4 adverse review"),
+           {"settled": lambda: (_end(["context", "review_adverse"]), _end(["freeze", "review_adverse"]),
+                                _end(["evidence_missing", "review_adverse"]))}),
+    S5Case("relief_of_an_adverse_review_does_not_revive_X", "R48; design I1 (two live candidates)", "4 adverse review",
+           {"settled": lambda: _end(["review_adverse", "adverse_relieved"]),
+            "end4_state": lambda: _end(["review_adverse", "adverse_relieved"], "end4_state")},
+           {"end4_state": "R48; design I1's reason for latching"}),
+    S5Case("a_content_changing_re_attestation_is_refused_and_the_route_stays",
+           "design I3 (refused REF_TRANSFORMATION); catalogue §10.3", ("READY", "IMPLEMENTER"),
+           {"settled": lambda: _obs(["context", "reattest_content_change"])["REVALIDATE(x)"]}),
+    S5Case("a_frozen_stale_review_waits_on_the_adjudication", "design I1 ('every REVALIDATE about X'); L4m check B1",
+           ("WAITING", "ADJUDICATE(c)"),
+           {"settled": lambda: _obs(["review_pass", "context_review_only", "freeze"])["REVALIDATE(review)"]}),
+    S5Case("missing_frame_evidence_keeps_the_review's_route_waiting", "R49; SD-165; L4m check B1",
+           ("WAITING", "frame evidence (bounded at L5)"),
+           {"settled": lambda: _obs(["review_pass", "evidence_missing", "context_review_only"])["REVALIDATE(review)"]}),
+    S5Case("no_answer_arrives_where_Admission_or_the_Dispatcher_would_not_admit_it",
+           "catalogue §8.3 steps 3, 6 (no re-attestation under an uncovered contract; no review of a stale result)",
+           (None, None),
+           {"settled": lambda: (run(["loosen", "reattest_clean"]), run(["context", "review_pass"]))}),
+    S5Case("a_re_attestation_leaves_a_review_naming_x_non_current", "design I4 ('once x2 is admitted ... non-current')",
+           ("READY", "REVIEWER"),
+           {"settled": lambda: _obs(["review_pass", "has_stale", "reattest_clean"])["REVALIDATE(review)"]}),
     S5Case("a_clean_candidate_waits_for_integration_until_L7", "gate-lift plan §4.6 (gated until L7)",
            ("WAITING", "gated (bounded at L7)"),
-           {"settled": lambda: _obs(["review_pass", "integrate_attempt"])["INTEGRATE(X)"]}),
-    S5Case("a_pending_candidate_keeps_the_item_waiting", "catalogue §10.4 (pending candidate)", WAIT,
-           {"settled": lambda: _route(["unrelated"])}),
+           {"settled": lambda: _obs(["review_pass"])["INTEGRATE(X)"]}),
     # ---------------------------------------------------------------- model 4: branches, readback, guard, acting
     S5Case("two_empty_candidates_at_a_moved_head_integrate_distinctly",
            "catalogue §10.4 (C_n = B_n), §5.2, SD-26; design I5's empty branch; Review V1", True,
@@ -167,8 +223,26 @@ CASES = [
            {"settled": lambda: _refused_both_orders("pending", readable=False),
             "ancestry_filter": lambda: _refused_both_orders("pending", readable=False, reading="ancestry_filter")},
            {"ancestry_filter": "re-check RB1"}),
-    S5Case("an_ordinary_candidate_is_not_refused", "design I5 (the guard costs nothing for ordinary candidates)", False,
-           {"settled": lambda: Bm.rebase_identity_refused(X5, [X3, X4], {})}),
+    S5Case("an_ordinary_candidate_is_not_refused", "design I5 (the guard costs nothing for ordinary candidates)",
+           (False, False),
+           {"settled": lambda: (Bm.rebase_identity_refused(X5, [X3], {}),
+                                Bm.rebase_identity_refused(X5U, [X3], {}, readable=False))}),
+    S5Case("matching_parents_alone_never_refuse", "design I5 ('the decision is still the spec's equality')", False,
+           {"settled": lambda: Bm.rebase_identity_refused(XFAKE, [X3], {})}),
+    S5Case("the_spec's_message_names_id_X_so_one_candidate_on_two_bases_reads_back_once",
+           "design I5 (each reading names at most one X: the message names id(X))", [X3],
+           {"settled": lambda: Bm.readback(Bm.entry(X3, H), [X3, X7])}),
+    S5Case("step_2_admits_a_rebase_frame_only_in_the_merge_branch",
+           "catalogue §8.3 step 2; design I5; gate-lift plan §4.6 L4b (checks B5, RB2, RRB3)",
+           (True, False, False, False, False, False, True),
+           {"settled": lambda: (
+               Bm.rebase_frame_admitted(_frame(X3, H, C3H), [X3], HEADS),                       # merge branch
+               Bm.rebase_frame_admitted(_frame(X1, H, H), [X1], HEADS),                         # empty: no X'
+               Bm.rebase_frame_admitted(_frame(X3, H, C5), [X3], HEADS),                        # a wrong C'
+               Bm.rebase_frame_admitted(_frame(X3, H, C3H, transformation=Bm.tid(*X3)), [X3], HEADS),  # X' = X
+               Bm.rebase_frame_admitted(_frame(X3, HNOT, C3N), [X3], HEADS),                    # B' not a head
+               Bm.rebase_frame_admitted(_frame(X3, H, C3H), [X3], HEADS, {Bm.tid(*X3)}),         # passing, integrated
+               Bm.rebase_frame_admitted(_frame(X3, H, C3H), [X3], HEADS, {Bm.tid(*X3)}, True))}),  # never-lost
     S5Case("a_frame_X'_record_counts_in_X's_enactment", "catalogue §5.2, §7.6, F33; L4 re-check RRB1", True,
            {"settled": lambda: Bm.in_enactment_frame(X3P, Bm.tid(*X3)),
             "exact_frame": lambda: Bm.in_enactment_frame(X3P, Bm.tid(*X3), "exact_frame")},
