@@ -86,11 +86,15 @@ class Classes(unittest.TestCase):
         w, c = conformance(sc, result)
         self.assertIn("INCOMPLETE", c.classes, c.hits)
 
-    def test_missing_evidence_is_incomplete_and_a_complete_outcome_then_discrepant(self) -> None:
+    def test_missing_evidence_is_incomplete_and_a_complete_outcome_waits(self) -> None:
+        """SD-173 (C29 (a); gate-lift plan §4.7): evidence not yet realized is work not yet done, not an unmet
+        obligation, so a COMPLETE outcome awaiting it is INCOMPLETE alone (it was INCOMPLETE and DISCREPANCY)."""
+
         sc = accepted_plan()
         _, _, result = submit(sc, {"src/solver.py": "def step():\n    return 2\n"})
         w, c = conformance(sc, result)
-        self.assertEqual(c.classes, frozenset({INCOMPLETE, DISCREPANCY}), "a set: no class takes precedence")
+        self.assertEqual(c.classes, frozenset({INCOMPLETE}))
+        self.assertTrue(all(h.waits for h in c.hits if h.cls == INCOMPLETE and h.template == "OBLIGATION.required_evidence"))
         self.assertEqual(w.of_kind("REVIEW"), [], "REVIEW(X) is ready only once conformance is CLEAN")
 
     def test_partial_outcome_with_missing_evidence_is_only_incomplete(self) -> None:

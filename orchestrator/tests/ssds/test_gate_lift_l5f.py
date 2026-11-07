@@ -86,5 +86,37 @@ class Reads(unittest.TestCase):
         self.assertFalse(self.reads(rid))
 
 
+
+class WorkNotYetDone(unittest.TestCase):
+    """SD-173 (C29 (a); plan §4.7, re-check F5): a check, realization or assessment not yet made is a wait in every
+    reader, never an unmet obligation; a completed failing assessment is decided and stays a DISCREPANCY."""
+
+    def classes(self, outcome: str | None):
+        from ssds.derivation.conformance import DISCREPANCY, INCOMPLETE  # noqa: F401
+        from .test_conformance import accepted_plan, conformance, realize, submit
+
+        sc = accepted_plan()
+        _, cand, result = submit(sc, {"src/solver.py": "def step():\n    return 2\n"})
+        if outcome is not None:
+            realize(sc, cand, outcome=outcome)
+        c = conformance(sc, result)[1]
+        evidence = [h for h in c.hits if h.template == "OBLIGATION.required_evidence" and h.cls != "CLEAN"]
+        return c.classes, evidence
+
+    def test_unrealized_evidence_waits(self) -> None:
+        classes, evidence = self.classes(None)
+        self.assertEqual(classes, {"INCOMPLETE"})
+        self.assertTrue(evidence and all(h.waits for h in evidence))
+
+    def test_a_failing_assessment_is_decided(self) -> None:
+        classes, evidence = self.classes("FAIL")
+        self.assertIn("DISCREPANCY", classes, "COMPLETE with a decided unmet obligation")
+        self.assertTrue(evidence and not any(h.waits for h in evidence))
+
+    def test_a_passing_assessment_is_clean(self) -> None:
+        classes, evidence = self.classes("PASS")
+        self.assertEqual(evidence, [])
+
+
 if __name__ == "__main__":
     unittest.main()

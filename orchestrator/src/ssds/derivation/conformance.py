@@ -95,6 +95,11 @@ _CODE = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".f", ".f90", ".f95",
 _NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?:e[+-]?\d+)?(?![\w.])", re.I)
 
 
+
+class Waiting(str):
+    """A finding that waits on work not yet done, not a decided failure (SD-173; gate-lift plan §4.7, C29): its
+    hit carries ``waits=True``."""
+
 @dataclass(frozen=True, order=True)
 class Hit:
     obligation: str  # a contract obligation id, or WHOLE
@@ -441,7 +446,7 @@ class Conformance:
         out = []
         for found in findings:
             text, units = (found, ()) if isinstance(found, str) else found
-            out.append(Hit(obligation, template, failing, text, (), tuple(sorted(units))))
+            out.append(Hit(obligation, template, failing, text, (), tuple(sorted(units)), waits=isinstance(found, Waiting)))
         return out
 
     def _current(self, rid: str) -> int:
@@ -1004,7 +1009,7 @@ class Conformance:
         candidate = self.record["target"].get("candidate")
         if candidate is None:
             return ["required evidence needs a candidate"]
-        realized = False
+        realized = assessed = False
         for rid in self.s.of_kind("REALIZATION"):
             record = self.s.record(rid)
             if record["target"]["spec"]["unit"] != spec or not self._observation_destination(
@@ -1016,10 +1021,16 @@ class Conformance:
             realized = True
             for a in self.s.of_kind("EVIDENCE_ASSESSMENT"):
                 assessment = self.s.record(a)
-                if assessment["target"].get("realization") == rid and assessment["outcome"] == "PASS" and self._current(a) > F:
+                if assessment["target"].get("realization") != rid or self._current(a) <= F:
+                    continue
+                if assessment["outcome"] == "PASS":
                     return []
+                assessed = True
         if not realized:
-            return [f"required evidence {spec} is not realized on the exact candidate"]
+            return [Waiting(f"required evidence {spec} is not realized on the exact candidate")]
+        if not assessed:
+            return [Waiting(f"required evidence {spec} has no assessment yet on the exact candidate")]
+        # a current failing assessment: decided, not work not yet done (SD-173; gate-lift plan §4.7, C29)
         return [f"required evidence {spec} has no current passing assessment on the exact candidate"]
 
     @cached_property
@@ -1071,8 +1082,10 @@ class Conformance:
 
     def _faithfulness(self, hits: list[Hit], contract: Contract, item: Item | None) -> list[Hit]:
         out = []
-        unmet = any(h.cls == INCOMPLETE and (h.template not in MEMORY_LEVEL or self._unmet_at_admission(h.template))
-                    for h in hits)
+        # SD-173 (C29 (a)): work not yet done (a hit that waits: an execution or runner not yet observed, required
+        # evidence not yet realized or assessed) is not an unmet obligation, in every reader; a decided failure is
+        unmet = any(h.cls == INCOMPLETE and not h.waits
+                    and (h.template not in MEMORY_LEVEL or self._unmet_at_admission(h.template)) for h in hits)
         if self.record["outcome"] == "COMPLETE" and unmet:
             out.append(Hit(WHOLE, "FAITHFULNESS.outcome_consistent", DISCREPANCY, "COMPLETE with an unmet obligation"))
         else:

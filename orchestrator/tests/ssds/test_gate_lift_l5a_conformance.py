@@ -183,7 +183,8 @@ scope = [{ path = "specs/other.toml" }, { path = "specs/other.ssds-spec.toml" }]
     def test_each_faithfulness_check_takes_its_result_level_hits(self):
         """R62 and L5a tests owed: each of four named checks takes result-level hits, never a runner wait."""
         cases = (
-            ('FAITHFULNESS.outcome_consistent', {}, SLOTS, '', DISCREPANCY),
+            # a decided unmet obligation (missing slots): evidence not yet realized is a wait under SD-173 (C29)
+            ('FAITHFULNESS.outcome_consistent', {}, {}, '', DISCREPANCY),
             ('FAITHFULNESS.deviations_declared', {'records.md': '# Changed\n'}, SLOTS, '', DISCREPANCY),
             ('FAITHFULNESS.citations_support', {}, dict(SLOTS, claims=[{
                 'claim': {'store': 'HOME', 'digest': 'sha256:' + 'c' * 64, 'media_type': 'text/markdown'},
@@ -201,8 +202,7 @@ scope = [{ path = "specs/other.toml" }, { path = "specs/other.ssds-spec.toml" }]
                     _, candidate, result = submit(sc, {'src/solver.py': 'def step():\n    return 2\n',
                                                       **(files if failing else {})},
                                                   slots=slots if failing else SLOTS)
-                    if not (failing and template == 'FAITHFULNESS.outcome_consistent'):
-                        run(sc, candidate)
+                    run(sc, candidate)
                     hits = template_hits(sc, result, template)
                     result_hits = [h for h in hits if h.obligation == WHOLE]
                     self.assertEqual({h.cls for h in result_hits}, {expected if failing else CLEAN}, hits)

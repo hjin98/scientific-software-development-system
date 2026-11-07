@@ -5,7 +5,7 @@ SD-165; readings R39, R45-R49).
   conflict included), an iteration route (4: an unclean result, an adverse review, an adverse prospective acceptance
   routing ``COORDINATE(plan)`` under R39), out of scope (5), unbindable (8).
 * The latches: a revert revives nothing, and relief of an adverse review after end 4 revives nothing (R48).
-* A state-dependent ``INCOMPLETE`` waits, bounded at L5 (SD-165, R49); a result-intrinsic one is the iteration
+* A state-dependent ``INCOMPLETE`` waits on its frame route (SD-165, R49, R68); a result-intrinsic one is the iteration
   route.
 * ``REVIEW(X)`` is derived only while X is pending, and a ``REFUSED`` one stays derived (R47).
 
@@ -208,16 +208,21 @@ class EachEndAtItsEvent(unittest.TestCase):
 class Waits(unittest.TestCase):
     """SD-165, R49: a state-dependent INCOMPLETE leaves X pending, shown waiting; a result-intrinsic one ends it."""
 
-    def test_missing_runner_evidence_is_a_wait_bounded_at_l5(self) -> None:
+    def test_missing_runner_evidence_is_a_wait_on_its_frame_route(self) -> None:
+        """R49, re-derived under R68 (gate-lift plan §4.7): the wait names the frame REALIZE that restores it."""
+
         f = EvidenceFlow()
         x, _ = f.submit_src("def step():\n    return 2\n")
         item = f.item()
         self.assertIsNotNone(item.pending, "R49: not discarded, no budget spent")
         self.assertEqual(f.route(), "pending-candidate")
         (review,) = reviews_of(f, x)
-        readiness = f.w().readiness(review)
+        w = f.w()
+        readiness = w.readiness(review)
         self.assertEqual(readiness.state, WAITING)
-        self.assertTrue(any("bounded at L5" in w for w in readiness.waiting_on))
+        (realize,) = [o for o in w.obligations if o.kind == "REALIZE" and o.target.get("frame") == x]
+        self.assertIn(f"frame evidence: REALIZE {realize.id[:19]}", readiness.waiting_on)
+        self.assertFalse(any("bounded at L5" in why for why in readiness.waiting_on), "R49 ends")
 
     def test_a_result_intrinsic_incomplete_ends_it(self) -> None:
         """I1: ``slots_filled``'s INCOMPLETE is a fixed fact of the result, the iteration route at its admission."""

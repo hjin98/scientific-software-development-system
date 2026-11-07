@@ -649,7 +649,7 @@ class ItemObligation:
     def state_waits(self, revalidating: bool = False) -> tuple[str, ...]:
         """What a pending candidate waits on at this head (the design I1's waits; SD-165; R49), each by its cause
         (Astra's whole-L4 check W5): a live freeze on its challenge's adjudication; a state-dependent ``INCOMPLETE``
-        on evidence a runner realizes in a frame, bounded at L5 (R49); any other state-dependent ``INCOMPLETE`` (a
+        on evidence a runner realizes in a frame, on the route that restores it (R49, R68); any other state-dependent ``INCOMPLETE`` (a
         memory template's, §16.11) on its own route, which for a stale HAS is ``REVALIDATE(x)`` (I3).
         ``revalidating``: the waits of ``REVALIDATE(x)`` itself, which a re-attestation with a fresh HAS answers, so
         the memory templates' are not among them."""
@@ -669,8 +669,24 @@ class ItemObligation:
         conformance = self.w.conformance(self.current_result(pending))
         incomplete = [h for h in conformance.hits if h.cls == INCOMPLETE]
         if any(h.waits or h.template == "OBLIGATION.required_evidence" for h in incomplete):
-            out.append("frame evidence (bounded at L5): the candidate's conformance is INCOMPLETE on evidence no "
-                       "frame route can restore until L5 lifts SD-70")
+            # R68 (gate-lift plan §4.7): the routes that restore it, now that frames derive evidence (SD-167)
+            from .frames import frame_destination
+
+            destination = frame_destination(self.s.h, self.s.n, x) if x is not None else None
+            # read from their owner, not ``w.obligations``, whose waiting attention reads this readiness
+            routes = sorted({f"{o.kind} {o.id[:19]}" for o in self.w._frame_evidence_cached()
+                             if destination is not None and o.target.get("frame") == destination[0]})
+            from .conformance import RUNNER
+
+            checks = sorted({h.template for h in incomplete if h.waits and h.template in RUNNER})
+            for route in routes:
+                out.append(f"frame evidence: {route}")
+            for template in checks:
+                out.append(f"the designated runner's check execution of {template} on "
+                           f"{destination[1][:12] if destination else 'the frame commit'}")
+            if not routes and not checks:
+                out.append("frame evidence: no route is derived for it (a specification evidencing no claim, R72, or "
+                           "a frame that does not exist)")
         other = sorted({h.template for h in incomplete if not h.waits and h.template != "OBLIGATION.required_evidence"})
         if other and not revalidating:
             if conformance.has_restorable:

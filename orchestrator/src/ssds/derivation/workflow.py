@@ -315,7 +315,12 @@ class Workflow:
 
         if self.s.frame is not None:
             return []
-        return self._evidence_routes(None, None, self.s.h.head(self.s.n), ()) + self._frame_evidence()
+        return self._evidence_routes(None, None, self.s.h.head(self.s.n), ()) + list(self._frame_evidence_cached())
+
+    def _frame_evidence_cached(self) -> tuple[Obligation, ...]:
+        if "_frame_evidence_routes" not in self.__dict__:
+            self.__dict__["_frame_evidence_routes"] = tuple(self._frame_evidence())
+        return self.__dict__["_frame_evidence_routes"]
 
     def _frame_evidence(self) -> list[Obligation]:
         """Each pending candidate's frame evidence routes, addressed by ``frame: id(Y)`` (R57): its subjects' required
@@ -382,7 +387,8 @@ class Workflow:
         subjects = [u for u, unit in structure.units.items() if unit.subject]
         out: list[Obligation] = []
         frame_required = {e for subject in subjects for e in s.evidence.required(subject)}
-        frame_required |= {s.evidence.token(claim, spec) for spec in specs for claim in s.evidence.claims_of(spec)}
+        contract_tokens = {s.evidence.token(claim, spec) for spec in specs for claim in s.evidence.claims_of(spec)}
+        frame_required |= contract_tokens
         required = sorted(frame_required)
         realizations = [r for r in s.of_kind("REALIZATION") if s.record(r)["outcome"] == "COMPLETE"]
         for e in required:  # REALIZE(e): no current, complete, admissible realization of the current revisions
@@ -396,6 +402,8 @@ class Workflow:
                 target = record["target"]
                 revisions = {(target["spec"]["unit"], target["spec"]["rev"])} | {
                     (c["unit"], c["rev"]) for c in target.get("claim") or []}
+                if frame is not None and e in contract_tokens and not own(r):
+                    return False  # R74: the contract's evidence is the exact candidate's (§14.3, R67), a frame's own run
                 return current <= revisions and a.realization_ok(r, e) and self.d.current(r) > F \
                     and not a.unavailable_needed(r)
 
@@ -441,9 +449,9 @@ class Workflow:
                 rev = s.cur(unit) if unit in structure.units else None
                 # another run here that no standing reading covers under G's reading: the failing one is read
                 # (§6.9; reading F110)
-                here = [o for o in found["observed_here"] if o != real and not a.covered(o, x, unit, rev)]
-                if isinstance(declared, SpecDeclaration) and declared.oracle == "ASSESSOR_READ" and here:
-                    o = here[0]  # one observation names the obligation; any other run here would serve (N2)
+                uncovered = [o for o in found["observed_here"] if o != real and not a.covered(o, x, unit, rev)]
+                if isinstance(declared, SpecDeclaration) and declared.oracle == "ASSESSOR_READ" and uncovered:
+                    o = uncovered[0]  # one observation names the obligation; any other run here would serve (N2)
                     if not any(s.acts(y) and s.record(y)["target"].get("realization") == o and a.failing(y)
                                for y in s.of_kind("EVIDENCE_ASSESSMENT")):
                         cls = "R3" if a.needs_r3(x) else "R2"  # §6.8's class, the one predicate (F108)
