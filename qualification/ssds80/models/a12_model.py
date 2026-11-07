@@ -238,7 +238,8 @@ def can_still_hold(enactment: str, a, dispositions, current: dict) -> bool:
 
 def adoption_lost(enactment: str, a, dispositions, current: dict) -> bool:
     """The integration design's I1 end 7, derivation's latch (once A12 is accepted): a delta of A is no longer its
-    key's current delta, or the adoption condition can no longer come to hold (proposal §3.1 point 8)."""
+    key's current delta, or the adoption condition can no longer come to hold (proposal §3.1 point 8). The design
+    latches end 7 over admitted history; the model evaluates it in one state, which its cases need."""
     return bool(a) and not can_still_hold(enactment, a, dispositions, current)
 
 
