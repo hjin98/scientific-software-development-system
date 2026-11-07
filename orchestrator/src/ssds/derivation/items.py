@@ -582,15 +582,17 @@ class ItemObligation:
             # would bypass the ruling, so it is an iteration route of X's current result (I1 end 4; the same-family
             # check T1), as a freeze on a REVOKED subject is end 3a
             return ("4 current result revoked", k, revoked)
-        from .reattest import other_answers, revalidate_id
+        from .reattest import other_answers, revalidate_id, spending_answers
 
-        answers = other_answers(w.s, revalidate_id(result, self.obligation.id))
+        rv = revalidate_id(result, self.obligation.id)
+        answers = other_answers(w.s, rv)
         for rid in answers:
             if w.s.record(rid)["outcome"] != "COMPLETE":
                 # the design I3: an implementer who finds that X must change returns a non-COMPLETE outcome, so the
                 # next iteration follows (I1 end 4), whether or not it re-submits X (Astra's W2)
                 return ("4 revalidation not COMPLETE", k, rid)
         contract = at_item.item.contract if at_item is not None else None
+        answers = spending_answers(w.s, rv)
         if answers and contract is not None and len(answers) >= contract.budget:
             # the REVALIDATE task's budget, the resolved contract's, spent by answers that restore nothing: the route
             # is COORDINATE(plan) (the design I3's budget rule; R54 revised)

@@ -536,9 +536,9 @@ class Renderer:
             open_states += ("\nThose later accepted changes are preserved: the next iteration starts from the current "
                             "content, never from the item's last integration.")
         if reattesting:
-            from ssds.derivation import other_answers
+            from ssds.derivation import spending_answers
 
-            budget = (f"budget: {len(other_answers(self.s, o.id))} of {item.budget} answers that restore nothing "
+            budget = (f"budget: {len(spending_answers(self.s, o.id))} of {item.budget} answers that restore nothing "
                       "used (the REVALIDATE task's budget; a re-attestation spends none)")
         else:
             budget = f"budget: {item.iterations} of {item.budget} iterations used"

@@ -133,6 +133,16 @@ def other_answers(state: Any, revalidate: str) -> list[str]:
     return sorted(out, key=state.position_of)
 
 
+def spending_answers(state: Any, revalidate: str) -> list[str]:
+    """The ``other_answers`` that spend the ``REVALIDATE`` task's budget: all but a ``COMPLETE`` re-attestation held by
+    an open blocking challenge (``_blocked_at``), which did what its brief asks and restores nothing only because the
+    challenge's adjudication decides ``x`` (I3, W4; the same-family check R1). A held non-``COMPLETE`` one still routes
+    (U3), and a records-only answer still spends (W2)."""
+
+    return [rid for rid in other_answers(state, revalidate)
+            if not (state.record(rid)["outcome"] == "COMPLETE" and is_reattestation(state, state.record(rid)))]
+
+
 def is_reattestation(state: Any, record: Any) -> bool:
     """R46: a result bound to ``REVALIDATE`` of a link of ``X``'s chain, submitting exactly ``X``."""
 
@@ -142,5 +152,5 @@ def is_reattestation(state: Any, record: Any) -> bool:
 
 
 __all__ = ["chains", "current_result", "is_reattestation", "item_obligation_of", "other_answers", "reattests",
-           "revalidate_id",
+           "revalidate_id", "spending_answers",
            "revalidations"]

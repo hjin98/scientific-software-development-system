@@ -20,6 +20,7 @@ Expected values come from the texts cited, never from the code under test.
 
 from __future__ import annotations
 
+import json
 import unittest
 
 from ssds.admission.checks import producing_context
@@ -760,6 +761,26 @@ class SecondReCheck(unittest.TestCase):
         answer = f.reattest(result, o, outcome="PARTIAL")
         self.assertEqual(f.item().candidate_end[:3:2], ("4 revalidation not COMPLETE", answer["id"]))
 
+    def test_a_held_complete_re_attestation_spends_nothing(self) -> None:
+        """R1 (same-family, third round): with budget 1, a COMPLETE same-X answer held by a blocking challenge
+        neither spends the budget nor ends X; after the dismissal REVALIDATE(x) is ready again."""
+
+        from ._scenario import adjudication, attested, challenge
+
+        f = Reattesting(budget=3)
+        x, _, result = f.submit_x()
+        f.tighten(budget=1)
+        (o,) = f.revalidations()
+        c = challenge({"record": result["id"]})
+        f.sc.admit(c)
+        f.reattest(result, o)
+        self.assertIsNone(f.item().candidate_end)
+        f.sc.admit(*attested(adjudication(c["id"], "DISMISSED")))
+        (o,) = f.revalidations()
+        self.assertEqual(f.w().readiness(o).state, READY)
+        self.assertIn("budget: 0 of 1 answers", __import__("tests.ssds.test_briefs", fromlist=["renderer"])
+                      .renderer(f.w()).brief(o).text)
+
     def test_the_brief_names_the_candidate_and_its_constraint(self) -> None:
         """U4/P3: the existing candidate, the same-candidate constraint, the non-COMPLETE exit, no delegated
         content and the REVALIDATE task's budget."""
@@ -773,6 +794,9 @@ class SecondReCheck(unittest.TestCase):
         text = renderer(f.w()).brief(o).text
         for fact in ("transformation", "base", "candidate"):
             self.assertIn(f"{fact}: {result['target'][fact]}", text)
+        self.assertIn(f"adopts: {json.dumps(result['target'].get('adopts') or [])}", text)
+        self.assertIn("exactly the same transformation, base, candidate and adoptions", text)
+        self.assertIn("basis read at the current state", text)
         self.assertIn("refused REF_TRANSFORMATION", text)
         self.assertIn("return PARTIAL, BLOCKED or INFEASIBLE", text)
         self.assertIn("delegated space: none", text)
