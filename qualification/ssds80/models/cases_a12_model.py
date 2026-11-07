@@ -1,17 +1,19 @@
-"""Manual amendment A12 (proposed, revision 1): cases for ``a12_model``.
+"""Manual amendment A12 (proposed, revision 2): cases for ``a12_model``.
 
 Expectations are written from the proposal's text (``MANUAL-AMENDMENT-A12-PROPOSAL-SSDS-8.0-PENDING-CANDIDATE-
 ABSORB.md`` §4) and the accepted texts it cites: Manual §5.2, §5.10, §7.4-§7.6, §8.3 step 4, §10.4, §11.5, §18.4,
 §18.5; catalogue §7.1, §7.6, §8.3 step 4 (a), §11.5 (3), §18.4; the Stage S round's S-1, S-2, S-2b, S-8, S-11, S-13
-and S-14; the gate-lift plan's R32, R37 and R38; F-b and SD-113 to SD-117; SD-161. Never from running the rules.
+and S-14; the gate-lift plan's R32; F35 (Phase F plan); the integration design (revision 7, accepted for detailing,
+SD-164 to SD-170): I1 end 7, I5's branches, I6's merit codes, I11's alignments; F-b and SD-113 to SD-117; SD-161.
+Never from running the rules.
 ``refutes`` names the source each refuted reading is raised against. A shared misreading of the proposal would agree
 on both sides; Review checks that.
 """
 
 from __future__ import annotations
 
-from a12_model import (ADMITTED, S14_PLACEMENTS, absorb, admit_absorb, adverse, after_integration, classify_key,
-                       disagreement_route, dispatcher, integration, intake_admitted, realignment_owed,
+from a12_model import (ADMITTED, S14_PLACEMENTS, absorb, admit_absorb, adoption_lost, adverse, after_integration,
+                       classify_key, disagreement_route, dispatcher, integration, intake_admitted, realignment_owed,
                        result_admission, route_after_refusal, s14_placement, sigma_after)
 from cases_s5_1 import S5Case
 
@@ -95,15 +97,49 @@ CASES = [
                                                  reading="any_enactment")},
            {"any_enactment": "Manual §5.2; R12 (SD-25, SD-26)"}),
     S5Case("absorb_holds_at_a_moved_head_while_the_delta_is_current",
-           "R37, R38: on a rebase §10.4 admits, X integrates at the moved head in its own enactment; S-8 keeps A "
-           "while the delta is current", "ADOPT",
-           {"settled": lambda: integration("X", [D], [H_FRAME], {K: "abs1", ("v", "kind"): "abs3"})}),
-    S5Case("a_new_run_of_the_key_refuses_the_adoption_as_a_new_iteration",
-           "S-8's rebase rule, read at the integration: a new run is another delta, so A is not kept "
-           "(REF_TRANSFORMATION); Manual §10.4: a refused integration of a pending candidate is a new iteration",
-           ("REF_TRANSFORMATION", "NEW_ITERATION"),
-           {"settled": lambda: (integration("X", [D], [H_FRAME], {K: "abs7"}),
-                                route_after_refusal(integration("X", [D], [H_FRAME], {K: "abs7"})))}),
+           "integration design I5 (C18, SD-164) and I11 alignment 1: at a moved head the merge branch integrates the "
+           "rebase X'_H, in X's enactment (Manual §5.2: a task's transformation with its clean machinery rebases), "
+           "so the ABSORB declaring id(X) acts in its frame; the empty branch integrates X itself; S-8 keeps A' = A "
+           "while the delta is current", ("ADOPT", "ADOPT"),
+           {"settled": lambda: (integration("X'@H1", [D], [H_FRAME], {K: "abs1", ("v", "kind"): "abs3"}),
+                                integration("X", [D], [H_FRAME], {K: "abs1", ("v", "kind"): "abs3"})),
+            "rebase_new_enactment": lambda: (integration("X'@H1", [D], [H_FRAME], {K: "abs1", ("v", "kind"): "abs3"},
+                                                         reading="rebase_new_enactment"),
+                                             integration("X", [D], [H_FRAME], {K: "abs1", ("v", "kind"): "abs3"},
+                                                         reading="rebase_new_enactment"))},
+           {"rebase_new_enactment": "Manual §5.2 (enactments with their clean machinery rebases); integration "
+                                    "design I5 (the rebase is in X's enactment) and I11"}),
+    S5Case("a_rebase_keeps_a_only_while_the_delta_is_current",
+           "S-8's rebase rule (A' = A only while each delta is current, else REF_TRANSFORMATION), checked at step 4 "
+           "of the integration of X's enactment, itself or its rebase (I11)", ("REF_TRANSFORMATION", "REF_TRANSFORMATION"),
+           {"settled": lambda: (integration("X'@H1", [D], [H_FRAME], STALE), integration("X", [D], [H_FRAME], STALE))}),
+    S5Case("a_new_run_of_the_key_ends_the_adoption_in_derivation",
+           "S-8: a new run is another delta, so A is not kept, and a request is refused REF_TRANSFORMATION; F35 (kept "
+           "by the design's I6): that code does not judge the candidate, so the refusal leaves X pending; the "
+           "design's I1 end 7 (adoption lost) ends X in derivation instead, a new iteration (I11 alignment 2)",
+           ("REF_TRANSFORMATION", "PENDING", True),
+           {"settled": lambda: (integration("X", [D], [H_FRAME], STALE),
+                                route_after_refusal(integration("X", [D], [H_FRAME], STALE)),
+                                adoption_lost("X", [D], [H_FRAME], STALE)),
+            "refusal_ends": lambda: (integration("X", [D], [H_FRAME], STALE),
+                                     route_after_refusal(integration("X", [D], [H_FRAME], STALE), "refusal_ends"),
+                                     adoption_lost("X", [D], [H_FRAME], STALE))},
+           {"refusal_ends": "F35 (Phase F plan), kept by the integration design's I6; I11 alignment 2"}),
+    S5Case("only_merit_refusals_end_the_candidate",
+           "F35 as built and kept (the design's I6): a REJECT ends X only when every reason judges the candidate "
+           "(STRUCT_* included); ENACTMENT_MISSING and, under A12, the adoption condition's refusals wait",
+           ("NEW_ITERATION", "PENDING", "PENDING", "PENDING", "INTEGRATED"),
+           {"settled": lambda: tuple(route_after_refusal(c) for c in ("STRUCT_REVALIDATE", "ENACTMENT_MISSING",
+                                                                       "ENACTMENT_ADOPTION", "REF_TRANSFORMATION",
+                                                                       "ADOPT"))}),
+    S5Case("derivation_ends_a_candidate_only_once_the_adoption_is_lost",
+           "the design's I1 end 7 with proposal §3.1 point 8: lost when a delta is not current (a new run, a "
+           "realignment) or an adverse disposition stands in X's frame with no ABSORB there; not lost while an "
+           "ABSORB may still come or a vetoed one awaits adjudication, nor for an empty A",
+           (True, True, True, False, False, False),
+           {"settled": lambda: (adoption_lost("X", [D], [H_FRAME], STALE), adoption_lost("X", [D], [H_FRAME], {}),
+                                adoption_lost("X", [D], [R1], CUR), adoption_lost("X", [D], [], CUR),
+                                adoption_lost("X", [D], [H_FRAME, R1], CUR), adoption_lost("X", [], [], CUR))}),
     S5Case("a_realigned_key_refuses_the_adoption", "S-8: a realigned key has no current delta",
            "REF_TRANSFORMATION", {"settled": lambda: integration("X", [D], [H_FRAME], {})}),
     S5Case("records_only_absorb_while_pending_ends_the_candidates_adoption",
@@ -138,8 +174,8 @@ CASES = [
     # the Dispatcher -----------------------------------------------------------------------------------------------
     S5Case("dispatcher_waits_for_the_absorb",
            "proposal §4.5 (3), §4.8 (7): the Dispatcher waits while the adoption condition can still hold, the "
-           "intake step showing the candidate; submitting earlier would be refused and cost a new iteration "
-           "(Manual §10.4). ``submit_on_review`` is compared, not refuted", "WAIT_ADOPTION",
+           "intake step showing the candidate; submitting earlier is a request Admission must refuse, which leaves X "
+           "pending (F35). ``submit_on_review`` is compared, not refuted", "WAIT_ADOPTION",
            {"settled": lambda: dispatcher("X", [D], [], CUR),
             "submit_on_review": lambda: dispatcher("X", [D], [], CUR, reading="submit_on_review")}),
     S5Case("dispatcher_integrates_once_the_absorb_stands", "proposal §4.5 (3)", "INTEGRATED",
@@ -148,17 +184,25 @@ CASES = [
            {"settled": lambda: dispatcher("X", [D], [H_FRAME], CUR, review_and_conformance=False)}),
     S5Case("a_stale_delta_sends_the_candidate_to_a_new_iteration",
            "catalogue §10.3 (no stranded obligation) and S-8 (the work is a new transformation): the condition can "
-           "never hold again, so the Dispatcher does not wait; the refused integration is a new iteration (§10.4)",
-           "NEW_ITERATION",
+           "never hold again, so the Dispatcher does not wait; the candidate is a new iteration once the condition "
+           "can no longer hold, ended in derivation with nothing submitted (I1 end 7; I11 alignment 2). Revision 1's "
+           "submit-and-refuse route strands it, the refusal not being a merit code (F35); making it one (the design's "
+           "weighed alternative) is compared", "NEW_ITERATION",
            {"settled": lambda: dispatcher("X", [D], [H_FRAME], STALE),
-            "wait_always": lambda: dispatcher("X", [D], [H_FRAME], STALE, reading="wait_always")},
-           {"wait_always": "catalogue §10.3; catalogue §10.4 route 3 (RR-7); S-8"}),
+            "wait_always": lambda: dispatcher("X", [D], [H_FRAME], STALE, reading="wait_always"),
+            "submit_when_lost": lambda: dispatcher("X", [D], [H_FRAME], STALE, reading="submit_when_lost"),
+            "merit_codes": lambda: dispatcher("X", [D], [H_FRAME], STALE, reading="merit_codes")},
+           {"wait_always": "catalogue §10.3; catalogue §10.4 route 3 (RR-7); S-8",
+            "submit_when_lost": "F35 (kept by the integration design's I6); I1 end 7; I11 alignment 2"}),
     S5Case("an_adverse_disposition_with_no_absorb_sends_it_to_a_new_iteration",
            "catalogue §18.4 refuses a later ABSORB, and with no vetoed passing judgment §5.10 (g) derives no "
-           "adjudication: nothing could end the wait (catalogue §10.3)", "NEW_ITERATION",
+           "adjudication: nothing could end the wait (catalogue §10.3), so derivation ends the candidate (I1 end 7) "
+           "and nothing is submitted", "NEW_ITERATION",
            {"settled": lambda: dispatcher("X", [D], [R1], CUR),
-            "wait_always": lambda: dispatcher("X", [D], [R1], CUR, reading="wait_always")},
-           {"wait_always": "catalogue §10.3; Manual §5.10 (g)"}),
+            "wait_always": lambda: dispatcher("X", [D], [R1], CUR, reading="wait_always"),
+            "submit_when_lost": lambda: dispatcher("X", [D], [R1], CUR, reading="submit_when_lost")},
+           {"wait_always": "catalogue §10.3; Manual §5.10 (g)",
+            "submit_when_lost": "F35 (kept by the integration design's I6); I1 end 7"}),
     S5Case("a_vetoed_absorb_waits_on_its_adjudication",
            "Manual §5.10 (g): the veto of an acting ABSORB derives the owner's adjudication in X's frame, whose "
            "answer may still let the condition hold", "WAIT_ADOPTION",

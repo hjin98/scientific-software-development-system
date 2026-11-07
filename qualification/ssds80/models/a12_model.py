@@ -1,4 +1,4 @@
-"""Manual amendment A12 (proposed, revision 1): the adoption a pending candidate proposes, enacted by a standing
+"""Manual amendment A12 (proposed, revision 2): the adoption a pending candidate proposes, enacted by a standing
 human ``ABSORB`` at that candidate's integration (SD-161, stakeholder decision record item 107).
 
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module.
@@ -21,10 +21,16 @@ module):
   whose authors are unknown: F-b, SD-115, SD-117), and no adverse disposition of it stands, by anyone, in any frame
   (Manual §5.10 (d)). A promotion the adoption makes also needs its prospective acceptance (§7.6). Otherwise the
   integration is refused: a stale delta with S-8's ``REF_TRANSFORMATION``, any other failure with the enactment code
-  (the model's ``ENACTMENT_ADOPTION``); the refusal, like every refused integration of a pending candidate, is a new
-  iteration (Manual §10.4). The Dispatcher waits while the condition can still hold (the delta current, and no
-  adverse disposition standing in ``X``'s frame unless a vetoed ``ABSORB`` there awaits adjudication); otherwise it
-  submits, and the refusal routes the new iteration (revision 1, B1);
+  (the model's ``ENACTMENT_ADOPTION``). Neither is a merit code (F35, kept by the integration design's I6), so a
+  request refused with either leaves ``X`` pending. The Dispatcher waits while the condition can still hold (the
+  delta current, and no adverse disposition standing in ``X``'s frame unless a vetoed ``ABSORB`` there awaits
+  adjudication). Once it can no longer hold, derivation ends ``X`` (the design's I1 end 7, adoption lost): the
+  candidate is a new iteration and no integration is submitted (revision 1, B1; revision 2, the design's I11
+  alignment 2);
+* the rebase (§4.6; the design's I5, C18, SD-164): at a moved head the integration is of the rebase ``X'_H`` in
+  ``X``'s enactment (merge branch), or of ``X`` itself (empty branch). A frame ``ABSORB`` declaring ``id(X)`` acts in
+  every frame of that enactment (Manual §5.2), and S-8 keeps ``A' = A`` only while each delta is current (I11
+  alignment 1). A rebase is written ``"X'@H"``; its enactment is ``"X"``;
 * contrary dispositions (§4.4): before the integration, a standing adverse disposition vetoes the ``ABSORB`` and
   nothing has enacted, so an upholding owes no realignment; relief is an upheld challenge, or an independent
   superseding ``ABSORB`` declaring frame ``id(X)``, which ends the adverse disposition only where it acts (revision 1,
@@ -43,6 +49,11 @@ Refuted readings:
   integration;
 * ``realign_pending``: an upholding before the integration owes a realignment;
 * ``wait_always``: the Dispatcher waits even when the condition can no longer hold;
+* ``submit_when_lost``: revision 1's route: once the condition can no longer hold the Dispatcher submits, relying on
+  the refusal to route the new iteration; under F35 that refusal leaves ``X`` pending, stranded;
+* ``refusal_ends``: every refused integration of a pending candidate ends it (revision 1's reading of Manual §10.4),
+  against F35's merit codes as built and kept (the design's I6);
+* ``rebase_new_enactment``: a rebase ``X'`` is an enactment of its own, so a frame-``X`` ``ABSORB`` does not act in it;
 * ``veto_after_enactment_only``: catalogue §18.4's "Contrary dispositions" read as concerning only an enacted
   ``ABSORB``, so a pending one is not vetoed;
 * ``accepted``: S-14's texts before A12.
@@ -51,7 +62,9 @@ Compared readings, not refuted (the proposal's open decisions or its own choices
 * ``echo_first``: S-2b's echo refused even for a key ``A`` names (decision 3 (b));
 * ``submit_on_review``: the Dispatcher submits once review and conformance hold;
 * ``literal_pending``: every ``ABSORB`` of a delta a pending ``A`` names enacts nothing, the admitted-frame one
-  refused (decision 2 (b)).
+  refused (decision 2 (b));
+* ``merit_codes``: the adoption condition's refusals made merit codes, so the Dispatcher submits a request it knows
+  Admission must refuse and the refusal ends ``X`` (the design's I11 weighed it and did not take it; decision 9 (c)).
 """
 
 from __future__ import annotations
@@ -59,6 +72,10 @@ from __future__ import annotations
 ADMITTED = "ADMITTED"
 ADVERSE = {"RECONCILE", "SPLIT", "ARCHIVE", "RETAIN_AS_EVIDENCE", "MARK_GENERATED", "QUARANTINE", "REJECT",
            "DISPOSABLE"}  # Manual §5.10 (a): every INTAKE_DISPOSITION other than ABSORB
+# F35 (Phase F plan; kept by the integration design's I6): the reasons that judge the candidate itself
+MERIT_PREFIXES = ("STRUCT_", "RELATION_", "CYCLE_")
+MERIT_CODES = {"CONFORMANCE_FAILED", "AUTH_WRITE_SCOPE", "AUTH_PROTECTED", "STALE_RETAINED", "OBLIGATION_REENACTED",
+               "REGRESSION"}
 
 
 def absorb(actor: str = "ATTESTED_HUMAN", frame: str = ADMITTED, delta=("abs1", ("u", "scope")), **kw) -> dict:
@@ -86,10 +103,23 @@ def stands(d: dict, reading: str = "settled") -> bool:
     return reading == "any_actor" or independent(d)
 
 
-def acts(d: dict, enactment: str | None, integrated=frozenset()) -> bool:
+def enactment_of(t: str) -> str:
+    """Manual §5.2: an enactment is a task's transformation with its clean machinery rebases. A rebase ``X'_H`` is
+    written ``"X'@H"`` and is in ``X``'s enactment (the integration design's I5: always rebased from ``X``)."""
+    return t.split("'")[0]
+
+
+def acts(d: dict, enactment: str | None, integrated=frozenset(), reading: str = "settled") -> bool:
     """Manual §5.2: a record acts in a state iff it declares the admitted frame, or the frame of an enactment that has
-    integrated, or the frame of the state's own enactment. ``enactment`` is the state's (None: the admitted state)."""
-    return d["frame"] == ADMITTED or d["frame"] in integrated or d["frame"] == enactment
+    integrated, or the frame of the state's own enactment. ``enactment`` is the state's transformation (None: the
+    admitted state); a record declaring id(X) acts in the frame of X's rebase X'_H too (I11)."""
+    if d["frame"] == ADMITTED or d["frame"] in integrated:
+        return True
+    if enactment is None:
+        return False
+    if reading == "rebase_new_enactment":
+        return d["frame"] == enactment
+    return enactment_of(d["frame"]) == enactment_of(enactment)
 
 
 def stands_in(d: dict, dispositions, enactment: str | None, integrated=frozenset(), reading: str = "settled") -> bool:
@@ -154,7 +184,7 @@ def adoption_condition(enactment: str, a, dispositions, current: dict, reading: 
             return "ENACTMENT_ADOPTION"  # vetoed (§5.10 (d)): an adverse disposition objects in every state
         if reading == "no_absorb":
             continue
-        frame_ok = (lambda d: True) if reading == "any_enactment" else (lambda d: acts(d, enactment))
+        frame_ok = (lambda d: True) if reading == "any_enactment" else (lambda d: acts(d, enactment, reading=reading))
         if not any(d["outcome"] == "ABSORB" and stands_in(d, dispositions, enactment, reading=reading) and frame_ok(d)
                    for d in on):
             return "ENACTMENT_ADOPTION"
@@ -163,7 +193,8 @@ def adoption_condition(enactment: str, a, dispositions, current: dict, reading: 
 
 def integration(enactment: str, a, dispositions, current: dict, promotes: bool = False,
                 prospective: bool = False, reading: str = "settled") -> str:
-    """The integrating admission of X (Manual §7.6, §8.3 step 4): ADOPT, or a refusal code."""
+    """The integrating admission of Y, X itself or its rebase X'_H (Manual §7.6, §8.3 step 4; I5, I11): ADOPT, or a
+    refusal code."""
     c = adoption_condition(enactment, a, dispositions, current, reading)
     if c != "HOLDS":
         return c
@@ -172,9 +203,21 @@ def integration(enactment: str, a, dispositions, current: dict, promotes: bool =
     return "ADOPT" if a else "INTEGRATE"
 
 
-def route_after_refusal(code: str) -> str:
-    """Manual §10.4: a refused integration of a pending candidate is a new iteration."""
-    return "INTEGRATED" if code in ("ADOPT", "INTEGRATE") else "NEW_ITERATION"
+def merit(code: str) -> bool:
+    """F35: a REJECT names X, ending it, only when every reason judges the candidate itself."""
+    return code.startswith(MERIT_PREFIXES) or code in MERIT_CODES
+
+
+def route_after_refusal(code: str, reading: str = "settled") -> str:
+    """What a submitted integrating request's outcome does to X: integrated; a merit refusal ends it, a new iteration
+    (Manual §10.4, F35); any other refusal leaves it PENDING (F35, the design's I6), the adoption condition's included
+    (revision 2). ``merit_codes`` makes those merit codes; ``refusal_ends`` ends X on every refusal."""
+    if code in ("ADOPT", "INTEGRATE"):
+        return "INTEGRATED"
+    if (merit(code) or reading == "refusal_ends"
+            or (reading == "merit_codes" and code in ("REF_TRANSFORMATION", "ENACTMENT_ADOPTION"))):
+        return "NEW_ITERATION"
+    return "PENDING"
 
 
 def can_still_hold(enactment: str, a, dispositions, current: dict) -> bool:
@@ -193,17 +236,30 @@ def can_still_hold(enactment: str, a, dispositions, current: dict) -> bool:
     return True
 
 
+def adoption_lost(enactment: str, a, dispositions, current: dict) -> bool:
+    """The integration design's I1 end 7, derivation's latch (once A12 is accepted): a delta of A is no longer its
+    key's current delta, or the adoption condition can no longer come to hold (proposal §3.1 point 8)."""
+    return bool(a) and not can_still_hold(enactment, a, dispositions, current)
+
+
 def dispatcher(enactment: str, a, dispositions, current: dict, review_and_conformance: bool = True,
                reading: str = "settled") -> str:
-    """Catalogue §11.5 (3) as amended (B1): with review and conformance holding, the Dispatcher submits once the
-    adoption condition holds; it waits while the condition can still come to hold, shown on the delta's intake step
-    or the frame's adjudication; otherwise it submits, and the refused integration is a new iteration (§10.4)."""
+    """Catalogue §11.5 (3) as amended (B1; revision 2): with review and conformance holding, the Dispatcher submits
+    once the adoption condition holds; it waits while the condition can still come to hold, shown on the delta's
+    intake step or the frame's adjudication; once it can no longer hold, derivation has ended the candidate (I1 end
+    7) and nothing is submitted: NEW_ITERATION. A submitted request's outcome routes as F35 says
+    (``route_after_refusal``); REFUSED_NEW_ITERATION marks a new iteration reached by submitting a refused request."""
     if not review_and_conformance:
         return "WAIT"
+    route = (lambda: route_after_refusal(integration(enactment, a, dispositions, current), reading))
     if reading == "submit_on_review" or adoption_condition(enactment, a, dispositions, current) == "HOLDS":
-        return route_after_refusal(integration(enactment, a, dispositions, current))
-    if reading != "wait_always" and not can_still_hold(enactment, a, dispositions, current):
-        return route_after_refusal(integration(enactment, a, dispositions, current))
+        r = route()
+        return "REFUSED_NEW_ITERATION" if r == "NEW_ITERATION" else r
+    if adoption_lost(enactment, a, dispositions, current) and reading != "wait_always":
+        if reading in ("submit_when_lost", "merit_codes"):
+            r = route()  # revision 1's route: submit, and let the refusal route the candidate
+            return "REFUSED_NEW_ITERATION" if r == "NEW_ITERATION" else r
+        return "NEW_ITERATION"  # ended in derivation; no integration is submitted
     return "WAIT_ADOPTION"
 
 
