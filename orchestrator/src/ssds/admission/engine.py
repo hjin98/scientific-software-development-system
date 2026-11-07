@@ -22,6 +22,7 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import (Frame, Support, Transformation, TreeSource, Workflow, adopted_elements_ok, adoption_codes,
+                             reads_units,
                              adoption_frame, derive, frame_state, icommit_spec, outside_scope, passing, protected_touched,
                              rebase_identity_refused, transformation_of, trial, trust_roots)
 from ssds.ledger.append import (AppendFailed, AppendRefused, append_entry, import_commits, retirement_statement, seal,
@@ -1317,8 +1318,10 @@ def _shape(target: Any) -> str | None:
 def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) -> bool:
     """What Phase F does not yet accept, though every built check passed (plan step 6c): any record outside
     ``_ACCEPTED``, and a ``TASK_RESULT`` under no task binding (gate-lift R23); a request depending on a task result's conformance (candidates, or a claim of an item obligation,
-    whose discharge reads conformance), until A10's D4 (SD-70, SD-71); and an adoption while any realization is
-    admitted, a stricter form of SD-72's rule (F42), until step 8."""
+    whose discharge reads conformance), until A10's D4 (SD-70, SD-71); and a records-only adoption while any
+    admitted realization reads a unit of its effect-keyed write set, SD-72's wording (F42; gate-lift plan §4.7, R66):
+    current or not, complete or not, its reads by the one reader step 8 uses (``reads_units``). SD-167 keeps it
+    for records-only adoptions after step 8 is built."""
 
     if any(not isinstance(r, Mapping) or _shape(r.get("target")) not in _ACCEPTED.get(r.get("kind"), ())
            or r.get("kind") == "TASK_RESULT" and not isinstance(r.get("binding"), Mapping)
@@ -1328,7 +1331,10 @@ def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) 
     if any(items is None or items.of(c) is not None for c in request.get("claims") or []):
         return True
     adopting = isinstance(change, Frame) and change.enactment is None
-    return bool(adopting and support.s.of_kind("REALIZATION"))
+    if not adopting:
+        return False
+    written = set(change.write_set)
+    return any(reads_units(support.s, r, written) for r in support.s.of_kind("REALIZATION"))
 
 
 def submitted_with(candidate: str, s: Any) -> list[str]:

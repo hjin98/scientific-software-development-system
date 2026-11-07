@@ -177,4 +177,77 @@ def read(rid: str, record: dict[str, Any]) -> Realization:
                        incomplete, tuple(problems))
 
 
-__all__ = ["INCOMPLETE_REASONS", "Realization", "basis_problems", "context_available", "on_minus", "read"]
+__all__ = ["reads_units", "INCOMPLETE_REASONS", "Realization", "basis_problems", "context_available", "on_minus", "read"]
+
+def _term_path(term: Any) -> tuple[str, bool] | None:
+    """``(path, is_prefix)`` a recorded term names, or ``None`` for one that reads every tracked path (``tracked``)
+    or is malformed (read as everything: fails closed)."""
+
+    if not isinstance(term, dict):
+        return None
+    if isinstance(term.get("path"), str):
+        return term["path"], False
+    if isinstance(term.get("prefix"), str):
+        return term["prefix"], True
+    if isinstance(term.get("file"), str):
+        return term["file"], False
+    return None
+
+
+def _overlap(a: tuple[str, bool], b: tuple[str, bool]) -> bool:
+    (pa, ra), (pb, rb) = a, b
+    if not ra and not rb:
+        return pa == pb
+    if ra and not rb:
+        return pb.startswith(pa)
+    if rb and not ra:
+        return pa.startswith(pb)
+    return pa.startswith(pb) or pb.startswith(pa)
+
+
+def reads_units(state: Any, rid: str, units: Any) -> bool:
+    """Whether realization ``rid`` reads a unit of ``units`` at ``state``'s head (catalogue §8.3 step 8: "its
+    realizations' execution bases or readings read a unit"; gate-lift plan §4.7, R65, R66): a recorded unit entry
+    named there, a recorded term (a unit's, or a read or widened one) sharing a path with the unit's scope there,
+    a whole-tree widening, or an assessment of it whose ``reading`` is that unit. The one reader of a realization's
+    reads, for step 8 and F42. A basis outside its closed form reads every unit (fails closed)."""
+
+    wanted = set(units)
+    if not wanted:
+        return False
+    record = state.record(rid)
+    execution = (record.get("fields") or {}).get("execution")
+    if not isinstance(execution, dict):
+        return True
+    named: set[str] = set()
+    paths: list[tuple[str, bool]] = []
+    try:
+        for entry in execution.get("units") or []:
+            named.add(entry["unit"])
+            for term, _ in entry["terms"]:
+                found = _term_path(term)
+                if found is None:
+                    return True
+                paths.append(found)
+        for term, _ in list(execution.get("reads") or []) + list(execution.get("widened") or []):
+            found = _term_path(term)
+            if found is None:
+                return True  # {"tracked": "*"}: the whole tree
+            paths.append(found)
+    except (KeyError, TypeError, ValueError):
+        return True
+    if named & wanted:
+        return True
+    structure = state.view.structure
+    for unit in wanted:
+        if unit not in structure.units:
+            continue
+        scope = [found for term in structure.units[unit].scope if not term.is_pin
+                 and (found := _term_path(term.to_json())) is not None]
+        if any(_overlap(a, b) for a in paths for b in scope):
+            return True
+    for a in state.of_kind("EVIDENCE_ASSESSMENT"):
+        target, fields = state.record(a).get("target") or {}, state.record(a).get("fields") or {}
+        if target.get("realization") == rid and (fields.get("reading") or {}).get("unit") in wanted:
+            return True
+    return False

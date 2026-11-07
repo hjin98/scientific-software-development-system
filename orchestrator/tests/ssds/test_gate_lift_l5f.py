@@ -1,0 +1,90 @@
+"""Gate-lift plan L5f, its first piece: the one reader of a realization's reads (plan §4.7, R65, R66; catalogue §8.3
+step 8, "its realizations' execution bases or readings read a unit the request changes"; SD-72, SD-167).
+
+``reads_units`` serves step 8 (its affected set, L5e) and F42 (records-only adoptions). The populations differ and
+are the callers': every admitted realization for F42, current or not, complete or not.
+
+Expected values come from the texts cited, never from the code under test.
+"""
+
+from __future__ import annotations
+
+import unittest
+
+from ssds.derivation import reads_units
+from ssds.ledger.read import with_id
+
+from ._fixtures import record
+from ._scenario import OWNER, Scenario, judgment
+from .test_lint import FILES, MANIFEST
+
+
+def realization(sc: Scenario, execution: dict, outcome: str = "COMPLETE") -> str:
+    rec = with_id(record("REALIZATION", target={"spec": {"unit": "tests.conv", "rev": sc.rev("tests.conv")}, "claim": []},
+                         outcome=outcome, actor="machinery:runner-ci@ed25519:test", actor_class="MACHINERY",
+                         fields={"execution": execution, "configuration": {}}))
+    sc.admit(rec)
+    return rec["id"]
+
+
+def unit_entry(unit: str, *terms: dict) -> dict:
+    return {"unit": unit, "rev": "sha256:" + "0" * 64, "terms": [[t, "sha256:" + "1" * 64] for t in terms]}
+
+
+class Reads(unittest.TestCase):
+    def setUp(self) -> None:
+        self.sc = Scenario(MANIFEST, dict(FILES))
+
+    def reads(self, rid: str, *units: str) -> bool:
+        return reads_units(self.sc.derive().s, rid, set(units))
+
+    def test_a_recorded_unit_entry(self) -> None:
+        rid = realization(self.sc, {"units": [unit_entry("src", {"prefix": "src/"})], "reads": []})
+        self.assertTrue(self.reads(rid, "src"))
+        self.assertFalse(self.reads(rid, "records"), "no intersection")
+
+    def test_a_recorded_term_sharing_a_path_with_the_unit_s_scope(self) -> None:
+        """A term recorded under another unit's name still reads the head unit whose scope shares its path."""
+
+        rid = realization(self.sc, {"units": [unit_entry("old-name", {"path": "records.md"})], "reads": []})
+        self.assertTrue(self.reads(rid, "records"))
+
+    def test_a_prefix_term_reads_the_paths_under_it(self) -> None:
+        rid = realization(self.sc, {"units": [unit_entry("x", {"prefix": "src/"})], "reads": []})
+        self.assertTrue(self.reads(rid, "src"))
+        rid2 = realization(self.sc, {"units": [unit_entry("y", {"path": "src/solver.py"})], "reads": []})
+        self.assertTrue(self.reads(rid2, "src"), "src's prefix scope contains it")
+
+    def test_a_whole_tree_widening_reads_every_unit(self) -> None:
+        rid = realization(self.sc, {"units": [], "widened": [[{"tracked": "*"}, "sha256:" + "2" * 64]], "reads": []})
+        self.assertTrue(self.reads(rid, "records"))
+        self.assertTrue(self.reads(rid, "design"))
+
+    def test_an_assessment_reading_reads_its_unit(self) -> None:
+        rid = realization(self.sc, {"units": [], "reads": []})
+        self.assertFalse(self.reads(rid, "tests.conv"))
+        self.sc.admit(judgment("EVIDENCE_ASSESSMENT", {"realization": rid, "obligation": "o1"}, "PASS", actor=OWNER,
+                               fields={"mode": "ORDINARY", "reading": {"unit": "tests.conv",
+                                                                       "rev": self.sc.rev("tests.conv")}}))
+        self.assertTrue(self.reads(rid, "tests.conv"))
+
+    def test_a_malformed_basis_reads_every_unit(self) -> None:
+        """R66: fails closed."""
+
+        rid = realization(self.sc, {"units": [{"unit": "src"}], "reads": []})  # no terms
+        self.assertTrue(self.reads(rid, "design"))
+
+    def test_an_incomplete_realization_reads_as_any_other(self) -> None:
+        """SD-72's population is every admitted realization; the reader does not filter it."""
+
+        rid = realization(self.sc, {"units": [unit_entry("src", {"prefix": "src/"})], "reads": [],
+                                    "incomplete": "CRASHED"}, outcome="INCOMPLETE")
+        self.assertTrue(self.reads(rid, "src"))
+
+    def test_nothing_is_read_from_an_empty_set(self) -> None:
+        rid = realization(self.sc, {"units": [], "widened": [[{"tracked": "*"}, "sha256:" + "2" * 64]], "reads": []})
+        self.assertFalse(self.reads(rid))
+
+
+if __name__ == "__main__":
+    unittest.main()

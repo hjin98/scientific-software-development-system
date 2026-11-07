@@ -253,17 +253,24 @@ class Gate(unittest.TestCase):
             self.assertTrue(gated({"claims": ["item"]}, [], support, None), "an item obligation reads conformance")
             self.assertFalse(gated({"claims": ["other"]}, [], support, None))
 
-    def test_an_adoption_waits_while_any_realization_is_admitted(self) -> None:
+    def test_an_adoption_waits_while_an_admitted_realization_reads_its_write_set(self) -> None:
+        """F42 at SD-72's wording (gate-lift plan §4.7, R66; SD-167): only a realization that reads a unit of the
+        adoption's write set holds it; the reader itself is tested at its owner (``test_gate_lift_l5f``)."""
+
         from ssds.derivation import Frame
 
         adoption = mock.create_autospec(Frame, instance=True)
         adoption.enactment = None
+        adoption.write_set = {"u": frozenset()}
         items = SimpleNamespace(of=lambda c: None)
         with mock.patch("ssds.admission.engine.Workflow", lambda s: SimpleNamespace(items=items)):
             none = SimpleNamespace(s=SimpleNamespace(of_kind=lambda *k: []))
             some = SimpleNamespace(s=SimpleNamespace(of_kind=lambda *k: ["sha256:r"]))
             self.assertFalse(gated({}, [], none, adoption))
-            self.assertTrue(gated({}, [], some, adoption), "F42, SD-72")
+            with mock.patch("ssds.admission.engine.reads_units", lambda s, r, units: units == {"u"}):
+                self.assertTrue(gated({}, [], some, adoption), "F42, SD-72: it reads the write set")
+            with mock.patch("ssds.admission.engine.reads_units", lambda s, r, units: False):
+                self.assertFalse(gated({}, [], some, adoption), "SD-72: a realization reading none of it")
             integration = mock.create_autospec(Frame, instance=True)
             integration.enactment = "task-1"
             self.assertFalse(gated({}, [], some, integration), "not an adoption (integrations are gated by candidates)")
