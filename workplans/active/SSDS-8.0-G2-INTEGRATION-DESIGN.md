@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: accepted for detailing at revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: accepted for detailing at revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -15,7 +15,7 @@ d4: not authorized by this document; L4 to L7 are detailed and built from it onl
 # SSDS 8.0 G2 integration design (gate-lift steps L4 to L7)
 
 ```text
-STATUS:      ACCEPTED FOR DETAILING, revision 7 (C18-C24 as SD-164 to SD-170, record item 109). Drafted from the two read-only surveys and the four failed checks of
+STATUS:      ACCEPTED FOR DETAILING, revision 8 (I7's step-8 population, SD-172, record item 111); revision 7 (C18-C24 as SD-164 to SD-170, record item 109). Drafted from the two read-only surveys and the four failed checks of
              gate-lift plan revisions 29-31. Revision 0's same-family check was NO-PASS (B1-B6); revision 1
              repairs each (§11); revision 1's re-check was NO-PASS
              (NB1-NB4), repaired in revision 2, whose re-check PASSED (D1-D6 carried to
@@ -674,7 +674,10 @@ The Dispatcher's `CHECK_EXECUTION` producer (plan §6: "L5 takes it") runs the c
 
 **Step 8.** The affected set is every obligation `o' ≠ o` and evidence obligation `e` of `o'` such that some realization
 current for `e` at the head has an execution basis or reading that reads a unit in the request's write set (§1.2,
-effect-keyed, computed at `n`). For each `(o', e)` whose `ev` or `qual` passes at the head (`T` or `P`):
+effect-keyed, computed at `n`). An evidence obligation of `o'` is every one that `ev` or `qual` of `o'`'s subjects
+reads, retired ones included (revision 8; SD-172, C28 (a): `qual` counts failures across retired evidence, so a
+candidate reviving a retired failure falls `qual` from `T` to `P`, a `REGRESSION`; the gate-lift plan's R65 states
+the order of the comparison's rows). For each `(o', e)` whose `ev` or `qual` passes at the head (`T` or `P`):
 - if it passes in `D_n[Y]`, the requirement is met;
 - if a frame realization of `e` exists and its assessment fails, or `ev` falls from `T` to `P`, the request is refused
   `REGRESSION` (a merit code);
@@ -1436,3 +1439,9 @@ residual and two wording notes; no mechanism changes.
 **Accepted for detailing** (2026-11-06; stakeholder record item 109: "Accept all seven"). C18-C24 are accepted at
 their option (a) as SD-164 to SD-170. L4 to L7 are detailed and built from this design under gate-lift plan §4.5,
 with D1-D8 carried to their detailing; D7 goes with register RR-2's owner. The A12 session owes I11's two alignments.
+
+**Revision 8 (2026-11-07)** amends I7's step-8 population. L5's detailing check (gate-lift plan §4.7; Codex
+`gpt-6-astra`, SERIOUS CHALLENGE SC1) showed that "evidence obligation `e` of `o'`", read as required evidence,
+omits the retired evidence `qual` counts, so a candidate reviving a retired failure would integrate with `qual`
+falling. The stakeholder accepted C28 (a) (SD-172, record item 111): the population includes every evidence
+obligation `ev` or `qual` of `o'`'s subjects reads, retired ones included. Nothing else in I7 changes.
