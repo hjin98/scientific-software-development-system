@@ -500,16 +500,21 @@ class Renderer:
         plan = self.s.plans.plans.get(item.plan)
         objective = self._unit_text(plan.objective) if plan is not None and plan.objective else "(no objective)"
         prose = self.s.plans.prose(item.part).decode("utf-8", "replace")
+        reattesting = self.w.result_revalidation(o)
         role_section = "\n\n".join([f"Objective of plan {item.plan}:\n\n{objective.strip()}",
                                     f"Item {it.id} ({it.kind}), workflow role {o.holder}:\n\n{prose.strip()}"]
-                                   + [f"### {t}\n\n{b.strip()}" for t, b in duty_texts])
+                                   + [f"### {t}\n\n{b.strip()}" for t, b in duty_texts]
+                                   + ([f"### Re-attestation (the design I3)\n\n{self._reattestation(o)}"]
+                                      if reattesting else []))
         boundaries = "\n".join([
             f"write_scope: {_json(list(item.share[3] if item.share else contract.write_scope))}",
             f"frozen interface: {_json(list(contract.frozen))}",
             f"dependencies: {_json([[k, list(v)] for k, v in contract.dependencies])}",
             f"evidence specifications: {_json(list(contract.evidence_specs))}", f"homes: {_json(list(contract.homes))}",
             f"artifacts: {_json(list(contract.artifacts))}", f"scientific: {contract.scientific}",
-            "delegated space: everything inside the write scope the obligations leave open"]) if contract else "no contract yet"
+            "delegated space: none: this task re-attests an existing candidate, whose content is fixed (the design I3)"
+            if reattesting else "delegated space: everything inside the write scope the obligations leave open"]) \
+            if contract else "no contract yet"
         obligations = []
         for ob in (contract.obligations if contract else ()):
             obligations.append(f"- {ob.id}: verifier {ob.verifier!r}; statement #{ob.statement.name}; secondary "
@@ -530,8 +535,15 @@ class Renderer:
                                         else "an absorption") for c in drift)
             open_states += ("\nThose later accepted changes are preserved: the next iteration starts from the current "
                             "content, never from the item's last integration.")
+        if reattesting:
+            from ssds.derivation import other_answers
+
+            budget = (f"budget: {len(other_answers(self.s, o.id))} of {item.budget} answers that restore nothing "
+                      "used (the REVALIDATE task's budget; a re-attestation spends none)")
+        else:
+            budget = f"budget: {item.iterations} of {item.budget} iterations used"
         escalation = "\n".join([
-            f"budget: {item.iterations} of {item.budget} iterations used",
+            budget,
             "escalation triggers: a BLOCKER, AMENDMENT_REQUEST, FINDING or CHALLENGE report; budget exhaustion, "
             "out-of-scope findings and discrepancies go to the principal",
             "workspace and submission: none (NOT ISSUED; the Dispatcher issues tasks in Phase F)"])
@@ -554,6 +566,24 @@ class Renderer:
             ("9. Escalation triggers, budget, workspace and submission", escalation),
         )
         return Brief("TASK", o.id, governs, tuple(ids), sections)
+
+    def _reattestation(self, o: Any) -> str:
+        """A result ``REVALIDATE``'s duty (the design I3; R44; the repairs' re-check U4): the existing candidate
+        named, the same-candidate constraint, and the exit when the candidate must change."""
+
+        x = self.s.record(o.target["record"])
+        target = x["target"]
+        adopts = target.get("adopts") or []
+        return "\n".join([
+            f"The result {o.target['record']} is no longer current in its candidate's frame. Re-attest that candidate: "
+            "submit a TASK_RESULT whose target names exactly the same transformation, base, candidate and adoptions, "
+            "with its basis read at the current state and every owed slot answered again.",
+            f"transformation: {target.get('transformation')}",
+            f"base: {target.get('base')}",
+            f"candidate: {target.get('candidate')}",
+            f"adopts: {_json(adopts)}",
+            "Do not change the candidate: a result submitting another candidate is refused REF_TRANSFORMATION. If the "
+            "candidate must change, return PARTIAL, BLOCKED or INFEASIBLE instead: the next iteration follows."])
 
     def _previous_iteration(self, item: Any) -> str:
         if not item.enactments:

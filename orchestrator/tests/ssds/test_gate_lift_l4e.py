@@ -707,6 +707,80 @@ class ReCheckOfTheRepairs(unittest.TestCase):
         self.assertTrue(any("open challenge" in why for why in readiness.waiting_on), readiness)
 
 
+class SecondReCheck(unittest.TestCase):
+    """The second re-check's U1-U4 (Astra; same-family P1-P3), on the derivation side."""
+
+    def test_a_withdrawn_challenge_no_longer_holds_re_attestations(self) -> None:
+        """U1/P1: a withdrawal closes the challenge (S1's ``open``), so a later re-attestation advances the chain."""
+
+        from ._scenario import HUMAN_B, challenge
+
+        f = Reattesting()
+        x, _, result = f.submit_x()
+        c = challenge({"record": result["id"]})
+        f.sc.admit(c)
+        f.sc.admit(judgment("WITHDRAWAL", {"record": c["id"]}, None, actor=HUMAN_B))
+        f.tighten(budget=2)
+        (o,) = f.revalidations()
+        self.assertEqual(f.w().readiness(o).state, READY)
+        x2 = f.reattest(result, o)
+        self.assertEqual(current_result(f.w().s, x), x2["id"])
+
+    def test_a_suspended_dismissal_keeps_the_answer_inert(self) -> None:
+        """U2/P2: a blocking challenge of the dismissal reopens the original (S1), so an answer admitted then is not
+        the current result."""
+
+        from ._scenario import adjudication, attested, challenge
+
+        f = Reattesting()
+        x, _, result = f.submit_x()
+        c = challenge({"record": result["id"]})
+        f.sc.admit(c)
+        f.sc.admit(*attested(adjudication(c["id"], "DISMISSED")))
+        f.tighten(budget=2)
+        (o,) = f.revalidations()
+        s = f.w().s
+        dismissal = next(r for r in s.targeting.get(c["id"], []) if s.record(r)["kind"] == "ADJUDICATION")
+        f.sc.admit(challenge({"record": dismissal}))
+        self.assertTrue(f.w().s.open(c["id"]))
+        f.reattest(result, o)
+        self.assertEqual(current_result(f.w().s, x), result["id"])
+
+    def test_an_inert_non_complete_answer_still_ends_x(self) -> None:
+        """U3: an answer admitted under an open blocking challenge restores nothing, but its non-COMPLETE outcome is
+        the implementer's "X must change" (I3, revised R54), so X ends."""
+
+        from ._scenario import challenge
+
+        f = Reattesting()
+        _, _, result = f.submit_x()
+        f.tighten(budget=2)
+        (o,) = f.revalidations()
+        f.sc.admit(challenge({"record": result["id"]}))
+        answer = f.reattest(result, o, outcome="PARTIAL")
+        self.assertEqual(f.item().candidate_end[:3:2], ("4 revalidation not COMPLETE", answer["id"]))
+
+    def test_the_brief_names_the_candidate_and_its_constraint(self) -> None:
+        """U4/P3: the existing candidate, the same-candidate constraint, the non-COMPLETE exit, no delegated
+        content and the REVALIDATE task's budget."""
+
+        from .test_briefs import renderer
+
+        f = Reattesting()
+        _, _, result = f.submit_x()
+        f.tighten(budget=2)
+        (o,) = f.revalidations()
+        text = renderer(f.w()).brief(o).text
+        for fact in ("transformation", "base", "candidate"):
+            self.assertIn(f"{fact}: {result['target'][fact]}", text)
+        self.assertIn("refused REF_TRANSFORMATION", text)
+        self.assertIn("return PARTIAL, BLOCKED or INFEASIBLE", text)
+        self.assertIn("delegated space: none", text)
+        self.assertNotIn("everything inside the write scope", text)
+        self.assertIn("answers that restore nothing", text)
+        self.assertNotIn("SSDS-Envelope:", text, "a re-attestation makes no new commit")
+
+
 class Memory(unittest.TestCase):
     """Astra's W5 and W6, on L3b's memory-bearing item (``SD152``): a stale HAS is I3's re-attestation route, and
     a re-attestation with a fresh HAS resolves its recorded brief at its issue and is clean."""

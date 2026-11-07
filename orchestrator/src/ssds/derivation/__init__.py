@@ -16,7 +16,7 @@ from .execution import configuration as run_configuration
 from .execution import effective_bound_hours, execution_basis, outcome_problems
 from .frames import Frame, Transformation, frame_state, in_enactment_frame, transformation_of
 from .icommit import IntegrationCommit, icommit_spec, rebase_identity_refused
-from .reattest import current_result, is_reattestation, reattests
+from .reattest import current_result, is_reattestation, other_answers, reattests
 from .history import DERIVATION_VERSION, CheckpointInvalid, History, TreeSource
 from .outcomes import adverse, passing
 from .pem import pem_root_problems, ungoverned_pem_subject
@@ -59,7 +59,7 @@ __all__ = [
     "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "baseline_structure", "consequences", "trust_roots",
     "derive", "trial", "params_key", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_state", "transformation_of", "outside_scope", "protected_touched",
-    "IntegrationCommit", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "reattests",
+    "IntegrationCommit", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests",
     "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject",

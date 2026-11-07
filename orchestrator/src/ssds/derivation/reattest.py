@@ -42,20 +42,20 @@ def _submitting_results(state: Any) -> dict[str, tuple[str, str]]:
 
 
 def _blocked_at(state: Any, link: str, position: int) -> bool:
-    """Whether a blocking challenge of ``link`` was open when a re-attestation of it was admitted at ``position``:
-    admitted before it and not yet adjudicated. Such an answer, issued before the challenge, does not become the current
-    result, so the unresolved cause is kept across the chain (the design I3, N3; Astra's re-check V3); once the
-    challenge is adjudicated, ``REVALIDATE`` of the link is answered afresh."""
+    """Whether a blocking challenge of ``link`` was open in the admitted state just before ``position``, where a
+    re-attestation of it was admitted: S1's own ``open`` there (withdrawn, adjudicated and suspended dismissals read as
+    S1 reads them; the repairs' re-check U1-U2). Such an answer, issued before the challenge, does not become the
+    current result, so the unresolved cause is kept across the chain (the design I3, N3; V3); it is one of
+    ``other_answers``, so its outcome still routes and it spends the budget (U3)."""
 
-    for c in state.targeting.get(link, []):
-        record = state.record(c)
-        if record["kind"] != "CHALLENGE" or not (record.get("fields") or {}).get("blocking") \
-                or state.position_of(c) >= position:
-            continue
-        if not any(state.record(a)["kind"] == "ADJUDICATION" and state.position_of(a) < position
-                   for a in state.targeting.get(c, [])):
-            return True
-    return False
+    from .workflow import Workflow
+
+    blocking = [c for c in state.targeting.get(link, []) if state.record(c)["kind"] == "CHALLENGE"
+                and (state.record(c).get("fields") or {}).get("blocking") and state.position_of(c) < position]
+    if not blocking:
+        return False
+    there = Workflow.historical(state.h, position - 1).s
+    return any(c in there.records and there.open(c) for c in blocking)
 
 
 def chains(state: Any) -> dict[str, list[str]]:
@@ -123,15 +123,13 @@ def reattests(state: Any, record: Any) -> tuple[str, str, str] | None:
 
 
 def other_answers(state: Any, revalidate: str) -> list[str]:
-    """The admitted results bound to ``revalidate`` that are not re-attestations, in admission order: a records-only
-    answer (or a non-``COMPLETE`` one), which restores nothing. Each spends the ``REVALIDATE`` task's budget (the design
+    """The admitted results bound to ``revalidate`` that did not become the chain's successor, in admission order: a
+    records-only answer, or one admitted under an open blocking challenge (``_blocked_at``), which restores nothing. Each spends the ``REVALIDATE`` task's budget (the design
     I3's budget rule; Astra's whole-L4 check W2)."""
 
-    out = []
-    for rid in state.of_kind("TASK_RESULT"):
-        record = state.record(rid)
-        if (record.get("binding") or {}).get("obligation") == revalidate and not is_reattestation(state, record):
-            out.append(rid)
+    successors = {r for chain in chains(state).values() for r in chain}
+    out = [rid for rid in state.of_kind("TASK_RESULT")
+           if (state.record(rid).get("binding") or {}).get("obligation") == revalidate and rid not in successors]
     return sorted(out, key=state.position_of)
 
 
