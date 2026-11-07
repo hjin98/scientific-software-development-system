@@ -64,7 +64,8 @@ MANIFEST = '''
     scope = [{ path = "records.md" }]
 '''
 FILES = {"src/solver.py": "def step():\n    return 1\n", "src/io.py": "def write():\n    return 2\n",
-         "numerics.md": "# Numerics\n", "design.md": "# Design\n", "specs/conv.toml": "kind = 'convergence'\n",
+         "numerics.md": "# Numerics\n", "design.md": "# Design\n",
+         "specs/conv.toml": "# ssds:rel EVIDENCES src\nkind = 'convergence'\n",
          "records.md": "# Records\n", "specs/conv.ssds-spec.toml": CONV_DECLARATION}
 SECONDARY = '[ { check = "TEST_INTEGRITY.no_skips" }, { check = "BOUNDARY.write_scope" } ]'
 

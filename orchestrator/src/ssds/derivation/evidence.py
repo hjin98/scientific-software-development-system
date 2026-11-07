@@ -80,6 +80,12 @@ class EvidenceFacts:
 
         return tuple(sorted(self._required(self.s.view, subject)))
 
+    def claims_of(self, spec: str) -> tuple[str, ...]:
+        """The units ``spec`` authors an ``EVIDENCES`` relation to in this state: a contract's evidence's claims
+        (gate-lift plan §4.7, R58; R72 refuses a contract naming one that evidences none)."""
+
+        return tuple(sorted({claim for s, claim in self._relations(self.s.view) if s == spec}))
+
     def readable(self, token: str) -> tuple[str, str] | None:
         """The (claim unit, specification unit) a token names in this state, if a relation of it is authored."""
 

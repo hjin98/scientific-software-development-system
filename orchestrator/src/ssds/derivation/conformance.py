@@ -43,7 +43,7 @@ from ssds.ledger.read import MEMORY_NONE_REASON, MEMORY_SLOTS, slot_value_ok
 from .frames import Frame, frame_of, in_enactment_frame, integrating_position, transformation_of
 from . import writescope
 from .library import HEURISTIC, TEMPLATES
-from .plans import required_slots, resolve
+from .plans import required_evidence_specs, required_slots, resolve
 from .state import F
 
 VIOLATION, INCOMPLETE, DISCREPANCY, SIGNAL, CLEAN = "VIOLATION", "INCOMPLETE", "DISCREPANCY", "SIGNAL", "CLEAN"
@@ -319,6 +319,7 @@ class Conformance:
         if contract is None:
             return (Hit(WHOLE, "OBLIGATION.slots_filled", INCOMPLETE, problem),)
         hits: list[Hit] = []
+        faithfulness_checks: list[tuple[str, Check]] = []
         if self.transformation and (self.frame is None or not self.frame.exists):
             # §14.1: conformance is evaluated in the candidate's frame; with none, nothing about it holds (B4)
             hits.append(Hit(WHOLE, "BOUNDARY.write_scope", INCOMPLETE, "the candidate's frame does not exist"))
@@ -341,15 +342,24 @@ class Conformance:
                 hits.extend(self._evaluate(ob.id, Check("OBLIGATION.required_evidence", (("spec", ob.verifier.spec),)),
                                            contract, item))
             else:
-                hits.extend(self._evaluate(ob.id, ob.verifier, contract, item))
+                if ob.verifier.template in RESULT_LEVEL[1:]:
+                    faithfulness_checks.append((ob.id, ob.verifier))
+                else:
+                    hits.extend(self._evaluate(ob.id, ob.verifier, contract, item))
             for check in ob.secondary:
-                hits.extend(self._evaluate(ob.id, check, contract, item))
+                if check.template in RESULT_LEVEL[1:]:
+                    faithfulness_checks.append((ob.id, check))
+                else:
+                    hits.extend(self._evaluate(ob.id, check, contract, item))
         for template in RESULT_LEVEL[:1]:
             hits.extend(self._evaluate(WHOLE, Check(template), contract, item))
         if self.memory_checked:
             for template in MEMORY_LEVEL:
                 hits.extend(self._evaluate(WHOLE, Check(template), contract, item))
-        hits.extend(self._faithfulness(hits, contract, item))
+        faithful = self._faithfulness(hits, contract, item)
+        hits.extend(faithful)
+        for obligation, check in faithfulness_checks:
+            hits.extend(replace(h, obligation=obligation) for h in faithful if h.template == check.template)
         if self.has_candidate:
             for template in SIGNALS:
                 hits.extend(self._evaluate(WHOLE, Check(template), contract, item))
@@ -409,6 +419,11 @@ class Conformance:
         params = dict(check.params)
         spec = TEMPLATES.get(template)
         failing = SIGNAL if spec is not None and spec.force == HEURISTIC else FAMILY_CLASS.get(template.split(".")[0], INCOMPLETE)
+        if template in RESULT_LEVEL[1:]:
+            return [replace(h, obligation=obligation) for h in self.hits
+                    if h.obligation == WHOLE and h.template == template]
+        if template == "OBLIGATION.evidence_basis_fields":
+            return self._evidence_basis_fields(obligation, contract)
         if template in RUNNER:
             return [self._observed(obligation, template, failing, params)]
         method = getattr(self, "_t_" + template.replace(".", "_").lower(), None)
@@ -443,13 +458,49 @@ class Conformance:
         """The current observations of the check on the exact candidate: its obligation, template and parameters
         (SD-79; gate-lift R22: two parameter sets of one template are two checks)."""
 
-        candidate = self.record["target"].get("candidate")
         named = params_key(params)
         return [rid for rid in self.s.of_kind("CHECK_EXECUTION")
-                if (self.s.record(rid)["target"].get("candidate"), self.s.record(rid)["target"].get("obligation"),
-                    self.s.record(rid)["fields"].get("template")) == (candidate, obligation, template)
+                if (self.s.record(rid)["target"].get("obligation"),
+                    self.s.record(rid)["fields"].get("template")) == (obligation, template)
+                and self._observation_destination(rid, self.s.record(rid)["target"].get("candidate"))
                 and params_key(self.s.record(rid)["fields"].get("params")) == named
                 and self._current(rid) > F]
+
+    def _observation_destination(self, rid: str, candidate: str | None) -> bool:
+        """R67's destinations only; applicability is separately decided by ``_current``.
+
+        C remains eligible, or the declared frame's branch commit at an admitted head between X's submission
+        and this observation. A first X' declaration is already available through ``transformation_of``.
+        """
+
+        if candidate is None:
+            return False
+        declared = self.s.record(rid)["frame"]
+        if isinstance(declared, dict) and not in_enactment_frame(self.s, declared, self.transformation):
+            return False
+        if candidate == self.record["target"].get("candidate"):
+            return True
+        if not self.transformation or not isinstance(declared, dict):
+            return False
+        from .icommit import icommit_spec
+
+        x = transformation_of(self.s, self.transformation)
+        submitted = self.w.submitting_result(self.transformation)
+        if x is None or submitted is None:
+            return False
+        named = declared.get("transformation")
+        for k in range(self.s.position_of(submitted), self.s.position_of(rid) + 1):
+            spec = icommit_spec(x, self.s.h.head(k), self.s.h.trees, self.s.h.manifest_path, self.s.h.ledger_id)
+            if spec is None or spec.commit != candidate:
+                continue
+            if not spec.rebase and named == x.id:
+                return True
+            if spec.rebase:
+                y = transformation_of(self.s, named)
+                if y is not None and y.rebases == x.id and y.base == self.s.h.head(k) and y.candidate == spec.commit \
+                        and y.adopts == x.adopts:
+                    return True
+        return False
 
     def _observation(self, obligation: str, template: str, params: dict | None = None) -> str | None:
         found = self._observations(obligation, template, params)
@@ -956,9 +1007,10 @@ class Conformance:
         realized = False
         for rid in self.s.of_kind("REALIZATION"):
             record = self.s.record(rid)
-            if record["target"]["spec"]["unit"] != spec or (record["fields"].get("execution") or {}).get("tree") != candidate:
+            if record["target"]["spec"]["unit"] != spec or not self._observation_destination(
+                    rid, (record["fields"].get("execution") or {}).get("tree")) or self._current(rid) <= F:
                 continue
-            if not self.w.d.a.realization_ok(rid, None):
+            if not self.evidence_assessments.realization_ok(rid, None):
                 continue  # by a designated runner, complete, its fixed attributes as declared (§14.3, §17.4-§17.5;
                 # reading F89); an agent's own realization is never evidence (B10)
             realized = True
@@ -970,7 +1022,50 @@ class Conformance:
             return [f"required evidence {spec} is not realized on the exact candidate"]
         return [f"required evidence {spec} has no current passing assessment on the exact candidate"]
 
-    _t_obligation_evidence_basis_fields = None  # the realization's shape is F88's reader's; Admission checks it (9d)
+    @cached_property
+    def evidence_assessments(self) -> Any:
+        """The evidence owner in the pending candidate's frame, including specification revisions it authors.
+
+        After integration, the admitted owner resolves those revisions from history, as currency does.
+        """
+
+        if self.transformation and integrating_position(self.s, self.transformation) is None:
+            framed = self.w._frame_support(self.transformation)
+            if framed is not None:
+                return framed.a
+        return self.d.a
+
+    def _evidence_basis_fields(self, obligation: str, contract: Contract) -> list[Hit]:
+        """R62: F89 (b) over complete designated runs, without trust/admissibility filtering."""
+
+        from ssds.content import SpecDeclaration
+        from .assessment import mismatching_attributes
+        from .realization import read
+
+        required = required_evidence_specs(contract)
+        found: set[str] = set()
+        hits = []
+        for rid in self.s.of_kind("REALIZATION"):
+            record = self.s.record(rid)
+            r = read(rid, record)
+            if r.spec not in required or not r.well_formed or r.outcome != "COMPLETE" \
+                    or record["actor_class"] != "MACHINERY" or self.d.a.outcome(rid) is None \
+                    or not self._observation_destination(rid, (record["fields"].get("execution") or {}).get("tree")) \
+                    or self._current(rid) <= F:
+                continue
+            declared = self.evidence_assessments.s.specs.declaration_at(r.spec, r.spec_rev)
+            if not isinstance(declared, SpecDeclaration) \
+                    or not self.d.a.designated(r, declared.runner, self.s.position_of(rid)):
+                continue
+            found.add(r.spec)
+            mismatch = mismatching_attributes(r.attributes, declared.fixed)
+            if mismatch:
+                hits.append(Hit(obligation, "OBLIGATION.evidence_basis_fields", INCOMPLETE,
+                                f"{r.spec}: mismatching attributes {', '.join(mismatch)}", (rid,)))
+        if required and not found:
+            hits.append(Hit(obligation, "OBLIGATION.evidence_basis_fields", INCOMPLETE,
+                            f"required evidence not yet realized: {', '.join(sorted(required))}", waits=True))
+        return hits or [Hit(obligation, "OBLIGATION.evidence_basis_fields", CLEAN, "")]
 
     # -- FAITHFULNESS ----------------------------------------------------------------------------
 

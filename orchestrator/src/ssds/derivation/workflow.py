@@ -309,18 +309,81 @@ class Workflow:
         return out
 
     def _evidence_obligations(self) -> list[Obligation]:
-        """``REALIZE``, ``ASSESS``, ``RERUN`` and ``READING`` (§10.2, §6.8-§6.9; reading F95), in the admitted
-        state only: a frame derives none (SD-70)."""
+        """``REALIZE``, ``ASSESS``, ``RERUN`` and ``READING`` (§10.2, §6.8-§6.9; reading F95): the admitted state's,
+        and each pending candidate's frame's (SD-70 lifted for those frames at L5, SD-167; gate-lift plan §4.7, R57,
+        R58). A frame's own ``Workflow`` derives none: its routes are the head's, addressed to it."""
 
         if self.s.frame is not None:
             return []
+        return self._evidence_routes(None, None, self.s.h.head(self.s.n), ()) + self._frame_evidence()
+
+    def _frame_evidence(self) -> list[Obligation]:
+        """Each pending candidate's frame evidence routes, addressed by ``frame: id(Y)`` (R57): its subjects' required
+        evidence read in the frame, and its current contract's (R58), run on the frame's commit (R59)."""
+
+        from .frames import frame_destination, transformation_of
+
+        out: list[Obligation] = []
+        seen: set[str] = set()
+        for item in [*self.items.all, *(p for i in self.items.all for p in i.parts)]:
+            pending = item.pending
+            if pending is None or pending.transformation in seen:
+                continue
+            seen.add(pending.transformation)
+            x = transformation_of(self.s, pending.transformation)
+            destination = frame_destination(self.s.h, self.s.n, x) if x is not None else None
+            framed = self._frame_support(pending.transformation) if destination is not None else None
+            if framed is None:
+                continue
+            specs = self._contract_evidence_specs(item.current_result(pending))
+            out += Workflow(framed)._evidence_routes(destination[0], pending.transformation, destination[1], specs)
+        return out
+
+    def _contract_evidence_specs(self, result: str) -> tuple[str, ...]:
+        """The specifications a candidate's current contract requires (R58; §13.3): its `EvidenceVerifier`s,
+        `OBLIGATION.required_evidence` checks and `expectations.evidence`."""
+
+        from ssds.content import Check, EvidenceVerifier
+
+        contract = self.conformance(result).contract[0]
+        if contract is None:
+            return ()
+        out: set[str] = {e for e in contract.evidence if e != "REVIEW"}
+        for ob in contract.obligations:
+            for verifier in (ob.verifier, *ob.secondary):
+                if isinstance(verifier, EvidenceVerifier):
+                    out.add(verifier.spec)
+                elif isinstance(verifier, Check) and verifier.template == "OBLIGATION.required_evidence":
+                    spec = dict(verifier.params).get("spec")
+                    if isinstance(spec, str):
+                        out.add(spec)
+        return tuple(sorted(out))
+
+    def _evidence_routes(self, frame: str | None, pending_x: str | None, here: str,
+                         specs: tuple[str, ...]) -> list[Obligation]:
+        """The evidence routes of this state. In a frame (``frame`` is ``id(Y)``, ``pending_x`` the pending ``id(X)``), each
+        target carries ``frame`` (R57), the population adds the contract's evidence ``specs`` by their claims (R58),
+        realizations and failures are the frame's own (records of ``X``'s enactment), and ``RERUN(HERE)`` names the
+        frame's commit ``here`` (R59)."""
+
         from ssds.content import SpecDeclaration
 
+        from .frames import in_enactment_frame
+
         s, a = self.s, self.d.a
+
+        def at(target: dict) -> dict:
+            return dict(target, frame=frame) if frame is not None else target
+
+        def own(rid: str) -> bool:  # admitted: every record (unchanged); in a frame: X's enactment's records only
+            return frame is None or in_enactment_frame(s, s.record(rid)["frame"], pending_x)
+
         structure = s.view.structure
         subjects = [u for u, unit in structure.units.items() if unit.subject]
         out: list[Obligation] = []
-        required = sorted({e for subject in subjects for e in s.evidence.required(subject)})
+        frame_required = {e for subject in subjects for e in s.evidence.required(subject)}
+        frame_required |= {s.evidence.token(claim, spec) for spec in specs for claim in s.evidence.claims_of(spec)}
+        required = sorted(frame_required)
         realizations = [r for r in s.of_kind("REALIZATION") if s.record(r)["outcome"] == "COMPLETE"]
         for e in required:  # REALIZE(e): no current, complete, admissible realization of the current revisions
             claim, spec = s.evidence.readable(e) or (None, None)
@@ -337,22 +400,27 @@ class Workflow:
                     and not a.unavailable_needed(r)
 
             if not any(serves(r) for r in realizations):
-                out.append(make("REALIZE", {"obligation": e},
+                out.append(make("REALIZE", at({"obligation": e}),
                                 {"spec": {"unit": spec, "rev": s.cur(spec)}, "claim": [{"unit": claim, "rev": s.cur(claim)}]},
                                 holder=DISPATCHER))
         for r in realizations:  # ASSESS(realization, e): admitted, complete, admissible, no acting assessment for e
+            if not own(r):
+                continue
             record = s.record(r)
             spec = record["target"]["spec"]["unit"]
             for claim in sorted({c["unit"] for c in record["target"].get("claim") or [] if isinstance(c, dict)}):
                 e = s.evidence.token(claim, spec)
-                if not s.evidence.required_somewhere(e) or not a.realization_ok(r, e, adverse=True):
+                if not (e in frame_required or s.evidence.required_somewhere(e)) \
+                        or not a.realization_ok(r, e, adverse=True):  # the admitted latch kept in a frame (R58)
                     continue
                 if any(s.acts(x) and s.record(x)["target"].get("realization") == r
                        and s.record(x)["target"].get("obligation") == e for x in s.of_kind("EVIDENCE_ASSESSMENT")):
                     continue
-                out.append(make("ASSESS", {"realization": r}, {"obligation": e}, holder=REVIEWER))
+                out.append(make("ASSESS", at({"realization": r}), {"obligation": e}, holder=REVIEWER))
         for e, records in sorted(a.by_obligation.items()):  # RERUN and READING for a counting, unstale failure
             for x in records:
+                if not own(x):
+                    continue
                 if not (a.failing(x) and a.admissible(x, e) and a.starts(x)) \
                         or not any(a.about(x, subject) for subject in subjects) \
                         or a.stale(x, self.d.base, self._value) \
@@ -365,9 +433,9 @@ class Workflow:
                 if a.unpinnable(real):
                     continue  # no run is ext-equal to an unpinnable one: none could serve (1) or (3) (§6.3, §6.9; F111)
                 for on, tree, lacking in (("FAILING", a.basis(real).get("tree"), not found["reproduced"]),
-                                          ("HERE", s.h.head(s.n), not found["observed_here"])):
+                                          ("HERE", here, not found["observed_here"])):
                     if lacking and self._bounded(real, on) and not self._rerun_done(x, real, tree):
-                        out.append(make("RERUN", {"record": x, "on": on}, {"tree": tree}, holder=DISPATCHER))
+                        out.append(make("RERUN", at({"record": x, "on": on}), {"tree": tree}, holder=DISPATCHER))
                 declared = a.declaration(real)
                 unit = s.record(x)["fields"]["reading"]["unit"]
                 rev = s.cur(unit) if unit in structure.units else None
@@ -379,7 +447,7 @@ class Workflow:
                     if not any(s.acts(y) and s.record(y)["target"].get("realization") == o and a.failing(y)
                                for y in s.of_kind("EVIDENCE_ASSESSMENT")):
                         cls = "R3" if a.needs_r3(x) else "R2"  # §6.8's class, the one predicate (F108)
-                        out.append(make("READING", {"record": x}, {"observation": o, "class": cls}, holder=REVIEWER))
+                        out.append(make("READING", at({"record": x}), {"observation": o, "class": cls}, holder=REVIEWER))
         return out
 
     def _bounded(self, real: str, on: str) -> bool:
@@ -1151,8 +1219,15 @@ class Workflow:
                 return frozenset({UNKNOWN})
             record = self.s.record(real)
             out = {record["actor"]}
+            # in a frame, each claim piece's recorded producers, a candidate's makers of what it produces included
+            # (§5.10 (b), (f); gate-lift plan §4.7, R71): the per-piece owner, not the producing lineage alone
+            produced = self.d.j._candidate_pieces(record) if "frame" in target else None
             for claim in record["target"].get("claim") or []:
-                if isinstance(claim, dict) and claim.get("unit") in self.s.view.structure.units:
+                if not isinstance(claim, dict):
+                    continue
+                if produced is not None:
+                    out |= self.d.j.piece_authors(claim["unit"], claim["rev"], self.s.n, produced)
+                elif claim.get("unit") in self.s.view.structure.units:
                     out |= self.s.authors(claim["unit"], claim["rev"])
             if o.kind == "READING" and target["record"] in self.s.records:
                 out |= self.d.j.root_authors(target["record"])

@@ -22,9 +22,9 @@ SLOTS = {"claims": [{"claim": {"store": "HOME", "digest": "sha256:" + "c" * 64, 
          "deviations": {"none": "NONE_MADE"}}
 
 
-def accepted_plan(block: str | None = None) -> Scenario:
+def accepted_plan(block: str | None = None, *, policy: str = DESIGNATED) -> Scenario:
     sc = Scenario(MANIFEST, {**FILES, "plans/work.md": plan_text(block or item_block(secondary=SECONDARY))},
-                  policy=DESIGNATED)  # its verifier's runner class is designated (E20; review of 47612014, N1)
+                  policy=policy)  # its verifier's runner class is designated (E20; review of 47612014, N1)
     objective, item = sc.rev("plan.work.objective"), sc.rev("plan.work.item")
     sc.admit(*attested(judgment("PLAN_ACCEPTANCE", {"units": ["plan.work"]}, "ACCEPTED", actor=OWNER,
                                 basis=[content("plan.work.objective", objective),

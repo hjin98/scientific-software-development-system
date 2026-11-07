@@ -243,7 +243,8 @@ class Support:
             subject = self.s.view.structure.subj(target["unit"])
             return min(content, value(("valid", subject))) if subject else F
         if mode == "execution":
-            return self.execution(target, value)
+            frame = frame if frame is not None else self.frame_of(rid)
+            return self.execution(target, value, frame)
         return F
 
     def stale_entries(self, record: dict[str, Any], frame: Frame | None = None) -> list[int]:
@@ -309,10 +310,20 @@ class Support:
                     frontier.append(target["to"])
         return best.get(current, F)
 
-    def execution(self, basis: dict[str, Any], value: Callable[[Node], int]) -> int:
-        """``sat(execution E)`` (§4.1): re-resolve each recorded term; reads and widened entries by identity."""
+    def execution(self, basis: dict[str, Any], value: Callable[[Node], int], frame: Frame | None = None) -> int:
+        """``sat(execution E)`` (§4.1): re-resolve each recorded term; reads and widened entries by identity. A unit
+        entry whose terms moved falls back to its content, by its role when the record is a frame's (§7.3, the
+        integration design I7; gate-lift plan §4.7, R59), as a ``content`` entry does."""
 
-        return self.a.execution_current(basis, lambda u, r: self.content(u, r, "CONSUMER:REALIZATION", value), value)
+        def content_sat(unit: str, rev: str) -> int:
+            ordinary = self.content(unit, rev, "CONSUMER:REALIZATION", value)
+            if frame is None:
+                return ordinary
+            in_frame = self.s.frame is not None and (self.s.frame.x.id == frame.x.id or (
+                frame.enactment is not None and self.s.frame.enactment == frame.enactment))
+            return role_sat(frame, unit, rev, in_frame, ordinary)
+
+        return self.a.execution_current(basis, content_sat, value)
 
     # -- validity (§5.5) ----------------------------------------------------------------------
 

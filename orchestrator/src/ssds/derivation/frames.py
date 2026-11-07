@@ -317,6 +317,30 @@ def role_sat(frame: Frame, unit: str, rev: str, in_frame: bool, ordinary: int) -
     return ordinary  # output and context: ordinary currency in the state at hand
 
 
+def frame_destination(history: History, position: int, x: Transformation) -> tuple[str, str] | None:
+    """``(id(Y), the commit a frame run executes on)`` for a pending ``X`` at head ``position`` (the integration design
+    I5, I7; gate-lift plan §4.7, R57, R59): ``Y = X`` on ``icommit(X, B_n)``'s empty branch (``B_n``) and unmoved one
+    (``C``), else ``X'_{B_n}`` on its merge commit. ``None`` where no spec exists (a conflict, a non-SHA-1 product) or
+    ``A ≠ ∅`` on the merge branch (an adopting rebase is refused until A12)."""
+
+    from ssds.ledger.read import transformation_id
+
+    from .icommit import icommit_spec
+
+    head = history.head(position)
+    try:
+        spec = icommit_spec(x, head, history.trees, history.manifest_path, history.ledger_id)
+    except Exception:  # an unreadable tree: no destination, so no frame run
+        return None
+    if spec is None:
+        return None
+    if spec.branch != "merge":
+        return x.id, spec.commit
+    if x.adopts:
+        return None
+    return transformation_id(head, spec.commit), spec.commit
+
+
 def frame_state(history: History, position: int, transformation_id: str, base_state: State) -> State | None:
     """The state ``D_n[X]``, or None when ``X`` is unknown or its frame does not exist."""
 

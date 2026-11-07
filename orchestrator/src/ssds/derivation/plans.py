@@ -24,6 +24,7 @@ from ssds.content import (
     ABSENT,
     REVIEW,
     Check,
+    Contract,
     EvidenceVerifier,
     Item,
     ItemFailure,
@@ -378,6 +379,21 @@ def _evidence_obligation(verifier: Any) -> bool:
         isinstance(verifier, Check) and verifier.template == "OBLIGATION.required_evidence")
 
 
+def required_evidence_specs(contract: Contract) -> frozenset[str]:
+    """The contract's required specifications, from all three sources (gate-lift §4.7 R58, R72-R73)."""
+
+    specs = set(contract.evidence)
+    for ob in contract.obligations:
+        if isinstance(ob.verifier, EvidenceVerifier):
+            specs.add(ob.verifier.spec)
+        for check in (ob.verifier, *ob.secondary):
+            if isinstance(check, Check) and check.template == "OBLIGATION.required_evidence":
+                spec = dict(check.params).get("spec")
+                if isinstance(spec, str):
+                    specs.add(spec)
+    return frozenset(specs)
+
+
 def protected_surfaces(view: TreeView, policy: Policy, policy_path: str | None) -> list[Atom]:
     """The one owner of the protected surfaces in a tree (§25.3, reading F14): the policy unit ``ssds.policy``,
     the policy file and the entries the policy lists, resolved in ``view``. Every other surface §25.3 names lives
@@ -529,6 +545,13 @@ class PlanFacts:
         for spec in contract.evidence:
             if spec not in specs:
                 err("UNRESOLVED", f"expectations.evidence names {spec}, not an evidence specification")
+        required = required_evidence_specs(contract)
+        evidences = {s for s, relation, _, _ in self.view.authored_relations() if relation == "EVIDENCES"}
+        for spec in sorted(required & (specs - evidences)):
+            err("VERIFIER", f"its evidence specification {spec} evidences no claim (R72)")
+        checks = [c for ob in contract.obligations for c in (ob.verifier, *ob.secondary) if isinstance(c, Check)]
+        if not required and any(c.template == "OBLIGATION.evidence_basis_fields" for c in checks):
+            err("VERIFIER", "OBLIGATION.evidence_basis_fields with no required evidence (R73)")
         missing = required_slots(item) - set(contract.slots)
         if missing:
             err("SLOTS", f"required slots missing: {sorted(missing)}")

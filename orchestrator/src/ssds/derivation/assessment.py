@@ -224,7 +224,7 @@ class Assessments:
         declared = self.s.specs.declaration_at(r.spec, r.spec_rev)
         if not isinstance(declared, SpecDeclaration):
             return adverse  # 9b-ii: a defective declaration admits no passing assessment, and drops no failing one
-        if any(r.attributes.get(k) != v for k, v in declared.fixed.items()):
+        if mismatching_attributes(r.attributes, declared.fixed):
             return False  # (b)
         position = self.s.position_of(real)
         from .state import policy_at
@@ -846,6 +846,12 @@ class Assessments:
         for judgment in bounded if isinstance(bounded, list) else []:  # §17.4: "together with its bounding
             result = min(result, value(("current", judgment)) if judgment in self.s.records else F)  # judgments"
         return result
+
+
+def mismatching_attributes(attributes: dict[str, Any], fixed: dict[str, str]) -> tuple[str, ...]:
+    """F89 (b) alone: the fixed attributes missing or unequal in a recorded execution (§4.7 R62)."""
+
+    return tuple(sorted(k for k, v in fixed.items() if attributes.get(k) != v))
 
 
 def _renamed(declared: Any, x: str) -> str:
