@@ -175,7 +175,7 @@ class Workflow:
 
         reports = Reports(self)
         base = list(self.base_obligations)
-        found = base + reports.obligations + reports.waiting_attention([o for o in base if o.kind in JUDGED])
+        found = base + reports.obligations + reports.waiting_attention([o for o in base if self.judged(o)])
         unique = {o.id: o for o in found}
         # §16.11 (g)(2): the HUMAN_ATTENTION (pem.unavailable) is the route of an obligation that waits on it, so it is
         # derived only while that obligation is derived here and still open (unanswered; an item undischarged)
@@ -447,6 +447,8 @@ class Workflow:
                 found.append(make("REVIEW", item.item_level_target, holder=REVIEWER, plan=item.plan))
         found += self.items.orphan_decisions
         found += self._revalidations(found)
+        found += self._result_revalidations()
+        found += self._review_revalidations()
         unique = {o.id: o for o in found}
         return tuple(sorted(unique.values()))
 
@@ -719,6 +721,77 @@ class Workflow:
                     out.append(make("REVALIDATE", {"record": x}, {"for": o.id}, holder=holder))
         return out
 
+    def _result_revalidations(self) -> list[Obligation]:
+        """``REVALIDATE(x)`` of a pending candidate's current result ``x`` that is no longer current in ``D_n[X]``,
+        held by the implementer: "``REVALIDATE`` of its own result", catalogue §12.3 (the integration design I3;
+        gate-lift plan §4.6, L4e; R44, R46). Its answer is a re-attestation; once one is admitted, ``x`` is no longer
+        depended on, so this obligation is no longer derived (§10.2). An investigator's stale result ends ``X``
+        instead (I3's interim, I1 end 4), so none is derived for one."""
+
+        from .reattest import current_result, revalidate_id
+
+        out = []
+        for item in [*self.items.all, *(p for i in self.items.all for p in i.parts)]:
+            pending = item.pending
+            if pending is None:
+                continue
+            x = current_result(self.s, pending.transformation)
+            if x is None or not self.result_stale(pending.transformation, x):
+                continue
+            if (self.s.record(x).get("binding") or {}).get("role") == INVESTIGATOR:
+                continue
+            o = make("REVALIDATE", {"record": x}, {"for": item.obligation.id}, holder=IMPLEMENTER, plan=item.plan)
+            assert o.id == revalidate_id(x, item.obligation.id)
+            out.append(o)
+        return out
+
+    def _review_revalidations(self) -> list[Obligation]:
+        """``REVALIDATE(review)`` of a passing review of a pending ``X`` that is no longer current in ``D_n[X]``, while
+        no passing review of ``X`` is current there, held by a reviewer (the integration design I4; §10.2, §10.4).
+        Its answer is the reviewer's re-review in frame ``X`` naming ``X``'s current result: "the task result's first"
+        (§10.4), so while that result is itself stale it waits on ``REVALIDATE(x)`` (``readiness``). A context move
+        that stales only the review derives it directly. None for an ended or integrated ``X`` (R47; SD-40)."""
+
+        out = []
+        for item in [*self.items.all, *(p for i in self.items.all for p in i.parts)]:
+            pending = item.pending
+            if pending is None:
+                continue
+            transformation = pending.transformation
+            framed = self._frame_support(transformation)
+            if framed is None:
+                continue
+            passing = [r for r in item.reviews(transformation) if self.s.record(r)["outcome"] == "PASS"
+                       and not self.s.superseded(r) and not self.d.j.vetoed(r)]
+            stale = [r for r in passing if framed.stale_entries(self.s.record(r), framed.frame_of(r))]
+            if not stale or len(stale) < len(passing):
+                continue  # another passing review of X is current there: nothing depends on the stale one
+            review = make("REVIEW", {"transformation": transformation}, holder=REVIEWER)
+            for r in stale:
+                out.append(make("REVALIDATE", {"record": r}, {"for": review.id}, holder=REVIEWER))
+        return out
+
+    def judged(self, o: Obligation) -> bool:
+        """Whether an answer to ``o`` is a judgment, so independence and eligible judges apply (§5.10): the judged
+        kinds, except ``REVALIDATE`` of a ``TASK_RESULT``, the implementer's own task (R44)."""
+
+        return o.kind in JUDGED and not self.result_revalidation(o)
+
+    def result_stale(self, transformation: str, result: str) -> bool:
+        """Whether a candidate's result is no longer current in its frame at this head: some basis entry fails in its
+        role (§8.3 step 6). ``False`` where the frame does not exist (a freeze waits; I1's waits)."""
+
+        framed = self._frame_support(transformation)
+        if framed is None:
+            return False
+        return bool(framed.stale_entries(self.s.record(result), framed.frame_of(result)))
+
+    def result_revalidation(self, o: Obligation) -> bool:
+        """``REVALIDATE`` of a ``TASK_RESULT``: the implementer's own task, not a judged kind (R44)."""
+
+        return o.kind == "REVALIDATE" and isinstance(o.target, dict) and o.target.get("record") in self.s.records \
+            and self.s.record(o.target["record"])["kind"] == "TASK_RESULT"
+
     def _was_current(self, rid: str) -> bool:
         from .state import State
         from .support import Support
@@ -905,6 +978,7 @@ class Workflow:
             item = self._item_of_result(result) if result is not None else None
             if item is not None:  # the candidate's own waits (the design I1, I4; L4d): a freeze, a state INCOMPLETE
                 waiting.extend(item.state_waits())
+                waiting.extend(self._stale_result_waits(o.target["transformation"], item))
         if o.kind == "REALIZE":  # no designated runner of the specification's class: nothing can realize it (F95)
             from ssds.content import SpecDeclaration
 
@@ -928,11 +1002,64 @@ class Workflow:
             findings = self.s.plans.lint.get(o.plan, ())
             if findings:
                 waiting.append(f"lint: {len(findings)} finding(s) on {o.plan}")
-        if o.kind in JUDGED and not self.eligible_judges(o):
+        if o.kind == "REVALIDATE" and not self.result_revalidation(o) and "for" in o.params:
+            waiting.extend(self._review_revalidation_waits(o))
+        if self.result_revalidation(o):
+            waiting.extend(self._result_revalidation_waits(o))
+        elif self.judged(o) and not self.eligible_judges(o):
             waiting.append("no eligible judge")
         if waiting:
             return Readiness(WAITING, tuple(waiting))
         return Readiness(READY)
+
+    def _result_revalidation_waits(self, o: Obligation) -> list[str]:
+        """What ``REVALIDATE(x)`` of a result waits on (the design I3): plan coverage of the revision it would bind
+        (SD-52, §10.3, §11.2), the candidate's own waits, and an entry re-attestation cannot restore (a ``validity``
+        entry on a prerequisite not valid), whose restoring route is derived instead (§4.1, §10.3; design N3)."""
+
+        out: list[str] = []
+        item = self.items.of(o.params.get("for", ""))
+        if item is None:
+            return ["not derived"]
+        if not self.issuable(item.unit):
+            out.append("PLAN_ACCEPT: no current plan acceptance covers the item's revision it would bind (SD-52)")
+        out.extend(item.state_waits())
+        x = o.target["record"]
+        transformation = self.s.record(x)["target"].get("transformation")
+        framed = self._frame_support(transformation) if transformation else None
+        if framed is not None:
+            entries = self.s.record(x).get("basis") or []
+            for i in framed.stale_entries(self.s.record(x), framed.frame_of(x)):
+                if entries[i]["mode"] == "validity":
+                    out.append(f"the prerequisite {entries[i]['target'].get('unit')} is not valid: its restoring "
+                               "route, not a re-attestation, answers it")
+        return out
+
+    def _stale_result_waits(self, transformation: str, item: Any) -> list[str]:
+        """A review of ``X`` waits on ``REVALIDATE(x)`` while ``X``'s current result ``x`` is stale: any answer naming
+        ``x`` would fail step 6 (the integration design I3, I4; §10.3). An investigator's stale result ends ``X``
+        instead (I1 end 4), so it derives no wait."""
+
+        from .reattest import current_result, revalidate_id
+
+        x = current_result(self.s, transformation)
+        if x is None or not self.result_stale(transformation, x):
+            return []
+        return [f"REVALIDATE: {revalidate_id(x, item.obligation.id)} (the task result's first, §10.4)"]
+
+    def _review_revalidation_waits(self, o: Obligation) -> list[str]:
+        """``REVALIDATE(review)`` of a pending ``X``'s review waits as an unanswered ``REVIEW(X)`` does: on the
+        candidate's own waits and on ``REVALIDATE(x)`` while ``X``'s current result is stale (I4)."""
+
+        review = self.s.record(o.target["record"]) if o.target.get("record") in self.s.records else None
+        transformation = review["target"].get("transformation") if review is not None else None
+        if review is None or review["kind"] != "REVIEW" or not transformation:
+            return []
+        result = self.submitting_result(transformation)
+        item = self._item_of_result(result) if result is not None else None
+        if item is None:
+            return []
+        return [*item.state_waits(), *self._stale_result_waits(transformation, item)]
 
     def judged_authors(self, o: Obligation) -> frozenset[str]:
         """The authors of what an answer to ``o`` judges (§5.10 (b))."""
@@ -1079,6 +1206,8 @@ class Workflow:
         """Who could give an admissible answer here (reading E23): named humans outside the authors, or a
         freshly launched agent reviewer when agents may answer the kind and the authorship is known."""
 
+        if self.result_revalidation(o):
+            return ()  # not a judgment: the implementer's own task (R44)
         subject = self._subject_of(o) or (o.target.get("subject") if o.kind == REVISING_REVIEW else None)
         domain = self.domain_of(o)
         policy = self.s.policy

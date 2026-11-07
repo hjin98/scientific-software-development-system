@@ -458,9 +458,19 @@ class ItemObligation:
         if not self.enactments:
             return None
         latest = self.enactments[-1]
-        if latest.outcome != "COMPLETE" or not latest.transformation or latest.integrated is not None or latest.refused:
+        if not latest.transformation or latest.integrated is not None or latest.refused:
             return None
+        if self.s.record(self.current_result(latest))["outcome"] != "COMPLETE":
+            return None  # the current result's outcome (R46): x's, or its latest re-attestation's
         return None if self.candidate_end is not None else latest
+
+    def current_result(self, enactment: Enactment) -> str:
+        """The candidate's current result (R46; the design I3): its latest admitted re-attestation, else ``x``."""
+
+        from .reattest import current_result
+
+        return (current_result(self.s, enactment.transformation) if enactment.transformation else None) \
+            or enactment.result
 
     @cached_property
     def candidate_end(self) -> tuple[str, int, str | None] | None:
@@ -559,16 +569,23 @@ class ItemObligation:
         w = self.w if k == self.s.n else Workflow.historical(self.s.h, k)
         if latest.result not in w.s.records:
             return None
-        conformance = w.conformance(latest.result)
+        at_item = w.items.of(self.obligation.id) if k != self.s.n else self
+        result = at_item.current_result(latest) if at_item is not None else latest.result
+        if w.s.record(result)["outcome"] != "COMPLETE":
+            return ("4 re-attestation not COMPLETE", k, result)  # I3: x2's outcome takes the iteration route
+        if (w.s.record(result).get("binding") or {}).get("role") == "INVESTIGATOR" \
+                and w.result_stale(latest.transformation, result):
+            return ("4 investigator result stale", k, result)  # I3's interim until SD-120 (§12.3 lists no REVALIDATE)
+        conformance = w.conformance(result)
         # R52: outcome_consistent read in its result-intrinsic form (step 7's, whose "unmet" counts only what the
         # result decides), so evidence a runner has yet to realize is a wait, never a DISCREPANCY ending X (SD-165)
         failing = {h.cls for h in conformance.hits if h.template != "FAITHFULNESS.outcome_consistent"} | {
             h.cls for h in conformance.result_only}
         if {VIOLATION, DISCREPANCY} & failing:
-            return ("4 conformance", k, latest.result)
+            return ("4 conformance", k, result)
         if any(hit.cls == INCOMPLETE for hit in conformance.result_only):
-            return ("4 result-intrinsic INCOMPLETE", k, latest.result)
-        at = w.items.of(self.obligation.id) if k != self.s.n else self
+            return ("4 result-intrinsic INCOMPLETE", k, result)
+        at = at_item
         if at is not None and at.adverse_reviews(latest.transformation):
             return ("4 adverse review", k, at.adverse_reviews(latest.transformation)[0])
         for rid in w.s.of_kind("ACCEPTANCE"):
@@ -593,7 +610,7 @@ class ItemObligation:
         frame = Frame(self.s.h, self.s.n, x, pending.task) if x is not None else None
         if frame is not None and frame.no_frame == "freeze":
             out.append("ADJUDICATE(c): a challenge freezes the candidate's structure (SD-165)")
-        elif any(h.cls == INCOMPLETE for h in self.w.conformance(pending.result).hits):
+        elif any(h.cls == INCOMPLETE for h in self.w.conformance(self.current_result(pending)).hits):
             out.append("frame evidence (bounded at L5): the candidate's conformance is INCOMPLETE on evidence no "
                        "frame route can restore until L5 lifts SD-70")
         return tuple(out)

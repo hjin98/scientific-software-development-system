@@ -515,13 +515,13 @@ class Briefing:
         """Whether a human decides it (§12.4 R3): a gate, human attention, an obligation held by the human, an
         acceptance of D1 or D2 authority, or a judgment only humans are eligible to give."""
 
-        from .workflow import HUMAN, JUDGED
+        from .workflow import HUMAN
 
         if o.kind in ("GATE", "HUMAN_ATTENTION") or o.holder == HUMAN:
             return True
         if o.kind == "ACCEPT" and self.w.domain_of(o) in ("D1", "D2"):
             return True
-        if o.kind in JUDGED:
+        if self.w.judged(o):  # a result's REVALIDATE is the implementer's task, not a judgment (R44)
             judges = self.w.eligible_judges(o)
             return bool(judges) and all(j.startswith("human:") for j in judges)
         return False

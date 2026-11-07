@@ -230,6 +230,11 @@ class Conformance:
                 return contract, found[1].parsed, ""
             return None, None, f"no contract at item revision {named['unit']}@{named['rev']}"
         if self.transformation:
+            from .reattest import reattests
+
+            found = reattests(self.s, self.record)
+            if found is not None:
+                return self._reattestation_contract(found[2])
             return None, None, "a result submitting a candidate names its item's contract revision in its binding"
         bound = self.w.binding_index().get(binding.get("obligation", ""))
         if bound is None:
@@ -237,6 +242,29 @@ class Conformance:
         budget = self.s.policy.flow("budget")
         slots = system_slots(self.w, bound, self.memory_state)  # memory owed as decided where it is evaluated
         return Contract("NOT_APPLIES", budget, (), (), (), (), (), (), (), (), slots, ()), None, ""
+
+    def _reattestation_contract(self, item_obligation: str) -> tuple[Contract | None, Item | None, str]:
+        """A re-attestation's contract (the integration design I3; C20, SD-166): the original task's item contract at
+        its current revision at the ``REVALIDATE`` envelope's ``issued_at_position``, resolved historically there, bound
+        only once a current plan acceptance covers it (SD-52), and restricted to the part's share (§13.7)."""
+
+        from .workflow import Workflow
+
+        k = self.issued_at
+        if k is None:
+            return None, None, "a re-attestation names no envelope issue position to resolve its contract at"
+        there = Workflow.historical(self.s.h, k)
+        item = there.items.of(item_obligation)
+        if item is None or item.item.contract is None:
+            return None, None, "the re-attested item obligation is not derived at the REVALIDATE envelope's issue"
+        if not there.issuable(item.unit):
+            return None, None, "no current plan acceptance covered the item's revision at the REVALIDATE envelope's issue"
+        contract = item.item.contract
+        if item.share is not None:
+            _, _, obligations, scope = item.share
+            contract = replace(contract, write_scope=tuple(scope),
+                               obligations=tuple(o for o in contract.obligations if o.id in obligations))
+        return contract, item.item, ""
 
     @property
     def has_candidate(self) -> bool:

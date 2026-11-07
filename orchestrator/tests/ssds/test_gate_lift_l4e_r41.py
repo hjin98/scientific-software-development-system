@@ -141,8 +141,9 @@ class HistoricalContexts(unittest.TestCase):
         self.assertNotIn(o.id, {ob.id for ob in w.obligations})
         self.assertEqual(producing_context(w.s, result), ((x, ("records", "records.md"), fixture_key()), ()))
 
-    def test_reattestation_hook_is_deferred(self) -> None:
-        """Brief's L4e part-1 boundary: R46 recognition (REVALIDATE of X's current result, same B/C/A) is later."""
+    def test_an_item_bound_result_is_no_reattestation(self) -> None:
+        """R46: a re-attestation is bound to REVALIDATE of X's current result; an item-bound result never is (the
+        re-attestation cases are ``test_gate_lift_l4e``)."""
 
         sc, _, result, _ = self.scenario(before_result=False)
         self.assertFalse(is_reattestation(sc.derive().s, result))
@@ -176,7 +177,7 @@ class AuthoredContexts(RequestFixture):
     def test_ordinary_result_ignores_earlier_reattestation_in_request(self) -> None:
         """R41 revision 41 mixed comparison: ordinary results ignore earlier re-attestation contexts.
 
-        Only the deferred classification hook is controlled; Admission/producing_context execute normally.
+        Only the classification hook is controlled; Admission/producing_context execute normally.
         """
 
         x = transformation_id(self.baseline, self.baseline)
@@ -188,8 +189,8 @@ class AuthoredContexts(RequestFixture):
     def test_ordinary_result_filters_admitted_contexts_only_by_the_hook(self) -> None:
         """R41 revision 41 mixed comparison also filters stored contexts, retaining every ordinary context.
 
-        A trial prefix supplies pre-existing records below Admission.validate; only the deferred hook is mocked.
-        This does not claim that a re-attestation is admitted by the unfinished L4e implementation.
+        A trial prefix supplies pre-existing records below Admission.validate; only the classification hook is
+        mocked (real re-attestations are ``test_gate_lift_l4e.AtAdmission``).
         """
 
         x = transformation_id(self.baseline, self.baseline)

@@ -34,7 +34,7 @@ from ssds.ledger.read import (LedgerEntry, entry_violations, is_commit, read_cha
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
-from .checks import (content_identity, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
+from .checks import (changes_content, content_identity, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
                      transformation_named, verified_objects)
 from .genesis import AdmissionHome, host_key
@@ -734,8 +734,8 @@ class Admission:
                         # §7.5: a record about a transformation declares its frame (review 23b487a N2); a rebase
                         # frame is step 5's (§6; review 193b654 B3)
                         own.append("REF_TRANSFORMATION")  # names no transformation a result fixes (4c-iii)
-                    elif record["kind"] == "TASK_RESULT" and submits(target) and \
-                            self._rebase_identity(s, target, passing, submitted):
+                    elif record["kind"] == "TASK_RESULT" and submits(target) and not is_reattestation(s, record) \
+                            and self._rebase_identity(s, target, passing, submitted):
                         own.append("REF_REBASE_IDENTITY")  # the merge-branch rebase of a submitted X, or X of one (I5)
                     elif record["kind"] == "TASK_RESULT" and (record["target"].get("adopts") or []) \
                             and not result_adoptable(support, record["target"]["adopts"], records):
@@ -791,16 +791,20 @@ class Admission:
                                                               stored | set(good)))
                     context, codes = producing_context(s, record, binding=request.get("binding"))
                     own.extend(codes)
-                    if context is not None:
+                    if context is not None and not codes:
+                        reattesting = is_reattestation(s, record)
                         earlier = set(admitted_contexts.get(context[0], set()))
                         for p in passing:
-                            if is_reattestation(s, p):
-                                continue
+                            if is_reattestation(s, p) and not reattesting:
+                                continue  # R41: a re-attestation's key-only context never refuses an ordinary result
                             previous, _ = producing_context(s, p, binding=request.get("binding"))
                             if previous is not None and previous[0] == context[0]:
                                 earlier.add(previous[1:])
-                        if earlier - {context[1:]}:
-                            own.append("REF_PRODUCING_CONTEXT")  # a second producing context for one transformation (§7.1)
+                        if reattesting and any(key != context[2] for _, key in earlier) or \
+                                not reattesting and earlier - {context[1:]}:
+                            # a second producing context for one transformation (§7.1); a re-attestation's is X and
+                            # its key, whatever the scope (R41's mixed comparison)
+                            own.append("REF_PRODUCING_CONTEXT")
                 if own:
                     refused.append((content_identity(record), tuple(sorted(set(own)))))
                 else:
@@ -922,7 +926,10 @@ class Admission:
             if submits(target):
                 found.setdefault(target["transformation"], target)
         for record in records:
-            if isinstance(record, Mapping) and record.get("kind") == "TASK_RESULT" and submits(record.get("target")):
+            if isinstance(record, Mapping) and record.get("kind") == "TASK_RESULT" and submits(record.get("target")) \
+                    and not changes_content(s, record):
+                # a re-attestation cannot change content (the design I3; §4.1): one submitting another candidate
+                # fixes nothing, so it, and every record naming its transformation, is refused REF_TRANSFORMATION
                 found.setdefault(record["target"]["transformation"], record["target"])
         named = {transformation_named(r) for r in records if isinstance(r, Mapping)} - {None}
         out: dict[str, set[tuple[str, str]]] = {}
