@@ -1252,20 +1252,45 @@ def plan_acceptance_target_ok(s: Any, record: Mapping[str, Any]) -> bool:
 
 
 def check_execution_ok(support: Any, record: Mapping[str, Any]) -> bool:
-    """R22 (gate-lift plan §4.3): a ``CHECK_EXECUTION`` declares the frame of an ``X`` an admitted result fixes, names
-    ``X``'s candidate and an obligation of ``X``'s contract, and its ``(template, params)`` canonically equals a
-    check that obligation names, of a template this derivation reads from a runner. A designated runner's actor is
-    step 3's (``authorize``)."""
+    """R22 / §4.7 R67: original X's current contract, C or a declared branch over the admitted interval.
 
-    from ssds.derivation import params_key, runner_read
+    Destination eligibility is independent of currency (step 6). A first X' declaration is resolved from this
+    record after step 2 has validated its rebase frame, before history contains that declaration.
+    """
+
+    from ssds.derivation import icommit_spec, params_key, runner_read
 
     s = support.s
     frame, target = record.get("frame"), record.get("target")
-    x = transformation_of(s, frame.get("transformation")) if isinstance(frame, Mapping) else None
-    if x is None or not isinstance(target, Mapping) or target.get("candidate") != x.candidate:
+    declared = transformation_of(s, frame.get("transformation")) if isinstance(frame, Mapping) else None
+    original = declared.rebases if declared is not None else frame.get("rebases") if isinstance(frame, Mapping) else None
+    x = transformation_of(s, original) if original else declared
+    if x is None or not isinstance(target, Mapping):
         return False
-    result = Workflow(support).current_result(x.id)  # R46: X's current contract (a re-attestation's may add checks)
-    contract = Workflow(support).conformance(result).contract[0] if result is not None else None
+    w = Workflow(support)
+    submitted = w.submitting_result(x.id)
+    if submitted is None:
+        return False
+    eligible = target.get("candidate") == x.candidate
+    if not eligible:
+        for k in range(s.position_of(submitted), s.n + 1):
+            spec = icommit_spec(x, s.h.head(k), s.h.trees, s.h.manifest_path, s.h.ledger_id)
+            if spec is None or spec.commit != target.get("candidate"):
+                continue
+            if not spec.rebase and frame.get("transformation") == x.id:
+                eligible = True
+            if spec.rebase:
+                base = declared.base if declared is not None else frame.get("base")
+                candidate = declared.candidate if declared is not None else frame.get("candidate")
+                adopts = declared.adopts if declared is not None else tuple(
+                    (tuple(a["key"]), a["value"]) for a in frame.get("adopts", []))
+                eligible = original == x.id and base == s.h.head(k) and candidate == spec.commit and adopts == x.adopts
+            if eligible:
+                break
+    if not eligible:
+        return False
+    result = w.current_result(x.id)
+    contract = w.conformance(result).contract[0] if result is not None else None
     ob = next((o for o in contract.obligations if o.id == target.get("obligation")), None) if contract else None
     if ob is None:
         return False

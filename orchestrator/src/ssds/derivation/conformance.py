@@ -169,17 +169,52 @@ def _frame_support(s: Any, k: int, transformation: str) -> Any:
 
 
 def runner_read(template: str) -> bool:
-    """A template this derivation reads from a runner's observation: a runner template, or one it does not compute
-    (``Conformance._evaluate``; gate-lift R22)."""
+    """R62: exactly the RUNNER set; all other legal templates are evaluated locally."""
 
-    return template in RUNNER or getattr(Conformance, "_t_" + template.replace(".", "_").lower(), None) is None
+    return template in RUNNER
+
+
+def check_basis(frame: Frame, units: list[str] | None, tree: str) -> list[dict[str, Any]]:
+    """R63: content on reported reads and Δ(X), at frame revisions.
+
+    Whole-tracked-tree currency cannot be represented by content entries: revisions normalize anchor bytes
+    and omit ignored paths. R21 forbids CHECK_EXECUTION's execution basis (the existing tracked-tree carrier).
+    Fail closed until that ownership conflict is resolved; never pass an all-unit enumeration as whole-tree.
+    """
+    if units is None:
+        raise ValueError("UNBOUNDED_READS_UNREPRESENTABLE: R63 whole-tracked-tree currency conflicts with R21")
+    view = frame.view
+    reads = set(units)
+    if not reads <= set(view.structure.units):
+        raise ValueError("MALFORMED_OUTPUT: a check reported an unknown read unit")
+    return [{"mode": "content", "target": {"unit": u, "rev": view.rev(u)}, "class": "CONSUMER:CHECK_EXECUTION"}
+            for u in sorted(reads | set(frame.own_units))]
+
+
+def record_params(params: Any) -> dict[str, Any]:
+    """A check's parameters in the record value domain (catalogue §3.2: no JSON floats; gate-lift plan §4.7, R76): a
+    finite fractional value is carried as its shortest round-trip decimal string, as §14.5's fractional threshold
+    needs; a non-finite one is refused (``ValueError``)."""
+
+    out: dict[str, Any] = {}
+    for name, value in dict(params or {}).items():
+        if isinstance(value, float):
+            if value != value or value in (float("inf"), float("-inf")):
+                raise ValueError(f"a non-finite parameter {name}")
+            value = repr(value)
+        out[name] = value
+    return out
 
 
 def params_key(params: Any) -> str:
-    """A check's parameters compared canonically, as a contract's (TOML, which may hold a float no record can) and an
-    observation's (JSON) both read them: equal only when the same members carry the same typed values (R22)."""
+    """A check's parameters compared canonically, as a contract's (TOML) and an observation's (JSON) both read them:
+    equal only when the same members carry the same values (R22), a contract's fractional value read as its record
+    form (R76)."""
 
-    return json.dumps(dict(params or {}), sort_keys=True)
+    try:
+        return json.dumps(record_params(params), sort_keys=True)
+    except ValueError:
+        return json.dumps({"unrepresentable": repr(dict(params or {}))}, sort_keys=True)
 
 
 def _filled(slot: str, value: Any) -> bool:

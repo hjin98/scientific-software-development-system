@@ -147,6 +147,12 @@ class Journal:
         self._append({"kind": "EXEC_INTENT", "run_id": run_id, "obligation_id": obligation_id, "hold": hold,
                       "record": dict(record)})
 
+    def check_intent(self, run_id: str, obligation_id: str, hold: str, tree: str, frame: Mapping[str, Any]) -> None:
+        """R63/R68: a check attempt's intent is distinct from a realization; a lost check emits no record."""
+
+        self._append({"kind": "CHECK_INTENT", "run_id": run_id, "obligation_id": obligation_id, "hold": hold,
+                      "tree": tree, "frame": dict(frame)})
+
     def exec_started(self, run_id: str, workspace: str) -> None:
         """The run's workspace exists: a restart finds its outputs there (review of cc7abfed, B2)."""
 
@@ -155,10 +161,11 @@ class Journal:
     def exec_ended(self, run_id: str, incomplete: str | None) -> None:
         self._append({"kind": "EXEC_ENDED", "run_id": run_id, "incomplete": incomplete})
 
-    def attempt(self, obligation_id: str, at: float) -> None:
+    def attempt(self, obligation_id: str, at: float, *, bound_seconds: float | None = None) -> None:
         """One attempt at an obligation, for the retry budget (F95, F114)."""
 
-        self._append({"kind": "ATTEMPT", "obligation_id": obligation_id, "at": at})
+        self._append({"kind": "ATTEMPT", "obligation_id": obligation_id, "at": at,
+                      **({"bound_seconds": bound_seconds} if bound_seconds is not None else {})})
 
     def open_executions(self) -> list[dict[str, Any]]:
         """Executions intended and never ended: running, or lost to a crash."""

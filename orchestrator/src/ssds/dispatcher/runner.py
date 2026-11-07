@@ -564,7 +564,7 @@ class Sandbox:
         return (*environment_attributes(provider, self.version, run_limits(), run_priority()), *provider.attributes)
 
     def execute(self, workspace: Workspace, tree: Mapping[str, Any], provider: RunnerProvider,
-                bound_seconds: float) -> Execution:
+                bound_seconds: float, *, input_data: bytes | None = None) -> Execution:
         refused = refused_sources(provider, self.forbidden)
         if refused:
             return Execution(None, "FAILED_TO_START", detail=f"bound sources inside a forbidden tree: {refused}")
@@ -584,6 +584,10 @@ class Sandbox:
             except MaterializeRefused as exc:
                 return Execution(None, "FAILED_TO_START", detail=str(exc))
             try:
+                if input_data is not None:
+                    fd = os.open("input.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=out)
+                    with os.fdopen(fd, "wb") as stream:
+                        stream.write(input_data)
                 return self._run(top, out, tree, provider, bound_seconds)
             finally:
                 os.close(out)

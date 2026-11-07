@@ -10,6 +10,7 @@ earlier targets.
 from __future__ import annotations
 
 import hashlib
+import math
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -101,6 +102,7 @@ class RunnerClass:
     keys: tuple[str, ...]
     attributes: tuple[str, ...]
     observes_outside_reads: bool
+    bound_seconds: float | None = None  # R68: absent classes cannot run checks
 
 
 def _runners(raw: Any) -> dict[str, RunnerClass]:
@@ -110,8 +112,10 @@ def _runners(raw: Any) -> dict[str, RunnerClass]:
         raise ValueError("[runners] is a table of runner classes")
     out: dict[str, RunnerClass] = {}
     for name, table in raw.items():
-        if not isinstance(table, dict) or set(table) != {"kind", "keys", "attributes", "observes_outside_reads"}:
-            raise ValueError(f"[runners.{name}] has exactly kind, keys, attributes and observes_outside_reads")
+        required = {"kind", "keys", "attributes", "observes_outside_reads"}
+        if not isinstance(table, dict) or not required <= set(table) <= required | {"bound_seconds"}:
+            raise ValueError(f"[runners.{name}] has kind, keys, attributes, observes_outside_reads "
+                             "and optional bound_seconds")
         keys, attributes = table["keys"], table["attributes"]
         if table["kind"] not in RUNNER_CLASS_KINDS:
             raise ValueError(f"[runners.{name}] kind is one of {sorted(RUNNER_CLASS_KINDS)}")
@@ -123,7 +127,11 @@ def _runners(raw: Any) -> dict[str, RunnerClass]:
             raise ValueError(f"[runners.{name}] attributes is a list of distinct attribute names")
         if not isinstance(table["observes_outside_reads"], bool):
             raise ValueError(f"[runners.{name}] observes_outside_reads is a boolean")
-        out[name] = RunnerClass(table["kind"], tuple(keys), tuple(attributes), table["observes_outside_reads"])
+        bound = table.get("bound_seconds")
+        if "bound_seconds" in table and (isinstance(bound, bool) or not isinstance(bound, (int, float))
+                                        or not math.isfinite(bound) or bound <= 0):
+            raise ValueError(f"[runners.{name}] bound_seconds is finite and positive")
+        out[name] = RunnerClass(table["kind"], tuple(keys), tuple(attributes), table["observes_outside_reads"], bound)
     return out
 
 
