@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: proposed, revision 2, frozen for its different-family Review; revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not Reviewed, not Reviewed, not accepted
+status: proposed, revision 2, its different-family Review (Codex) NO-PASS V1-V3, no SERIOUS CHALLENGE (§11), to be repaired; revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -1157,3 +1157,23 @@ SERIOUS CHALLENGE is confirmed. Its probes:
   `B_n`'s), and the fence rule added to the built `Publication` at L7.
 
 The design is frozen at this revision for its different-family Review (gate-lift plan §4.5, order step 3).
+
+**Revision 2's different-family Review** (OpenAI Codex, GPT-6 family, 2026-11-06, on the handoff at `1e704082`;
+record `qualification/ssds80/INTEGRATION-DESIGN-REVIEW-SSDS-8.0-2EC77409-DIFFERENT-FAMILY.md`): **NO-PASS** on
+V1-V3. No SERIOUS CHALLENGE is confirmed: the Review finds I3's reading of §4.1, §13.6 and SD-77 coherent, a
+substantive reading for C20, not a forced contradiction. The author checked each blocker against the code:
+- **V1** (I5, I8): confirmed. I5 defines `X'` only where `icommit(X, H)` is neither `C` nor `H`, so a moved-head
+  empty integration (`C_n = H = B_n`, `H ≠ B`) has no defined `Y`. Read as `X' = (H, H, A)`, two pending empty
+  candidates of different tasks give the same `base_commit`, `admitted_commit` and `integrates`, and the inverse
+  matches both; the uniqueness argument rests on parents `[H, C]`, which the empty branch never builds. The no-move
+  empty case (`H = B`, `C ≠ B`, `C_n = B`) needs its own stated rule. Probe `empty_recovery.py`.
+- **V2** (I9, §5): confirmed. The built `Publication._reaches` (`derivation/publication.py:40-47`) tests only whether
+  `obs` itself is equivalent or reaches `C_n`, as Phase F's F43 discloses (a deeper equivalent publication reads
+  `OVERTAKEN`). I9 and §5 claim §22.1-§22.4 realized without carrying F43. Probe `deep_equivalent.py`.
+- **V3** (C19): confirmed. `ItemObligation.iterations` counts admitted `TASK_RESULT` records only
+  (`derivation/items.py:247-263`), and a result refused for a missing frame is not admitted (F37). So option (d)'s
+  "the budget is spent until `COORDINATE(plan)`" is false as stated.
+
+Its notes: D1-D6 stay carried; C18 (b) has a merit to state (no rebase identities, recovery or counting machinery),
+which V1 makes material; D6's late fence effect needs attribution to the original admission. Not checked: lifecycle
+enumeration, the pure encoder's parity, runtime integration, crash and ABA execution.
