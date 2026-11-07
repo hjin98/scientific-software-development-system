@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: proposed, revision 5, repairing revision 4's narrow re-check (NO-PASS RB1; §11), not re-checked; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: proposed, revision 6, repairing revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11), not re-checked; revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -21,8 +21,9 @@ STATUS:      PROPOSED, revision 3. Drafted from the two read-only surveys and th
              (NB1-NB4), repaired in revision 2, whose re-check PASSED (D1-D6 carried to
              detailing). Revision 2's different-family Review was NO-PASS (V1-V3); revision 3 repairs
              each (§11); revision 3's re-check was NO-PASS (NB1-NB2), repaired in revision 4, whose
-             re-check was NO-PASS (RB1), repaired in revision 5. Not re-checked, not accepted. No code
-             changes.
+             re-check was NO-PASS (RB1), repaired in revision 5, whose re-check was NO-PASS (RB2, §10's
+             statement of a pre-existing defect), repaired in revision 6. Not re-checked, not accepted.
+             No code changes.
 GOVERNING:   SSDP 7.2.1. Release identities: PROTOCOL-RELEASE-STATE.yaml.
 SCOPE:       Every mechanism an integration reaches: the pending candidate and its ends, the head moving
              under it, re-attestation, the rebase and the integration commit, the integrating request's
@@ -402,7 +403,7 @@ NB3):
   refused by the writers.
 
 So Derivation computes `C'`'s identity from its own inputs (`chain`, `trees`, `ancestry`), with no reader of commit
-metadata. So every component that computes it for the same head
+metadata; the parent reader below serves only the copy guard's filter, never the identity. So every component that computes it for the same head
 gets the same commit, and writing it twice is idempotent. The metadata is put as C23. The empty case is tested first,
 so an empty drift candidate (`tree(C) = tree(B)`, `C ≠ B`) at `H = B` gives `C_n = B_n`, as §10.4 says, and not `C`
 (design check N10).
@@ -500,8 +501,17 @@ anyway. Catalogue §26.1 and §26.2 are listed in §5, and the cost is stated in
   - where they cannot be read, the spec is computed against every submitted transformation. That is correct, and
     bounded by the ledger's submissions per refusal check.
 
-  So an ordinary candidate costs one parent read. Derivation's reading 2 uses the same filter on `admitted_commit`'s
-  parents at a merge-branch entry, with the same fallback (re-check note 3).
+  So bullet 1 costs one parent read of `C2`. Bullet 2 checks a new `X` against every submitted `X2`, which costs one
+  parent read of each `X2`'s candidate, immutable and so cacheable, with the spec computed only on a match.
+  Derivation's reading 2 uses the same filter on `admitted_commit`'s parents at a merge-branch entry, with the same
+  fallback (re-check note 3).
+
+  **The parent reader** (revision 6). A separate injected callable beside `trees`, not a widened tree reader, since
+  `Publication` compares `trees(...)` results for equality. It lives in `content/git.py`, is wired by
+  `cli.Composition` over the repository the ledger names, and is a new `DERIVATION_IO_NAMES` entry. It, and
+  `read_tree`, run with replace objects disabled (`GIT_NO_REPLACE_OBJECTS=1`): a `refs/replace` entry would otherwise
+  change the parents `cat-file` reports, so the filter's "anything else" branch would skip the spec. The same
+  exposure in `read_tree` predates this design, so it is carried as D8.
 
 Derivation learns `X'` from the first of these (`transformation_of` extended): its enactment is `X`'s, and its roles
 are computed from `(B', C')` (F33). The ledger schema is unchanged: record frames already carry `rebases` (SD-69), and
@@ -1094,7 +1104,7 @@ Integrations stay `gated` until L7's last part. So L4 to L6 are reached through 
 
 | Step | Mechanisms | Owners | Fitness |
 |---|---|---|---|
-| **L4** the pending candidate under head moves | I1 (every end and wait), I2, I3, I4; I5's pure spec and its three branches; step 2's check of a record declaring `X'` (merge branch only) and `REF_REBASE_IDENTITY`; F33's counting; `role_sat`'s structure repaired | `derivation/items.py` (`pending`, ends, latches), `derivation/frames.py` (the predicate, no-frame end, coverage, `transformation_of`, `role_sat`, `icommit_spec`), `derivation/conformance.py` (historical contract resolution), `derivation/workflow.py` (`_revalidations`, waits on `PLAN_ACCEPT`, `ADJUDICATE(c)` and restoring routes, `REVIEW(X)` stopping), `admission/engine.py` (step 2, re-attestation producing context), `admission/checks.py` (`producing_context`) | none |
+| **L4** the pending candidate under head moves | I1 (every end and wait), I2, I3, I4; I5's pure spec and its three branches; step 2's check of a record declaring `X'` (merge branch only) and `REF_REBASE_IDENTITY`; F33's counting; `role_sat`'s structure repaired | `derivation/items.py` (`pending`, ends, latches), `derivation/frames.py` (the predicate, no-frame end, coverage, `transformation_of`, `role_sat`, `icommit_spec`), `content/git.py` (the parent reader; replace objects disabled), `cli.Composition` (wiring it), a `DERIVATION_IO_NAMES` entry, `derivation/conformance.py` (historical contract resolution), `derivation/workflow.py` (`_revalidations`, waits on `PLAN_ACCEPT`, `ADJUDICATE(c)` and restoring routes, `REVIEW(X)` stopping), `admission/engine.py` (step 2, re-attestation producing context), `admission/checks.py` (`producing_context`) | none |
 | **L5** frame evidence and step 8 | I7: frame `REALIZE` and `ASSESS`, the Dispatcher's rerun-commit writer, the runner on `C_n`, the `CHECK_EXECUTION` producer, step 8, F42 narrowed to SD-72's wording for records-only adoptions, `OBLIGATION_EVIDENCE_UNRERUN` | `derivation/workflow.py`, `admission/evidence.py`, `admission/engine.py` (step 8; `UNREALIZED_STEPS` emptied), `dispatcher/realize.py`, the Dispatcher's execution-effects module (the writer), `dispatcher/runner.py` (runs on the written commit, writes nothing) | one new `GIT_WRITERS` row (C18 (a)) |
 | **L6** fences and settlement | I10, on hand-built fixture ledgers carrying fencing absorptions | `derivation/state.py` (`settled`), `derivation/items.py` (route 1), `derivation/workflow.py` (the fence attention; none once `late(n)`), `admission/legality.py` (`NOT_SETTLED`, R30's widening for the two targets) | none |
 | **L7** integration and publication | I6, I8, I9 (the effects of admissions and fencing absorptions); lifting `gated`'s `candidates` and item-claim terms last, with the adoption term kept until A12 (I11) | `dispatcher/requests.py`, `admission/engine.py` (reconcile, validate `Y`, step 7's pending check, the entry, step 9's equivalence), `admission/publish.py` (new: compare-and-swap, fences, `C_n`), `derivation/publication.py` (fencing effects; F43's class kept, C24), `derivation/history.py` (`E` becomes `obs`; `X'` from the entry), `derivation/extension.py` (trial on `C_n`) | `admission.publish`, its stated purpose widened to `C_n` |
@@ -1201,6 +1211,8 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 | Re-check NB1 (a false `OVERTAKEN`'s cost overstated) | I9 "what a false `OVERTAKEN` costs"; C24 (a)'s costs |
 | Re-check NB2 (`REF_REBASE_IDENTITY` only over pending pairs) | I5: the guard against every submitted transformation; readback over submissions (S0); the models owed |
 | Re-check notes 1-6 | C18 (a)'s wording; §3 steps 4 and 6; I5 "its cost" without ancestry; D7 with RR-2; §5's C24 wording |
+| Re-check RB2 (§10's identical-transformation case misstated) | §10 restated: the built `REF_PRODUCING_CONTEXT` strand, D7's route `C ≠ B` |
+| Revision 5's re-check notes 1-4 | I5 bullet 2's cost; "the parent reader" (separate callable, replace objects disabled, D8); I5's metadata sentence; §7's L4 owners |
 | Re-check RB1 (the guard's filter undecidable by the ledger's ancestry) | I5 "its filter and cost": parents read from the product repository, the fallback stated |
 | Revision 4's re-check notes 1-5 | I9 and C24 `late(n)` wording; I9 where `obs` changes `n`'s units; reading 2's filter; D7 in §10 with its scoping; wrapping |
 
@@ -1227,15 +1239,27 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 - **A machinery commit submitted as a candidate** is refused (`REF_REBASE_IDENTITY`), against every submitted
   transformation (I5). A task that reports a published integration commit over an older base is refused, and its
   obligation's next task submits again.
-- **Identical transformations across tasks** (re-check note 5; pre-existing, catalogue register RR-2's "two
-  producing tasks proposing the same `(B, C, A)` ... must resolve to one producing context or be prevented from
-  reuse"). If a task result may submit `C = B` (`history.py:112` anticipates it), two items' empty drift tasks at
-  the same `B` submit the same `id(B, B, ∅)`. Under §5.2 the second joins the first's enactment and its candidate
-  ends, and each re-dispatch at an unmoved head repeats it until `COORDINATE(plan)`. Carried to L4's detailing as D7,
-  with RR-2. Its options: require `C ≠ B` of a submitted candidate; or refuse a repeated identity under a different
-  obligation or item. That second option departs from §5.2's "a later task resubmitting an identical transformation
-  joins that enactment" and §7.6's "whichever task resubmits it", so it is scoped to another obligation: I3's
-  re-attestation, another task of the same obligation resubmitting the same `X`, stays admitted.
+- **Identical transformations across items: a pre-existing strand** (revision 6; re-check RB2, correcting revision
+  4's statement). Catalogue register RR-2 leaves open "two producing tasks proposing the same `(B, C, A)` ... must
+  resolve to one producing context or be prevented from reuse". The built Admission already refuses a second
+  producing context `(write_scope, item_key)` for one transformation (`REF_PRODUCING_CONTEXT`,
+  `admission/engine.py:700-704, 778-783`). If a task result may submit `C = B` (`history.py:112` anticipates it):
+  1. items `o1` and `o2` are both drift-dispatched at head `B`, and each finds its contract already met and submits
+     `(B, B, ∅)`;
+  2. `o1`'s result is admitted, and `o2`'s is refused `REF_PRODUCING_CONTEXT`. A refused result never enters S0 (F37)
+     and is not an iteration (`items.py:247-263`);
+  3. `o1`'s empty integration leaves the head at `B`, so `o2`'s re-dispatch can only submit `(B, B, ∅)` again, which is
+     refused again and spends no budget.
+
+  So `o2` is a ready obligation whose every correct answer is refused, unbounded until an unrelated change moves the
+  head: a §10.3 strand. It predates this design, and this design's empty branch makes it reachable at L4. Carried to
+  L4's detailing as D7, with RR-2's owner. The route that avoids it: require `C ≠ B` of a submitted candidate, so
+  each task's empty candidate is its own commit (`tree(C) = tree(B)`, `C ≠ B`, I5's empty branch; design check N10),
+  and so its own identity. Refusing a repeated identity across obligations, which revision 4 listed, is what the
+  built rule already does, and is what strands `o2`.
+- **Replace objects** (D8, re-check note 2): `content.git` reads trees without `GIT_NO_REPLACE_OBJECTS`, so a
+  `refs/replace` entry in the product repository changes what is read. Pre-existing; the parent reader and
+  `read_tree` disable replace objects (I5).
 - **Not designed here, by scope:** human-produced candidates (L8); GR14's `foreign_changes` (L8); template 5 on
   integrated reviews (L9); the Codex exit round (L10).
 
@@ -1368,3 +1392,16 @@ entry matches exactly one submitted transformation from S0 facts, and the refusa
 **Revision 5** repairs RB1 with a filter on `C2`'s parents, read from the product repository Admission already reads
 trees from, the spec's equality still deciding, and a stated fallback where the parents cannot be read. The notes
 are repaired as §9's last row says, and D7 is now carried in §10 with its options scoped. Not re-checked.
+
+**Revision 5's narrow re-check** (same checker): **NO-PASS** on RB2. RB1 is closed: the filter's three cases are
+complete and correct, the parent read is no new boundary, and reading 2's filter is realizable.
+- **RB2:** §10 (revision 4) said a second item's identical `(B, B, ∅)` joins the first enactment and ends at
+  `COORDINATE(plan)`. The built `REF_PRODUCING_CONTEXT` refuses it instead, a refused result spends no budget, and
+  the obligation is stranded. The option revision 4 listed is the built rule that causes it.
+- **Notes:** bullet 2's cost; replace refs can falsify a parent read (probe
+  `/tmp/claude-1000/ssds80-rev3-check/replprobe`; pre-existing for `read_tree` too); I5's metadata sentence; §7's
+  owners for the parent reader.
+
+**Revision 6** restates §10's residual as the pre-existing strand it is, with `C ≠ B` as D7's route, and repairs the
+notes (the parent reader as a separate callable with replace objects disabled; D8). Not re-checked: RB2 was a
+statement of a pre-existing defect outside the mechanisms, and its repair changes no mechanism.
