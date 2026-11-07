@@ -1195,10 +1195,13 @@ in the session's question form:
   reruns, `OBLIGATION_EVIDENCE_UNRERUN`). This realizes catalogue §8.3 step 8 and R15. The integration design's I7 is
   amended to say so (design revision 8). A candidate that revives a retired failure is refused.
 - **SD-173, C29 (a):** in every reader, `FAITHFULNESS.outcome_consistent` counts as unmet only what is decided. A hit
-  Admission's single wait predicate treats as waiting (an execution or runner not yet observed, or required evidence
-  not yet realized or assessed) is not unmet, so a `COMPLETE` result awaiting it is `INCOMPLETE`, a wait. A completed
+  waiting on work not yet done (an execution or runner not yet observed, or required evidence not yet realized or
+  assessed) is not unmet, so a `COMPLETE` result awaiting it is `INCOMPLETE`, a wait. A completed
   failing run and every result-intrinsic `DISCREPANCY` stay. SD-152 is the bounded precedent for the memory
-  templates; this is its counterpart for evidence and executions.
+  templates; this is its counterpart for evidence and executions. (Author's erratum, 2026-11-07: the recorded
+  paraphrase first named Admission's `engine._waits` as the predicate; that predicate also treats a current failing
+  assessment as waiting, against the decision's own words, so the predicate is conformance's `waits` flag for work
+  not yet done; gate-lift plan revision 64, re-check F5.)
 - **SD-174, C26 (a):** L5 builds the `CHECK_EXECUTION` producer, its record path and a `CheckProvider` seam,
   qualified with fixture providers. No concrete mutation-strength tool is built or chosen; a deployment configures
   one. Until then, a contract naming `OBLIGATION.mutation_strength` cannot close. Its candidate waits on "no check

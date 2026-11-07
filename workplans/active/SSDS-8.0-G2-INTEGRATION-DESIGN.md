@@ -635,8 +635,9 @@ So F35's list stays as built. No refused integration of an ended candidate is ne
 ended it first. That differs from A12 revision 1's "the refused integration is a new iteration", which goes to the
 A12 session (I11).
 
-`REGRESSION` is emitted only for a fall that a frame realization's passing-to-failing assessment shows, never for a
-rerun that has not happened (I7). That is survey gap 2.
+`REGRESSION` is emitted only for a demonstrated fall: a frame realization's passing-to-failing assessment, or a fall of
+`ev` or `qual` the frame computes from existing records, such as a retired failure the candidate revives (revision 8,
+SD-172), never for a rerun that has not happened (I7). That is survey gap 2.
 
 **Lifting `gated`** (`admission/engine.py:1196-1210`). The `candidates` and item-claim terms are lifted together at
 L7's last part. The adoption-with-candidate term (`engine.py:811-813`) stays until A12 (I11).
