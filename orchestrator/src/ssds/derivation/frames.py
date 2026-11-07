@@ -126,6 +126,50 @@ class Frame:
 
         return self.h.view(self.n)
 
+    # -- one structure, the frame's (the integration design I2; gate-lift plan §4.6, L4c) ---------------------------
+
+    @staticmethod
+    def rev_f(view: TreeView, unit: str) -> str | None:
+        """``rev_F(u, t)``: ``u``'s revision in ``view``, ``ABSENT`` (``None``) where its terms resolve to nothing."""
+
+        if unit not in view.structure.units or view.regions.get(unit) is None:
+            return None
+        return view.rev(unit)
+
+    @cached_property
+    def head_view_f(self) -> TreeView:
+        """``T_n`` under the frame's structure ``F = Σ_n ⊕ Δ_Σ(X)``: what a frame-X record's roles read the head as."""
+
+        return TreeView(self.head_tree, self.structure, self.h.manifest_path)
+
+    @cached_property
+    def own_units(self) -> frozenset[str]:
+        """``Δ_F(X)``: the units of ``F`` whose ``rev_F`` differs between ``tree(B)`` and ``tree(C)`` (I2)."""
+
+        return frozenset(u for u in self.structure.units
+                         if self.rev_f(self._base_view, u) != self.rev_f(self._candidate_view, u))
+
+    @cached_property
+    def own_unit_moved(self) -> frozenset[str]:
+        """I2's predicate at this head: the units of ``Δ_F(X)`` whose ``rev_F`` in ``T_n`` differs from ``tree(B)``.
+        Non-empty is I1's end 3 (an own-unit move). A move made before ``x``'s admission is caught at it, since the
+        head is compared with ``tree(B)``, not with the previous head; an identical change by the head is a move."""
+
+        return frozenset(u for u in self.own_units
+                         if self.rev_f(self.head_view_f, u) != self.rev_f(self._base_view, u))
+
+    @cached_property
+    def no_frame(self) -> str | None:
+        """Why ``D_n[X]`` does not exist, or ``None`` (R45): ``"conflict"`` where the merge conflicts (no structural
+        findings exist then, ``structural.py``), ``"freeze"`` where every finding is a challenge freeze (the freeze
+        wait, SD-165), ``"ill-formed"`` for any other finding (I1 end 3a)."""
+
+        if self.merged is None:
+            return "conflict"
+        findings = self.structural.findings
+        if not findings:
+            return None
+        return "freeze" if all(f.code.startswith("FREEZE_") for f in findings) else "ill-formed"
 
     def _modes(self, structure: Structure) -> dict[str, str]:
         return {u: self.h.mode(self.n, structure.subj(u) or u).get("mode", "UNGOVERNED") for u in structure.units}
@@ -267,7 +311,9 @@ def role_sat(frame: Frame, unit: str, rev: str, in_frame: bool, ordinary: int) -
     if role == "before-image":
         if not in_frame:
             return T  # after the integrating admission: a fixed fact about what it transformed
-        return T if unit in frame.h.view(frame.n).structure.units and frame.h.view(frame.n).rev(unit) == rev else F
+        # "while the live head still has it" (§7.3), read under the frame's one structure F (I2; L4c): the
+        # before-image of a unit X creates or whose scope X widens is read as the roles read tree(B)
+        return T if Frame.rev_f(frame.head_view_f, unit) == rev else F
     return ordinary  # output and context: ordinary currency in the state at hand
 
 

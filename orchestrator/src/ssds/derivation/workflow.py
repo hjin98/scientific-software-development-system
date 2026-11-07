@@ -637,7 +637,13 @@ class Workflow:
         frame = frame_of(self.s, x)
         entries = {(e["target"].get("unit"), e["target"].get("rev")) for e in self.s.record(review)["basis"]
                    if e["mode"] == "content"}
-        return all((unit, frame.candidate_rev(unit)) in entries for unit in frame.changed)
+        # coverage by containment (the integration design I2; L4c): an output entry on a unit covers every changed
+        # unit its region contains, at its recorded revision, so a byte-preserving refinement leaves it covering
+        covering = [unit for unit, rev in entries
+                    if unit in frame.structure.units and rev == frame.candidate_rev(unit)]
+        inside = {unit: set(frame.candidate_view.inside(unit)) for unit in covering}
+        return all((unit, frame.candidate_rev(unit)) in entries or any(unit in inside[e] for e in covering)
+                   for unit in frame.changed)
 
     def submitting_result(self, transformation: str) -> str | None:
         """The task result that first submitted ``X`` (§7.1)."""
