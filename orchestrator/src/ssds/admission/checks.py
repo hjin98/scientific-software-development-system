@@ -19,7 +19,7 @@ from typing import Any
 from ssds.core.api.v1 import canonical_json
 from ssds.ledger.read import is_commit, is_digest, is_token, record_id, submits
 
-from .request import REQUEST_FIELDS
+from .request import REQUEST_FIELDS, binding_digest, binding_object
 
 #: The closed reason codes of schema version 1, by step (catalogue §8.4). The ``*`` families' members are fixed
 #: here; a needed refusal with no code returns to Stage S (Phase F reading F6).
@@ -375,18 +375,64 @@ def transformation_named(record: Mapping[str, Any]) -> str | None:
     return None
 
 
-def producing_context(record: Mapping[str, Any]) -> tuple[str, tuple[str, ...], Any] | None:
-    """A task result's transformation and producing context (write scope, work key), §7.1; None otherwise."""
+def is_reattestation(state: Any, record: Mapping[str, Any]) -> bool:
+    """L4e defines this (R46): a result bound to REVALIDATE of X's current result, with exactly X's B, C and A.
+
+    Recognition is deferred to the rest of L4e; no result is a re-attestation yet.
+    """
+
+    return False
+
+
+def producing_context(state: Any, record: Mapping[str, Any], *, binding: Mapping[str, Any] | None = None
+                      ) -> tuple[tuple[str, tuple[str, ...], Any] | None, tuple[str, ...]]:
+    """The submitted X's (write scope, work key), and authored-value refusal codes (R41; catalogue §7.1).
+
+    An item obligation must be derived at the stored envelope's issue position. Its item/part supplies the scope;
+    its item's prose and fixed fields supply the key (§13.4, ``ItemObligation.key`` / ``plans.work_key``). A system
+    or underived binding keeps its authored context (R41 revision 40). Earlier admitted records use that same
+    derivation even if their authored values would now be refused; admissions are never re-adjudicated.
+
+    For a not-yet-admitted result, ``binding`` supplies the pending request's binding object by its exact digest.
+    Step 3 still authenticates it before anything is admitted or stored. This reads data, never authority.
+    """
 
     if record.get("kind") != "TASK_RESULT":
-        return None
+        return None, ()
     target = record.get("target") or {}
     if not submits(target):  # a result naming another candidate's identity claims no producing context (64a0330)
-        return None
+        return None, ()
     x = target["transformation"]
-    binding = record.get("binding") or {}
-    return x, tuple(sorted(binding.get("write_scope") or ())), binding.get("item_key")
+    authored = record.get("binding") or {}
+    scope, key = tuple(sorted(authored.get("write_scope") or ())), authored.get("item_key")
+    digest = authored.get("envelope")
+    data = state.h.objects.get(digest) if isinstance(digest, str) else None
+    fact = state.records.get(record.get("id"))
+    if data is None and fact is None and isinstance(binding, Mapping):
+        try:
+            if binding_digest(binding) == digest:
+                data = canonical_json(binding_object(binding))
+        except (TypeError, ValueError):
+            pass  # malformed request bindings cannot authenticate at step 3
+    try:
+        position = json.loads(data)["envelope"]["issued_at_position"]
+    except (TypeError, ValueError, KeyError):
+        position = None
+    before = fact.position if fact is not None else state.n + 1
+    if isinstance(position, int) and not isinstance(position, bool) and 0 <= position < before:
+        from ssds.derivation import Workflow
+
+        there = Workflow.historical(state.h, position)
+        obligation = next((o for o in there.obligations if o.id == authored.get("obligation")), None)
+        item = there.item_of(obligation) if obligation is not None else None
+        if item is not None and item.item.contract is not None:
+            scope = tuple(sorted(item.share[3] if item.share is not None else item.item.contract.write_scope))
+            key = item.key
+            if ("item_key" in authored and authored["item_key"] != key) or \
+                    ("write_scope" in authored and tuple(sorted(authored["write_scope"] or ())) != scope):
+                return (x, scope, key), ("REF_PRODUCING_CONTEXT",)
+    return (x, scope, key), ()
 
 
-__all__ = ["REASONS", "content_identity", "producing_context", "transformation_named", "record_problems", "referenced_objects",
+__all__ = ["REASONS", "content_identity", "is_reattestation", "producing_context", "transformation_named", "record_problems", "referenced_objects",
            "referenced_records", "referenced_revisions", "request_problems", "secret_detected", "verified_objects"]

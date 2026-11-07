@@ -530,15 +530,6 @@ class Judgments:
     def _makers(self, transformation: str) -> list[str]:
         return self.s._makers(transformation)
 
-    def binding_conflicts(self, transformation: str) -> bool:
-        """Two producing contexts for one ``(B, C, A)``: a later result under another scope or key (§7.1 row)."""
-
-        contexts = set()
-        for result in self._submitting(transformation):
-            binding = self.s.record(result)["binding"] or {}
-            contexts.add((tuple(sorted(binding.get("write_scope") or ())), binding.get("item_key")))
-        return len(contexts) > 1
-
     def _key_of(self, position: int) -> str | None:
         transformation = self.s.h.integrations[position].transformation
         return self._binding(transformation).get("item_key") if transformation else None

@@ -153,9 +153,11 @@ class TransformationJudgedContent(unittest.TestCase):
 
 
 class Binding(unittest.TestCase):
-    """cases_s2.py BIND_CASES: one producing context per (B, C, A)."""
+    """R41's one owner: cases_s2.py BIND_CASES checked through admission.checks.producing_context."""
 
     def test_each_case(self) -> None:
+        from ssds.admission.checks import producing_context
+
         cases = {"same_context_joins": (["u", "v"], "k", False), "different_scope_refused": (["v", "w"], "k", True),
                  "different_key_refused": (["u", "v"], "k2", True)}
         for name, (scope, item, conflict) in cases.items():
@@ -167,7 +169,10 @@ class Binding(unittest.TestCase):
                 self.assertEqual(again, x, "one (B, C, A), one transformation identity")
                 d = h.derive()
                 self.assertEqual(d.s.enactment(x), "t1", "the first result fixes the enactment")
-                self.assertEqual(d.j.binding_conflicts(x), conflict)
+                contexts = {producing_context(d.s, d.s.record(r))[0][1:]
+                            for r in d.s.of_kind("TASK_RESULT")
+                            if d.s.record(r)["target"].get("transformation") == x}
+                self.assertEqual(len(contexts) > 1, conflict)
 
 
 class TypedTargets(unittest.TestCase):

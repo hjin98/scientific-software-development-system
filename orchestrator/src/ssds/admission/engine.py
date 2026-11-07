@@ -34,9 +34,9 @@ from ssds.ledger.read import (LedgerEntry, entry_violations, is_commit, read_cha
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
-from .checks import (content_identity, on_merits, over_bounds, producing_context, record_problems, referenced_objects,
-                     referenced_records, referenced_revisions, request_problems, target_references, transformation_named,
-                     verified_objects)
+from .checks import (content_identity, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
+                     referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
+                     transformation_named, verified_objects)
 from .genesis import AdmissionHome, host_key
 from .lifecycle import (lifecycle_message, lifecycle_problems, migration_problems, mode_transition_problems,
                         redaction_problems, retirement_problems)
@@ -702,7 +702,9 @@ class Admission:
             good = verified_objects(request.get("objects") if isinstance(request, Mapping) else None)[0]
             admitted_contexts = {}
             for rid_ in s.of_kind("TASK_RESULT"):
-                context = producing_context(s.record(rid_))
+                if is_reattestation(s, s.record(rid_)):
+                    continue  # R41: ordinary results compare only with ordinary producing contexts
+                context, _ = producing_context(s, s.record(rid_))
                 if context is not None:
                     admitted_contexts.setdefault(context[0], set()).add(context[1:])
             fixed = self._fixed_transformations(s, records)
@@ -787,10 +789,16 @@ class Admission:
                         if record["kind"] == "CONTINUITY_ATTESTATION":  # one declaring a frame is REF_TRANSFORMATION
                             own.extend(attestation_references(record, known, passing, s.view.structure.units,
                                                               stored | set(good)))
-                    context = producing_context(record)
+                    context, codes = producing_context(s, record, binding=request.get("binding"))
+                    own.extend(codes)
                     if context is not None:
-                        earlier = admitted_contexts.get(context[0], set()) | {
-                            producing_context(p)[1:] for p in passing if (producing_context(p) or (None,))[0] == context[0]}
+                        earlier = set(admitted_contexts.get(context[0], set()))
+                        for p in passing:
+                            if is_reattestation(s, p):
+                                continue
+                            previous, _ = producing_context(s, p, binding=request.get("binding"))
+                            if previous is not None and previous[0] == context[0]:
+                                earlier.add(previous[1:])
                         if earlier - {context[1:]}:
                             own.append("REF_PRODUCING_CONTEXT")  # a second producing context for one transformation (§7.1)
                 if own:

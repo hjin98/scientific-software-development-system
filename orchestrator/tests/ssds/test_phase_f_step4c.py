@@ -228,6 +228,8 @@ class FirstSubmittingResult(unittest.TestCase):
         """Re-check dcae3e9: the binding that fixes a review's judged scope ``J`` (write scope, item key) and the
         §7.1 producing-context check read only results that submit ``X``."""
 
+        from ssds.admission.checks import producing_context
+
         def judged(forge: bool):
             sc = accepted_plan()
             x = transformation_id(sc.head, sc.add_tree(tree(dict(sc.files, **SOLVED), sc.manifest)))
@@ -240,7 +242,9 @@ class FirstSubmittingResult(unittest.TestCase):
             review = judgment("REVIEW", {"transformation": x}, "PASS")
             sc.admit(review)
             d = sc.derive()
-            return sorted(d.j.judged_content(review["id"])), d.j.binding_conflicts(x)
+            contexts = {context[1:] for r in d.s.of_kind("TASK_RESULT")
+                        if (context := producing_context(d.s, d.s.record(r))[0]) is not None and context[0] == x}
+            return sorted(d.j.judged_content(review["id"])), len(contexts) > 1
 
         self.assertEqual(judged(True), judged(False))
         self.assertEqual(judged(False)[1], False)
@@ -263,7 +267,8 @@ class FirstSubmittingResult(unittest.TestCase):
         self.assertTrue(record_violations(odd), "an element is S-8's form (R20)")
         for adopts in ([{"note": 1}], [{"key": ["doc", "kind"], "value": "D3"}], "x", [3]):
             self.assertFalse(submits({**target, "adopts": adopts}))
-        self.assertIsNone(producing_context(odd), "a result that submits nothing claims no producing context")
+        self.assertEqual(producing_context(sc.derive().s, odd), (None, ()),
+                         "a result that submits nothing claims no producing context")
 
 
 class IntegratedEnactment(unittest.TestCase):
