@@ -40,7 +40,7 @@ from rules import RULESETS  # noqa: E402
 import cases_s2  # noqa: E402
 import cases_s3  # noqa: E402
 S5_MODULES = ["cases_s5_1", "cases_s5_2_4", "cases_s5_6", "cases_s5_7", "cases_s5_8_13", "cases_s5_14_25",
-              "cases_gl_intake", "cases_gl_offer_mode", "cases_gl_external", "cases_gl_adoption_result", "cases_gl_pem", "cases_a11_model", "cases_gl_l1", "cases_gl_l4", "cases_gl_l4b"]  # the last: the gate-lift plan's Stage S round (§3)
+              "cases_gl_intake", "cases_gl_offer_mode", "cases_gl_external", "cases_gl_adoption_result", "cases_gl_pem", "cases_a11_model", "cases_gl_l1", "cases_gl_l4", "cases_gl_l4b", "cases_gl_l4m"]  # the last: the gate-lift plan's Stage S round (§3)
 from routing import findings_survive, issuable_after, keeps_obligation, route, stranded  # noqa: E402
 from judgment import S2_RULESETS, routes_per_state, waiting_literal_f, waiting_per_state  # noqa: E402
 
