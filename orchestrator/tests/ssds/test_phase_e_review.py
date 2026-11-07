@@ -469,7 +469,8 @@ def _tighten(f) -> None:
 
 
 class RetainedAcrossRevisions(unittest.TestCase):
-    """Same-family check of 100c8ae8: retained work survives an R1 tightening that leaves its partition (R1), and a
+    """Same-family check of 100c8ae8: retained work survives an R1 tightening, which keeps a still-valid partition
+    under SD-175 (C27 (a); it used to leave it) (R1), and a
     PARTITION that does not cover a no-part condition derives the chain's next decision once its parts are done,
     never leaving the item waiting on a finished partition (R2)."""
 
@@ -491,10 +492,13 @@ class RetainedAcrossRevisions(unittest.TestCase):
         EvidenceFlow.assessment(f, real, "FAIL")
         rev = f.sc.rev("plan.work.item")
         _tighten(f)
-        assert f.sc.rev("plan.work.item") != rev and f.item() is not None and f.item().partition is None
-        self.assertIn("records", f.item().subjects, "the partition left, its part's work is still the item's")
+        # SD-175 (C27 (a); gate-lift plan §4.7): the budget-spent decision is keyed on the obligation's identity, so
+        # this R1 tightening (one more slot) keeps the still-valid PARTITION and its parts (it used to leave them)
+        assert f.sc.rev("plan.work.item") != rev and f.item() is not None and f.item().partition is not None
+        self.assertEqual(len(f.item().parts), 2, "the same split, kept")
+        self.assertIn("records", f.item().subjects, "its part's work is still the item's")
+        # §10.4: an R1 tightening after integration re-dispatches the kept parts; they are re-done at the new revision
         with mock.patch.object(test_partition, "SLOTS", dict(test_partition.SLOTS, findings={"none": "NONE_FOUND"})):
-            f.partition(f.budget_decision(f.item()), split)
             f.work_part(f.item().parts[0], {"notes/a.md": "a at the new revision\n"})
             f.work_part(f.item().parts[1], {"notes/b.md": "b at the new revision\n"})
             f.item_level("PASS")
@@ -513,7 +517,10 @@ class RetainedAcrossRevisions(unittest.TestCase):
                 if want == "OPEN":
                     self.assertEqual(followup.readiness().state, "WAITING")
                     holding = next(p for p in item.parts if "records" in p.subjects)
-                    self.assertEqual((holding.discharge(), holding.route.route), ("OPEN", "re-dispatch"))
+                    # SD-175: the kept part keeps its iterations, and its budget (2) is spent by its first enactment
+                    # and its re-dispatch at the new revision, so §10.4's one route is COORDINATE (a fresh
+                    # partition used to reset it, giving re-dispatch)
+                    self.assertEqual((holding.discharge(), holding.route.route), ("OPEN", "COORDINATE:budget-spent"))
 
     def stranded(self):
         f = _retained_flow()

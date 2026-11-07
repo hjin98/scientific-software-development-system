@@ -214,9 +214,11 @@ class BudgetChains(unittest.TestCase):
         f.decide(first, "PARTITION")
         self.assertEqual((f.route(), self.decision(f).id), ("COORDINATE:budget-spent", first.id))
 
-    def test_an_amendment_of_the_item_keeping_the_budget_spent_starts_a_fresh_chain(self) -> None:
+    def test_an_amendment_of_the_item_keeping_the_budget_spent_continues_the_chain(self) -> None:
         # budget_answered_condition_holds: an R1 tightening (one more required slot) gives the item a new revision
-        # with the same obligation, so the budget stays spent and a fresh chain starts at the new revision
+        # with the same obligation, so the budget stays spent. The decision is keyed on the obligation's identity
+        # (SD-175, C27 (a); gate-lift plan §4.7), not its revision, so the next decision follows the AMEND that answered
+        # it, as an amendment elsewhere does (it was a fresh chain at the new revision)
         f = self.spent()
         first = self.decision(f)
         tightened = document_item(budget=1).replace('"deviations"]', '"deviations", "findings"]')
@@ -225,8 +227,8 @@ class BudgetChains(unittest.TestCase):
         f.integrate(x, cand)
         d = self.decision(f)
         self.assertEqual(f.route(), "COORDINATE:budget-spent")
-        self.assertNotEqual(d.target["rev"], first.target["rev"], "a fresh chain at the new revision")
-        self.assertIsNone(d.target["after"])
+        self.assertEqual(d.target["key"], first.target["key"], "the same obligation's decision")
+        self.assertEqual(d.target["after"], answer["id"], "the chain continues after the AMEND")
 
     def chain_of_three(self) -> tuple[Flow, list[str]]:
         f = self.spent()

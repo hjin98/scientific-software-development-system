@@ -1023,7 +1023,9 @@ class ItemObligation:
     def _decision(self, condition: str, after: str | None) -> Any:
         from .workflow import PRINCIPAL, make
 
-        target = {"plan": self.plan, "item": self.unit, "condition": condition, "rev": self.s.cur(self.unit), "after": after}
+        # keyed on the obligation's identity, the item's work key (§13.4, SD-52), not its revision: an R1 tightening
+        # keeps the decision and a still-valid PARTITION answer with its parts (SD-175, C27 (a); plan §4.7)
+        target = {"plan": self.plan, "item": self.unit, "condition": condition, "key": self.key, "after": after}
         if self.share is not None:
             target["part"] = [self.share[0], self.share[1]]
         return make("COORDINATE", target, holder=PRINCIPAL, plan=self.plan, detail=f"{condition} on {self.unit}")
