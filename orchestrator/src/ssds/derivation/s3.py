@@ -104,7 +104,7 @@ class Consequences:
             out.append(Finding("INTEGRITY_HALT", CRITICAL, (str(chain.halt),), "; ".join(chain.halt_reasons)))
         from .publication import Publication
 
-        published = Publication(self.h)
+        published = Publication(self.h, self.s.n)  # bounded at the view (R79)
         for n in published.late:  # §22.2: an overtaken admission published late
             out.append(Finding("LATE_PUBLICATION", CRITICAL, (str(n),), "an overtaken admission's effect landed later"))
         for m in published.violations:  # §22.1: derivation treats a violating entry as corrupt
@@ -145,10 +145,25 @@ class Consequences:
 
     @cached_property
     def obligations(self) -> tuple[Obligation, ...]:
-        out = [Obligation("INTEGRITY", f.about, f"{f.code}: {f.detail}") for f in self.findings if f.integrity]
+        out = [Obligation("INTEGRITY", f.about, f"{f.code}: {f.detail}") for f in self.findings if f.integrity
+               and not (f.code == "LATE_PUBLICATION" and self._late_decided(f.about))]
         out += self.intake
         out += self.requalify
         return tuple(sorted(set(out)))
+
+    def _late_decided(self, about: tuple[str, ...]) -> bool:
+        """``INTEGRITY(f)`` of a late publication is answered once its attention's decision counts (gate-lift plan
+        R83): that decision is its human part, and the ``COORDINATE`` a ``REJECT`` derives its principal part."""
+
+        from .obligations import obligation_id
+
+        attention = obligation_id("HUMAN_ATTENTION", {"floor": f"integrity:LATE_PUBLICATION:{','.join(about)}"},
+                                  {"materiality": "CRITICAL"})
+        s = self.s
+        return any(s.record(h)["target"].get("obligation") == attention and s.record(h)["actor_class"] == "HUMAN"
+                   and s.record(h)["outcome"] in ("ACCEPT", "REJECT") and s.acts(h) and not s.superseded(h)
+                   and s.status1(h) not in ("REVOKED", "BLOCKED") and s.cont(h)
+                   for h in s.of_kind("HUMAN_DECISION"))
 
     @cached_property
     def intake(self) -> tuple[Obligation, ...]:

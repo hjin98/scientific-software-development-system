@@ -455,6 +455,8 @@ class Briefing:
             return sorted(UPDATE_PROPOSED_OUTCOMES)
         if target.get("condition") == "kept-fence":
             return sorted({*ROUTE_OUTCOMES, "DECLINE"})
+        if "late" in target or "reapply" in target:
+            return ["AMEND"]  # only an AMEND answers it (SD-176 to SD-178; gate-lift plan R86, R91)
         return sorted(ROUTE_OUTCOMES)
 
     def required_evidence(self, subject: str) -> list[dict[str, Any]]:

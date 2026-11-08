@@ -31,7 +31,10 @@ it (reading E32).
 Once a chain holds 3 counted answers (SD-55), each further decision of it is held
 for human attention and only an authenticated human's answer counts; a
 ``CHALLENGE`` counts only on a held decision and waits for its adjudication. A
-fence (§22.3) is Phase F's, so this module has no fence route.
+fence (§22.3) routes first (route 1; gate-lift plan R85): an unanswered fence attention waits on the human, a
+kept fence routes ``COORDINATE:kept-fence`` keyed per fence until a coordination decision answers it, a re-applied
+one continues to drift's re-dispatch, and a late publication with no fence decision leaves route 1 to the late
+attention, the event's one decision.
 """
 
 from __future__ import annotations
@@ -1103,7 +1106,7 @@ class ItemObligation:
 
     # -- decisions and their answer chains (SD-54, SD-55) --------------------------------------------
 
-    def _decision(self, condition: str, after: str | None) -> Any:
+    def _decision(self, condition: str, after: str | None, fence: str | None = None) -> Any:
         from .workflow import PRINCIPAL, make
 
         # keyed on the obligation's identity, the item's work key (§13.4, SD-52), not its revision: an R1 tightening
@@ -1111,6 +1114,8 @@ class ItemObligation:
         target = {"plan": self.plan, "item": self.unit, "condition": condition, "key": self.key, "after": after}
         if self.share is not None:
             target["part"] = [self.share[0], self.share[1]]
+        if fence is not None:
+            target["fence"] = fence  # each kept fence is its own condition (§10.2; R85, survey A6)
         return make("COORDINATE", target, holder=PRINCIPAL, plan=self.plan, detail=f"{condition} on {self.unit}")
 
     def _finding_decision(self, kind: str, record: str) -> Any:
@@ -1151,7 +1156,8 @@ class ItemObligation:
             return bool(challenges) and not any(self.s.open(c) for c in challenges)
         return True
 
-    def chain(self, condition: str, past: frozenset[str] = frozenset()) -> tuple[str, tuple[Any, ...], int]:
+    def chain(self, condition: str, past: frozenset[str] = frozenset(),
+              fence: str | None = None) -> tuple[str, tuple[Any, ...], int]:
         """(route, open decisions, counted answers) of one condition's chain at the current item revision.
         ``past`` names ``PARTITION`` answers whose work has integrated while the condition still holds: like a
         settled ``AMEND``, each derives the chain's next decision naming it, so the item is never left waiting on a
@@ -1160,7 +1166,7 @@ class ItemObligation:
         counted: list[str] = []
         after: str | None = None
         while True:
-            decision = self._decision(condition, after)
+            decision = self._decision(condition, after, fence)
             held = len(counted) >= RECURRENCE
             answer = next((a for a in self.items.answers_to(decision.id) if self._counts(a, condition, held)), None)
             if answer is None:
@@ -1256,6 +1262,9 @@ class ItemObligation:
         decisions: list[Any] = []
         open_findings = [(r, o, latest) for r, o, latest in self.finding_decisions if not self.items.answered(o, self)]
         decisions += [o for _, o, _ in open_findings]
+        fenced = self._fence_route(tuple(decisions))
+        if fenced is not None:
+            return fenced
         if self.integrated and self.discharge() != "OPEN":
             return Route("discharged", tuple(decisions))
         if self.pending is not None:
@@ -1290,6 +1299,31 @@ class ItemObligation:
         if not self.enactments:
             return Route("dispatch", tuple(decisions))
         return Route("re-dispatch", tuple(decisions))
+
+    def _fence_route(self, decisions: tuple[Any, ...]) -> Route | None:
+        """Route 1 (§10.4, catalogue §22.3; gate-lift plan R85), for the integration of the latest integrated
+        enactment: None when it is not fenced, when a fence attention never answered gave way to ``late(n)`` (the
+        late attention is the event's one decision), when the fence was re-applied (``ACCEPT``: drift re-dispatches a
+        new task and enactment), or when the kept fence's coordination resumed (``DECLINE``)."""
+
+        from .reports import Reports
+
+        latest = self.latest_integrated
+        n = latest.integrated if latest is not None else None
+        if n is None:
+            return None
+        reports = Reports(self.w)
+        if reports.late_revert_open(n):  # R86 (revision 84): held while the revert is owed, before drift's re-dispatch
+            return Route("COORDINATE:late-revert", decisions)
+        if n not in self.s.fences:
+            return None
+        answer = reports.fence_answer(n)
+        if answer is None:
+            return None if n in reports._late else Route("human-decision:fence", decisions)
+        if answer == "ACCEPT":
+            return None
+        route, opened, _ = self.chain("kept-fence", fence=self.s.h.chain.entries[n].digest)
+        return None if route == "resume" else Route(route, decisions + opened)
 
     def _composite_route(self) -> Route:
         """A partitioned item's own obligation: the composite of its parts and the item-level review (RR-6)."""

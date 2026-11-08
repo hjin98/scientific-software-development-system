@@ -1379,7 +1379,8 @@ def integration_frame(candidate: str, support: Any) -> Any:
         return "REF_TRANSFORMATION"  # none, or more than one (a rebase frame is unsupported, Q-F6 (iii))
     x = found[0]
     if s.enactment(x) in s.integrated:
-        # one enactment, one integration (SD-26; step 5d); OVERTAKEN and fenced integrations are step 6's
+        # one enactment, one integration (SD-26; step 5d), OVERTAKEN and fenced ones included: re-application after a
+        # fence is a new task and enactment (§22.3; gate-lift plan R85)
         return "OBLIGATION_REENACTED"
     frame = Frame(s.h, s.n, transformation_of(s, x), s.enactment(x))
     if frame.merged is None:

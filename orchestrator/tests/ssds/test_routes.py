@@ -2,7 +2,7 @@
 
 The S3 routing histories (qualification/ssds80/models/cases_s3.py; G2 workplan §5.4) are replayed as
 constructed ledgers through the real derivation, never through ``models/routing.py``: each expected route and
-open decision is the case's literal outcome. Fence cases are Phase F's (§22.3) and are not replayed here.
+open decision is the case's literal outcome. Fence cases (§22.3) are replayed at L6 (``test_gate_lift_l6e``).
 Also carried: the four identity cases (RR-4) as the assembled transition, and b365947 N4.
 """
 

@@ -409,7 +409,7 @@ def chains(k: int, alphabet=ALPHABET):
 
 class Lifecycle(unittest.TestCase):
     """Reading E15: P1-P6 over answer chains through the real owner, for the budget-spent and the
-    item-level-no-part conditions (the kept fence is Phase F's)."""
+    item-level-no-part conditions (the kept fence's, P7 per fence, is ``test_gate_lift_l6e``'s)."""
 
     def start(self, condition: str):
         if condition == "budget-spent":

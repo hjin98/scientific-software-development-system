@@ -400,6 +400,66 @@ class State:
                     out.setdefault(task, position)
         return out
 
+    # -- fences and settlement (catalogue §22.3; integration design I10; gate-lift plan R77, R78) ----------------
+
+    def _admission_effect(self, position: int) -> tuple[str, str] | None:
+        """``(B_n, C_n)`` of an accepted admission with an effect at ``position``, else None."""
+
+        body = self.h.chain.entries[position].entry
+        admission = body.get("admission") if body.get("entry_kind") == "ADMISSION" else None
+        if not admission or admission.get("decision") != "ACCEPT" \
+                or admission.get("admitted_commit") == admission.get("base_commit"):
+            return None
+        return admission["base_commit"], admission["admitted_commit"]
+
+    def fenced_by(self, k: int) -> int | None:
+        """The admission absorption ``k`` fences (R77), from the ledger alone: ``obs_k`` is its fence section's
+        ``base``, and ``n`` is the latest accepted admission before ``k`` with an effect on that base, when nothing
+        strictly between settles ``n`` (a non-null ``obs`` other than ``B_n``) or is another accepted admission with an
+        effect. Fences of the same base, refused requests observing ``B_n`` and null-``obs`` recovery entries may lie
+        between. Any other fence section fences nothing. Shared by every state of the history."""
+
+        cache = self.h.__dict__.setdefault("_fenced_by", {})
+        if k in cache:
+            return cache[k]
+        found = None
+        body = self.h.chain.entries[k].entry
+        fence = (body.get("absorption") or {}).get("fence") if body.get("entry_kind") == "ABSORPTION" else None
+        if isinstance(fence, dict) and body.get("obs") is not None and body.get("obs") == fence.get("base"):
+            base = fence["base"]
+            for m in range(k - 1, 0, -1):
+                effect = self._admission_effect(m)
+                if effect is not None:
+                    found = m if effect[0] == base else None
+                    break
+                obs = self.h.chain.entries[m].entry.get("obs")
+                if obs is not None and obs != base:
+                    break  # n is settled before k: k fences nothing
+        cache[k] = found
+        return found
+
+    @cached_property
+    def fences(self) -> dict[int, tuple[int, ...]]:
+        """Admission ``n`` -> its fencing absorptions at or before this state's position, in order."""
+
+        out: dict[int, list[int]] = {}
+        for k in range(1, self.n + 1):
+            n = self.fenced_by(k)
+            if n is not None:
+                out.setdefault(n, []).append(k)
+        return {n: tuple(ks) for n, ks in out.items()}
+
+    def settled(self, n: int) -> bool:
+        """``settled(n)`` at this state's position (R78, §22.3): some admitted entry after ``n``, at or before ``n``
+        here, has a non-null ``obs`` other than ``B_n``. A null ``obs`` (a recovery entry) settles nothing."""
+
+        effect = self._admission_effect(n)
+        if effect is None:
+            return True
+        base = effect[0]
+        return any((obs := self.h.chain.entries[j].entry.get("obs")) is not None and obs != base
+                   for j in range(n + 1, self.n + 1))
+
     def acts(self, rid: str) -> bool:
         frame = self.record(rid)["frame"]
         if frame == "ADMITTED":

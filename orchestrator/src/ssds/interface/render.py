@@ -979,6 +979,12 @@ class Renderer:
     def _r3_outcomes(self, h: Any) -> str:
         if h.kind == "GATE":
             return "GATE_DECISION: ACCEPT or REJECT, with adequacy and qualification"
+        if h.kind == "HUMAN_ATTENTION" and "fence" in h.target:  # what each outcome does (C22's cost; R88)
+            return ("HUMAN_DECISION by an authenticated human (A8): ACCEPT re-applies the fenced change (its item is "
+                    "re-dispatched, or a non-item change goes back to its principal); REJECT keeps the fence")
+        if h.kind == "HUMAN_ATTENTION" and str(h.target.get("floor", "")).startswith("integrity:LATE_PUBLICATION:"):
+            return ("HUMAN_DECISION by an authenticated human (A8): ACCEPT keeps the late publication; REJECT has the "
+                    "principal revert it by an AMEND")
         if h.kind == "HUMAN_ATTENTION":
             return "HUMAN_DECISION by an authenticated human (A8)"
         if h.kind in ("COORDINATE", "CONTRACT"):

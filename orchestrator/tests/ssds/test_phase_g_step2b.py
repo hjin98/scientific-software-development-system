@@ -99,7 +99,8 @@ class WhatIsNoForeignChange(unittest.TestCase):
         sc = Scenario(DOC, FILES)
         sc.files["impl.md"] = "i2\n"
         fenced = sc.add_tree(tree(sc.files, sc.manifest))
-        sc.entries.append(dict(absorption_body(sc.position, fenced),
+        # obs_k = B_n, the section's base (gate-lift plan R77; the fixture once observed the fence commit itself)
+        sc.entries.append(dict(absorption_body(sc.position, sc.head),
                                absorption={"fence": {"base": sc.head, "fence_commit": fenced}}))
         sc.head = fenced
         c = view(sc)

@@ -122,6 +122,42 @@ class Scenario:
         self.head = candidate
         return transformation, result
 
+    def fence(self, n: int, fences: int = 1) -> str:
+        """A fencing absorption of admission ``n`` (catalogue §22.3; integration design I10): ``obs = B_n``, fence
+        section ``{base: B_n, fence_commit: F_k}``, ``F_k`` a commit of its own with ``tree(B_n)`` (a hand-built
+        fixture: L7's publisher writes the real one). ``fences`` numbers successive fence commits of one ``n``."""
+
+        base = self.entries[n]["admission"]["base_commit"]
+        commit = hashlib.sha1(f"fence {n} #{self.position} {fences}".encode()).hexdigest()
+        self.trees[commit] = self.trees[base]
+        body = absorption_body(self.position, base)
+        body["absorption"] = {"fence": {"base": base, "fence_commit": commit}}
+        self.entries.append(body)
+        self.files = {p: e.data.decode() for p, e in self.trees[base].items() if p != ".ssds/manifest.toml"}
+        self.head = commit
+        return commit
+
+    def observe(self, commit: str) -> None:
+        """A plain absorption observing ``commit`` (the engine absorbs a moved head before deciding a request)."""
+
+        self.entries.append(absorption_body(self.position, commit))
+        self.head = commit
+
+    def refused(self) -> None:
+        """A refused request's entry, observing the expected head (the entry-shape rule, §22.1)."""
+
+        self.entries.append(admission_body(self.position, self.head, self.head, decision="REJECT"))
+
+    def recovery(self) -> None:
+        """A null-``obs`` recovery entry (§22.1): a ``LEDGER_LOSS`` retaining every entry before it."""
+
+        from ._fixtures import record
+
+        loss = record("LEDGER_LOSS", target=None, actor="human:SHA256:owner", fields={
+            "retained": {"position": self.position - 1}, "abandoned": [], "report": "sha256:" + "b" * 64,
+            "controls": {}})
+        self.entries.append(lifecycle_body(self.position, loss, obs=None))
+
     def derive(self, position: int | None = None, ancestry=None):
         chain = chain_of("demo", self.entries, self.objects)
         return derive(chain, self.trees.__getitem__, position, ancestry=ancestry)

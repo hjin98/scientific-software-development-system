@@ -35,8 +35,33 @@ from collections.abc import Mapping
 from typing import Any
 
 from ssds.derivation import F, Workflow, passing
+from ssds.ledger.read import SUPPORT_TIER
 
 from .request import REPORT_KINDS, never_lost
+
+#: F41's decision kinds: a human decision, the support-tier judgments, a gate decision, a coordination decision.
+_DECISION_KINDS = SUPPORT_TIER | frozenset({"HUMAN_DECISION", "GATE_DECISION", "COORDINATION_DECISION"})
+
+
+def _named(record: Mapping[str, Any]) -> frozenset[str]:
+    """The identifiers a record names: its target's string members (an obligation, a record, records, a
+    transformation) and its basis entries' records."""
+
+    out: set[str] = set()
+    target = record.get("target") or {}
+    if isinstance(target, Mapping):
+        for value in target.values():
+            if isinstance(value, str):
+                out.add(value)
+            elif isinstance(value, list):
+                out |= {v for v in value if isinstance(v, str)}
+    for entry in record.get("basis") or []:
+        if isinstance(entry, Mapping) and isinstance(entry.get("target"), Mapping):
+            rid = entry["target"].get("record")
+            if isinstance(rid, str):
+                out.add(rid)
+    return frozenset(out)
+
 
 #: The discharge states in which a further discharge is a duplicate (§10.4).
 _DISCHARGED = frozenset({"DISCHARGED", "DISCHARGED_PROVISIONAL"})
@@ -73,6 +98,11 @@ class Legality:
                 # a mid-task report request claims nothing; an integration request claims with its producing task's
                 # admitted result and carries no new judgment (§11.5 (3); review fed5d82 B2)
                 codes.add("OBLIGATION_CLAIM_UNSUPPORTED")
+        # one request, one answer to a fence or late attention (R81): two refuse the request in every order
+        answered = [(r.get("target") or {}).get("obligation") for r in records if r["kind"] == "HUMAN_DECISION"]
+        fence_or_late = self.w.decision_attentions() - self.w.pem_attentions()
+        if any(answered.count(a) > 1 for a in set(answered) & fence_or_late):
+            codes.add("OBLIGATION_RESULT_DUPLICATE")  # its meaning widened to a second answer (Stage S note, L10)
         tasks = [_task(r) for r in results]
         admitted = {_task(s.record(rid)) for rid in s.of_kind("TASK_RESULT")}
         if len(tasks) != len(set(tasks)) or any(t in admitted for t in tasks):
@@ -100,9 +130,11 @@ class Legality:
         codes |= self._frame_codes(record, trial) if passing(dict(record)) and self.locate is not None else set()
         if record["kind"] == "COORDINATION_DECISION":
             codes |= self._decision_codes(record, trial)
-        if record["kind"] == "HUMAN_DECISION" and (record.get("target") or {}).get("obligation") \
-                not in self.w.pem_attentions():
-            codes.add("OBLIGATION_NOT_DERIVED")  # a pem.unavailable attention, derived or answered before (R30)
+        unsettled = self._unsettled_codes(record)
+        codes |= unsettled
+        if record["kind"] == "HUMAN_DECISION" and not unsettled and (record.get("target") or {}).get("obligation") \
+                not in self.w.decision_attentions():
+            codes.add("OBLIGATION_NOT_DERIVED")  # R30, widened by R82 for the fence and late attentions only
         if record["kind"] != "TASK_RESULT":
             return codes
         codes |= self._identifier_codes(record, trial)
@@ -116,6 +148,21 @@ class Legality:
             if item["unit"] not in view.structure.units or view.rev(item["unit"]) != item.get("rev"):
                 codes.add("OBLIGATION_CONTRACT_STALE")  # F36: the item revision it was issued for is not current
         return codes
+
+    def _unsettled_codes(self, record: Mapping[str, Any]) -> set[str]:
+        """``NOT_SETTLED`` (catalogue §8.3 step 7, §22.3; F41; gate-lift R84): a human record of a decision kind (a
+        ``HUMAN_DECISION``, a support-tier judgment, a ``GATE_DECISION``, a coordination decision) that answers a fence
+        attention, or names a record of the fenced admission's enactment, or ``id(X)`` or ``id(X')``, while that
+        admission is fenced and not settled at the held head. Never-lost records are exempt (the caller returns
+        first)."""
+
+        if record.get("actor_class") != "HUMAN" or record["kind"] not in _DECISION_KINDS:
+            return set()
+        unsettled = self.w.unsettled_fences()
+        if not unsettled:
+            return set()
+        named = _named(record)
+        return {"NOT_SETTLED"} if any(named & names for names in unsettled.values()) else set()
 
     def _task_codes(self, record: Mapping[str, Any], trial: Any) -> set[str]:
         """C11 (SD-159), catalogue §8.3 step 7's R9: a task "ends with exactly one request carrying its one

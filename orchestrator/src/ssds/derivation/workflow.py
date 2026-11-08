@@ -237,6 +237,51 @@ class Workflow:
         return f"memory unavailable ({cause}): the human rejected the uncertainty ({attention}); this candidate " \
                "never passes review"
 
+    def decision_attentions(self) -> frozenset[str]:
+        """The human attentions a ``HUMAN_DECISION`` may answer here (gate-lift R30, widened by R82 for SD-168's two
+        targets only): ``pem.unavailable`` attentions as ``pem_attentions``; and each fence attention and
+        ``LATE_PUBLICATION`` attention derived now (the first decision counts, R81)."""
+
+        from .reports import Reports
+
+        reports = Reports(self)
+        derived = {o.id for o in self.obligations}
+        fences = {reports.fence_attention(n).id for n in self.s.fences}
+        late = {reports.late_attention(n).id for n in reports._late}
+        return self.pem_attentions() | frozenset((fences | late) & derived)
+
+    def unsettled_fences(self) -> dict[int, frozenset[str]]:
+        """Each admission fenced and not settled here -> what a decision on it names (F41, R84): its fence
+        attention, its integrated enactment's records (its task results and its frame ``X`` and ``X'`` records), and
+        ``id(X)`` and ``id(X')``."""
+
+        from .frames import transformation_of
+        from .reports import Reports
+
+        reports = Reports(self)
+        out: dict[int, frozenset[str]] = {}
+        for n in self.s.fences:
+            if self.s.settled(n):
+                continue
+            names = {reports.fence_attention(n).id}
+            integration = self.s.h.integrations.get(n)
+            x = integration.transformation if integration is not None else None
+            if x:
+                original = self.s.h.rebased(x, self.s.n) or x
+                ids = {x, original}
+                names |= ids
+                enactment = self.s.enactment(original)
+                for rid in self.s.records:
+                    record = self.s.record(rid)
+                    frame = record.get("frame")
+                    target = record.get("target") or {}
+                    if (isinstance(frame, dict) and frame.get("transformation") in ids) \
+                            or (record["kind"] == "TASK_RESULT" and target.get("transformation") in ids) \
+                            or (enactment is not None and target.get("task") == enactment):
+                        names.add(rid)
+            out[n] = frozenset(names)
+        return out
+
     def pem_attentions(self) -> frozenset[str]:
         """The ``pem.unavailable`` attentions a ``HUMAN_DECISION`` may answer here (gate-lift R30): each derived now,
         or one an earlier admitted decision answered, so a later answer can count (latest counts)."""
@@ -652,12 +697,30 @@ class Workflow:
         for decl in self.s.view.semantic_declarations:
             if decl.get("decl") != "joint_invariant":
                 continue
-            changes = [k for k in range(self.s.n, 0, -1) if self._touches(set(decl["units"]), k)]
+            changes = [k for k in range(self.s.n, 0, -1) if self._touches(set(decl["units"]), k)
+                       and k not in self._invariant_exempt]
             for index, k in enumerate(changes):
                 o = make("JOINT_INVARIANT", {"invariant": decl["id"], "change": h.chain.entries[k].digest}, holder=REVIEWER)
                 if index == 0 or self.discharge(o) == REFUSED:
                     out.append(o)
         return out
+
+    @cached_property
+    def _invariant_exempt(self) -> frozenset[int]:
+        """Positions whose change derives no ``JOINT_INVARIANT`` (catalogue §10.2's row; gate-lift plan R87): a fenced
+        admission, known from the ledger alone; an ``OVERTAKEN`` one (an ``UNKNOWN`` class keeps the derivation); a
+        fencing absorption; and the absorption reaching a late ``C_n`` until the human's ``ACCEPT`` counts."""
+
+        from .publication import OVERTAKEN, Publication
+        from .reports import Reports
+
+        published = Publication(self.s.h, self.s.n)
+        out = set(self.s.fences)
+        out |= {n for n, cls in published.classes.items() if cls == OVERTAKEN}
+        out |= {k for k in range(1, self.s.n + 1) if self.s.fenced_by(k) is not None}
+        reports = Reports(self)
+        out |= {m for n, m in published.reaching.items() if reports.late_answer(n) != "ACCEPT"}
+        return frozenset(out)
 
     def _touches(self, units: set[str], k: int) -> bool:
         before, after = self.s.h.view(k - 1), self.s.h.view(k)
@@ -1136,6 +1199,19 @@ class Workflow:
         if o.kind in ANSWER_KIND and self.answer(o) is not None:
             return Readiness(ANSWERED)
         waiting: list[str] = []
+        if o.kind == "HUMAN_ATTENTION" and "escalated" in o.target:  # R92: unanswerable until R30's widening
+            waiting.append("a human decision on an escalation is admitted from L8 (R30's widening)")
+        if o.kind == "COORDINATE" and ("late" in o.target or "reapply" in o.target):
+            from .reports import Reports
+
+            state, amend = Reports(self).fence_coordination_state(o)
+            if state == "pending":  # R86: no second task while the AMEND's plan change is pending
+                waiting.append(f"awaiting the plan change of AMEND {amend}")
+        if o.kind == "HUMAN_ATTENTION" and isinstance(o.target.get("fence"), str):
+            n = next((e.position for e in self.s.h.chain.entries[: self.s.n + 1] if e.digest == o.target["fence"]), None)
+            if n is not None and not self.s.settled(n):  # §15: "decidable once it settles" (R80, R78)
+                waiting.append("not settled: no later entry has observed the integration head away from B_n; a new "
+                               "request observing the current head settles it")
         if o.id in self.memory_waits:  # §16.11 (g)(2): never dispatched while it waits on the human or the reader
             waiting.append(self.memory_waits[o.id])
         if o.kind == "REVIEW" and "transformation" in o.target:

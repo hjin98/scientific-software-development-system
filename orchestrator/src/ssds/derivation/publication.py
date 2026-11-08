@@ -26,9 +26,13 @@ PENDING, PUBLISHED, OVERTAKEN, UNKNOWN = "PENDING", "PUBLISHED", "OVERTAKEN", "U
 class Publication:
     """The publication facts of one history."""
 
-    def __init__(self, history: Any) -> None:
+    def __init__(self, history: Any, position: int | None = None) -> None:
+        """``position`` bounds what is read: a state's view at ``n`` never sees a later entry's observation (gate-lift
+        plan R79). None reads the history's last readable position."""
+
         self.h = history
-        self.entries = history.chain.entries[: history.last + 1]
+        last = history.last if position is None else min(position, history.last)
+        self.entries = history.chain.entries[: last + 1]
 
     def _accepted(self, position: int) -> tuple[str, str] | None:
         body = self.entries[position].entry
@@ -79,7 +83,14 @@ class Publication:
     def late(self) -> tuple[int, ...]:
         """``late(n)``: an ``OVERTAKEN`` admission whose ``C_n`` a later ``obs`` newly reaches (§22.2)."""
 
-        out = []
+        return tuple(self.reaching)
+
+    @cached_property
+    def reaching(self) -> dict[int, int]:
+        """Each late admission ``n`` -> the first later entry whose ``obs`` reaches ``C_n`` (§10.2's reaching
+        absorption; gate-lift plan R87)."""
+
+        out: dict[int, int] = {}
         for n, cls in self.classes.items():
             if cls != OVERTAKEN:
                 continue
@@ -87,9 +98,9 @@ class Publication:
             for m in range(first + 1, len(self.entries)):
                 obs = self.entries[m].entry.get("obs")
                 if obs is not None and self._reaches(obs, *self._accepted(n)):
-                    out.append(n)
+                    out[n] = m
                     break
-        return tuple(out)
+        return out
 
     @cached_property
     def violations(self) -> tuple[int, ...]:
