@@ -652,7 +652,7 @@ class ItemObligation:
         on evidence a runner realizes in a frame, on the route that restores it (R49, R68); any other state-dependent ``INCOMPLETE`` (a
         memory template's, §16.11) on its own route, which for a stale HAS is ``REVALIDATE(x)`` (I3).
         ``revalidating``: the waits of ``REVALIDATE(x)`` itself, which a re-attestation with a fresh HAS answers, so
-        the memory templates' are not among them."""
+        the memory templates', evidence and check waits are not among them (R68)."""
 
         from .conformance import INCOMPLETE
         from .frames import frame_at, transformation_of
@@ -668,7 +668,7 @@ class ItemObligation:
             return tuple(out)
         conformance = self.w.conformance(self.current_result(pending))
         incomplete = [h for h in conformance.hits if h.cls == INCOMPLETE]
-        if any(h.waits or h.template == "OBLIGATION.required_evidence" for h in incomplete):
+        if not revalidating and any(h.waits or h.template == "OBLIGATION.required_evidence" for h in incomplete):
             # R68 (gate-lift plan §4.7): the routes that restore it, now that frames derive evidence (SD-167)
             from .frames import frame_destination
 
@@ -801,11 +801,42 @@ class ItemObligation:
         return self.partitions[-1] if self.partitions else None
 
     @cached_property
+    def _retained_parts(self) -> tuple["ItemObligation", ...]:
+        """C27(a): an invalidating R1 keeps the parts discharged immediately before it.
+        Retention survives later drift; it does not make the invalid split answer a decision."""
+
+        from .workflow import Workflow
+
+        if self.share is not None or not self.items.partition_sizes:
+            return ()
+        # Only a change of this item can invalidate its split under a tightening. Read the state just before
+        # the current revision began, rather than treating current discharge as a permanent retention test.
+        current = self.s.cur(self.unit)
+        for k in range(self.s.n, 0, -1):
+            view = self.s.h.view(k - 1)
+            if self.unit in view.structure.units and view.rev(self.unit) == current:
+                continue
+            earlier = Workflow.historical(self.s.h, k - 1).items.by_id(self.plan, self.item.id)
+            if earlier is None or earlier.key != self.key:
+                return ()  # R2 starts another obligation, not a retained partition of this one.
+            retained = {p.obligation.id for p in earlier._retained_parts}
+            out = []
+            for old in earlier.parts:
+                if self._valid_partition(old.share[0]) is not None:
+                    continue
+                if old.obligation.id in retained or old.discharge() != "OPEN":
+                    part = ItemObligation(self.items, self.unit, self.plan, self.part)
+                    part.share, part.whole = old.share, self
+                    out.append(part)
+            return tuple(out)
+        return ()
+
+    @cached_property
     def parts(self) -> tuple["ItemObligation", ...]:
         """The required parts (§13.7; review 879fa490 B1): every part of every partition, except a part a later
         re-partition replaced, and, once a later partition of the whole item is admitted, a part of an earlier
         one that was not discharged in the state it was admitted to. A re-partition of one part never drops a
-        sibling, so the item is discharged only when every obligation is."""
+        sibling; an R1-invalidated split keeps its previously discharged parts (C27(a))."""
 
         required: list[ItemObligation] = []
         for index, partition in enumerate(self.partitions):
@@ -818,6 +849,7 @@ class ItemObligation:
                 if whole is not None and not self.items.discharged_at(part, whole.position):
                     continue
                 required.append(part)
+        required.extend(p for p in self._retained_parts if p.obligation.id not in {q.obligation.id for q in required})
         return tuple(required)
 
     @cached_property
@@ -880,7 +912,7 @@ class ItemObligation:
     def _all_parts(self) -> tuple["ItemObligation", ...]:
         """Every part of every partition of the item, required or not."""
 
-        return tuple(self.part_obligation(p, i) for p in self.partitions for i in range(len(p.parts)))
+        return tuple(self.part_obligation(p, i) for p in self.partitions for i in range(len(p.parts))) + self._retained_parts
 
     def _result_at(self, review: str) -> int:
         """The position of the integrated result an item-level review judged (its target's ``at`` entry)."""

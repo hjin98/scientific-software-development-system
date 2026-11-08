@@ -1107,6 +1107,7 @@ class Workflow:
             if item is not None:  # the candidate's own waits (the design I1, I4; L4d): a freeze, a state INCOMPLETE
                 waiting.extend(item.state_waits())
                 waiting.extend(self._stale_result_waits(o.target["transformation"], item))
+            waiting.extend(why for why in self._collateral_waits(o.target["transformation"]) if why not in waiting)
         if o.kind == "REALIZE":  # no designated runner of the specification's class: nothing can realize it (F95)
             from ssds.content import SpecDeclaration
 
@@ -1139,6 +1140,26 @@ class Workflow:
         if waiting:
             return Readiness(WAITING, tuple(waiting))
         return Readiness(READY)
+
+    def _collateral_waits(self, transformation: str) -> list[str]:
+        """R68: project step 8's evidence wait onto REVIEW(X), using its existing fact owner.
+        A demonstrated regression is a merit refusal (I6/R65), not a readiness wait."""
+
+        from .regression import collateral
+
+        framed = self._frame_support(transformation)
+        if framed is None:
+            return []
+        falls = collateral(self.d, framed, transformation, set(framed.s.frame.write_set))
+        if not falls or any(f.verdict == "REGRESSION" for f in falls):
+            return []
+        from .frames import frame_destination
+
+        destination = frame_destination(self.s.h, self.s.n, framed.s.frame.x)
+        frame_id = destination[0] if destination is not None else None  # R57: id(Y), X'_{B_n} on a merge branch
+        routes = sorted({f"frame evidence: {o.kind} {o.id[:19]}" for o in self._frame_evidence_cached()
+                         if frame_id is not None and o.target.get("frame") == frame_id})
+        return routes or ["frame evidence: no route is derived for it (or custody must be restored)"]
 
     def _result_revalidation_waits(self, o: Obligation) -> list[str]:
         """What ``REVALIDATE(x)`` of a result waits on (the design I3): plan coverage of the revision it would bind
@@ -1196,7 +1217,8 @@ class Workflow:
         item = self._item_of_result(result) if result is not None else None
         if item is None:
             return []
-        return [*item.state_waits(), *self._stale_result_waits(transformation, item)]
+        return list(dict.fromkeys([*item.state_waits(), *self._stale_result_waits(transformation, item),
+                                   *self._collateral_waits(transformation)]))
 
     def judged_authors(self, o: Obligation) -> frozenset[str]:
         """The authors of what an answer to ``o`` judges (§5.10 (b))."""

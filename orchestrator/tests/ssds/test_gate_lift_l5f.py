@@ -19,10 +19,17 @@ from ._scenario import OWNER, Scenario, judgment
 from .test_lint import FILES, MANIFEST
 
 
-def realization(sc: Scenario, execution: dict, outcome: str = "COMPLETE") -> str:
+def closed(execution: dict) -> dict:
+    """A basis in its closed form (F96) with the given reads: R66 reads a malformed one as every unit (K3)."""
+
+    return {"tree": "0" * 40, "context": {"system": "ssds-rules/1", "ignore": [], "analyzers": []},
+            "bounded_by": "UNBOUNDED", **execution}
+
+
+def realization(sc: Scenario, execution: dict, outcome: str = "COMPLETE", *, raw: bool = False) -> str:
     rec = with_id(record("REALIZATION", target={"spec": {"unit": "tests.conv", "rev": sc.rev("tests.conv")}, "claim": []},
                          outcome=outcome, actor="machinery:runner-ci@ed25519:test", actor_class="MACHINERY",
-                         fields={"execution": execution, "configuration": {}}))
+                         fields={"execution": execution if raw else closed(execution), "configuration": {}}))
     sc.admit(rec)
     return rec["id"]
 
@@ -74,6 +81,14 @@ class Reads(unittest.TestCase):
         rid = realization(self.sc, {"units": [{"unit": "src"}], "reads": []})  # no terms
         self.assertTrue(self.reads(rid, "design"))
 
+    def test_a_basis_missing_its_closed_members_reads_every_unit(self) -> None:
+        """R66, F96 (L5's Codex check K3): an empty execution, and one with reads but no tree, context or bound."""
+
+        for execution in ({}, {"units": [], "reads": []}):
+            rid = realization(self.sc, execution, outcome="INCOMPLETE", raw=True)
+            self.assertTrue(self.reads(rid, "design"), execution)
+        self.assertFalse(self.reads(realization(self.sc, {"units": [], "reads": []}), "design"), "the closed control")
+
     def test_an_incomplete_realization_reads_as_any_other(self) -> None:
         """SD-72's population is every admitted realization; the reader does not filter it."""
 
@@ -116,6 +131,34 @@ class WorkNotYetDone(unittest.TestCase):
     def test_a_passing_assessment_is_clean(self) -> None:
         classes, evidence = self.classes("PASS")
         self.assertEqual(evidence, [])
+
+
+class MalformedHistoryThroughAdmission(unittest.TestCase):
+    """R66 through real Admission (L5's Codex check K3): an admitted historical realization whose execution basis is
+    empty holds a records-only adoption ``SCHEMA_UNSUPPORTED``, where the same run on a non-intersecting unit would
+    not (``test_gate_lift_l5g.RecordsOnlyAdoption``'s fixture, its basis replaced)."""
+
+    def test_an_empty_basis_refuses_the_adoption(self) -> None:
+        from unittest.mock import patch
+
+        from . import test_gate_lift_l5g as g
+
+        original = g.judgment
+
+        def historical(*args, **kw):
+            r = original(*args, **kw)
+            return with_id({**r, "fields": {**r["fields"], "execution": {}}}) if r["kind"] == "REALIZATION" else r
+
+        f = g.RecordsOnlyAdoption()
+        f.setUp()
+        try:
+            with patch.object(g, "judgment", historical):
+                decision, before, after, key, _ = f.adoption_with_read(False)  # the unit it names would not intersect
+            self.assertEqual((decision.decision, decision.reasons), ("REJECT", ("SCHEMA_UNSUPPORTED",)))
+            self.assertEqual(after.s.h.sigma(after.s.n)[key], before.s.h.sigma(before.s.n)[key])
+        finally:
+            f.tearDown()
+            f.doCleanups()
 
 
 if __name__ == "__main__":

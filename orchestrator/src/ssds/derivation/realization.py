@@ -17,7 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ssds.content import parse_term, recorded_identity
+from ssds.content import UNCLASSIFIED, parse_term, recorded_identity
 from ssds.ledger.read import SYSTEM_RULESET, is_commit
 
 INCOMPLETE_REASONS = frozenset({"FAILED_TO_START", "CRASHED", "TIME_BOUND", "MALFORMED_OUTPUT", "CANCELLED"})
@@ -228,8 +228,8 @@ def reads_units(state: Any, rid: str, units: Any) -> bool:
         return False
     record = state.record(rid)
     execution = (record.get("fields") or {}).get("execution")
-    if not isinstance(execution, dict):
-        return True
+    if basis_problems(execution):
+        return True  # R66: a basis outside its closed form (F96), a missing member included, reads every unit (K3)
     named: set[str] = set()
     paths: list[tuple[str, bool]] = []
     try:
@@ -256,11 +256,20 @@ def reads_units(state: Any, rid: str, units: Any) -> bool:
         # The outermost unit owns only its residual region, not its declared
         # whole-tree prefix (§1.8). Otherwise any read intersects every adoption
         # that transfers bytes between it and an explicitly scoped unit (R66).
-        if unit == "ssds.unclassified":
-            scope = [(span.path, False) for span in state.view.regions.get(unit) or ()]
+        if unit == UNCLASSIFIED:
+            region = state.view.regions.get(unit)
+            if region is None:
+                return True  # no residual region to compare: fails closed
+            scope = [(span.path, False) for span in region]
         else:
-            scope = [found for term in structure.units[unit].scope if not term.is_pin
-                     and (found := _term_path(term.to_json())) is not None]
+            scope = []
+            for term in structure.units[unit].scope:
+                if term.is_pin:
+                    continue
+                found = _term_path(term.to_json())
+                if found is None:
+                    return True  # a scope term no path names: fails closed (same-family check N2)
+                scope.append(found)
         if any(_overlap(a, b) for a in paths for b in scope):
             return True
     for a in state.of_kind("EVIDENCE_ASSESSMENT"):

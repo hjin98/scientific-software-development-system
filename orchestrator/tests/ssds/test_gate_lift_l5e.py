@@ -168,5 +168,115 @@ class QualPerObligation(unittest.TestCase):
         self.assertEqual(codes, {"REGRESSION"})
 
 
+
+class CausesOfAFall(unittest.TestCase):
+    """R65 items 3-4 (plan §4.7; L5's checks K1/B1, B2): each cause of a falling term is classified, and a
+    demonstrated cause decides. A frame run counts only while it holds in ``D_n[Y]`` by its roles (R59); an
+    unavailable artifact is a custody wait."""
+
+    def stale_fixed(self, r: Runs, t0: str, t1: str) -> dict:
+        failing = r.fail(r.run(t0, BAD))
+        r.run(t0, BAD)
+        assess(r, r.run(t1, GOOD), "PASS")
+        self.assertTrue(r.stale(failing, "T1"))
+        return failing
+
+    def falls(self, r: Runs, x: str):
+        s = r.sc.derive().s
+        head, framed = Support(s), Support(frame_state(s.h, s.n, x, s))
+        written = set(framed.s.frame.write_set)
+        return ({(f.term, f.verdict) for f in collateral(head, framed, x, written) if f.subject == "code"},
+                step8_codes(head, framed, x, written))
+
+    def frame_pass(self, r: Runs, x: str, cand: str) -> dict:
+        real = r.run(cand, dict(GOOD, y=0))
+        framed_real = with_id({**real, "frame": {"transformation": x}, "provenance": {"attempt": 99}})
+        r.sc.entries[-1]["records"] = [framed_real]
+        assess(r, framed_real, "PASS", frame={"transformation": x})
+        return framed_real
+
+    def test_a_disposition_loss_is_not_hidden_by_a_waiting_failure(self) -> None:
+        """K1: failure A waits on a run on the new content; failure B's immateriality is made non-current (SC2)."""
+
+        from ._scenario import OWNER, attested
+
+        r = Runs()
+        t0, t1 = r.tree("T0"), r.tree("T1", **{"a.py": "v = 2\n"})
+        t2 = r.tree("T2", **{"a.py": "v = 9\n"})
+        self.stale_fixed(r, t0, t1)
+        b = r.fail(r.run(t2, BAD))
+        r.sc.absorb({"a.py": "v = 2\n"})
+        r.sc.admit(*attested(judgment("IMMATERIALITY", {"records": [b["id"]]}, "IMMATERIAL", actor=OWNER,
+                                      basis=[content("code", r.sc.rev("code"))])))
+        d = Support(r.sc.derive().s)
+        self.assertEqual(d.a.qual("code", lambda n: d.values.get(n, 0), d.base, d.j.nonind), 2)
+        x, _, _ = submit(r.sc, {"a.py": "v = 3\n"}, agent("maker"), "t-k1")
+        falls, codes = self.falls(r, x)
+        self.assertIn(("qual", "REGRESSION"), falls)
+        self.assertEqual(codes, {"REGRESSION"})
+
+    def test_a_frame_run_left_behind_by_a_head_move_is_not_the_rerun(self) -> None:
+        """B2: X's passing frame run on C, assessed; an unrelated head move makes the destination a merge commit."""
+
+        r = Runs()
+        t0 = r.tree("T0m", **{"a.py": "v = 1\n\n\n\n#end\n"})
+        t1 = r.tree("T1", **{"a.py": "v = 2\n\n\n\n#end\n"})
+        failing = r.fail(r.run(t0, BAD))
+        r.run(t0, BAD)
+        assess(r, r.run(t1, GOOD), "PASS")
+        self.assertTrue(r.stale(failing, "T1"))
+        x, cand, _ = submit(r.sc, {"a.py": "v = 3\n\n\n\n#end\n"}, agent("maker"), "t-b2")
+        old = self.frame_pass(r, x, cand)
+        self.assertEqual(self.falls(r, x), (set(), set()), "the frame run answers step 8")
+        r.sc.absorb({"a.py": "v = 2\n\n\n\n#end2\n"})
+        assess(r, r.run(r.sc.head, dict(GOOD, z=1)), "PASS")
+        s = r.sc.derive().s
+        self.assertEqual(Support(frame_state(s.h, s.n, x, s)).current(old["id"]), 0)
+        falls, codes = self.falls(r, x)
+        self.assertEqual(falls, {("ev", "UNRERUN"), ("qual", "UNRERUN")})
+        self.assertEqual(codes, {"OBLIGATION_EVIDENCE_UNRERUN"})
+
+    def test_an_unavailable_frame_run_is_a_custody_wait(self) -> None:
+        """B2: a passing, assessed frame rerun whose evaluated outcome is marked UNAVAILABLE (§17.4)."""
+
+        from ._fixtures import record
+
+        r = Runs()
+        t0, t1 = r.tree("T0"), r.tree("T1", **{"a.py": "v = 2\n"})
+        self.stale_fixed(r, t0, t1)
+        x, cand, _ = submit(r.sc, {"a.py": "v = 3\n"}, agent("maker"), "t-b2c")
+        real = self.frame_pass(r, x, cand)
+        self.assertEqual(self.falls(r, x), (set(), set()))
+        r.sc.admit(record("AVAILABILITY", target={"digest": real["fields"]["evaluated"]}, outcome="UNAVAILABLE",
+                          actor=HUMAN_B))
+        falls, codes = self.falls(r, x)
+        self.assertEqual(falls, {("ev", "UNRERUN"), ("qual", "UNRERUN")})
+        self.assertEqual(codes, {"OBLIGATION_EVIDENCE_UNRERUN"})
+
+
+
+class FrameMemo(unittest.TestCase):
+    """``frames.frame_at`` (plan revision 75; L5's Codex check N1): one Frame per History for equal inputs, distinct
+    ones for a Transformation differing only in ``adopts``, and none shared across Histories."""
+
+    def test_identity_and_isolation(self) -> None:
+        from dataclasses import replace
+
+        from ssds.derivation.frames import frame_at, transformation_of
+
+        r = Runs()
+        x, _, _ = submit(r.sc, {"a.py": "v = 3\n"}, agent("maker"), "t-memo")
+        s = r.sc.derive().s
+        t = transformation_of(s, x)
+        one = frame_at(s.h, s.n, t, s.enactment(x))
+        self.assertIs(frame_at(s.h, s.n, t, s.enactment(x)), one)
+        self.assertIs(frame_state(s.h, s.n, x, s), frame_state(s.h, s.n, x, s), "one State per Frame")
+        other = replace(t, adopts=((("ssds.unit", "probe"), None),))
+        self.assertIsNot(frame_at(s.h, s.n, other, s.enactment(x)), one)
+        fresh = r.sc.derive().s
+        self.assertIsNot(frame_at(fresh.h, fresh.n, t, fresh.enactment(x)), one)
+        self.assertEqual(frame_at(fresh.h, fresh.n, t, fresh.enactment(x)).write_set, one.write_set)
+
+
 if __name__ == "__main__":
     unittest.main()

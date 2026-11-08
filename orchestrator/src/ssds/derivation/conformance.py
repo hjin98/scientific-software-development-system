@@ -277,10 +277,14 @@ class Conformance:
                 return self._reattestation_contract(found[2])
             return None, None, "a result submitting a candidate names its item's contract revision in its binding"
         bound = self.w.binding_index().get(binding.get("obligation", ""))
-        if bound is None and self.issued_at is not None:
+        if bound is None and self.position == self.s.n and self.issued_at is not None:
             # Frame evidence routes disappear when their answer is admitted (R57,
             # R58). The task still owes the system contract it was issued under;
-            # resolve that exact obligation at the verified envelope's basis.
+            # resolve that exact obligation at the verified envelope's basis. Only
+            # at the result's own admission, where its conformance is decided: a
+            # later reader sees what it sees of any answered system task, and one
+            # historical derive per answered result is quadratic (L5's same-family
+            # check N1).
             from .workflow import Workflow
 
             there = Workflow.historical(self.s.h, self.issued_at)
