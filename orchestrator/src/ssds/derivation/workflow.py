@@ -349,9 +349,11 @@ class Workflow:
         return {s.evidence.token(claim, spec) for spec in specs for claim in s.evidence.claims_of(spec)}
 
     def evidence_population(self, specs: tuple[str, ...] = ()) -> set[str]:
-        """The evidence obligations this state's evidence routes range over (R58): every subject's required evidence,
-        plus, in a frame, the candidate contract's ``specs`` by their claims. The one population ``_evidence_routes``
-        derives routes for and step 8 asks whether a route answers a fall (R65 item 4; L5's re-check M3)."""
+        """The evidence obligations whose ``REALIZE`` this state derives (R58): every subject's required evidence,
+        plus, in a frame, the candidate contract's ``specs`` by their claims. ``ASSESS`` also keeps
+        ``required_somewhere``'s historical latch and ``RERUN``/``READING`` range over eligible failures, so this is
+        the population that derives a rerun, which step 8 asks of a fall (R65 item 4; L5's re-checks M3 and of
+        revision 77)."""
 
         s = self.s
         structure = s.view.structure

@@ -120,5 +120,68 @@ class RetainedRepartition(unittest.TestCase):
         self.assertEqual(f.item().discharge(), "OPEN")
 
 
+
+class RetentionKeepsWhatStaysValid(unittest.TestCase):
+    """C27 (a), SD-175, §13.7 (same-family re-check of revision 77, B1-B2): a part is kept while its partition is
+    still a valid answer to what it answered (a whole split, or a re-partition of a kept part), and retained only
+    when an R1 tightening invalidates that answer and it was discharged just before."""
+
+    TIGHT = 'write_scope = ["records.md", "notes/a.md", "notes/b.md"]'
+
+    def test_a_still_valid_nested_split_is_kept_and_its_parts_named_once(self):
+        """B1: every split stays valid; an item-level objection names the part it names, as before L5."""
+
+        from .test_gate_lift_l5g_c27 import amend
+        from .test_partition import BLOCK, PartFlow
+
+        def part_with(f, obls):
+            return next(p for p in f.item().parts if p.share[2] == frozenset(obls))
+
+        f = PartFlow()
+        f.spend(f.item().obligation)
+        f.partition(f.budget_decision(f.item()), [(["o1"], ["records"]), (["o2", "o3"], ["notes.a", "notes.b"])])
+        f.work_part(part_with(f, ["o1"]), {"records.md": "# r done\n"})
+        f.spend(part_with(f, ["o2", "o3"]).obligation, "notes/a.md")
+        f.partition(f.budget_decision(part_with(f, ["o2", "o3"])), [(["o2"], ["notes.a"]), (["o3"], ["notes.b"])])
+        f.work_part(part_with(f, ["o2"]), {"notes/a.md": "a done\n"})
+        f.work_part(part_with(f, ["o3"]), {"notes/b.md": "b done\n"})
+        amend(f, BLOCK.replace('write_scope = ["records.md", "notes/"]', self.TIGHT))
+        self.assertEqual(f.item()._retained_parts, (), "every split is still valid: kept, not retained")
+        for obls, files in ((["o1"], {"records.md": "# r redo\n"}), (["o2"], {"notes/a.md": "a redo\n"}),
+                            (["o3"], {"notes/b.md": "b redo\n"})):
+            f.work_part(part_with(f, obls), files)
+        item = f.item()
+        ids = [p.obligation.id for p in item._all_parts]
+        self.assertEqual(len(ids), len(set(ids)))
+        review = f.item_level("NO_PASS", findings=[{"part": 1, "units": ["notes.b"]}])
+        item = f.item()
+        named = [sorted(p.share[2]) for p in item._all_parts if p.obligation.id in item._named_parts(review["id"])]
+        self.assertEqual(named, [["o3"]])
+        self.assertEqual(part_with(f, ["o3"]).discharge(), "OPEN")
+
+    def test_a_re_partition_valid_only_as_a_whole_split_keeps_its_discharged_part(self):
+        """B2: the whole split's single part re-partitioned; the R1 invalidates the whole split, and the
+        re-partition, though lint-valid as a whole split, answers no decision of the whole item."""
+
+        from .test_gate_lift_l5g_c27 import amend
+        from .test_partition import BLOCK, PartFlow
+
+        f = PartFlow()
+        f.spend(f.item().obligation)
+        d = f.budget_decision(f.item())
+        f.partition(d, [(["o1", "o2", "o3"], ["records.md", "notes/"])])
+        (whole_part,) = f.item().parts
+        f.spend(whole_part.obligation, "records.md")
+        (whole_part,) = f.item().parts
+        f.partition(f.budget_decision(whole_part), [(["o1"], ["records"]), (["o2"], ["notes.a"]),
+                                                    (["o3"], ["notes.b"])])
+        f.work_part(next(p for p in f.item().parts if p.share[2] == frozenset({"o1"})), {"records.md": "# done\n"})
+        amend(f, BLOCK.replace('write_scope = ["records.md", "notes/"]', self.TIGHT))
+        item = f.item()
+        self.assertEqual([sorted(p.share[2]) for p in item._retained_parts], [["o1"]])
+        self.assertEqual([sorted(p.share[2]) for p in item.parts], [["o1"]])
+        self.assertEqual([o.id for o in item.route.decisions if o.target.get("condition") == "budget-spent"], [d.id])
+
+
 if __name__ == "__main__":
     unittest.main()

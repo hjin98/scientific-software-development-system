@@ -745,8 +745,15 @@ class ItemObligation:
 
         if self.share is not None:
             return ()
+        return self._discover((self, *self._retained_parts))
+
+    def _discover(self, roots: tuple["ItemObligation", ...]) -> tuple[Partition, ...]:
+        """The counted, lint-valid ``PARTITION`` answers reachable from ``roots`` (the whole item, and the retained
+        parts of an R1-invalidated split), each holder's answer read as what it answers: a whole split on the item,
+        a re-partition on a part."""
+
         found: list[Partition] = []
-        frontier: list[ItemObligation] = [self, *self._retained_parts]
+        frontier: list[ItemObligation] = list(roots)
         seen: set[str] = set()
         while frontier:
             holder = frontier.pop(0)
@@ -853,18 +860,24 @@ class ItemObligation:
                 return ()  # R2 starts another obligation, not a retained partition of this one.
             self._warm_retention(k - 1)
             retained = {p.obligation.id for p in earlier._retained_parts}
-            out = []
             # A replaced retained part is no longer required, but still connects its own valid re-partition
             # to this item. Carry that root through later R1 revisions as well as the currently required parts.
             old_parts = {p.obligation.id: p for p in (*earlier.parts, *earlier._retained_parts)}
+            # A part is kept, not retained, while its partition is still a valid answer to what it answered:
+            # discovered from the whole item (a whole split, or a re-partition of a kept part). Testing every
+            # partition as a whole split misread re-partitions (same-family re-check of revision 77, B1-B2).
+            kept = {p.decision for p in self._discover((self,))}
+            out = []
             for old in old_parts.values():
-                if self._valid_partition(old.share[0]) is not None:
+                if old.share[0] in kept:
                     continue
                 if old.obligation.id in retained or old.discharge() != "OPEN":
                     part = ItemObligation(self.items, self.unit, self.plan, self.part)
                     part.share, part.whole = old.share, self
                     out.append(part)
-            return tuple(out)
+            # a part whose re-partition is reached through a retained root is discovered there, not retained
+            reached = {p.decision for p in self._discover((self, *out))}
+            return tuple(p for p in out if p.share[0] not in reached)
         return ()
 
     @cached_property
@@ -946,7 +959,11 @@ class ItemObligation:
     def _all_parts(self) -> tuple["ItemObligation", ...]:
         """Every part of every partition of the item, required or not."""
 
-        return tuple(self.part_obligation(p, i) for p in self.partitions for i in range(len(p.parts))) + self._retained_parts
+        out = {part.obligation.id: part for p in self.partitions for part in
+               (self.part_obligation(p, i) for i in range(len(p.parts)))}
+        for part in self._retained_parts:
+            out.setdefault(part.obligation.id, part)
+        return tuple(out.values())
 
     def _result_at(self, review: str) -> int:
         """The position of the integrated result an item-level review judged (its target's ``at`` entry)."""

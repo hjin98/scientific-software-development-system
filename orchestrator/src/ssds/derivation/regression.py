@@ -85,7 +85,7 @@ def _frame_runs(framed: Any, x: str, e: str) -> tuple[bool, bool]:
 
 
 def _routed(head: Any, framed: Any, x: str, e: str, workflow: Any = None) -> bool:
-    """The frame derives a route for ``e``: ``e`` is in the population its evidence routes range over (R58: every
+    """The frame derives a rerun for ``e``: ``e`` is in the population its ``REALIZE`` ranges over (R58: every
     subject's required evidence in ``D_n[Y]`` and the pending candidate's contract specifications; L5's re-check M3),
     read from the route owner, ``Workflow.frame_evidence_population``. Outside a pending candidate's frame, the
     subjects' requirements in the frame."""
