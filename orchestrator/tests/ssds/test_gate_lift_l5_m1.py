@@ -183,5 +183,44 @@ class RetentionKeepsWhatStaysValid(unittest.TestCase):
         self.assertEqual([o.id for o in item.route.decisions if o.target.get("condition") == "budget-spent"], [d.id])
 
 
+    def test_children_reached_through_a_retained_root_are_not_retained(self):
+        """The second discovery pass (same-family check of revision 78, N1): a retained root's re-partition, its
+        children done, then redone OPEN after a slot tightening; a third R1 invalidates that re-partition. Its
+        children were undischarged just before it, so none is retained (C27 (a)); the roots remain."""
+
+        from .test_gate_lift_l5g_c27 import amend, partitioned
+        from .test_partition import BLOCK
+
+        scope = 'write_scope = ["records.md", "notes/"]'
+        slots = 'slots = ["claims", "unverified_assumptions", "deviations"]'
+
+        def block(new_scope, extra_slot=False):
+            b = BLOCK.replace(scope, f"write_scope = {new_scope}")
+            return b.replace(slots, slots[:-1] + ', "findings"]') if extra_slot else b
+
+        def part_with(f, obls):
+            (found,) = [p for p in f.item().parts if p.share[2] == frozenset(obls)]
+            return found
+
+        files = {"o1": "records.md", "o2": "notes/a.md", "o3": "notes/b.md"}
+        f, _ = partitioned()
+        f.work_part(part_with(f, ["o1"]), {"records.md": "a1\n"})
+        f.work_part(part_with(f, ["o2", "o3"]), {"notes/a.md": "x\n", "notes/b.md": "y\n"})
+        amend(f, block('["notes/"]'))  # R1#1: the whole split is invalid; both parts retained
+        f.attempt(part_with(f, ["o2", "o3"]).obligation, "notes/a.md")
+        f.partition(f.budget_decision(part_with(f, ["o2", "o3"])), [(["o2"], ["notes.a"]), (["o3"], ["notes.b"])])
+        for o in ("o2", "o3", "o1"):
+            f.work_part(part_with(f, [o]), {files[o]: f"{o} done\n"})
+        amend(f, block('["notes/"]', extra_slot=True))  # R1#2: every split stays valid
+        for o in ("o2", "o3", "o1"):
+            f.work_part(part_with(f, [o]), {files[o]: f"{o} redone\n"})
+        self.assertEqual({sorted(p.share[2])[0]: p.discharge() for p in f.item().parts},
+                         {"o1": "OPEN", "o2": "OPEN", "o3": "OPEN"}, "the redone parts are not yet discharged")
+        amend(f, block('["notes/a.md"]', extra_slot=True))  # R1#3: the re-partition of o2/o3 is invalid
+        item = f.item()
+        self.assertEqual(sorted(sorted(p.share[2]) for p in item._retained_parts), [["o1"], ["o2", "o3"]])
+        self.assertEqual(sorted(sorted(p.share[2]) for p in item.parts), [["o1"], ["o2", "o3"]])
+
+
 if __name__ == "__main__":
     unittest.main()
