@@ -27,8 +27,8 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
                              protected_touched, publication_accepts, publication_effect, rebase_identity_refused,
                              transformation_of, trial, trust_roots)
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
-from ssds.ledger.append import (AppendFailed, AppendRefused, append_entry, import_commits, retirement_statement, seal,
-                               write_checkpoint, write_retirement)
+from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
+                                retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
@@ -862,8 +862,11 @@ class Admission:
         # checked on the ledger repository's retained content, so it never waits for the integration host (§22.1:
         # "recovery never waits for the integration host"; §22.4: "recovery lifecycle entries need only the replica
         # and witnesses"; L7c's checks, K1)
-        history = History(chain, self.trees if observing or self.retained_trees is None else self.retained_trees,
-                          ancestry=self.ancestry, parents=self.parents)
+        retained = not observing and self.retained_trees is not None
+        # recovery reads no product process at all: retained trees, and the readback's no-parent fallback, which
+        # reaches the same answer by computing every spec (I5; L7c's re-check, Codex M2)
+        history = History(chain, self.retained_trees if retained else self.trees, ancestry=self.ancestry,
+                          parents=None if retained else self.parents)
         self._halt_if_corrupt(history)
         referenced: list[str] = []
         if observing:
@@ -1211,6 +1214,10 @@ class Admission:
             return
         try:
             import_commits(self.repository, self.product, [commit])
+        except AppendUnavailable as exc:  # Git could not start: no answer about the base, so Admission halts and
+            # the request stays queued (L7c's re-check, Codex M1; §22.4 fail closed)
+            raise AdmissionHalted(f"the base {commit} could not be fetched from the product repository: {exc}") \
+                from None
         except AppendFailed:
             return
 

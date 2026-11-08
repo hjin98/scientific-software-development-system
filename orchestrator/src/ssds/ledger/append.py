@@ -48,6 +48,11 @@ class AppendFailed(RuntimeError):
     """Git could not perform the append."""
 
 
+class AppendUnavailable(AppendFailed):
+    """Git could not be started at all (an operating-system failure): an ``AppendFailed`` for every existing caller,
+    which a caller may tell apart as retryable rather than as an answer about the repository's content."""
+
+
 def _environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     keep = {name: value for name, value in os.environ.items() if name in ("PATH", "HOME", "SYSTEMROOT")}
     return {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", **(extra or {})}
@@ -55,10 +60,13 @@ def _environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, extra: Mapping[str, str] | None = None,
          check: bool = True) -> subprocess.CompletedProcess[bytes]:
-    result = subprocess.run(  # noqa: S603 - fixed argv
-        ["git", *_DURABLE, "-C", str(repo), *args], input=data, capture_output=True, check=False,
-        env=_environment(extra),
-    )
+    try:
+        result = subprocess.run(  # noqa: S603 - fixed argv
+            ["git", *_DURABLE, "-C", str(repo), *args], input=data, capture_output=True, check=False,
+            env=_environment(extra),
+        )
+    except OSError as exc:  # Git could not be started: operational, never an answer (L7c's re-check, Codex M1)
+        raise AppendUnavailable(f"git could not run: {exc}") from None
     if check and result.returncode != 0:
         raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
     return result
@@ -204,5 +212,5 @@ def retain(folder: Path, name: str, data: bytes) -> None:
         os.close(directory)
 
 
-__all__ = ["AppendFailed", "AppendRefused", "Appended", "HostKey", "append_entry", "create_ledger_repository",
+__all__ = ["AppendFailed", "AppendRefused", "AppendUnavailable", "Appended", "HostKey", "append_entry", "create_ledger_repository",
            "import_commits", "retain", "retirement_statement", "seal", "write_checkpoint", "write_retirement"]

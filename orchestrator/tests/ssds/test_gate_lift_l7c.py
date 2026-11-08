@@ -10,6 +10,8 @@ repository is touched (F1, R109). Expected values come from the texts each test 
 
 from __future__ import annotations
 
+import errno
+import subprocess
 import unittest
 from unittest import mock
 
@@ -18,7 +20,7 @@ from ssds.admission.genesis import admit_genesis, host_key, prepare_genesis
 from ssds.admission.publish import Publisher
 from ssds.admission.request import PublicationWaiting, request_id, request_message
 from ssds.content import ancestry as graph_of
-from ssds.derivation import Undecidable, derive, fence_spec
+from ssds.derivation import Undecidable, consequences, derive, fence_spec
 from ssds.derivation.icommit import fence_message
 from ssds.derivation.publication import OVERTAKEN, PENDING, PUBLISHED, Publication
 from ssds.ledger.append import append_entry, import_commits, write_checkpoint
@@ -1199,6 +1201,146 @@ class NoPrincipalAnswerForLatePublicationIntegrity(unittest.TestCase):
                 tried = trial(chain_of("demo", sc.entries, sc.objects), sc.trees.__getitem__, body, None, None,
                               t.ancestry)
                 self.assertIn("OBLIGATION_NOT_DERIVED", Legality(head, Currency(head).locate).codes(decision, tried))
+
+
+
+class ReCheckRepairs(Publishing):
+    """L7c's narrow re-check (on ``7c7c6184``), committed from ``/tmp/claude-1000/codex-l7c2/probes/repair_edges.py``."""
+
+    def test_base_import_spawn_failure_keeps_queued_request(self):
+        """§22.4 fail closed (Codex's re-check M1): Git failing to start for a request base's import halts Admission
+        and keeps the request queued, never dropping it undecided."""
+
+        n, base, cand = self.effect()
+        eq = self.same_tree(cand, base, 'base requiring import')
+        a = Admission(self.home, 'demo', self.trees, product=self.product, ancestry=self.ancestry)
+        req = self.human_request(eq, n)
+        a.submit(req)
+        real = subprocess.run
+        hits = []
+        def fail_fetch(argv, *args, **kwargs):
+            if isinstance(argv, list) and 'fetch' in argv and eq in argv:
+                hits.append(argv)
+                raise OSError(errno.EMFILE, 'controlled process boundary: too many open files')
+            return real(argv, *args, **kwargs)
+        caught = None
+        with mock.patch('subprocess.run', side_effect=fail_fetch):
+            try:
+                a.process(cand)
+            except Exception as exc:
+                caught = exc
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(len(self.entries()), n + 1)
+        with self.subTest('normalized operational failure'):
+            self.assertIsInstance(caught, AdmissionHalted)
+        with self.subTest('request retained'):
+            self.assertEqual(a.queue, [req])
+
+    def test_retained_recovery_does_not_depend_on_product_parent_process(self):
+        """§22.1, §22.4 (Codex's re-check M2): a null-``obs`` recovery reads no product process, the parent reader
+        included; the readback's no-parent fallback answers alike (I5)."""
+
+        from tests.ssds._fixtures import entry
+        from tests.ssds._scenario import fresh, agent
+        from ssds.ledger.read import transformation_id, with_id
+        from ssds.admission.genesis import host_key
+        from ssds.derivation import derive, transformation_of, icommit_spec
+        from ssds.content import commit_parents
+
+        base = self.expected()
+        candidate = self.child(base, '# Guide\nsubmitted change\n')
+        x = transformation_id(base, candidate)
+        maker = agent('maker')
+        result = record('TASK_RESULT', target={'task': 't-x', 'candidate': candidate,
+                        'transformation': x, 'base': base}, outcome='COMPLETE', actor=maker,
+                        actor_class='AGENT', frame={'transformation': x})
+        result = with_id({**result, 'binding': fresh(maker, 't-x')})
+        body = {'request_id': 'sha256:' + 'b' * 64, 'decision': 'ACCEPT', 'reasons': [],
+                'base_commit': base, 'admitted_commit': base, 'adopted_deltas': [],
+                'integrates': None, 'refused': []}
+        self.append(entry('demo', 0, None, host_key(self.home, 'demo'), kind='ADMISSION',
+                          admission=body, records=[result], obs=base), [candidate])
+        foreign = self.child(base, 'foreign\n', 'other.md')
+        plain = Admission(self.home, 'demo', self.trees, product=self.product, ancestry=self.ancestry)
+        plain.admit(self.human_request(), foreign)
+        s = derive(plain.chain(), self.trees, ancestry=self.ancestry).s
+        t = transformation_of(s, x)
+        spec = icommit_spec(t, foreign, self.trees, s.h.manifest_path, 'demo')
+        self.assertEqual(spec.branch, 'merge')
+        merged = self.publisher().materialize(spec, 'integration/' + spec.commit)
+        y = transformation_id(foreign, merged)
+        self.append(entry('demo', 0, None, host_key(self.home, 'demo'), kind='ADMISSION',
+                          admission={**body, 'request_id': 'sha256:' + 'd' * 64,
+                                     'base_commit': foreign, 'admitted_commit': merged, 'integrates': y},
+                          obs=foreign), [merged])
+        a = Admission(self.home, 'demo', self.trees, product=self.product, ancestry=self.ancestry,
+                      parents=commit_parents(self.product), retained_trees=ledger_trees(self.ledger))
+        self.assertIsNone(consequences(a.chain(), a.retained_trees, ancestry=self.ancestry,
+                                      parents=a.parents).corrupt_from)
+        r = record('LINEAGE_RETIREMENT', target=None, actor=self.human(), fields=RETIREMENT_FIELDS)
+        sig = sshsig(self.private, a.lifecycle_message(r))
+        real = subprocess.run
+        hits = []
+        def failed_host(argv, *args, **kwargs):
+            if isinstance(argv, list) and str(self.product) in argv and 'cat-file' in argv:
+                hits.append(argv)
+                raise OSError(errno.EIO, 'controlled unavailable product host')
+            return real(argv, *args, **kwargs)
+        caught = None
+        before = len(self.entries())
+        with mock.patch('subprocess.run', side_effect=failed_host):
+            try:
+                a.admit_lifecycle(r, sig, None)
+            except Exception as exc:
+                caught = exc
+        # Control: the parent filter is optional; same trees, entry, signature and witnesses.
+        if caught is not None:
+            a.parents = None
+            with mock.patch('subprocess.run', side_effect=failed_host):
+                a.admit_lifecycle(r, sig, None)
+            self.assertEqual(a.qualification(a.chain()).state, 'RETIRED')
+        self.assertEqual(hits, [], 'null-obs recovery must use retained evidence without the product host')
+        self.assertIsNone(caught)
+
+
+class SameFamilyReCheck(Publishing):
+    """L7c's narrow same-family re-check (on ``7c7c6184``): two discriminators its mutants r14 and r12 survived,
+    committed from ``/tmp/claude-1000/samefam-l7c2/probes/`` (k2_obs_probe.py, new_probes.py)."""
+
+    def signed_key_lifecycle(self, admission):
+        rec = record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                     fields={"action": "REGISTER", "key": self.issuer_at("second").trust_root()})
+        return rec, sshsig(self.private, admission.lifecycle_message(rec))
+
+    def test_an_obs_other_than_an_acceptable_live_ref_is_refused(self) -> None:
+        """§22.1 ("the live integration head Admission read immediately before appending it"; Codex's K2): with a
+        publisher, a lifecycle whose ``obs`` is not the live ``L`` is refused even when ``L`` itself (``C_n``) is
+        acceptable: the record's observation is never replaced by the live one."""
+
+        a = self.composed(self.publisher())
+        n, base, cand = self.effect()
+        self.set_ref(cand)
+        stale = self.child(base, "# Guide\n\nstale\n")
+        rec, sig = self.signed_key_lifecycle(a)
+        before = len(self.entries())
+        with self.assertRaises(AdmissionHalted):
+            a.admit_lifecycle(rec, sig, stale)
+        self.assertEqual(len(self.entries()), before)
+
+    def test_a_same_tree_effect_is_refused_at_b_n(self) -> None:
+        """K2's pending-``B_n`` clause: an effect whose ``C_n`` has ``B_n``'s tree (an empty merge) is still pending
+        at ``L = B_n``, so an observing lifecycle there is refused, not taken as an equivalent publication."""
+
+        a = self.composed(self.publisher())
+        base = self.expected()
+        cand = self.same_tree(base, base, "an empty C_n")
+        admission = {"request_id": "sha256:" + "a" * 64, "decision": "ACCEPT", "reasons": [], "base_commit": base,
+                     "admitted_commit": cand, "adopted_deltas": [], "integrates": None, "refused": []}
+        self.append(entry("demo", 0, None, host_key(self.home, "demo"), kind="ADMISSION", admission=admission,
+                          obs=base), [cand], OTHER)
+        rec, sig = self.signed_key_lifecycle(a)
+        with self.assertRaises(AdmissionHalted):
+            a.admit_lifecycle(rec, sig, base)
 
 
 if __name__ == "__main__":
