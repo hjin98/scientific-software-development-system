@@ -448,5 +448,40 @@ class Revision89(unittest.TestCase):
                 self.assertEqual(owed, [] if outcome == "ACCEPT" else [n, m] if outcome == "REJECT" else [n])
 
 
+    def test_every_completed_reapplication_stands(self):
+        """The union over re-applications (the check of revision 89, its B1): m does not undo n; its re-application
+        p1 does not either and dies (settled ``OVERTAKEN``); p2 does and answers the revert. A merge keeping p2's tree
+        then makes p1 late and it is accepted: both stand, and the revert stays answered (choosing the first
+        re-application only reopened it)."""
+
+        f, n, w, g = late_rejected_nonitem()
+        (late,) = [o for o in coordinations(w()) if "late" in o.target]
+        m, mc, _ = revert_amend(f, w, g, late, {"plans/work.md": document_item(budget=2)})
+        g["fences"].add(f.sc.fence(m))
+        f.sc.refused()
+        f.sc.admit(l6.human(Reports(w()).fence_attention(m).id, "ACCEPT"))
+        (child,) = [o for o in coordinations(w()) if o.target.get("reapply") == w().s.h.chain.entries[m].digest]
+        before_files = dict(f.sc.files)
+        p1, pc1, _ = revert_amend(f, w, g, child, {"plans/work.md": document_item(budget=2)})
+        f.sc.files = before_files
+        f.sc.absorb({"other.txt": "foreign\n"})
+        self.assertIsNone(Reports(w()).fence_coordination_state(child)[0])
+        p2, pc2, _ = revert_amend(f, w, g, child, {"plans/work.md": document_item(budget=2), "notes.txt": "reverted\n"})
+        r = Reports(w())
+        self.assertTrue(r._undoes(n, p2))
+        self.assertFalse(r._undoes(n, p1))
+        self.assertEqual(r.fence_coordination_state(late)[0], "answered")
+        merged = "e" * 40
+        f.sc.trees[merged] = f.sc.trees[pc2]
+        g["edges"].extend([(pc1, merged), (pc2, merged)])
+        f.sc.observe(merged)
+        self.assertEqual(publication_at(Reports(w()).s.h, w().s.n).violations, ())
+        f.sc.admit(l6.human(Reports(w()).late_attention(p1).id, "ACCEPT"))
+        r = Reports(w())
+        self.assertEqual(r._fenced_change(m), ("integrated", frozenset({p1, p2})))
+        self.assertEqual(r.fence_coordination_state(late)[0], "answered")
+        self.assertNotIn(late.id, {o.id for o in w().obligations})
+
+
 if __name__ == "__main__":
     unittest.main()
