@@ -1,7 +1,8 @@
 """L5c: gate-lift plan §4.7 R58-R61/R70 and deferred R57/R71 tests.
 
 Real Executor, fixture Git trees, scratch homes and real Admission. Only the sandbox's child process is replaced;
-fixtures install the pending TASK_RESULT directly because SD-70 still gates task-result requests until L7.
+fixtures install the pending TASK_RESULT directly, as written when SD-70 still gated task-result requests (gate-lift
+L3b lifted that gate for a bound result, and L7e lifted integrating requests, R108); the fixtures are kept as built.
 Each test states the governing reading; no production ledger/home/network is used.
 """
 from __future__ import annotations

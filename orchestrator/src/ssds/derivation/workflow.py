@@ -1222,8 +1222,10 @@ class Workflow:
             state, amend = Reports(self).fence_coordination_state(o)
             if state == "pending":  # R86: no second task while the AMEND's plan change is pending
                 waiting.append(f"awaiting the plan change of AMEND {amend}")
-            else:  # its only answer, an AMEND carrying a principal's candidate, is admitted from L7 (Codex check K4)
-                waiting.append("an AMEND's plan-change candidate is admitted from L7 (the principal's candidate contract)")
+            else:  # its only answer, an AMEND carrying a principal's candidate, is admitted from L7f (Codex check K4;
+                # gate-lift plan §4.9: L7e's lifting of gated does not lift it, C33)
+                waiting.append("an AMEND's plan-change candidate is admitted from L7f (the principal's candidate "
+                               "contract, C33)")
         if o.kind == "HUMAN_ATTENTION" and isinstance(o.target.get("fence"), str):
             n = next((e.position for e in self.s.h.chain.entries[: self.s.n + 1] if e.digest == o.target["fence"]), None)
             if n is not None and not self.s.settled(n):  # §15: "decidable once it settles" (R80, R78)

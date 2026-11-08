@@ -1,14 +1,21 @@
-"""One Admission process for one ledger (Manual §8, §22.4; catalogue §8.1-§8.4).
+"""One Admission process for one ledger (Manual §8, §22.4; catalogue §8.1-§8.4, §9.1, §22.1-§22.4).
 
-It holds the admitted head, takes requests in queue order, validates each against that head and appends exactly
-one entry recording the decision, then distributes the entry's checkpoint to the witness. A repeated identical
-request returns the recorded decision and appends nothing.
+It holds the admitted head, takes requests in queue order, validates each against that head (steps 1-9) and appends
+exactly one entry recording the decision, then distributes the entry's checkpoint to the witnesses and reports it
+admitted once a quorum holds it (§22.4). A repeated identical request returns the recorded decision and appends
+nothing. What Admission does not yet accept fails closed (``gated``: ``SCHEMA_UNSUPPORTED``, §8.3 step 1).
 
-Phase F step 2 realizes validation steps 1 and 2. Until steps 3-8 exist, a request that passes steps 1 and 2 is
-rejected as unsupported (``SCHEMA_UNSUPPORTED``: unknown required semantics fail closed, §8.3 step 1), and no record
-is salvaged, since salvage needs an authenticated task binding (step 3). Publication, absorption, the expected head
-and the witness quorum beyond ``LOCAL_TRUST`` are step 6's; until then the observed head must equal the expected
-head, or nothing is appended.
+Integrating requests are built (gate-lift plan §4.9, L7a-L7e; the integration design I5-I10): a request carrying
+its candidate and claiming its producing task's item obligation is judged on ``Y`` in ``D_n[Y]`` at the reconciled
+head (``integration_frame``, ``integration_codes``, ``pending_codes``); an accepted one appends I8's entry, its
+``C_n`` materialized and retained (R95). With a publisher composed (``admission.publish``, tests and explicit scratch
+compositions only; the production composition root wires none, R109), Admission reads the live integration ref
+itself and runs §22.3's procedure on the latest pending publication effect before each append: its own
+compare-and-swap, the takeover wait and fencing absorptions, the next entry observing ``C_n`` or an equivalent
+publication, or an absorption of anything else (R93, R101, R102). Without one, ``obs`` is the caller's, and an
+effect pending at ``B_n`` halts Admission rather than being absorbed. Still refused: a principal's candidate (L7f,
+C33), an adopting integration (A12), a human-produced candidate (L8), and, on the real shadow ledger, every candidate
+and ``TASK_RESULT`` (F1, ``shadow_boundary``).
 """
 
 from __future__ import annotations
@@ -283,11 +290,14 @@ class Admission:
 
     def absorb(self, entries: list[LedgerEntry], obs: str) -> None:
         """Append an absorption of the observed head ``obs`` (catalogue §8.6, §8.3 step 9), its commits imported so
-        the entry keeps them reachable. Halts instead when there is no product repository to read, while the ledger
-        holds a corrupt entry (§5.7; gate-lift plan R116), or when ``obs`` is the base ``B_n`` of a pending
-        publication effect: §22.3's procedure fences there and never absorbs ``B_n`` plainly (R101, check D4). That
-        replaces reading F39's halt on any pending effect: an absorption of any other ``obs`` is the procedure's own
-        fourth branch (§22.3: "anything else -> append an absorption of L")."""
+        the entry keeps them reachable, for a composition with no publisher (the observe-only pass included). Halts
+        instead when there is no product repository to read, while the ledger holds a corrupt entry (§5.7; gate-lift
+        plan R116), or when ``obs`` is the base ``B_n`` of a pending publication effect: §22.3's procedure fences
+        there and never absorbs ``B_n`` plainly (R101, check D4). That replaces reading F39's halt on any pending
+        effect: an absorption of any other ``obs`` is the procedure's own fourth branch (§22.3: "anything else ->
+        append an absorption of L"). With a publisher composed it is refused (``ValueError``): Admission reads the
+        live ref itself, and every absorption is the procedure's (R93, R101; built at L7c, reached by real
+        integrations since L7e)."""
 
         if self.publisher is not None:  # the live ref is read by Admission itself, never the caller's (R93)
             raise ValueError("composed with a publisher, absorptions are the procedure's (R93, R101)")
@@ -1766,20 +1776,31 @@ def _shape(target: Any) -> str | None:
 
 
 def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) -> bool:
-    """What Phase F does not yet accept, though every built check passed (plan step 6c): any record outside
-    ``_ACCEPTED``, and a ``TASK_RESULT`` under no task binding (gate-lift R23); a request depending on a task result's conformance (candidates, or a claim of an item obligation,
-    whose discharge reads conformance), until A10's D4 (SD-70, SD-71); and a records-only adoption while any
-    admitted realization reads a unit of its effect-keyed write set, SD-72's wording (F42; gate-lift plan §4.7, R66):
-    current or not, complete or not, its reads by the one reader step 8 uses (``reads_units``). SD-167 keeps it
-    for records-only adoptions after step 8 is built."""
+    """What Admission does not yet accept, though every built check passed (Phase F plan step 6c): any record
+    outside ``_ACCEPTED``, and a ``TASK_RESULT`` under no task binding (a human's: gate-lift R23, until L8); a
+    candidate in a request claiming no item obligation; and a records-only adoption while any admitted realization
+    reads a unit of its effect-keyed write set, SD-72's wording (F42; gate-lift plan §4.7, R66): current or not,
+    complete or not, its reads by the one reader step 8 uses (``reads_units``). SD-167 keeps it for records-only
+    adoptions after step 8 is built.
+
+    Built at L7e (gate-lift plan §4.9, R108; the integration design I6): the ``candidates`` term and the item-claim
+    term are lifted together for a request claiming an item obligation (an item's or a part's), whose integration
+    steps 1-9 now judge (``integration_codes``, ``pending_codes``, I5-I9). What stays refused, each by its owner:
+    an adopting integration (``validate``, until A12); more than one candidate per request (``validate``, for good);
+    a human-produced candidate (``AUTH_WRITE_SCOPE``, until L8); a candidate with no item claim (R98's
+    ``OBLIGATION_PREDICATE_UNMET``, refusal 1's ``AUTH_ENVELOPE``, refusal 3 and conformance; a principal's candidate
+    is L7f's and waits on C33), and here as well should nothing else refuse it; and an item claim with no candidate
+    (step 7: an item obligation's predicate needs an integration)."""
 
     if any(not isinstance(r, Mapping) or _shape(r.get("target")) not in _ACCEPTED.get(r.get("kind"), ())
            or r.get("kind") == "TASK_RESULT" and not isinstance(r.get("binding"), Mapping)
-           for r in records) or request.get("candidates"):
+           for r in records):
         return True  # an unbound result is a human's: unsupported until L8 (R23, SD-158)
-    items = Workflow(support).items if support is not None else None
-    if any(items is None or items.of(c) is not None for c in request.get("claims") or []):
-        return True
+    if request.get("candidates"):
+        items = Workflow(support).items if support is not None else None
+        claims = request.get("claims") or []
+        if items is None or not any(isinstance(c, str) and items.of(c) is not None for c in claims):
+            return True  # a candidate claiming no item obligation: L7f's principal candidate waits on C33 (R108)
     adopting = isinstance(change, Frame) and change.enactment is None
     if not adopting:
         return False

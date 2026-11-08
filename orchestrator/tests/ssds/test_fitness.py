@@ -361,12 +361,16 @@ class ShadowBoundarySensorTests(_Discriminator):
 
 
     def test_phase_f_named_exceptions_and_nothing_else(self) -> None:
-        """Phase F plan §2: four named modules may start a process; only two of them, beside the ledger append,
-        may run a writing Git subcommand; a near-miss name or another module of the same owner may not."""
+        """Phase F plan §2's four named modules, and the rerun-commit writer ``dispatcher.effects`` (SD-164; gate-lift
+        plan §4.7, R64), may start a process; only three of them, beside the ledger append, may run a writing Git
+        subcommand: ``admission.publish``, built at L7a (the integration ref's compare-and-swap, ``F_k`` and ``C_n``;
+        the integration design I9), the Git-envelope transport and ``dispatcher.effects``. A near-miss name or another
+        module of the same owner may not."""
 
-        for module in ("admission/publish.py", "interface/envelope.py", "dispatcher/runner.py", "dispatcher/harness.py"):
+        for module in ("admission/publish.py", "interface/envelope.py", "dispatcher/runner.py", "dispatcher/harness.py",
+                       "dispatcher/effects.py"):
             self.assertViolations({f"{S}/{module}": "import subprocess\n"}, set())
-        for module in ("admission/publish.py", "interface/envelope.py"):
+        for module in ("admission/publish.py", "interface/envelope.py", "dispatcher/effects.py"):
             self.assertViolations({f"{S}/{module}": "import subprocess\nARGS = ['git', 'update-ref']\n"}, set())
         for module in ("dispatcher/runner.py", "dispatcher/harness.py"):
             path = f"{S}/{module}"

@@ -230,7 +230,11 @@ class Gate(unittest.TestCase):
                                    support, None), "gate-lift L3b: a task's result")
             self.assertTrue(gated({}, [{"kind": "TASK_RESULT", "target": {"task": "t"}, "binding": None}], support,
                                   None), "an unbound (a human's) result: R23, until L8")
-            self.assertTrue(gated({"candidates": ["c"]}, [], support, None))
+            # gate-lift L7e (R108): a candidate stays gated only where its request claims no item obligation
+            self.assertTrue(gated({"candidates": ["c"]}, [], support, None), "no item claim: L7f's, after C33")
+            self.assertTrue(gated({"candidates": ["c"], "claims": ["other"]}, [], support, None))
+            self.assertFalse(gated({"candidates": ["c"], "claims": ["item"]}, [], support, None),
+                             "gate-lift L7e: an integration claiming its item obligation (R108)")
             # gate-lift L3d (R30): HUMAN_DECISION's shape is accepted; its outcome and attention are step 3's and 7's,
             # which refuse every other human decision (``test_gate_lift_l3d``)
             self.assertFalse(gated({}, [{"kind": "HUMAN_DECISION", "target": {"obligation": "o"}}], support, None))
@@ -250,7 +254,8 @@ class Gate(unittest.TestCase):
                                  ("IMMATERIALITY", {"records": ["r"]}), ("CUSTODY_ENUMERATION", {"runner": "r"}),
                                  ("AVAILABILITY", {"digest": "d"})):
                 self.assertFalse(gated({}, [{"kind": kind, "target": target}], support, None), f"step 9d-ii: {kind}")
-            self.assertTrue(gated({"claims": ["item"]}, [], support, None), "an item obligation reads conformance")
+            # gate-lift L7e (R108): the item-claim term is lifted; with no candidate, step 7 refuses the claim
+            self.assertFalse(gated({"claims": ["item"]}, [], support, None), "an item claim is step 7's (R108)")
             self.assertFalse(gated({"claims": ["other"]}, [], support, None))
 
     def test_an_adoption_waits_while_an_admitted_realization_reads_its_write_set(self) -> None:

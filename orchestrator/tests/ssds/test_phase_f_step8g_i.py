@@ -3,8 +3,9 @@
 
 Retry composes what is built: a finished task whose obligation derivation still finds ``READY`` is issued again at
 the new head, and once derivation stops routing it (its budget spent, §13.7) nothing is issued. An integrating request
-is built from the candidate and the bound ``TASK_RESULT`` and stays refused until L7 (gate-lift plan §4.3). The Dispatcher acts on an
-overtaken basis only after Admission's outcome: while it is pending no second task is issued for the obligation.
+is built from the candidate and the bound ``TASK_RESULT`` and is refused by the real owner's checks (gate-lift plan
+§4.3; L7e lifted ``gated`` for an item claim, R108). The Dispatcher acts on an overtaken basis only after Admission's
+outcome: while it is pending no second task is issued for the obligation.
 """
 
 from __future__ import annotations
@@ -87,7 +88,7 @@ class Integration(Fixture):
     def test_an_integrating_request_is_built_and_refused(self) -> None:
         """Review of 26907956, B3: §11.5's two requests. The result is its own records-only request, admitted since
         gate-lift L3b lifted SD-70's gate for it; the integrating request is the candidate plus references, carrying
-        no record, and reaches the integration checks of the real owner; it stays refused until L7 (plan §4.3)."""
+        no record, and reaches the integration checks of the real owner, which refuse it (plan §4.3; §4.9, R108)."""
 
         issued = self.issue("HARNESS")
         cand = self.candidate()
@@ -112,7 +113,10 @@ class Integration(Fixture):
         self.assertNotIn("REF_TRANSFORMATION", decision.reasons)
         support = derive(self.chain(), self.trees)
         self.assertFalse(support.s.integrated, "nothing integrates")
-        # at its owner: even with every built check passing, a request carrying a candidate fails closed until L7
+        # at its owner: gate-lift L7e lifts gated for a request claiming an item obligation (R108); this fixture's
+        # obligation is no item's, so its candidate stays gated even with every built check passing
+        self.assertEqual(req["claims"], [issued.envelope["obligation_id"]])
+        self.assertIsNone(support and Workflow(support).items.of(req["claims"][0]))
         self.assertTrue(gated(req, req["records"], support, None))
 
 

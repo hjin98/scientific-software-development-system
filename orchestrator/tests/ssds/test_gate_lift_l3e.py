@@ -1,13 +1,15 @@
-"""Gate-lift plan L3e: integrating requests stay closed, and Phase F §6's four refusals are decided (plan §4.3).
+"""Gate-lift plan L3e: Phase F §6's four refusals are decided (plan §4.3); integrating requests are opened at L7e.
 
-- An integrating request is refused ``SCHEMA_UNSUPPORTED`` (``gated``'s ``candidates`` term) until L7.
+- An integrating request was refused ``SCHEMA_UNSUPPORTED`` (``gated``'s ``candidates`` term) until L7. L7e lifts the
+  term for a request claiming its item obligation (plan §4.9, R108), so steps 1-9 judge it: without a passing review
+  it waits (``OBLIGATION_PREDICATE_UNMET``, I6's "current review judgments").
 - Refusal 1, an integrating request bound to anything but its candidate's producing task: ``AUTH_ENVELOPE``,
   permanent (catalogue §11.5 (3)).
 - Refusal 2, a human-produced candidate (no contract): ``AUTH_WRITE_SCOPE``, kept; unreachable through Admission
   while R23 keeps every human's unbound result unsupported, so it is reached at its owner.
-- Refusal 3, plan units in an integration's write set: ``AUTH_WRITE_SCOPE``, kept until L7 decides its replacement.
-  Lint keeps plan units out of an item's write scope, so a plan-unit candidate is outside it too: the test reaches
-  the stated code, and the plan-unit branch alone is not isolated.
+- Refusal 3, plan units in an integration's write set: ``AUTH_WRITE_SCOPE``, kept until L7f decides its replacement
+  (C33). Lint keeps plan units out of an item's write scope, so a plan-unit candidate is outside it too: the test
+  reaches the stated code, and the plan-unit branch alone is not isolated. From L7e it is reached through Admission.
 - Refusal 4, more than one candidate per request: ``SCHEMA_UNSUPPORTED``, permanent; an adoption with candidates
   (an adopting integration) stays with the integrations.
 - No ``HEAD_MOVED`` is emitted (F38; C9, SD-157: moved to L4).
@@ -47,13 +49,20 @@ class Integrating(PlanLedger):
         req["binding"] = issued.binding(req)
         return req
 
-    def test_an_integrating_request_stays_refused(self) -> None:
+    def test_an_integrating_request_is_judged_not_gated(self) -> None:
+        """Gate-lift L7e (R108): the request claims its producing task's item obligation (R99), so ``gated`` no
+        longer refuses it; with no passing review of ``X`` yet it waits at step 7 (I6: "current review judgments"),
+        a non-merit code, and nothing integrates."""
+
         cand, _ = self.fixed()
         req = self.integrating(cand)
         decision = self.admit(req)
-        self.assertEqual((decision.decision, decision.admitted), ("REJECT", ()))
-        self.assertFalse(self.derive().s.integrated, "nothing integrates before L7")
-        self.assertTrue(gated(req, [], self.derive(), None), "gated's candidates term")
+        self.assertEqual((decision.decision, decision.reasons, decision.admitted),
+                         ("REJECT", ("OBLIGATION_PREDICATE_UNMET",), ()))
+        self.assertFalse(self.derive().s.integrated, "not integrated while its review is owed")
+        self.assertFalse(gated(req, [], self.derive(), None), "gated's candidates term is lifted for an item claim")
+        self.assertTrue(gated({**req, "claims": []}, [], self.derive(), None),
+                        "kept for a candidate with no item claim")
 
     def test_refusal_one_another_task(self) -> None:
         cand, _ = self.fixed()
@@ -61,8 +70,15 @@ class Integrating(PlanLedger):
         self.assertIn("AUTH_ENVELOPE", self.admit(self.integrating(cand, other)).reasons)
 
     def test_refusal_three_plan_units(self) -> None:
+        """Refusal 3, kept until L7f (R108: "a candidate with no item claim stays refused, by refusal 3 and
+        conformance"). From L7e Admission itself reaches it, with no ``gated`` term masking it."""
+
         cand, _ = self.fixed({"records.md": "# Records\nDone.\n", "plans/work.md": "# Work\n\nAmended.\n"})
         self.assertIn("AUTH_WRITE_SCOPE", integration_codes(cand, self.derive(), self.integrating(cand)["binding"]))
+        decision = self.admit(self.integrating(cand))
+        self.assertEqual(decision.decision, "REJECT")
+        self.assertIn("AUTH_WRITE_SCOPE", decision.reasons)
+        self.assertFalse(self.derive().s.integrated)
 
     def test_refusal_four_one_candidate_per_request(self) -> None:
         cand, _ = self.fixed()

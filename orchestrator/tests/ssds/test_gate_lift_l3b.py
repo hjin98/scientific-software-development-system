@@ -145,11 +145,14 @@ class Boundary(unittest.TestCase):
 
         support = SimpleNamespace(s=SimpleNamespace(of_kind=lambda *k: []))
         with mock.patch("ssds.admission.engine.Workflow",
-                        lambda s: SimpleNamespace(items=SimpleNamespace(of=lambda c: None))):
+                        lambda s: SimpleNamespace(items=SimpleNamespace(of=lambda c: object() if c == "o" else None))):
             bound = {"kind": "TASK_RESULT", "target": {"task": "t"}, "binding": {"task": "t"}}
             self.assertFalse(gated({}, [bound], support, None))
             self.assertTrue(gated({}, [{**bound, "binding": None}], support, None), "R23")
-            self.assertTrue(gated({"candidates": ["c"]}, [bound], support, None), "integrations stay closed (L7)")
+            # gate-lift L7e (R108): integrations claiming their item obligation are lifted; a candidate claiming none
+            # stays closed (L7f's principal candidate, after C33)
+            self.assertTrue(gated({"candidates": ["c"]}, [bound], support, None), "no item claim")
+            self.assertFalse(gated({"candidates": ["c"], "claims": ["o"]}, [bound], support, None), "L7e (R108)")
 
 
 if __name__ == "__main__":

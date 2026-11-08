@@ -4,8 +4,10 @@ Phase F step 8g-i, reading F73).
 An integrating request is §11.5 (3)'s: "the candidate plus references to those admitted records", carrying no new
 judgment. The task's ``TASK_RESULT`` is its own records-only request, admitted first (§11.5 (1)); the integrating
 request carries no record, and Admission reads the transformation that admitted result submits, with its judgments,
-from the ledger (F32), signed by the producing task's credential. Under SD-70 Admission refuses it
-``SCHEMA_UNSUPPORTED`` until A10's D4 (review of 26907956, B3).
+from the ledger (F32), signed by the producing task's credential. It claims the producing task's item obligation
+(R99), and Admission judges it on ``Y`` in ``D_n[Y]`` and integrates it (gate-lift plan §4.9: built at L7d, its
+``gated`` terms lifted at L7e, R108). ``integration_due`` says when the Dispatcher would submit it (I6); ``dispatcher
+serve`` issues none (observe-only under F1; L9), so it is submitted only by an explicit scratch composition.
 
 A request whose basis is overtaken is revalidated, never silently admitted (§9.1). Admission revalidates first: its
 step 9 absorbs the observed head and revalidates the same request there. The Dispatcher acts only on that outcome:

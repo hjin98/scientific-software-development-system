@@ -36,7 +36,13 @@ class ClosedPaths(unittest.TestCase):
         self.addCleanup(case.doCleanups)
         return case
 
-    def test_an_otherwise_clean_integration_is_still_gated(self) -> None:
+    def test_an_otherwise_clean_integration_is_no_longer_gated(self) -> None:
+        """Gate-lift L7e (plan §4.9, R108): ``gated``'s ``candidates`` and item-claim terms are lifted together for a
+        request claiming an item obligation, so this otherwise clean integration is refused by nothing; a candidate
+        claiming no item obligation stays gated. The fixture's human actor on a task-bound result is a hand edit that
+        lets a human binding authenticate the request; Admission refuses such a result at step 3 (``AUTH_ACTOR``), and
+        a human-produced candidate stays refused at its owners (R23's gate on an unbound result; refusal 2)."""
+
         case = self.fixture(step4c.AdmissionRequests)
         f = Flow()
         roots = f.sc.entries[0]["lifecycle"]["fields"]["trust_roots"]
@@ -50,8 +56,10 @@ class ClosedPaths(unittest.TestCase):
         self.assertEqual(integration_codes(cand, support, {"envelope": {"task_id": "task-1"}}), set())
         frame = integration_frame(cand, support)
         self.assertEqual(frame.x.id, x)
-        self.assertTrue(gated({"candidates": [cand]}, [], support, frame), "L7 alone opens integration")
+        self.assertTrue(gated({"candidates": [cand]}, [], support, frame), "no item claim: still gated (R108)")
         self.assertFalse(gated({"candidates": []}, [], support, None), "the candidate triggers this gate")
+        self.assertFalse(gated({"candidates": [cand], "claims": [f.item().obligation.id]}, [], support, frame),
+                         "L7e: an item claim lifts it (R108)")
         # claiming the producing task's item obligation (R99), of which X is the pending candidate (R98, L7d)
         req = case.f.request([], base_position=f.sc.position - 1, base_commit=f.sc.head, candidates=[cand],
                              claims=[f.item().obligation.id])
@@ -63,7 +71,7 @@ class ClosedPaths(unittest.TestCase):
         reasons, refused, _, auth, _, _, _ = adm.validate(req, chain, list(chain.entries))
         self.assertTrue(auth.ok, "the real request authentication passed")
         self.assertEqual(refused, [])
-        self.assertEqual(reasons, {"SCHEMA_UNSUPPORTED"}, "only the integration gate refuses this request")
+        self.assertEqual(reasons, set(), "L7e: the integration gate no longer refuses it, and nothing else does")
 
     def test_a_declared_rebase_is_not_an_integration_candidate_until_l7(self) -> None:
         f = self.fixture(l4b.StepTwoOnAScenario)

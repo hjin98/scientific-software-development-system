@@ -988,8 +988,9 @@ class EnactmentOfY(Integrating):
 
 class NoWriteBeforeAcceptance(Integrating):
     """Note 2 of the review of 58079dcd (the builder's finding (4)): ``C_n`` is written only for an accepted request,
-    so a refused (unauthenticated, or still ``gated``) merge-branch request writes nothing and, with no publisher
-    composed, never halts Admission or blocks its queue. Validation reads ``tree(C_n)`` from the spec (R96, R95)."""
+    so a refused (unauthenticated, still ``gated``, or refused at step 7) merge-branch request writes nothing and,
+    with no publisher composed, never halts Admission or blocks its queue. Validation reads ``tree(C_n)`` from the
+    spec (R96, R95)."""
 
     def plain(self) -> Admission:
         return Admission(self.home, "demo", self.trees, product=self.product, ancestry=self.graph,
@@ -1008,9 +1009,15 @@ class NoWriteBeforeAcceptance(Integrating):
             request["binding"] = self.integrating(claims=[])["binding"]  # the task signed other content
             return request
 
+        # gate-lift L7e lifted ``gated`` for this request (R108): a still-gated request is held by the seam, and one
+        # claiming no item obligation is refused at step 7 (R98) with ``gated`` kept for it
+        gate = mock.patch("ssds.admission.engine.gated", return_value=True)
+        no_claim = lambda: self.integrating(claims=[])  # noqa: E731
         cases = (("unauthenticated, no publisher", self.plain, unauthenticated, NO_GATE, "AUTH_"),
-                 ("gated, no publisher", self.plain, self.integrating, nullcontext(), "SCHEMA_UNSUPPORTED"),
-                 ("gated, a publisher", self.composed, self.integrating, nullcontext(), "SCHEMA_UNSUPPORTED"))
+                 ("gated, no publisher", self.plain, self.integrating, gate, "SCHEMA_UNSUPPORTED"),
+                 ("gated, a publisher", self.composed, self.integrating, gate, "SCHEMA_UNSUPPORTED"),
+                 ("no item claim, no publisher", self.plain, no_claim, nullcontext(), "OBLIGATION_PREDICATE_UNMET"),
+                 ("no item claim, a publisher", self.composed, no_claim, nullcontext(), "OBLIGATION_PREDICATE_UNMET"))
         for name, compose, build, gate, reason in cases:
             with self.subTest(name):
                 admission, request = compose(), build()  # each at the head the previous refusal left
