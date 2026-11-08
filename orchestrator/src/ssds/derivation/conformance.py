@@ -251,6 +251,15 @@ class Conformance:
             return None
         return frame_of(self.s, x)  # at the head while unintegrated, else its integrating head (reading F17)
 
+    @property
+    def system_result(self) -> bool:
+        """The result answers a system obligation: its binding names no item revision and it submits no candidate,
+        so its contract, when it has one, is the system contract (``NOT_APPLIES``, no item). Read without resolving
+        it, which may need the obligation's historical workflow (L5's same-family check N1)."""
+
+        named = (self.record.get("binding") or {}).get("item")
+        return not (isinstance(named, dict) and {"unit", "rev"} <= set(named)) and not self.transformation
+
     @cached_property
     def contract(self) -> tuple[Contract | None, Item | None, str]:
         """The contract at the task's basis: the item revision the binding names, else the system contract."""
@@ -277,14 +286,13 @@ class Conformance:
                 return self._reattestation_contract(found[2])
             return None, None, "a result submitting a candidate names its item's contract revision in its binding"
         bound = self.w.binding_index().get(binding.get("obligation", ""))
-        if bound is None and self.position == self.s.n and self.issued_at is not None:
+        if bound is None and self.issued_at is not None:
             # Frame evidence routes disappear when their answer is admitted (R57,
             # R58). The task still owes the system contract it was issued under;
-            # resolve that exact obligation at the verified envelope's basis. Only
-            # at the result's own admission, where its conformance is decided: a
-            # later reader sees what it sees of any answered system task, and one
-            # historical derive per answered result is quadratic (L5's same-family
-            # check N1).
+            # resolve that exact obligation at the verified envelope's basis, at
+            # every head (§14.1: conformance is a function of the contract at the
+            # task's basis; L5's re-check M2). A reader needing only what every
+            # system contract shares reads ``system_result`` instead (N1's cost).
             from .workflow import Workflow
 
             there = Workflow.historical(self.s.h, self.issued_at)

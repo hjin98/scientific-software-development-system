@@ -84,12 +84,22 @@ def _frame_runs(framed: Any, x: str, e: str) -> tuple[bool, bool]:
     return assessed, failing
 
 
-def _routed(framed: Any, e: str) -> bool:
-    """The frame derives a route for ``e``: some subject of ``D_n[Y]`` requires it (R58's population; same-family
-    check N3: not only the subject whose term falls)."""
+def _routed(head: Any, framed: Any, x: str, e: str, workflow: Any = None) -> bool:
+    """The frame derives a route for ``e``: ``e`` is in the population its evidence routes range over (R58: every
+    subject's required evidence in ``D_n[Y]`` and the pending candidate's contract specifications; L5's re-check M3),
+    read from the route owner, ``Workflow.frame_evidence_population``. Outside a pending candidate's frame, the
+    subjects' requirements in the frame."""
 
-    structure = framed.s.view.structure
-    return any(e in framed.s.evidence.required(u) for u, unit in structure.units.items() if unit.subject)
+    from .workflow import Workflow
+
+    if workflow is None:
+        workflow = head.__dict__.get("_step8_workflow")
+        if workflow is None:
+            workflow = head.__dict__["_step8_workflow"] = Workflow(head)
+    population = workflow.frame_evidence_population(x)
+    if population is None:
+        population = Workflow(framed).evidence_population()
+    return e in population
 
 
 def _exempt(head: Any, framed: Any, x: str, written: set[str]) -> set[str]:
@@ -142,7 +152,7 @@ def _undisputed(support: Any, subject: str, e: str) -> int:
     return support.a.undisputed(subject, e, _value(support), support.base, support.j.nonind)
 
 
-def _undisputed_verdict(head: Any, framed: Any, x: str, subject: str, e: str) -> str | None:
+def _undisputed_verdict(head: Any, framed: Any, x: str, subject: str, e: str, workflow: Any = None) -> str | None:
     """R65 items 3-4 on the failures of one obligation ``e`` about ``subject`` (``undisputed``, the part of ``ev`` and
     ``qual`` failures cap): None when it does not fall. Every failure that causes the fall (its frame cap
     ``max(P, disp)`` is below the head value) is classified, and any demonstrated cause decides (L5's checks K1/B1):
@@ -173,14 +183,15 @@ def _undisputed_verdict(head: Any, framed: Any, x: str, subject: str, e: str) ->
             return "REGRESSION"
         waits = True
     if waits:
-        return "UNRERUN" if _routed(framed, e) else "REGRESSION"
+        return "UNRERUN" if _routed(head, framed, x, e, workflow) else "REGRESSION"
     return "REGRESSION"  # a fall with no waiting cause is computed from existing records
 
 
-def collateral(head: Any, framed: Any, x: str, written: set[str]) -> list[Fall]:
+def collateral(head: Any, framed: Any, x: str, written: set[str], workflow: Any = None) -> list[Fall]:
     """Every affected term that falls between the head (``head``, an admitted ``Support``) and the frame
     (``framed``, ``D_n[Y]``'s ``Support``) for a request integrating ``X`` (``x``) with effect-keyed write set
-    ``written``, each with its verdict. Empty when step 8 holds."""
+    ``written``, each with its verdict. Empty when step 8 holds. ``workflow``: the head's ``Workflow`` when the caller
+    has one (the route owner ``_routed`` reads)."""
 
     s = head.s
     affected: set[str] = set()
@@ -200,10 +211,10 @@ def collateral(head: Any, framed: Any, x: str, written: set[str]) -> list[Fall]:
                 continue
             # ev = min(passing best, undisputed): a fall of the failures' part is classified by its causes; a fall
             # of the passing part alone is only for want of a frame run (or its custody) the frame derives
-            verdict = _undisputed_verdict(head, framed, x, subject, e)
+            verdict = _undisputed_verdict(head, framed, x, subject, e, workflow)
             if verdict != "REGRESSION":
                 failing = _frame_runs(framed, x, e)[1]
-                verdict = "REGRESSION" if failing or not _routed(framed, e) else "UNRERUN"
+                verdict = "REGRESSION" if failing or not _routed(head, framed, x, e, workflow) else "UNRERUN"
             out.append(Fall(subject, "ev", e, h, f, verdict))
         reads_qual = any(head.a.about(y, subject) for e in affected for y in head.a.by_obligation.get(e, [])) or any(
             framed.a.about(y, subject) for e in affected for y in framed.a.by_obligation.get(e, []))
@@ -212,7 +223,7 @@ def collateral(head: Any, framed: Any, x: str, written: set[str]) -> list[Fall]:
         h, f = _qual(head, subject), _qual(framed, subject)
         if h == F or f >= h:
             continue
-        verdicts = {_undisputed_verdict(head, framed, x, subject, e)
+        verdicts = {_undisputed_verdict(head, framed, x, subject, e, workflow)
                     for e in sorted(_failure_obligations(framed, subject) | _failure_obligations(head, subject))}
         out.append(Fall(subject, "qual", None, h, f, "UNRERUN" if verdicts == {"UNRERUN"}
                         or verdicts == {"UNRERUN", None} else "REGRESSION"))

@@ -450,7 +450,10 @@ class Reports:
 
         out = []
         for rid in self.s.of_kind("TASK_RESULT"):
-            contract = self.w.conformance(rid).contract[0]
+            conformance = self.w.conformance(rid)
+            if conformance.system_result:
+                continue  # a system contract is NOT_APPLIES (§14.1), read without resolving it (N1's cost)
+            contract = conformance.contract[0]
             if contract is None or contract.scientific != "APPLIES":
                 continue
             slots = (self.s.record(rid).get("fields") or {}).get("slots") or {}

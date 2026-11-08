@@ -344,6 +344,39 @@ class Workflow:
             out += Workflow(framed)._evidence_routes(destination[0], pending.transformation, destination[1], specs)
         return out
 
+    def _contract_tokens(self, specs: tuple[str, ...]) -> set[str]:
+        s = self.s
+        return {s.evidence.token(claim, spec) for spec in specs for claim in s.evidence.claims_of(spec)}
+
+    def evidence_population(self, specs: tuple[str, ...] = ()) -> set[str]:
+        """The evidence obligations this state's evidence routes range over (R58): every subject's required evidence,
+        plus, in a frame, the candidate contract's ``specs`` by their claims. The one population ``_evidence_routes``
+        derives routes for and step 8 asks whether a route answers a fall (R65 item 4; L5's re-check M3)."""
+
+        s = self.s
+        structure = s.view.structure
+        required = {e for u, unit in structure.units.items() if unit.subject for e in s.evidence.required(u)}
+        return required | self._contract_tokens(specs)
+
+    def frame_evidence_population(self, transformation: str) -> frozenset[str] | None:
+        """``evidence_population`` of pending candidate ``transformation``'s frame, with its current contract's
+        specifications (R58), as ``_frame_evidence`` derives it; None when it is not a pending candidate here."""
+
+        cache = self.__dict__.setdefault("_frame_populations", {})
+        if transformation not in cache:
+            found = None
+            for item in [*self.items.all, *(p for i in self.items.all for p in i.parts)]:
+                pending = item.pending
+                if pending is None or pending.transformation != transformation:
+                    continue
+                framed = self._frame_support(transformation)
+                if framed is not None:
+                    specs = self._contract_evidence_specs(item.current_result(pending))
+                    found = frozenset(Workflow(framed).evidence_population(specs))
+                break
+            cache[transformation] = found
+        return cache[transformation]
+
     def _contract_evidence_specs(self, result: str) -> tuple[str, ...]:
         """The specifications a candidate's current contract requires (R58; §13.3): its `EvidenceVerifier`s,
         `OBLIGATION.required_evidence` checks and `expectations.evidence`."""
@@ -386,9 +419,8 @@ class Workflow:
         structure = s.view.structure
         subjects = [u for u, unit in structure.units.items() if unit.subject]
         out: list[Obligation] = []
-        frame_required = {e for subject in subjects for e in s.evidence.required(subject)}
-        contract_tokens = {s.evidence.token(claim, spec) for spec in specs for claim in s.evidence.claims_of(spec)}
-        frame_required |= contract_tokens
+        contract_tokens = self._contract_tokens(specs)
+        frame_required = self.evidence_population(specs)
         required = sorted(frame_required)
         realizations = [r for r in s.of_kind("REALIZATION") if s.record(r)["outcome"] == "COMPLETE"]
         for e in required:  # REALIZE(e): no current, complete, admissible realization of the current revisions
@@ -801,11 +833,17 @@ class Workflow:
         return self.items.of(bound) if isinstance(bound, str) else None
 
     def _frame_support(self, transformation: str) -> Any:
+        """``D_n[X]``'s Support, one per workflow and transformation (a pure function of the shared frame state;
+        L5's same-family re-check note 4: readiness rebuilt it on every call)."""
+
         from .frames import frame_state
         from .support import Support
 
-        state = frame_state(self.s.h, self.s.n, transformation, self.s)
-        return Support(state) if state is not None else None
+        cache = self.__dict__.setdefault("_frame_supports", {})
+        if transformation not in cache:
+            state = frame_state(self.s.h, self.s.n, transformation, self.s)
+            cache[transformation] = Support(state) if state is not None else None
+        return cache[transformation]
 
     def _last_change(self, unit: str) -> str | None:
         h = self.s.h
@@ -1145,20 +1183,36 @@ class Workflow:
         """R68: project step 8's evidence wait onto REVIEW(X), using its existing fact owner.
         A demonstrated regression is a merit refusal (I6/R65), not a readiness wait."""
 
-        from .regression import collateral
+        from .regression import _failure_obligations, collateral
 
         framed = self._frame_support(transformation)
         if framed is None:
             return []
-        falls = collateral(self.d, framed, transformation, set(framed.s.frame.write_set))
+        cache = self.__dict__.setdefault("_collateral", {})
+        if transformation not in cache:
+            cache[transformation] = collateral(self.d, framed, transformation, set(framed.s.frame.write_set),
+                                               workflow=self)
+        falls = cache[transformation]
         if not falls or any(f.verdict == "REGRESSION" for f in falls):
             return []
+        falling = {f.obligation for f in falls if f.obligation is not None}  # ev's; qual's read its failures'
+        for f in falls:
+            if f.term == "qual":
+                falling |= _failure_obligations(framed, f.subject) | _failure_obligations(self.d, f.subject)
         from .frames import frame_destination
 
         destination = frame_destination(self.s.h, self.s.n, framed.s.frame.x)
         frame_id = destination[0] if destination is not None else None  # R57: id(Y), X'_{B_n} on a merge branch
+        framed_s = framed.s
+
+        def answers(o: Obligation) -> bool:  # the evidence obligation a frame route serves
+            e = o.target.get("obligation") or o.params.get("obligation")
+            if e is None and o.target.get("record") in framed_s.records:  # RERUN, READING: the failure's
+                e = (framed_s.record(o.target["record"]).get("target") or {}).get("obligation")
+            return e in falling
+
         routes = sorted({f"frame evidence: {o.kind} {o.id[:19]}" for o in self._frame_evidence_cached()
-                         if frame_id is not None and o.target.get("frame") == frame_id})
+                         if frame_id is not None and o.target.get("frame") == frame_id and answers(o)})
         return routes or ["frame evidence: no route is derived for it (or custody must be restored)"]
 
     def _result_revalidation_waits(self, o: Obligation) -> list[str]:

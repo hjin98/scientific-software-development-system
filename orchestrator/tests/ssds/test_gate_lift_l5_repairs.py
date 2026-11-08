@@ -7,7 +7,7 @@ from ssds.content import recorded_identity
 from ssds.derivation import Support
 from ssds.ledger.read import with_id
 
-from ._scenario import Scenario
+from ._scenario import Scenario, agent
 from .test_assessment import BAD, GOOD, POLICY, UNITS, Runs
 from .test_gate_lift_l4e import Reattesting
 from .test_gate_lift_l5e import assess
@@ -106,9 +106,14 @@ class CollateralReadiness(unittest.TestCase):
         w, codes, readiness = state()
         self.assertTrue(w.conformance(w.current_result(x)).clean)
         self.assertEqual(codes, {"OBLIGATION_EVIDENCE_UNRERUN"})
-        routes = {f"frame evidence: {o.kind} {o.id[:19]}" for o in w._frame_evidence_cached()
-                  if o.target.get("frame") == x}
+        from ssds.derivation import collateral
+
+        framed = w._frame_support(x)
+        falling = {v.obligation for v in collateral(Support(w.s), framed, x, set(framed.s.frame.write_set))}
+        every = [o for o in w._frame_evidence_cached() if o.target.get("frame") == x]
+        routes = {f"frame evidence: {o.kind} {o.id[:19]}" for o in every if o.target.get("obligation") in falling}
         self.assertTrue(routes)
+        self.assertLess(len(routes), len(every), "only the routes answering the falling evidence (re-check note 4)")
         self.assertEqual(readiness.state, "WAITING")
         self.assertEqual(set(readiness.waiting_on), routes)
 
@@ -120,7 +125,7 @@ class CollateralReadiness(unittest.TestCase):
         self.assertNotEqual(y, x, "a merge branch")
         self.assertEqual(codes, {"OBLIGATION_EVIDENCE_UNRERUN"})
         moved = {f"frame evidence: {o.kind} {o.id[:19]}" for o in w._frame_evidence_cached()
-                 if o.target.get("frame") == y}
+                 if o.target.get("frame") == y and o.target.get("obligation") in falling}
         self.assertTrue(moved)
         self.assertEqual((readiness.state, set(readiness.waiting_on)), ("WAITING", moved))
 
@@ -153,6 +158,103 @@ class CollateralReadiness(unittest.TestCase):
         _, codes, readiness = state()
         self.assertEqual(codes, {"REGRESSION"})
         self.assertEqual((readiness.state, readiness.waiting_on), ("READY", ()))
+
+
+
+class LaterContract(unittest.TestCase):
+    """§14.1, R57/R58 (L5's re-check M2): an answered system result keeps the contract it was issued under after an
+    unrelated head advance, and the reader that needs only the system contract's shared fields reads
+    ``system_result`` without resolving it (N1's cost)."""
+
+    def test_the_issued_contract_holds_at_a_later_head(self):
+        from ssds.derivation import Workflow
+
+        from ._scenario import fresh, judgment, store
+        from .test_gate_lift_l3b import CLEAN_SLOTS
+
+        r = Runs()
+        real = r.run(r.tree("T0"), GOOD)
+        w = Workflow(r.sc.derive())
+        o = next(o for o in w.obligations if o.kind == "ASSESS" and o.target["realization"] == real["id"])
+        envelope = store(r.sc, {"envelope": {"issued_at_position": w.s.n}})
+        assess(r, real, "PASS")
+        binding = dict(fresh(agent("reviewer"), "assess-task"), role="REVIEWER", obligation=o.id, envelope=envelope,
+                       item={"system": "ASSESS", "version": "ssds-rules/1"})
+        result = judgment("TASK_RESULT", {"task": "assess-task"}, "COMPLETE", actor=agent("reviewer"),
+                          actor_class="AGENT", fields={"slots": CLEAN_SLOTS}, binding=binding)
+        r.sc.admit(result)
+
+        def facts():
+            c = Workflow(r.sc.derive()).conformance(result["id"])
+            return c.contract[0] is not None, c.clean, c.system_result
+
+        self.assertEqual(facts(), (True, True, True), "at its admission")
+        r.sc.absorb({"unrelated.txt": "irrelevant\n"})
+        self.assertEqual(facts(), (True, True, True), "after an unrelated head advance")
+
+
+
+class ContractOnlyRoute(unittest.TestCase):
+    """R58, R65 item 4 (L5's re-check M3): a fall answered by a frame route the candidate's contract alone requires
+    (its subject's requirement retired) waits; the frame's run and assessment answer it."""
+
+    def test_a_contract_only_route_answers_the_fall(self):
+        import hashlib
+
+        from ssds.derivation import collateral
+
+        from ._fixtures import record
+        from ._scenario import fresh
+        from .test_assessment import OBL
+        from .test_routes import SLOTS
+
+        f, r = Flow(), Runs()
+        block = item_block(kind="DOCUMENT", write_scope='["a.py"]', affected='["a.py"]', o1_verifier='"REVIEW"',
+                           secondary='[{ check = "BOUNDARY.write_scope" }, { check = '
+                                     '"TEST_INTEGRITY.evidence_specs_untouched" }, { check = '
+                                     '"OBLIGATION.required_evidence", params = { spec = "spec" } }]',
+                           dependencies="{}")
+        f.sc = Scenario(MANIFEST + UNITS, {**FILES, **r.files, "plans/work.md": plan_text(block, prose="Document code.\n")},
+                        policy=POLICY)
+        f.accept_plan()
+        r.sc, r.trees, r.completeness = f.sc, {"T0": f.sc.head}, {}
+        bad = r.fail(r.run(f.sc.head, BAD))
+        r.run(f.sc.head, BAD)
+        f.sc.absorb({"a.py": "v = 2\n"})
+        assess(r, r.run(f.sc.head, GOOD), "PASS")
+        d = f.sc.derive()
+        self.assertTrue(d.a.stale(bad["id"], d.base))
+        relaxed = POLICY.replace("evidence = true", "evidence = false").encode()  # the subject's requirement retires
+        digest = "sha256:" + hashlib.sha256(relaxed).hexdigest()
+        f.sc.objects.setdefault(f.sc.position, {})[digest] = relaxed
+        f.sc.lifecycle(record("RULESET_ADOPTION", target=None, fields={"system": "ssds-rules/1", "policy": digest,
+                                                                        "analyzers": ["ssds.analyzer.python/1"]}))
+        base, cand, x, _ = f._candidate({"a.py": "v = 3\n"})
+        item = f.item()
+        result = record("TASK_RESULT", target={"task": "task-route", "candidate": cand, "transformation": x,
+                                               "base": base}, outcome="COMPLETE", actor=agent("maker"),
+                        actor_class="AGENT", frame={"transformation": x}, fields={"slots": SLOTS})
+        result["binding"] = dict(fresh(agent("maker"), "task-route"), obligation=item.obligation.id,
+                                 item={"unit": item.unit, "rev": f.sc.rev(item.unit)})
+        f.sc.admit(with_id(result))
+
+        def step8():
+            w = f.w()
+            framed = w._frame_support(x)
+            written = set(framed.s.frame.write_set)
+            return w, {(v.term, v.verdict) for v in collateral(Support(w.s), framed, x, written)}, \
+                step8_codes(Support(w.s), framed, x, written)
+
+        w, falls, codes = step8()
+        self.assertEqual(w.s.evidence.required("code"), ())
+        self.assertTrue(any(o.kind == "REALIZE" and o.target["obligation"] == OBL and o.target.get("frame") == x
+                            for o in w.obligations), "the contract's route")
+        self.assertIn(("qual", "UNRERUN"), falls)
+        self.assertEqual(codes, {"OBLIGATION_EVIDENCE_UNRERUN"})
+        run = with_id({**r.run(cand, GOOD), "frame": {"transformation": x}})
+        f.sc.entries[-1]["records"] = [run]
+        assess(r, run, "PASS", frame={"transformation": x})
+        self.assertEqual(step8()[2], set(), "the frame's run and assessment answer it")
 
 
 if __name__ == "__main__":

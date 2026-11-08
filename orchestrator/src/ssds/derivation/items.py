@@ -740,12 +740,13 @@ class ItemObligation:
     @cached_property
     def partitions(self) -> tuple[Partition, ...]:
         """Counted, lint-valid ``PARTITION`` answers on this item's chains, then on its parts' chains (a
-        re-partition, over the obligations then undischarged), in order of admission."""
+        re-partition, over the obligations then undischarged), in order of admission. Retained parts of an
+        R1-invalidated split are also roots of discovery: their own valid answers still derive new parts."""
 
         if self.share is not None:
             return ()
         found: list[Partition] = []
-        frontier: list[ItemObligation] = [self]
+        frontier: list[ItemObligation] = [self, *self._retained_parts]
         seen: set[str] = set()
         while frontier:
             holder = frontier.pop(0)
@@ -798,12 +799,40 @@ class ItemObligation:
 
     @property
     def partition(self) -> Partition | None:
-        return self.partitions[-1] if self.partitions else None
+        """The active split of the whole item, including its later re-partitions. A retained part's answer
+        derives children but cannot stand in for the whole-item answer invalidated by R1 (C27(a))."""
+
+        return self.partitions[-1] if any(p.replaces is None for p in self.partitions) else None
+
+    def _warm_retention(self, position: int) -> None:
+        """Compute the earlier revisions' retained parts oldest first, so each historical ``_retained_parts`` finds
+        its predecessor's already derived: one level of nesting per revision, not one per revision of the item's
+        whole history (same-family re-check note 1: RecursionError past about 600 revisions)."""
+
+        from .workflow import Workflow
+
+        h = self.s.h
+        boundaries: list[int] = []
+        rev = h.view(position).rev(self.unit) if self.unit in h.view(position).structure.units else None
+        for k in range(position, 0, -1):
+            view = h.view(k - 1)
+            before = view.rev(self.unit) if self.unit in view.structure.units else None
+            if before != rev:
+                boundaries.append(k - 1)
+                rev = before
+            if before is None:
+                break
+        for k in reversed(boundaries):
+            earlier = Workflow.historical(h, k).items.by_id(self.plan, self.item.id)
+            if earlier is None or earlier.key != self.key:
+                continue
+            earlier._retained_parts  # noqa: B018 - cached; computed here, oldest first
 
     @cached_property
     def _retained_parts(self) -> tuple["ItemObligation", ...]:
         """C27(a): an invalidating R1 keeps the parts discharged immediately before it.
-        Retention survives later drift; it does not make the invalid split answer a decision."""
+        Retention survives later drift; it does not make the invalid split answer a decision. A replaced retained
+        part stays a discovery root for its descendants; ``parts`` applies the ordinary replacement filter."""
 
         from .workflow import Workflow
 
@@ -812,16 +841,23 @@ class ItemObligation:
         # Only a change of this item can invalidate its split under a tightening. Read the state just before
         # the current revision began, rather than treating current discharge as a permanent retention test.
         current = self.s.cur(self.unit)
-        for k in range(self.s.n, 0, -1):
+        # In a frame the candidate may itself change the item: compare from the admitted head n (same-family
+        # re-check note 2); in an admitted state view(n) is the current revision.
+        start = self.s.n + 1 if self.s.frame is not None else self.s.n
+        for k in range(start, 0, -1):
             view = self.s.h.view(k - 1)
             if self.unit in view.structure.units and view.rev(self.unit) == current:
                 continue
             earlier = Workflow.historical(self.s.h, k - 1).items.by_id(self.plan, self.item.id)
             if earlier is None or earlier.key != self.key:
                 return ()  # R2 starts another obligation, not a retained partition of this one.
+            self._warm_retention(k - 1)
             retained = {p.obligation.id for p in earlier._retained_parts}
             out = []
-            for old in earlier.parts:
+            # A replaced retained part is no longer required, but still connects its own valid re-partition
+            # to this item. Carry that root through later R1 revisions as well as the currently required parts.
+            old_parts = {p.obligation.id: p for p in (*earlier.parts, *earlier._retained_parts)}
+            for old in old_parts.values():
                 if self._valid_partition(old.share[0]) is not None:
                     continue
                 if old.obligation.id in retained or old.discharge() != "OPEN":
@@ -838,18 +874,16 @@ class ItemObligation:
         one that was not discharged in the state it was admitted to. A re-partition of one part never drops a
         sibling; an R1-invalidated split keeps its previously discharged parts (C27(a))."""
 
+        candidates = {part.obligation.id: part for part in self._all_parts}
         required: list[ItemObligation] = []
-        for index, partition in enumerate(self.partitions):
-            later = self.partitions[index + 1:]
+        for part in candidates.values():
+            later = tuple(p for p in self.partitions if p.position > self.s.position_of(part.share[0]))
             whole = next((p for p in later if p.replaces is None), None)
-            for i in range(len(partition.parts)):
-                part = self.part_obligation(partition, i)
-                if any(p.replaces == part.obligation.id for p in later):
-                    continue
-                if whole is not None and not self.items.discharged_at(part, whole.position):
-                    continue
-                required.append(part)
-        required.extend(p for p in self._retained_parts if p.obligation.id not in {q.obligation.id for q in required})
+            if any(p.replaces == part.obligation.id for p in later):
+                continue
+            if whole is not None and not self.items.discharged_at(part, whole.position):
+                continue
+            required.append(part)
         return tuple(required)
 
     @cached_property
@@ -1042,7 +1076,7 @@ class ItemObligation:
     def discharge(self) -> str:
         from .workflow import DISCHARGED, DISCHARGED_PROVISIONAL, OPEN
 
-        if self.share is None and self.partition is not None and any(p.discharge() == OPEN for p in self.parts):
+        if self.share is None and any(p.discharge() == OPEN for p in self.parts):
             return OPEN  # discharged only when every required part is (§13.7), each under its own permission
         if self.predicate == T:
             return DISCHARGED
@@ -1389,11 +1423,9 @@ class Items:
         if found is not None:
             return found
         for item in self.all:
-            for spec in item.partitions:
-                for index in range(len(spec.parts)):
-                    part = item.part_obligation(spec, index)
-                    if part.obligation.id == obligation_id:
-                        return part
+            for part in item._all_parts:
+                if part.obligation.id == obligation_id:
+                    return part
         return None
 
     def of(self, obligation_id: str) -> ItemObligation | None:
@@ -1502,7 +1534,7 @@ class Items:
 
         earlier = Workflow.historical(self.s.h, position - 1)  # the state the later partition was admitted to
         for item in earlier.items.all:
-            if item.unit == part.unit and item.partition is not None:
+            if item.unit == part.unit:
                 for candidate in item.parts:
                     if candidate.obligation.id == part.obligation.id:
                         return candidate.discharge() != "OPEN"
