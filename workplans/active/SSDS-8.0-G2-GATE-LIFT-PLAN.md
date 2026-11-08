@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 79, L5 built: revision 78's checks PASS (Codex and same family), N1's test added; L6 next (§4.7); revision 78, revision 77's re-checks: Codex PASS, same-family NO-PASS B1-B2 (retention's kept test), repaired; a same-family check of the repair next (§4.7); revision 77, the narrow re-checks of revision 76 NO-PASS (Codex M1-M3, same-family B1), repaired; a narrow re-check next (§4.7); revision 76, L5's whole-delta checks NO-PASS (Codex K1-K5, same-family B1-B2), repaired; a narrow re-check next (§4.7); revision 75, L5g's cost and assembled tests built by Codex and merged (SC2's repair replaced; the frame memo); L5's Codex check next (§4.7); revision 74, L5g's C27 built (SD-175); revision 73, L5c built by Codex and merged; revision 72, L5d built by Codex and applied (R75, R76); revision 71, L5a's same-family check NO-PASS A1-A2, repaired (R74); L5f's C29 and R68 built; revision 70, L5e's core built (step 8); revision 69, L5f's F42 piece built; revision 68, L5a built (the derivation side by the author, the conformance side by Codex); revision 67, L5's detailing PASSED its third narrow re-check; revision 66, the detailing's second re-check NO-PASS G1-G4 (SC2 against I7's selector, corrected in design revision 9), repaired, R73; revision 65, L5b built by Codex and applied; revision 64, L5's detailing re-check NO-PASS F1-F5, repaired, R72; revision 63, C26-C29 accepted (SD-172 to SD-175, record item 111; I7 amended by SD-172); revision 62, L5's detailing checks NO-PASS (SERIOUS CHALLENGE SC1 against I7, put as C28; D1-D10, E1-E7), repaired, readings R57-R71; revision 61, L5 detailed; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 80, L6 detailed (§4.8; readings R77-R90, parts L6a-L6e, design revision 10); its checks next; revision 79, L5 built: revision 78's checks PASS (Codex and same family), N1's test added; L6 next (§4.7); revision 78, revision 77's re-checks: Codex PASS, same-family NO-PASS B1-B2 (retention's kept test), repaired; a same-family check of the repair next (§4.7); revision 77, the narrow re-checks of revision 76 NO-PASS (Codex M1-M3, same-family B1), repaired; a narrow re-check next (§4.7); revision 76, L5's whole-delta checks NO-PASS (Codex K1-K5, same-family B1-B2), repaired; a narrow re-check next (§4.7); revision 75, L5g's cost and assembled tests built by Codex and merged (SC2's repair replaced; the frame memo); L5's Codex check next (§4.7); revision 74, L5g's C27 built (SD-175); revision 73, L5c built by Codex and merged; revision 72, L5d built by Codex and applied (R75, R76); revision 71, L5a's same-family check NO-PASS A1-A2, repaired (R74); L5f's C29 and R68 built; revision 70, L5e's core built (step 8); revision 69, L5f's F42 piece built; revision 68, L5a built (the derivation side by the author, the conformance side by Codex); revision 67, L5's detailing PASSED its third narrow re-check; revision 66, the detailing's second re-check NO-PASS G1-G4 (SC2 against I7's selector, corrected in design revision 9), repaired, R73; revision 65, L5b built by Codex and applied; revision 64, L5's detailing re-check NO-PASS F1-F5, repaired, R72; revision 63, C26-C29 accepted (SD-172 to SD-175, record item 111; I7 amended by SD-172); revision 62, L5's detailing checks NO-PASS (SERIOUS CHALLENGE SC1 against I7, put as C28; D1-D10, E1-E7), repaired, readings R57-R71; revision 61, L5 detailed; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -2671,6 +2671,141 @@ models; checked same-family; Codex when clean):
 - `test_gate_lift_l4d.py`'s R49 wait test (R68);
 - under C29, any test asserting a `COMPLETE` result with an unrun check is a `DISCREPANCY`;
 - the evidence tests asserting a frame derives no `REALIZE` (`workflow.py:311-316`).
+
+### 4.8 L6 detailed from the integration design (revision 80)
+
+**Source.** The integration design's I10 (fences and settlement), at its revision 10 (below), under C22 (a) (SD-168)
+and SD-73; Phase F 6f with F41; catalogue §3.4, §8.3 steps 6-7, §10.2, §10.4 route 1, §15.4-§15.5, §22.1-§22.3,
+§31.4. The read-only survey (`/tmp/claude-1000/l6survey/survey.md`, scratch; Claude subagent) found gaps G1-G22 and
+choices A1-A16; each is answered below or carried.
+
+**What L6 is not.** No Git writer, fence commit or integration commit in `src` (L7: the publisher writes `F_k`); no
+classification of fence effects (`pub(k)`) and no "the fence landed" (I9, L7); `Admission.absorb`, F39's halt and
+`gated` untouched; C24's conservative class kept; F1 (GR13) unchanged: `HUMAN_DECISION` stays outside the real-ledger
+boundary kinds. L6 is exercised on hand-built fixture ledgers carrying fencing absorptions, and through real Admission
+on scratch ledgers whose integration and fence entries are appended by hand (`ssds.ledger.append.append_entry`, as
+`test_phase_f_step7c`).
+
+**Readings.**
+- **R77 (G1, G2; A4, A14), the fenced admission.** An absorption `k` with fence section `{base, fence_commit}` fences
+  admission `n` when `obs_k = base`, and `n` is the latest accepted admission before `k` with an effect
+  (`admitted_commit ≠ base_commit`) whose `base_commit = base`, every entry strictly between `n` and `k` being a
+  fencing absorption of the same `base` (a chain of fences, I9's "fence publisher paused"). An ABA re-admission `m`
+  on `B_n` is the latest such admission, so later fences fence `m`. Any other fence section fences nothing: no
+  attention, no settlement question. L7's writer never writes one; a test pins the rule, and the malformed GR14
+  fixture (`test_phase_g_step2b.py:99-107`) is corrected to `obs_k = base`. Owner: `derivation/state.py`
+  (`fenced_by(k)`, `fences(n)`, `first_fence(n)`), S0, the ledger alone.
+- **R78 (G3; A3, A5), `settled(n)`** at a state's position: some admitted entry `j`, `n < j ≤ s.n`, with a non-null
+  `obs` other than `B_n` (§22.3). Recovery entries' null `obs` settles nothing (§22.1, §31.4). Admission judges at the
+  held head, so the request's own entry does not count (§31.4: "admissible only after that observation"). Stated
+  cost: the first decision after an idle landed fence is refused `NOT_SETTLED`, its own refusing entry then
+  observes `F_k` and settles `n`, and a resubmission passes. Owner: `derivation/state.py`.
+- **R79 (G4), `late(n)` at a position.** `Publication` reads entries up to a given position; `Consequences` and every
+  L6 reader pass the state's `s.n`, so a historical view never sees a later `LATE_PUBLICATION`. A narrow change to
+  `derivation/publication.py`, which the design otherwise gives to L7; classes are unchanged.
+- **R80 (G5-G7; A5'), the fence attention.** `HUMAN_ATTENTION({"fence": n})`, `CRITICAL`, holder `HUMAN`, plan:
+  `n`'s item's plan. Derived from the first fencing absorption of `n` at or before `s.n`, until its decision counts
+  (R81), and not derived once `late(n)` holds (one event, one decision). Its readiness waits while `not settled(n)`:
+  "not settled: no later entry has observed the integration head away from `B_n`" (§15: "raised when the fence is
+  admitted, decidable once it settles"). Owner: `derivation/reports.py` (beside `_floor_events`, reached from
+  `Workflow.obligations`) and `derivation/workflow.py` (readiness).
+- **R81 (G8, G12; A7), the decision counts first.** A `HUMAN_DECISION` by a human, target the attention's id, outcome
+  `ACCEPT` or `REJECT`, in force. The first that counts answers it: the attention is no longer derived, so a second
+  decision is refused `OBLIGATION_NOT_DERIVED`, and a loss boundary that takes the first out of force reopens it.
+  "An earlier decision stands" (re-check N-e): route 1 and re-dispatch read the decision record
+  (`Reports.fence_answer(n)`, `late_answer(n)`), not the attention's presence, so a fence decision admitted before
+  an ABA return keeps its consequences.
+- **R82 (G9), R30 widened.** `admission/legality.py`'s target set becomes `pem_attentions()` together with the derived
+  fence attentions and the derived `LATE_PUBLICATION` floor attentions, and nothing else (every other floor,
+  report, escalation and waiting attention stays `OBLIGATION_NOT_DERIVED`). Outcomes stay `ACCEPT`/`REJECT`
+  (`authorize.py:161-168`); `ACKNOWLEDGE`, `ANSWER`, `REDIRECT` and `MOOT` stay `SCHEMA_UNSUPPORTED`. §6's line on
+  `HUMAN_DECISION` is corrected to the built codes.
+- **R83 (G10), `INTEGRITY(f)` for a late publication.** S3's `INTEGRITY` obligation for `LATE_PUBLICATION(n)` is not
+  listed once the late attention's decision counts: that decision is its human part, and the `COORDINATE` a `REJECT`
+  derives (R86) is its principal part. Snapshots change only where such a decision exists, which no real ledger can
+  hold (F1). Owner: `derivation/s3.py`, computing the attention's id with `obligations.obligation_id`.
+- **R84 (G13; A2), `NOT_SETTLED`.** In `Legality.codes`, after the never-lost return (§8.3 step 7: "Never-lost
+  records are admitted whatever the state of their task"; F41): a human record of a decision kind (F41's list: a
+  support-tier judgment, a `GATE_DECISION`, a principal or coordination decision, a human lifecycle decision) is
+  refused `NOT_SETTLED` while some `n` is fenced at the held head and `not settled(n)`, when it answers
+  `HUMAN_ATTENTION(fence, n)`, or names a record of `n`'s integrated enactment (its task results and its frame `X`
+  and `X'` records), or targets `id(X)` or `id(X')`. An integration entry carries no records (I6), so "`n`'s records"
+  reads as its enactment's. It is checked before the target test, so a decision on a waiting fence attention gets
+  `NOT_SETTLED`, not `OBLIGATION_NOT_DERIVED`.
+- **R85 (G14, G12; A6, A11, A13), route 1.** `ItemObligation.route` tries route 1 first (§10.4, "the first of these
+  that applies"). For the integration `n` of the item's latest integrated enactment, when some absorption fences `n`:
+  - the fence attention unanswered: `human-decision:fence`, waiting (before and after settlement);
+  - answered `REJECT` (keep the fence): `chain("kept-fence")`, continuing to routes 2 and on only on `"resume"`;
+  - answered `ACCEPT` (re-apply): routes 2 and on, so drift re-dispatches a new task and enactment (§22.3, R12), and
+    `OBLIGATION_REENACTED` refuses the old enactment's second integration (SD-26).
+
+  The kept-fence decision is keyed per fence: its target gains `"fence": n` beside SD-54's key, since each condition
+  is one obligation (§10.2), and a second kept fence of the same item must not find the first's `DECLINE` (A6). A
+  kept fence stays routed after `late(n)` until answered (A11). Its outcomes are §15.5's: `AMEND`, `PARTITION`,
+  `ESCALATE`, and for a kept fence `DECLINE` (A13). `items.py:34`'s "no fence route" is replaced. A partitioned
+  item's parts take route 1 through their own routes.
+- **R86 (G15; A1, A8, A12), the late revert's coordination.** A late attention answered `REJECT` derives
+  `COORDINATE(plan)` with target `{plan, late: n}` (plan: `n`'s item's plan at `n`), held by the principal, beside
+  the item's route (as `_refused_reviews`), keyed on `n` whether or not `n`'s item obligation is still derived. It is
+  answered by `AMEND` (adding the revert item: "an ordinary admission", §22.3) or `ESCALATE` (to the human).
+  `DECLINE` is neither offered nor counted: the human's `REJECT` is an R3 decision on a §15.4 `CRITICAL` floor, and
+  §15.5 restricts `DECLINE` to non-floor items; SD-168 names no `DECLINE`. **Design revision 10** removes it from
+  I10's table, aligning the design with SD-168 and the catalogue; disclosed to the stakeholder (A1). A records-only
+  admission (`C_n = B_n`) can be `late` only after a foreign rewrite; it has no effect to revert, so its late
+  decision, either outcome, derives nothing further (A8, stated for the stakeholder).
+- **R87 (G16; A10), `JOINT_INVARIANT`.** Not derived for the scope change of an admission that is fenced or
+  `OVERTAKEN`, nor for a fencing absorption. A late publication's reaching absorption derives it only once the late
+  attention's `ACCEPT` counts (§10.2's row). An `UNKNOWN` class (no ancestry reader) keeps today's derivation;
+  disclosed. Owner: `derivation/workflow.py`.
+- **R88 (G11), briefs.** The fence and late attentions' briefs state `ACCEPT` and `REJECT` and what each does (C22's
+  stated cost: "the outcome names carry the meaning ... which no text states"). Owner: `interface/render.py`,
+  `derivation/briefing.py`.
+- **R89 (G17, G19, G22; A15), where the cases run.** L6 runs §5's group 4-5 cases on fixtures (the five S3 kept-fence
+  cases, E15's kept-fence conditions and P7 per fence, 362af9f N6, 61cd09b N6, 730490d N2's fence form,
+  `NOT_SETTLED`); L9 re-runs them at their real owners after L7. 8a75346 N2 (a crash after the compare-and-swap) is
+  L7's. Re-application is shown up to its pending candidate and `integration_frame`, since integrations stay gated.
+- **R90 (G18, G20), docs and models.** The "not built" docstrings (`items.py:34`, `test_routes.py:5`,
+  `test_step5_review.py:411-412`, `engine.py:1382`) and §6's fence lines are updated. A design model
+  `qualification/ssds80/models/cases_gl_l6.py` takes I10 and §22.3's failure-point table as cases, run by
+  `run_models.py`.
+- **Noted, not L6's (A16):** catalogue §31.4's "a `DECLINE` is refused for any other decision on an item obligation"
+  is unbuilt in Admission (derivation ignores it, `items.py:1124`). Carried to L8 with its owner.
+
+**Parts.**
+
+| Part | Builds | Owners | Waits on |
+|---|---|---|---|
+| **L6a** S0 fence facts | R77, R78, R79; the fixture helper `fence()` (a separate commit id for `F_k` with `tree(B_n)`, ancestry always passed) | `derivation/state.py`, `derivation/publication.py`, `tests/ssds/_scenario.py` | — |
+| **L6b** the attentions | R80, R81, R83, R88 | `derivation/reports.py`, `derivation/workflow.py`, `derivation/s3.py`, `interface/render.py`, `derivation/briefing.py` | L6a |
+| **L6c** Admission | R82, R84 | `admission/legality.py` | L6b |
+| **L6d** routes | R85, R86, R87 | `derivation/items.py`, `derivation/reports.py`, `derivation/workflow.py`, `derivation/briefing.py` | L6b |
+| **L6e** assembled | R89, R90; dumps; frozen profile; fitness | tests, models, docs | all |
+
+L6c and L6d may be built in parallel once L6b is.
+
+**Tests owed** (each citing its text; each failing on its parent where it repairs):
+- **L6a:** a chain of fences resolves to one `n`; an ABA re-admission is fenced as itself; a malformed section
+  (`obs ≠ base`, a records-only base, a non-fence entry between) fences nothing; `settled` with a null `obs`, with
+  `obs = B_n`, after a chain, and at a historical position; `late` bounded by position.
+- **L6b:** raised at the first fence, one per `n` across a chain; waiting until settled, then ready; gone once
+  answered and once `late(n)`; a loss boundary reopens it; the late attention answered; `INTEGRITY(f)` dropped only
+  with a counted decision; the briefs' outcomes.
+- **L6c:** before settlement `NOT_SETTLED` on the attention's decision and on decisions naming the enactment's
+  records or `id(X)`; never-lost records admitted; after settlement admitted; other targets and outcomes still
+  refused; F1 refuses on a real ledger.
+- **L6d:** route 1 waiting, kept (`COORDINATE:kept-fence`, `DECLINE` resumes, per fence across two fences),
+  re-applied (re-dispatch, `OBLIGATION_REENACTED`); the kept fence after `late(n)`; the late `REJECT`'s coordination
+  (`AMEND`, `ESCALATE`, `DECLINE` not counted); a records-only late decision derives nothing; `JOINT_INVARIANT` per
+  R87.
+- **L6e:** the five S3 kept-fence cases replayed at the real owner; E15's P7 per fence; the group 4-5 cases; one
+  real-Admission scenario (hand-appended integration and fence, `NOT_SETTLED`, then settlement and an admitted
+  decision); the no-pending admitted obligation dump unchanged; the design models.
+
+**Fail closed while L6 is built.** Integrations stay `gated` (L7); no fence writer exists; `HUMAN_DECISION` stays
+refused on real ledgers (F1); a fence attention not yet built derives nothing, so nothing waits on it.
+
+**Confirmations.** None. The two readings A1 (design revision 10) and A8 are stated for the stakeholder's review at
+the end, as R74-R76 and design revision 9 were.
 
 ## 5. Acceptance cases this plan carries
 
