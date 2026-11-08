@@ -104,11 +104,17 @@ def integration_message(ledger_id: str, transformation_id: str, head: str) -> st
     return f"ssds integrate {ledger_id} {transformation_id} onto {head}\n"
 
 
+def fence_message(ledger_id: str, n: int, k: int) -> str:
+    """§22.3's fence commit message, ``ssds fence <ledger_id> #<n> by #<k>``."""
+
+    return f"ssds fence {ledger_id} #{n} by #{k}\n"
+
+
 @dataclass(frozen=True)
 class IntegrationCommit:
     """``icommit(X, H)`` and what a writer needs to materialize it."""
 
-    branch: str                      # "empty", "unmoved" or "merge"
+    branch: str                      # "empty", "unmoved" or "merge"; "fence" for a fence commit (fence_spec)
     commit: str                      # C_n: H, C or the merge commit C'
     parents: tuple[str, ...] = ()    # the merge commit's [H, C]; empty otherwise
     tree: Tree | None = None         # the merged tree, in the merge branch
@@ -144,6 +150,25 @@ def icommit_spec(x: Any, head: str, trees: Callable[[str], Tree], manifest_path:
     message = integration_message(ledger_id, x.id, head)
     commit_id, loose = commit_object(tree_id, (head, x.candidate), message)
     return IntegrationCommit("merge", commit_id, (head, x.candidate), merged, message, {**objects, commit_id: loose})
+
+
+def fence_spec(ledger_id: str, n: int, k: int, base: str, trees: Callable[[str], Tree]) -> IntegrationCommit | None:
+    """The fence commit ``F_k`` of admission ``n`` created by entry ``k`` (catalogue §22.3; gate-lift plan R95): tree
+    ``tree(B_n)``, parent ``B_n``, message :func:`fence_message`, and SD-169's machinery identity and constant time,
+    carried from the integration commit. A function of ``(ledger_id, n, k, B_n)`` and ``tree(B_n)`` alone, so racing
+    incarnations write the same object and distinct fences have distinct identities. ``None`` for a non-SHA-1 base
+    (R42, R115)."""
+
+    if not _SHA1.fullmatch(base):
+        return None
+    tree = trees(base)
+    try:
+        tree_id, objects = tree_objects(tree)
+    except ValueError:
+        return None
+    message = fence_message(ledger_id, n, k)
+    commit_id, loose = commit_object(tree_id, (base,), message)
+    return IntegrationCommit("fence", commit_id, (base,), tree, message, {**objects, commit_id: loose})
 
 
 def is_rebase_of(y: Any, x: Any, trees: Callable[[str], Tree], manifest_path: str, ledger_id: str,

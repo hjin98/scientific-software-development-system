@@ -160,15 +160,18 @@ class Policy:
     pem_acceptors: tuple[str, ...] = ()
     pem_mature: tuple[str, ...] = ()  # ``[pem] mature`` (C1): the units policy tags ``mature`` (§16.11 (b))
     pem_triggers: tuple[str, ...] = ()  # ``[pem] triggers`` (C1): closed to ``tag_match``
+    #: ``[publication] takeover_wait_seconds`` (SD-169; gate-lift plan R103): §22.3's takeover wait, finite and positive
+    takeover_wait_seconds: float = 300.0
 
     @classmethod
     def parse(cls, data: bytes | None) -> Policy:
         if not data:
             return cls({})
         raw = tomllib.loads(data.decode("utf-8"))
-        if raw.get("schema") != 1 or not set(raw) <= {"schema", "domains", "workflow", "runners", "pem_root", "pem"}:
+        if raw.get("schema") != 1 or not set(raw) <= {"schema", "domains", "workflow", "runners", "pem_root", "pem",
+                                                      "publication"}:
             raise ValueError("policy schema 1 has only schema, [domains.<D>], [workflow], [runners.<class>], "
-                             "[pem_root] and [pem]")
+                             "[pem_root], [pem] and [publication]")
         allowed = {"owner", "adjudicators", "acceptors", "required_judgments", "gates", "gate_holders", "evidence",
                    "claim_owner", "humans", "unattested_agents"}
         for name, table in raw.get("domains", {}).items():
@@ -180,7 +183,7 @@ class Policy:
         pem = _pem(raw.get("pem", {}))
         return cls(dict(raw.get("domains", {})), _workflow(raw.get("workflow", {})), _runners(raw.get("runners", {})),
                    _pem_root(raw["pem_root"]) if "pem_root" in raw else None, pem["match_cap"], pem["acceptors"],
-                   pem["mature"], pem["triggers"])
+                   pem["mature"], pem["triggers"], _publication(raw.get("publication", {})))
 
     def get(self, domain: str | None, key: str, default: Any = ()) -> Any:
         return self.domains.get(domain or "", {}).get(key, default)
@@ -189,6 +192,18 @@ class Policy:
         """A ``[workflow]`` value, or its system default."""
 
         return self.workflow.get(key, WORKFLOW_DEFAULTS[key])
+
+
+def _publication(raw: Any) -> float:
+    """``[publication]`` (SD-169; gate-lift plan R103): only ``takeover_wait_seconds``, finite and positive, default
+    300 (catalogue §22.3's proposed default)."""
+
+    if not isinstance(raw, dict) or not set(raw) <= {"takeover_wait_seconds"}:
+        raise ValueError("[publication] has only takeover_wait_seconds")
+    wait = raw.get("takeover_wait_seconds", 300.0)
+    if isinstance(wait, bool) or not isinstance(wait, (int, float)) or not math.isfinite(wait) or wait <= 0:
+        raise ValueError("[publication] takeover_wait_seconds is finite and positive")
+    return float(wait)
 
 
 def _pem_root(raw: Any) -> dict[str, Any]:

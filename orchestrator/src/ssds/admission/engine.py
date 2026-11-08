@@ -152,6 +152,9 @@ class Admission:
     #: the composition root's entry policy (reading F1, F120): a reason to refuse a request before validation, or
     #: None; on the real shadow ledger it is ``shadow_boundary`` with its refusals logged in operator state
     entry_policy: Callable[[Any], str | None] | None = None
+    #: the publisher (gate-lift plan §4.9, L7a; the integration design I9): tests and explicit scratch compositions only,
+    #: never the production composition root (R109); unset, Admission reads no live ref and publishes nothing
+    publisher: Any = None
     #: tests only (Phase G plan GR9): lifecycle kinds outside Phase F's set this Admission admits, each also one of
     #: ``OPT_IN_LIFECYCLE``; no production composition passes it, so they stay refused on every real ledger
     lifecycle_kinds: frozenset[str] = field(default=frozenset(), kw_only=True)

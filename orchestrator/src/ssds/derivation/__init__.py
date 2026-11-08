@@ -15,7 +15,7 @@ from .baseline import BaselineStructure, baseline_structure, genesis_structure_p
 from .execution import configuration as run_configuration
 from .execution import effective_bound_hours, execution_basis, outcome_problems
 from .frames import Frame, Transformation, frame_destination, frame_submission, frame_state, in_enactment_frame, transformation_of
-from .icommit import IntegrationCommit, icommit_spec, rebase_identity_refused
+from .icommit import IntegrationCommit, fence_spec, icommit_spec, rebase_identity_refused
 from .reattest import current_result, is_reattestation, other_answers, reattests, spending_answers
 from .history import DERIVATION_VERSION, CheckpointInvalid, History, TreeSource
 from .outcomes import adverse, passing
@@ -61,7 +61,7 @@ __all__ = [
     "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "baseline_structure", "consequences", "trust_roots",
     "derive", "trial", "check_basis", "params_key", "record_params", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_destination", "frame_submission", "frame_state", "transformation_of", "outside_scope", "protected_touched",
-    "IntegrationCommit", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "spending_answers",
+    "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "spending_answers",
     "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject",

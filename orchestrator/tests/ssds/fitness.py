@@ -118,9 +118,9 @@ LEDGER_APPEND = f"{SSDS}.ledger.append"
 PROCESS_EXCEPTIONS = frozenset({f"{SSDS}.admission.publish", f"{SSDS}.interface.envelope",
                                 f"{SSDS}.dispatcher.runner", f"{SSDS}.dispatcher.harness",
                                 f"{SSDS}.dispatcher.effects"})  # SD-164, R64: materialize rerun commits in scratch only
-#: The modules that may run a writing Git subcommand: the ledger append, the integration ref's compare-and-swap and
-#: fence commits, the Git-envelope transport's run refs, and the rerun-commit writer's frame refs/objects in scratch
-#: repositories (SD-164; gate-lift plan §4.7 R64).
+#: The modules that may run a writing Git subcommand: the ledger append; the integration ref's compare-and-swap, fence
+#: commits and the merge commit for C_n (L7, I9); the Git-envelope transport's run refs; and the rerun-commit writer's
+#: frame refs/objects in scratch repositories (SD-164; gate-lift plan §4.7 R64).
 GIT_WRITERS = frozenset({LEDGER_APPEND, f"{SSDS}.admission.publish", f"{SSDS}.interface.envelope",
                          f"{SSDS}.dispatcher.effects"})
 #: Git subcommands that write objects, refs, the index or files.
