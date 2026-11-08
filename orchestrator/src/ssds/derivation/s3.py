@@ -80,7 +80,8 @@ class Consequences:
 
         from .publication import publication_at
 
-        found = set(publication_at(self.h, self.s.n).violations) | {k for k in self.h.corrupt if k <= self.s.n}
+        # each bounded at the view: no later entry is read (review of 741da124, K2)
+        found = set(publication_at(self.h, self.s.n).violations) | set(self.h.corrupt_through(self.s.n))
         return min(found) if found else None
 
     @cached_property

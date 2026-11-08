@@ -100,6 +100,10 @@ class History:
         #: ``publication.accepts`` reads (gate-lift plan §4.9, R100): None where there is none, the latest effect is a
         #: fence's, or a later entry carrying ``obs`` reconciled it
         self._pendings: list[tuple[str, str] | None] = []
+        #: ``(k, why)`` when entry ``k``'s equivalence question cannot be decided (R100): the fold stops there, and
+        #: every head and view at or after ``k`` raises ``Undecidable``, while a view before ``k`` is derived as the
+        #: prefix through it is (§5.8: a historical view is ``derive(L_m)``; review of 741da124, K2)
+        self.undecided: tuple[int, str] | None = None
         if checkpoint is None:
             head = genesis["baseline_commit"]
             sigma = decl_from_json(genesis["structure"])
@@ -109,8 +113,23 @@ class History:
         else:
             head, sigma, mode, ruleset = self._resume(checkpoint)
             first = len(self._heads)
+        from .publication import Undecidable
+
         for entry in chain.entries[first: self.last + 1]:
-            head, sigma, mode, ruleset = self._fold(entry, head, sigma, mode, ruleset)
+            try:
+                head, sigma, mode, ruleset = self._fold(entry, head, sigma, mode, ruleset)
+            except Undecidable as why:
+                self.undecided = (entry.position, str(why))
+                break
+
+    def _folded(self, position: int) -> int:
+        """``position``, once the fold has decided it: at or after an undecidable entry, raise (R100)."""
+
+        if self.undecided is not None and position >= self.undecided[0]:
+            from .publication import Undecidable
+
+            raise Undecidable(self.undecided[1])
+        return position
 
     def _fold(self, entry, head, sigma, mode, ruleset):
         body = entry.entry
@@ -161,7 +180,7 @@ class History:
         """``(E, the latest pending admission effect)`` after ``position``: what ``publication.accepts`` reads of the
         next entry's observation (R100)."""
 
-        return self._heads[position], self._pendings[position]
+        return self._heads[self._folded(position)], self._pendings[position]
 
     # -- derivation checkpoints (§5.9) ------------------------------------------------------------
 
@@ -177,6 +196,7 @@ class History:
 
         if not 0 <= position <= self.last:
             raise ValueError("position outside the readable prefix")
+        self._folded(position)
         tables: dict[str, list[Any]] = {"sigma": [], "mode": [], "ruleset": []}
         index: dict[str, dict[int, int]] = {name: {} for name in tables}
 
@@ -238,10 +258,10 @@ class History:
         return self._heads[-1], self._sigmas[-1], self._modes[-1], self._rulesets[-1]
 
     def head(self, position: int) -> str:
-        return self._heads[position]
+        return self._heads[self._folded(position)]
 
     def sigma(self, position: int) -> Mapping[tuple[str, str], Any]:
-        return self._sigmas[position]
+        return self._sigmas[self._folded(position)]
 
     def former_subjects(self, position: int) -> frozenset[str]:
         """Every unit that was an effective subject at some position before ``position``: folded once per history,
@@ -254,10 +274,10 @@ class History:
         return cache[position]
 
     def modes(self, position: int) -> Mapping[str, Mapping[str, Any]]:
-        return self._modes[position]
+        return self._modes[self._folded(position)]
 
     def ruleset(self, position: int) -> Mapping[str, Any]:
-        return self._rulesets[position]
+        return self._rulesets[self._folded(position)]
 
     def tree(self, position: int) -> Tree:
         return self.trees(self.head(position))
@@ -282,30 +302,30 @@ class History:
     def positions(self) -> range:
         return range(self.last + 1)
 
-    @cached_property
-    def productions(self) -> dict[tuple[str, str], tuple[tuple[int, frozenset[str]], ...]]:
-        """(unit, revision) -> each position at which an admitted view changed that unit to that revision, with the
+    def produced(self, unit: str, rev: str, position: int) -> tuple[tuple[int, frozenset[str]], ...]:
+        """Each position at or before ``position`` at which an admitted view changed ``unit`` to ``rev``, with the
         actors whose record produced it there (``UNKNOWN`` when unrecorded): the one fold of authorship over the
-        prefix (§5.10 (b)), from which the authors as of any position are read."""
+        prefix (§5.10 (b)), from which the authors as of any position are read. Folded once per history, only as far
+        as asked, so a view never reads a later position's tree or readback (review of 741da124, K2)."""
 
+        fold = self.__dict__.setdefault("_production_fold", {"out": {}, "previous": None, "next": 0})
         unknown = frozenset({"UNKNOWN"})
-        out: dict[tuple[str, str], list[tuple[int, frozenset[str]]]] = {}
-        previous: TreeView | None = None
-        for k in range(self.last + 1):
-            current = self.view(k)
-            if previous is current:
-                continue
-            integration = self.integrations.get(k)
-            makers = unknown
-            if integration is not None and integration.transformation:
-                makers = frozenset(self.makers(integration.transformation, k)) or unknown
-            for unit in current.structure.units:
-                rev = current.rev(unit)
-                before = previous.rev(unit) if previous is not None and unit in previous.structure.units else None
-                if before != rev:
-                    out.setdefault((unit, rev), []).append((k, makers))
-            previous = current
-        return {key: tuple(value) for key, value in out.items()}
+        while fold["next"] <= position:
+            k = fold["next"]
+            current, previous = self.view(k), fold["previous"]
+            if previous is not current:
+                integration = self.integrations.get(k)
+                makers = unknown
+                if integration is not None and integration.transformation:
+                    makers = frozenset(self.makers(integration.transformation, k)) or unknown
+                for unit_ in current.structure.units:
+                    rev_ = current.rev(unit_)
+                    before = previous.rev(unit_) if previous is not None and unit_ in previous.structure.units \
+                        else None
+                    if before != rev_:
+                        fold["out"].setdefault((unit_, rev_), []).append((k, makers))
+            fold["previous"], fold["next"] = current, k + 1
+        return tuple(p for p in fold["out"].get((unit, rev), ()) if p[0] <= position)
 
     @cached_property
     def _producing_results(self) -> dict[str, tuple[int, list[str]]]:
@@ -334,24 +354,43 @@ class History:
                                (frame["rebases"], frame["base"], frame["candidate"], adopts, fact.position))
         return out
 
-    @cached_property
+    def rebase(self, transformation: str, position: int) -> tuple[str, str, str, tuple, int] | None:
+        """``(id(X), B', C', A', k)`` when ``transformation`` is a rebase ``X'`` first registered at ``k <= position``:
+        the earliest of its first declaration by a frame record (:attr:`declared_rebases`) and its readback from an
+        integration entry (the integration design I5, I8; gate-lift plan §4.9, R97). A later declaration never masks
+        an earlier readback (review of 741da124, K1). ``X'`` is in ``X``'s enactment (§5.2). Only the entries at or
+        before ``position`` are read back."""
+
+        found = [f for f in (self.declared_rebases.get(transformation),
+                             self._readback_through(position)["read"].get(transformation))
+                 if f is not None and f[4] <= position]
+        return min(found, key=lambda f: f[4]) if found else None
+
+    def rebases_through(self, position: int) -> dict[str, tuple[str, str, str, tuple, int]]:
+        """Every rebase ``X'`` registered at or before ``position`` (:meth:`rebase`)."""
+
+        names = set(self.declared_rebases) | set(self._readback_through(position)["read"])
+        return {t: found for t in sorted(names) if (found := self.rebase(t, position)) is not None}
+
+    @property
     def rebases(self) -> dict[str, tuple[str, str, str, tuple, int]]:
-        """``id(X')`` -> ``(id(X), B', C', A', position)`` for every rebase ``X'``: each a frame record declares
-        (:attr:`declared_rebases`), then each an integration entry is read back to (the integration design I5, I8;
-        gate-lift plan §4.9, R97). ``X'`` is in ``X``'s enactment (§5.2)."""
+        """:meth:`rebases_through` the last readable position."""
 
-        out = dict(self.declared_rebases)
-        for transformation, found in self._readback[0].items():
-            out.setdefault(transformation, found)
-        return out
+        return self.rebases_through(self.last)
 
-    @cached_property
+    def corrupt_through(self, position: int) -> tuple[int, ...]:
+        """The accepted integration entries at or before ``position`` R97 cannot match (§5.7; gate-lift plan R116): a
+        forged ``integrates`` no submission's spec yields, or an entry naming a submitted ``X`` or a declared ``X'``
+        whose ``admitted_commit`` is not that spec's ``C_n``. ``Publication.violations`` lists the other corrupt
+        entries. Reads no entry after ``position`` (review of 741da124, K2)."""
+
+        return tuple(self._readback_through(position)["corrupt"])
+
+    @property
     def corrupt(self) -> tuple[int, ...]:
-        """The accepted integration entries R97 cannot match (§5.7; gate-lift plan R116): a forged ``integrates`` no
-        submission's spec yields, or an entry naming a submitted ``X`` or a declared ``X'`` whose
-        ``admitted_commit`` is not that spec's ``C_n``. ``Publication.violations`` lists the other corrupt entries."""
+        """:meth:`corrupt_through` the last readable position."""
 
-        return self._readback[1]
+        return self.corrupt_through(self.last)
 
     @cached_property
     def _submitted(self) -> dict[str, tuple[Any, int]]:
@@ -364,10 +403,11 @@ class History:
                 out[target["transformation"]] = (_Submitted(target), fact.position)
         return out
 
-    @cached_property
-    def _readback(self) -> tuple[dict[str, tuple[str, str, str, tuple, int]], tuple[int, ...]]:
-        """R97's readback of every accepted integration naming a transformation, in position order, memoised per
-        history: ``(the rebases read back, the corrupt positions)``.
+    def _readback_through(self, position: int) -> dict[str, Any]:
+        """R97's readback of every accepted integration naming a transformation at or before ``position``, in position
+        order, memoised per history and extended only as far as asked (review of 741da124, K2): ``{"read": the
+        rebases read back, "corrupt": the corrupt positions}``. An entry whose read raises is retried by the next
+        call that reaches it; a view before it is unaffected.
 
         * **A submitted ``X``** (admitted at or before ``n``) is the empty or unmoved branch: ``admitted_commit`` must
           be ``icommit(X, base_commit)``'s commit.
@@ -383,63 +423,71 @@ class History:
         every other tree read does: it is never "no match". The cost is one ``merge3`` per searched submission per
         merge-branch entry (stated for L10). Not in a checkpoint body: recomputed after a resume (R100)."""
 
+        fold = self.__dict__.get("_readback_fold")
+        if fold is None:
+            fold = self.__dict__["_readback_fold"] = {"read": {}, "corrupt": [], "integrated": set(), "next": 0,
+                                                       "order": sorted(self.integrations)}
+        read: dict[str, tuple[str, str, str, tuple, int]] = fold["read"]
+        corrupt: list[int] = fold["corrupt"]
+        integrated: set[str] = fold["integrated"]
+        submitted = self._submitted
+        declared = self.declared_rebases
+        while fold["next"] < len(fold["order"]) and fold["order"][fold["next"]] <= position:
+            n = fold["order"][fold["next"]]
+            self._read_back(n, read, corrupt, integrated, submitted, declared)
+            fold["next"] += 1
+        return fold
+
+    def _read_back(self, n: int, read: dict, corrupt: list, integrated: set, submitted: dict, declared: dict) -> None:
+        """One step of :meth:`_readback_through`: the integration at ``n``. A tree that cannot be read raises before
+        anything is recorded."""
+
         from ssds.ledger.read import transformation_id
 
         from .icommit import icommit_spec, is_rebase_of
 
-        read: dict[str, tuple[str, str, str, tuple, int]] = {}
-        corrupt: list[int] = []
-        integrated: set[str] = set()
-        submitted = self._submitted
-        declared = self.declared_rebases
-        for n in sorted(self.integrations):
-            integration = self.integrations[n]
-            named = integration.transformation
-            if not named:
-                continue
-            original = None
-            if named in submitted and submitted[named][1] <= n:
-                original = named
-            elif named in declared and declared[named][4] <= n:
-                original = declared[named][0]
-                if original not in submitted or submitted[original][1] > n:
-                    corrupt.append(n)  # a declared X' of no submitted X: no spec names its C_n
-                    continue
-            elif named in read:
-                original = read[named][0]
-            if original is not None:
-                x = submitted[original][0]
-                spec = icommit_spec(x, integration.base, self.trees, self.manifest_path, self.ledger_id)
-                if spec is None or spec.commit != integration.admitted:
-                    corrupt.append(n)
-                else:
-                    integrated.add(original)
-                continue
-            parents = self.parents(integration.admitted) if self.parents is not None else None
-            pool = [x for x, k in submitted.values() if k <= n and x.id not in integrated]
-            if parents is not None:  # I5's filter: only a C beside the base among C''s parents can match
-                pool = [x for x in pool if parents == (integration.base, x.candidate)]
-            match = None
-            for x in pool:
-                if transformation_id(integration.base, integration.admitted, x.raw_adopts) != named:
-                    continue
-                y = _Submitted({"transformation": named, "base": integration.base, "candidate": integration.admitted,
-                                "adopts": x.raw_adopts})
-                if is_rebase_of(y, x, self.trees, self.manifest_path, self.ledger_id, unreadable="raise"):
-                    match = x
-                    break
-            if match is None:
+        integration = self.integrations[n]
+        named = integration.transformation
+        if not named:
+            return
+        original = None
+        if named in submitted and submitted[named][1] <= n:
+            original = named
+        elif named in declared and declared[named][4] <= n:
+            original = declared[named][0]
+            if original not in submitted or submitted[original][1] > n:
+                corrupt.append(n)  # a declared X' of no X submitted by n: no spec names its C_n
+                return
+        elif named in read:
+            original = read[named][0]
+        if original is not None:
+            x = submitted[original][0]
+            spec = icommit_spec(x, integration.base, self.trees, self.manifest_path, self.ledger_id)
+            if spec is None or spec.commit != integration.admitted:
                 corrupt.append(n)
+            else:
+                integrated.add(original)
+            return
+        parents = self.parents(integration.admitted) if self.parents is not None else None
+        pool = [x for x, k in submitted.values() if k <= n and x.id not in integrated]
+        if parents is not None:  # I5's filter: only a C beside the base among C''s parents can match
+            pool = [x for x in pool if parents == (integration.base, x.candidate)]
+        for x in pool:
+            if transformation_id(integration.base, integration.admitted, x.raw_adopts) != named:
                 continue
-            read[named] = (match.id, integration.base, integration.admitted, match.adopts, n)
-            integrated.add(match.id)
-        return read, tuple(corrupt)
+            y = _Submitted({"transformation": named, "base": integration.base, "candidate": integration.admitted,
+                            "adopts": x.raw_adopts})
+            if is_rebase_of(y, x, self.trees, self.manifest_path, self.ledger_id, unreadable="raise"):
+                read[named] = (x.id, integration.base, integration.admitted, x.adopts, n)
+                integrated.add(x.id)
+                return
+        corrupt.append(n)
 
     def rebased(self, transformation: str, position: int) -> str | None:
         """``id(X)`` when ``transformation`` is a rebase ``X'`` declared at or before ``position``, else ``None``."""
 
-        found = self.rebases.get(transformation)
-        return found[0] if found is not None and found[4] <= position else None
+        found = self.rebase(transformation, position)
+        return found[0] if found is not None else None
 
     def makers(self, transformation: str, position: int) -> list[str]:
         """The lineage of the first task result, admitted at or before ``position``, producing a transformation; a
@@ -453,9 +501,8 @@ class History:
         """Every actor whose record, admitted at or before ``position``, produced ``(unit, rev)``; else UNKNOWN."""
 
         out: set[str] = set()
-        for k, makers in self.productions.get((unit, rev), ()):
-            if k <= position:
-                out |= makers
+        for _, makers in self.produced(unit, rev, position):
+            out |= makers
         return frozenset(out) or frozenset({"UNKNOWN"})
 
     def mode(self, position: int, subject: str) -> Mapping[str, Any]:
@@ -473,8 +520,9 @@ def fold_head(body: Mapping[str, Any], head: str | None, pending: tuple[str, str
 
     The guard: an entry other than an absorption whose ``obs`` is non-null and differs from ``head`` moves the head to
     ``obs`` before it is applied only when ``publication.decide`` says yes with ``pending``, the latest pending
-    admission effect, and ``graph``'s ancestry and trees. On a definite no the head is unchanged and the entry is
-    corrupt (``Publication.violations``; R116); where it cannot say, this raises ``Undecidable``, never concluding."""
+    admission effect, and ``graph``'s ancestry and trees. On a definite no the head is unchanged, whatever the entry's
+    kind, an ``ACCEPT`` included (records-only or with an effect): the entry moves nothing and is corrupt
+    (``Publication.violations``; R116). Where it cannot say, this raises ``Undecidable``, never concluding."""
 
     kind = body.get("entry_kind")
     if kind == "LIFECYCLE" and (body.get("lifecycle") or {}).get("kind") == "GENESIS":
@@ -487,8 +535,9 @@ def fold_head(body: Mapping[str, Any], head: str | None, pending: tuple[str, str
         if answer is None:
             raise Undecidable(f"entry {position}: whether obs {obs} is an equivalent publication of the latest pending "
                               f"admission effect cannot be decided (§22.2; R100)")
-        if answer:
-            head = obs
+        if not answer:
+            return head  # a definite no: the head stays where it was (R100), for every entry kind
+        head = obs
     if kind == "ADMISSION" and body["admission"]["decision"] == "ACCEPT":
         head = body["admission"]["admitted_commit"]
     elif kind == "ABSORPTION":

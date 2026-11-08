@@ -40,8 +40,8 @@ def transformation_of(state: State, transformation_id: str) -> Transformation | 
         if target.get("transformation") == transformation_id and submits(target):
             adopts = tuple((tuple(a["key"]), a["value"]) for a in target.get("adopts", []))
             return Transformation(transformation_id, target["base"], target["candidate"], adopts)  # type: ignore[arg-type]
-    found = state.h.rebases.get(transformation_id)
-    if found is not None and found[4] <= state.n and found[0] in state.submissions:
+    found = state.h.rebase(transformation_id, state.n)  # read back no later than this state (review of 741da124, K2)
+    if found is not None and found[0] in state.submissions:
         rebases, base, candidate, adopts, _ = found  # only a rebase of a submitted X (L4b check B2)
         return Transformation(transformation_id, base, candidate, adopts, rebases)
     return None
@@ -189,7 +189,7 @@ class Frame:
         """S-10 item 2's revert predicate on the candidate (Manual §16.11 (b), §15.7; gate-lift L2b): each unit ``u``
         of the effect-keyed write set (§1.2) with ``rev_X(u) ≠ rev_head(u)`` where ``rev_X(u)`` is a revision ``u``
         held at some admitted position from genesis to this frame's head, read through historical views (the
-        history's ``productions`` fold). ``rev_X(u)`` is ``u``'s revision in ``M_n(X)`` under ``Σ_n ⊕ Δ_Σ(X)``, the
+        history's ``produced`` fold). ``rev_X(u)`` is ``u``'s revision in ``M_n(X)`` under ``Σ_n ⊕ Δ_Σ(X)``, the
         write set's own merged side. Byte identity only: a partial revert is not detected (§32.2), and absence is no
         revision, so a deletion is never a revert; a unit whose revision is unchanged (a declaration change) is
         not one either."""
@@ -204,7 +204,7 @@ class Frame:
             rev = merged.rev(unit)
             if unit in head.structure.units and head.regions.get(unit) is not None and head.rev(unit) == rev:
                 continue
-            if any(k <= self.n for k, _ in self.h.productions.get((unit, rev), ())):
+            if self.h.produced(unit, rev, self.n):
                 out.append(unit)
         return tuple(out)
 

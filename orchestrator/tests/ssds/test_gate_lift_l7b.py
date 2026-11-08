@@ -278,24 +278,24 @@ class GuardThreeValued(unittest.TestCase):
     def test_a_graph_that_cannot_answer_raises(self) -> None:
         e = Equivalent()
         self.assertIsNone(accepts(history(e.sc, lambda a, b: None), e.p), "cannot say")
-        e.successor("REJECT", e.p)
+        k = e.successor("REJECT", e.p)
         with self.assertRaises(Undecidable):
-            history(e.sc, lambda a, b: None)
+            history(e.sc, lambda a, b: None).head(k)
 
     def test_an_unreadable_tree_raises(self) -> None:
         e = Equivalent()
         trees = dict(e.sc.trees)
         del trees[e.p]
         self.assertIsNone(accepts(history(e.sc, e.graph, trees=trees.__getitem__), e.p), "cannot say")
-        e.successor("REJECT", e.p)
+        k = e.successor("REJECT", e.p)
         with self.assertRaises(Undecidable):
-            history(e.sc, e.graph, trees=trees.__getitem__)
+            history(e.sc, e.graph, trees=trees.__getitem__).head(k)
 
     def test_no_reader_where_the_question_exists_raises(self) -> None:
         e = Equivalent()
-        e.successor("ACCEPT", e.p)
+        k = e.successor("ACCEPT", e.p)
         with self.assertRaises(Undecidable):
-            history(e.sc)
+            history(e.sc).head(k)
         with self.assertRaises(Undecidable):
             Admission.expected_head(chain(e.sc).entries)  # the same fold (R100: one owner)
 
@@ -604,7 +604,10 @@ class TrialOnCn(unittest.TestCase):
         s = m.sc.derive().s
         frame = Frame(s.h, s.n, m.t, s.enactment(m.x))
         entry = admission_body(m.sc.position, m.head, m.head)
+        written = m.sc.trees.pop(m.spec.commit)  # C_n not yet written: the trial reads it through its overlay
         tried = trial(chain(m.sc), m.sc.trees.__getitem__, entry, None, frame).s
+        self.assertEqual(tried.h.tree(tried.n), m.spec.tree, "the overlay supplies C_n's tree")
+        m.sc.trees[m.spec.commit] = written
         trial_admission = tried.h.chain.entries[-1].entry["admission"]
         self.assertEqual((trial_admission["base_commit"], trial_admission["admitted_commit"],
                           trial_admission["integrates"]), (m.head, m.spec.commit, m.x))
@@ -636,11 +639,9 @@ class Abort(Exception):
     pass
 
 
-class ParentReaderThreaded(unittest.TestCase):
-    """R113 (R50; checks D5, N8): each of the Dispatcher's other derive paths (``realize``, ``requests``, ``consult``,
-    ``would_issue``, the brief) and ``interface/operations.py`` threads the composed parent reader, so R97's filter
-    applies wherever an entry is read back; each is tested threaded and with the reader absent (the fallback), on a
-    historical prefix with a merge-branch entry and no declaring record."""
+class Threaded(unittest.TestCase):
+    """The R113 fixture: a historical prefix with a merge-branch entry and no declaring record, a spy's check, and
+    each path run threaded and with the reader absent (the fallback)."""
 
     def setUp(self) -> None:
         from .test_routes import Flow
@@ -671,6 +672,13 @@ class ParentReaderThreaded(unittest.TestCase):
                 run(self.m.parents if threaded else None, threaded)
                 if threaded:
                     self.assertGreater(self.m.calls, 0, "the filter read C''s parents")
+
+
+class ParentReaderThreaded(Threaded):
+    """R113 (R50; checks D5, N8): each of the Dispatcher's other derive paths (``realize``, ``requests``, ``consult``,
+    ``would_issue``, the brief) and ``interface/operations.py`` threads the composed parent reader, so R97's filter
+    applies wherever an entry is read back; each is tested threaded and with the reader absent (the fallback), on a
+    historical prefix with a merge-branch entry and no declaring record."""
 
     def test_would_issue_and_rerequest(self) -> None:
         import ssds.dispatcher.requests as requests
@@ -820,6 +828,275 @@ class RepairedL6Fixture(unittest.TestCase):
             self.assertEqual(Publication(w.s.h).violations, (), name)
         l6e.AdmittedIdentity("test_the_no_fence_admitted_obligation_dump_is_unchanged") \
             .test_the_no_fence_admitted_obligation_dump_is_unchanged()
+
+
+# -- the review of 741da124: K1-K3 and the surviving mutants ---------------------------------------------------------------
+
+
+class LaterDeclaration(unittest.TestCase):
+    """K1 (R97; I8's permanent integration; catalogue §5.8): an ``X'`` read back at ``n`` and declared again by a later
+    never-lost adverse ``REVIEW`` keeps its earliest mapping and position, so the prefix, current and frame results
+    equal those without the later declaration, fresh and resumed from a checkpoint."""
+
+    def facts(self, h: History, n: int, m: MergeBranch) -> tuple:
+        current = State(h)
+        return (h.rebased(m.y, n), State(h, n).integrated, current.integrated, integrating_position(current, m.x),
+                frame_of(current, m.t).n, h.corrupt)
+
+    def test_a_later_declaration_masks_nothing(self) -> None:
+        from ._scenario import judgment
+
+        m = MergeBranch()
+        n = m.append()
+        m.sc.admit()  # the same length as the declaring history, so the current views compare
+        plain = history(m.sc)
+        m.sc.entries.pop()
+        frame = {"transformation": m.y, "base": m.head, "candidate": m.spec.commit, "adopts": [], "rebases": m.x}
+        m.sc.admit(judgment("REVIEW", {"transformation": m.y}, "NO_PASS", actor=agent("checker"), actor_class="AGENT",
+                            frame=frame))
+        expected = (m.x, {"t-x": n}, {"t-x": n}, n, n - 1, ())
+        self.assertEqual(self.facts(plain, n, m), expected)
+        fresh = history(m.sc)
+        self.assertEqual(fresh.declared_rebases[m.y][4], n + 1, "the later declaration is there")
+        self.assertEqual(self.facts(fresh, n, m), expected)
+        self.assertEqual(fresh.rebase(m.y, n), (m.x, m.head, m.spec.commit, (), n), "the earliest mapping, at n")
+        for h in (fresh, resumed := history(m.sc, checkpoint=history(m.sc).checkpoint(n))):
+            self.assertEqual(h.rebase(m.y, h.last)[4], n, "kept at n in every later view")
+            self.assertEqual(h.rebases[m.y][4], n)
+        self.assertEqual(self.facts(resumed, n, m), expected)
+        self.assertEqual(derive(chain(m.sc), m.sc.trees.__getitem__, n).s.integrated, {"t-x": n})
+
+
+class HistoricalViews(unittest.TestCase):
+    """K2 (R116's unaffected prior views; R100 and R97's unknown, never corrupt; catalogue §5.8, a historical view
+    is ``derive(L_m)``): a later undecidable guard or unreadable readback does not reach a view before it, cold, warm
+    (one shared history and its memo) or resumed from a checkpoint; a view at or after it still raises."""
+
+    def test_a_later_undecidable_guard(self) -> None:
+        e = Equivalent()
+        k = e.successor("REJECT", e.p)
+        unknown = lambda a, b: None  # noqa: E731
+        prefix = consequences(chain_of("demo", e.sc.entries[: e.n + 1], e.sc.objects), e.sc.trees.__getitem__,
+                              ancestry=unknown)
+        cold = consequences(chain(e.sc), e.sc.trees.__getitem__, e.n, ancestry=unknown)
+        self.assertEqual((cold.corrupt_from, cold.s.h.head(e.n), cold.s.integrated),
+                         (prefix.corrupt_from, prefix.s.h.head(e.n), prefix.s.integrated))
+        with self.assertRaises(Undecidable):
+            consequences(chain(e.sc), e.sc.trees.__getitem__, ancestry=unknown)
+        warm = history(e.sc, unknown)
+        with self.assertRaises(Undecidable):
+            State(warm, k)
+        self.assertEqual(State(warm, e.n).integrated, prefix.s.integrated, "after the raise, on the same history")
+        self.assertEqual(Publication(warm, e.n).classes, Publication(prefix.h).classes)
+        with self.assertRaises(Undecidable):
+            Publication(warm).violations
+        checkpoint = History(chain_of("demo", e.sc.entries[: e.n + 1], e.sc.objects), e.sc.trees.__getitem__)\
+            .checkpoint(e.n)
+        resumed = history(e.sc, unknown, checkpoint=checkpoint)
+        self.assertEqual(State(resumed, e.n).integrated, prefix.s.integrated)
+        with self.assertRaises(Undecidable):
+            resumed.head(k)
+        self.assertEqual(history(e.sc, e.graph).head(k), e.p, "decided with a graph that answers")
+
+    def test_a_later_unreadable_readback(self) -> None:
+        from ssds.derivation import Consequences, Support
+
+        m = MergeBranch()
+        n = m.append()
+        trees = dict(m.sc.trees)
+        del trees[m.t.candidate]
+        cold = consequences(chain(m.sc), trees.__getitem__, n - 1)
+        self.assertIsNone(cold.corrupt_from)
+        self.assertIsNone(consequences(chain(m.sc), trees.__getitem__, 0).corrupt_from)
+        self.assertEqual(cold.s.h.authors("records", cold.s.cur("records"), n - 1), frozenset({"UNKNOWN"}))
+        with self.assertRaises(KeyError):
+            consequences(chain(m.sc), trees.__getitem__).corrupt_from
+        warm = history(m.sc, trees=trees.__getitem__)
+        with self.assertRaises(KeyError):
+            warm.corrupt
+        self.assertEqual(warm.corrupt_through(n - 1), ())
+        self.assertIsNone(Consequences(Support(State(warm, n - 1))).corrupt_from, "after the raise, same memo")
+        self.assertIsNone(warm.rebase(m.y, n - 1))
+        with self.assertRaises(KeyError):
+            warm.rebased(m.y, n)
+        resumed = history(m.sc, trees=trees.__getitem__, checkpoint=history(m.sc).checkpoint(n - 1))
+        self.assertEqual(resumed.corrupt_through(n - 1), ())
+        with self.assertRaises(KeyError):
+            resumed.corrupt_through(n)
+
+
+class RefusedObservationOnAccept(unittest.TestCase):
+    """K3 (R100): a definite no leaves the head where it was on an ``ACCEPT`` too, records-only or with an effect, and
+    the entry is corrupt; fresh and on checkpoint replay."""
+
+    def test_records_only_and_effect_bearing(self) -> None:
+        for effect in (False, True):
+            with self.subTest(effect=effect):
+                e = Equivalent()
+                admitted = e.q
+                if effect:
+                    admitted = commit_id("an effect on a refused observation")
+                    e.sc.trees[admitted] = e.sc.trees[e.candidate]
+                e.sc.entries.append(admission_body(e.sc.position, e.q, admitted))
+                k = e.sc.position - 1
+                fresh = history(e.sc, e.graph)
+                self.assertEqual(fresh.head(k), e.candidate, "the head stays where it was")
+                self.assertEqual(Publication(fresh).violations, (k,))
+                self.assertEqual(Admission.expected_head(chain(e.sc).entries, e.sc.trees.__getitem__, e.graph),
+                                 e.candidate)
+                resumed = history(e.sc, e.graph, checkpoint=fresh.checkpoint(k - 1))
+                self.assertEqual(resumed.head(k), e.candidate)
+                halted_from(self, e.sc, k, e.graph)
+
+
+class MutantGaps(unittest.TestCase):
+    """The same-family check's surviving mutants (M17, M19, M24, M31, M35-M40), each closed by a discriminator."""
+
+    def test_a_fence_section_that_fences_nothing_has_no_effect(self) -> None:
+        """M17 (R104): ``publication_effect`` reads ``fenced_by``: a fence section after ``n`` is settled is none."""
+
+        sc, n = integrated()
+        sc.absorb({"design.md": "# Design\naway\n"})  # settles n
+        sc.fence(n)
+        k = sc.position - 1
+        s = sc.derive().s
+        self.assertIsNone(s.fenced_by(k))
+        self.assertIsNone(s.publication_effect(k))
+        self.assertNotIn(k, Publication(s.h).classes)
+
+    def test_an_integrated_submission_is_never_read_back_again(self) -> None:
+        """M19 (R97): the pool is the submissions "not yet integrated", with the filter and by the fallback."""
+
+        from ._scenario import integrate
+
+        sc = Scenario(MANIFEST, dict(FILES))
+        original = dict(sc.files)
+        x, candidate, _ = submit(sc, {"records.md": "# Records\nchanged\n"}, agent("maker"), "t-x")
+        integrate(sc, x, candidate)
+        first = sc.position - 1
+        sc.absorb({"records.md": original["records.md"], "design.md": "# Design\nmoved\n"})  # reverts X's change
+        head = sc.head
+        s = sc.derive().s
+        t = transformation_of(s, x)
+        spec = icommit_spec(t, head, sc.trees.__getitem__, s.h.manifest_path, "demo")
+        self.assertEqual(spec.branch, "merge")
+        sc.trees[spec.commit] = spec.tree
+        y = transformation_id(head, spec.commit)
+        sc.entries.append(admission_body(sc.position, head, spec.commit, integrates=y))
+        n = sc.position - 1
+        for parents in (lambda c: (head, candidate) if c == spec.commit else None, None):
+            with self.subTest(parents=parents is not None):
+                h = history(sc, parents=parents)
+                self.assertNotIn(y, h.rebases)
+                self.assertEqual(h.corrupt, (n,))
+                self.assertEqual(State(h).integrated, {"t-x": first})
+
+    def test_a_declared_rebase_of_an_x_submitted_later_is_corrupt(self) -> None:
+        """M24 (R97): a declared ``X'`` whose ``X`` is submitted only after ``n`` names no spec at ``n``."""
+
+        from ._scenario import fresh, judgment, tree
+        from ssds.ledger.read import with_id
+
+        sc = Scenario(MANIFEST, dict(FILES))
+        base = sc.head
+        candidate = sc.add_tree(tree({**{p: e.data.decode() for p, e in sc.trees[base].items()
+                                          if p != ".ssds/manifest.toml"}, "records.md": "# Records\nlater\n"},
+                                     sc.manifest))
+        x = transformation_id(base, candidate)
+        sc.absorb({"design.md": "# Design\nmoved\n"})
+        head = sc.head
+        spec = icommit_spec(SimpleNamespace(id=x, base=base, candidate=candidate), head, sc.trees.__getitem__,
+                            sc.derive().s.h.manifest_path, "demo")
+        sc.trees[spec.commit] = spec.tree
+        y = transformation_id(head, spec.commit)
+        sc.admit(judgment("REVIEW", {"transformation": y}, "PASS", actor=agent("checker"), actor_class="AGENT",
+                          frame={"transformation": y, "base": head, "candidate": spec.commit, "adopts": [],
+                                 "rebases": x}))
+        sc.entries.append(admission_body(sc.position, head, spec.commit, integrates=y))
+        n = sc.position - 1
+        result = record("TASK_RESULT", target={"task": "t-late", "candidate": candidate, "transformation": x,
+                                               "base": base},
+                        outcome="COMPLETE", actor=agent("maker"), actor_class="AGENT", frame={"transformation": x})
+        result["binding"] = fresh(agent("maker"), "t-late")
+        sc.entries.append(admission_body(sc.position, spec.commit, spec.commit, records=[with_id(result)]))
+        self.assertEqual(history(sc).corrupt, (n,))
+
+    def test_the_halt_is_from_the_first_corrupt_entry(self) -> None:
+        """M31 (R116): ``INTEGRITY_HALT`` from the first of several corrupt positions."""
+
+        e = Equivalent()
+        first = e.successor("REJECT", e.q)
+        e.successor("REJECT", e.q)
+        view = consequences(chain(e.sc), e.sc.trees.__getitem__, ancestry=e.graph)
+        self.assertEqual(Publication(view.h).violations, (first, first + 1))
+        self.assertEqual(view.corrupt_from, first)
+        self.assertIn(("INTEGRITY_HALT", (str(first),)), [(f.code, f.about) for f in view.findings])
+
+    def test_admissions_expected_head_reads_its_readers(self) -> None:
+        """M36 (R100): ``Admission._expected`` folds with Admission's own tree and graph readers."""
+
+        e = Equivalent()
+        e.successor("REJECT", e.p)
+        admission = SimpleNamespace(expected_head=Admission.expected_head, trees=e.sc.trees.__getitem__,
+                                    ancestry=e.graph)
+        self.assertEqual(Admission._expected(admission, chain(e.sc).entries), e.p)
+
+    def test_the_cli_session_is_composed_with_the_parent_reader(self) -> None:
+        """M37 (R113): ``cli.Composition.session`` passes the product repository's parent reader."""
+
+        from ssds import cli
+
+        composition = object.__new__(cli.Composition)
+        composition.access, composition.repository = SimpleNamespace(), Path("/nonexistent/product")
+        reader, seen = object(), []
+        with mock.patch.object(cli, "commit_parents", lambda repository: reader), \
+                mock.patch.object(cli, "Session", lambda *args: seen.append(args)):
+            composition.session()
+        self.assertIs(seen[0][3], reader)
+
+
+class RealizeContextThreaded(Threaded):
+    """M38-M40 (R113): the Executor's ``_context`` (both derive sites of a failing admitted realization's rerun) and
+    ``_hold_key`` pass the parent reader, observed by a spy, threaded and with the fallback."""
+
+    def executor(self, tmp: str, parents):
+        import ssds.dispatcher.realize as realize
+        from ssds.ledger.qualification import Home
+
+        return realize.Executor(Home(Path(tmp) / "home"), "demo", lambda: self.chain, self.trees, {},
+                                lambda request: None, governs={}, parents=parents)
+
+    def test_context_of_a_failing_admitted_realization(self) -> None:
+        import ssds.dispatcher.realize as realize
+
+        tree_at_n = self.flow.sc.entries[self.n]["admission"]["admitted_commit"]
+        record_ = {"fields": {"execution": {"start": self.n, "tree": tree_at_n}}, "frame": "ADMITTED"}
+        support = SimpleNamespace(s=SimpleNamespace(record=lambda rid: record_))
+        o = SimpleNamespace(kind="RERUN", target={"on": "FAILING"})
+        with tempfile.TemporaryDirectory() as tmp:
+            def run(parents, threaded):
+                executor = self.executor(tmp, parents)
+                executor._subject = lambda support_, o_: ("records", [], "rid")
+                spy = Spy(realize.derive)
+                with mock.patch.object(realize, "derive", spy):
+                    executor._context(support, o)
+                self.assertEqual(len(spy.calls), 2, "the start state and the tree's position")
+                self.check(spy, threaded)
+
+            self.each(run)
+
+    def test_hold_key(self) -> None:
+        import ssds.dispatcher.realize as realize
+
+        with tempfile.TemporaryDirectory() as tmp:
+            def run(parents, threaded):
+                spy = Spy(realize.derive)
+                with mock.patch.object(realize, "derive", spy):
+                    self.executor(tmp, parents)._hold_key(SimpleNamespace(kind="REALIZE", target={}), None)
+                self.assertEqual(len(spy.calls), 1)
+                self.check(spy, threaded)
+
+            self.each(run)
 
 
 if __name__ == "__main__":

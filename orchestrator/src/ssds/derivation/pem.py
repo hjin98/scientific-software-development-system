@@ -278,9 +278,8 @@ class Memory:
         view = s.h.view(s.position_of(rid))
         if subject in view.structure.units and view.rev(subject) == rev:
             return view
-        for k, _ in s.h.productions.get((subject, rev), ()):
-            if k <= s.n:
-                return s.h.view(k)
+        for k, _ in s.h.produced(subject, rev, s.n):
+            return s.h.view(k)
         return None
 
     # -- reading one document set ------------------------------------------------------------------------------
@@ -436,14 +435,13 @@ class Memory:
     def _effect(self, rid: str) -> int:
         """Where a publication took effect in project history (S-10 item 4): an ``ACCEPTANCE``'s own position; a
         ``LEGACY_ACCEPTANCE``'s, the earliest admitted position whose view holds the PEM subject at the accepted
-        revision (``History.productions``; 0, genesis, when genesis's baseline holds it), never its import's."""
+        revision (``History.produced``; 0, genesis, when genesis's baseline holds it), never its import's."""
 
         s = self.s
         record = s.record(rid)
         if record["kind"] == "ACCEPTANCE":
             return s.position_of(rid)
-        held = [k for k, _ in s.h.productions.get((self.named.subject, record["target"].get("rev")), ())  # type: ignore[union-attr]
-                if k <= s.n]
+        held = [k for k, _ in s.h.produced(self.named.subject, record["target"].get("rev"), s.n)]  # type: ignore[union-attr]
         return held[0] if held else s.position_of(rid)
 
     @cached_property

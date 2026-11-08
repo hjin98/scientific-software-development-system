@@ -803,7 +803,7 @@ def _earlier_producers(history: Any, unit: str, rev: str, position: int) -> froz
     a candidate that restores a revision has its makers and every earlier producer of it as authors (§5.10 (b):
     "a revert, restore or re-application that re-produced it included"; plan review b8a1800 B1)."""
 
-    if not any(k <= position for k, _ in history.productions.get((unit, rev), ())):
+    if not history.produced(unit, rev, position):
         return frozenset()
     return history.authors(unit, rev, position)
 

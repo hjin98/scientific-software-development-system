@@ -183,7 +183,7 @@ class EntryShape(unittest.TestCase):
         from ssds.derivation.publication import Undecidable
 
         with self.assertRaises(Undecidable, msg="without the graph the equivalence cannot be decided: it raises"):
-            history(self.sc)
+            history(self.sc).head(k)
 
     def test_only_the_admission_that_set_e_excuses_an_equivalent(self) -> None:
         """Review 0ab46e4 N2: an absorption that returns E to an old C sets E itself."""

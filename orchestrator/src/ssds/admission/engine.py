@@ -903,7 +903,8 @@ class Admission:
 
         state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
         known = set(state.records)
-        fixed_before = set(state.submissions) | {x for x in state.h.rebases if transformation_of(state, x) is not None}
+        fixed_before = set(state.submissions) | {x for x in state.h.rebases_through(state.n)
+                                                if transformation_of(state, x) is not None}
         kept: list[dict] = list(records)
         drops: list[tuple[str, tuple[str, ...]]] = []
         while True:
@@ -942,7 +943,7 @@ class Admission:
                 found.setdefault(record["target"]["transformation"], record["target"])
         named = {transformation_named(r) for r in records if isinstance(r, Mapping)} - {None}
         out: dict[str, set[tuple[str, str]]] = {}
-        for x in named & set(s.h.rebases):  # an admitted rebase X' of a submitted X is fixed (L4b; check B2)
+        for x in named & set(s.h.rebases_through(s.n)):  # an admitted rebase X' of a submitted X is fixed (L4b; check B2)
             rebase = transformation_of(s, x)  # None unless its X is submitted
             if rebase is None:
                 continue
