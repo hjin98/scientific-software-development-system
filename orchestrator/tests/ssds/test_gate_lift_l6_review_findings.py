@@ -285,8 +285,6 @@ class NarrowReCheck(unittest.TestCase):
         self.assertFalse(any(u in r.s.h.view(m-1).structure.units for u in r._units_changed(n)))
         self.assertTrue(r._undoes(n,m));self.assertEqual(r.fence_coordination_state(o)[0],'answered')
 
-if __name__=='__main__':unittest.main()
-
 
 class FinalReCheck(unittest.TestCase):
     """Codex's final narrow re-check of ``9c5cb1ed`` (revision 88), committed from
@@ -331,6 +329,123 @@ class FinalReCheck(unittest.TestCase):
         f.sc.observe(mc)  # C_m lands late
         f.sc.admit(l6.human(Reports(w()).late_attention(m).id, "ACCEPT"))
         self.assertNotIn(late.id, {o.id for o in w().obligations}, "m's revert is in the product")
+
+
+def revert_amend(f, w, graph, late, files):
+    """The principal's ``AMEND`` naming ``late``, integrated: (m, C_m, B_m)."""
+
+    _, change = f.decide(late, "AMEND", plan_change=files)
+    before = f.sc.head
+    f.integrate(*change)
+    m, mc = f.sc.position - 1, f.sc.head
+    graph["edges"].append((before, mc))
+    return m, mc, before
+
+
+class Revision89(unittest.TestCase):
+    """The narrow re-checks of revision 88 (``05b7ecad``; revision 89): Codex's M1 (from
+    ``/tmp/claude-1000/codex-l6re5/probes/test_compositions.py``) and the same family's B1-B3 (from
+    ``/tmp/claude-1000/samefam-l6re6/probes/``). An AMEND's change keeps every position where it stands, for the
+    consuming coordination's own predicate; an ``OVERTAKEN`` unfenced change is dead only once settled."""
+
+    def test_M1_a_qualifying_reapplication_answers_beside_an_accepted_late_original(self):
+        """m (fenced, re-applied) does not undo n; its re-application p does; a merge then makes m late and its late
+        decision is ``ACCEPT``: p still answers the revert (each choice of one position lost the other)."""
+
+        f, n, w, g = late_rejected_nonitem()
+        (parent,) = [o for o in coordinations(w()) if "late" in o.target]
+        m, mc, _ = revert_amend(f, w, g, parent, {"plans/work.md": document_item(budget=2)})
+        g["fences"].add(f.sc.fence(m))
+        f.sc.refused()
+        f.sc.admit(l6.human(Reports(w()).fence_attention(m).id, "ACCEPT"))
+        (child,) = [o for o in coordinations(w()) if o.target.get("reapply") == w().s.h.chain.entries[m].digest]
+        p, pc, _ = revert_amend(f, w, g, child, {"plans/work.md": document_item(budget=2), "notes.txt": "reverted\n"})
+        f.sc.refused()
+        r = Reports(w())
+        self.assertFalse(r._undoes(n, m))
+        self.assertTrue(r._undoes(n, p))
+        self.assertEqual(r.fence_coordination_state(parent)[0], "answered")
+        merged = "d" * 40
+        f.sc.trees[merged] = f.sc.trees[pc]
+        g["edges"].extend([(mc, merged), (pc, merged)])
+        f.sc.observe(merged)
+        f.sc.admit(l6.human(Reports(w()).late_attention(m).id, "ACCEPT"))
+        r = Reports(w())
+        self.assertEqual(r.late_answer(m), "ACCEPT")
+        self.assertEqual(r._fenced_change(m), ("integrated", frozenset({m, p})))
+        self.assertEqual(r.fence_coordination_state(child)[0], "answered")
+        self.assertEqual(r.fence_coordination_state(parent)[0], "answered")
+        self.assertNotIn(parent.id, {o.id for o in w().obligations})
+
+    def test_B1_an_unsettled_overtaken_change_waits_for_its_fence(self):
+        """R77 lets a plain absorption observing ``B_m`` (and refused requests) precede m's fence: m is
+        ``OVERTAKEN`` but unsettled and still fenceable, so the revert waits (R86: no second task), before and after
+        the fence lands."""
+
+        f, n, w, g = late_rejected_nonitem()
+        (late,) = [o for o in coordinations(w()) if "late" in o.target]
+        before_files = dict(f.sc.files)
+        m, mc, before = revert_amend(f, w, g, late, {"notes.txt": "reverted\n"})
+        f.sc.head, f.sc.files = before, before_files
+        f.sc.observe(before)
+        f.sc.refused()
+        r = Reports(w())
+        self.assertEqual(publication_at(r.s.h, r.s.n).classes[m], "OVERTAKEN")
+        self.assertNotIn(m, r.s.fences)
+        self.assertFalse(r.s.settled(m))
+        self.assertEqual(r.fence_coordination_state(late)[0], "pending")
+        self.assertIn("awaiting the plan change", w().readiness(late).waiting_on[0])
+        g["fences"].add(f.sc.fence(m))
+        r = Reports(w())
+        self.assertIn(m, r.s.fences)
+        self.assertEqual(r.fence_coordination_state(late)[0], "pending")
+
+    def test_B2_a_completed_faithful_reapplication_after_an_accepted_late_original(self):
+        """S1's own scenario: m (the revert) is fenced and accepted, C_m lands late and is accepted, then the
+        re-application p re-submits the same change: the revert stays answered (m stands, I10) and so does the
+        re-application's coordination."""
+
+        f, n, w, g = late_rejected_nonitem()
+        (late,) = [o for o in coordinations(w()) if "late" in o.target]
+        m, mc, _ = revert_amend(f, w, g, late, {"notes.txt": "reverted\n"})
+        g["fences"].add(f.sc.fence(m))
+        f.sc.refused()
+        f.sc.admit(l6.human(Reports(w()).fence_attention(m).id, "ACCEPT"))
+        f.sc.observe(mc)
+        f.sc.files = {p: e.data.decode() for p, e in f.sc.trees[mc].items() if p != ".ssds/manifest.toml"}
+        f.sc.admit(l6.human(Reports(w()).late_attention(m).id, "ACCEPT"))
+        (child,) = [o for o in coordinations(w()) if "reapply" in o.target]
+        p, _, _ = revert_amend(f, w, g, child, {"notes.txt": "reverted\n"})
+        r = Reports(w())
+        self.assertEqual(r._fenced_change(m), ("integrated", frozenset({m, p})))
+        self.assertEqual(r.fence_coordination_state(late)[0], "answered")
+        self.assertEqual(r.fence_coordination_state(child)[0], "answered")
+        self.assertEqual(coordinations(w()), [])
+
+    def test_B3_a_settled_overtaken_change_follows_its_late_decision(self):
+        """S2's settled ``OVERTAKEN`` change reads dead (the revert ready again) until C_m lands late: undecided it
+        waits, ``ACCEPT`` answers the revert, ``REJECT`` keeps it owed and owes m's own revert."""
+
+        expected = {None: "pending", "ACCEPT": "answered", "REJECT": None}
+        for outcome, state in expected.items():
+            with self.subTest(outcome=outcome):
+                f, n, w, g = late_rejected_nonitem()
+                (late,) = [o for o in coordinations(w()) if "late" in o.target]
+                before_files = dict(f.sc.files)
+                m, mc, _ = revert_amend(f, w, g, late, {"notes.txt": "reverted\n"})
+                f.sc.files = before_files
+                f.sc.absorb({"other.txt": "foreign\n"})
+                r = Reports(w())
+                self.assertTrue(r.s.settled(m))
+                self.assertIsNone(r.fence_coordination_state(late)[0])
+                f.sc.observe(mc)
+                if outcome is not None:
+                    f.sc.admit(l6.human(Reports(w()).late_attention(m).id, outcome))
+                r = Reports(w())
+                self.assertIn(m, r._late)
+                self.assertEqual(r.fence_coordination_state(late)[0], state)
+                owed = sorted(w().items.entry_positions[o.target["late"]] for o in coordinations(w()))
+                self.assertEqual(owed, [] if outcome == "ACCEPT" else [n, m] if outcome == "REJECT" else [n])
 
 
 if __name__ == "__main__":

@@ -791,11 +791,13 @@ class Reports:
                 out[unit] = rev_after
         return out
 
-    def _amends(self, decision: str) -> list[tuple[str, str, int | None]]:
+    def _amends(self, decision: str) -> list[tuple[str, str, frozenset[int]]]:
         """Each in-force principal ``AMEND`` naming an event-keyed coordination, with its plan change's state (R86,
-        revision 84): ``"integrated"`` (at a position, not fenced), ``"pending"`` (neither integrated nor refused, or
-        integrated and fenced with the fence not kept: unanswered, or re-applied and pending) or ``"dead"`` (refused,
-        or a kept fence on it, or no plan change)."""
+        revision 84) and every position where it stands: ``"integrated"`` (standing at one or more positions: the
+        unfenced integration, the fenced one accepted late, and each completed re-application), ``"pending"`` (neither
+        integrated nor refused, or integrated and fenced with the fence not kept: unanswered, or re-applied and
+        pending) or ``"dead"`` (refused, or a kept fence on it, or no plan change). The positions are kept whole for
+        the consuming coordination's own predicate (revision 89; the narrow re-check of revision 88, Codex M1)."""
 
         out = []
         for c in self.w.items.answers_to(decision):
@@ -803,7 +805,7 @@ class Reports:
             if record["outcome"] != "AMEND" or not self._in_force(c):
                 continue
             task = (record.get("binding") or {}).get("task")
-            state, at = "dead", None
+            state, at = "dead", frozenset()
             for rid in self.s.of_kind("TASK_RESULT"):
                 result = self.s.record(rid)
                 x = (result.get("target") or {}).get("transformation")
@@ -813,9 +815,11 @@ class Reports:
                 if m is None:
                     state = "dead" if x in self.w.items.refused else "pending"
                 elif m not in self.s.fences and self._landed(m):
-                    state, at = "integrated", m
-                elif m not in self.s.fences:  # OVERTAKEN, never fenceable (n settled): dead, unless it lands late
-                    state, at = self._fenced_change(m) if m in self._late else ("dead", None)
+                    state, at = "integrated", frozenset({m})
+                elif m not in self.s.fences:  # OVERTAKEN and unfenced: late, its late decision governs; settled
+                    # (never fenceable), dead; unsettled (a fence may still come), pending (revision 89, B1)
+                    state, at = (self._fenced_change(m) if m in self._late else
+                                 ("dead", frozenset()) if self.s.settled(m) else ("pending", frozenset()))
                 else:
                     state, at = self._fenced_change(m)
                 break
@@ -824,32 +828,36 @@ class Reports:
 
     def _landed(self, m: int) -> bool:
         """An unfenced change counts as integrated unless it is ``OVERTAKEN`` (R87's reading of "not landed"; L6's
-        narrow re-check B2): an ``UNKNOWN`` class (no ancestry reader) keeps the count. An ``OVERTAKEN`` one can never be
-        fenced (a later observation already settled it), so it reads dead, ready again, unless it lands late, when its
-        late decision governs (final same-family re-check S2)."""
+        narrow re-check B2): an ``UNKNOWN`` class (no ancestry reader) keeps the count. An ``OVERTAKEN`` one waits while
+        unsettled (a fence may still fence it, R77); once settled it can never be fenced, so it reads dead, ready again
+        (S2), unless it lands late, when its late decision governs (revision 89: S2's "dead" needs settlement, B1)."""
 
         from .publication import OVERTAKEN, publication_at
 
         return publication_at(self.s.h, self.s.n).classes.get(m) != OVERTAKEN
 
-    def _fenced_change(self, m: int) -> tuple[str, int | None]:
-        """The state of a fenced plan change at ``m`` (same-family check B1): published late and accepted, it stands
-        at ``m``; late and rejected, or its fence kept, it is dead; re-applied (fence ``ACCEPT``), it stands where the
-        re-application's ``AMEND`` integrated; otherwise (undecided) it is pending."""
+    def _fenced_change(self, m: int) -> tuple[str, frozenset[int]]:
+        """The state of a fenced (or late) plan change at ``m`` and every position where it stands (same-family check
+        B1): published late and accepted, it stands at ``m``; re-applied (fence ``ACCEPT``), it stands also where each
+        completed re-application's ``AMEND`` integrated, whatever ``m``'s later late event (I10: an earlier decision
+        stands); late and rejected, or its fence kept, with no completed re-application, it is dead; otherwise
+        (undecided, or a re-application pending) it is pending. Every standing position is returned, none chosen
+        first (revision 89: each choice of order lost the other, Codex M1 of revisions 87 and 88)."""
 
         answer = self.fence_answer(m) if m in self.s.fences else None
-        if answer == "ACCEPT":  # an earlier re-application stands, whatever m's later late event (I10; Codex M1)
-            if m in self._late and self.late_answer(m) == "ACCEPT":
-                return "integrated", m  # C_m itself stands by its accepted late publication (I10; final re-checks S1)
+        late = self.late_answer(m) if m in self._late else None
+        stands = {m} if late == "ACCEPT" else set()
+        if answer == "ACCEPT":
             reapply = self._coordination(m, "reapply")
-            done = next(((state, at) for _, state, at in self._amends(reapply.id) if state == "integrated"), None)
-            return done if done is not None else ("pending", None)
-        if m in self._late:
-            late = self.late_answer(m)
-            return ("integrated", m) if late == "ACCEPT" else ("dead", None) if late == "REJECT" else ("pending", None)
-        if answer == "REJECT":
-            return "dead", None
-        return "pending", None
+            for _, state, at in self._amends(reapply.id):
+                if state == "integrated":
+                    stands |= at
+            return ("integrated", frozenset(stands)) if stands else ("pending", frozenset())
+        if stands:
+            return "integrated", frozenset(stands)
+        if m in self._late:  # late and undecided: pending, even under a kept fence (its late decision governs)
+            return ("dead", frozenset()) if late == "REJECT" else ("pending", frozenset())
+        return ("dead", frozenset()) if answer == "REJECT" else ("pending", frozenset())
 
     def _coordination(self, n: int, key: str) -> Any:
         """The event-keyed ``COORDINATE(plan)`` of admission ``n``: ``key`` is ``"late"`` (the revert) or
@@ -888,7 +896,8 @@ class Reports:
                 if not alive:
                     return "answered", amends[0][0]
             else:
-                done = next((c for c, state, m in amends if state == "integrated" and self._undoes(n, m)), None)
+                done = next((c for c, state, at in amends
+                             if state == "integrated" and any(self._undoes(n, m) for m in at)), None)
                 if done is not None:
                     return "answered", done
         else:
