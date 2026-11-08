@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: accepted for detailing at revision 10: I10's late-revert coordination no longer offers `DECLINE` (SD-168 names none; catalogue §15.4-§15.5 keep it off floors; gate-lift plan R86); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: accepted for detailing at revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), and the fence decision for a non-item admission (SD-177, C31 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -871,7 +871,7 @@ should not.
 | What landed | Decision answers | `ACCEPT` | `REJECT` |
 |---|---|---|---|
 | the fence `F_k` | `HUMAN_ATTENTION(fence, n)` | re-apply `n`: the item is re-dispatched as a new task and enactment, an ordinary revalidated admission onto the fence (§22.2, §22.3, R12) | keep the fence: §10.4 route 1's kept fence, `COORDINATE(plan)` until a coordination decision answers it (`AMEND` or `DECLINE`) |
-| `C_n`, late (`late(n)`) | the `LATE_PUBLICATION` finding's `CRITICAL` `HUMAN_ATTENTION` | accept the late publication: the product keeps `C_n`, and the absorption reaching `C_n` derives `JOINT_INVARIANT` (§10.2's row) | revert: `COORDINATE(plan)` (`AMEND` adds the revert item, or `ESCALATE`; revision 10: no `DECLINE`, a §15.4 floor). The revert is "an ordinary admission" (§22.3), and this routes it through the item's principal |
+| `C_n`, late (`late(n)`) | the `LATE_PUBLICATION` finding's `CRITICAL` `HUMAN_ATTENTION` | accept the late publication: the product keeps `C_n`, and the absorption reaching `C_n` derives `JOINT_INVARIANT` (§10.2's row) | revert: `COORDINATE(plan)` (only `AMEND`: it adds the revert item and withdraws or amends `n`'s item; revision 10, SD-176). The revert is "an ordinary admission" (§22.3), and this routes it through the item's principal |
 
 Every other outcome on these targets (`ACKNOWLEDGE`, `ANSWER`, `REDIRECT`, `MOOT`) stays `SCHEMA_UNSUPPORTED` (R30),
 since it would answer the attention without making §22.3's choice.
@@ -1289,8 +1289,11 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 **Revision 10 (gate-lift plan revision 80, L6's detailing; survey A1).** I10's table offered `DECLINE` on the late
 revert's `COORDINATE(plan)`. The human's `REJECT` there is an R3 decision on a §15.4 `CRITICAL` floor, catalogue
 §15.5 restricts `DECLINE` to non-floor items, and SD-168 (C22 (a)) names no `DECLINE`: a principal's `DECLINE` would
-overturn the human's revert. The row now reads `AMEND` or `ESCALATE`. This aligns the design with its accepted owners
-and changes no accepted rule; it is disclosed to the stakeholder.
+overturn the human's revert. The row now reads `AMEND` or `ESCALATE`. Revision 10 first claimed this changed no accepted
+rule; L6's detailing checks showed SD-168 had accepted I10's table with `DECLINE` (a SERIOUS CHALLENGE). The
+stakeholder decided C30 (a), SD-176: only `AMEND` answers the late revert's coordination, adding the revert item and
+withdrawing or amending the late admission's item; `ESCALATE` does not answer it. C31 (a), SD-177, adds the fence
+decision for an admission that is not an item's integration (gate-lift plan R91).
 
 **Revision 0** (`c630d616`). Drafted from the two surveys and the four failed checks. Its same-family check (fresh
 context) was NO-PASS on B1-B6, with notes N1-N15. No SERIOUS CHALLENGE was confirmed. The checker's three probes are
