@@ -1207,9 +1207,11 @@ Each recommends (a).
 - **A, clean:** the result states no memory uncertainty, or a route-2 one that a standing human decision accepts
   and the result cites (§16.11 (g)(2)). For an `AMEND` the path is I12's one request, which §15.5 settles. For a
   `CONTRACT` task it is (i) below.
-- **B, route 2, not yet accepted:** an `AMEND` whose result states an uncertainty no standing decision accepts.
-  §8.3 step 7 admits the result `X` and refuses the decision, and the `pem.unavailable` attention is derived. That
-  is (ii) below.
+- **B, route 2, not validly cited:** an `AMEND` whose result states an uncertainty, where the request does not
+  cite a standing human `ACCEPT` of it in both the result and the decision. That is the complement of case A's
+  route-2 condition (Codex re-check M1). It holds whether no acceptance stands yet, or one stands but the request
+  omits the citation. §8.3 step 7 admits the result `X` and refuses the decision, and the `pem.unavailable` attention
+  is derived unless an acceptance already stands. That is (ii) below.
 - **C, route 1:** a `CONTRACT` result stating an uncertainty. No human attention is derived, and §16.11 (g)(1)
   accepts the uncertainty only through an independent review (`REVIEW(X)`'s template 5, R28). That is (iii) below.
 - **Not a case:** a `COORDINATE`-bound candidate whose request carries no `AMEND`. Either it carries no decision
@@ -1235,8 +1237,9 @@ predicate: as built, the obligation is keyed on the item revision and stops bein
   - a review of plan content before `PLAN_ACCEPT`'s, which §13.1 does not name;
   - (iii)'s pending reading and ends, for every contract.
 
-**(ii) Case B, after the human's decision.**
-- **(a)** After `ACCEPT`, the coordination's next principal task submits, in one request, its own result citing the
+**(ii) Case B, once an acceptance stands.** If one stood already (the citation was missing), no second human answer is
+needed. Otherwise it is the human's `ACCEPT` of the derived attention.
+- **(a)** Once the `ACCEPT` stands, the coordination's next principal task submits, in one request, its own result citing the
   standing `ACCEPT`, its `AMEND`, and its candidate. That is case A. Its candidate is a new commit,
   with an identity distinct from the earlier `X`'s (a task-distinguished candidate, as §10's D7 describes).
   Re-submitting the same `(B, C, A)` would keep `X`'s first submitter, the earlier ended task, as its enactment,
@@ -1669,3 +1672,8 @@ predicate. I12 names `claims: []` as a reading of §11.5. `X` is read back from 
 - (iii) gains a (b).
 
 I12's references point to (ii) and (iii).
+
+**Revision 15 (gate-lift plan revision 98; Codex's re-check of revision 97, M1).** C33's case B is the complement of
+case A's route-2 condition: an `AMEND` whose result states an uncertainty and whose request does not cite a standing
+acceptance in both the result and the decision, whether or not one stands. An already-standing acceptance needs no
+second human answer.
