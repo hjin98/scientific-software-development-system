@@ -157,6 +157,25 @@ class CompareAndSwap(Repos):
         self.assertNotIn(3, pub.attempted)
 
 
+    def test_a_held_lock_is_a_git_failure_whatever_the_ref_holds(self):
+        """R101 (Codex re-check M3): a failed update with the ref locked is never a lost compare-and-swap, with a
+        foreign or a matching value there; only Git's expected-value refusal is (the mismatch control above)."""
+
+        lock = Path(git(self.scratch, "rev-parse", "--path-format=absolute", "--git-path", REF + ".lock"))
+        for current in (self.moved, self.base):
+            with self.subTest(current=current):
+                git(self.scratch, "update-ref", REF, current)
+                lock.write_text("")
+                try:
+                    pub = Publisher(self.scratch, REF, governed_product=self.governed)
+                    with self.assertRaises(PublicationFailed):
+                        pub.compare_and_swap(3, self.base, self.cand)
+                    self.assertNotIn(3, pub.attempted)
+                finally:
+                    lock.unlink()
+                self.assertEqual(git(self.scratch, "rev-parse", REF), current)
+
+
 class TakeoverWait(Repos):
     def test_the_wait_runs_from_the_first_observation_and_is_not_restarted(self):
         """R102: the instant is this incarnation's first observation of the effect, held per effect."""

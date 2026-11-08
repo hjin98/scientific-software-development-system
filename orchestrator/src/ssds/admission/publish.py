@@ -113,9 +113,13 @@ class Publisher:
         if moved.returncode == 0:
             self.attempted.add(position)
             return True
+        # Only Git's own expected-value refusal is a lost compare-and-swap, confirmed by the ref's value; any other
+        # failure (a held lock, an unwritable ref, even with a foreign value there) fails closed (Codex re-check M3).
+        refused = re.search(r"is at ([0-9a-f]{40}) but expected " + re.escape(old),
+                            moved.stderr.decode("utf-8", "replace"))
         current = _git(self.scratch, ["rev-parse", "--verify", "--quiet", self.ref], check=False)
-        if current.returncode == 0 and _SHA1.fullmatch(current.stdout.decode().strip()) \
-                and current.stdout.decode().strip() != old:
+        at = current.stdout.decode().strip()
+        if refused is not None and current.returncode == 0 and at == refused.group(1) and at != old:
             self.attempted.add(position)
             return False
         raise PublicationFailed(f"the integration ref {self.ref} could not be moved: "
