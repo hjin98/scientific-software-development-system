@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 95, L7's detailing re-checks NO-PASS (Codex M1-M4, same-family B1-B3), repaired; C33 widened; L7a built; a re-check next; revision 94, L7's detailing checks NO-PASS (Codex D1-D5, same-family B1-B4), repaired; I12 drafted (design revision 11, C33); a re-check next; revision 93, L7 detailed (§4.9; readings R93-R111, parts L7a-L7f; L7f after I12 and C33); its checks next; revision 92, L6 recorded as checked by the stakeholder after revision 91's repair; L7 next (§4.8's records); revision 91, Codex's check of revisions 89-90: earlier findings closed, NO-PASS on M1 (pre-existing: a pending re-application hidden by non-qualifying standing positions), repaired; the stakeholder decides whether L6 is recorded as checked; revision 90, revision 89's same-family check: the runtime repair correct, NO-PASS on one missing test only, added; Codex has not checked the consolidation; the stakeholder decides whether L6 is recorded as checked; revision 89, the stakeholder-requested narrow re-checks of revision 88 NO-PASS (Codex M1, same-family B1-B3), repaired by keeping every standing position; revision 88, the final narrow re-checks NO-PASS (Codex M1, same-family S1-S3), repaired; non-convergence on one mechanism stated, to the stakeholder; revision 87, L6's narrow re-checks NO-PASS (Codex M1-M2, same-family B1-B2), repaired; a final narrow re-check next; revision 86, L6's whole-delta checks NO-PASS (Codex K1-K4, same-family B1-B4), repaired; narrow re-checks next; revision 85, L6 built (L6a-L6e); its whole-delta checks next; revision 84, R86 consolidated after the third same-family re-check (N1-N4); L6a-L6d built; L6's whole-delta checks next; revision 83, L6's second re-checks: Codex PASS, same-family NO-PASS B1-B4, repaired; a same-family re-check next; revision 82, L6's detailing re-checks NO-PASS (Codex M1-M2, M2 put as C32; same-family B1-B5), repaired under SD-178; a narrow re-check next; revision 81, L6's detailing checks NO-PASS (SC1 put as C30; C31), repaired under SD-176-SD-177; a narrow re-check next; revision 80, L6 detailed (§4.8; readings R77-R90, parts L6a-L6e, design revision 10); its checks next; revision 79, L5 built: revision 78's checks PASS (Codex and same family), N1's test added; L6 next (§4.7); revision 78, revision 77's re-checks: Codex PASS, same-family NO-PASS B1-B2 (retention's kept test), repaired; a same-family check of the repair next (§4.7); revision 77, the narrow re-checks of revision 76 NO-PASS (Codex M1-M3, same-family B1), repaired; a narrow re-check next (§4.7); revision 76, L5's whole-delta checks NO-PASS (Codex K1-K5, same-family B1-B2), repaired; a narrow re-check next (§4.7); revision 75, L5g's cost and assembled tests built by Codex and merged (SC2's repair replaced; the frame memo); L5's Codex check next (§4.7); revision 74, L5g's C27 built (SD-175); revision 73, L5c built by Codex and merged; revision 72, L5d built by Codex and applied (R75, R76); revision 71, L5a's same-family check NO-PASS A1-A2, repaired (R74); L5f's C29 and R68 built; revision 70, L5e's core built (step 8); revision 69, L5f's F42 piece built; revision 68, L5a built (the derivation side by the author, the conformance side by Codex); revision 67, L5's detailing PASSED its third narrow re-check; revision 66, the detailing's second re-check NO-PASS G1-G4 (SC2 against I7's selector, corrected in design revision 9), repaired, R73; revision 65, L5b built by Codex and applied; revision 64, L5's detailing re-check NO-PASS F1-F5, repaired, R72; revision 63, C26-C29 accepted (SD-172 to SD-175, record item 111; I7 amended by SD-172); revision 62, L5's detailing checks NO-PASS (SERIOUS CHALLENGE SC1 against I7, put as C28; D1-D10, E1-E7), repaired, readings R57-R71; revision 61, L5 detailed; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 96, L7's third detailing re-checks NO-PASS (Codex M1-M3, same-family B1-B8), repaired; L7a's lock defect repaired; C33 restated for the stakeholder (I12 non-convergence); a re-check of L7a-L7e next; revision 95, L7's detailing re-checks NO-PASS (Codex M1-M4, same-family B1-B3), repaired; C33 widened; L7a built; a re-check next; revision 94, L7's detailing checks NO-PASS (Codex D1-D5, same-family B1-B4), repaired; I12 drafted (design revision 11, C33); a re-check next; revision 93, L7 detailed (§4.9; readings R93-R111, parts L7a-L7f; L7f after I12 and C33); its checks next; revision 92, L6 recorded as checked by the stakeholder after revision 91's repair; L7 next (§4.8's records); revision 91, Codex's check of revisions 89-90: earlier findings closed, NO-PASS on M1 (pre-existing: a pending re-application hidden by non-qualifying standing positions), repaired; the stakeholder decides whether L6 is recorded as checked; revision 90, revision 89's same-family check: the runtime repair correct, NO-PASS on one missing test only, added; Codex has not checked the consolidation; the stakeholder decides whether L6 is recorded as checked; revision 89, the stakeholder-requested narrow re-checks of revision 88 NO-PASS (Codex M1, same-family B1-B3), repaired by keeping every standing position; revision 88, the final narrow re-checks NO-PASS (Codex M1, same-family S1-S3), repaired; non-convergence on one mechanism stated, to the stakeholder; revision 87, L6's narrow re-checks NO-PASS (Codex M1-M2, same-family B1-B2), repaired; a final narrow re-check next; revision 86, L6's whole-delta checks NO-PASS (Codex K1-K4, same-family B1-B4), repaired; narrow re-checks next; revision 85, L6 built (L6a-L6e); its whole-delta checks next; revision 84, R86 consolidated after the third same-family re-check (N1-N4); L6a-L6d built; L6's whole-delta checks next; revision 83, L6's second re-checks: Codex PASS, same-family NO-PASS B1-B4, repaired; a same-family re-check next; revision 82, L6's detailing re-checks NO-PASS (Codex M1-M2, M2 put as C32; same-family B1-B5), repaired under SD-178; a narrow re-check next; revision 81, L6's detailing checks NO-PASS (SC1 put as C30; C31), repaired under SD-176-SD-177; a narrow re-check next; revision 80, L6 detailed (§4.8; readings R77-R90, parts L6a-L6e, design revision 10); its checks next; revision 79, L5 built: revision 78's checks PASS (Codex and same family), N1's test added; L6 next (§4.7); revision 78, revision 77's re-checks: Codex PASS, same-family NO-PASS B1-B2 (retention's kept test), repaired; a same-family check of the repair next (§4.7); revision 77, the narrow re-checks of revision 76 NO-PASS (Codex M1-M3, same-family B1), repaired; a narrow re-check next (§4.7); revision 76, L5's whole-delta checks NO-PASS (Codex K1-K5, same-family B1-B2), repaired; a narrow re-check next (§4.7); revision 75, L5g's cost and assembled tests built by Codex and merged (SC2's repair replaced; the frame memo); L5's Codex check next (§4.7); revision 74, L5g's C27 built (SD-175); revision 73, L5c built by Codex and merged; revision 72, L5d built by Codex and applied (R75, R76); revision 71, L5a's same-family check NO-PASS A1-A2, repaired (R74); L5f's C29 and R68 built; revision 70, L5e's core built (step 8); revision 69, L5f's F42 piece built; revision 68, L5a built (the derivation side by the author, the conformance side by Codex); revision 67, L5's detailing PASSED its third narrow re-check; revision 66, the detailing's second re-check NO-PASS G1-G4 (SC2 against I7's selector, corrected in design revision 9), repaired, R73; revision 65, L5b built by Codex and applied; revision 64, L5's detailing re-check NO-PASS F1-F5, repaired, R72; revision 63, C26-C29 accepted (SD-172 to SD-175, record item 111; I7 amended by SD-172); revision 62, L5's detailing checks NO-PASS (SERIOUS CHALLENGE SC1 against I7, put as C28; D1-D10, E1-E7), repaired, readings R57-R71; revision 61, L5 detailed; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -2949,7 +2949,7 @@ of §22.2, not a separate decision).
   faithful (R78, R79, R81, R82, R83, R84's order, R85's position and key, R87's exclusions, R88-R90).
 
 
-### 4.9 L7 detailed from the integration design (revision 93; its checks NO-PASS, repaired in revision 94; its re-checks NO-PASS, repaired in revision 95)
+### 4.9 L7 detailed from the integration design (revision 93; its checks NO-PASS, repaired in revisions 94-96)
 
 **Source.** The integration design's I6 (the integrating request and its validation), I8 (the integration entry
 and its readback) and I9 (the publisher), at its revision 10. They are read under:
@@ -2976,7 +2976,7 @@ answered below or carried.
 **The principal's candidate is L7's last part, L7f, after a design step.** The texts constrain a principal's
 plan-unit candidate without giving it a whole lifecycle (R112 lists them). I1 defines a pending candidate and its ends
 only for an item obligation, and I6's request claims "the producing task's item obligation" (survey G3). So the
-integration design's I12 (its revision 11) composes the texts:
+integration design's I12 (its revision 13) composes the texts:
 - an `AMEND`'s plan change integrates in the request that carries the `AMEND` (§15.5);
 - a `CONTRACT` task's candidate, and a principal's candidate whose result states a memory uncertainty (whose result
   §8.3 step 7 admits while refusing its decision, and whose `REVIEW(X)` C7 constrains), are C33.
@@ -3064,17 +3064,21 @@ C33 goes to the stakeholder before L7f is built. Until then:
     submissions admitted at or before `n` that are not yet integrated. The spec's equality is decisive either way. The
     search is memoised per history. Its cost bound (one `merge3` per searched submission per merge-branch entry)
     is stated for L10.
-  - **No match** (a forged entry: no submission's spec yields `integrates`) registers nothing. The entry is corrupt
-    (§5.7), so R116's `INTEGRITY_HALT` runs from `n`, with the reason "integrates names no submitted
-    transformation" (re-check M3; same-family re-check N2: `ENTRY_SHAPE` keeps its §22.1 meaning). A tree that
-    cannot be read is not a corruption: it raises, as every other tree read does.
+  - **No match, or a mismatch** registers nothing, and the entry is corrupt (§5.7; R116):
+    - a forged entry, where no submission's spec yields `integrates`;
+    - an entry naming a submitted `X`, or a declared `X'`, whose `admitted_commit` is not that spec's `C_n` (third
+      same-family re-check N4).
+
+    A tree that cannot be read is not a corruption: it raises, as every other tree read does.
   - **Every reader of an integration's transformation maps `X'` back to `X`** through `h.rebased`, as `enactment`
     and `makers` already do (same-family re-check B2). That covers:
     - `Workflow.submitting_result`;
     - `Reports._plan_of_change` (the refused-review route and the fence attention's plan);
     - `_admission_plan` (SD-177's and SD-178's own plan);
     - `items.drift_changes`;
-    - `engine.py`'s `submitting_result` site.
+    - `engine.py`'s `submitting_result` site;
+    - `frames.integrating_position`, and through it `frame_of`, `Conformance._current` and `evidence_assessments`
+      (third same-family re-check B4).
 
     L7b tests the refused-review route and the fence route on a merge-branch integration.
 - **R98 (I6 (3), N14), step 7's pending check.** `X` must be the claimed obligation's pending candidate at the head
@@ -3105,15 +3109,27 @@ C33 goes to the stakeholder before L7f is built. Until then:
       `accepts` reads the latest pending admission effect the fold tracks, with the history's ancestry and trees.
       This holds whether the entry is an `ACCEPT`, a `REJECT` (with or without salvaged records) or an observing
       lifecycle entry.
-    - **Not accepted:** the head is unchanged, and the entry is corrupt (§5.7). R116's halt runs from it.
-      `entry_violations` checks only grammar, never `obs` against `E`, so the guard is the fold's own.
-    - **Without an ancestry reader,** equivalence cannot be shown and the reading is strict, as
-      `Publication.violations` reads today. Every composition that derives a current view (`cli.Composition`, the
-      Dispatcher) sets one.
+    - **Three-valued (third same-family re-check B1, N3):** `accepts` answers yes, no, or cannot say.
+      - **No** (a definite answer: the graph says `obs` does not descend from `B_n`, or both trees read and differ):
+        the head is unchanged, and the entry is corrupt (§5.7; R116). `entry_violations` checks only grammar, never
+        `obs` against `E`, so the guard is the fold's own.
+      - **Cannot say** (the graph cannot answer, or a tree cannot be read): derivation raises, as every unreadable
+        tree read does, and nothing is concluded. That is never corruption (review 0ab46e4 N4: "an unreadable graph
+        is unknown"), so no host's missing object can halt a ledger.
+      - **With no ancestry reader at all,** only `obs = E` is decidable, and any other `obs` raises. Every
+        composition that derives a current view (`cli.Composition`, the Dispatcher) sets a reader.
+    - **`Publication._equivalent`** answers through the same three-valued test. Today an unreadable tree reads "not
+      equivalent", which classifies an admission `OVERTAKEN` and can raise a false `LATE_PUBLICATION`. Under the
+      new test it raises.
     - A `REJECT` or lifecycle entry applies no deltas and registers no integration. A null-`obs` recovery entry
       keeps its built behaviour. For an accepted admission, `obs` is its `B` (§22.1), so `base_commit = obs`.
     - The fold's meaning changes, so `DERIVATION_VERSION` is bumped. Older checkpoints are refused and rebuilt by
       replay (same-family re-check N1).
+    - **Checkpoint limits (third same-family re-check N2):**
+      - the checkpoint key does not name whether an ancestry reader was present;
+      - read-back rebases (R97) are not in the checkpoint body, so they are recomputed after a resume.
+
+      There is no production checkpoint store. L7b tests a resume with the same composition and states the limit.
   - **`Admission.expected_head`'s duplicate fold** reads `History`'s.
   - **The fold's registration test (survey probe p1)** becomes "`integrates` is set, or `admitted_commit ≠
     base_commit`". Today it is "`admitted_commit ≠ head` or `base_commit ≠ head`". A records-only admission based on
@@ -3283,18 +3299,36 @@ C33 goes to the stakeholder before L7f is built. Until then:
   repository whose object format is not SHA-1 (R42's rule, carried to the writer), so `C_n`'s and `F_k`'s
   identities are always the spec's.
 
-- **R116 (§5.7; re-check M3), corrupt entries halt.** An authenticated entry `k` that breaks the entry-shape rule (an
-  `obs` that `accepts` refuses, on an entry other than an absorption), or an accepted admission whose `integrates`
-  no submission yields (R97), puts every position `≥ k` into `INTEGRITY_HALT`:
-  - derivation of positions `< k` is unaffected and available as historical views;
-  - no current assertion is made at or after `k` (`assertion_withheld`);
-  - Admission appends nothing except a human-gated `FORK_RESOLUTION` or `LEDGER_LOSS`;
-  - the `INTEGRITY_HALT` finding, with its `CRITICAL` attention, is raised in every view.
+- **R116 (§5.7; re-check M3; revision 96: third same-family re-check B2, B3), a corrupt entry fails closed.**
+  - **What is corrupt:** an authenticated entry `k` that R100's guard answers "no" (a definite non-equivalent `obs`
+    on an entry other than an absorption), or an accepted admission R97 cannot match.
+  - **What happens:** §5.7's `INTEGRITY_HALT` consequences, realized at their owners without moving the ledger's
+    own `chain.halt`. That halt is a ledger fact bounding `readable_through`, and derivation must still read `k` to
+    find it. So:
+    - `Publication.violations` and a new `History.corrupt` (R97's failures) list the corrupt positions, and S3 raises
+      `INTEGRITY_HALT` (`CRITICAL`, in every view) from the first of them, beside `ENTRY_SHAPE` for an entry-shape
+      violation;
+    - `S3.assertion_withheld` withholds every current assertion at or after `k`, and a view before `k` is unaffected
+      (§5.7: "derivation of positions `< k` is unaffected");
+    - **Admission appends nothing** while its derivation at the held head reports a corrupt position, on every
+      append path: a request (`_admit_once`), `absorb`, the procedure's fencing and foreign-head absorptions (L7c),
+      and `admit_lifecycle`. It raises `AdmissionHalted` before validation.
 
-  Today an entry-shape violation raises only `ENTRY_SHAPE`, with no halt. That gap predates L7, but L7 newly relies
-  on the boundary, so L7b closes it: a derived halt joins the chain's own `halt` wherever it is read. `ENTRY_SHAPE`
-  stays the §22.1 finding. On ledgers Admission writes and on the real digests no entry breaks the rule, so nothing
-  halts there (the dumps check it).
+  §5.7's human-gated `FORK_RESOLUTION` or `LEDGER_LOSS`, which abandons the chain from `k`, is not admitted under a
+  halt as built (`RECOVERY_STATES`; "§5.7's route waits for F47's ref restore, Phase H"). L7 adds none: that route
+  stays Phase H's, disclosed at L10.
+  - **Fixtures:** on ledgers Admission writes, no entry is corrupt. On fixture ledgers, the third same-family
+    re-check's whole-suite probe found seven tests with an entry-shape violation:
+    - **four come from a defect in L6's hand-built late fixture.** `test_gate_lift_l6_coverage.Late.land` and
+      `test_gate_lift_l6b.py`'s copy overwrite an absorption's `obs` without moving the scenario's head, so the next
+      admission carries a stale `obs`. L7b repairs the fixture (the head moves with `obs`, as the other fixtures
+      do), and the four tests keep their meaning;
+    - **three are `test_phase_f_step6d.EntryShape`'s.** Two mean "corrupt" and gain the halt's assertions. The
+      third, the "demo" equivalent-publication fixture, is accepted with its graph (its fold moves the head at 5)
+      and raises without one. Its assertions are re-expressed.
+
+    The "digests" of the dumps are analyzer-set digests applied to fixture copies (`TODAY` and `SHADOW_3`), not
+    real-ledger snapshots. L7b's dump test reads the six no-fence fixture states and the L6 dumps.
 - **R117 (same-family re-check N8), candidates at result admission (carried).** §21.2 lists candidate commits among
   an entry's parents, but a `TASK_RESULT`'s candidate is not imported at the result's admission, so a refused
   candidate is never retained. That predates L7. R95 retains a candidate at its integration. The result-admission
@@ -3305,11 +3339,11 @@ C33 goes to the stakeholder before L7f is built. Until then:
 | Part | Builds | Readings |
 |---|---|---|
 | **L7a** machinery | `admission.publish` (materializing `C_n` and `F_k`, retaining by import, the ref compare-and-swap with its loss/failure split, the attempted set and per-effect instants, the guard, SHA-1); the injected ref reader and clock on `Admission` (unwired in production); the `[publication]` policy table | R94, R95, R102 (clock), R103, R109, R115 |
-| **L7b** derivation | `publication_effect` and `pub(k)`, fences kept out of `late`; `publication.accepts`, the fold for every entry kind and its registration test; the readback of `X'` with I5's filter and its corrupt-entry finding; the parent reader threaded; the `X'` readers; the guarded fold and the derived `INTEGRITY_HALT`; `extension.trial` on `C_n` | R97, R100 (derivation side), R104, R107 (trial), R113, R116 |
+| **L7b** derivation | `publication_effect` and `pub(k)`, fences kept out of `late`; `publication.accepts`, the fold for every entry kind and its registration test; the readback of `X'` with I5's filter; the parent reader threaded; the `X'` readers; the three-valued guard and the fold; the corrupt-entry boundary (S3, Admission) and the L6 fixture's repair; `extension.trial` on `C_n` | R97, R100 (derivation side), R104, R107 (trial), R113, R116 |
 | **L7c** the procedure | Admission's reconcile with the publisher's four branches on the latest pending effect, replacing F39's halt; fencing absorptions with `F_k`; the takeover wait and `PublicationWaiting`; restart paths; step 9's equivalence at the four sites; D5's refusal; exercised on hand-appended integration entries, as L6 | R93, R95 (order), R100, R101, R102, R106 |
 | **L7d** the integrating request | `Y` and `D_n[Y]`; step 7's pending check; step 3's write scope; the entry per I8 with its retained commits; the request's claims and the submitter function; exercised with `gated` held off only by a test seam | R96, R98, R99, R105, R107 (entry) |
 | **L7e** lifting `gated` | the two terms lifted; the flipped tests; end-to-end scratch scenarios (integrate, publish, overtake, fence, late, ABA, and §22.3's failure table on the real publisher); #17's integration half; the dumps; the stale texts; the models | R108, R110, R111, R114 |
-| **L7f** the principal's candidate | I12 (design revision 11) and C33; its contract, refusal 3's replacement, C8's admitted case (§4.3) and the K4 wait's removal | I12, R112 |
+| **L7f** the principal's candidate | I12 (design revision 13) and C33; its contract, refusal 3's replacement, C8's admitted case (§4.3) and the K4 wait's removal | I12, R112 |
 
 **Tests owed** (each citing its text; each failing on its parent where it repairs):
 - **L7a:**
@@ -3362,7 +3396,8 @@ C33 goes to the stakeholder before L7f is built. Until then:
   - `ACCEPT`, `REJECT` (with salvaged records) and observing-lifecycle successors of an equivalent publication: the
     next request's base, the derived head and checkpoint replay;
   - null-`obs` recovery unchanged;
-  - an unreadable merge-branch entry raises `ENTRY_SHAPE` (R97);
+  - a forged merge-branch entry, and one whose `admitted_commit` is not its spec's, is corrupt (R97, R116), while
+    an unreadable tree raises;
   - each R113 path, threaded and with the fallback.
 - **L7c:**
   - a pending effect under a null-`obs` recovery entry is still fenced, never absorbed plainly;
@@ -3382,10 +3417,26 @@ C33 goes to the stakeholder before L7f is built. Until then:
     with no current assertion, an unmoved head and replay;
   - a forged `integrates` halts the same way;
   - a merge-branch integration's refused-review route and fence attention name the item's plan.
-- **L7d:** a principal-shaped integration submitted and integrated in one entry, at a moved head, is read back
-  (M2's fixture; the full principal path is L7f's).
+- **L7b** (moved from L7d; third same-family re-check N5): a principal-shaped integration submitted and integrated
+  in one hand-appended entry, at a moved head, is read back (M2's fixture; the full principal path is L7f's).
 - **The replay test of R95** reads trees and ancestry from the ledger repository, not the product repository.
   The isolated refs stay while derivation reads trees from the product repository (same-family re-check N3).
+
+**Tests owed, added in revision 96:**
+- **L7b:**
+  - the guard's three answers, including a graph that cannot answer and an unreadable tree, each of which raises
+    and never halts;
+  - `integrating_position` and its readers after an `X'` integration;
+  - a mismatched `admitted_commit` is corrupt;
+  - the repaired L6 fixture's four tests;
+  - `EntryShape`'s three, re-expressed;
+  - the checkpoint resume.
+- **L7c:**
+  - Admission appends nothing on each of its four paths while a corrupt position stands;
+  - an accepted equivalent `obs` is imported before validation and the trial, which read the ledger repository's
+    graph (third same-family re-check N1).
+- **L7e:** R114 reads "a passing review lacking the matching `memory_uncertainty` is refused, so `X` does not
+  integrate; one carrying it is admitted, and `X` integrates" (third same-family re-check N10).
 
 **Fail closed while L7 is built.**
 - Integrations stay `gated` until L7e, and a principal's candidate until L7f.
@@ -3438,6 +3489,29 @@ CHALLENGE. Both found D1, D2, D5 and the same family's B1-B3 closed.
   - **B3:** R114 named route 2 for an implementer. Rewritten for route 1.
   - **Notes taken:** N1 (R100), N2 (R97), N3 (the replay test), N4 and N5 (I12), N6 (I12), N7 (the L7f
     paragraph), N8 (R117).
+
+**The third re-checks (on `1cee9427`): both NO-PASS, repaired in revision 96.** Neither raised a SERIOUS CHALLENGE.
+- **Codex (`gpt-6-astra`): M1-M3.** Record: `/tmp/claude-1000/codex-l7d3/record.md`. It found the readings of
+  L7a-L7e closed at the specification level (R97, R100, R116, R114, the test wording).
+  - **M1, M2:** C33 (ii)(a) reused the earlier result in place of the next task's own (C11, SD-159). Its cases left
+    holes: an accepted route-2 uncertainty is still a stated one, and (ii)(b) has no accepting event on route 1.
+    C33 is restated (design revision 13).
+  - **M3:** L7a's built publisher counted a held lock as a lost compare-and-swap. Repaired in `d8c1d1e8`, with a
+    test that fails on the old code.
+- **Same family (Claude subagent): B1-B8 and N1-N10.** Probes: `/tmp/claude-1000/samefam-l7d3/probes/`.
+  - **B1:** R100 treated a graph that cannot answer, or an unreadable tree, as corruption. Repaired: the guard is
+    three-valued.
+  - **B2:** R116 had no owner taking the halt to Admission. Repaired: S3's assertion and Admission's four append
+    paths, without moving `chain.halt`, with §5.7's recovery route stated as Phase H's.
+  - **B3:** R116 would halt four L6 tests through a fixture defect. Repaired in L7b, with the tests listed.
+  - **B4:** `integrating_position` was missing from the `X'` readers. Repaired in R97.
+  - **B5:** stale bullets. Repaired.
+  - **B6:** I5 was not reconciled with R97. Repaired in design revision 13.
+  - **B7, B8:** I12's one-request guard was too narrow, and C33 (ii) unfair. Restated in design revision 13.
+  - **Notes taken:** N1, N2, N4, N5, N6 (I12), N10. N3 is taken in R100. N7-N9 are informational.
+- **Non-convergence, stated:** Codex's second and third rounds both found I12's composition with the memory rules
+  (§8.3 step 7, §16.11 (g), C7, C11) incomplete. That is the stop rule's case, and it is the stakeholder's question
+  anyway: C33 goes to the stakeholder as restated. L7f waits on the answer. L7a-L7e continue under one more re-check.
 
 
 ## 5. Acceptance cases this plan carries

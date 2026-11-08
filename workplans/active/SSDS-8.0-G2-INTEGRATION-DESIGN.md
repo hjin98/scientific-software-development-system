@@ -468,7 +468,7 @@ anyway. Catalogue §26.1 and §26.2 are listed in §5, and the cost is stated in
 - **At integration:** the integration entry, with no new field (revision 1; design check B5). In the merge branch its
   `integrates` is `id(X')`, its `base_commit` is `B'` and its `admitted_commit` is `C'`. In the empty and unmoved
   branches `integrates` is `id(X)` (above). Derivation identifies `X` as the submitted transformation (one a
-  `TASK_RESULT` admitted before that entry submitted, an S0 fact) for which either:
+  `TASK_RESULT` admitted before that entry, or in it (I12; revision 13), submitted, an S0 fact) for which either:
   - `id(X) = integrates` (the empty and unmoved branches); or
   - `icommit_spec(X, B').id = C'` and `id(B', C', A) = integrates` (the merge branch), read from the spec Derivation
     computes, never from the commit.
@@ -959,8 +959,12 @@ contract, not conformance's refusal "names its item's contract revision":
 A result with no plan (gate-lift plan N2: a coordination that fell back to the human) resolves no plan. Its candidate
 is refused `AUTH_WRITE_SCOPE`, so the coordination stays with its disclosed human fallback.
 
-**One request, no pending candidate, where the result states no memory uncertainty.** A principal's candidate
-integrates in the request that fixes it, or not at all.
+**One request, no pending candidate.** A principal's candidate integrates in the request that fixes it, or not at
+all, when that request's result is clean and its decision (for an `AMEND`) is admitted in the same entry. A result
+stating a memory uncertainty is clean only when a standing human decision accepts it and the result cites it
+(§16.11 (g)(2)); otherwise it is C33 (ii). Admission refuses the integration whenever the request's `AMEND` is
+refused, alone or not (§8.3 step 7 refuses every principal decision of a non-clean result), so a plan change never
+integrates without its decision (§15.5's coupling; third same-family re-check B7).
 - **`AMEND` (§15.5, as the text says):** the request carries the `COORDINATION_DECISION` `AMEND`, the same task's
   `TASK_RESULT` submitting `X`, and `candidates: [C]`, with `claims: []`. Admission:
   - checks binding and role, and C8;
@@ -994,8 +998,8 @@ integrates in the request that fixes it, or not at all.
 decision accepts "refuses every passing judgment and principal decision in the request while its never-lost records
 and the result are admitted". C7 (SD-155) then makes that candidate's `REVIEW(X)` wait on the attention, and admits
 a passing review only with its standing citation. So on route 2 the principal's `X` is admitted alone, and its
-decision refused. On route 1 (a `CONTRACT` result, which carries no decision) its uncertainty is accepted only
-through `REVIEW(X)`'s template 5 (R28). Neither is the one-request path. How that `X` then integrates, and how C8's
+decision refused. On route 1 (a `CONTRACT` result, or any principal result submitted without its decision) its
+uncertainty is accepted only through `REVIEW(X)`'s template 5 (R28). Neither is the one-request path. How that `X` then integrates, and how C8's
 "same request" reads for it, is C33 (ii).
 
 **L3's refusal 3** (plan units in an integration's write set, `AUTH_WRITE_SCOPE`) is replaced, for a principal-bound
@@ -1198,52 +1202,77 @@ Each recommends (a).
 
   Recommended: (a), for G2. (b) is the realization a governed publisher needs.
 
-**C33, the principal's candidate beyond §15.5's ordinary `AMEND` (I12; revisions 11-12).**
+**C33, the principal's candidate beyond §15.5's ordinary `AMEND` (I12; revisions 11-13).** The cases:
+- **A, clean:** the result states no memory uncertainty, or a route-2 one that a standing human decision accepts
+  and the result cites (§16.11 (g)(2)). For an `AMEND` the path is I12's one request, which §15.5 settles. For a
+  `CONTRACT` task it is (i) below.
+- **B, route 2, not yet accepted:** an `AMEND` whose result states an uncertainty no standing decision accepts.
+  §8.3 step 7 admits the result `X` and refuses the decision, and the `pem.unavailable` attention is derived. That
+  is (ii) below.
+- **C, route 1:** a `CONTRACT` result, or a principal result submitted without its decision, stating an
+  uncertainty. No human attention is derived, and §16.11 (g)(1) accepts the uncertainty only through an independent
+  review (`REVIEW(X)`'s template 5, R28). That is (iii) below.
 
-**(i) A `CONTRACT` task's candidate, its result stating no memory uncertainty.** No text gives it a path to
-integration. `CONTRACT` has no discharge predicate: as built, the obligation is keyed on the item revision and
-stops being derived when its §10.2 trigger ("an accepted item revision lacking a lint-clean contract") stops holding.
+Every later principal task submits its own `TASK_RESULT` with its decision (§8.3 step 7; C11, SD-159). No option
+reuses an earlier task's result in place of it (Codex re-check M1).
+
+**(i) A `CONTRACT` task's candidate in case A.** No text gives it a path to integration. `CONTRACT` has no discharge
+predicate: as built, the obligation is keyed on the item revision and stops being derived when its §10.2 trigger
+("an accepted item revision lacking a lint-clean contract") stops holding.
 - **(a)** The same one-request shape as §15.5: the result and the integration of its candidate in one request,
-  with `claims: []`. The `CONTRACT` obligation ends when its trigger stops holding at the new item revision.
-  Acceptance follows by that revision's `PLAN_ACCEPT`, as §13.1 places it ("accepted by the item's
-  `PLAN_ACCEPTANCE`").
+  with `claims: []`. The obligation ends when its trigger stops holding at the new item revision. Acceptance follows
+  by that revision's `PLAN_ACCEPT` (§13.1: "accepted by the item's `PLAN_ACCEPTANCE`").
 
   Its cost: a principal's contract is integrated before any reviewer reads it. Only the item's issuability waits on
   acceptance, as for every R2 amendment under §15.5.
 - **(b)** I6's two-request path: the result first, a pending candidate, a `REVIEW(X)` by a reviewer, then the
-  integrating request.
+  Dispatcher's integrating request bound to the producing task with `claims: []`.
 
   Its costs:
-  - a review of plan content before `PLAN_ACCEPT`'s, which §13.1 does not name for this case;
-  - new ends for a non-item pending candidate, which I1 does not define.
+  - a review of plan content before `PLAN_ACCEPT`'s, which §13.1 does not name;
+  - (iii)'s pending reading and ends, for every contract.
 
-**(ii) A principal's candidate whose result states a memory uncertainty no standing human decision accepts**
-(route 2 for an `AMEND`, whose decision §8.3 step 7 refuses while the result is admitted; route 1 for a `CONTRACT`
-result).
-- **(a)** The admitted `X` becomes a pending principal candidate:
-  - **its review:** its `REVIEW(X)` carries the acceptance, under C7 on route 2 (waiting on the attention; a passing
-    review cites the standing `ACCEPT`) and template 5 on route 1 (R28);
-  - **its integration:** once that review passes, a later request integrates `X` itself. For an `AMEND` that is the
-    principal's next decision, now citing the standing acceptance, with `candidates: [C]` and the admitted result
-    referenced in place of a new one. C8's "same request" is read as satisfied by the admitted result of the same
-    coordination's earlier task;
-  - **its ends:** the coordination or `CONTRACT` obligation answered or ended otherwise; a conflict at the head (I1
-    end 3a's analogue); a merit refusal.
+**(ii) Case B, after the human's decision.**
+- **(a)** After `ACCEPT`, the coordination's next principal task submits, in one request, its own result citing the
+  standing `ACCEPT`, its `AMEND`, and its candidate. That is case A. Its candidate may be the same commit as the
+  earlier `X` (the same transformation identity, re-submitted with the same producing context) or a new one.
+
+  The earlier `X` never integrates by itself. Since the human's acceptance and the new result's citation are what
+  (g)(2) requires, no `REVIEW(X)` is derived for a principal's case-B candidate. After `REJECT`, the coordination
+  waits for a readable reader (S-10 item 9).
 
   Its costs:
-  - a reading of C8 (SD-156) for this case;
-  - a pending reading and ends for a principal's candidate, limited to this case.
-
-  It uses C7's review as SD-155 wrote it.
-- **(b)** No principal's candidate stating an uncertainty ever integrates. After the human's acceptance, the next
-  task resubmits a fresh result, citing the standing acceptance, through the one-request path. The admitted `X`'s
-  `REVIEW(X)` ends when the coordination is answered.
+  - C7 (SD-155) wrote a waiting `REVIEW(X)` for this case, which then never arises for a principal's candidate. C7's
+    rule, that a passing review needs the citation, stays true, since no review exists;
+  - a second principal task.
+- **(b)** Keep C7 as written. The earlier `X`'s `REVIEW(X)` waits on the attention and, after `ACCEPT`, is
+  dispatched and passes only with its citation. The next principal task's request, its own result re-submitting the
+  same `X` (citing the `ACCEPT`), with its `AMEND`, integrates `X` only once that review has passed.
 
   Its costs:
-  - C7's review of a principal's candidate becomes moot (SD-155 wrote it for this case);
-  - a second task.
+  - a reviewer's review that §15.5 does not ask for;
+  - a pending reading for the earlier `X`, which ends when the coordination is answered otherwise;
+  - an Admission check that the integrated candidate's review passed.
 
-Recommended: (i) (a) and (ii) (a).
+**(iii) Case C.** §16.11 (g)(1) requires the independent review, so the reviewed two-request path is the only one
+the texts allow:
+- the result `X` is admitted alone;
+- its `REVIEW(X)` carries `memory_uncertainty` (template 5);
+- once that review passes, the Dispatcher submits an integrating request for `X`, bound to the producing task, with
+  `claims: []` and step 7's pending check reading the pending reading below;
+- `X`'s pending reading ends when:
+  - its obligation (the coordination, or the `CONTRACT` trigger) is answered or ends otherwise;
+  - its merge conflicts at the head (I1 end 3a's analogue);
+  - a merit refusal names it.
+
+For an `AMEND`'s result submitted without its decision, the coordination is still answered only by a later
+decision, whose own result follows case A.
+
+The choice is only whether to accept this as stated. (b) is to keep case C refused until a text gives it a path:
+`X` is admitted and never integrates, and the obligation waits for a readable reader. That departs from (g)(1),
+which accepts the uncertainty through the review.
+
+Recommended: (i) (a), (ii) (a), (iii) as stated.
 
 ## 7. Build parts, in order
 
@@ -1616,3 +1645,12 @@ integrations, and it removes L6's staged wait. C33 added to §6. No other mechan
 result stating no memory uncertainty. A route-2 result is admitted while its decision is refused (§8.3 step 7), and
 its continuation goes to C33 (ii) with C7. C33 (i)'s `CONTRACT` path claims nothing, since `CONTRACT` has no discharge
 predicate. I12 names `claims: []` as a reading of §11.5. `X` is read back from the entry's own result.
+
+**Revision 13 (gate-lift plan revision 96; the third re-checks).**
+- **I5's readback** includes a result admitted in the integrating entry itself (I12).
+- **I12's one-request path** needs a clean result whose decision is admitted in the same entry. An accepted, cited
+  route-2 uncertainty is clean.
+- **C33** is restated over three cases:
+  - **A, clean;**
+  - **B, route 2 not yet accepted:** the next task's own result (C11), and C7's fate stated;
+  - **C, route 1:** the reviewed two-request path that §16.11 (g)(1) requires.
