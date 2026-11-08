@@ -245,7 +245,7 @@ class Composition:
         admission = self.admission()
         chain = admission.held_head()
         entries = chain.entries[: chain.readable_through + 1]
-        expected = expected_head(entries)
+        expected = expected_head(entries, self.trees, self.access.ancestry())
         if obs != expected and ancestry(self.repository)(expected, obs) is not True:
             raise Refused(f"{name} at {obs} does not descend from the last observation {expected}: restore the branch "
                           f"(the observed branch is never rewritten, SD-64), or a ledger-level recovery is the "
@@ -267,7 +267,8 @@ class Composition:
             if line is not None and obs != expected:
                 try:
                     chain = self.access.chain()
-                    took = expected_head(chain.entries[: chain.readable_through + 1]) == obs
+                    took = expected_head(chain.entries[: chain.readable_through + 1], self.trees,
+                                         self.access.ancestry()) == obs
                 except Exception:  # an unreadable ledger proves nothing took effect
                     took = False
                 if took:
@@ -313,7 +314,7 @@ class Composition:
             if not isinstance(delta, dict):
                 raise Refused("each adopted delta is a JSON object")
         request = {"binding": None, "claims": [], "base_position": len(entries) - 1,
-                   "base_commit": expected_head(entries), "candidates": [], "adopted_deltas": list(adopted),
+                   "base_commit": expected_head(entries, self.trees, self.access.ancestry()), "candidates": [], "adopted_deltas": list(adopted),
                    "records": prepared, "objects": {}}
         rid = request_id(request)
         summary = _summary(self.access.ledger_id, rid, request, actor)

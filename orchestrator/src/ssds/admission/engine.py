@@ -21,9 +21,9 @@ from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import (Frame, Support, Transformation, TreeSource, Workflow, adopted_elements_ok, adoption_codes,
-                             reads_units,
-                             adoption_frame, derive, frame_state, icommit_spec, outside_scope, passing, protected_touched,
+from ssds.derivation import (Consequences, Frame, History, Support, Transformation, TreeSource, Undecidable, Workflow,
+                             adopted_elements_ok, adoption_codes, reads_units, adoption_frame, derive, fence_spec,
+                             frame_state, icommit_spec, outside_scope, passing, protected_touched, publication_accepts,
                              rebase_identity_refused, transformation_of, trial, trust_roots)
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.ledger.append import (AppendFailed, AppendRefused, append_entry, import_commits, retirement_statement, seal,
@@ -48,10 +48,45 @@ from .currency import Currency
 from .evidence import (assessment_references, custody_problems, reading_shape, realization_references,
                        realization_shape)
 from .legality import Legality, Retained, conformance_alone
-from .request import REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInvalid, never_lost, request_id
+from .publish import PublicationFailed, PublishRefused
+from .request import (REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInvalid, PublicationWaiting, never_lost,
+                      request_id)
 
 #: How many times a writer that loses the ledger's compare-and-swap re-reads and revalidates before it halts.
 _CAS_ATTEMPTS = 3
+#: An attempt that appended nothing because the live integration ref moved between R93's two reads (gate-lift plan
+#: §4.9): it returns to the start of the attempt, a kind of retry bounded on its own.
+_MOVED = object()
+
+
+@dataclass(frozen=True)
+class PendingEffect:
+    """The latest pending publication effect (gate-lift plan §4.9, R101; the integration design I9): the entry at
+    ``position`` with an effect ``base -> target`` whose ``pub`` is ``PENDING`` (only null-``obs`` recovery entries
+    follow it), the admission ``n`` it is attributed to (itself, or the admission a fence fences, L6's R77), and
+    whether it is a fence's."""
+
+    position: int
+    admission: int
+    base: str
+    target: str
+    fence: bool
+
+
+def pending_effect(s: Any) -> PendingEffect | None:
+    """R101's "which effect" at state ``s``: the latest entry with a publication effect (``State.publication_effect``,
+    R104), when no later entry carries ``obs`` (§22.2: the first later entry carrying ``obs`` reconciles it; §22.1: a
+    recovery entry carries none). A later entry carrying ``obs`` and no effect means nothing is pending."""
+
+    entries = s.h.chain.entries
+    for m in range(s.n, 0, -1):
+        effect = s.publication_effect(m)
+        if effect is not None:
+            fence = entries[m].entry["entry_kind"] == "ABSORPTION"
+            return PendingEffect(m, s.fenced_by(m) if fence else m, effect[0], effect[1], fence)
+        if entries[m].entry.get("obs") is not None:
+            return None
+    return None
 
 #: The validation steps after step 2 that are not realized yet (Phase F steps 3-5). Step 8 is built at L5e
 #: (`step8_codes`; SD-71's deferral ended, SD-72's F42 kept for records-only adoptions, SD-167).
@@ -154,7 +189,9 @@ class Admission:
     #: None; on the real shadow ledger it is ``shadow_boundary`` with its refusals logged in operator state
     entry_policy: Callable[[Any], str | None] | None = None
     #: the publisher (gate-lift plan §4.9, L7a; the integration design I9): tests and explicit scratch compositions only,
-    #: never the production composition root (R109); unset, Admission reads no live ref and publishes nothing
+    #: never the production composition root (R109); unset, Admission reads no live ref and publishes nothing, and
+    #: ``obs`` is its caller's. Composed, ``admit`` reads the live ref ``L`` itself (R93) and runs §22.3's procedure
+    #: (R101); its scratch repository is then the product repository Admission imports from
     publisher: Any = None
     #: tests only (Phase G plan GR9): lifecycle kinds outside Phase F's set this Admission admits, each also one of
     #: ``OPT_IN_LIFECYCLE``; no production composition passes it, so they stay refused on every real ledger
@@ -165,6 +202,14 @@ class Admission:
         self.repository = self.home.ledger_repository(self.ledger_id)
         self.key = host_key(self.home, self.ledger_id)
         self.queue: list[Mapping[str, Any]] = []
+        self._held_history: tuple[Any, History] | None = None
+        if self.publisher is not None:
+            # one product repository: the live ref's commits, F_k and C_n are imported from where they are written
+            scratch = Path(self.publisher.scratch)
+            if self.product is None:
+                self.product = scratch
+            elif Path(self.product).resolve() != scratch.resolve():
+                raise ValueError("Admission's product repository is its publisher's scratch repository (R94, R95)")
 
     # -- the queue (§8.2) ---------------------------------------------------------------------------------------
 
@@ -188,17 +233,19 @@ class Admission:
 
         return sorted(self.queue, key=lambda r: 0 if only_never_lost(r) else 1)
 
-    def process(self, obs: str) -> list[Decision]:
+    def process(self, obs: str | None = None) -> list[Decision]:
         """Decide every queued request in order; each leaves the queue as it is taken, so one request's fault
-        never blocks the next (§8.2: FIFO bounds starvation)."""
+        never blocks the next (§8.2: FIFO bounds starvation). ``obs`` is the caller's only without a publisher (R93)."""
 
         decisions = []
         for request in self.order():
             self.queue.remove(request)
             try:
                 decisions.append(self.admit(request, obs))
-            except AdmissionHalted:
-                self.queue.insert(0, request)  # nothing was appended: it is revalidated at the next head (§8.3 step 9)
+            except (AdmissionHalted, PublicationWaiting):
+                # nothing was appended for it: it is revalidated at the next head (§8.3 step 9), or retried once the
+                # takeover wait has run (R102)
+                self.queue.insert(0, request)
                 raise
         return decisions
 
@@ -225,30 +272,197 @@ class Admission:
 
     def absorb(self, entries: list[LedgerEntry], obs: str) -> None:
         """Append an absorption of the observed head ``obs`` (catalogue §8.6, §8.3 step 9), its commits imported so
-        the entry keeps them reachable. Halts instead when there is no product repository to read, or when the
-        head entry is an admission whose publication effect is pending: §22.3's procedure governs there, not a
-        plain absorption (reading F39), and no integration is accepted in Phase F (SD-70, SD-71)."""
+        the entry keeps them reachable. Halts instead when there is no product repository to read, while the ledger
+        holds a corrupt entry (§5.7; gate-lift plan R116), or when ``obs`` is the base ``B_n`` of a pending
+        publication effect: §22.3's procedure fences there and never absorbs ``B_n`` plainly (R101, check D4). That
+        replaces reading F39's halt on any pending effect: an absorption of any other ``obs`` is the procedure's own
+        fourth branch (§22.3: "anything else -> append an absorption of L")."""
 
-        head = entries[-1]
-        body = head.entry
         if not is_commit(obs):  # validated before any Git call (Manual §25.4; review c06f5be N1)
             raise AdmissionHalted(f"the observed head {obs!r} is no commit identity")
         if self.product is None:
             raise AdmissionHalted(f"the observed head {obs} is not the expected head and no product repository is read")
-        if body["entry_kind"] == "ADMISSION" and body["admission"]["decision"] == "ACCEPT" \
-                and body["admission"]["admitted_commit"] != body["admission"]["base_commit"]:
-            raise AdmissionHalted("the head admission's publication effect is pending (§22.3; reading F39)")
-        try:
-            import_commits(self.repository, self.product, [obs])
-        except AppendFailed:
-            raise AdmissionHalted(f"the observed head {obs} is not a commit of the product repository") from None
-        entry = {"ledger_id": self.ledger_id, "position": body["position"] + 1, "schema": 1, "prev": head.digest,
+        support = derive(self.chain(), self.trees, ancestry=self.ancestry, parents=self.parents)
+        self._halt_if_corrupt(support)
+        self._absorb(entries, obs, support)
+
+    def _absorb(self, entries: list[LedgerEntry], obs: str, support: Any) -> Any:
+        """``absorb`` once the ledger's derivation ``support`` is known not corrupt. With a publisher composed, the
+        live ref is read again immediately before the ledger's compare-and-swap: if it moved, nothing is appended
+        and ``_MOVED`` returned (R93)."""
+
+        pending = pending_effect(support.s)
+        if pending is not None and obs == pending.base:
+            raise AdmissionHalted(f"the observed head is B_n of the pending publication effect at {pending.position}: "
+                                  f"§22.3 fences it, never a plain absorption (R101)")
+        self._retain([obs])
+        head = entries[-1]
+        entry = {"ledger_id": self.ledger_id, "position": head.entry["position"] + 1, "schema": 1, "prev": head.digest,
                  "entry_kind": "ABSORPTION", "host_key_id": self.key.key_id, "incarnation_id": self.incarnation_id,
                  "obs": obs, "absorption": {"fence": None}, "admission": None, "lifecycle": None, "records": []}
         problems = entry_violations(entry)
         if problems:
             raise EntryInvalid(f"the absorption of {obs} would not verify: {problems}")
+        if self.publisher is not None and self._observe() != obs:
+            return _MOVED
         self.commit(entry, head, referenced=[obs])  # an absorption is an entry: 6b's commit point (plan check N1)
+        return None
+
+    # -- the publisher's procedure (catalogue §22.3-§22.4; the integration design I9; gate-lift plan §4.9, L7c) ----
+
+    def _observe(self) -> str:
+        """``L``, the live integration ref (R93). A ref that cannot be read halts Admission (§22.4: appends stop)."""
+
+        try:
+            return self.publisher.read_ref()
+        except (PublicationFailed, PublishRefused) as why:
+            raise AdmissionHalted(f"the integration ref cannot be read (§22.4; R101): {why}") from None
+
+    def _swap(self, position: int, base: str, target: str) -> None:
+        """The publisher's compare-and-swap ``base -> target`` for the effect at ``position``. A lost swap is an
+        attempt; a Git failure halts Admission and is never one (R101, check N4)."""
+
+        try:
+            self.publisher.compare_and_swap(position, base, target)
+        except (PublicationFailed, PublishRefused) as why:
+            raise AdmissionHalted(f"the integration ref could not be moved (§22.4; R101): {why}") from None
+
+    def _published(self, position: int, effect: tuple[str, str] | None) -> None:
+        """R101's run immediately after Admission's own entry at ``position`` is admitted: when it has a publication
+        effect, compare-and-swap it (this incarnation is its publisher and has not attempted it), then read ``L``
+        again. Any wait is left to the next reconcile (check N11)."""
+
+        if self.publisher is None or effect is None or position in self.publisher.attempted:
+            return
+        self._swap(position, *effect)
+        self._observe()
+
+    def _retain(self, commits: Iterable[str]) -> list[str]:
+        """R95's retention: every commit an entry or its admitted records name, imported into the ledger repository
+        before validation and the trial (which read the ledger repository's graph) and passed as ``referenced`` at
+        the append. An equivalent ``obs`` and ``F_k`` here; ``C_n`` and the rerun commits are L7d's integrating
+        request's, through this hook."""
+
+        commits = list(dict.fromkeys(commits))
+        for commit in commits:
+            if not is_commit(commit):  # validated before any Git call (Manual §25.4)
+                raise AdmissionHalted(f"the observed head {commit!r} is no commit identity")
+        if not commits:
+            return commits
+        if self.product is None:
+            raise AdmissionHalted(f"{commits[0]} is not the expected head and no product repository is read")
+        try:
+            import_commits(self.repository, self.product, commits)
+        except AppendFailed:
+            raise AdmissionHalted(f"{', '.join(commits)} is not a commit of the product repository") from None
+        return commits
+
+    def _history(self, chain) -> History:
+        """The S0 history of ``chain`` with this Admission's readers, shared within one attempt."""
+
+        if self._held_history is None or self._held_history[0] is not chain:
+            self._held_history = (chain, History(chain, self.trees, ancestry=self.ancestry, parents=self.parents))
+        return self._held_history[1]
+
+    def _observation(self, history: History, obs: str) -> bool:
+        """R100 at Admission's sites (step 9's acceptance, ``admit_lifecycle``'s observed-head check, the trial
+        entries): whether ``obs`` is acceptable as the next entry's observation after ``history``'s last position,
+        by ``publication.accepts``: ``E``, or an equivalent publication, equal to ``obs``, of the latest pending
+        admission effect. Where that question exists, ``obs`` is imported into the ledger repository first (R95),
+        since the decision reads its graph. Where it cannot be decided this raises ``Undecidable`` and appends
+        nothing, as derivation does (never a conclusion)."""
+
+        expected, pending = history.expectation(history.last)
+        if obs == expected:
+            return True
+        if pending is not None:
+            self._retain([obs])
+        answer = publication_accepts(history, obs)
+        if answer is None:
+            raise Undecidable(f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100)")
+        return answer
+
+    def _halt_if_corrupt(self, support: Any) -> None:
+        """R116's Admission half (§5.7): nothing is appended while derivation at the held head reports a corrupt
+        position (``Consequences.corrupt_from``), on every append path, before validation."""
+
+        corrupt = Consequences(support).corrupt_from
+        if corrupt is not None:
+            raise AdmissionHalted(f"INTEGRITY_HALT from position {corrupt}: a corrupt entry (§5.7; gate-lift plan "
+                                  f"R116): Admission appends nothing")
+
+    def _reconcile(self, chain, entries: list[LedgerEntry], support: Any, obs: Any) -> Any:
+        """I6 (1) and §8.3 step 9, the reconcile at the start of an attempt: ``obs`` (with a publisher, ``L`` read now,
+        R93) is accepted when it is ``E`` or an accepted equivalent publication (R100), and returned; otherwise an
+        entry is appended (``None``) or nothing (``_MOVED``), and the attempt starts again.
+
+        On the latest pending publication effect ``n`` (or a fence ``k``: ``F_k`` for ``C_n``) it is §22.3's procedure
+        (R101), in its order:
+
+        - ``L = B_n``, this incarnation is the effect's publisher (its entry names this incarnation) and has not
+          attempted it: compare-and-swap ``B_n -> C_n``, mark it attempted, read ``L`` again;
+        - ``L = B_n`` otherwise: after the takeover wait (R102; ``PublicationWaiting`` until then), a fencing
+          absorption; without a publisher, no fence can be written, and Admission halts (no plain absorption of
+          ``B_n``, check D4);
+        - ``L = C_n``, or an equivalent publication equal to ``L`` (never for a fence effect: ``accepts`` has no
+          equivalence question after a fence): the next entry carries ``obs = L``;
+        - anything else: an absorption of ``L``."""
+
+        s = support.s
+        pending = pending_effect(s)
+        if self.publisher is not None:
+            obs = self._observe()
+        while True:
+            if pending is not None and obs == pending.base:
+                if self.publisher is None:
+                    raise AdmissionHalted(f"the observed head is B_n of the pending publication effect at "
+                                          f"{pending.position}: §22.3 fences it, and no publisher is composed (R101)")
+                mine = entries[pending.position].entry.get("incarnation_id") == self.incarnation_id
+                if mine and pending.position not in self.publisher.attempted:
+                    self._swap(pending.position, pending.base, pending.target)
+                    obs = self._observe()
+                    continue
+                if not self.publisher.takeover_due(pending.position, s.policy.takeover_wait_seconds):
+                    raise PublicationWaiting(f"the publication effect at {pending.position} is pending at B_n; this "
+                                             f"incarnation fences it after the takeover wait (§22.3; R102)")
+                return self._fence(entries, pending)
+            if self._observation(s.h, obs):
+                return obs
+            if self.publisher is None:
+                self.absorb(entries, obs)  # step 9's absorption, as built (step 6a)
+                return None
+            return self._absorb(entries, obs, support)  # the procedure's, with R93's second read
+
+    def _fence(self, entries: list[LedgerEntry], pending: PendingEffect) -> Any:
+        """§22.3's fencing absorption ``k`` of ``n`` (the integration design I10): ``obs = B_n`` and the fence section
+        ``{base: B_n, fence_commit: F_k}``, ``F_k = fence_spec(ledger_id, n, k, B_n)`` materialized behind
+        ``refs/ssds/fence/<hex>`` and imported into the ledger repository before ``k`` is appended (R95). A fence of a
+        fence's base fences the original ``n`` (L6's R77), so ``F_k``'s message names ``n``. ``k`` follows the held
+        head, so a lost ledger compare-and-swap recomputes ``F_k`` at the next attempt. Once ``k`` is admitted, its
+        own publisher compare-and-swaps ``B_n -> F_k`` (R101)."""
+
+        head = entries[-1]
+        k = head.entry["position"] + 1
+        spec = fence_spec(self.ledger_id, pending.admission, k, pending.base, self.trees)
+        if spec is None:
+            raise AdmissionHalted(f"no fence commit can be written on {pending.base} (R42, R115)")
+        try:
+            fence = self.publisher.materialize(spec, "fence/" + spec.commit)
+        except (PublicationFailed, PublishRefused) as why:
+            raise AdmissionHalted(f"the fence commit could not be written (§22.4; R101): {why}") from None
+        referenced = self._retain([fence])
+        entry = {"ledger_id": self.ledger_id, "position": k, "schema": 1, "prev": head.digest,
+                 "entry_kind": "ABSORPTION", "host_key_id": self.key.key_id, "incarnation_id": self.incarnation_id,
+                 "obs": pending.base, "absorption": {"fence": {"base": pending.base, "fence_commit": fence}},
+                 "admission": None, "lifecycle": None, "records": []}
+        problems = entry_violations(entry)
+        if problems:
+            raise EntryInvalid(f"the fencing absorption of {pending.base} would not verify: {problems}")
+        if self._observe() != pending.base:  # R93: L moved since it was read; nothing is appended
+            return _MOVED
+        appended = self.commit(entry, head, referenced=referenced)
+        self._published(appended.position, (pending.base, fence))
+        return None
 
     @staticmethod
     def recorded(entries: Iterable[LedgerEntry], rid: str) -> LedgerEntry | None:
@@ -421,43 +635,61 @@ class Admission:
 
     # -- one request --------------------------------------------------------------------------------------------
 
-    def admit(self, request: Any, obs: str) -> Decision:
-        """Decide ``request`` at the held head; a writer that absorbs the observed head or loses the ledger's
-        compare-and-swap re-reads from the held head and revalidates (§8.3 step 9, §21.3; step 6b), a bounded number
-        of times before it halts. The entry policy refuses first, before validation, on every route (F120)."""
+    def admit(self, request: Any, obs: str | None = None) -> Decision:
+        """Decide ``request`` at the held head; a writer that absorbs the observed head, loses the ledger's
+        compare-and-swap or finds the live ref moved re-reads from the held head and revalidates (§8.3 step 9, §21.3;
+        step 6b; gate-lift plan R93), a bounded number of times per kind of retry before it halts. The entry policy
+        refuses first, before validation, on every route (F120).
+
+        Without a publisher ``obs`` is the caller's, as built. With one, Admission reads the live ref itself (R93),
+        and ``obs`` must not be given. ``PublicationWaiting`` (R102) leaves at once and spends no retry."""
 
         self._entry(request)
-        lost = absorbed = 0  # each bounded on its own: an absorption spends no compare-and-swap retry
-        while lost < _CAS_ATTEMPTS and absorbed < _CAS_ATTEMPTS:
+        if self.publisher is not None and obs is not None:
+            raise ValueError("composed with a publisher, Admission reads the live integration ref itself (R93)")
+        lost = absorbed = moved = 0  # each bounded on its own: an absorption spends no compare-and-swap retry
+        while lost < _CAS_ATTEMPTS and absorbed < _CAS_ATTEMPTS and moved < _CAS_ATTEMPTS:
             try:
                 decision = self._admit_once(request, obs)
             except AppendRefused:
                 lost += 1
+                continue
+            if decision is _MOVED:
+                moved += 1
                 continue
             if decision is not None:
                 return decision
             absorbed += 1
         raise AdmissionHalted("the ledger kept moving under this writer (§21.3)")
 
-    def _admit_once(self, request: Any, obs: str) -> Decision | None:
+    def _admit_once(self, request: Any, obs: Any) -> Any:
         chain = self.held_head()
         entries = chain.entries[: chain.readable_through + 1]
+        support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
+        self._held_history = (chain, support.s.h)
+        self._halt_if_corrupt(support)  # R116: before validation and before the procedure appends anything
         rid = request_id(request)
         found = self.recorded(entries, rid)
-        if found is not None:
-            section = found.entry["admission"]
-            return Decision(rid, section["decision"], tuple(section["reasons"]),
-                            tuple(r["id"] for r in found.entry["records"]),
-                            tuple((x["record_id"], tuple(x["reasons"])) for x in section["refused"]),
-                            found.entry["position"], appended=False)
+        if found is not None and (self.publisher is None or pending_effect(support.s) is None):
+            return self._recorded_decision(rid, found)
         expected = self._expected(entries)
-        if obs != expected:  # §8.3 step 9: first absorb obs, then revalidate at the new head (step 6a)
-            self.absorb(entries, obs)
-            # from the held head again: another writer may have appended, retired the ledger or left a provisional
-            # entry since the absorption, and nothing is appended after those (§22.4, §24.2; review XR-C1)
-            return None
+        # §8.3 step 9, I6 (1): reconcile the integration head; with a publisher composed, the procedure first (R101),
+        # including for a retried, already-recorded request (§22.4: "an admitted entry carries it -> proceed to
+        # publication") and after a completed provisional entry (``held_head``)
+        reconciled = self._reconcile(chain, entries, support, obs)
+        if not isinstance(reconciled, str):
+            # an absorption or a fence was appended, or L moved: from the held head again, since another writer may
+            # have appended, retired the ledger or left a provisional entry since (§22.4, §24.2; review XR-C1)
+            return reconciled
+        obs = reconciled
+        if found is not None:
+            return self._recorded_decision(rid, found)
+        # "E becomes obs" (§22.2): an accepted equivalent publication is this entry's B, retained (R95) before
+        # validation and the trial, which read the ledger repository's graph (``_observation`` imported it)
+        referenced = self._retain([obs] if obs != expected else [])
 
-        reasons, refused, passing, auth, alone, salvage, integrating = self.validate(request, chain, entries)
+        reasons, refused, passing, auth, alone, salvage, integrating = self.validate(request, chain, entries,
+                                                                                    observed=obs, support=support)
         decision = "REJECT" if reasons or blocking(refused, alone) else "ACCEPT"
         if decision == "ACCEPT":
             # step 9 first drops what names a record or transformation a later step dropped: an ordinary refusal,
@@ -508,20 +740,33 @@ class Admission:
         retained = {r for r, why in refused if isinstance(why, Retained) and r in bodies}
         for r in retained:  # R31: the (g)-derived refusals keep their record's canonical bytes, inert
             objects[r] = canonical_json({k: v for k, v in bodies[r].items() if k != "id"})
-        entry = self.admission_entry(head, obs, rid, decision, reasons, admitted, refused, expected, refused_x,
+        entry = self.admission_entry(head, obs, rid, decision, reasons, admitted, refused, obs, refused_x,
                                      retained)
         if decision == "ACCEPT" and request.get("adopted_deltas"):
             # the committed entry is the trial's: a records-only adoption carries its frame's deltas and never
             # integrates (6c; reading F27; plan check of 97d9824 N2)
-            frame = adoption_frame(derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s, expected,
+            frame = adoption_frame(derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s, obs,
                                    request["adopted_deltas"])
             entry["admission"]["adopted_deltas"] = frame.entry_deltas()
         problems = entry_violations(entry) + [p for r in admitted for p in record_violations(r)]
         if problems:  # nothing that would break the chain is ever appended
             raise EntryInvalid(f"the entry for {rid} would not verify: {problems}")
-        appended = self.commit(entry, head, objects=objects)
+        if self.publisher is not None and self._observe() != obs:
+            return _MOVED  # R93: L moved since the reconcile; nothing is appended, and the attempt starts again
+        appended = self.commit(entry, head, objects=objects, referenced=referenced)
+        section = entry["admission"]
+        self._published(appended.position, (section["base_commit"], section["admitted_commit"])
+                        if decision == "ACCEPT" and section["admitted_commit"] != section["base_commit"] else None)
         return Decision(rid, decision, tuple(sorted(reasons)), tuple(r["id"] for r in admitted), tuple(refused),
                         appended.position, appended=True)
+
+    @staticmethod
+    def _recorded_decision(rid: str, found: LedgerEntry) -> Decision:
+        section = found.entry["admission"]
+        return Decision(rid, section["decision"], tuple(section["reasons"]),
+                        tuple(r["id"] for r in found.entry["records"]),
+                        tuple((x["record_id"], tuple(x["reasons"])) for x in section["refused"]),
+                        found.entry["position"], appended=False)
 
     def lifecycle_message(self, record: Mapping[str, Any]) -> bytes:
         """The bytes the human gate signs to admit ``record`` as this ledger's next entry (§25.2)."""
@@ -578,11 +823,6 @@ class Admission:
             self._entry({"records": [record]})
         if kind in _HEAD_KINDS or opted:
             chain = self.held_head()
-            expected = self._expected(chain.entries[: chain.readable_through + 1])
-            if obs != expected:
-                # not absorbed here: the human approval names the ledger head it was signed after, which an
-                # absorption would move; the lifecycle waits until an admission has absorbed obs (review c06f5be N2)
-                raise AdmissionHalted(f"the observed head {obs} is not the expected head {expected}")
         else:
             if obs is not None:
                 raise EntryInvalid("a recovery lifecycle entry carries obs = null (§22.1)")
@@ -604,6 +844,18 @@ class Admission:
             if held.current and held.provisional is None:
                 chain = self.held_head()  # the settled head (§24.2): the mark raised, a retired ledger halted
         entries = chain.entries[: chain.readable_through + 1]
+        support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
+        self._halt_if_corrupt(support)  # R116: before validation, recovery kinds included (§5.7's route is Phase H's)
+        referenced: list[str] = []
+        if kind in _HEAD_KINDS or opted:
+            expected = self._expected(entries)
+            if obs != expected:
+                # not absorbed here: the human approval names the ledger head it was signed after, which an
+                # absorption would move; the lifecycle waits until an admission has absorbed obs (review c06f5be N2).
+                # An accepted equivalent publication is acceptable as it is (§22.2; gate-lift plan R100), retained (R95)
+                if not self._observation(support.s.h, obs):
+                    raise AdmissionHalted(f"the observed head {obs} is not the expected head {expected}")
+                referenced = self._retain([obs])
         roots = trust_roots(entries)
         head = entries[-1]
         position = head.entry["position"] + 1
@@ -632,7 +884,7 @@ class Admission:
             stored = {d for e in entries for d in e.objects}
             problems = record_violations(record) + redaction_problems(record.get("fields"), stored)
         elif kind == "MODE_TRANSITION":
-            state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
+            state = support.s
             problems = record_violations(record) + mode_transition_problems(record.get("fields"), state)
         elif kind == "WITNESS_SET_REDESIGNATION":
             expected, report = self.loss_evidence(chain)
@@ -664,18 +916,25 @@ class Admission:
             if dual and not self.old_set_holds(chain, entry):
                 raise AdmissionHalted(f"this {kind} would not be held by the reachable set it replaces: it is admitted "
                                       f"under both (§23.8; reading F61)")
-        appended = self.commit(entry, head, objects=objects)
+        appended = self.commit(entry, head, objects=objects, referenced=referenced)
         if kind == "LINEAGE_RETIREMENT":
             self.publish_retirement(self.chain())
         return appended.position
 
-    def validate(self, request: Any, chain, entries):
+    def validate(self, request: Any, chain, entries, observed: str | None = None, support: Any = None):
         """Steps 1-3: the request-level reasons, the refused records with theirs, the records that passed their own
         checks, in order, the authentication, the refusals that leave the decision to the rest of the request
         (an ineligible adjudication), and, when the records were judged after the request's own transformation, the
         never-lost records' reading at the head instead: what passes and what is refused there, which a rejection
         salvages from (``None`` otherwise), and the transformation an integrating request names. Every record is
-        checked whatever the request's own faults."""
+        checked whatever the request's own faults.
+
+        ``observed`` is the reconciled head step 9 accepted (``E``, or an accepted equivalent publication: "``E``
+        becomes ``obs``", §22.2; gate-lift plan R100), the head the trials and the adoption are read at; default
+        ``E``. ``support`` is the chain's derivation when the caller holds it."""
+
+        def head() -> str:
+            return observed if observed is not None else self._expected(entries)
 
         reasons = set(request_problems(request))
         if over_bounds(request):
@@ -688,7 +947,11 @@ class Admission:
         salvage = None
         change = None  # the frame of the request's own transformation, when it exists (reading F27)
         integrating = None  # the X an integrating request names, recorded on a rejection on its merits (F35)
-        support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents) if records or not reasons else None
+        if records or not reasons:
+            support = support if support is not None else derive(chain, self.trees, ancestry=self.ancestry,
+                                                                 parents=self.parents)
+        else:
+            support = None
         s = support.s if support is not None else None
         if s is not None:
             known = set(s.records)
@@ -820,7 +1083,8 @@ class Admission:
                     passing.append(dict(record))
         if not reasons and s is not None:  # step 2 at the request level, after step 1 passed
             position = request["base_position"]
-            if not 0 <= position <= s.n or request["base_commit"] != self._expected(entries[: position + 1]):
+            # the head at the request's own base_position, or an accepted equivalent publication of it (R100)
+            if not 0 <= position <= s.n or not self._base_accepted(s.h, request["base_commit"], position):
                 reasons.add("REF_BASE")
             if request["claims"]:
                 obligations = {o.id for o in Workflow(support).obligations}
@@ -852,7 +1116,7 @@ class Admission:
                     found = submitted_with(request["candidates"][0], support.s)
                     integrating = found[0] if len(found) == 1 else None
                 elif adopting:
-                    change = adoption_frame(support.s, self._expected(entries), request.get("adopted_deltas"))
+                    change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
                 position = request.get("base_position")
                 base = Workflow.historical(support.s.h, position) if "REF_BASE" not in reasons \
@@ -862,13 +1126,12 @@ class Admission:
                 legality = Legality(support, currency.locate)
                 legality.carried = frozenset(_task_of(r) for r in passing if r["kind"] == "TASK_RESULT") - {None}
                 passing, more, ok, alone, last = self.authorized(request, passing, chain, entries, base, auth, change,
-                                                                 (currency, legality))
+                                                                 (currency, legality), observed=observed)
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
                     after = last
                     if after is None and request.get("claims"):  # a claim is judged after the request (§8.3 step 7)
-                        head = entries[-1]
-                        expected = self._expected(entries)
-                        empty = self.admission_entry(head, expected, request_id(request), "ACCEPT", (), [], (), expected)
+                        empty = self.admission_entry(entries[-1], head(), request_id(request), "ACCEPT", (), [], (),
+                                                     head())
                         after = self.trial(chain, empty, auth.objects, change)
                     reasons |= legality.request_codes(request, passing, after)
                 refused += more + alone
@@ -876,7 +1139,7 @@ class Admission:
                     # a rejection admits never-lost records at the head (§8.3 step 6), so their own step-3 and step-5
                     # checks are read there, not after a transformation the rejection never applies (F27)
                     kept, out, _, out_alone, _ = self.authorized(request, [r for r in before if never_lost(r)], chain,
-                                                                 entries, base, auth)
+                                                                 entries, base, auth, observed=observed)
                     salvage = (kept, out + out_alone)
                 if last is not None and last.grows_a_cycle(support):
                     reasons.add("CYCLE_SUPPORT")  # step 5: the static support graph gains or grows a cycle (F24)
@@ -885,7 +1148,7 @@ class Admission:
                     withheld = "REF_BASE" if base is None else "AUTH_ENVELOPE"
                 if adopting:  # a records-only adoption (4c-iv; SD-69), judged on what passed step 3 (review 193b654)
                     named = {(r["target"]["absorption"], tuple(r["target"]["key"])) for r in passing if _absorbs(r)}
-                    reasons |= adoption_codes(support.s, self._expected(entries), request.get("adopted_deltas"),
+                    reasons |= adoption_codes(support.s, head(), request.get("adopted_deltas"),
                                               named, support)
             if withheld is not None:  # no record passes step 3: each never-lost one is recorded as refused (step 6)
                 refused += [(r["id"], (withheld,)) for r in passing if never_lost(r)]
@@ -895,6 +1158,15 @@ class Admission:
         if not reasons and not blocking(refused, alone) and gated(request, records, support, change):
             reasons.add("SCHEMA_UNSUPPORTED")  # what Phase F does not yet accept: fail closed (§8.3 step 1; 6c)
         return reasons, refused, passing, auth, alone, salvage, integrating
+
+    def _base_accepted(self, history: History, base: str, position: int) -> bool:
+        """``REF_BASE``'s test (§8.3 step 2; gate-lift plan R100): ``base_commit`` is the head at the request's own
+        ``base_position``, or an equivalent publication of it ``publication.accepts`` accepts there. A stale base is
+        admissible as built. ``base_commit`` is the request's own claim, not the ledger's observation: where its
+        equivalence cannot be decided it is unproven, and the request is refused ``REF_BASE`` (an untrusted base
+        never makes Admission raise; the author's review of L7c's build), unlike the fold's own entries (R100)."""
+
+        return publication_accepts(history, base, position) is True
 
     def cascade(self, records: list[dict], chain) -> tuple[list[dict], list[tuple[str, tuple[str, ...]]]]:
         """Records that name only records existing (admitted before, or kept with them) and only transformations a
@@ -1045,19 +1317,28 @@ class Admission:
         return None
 
     def authorized(self, request: Mapping[str, Any], passing: list[dict], chain, entries, base, auth, change=None,
-                   checks: tuple = ()):
+                   checks: tuple = (), observed: str | None = None):
         """Authorize the records in the trial extension of their own request (reading F10), in the state after the
         request's own transformation when ``change`` is its frame (reading F27), with the per-record ``checks`` of
         steps 6-7 (``codes(record, trial)``) joining each round's refusals (reading F10; steps 4e-ii, 5b), removing
         each refused
         record and rebuilding the trial until none is refused (at most once per record). Returns the records
         still passing, the refusals, whether the envelope's obligation and role hold, the records refused alone, and
-        the final trial, which step 5's request-level check reads (``None`` when no record passes)."""
+        the final trial, which step 5's request-level check reads (``None`` when no record passes).
+
+        Each trial entry observes ``observed`` (default ``E``) and is based on it: ``E``, or an equivalent publication
+        ``publication.accepts`` accepts (gate-lift plan R100), so the trial is the entry step 9 would append; any
+        other is refused before a trial is built."""
 
         refused: list[tuple[str, tuple[str, ...]]] = []
         alone: list[tuple[str, tuple[str, ...]]] = []
         head = entries[-1]
         expected = self._expected(entries)
+        if observed is not None and observed != expected:
+            if not self._observation(self._history(chain), observed):
+                raise AdmissionHalted(f"a trial entry observing {observed}: neither the expected head {expected} nor "
+                                      f"an accepted equivalent publication (§22.2; R100)")
+            expected = observed
         good = verified_objects(request.get("objects"))[0]
         last = None
         while passing:

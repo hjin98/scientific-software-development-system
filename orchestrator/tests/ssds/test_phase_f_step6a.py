@@ -2,7 +2,8 @@
 
 When the observed head moved, Admission first appends an absorption of it, its commits imported into the ledger
 repository, and revalidates the request at the new head. Without a product repository to read, an observed head
-that is no commit, or a head admission with a pending publication effect, Admission halts and appends nothing.
+that is no commit, or the base ``B_n`` of a pending publication effect (which §22.3's procedure fences, gate-lift plan
+R101), Admission halts and appends nothing.
 """
 
 from __future__ import annotations
@@ -83,15 +84,39 @@ class Absorption(RequestFixture):
         self.assertEqual(self.entries()[before].entry["entry_kind"], "ADMISSION")
 
     def test_a_pending_publication_effect_is_not_absorbed(self) -> None:
-        """Reading F39: §22.3's procedure governs, not a plain absorption."""
+        """Reading F39's halt is replaced by §22.3's procedure (gate-lift plan §4.9, R101, check D4): over a pending
+        effect ``B_n -> C_n`` an absorption of a foreign ``obs`` is the procedure's fourth branch ("anything else ->
+        append an absorption of L") and is appended; a plain absorption of ``B_n`` itself never is."""
 
+        from ssds.admission.genesis import host_key
+        from ssds.ledger.append import append_entry, import_commits, write_checkpoint
+        from ssds.ledger.qualification import FileWitness
+
+        from ._fixtures import entry
+
+        ledger = self.home.ledger_repository("demo")
+        key = host_key(self.home, "demo")
+        head = self.entries()[-1]
+        base = Admission.expected_head(self.entries())
+        (self.product / "guide.md").write_text("# Guide\n\nchanged by n\n")
+        candidate = commit(self.product, "C_n")
+        git(self.product, "reset", "--quiet", "--hard", base)
+        body = {**entry("demo", head.position + 1, head.digest, key, kind="ADMISSION", obs=base,
+                        admission={"request_id": "sha256:" + "a" * 64, "decision": "ACCEPT", "reasons": [],
+                                   "base_commit": base, "admitted_commit": candidate, "adopted_deltas": [],
+                                   "integrates": None, "refused": []})}
+        import_commits(ledger, self.product, [candidate])
+        appended = append_entry(ledger, body, key, head.commit, referenced=[candidate])
+        write_checkpoint(FileWitness(self.home.witness_root), appended.checkpoint)
         admission = Admission(self.home, "demo", self.trees, product=self.product)
-        effect = SimpleNamespace(entry={"entry_kind": "ADMISSION", "position": 5,
-                                        "admission": {"decision": "ACCEPT", "base_commit": "a" * 40,
-                                                      "admitted_commit": "b" * 40}},
-                                 digest="sha256:" + "0" * 64, commit="c" * 40)
+        before = len(self.entries())
         with self.assertRaises(AdmissionHalted):
-            admission.absorb([effect], self.moved())
+            admission.absorb(self.entries(), base)  # B_n: §22.3 fences it, never a plain absorption
+        self.assertEqual(len(self.entries()), before)
+        admission.absorb(self.entries(), self.moved())  # F39 halted here
+        absorbed = self.entries()[before].entry
+        self.assertEqual((absorbed["entry_kind"], absorbed["absorption"]), ("ABSORPTION", {"fence": None}))
+        self.assertNotEqual(absorbed["obs"], base)
         # a records-only admission (C = B) has no effect and is never fenced (F1): the engine case above absorbs
         # after one
 

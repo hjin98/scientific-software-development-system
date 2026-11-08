@@ -368,6 +368,11 @@ def blocked(w: Any, x: str) -> dict[str, Any]:
     reasons = []
     if s.h.chain.halt is not None:
         reasons.append(f"INTEGRITY_HALT from position {s.h.chain.halt}")
+    from .s3 import Consequences
+
+    corrupt = Consequences(w.d).corrupt_from  # §5.7's halt from a corrupt entry (gate-lift plan R116; L7b finding 6)
+    if corrupt is not None:
+        reasons.append(f"INTEGRITY_HALT from position {corrupt}: a corrupt entry")
     if subject is not None:
         key = triple_key(*s.subject_triple(subject))
         for c in s.targeting.get(key, []):

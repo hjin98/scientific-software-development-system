@@ -31,6 +31,13 @@ class AdmissionHalted(RuntimeError):
     """Admission does not append: the observed head is not the expected head (absorption is step 6's)."""
 
 
+class PublicationWaiting(RuntimeError):
+    """The publisher's takeover wait is running (catalogue §22.3; gate-lift plan §4.9, R102): another incarnation's
+    publication effect is pending with the integration ref at its base, and the wait from this incarnation's first
+    observation of it has not passed. Admission appended nothing and spent no compare-and-swap retry; the caller keeps
+    the request and retries it. It is no halt and never a recorded decision."""
+
+
 class EntryInvalid(RuntimeError):
     """Admission does not append an entry that would not verify; the request is set aside, not requeued."""
 
@@ -62,12 +69,14 @@ def shadow_boundary(request: Any) -> str | None:
     return boundary(request)
 
 
-def expected_head(entries: Any) -> str | None:
-    """The integration head the last entry left (``Admission.expected_head``)."""
+def expected_head(entries: Any, trees: Any = None, ancestry: Any = None) -> str | None:
+    """The integration head the last entry left (``Admission.expected_head``), with the composition's tree and graph
+    readers: an accepted equivalent publication is decided on them, and without them that question raises (gate-lift
+    plan §4.9, R100; L7b's routed finding 4)."""
 
     from .engine import Admission
 
-    return Admission.expected_head(entries)
+    return Admission.expected_head(entries, trees, ancestry)
 
 
 REQUEST_FIELDS = frozenset({"binding", "claims", "base_position", "base_commit", "candidates", "adopted_deltas",
@@ -166,4 +175,4 @@ def never_lost(record: Mapping[str, Any]) -> bool:
 __all__ = ["ATTESTATION_FIELDS", "AdmissionHalted", "AppendRefused", "BoundaryRefused", "ENVELOPE_FIELDS",
            "EntryInvalid", "REPORT_KINDS", "REQUEST_FIELDS", "ROUTES", "RUNNER_OBSERVATIONS", "attestation_message",
            "binding_digest", "binding_object", "envelope_digest", "envelope_message", "expected_head", "never_lost",
-           "observe_only", "request_id", "request_message", "resubmitted", "shadow_boundary"]
+           "observe_only", "PublicationWaiting", "request_id", "request_message", "resubmitted", "shadow_boundary"]
