@@ -764,8 +764,10 @@ class Reports:
             return None
         earlier = self.w.at(n - 1)
         found = earlier.binding_index().get(bound)
-        if found is None:  # an event-keyed coordination (R86, R91) is outside the binding index (Codex check K3)
-            found = next((o for o in Reports(earlier)._fence_coordinations() if o.id == bound), None)
+        if found is None:  # an event-keyed coordination (R86, R91) is outside the binding index (Codex K3, M2):
+            reports = Reports(earlier)  # any one derivable there, answered or still open
+            found = next((o for k in sorted(earlier.s.fences.keys() | reports._late) for key in ("late", "reapply")
+                          if (o := reports._coordination(k, key)).id == bound), None)
         return found.plan if found is not None else None
 
     def _units_changed(self, n: int) -> dict[str, str | None]:
@@ -804,7 +806,7 @@ class Reports:
                 m = self.s.integrated.get(self.s.enactment(x) or "")
                 if m is None:
                     state = "dead" if x in self.w.items.refused else "pending"
-                elif m not in self.s.fences:
+                elif m not in self.s.fences and self._landed(m):
                     state, at = "integrated", m
                 else:
                     state, at = self._fenced_change(m)
@@ -812,21 +814,30 @@ class Reports:
             out.append((c, state, at))
         return out
 
+    def _landed(self, m: int) -> bool:
+        """An unfenced change counts as integrated unless it is ``OVERTAKEN`` (R87's reading of "not landed"; L6's
+        narrow re-check B2): an ``UNKNOWN`` class (no ancestry reader) keeps the count; ``OVERTAKEN`` waits for its
+        fence or its late decision, as a fenced change does."""
+
+        from .publication import OVERTAKEN, publication_at
+
+        return publication_at(self.s.h, self.s.n).classes.get(m) != OVERTAKEN
+
     def _fenced_change(self, m: int) -> tuple[str, int | None]:
         """The state of a fenced plan change at ``m`` (same-family check B1): published late and accepted, it stands
         at ``m``; late and rejected, or its fence kept, it is dead; re-applied (fence ``ACCEPT``), it stands where the
         re-application's ``AMEND`` integrated; otherwise (undecided) it is pending."""
 
-        if m in self._late:
-            answer = self.late_answer(m)
-            return ("integrated", m) if answer == "ACCEPT" else ("dead", None) if answer == "REJECT" else ("pending", None)
-        answer = self.fence_answer(m)
-        if answer == "REJECT":
-            return "dead", None
-        if answer == "ACCEPT":
+        answer = self.fence_answer(m) if m in self.s.fences else None
+        if answer == "ACCEPT":  # an earlier re-application stands, whatever m's later late event (I10; Codex M1)
             reapply = self._coordination(m, "reapply")
             done = next(((state, at) for _, state, at in self._amends(reapply.id) if state == "integrated"), None)
             return done if done is not None else ("pending", None)
+        if m in self._late:
+            late = self.late_answer(m)
+            return ("integrated", m) if late == "ACCEPT" else ("dead", None) if late == "REJECT" else ("pending", None)
+        if answer == "REJECT":
+            return "dead", None
         return "pending", None
 
     def _coordination(self, n: int, key: str) -> Any:

@@ -1,0 +1,290 @@
+"""Gate-lift plan L6: the discriminators of its whole-delta Codex check (K1-K4; plan §4.8, revision 86), written by
+the reviewer (Codex ``gpt-6-astra``, ``/tmp/claude-1000/codex-l6final/probes/test_review_findings.py``) and
+committed here (revision 87: the same-family re-check's B1, scratch tests are not repository evidence), with the
+re-check's own probes (``/tmp/claude-1000/samefam-l6re4/probes/``) as tests below.
+Fixture integrations are hand-appended, as L6 requires; admission checks use production owners.
+"""
+import hashlib
+import unittest
+from . import test_gate_lift_l6d as l6
+from . import test_phase_f_step6d as pub
+from .test_routes import PRINCIPAL, document_item
+from ._scenario import fresh, judgment
+from ._fixtures import record, admission_body, absorption_body, chain_of
+from ssds.ledger.read import with_id
+from ssds.derivation import Workflow, trial
+from ssds.derivation.reports import Reports
+from ssds.derivation.publication import Publication, publication_at
+from ssds.admission.legality import Legality, conformance_alone
+from ssds.admission.currency import Currency
+
+def coordinations(w):
+    return [o for o in w.obligations if o.kind=='COORDINATE' and ('late' in o.target or 'reapply' in o.target)]
+
+def amend_records(f,o,files,task):
+    bind=dict(fresh(PRINCIPAL,task),role='PRINCIPAL',obligation=o.id)
+    base,cand,x,_=f._candidate(files)
+    decision=with_id(judgment('COORDINATION_DECISION',{'records':[o.id]},'AMEND',actor=PRINCIPAL,
+        actor_class='AGENT',binding=bind,fields={'tasks':[]}))
+    result=record('TASK_RESULT',target={'task':task,'base':base,'candidate':cand,'transformation':x},
+        outcome='COMPLETE',actor=PRINCIPAL,actor_class='AGENT',frame={'transformation':x},
+        fields={'slots':{'claims':[{'claim':{'store':'HOME','digest':'sha256:'+'c'*64,'media_type':'text/markdown'}}]}})
+    result['binding']=bind
+    return [decision,with_id(result)],(x,cand)
+
+def initial_reapply(standing=False):
+    f,n,_,_=l6.NonItem().fenced_plan_change()
+    if standing:
+        data=b'schema = 1\n[workflow]\nstanding_plan = "plan.work"\n'
+        digest='sha256:'+hashlib.sha256(data).hexdigest()
+        f.sc.objects.setdefault(0,{})[digest]=data
+        genesis=f.sc.entries[0]['lifecycle']
+        genesis['ruleset']['policy']=digest
+        f.sc.entries[0]['lifecycle']=with_id({k:v for k,v in genesis.items() if k!='id'})
+    f.sc.admit(l6.human(Reports(f.w()).fence_attention(n).id,'ACCEPT'))
+    o=coordinations(f.w())[0]
+    records,change=amend_records(f,o,{'plans/work.md':document_item(budget=2)},'bound-m')
+    f.sc.admit(*records);f.integrate(*change)
+    m=f.sc.position-1
+    assert o.id not in {x.id for x in coordinations(f.w())}
+    f.sc.fence(m);f.sc.refused()
+    f.sc.admit(l6.human(Reports(f.w()).fence_attention(m).id,'ACCEPT'))
+    o2=next(x for x in coordinations(f.w()) if x.id!=o.id)
+    return f,o,o2
+
+class Findings(unittest.TestCase):
+    def test_K1_records_only_late_reject_derives_no_revert(self):
+        c=pub.Classification();c.setUp();sc=c.sc
+        sc.trees[c.elsewhere]=sc.trees[c.base].__class__({})
+        sc.entries.append(absorption_body(sc.position,c.elsewhere))
+        sc.entries.append(absorption_body(sc.position,c.later));sc.head=c.later
+        w=Workflow(sc.derive(ancestry=c.graph))
+        decision=l6.human(Reports(w).late_attention(c.n).id,'REJECT')
+        self.assertEqual(Legality(w.d).codes(decision),set())
+        sc.admit(decision)
+        w=Workflow(sc.derive(ancestry=c.graph))
+        self.assertEqual(Reports(w)._units_changed(c.n),{})
+        self.assertEqual(coordinations(w),[], 'R86: a records-only admission has no effect to revert')
+
+    def test_K2_completed_reapplication_ends_original_pending_wait(self):
+        # Standing plan neutralizes K3's wrong fallback, so both tasks still go to the intended principal.
+        f,o,o2=initial_reapply(standing=True)
+        self.assertEqual((o2.plan,o2.holder),('plan.work','PRINCIPAL'))
+        records,change=amend_records(f,o2,{'plans/work.md':document_item(budget=2)},'bound-p')
+        f.sc.admit(*records);f.integrate(*change)
+        w=f.w()
+        self.assertNotIn(o2.id,{x.id for x in coordinations(w)})
+        self.assertNotEqual(Reports(w).fence_coordination_state(o)[0],'pending',
+                            'R86/R91: reapplication is complete; original AMEND must not wait forever')
+
+    def test_K3_fence_attention_keeps_nonitem_admission_plan(self):
+        f,n,_,_=l6.NonItem().fenced_plan_change()
+        r=Reports(f.w())
+        self.assertEqual(r._admission_plan(n),'plan.work')
+        self.assertEqual(r.fence_attention(n).plan,'plan.work','R80/R91: attention uses admission own plan')
+
+    def test_K3_nested_reapply_keeps_admission_plan_and_principal(self):
+        f,o,o2=initial_reapply()
+        self.assertEqual((o2.plan,o2.holder),('plan.work','PRINCIPAL'),
+                         'R91: admission bound to original event coordination retains its plan')
+
+    def test_K4_amend_only_route_is_not_ready_when_its_only_answer_is_refused(self):
+        t=l6.Fenced();t.settle();t.go_late();t.decide_late('REJECT')
+        f=t.f;sc=f.sc;w=t.w();o=t.coordination('late')
+        records,_=amend_records(f,o,{'plans/work.md':document_item(prose='Revert solver notes.\n')},'bound-late')
+        body=admission_body(sc.position,sc.head,sc.head,records=records)
+        tried=trial(chain_of('demo',sc.entries,sc.objects),sc.trees.__getitem__,body,None,ancestry=t.ancestry)
+        self.assertEqual(Legality(w.d,Currency(w.d).locate).codes(records[0],tried),set())
+        self.assertIn((records[0]['id'],('CONFORMANCE_RESULT',)),conformance_alone(records,tried))
+        self.assertEqual(w.briefing.decision_outcomes(o),['AMEND'])
+        self.assertEqual(w.readiness(o).state,'WAITING','catalogue 10.3: every offered answer is refused until L7')
+
+
+def late_rejected_nonitem():
+    """A non-item late ``REJECT`` (SD-178): (flow, n, its coordination reader, the ancestry edges and fences)."""
+
+    f, n, base, cand = l6.NonItem().fenced_plan_change()
+    f.sc.absorb({})
+    f.sc.entries[-1]["obs"] = cand
+    f.sc.head = cand
+    f.sc.files = {p: e.data.decode() for p, e in f.sc.trees[cand].items() if p != ".ssds/manifest.toml"}
+    graph = {"edges": [(base, cand)], "fences": {f.sc.entries[n + 1]["absorption"]["fence"]["fence_commit"]}}
+
+    def ancestry(a, b):
+        return a == b or any(a == x and (b == y or b in graph["fences"]) for x, y in graph["edges"])
+
+    w = lambda: Workflow(f.sc.derive(ancestry=ancestry))  # noqa: E731
+    f.sc.admit(l6.human(Reports(w()).late_attention(n).id, "REJECT"))
+    return f, n, w, graph
+
+
+class ReCheck(unittest.TestCase):
+    """The same-family re-check of ``cd8ba6cb`` (B1's untested repairs, B2)."""
+
+    def test_a_late_plan_change_takes_its_late_decision(self):
+        """``_fenced_change``'s late half: undecided pending, ``ACCEPT`` stands, ``REJECT`` dead (revision 86)."""
+
+        expected = {None: "pending", "ACCEPT": "integrated", "REJECT": "dead"}
+        for outcome, state in expected.items():
+            f, n, w, graph = late_rejected_nonitem()
+            (late,) = [o for o in w().obligations if o.kind == "COORDINATE" and "late" in o.target]
+            _, change = f.decide(late, "AMEND", plan_change={"notes.txt": "reverted\n"})
+            before = f.sc.head
+            f.integrate(*change)
+            m, mc = f.sc.position - 1, f.sc.head
+            graph["edges"].append((before, mc))
+            graph["fences"].add(f.sc.fence(m))
+            f.sc.refused()
+            f.sc.absorb({})
+            f.sc.entries[-1]["obs"] = mc  # C_m lands late
+            f.sc.head = mc
+            if outcome is not None:
+                f.sc.admit(l6.human(Reports(w()).late_attention(m).id, outcome))
+            self.assertEqual(Reports(w())._fenced_change(m)[0], state, outcome)
+
+    def test_the_hold_covers_any_integration_of_the_item(self):
+        """R86's held route: ``n1`` fenced and re-applied, the item re-integrated at ``n2``, then ``C_n1`` late and
+        rejected: the item routes ``COORDINATE:late-revert``, not drift's re-dispatch."""
+
+        t = l6.Fenced()
+        t.settle()
+        t.decide_fence("ACCEPT")
+        fence_head = t.f.sc.head
+        x, cand2 = t.f.submit("# Records\nThe solver adapts, again.\n")
+        t.f.review(x, cand2, "PASS")
+        t.f.integrate(x, cand2)
+        old = t.ancestry
+        t.ancestry = lambda a, b: old(a, b) or (a == fence_head and b == cand2)
+        t.go_late()
+        t.decide_late("REJECT")
+        self.assertEqual(t.route(), "COORDINATE:late-revert")
+
+    def test_an_overtaken_unfenced_plan_change_does_not_answer_the_revert(self):
+        """B2 (R87's reading): an ``OVERTAKEN`` change never landed, so the revert it would perform stays owed."""
+
+        f, n, w, graph = late_rejected_nonitem()
+        (late,) = [o for o in w().obligations if o.kind == "COORDINATE" and "late" in o.target]
+        _, change = f.decide(late, "AMEND", plan_change={"notes.txt": "reverted\n"})
+        before_files = dict(f.sc.files)
+        f.integrate(*change)
+        f.sc.files = before_files  # a foreign push from before m: C_m never reached
+        f.sc.absorb({"other.txt": "foreign\n"})
+        self.assertIn(late.id, {o.id for o in w().obligations})
+        self.assertEqual(Reports(w()).fence_coordination_state(late)[0], "pending", "it waits for m's fence")
+
+    def test_undoes_holds_when_nothing_n_changed_still_exists(self):
+        """B2 of the whole-delta check (revision 86): R86's "each unit n changed that still exists" is vacuous when
+        none does, so the revert is not stranded."""
+
+        from unittest import mock
+
+        f, n, w, _ = late_rejected_nonitem()
+        reports = Reports(w())
+        with mock.patch.object(Reports, "_units_changed", lambda self, n: {"gone.unit": "sha256:" + "0" * 64}):
+            self.assertTrue(reports._undoes(n, w().s.n))
+
+
+from ssds.derivation.publication import Publication,publication_at
+
+class NarrowReCheck(unittest.TestCase):
+    """Codex's narrow re-check of ``cd8ba6cb`` (M1, M2 and its closure checks; revision 87), committed from
+    ``/tmp/claude-1000/codex-l6re3/probes/test_additional.py``."""
+
+    def test_M1_completed_reapplication_stands_when_ancestor_lands_late(self):
+        f,o,o2=initial_reapply()
+        m=next(e.position for e in f.sc.derive().s.h.chain.entries if e.digest==o2.target['reapply'])
+        mc=f.sc.entries[m]['admission']['admitted_commit'];mb=f.sc.entries[m]['admission']['base_commit']
+        fc=f.sc.entries[m+1]['absorption']['fence']['fence_commit']
+        records,change=amend_records(f,o2,{'plans/work.md':document_item(budget=2)},'finish')
+        f.sc.admit(*records);f.integrate(*change);p=f.sc.position-1
+        self.assertEqual(Reports(f.w()).fence_coordination_state(o)[0],'answered')
+        f.sc.observe(mc)
+        anc=lambda a,b:a==b or (a==mb and b in (mc,fc))
+        w=Workflow(f.sc.derive(ancestry=anc));r=Reports(w)
+        self.assertIn(m,r._late);self.assertNotIn(p,w.s.fences)
+        self.assertEqual(r.fence_coordination_state(o2)[0],'answered')
+        self.assertEqual(r.fence_coordination_state(o)[0],'answered','I10: completed reapplication remains an independent standing change')
+
+    def test_M2_retired_event_binding_preserves_admission_plan(self):
+        t=l6.Fenced();t.settle();t.go_late();f=t.f
+        f.sc.integrate({'plans/work.md':document_item(prose='Revert solver notes.\n')},PRINCIPAL,'prior-r2')
+        t.decide_late('REJECT');o=t.coordination('late')
+        self.assertEqual(o.plan,'plan.work')
+        records,change=amend_records(f,o,{'plans/work.md':document_item(prose='Revert solver notes with a new plan.\n')},'after-r2')
+        f.sc.admit(*records)
+        self.assertIsNone(t.coordination('late'))
+        f.integrate(*change);m=f.sc.position-1
+        self.assertEqual(Reports(t.w())._admission_plan(m),'plan.work','R91: the admission retains the bound obligations plan even after its answer')
+
+    def test_cache_call_order_is_invariant(self):
+        for setup in ['late','reapply']:
+            if setup=='late':
+                t=l6.Fenced();t.settle();t.go_late();t.decide_late('REJECT');derive=t.w
+            else:
+                f,o,o2=initial_reapply();derive=f.w
+            expected=None
+            for order in ['early','normal','index']:
+                with self.subTest(setup=setup,order=order):
+                    w=derive();r=Reports(w)
+                    if order=='early':r._fence_coordinations()
+                    if order=='index':w.binding_index()
+                    value=(w.obligations,w.decision_attentions(),w.unsettled_fences())
+                    cached=r._fence_coordinations()
+                    del w.__dict__['_fence_coordinations']
+                    self.assertEqual(r._fence_coordinations(),cached)
+                    if expected is None:expected=value
+                    self.assertEqual(value,expected)
+
+    def test_older_late_integration_holds_the_item_route(self):
+        t=l6.Fenced();t.settle();t.decide_fence('ACCEPT')
+        x,c=t.f.submit('# Records\nReapplied with another wording.\n')
+        t.f.review(x,c,'PASS');t.f.integrate(x,c)
+        p=t.f.sc.position-1
+        t.go_late();t.decide_late('REJECT')
+        self.assertNotEqual(t.n,p)
+        self.assertEqual(t.w().items.all[0].latest_integrated.integrated,p)
+        self.assertEqual(t.route(),'COORDINATE:late-revert')
+
+    def test_publication_cache_is_bounded_by_position_and_history(self):
+        t=l6.Fenced();t.settle();k=t.w().s.n;t.go_late();w=t.w();h=w.s.h
+        head=publication_at(h,w.s.n);old=publication_at(h,k)
+        self.assertIsNot(head,old)
+        self.assertNotIn(t.n,old.late);self.assertIn(t.n,head.late)
+        self.assertIs(head,publication_at(h,w.s.n))
+        self.assertIsNot(head,publication_at(t.w().s.h,w.s.n))
+        for pos in (k,w.s.n):
+            direct=Publication(h,pos);cached=publication_at(h,pos)
+            self.assertEqual((direct.classes,direct.late,direct.violations),(cached.classes,cached.late,cached.violations))
+
+    def test_absent_changed_units_are_vacuous_but_require_integrated_amend(self):
+        from tests.ssds.test_routes import Flow
+        from tests.ssds.test_gate_lift_l4c import head_manifest
+        f=Flow(budget=1);f.iterate_adverse()
+        decision=next(o for o in f.item().route.decisions if o.target.get('condition')=='budget-spent')
+        base=f.sc.head
+        records,change=amend_records(f,decision,{'records.md':'# Records\nA non-item change.\n'},'initial-change')
+        f.sc.admit(*records);f.integrate(*change);n=f.sc.position-1;cand=f.sc.head
+        fence=f.sc.fence(n);f.sc.refused()
+        f.sc.observe(cand)
+        f.sc.files={p:e.data.decode() for p,e in f.sc.trees[cand].items() if p!='.ssds/manifest.toml'}
+        anc=lambda a,b:a==b or (a==base and b in (cand,fence))
+        derive=lambda:Workflow(f.sc.derive(ancestry=anc))
+        f.sc.admit(l6.human(Reports(derive()).late_attention(n).id,'REJECT'))
+        o=next(x for x in coordinations(derive()) if 'late' in x.target)
+        manifest=f.sc.manifest.rsplit('[[unit]]',1)[0]
+        assert 'id = \"records\"' not in manifest
+        head_manifest(f.sc,manifest)
+        self.assertIn(o.id,{x.id for x in coordinations(derive())})
+        records,change=amend_records(f,o,{'plans/work.md':document_item(budget=2)},'vacuous')
+        f.sc.admit(*records)
+        self.assertEqual(Reports(derive()).fence_coordination_state(o)[0],'pending')
+        f.integrate(*change);m=f.sc.position-1;r=Reports(derive())
+        self.assertTrue(r._units_changed(n))
+        self.assertFalse(any(u in r.s.h.view(m-1).structure.units for u in r._units_changed(n)))
+        self.assertTrue(r._undoes(n,m));self.assertEqual(r.fence_coordination_state(o)[0],'answered')
+
+if __name__=='__main__':unittest.main()
+
+
+if __name__ == "__main__":
+    unittest.main()
