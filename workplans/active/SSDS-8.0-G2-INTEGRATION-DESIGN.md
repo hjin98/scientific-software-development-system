@@ -929,6 +929,86 @@ are decided. Neither is applied here.
    The alternative, making both codes merit codes in F35, is weighed and not taken: a merit refusal needs the
    Dispatcher to submit a request it knows Admission must refuse.
 
+### I12. The principal's candidate (revision 11)
+
+**Why it is here.** I1 and I6 define a pending candidate, its ends and its integrating request for an item
+obligation only. A principal's plan-unit candidate has none of these:
+- an `AMEND`'s plan change (C8, SD-156; and the late-revert and re-apply coordinations of SD-176 to SD-178);
+- a `CONTRACT` task's contract.
+
+L6 left the `AMEND`-only coordinations waiting on "the principal's candidate contract" (gate-lift plan §4.8, K4).
+L7f builds this mechanism.
+
+**The texts.**
+- **§15.5:** "An `AMEND` decision is followed by a plan-unit change authored by the principal in the same
+  coordination request; Admission checks binding and role, runs lint with the plan invariants, and integrates the
+  plan-unit change, which enacts nothing by itself. Whether each changed item stays issuable is derived from its plan
+  acceptance and the computed amendment class (§13.4)."
+- **§13.1:** a work contract is "plan content authored by the plan's principal ... accepted by the item's
+  `PLAN_ACCEPTANCE`".
+- **§13.6:** the `COORDINATE` and `CONTRACT` system contract is "write scope the plan's units; slots `claims`".
+- **§12.3:** the Principal's write-scope rule is "its plan's units only".
+- **§12.4:** R1 is recorded as "coordination decision or plan-unit change; challengeable; never acceptance".
+
+**The contract.** A candidate-submitting result bound to a `COORDINATE` or `CONTRACT` task resolves the §13.6 system
+contract, not conformance's refusal "names its item's contract revision":
+- **write scope:** the units of the bound obligation's plan (`o.plan`; for an event-keyed coordination, R91's
+  admission plan), as `Σ` holds them at the frame;
+- **required slot:** `claims`.
+
+A result with no plan (gate-lift plan N2: a coordination that fell back to the human) resolves no plan. Its candidate
+is refused `AUTH_WRITE_SCOPE`, so the coordination stays with its disclosed human fallback.
+
+**One request, no pending candidate.** A principal's candidate integrates in the request that fixes it, or not at
+all.
+- **`AMEND` (§15.5, as the text says):** the request carries the `COORDINATION_DECISION` `AMEND`, the same task's
+  `TASK_RESULT` submitting `X`, and `candidates: [C]`, with `claims: []`. The `AMEND` answers the coordination; it is
+  not a discharge claim. Admission:
+  - checks binding and role, and C8;
+  - runs plan lint with the plan invariants on `D_n[Y]` (a lint error refuses);
+  - checks the write set against the plan's units (`AUTH_WRITE_SCOPE`);
+  - integrates `Y` by I5, I6 (steps 1-8, with step 6's frame record), I8 and I9.
+- **`CONTRACT` (C33 (a)):** the same shape. The request carries the `TASK_RESULT` submitting `X` and
+  `candidates: [C]`, with `claims: [o]` for the `CONTRACT` obligation. Its discharge is the obligation's predicate
+  (a lint-clean contract on the item) in `D_n[Y]`.
+
+**What follows from that:**
+- There is no pending reading, no ends and no step 7 pending check. A refused request admits neither the decision
+  nor the result, so the coordination or `CONTRACT` obligation stays owed and is ready again, with its refusal's
+  reasons in the next brief. This is not a strand: the principal can resubmit at the new head.
+- No `REVIEW(X)` precedes it. Acceptance follows integration, as the texts place it:
+  - an R2 amendment (§13.4), or a new contract, makes the item revision's `PLAN_ACCEPT` owed, and the item is not
+    issuable until it is accepted;
+  - an R1 tightening stays issuable and challengeable.
+
+  `REVIEW(X)` for a non-item candidate (`workflow.py`) is never derived for a principal's candidate admitted this
+  way, and stays as built for fixture ledgers.
+- **Route 2** (§16.11 (g)): a principal's decision whose memory slots carry `PEM_UNAVAILABLE` is refused at
+  Admission without its `standing` citation of a human's acceptance, as built at L3d (R27; C7, SD-155; A10 §7 #17's
+  principal half). Its plan change is refused with it: the request is atomic. So no plan change integrates on an
+  unaccepted memory uncertainty, and the principal resubmits once the human's acceptance stands.
+- **A head move** is I6's: Admission rebases (I5's merge branch). A conflict refuses the request
+  (`STRUCT_MERGE_CONFLICT`), and the principal resubmits.
+- **Publication, fences and late publication** are I9's and I10's, as for any effect. SD-177 and SD-178 already
+  route a principal's fenced or late admission.
+
+**L3's refusal 3** (plan units in an integration's write set, `AUTH_WRITE_SCOPE`) is replaced, for a principal-bound
+integration only, by the plan's-units write scope above. An implementer's write scope never holds plan units
+(§12.3), so for every other binding it is the ordinary write-scope rule.
+
+**L6's staged wait** on the `AMEND`-only coordinations is removed: an `AMEND` carrying its plan change is now
+admissible. R86's "pending" `AMEND` state (a plan change neither integrated nor refused) is unreachable on ledgers
+Admission writes, where the plan change integrates with its `AMEND` or neither is admitted. It is kept for fixture
+ledgers.
+
+**Realizes:** catalogue §12.3, §13.1, §13.6, §15.5; SD-156's plan change, now integrated; the gate-lift plan's L3
+refusal 3 and K4.
+
+**Inputs** (gate-lift plan R112): catalogue and architecture §15.5; §11.5's last paragraph; SD-156; Phase E's E31;
+SD-177 and SD-178's "re-submit ... as a new request"; §12.3, §13.1, §13.4, §13.6; R27 and C7.
+
+**Reads:** the `CONTRACT` task's one-request shape (C33).
+
 ## 5. The accepted texts this design touches
 
 | Text | Disposition | Where |
@@ -1111,6 +1191,24 @@ Each recommends (a).
   classification bounded by the commits between `B_n` and `obs`.
 
   Recommended: (a), for G2. (b) is the realization a governed publisher needs.
+
+**C33, a `CONTRACT` task's candidate (I12; revision 11).** §15.5 gives an `AMEND`'s plan change one request, and no
+text gives a `CONTRACT` task's contract candidate a path to integration.
+- **(a)** The same one-request shape as §15.5: the `CONTRACT` task's result and the integration of its candidate in
+  one request, claiming the `CONTRACT` obligation. Acceptance follows by the new item revision's `PLAN_ACCEPT`, as
+  §13.1 places it ("accepted by the item's `PLAN_ACCEPTANCE`").
+
+  Its cost: a principal's contract is integrated before any reviewer reads it. Only the item's issuability waits on
+  acceptance, as for every R2 amendment under §15.5.
+- **(b)** I6's two-request path: the result first, a pending candidate, a `REVIEW(X)` by a reviewer, then the
+  integrating request.
+
+  Its costs:
+  - a review of plan content that no text names (§13.1 names `PLAN_ACCEPTANCE`), followed by a second review by
+    `PLAN_ACCEPT`;
+  - new ends for a non-item pending candidate, which I1 does not define.
+
+Recommended: (a).
 
 ## 7. Build parts, in order
 
@@ -1472,3 +1570,9 @@ Catalogue §8.3 step 8 reads "its realizations' execution bases or readings read
 currency restriction, so the selector reads every realization admitted at the head, and the comparison's bullets
 restate the gate-lift plan's R65 order (both terms, a `T`-to-`P` fall failing). This corrects the design toward the
 accepted catalogue and SD-172; it is disclosed to the stakeholder with revision 8.
+
+**Revision 11 (gate-lift plan revision 94, L7's detailing; survey G3).** I12 added: the principal's candidate
+integrates in the request that fixes it (§15.5 for an `AMEND`; C33 (a), recommended, for a `CONTRACT` task), under
+§13.6's system contract with the plan's units as its write scope. It has no pending reading, ends or prior
+`REVIEW(X)`, since acceptance follows integration (§13.1, §13.4). It replaces L3's refusal 3 for principal-bound
+integrations, and it removes L6's staged wait. C33 added to §6. No other mechanism changes.
