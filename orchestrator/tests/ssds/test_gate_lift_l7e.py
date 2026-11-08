@@ -601,7 +601,25 @@ class FailurePoints(Lifted):
                 self.assertEqual(self.classes()[n], PUBLISHED)
 
     def test_successor_admitted_response_lost(self) -> None:
-        """"Successor admitted, response lost: submit by request identity returns the recorded decision"."""
+        """"Successor admitted, response lost: submit by request identity returns the recorded decision": ``n``'s
+        successor at ``n + 1`` is admitted and its response lost; the restarted process (a new incarnation, §22.3)
+        resubmits it by identity and gets the recorded decision, appending and publishing nothing (Codex's check
+        of L7e, note N1)."""
+
+        admission, n, b, c = self.integrated()
+        successor = self.human_request()
+        first = admission.admit(successor)
+        self.assertEqual((first.decision, first.position, first.appended), ("ACCEPT", n + 1, True))
+        before = len(self.entries())
+        restarted = self.incarnation()
+        replay = restarted.admit(successor)
+        self.assertEqual((replay.decision, replay.position, replay.appended), ("ACCEPT", n + 1, False))
+        self.assertEqual(len(self.entries()), before)
+        self.assertEqual(restarted.publisher.swaps, [], "n is reconciled: nothing to publish")
+
+    def test_the_integrating_requests_own_response_lost(self) -> None:
+        """The same failure point at ``n`` itself: the integrating request, retried by identity, returns its recorded
+        decision, and ``n`` is published once (§22.4: "an admitted entry carries it -> proceed to publication")."""
 
         self.review()
         pub = self.publisher()
@@ -865,6 +883,165 @@ class CompositionRetainedTrees(l7d.Integrating):
 
     def head_at(self, n: int) -> str:
         return self.entries()[n].entry["admission"]["base_commit"]
+
+
+# -- L7e's check, B1 and N1: an adopting X stays unsupported on every branch until A12 -----------------------------
+
+
+class AdoptingX(Lifted):
+    """L7e's same-family check, B1: an integration of an ``X`` whose own ``A`` is not empty. I11: "An integration with
+    A != {} stays SCHEMA_UNSUPPORTED ... until A12 is accepted (SD-161)"; I6's bound before A12: such a candidate
+    "meets SCHEMA_UNSUPPORTED on every integration ... It is not ended ... Its item is shown waiting on 'an adopting
+    integration: unsupported until A12' and is not dispatched". The fixture: a foreign widening of ``records``'
+    scope, absorbed, then the item task's result adopting that delta (R32 admits it)."""
+
+    BLOCK = l7d.item_block(kind="DOCUMENT", write_scope='["records.md", "notes.md"]', affected='["records.md"]',
+                           o1_verifier='"REVIEW"', secondary="[]", dependencies="{}")
+
+    def setUp(self) -> None:
+        from ssds.content import ancestry as graph_of
+        from ssds.content import decl_to_json
+
+        l3c.PlanLedger.setUp(self)
+        self.accept_plan()
+        self.o = self.item_obligation()
+        manifest = self.product / ".ssds" / "manifest.toml"
+        manifest.write_text(manifest.read_text().replace('scope = [{ path = "records.md" }]',
+                                                         'scope = [{ path = "records.md" }, { path = "notes.md" }]'))
+        (self.product / "notes.md").write_text("notes\n")
+        self.admission.absorb(self.entries(), commit(self.product, "a foreign widening"))
+        key = ("records", "scope")
+        absorption, value = self.derive().s.current_delta(key)
+        self.element = {"absorption": absorption, "key": list(key),
+                        "value": decl_to_json({key: value})["units"]["records"]["scope"]}
+        self.governed = l7d.init_repo(self.root / "governed")
+        self.ledger = self.home.ledger_repository("demo")
+        self.graph = graph_of(self.ledger)
+        self.now = 0.0
+        self.notes = 0
+
+    def submit_adopting(self, empty: bool = False) -> None:
+        """The item task's result submitting ``X = (B, C, A)`` with ``A`` the widening (§7.1)."""
+
+        self.task = self.issue_for(self.o)
+        head = self.head()
+        self.cand = git(self.product, "commit-tree", f"{head}^{{tree}}", "-p", head, "-m", "an empty candidate") \
+            if empty else self.candidate({"records.md": "# Records\nDocumented.\n"})
+        self.x = transformation_id(head, self.cand, [self.element])
+        rec = record("TASK_RESULT", target={"task": self.task.envelope["task_id"], "candidate": self.cand,
+                                            "base": head, "transformation": self.x, "adopts": [self.element]},
+                     outcome="COMPLETE", frame={"transformation": self.x}, fields={"slots": dict(l3c.ITEM_SLOTS)})
+        self.result = self.bind(rec, self.task)
+        decision = self.admit(self.signed(self.task, [self.result]))
+        self.assertEqual(decision.decision, "ACCEPT", decision)
+        self.assertTrue(transformation_of(self.derive().s, self.x).adopts, "A is not empty")
+
+    def assert_unsupported_and_waiting(self) -> None:
+        b = self.head()
+        due = self.due()
+        decision = self.composed().admit(self.integrating_request())
+        self.assertEqual(decision.decision, "REJECT")
+        self.assertIn("SCHEMA_UNSUPPORTED", decision.reasons, "I11, SD-161")
+        self.assertIsNone(self.last().entry["admission"]["integrates"], "non-merit: X is not ended (I6, F35)")
+        self.assertEqual(self.last().entry["admission"]["adopted_deltas"], [])
+        self.assertEqual((self.state().integrated, self.ref()), ({}, b), "nothing integrates or is published")
+        w = self.workflow()
+        item = w.items.of(self.o.id)
+        self.assertEqual(item.pending.transformation, self.x, "not ended")
+        readiness = w.readiness(item.obligation)
+        self.assertEqual(readiness.state, "WAITING")
+        self.assertIn("an adopting integration: unsupported until A12", readiness.waiting_on, "I6's words")
+        self.assertIn("adoption", due.unmet, "I6: the Dispatcher never submits it")
+
+    def test_the_review_of_an_adopting_x_is_decided(self) -> None:
+        """L7e's check, N1: a frame record of an ``X`` whose ``A`` holds a list value (a scope) is decided, never
+        raised on (step 6's frame lookup, ``Currency.locate``)."""
+
+        self.submit_adopting()
+        review_o = self.review()
+        self.assertEqual(self.workflow().discharge(review_o), "DISCHARGED")
+
+    def test_unmoved(self) -> None:
+        self.submit_adopting()
+        self.review()
+        self.assertEqual(icommit_spec(transformation_of(self.derive().s, self.x), self.head(), self.trees,
+                                      ".ssds/manifest.toml", "demo").branch, "unmoved")
+        self.assert_unsupported_and_waiting()
+
+    def test_empty(self) -> None:
+        self.submit_adopting(empty=True)
+        s = self.derive().s
+        verdict = record("REVIEW", target={"transformation": self.x}, outcome="PASS", actor=self.human(),
+                         frame={"transformation": self.x},
+                         basis=[l7d.content("plan.work.item", s.view.rev("plan.work.item"))])
+        attested = record("NON_AUTHORSHIP_ATTESTATION", target={"record": verdict["id"]}, outcome="NOT_AUTHOR",
+                          actor=self.human())
+        self.assertEqual(self.by_human(verdict, attested, attest=False).decision, "ACCEPT")
+        self.assertEqual(icommit_spec(transformation_of(self.derive().s, self.x), self.head(), self.trees,
+                                      ".ssds/manifest.toml", "demo").branch, "empty")
+        self.assert_unsupported_and_waiting()
+
+    def test_merge(self) -> None:
+        self.submit_adopting()
+        self.review()
+        self.move_head("design.md", "# Design\nmoved by someone else\n")
+        self.assertEqual(icommit_spec(transformation_of(self.derive().s, self.x), self.head(), self.trees,
+                                      ".ssds/manifest.toml", "demo").branch, "merge")
+        self.assert_unsupported_and_waiting()
+
+
+class StaleRetained(Lifted):
+    """L7e's same-family check, N2: ``STALE_RETAINED`` end to end. §5.10 (b): a judgment of ``X`` supports an
+    integration only for the content it judged; I6's "current review judgments" (step 7, ``review_codes``); F35:
+    ``STALE_RETAINED`` is a merit code, so the refusal names ``X`` and ends it (I1 end 2). The item's first
+    enactment ``X1`` integrates and is published; a foreign push drifts its output, and the item is re-dispatched;
+    the second task's ``X2`` (on ``B``, the head before ``X1``, changing ``notes``) is reviewed. Its work key is the
+    item's (§13.4, the bound results' ``item_key``), so at the head its judged work includes ``X1``'s ``records``,
+    which its review, fixed at ``X2``'s base, never judged."""
+
+    BLOCK = l7d.item_block(kind="DOCUMENT", write_scope='["records.md", "notes.md"]',
+                           affected='["records.md", "notes.md"]', o1_verifier='"REVIEW"', secondary="[]",
+                           dependencies="{}")
+    EXTRA_UNITS = '[[unit]]\nid = "notes"\nkind = "EVIDENCE_RECORD"\nscope = [{ path = "notes.md" }]\n'
+    EXTRA_FILES = {"notes.md": "# Notes\n"}
+
+    def keyed(self, result: dict) -> dict:
+        """The result's authored work key, the item's (``producing_context`` accepts it only when equal)."""
+
+        return with_id({**result, "binding": {**result["binding"], "item_key": self.w().items.of(self.o.id).key}})
+
+    def submission(self, issued, files=None, slots=None):
+        result, x = super().submission(issued, files, slots)
+        return self.keyed(result), x
+
+    def test_a_review_of_other_content_refuses_on_its_merits(self) -> None:
+        base = self.head()
+        admission, n, b, c = self.integrated()
+        self.assertEqual(admission.admit(self.human_request()).decision, "ACCEPT")
+        self.set_ref(self.foreign_on(c, "records.md", "# Records\ndrifted\n"))
+        admission.admit(self.human_request())
+        self.assertEqual(self.workflow().readiness(self.o).state, "READY", "§10.4: drift re-dispatches")
+        task = self.issue_for(self.o)
+        git(self.product, "checkout", "-q", "-b", "work-x2", base)
+        (self.product / "notes.md").write_text("# Notes\nby the second task\n")
+        cand = commit(self.product, "the second candidate")
+        git(self.product, "checkout", "-q", "-")
+        x = transformation_id(base, cand)
+        rec = record("TASK_RESULT", target={"task": task.envelope["task_id"], "candidate": cand, "base": base,
+                                            "transformation": x}, outcome="COMPLETE", frame={"transformation": x},
+                     fields={"slots": dict(l3c.ITEM_SLOTS)})
+        self.assertEqual(admission.admit(self.signed(task, [self.keyed(self.bind(rec, task))])).decision, "ACCEPT")
+        self.task, self.cand, self.x = task, cand, x
+        self.review()
+        self.assertIn("review", self.due().unmet, "I6: not current review judgments, so not submitted")
+        before = self.ref()
+        decision = admission.admit(self.integrating_request())
+        self.assertEqual((decision.decision, decision.reasons), ("REJECT", ("STALE_RETAINED",)))
+        self.assertEqual(self.last().entry["admission"]["integrates"], x, "a merit REJECT names X (F35)")
+        self.assertEqual(self.ref(), before, "nothing published")
+        item = self.workflow().items.of(self.o.id)
+        self.assertIsNone(item.pending, "X ended: refused on its merits (I1 end 2)")
+        self.assertEqual(self.state().integrated, {self.issued[0].envelope["task_id"]: n})
 
 
 # -- R109: the dumps ---------------------------------------------------------------------------------------------------

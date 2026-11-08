@@ -52,7 +52,8 @@ def integration_request(issued: Any, candidate: str, base_position: int, base_co
 #: The discharge states (§10.4), as Admission's step 7 reads them (``legality._DISCHARGED``)
 _DISCHARGED = frozenset({"DISCHARGED", "DISCHARGED_PROVISIONAL"})
 #: I6's conditions for submitting an integrating request, in the order ``integration_due`` reports them
-DUE_CONDITIONS = ("pending", "frame", "conformance", "review", "status", "gates", "evidence", "predicate", "step 8")
+DUE_CONDITIONS = ("pending", "adoption", "frame", "conformance", "review", "status", "gates", "evidence", "predicate",
+                  "step 8")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -81,6 +82,8 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
 
     - **pending**: ``X`` is some item or part obligation's pending candidate (``Items.pending``, R98), the one it
       claims (the other conditions are still reported without it, but for the predicate's terms, which need ``o``);
+    - **adoption**: ``X``'s own ``A`` is empty: an adopting integration meets ``SCHEMA_UNSUPPORTED`` on every
+      branch until A12, so the Dispatcher never submits one (I6's bound, I11; L7e's check, B1);
     - **frame**: ``Y`` exists at ``B_n`` (``icommit(X, B_n)`` has a spec, and ``D_n[Y]`` a frame, §7.4);
     - **conformance**: clean conformance of ``X``'s current result (R46), at the head and after the integration;
     - **review**: the current review judgments: ``REVIEW(X)`` discharged at the head by reviews whose judged content
@@ -106,6 +109,8 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
     if claimed is None:
         unmet.add("pending")
     t = transformation_of(s, x)
+    if t is not None and t.adopts:
+        unmet.add("adoption")
     y = integration_target(s.h, head, t) if t is not None else None
     frame = integration_frame_at(s.h, s.n, y, s.enactment(x)) if y is not None else None
     if frame is None or not frame.exists:

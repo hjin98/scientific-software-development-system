@@ -16,6 +16,7 @@ value (``Support.stale_entries``); Admission decides.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -69,9 +70,12 @@ class Currency:
             x = transformation_of(trial.s, transformation)
             if x is None:
                 return None
-            key = (x, trial.s.enactment(transformation))
+            # keyed on X's identity and content, hashable whatever its adopted values hold (a scope's list; L7e's
+            # check, N1), never on the Transformation itself
+            enactment = trial.s.enactment(transformation)
+            key = (x.id, x.base, x.candidate, json.dumps(x.adopts, sort_keys=True, default=str), x.rebases, enactment)
             if key not in self._states:
-                frame = Frame(s.h, s.n, x, key[1])
+                frame = Frame(s.h, s.n, x, enactment)
                 self._states[key] = Support(State(s.h, s.n, frame)) if frame.exists else None
         support = self._states[key]
         return (support, support.s.frame) if support is not None else None

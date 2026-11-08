@@ -51,6 +51,8 @@ from .frames import in_enactment_frame
 from .state import F, P, T, triple_key
 
 RECURRENCE = 3  # SD-55
+#: I6's bound before A12: the wait shown on an item whose pending candidate adopts (its own ``A`` not empty, I11)
+ADOPTING_WAIT = "an adopting integration: unsupported until A12"
 IMPLEMENTER_KINDS = frozenset({"IMPLEMENT", "REPAIR", "MIGRATE", "AUTHOR", "DOCUMENT"})
 ITEM_ROUTE_OUTCOMES = frozenset({"AMEND", "PARTITION", "DECLINE", "CHALLENGE", "ESCALATE"})
 #: What answers a decision keyed on one record (an out-of-scope NO-PASS, a DISCREPANCY; catalogue §15.5).
@@ -466,6 +468,17 @@ class ItemObligation:
         if self.s.record(self.current_result(latest))["outcome"] != "COMPLETE":
             return None  # the current result's outcome (R46): x's, or its latest re-attestation's
         return None if self.candidate_end is not None else latest
+
+    @property
+    def pending_adopts(self) -> bool:
+        """The pending candidate's ``X`` has ``A`` not empty: before A12 it meets ``SCHEMA_UNSUPPORTED`` on every
+        integration and is not ended (the integration design I6's bound, I11)."""
+
+        from .frames import transformation_of
+
+        pending = self.pending
+        t = transformation_of(self.s, pending.transformation) if pending is not None else None
+        return t is not None and bool(t.adopts)
 
     def current_result(self, enactment: Enactment) -> str:
         """The candidate's current result (R46; the design I3): its latest admitted re-attestation, else ``x``."""
@@ -1371,6 +1384,10 @@ class ItemObligation:
         from .workflow import READY, WAITING, Readiness
 
         route = self.route.route
+        if route == "pending-candidate" and self.pending_adopts:
+            # I6's bound before A12: "Its item is shown waiting on 'an adopting integration: unsupported until A12'
+            # and is not dispatched" (I11; L7e's check, B1)
+            return Readiness(WAITING, (route, ADOPTING_WAIT))
         if route not in ("dispatch", "re-dispatch"):
             return Readiness(WAITING, (route,))
         waiting = []

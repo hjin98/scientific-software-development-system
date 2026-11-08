@@ -1786,7 +1786,9 @@ def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) 
     Built at L7e (gate-lift plan §4.9, R108; the integration design I6): the ``candidates`` term and the item-claim
     term are lifted together for a request claiming an item obligation (an item's or a part's), whose integration
     steps 1-9 now judge (``integration_codes``, ``pending_codes``, I5-I9). What stays refused, each by its owner:
-    an adopting integration (``validate``, until A12); more than one candidate per request (``validate``, for good);
+    an adopting integration, until A12 (``validate`` for a request's own adoption, ``integration_frame`` for an ``X``
+    whose own ``A`` is not empty, on every branch: I6, I11); more than one candidate per request (``validate``, for
+    good);
     a human-produced candidate (``AUTH_WRITE_SCOPE``, until L8); a candidate with no item claim (R98's
     ``OBLIGATION_PREDICATE_UNMET``, refusal 1's ``AUTH_ENVELOPE``, refusal 3 and conformance; a principal's candidate
     is L7f's and waits on C33), and here as well should nothing else refuse it; and an item claim with no candidate
@@ -1817,12 +1819,12 @@ def submitted_with(candidate: str, s: Any) -> list[str]:
 def integration_frame(candidate: str, support: Any, head: str | None = None) -> Any:
     """``D_n[Y]``'s frame for the transformation ``X`` an admitted result submits with candidate ``C``, at the
     reconciled head ``B_n = head`` (default the head ``n`` folds to), or the code refusing it: none or more than one
-    such ``X``, an enactment already integrated, a merge conflict, or an adopting merge (``SCHEMA_UNSUPPORTED`` until
-    A12, I6, I11). ``Y = X`` on ``icommit(X, B_n)``'s empty and unmoved branches, else ``X'_{B_n}`` with ``rebases =
-    id(X)`` (the integration design I5, I6 (2); gate-lift plan §4.9, R96), whose ``tree(C_n)`` is the spec's merged
-    tree (``integration_frame_at``), so it is read before any writer runs. Where no spec exists for another reason (a
-    non-SHA-1 merge, a merged path map that is no Git tree) ``X``'s frame is returned, as built, and the trial has no
-    ``C_n``."""
+    such ``X``, an enactment already integrated, a merge conflict, or an adopting ``X`` (its own ``A`` not empty:
+    ``SCHEMA_UNSUPPORTED`` on every branch until A12, I6, I11). ``Y = X`` on ``icommit(X, B_n)``'s empty and
+    unmoved branches, else ``X'_{B_n}`` with ``rebases = id(X)`` (the integration design I5, I6 (2); gate-lift plan
+    §4.9, R96), whose ``tree(C_n)`` is the spec's merged tree (``integration_frame_at``), so it is read before any
+    writer runs. Where no spec exists for another reason (a non-SHA-1 merge, a merged path map that is no Git tree)
+    ``X``'s frame is returned, as built, and the trial has no ``C_n``."""
 
     s = support.s
     found = submitted_with(candidate, s)
@@ -1839,8 +1841,11 @@ def integration_frame(candidate: str, support: Any, head: str | None = None) -> 
         else frame_at(s.h, s.n, t, s.enactment(x))
     if frame.merged is None:
         return "STRUCT_MERGE_CONFLICT"  # no frame, so nothing integrates (§7.4)
-    if y is None and t.adopts:
-        return "SCHEMA_UNSUPPORTED"  # an adopting rebase: unsupported until A12 (I6, I11)
+    if t.adopts:
+        # an X whose own A is not empty "meets SCHEMA_UNSUPPORTED on every integration" until A12 (I6's bound, I11,
+        # SD-161), on every branch of icommit(X, B_n): empty, unmoved and merge alike (L7e's check, B1). Non-merit:
+        # X is not ended, since its work may integrate once A12 is accepted
+        return "SCHEMA_UNSUPPORTED"
     return frame
 
 

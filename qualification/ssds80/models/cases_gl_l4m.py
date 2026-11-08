@@ -205,7 +205,9 @@ CASES = [
            (("READY", "IMPLEMENTER"), ("WAITING", "frame evidence (bounded at L5)")),
            {"settled": lambda: (_obs(["evidence_missing", "has_stale"])["REVALIDATE(x)"],
                                 _obs(["evidence_missing", "has_stale"])["EVIDENCE(X)"])}),
-    S5Case("a_clean_candidate_waits_for_integration_until_L7", "gate-lift plan §4.6 (gated until L7)",
+    S5Case("a_clean_candidate_waits_for_integration_in_the_l4_model",
+           "gate-lift plan §4.6 (gated until L7; lifted for item claims at L7e, R108, so the expected string is this "
+           "L4 model's own wait, kept as built)",
            ("WAITING", "gated (bounded at L7)"),
            {"settled": lambda: _obs(["review_pass"])["INTEGRATE(X)"]}),
     # ---------------------------------------------------------------- model 4: branches, readback, guard, acting
