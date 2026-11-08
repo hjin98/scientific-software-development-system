@@ -73,6 +73,17 @@ class Consequences:
         return frozenset(self.s.analyzer_set) - held
 
     @cached_property
+    def corrupt_from(self) -> int | None:
+        """The first corrupt entry at or before this view (§5.7; gate-lift plan R116): an entry-shape violation
+        (``Publication.violations``, R100's definite no) or an integration R97 cannot match (``History.corrupt``).
+        A view before it does not see it (R79's bound); derivation still reads it, since ``chain.halt`` does not move."""
+
+        from .publication import publication_at
+
+        found = set(publication_at(self.h, self.s.n).violations) | {k for k in self.h.corrupt if k <= self.s.n}
+        return min(found) if found else None
+
+    @cached_property
     def assertion_withheld(self) -> tuple[str, ...]:
         """Why this view makes no current assertion; empty when it may."""
 
@@ -80,6 +91,8 @@ class Consequences:
         reasons = []
         if chain.halt is not None:
             reasons.append(f"INTEGRITY_HALT from position {chain.halt}")
+        if self.corrupt_from is not None:  # every current assertion at or after a corrupt entry (§5.7; R116)
+            reasons.append(f"INTEGRITY_HALT from position {self.corrupt_from}: a corrupt entry")
         if chain.unreadable is not None:
             reasons.append(f"unreadable schema version from position {chain.unreadable}")
         if self.missing_analyzers:
@@ -109,6 +122,10 @@ class Consequences:
             out.append(Finding("LATE_PUBLICATION", CRITICAL, (str(n),), "an overtaken admission's effect landed later"))
         for m in published.violations:  # §22.1: derivation treats a violating entry as corrupt
             out.append(Finding("ENTRY_SHAPE", CRITICAL, (str(m),), "obs differs from the expected head, not absorbed"))
+        if self.corrupt_from is not None:  # §5.7: INTEGRITY_HALT from the first corrupt entry (R116)
+            out.append(Finding("INTEGRITY_HALT", CRITICAL, (str(self.corrupt_from),),
+                               "a corrupt entry: an obs that is neither E nor an equivalent publication, or an "
+                               "integration no submission's spec matches"))
         for error in static_errors(Structure(dict(self.h.sigma(self.s.n)))):
             out.append(Finding("ADMITTED_STRUCTURE", CRITICAL, (error.unit,), f"{error.code}: {error.detail}"))
         for component in self.support.forced:

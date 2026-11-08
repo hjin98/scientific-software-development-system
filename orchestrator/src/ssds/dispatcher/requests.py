@@ -43,19 +43,21 @@ def integration_request(issued: Any, candidate: str, base_position: int, base_co
 
 
 def rerequest(journal: Any, task: Task, decision: Any, chain: Any, trees: Any, held: Any,
-              ancestry: Any = None) -> Task | None:
+              ancestry: Any = None, parents: Any = None) -> Task | None:
     """§9.1, on Admission's outcome ``decision`` for ``task``'s request: finish ``task``; if derivation at ``held``'s
     head finds its obligation ``READY`` again, the new task to issue there (the caller issues it through ``issue``),
-    else None. ``ancestry`` is the composition's commit-graph reader (R15)."""
+    else None. ``ancestry`` is the composition's commit-graph reader (R15), ``parents`` its product-repository parent
+    reader (gate-lift plan §4.9, R113: R97's readback filter; absent, the full fallback)."""
 
     if decision is None:
         raise ValueError("the Dispatcher acts only on Admission's outcome (reading F73)")
     journal.finished(task.task_id)
-    return next((t for t in ready(chain, trees, held, ancestry) if t.obligation_id == task.obligation_id), None)
+    return next((t for t in ready(chain, trees, held, ancestry, parents) if t.obligation_id == task.obligation_id),
+                None)
 
 
-def reissues(chain: Any, trees: Any, held: Any,
-             ancestry: Any = None) -> list[tuple[dict[str, Any], dict[str, dict[str, Any]]]]:
+def reissues(chain: Any, trees: Any, held: Any, ancestry: Any = None,
+             parents: Any = None) -> list[tuple[dict[str, Any], dict[str, dict[str, Any]]]]:
     """Each ``REISSUE`` obligation derived at ``held``'s head: the original envelope, read from the binding object
     stored with the refusal, and the retained records it lists (refused identity -> retained body)."""
 
@@ -64,7 +66,7 @@ def reissues(chain: Any, trees: Any, held: Any,
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
     objects = {d: o for e in prefix.entries for d, o in e.objects.items()}
     out = []
-    for o in Workflow(derive(prefix, trees, ancestry=ancestry)).obligations:
+    for o in Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents)).obligations:
         if o.kind == "REISSUE":
             original = json.loads(objects[o.target["envelope"]])["envelope"]
             out.append((original, {rid: json.loads(objects[rid]) for rid in o.params["records"]}))

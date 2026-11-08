@@ -131,17 +131,35 @@ class Integration(unittest.TestCase):
 
 
 class EntryShape(unittest.TestCase):
+    """Re-expressed at gate-lift L7b (plan §4.9, R100, R116): ``accepts`` is three-valued and the fold reads it. A
+    definite no is corrupt and halts from that position (``INTEGRITY_HALT``, no current assertion, the head unmoved);
+    "cannot say" raises."""
+
     def setUp(self) -> None:
         self.sc = Scenario(THREE, dict(FILES))
         self.base = self.sc.head
 
+    def halts_from(self, k: int, ancestry=None) -> None:
+        chain = chain_of("demo", self.sc.entries, self.sc.objects)
+        view = consequences(chain, self.sc.trees.__getitem__, ancestry=ancestry)
+        self.assertIn(("INTEGRITY_HALT", (str(k),)), [(f.code, f.about) for f in view.findings if f.integrity])
+        self.assertFalse(view.current_assertion)
+        self.assertIn(f"INTEGRITY_HALT from position {k}: a corrupt entry", view.assertion_withheld)
+        before = consequences(chain, self.sc.trees.__getitem__, k - 1, ancestry=ancestry)
+        self.assertNotIn("INTEGRITY_HALT", [f.code for f in before.findings], "positions < k are unaffected (§5.7)")
+
     def test_an_admission_whose_obs_is_not_the_expected_head_is_corrupt(self) -> None:
+        """No pending admission effect: no equivalence question, so a definite no, with or without a reader (R100)."""
+
         stray = admission_body(self.sc.position, self.base, self.base)
         stray["obs"] = commit_id("elsewhere")
         self.sc.entries.append(stray)
-        self.assertEqual(Publication(history(self.sc)).violations, (self.sc.position - 1,))
+        k = self.sc.position - 1
+        self.assertEqual(Publication(history(self.sc)).violations, (k,))
         findings = consequences(chain_of("demo", self.sc.entries, self.sc.objects), self.sc.trees.__getitem__).findings
         self.assertTrue(any(f.code == "ENTRY_SHAPE" and f.integrity for f in findings))
+        self.assertEqual(history(self.sc).head(k), self.base, "the head is unchanged by a refused obs")
+        self.halts_from(k)
 
     def test_an_absorption_and_an_equivalent_publication_keep_the_shape(self) -> None:
         from ._scenario import agent, submit
@@ -156,10 +174,16 @@ class EntryShape(unittest.TestCase):
         self.sc.trees[merged] = self.sc.trees[candidate]
         follow = admission_body(self.sc.position, merged, merged)
         self.sc.entries.append(follow)  # E becomes obs: an equivalent publication of the integration
+        k = self.sc.position - 1
         graph = Graph({merged: [self.base], candidate: [self.base]})
-        self.assertEqual(Publication(history(self.sc, graph)).violations, ())
-        self.assertEqual(Publication(history(self.sc)).violations, (self.sc.position - 1,),
-                         "without the graph no equivalence is shown: strict")
+        accepted = history(self.sc, graph)
+        self.assertEqual(Publication(accepted).violations, ())
+        self.assertEqual(accepted.head(k), merged, "the fold moves the head to obs (R100)")
+        self.assertNotIn(k, accepted.integrations, "a records-only admission on an equivalent publication (p1)")
+        from ssds.derivation.publication import Undecidable
+
+        with self.assertRaises(Undecidable, msg="without the graph the equivalence cannot be decided: it raises"):
+            history(self.sc)
 
     def test_only_the_admission_that_set_e_excuses_an_equivalent(self) -> None:
         """Review 0ab46e4 N2: an absorption that returns E to an old C sets E itself."""
@@ -176,7 +200,9 @@ class EntryShape(unittest.TestCase):
         self.sc.trees[merged] = self.sc.trees[candidate]
         self.sc.entries.append(admission_body(self.sc.position, merged, merged))
         graph = Graph({merged: [self.base], candidate: [self.base]})
-        self.assertEqual(Publication(history(self.sc, graph)).violations, (self.sc.position - 1,))
+        k = self.sc.position - 1
+        self.assertEqual(Publication(history(self.sc, graph)).violations, (k,))
+        self.halts_from(k, graph)
 
 
 class Ancestry(unittest.TestCase):

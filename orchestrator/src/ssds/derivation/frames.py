@@ -286,9 +286,11 @@ class Frame:
 
 
 def integrating_position(state: State, transformation_id: str) -> int | None:
-    """The admission at or before ``state``'s position that integrated ``X``, if any."""
+    """The admission at or before ``state``'s position that integrated ``X``, if any: one naming ``X`` itself, or a
+    rebase ``X'`` of it, declared or read back from its entry (gate-lift plan §4.9, R97; ``h.rebased``)."""
 
-    found = [k for k, i in state.h.integrations.items() if k <= state.n and i.transformation == transformation_id]
+    found = [k for k, i in state.h.integrations.items() if k <= state.n and i.transformation
+             and (i.transformation == transformation_id or state.h.rebased(i.transformation, k) == transformation_id)]
     return min(found) if found else None
 
 

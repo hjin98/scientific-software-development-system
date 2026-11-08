@@ -321,6 +321,54 @@ def _workflow(raw: Any) -> dict[str, Any]:
     return out
 
 
+def admission_effect(history: History, position: int) -> tuple[str, str] | None:
+    """``(B_n, C_n)`` of an accepted admission with an effect at ``position``, else None: L6's admission-only query,
+    which ``fenced_by`` reads to attribute every fence of a chain to the original admission (R77; R104 keeps it)."""
+
+    body = history.chain.entries[position].entry
+    admission = body.get("admission") if body.get("entry_kind") == "ADMISSION" else None
+    if not admission or admission.get("decision") != "ACCEPT" \
+            or admission.get("admitted_commit") == admission.get("base_commit"):
+        return None
+    return admission["base_commit"], admission["admitted_commit"]
+
+
+def fenced_by(history: History, k: int) -> int | None:
+    """``State.fenced_by``, from the ledger alone and shared by every state of the history (R77)."""
+
+    cache = history.__dict__.setdefault("_fenced_by", {})
+    if k in cache:
+        return cache[k]
+    found = None
+    body = history.chain.entries[k].entry
+    fence = (body.get("absorption") or {}).get("fence") if body.get("entry_kind") == "ABSORPTION" else None
+    if isinstance(fence, dict) and body.get("obs") is not None and body.get("obs") == fence.get("base"):
+        base = fence["base"]
+        for m in range(k - 1, 0, -1):
+            effect = admission_effect(history, m)
+            if effect is not None:
+                found = m if effect[0] == base else None
+                break
+            obs = history.chain.entries[m].entry.get("obs")
+            if obs is not None and obs != base:
+                break  # n is settled before k: k fences nothing
+    cache[k] = found
+    return found
+
+
+def publication_effect(history: History, position: int) -> tuple[str, str] | None:
+    """``State.publication_effect`` (R104): an admission's ``(B_n, C_n)``, or a fencing absorption ``k``'s
+    ``(B_n, F_k)``, where ``B_n`` is its fence section's base, the base of the admission it fences."""
+
+    effect = admission_effect(history, position)
+    if effect is not None:
+        return effect
+    if fenced_by(history, position) is None:
+        return None
+    fence = history.chain.entries[position].entry["absorption"]["fence"]
+    return fence["base"], fence["fence_commit"]
+
+
 class State:
     """The admitted state at ``position`` (default: the last readable one), or a frame when ``frame`` is given."""
 
@@ -418,40 +466,25 @@ class State:
     # -- fences and settlement (catalogue §22.3; integration design I10; gate-lift plan R77, R78) ----------------
 
     def _admission_effect(self, position: int) -> tuple[str, str] | None:
-        """``(B_n, C_n)`` of an accepted admission with an effect at ``position``, else None."""
+        """``(B_n, C_n)`` of an accepted admission with an effect at ``position``, else None (L6's attribution,
+        unchanged: :func:`admission_effect`)."""
 
-        body = self.h.chain.entries[position].entry
-        admission = body.get("admission") if body.get("entry_kind") == "ADMISSION" else None
-        if not admission or admission.get("decision") != "ACCEPT" \
-                or admission.get("admitted_commit") == admission.get("base_commit"):
-            return None
-        return admission["base_commit"], admission["admitted_commit"]
+        return admission_effect(self.h, position)
 
     def fenced_by(self, k: int) -> int | None:
         """The admission absorption ``k`` fences (R77), from the ledger alone: ``obs_k`` is its fence section's
         ``base``, and ``n`` is the latest accepted admission before ``k`` with an effect on that base, when nothing
         strictly between settles ``n`` (a non-null ``obs`` other than ``B_n``) or is another accepted admission with an
         effect. Fences of the same base, refused requests observing ``B_n`` and null-``obs`` recovery entries may lie
-        between. Any other fence section fences nothing. Shared by every state of the history."""
+        between. Any other fence section fences nothing. Shared by every state of the history (:func:`fenced_by`)."""
 
-        cache = self.h.__dict__.setdefault("_fenced_by", {})
-        if k in cache:
-            return cache[k]
-        found = None
-        body = self.h.chain.entries[k].entry
-        fence = (body.get("absorption") or {}).get("fence") if body.get("entry_kind") == "ABSORPTION" else None
-        if isinstance(fence, dict) and body.get("obs") is not None and body.get("obs") == fence.get("base"):
-            base = fence["base"]
-            for m in range(k - 1, 0, -1):
-                effect = self._admission_effect(m)
-                if effect is not None:
-                    found = m if effect[0] == base else None
-                    break
-                obs = self.h.chain.entries[m].entry.get("obs")
-                if obs is not None and obs != base:
-                    break  # n is settled before k: k fences nothing
-        cache[k] = found
-        return found
+        return fenced_by(self.h, k)
+
+    def publication_effect(self, position: int) -> tuple[str, str] | None:
+        """The publication effect the publisher acts on (gate-lift plan §4.9, R104; the integration design I9):
+        ``(B_n, C_n)`` for an admission with an effect, ``(B_n, F_k)`` for a fencing absorption ``k``, else None."""
+
+        return publication_effect(self.h, position)
 
     @cached_property
     def fences(self) -> dict[int, tuple[int, ...]]:

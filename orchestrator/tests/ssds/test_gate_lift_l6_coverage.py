@@ -53,6 +53,9 @@ class Late:
     def land(self) -> None:
         self.sc.absorb({})
         self.sc.entries[-1]["obs"] = self.candidate
+        # the head moves with obs, as the other fixtures do, so the next entry observes C_n, not a stale head (gate-lift
+        # plan §4.9, R116: L6's fixture repaired at L7b)
+        self.sc.head = self.candidate
 
     def ancestry(self, a: str, b: str) -> bool:
         return a == b or (a == self.base and b in (self.candidate, self.fence_commit))

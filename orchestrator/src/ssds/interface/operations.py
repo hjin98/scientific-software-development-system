@@ -97,7 +97,11 @@ class Presented:
         return {"label": label, "position": s.n, "digest": s.h.chain.entries[s.n].digest, "qualification": self.state}
 
 
-def present(access: LedgerAccess, trees: Callable[[str], Any]) -> Presented:
+def present(access: LedgerAccess, trees: Callable[[str], Any],
+            parents: Callable[[str], tuple[str, ...] | None] | None = None) -> Presented:
+    """The ledger at its qualified head; ``parents`` is the composition's product-repository parent reader (gate-lift
+    plan §4.9, R113: R97's readback filter; absent, the full fallback)."""
+
     chain = access.chain()
     if not chain.entries or chain.genesis is None:
         return Presented(access.ledger_id, len(chain.entries), None, None, ("no readable genesis",))
@@ -109,10 +113,10 @@ def present(access: LedgerAccess, trees: Callable[[str], Any]) -> Presented:
         if mark is None or qualification.head > mark.position:
             access.raise_high_water(HighWaterMark(qualification.head, qualification.head_digest))
         prefix = dataclasses.replace(chain, entries=chain.entries[: qualification.head + 1])
-        view = derivation.consequences(prefix, trees, ancestry=access.ancestry())
+        view = derivation.consequences(prefix, trees, ancestry=access.ancestry(), parents=parents)
         withheld = tuple(view.assertion_withheld)
     elif chain.readable_through >= 0:
-        view = derivation.consequences(chain, trees, ancestry=access.ancestry())
+        view = derivation.consequences(chain, trees, ancestry=access.ancestry(), parents=parents)
         withheld = (f"qualification {qualification.state}: historical views only", *view.assertion_withheld)
     else:
         return Presented(access.ledger_id, len(chain.entries), qualification, None, ("no readable entry",))
@@ -126,11 +130,12 @@ _QUERIES = ("governs", "depends", "explain", "evidence", "blocked", "stale", "im
 class Session:
     """``ask`` and ``read`` at one presented head (snapshot isolation, §16.1)."""
 
-    def __init__(self, access: LedgerAccess, trees: Callable[[str], Any], doctrine: Doctrine | None = None) -> None:
+    def __init__(self, access: LedgerAccess, trees: Callable[[str], Any], doctrine: Doctrine | None = None,
+                 parents: Callable[[str], tuple[str, ...] | None] | None = None) -> None:
         self.access = access
         self.trees = trees
         self.doctrine: Doctrine = doctrine or (lambda source, path: None)
-        self.presented = present(access, trees)
+        self.presented = present(access, trees, parents)
 
     def _answer(self, query: str, answer: Any) -> dict[str, Any]:
         return {"query": query, "head": self.presented.head, "answer": answer}

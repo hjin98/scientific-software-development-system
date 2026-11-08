@@ -1,9 +1,10 @@
 """Phase F step 4e-i: the structure-changing trial (Manual §7.4, §8.3 steps 3-6; catalogue §8.3; plan reading F27).
 
-A request carrying a candidate or adoptions is judged in the state after it: the trial entry integrates ``X`` with
-``M_n(X)`` as its tree, or adopts ``A``, and carries ``Σ_n → Σ_{n+1}``. No request is admitted until steps 6-8, so
-no head result fixes an ``X`` and no head key is quarantined through the engine: the trial is checked on derivation
-histories, against the state a real integration derives, and the engine's wiring by the frame it passes.
+A request carrying a candidate or adoptions is judged in the state after it: the trial entry integrates ``X`` at
+``C_n``, the commit ``icommit(X, B_n)`` admits (gate-lift plan §4.9, R107; earlier the pseudo-commit
+``"trial:merged"`` named ``M_n(X)``), or adopts ``A``, and carries ``Σ_n → Σ_{n+1}``. No request is admitted until
+steps 6-8, so no head result fixes an ``X`` and no head key is quarantined through the engine: the trial is checked on
+derivation histories, against the state a real integration derives, and the engine's wiring by the frame it passes.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from unittest import mock
 from ssds.admission.authorize import _acceptance_target
 from ssds.admission.dependency import dependency_codes
 from ssds.derivation import Frame, adoption_frame, trial
-from ssds.derivation.extension import TRIAL_TREE
 from ssds.derivation.frames import transformation_of
 
 from ._fixtures import admission_body, chain_of, record
@@ -46,7 +46,11 @@ class Trial(unittest.TestCase):
         b = sc.derive().s
         self.assertEqual(a.n, b.n)
         self.assertEqual(dict(a.h.sigma(a.n)), dict(b.h.sigma(b.n)))
-        self.assertEqual(a.h.head(a.n), TRIAL_TREE)
+        # the trial integrates at C_n itself, the commit icommit(X, B_n) admits (gate-lift plan §4.9, R107; I8):
+        # here the unmoved branch, so C_n = C, and the trial's head is the committed entry's
+        self.assertEqual(a.h.head(a.n), candidate)
+        self.assertEqual(a.h.head(a.n), b.h.head(b.n))
+        self.assertEqual(a.h.corrupt, (), "R97: the trial's integration matches its spec")
         self.assertEqual(a.integrated, b.integrated)
         self.assertEqual({u: a.view.rev(u) for u in a.view.structure.units},
                          {u: b.view.rev(u) for u in b.view.structure.units})

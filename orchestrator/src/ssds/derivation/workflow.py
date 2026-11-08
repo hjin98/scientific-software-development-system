@@ -837,8 +837,11 @@ class Workflow:
                    for unit in frame.changed)
 
     def submitting_result(self, transformation: str) -> str | None:
-        """The task result that first submitted ``X`` (§7.1)."""
+        """The task result that first submitted ``X`` (§7.1); a rebase ``X'``'s is ``X``'s, mapped back through
+        ``h.rebased`` as ``enactment`` and ``makers`` do (gate-lift plan §4.9, R97: every reader of an integration's
+        transformation, ``X'`` read back from its entry included)."""
 
+        transformation = self.s.h.rebased(transformation, self.s.n) or transformation
         for rid in self.s.of_kind("TASK_RESULT"):
             target = self.s.record(rid)["target"]
             if target.get("transformation") == transformation and submits(target):

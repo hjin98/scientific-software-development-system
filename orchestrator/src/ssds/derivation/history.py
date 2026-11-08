@@ -47,8 +47,10 @@ class RecordFact:
     entry_kind: str
 
 
-#: The derivation system version a checkpoint key names (§5.9); a change invalidates every checkpoint.
-DERIVATION_VERSION = "ssds-derivation/1"
+#: The derivation system version a checkpoint key names (§5.9); a change invalidates every checkpoint. Version 2:
+#: the fold takes an accepted equivalent ``obs`` for every entry kind ("``E`` becomes ``obs``", §22.2) and registers
+#: an integration by "``integrates`` is set, or ``admitted_commit ≠ base_commit``" (gate-lift plan §4.9, R100).
+DERIVATION_VERSION = "ssds-derivation/2"
 
 
 class CheckpointInvalid(ValueError):
@@ -94,6 +96,10 @@ class History:
         self.records: dict[str, RecordFact] = {}
         self.boundaries: list[int] = []
         self.objects: dict[str, bytes] = {}
+        #: the latest pending admission effect ``(B_n, C_n)`` after each position, the one equivalence question
+        #: ``publication.accepts`` reads (gate-lift plan §4.9, R100): None where there is none, the latest effect is a
+        #: fence's, or a later entry carrying ``obs`` reconciled it
+        self._pendings: list[tuple[str, str] | None] = []
         if checkpoint is None:
             head = genesis["baseline_commit"]
             sigma = decl_from_json(genesis["structure"])
@@ -110,18 +116,18 @@ class History:
         body = entry.entry
         self.objects.update(entry.objects)
         if entry.position > 0:
+            head = fold_head(body, head, self._pendings[-1] if self._pendings else None, self, entry.position)
             kind = body["entry_kind"]
             if kind == "ADMISSION":
                 admission = body["admission"]
                 if admission["decision"] == "ACCEPT":
                     # an integration whenever the entry says so, an empty transformation (C = B) included, so it
-                    # agrees with its trial (plan step 6e; plan check of 0d92c731), or when the head moves
-                    if admission.get("integrates") or admission["admitted_commit"] != head \
-                            or admission["base_commit"] != head:
+                    # agrees with its trial (plan step 6e; plan check of 0d92c731), or when it has an effect; a
+                    # records-only admission based on an equivalent publication is none (gate-lift plan R100, p1)
+                    if admission.get("integrates") or admission["admitted_commit"] != admission["base_commit"]:
                         self.integrations[entry.position] = Integration(
                             entry.position, admission.get("integrates"), admission["base_commit"],
                             admission["admitted_commit"])
-                    head = admission["admitted_commit"]
                     if admission["adopted_deltas"]:
                         sigma = dict(sigma)
                         for delta in admission["adopted_deltas"]:
@@ -131,9 +137,6 @@ class History:
                                 sigma.pop(key, None)  # type: ignore[arg-type]
                             else:
                                 sigma[key] = value  # type: ignore[index]
-            elif kind == "ABSORPTION":
-                fence = body["absorption"]["fence"]
-                head = fence["fence_commit"] if fence else body["obs"]
             elif kind == "LIFECYCLE":
                 record = body["lifecycle"]
                 fields = record["fields"]
@@ -151,7 +154,14 @@ class History:
         self._sigmas.append(sigma)
         self._modes.append(mode)
         self._rulesets.append(ruleset)
+        self._pendings.append(_pending_after(body, self._pendings[-1] if self._pendings else None))
         return head, sigma, mode, ruleset
+
+    def expectation(self, position: int) -> tuple[str, tuple[str, str] | None]:
+        """``(E, the latest pending admission effect)`` after ``position``: what ``publication.accepts`` reads of the
+        next entry's observation (R100)."""
+
+        return self._heads[position], self._pendings[position]
 
     # -- derivation checkpoints (§5.9) ------------------------------------------------------------
 
@@ -209,6 +219,10 @@ class History:
             self._rulesets.append(rulesets[ri])
         if len(self._heads) != position + 1:
             raise CheckpointInvalid("checkpoint body does not cover its position")
+        pending = None  # a fact of the chain alone, recomputed rather than carried (R100)
+        for entry in self.chain.entries[: position + 1]:
+            pending = _pending_after(entry.entry, pending)
+            self._pendings.append(pending)
         for k, transformation, base, admitted in body["integrations"]:
             self.integrations[k] = Integration(k, transformation, base, admitted)
         self.boundaries = list(body["boundaries"])
@@ -306,10 +320,10 @@ class History:
         return out
 
     @cached_property
-    def rebases(self) -> dict[str, tuple[str, str, str, tuple, int]]:
+    def declared_rebases(self) -> dict[str, tuple[str, str, str, tuple, int]]:
         """``id(X')`` -> ``(id(X), B', C', A', position)`` for every rebase ``X'`` an admitted frame record declares
         (catalogue §8.3 step 2, SD-69's ``rebases``; gate-lift plan §4.6, L4b): the first declaration, which Admission
-        checked against ``icommit(X, B')``. ``X'`` is in ``X``'s enactment (§5.2)."""
+        checked against ``icommit(X, B')``."""
 
         out: dict[str, tuple[str, str, str, tuple, int]] = {}
         for fact in sorted(self.records.values(), key=lambda f: f.position):
@@ -319,6 +333,107 @@ class History:
                 out.setdefault(frame["transformation"],
                                (frame["rebases"], frame["base"], frame["candidate"], adopts, fact.position))
         return out
+
+    @cached_property
+    def rebases(self) -> dict[str, tuple[str, str, str, tuple, int]]:
+        """``id(X')`` -> ``(id(X), B', C', A', position)`` for every rebase ``X'``: each a frame record declares
+        (:attr:`declared_rebases`), then each an integration entry is read back to (the integration design I5, I8;
+        gate-lift plan §4.9, R97). ``X'`` is in ``X``'s enactment (§5.2)."""
+
+        out = dict(self.declared_rebases)
+        for transformation, found in self._readback[0].items():
+            out.setdefault(transformation, found)
+        return out
+
+    @cached_property
+    def corrupt(self) -> tuple[int, ...]:
+        """The accepted integration entries R97 cannot match (§5.7; gate-lift plan R116): a forged ``integrates`` no
+        submission's spec yields, or an entry naming a submitted ``X`` or a declared ``X'`` whose
+        ``admitted_commit`` is not that spec's ``C_n``. ``Publication.violations`` lists the other corrupt entries."""
+
+        return self._readback[1]
+
+    @cached_property
+    def _submitted(self) -> dict[str, tuple[Any, int]]:
+        """``id(X)`` -> ``(X, the position of its first submitting result)``, an S0 fact (§7.1)."""
+
+        out: dict[str, tuple[Any, int]] = {}
+        for fact in sorted(self.records.values(), key=lambda f: f.position):
+            target = fact.record.get("target")
+            if fact.record["kind"] == "TASK_RESULT" and submits(target) and target["transformation"] not in out:
+                out[target["transformation"]] = (_Submitted(target), fact.position)
+        return out
+
+    @cached_property
+    def _readback(self) -> tuple[dict[str, tuple[str, str, str, tuple, int]], tuple[int, ...]]:
+        """R97's readback of every accepted integration naming a transformation, in position order, memoised per
+        history: ``(the rebases read back, the corrupt positions)``.
+
+        * **A submitted ``X``** (admitted at or before ``n``) is the empty or unmoved branch: ``admitted_commit`` must
+          be ``icommit(X, base_commit)``'s commit.
+        * **A declared ``X'``** (declared at or before ``n``, of a submitted ``X``): the same, for ``X``.
+        * **Otherwise** ``X`` is the submission, admitted at or before ``n`` and not yet integrated, whose
+          ``icommit(X, base_commit)`` is the merge branch with ``C' = admitted_commit`` and ``id(B', C', A) =
+          integrates`` (``icommit.is_rebase_of``). With readable parents of ``C'`` only the submissions whose ``C`` is
+          the parent beside ``base_commit`` are computed (I5's filter to ``[B', C]``); with unreadable or absent
+          parents every one is (the fallback). The spec's equality decides either way. ``X'`` is registered with
+          ``rebases = id(X)`` at ``n``.
+
+        No match, or a mismatch, registers nothing and the entry is corrupt. A tree that cannot be read raises, as
+        every other tree read does: it is never "no match". The cost is one ``merge3`` per searched submission per
+        merge-branch entry (stated for L10). Not in a checkpoint body: recomputed after a resume (R100)."""
+
+        from ssds.ledger.read import transformation_id
+
+        from .icommit import icommit_spec, is_rebase_of
+
+        read: dict[str, tuple[str, str, str, tuple, int]] = {}
+        corrupt: list[int] = []
+        integrated: set[str] = set()
+        submitted = self._submitted
+        declared = self.declared_rebases
+        for n in sorted(self.integrations):
+            integration = self.integrations[n]
+            named = integration.transformation
+            if not named:
+                continue
+            original = None
+            if named in submitted and submitted[named][1] <= n:
+                original = named
+            elif named in declared and declared[named][4] <= n:
+                original = declared[named][0]
+                if original not in submitted or submitted[original][1] > n:
+                    corrupt.append(n)  # a declared X' of no submitted X: no spec names its C_n
+                    continue
+            elif named in read:
+                original = read[named][0]
+            if original is not None:
+                x = submitted[original][0]
+                spec = icommit_spec(x, integration.base, self.trees, self.manifest_path, self.ledger_id)
+                if spec is None or spec.commit != integration.admitted:
+                    corrupt.append(n)
+                else:
+                    integrated.add(original)
+                continue
+            parents = self.parents(integration.admitted) if self.parents is not None else None
+            pool = [x for x, k in submitted.values() if k <= n and x.id not in integrated]
+            if parents is not None:  # I5's filter: only a C beside the base among C''s parents can match
+                pool = [x for x in pool if parents == (integration.base, x.candidate)]
+            match = None
+            for x in pool:
+                if transformation_id(integration.base, integration.admitted, x.raw_adopts) != named:
+                    continue
+                y = _Submitted({"transformation": named, "base": integration.base, "candidate": integration.admitted,
+                                "adopts": x.raw_adopts})
+                if is_rebase_of(y, x, self.trees, self.manifest_path, self.ledger_id, unreadable="raise"):
+                    match = x
+                    break
+            if match is None:
+                corrupt.append(n)
+                continue
+            read[named] = (match.id, integration.base, integration.admitted, match.adopts, n)
+            integrated.add(match.id)
+        return read, tuple(corrupt)
 
     def rebased(self, transformation: str, position: int) -> str | None:
         """``id(X)`` when ``transformation`` is a rebase ``X'`` declared at or before ``position``, else ``None``."""
@@ -348,6 +463,90 @@ class History:
 
         modes = self.modes(position)
         return modes.get(subject) or modes.get("*", {"mode": "UNGOVERNED"})
+
+
+def fold_head(body: Mapping[str, Any], head: str | None, pending: tuple[str, str] | None, graph: Any,
+              position: int | None = None) -> str | None:
+    """The expected head after one entry, the fold's one owner (``History`` and ``Admission.expected_head`` read it;
+    gate-lift plan §4.9, R100): a genesis's baseline; else "``E`` becomes ``obs``" (§22.2) first, then an accepted
+    admission's admitted commit, or an absorption's observed head (or its fence commit).
+
+    The guard: an entry other than an absorption whose ``obs`` is non-null and differs from ``head`` moves the head to
+    ``obs`` before it is applied only when ``publication.decide`` says yes with ``pending``, the latest pending
+    admission effect, and ``graph``'s ancestry and trees. On a definite no the head is unchanged and the entry is
+    corrupt (``Publication.violations``; R116); where it cannot say, this raises ``Undecidable``, never concluding."""
+
+    kind = body.get("entry_kind")
+    if kind == "LIFECYCLE" and (body.get("lifecycle") or {}).get("kind") == "GENESIS":
+        return body["lifecycle"]["fields"]["baseline_commit"]
+    obs = body.get("obs")
+    if obs is not None and obs != head and kind != "ABSORPTION":
+        from .publication import Undecidable, decide
+
+        answer = decide(graph, obs, head, pending)
+        if answer is None:
+            raise Undecidable(f"entry {position}: whether obs {obs} is an equivalent publication of the latest pending "
+                              f"admission effect cannot be decided (§22.2; R100)")
+        if answer:
+            head = obs
+    if kind == "ADMISSION" and body["admission"]["decision"] == "ACCEPT":
+        head = body["admission"]["admitted_commit"]
+    elif kind == "ABSORPTION":
+        fence = body["absorption"]["fence"]
+        head = fence["fence_commit"] if fence else body["obs"]
+    return head
+
+
+def expected_head(bodies: Any, trees: TreeSource | None = None,
+                  ancestry: Callable[[str, str], bool | None] | None = None) -> str | None:
+    """The integration head the last of ``bodies`` (entry bodies, genesis first) left, by :func:`fold_head`: what
+    ``History.head`` folds, without building a history. With no graph reader an equivalence question raises."""
+
+    graph = _Graph(trees, ancestry)
+    head, pending = None, None
+    for position, body in enumerate(bodies):
+        head = fold_head(body, head, pending, graph, position)
+        pending = _pending_after(body, pending)
+    return head
+
+
+class _Graph:
+    """The two readers ``publication.decide`` reads, outside a history."""
+
+    def __init__(self, trees: TreeSource | None, ancestry: Callable[[str, str], bool | None] | None) -> None:
+        self.ancestry = ancestry
+        self.trees = trees if trees is not None else _no_trees
+
+
+def _no_trees(commit: str) -> Tree:
+    raise LookupError(f"no tree reader: {commit} cannot be read")
+
+
+class _Submitted:
+    """A submitted transformation as its first submitting result fixed it: ``id``, ``base``, ``candidate`` and
+    ``adopts`` as :class:`~ssds.derivation.frames.Transformation` reads them, and the result's own ``adopts``
+    elements, which ``id`` hashes (§7.1)."""
+
+    def __init__(self, target: Mapping[str, Any]) -> None:
+        self.id = target["transformation"]
+        self.base = target["base"]
+        self.candidate = target["candidate"]
+        self.raw_adopts = list(target.get("adopts") or [])
+        self.adopts = tuple((tuple(a["key"]), a["value"]) for a in self.raw_adopts)
+
+
+def _pending_after(body: Mapping[str, Any], pending: tuple[str, str] | None) -> tuple[str, str] | None:
+    """The latest pending admission effect after an entry (R100, R101's "latest pending"): an entry carrying ``obs``
+    reconciles the one before it; an accepted admission with ``C_n ≠ B_n`` is the new one. A fence effect and a
+    records-only admission have none (I9); a null-``obs`` recovery entry leaves it pending (§22.1)."""
+
+    if body.get("obs") is not None:
+        pending = None
+    admission = body.get("admission") if body.get("entry_kind") == "ADMISSION" else None
+    if admission and admission.get("decision") == "ACCEPT" \
+            and admission.get("admitted_commit") != admission.get("base_commit"):
+        pending = (admission["base_commit"], admission["admitted_commit"])
+    return pending
 
 
 def _ruleset_at(chain: Chain, position: int) -> Mapping[str, Any]:
@@ -385,4 +584,5 @@ def manifest_decl(view: TreeView) -> dict[tuple[str, str], Any] | None:
     return None
 
 
-__all__ = ["CheckpointInvalid", "DERIVATION_VERSION", "DEFAULT_MANIFEST_PATH", "History", "Integration", "RecordFact", "TreeSource", "manifest_decl"]
+__all__ = ["CheckpointInvalid", "DERIVATION_VERSION", "DEFAULT_MANIFEST_PATH", "History", "Integration", "RecordFact",
+           "TreeSource", "expected_head", "fold_head", "manifest_decl"]

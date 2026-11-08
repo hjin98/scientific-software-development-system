@@ -39,26 +39,32 @@ def trial_chain(chain: Chain, entry: Mapping[str, Any], objects: Mapping[str, by
     return Chain(chain.ledger_id, (*prefix, item))
 
 
-#: The name a structure-changing trial gives the merged tree ``M_n(X)``, which is no commit (reading F27).
-TRIAL_TREE = "trial:merged"
-
-
 def trial(chain: Chain, trees: TreeSource, entry: Mapping[str, Any],
           objects: Mapping[str, bytes] | None = None, frame: Any = None, ancestry: Any = None,
           parents: Any = None) -> Support:
     """``D_{n+1}`` with ``entry`` admitted at ``n+1``: the state Admission reads a request's records in. With the
     ``frame`` of the request's own transformation, the state after it (reading F27): the entry adopts the frame's
-    structure and, for an integration (a frame with an enactment), integrates ``X`` with ``M_n(X)`` as the admitted
-    tree, even when ``X`` is empty."""
+    structure and, for an integration (a frame with an enactment), integrates ``X`` at ``C_n``, the commit
+    ``icommit(X, B_n)`` admits (the integration design I5, I8; gate-lift plan §4.9, R107), even when ``X`` is empty:
+    so the committed entry equals the trial entry (Phase F 6c). Until ``C_n`` is written, ``trees`` is overlaid by
+    the spec's tree for it. A frame whose spec does not exist (a non-SHA-1 merge, a merged path map that is no Git
+    tree) has no ``C_n`` and no trial: that raises."""
 
     if frame is not None:
         admission = dict(entry["admission"], adopted_deltas=frame.entry_deltas())
         if frame.enactment is not None:  # an integration; a records-only adoption has none and keeps the tree
-            admission.update(admitted_commit=TRIAL_TREE, integrates=frame.x.id)
-            merged, source = frame.merged, trees
-            trees = lambda commit: merged if commit == TRIAL_TREE else source(commit)  # noqa: E731
+            from .icommit import icommit_spec
+
+            head = frame.h.head(frame.n)
+            spec = icommit_spec(frame.x, head, trees, frame.h.manifest_path, frame.h.ledger_id)
+            if spec is None:
+                raise ValueError(f"no integration commit of {frame.x.id} at {head}: the trial has no C_n (I5)")
+            admission.update(admitted_commit=spec.commit, integrates=frame.x.id)
+            if spec.tree is not None:
+                merged, commit, source = spec.tree, spec.commit, trees
+                trees = lambda c: merged if c == commit else source(c)  # noqa: E731
         entry = dict(entry, admission=admission)
     return Support(State(History(trial_chain(chain, entry, objects), trees, ancestry=ancestry, parents=parents)))
 
 
-__all__ = ["TRIAL_TREE", "trial", "trial_chain"]
+__all__ = ["trial", "trial_chain"]

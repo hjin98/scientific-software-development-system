@@ -108,6 +108,7 @@ class FenceAttention(unittest.TestCase):
         sc.refused()  # settles on F_k: OVERTAKEN
         sc.absorb({})
         sc.entries[-1]["obs"] = candidate
+        sc.head = candidate  # the head moves with obs (gate-lift plan §4.9, R116: L6's fixture repaired at L7b)
 
         def ancestry(a: str, b: str) -> bool:
             return a == b or (a == base and b in (candidate, fence_commit))

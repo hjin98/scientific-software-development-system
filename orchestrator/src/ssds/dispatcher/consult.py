@@ -39,7 +39,8 @@ class WrongLedger(ValueError):
 
 def consultation(local: Any, subject: str, issuer_key: str, *, expected: str,
                  read_chain: Callable[[], Any], read_reports: Callable[[Any], tuple[Mapping, Mapping]],
-                 trees: Any, recorded_at: str, governs: Mapping[str, Any], ancestry: Any = None) -> dict[str, Any]:
+                 trees: Any, recorded_at: str, governs: Mapping[str, Any], ancestry: Any = None,
+                 parents: Any = None) -> dict[str, Any]:
     """The consultation record of ``subject``, an ``EXTERNAL`` unit of the ``local`` ledger with a git pin, against
     the ledger whose genesis entry digest is ``expected``."""
 
@@ -69,7 +70,8 @@ def consultation(local: Any, subject: str, issuer_key: str, *, expected: str,
     if held is None:
         outcome = "UNQUALIFIED"
     elif held.state == "QUALIFIED":
-        other = derive(chain, trees, held.head, ancestry=ancestry)  # the consulted ledger's graph reader (R15)
+        # the consulted ledger's graph reader (R15) and parent reader (R113; absent, R97's full fallback)
+        other = derive(chain, trees, held.head, ancestry=ancestry, parents=parents)
         triple = consulted(other, pin, held.head)
         outcome = "ACCEPTED" if triple is not None and imported_status(other, triple) else "NOT_ACCEPTED"
         fields["head"] = held.head_digest

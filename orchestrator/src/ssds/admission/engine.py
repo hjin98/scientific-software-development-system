@@ -25,6 +25,7 @@ from ssds.derivation import (Frame, Support, Transformation, TreeSource, Workflo
                              reads_units,
                              adoption_frame, derive, frame_state, icommit_spec, outside_scope, passing, protected_touched,
                              rebase_identity_refused, transformation_of, trial, trust_roots)
+from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.ledger.append import (AppendFailed, AppendRefused, append_entry, import_commits, retirement_statement, seal,
                                write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -207,21 +208,20 @@ class Admission:
         return read_chain(self.repository, self.ledger_id)
 
     @staticmethod
-    def expected_head(entries: Iterable[LedgerEntry]) -> str:
-        """The integration head the last entry left, as ``History`` folds it: an accepted admission's admitted
-        commit, an absorption's observed head (or its fence commit), else the genesis baseline (step 6a)."""
+    def expected_head(entries: Iterable[LedgerEntry], trees: TreeSource | None = None,
+                      ancestry: Callable[[str, str], bool | None] | None = None) -> str:
+        """The integration head the last entry left, read from ``History``'s fold (``derivation.history.fold_head``;
+        gate-lift plan §4.9, R100), never a duplicate of it: an accepted admission's admitted commit, an absorption's
+        observed head (or its fence commit), else the genesis baseline (step 6a), after "``E`` becomes ``obs``" for an
+        accepted equivalent publication (§22.2). Where that question cannot be decided (no graph reader, a graph
+        that cannot answer, an unreadable tree) it raises, as derivation does."""
 
-        expected = None
-        for entry in entries:
-            body = entry.entry
-            if body["entry_kind"] == "ADMISSION" and body["admission"]["decision"] == "ACCEPT":
-                expected = body["admission"]["admitted_commit"]
-            elif body["entry_kind"] == "ABSORPTION":
-                fence = body["absorption"]["fence"]
-                expected = fence["fence_commit"] if fence else body["obs"]
-            elif body["entry_kind"] == "LIFECYCLE" and body["lifecycle"]["kind"] == "GENESIS":
-                expected = body["lifecycle"]["fields"]["baseline_commit"]
-        return expected
+        return fold_expected_head([e.entry for e in entries], trees, ancestry)
+
+    def _expected(self, entries: Iterable[LedgerEntry]) -> str:
+        """``expected_head`` with this Admission's tree and graph readers."""
+
+        return self.expected_head(entries, self.trees, self.ancestry)
 
     def absorb(self, entries: list[LedgerEntry], obs: str) -> None:
         """Append an absorption of the observed head ``obs`` (catalogue §8.6, §8.3 step 9), its commits imported so
@@ -450,7 +450,7 @@ class Admission:
                             tuple(r["id"] for r in found.entry["records"]),
                             tuple((x["record_id"], tuple(x["reasons"])) for x in section["refused"]),
                             found.entry["position"], appended=False)
-        expected = self.expected_head(entries)
+        expected = self._expected(entries)
         if obs != expected:  # §8.3 step 9: first absorb obs, then revalidate at the new head (step 6a)
             self.absorb(entries, obs)
             # from the held head again: another writer may have appended, retired the ledger or left a provisional
@@ -578,7 +578,7 @@ class Admission:
             self._entry({"records": [record]})
         if kind in _HEAD_KINDS or opted:
             chain = self.held_head()
-            expected = self.expected_head(chain.entries[: chain.readable_through + 1])
+            expected = self._expected(chain.entries[: chain.readable_through + 1])
             if obs != expected:
                 # not absorbed here: the human approval names the ledger head it was signed after, which an
                 # absorption would move; the lifecycle waits until an admission has absorbed obs (review c06f5be N2)
@@ -820,7 +820,7 @@ class Admission:
                     passing.append(dict(record))
         if not reasons and s is not None:  # step 2 at the request level, after step 1 passed
             position = request["base_position"]
-            if not 0 <= position <= s.n or request["base_commit"] != self.expected_head(entries[: position + 1]):
+            if not 0 <= position <= s.n or request["base_commit"] != self._expected(entries[: position + 1]):
                 reasons.add("REF_BASE")
             if request["claims"]:
                 obligations = {o.id for o in Workflow(support).obligations}
@@ -852,7 +852,7 @@ class Admission:
                     found = submitted_with(request["candidates"][0], support.s)
                     integrating = found[0] if len(found) == 1 else None
                 elif adopting:
-                    change = adoption_frame(support.s, self.expected_head(entries), request.get("adopted_deltas"))
+                    change = adoption_frame(support.s, self._expected(entries), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
                 position = request.get("base_position")
                 base = Workflow.historical(support.s.h, position) if "REF_BASE" not in reasons \
@@ -867,7 +867,7 @@ class Admission:
                     after = last
                     if after is None and request.get("claims"):  # a claim is judged after the request (§8.3 step 7)
                         head = entries[-1]
-                        expected = self.expected_head(entries)
+                        expected = self._expected(entries)
                         empty = self.admission_entry(head, expected, request_id(request), "ACCEPT", (), [], (), expected)
                         after = self.trial(chain, empty, auth.objects, change)
                     reasons |= legality.request_codes(request, passing, after)
@@ -885,7 +885,7 @@ class Admission:
                     withheld = "REF_BASE" if base is None else "AUTH_ENVELOPE"
                 if adopting:  # a records-only adoption (4c-iv; SD-69), judged on what passed step 3 (review 193b654)
                     named = {(r["target"]["absorption"], tuple(r["target"]["key"])) for r in passing if _absorbs(r)}
-                    reasons |= adoption_codes(support.s, self.expected_head(entries), request.get("adopted_deltas"),
+                    reasons |= adoption_codes(support.s, self._expected(entries), request.get("adopted_deltas"),
                                               named, support)
             if withheld is not None:  # no record passes step 3: each never-lost one is recorded as refused (step 6)
                 refused += [(r["id"], (withheld,)) for r in passing if never_lost(r)]
@@ -1056,7 +1056,7 @@ class Admission:
         refused: list[tuple[str, tuple[str, ...]]] = []
         alone: list[tuple[str, tuple[str, ...]]] = []
         head = entries[-1]
-        expected = self.expected_head(entries)
+        expected = self._expected(entries)
         good = verified_objects(request.get("objects"))[0]
         last = None
         while passing:

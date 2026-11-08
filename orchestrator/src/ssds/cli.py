@@ -178,7 +178,7 @@ class Composition:
         return entry.data if entry is not None else None
 
     def session(self) -> Session:
-        return Session(self.access, self.trees, self.doctrine)
+        return Session(self.access, self.trees, self.doctrine, self.parents())
 
     # -- observe-only Admission (step 10b; reading F120) ---------------------------------------------------------
 

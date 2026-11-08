@@ -172,11 +172,15 @@ def fence_spec(ledger_id: str, n: int, k: int, base: str, trees: Callable[[str],
 
 
 def is_rebase_of(y: Any, x: Any, trees: Callable[[str], Tree], manifest_path: str, ledger_id: str,
-                 parents: Callable[[str], tuple[str, ...] | None] | None = None) -> bool:
+                 parents: Callable[[str], tuple[str, ...] | None] | None = None, unreadable: str = "no") -> bool:
     """Whether transformation ``y = (B2, C2, A2)`` is the merge-branch rebase of ``x`` onto ``B2``: ``C2`` is
     ``icommit(x, B2)``'s commit and ``A2 = A`` (the integration design I5; ``REF_REBASE_IDENTITY``). The parents of
     ``C2`` only filter: where they read anything but ``[B2, C]`` no spec can match, and where they cannot be read the
-    spec is computed. The spec's equality decides (gate-lift plan §4.6, L4b; re-check RB1)."""
+    spec is computed. The spec's equality decides (gate-lift plan §4.6, L4b; re-check RB1).
+
+    A tree that cannot be read answers "no" for ``REF_REBASE_IDENTITY``'s guard (``unreadable="no"``: it never
+    refuses on what it cannot read), and raises for derivation's readback (``unreadable="raise"``: never "no
+    match", gate-lift plan §4.9, R97 and R100's three-valued test)."""
 
     if y.adopts != x.adopts or y.id == x.id:
         return False
@@ -186,6 +190,8 @@ def is_rebase_of(y: Any, x: Any, trees: Callable[[str], Tree], manifest_path: st
     try:
         spec = icommit_spec(x, y.base, trees, manifest_path, ledger_id)
     except Exception:  # an unreadable tree: no spec, so no match (the guard never refuses on what it cannot read)
+        if unreadable == "raise":
+            raise
         return False
     return spec is not None and spec.rebase and spec.commit == y.candidate
 

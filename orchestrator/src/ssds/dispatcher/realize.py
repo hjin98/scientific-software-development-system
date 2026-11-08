@@ -112,7 +112,7 @@ class Executor:
                  governs: Mapping[str, Any], budget: Budget = Budget(), wall: Callable[[], float] = time.time,
                  sandbox: Sandbox | None = None, real_ledger: bool = False,
                  recorded_at: Callable[[], str] = lambda: RECORDED_AT, ancestry: Any = None,
-                 writer: Any = None) -> None:
+                 writer: Any = None, parents: Any = None) -> None:
         self.home, self.ledger_id, self.chain, self.trees = DispatcherHome(home.root), ledger_id, chain, trees
         self.providers, self.submit, self.budget, self.wall = providers, submit, budget, wall
         self.journal = Journal(home, ledger_id)
@@ -121,6 +121,7 @@ class Executor:
         self.real_ledger, self.recorded_at, self.governs = real_ledger, recorded_at, dict(governs)
         self.writer = writer  # explicit scratch capability only (L5b); production supplies none
         self.ancestry = ancestry  # the composition's commit-graph reader, passed to every derivation (R15)
+        self.parents = parents  # its parent reader, likewise (gate-lift plan R113); absent, R97's full fallback
 
     # -- selection ------------------------------------------------------------------------------------------
 
@@ -202,7 +203,8 @@ class Executor:
             _, _, real = self._subject(support, o)
             record = s.record(real)
             execution = record["fields"]["execution"]
-            at = derive(self.chain(), self.trees, position=execution["start"], ancestry=self.ancestry)
+            at = derive(self.chain(), self.trees, position=execution["start"], ancestry=self.ancestry,
+                        parents=self.parents)
             frame = record["frame"]
             if frame != "ADMITTED":
                 x = frame.get("rebases") or frame["transformation"]
@@ -217,7 +219,8 @@ class Executor:
                 positions = [k for k in range(at.s.n + 1) if at.s.h.head(k) == execution["tree"]]
                 if not positions:
                     raise ValueError("the failing admitted realization's tree is unavailable")
-                at = derive(self.chain(), self.trees, position=positions[-1], ancestry=self.ancestry)
+                at = derive(self.chain(), self.trees, position=positions[-1], ancestry=self.ancestry,
+                            parents=self.parents)
             return at, frame, execution["tree"], execution["start"]
         if "frame" not in o.target:
             return support, "ADMITTED", s.h.head(s.n), s.n
@@ -237,7 +240,7 @@ class Executor:
     def _hold_key(self, o: Any, spec: str | None, support: Any = None) -> str:
         """R61: one outstanding execution/budget per (specification, declared frame, actual tree)."""
 
-        support = support or derive(self.chain(), self.trees, ancestry=self.ancestry)
+        support = support or derive(self.chain(), self.trees, ancestry=self.ancestry, parents=self.parents)
         _, frame, tree, _ = self._context(support, o)
         frame_id = frame["transformation"] if isinstance(frame, dict) else frame
         return hashlib.sha256(repr((spec, frame_id, tree)).encode()).hexdigest()
@@ -384,7 +387,7 @@ class Executor:
         return decision
 
     def _latest(self) -> Any:
-        return derive(self.chain(), self.trees, ancestry=self.ancestry).s
+        return derive(self.chain(), self.trees, ancestry=self.ancestry, parents=self.parents).s
 
     # -- recovery --------------------------------------------------------------------------------------------
 
