@@ -371,9 +371,13 @@ class Admission:
         return commits
 
     def _integration_commit(self, request: Any, support: Any, obs: str) -> list[str]:
-        """R95's materializing for an integrating request, before validation (a step-2 check reads ``trees(C_n)``):
-        at the reconciled head ``B_n = obs``, ``icommit(X, B_n)`` for the one submitted ``X`` with the request's
-        candidate (the integration design I5, I6 (2); R96). Returns the commits written and retained.
+        """R95's materializing for an accepted integrating request, before its entry is built and appended: at the
+        reconciled head ``B_n = obs``, ``icommit(X, B_n)`` for the one submitted ``X`` with the request's candidate
+        (the integration design I5, I6 (2); R96). Returns the commits written and retained. R95 has ``C_n`` exist
+        before validation because a step-2 check reads ``trees(C_n)``; validation reads that tree from the spec
+        (``integration_frame_at``) and the trial from its overlay, so writing it once the request is accepted keeps
+        that order's meaning while no refused, still-gated or unauthenticated request writes anything or halts
+        Admission (the review of 58079dcd, note 2).
 
         - **empty** (``C_n = B_n``) and **unmoved** (``C_n = C``): nothing is written. The unmoved ``C`` is retained
           only with an accepted entry (``_admit_once``: the ledger repository never holds a submitted candidate
@@ -381,8 +385,8 @@ class Admission:
         - **merge**: ``C_n`` is materialized by the composed publisher behind ``refs/ssds/integration/<hex id(Y)>``
           (accepting the Dispatcher's existing ref of the same value) and imported. **Without a publisher composed**
           nothing can write ``C_n`` (Admission's writer is the publisher's, R94), so Admission halts and appends
-          nothing, the request kept queued (§22.4: fail closed), even where the Dispatcher's rerun writer may already
-          hold the object.
+          nothing, the accepted request kept queued (§22.4: fail closed), even where the Dispatcher's rerun writer may
+          already hold the object. Its only recovery is composing the publisher: no timer or ledger event bounds it.
 
         Nothing is done where validation refuses without a commit: no single submitted ``X``, an integrated
         enactment, no spec (a conflict), an adopting merge (``SCHEMA_UNSUPPORTED`` until A12), several candidates or
@@ -763,8 +767,6 @@ class Admission:
         # "E becomes obs" (§22.2): an accepted equivalent publication is this entry's B, retained (R95) before
         # validation and the trial, which read the ledger repository's graph (``_observation`` imported it)
         referenced = self._retain([obs] if obs != expected else [])
-        # R95, R96: an integrating request's C_n, materialized (the merge branch) and imported before validation
-        self._integration_commit(request, support, obs)
 
         reasons, refused, passing, auth, alone, salvage, integrating = self.validate(request, chain, entries,
                                                                                     observed=obs, support=support)
@@ -827,6 +829,11 @@ class Admission:
                                    request["adopted_deltas"])
             entry["admission"]["adopted_deltas"] = frame.entry_deltas()
         elif decision == "ACCEPT" and request.get("candidates"):
+            # R95: the merge branch's C_n is written only for an accepted request, after authentication and every
+            # check (gated's included), so no refused or unauthenticated request writes or halts anything; validation
+            # read tree(C_n) from the spec (``integration_frame_at``) and the trial from its overlay (the review of
+            # 58079dcd, note 2)
+            self._integration_commit(request, support, obs)
             # I8's entry, the trial's (R107): base_commit = obs = B_n, admitted_commit = C_n, integrates = id(Y),
             # adopted_deltas = frame.entry_deltas(), read from the one owner the trial reads (frames.integration_fields)
             frame = integration_frame(request["candidates"][0], support, obs)

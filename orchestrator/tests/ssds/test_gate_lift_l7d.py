@@ -385,6 +385,114 @@ class RoutedFindings(unittest.TestCase):
         self.assertEqual(history(m.sc).corrupt, ())
 
 
+# -- K1 (the review of 58079dcd): a prospective acceptance binds the tenure the integration of Y starts ---------------
+
+
+class TenureOfY(unittest.TestCase):
+    """Catalogue §7.6: a prospective acceptance ``j`` made in ``X``'s frame counts for the tenure an integration ``k``
+    starts iff ``k`` integrates ``j``'s own enactment (condition 1: "or a clean rebase of it"), with the same proposed
+    structure (2), ``j``'s basis holding in ``D_{k-1}`` of what ``k`` integrates (3), and no earlier tenure counted
+    (4). I5: ``Y = X'`` is in ``X``'s enactment; R97: ``X'`` may be known only by its readback from ``k``'s own entry.
+    Each case asserts ``binds_tenure``, ``ACC`` (``acceptances``), ``valid``, the static support graph and the trial
+    of the integration (``integration_trial``), on test_frames' scenario, with I8's entry (the review of 58079dcd:
+    Codex K1, same-family B1)."""
+
+    def run_case(self, mode: str):
+        from ssds.derivation import integration_frame_at, integration_target, integration_trial
+        from ssds.derivation.state import State
+
+        from ._fixtures import admission_body
+        from ._scenario import HUMAN, agent, judgment, submit
+        from .test_frames import WITH_NEW, ProspectiveAcceptance
+
+        f = ProspectiveAcceptance()
+        f.setUp()
+        sc = f.sc
+        x, cand, _ = submit(sc, {"new.md": "n\n"}, agent("maker"), "task-1", manifest=WITH_NEW)
+        j = f.prospective(x, cand)
+        sc.admit(j)
+        if mode != "unmoved":
+            sc.absorb({"w.md": "6\n"})  # an unrelated move: the merge branch
+        before = sc.derive()
+        s = before.s
+        y = integration_target(s.h, sc.head, transformation_of(s, x))
+        frame = integration_frame_at(s.h, s.n, y, s.enactment(x))
+        if mode == "predeclared":  # a frame record declares X' before k (L4b)
+            sc.trees[y.candidate] = frame.candidate_tree
+            sc.admit(judgment("REVIEW", {"transformation": x}, "PASS", actor=HUMAN,
+                              frame={"transformation": y.id, "base": y.base, "candidate": y.candidate, "adopts": [],
+                                     "rebases": x}))
+            before = sc.derive()
+            s = before.s
+            frame = integration_frame_at(s.h, s.n, y, s.enactment(x))
+        self.assertTrue(before.prospectively_accepted(x, "newsub"), "the enactment condition holds before k")
+        tried = integration_trial(before, frame)
+        spec = icommit_spec(transformation_of(s, x), sc.head, sc.trees.__getitem__, s.h.manifest_path, "demo")
+        self.assertEqual(spec.branch, "unmoved" if mode == "unmoved" else "merge")
+        if spec.tree is not None:
+            sc.trees[spec.commit] = spec.tree
+        k = sc.position
+        sc.entries.append(admission_body(k, sc.head, spec.commit, deltas=frame.entry_deltas(), integrates=y.id))
+        sc.head = spec.commit
+        after = sc.derive()
+        s = after.s
+        self.assertEqual((s.h.corrupt, s.tenure("newsub")), ((), k))
+        known_before = transformation_of(State(s.h, k - 1), y.id) is not None
+        self.assertEqual(known_before, mode != "readback", "State(k - 1) never sees a rebase first read back at k")
+        return after, tried, j["id"], k
+
+    def test_each_case_binds_its_tenure(self) -> None:
+        for mode in ("unmoved", "readback", "predeclared"):
+            with self.subTest(mode=mode):
+                after, tried, j, k = self.run_case(mode)
+                self.assertTrue(after.binds_tenure(j, "newsub", k))
+                self.assertEqual(after.acceptances("newsub"), [j], "ACC(s) holds j")
+                self.assertEqual(after.valid("newsub"), 2)
+                self.assertEqual(tried.valid("newsub"), 2, "the trial of the integration agrees")
+                self.assertEqual(tried.acceptances("newsub"), [j])
+
+    def test_the_static_support_graph_keeps_the_acceptance(self) -> None:
+        """§5.6's static graph (reading F24): "every acceptance ... naming the subject", except one from an ended
+        tenure; a bound acceptance is no ended tenure's."""
+
+        for mode in ("unmoved", "readback", "predeclared"):
+            with self.subTest(mode=mode):
+                after, tried, j, _ = self.run_case(mode)
+                self.assertIn(("current", j), after.static_deps(("valid", "newsub")))
+                self.assertIn(("current", j), tried.static_deps(("valid", "newsub")))
+
+    def test_condition_two_still_holds(self) -> None:
+        """§7.6 condition 2 at a read-back ``X'``: a later iteration with another proposed structure does not bind
+        iteration 1's acceptance (test_frames' control, repeated on the merge branch)."""
+
+        from ._fixtures import admission_body
+        from ._scenario import agent, submit
+        from .test_frames import WITH_NEW, ProspectiveAcceptance
+        from ssds.derivation import integration_target
+
+        f = ProspectiveAcceptance()
+        f.setUp()
+        sc = f.sc
+        x1, c1, _ = submit(sc, {"new.md": "n\n"}, agent("maker"), "task-1", manifest=WITH_NEW)
+        j = f.prospective(x1, c1)
+        sc.admit(j)
+        other = WITH_NEW + '\n    [[unit]]\n    id = "extra"\n    kind = "D4"\n    scope = [{ path = "extra.md" }]\n'
+        x2, c2, _ = submit(sc, {"new.md": "n\n", "extra.md": "e\n"}, agent("maker"), "task-1", manifest=other)
+        sc.absorb({"w.md": "6\n"})
+        s = sc.derive().s
+        from ssds.derivation import integration_frame_at
+
+        y = integration_target(s.h, sc.head, transformation_of(s, x2))
+        frame = integration_frame_at(s.h, s.n, y, s.enactment(x2))
+        sc.trees[y.candidate] = frame.candidate_tree
+        k = sc.position
+        sc.entries.append(admission_body(k, sc.head, y.candidate, deltas=frame.entry_deltas(), integrates=y.id))
+        sc.head = y.candidate
+        after = sc.derive()
+        self.assertEqual(after.s.h.corrupt, ())
+        self.assertFalse(after.binds_tenure(j["id"], "newsub", k), "another proposed structure (condition 2)")
+
+
 # -- R98: step 7's pending check -------------------------------------------------------------------------------------
 
 
@@ -775,6 +883,278 @@ class NotWired(unittest.TestCase):
         found = sorted(str(p.relative_to(root)) for p in root.rglob("*.py")
                        if re.search(r"\bintegration_due\s*\(|import[^\n]*\bintegration_due\b", p.read_text()))
         self.assertEqual(found, ["dispatcher/__init__.py", "dispatcher/requests.py"])
+
+
+
+# -- the review of 58079dcd: its survivors and K2 ---------------------------------------------------------------------
+
+
+class StalePending(Integrating):
+    """R98 (same-family survivor m04): after ``X`` is refused on its merits, the obligation's next iteration ``X2`` is
+    its pending candidate; a stale request integrating ``X`` and claiming the same ``o`` is refused
+    ``OBLIGATION_PREDICATE_UNMET``, since ``X`` is not ``o``'s pending candidate."""
+
+    def test_a_refused_xs_stale_request(self) -> None:
+        self.review()
+        with mock.patch("ssds.admission.engine.step8_codes", return_value={"REGRESSION"}):  # a merit refusal (F35)
+            refused = self.integrate()
+        self.assertEqual((refused.decision, self.last().entry["admission"]["integrates"]), ("REJECT", self.x))
+        item = self.w().items.of(self.o.id)
+        self.assertIsNone(item.pending, "I1's end 2: refused on its merits")
+        second = self.issue_for(self.o)
+        result, x2 = self.submission(second, {"records.md": "# Records\nSecond iteration.\n"})
+        self.assertEqual(self.admit(self.signed(second, [result])).decision, "ACCEPT")
+        self.assertEqual(self.w().items.of(self.o.id).pending.transformation, x2, "X2 is o's pending candidate")
+        decision = self.integrate()  # X's own request again, claiming o
+        self.assertEqual(decision.decision, "REJECT")
+        self.assertIn("OBLIGATION_PREDICATE_UNMET", decision.reasons)
+        self.assertEqual(self.state().integrated, {})
+
+
+class EquivalentHead(Integrating):
+    """I6 (1), R96 (same-family survivors m08, m09, m19): ``B_n`` is the reconciled head, here an accepted equivalent
+    publication ``P`` of a pending effect (§22.2: "E becomes obs"), so ``obs ≠ E``. ``icommit(X, B_n)`` is computed
+    at ``P``: step 3 and the frame (``integration_codes``, ``integration_frame``) and the entry's fields read it."""
+
+    def effect(self) -> tuple[str, str]:
+        """A hand-appended unmoved integration ``n0`` of another submission by another incarnation, as L7c's
+        fixture appends one (``unmoved_integration``), its effect ``B -> C0`` pending."""
+
+        from ssds.admission.genesis import host_key
+        from ssds.ledger.append import append_entry, import_commits, write_checkpoint
+        from ssds.ledger.qualification import FileWitness
+
+        from ._fixtures import entry, unmoved_integration
+
+        base = self.head()
+        git(self.product, "checkout", "-q", "--detach", base)
+        (self.product / "other.md").write_text("# Other\n")
+        c0 = commit(self.product, "another integration's C_n")
+        git(self.product, "checkout", "-q", "-")
+        admission, records = unmoved_integration(base, c0, "t-other")
+        head = self.entries()[-1]
+        key = host_key(self.home, "demo")
+        body = {**entry("demo", head.position + 1, head.digest, key, kind="ADMISSION", admission=admission, obs=base,
+                        records=records), "incarnation_id": "f" * 32}
+        import_commits(self.ledger, self.product, [c0])
+        appended = append_entry(self.ledger, body, key, head.commit, referenced=[c0])
+        write_checkpoint(FileWitness(self.home.witness_root), appended.checkpoint)
+        return base, c0
+
+    def test_an_integration_at_an_equivalent_publication(self) -> None:
+        self.review()
+        base, c0 = self.effect()
+        p = git(self.product, "commit-tree", f"{c0}^{{tree}}", "-p", base, "-m", "an equivalent publication of C0")
+        self.set_ref(p)
+        support = self.derive()
+        self.assertEqual(support.s.h.head(support.s.n), c0, "E = C0")
+        x = transformation_of(support.s, self.x)
+        at_p = icommit_spec(x, p, self.trees, ".ssds/manifest.toml", "demo")
+        at_e = icommit_spec(x, c0, self.trees, ".ssds/manifest.toml", "demo")
+        self.assertNotEqual(at_p.commit, at_e.commit)
+        self.assertEqual(integration_frame(self.cand, support, p).x.base, p)
+        decision = self.integrate(self.composed(set_ref=False))
+        self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
+        body = self.last().entry
+        section = body["admission"]
+        self.assertEqual((body["obs"], section["base_commit"], section["admitted_commit"], section["integrates"]),
+                         (p, p, at_p.commit, transformation_id(p, at_p.commit)), "B_n = obs = P, never E")
+        self.assertEqual(self.ref(), at_p.commit, "P -> C_n landed")
+        s = self.state()
+        self.assertEqual((s.h.corrupt, s.h.head(s.n)), ((), at_p.commit))
+        self.assertIn(self.task.envelope["task_id"], s.integrated)
+
+
+class EnactmentOfY(Integrating):
+    """I5: ``X'`` is in ``X``'s enactment (§5.2) (same-family survivor m18): in ``D_n[Y]`` a frame-``X`` record acts and
+    is current by its role (``role_sat``), and a run in the frame is ``X``'s enactment's."""
+
+    def test_d_n_y_is_xs_enactment(self) -> None:
+        from ssds.derivation import Support
+
+        self.review()
+        b = self.move_head()
+        support = self.derive()
+        y = integration_frame(self.cand, support, b).x
+        self.assertEqual(y.rebases, self.x)
+        framed = frame_state(support.s.h, support.s.n, y.id, support.s, transformation=y)
+        task = self.task.envelope["task_id"]
+        self.assertEqual(framed.frame.enactment, task)
+        (verdict,) = support.s.of_kind("REVIEW")
+        self.assertTrue(framed.acts(verdict), "a frame-X record acts in D_n[Y]")
+        self.assertEqual(Support(framed).current(verdict), 2, "its content entries hold in their roles")
+        self.assertEqual(framed.runs.rid("records"), ("records", f"enactment:{task}"))
+
+
+class NoWriteBeforeAcceptance(Integrating):
+    """Note 2 of the review of 58079dcd (the builder's finding (4)): ``C_n`` is written only for an accepted request,
+    so a refused (unauthenticated, or still ``gated``) merge-branch request writes nothing and, with no publisher
+    composed, never halts Admission or blocks its queue. Validation reads ``tree(C_n)`` from the spec (R96, R95)."""
+
+    def plain(self) -> Admission:
+        return Admission(self.home, "demo", self.trees, product=self.product, ancestry=self.graph,
+                         parents=commit_parents(self.product))
+
+    def isolated(self) -> list[str]:
+        return git(self.product, "for-each-ref", "--format=%(refname)", "refs/ssds/").split()
+
+    def test_a_refused_request_writes_nothing_and_never_halts(self) -> None:
+        from contextlib import nullcontext
+
+        self.review()
+        b = self.move_head()
+        def unauthenticated():
+            request = self.integrating()
+            request["binding"] = self.integrating(claims=[])["binding"]  # the task signed other content
+            return request
+
+        cases = (("unauthenticated, no publisher", self.plain, unauthenticated, NO_GATE, "AUTH_"),
+                 ("gated, no publisher", self.plain, self.integrating, nullcontext(), "SCHEMA_UNSUPPORTED"),
+                 ("gated, a publisher", self.composed, self.integrating, nullcontext(), "SCHEMA_UNSUPPORTED"))
+        for name, compose, build, gate, reason in cases:
+            with self.subTest(name):
+                admission, request = compose(), build()  # each at the head the previous refusal left
+                before = len(self.entries())
+                with gate:
+                    decision = admission.admit(request, None if admission.publisher is not None else b)
+                self.assertEqual(decision.decision, "REJECT", decision)
+                self.assertTrue(any(r.startswith(reason) for r in decision.reasons), decision.reasons)
+                self.assertEqual(len(self.entries()), before + 1, "the refusal is recorded; nothing halts")
+                self.assertEqual(self.isolated(), [], "no C_n written")
+                self.assertEqual(admission.queue, [])
+
+
+class FlowDue(unittest.TestCase):
+    """K2: ``integration_due``'s ``status`` and ``predicate`` conditions through real derived state (test_routes' Flow
+    item, its result and an independent review), and Admission's matching result (its ``validate`` over the same
+    chain, as test_gate_lift_l4f does, ``gated`` held off). §10.4: the subjects' status is a term of the item's
+    predicate; §10.3, §10.5: ``P`` discharges only inside an in-force override's scope (or a policy permission) for
+    the item's kind."""
+
+    def setUp(self) -> None:
+        from ssds.ledger.read import with_id
+
+        from . import test_phase_f_step4c as step4c
+        from .test_routes import Flow
+
+        self.case = step4c.AdmissionRequests()
+        self.case.setUp()
+        self.addCleanup(self.case.doCleanups)
+        f = self.f = Flow()
+        roots = f.sc.entries[0]["lifecycle"]["fields"]["trust_roots"]
+        roots["human_keys"] = [{"id": self.case.f.human(), "public_key": self.case.f.public}]
+        f.sc.entries[0]["lifecycle"] = with_id(f.sc.entries[0]["lifecycle"])
+        self.x, self.cand = f.submit("# Records\nDone.\n")
+        result = f.sc.entries[-1]["records"][0]
+        f.sc.entries[-1]["records"][0] = with_id({**result, "actor": self.case.f.human(), "actor_class": "HUMAN"})
+        f.review(self.x, self.cand, "PASS")
+
+    def due(self):
+        from ssds.dispatcher.requests import integration_due
+
+        return integration_due(Workflow(self.f.sc.derive()), self.x)
+
+    def admission_reasons(self) -> set[str]:
+        from ssds.admission.request import request_message
+        from types import SimpleNamespace
+
+        from . import test_gate_lift_l4b as l4b
+        from ._fixtures import chain_of, sshsig
+
+        f, case = self.f, self.case
+        req = case.f.request([], base_position=f.sc.position - 1, base_commit=f.sc.head, candidates=[self.cand],
+                             claims=[f.item().obligation.id])
+        req["binding"] = {"human": {"actor": case.f.human(), "signature": sshsig(case.f.private, request_message(req))}}
+        chain = chain_of("demo", f.sc.entries, f.sc.objects)
+        adm = l4b._bare_admission(f.sc.trees.__getitem__)
+        adm.key, adm.incarnation_id = SimpleNamespace(key_id="ed25519:test"), "i"
+        with NO_GATE:
+            reasons, refused, _, auth, _, _, _ = adm.validate(req, chain, list(chain.entries))
+        self.assertTrue(auth.ok)
+        return reasons
+
+    def challenge_the_integrated_triple(self, kinds=None):
+        """A blocking challenge on ``records``' triple as the integration makes it, and, with ``kinds``, an in-force
+        ``RISK_OVERRIDE`` of it whose continuation names ``kinds`` (§5.3: an overridden blocking challenge leaves the
+        status ``PROVISIONAL``)."""
+
+        from ._scenario import OWNER, challenge, judgment
+
+        f = self.f
+        view = f.sc.view(self.cand)
+        c = challenge({"subject": "records", "scope_id": view.scope_id("records"), "rev": view.rev("records")})
+        f.sc.admit(c)
+        if kinds is not None:
+            f.sc.admit(judgment("RISK_OVERRIDE", {"record": c["id"]}, None, actor=OWNER,
+                                fields={"continuation": {"subjects": ["records"], "items": ["plan.work.item"],
+                                                         "kinds": kinds}}))
+
+    def test_due_and_admission_accepts(self) -> None:
+        self.assertTrue(self.due().due, self.due())
+        self.assertEqual(self.admission_reasons(), set())
+
+    def test_status(self) -> None:
+        """A blocked subject: status ``F`` (§5.3, §10.4)."""
+
+        self.challenge_the_integrated_triple()
+        self.assertEqual(self.due().unmet, ("status",))
+        self.assertEqual(self.admission_reasons(), {"OBLIGATION_PREDICATE_UNMET"})
+
+    def test_predicate_p_without_the_provisional_permission(self) -> None:
+        """An overridden blocking challenge: status ``P``; no override's scope lists the item's kind, so ``P`` does
+        not discharge (§10.3)."""
+
+        self.challenge_the_integrated_triple(kinds=[])
+        self.assertEqual(self.due().unmet, ("predicate",))
+        self.assertEqual(self.admission_reasons(), {"OBLIGATION_PREDICATE_UNMET"})
+
+    def test_predicate_p_with_the_provisional_permission(self) -> None:
+        """The override's continuation lists the item's kind, its subject and its item: ``P`` discharges
+        provisionally (``DISCHARGED_PROVISIONAL``), so the request is due and Admission accepts it."""
+
+        kind = self.f.item().item.kind
+        self.challenge_the_integrated_triple(kinds=[kind])
+        due = self.due()
+        self.assertTrue(due.due, due)
+        self.assertEqual(self.admission_reasons(), set())
+
+
+class PartClaim(unittest.TestCase):
+    """R99: "integration_request claims [o], the producing task's bound item obligation (a part's own obligation for a
+    partition's task)": on test_partition's partitioned item, a part's pending candidate is due for the part's own
+    obligation, and the request a part's task builds claims it."""
+
+    def test_a_parts_candidate(self) -> None:
+        from types import SimpleNamespace
+
+        from ssds.dispatcher.requests import integration_due
+        from ssds.ledger.read import with_id
+
+        from ._scenario import agent, fresh
+        from .test_partition import SLOTS, PartFlow, record as part_record
+
+        f = PartFlow()
+        f.spend(f.item().obligation)
+        f.partition(f.budget_decision(f.item()), [(["o1"], ["records"]), (["o2", "o3"], ["notes.a", "notes.b"])])
+        part = f.item().parts[0]
+        f.counter += 1
+        base, cand, x, _ = f._candidate({"records.md": "# Records done\n"})
+        result = part_record("TASK_RESULT", target={"task": "part-x", "candidate": cand, "transformation": x,
+                                                    "base": base},
+                             outcome="COMPLETE", actor=agent("maker"), actor_class="AGENT",
+                             frame={"transformation": x}, fields={"slots": SLOTS})
+        result["binding"] = dict(fresh(agent("maker"), "part-x"), obligation=part.obligation.id, item_key=part.key,
+                                 write_scope=list(part.share[3]),
+                                 item={"unit": "plan.work.item", "rev": f.sc.rev("plan.work.item")})
+        f.sc.admit(with_id(result))
+        f.review(x, cand, "PASS")
+        whole = f.item()
+        due = integration_due(Workflow(f.sc.derive()), x)
+        self.assertEqual(due.obligation, whole.parts[0].obligation.id, "the part's own obligation")
+        self.assertNotEqual(due.obligation, whole.obligation.id)
+        self.assertTrue(due.due, due)
+        issued = SimpleNamespace(envelope={"obligation_id": due.obligation}, binding=lambda request: None)
+        self.assertEqual(integration_request(issued, cand, f.sc.position - 1, f.sc.head)["claims"], [due.obligation])
 
 
 if __name__ == "__main__":

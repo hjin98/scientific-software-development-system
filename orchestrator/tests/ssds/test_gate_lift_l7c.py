@@ -1342,8 +1342,9 @@ class SameFamilyReCheck(Publishing):
         self.append(entry("demo", 0, None, host_key(self.home, "demo"), kind="ADMISSION", admission=admission,
                           obs=base), [cand], OTHER)
         rec, sig = self.signed_key_lifecycle(a)
-        with self.assertRaises(AdmissionHalted):
-            a.admit_lifecycle(rec, sig, base)
+        n = len(self.entries()) - 1
+        with self.assertRaisesRegex(AdmissionHalted, f"INTEGRITY_HALT from position {n}: a corrupt entry"):
+            a.admit_lifecycle(rec, sig, base)  # R116's halt, from the effect naming no transformation (R97)
 
 
 if __name__ == "__main__":

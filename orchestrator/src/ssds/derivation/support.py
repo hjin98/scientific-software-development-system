@@ -355,7 +355,9 @@ class Support:
 
         ``j`` counts for the tenure an integration ``k`` starts iff ``k`` integrates
         ``j``'s own enactment with the same proposed structure, ``j``'s basis
-        holds in ``D_{k-1}[X]``, and ``j`` has counted for no earlier tenure.
+        holds in ``D_{k-1}[Y]``, and ``j`` has counted for no earlier tenure. ``Y`` is
+        what ``k`` integrates: ``X`` itself, or its rebase ``X'``, declared before ``k``
+        or read back from ``k``'s own entry (the integration design I5, I8; R97).
         """
 
         s = self.s
@@ -372,7 +374,11 @@ class Support:
             integration = s.h.integrations[k]
             if not integration.transformation or s.enactment(integration.transformation) != enactment:
                 continue
-            frame = frame_state(s.h, k - 1, integration.transformation, State(s.h, k - 1))
+            # the transformation k integrates is resolved from what is known at k, where a merge-branch X' first read
+            # back from k's own entry is registered (R97), and its frame is built at k - 1, the head it merged onto:
+            # nothing later than k is read, and State(k - 1) itself never sees the rebase (the review of 58079dcd, K1)
+            y = transformation_of(State(s.h, k), integration.transformation)
+            frame = frame_state(s.h, k - 1, y.id, State(s.h, k - 1), transformation=y) if y is not None else None
             if frame is None or frame.frame.structure_delta != delta0:
                 continue
             if State(s.h, k).tenure(subject) != k:

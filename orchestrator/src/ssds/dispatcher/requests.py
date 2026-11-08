@@ -27,7 +27,7 @@ import json
 from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
-from ssds.derivation import (T, Support, Workflow, collateral, derive, frame_state, integration_frame_at,
+from ssds.derivation import (F, Support, Workflow, collateral, derive, frame_state, integration_frame_at,
                              integration_target, integration_trial, passing, transformation_of)
 
 from .schedule import NotIssuable, Task, ready
@@ -83,11 +83,13 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
     - **conformance**: clean conformance of ``X``'s current result (R46), at the head and after the integration;
     - **review**: the current review judgments: ``REVIEW(X)`` discharged at the head by reviews whose judged content
       is what integrates (§5.10 (b)), and the predicate's review term after the integration;
-    - **status**, **gates**, **evidence**: the predicate's subject terms after the integration (§10.4): unblocked,
-      every required gate, and the claimed obligation's evidence (``ev``, ``qual``) holding with any reruns, read in
-      the trial of the integration (``derivation.integration_trial``), whose ``Y`` is Admission's own (R96, R107);
-    - **predicate**: a partitioned item's composite predicate, or one not discharged for want of a provisional
-      scope, after the integration;
+    - **status**, **gates**, **evidence**: the predicate's subject terms after the integration (§10.4) that fail
+      (``F``): unblocked, every required gate, and the claimed obligation's evidence (``ev``, ``qual``) holding with
+      any reruns, read in the trial of the integration (``derivation.integration_trial``), whose ``Y`` is Admission's
+      own (R96, R107);
+    - **predicate**: the predicate is ``P`` with no ``F`` term, and no provisional permission applies (§10.3, §10.5:
+      ``P`` discharges only "inside an in-force override's scope or where policy permits it for the kind"), or a
+      partitioned item's composite predicate fails, after the integration;
     - **step 8**: no affected term falls between the head and ``D_n[Y]`` (catalogue §8.3 step 8; I7).
 
     Issuing the request from ``dispatcher serve`` is L9's: under F1 serve is observe-only. A tree that cannot be read
@@ -126,7 +128,7 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
             terms = item.predicate_terms if not (item.share is None and item.partition is not None) else {}
             named = {"integration": "frame", "conformance": "conformance", "objections": "review",
                      "review": "review", "status": "status", "gates": "gates", "evidence": "evidence"}
-            unmet |= {named[k] for k, v in terms.items() if v < T} or {"predicate"}
+            unmet |= {named[k] for k, v in terms.items() if v == F} or {"predicate"}
     framed = frame_state(s.h, s.n, y.id, s, transformation=y)
     if framed is None or collateral(workflow.d, Support(framed), x, set(frame.write_set), workflow):
         unmet.add("step 8")
@@ -186,4 +188,5 @@ def resubmission(issued: Any, retained: dict[str, dict[str, Any]], base_position
     return request
 
 
-__all__ = ["integration_request", "reissue", "reissues", "rerequest", "resubmission"]
+__all__ = ["DUE_CONDITIONS", "IntegrationDue", "integration_due", "integration_request", "reissue", "reissues",
+           "rerequest", "resubmission"]
