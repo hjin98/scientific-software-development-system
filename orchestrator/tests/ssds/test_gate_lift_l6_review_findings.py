@@ -372,7 +372,7 @@ class Revision89(unittest.TestCase):
         f.sc.admit(l6.human(Reports(w()).late_attention(m).id, "ACCEPT"))
         r = Reports(w())
         self.assertEqual(r.late_answer(m), "ACCEPT")
-        self.assertEqual(r._fenced_change(m), ("integrated", frozenset({m, p})))
+        self.assertEqual(r._fenced_change(m)[:2], ("integrated", frozenset({m, p})))
         self.assertEqual(r.fence_coordination_state(child)[0], "answered")
         self.assertEqual(r.fence_coordination_state(parent)[0], "answered")
         self.assertNotIn(parent.id, {o.id for o in w().obligations})
@@ -417,7 +417,7 @@ class Revision89(unittest.TestCase):
         (child,) = [o for o in coordinations(w()) if "reapply" in o.target]
         p, _, _ = revert_amend(f, w, g, child, {"notes.txt": "reverted\n"})
         r = Reports(w())
-        self.assertEqual(r._fenced_change(m), ("integrated", frozenset({m, p})))
+        self.assertEqual(r._fenced_change(m)[:2], ("integrated", frozenset({m, p})))
         self.assertEqual(r.fence_coordination_state(late)[0], "answered")
         self.assertEqual(r.fence_coordination_state(child)[0], "answered")
         self.assertEqual(coordinations(w()), [])
@@ -478,9 +478,58 @@ class Revision89(unittest.TestCase):
         self.assertEqual(publication_at(Reports(w()).s.h, w().s.n).violations, ())
         f.sc.admit(l6.human(Reports(w()).late_attention(p1).id, "ACCEPT"))
         r = Reports(w())
-        self.assertEqual(r._fenced_change(m), ("integrated", frozenset({p1, p2})))
+        self.assertEqual(r._fenced_change(m)[:2], ("integrated", frozenset({p1, p2})))
         self.assertEqual(r.fence_coordination_state(late)[0], "answered")
         self.assertNotIn(late.id, {o.id for o in w().obligations})
+
+
+def fenced_reapplied_revert():
+    """A non-item revert's ``AMEND`` change m that does not undo n, fenced and accepted: (flow, n, reader, ancestry
+    graph, the revert, m, C_m, m's re-apply coordination)."""
+
+    f, n, w, g = late_rejected_nonitem()
+    (late,) = [o for o in coordinations(w()) if "late" in o.target]
+    m, mc, _ = revert_amend(f, w, g, late, {"plans/work.md": document_item(budget=2)})
+    g["fences"].add(f.sc.fence(m))
+    f.sc.refused()
+    f.sc.admit(l6.human(Reports(w()).fence_attention(m).id, "ACCEPT"))
+    (child,) = [o for o in coordinations(w()) if o.target.get("reapply") == w().s.h.chain.entries[m].digest]
+    return f, n, w, g, late, m, mc, child
+
+
+class Revision91(unittest.TestCase):
+    """Codex's check of revision 89 (``0ed088d2``; revision 91), committed from
+    ``/tmp/claude-1000/codex-l6re6/probes/test_consolidation.py``: standing positions that do not undo n must not hide a
+    re-application still in flight (R86's wait: no second task while it is pending). Pre-existing at ``05b7ecad``."""
+
+    def test_a_nonqualifying_late_original_keeps_the_pending_wait(self):
+        f, n, w, g, late, m, mc, child = fenced_reapplied_revert()
+        f.decide(child, "AMEND", plan_change={"notes.txt": "reverted\n"})  # admitted, not integrated: pending
+        f.sc.observe(mc)
+        f.sc.admit(l6.human(Reports(w()).late_attention(m).id, "ACCEPT"))
+        r = Reports(w())
+        self.assertFalse(r._undoes(n, m))
+        self.assertEqual(r._amends(child.id)[0][1], "pending")
+        self.assertEqual(r._fenced_change(m), ("integrated", frozenset({m}), True))
+        self.assertEqual(r.fence_coordination_state(late)[0], "pending")
+        self.assertIn("awaiting the plan change", w().readiness(late).waiting_on[0])
+
+    def test_a_nonqualifying_completed_sibling_keeps_the_pending_wait(self):
+        f, n, w, g, late, m, mc, child = fenced_reapplied_revert()
+        before_files = dict(f.sc.files)
+        p1, pc1, _ = revert_amend(f, w, g, child, {"plans/work.md": document_item(budget=2)})
+        f.sc.files = before_files
+        f.sc.absorb({"other.txt": "foreign\n"})  # p1 settled OVERTAKEN: dead
+        f.decide(child, "AMEND", plan_change={"plans/work.md": document_item(budget=2), "notes.txt": "reverted\n"})
+        f.sc.observe(pc1)
+        f.sc.admit(l6.human(Reports(w()).late_attention(p1).id, "ACCEPT"))
+        r = Reports(w())
+        self.assertEqual(publication_at(r.s.h, r.s.n).violations, ())
+        self.assertFalse(r._undoes(n, p1))
+        self.assertEqual([state for _, state, _, _ in r._amends(child.id)], ["integrated", "pending"])
+        self.assertEqual(r.fence_coordination_state(child)[0], "answered")
+        self.assertEqual(r.fence_coordination_state(late)[0], "pending")
+        self.assertIn("awaiting the plan change", w().readiness(late).waiting_on[0])
 
 
 if __name__ == "__main__":

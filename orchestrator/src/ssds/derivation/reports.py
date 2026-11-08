@@ -791,13 +791,15 @@ class Reports:
                 out[unit] = rev_after
         return out
 
-    def _amends(self, decision: str) -> list[tuple[str, str, frozenset[int]]]:
+    def _amends(self, decision: str) -> list[tuple[str, str, frozenset[int], bool]]:
         """Each in-force principal ``AMEND`` naming an event-keyed coordination, with its plan change's state (R86,
         revision 84) and every position where it stands: ``"integrated"`` (standing at one or more positions: the
         unfenced integration, the fenced one accepted late, and each completed re-application), ``"pending"`` (neither
         integrated nor refused, or integrated and fenced with the fence not kept: unanswered, or re-applied and
         pending) or ``"dead"`` (refused, or a kept fence on it, or no plan change). The positions are kept whole for
-        the consuming coordination's own predicate (revision 89; the narrow re-check of revision 88, Codex M1)."""
+        the consuming coordination's own predicate (revision 89; the narrow re-check of revision 88, Codex M1), and so
+        is whether any alternative is still in flight (a pending re-application or late decision beside standing
+        positions), so a wait survives non-qualifying positions (revision 91; the check of revision 89, Codex M1)."""
 
         out = []
         for c in self.w.items.answers_to(decision):
@@ -805,7 +807,7 @@ class Reports:
             if record["outcome"] != "AMEND" or not self._in_force(c):
                 continue
             task = (record.get("binding") or {}).get("task")
-            state, at = "dead", frozenset()
+            state, at, flight = "dead", frozenset(), False
             for rid in self.s.of_kind("TASK_RESULT"):
                 result = self.s.record(rid)
                 x = (result.get("target") or {}).get("transformation")
@@ -818,12 +820,13 @@ class Reports:
                     state, at = "integrated", frozenset({m})
                 elif m not in self.s.fences:  # OVERTAKEN and unfenced: late, its late decision governs; settled
                     # (never fenceable), dead; unsettled (a fence may still come), pending (revision 89, B1)
-                    state, at = (self._fenced_change(m) if m in self._late else
-                                 ("dead", frozenset()) if self.s.settled(m) else ("pending", frozenset()))
+                    state, at, flight = (self._fenced_change(m) if m in self._late else
+                                         ("dead", frozenset(), False) if self.s.settled(m) else
+                                         ("pending", frozenset(), True))
                 else:
-                    state, at = self._fenced_change(m)
+                    state, at, flight = self._fenced_change(m)
                 break
-            out.append((c, state, at))
+            out.append((c, state, at, flight or state == "pending"))
         return out
 
     def _landed(self, m: int) -> bool:
@@ -836,28 +839,31 @@ class Reports:
 
         return publication_at(self.s.h, self.s.n).classes.get(m) != OVERTAKEN
 
-    def _fenced_change(self, m: int) -> tuple[str, frozenset[int]]:
+    def _fenced_change(self, m: int) -> tuple[str, frozenset[int], bool]:
         """The state of a fenced (or late) plan change at ``m`` and every position where it stands (same-family check
         B1): published late and accepted, it stands at ``m``; re-applied (fence ``ACCEPT``), it stands also where each
         completed re-application's ``AMEND`` integrated, whatever ``m``'s later late event (I10: an earlier decision
         stands); late and rejected, or its fence kept, with no completed re-application, it is dead; otherwise
         (undecided, or a re-application pending) it is pending. Every standing position is returned, none chosen
-        first (revision 89: each choice of order lost the other, Codex M1 of revisions 87 and 88)."""
+        first (revision 89: each choice of order lost the other, Codex M1 of revisions 87 and 88), with whether an
+        alternative is still in flight: an undecided late event, or a pending re-application (revision 91)."""
 
         answer = self.fence_answer(m) if m in self.s.fences else None
         late = self.late_answer(m) if m in self._late else None
         stands = {m} if late == "ACCEPT" else set()
+        flight = m in self._late and late is None
         if answer == "ACCEPT":
             reapply = self._coordination(m, "reapply")
-            for _, state, at in self._amends(reapply.id):
+            for _, state, at, pending in self._amends(reapply.id):
                 if state == "integrated":
                     stands |= at
-            return ("integrated", frozenset(stands)) if stands else ("pending", frozenset())
+                flight = flight or pending
+            return ("integrated", frozenset(stands), flight) if stands else ("pending", frozenset(), True)
         if stands:
-            return "integrated", frozenset(stands)
+            return "integrated", frozenset(stands), False
         if m in self._late:  # late and undecided: pending, even under a kept fence (its late decision governs)
-            return ("dead", frozenset()) if late == "REJECT" else ("pending", frozenset())
-        return ("dead", frozenset()) if answer == "REJECT" else ("pending", frozenset())
+            return ("dead", frozenset(), False) if late == "REJECT" else ("pending", frozenset(), True)
+        return ("dead", frozenset(), False) if answer == "REJECT" else ("pending", frozenset(), True)
 
     def _coordination(self, n: int, key: str) -> Any:
         """The event-keyed ``COORDINATE(plan)`` of admission ``n``: ``key`` is ``"late"`` (the revert) or
@@ -896,15 +902,16 @@ class Reports:
                 if not alive:
                     return "answered", amends[0][0]
             else:
-                done = next((c for c, state, at in amends
+                done = next((c for c, state, at, _ in amends
                              if state == "integrated" and any(self._undoes(n, m) for m in at)), None)
                 if done is not None:
                     return "answered", done
         else:
-            done = next((c for c, state, _ in amends if state == "integrated"), None)
+            done = next((c for c, state, _, _ in amends if state == "integrated"), None)
             if done is not None:
                 return "answered", done
-        pending = next((c for c, state, _ in amends if state == "pending"), None)
+        # unanswered: wait while any alternative is in flight, beside non-qualifying standing positions (Codex M1)
+        pending = next((c for c, _, _, flight in amends if flight), None)
         return ("pending", pending) if pending is not None else (None, amends[-1][0])
 
     def _fence_coordinations(self) -> list[Any]:
