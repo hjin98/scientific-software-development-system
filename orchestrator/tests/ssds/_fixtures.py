@@ -240,6 +240,26 @@ def admission_body(position: int, base: str, admitted: str, records=(), deltas=(
             "absorption": None, "lifecycle": None, "records": list(records)}
 
 
+def unmoved_integration(base: str, candidate: str, task: str = "t-effect", request_id: str | None = None,
+                        incarnation_actor: str = "agent:maker/1") -> tuple[dict, list[dict]]:
+    """A hand-appended effect's admission section and records (gate-lift plan §4.9, L7d): an unmoved integration of
+    ``X = (B_n, C_n)`` submitted by a ``TASK_RESULT`` in the same entry (I12's one-entry shape, R97), so the entry
+    names ``integrates = id(X)`` as I8 requires. An accepted admission with an effect and no ``integrates`` is corrupt
+    (R97, R116; L7b's routed finding (2)), so a fixture's publication effect is a real integration's entry."""
+
+    from ssds.ledger.read import transformation_id, with_id
+
+    x = transformation_id(base, candidate)
+    result = record("TASK_RESULT", target={"task": task, "candidate": candidate, "transformation": x, "base": base},
+                    outcome="COMPLETE", actor=incarnation_actor, actor_class="AGENT", frame={"transformation": x})
+    result["binding"] = {"task": task, "obligation": "obl", "role": "IMPLEMENTER", "lineage": [incarnation_actor],
+                         "lineage_class": "ATTESTED_FRESH"}
+    admission = {"request_id": request_id or "sha256:" + "a" * 64, "decision": "ACCEPT", "reasons": [],
+                 "base_commit": base, "admitted_commit": candidate, "adopted_deltas": [], "integrates": x,
+                 "refused": []}
+    return admission, [with_id(result)]
+
+
 def lifecycle_body(position: int, lifecycle: dict, obs=None) -> dict:
     return {"ledger_id": "demo", "position": position, "schema": 1, "prev": f"sha256:{position - 1:064x}",
             "entry_kind": "LIFECYCLE", "host_key_id": "ed25519:test", "incarnation_id": "i", "obs": obs,

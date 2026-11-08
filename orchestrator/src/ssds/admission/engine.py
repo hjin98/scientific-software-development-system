@@ -23,7 +23,8 @@ from typing import Any
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import (Frame, History, Support, Transformation, TreeSource, Undecidable, Workflow,
                              adopted_elements_ok, adoption_codes, corrupt_from, reads_units, adoption_frame, derive,
-                             fence_spec, fenced_by, frame_state, icommit_spec, outside_scope, passing,
+                             fence_spec, fenced_by, frame_at, frame_state, icommit_spec, in_enactment_frame,
+                             integration_fields, integration_frame_at, integration_target, outside_scope, passing,
                              protected_touched, publication_accepts, publication_effect, rebase_identity_refused,
                              transformation_of, trial, trust_roots)
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
@@ -352,8 +353,8 @@ class Admission:
     def _retain(self, commits: Iterable[str]) -> list[str]:
         """R95's retention: every commit an entry or its admitted records name, imported into the ledger repository
         before validation and the trial (which read the ledger repository's graph) and passed as ``referenced`` at
-        the append. An equivalent ``obs`` and ``F_k`` here; ``C_n`` and the rerun commits are L7d's integrating
-        request's, through this hook."""
+        the append. An equivalent ``obs`` and ``F_k``; an integrating request's ``C_n`` (``_integration_commit``) and
+        its frame's rerun commits (``_rerun_commits``; gate-lift plan §4.9, L7d)."""
 
         commits = list(dict.fromkeys(commits))
         for commit in commits:
@@ -368,6 +369,68 @@ class Admission:
         except AppendFailed:
             raise AdmissionHalted(f"{', '.join(commits)} is not a commit of the product repository") from None
         return commits
+
+    def _integration_commit(self, request: Any, support: Any, obs: str) -> list[str]:
+        """R95's materializing for an integrating request, before validation (a step-2 check reads ``trees(C_n)``):
+        at the reconciled head ``B_n = obs``, ``icommit(X, B_n)`` for the one submitted ``X`` with the request's
+        candidate (the integration design I5, I6 (2); R96). Returns the commits written and retained.
+
+        - **empty** (``C_n = B_n``) and **unmoved** (``C_n = C``): nothing is written. The unmoved ``C`` is retained
+          only with an accepted entry (``_admit_once``: the ledger repository never holds a submitted candidate
+          otherwise, check B1), since validation reads no graph of it and a rejection names no effect;
+        - **merge**: ``C_n`` is materialized by the composed publisher behind ``refs/ssds/integration/<hex id(Y)>``
+          (accepting the Dispatcher's existing ref of the same value) and imported. **Without a publisher composed**
+          nothing can write ``C_n`` (Admission's writer is the publisher's, R94), so Admission halts and appends
+          nothing, the request kept queued (§22.4: fail closed), even where the Dispatcher's rerun writer may already
+          hold the object.
+
+        Nothing is done where validation refuses without a commit: no single submitted ``X``, an integrated
+        enactment, no spec (a conflict), an adopting merge (``SCHEMA_UNSUPPORTED`` until A12), several candidates or
+        an adoption."""
+
+        candidates = request.get("candidates") if isinstance(request, Mapping) else None
+        if not isinstance(candidates, list) or len(candidates) != 1 or not isinstance(candidates[0], str) \
+                or request.get("adopted_deltas"):
+            return []
+        s = support.s
+        found = submitted_with(candidates[0], s)
+        if len(found) != 1 or s.enactment(found[0]) in s.integrated:
+            return []
+        x = transformation_of(s, found[0])
+        spec = icommit_spec(x, obs, self.trees, s.h.manifest_path, self.ledger_id) if x is not None else None
+        if spec is None or spec.branch != "merge" or x.adopts:
+            return []
+        if self.publisher is None:
+            raise AdmissionHalted(f"the integration of {x.id} at {obs} is the merge branch: its C_n {spec.commit} is "
+                                  f"written only by the composed publisher, and none is composed (R94, R95): "
+                                  f"Admission appends nothing")
+        y = integration_target(s.h, obs, x)
+        try:
+            written = self.publisher.materialize(spec, "integration/" + y.id.removeprefix("sha256:"))
+        except (PublicationFailed, PublishRefused) as why:
+            raise AdmissionHalted(f"the integration commit could not be written (§22.4; R95): {why}") from None
+        return self._retain([written])
+
+    @staticmethod
+    def _rerun_commits(s: Any, x: str) -> list[str]:
+        """The commits the frame's realizations name (the integration design I8: "the ledger's entry commit lists
+        ``C_n`` and the rerun trees among its parents"; R95): each admitted ``REALIZATION``'s execution tree and each
+        ``CHECK_EXECUTION``'s candidate whose frame is one of ``X``'s enactment (``X`` or a rebase of it), so replay
+        reaches them once the product's isolated refs are removed."""
+
+        out = []
+        for kind in ("REALIZATION", "CHECK_EXECUTION"):
+            for rid in s.of_kind(kind):
+                record = s.record(rid)
+                if not in_enactment_frame(s, record.get("frame"), x):
+                    continue
+                if kind == "REALIZATION":
+                    commit = ((record.get("fields") or {}).get("execution") or {}).get("tree")
+                else:
+                    commit = (record.get("target") or {}).get("candidate")
+                if is_commit(commit):
+                    out.append(commit)
+        return out
 
     def _history(self, chain) -> History:
         """The S0 history of ``chain`` with this Admission's readers, shared within one attempt."""
@@ -700,6 +763,8 @@ class Admission:
         # "E becomes obs" (§22.2): an accepted equivalent publication is this entry's B, retained (R95) before
         # validation and the trial, which read the ledger repository's graph (``_observation`` imported it)
         referenced = self._retain([obs] if obs != expected else [])
+        # R95, R96: an integrating request's C_n, materialized (the merge branch) and imported before validation
+        self._integration_commit(request, support, obs)
 
         reasons, refused, passing, auth, alone, salvage, integrating = self.validate(request, chain, entries,
                                                                                     observed=obs, support=support)
@@ -761,6 +826,17 @@ class Admission:
             frame = adoption_frame(derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s, obs,
                                    request["adopted_deltas"])
             entry["admission"]["adopted_deltas"] = frame.entry_deltas()
+        elif decision == "ACCEPT" and request.get("candidates"):
+            # I8's entry, the trial's (R107): base_commit = obs = B_n, admitted_commit = C_n, integrates = id(Y),
+            # adopted_deltas = frame.entry_deltas(), read from the one owner the trial reads (frames.integration_fields)
+            frame = integration_frame(request["candidates"][0], support, obs)
+            fields, _ = integration_fields(frame, obs)
+            entry["admission"].update(fields)
+            # R95: C_n in every branch with an effect (the unmoved C imported now), and the frame's rerun commits,
+            # referenced by the entry commit
+            effect = self._retain([fields["admitted_commit"]]) if fields["admitted_commit"] != obs else []
+            referenced = list(dict.fromkeys([*referenced, *effect,
+                                             *self._retain(self._rerun_commits(support.s, integrating))]))
         problems = entry_violations(entry) + [p for r in admitted for p in record_violations(r)]
         if problems:  # nothing that would break the chain is ever appended
             raise EntryInvalid(f"the entry for {rid} would not verify: {problems}")
@@ -1145,10 +1221,13 @@ class Admission:
                 withheld = "SCHEMA_UNSUPPORTED"
             else:
                 if request.get("candidates"):  # an integrating request (§11.5): steps 3-4 on its frame (4c-iii)
-                    reasons |= integration_codes(request["candidates"][0], support, request.get("binding"))
-                    change = integration_frame(request["candidates"][0], support)
+                    # steps 1-8 run on Y in D_n[Y] at the reconciled head B_n (I6 (2)-(3); R96)
+                    reasons |= integration_codes(request["candidates"][0], support, request.get("binding"), head())
+                    change = integration_frame(request["candidates"][0], support, head())
                     found = submitted_with(request["candidates"][0], support.s)
-                    integrating = found[0] if len(found) == 1 else None
+                    integrating = found[0] if len(found) == 1 else None  # a merit REJECT names X (F35; R107)
+                    if integrating is not None:
+                        reasons |= pending_codes(integrating, request.get("claims"), support)  # step 7 (R98)
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
@@ -1707,9 +1786,15 @@ def submitted_with(candidate: str, s: Any) -> list[str]:
     return sorted(x for x in s.submissions if (t := transformation_of(s, x)) is not None and t.candidate == candidate)
 
 
-def integration_frame(candidate: str, support: Any) -> Any:
-    """The frame of the transformation an admitted result submits with candidate ``C``, built at the head, or the
-    code refusing it: none or more than one such ``X``, an enactment already integrated, or a merge conflict."""
+def integration_frame(candidate: str, support: Any, head: str | None = None) -> Any:
+    """``D_n[Y]``'s frame for the transformation ``X`` an admitted result submits with candidate ``C``, at the
+    reconciled head ``B_n = head`` (default the head ``n`` folds to), or the code refusing it: none or more than one
+    such ``X``, an enactment already integrated, a merge conflict, or an adopting merge (``SCHEMA_UNSUPPORTED`` until
+    A12, I6, I11). ``Y = X`` on ``icommit(X, B_n)``'s empty and unmoved branches, else ``X'_{B_n}`` with ``rebases =
+    id(X)`` (the integration design I5, I6 (2); gate-lift plan §4.9, R96), whose ``tree(C_n)`` is the spec's merged
+    tree (``integration_frame_at``), so it is read before any writer runs. Where no spec exists for another reason (a
+    non-SHA-1 merge, a merged path map that is no Git tree) ``X``'s frame is returned, as built, and the trial has no
+    ``C_n``."""
 
     s = support.s
     found = submitted_with(candidate, s)
@@ -1720,10 +1805,30 @@ def integration_frame(candidate: str, support: Any) -> Any:
         # one enactment, one integration (SD-26; step 5d), OVERTAKEN and fenced ones included: re-application after a
         # fence is a new task and enactment (§22.3; gate-lift plan R85)
         return "OBLIGATION_REENACTED"
-    frame = Frame(s.h, s.n, transformation_of(s, x), s.enactment(x))
+    t = transformation_of(s, x)
+    y = integration_target(s.h, s.h.head(s.n) if head is None else head, t)
+    frame = integration_frame_at(s.h, s.n, y, s.enactment(x)) if y is not None \
+        else frame_at(s.h, s.n, t, s.enactment(x))
     if frame.merged is None:
         return "STRUCT_MERGE_CONFLICT"  # no frame, so nothing integrates (§7.4)
+    if y is None and t.adopts:
+        return "SCHEMA_UNSUPPORTED"  # an adopting rebase: unsupported until A12 (I6, I11)
     return frame
+
+
+def pending_codes(x: str, claims: Any, support: Any) -> set[str]:
+    """Step 7's pending check for an integrating request (the integration design I6 (3); gate-lift plan §4.9, R98):
+    ``X`` is the claimed obligation's pending candidate at the head (``Items.pending``, none of I1's ends), for every
+    claim; otherwise ``OBLIGATION_PREDICATE_UNMET``, a non-merit code, since ``X`` has already ended in derivation
+    and nothing waits on it (design check N14). A request claiming nothing claims no obligation ``X`` is pending for
+    (R108)."""
+
+    items = Workflow(support).items
+    pending = [items.of(c).pending if isinstance(c, str) and items.of(c) is not None else None
+               for c in claims or []]
+    if not pending or any(p is None or p.transformation != x for p in pending):
+        return {"OBLIGATION_PREDICATE_UNMET"}
+    return set()
 
 
 def _waits(hit: Any) -> bool:
@@ -1770,19 +1875,22 @@ def review_codes(x: str, support: Any, workflow: Any) -> set[str]:
     return set()
 
 
-def integration_codes(candidate: str, support: Any, binding: Any) -> set[str]:
+def integration_codes(candidate: str, support: Any, binding: Any, head: str | None = None) -> set[str]:
     """Steps 3-4 of an integrating request for ``C`` (Phase F 4c-iii), on the frame of the transformation an
     admitted result submits with that candidate, bound to that result's producing task (else fail closed): its
     write set within the bound contract's write scope and clear of plan units and unnamed verification rules
     (``AUTH_WRITE_SCOPE``); no protected surface touched when an agent made the candidate (``AUTH_PROTECTED``); §8.3 step 4's structure on the merged tree; and
     §7.6's enactment condition for every promotion or restoration (``ENACTMENT_MISSING``); and step 5's static
-    support graph read in the frame, where changed structure re-routes it (``CYCLE_SUPPORT``, reading F24)."""
+    support graph read in the frame, where changed structure re-routes it (``CYCLE_SUPPORT``, reading F24). All on
+    ``Y`` in ``D_n[Y]`` at the reconciled head ``head`` (``integration_frame``; R96); the write scope is the contract
+    ``X``'s current result is bound to, resolved as I3 resolves it (R105, R40)."""
 
     s = support.s
-    frame = integration_frame(candidate, support)
+    frame = integration_frame(candidate, support, head)
     if isinstance(frame, str):
         return {frame}
-    x = frame.x.id
+    y = frame.x
+    x = y.rebases or y.id
     workflow = Workflow(support)
     result = s.record(workflow.submitting_result(x))
     envelope = binding.get("envelope") if isinstance(binding, Mapping) else None
@@ -1810,7 +1918,7 @@ def integration_codes(candidate: str, support: Any, binding: Any) -> set[str]:
         codes.add("AUTH_PROTECTED")  # agents cannot modify a protected surface, however it is integrated (§25.3)
     if any(not support.prospectively_accepted(x, uid) for uid in frame.structural.tenure_starts):
         codes.add("ENACTMENT_MISSING")
-    framed = frame_state(s.h, s.n, x, s)
+    framed = frame_state(s.h, s.n, y.id, s, transformation=y)  # D_n[Y] (R96)
     if framed is not None and Support(framed).grows_a_cycle(support):
         codes.add("CYCLE_SUPPORT")  # step 5 read in the frame, where its changes re-route validity (F24)
     if framed is not None:
@@ -1832,4 +1940,5 @@ def step8_codes(head: Any, framed: Any, x: str, written: set[str]) -> set[str]:
     return {"OBLIGATION_EVIDENCE_UNRERUN"} if falls else set()
 
 __all__ = ["Admission", "AdmissionHalted", "BoundaryRefused", "Decision", "EntryInvalid", "LEAF_FIELDS",
-           "RESERVED_LEAVES", "UNREALIZED_STEPS", "integration_codes", "integration_frame", "shadow_boundary", "step8_codes"]
+           "RESERVED_LEAVES", "UNREALIZED_STEPS", "integration_codes", "integration_frame", "pending_codes",
+           "shadow_boundary", "step8_codes"]

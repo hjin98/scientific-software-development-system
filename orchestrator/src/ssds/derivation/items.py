@@ -705,38 +705,62 @@ class ItemObligation:
         """Clean conformance and a current, qualified, independent passing review of the latest integrated
         enactment; its subjects unblocked; for each subject its integrated enactments changed, every evidence
         obligation its domain requires (``ev``) and no counting disagreement (``qual``), never latched (§10.4,
-        SD-36; Phase E review of 09f3505 B1); every gate of the item (reading E30)."""
+        SD-36; Phase E review of 09f3505 B1); every gate of the item (reading E30). The minimum of
+        :attr:`predicate_terms`."""
 
         if self.share is None and self.partition is not None:
             return self._composite_predicate
+        return min(self.predicate_terms.values())
+
+    @cached_property
+    def predicate_terms(self) -> dict[str, int]:
+        """The predicate's terms, each a value (§10.4): ``integration`` (an integrated enactment exists),
+        ``conformance`` (its current result's, R46), ``objections`` (a part's: no adverse item-level review naming
+        it), ``review``, and the subjects' ``status``, ``evidence`` (``ev`` and ``qual``) and ``gates``. What the
+        Dispatcher's ``integration_due`` reads, term by term, in the trial of an integration (gate-lift plan §4.9,
+        R99). A part's or an unpartitioned item's; a partitioned item's predicate is composite."""
+
         latest = self.latest_integrated
-        if latest is None or not self.w.conformance(self.current_result(latest)).clean:  # R46
-            return F
-        if self.share is not None and self.whole._objections_naming(self):
-            return F  # an adverse item-level review naming this part is a standing adverse review of it (§13.7)
-        value = max((self.d.current(r) for r in self.reviews(latest.transformation)
-                     if self.s.record(r)["outcome"] == "PASS" and not self.d.j.nonind(r)
-                     and self.w.covers_outputs(r, latest.transformation)), default=F)
-        return min(value, self._subject_terms(self.subjects))
+        if latest is None:
+            return {"integration": F}
+        terms = {"integration": T, "conformance": T if self.w.conformance(self.current_result(latest)).clean else F}
+        if terms["conformance"] == F:
+            return terms
+        if self.share is not None:
+            # an adverse item-level review naming this part is a standing adverse review of it (§13.7)
+            terms["objections"] = F if self.whole._objections_naming(self) else T
+            if terms["objections"] == F:
+                return terms
+        terms["review"] = max((self.d.current(r) for r in self.reviews(latest.transformation)
+                               if self.s.record(r)["outcome"] == "PASS" and not self.d.j.nonind(r)
+                               and self.w.covers_outputs(r, latest.transformation)), default=F)
+        terms.update(self._subject_term_parts(self.subjects))
+        return terms
 
     def _subject_terms(self, subjects: frozenset[str]) -> int:
         """The per-head terms every subject of the item's work owes: unblocked, its required evidence (``ev``)
         and no counting disagreement (``qual``), every gate of the item (§10.4)."""
 
-        value = T
-        for subject in subjects:
+        return min(self._subject_term_parts(subjects).values())
+
+    def _subject_term_parts(self, subjects: frozenset[str]) -> dict[str, int]:
+        """:meth:`_subject_terms` by term: ``status``, ``evidence`` (``ev`` and ``qual``) and ``gates``, each ``T``
+        when no subject owes it. A blocked or revoked subject is ``F`` with no other term read, as before."""
+
+        parts = {"status": T, "evidence": T, "gates": T}
+        for subject in sorted(subjects):
             status = self.s.status1(triple_key(*self.s.subject_triple(subject)))
             if status in ("REVOKED", "BLOCKED"):
-                return F
+                return {**parts, "status": F}
             if status == "PROVISIONAL":
-                value = min(value, P)
+                parts["status"] = min(parts["status"], P)
             a, d = self.d.a, self.d
             for obligation in self.s.evidence.required(subject):
-                value = min(value, a.ev(subject, obligation, self.w._value, d.base, d.j.nonind))
-            value = min(value, a.qual(subject, self.w._value, d.base, d.j.nonind))
+                parts["evidence"] = min(parts["evidence"], a.ev(subject, obligation, self.w._value, d.base, d.j.nonind))
+            parts["evidence"] = min(parts["evidence"], a.qual(subject, self.w._value, d.base, d.j.nonind))
             for gate in self.item.gates:
-                value = min(value, self.d.gterm(subject, gate, self.w._value))
-        return value
+                parts["gates"] = min(parts["gates"], self.d.gterm(subject, gate, self.w._value))
+        return parts
 
     # -- partition and the item-level review (§13.7) ---------------------------------------------------
 

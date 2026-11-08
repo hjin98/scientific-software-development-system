@@ -482,11 +482,13 @@ class Readback(unittest.TestCase):
 
     def test_a_mismatched_admitted_commit_is_corrupt(self) -> None:
         """Third same-family re-check N4: an entry naming a submitted ``X`` whose ``admitted_commit`` is not that
-        spec's ``C_n``; and one naming a declared ``X'`` likewise."""
+        spec's ``C_n``; and one naming a declared ``X'`` likewise. L7d (R107; L7b's routed finding (1)): an entry
+        naming ``X`` itself on the merge branch, even at that spec's ``C'``, is corrupt too, since ``integrates`` is
+        ``id(X)`` only on the empty and unmoved branches (I5, I8)."""
 
         m = MergeBranch()
-        n = m.append(integrates=m.x)  # names X itself, at C' — that spec's C_n: not corrupt
-        self.assertEqual(history(m.sc).corrupt, ())
+        n = m.append(integrates=m.x)  # names X itself, at C': id(X) where I8 says id(X')
+        self.assertEqual(history(m.sc).corrupt, (n,))
         m = MergeBranch()
         wrong = commit_id("not the spec's C_n")
         m.sc.trees[wrong] = m.spec.tree
@@ -597,7 +599,7 @@ class XPrimeReaders(unittest.TestCase):
 
 class TrialOnCn(unittest.TestCase):
     """R107 (I8; Phase F 6c): ``extension.trial`` uses ``C_n``, not ``TRIAL_TREE``, so the trial entry equals the
-    committed entry (``integrates`` stays ``id(X)`` until L7d's ``Y``)."""
+    committed entry; since L7d its ``integrates`` is ``id(Y)``, here ``id(X'_{B_n})`` on the merge branch."""
 
     def test_the_trial_entry_equals_the_committed_entry(self) -> None:
         m = MergeBranch()
@@ -610,9 +612,9 @@ class TrialOnCn(unittest.TestCase):
         m.sc.trees[m.spec.commit] = written
         trial_admission = tried.h.chain.entries[-1].entry["admission"]
         self.assertEqual((trial_admission["base_commit"], trial_admission["admitted_commit"],
-                          trial_admission["integrates"]), (m.head, m.spec.commit, m.x))
+                          trial_admission["integrates"]), (m.head, m.spec.commit, m.y))
         m.sc.entries.append(admission_body(m.sc.position, m.head, m.spec.commit, deltas=frame.entry_deltas(),
-                                           integrates=m.x))
+                                           integrates=m.y))
         committed = m.sc.derive().s
         self.assertEqual(committed.h.chain.entries[-1].entry["admission"], trial_admission)
         self.assertEqual(tried.h.head(tried.n), committed.h.head(committed.n))

@@ -92,7 +92,7 @@ class Absorption(RequestFixture):
         from ssds.ledger.append import append_entry, import_commits, write_checkpoint
         from ssds.ledger.qualification import FileWitness
 
-        from ._fixtures import entry
+        from ._fixtures import entry, unmoved_integration
 
         ledger = self.home.ledger_repository("demo")
         key = host_key(self.home, "demo")
@@ -101,10 +101,9 @@ class Absorption(RequestFixture):
         (self.product / "guide.md").write_text("# Guide\n\nchanged by n\n")
         candidate = commit(self.product, "C_n")
         git(self.product, "reset", "--quiet", "--hard", base)
+        admission, records = unmoved_integration(base, candidate)  # an integration's entry names id(X) (I8; L7d)
         body = {**entry("demo", head.position + 1, head.digest, key, kind="ADMISSION", obs=base,
-                        admission={"request_id": "sha256:" + "a" * 64, "decision": "ACCEPT", "reasons": [],
-                                   "base_commit": base, "admitted_commit": candidate, "adopted_deltas": [],
-                                   "integrates": None, "refused": []})}
+                        admission=admission, records=records)}
         import_commits(ledger, self.product, [candidate])
         appended = append_entry(ledger, body, key, head.commit, referenced=[candidate])
         write_checkpoint(FileWitness(self.home.witness_root), appended.checkpoint)

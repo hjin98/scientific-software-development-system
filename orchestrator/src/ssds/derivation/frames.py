@@ -61,14 +61,15 @@ def in_enactment_frame(state: State, frame: Any, transformation_id: str) -> bool
 class Frame:
     """``D_n[X]``: the view a frame state evaluates in, plus the facts its roles read."""
 
-    def __init__(self, history: History, position: int, x: Transformation, enactment: str | None) -> None:
+    def __init__(self, history: History, position: int, x: Transformation, enactment: str | None,
+                 candidate_tree: Tree | None = None) -> None:
         self.h = history
         self.n = position
         self.x = x
         self.enactment = enactment
         manifest = history.manifest_path
         self.base_tree: Tree = history.trees(x.base)
-        self.candidate_tree: Tree = history.trees(x.candidate)
+        self.candidate_tree: Tree = candidate_tree if candidate_tree is not None else history.trees(x.candidate)
         self.head_tree: Tree = history.tree(position)
         self.merged, self.conflict = merge3(self.base_tree, self.head_tree, self.candidate_tree, manifest)
         sigma = dict(history.sigma(position))
@@ -343,7 +344,82 @@ def frame_destination(history: History, position: int, x: Transformation) -> tup
     return transformation_id(head, spec.commit), spec.commit
 
 
-def frame_at(history: History, position: int, x: Transformation, enactment: str | None) -> Frame:
+def integration_target(history: History, head: str, x: Transformation) -> Transformation | None:
+    """``Y``, what an integration of a pending ``X`` at the reconciled head ``B_n = head`` integrates (the integration
+    design I5, I6 (2); gate-lift plan §4.9, R96): ``X`` itself on ``icommit(X, B_n)``'s empty and unmoved branches,
+    else ``X'_{B_n} = Transformation(id(X'), B_n, C_n, A, rebases=id(X))``, built here from the spec and never read
+    from a declaring record ("always rebased from ``X``, never chained"). ``None`` where no spec exists (a conflict, a
+    non-SHA-1 merge, a merged path map that is no Git tree), or on the merge branch with ``A ≠ ∅`` (an adopting rebase
+    waits for A12, I11). A tree that cannot be read raises, as ``Frame`` does."""
+
+    from ssds.ledger.read import transformation_id
+
+    from .icommit import icommit_spec
+
+    spec = icommit_spec(x, head, history.trees, history.manifest_path, history.ledger_id)
+    if spec is None:
+        return None
+    if spec.branch != "merge":
+        return x
+    if x.adopts:
+        return None
+    return Transformation(transformation_id(head, spec.commit), head, spec.commit, (), x.id)
+
+
+def integration_fields(frame: Frame, base: str) -> tuple[dict[str, Any], tuple[str, Tree] | None]:
+    """I8's integration entry fields for ``frame``'s transformation at ``B_n = base`` (gate-lift plan §4.9, R107), the
+    one owner the trial and Admission's entry both read, so the committed entry equals the trial entry (Phase F 6c):
+    ``({admitted_commit: C_n, integrates: id(Y), adopted_deltas}, (C_n, tree(C_n)) or None)``, the second the tree a
+    reader overlays until ``C_n`` is written (the merge branch only).
+
+    For ``Y = X'`` (a frame whose transformation rebases ``X``), ``C_n`` is its candidate and its base must be
+    ``B_n``. For ``X`` itself, ``C_n = icommit(X, B_n)``: ``id(X)`` on the empty and unmoved branches; on the merge
+    branch ``id(X'_{B_n})``, never ``id(X)`` (R107). No spec, or an adopting merge, raises ``ValueError``."""
+
+    from ssds.ledger.read import transformation_id
+
+    from .icommit import icommit_spec
+
+    x = frame.x
+    deltas = frame.entry_deltas()
+    if x.rebases is not None:
+        if x.base != base:
+            raise ValueError(f"the rebase {x.id} is onto {x.base}, not B_n {base} (I5)")
+        return {"admitted_commit": x.candidate, "integrates": x.id, "adopted_deltas": deltas}, \
+            (x.candidate, frame.candidate_tree)
+    spec = icommit_spec(x, base, frame.h.trees, frame.h.manifest_path, frame.h.ledger_id)
+    if spec is None:
+        raise ValueError(f"no integration commit of {x.id} at {base}: no C_n (I5)")
+    if spec.branch != "merge":
+        return {"admitted_commit": spec.commit, "integrates": x.id, "adopted_deltas": deltas}, None
+    if x.adopts:
+        raise ValueError(f"an adopting rebase of {x.id} waits for A12 (I11)")
+    return {"admitted_commit": spec.commit, "integrates": transformation_id(base, spec.commit),
+            "adopted_deltas": deltas}, (spec.commit, spec.tree)
+
+
+def integration_frame_at(history: History, position: int, y: Transformation, enactment: str | None) -> Frame:
+    """``D_n[Y]``'s frame for a ``Y`` :func:`integration_target` built (gate-lift plan §4.9, R96). For ``Y =
+    X'_{B_n}``, ``tree(C')`` is the spec's merged tree, read from derivation's own inputs (I5: derivation computes
+    ``C'`` "from its own inputs"), so the frame is evaluable before any writer has written ``C'`` (Admission
+    materializes it at validation, the Dispatcher before a rerun: R95). A declared or read-back ``X'`` keeps reading
+    ``tree(C')`` (``frame_at``)."""
+
+    tree = None
+    if y.rebases is not None:
+        from .icommit import icommit_spec
+
+        submitted = history._submitted.get(y.rebases)
+        spec = icommit_spec(submitted[0], y.base, history.trees, history.manifest_path, history.ledger_id) \
+            if submitted is not None else None
+        if spec is None or not spec.rebase or spec.commit != y.candidate:
+            raise ValueError(f"{y.id} is not the integration commit's rebase of {y.rebases} onto {y.base} (I5)")
+        tree = spec.tree
+    return frame_at(history, position, y, enactment, tree)
+
+
+def frame_at(history: History, position: int, x: Transformation, enactment: str | None,
+             candidate_tree: Tree | None = None) -> Frame:
     """``Frame(history, position, x, enactment)``, one per History: a Frame and its frame state are pure functions of
     these, and nothing writes either after construction, so the readers of one derivation share them (gate-lift plan
     §4.7, L5g's cost: a within-derive memo, not a cross-derive cache, G18)."""
@@ -353,18 +429,25 @@ def frame_at(history: History, position: int, x: Transformation, enactment: str 
     for frame in frames.get(key, ()):
         if frame.x == x:
             return frame
-    frame = Frame(history, position, x, enactment)
+    frame = Frame(history, position, x, enactment, candidate_tree)
     frames.setdefault(key, []).append(frame)
     return frame
 
 
-def frame_state(history: History, position: int, transformation_id: str, base_state: State) -> State | None:
-    """The state ``D_n[X]``, or None when ``X`` is unknown or its frame does not exist."""
+def frame_state(history: History, position: int, transformation_id: str, base_state: State,
+                transformation: Transformation | None = None) -> State | None:
+    """The state ``D_n[X]``, or None when ``X`` is unknown or its frame does not exist. ``transformation``, when given,
+    is ``X`` itself (Admission's ``Y`` from :func:`integration_target`, which no record declares yet: gate-lift plan
+    §4.9, R96), its enactment that of the transformation it rebases, its frame :func:`integration_frame_at`'s."""
 
-    x = transformation_of(base_state, transformation_id)
+    x = transformation if transformation is not None else transformation_of(base_state, transformation_id)
     if x is None:
         return None
-    frame = frame_at(history, position, x, base_state.enactment(transformation_id))
+    if transformation is not None:
+        enactment = base_state.enactment(x.rebases or transformation_id)
+        frame = integration_frame_at(history, position, x, enactment)
+    else:
+        frame = frame_at(history, position, x, base_state.enactment(transformation_id))
     if not frame.exists:
         return None
     states = history.__dict__.setdefault("_frame_states", {})

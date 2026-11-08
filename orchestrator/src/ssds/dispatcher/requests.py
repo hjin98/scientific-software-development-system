@@ -27,19 +27,110 @@ import json
 from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
-from ssds.derivation import Workflow, derive
+from ssds.derivation import (T, Support, Workflow, collateral, derive, frame_state, integration_frame_at,
+                             integration_target, integration_trial, passing, transformation_of)
 
 from .schedule import NotIssuable, Task, ready
 
 
 def integration_request(issued: Any, candidate: str, base_position: int, base_commit: str) -> dict[str, Any]:
     """The integrating request for ``candidate``, which the producing task ``issued``'s admitted result submits
-    (§11.5 (3)): no record, the references read from the ledger."""
+    (§11.5 (3): "claiming its obligation"): no record, the references read from the ledger, and ``claims: [o]``, the
+    producing task's bound item obligation (a part's own obligation for a partition's task), its envelope's
+    ``obligation_id`` (the integration design I6; gate-lift plan §4.9, R99). ``base_commit`` is the head the
+    Dispatcher read."""
 
-    request: dict[str, Any] = {"binding": None, "claims": [], "base_position": base_position, "base_commit": base_commit,
+    request: dict[str, Any] = {"binding": None, "claims": [issued.envelope["obligation_id"]],
+                               "base_position": base_position, "base_commit": base_commit,
                                "candidates": [candidate], "adopted_deltas": [], "records": [], "objects": {}}
     request["binding"] = issued.binding(request)
     return request
+
+
+#: The discharge states (§10.4), as Admission's step 7 reads them (``legality._DISCHARGED``)
+_DISCHARGED = frozenset({"DISCHARGED", "DISCHARGED_PROVISIONAL"})
+#: I6's conditions for submitting an integrating request, in the order ``integration_due`` reports them
+DUE_CONDITIONS = ("pending", "frame", "conformance", "review", "status", "gates", "evidence", "predicate", "step 8")
+
+
+@dataclasses.dataclass(frozen=True)
+class IntegrationDue:
+    """``integration_due``'s answer: the claimed obligation ``o`` (``None`` where ``X`` is pending for none), the head
+    it was read at, ``id(Y)`` there, and the conditions that do not hold (``DUE_CONDITIONS``). Due when none."""
+
+    obligation: str | None
+    head: str
+    integrates: str | None
+    unmet: tuple[str, ...]
+
+    @property
+    def due(self) -> bool:
+        return not self.unmet
+
+    def __bool__(self) -> bool:
+        return self.due
+
+
+def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
+    """Whether the Dispatcher submits ``X``'s integrating request now (the integration design I6, "when the Dispatcher
+    submits"; catalogue §11.5 (3); gate-lift plan §4.9, R99): "once the discharge predicate would hold on the
+    integration Admission would perform at the head it read". A pure function of derived state at ``workflow``'s
+    head ``B_n``, never of Admission's internals (§26.1). Each condition is reported by name:
+
+    - **pending**: ``X`` is some item or part obligation's pending candidate (``Items.pending``, R98), the one it
+      claims (the other conditions are still reported without it, but for the predicate's terms, which need ``o``);
+    - **frame**: ``Y`` exists at ``B_n`` (``icommit(X, B_n)`` has a spec, and ``D_n[Y]`` a frame, §7.4);
+    - **conformance**: clean conformance of ``X``'s current result (R46), at the head and after the integration;
+    - **review**: the current review judgments: ``REVIEW(X)`` discharged at the head by reviews whose judged content
+      is what integrates (§5.10 (b)), and the predicate's review term after the integration;
+    - **status**, **gates**, **evidence**: the predicate's subject terms after the integration (§10.4): unblocked,
+      every required gate, and the claimed obligation's evidence (``ev``, ``qual``) holding with any reruns, read in
+      the trial of the integration (``derivation.integration_trial``), whose ``Y`` is Admission's own (R96, R107);
+    - **predicate**: a partitioned item's composite predicate, or one not discharged for want of a provisional
+      scope, after the integration;
+    - **step 8**: no affected term falls between the head and ``D_n[Y]`` (catalogue §8.3 step 8; I7).
+
+    Issuing the request from ``dispatcher serve`` is L9's: under F1 serve is observe-only. A tree that cannot be read
+    raises, as derivation does."""
+
+    s = workflow.s
+    head = s.h.head(s.n)
+    unmet: set[str] = set()
+    claimed = next((i for i in [*workflow.items.all, *(p for i in workflow.items.all for p in i.parts)]
+                    if i.pending is not None and i.pending.transformation == x), None)
+    o = claimed.obligation.id if claimed is not None else None
+    if claimed is None:
+        unmet.add("pending")
+    t = transformation_of(s, x)
+    y = integration_target(s.h, head, t) if t is not None else None
+    frame = integration_frame_at(s.h, s.n, y, s.enactment(x)) if y is not None else None
+    if frame is None or not frame.exists:
+        unmet.add("frame")
+        return IntegrationDue(o, head, y.id if y is not None else None, tuple(c for c in DUE_CONDITIONS if c in unmet))
+    result = workflow.current_result(x)
+    if result is None or not workflow.conformance(result).clean:
+        unmet.add("conformance")
+    review = next((r for r in workflow.binding_index().values()
+                   if r.kind == "REVIEW" and r.target == {"transformation": x}), None)
+    passing_reviews = [r for r in s.of_kind("REVIEW") if s.record(r)["target"] == {"transformation": x}
+                       and passing(s.record(r))]
+    if review is None or workflow.discharge(review) not in _DISCHARGED or passing_reviews \
+            and not any(workflow.d.j.supports_integration(r, s.n) for r in passing_reviews):
+        unmet.add("review")
+    if o is not None:
+        after = Workflow(integration_trial(workflow.d, frame, head))
+        item = after.items.of(o)
+        if item is None:
+            unmet.add("pending")
+        elif item.discharge() not in _DISCHARGED:
+            terms = item.predicate_terms if not (item.share is None and item.partition is not None) else {}
+            named = {"integration": "frame", "conformance": "conformance", "objections": "review",
+                     "review": "review", "status": "status", "gates": "gates", "evidence": "evidence"}
+            unmet |= {named[k] for k, v in terms.items() if v < T} or {"predicate"}
+    framed = frame_state(s.h, s.n, y.id, s, transformation=y)
+    if framed is None or collateral(workflow.d, Support(framed), x, set(frame.write_set), workflow):
+        unmet.add("step 8")
+    return IntegrationDue(o, head, y.id, tuple(c for c in DUE_CONDITIONS if c in unmet))
 
 
 def rerequest(journal: Any, task: Task, decision: Any, chain: Any, trees: Any, held: Any,

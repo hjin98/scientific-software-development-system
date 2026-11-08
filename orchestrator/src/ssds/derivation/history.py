@@ -453,21 +453,31 @@ class History:
         integration = self.integrations[n]
         named = integration.transformation
         if not named:
+            # an accepted admission with an effect that names no transformation: an integration's entry always names
+            # id(Y) (I8; gate-lift plan R107, L7b's routed finding (2)), so no submission's spec yields it (R97, R116)
+            corrupt.append(n)
             return
         original = None
+        rebase = None  # (B', C') a declared or read-back X' fixes
         if named in submitted and submitted[named][1] <= n:
             original = named
         elif named in declared and declared[named][4] <= n:
             original = declared[named][0]
+            rebase = declared[named][1:3]
             if original not in submitted or submitted[original][1] > n:
                 corrupt.append(n)  # a declared X' of no X submitted by n: no spec names its C_n
                 return
         elif named in read:
             original = read[named][0]
+            rebase = read[named][1:3]
         if original is not None:
             x = submitted[original][0]
             spec = icommit_spec(x, integration.base, self.trees, self.manifest_path, self.ledger_id)
-            if spec is None or spec.commit != integration.admitted:
+            # ``integrates = id(Y)`` (I5, I8; R107; L7b's routed finding (1)): ``id(X)`` only on the empty and unmoved
+            # branches, so an entry naming ``X`` on the merge branch is corrupt; ``id(X')`` only on the merge branch,
+            # at the ``B'`` and ``C'`` that ``X'`` fixes, so one at another base is corrupt
+            if spec is None or spec.commit != integration.admitted or spec.rebase != (rebase is not None) \
+                    or rebase is not None and rebase != (integration.base, integration.admitted):
                 corrupt.append(n)
             else:
                 integrated.add(original)

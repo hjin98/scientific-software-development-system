@@ -25,7 +25,7 @@ from ssds.derivation import Workflow
 from ssds.derivation.obligations import obligation_id
 from ssds.ledger.read import read_chain, transformation_id, with_id
 
-from ._fixtures import commit, entry, git, record, sshsig
+from ._fixtures import commit, entry, git, record, sshsig, unmoved_integration
 from .test_admission_requests import RequestFixture
 
 
@@ -61,12 +61,12 @@ class RealAdmission(RequestFixture):
             write_checkpoint(witness, appended.checkpoint)  # held by the LOCAL_TRUST witness quorum (§22.4)
             return appended
 
-        admission = {"request_id": "sha256:" + "a" * 64, "decision": "ACCEPT", "reasons": [],
-                     "base_commit": self.base, "admitted_commit": self.candidate, "adopted_deltas": [],
-                     "integrates": None, "refused": []}
+        # an unmoved integration of X = (B_n, C_n) submitted in the same entry, naming integrates = id(X) (I8; L7d:
+        # an accepted admission with an effect and no integrates is corrupt)
+        admission, records = unmoved_integration(self.base, self.candidate)
         # §22.1: an admission's obs is B; History registers it as an integration (its head moves, C_n != B_n)
-        self.n = append(entry("demo", 0, None, key, kind="ADMISSION", admission=admission, obs=self.base),
-                        [self.candidate]).position
+        self.n = append(entry("demo", 0, None, key, kind="ADMISSION", admission=admission, obs=self.base,
+                              records=records), [self.candidate]).position
         k = self.n + 1
         # §22.3: "A fence commit F_k for admission n, created by entry k, has tree(B_n), parent B_n and message
         # ssds fence <ledger_id> #<n> by #<k>"

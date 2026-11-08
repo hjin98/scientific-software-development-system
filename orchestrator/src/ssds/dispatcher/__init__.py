@@ -9,10 +9,10 @@ from . import issue as _issue_module
 from .home import DispatcherHome
 from . import issue as _issue  # load the namesake submodule before exporting schedule.issue below
 from .leases import Leases
-from .requests import integration_request, reissue, reissues, rerequest, resubmission
+from .requests import IntegrationDue, integration_due, integration_request, reissue, reissues, rerequest, resubmission
 from .schedule import (FRESH_REVIEWER, Judge, NotIssuable, Task, brief_for, issuable, issue, judge_provenance, observe,
                        ready, select_judge, task_id, would_issue)
 
-__all__ = ["DispatcherHome", "FRESH_REVIEWER", "Judge", "Leases", "NotIssuable", "Task", "brief_for", "issuable", "issue",
+__all__ = ["DispatcherHome", "IntegrationDue", "integration_due", "FRESH_REVIEWER", "Judge", "Leases", "NotIssuable", "Task", "brief_for", "issuable", "issue",
            "integration_request", "judge_provenance", "observe", "ready", "reissue", "reissues", "rerequest", "resubmission",
            "select_judge", "task_id", "would_issue"]

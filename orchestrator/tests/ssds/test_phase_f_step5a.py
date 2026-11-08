@@ -72,9 +72,11 @@ class EngineRejection(unittest.TestCase):
         key = fixture.private if binding_ok else None
         req["binding"] = {"human": {"actor": fixture.human(),
                                     "signature": sshsig(key, request_message(req)) if key else "x"}}
+        # X is the claimed obligation's pending candidate (step 7's pending check, gate-lift plan R98): this test is
+        # about which refusals name X (F35), not about R98's own refusal of an ended X
         with mock.patch.multiple("ssds.admission.engine", integration_codes=lambda *a: set(codes),
                                  integration_frame=lambda *a: "REF_TRANSFORMATION",
-                                 submitted_with=lambda *a: [x]):
+                                 submitted_with=lambda *a: [x], pending_codes=lambda *a: set()):
             decision = fixture.admit(req)
         chain = read_chain(fixture.home.ledger_repository("demo"), "demo")
         return decision, chain.entries[chain.readable_through].entry["admission"]["integrates"], x

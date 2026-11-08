@@ -28,7 +28,7 @@ from ssds.ledger.qualification import FileWitness
 from ssds.ledger.read import ledger_ref, read_chain, with_id
 from ssds.ledger.schema import entry_violations
 
-from ._fixtures import commit, entry, git, init_repo, record, sshsig
+from ._fixtures import commit, entry, git, init_repo, record, sshsig, unmoved_integration
 from .test_admission_genesis import GenesisFixture
 from .test_admission_requests import RequestFixture, finding
 
@@ -125,15 +125,15 @@ class Publishing(RequestFixture):
 
     def effect(self, incarnation: str = OTHER, request: str | None = None, held: bool = True) -> tuple[int, str, str]:
         """A hand-appended accepted admission ``n`` with an effect ``B_n -> C_n`` (§22.2; I9: "an admission with
-        C_n != B_n"), ``obs = B_n`` (§22.1). Returns ``(n, B_n, C_n)``."""
+        C_n != B_n"), ``obs = B_n`` (§22.1), an unmoved integration's entry (I8; L7d: one naming no transformation is
+        corrupt). Returns ``(n, B_n, C_n)``."""
 
         base = self.expected()
         candidate = self.child(base, f"# Guide\n\nchanged at {len(self.entries())}\n")
-        admission = {"request_id": request or "sha256:" + "a" * 64, "decision": "ACCEPT", "reasons": [],
-                     "base_commit": base, "admitted_commit": candidate, "adopted_deltas": [], "integrates": None,
-                     "refused": []}
+        # an unmoved integration of X = (B_n, C_n), submitted in the same entry, naming integrates = id(X) (I8; L7d)
+        admission, records = unmoved_integration(base, candidate, f"t-effect-{len(self.entries())}", request)
         n = self.append(entry("demo", 0, None, host_key(self.home, "demo"), kind="ADMISSION", admission=admission,
-                              obs=base), [candidate], incarnation, held)
+                              obs=base, records=records), [candidate], incarnation, held)
         return n, base, candidate
 
     def fence(self, n: int, base: str, incarnation: str = OTHER) -> tuple[int, str]:
@@ -1329,7 +1329,10 @@ class SameFamilyReCheck(Publishing):
 
     def test_a_same_tree_effect_is_refused_at_b_n(self) -> None:
         """K2's pending-``B_n`` clause: an effect whose ``C_n`` has ``B_n``'s tree (an empty merge) is still pending
-        at ``L = B_n``, so an observing lifecycle there is refused, not taken as an equivalent publication."""
+        at ``L = B_n``, so an observing lifecycle there is refused, not taken as an equivalent publication. Since L7d
+        (R107; L7b's routed finding (2)) such an entry names no transformation and is corrupt, and no integration
+        Admission writes has one (I5 tests the empty branch first, so ``tree(C) = tree(B_n)`` gives ``C_n = B_n``): it
+        is refused by R116's halt first, and the K2 clause is no longer reachable on a ledger Admission writes."""
 
         a = self.composed(self.publisher())
         base = self.expected()

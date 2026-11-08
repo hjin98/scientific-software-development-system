@@ -52,11 +52,14 @@ class ClosedPaths(unittest.TestCase):
         self.assertEqual(frame.x.id, x)
         self.assertTrue(gated({"candidates": [cand]}, [], support, frame), "L7 alone opens integration")
         self.assertFalse(gated({"candidates": []}, [], support, None), "the candidate triggers this gate")
-        req = case.f.request([], base_position=f.sc.position - 1, base_commit=f.sc.head, candidates=[cand])
+        # claiming the producing task's item obligation (R99), of which X is the pending candidate (R98, L7d)
+        req = case.f.request([], base_position=f.sc.position - 1, base_commit=f.sc.head, candidates=[cand],
+                             claims=[f.item().obligation.id])
         req["binding"] = {"human": {"actor": case.f.human(),
                                     "signature": sshsig(case.f.private, request_message(req))}}
         chain = chain_of("demo", f.sc.entries, f.sc.objects)
         adm = l4b._bare_admission(f.sc.trees.__getitem__)
+        adm.key, adm.incarnation_id = SimpleNamespace(key_id="ed25519:test"), "i"  # the claim's trial entry (§8.3 step 7)
         reasons, refused, _, auth, _, _, _ = adm.validate(req, chain, list(chain.entries))
         self.assertTrue(auth.ok, "the real request authentication passed")
         self.assertEqual(refused, [])

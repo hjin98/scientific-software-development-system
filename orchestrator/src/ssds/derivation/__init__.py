@@ -14,7 +14,8 @@ from .queries import consulted, imported_status  # another ledger's consultation
 from .baseline import BaselineStructure, baseline_structure, genesis_structure_problems
 from .execution import configuration as run_configuration
 from .execution import effective_bound_hours, execution_basis, outcome_problems
-from .frames import Frame, Transformation, frame_destination, frame_submission, frame_state, in_enactment_frame, transformation_of
+from .frames import (Frame, Transformation, frame_at, frame_destination, frame_submission, frame_state,
+                     in_enactment_frame, integration_fields, integration_frame_at, integration_target, transformation_of)
 from .icommit import IntegrationCommit, fence_spec, icommit_spec, rebase_identity_refused
 from .reattest import current_result, is_reattestation, other_answers, reattests, spending_answers
 from .history import DERIVATION_VERSION, CheckpointInvalid, History, TreeSource, expected_head
@@ -38,7 +39,7 @@ from .state import fenced_by, publication_effect  # R104's queries, which Admiss
 from .structural import adopted_elements_ok, adoption_codes, adoption_frame
 from .conformance import check_basis, params_key, record_params, runner_read
 from .support import Support
-from .extension import trial
+from .extension import integration_trial, trial
 from .writescope import outside_scope, protected_touched
 from .workflow import AGENT_ROLES, READY, Workflow
 
@@ -63,7 +64,7 @@ __all__ = [
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
     "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "baseline_structure", "consequences", "trust_roots",
     "derive", "trial", "check_basis", "params_key", "record_params", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
-    "Frame", "Transformation", "frame_destination", "frame_submission", "frame_state", "transformation_of", "outside_scope", "protected_touched",
+    "Frame", "Transformation", "frame_at", "integration_trial", "frame_destination", "integration_fields", "integration_frame_at", "integration_target", "frame_submission", "frame_state", "transformation_of", "outside_scope", "protected_touched",
     "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "spending_answers",
     "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
