@@ -753,6 +753,12 @@ class Reports:
         return None
 
     def _admission_plan(self, n: int) -> str | None:
+        cache = self.s.h.__dict__.setdefault("_admission_plans", {})  # a fact of the prefix before n (S3: cost)
+        if n not in cache:
+            cache[n] = self._admission_plan_uncached(n)
+        return cache[n]
+
+    def _admission_plan_uncached(self, n: int) -> str | None:
         """The plan of the obligation a non-item admission's result was bound to (a principal writes only its own
         plan's units; R91)."""
 
@@ -765,7 +771,7 @@ class Reports:
         earlier = self.w.at(n - 1)
         found = earlier.binding_index().get(bound)
         if found is None:  # an event-keyed coordination (R86, R91) is outside the binding index (Codex K3, M2):
-            reports = Reports(earlier)  # any one derivable there, answered or still open
+            reports = Reports(earlier)  # any event-keyed coordination at n - 1, answered or still open
             found = next((o for k in sorted(earlier.s.fences.keys() | reports._late) for key in ("late", "reapply")
                           if (o := reports._coordination(k, key)).id == bound), None)
         return found.plan if found is not None else None
@@ -808,6 +814,8 @@ class Reports:
                     state = "dead" if x in self.w.items.refused else "pending"
                 elif m not in self.s.fences and self._landed(m):
                     state, at = "integrated", m
+                elif m not in self.s.fences:  # OVERTAKEN, never fenceable (n settled): dead, unless it lands late
+                    state, at = self._fenced_change(m) if m in self._late else ("dead", None)
                 else:
                     state, at = self._fenced_change(m)
                 break
@@ -816,8 +824,9 @@ class Reports:
 
     def _landed(self, m: int) -> bool:
         """An unfenced change counts as integrated unless it is ``OVERTAKEN`` (R87's reading of "not landed"; L6's
-        narrow re-check B2): an ``UNKNOWN`` class (no ancestry reader) keeps the count; ``OVERTAKEN`` waits for its
-        fence or its late decision, as a fenced change does."""
+        narrow re-check B2): an ``UNKNOWN`` class (no ancestry reader) keeps the count. An ``OVERTAKEN`` one can never be
+        fenced (a later observation already settled it), so it reads dead, ready again, unless it lands late, when its
+        late decision governs (final same-family re-check S2)."""
 
         from .publication import OVERTAKEN, publication_at
 
@@ -830,6 +839,8 @@ class Reports:
 
         answer = self.fence_answer(m) if m in self.s.fences else None
         if answer == "ACCEPT":  # an earlier re-application stands, whatever m's later late event (I10; Codex M1)
+            if m in self._late and self.late_answer(m) == "ACCEPT":
+                return "integrated", m  # C_m itself stands by its accepted late publication (I10; final re-checks S1)
             reapply = self._coordination(m, "reapply")
             done = next(((state, at) for _, state, at in self._amends(reapply.id) if state == "integrated"), None)
             return done if done is not None else ("pending", None)

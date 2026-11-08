@@ -160,7 +160,8 @@ class ReCheck(unittest.TestCase):
         self.assertEqual(t.route(), "COORDINATE:late-revert")
 
     def test_an_overtaken_unfenced_plan_change_does_not_answer_the_revert(self):
-        """B2 (R87's reading): an ``OVERTAKEN`` change never landed, so the revert it would perform stays owed."""
+        """B2 (R87's reading): an ``OVERTAKEN`` change never landed, so the revert it would perform stays owed, and
+        the coordination is ready for another ``AMEND`` (S2)."""
 
         f, n, w, graph = late_rejected_nonitem()
         (late,) = [o for o in w().obligations if o.kind == "COORDINATE" and "late" in o.target]
@@ -170,7 +171,8 @@ class ReCheck(unittest.TestCase):
         f.sc.files = before_files  # a foreign push from before m: C_m never reached
         f.sc.absorb({"other.txt": "foreign\n"})
         self.assertIn(late.id, {o.id for o in w().obligations})
-        self.assertEqual(Reports(w()).fence_coordination_state(late)[0], "pending", "it waits for m's fence")
+        # it can never be fenced (n is settled): ready again, not waiting forever (final same-family re-check S2)
+        self.assertIsNone(Reports(w()).fence_coordination_state(late)[0])
 
     def test_undoes_holds_when_nothing_n_changed_still_exists(self):
         """B2 of the whole-delta check (revision 86): R86's "each unit n changed that still exists" is vacuous when
@@ -284,6 +286,51 @@ class NarrowReCheck(unittest.TestCase):
         self.assertTrue(r._undoes(n,m));self.assertEqual(r.fence_coordination_state(o)[0],'answered')
 
 if __name__=='__main__':unittest.main()
+
+
+class FinalReCheck(unittest.TestCase):
+    """Codex's final narrow re-check of ``9c5cb1ed`` (revision 88), committed from
+    ``/tmp/claude-1000/codex-l6re4/probes/test_revision87.py``."""
+
+    def test_accepted_late_change_counts_while_its_separate_reapplication_is_unfinished(self):
+        """I10 keeps an accepted late ``C_m``; R91 counts the standing integrated AMEND, while the independent
+        re-application stays owed."""
+
+        f, parent, child = initial_reapply()
+        m = next(e.position for e in f.sc.derive().s.h.chain.entries if e.digest == child.target["reapply"])
+        body = f.sc.entries[m]["admission"]
+        mc, mb = body["admitted_commit"], body["base_commit"]
+        fc = f.sc.entries[m + 1]["absorption"]["fence"]["fence_commit"]
+        f.sc.observe(mc)
+        ancestry = lambda a, b: a == b or (a == mb and b in (mc, fc))  # noqa: E731
+        derive = lambda: Workflow(f.sc.derive(ancestry=ancestry))  # noqa: E731
+        r = Reports(derive())
+        self.assertIn(m, r._late)
+        self.assertEqual(r.fence_answer(m), "ACCEPT")
+        f.sc.admit(l6.human(r.late_attention(m).id, "ACCEPT"))
+        r = Reports(derive())
+        self.assertEqual(r.late_answer(m), "ACCEPT")
+        self.assertIn(child.id, {o.id for o in derive().obligations})
+        self.assertEqual(r.fence_coordination_state(parent)[0], "answered")
+
+
+    def test_an_accepted_late_change_answers_the_revert_while_its_reapplication_is_pending(self):
+        """S1 (same family's final re-check): a non-item revert's AMEND change m is fenced and re-applied
+        (fence ACCEPT), then C_m lands late and is accepted: the revert is answered by m itself (I10)."""
+
+        f, n, w, graph = late_rejected_nonitem()
+        (late,) = [o for o in w().obligations if o.kind == "COORDINATE" and "late" in o.target]
+        _, change = f.decide(late, "AMEND", plan_change={"notes.txt": "reverted\n"})
+        before = f.sc.head
+        f.integrate(*change)
+        m, mc = f.sc.position - 1, f.sc.head
+        graph["edges"].append((before, mc))
+        graph["fences"].add(f.sc.fence(m))
+        f.sc.refused()
+        f.sc.admit(l6.human(Reports(w()).fence_attention(m).id, "ACCEPT"))
+        f.sc.observe(mc)  # C_m lands late
+        f.sc.admit(l6.human(Reports(w()).late_attention(m).id, "ACCEPT"))
+        self.assertNotIn(late.id, {o.id for o in w().obligations}, "m's revert is in the product")
 
 
 if __name__ == "__main__":
