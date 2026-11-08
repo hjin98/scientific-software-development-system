@@ -49,8 +49,10 @@ class RecordFact:
 
 #: The derivation system version a checkpoint key names (§5.9); a change invalidates every checkpoint. Version 2:
 #: the fold takes an accepted equivalent ``obs`` for every entry kind ("``E`` becomes ``obs``", §22.2) and registers
-#: an integration by "``integrates`` is set, or ``admitted_commit ≠ base_commit``" (gate-lift plan §4.9, R100).
-DERIVATION_VERSION = "ssds-derivation/2"
+#: an integration by "``integrates`` is set, or ``admitted_commit ≠ base_commit``" (gate-lift plan §4.9, R100). Version
+#: 3: a definite no leaves the head where it was on an ``ACCEPT`` too (the review of 741da124, K3), so a version-2
+#: checkpoint, whose fold may have moved it, is refused and rebuilt by replay.
+DERIVATION_VERSION = "ssds-derivation/3"
 
 
 class CheckpointInvalid(ValueError):
@@ -267,6 +269,7 @@ class History:
         """Every unit that was an effective subject at some position before ``position``: folded once per history,
         so a restoration is read in constant time (review 23b487a)."""
 
+        self._folded(position)
         cache = self.__dict__.setdefault("_former_subjects", [frozenset()])
         while len(cache) <= position:
             k = len(cache) - 1
@@ -384,7 +387,7 @@ class History:
         whose ``admitted_commit`` is not that spec's ``C_n``. ``Publication.violations`` lists the other corrupt
         entries. Reads no entry after ``position`` (review of 741da124, K2)."""
 
-        return tuple(self._readback_through(position)["corrupt"])
+        return tuple(k for k in self._readback_through(position)["corrupt"] if k <= position)
 
     @property
     def corrupt(self) -> tuple[int, ...]:
@@ -423,6 +426,7 @@ class History:
         every other tree read does: it is never "no match". The cost is one ``merge3`` per searched submission per
         merge-branch entry (stated for L10). Not in a checkpoint body: recomputed after a resume (R100)."""
 
+        self._folded(position)  # nothing is concluded at or after an undecidable entry (R100)
         fold = self.__dict__.get("_readback_fold")
         if fold is None:
             fold = self.__dict__["_readback_fold"] = {"read": {}, "corrupt": [], "integrated": set(), "next": 0,

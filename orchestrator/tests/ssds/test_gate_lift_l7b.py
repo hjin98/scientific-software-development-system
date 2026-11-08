@@ -365,7 +365,7 @@ class EquivalentSuccessors(unittest.TestCase):
         m.sc.admit()
         h = history(m.sc, parents=m.parents)
         payload = json.loads(h.checkpoint(n))
-        self.assertEqual(payload["key"]["system"], "ssds-derivation/2")
+        self.assertEqual(payload["key"]["system"], "ssds-derivation/3")
         self.assertNotIn("rebases", json.dumps(payload["body"]))
         resumed = history(m.sc, parents=m.parents, checkpoint=h.checkpoint(n))
         self.assertEqual(resumed.rebases, h.rebases)
@@ -1097,6 +1097,169 @@ class RealizeContextThreaded(Threaded):
                 self.check(spy, threaded)
 
             self.each(run)
+
+
+# -- the re-checks of 13e595c3: M1-M3 and the surviving mutants ------------------------------------------------------------
+
+
+def integrity_attentions(w: Workflow) -> list:
+    return sorted(str(o.target) for o in w.obligations if o.kind == "HUMAN_ATTENTION" and "INTEGRITY_HALT" in str(o.target))
+
+
+class OrderIndependentViews(unittest.TestCase):
+    """M1 (same-family B1; R116, catalogue §5.7-§5.9): a historical view's answers do not depend on what a shared
+    history read first. A current read that reaches a later corrupt entry, or a later production, leaves a view before
+    it equal to a cold one, through S3 and ``Workflow.historical``, fresh and resumed, in either order."""
+
+    def forged(self) -> tuple[MergeBranch, int]:
+        m = MergeBranch()
+        forged = commit_id("forged")
+        m.sc.trees[forged] = m.spec.tree
+        return m, m.append(integrates=transformation_id(m.head, forged), admitted=forged)
+
+    def test_corruption_after_a_current_read(self) -> None:
+        from ssds.derivation import Consequences, Support
+
+        m, n = self.forged()
+        cold = Workflow.historical(history(m.sc), n - 1)
+        self.assertEqual(integrity_attentions(cold), [])
+        for resumed in (False, True):
+            with self.subTest(resumed=resumed):
+                h = history(m.sc, checkpoint=history(m.sc).checkpoint(n - 1) if resumed else None)
+                for order in ("current first", "alternating"):
+                    current = Workflow(Support(State(h)))
+                    self.assertEqual(integrity_attentions(current), [str({"floor": f"integrity:INTEGRITY_HALT:{n}"})])
+                    self.assertEqual(h.corrupt_through(n), (n,))
+                    self.assertEqual(h.corrupt_through(n - 1), (), order)
+                    self.assertIsNone(Consequences(Support(State(h, n - 1))).corrupt_from, order)
+                    historical = Workflow.historical(h, n - 1)
+                    self.assertEqual(integrity_attentions(historical), [], order)
+                    self.assertEqual([o.id for o in historical.obligations], [o.id for o in cold.obligations], order)
+
+    def test_productions_after_a_current_read(self) -> None:
+        """Survivor N13: ``produced`` keeps its position filter once the shared fold has passed it."""
+
+        m = MergeBranch()
+        n = m.append()
+        h = history(m.sc)
+        rev = h.view(n).rev("records")
+        self.assertEqual(h.produced("records", rev, n), ((n, frozenset({agent("maker")})),))
+        self.assertEqual(h.authors("records", rev, n), frozenset({agent("maker")}))
+        self.assertEqual(h.produced("records", rev, n - 1), (), "after the current read")
+        self.assertEqual(h.authors("records", rev, n - 1), frozenset({"UNKNOWN"}))
+
+    def test_a_pem_publication_in_a_historical_view(self) -> None:
+        """Survivors N23, N24: memory's ``_located`` and ``_effect`` read productions up to the view, never past it.
+        A ``LEGACY_ACCEPTANCE`` of a revision that only a later absorption produces locates nothing and takes effect
+        at its own position in a view before that absorption."""
+
+        from . import test_gate_lift_l2a as l2a
+        from ._scenario import judgment, tree
+
+        sc = l2a.scenario(l2a.memory())
+        future = sc.add_tree(tree({**sc.files, l2a.ROOT_PATH: l2a.memory(l2a.family("FF-002"))}, sc.manifest))
+        rev = sc.view(future).rev("pem")
+        self.assertNotEqual(rev, sc.rev("pem"))
+        target = dict(sc.triple("pem"), rev=rev)
+        accepted = judgment("LEGACY_ACCEPTANCE", target, "IMPORTED", actor=l2a.HUMAN, actor_class="HUMAN",
+                            fields={"legacy": ["PROTOCOL-RELEASE-STATE.yaml"]})
+        sc.admit(accepted)
+        p = sc.position - 1
+        sc.observe(future)
+        later = sc.position - 1
+        current = sc.derive().s.pem
+        self.assertIn((accepted["id"], later), [(rid, at) for rid, at, _ in current.publications])
+        for h in (history(sc), None):
+            with self.subTest(warm=h is not None):
+                if h is not None:
+                    State(h).pem.publications  # a current read first, on the shared history
+                s = State(h, p) if h is not None else sc.derive(p).s
+                self.assertEqual([(rid, at, read) for rid, at, read in s.pem.publications], [(accepted["id"], p, None)])
+
+
+class UndecidedBoundary(unittest.TestCase):
+    """M2 (same-family B2; R100): at and after an undecidable entry ``k`` every answer drawn from the folded history
+    raises, while views before ``k`` stay usable; the fold stops at ``k``."""
+
+    def stopped(self) -> tuple[Equivalent, int, History]:
+        from ssds.ledger.read import with_id
+
+        e = Equivalent()
+        k = e.successor("REJECT", e.p)
+        source = Scenario(MANIFEST, dict(FILES))
+        self.later_x, _, result = submit(source, {"records.md": "# Records\nsecond maker\n"}, agent("later"),
+                                         "later-task")
+        e.sc.trees.update(source.trees)
+        # observing the head before k: decidable by itself, so only a fold that stops at k leaves it unfolded
+        e.sc.entries.append(admission_body(e.sc.position, e.candidate, e.candidate, records=[with_id(result)]))
+        self.later = e.sc.position - 1
+        return e, k, history(e.sc, lambda a, b: None)
+
+    def test_each_reader_raises_at_and_after_k(self) -> None:
+        e, k, h = self.stopped()
+        self.assertEqual(h.undecided[0], k)
+        for j in (k, self.later):
+            for name, call in {"corrupt_through": lambda: h.corrupt_through(j),
+                               "rebase": lambda: h.rebase("sha256:" + "0" * 64, j),
+                               "rebases_through": lambda: h.rebases_through(j),
+                               "rebased": lambda: h.rebased("sha256:" + "0" * 64, j),
+                               "makers": lambda: h.makers(self.later_x, j),
+                               "former_subjects": lambda: h.former_subjects(j + 1),
+                               "expectation": lambda: h.expectation(j),  # survivor N20: never an IndexError
+                               "checkpoint": lambda: h.checkpoint(j),  # survivor N21
+                               "head": lambda: h.head(j)}.items():
+                with self.subTest(position=j, reader=name):
+                    with self.assertRaises(Undecidable):
+                        call()
+        for name, call in {"corrupt": lambda: h.corrupt, "rebases": lambda: h.rebases}.items():
+            with self.subTest(reader=name):
+                with self.assertRaises(Undecidable):
+                    call()
+        self.assertEqual((h.corrupt_through(k - 1), h.rebases_through(k - 1), h.makers(self.later_x, k - 1)),
+                         ((), {}, []), "a view before k stays usable")
+        self.assertEqual(State(h, k - 1).integrated, {"t-n": e.n})
+
+    def test_a_later_producing_record_is_never_silently_absent(self) -> None:
+        """Codex's ``test_later_producing_record_is_silently_absent_after_stop``: the later task result's makers
+        are read with a graph that answers, and raise with one that cannot."""
+
+        e, k, h = self.stopped()
+        self.assertEqual(history(e.sc, e.graph).makers(self.later_x, self.later), [agent("later")])
+        with self.assertRaises(Undecidable):
+            h.makers(self.later_x, self.later)
+
+    def test_the_fold_stops_at_k(self) -> None:
+        """Survivor N08: no entry after ``k`` is folded on a stale head."""
+
+        e, k, h = self.stopped()
+        later_records = {r["id"] for r in e.sc.entries[self.later]["records"]}
+        self.assertTrue(later_records)
+        self.assertFalse(later_records & set(h.records), "the later entry's records are not folded")
+        self.assertEqual(len(h._heads), k)
+        self.assertTrue(later_records <= set(history(e.sc, e.graph).records), "control: folded when decided")
+
+
+class OldCheckpoint(unittest.TestCase):
+    """M3 (R100, catalogue §5.9): K3 changed the fold, so ``DERIVATION_VERSION`` is ``ssds-derivation/3`` and a
+    checkpoint 741da124's fold produced at the K3 entry, which reinstates the refused observation as the head, is
+    refused rather than resumed. ``data/l7b-checkpoint-741da124-k3.json`` was produced by 741da124's
+    ``derivation/history.py`` (``git show 741da124:orchestrator/src/ssds/derivation/history.py``) over this
+    module's ``Equivalent`` fixture with its records-only ``ACCEPT`` of ``Q``, ``checkpoint(k)``; byte-identical
+    across runs."""
+
+    def test_a_checkpoint_of_the_old_fold_is_refused(self) -> None:
+        from ssds.derivation.history import DERIVATION_VERSION
+
+        e = Equivalent()
+        k = e.successor("ACCEPT", e.q)
+        data = (Path(__file__).parent / "data" / "l7b-checkpoint-741da124-k3.json").read_bytes()
+        payload = json.loads(data)
+        self.assertEqual((payload["key"]["system"], payload["key"]["position"]), ("ssds-derivation/2", k))
+        self.assertEqual(payload["body"]["positions"][k][0], e.q, "the old fold moved the head to the refused obs")
+        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/3")
+        with self.assertRaises(CheckpointInvalid):
+            history(e.sc, e.graph, checkpoint=data)
+        self.assertEqual(history(e.sc, e.graph).head(k), e.candidate, "replay from genesis holds the head")
 
 
 if __name__ == "__main__":
