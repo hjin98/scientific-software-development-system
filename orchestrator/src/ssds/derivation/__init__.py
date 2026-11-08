@@ -32,8 +32,9 @@ from .reports import allowed_outcomes
 from .roles import ROLE_TEMPLATES, role_permits
 from .judgment import supersession_target
 from .trust import TrustRoots, trust_roots
-from .s3 import Consequences, Finding, Obligation
+from .s3 import Consequences, Finding, Obligation, corrupt_from
 from .state import UNKNOWN, F, ForeignChange, P, Policy, RunnerClass, T, State, triple_key
+from .state import fenced_by, publication_effect  # R104's queries, which Admission's procedure reads (L7c)
 from .structural import adopted_elements_ok, adoption_codes, adoption_frame
 from .conformance import check_basis, params_key, record_params, runner_read
 from .support import Support
@@ -67,4 +68,5 @@ __all__ = [
     "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
+    "corrupt_from", "fenced_by", "publication_effect",
 ]

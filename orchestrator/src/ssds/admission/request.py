@@ -48,16 +48,17 @@ class BoundaryRefused(RuntimeError):
 
 
 def observe_only(home_root: Any, ledger_id: str, trees: Any, product: Any, ancestry: Any, entry_policy: Any,
-                 parents: Any = None) -> Any:
+                 parents: Any = None, retained_trees: Any = None) -> Any:
     """Admission composed observe-only for the composition root (reading F120): no publisher, ``product`` read for
-    absorptions, ``ancestry`` the ledger repository's graph, ``entry_policy`` checked before validation. This module
-    is Admission's one public surface (fitness F11), so the root composes it here."""
+    absorptions, ``ancestry`` the ledger repository's graph, ``retained_trees`` its tree reader (what a recovery
+    entry's corruption check reads, §22.1, §22.4), ``entry_policy`` checked before validation. This module is
+    Admission's one public surface (fitness F11), so the root composes it here."""
 
     from .engine import Admission
     from .genesis import AdmissionHome
 
     return Admission(AdmissionHome(home_root), ledger_id, trees, product=product, ancestry=ancestry,
-                     entry_policy=entry_policy, parents=parents)
+                     retained_trees=retained_trees, entry_policy=entry_policy, parents=parents)
 
 
 def shadow_boundary(request: Any) -> str | None:

@@ -576,7 +576,7 @@ class NullObsRecovery(Publishing):
         rec = redesignation(self.human(), fields, refs)
         r = lifecycle.admit_lifecycle(rec, sshsig(self.private, lifecycle.lifecycle_message(rec)), None)
         self.assertEqual((r, self.bodies()[r]["obs"]), (n + 1, None))
-        self.assertEqual(pending_effect(self.state()).position, n)
+        self.assertEqual(pending_effect(self.state().h).position, n)
         self.assertEqual(self.classes()[n], PENDING)
         with self.assertRaises(AdmissionHalted):  # no publisher: B_n is never absorbed plainly
             Admission(self.home, "demo", self.trees, ancestry=self.ancestry, product=self.product,
@@ -836,6 +836,324 @@ class Corrupt(Publishing):
         w = Workflow(derive(read_chain(self.ledger, "demo"), self.trees, ancestry=self.ancestry))
         self.assertIn(f"INTEGRITY_HALT from position {self.m}: a corrupt entry",
                       queries.blocked(w, "guide")["reasons"])
+
+
+# -- the checks of L7c's build (Codex K1-K4; the same family's B1, B2, m34 and notes 1-4) ----------------------------
+
+
+RETIREMENT_FIELDS = {"successor": {"ledger_id": "demo-2", "genesis_digest": "sha256:" + "2" * 64}}
+
+
+def ledger_trees(ledger):
+    """The ledger repository's own tree reader, as the composition root supplies it (``cli.Composition``)."""
+
+    from ssds.content import read_tree
+
+    return lambda commit_id: read_tree(ledger, commit_id)
+
+
+class RecoveryWithoutTheProductHost(Publishing):
+    """K1. §22.1: a recovery entry "carries obs = null, so recovery never waits for the integration host"; §22.4:
+    "recovery lifecycle entries need only the replica and witnesses"; R116 still halts a corrupt one."""
+
+    def retire(self, admission: Admission) -> int:
+        rec = record("LINEAGE_RETIREMENT", target=None, actor=self.human(), fields=RETIREMENT_FIELDS)
+        signature = sshsig(self.private, admission.lifecycle_message(rec))
+        self.product.rename(self.root / "product-offline")  # the integration host is gone; replica and witness stay
+        return admission.admit_lifecycle(rec, signature, None)
+
+    def test_a_retirement_is_admitted_with_the_product_repository_offline(self) -> None:
+        a = Admission(self.home, "demo", self.trees)
+        position = self.retire(a)
+        self.assertEqual((self.bodies()[position]["obs"], a.qualification(a.chain()).state), (None, "RETIRED"))
+
+    def test_the_check_reads_the_ledger_repositorys_retained_content(self) -> None:
+        """Where the corruption check needs a tree (an accepted equivalent obs), it reads the ledger repository's
+        retained content through the composition's ``retained_trees``, never the product host."""
+
+        n, base, cand = self.effect()
+        equivalent = self.same_tree(cand, base, "an equivalent publication")
+        Admission(self.home, "demo", self.trees, ancestry=self.ancestry, product=self.product).admit(
+            self.human_request(), equivalent)
+        a = Admission(self.home, "demo", self.trees, ancestry=self.ancestry, retained_trees=ledger_trees(self.ledger))
+        position = self.retire(a)
+        self.assertEqual(a.qualification(a.chain()).state, "RETIRED")
+        self.assertEqual(position, n + 2)
+
+    def test_without_the_retained_reader_the_product_host_is_needed(self) -> None:
+        """The control: the same ledger, its check reading ``trees`` (the product host), cannot say, and appends
+        nothing (R100: an unreadable tree is never a conclusion)."""
+
+        n, base, cand = self.effect()
+        equivalent = self.same_tree(cand, base, "an equivalent publication")
+        Admission(self.home, "demo", self.trees, ancestry=self.ancestry, product=self.product).admit(
+            self.human_request(), equivalent)
+        before = len(self.entries())
+        with self.assertRaises(Undecidable):
+            self.retire(Admission(self.home, "demo", self.trees, ancestry=self.ancestry))
+        self.assertEqual(len(self.entries()), before)
+
+    def test_the_composition_root_supplies_the_retained_reader(self) -> None:
+        from ssds.admission.request import observe_only
+
+        reader = ledger_trees(self.ledger)
+        self.assertIs(observe_only(self.home.root, "demo", self.trees, self.product, self.ancestry, None,
+                                   retained_trees=reader).retained_trees, reader)
+
+
+class CorruptRecoveryWithoutTheProductHost(Corrupt):
+    def test_a_corrupt_retirement_is_still_halted(self) -> None:
+        """K1's negative control: R116's halt on a recovery path stands, read from the retained content."""
+
+        a = Admission(self.home, "demo", self.trees, ancestry=self.ancestry, retained_trees=ledger_trees(self.ledger))
+        rec = record("LINEAGE_RETIREMENT", target=None, actor=self.human(), fields=RETIREMENT_FIELDS)
+        signature = sshsig(self.private, a.lifecycle_message(rec))
+        self.product.rename(self.root / "product-offline")
+        with self.assertRaisesRegex(AdmissionHalted, "INTEGRITY_HALT"):
+            a.admit_lifecycle(rec, signature, None)
+        self.assertEqual(len(self.entries()), self.length)
+
+
+class ObservingLifecycleWithAPublisher(Publishing):
+    """K2 (same family's note 1). §22.1: every entry carries "obs, the live integration head Admission read
+    immediately before appending it"; I9: the procedure runs "before the next append"; a recovery entry (null obs)
+    never waits for the integration host."""
+
+    def key_lifecycle(self, admission: Admission) -> tuple[dict, str]:
+        rec = record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                     fields={"action": "REGISTER", "key": self.issuer_at("second").trust_root()})
+        return rec, sshsig(self.private, admission.lifecycle_message(rec))
+
+    def test_a_live_reset_to_B_n_refuses_the_stale_observation(self) -> None:
+        pub = self.publisher()
+        a = self.composed(pub)
+        n, base, cand = self.effect()
+        self.set_ref(cand)
+        observed = pub.read_ref()  # honestly read, then signed
+        rec, signature = self.key_lifecycle(a)
+        self.set_ref(base)  # a foreign reset before Admission is called
+        with self.assertRaises(AdmissionHalted):
+            a.admit_lifecycle(rec, signature, observed)
+        self.assertEqual(len(self.entries()), n + 1, "no stale observation of C_n is recorded")
+        self.assertEqual(self.classes()[n], PENDING)
+        self.now = WAIT  # the procedure then reconciles n: a fence, never a plain absorption of B_n
+        with self.assertRaises(PublicationWaiting):
+            a.admit(self.human_request())
+        self.now = 2 * WAIT
+        a.admit(self.human_request())
+        self.assert_fence(n + 1, n, base)
+        self.assert_no_plain_absorption_of(base)
+
+    def test_a_reset_between_the_reads_appends_nothing(self) -> None:
+        pub = self.publisher()
+        a = self.composed(pub)
+        n, base, cand = self.effect()
+        self.set_ref(cand)
+        rec, signature = self.key_lifecycle(a)
+        pub.on_read[pub.reads + 2] = lambda: self.set_ref(base)  # R93's read immediately before the append
+        with self.assertRaises(AdmissionHalted):
+            a.admit_lifecycle(rec, signature, cand)
+        self.assertEqual(len(self.entries()), n + 1)
+
+    def test_the_live_observation_is_admitted(self) -> None:
+        """The control: ``L = C_n = obs`` (§22.3: "L = C_n -> append the next entry with obs = L")."""
+
+        a = self.composed()
+        n, base, cand = self.effect()
+        self.set_ref(cand)
+        rec, signature = self.key_lifecycle(a)
+        position = a.admit_lifecycle(rec, signature, cand)
+        self.assertEqual((position, self.bodies()[position]["obs"]), (n + 1, cand))
+        self.assertEqual(self.classes()[n], PUBLISHED)
+
+    def test_an_unreadable_live_ref_halts(self) -> None:
+        a = self.composed(Scripted(self.product, "refs/heads/missing", governed_product=self.governed))
+        rec, signature = self.key_lifecycle(a)
+        before = len(self.entries())
+        with self.assertRaises(AdmissionHalted):
+            a.admit_lifecycle(rec, signature, self.baseline)
+        self.assertEqual(len(self.entries()), before)
+
+    def test_a_recovery_entry_does_not_read_the_live_ref(self) -> None:
+        a = self.composed(Scripted(self.product, "refs/heads/missing", governed_product=self.governed))
+        rec = record("LINEAGE_RETIREMENT", target=None, actor=self.human(), fields=RETIREMENT_FIELDS)
+        position = a.admit_lifecycle(rec, sshsig(self.private, a.lifecycle_message(rec)), None)
+        self.assertEqual(a.qualification(a.chain()).state, "RETIRED")
+        self.assertIsNone(self.bodies()[position]["obs"])
+
+
+class RequestBaseEvidence(Publishing):
+    """K3. R100: ``REF_BASE`` "compares base_commit with the head at the request's own base_position (so a stale base
+    is already admissible, and only the equivalent publication is new)"; its evidence is resolved through R95's
+    retention boundary, whatever the current ``obs``."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.n, self.base, self.cand = self.effect()
+        self.plain = Admission(self.home, "demo", self.trees, ancestry=self.ancestry, product=self.product)
+
+    def test_an_equivalent_base_other_than_the_current_obs_is_accepted(self) -> None:
+        equivalent = self.same_tree(self.cand, self.base, "an equivalent request base")
+        self.assertFalse(git_has(self.ledger, equivalent))
+        decision = self.plain.admit(self.human_request(equivalent, self.n), self.cand)
+        self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()))
+
+    def test_a_stale_equivalent_base_is_accepted(self) -> None:
+        self.plain.admit(self.human_request(), self.cand)  # the head moves on past n
+        equivalent = self.same_tree(self.cand, self.base, "a stale equivalent request base")
+        decision = self.plain.admit(self.human_request(equivalent, self.n), self.cand)
+        self.assertEqual((decision.decision, decision.reasons, decision.position), ("ACCEPT", (), self.n + 2))
+
+    def test_a_non_equivalent_base_is_still_refused(self) -> None:
+        other = self.child(self.base, "# Guide\n\nnot equivalent\n")
+        decision = self.plain.admit(self.human_request(other, self.n), self.cand)
+        self.assertEqual((decision.decision, decision.reasons), ("REJECT", ("REF_BASE",)))
+
+
+class ProcessFailuresKeepTheRequest(Publishing):
+    """K4 (same family's note 2). R101: "An error writing or reading the ref ... halts Admission (AdmissionHalted;
+    §22.4: appends stop, fail closed). It never counts as an attempt"; R102: "Its caller keeps the request and
+    retries it"; R100: what cannot be decided concludes nothing."""
+
+    def timing_out(self, predicate):
+        import subprocess
+
+        real = subprocess.run
+        product = str(self.product)
+
+        def run(argv, *args, **kwargs):
+            if isinstance(argv, list) and len(argv) > 3 and argv[:3] == ["git", "-C", product] and predicate(argv):
+                raise subprocess.TimeoutExpired(argv, 60)
+            return real(argv, *args, **kwargs)
+
+        return mock.patch("ssds.admission.publish.subprocess.run", run)
+
+    def kept(self, a: Admission, predicate, before: int) -> None:
+        request = self.human_request()
+        a.submit(request)
+        with self.timing_out(predicate), self.assertRaises(AdmissionHalted):
+            a.process()
+        self.assertEqual(a.queue, [request])
+        self.assertEqual(len(self.entries()), before)
+        a.process()
+        self.assertEqual(a.queue, [])
+
+    def test_a_timed_out_read_of_the_live_ref(self) -> None:
+        pub = self.publisher()
+        a = self.composed(pub)
+        n, _, _ = self.effect(incarnation=a.incarnation_id)
+        self.kept(a, lambda argv: "rev-parse" in argv and REF + "^{commit}" in argv, n + 1)
+        self.assertEqual(len(pub.swaps), 1, "the read failed before any swap, which is a first attempt afterwards")
+
+    def test_a_timed_out_compare_and_swap(self) -> None:
+        pub = self.publisher()
+        a = self.composed(pub)
+        n, base, cand = self.effect(incarnation=a.incarnation_id)
+        self.kept(a, lambda argv: "update-ref" in argv and REF in argv, n + 1)
+        self.assertEqual(pub.swaps[-1], (n, base, cand, True), "attempted only once the swap completed")
+
+    def test_a_timed_out_materialization(self) -> None:
+        a = self.composed()
+        n, base, _ = self.effect()
+        with self.assertRaises(PublicationWaiting):
+            a.admit(self.human_request())
+        self.now = WAIT
+        self.kept(a, lambda argv: "hash-object" in argv, n + 1)
+        self.assert_fence(n + 1, n, base)
+
+    def test_an_undecidable_observation_keeps_the_request(self) -> None:
+        n, base, cand = self.effect()
+        equivalent = self.same_tree(cand, base, "an equivalent publication")
+        plain = Admission(self.home, "demo", self.trees, product=self.product)  # no graph reader: cannot say
+        request = self.human_request()
+        plain.submit(request)
+        with self.assertRaises(Undecidable):
+            plain.process(equivalent)
+        self.assertEqual(plain.queue, [request])
+        self.assertEqual(len(self.entries()), n + 1)
+
+
+class ReviewDiscriminators(Publishing):
+    def test_a_reconciled_effect_is_never_swapped_after_a_revert_to_B_n(self) -> None:
+        """B1. §22.2: an effect "is reconciled by the first later entry carrying obs"; R101: "Which effect: the
+        latest entry with a publication effect ..., when its pub is PENDING"; §22.3: a compare-and-swap "never
+        overwrites foreign work". An OVERTAKEN effect of this incarnation is never applied after a foreign revert."""
+
+        pub = self.publisher()
+        a = self.composed(pub)
+        n, base, cand = self.effect(incarnation=a.incarnation_id)
+        self.set_ref(self.child(base, "# Guide\n\nforeign\n"))  # a foreign push before the first attempt
+        a.admit(self.human_request())
+        self.assertEqual(self.classes()[n], OVERTAKEN)
+        self.set_ref(base)  # a foreign revert to exactly B_n
+        a.admit(self.human_request())
+        self.assertEqual(pub.swaps, [], "an OVERTAKEN effect is never applied late")
+        self.assertNotEqual(self.ref(), cand)
+
+    def test_a_ref_that_keeps_moving_halts_within_the_bound(self) -> None:
+        """B2. R93: "The bound stays _CAS_ATTEMPTS per kind of retry"; a moved L "appends nothing and returns to the
+        start of the attempt"."""
+
+        pub = self.publisher()
+        a = self.composed(pub)
+        n, base, _ = self.effect()
+        flip = [self.child(base, "# Guide\n\nf1\n"), self.child(base, "# Guide\n\nf2\n")]
+        self.set_ref(flip[0])
+
+        def move() -> None:
+            flip.reverse()
+            self.set_ref(flip[0])
+
+        for i in range(2, 40, 2):  # every second read of each attempt finds L moved
+            pub.on_read[i] = move
+        with self.assertRaisesRegex(AdmissionHalted, "kept moving"):
+            a.admit(self.human_request())
+        self.assertEqual(len(self.entries()), n + 1)
+        self.assertEqual(pub.reads, 6, "three moved attempts of two reads each")
+
+    def test_a_fences_own_failed_swap_is_retried_by_its_publisher(self) -> None:
+        """m34. §22.3: once k is admitted "its publisher performs it"; R101: a Git failure "never counts as an
+        attempt", so k's own publisher, unattempted, swaps B_n -> F_k at the next reconcile."""
+
+        from pathlib import Path
+
+        pub = self.publisher()
+        a = self.composed(pub)
+        n, base, _ = self.effect()
+        with self.assertRaises(PublicationWaiting):
+            a.admit(self.human_request())
+        self.now = WAIT
+        lock = Path(git(self.product, "rev-parse", "--path-format=absolute", "--git-path", REF + ".lock"))
+        real = a.commit
+
+        def commit(*args, **kwargs):
+            appended = real(*args, **kwargs)
+            lock.write_text("")  # the ref cannot be moved once k is appended
+            return appended
+
+        with mock.patch.object(a, "commit", commit), self.assertRaises(AdmissionHalted):
+            a.admit(self.human_request())
+        lock.unlink()
+        self.assertEqual(len(self.entries()), n + 2)
+        self.assertNotIn(n + 1, pub.attempted)
+        a.admit(self.human_request())
+        fence = self.assert_fence(n + 1, n, base)
+        self.assertEqual(self.ref(), fence)
+        self.assertEqual(self.bodies()[n + 2]["obs"], fence)
+
+    def test_a_publisher_needs_the_graph_reader(self) -> None:
+        """Note 3. R100: with a pending effect, a foreign L is decided on the ledger repository's graph."""
+
+        with self.assertRaises(ValueError):
+            Admission(self.home, "demo", self.trees, publisher=self.publisher())
+
+    def test_absorb_refuses_a_callers_obs_when_a_publisher_is_composed(self) -> None:
+        """Note 4. R93: with a publisher composed Admission reads L itself; an absorption is the procedure's."""
+
+        a = self.composed()
+        foreign = self.child(self.baseline, "# Guide\n\nforeign\n")
+        with self.assertRaises(ValueError):
+            a.absorb(self.entries(), foreign)
 
 
 # -- R106 (D5) --------------------------------------------------------------------------------------------------------

@@ -39,7 +39,8 @@ class PublishRefused(RuntimeError):
 
 
 class PublicationFailed(RuntimeError):
-    """Git could not read or move the integration ref (§22.4: appends stop; Admission halts). Never an attempt."""
+    """Git could not read or move the integration ref, or a Git process did not complete (a timeout, an unreachable
+    host: §22.4, appends stop; Admission halts). Never an attempt."""
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, *, check: bool = True) -> subprocess.CompletedProcess:
@@ -47,9 +48,14 @@ def _git(repo: Path, args: list[str], data: bytes | None = None, *, check: bool 
     env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT")}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS="1",
                GIT_TERMINAL_PROMPT="0", LC_ALL="C")
-    result = subprocess.run(["git", "-C", str(repo), "-c", "core.hooksPath=/dev/null",
-                             "-c", "core.useReplaceRefs=false", *args],
-                            input=data, capture_output=True, env=env, check=False, timeout=60)
+    try:
+        result = subprocess.run(["git", "-C", str(repo), "-c", "core.hooksPath=/dev/null",
+                                 "-c", "core.useReplaceRefs=false", *args],
+                                input=data, capture_output=True, env=env, check=False, timeout=60)
+    except (subprocess.SubprocessError, OSError) as why:
+        # an unresponsive or unreachable host, or no Git at all: an operational failure, never an attempt or a lost
+        # compare-and-swap (§22.4: appends stop, fail closed; R101; L7c's checks, K4)
+        raise PublicationFailed(f"git {args[0] if args else ''} did not complete: {why}") from None
     if check and result.returncode:
         raise PublishRefused(result.stderr.decode("utf-8", "replace").strip())
     return result

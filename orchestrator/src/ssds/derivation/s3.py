@@ -48,6 +48,19 @@ class Obligation:
     detail: str
 
 
+def corrupt_from(history: Any, position: int) -> int | None:
+    """The first corrupt entry at or before ``position`` (§5.7; gate-lift plan R116), read from the S0 history alone:
+    an entry-shape violation (``Publication.violations``, R100's definite no) or an integration R97 cannot match
+    (``History.corrupt_through``). It reads a tree only where one of those questions needs it (an equivalence, a
+    readback), so a caller may ask it over the ledger repository's retained content (L7c's checks, K1)."""
+
+    from .publication import publication_at
+
+    # each bounded at the position: no later entry is read (review of 741da124, K2)
+    found = set(publication_at(history, position).violations) | set(history.corrupt_through(position))
+    return min(found) if found else None
+
+
 class Consequences:
     """The S3 kernel of one derived state."""
 
@@ -78,11 +91,7 @@ class Consequences:
         (``Publication.violations``, R100's definite no) or an integration R97 cannot match (``History.corrupt``).
         A view before it does not see it (R79's bound); derivation still reads it, since ``chain.halt`` does not move."""
 
-        from .publication import publication_at
-
-        # each bounded at the view: no later entry is read (review of 741da124, K2)
-        found = set(publication_at(self.h, self.s.n).violations) | set(self.h.corrupt_through(self.s.n))
-        return min(found) if found else None
+        return corrupt_from(self.h, self.s.n)
 
     @cached_property
     def assertion_withheld(self) -> tuple[str, ...]:

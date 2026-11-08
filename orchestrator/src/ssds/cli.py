@@ -162,6 +162,17 @@ class Composition:
         except GitReadError as exc:  # the repository named is not the one the ledger records
             raise Refused(f"cannot read {commit} from {self.repository}: {exc}") from None
 
+    def retained_trees(self, commit: str):
+        """A tree the ledger repository retains (genesis imports its baseline, every entry the commits it names):
+        what a recovery entry's corruption check reads, so recovery never waits for the product host (§22.1, §22.4;
+        gate-lift plan R116)."""
+
+        repository = self.access.home.ledger_repository(self.access.ledger_id)
+        try:
+            return read_tree(repository, commit)
+        except GitReadError as exc:
+            raise Refused(f"cannot read {commit} from the ledger repository: {exc}") from None
+
     def parents(self):
         """The product repository's parent reader, read-only, beside ``trees`` (gate-lift plan §4.6, L4a)."""
 
@@ -207,8 +218,10 @@ class Composition:
 
         from ssds.admission.request import observe_only
 
-        return observe_only(self.access.home.root, self.access.ledger_id, self.trees, self.repository,
-                            self.access.ancestry(), self.boundary, self.parents())
+        admission = observe_only(self.access.home.root, self.access.ledger_id, self.trees, self.repository,
+                                 self.access.ancestry(), self.boundary, self.parents())
+        admission.retained_trees = self.retained_trees  # a recovery entry's check reads the ledger repository (R116)
+        return admission
 
     def observed(self, name: str, rebind: bool = False) -> tuple[str, dict | None]:
         """The observed ref's head (SD-64 Q-F2 (i)): ``name`` a branch of the repository, resolved to a commit, and
@@ -314,7 +327,8 @@ class Composition:
             if not isinstance(delta, dict):
                 raise Refused("each adopted delta is a JSON object")
         request = {"binding": None, "claims": [], "base_position": len(entries) - 1,
-                   "base_commit": expected_head(entries, self.trees, self.access.ancestry()), "candidates": [], "adopted_deltas": list(adopted),
+                   "base_commit": expected_head(entries, self.trees, self.access.ancestry()), "candidates": [],
+                   "adopted_deltas": list(adopted),
                    "records": prepared, "objects": {}}
         rid = request_id(request)
         summary = _summary(self.access.ledger_id, rid, request, actor)

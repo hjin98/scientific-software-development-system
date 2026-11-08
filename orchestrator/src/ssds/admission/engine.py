@@ -21,10 +21,11 @@ from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import (Consequences, Frame, History, Support, Transformation, TreeSource, Undecidable, Workflow,
-                             adopted_elements_ok, adoption_codes, reads_units, adoption_frame, derive, fence_spec,
-                             frame_state, icommit_spec, outside_scope, passing, protected_touched, publication_accepts,
-                             rebase_identity_refused, transformation_of, trial, trust_roots)
+from ssds.derivation import (Frame, History, Support, Transformation, TreeSource, Undecidable, Workflow,
+                             adopted_elements_ok, adoption_codes, corrupt_from, reads_units, adoption_frame, derive,
+                             fence_spec, fenced_by, frame_state, icommit_spec, outside_scope, passing,
+                             protected_touched, publication_accepts, publication_effect, rebase_identity_refused,
+                             transformation_of, trial, trust_roots)
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.ledger.append import (AppendFailed, AppendRefused, append_entry, import_commits, retirement_statement, seal,
                                write_checkpoint, write_retirement)
@@ -73,17 +74,18 @@ class PendingEffect:
     fence: bool
 
 
-def pending_effect(s: Any) -> PendingEffect | None:
-    """R101's "which effect" at state ``s``: the latest entry with a publication effect (``State.publication_effect``,
-    R104), when no later entry carries ``obs`` (§22.2: the first later entry carrying ``obs`` reconciles it; §22.1: a
-    recovery entry carries none). A later entry carrying ``obs`` and no effect means nothing is pending."""
+def pending_effect(history: Any, position: int | None = None) -> PendingEffect | None:
+    """R101's "which effect" in ``history`` at ``position`` (default its last readable one): the latest entry with a
+    publication effect (``publication_effect``, R104), when no later entry carries ``obs`` (§22.2: the first later
+    entry carrying ``obs`` reconciles it; §22.1: a recovery entry carries none). A later entry carrying ``obs`` and no
+    effect means nothing is pending. It reads the ledger alone."""
 
-    entries = s.h.chain.entries
-    for m in range(s.n, 0, -1):
-        effect = s.publication_effect(m)
+    entries = history.chain.entries
+    for m in range(history.last if position is None else position, 0, -1):
+        effect = publication_effect(history, m)
         if effect is not None:
             fence = entries[m].entry["entry_kind"] == "ABSORPTION"
-            return PendingEffect(m, s.fenced_by(m) if fence else m, effect[0], effect[1], fence)
+            return PendingEffect(m, fenced_by(history, m) if fence else m, effect[0], effect[1], fence)
         if entries[m].entry.get("obs") is not None:
             return None
     return None
@@ -191,8 +193,14 @@ class Admission:
     #: the publisher (gate-lift plan §4.9, L7a; the integration design I9): tests and explicit scratch compositions only,
     #: never the production composition root (R109); unset, Admission reads no live ref and publishes nothing, and
     #: ``obs`` is its caller's. Composed, ``admit`` reads the live ref ``L`` itself (R93) and runs §22.3's procedure
-    #: (R101); its scratch repository is then the product repository Admission imports from
+    #: (R101); its scratch repository is then the product repository Admission imports from, and a graph reader
+    #: (``ancestry``) is required
     publisher: Any = None
+    #: the ledger repository's own tree reader the composition root supplies (L7c's checks, K1): what R116's check on a
+    #: null-``obs`` recovery entry reads, so recovery needs only the replica and the witnesses (§22.1, §22.4); unset,
+    #: that check reads ``trees`` where a tree is needed at all (an equivalence or a readback; a records-only ledger
+    #: needs none)
+    retained_trees: TreeSource | None = None
     #: tests only (Phase G plan GR9): lifecycle kinds outside Phase F's set this Admission admits, each also one of
     #: ``OPT_IN_LIFECYCLE``; no production composition passes it, so they stay refused on every real ledger
     lifecycle_kinds: frozenset[str] = field(default=frozenset(), kw_only=True)
@@ -204,6 +212,8 @@ class Admission:
         self.queue: list[Mapping[str, Any]] = []
         self._held_history: tuple[Any, History] | None = None
         if self.publisher is not None:
+            if self.ancestry is None:  # every foreign L would be undecidable while an effect is pending (R100)
+                raise ValueError("a publisher is composed with the ledger repository's graph reader (R100, R101)")
             # one product repository: the live ref's commits, F_k and C_n are imported from where they are written
             scratch = Path(self.publisher.scratch)
             if self.product is None:
@@ -242,9 +252,9 @@ class Admission:
             self.queue.remove(request)
             try:
                 decisions.append(self.admit(request, obs))
-            except (AdmissionHalted, PublicationWaiting):
-                # nothing was appended for it: it is revalidated at the next head (§8.3 step 9), or retried once the
-                # takeover wait has run (R102)
+            except (AdmissionHalted, PublicationWaiting, Undecidable):
+                # nothing was appended for it: it is revalidated at the next head (§8.3 step 9), retried once the
+                # takeover wait has run (R102), or once the graph can answer (R100: never a conclusion)
                 self.queue.insert(0, request)
                 raise
         return decisions
@@ -278,12 +288,14 @@ class Admission:
         replaces reading F39's halt on any pending effect: an absorption of any other ``obs`` is the procedure's own
         fourth branch (§22.3: "anything else -> append an absorption of L")."""
 
+        if self.publisher is not None:  # the live ref is read by Admission itself, never the caller's (R93)
+            raise ValueError("composed with a publisher, absorptions are the procedure's (R93, R101)")
         if not is_commit(obs):  # validated before any Git call (Manual §25.4; review c06f5be N1)
             raise AdmissionHalted(f"the observed head {obs!r} is no commit identity")
         if self.product is None:
             raise AdmissionHalted(f"the observed head {obs} is not the expected head and no product repository is read")
         support = derive(self.chain(), self.trees, ancestry=self.ancestry, parents=self.parents)
-        self._halt_if_corrupt(support)
+        self._halt_if_corrupt(support.s.h)
         self._absorb(entries, obs, support)
 
     def _absorb(self, entries: list[LedgerEntry], obs: str, support: Any) -> Any:
@@ -291,7 +303,7 @@ class Admission:
         live ref is read again immediately before the ledger's compare-and-swap: if it moved, nothing is appended
         and ``_MOVED`` returned (R93)."""
 
-        pending = pending_effect(support.s)
+        pending = pending_effect(support.s.h)
         if pending is not None and obs == pending.base:
             raise AdmissionHalted(f"the observed head is B_n of the pending publication effect at {pending.position}: "
                                   f"§22.3 fences it, never a plain absorption (R101)")
@@ -382,11 +394,12 @@ class Admission:
             raise Undecidable(f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100)")
         return answer
 
-    def _halt_if_corrupt(self, support: Any) -> None:
+    def _halt_if_corrupt(self, history: History) -> None:
         """R116's Admission half (§5.7): nothing is appended while derivation at the held head reports a corrupt
-        position (``Consequences.corrupt_from``), on every append path, before validation."""
+        position (``derivation.corrupt_from``, ``Consequences.corrupt_from``'s owner), on every append path, before
+        validation. It reads the S0 history alone."""
 
-        corrupt = Consequences(support).corrupt_from
+        corrupt = corrupt_from(history, history.last)
         if corrupt is not None:
             raise AdmissionHalted(f"INTEGRITY_HALT from position {corrupt}: a corrupt entry (§5.7; gate-lift plan "
                                   f"R116): Admission appends nothing")
@@ -409,7 +422,7 @@ class Admission:
         - anything else: an absorption of ``L``."""
 
         s = support.s
-        pending = pending_effect(s)
+        pending = pending_effect(s.h)
         if self.publisher is not None:
             obs = self._observe()
         while True:
@@ -667,10 +680,10 @@ class Admission:
         entries = chain.entries[: chain.readable_through + 1]
         support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
         self._held_history = (chain, support.s.h)
-        self._halt_if_corrupt(support)  # R116: before validation and before the procedure appends anything
+        self._halt_if_corrupt(support.s.h)  # R116: before validation and before the procedure appends anything
         rid = request_id(request)
         found = self.recorded(entries, rid)
-        if found is not None and (self.publisher is None or pending_effect(support.s) is None):
+        if found is not None and (self.publisher is None or pending_effect(support.s.h) is None):
             return self._recorded_decision(rid, found)
         expected = self._expected(entries)
         # §8.3 step 9, I6 (1): reconcile the integration head; with a publisher composed, the procedure first (R101),
@@ -844,16 +857,32 @@ class Admission:
             if held.current and held.provisional is None:
                 chain = self.held_head()  # the settled head (§24.2): the mark raised, a retired ledger halted
         entries = chain.entries[: chain.readable_through + 1]
-        support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
-        self._halt_if_corrupt(support)  # R116: before validation, recovery kinds included (§5.7's route is Phase H's)
+        observing = kind in _HEAD_KINDS or opted
+        # R116 before validation, recovery kinds included (§5.7's route is Phase H's). A null-obs recovery entry is
+        # checked on the ledger repository's retained content, so it never waits for the integration host (§22.1:
+        # "recovery never waits for the integration host"; §22.4: "recovery lifecycle entries need only the replica
+        # and witnesses"; L7c's checks, K1)
+        history = History(chain, self.trees if observing or self.retained_trees is None else self.retained_trees,
+                          ancestry=self.ancestry, parents=self.parents)
+        self._halt_if_corrupt(history)
         referenced: list[str] = []
-        if kind in _HEAD_KINDS or opted:
+        if observing:
+            if self.publisher is not None:
+                # the observation is the live ref, read now (§22.1: "the live integration head Admission read
+                # immediately before appending it"; I9: the procedure runs "before the next append"; L7c's checks, K2):
+                # a moved ref, or one at B_n of a pending effect the procedure must reconcile first, is refused, and
+                # the lifecycle waits for a fresh signature after the next admission (review c06f5be N2)
+                live = self._observe()
+                pending = pending_effect(history)
+                if live != obs or pending is not None and live == pending.base:
+                    raise AdmissionHalted(f"the live integration ref is {live}, not the observed head {obs}, or a "
+                                          f"pending publication effect is not yet reconciled (§22.3; R93, R101)")
             expected = self._expected(entries)
             if obs != expected:
                 # not absorbed here: the human approval names the ledger head it was signed after, which an
                 # absorption would move; the lifecycle waits until an admission has absorbed obs (review c06f5be N2).
                 # An accepted equivalent publication is acceptable as it is (§22.2; gate-lift plan R100), retained (R95)
-                if not self._observation(support.s.h, obs):
+                if not self._observation(history, obs):
                     raise AdmissionHalted(f"the observed head {obs} is not the expected head {expected}")
                 referenced = self._retain([obs])
         roots = trust_roots(entries)
@@ -884,7 +913,7 @@ class Admission:
             stored = {d for e in entries for d in e.objects}
             problems = record_violations(record) + redaction_problems(record.get("fields"), stored)
         elif kind == "MODE_TRANSITION":
-            state = support.s
+            state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
             problems = record_violations(record) + mode_transition_problems(record.get("fields"), state)
         elif kind == "WITNESS_SET_REDESIGNATION":
             expected, report = self.loss_evidence(chain)
@@ -916,6 +945,8 @@ class Admission:
             if dual and not self.old_set_holds(chain, entry):
                 raise AdmissionHalted(f"this {kind} would not be held by the reachable set it replaces: it is admitted "
                                       f"under both (§23.8; reading F61)")
+        if observing and self.publisher is not None and self._observe() != obs:
+            raise AdmissionHalted("the live integration ref moved before the append (R93): nothing is appended")
         appended = self.commit(entry, head, objects=objects, referenced=referenced)
         if kind == "LINEAGE_RETIREMENT":
             self.publish_retirement(self.chain())
@@ -1166,7 +1197,22 @@ class Admission:
         equivalence cannot be decided it is unproven, and the request is refused ``REF_BASE`` (an untrusted base
         never makes Admission raise; the author's review of L7c's build), unlike the fold's own entries (R100)."""
 
+        expected, pending = history.expectation(position)
+        if base != expected and pending is not None:
+            self._make_available(base)  # its evidence, where the product repository holds it (L7c's checks, K3)
         return publication_accepts(history, base, position) is True
+
+    def _make_available(self, commit: str) -> None:
+        """Import ``commit`` into the ledger repository when the product repository holds it, so the ledger's graph
+        can place a request's own base (R95's retention boundary). Nothing when it is malformed or absent there: the
+        decision then refuses it, as unproven. A dangling object it leaves is unreachable from any entry, harmless."""
+
+        if self.product is None or not is_commit(commit):  # validated before any Git call (Manual §25.4)
+            return
+        try:
+            import_commits(self.repository, self.product, [commit])
+        except AppendFailed:
+            return
 
     def cascade(self, records: list[dict], chain) -> tuple[list[dict], list[tuple[str, tuple[str, ...]]]]:
         """Records that name only records existing (admitted before, or kept with them) and only transformations a
