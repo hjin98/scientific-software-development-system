@@ -237,7 +237,14 @@ class Workflow:
         return f"memory unavailable ({cause}): the human rejected the uncertainty ({attention}); this candidate " \
                "never passes review"
 
+    @cached_property
+    def _decision_attentions(self) -> frozenset[str]:
+        return self._decision_attentions_uncached()
+
     def decision_attentions(self) -> frozenset[str]:
+        return self._decision_attentions
+
+    def _decision_attentions_uncached(self) -> frozenset[str]:
         """The human attentions a ``HUMAN_DECISION`` may answer here (gate-lift R30, widened by R82 for SD-168's two
         targets only): ``pem.unavailable`` attentions as ``pem_attentions``; and each fence attention and
         ``LATE_PUBLICATION`` attention derived now (the first decision counts, R81)."""
@@ -251,6 +258,11 @@ class Workflow:
         return self.pem_attentions() | frozenset((fences | late) & derived)
 
     def unsettled_fences(self) -> dict[int, frozenset[str]]:
+        if "_unsettled_fences" not in self.__dict__:
+            self.__dict__["_unsettled_fences"] = self._unsettled_fences_uncached()
+        return self.__dict__["_unsettled_fences"]
+
+    def _unsettled_fences_uncached(self) -> dict[int, frozenset[str]]:
         """Each admission fenced and not settled here -> what a decision on it names (F41, R84): its fence
         attention, its integrated enactment's records (its task results and its frame ``X`` and ``X'`` records), and
         ``id(X)`` and ``id(X')``."""
@@ -711,10 +723,10 @@ class Workflow:
         admission, known from the ledger alone; an ``OVERTAKEN`` one (an ``UNKNOWN`` class keeps the derivation); a
         fencing absorption; and the absorption reaching a late ``C_n`` until the human's ``ACCEPT`` counts."""
 
-        from .publication import OVERTAKEN, Publication
+        from .publication import OVERTAKEN, publication_at
         from .reports import Reports
 
-        published = Publication(self.s.h, self.s.n)
+        published = publication_at(self.s.h, self.s.n)
         out = set(self.s.fences)
         out |= {n for n, cls in published.classes.items() if cls == OVERTAKEN}
         out |= {k for k in range(1, self.s.n + 1) if self.s.fenced_by(k) is not None}
@@ -1207,6 +1219,8 @@ class Workflow:
             state, amend = Reports(self).fence_coordination_state(o)
             if state == "pending":  # R86: no second task while the AMEND's plan change is pending
                 waiting.append(f"awaiting the plan change of AMEND {amend}")
+            else:  # its only answer, an AMEND carrying a principal's candidate, is admitted from L7 (Codex check K4)
+                waiting.append("an AMEND's plan-change candidate is admitted from L7 (the principal's candidate contract)")
         if o.kind == "HUMAN_ATTENTION" and isinstance(o.target.get("fence"), str):
             n = next((e.position for e in self.s.h.chain.entries[: self.s.n + 1] if e.digest == o.target["fence"]), None)
             if n is not None and not self.s.settled(n):  # §15: "decidable once it settles" (R80, R78)

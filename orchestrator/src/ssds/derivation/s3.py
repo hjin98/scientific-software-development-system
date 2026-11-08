@@ -102,9 +102,9 @@ class Consequences:
         chain = self.h.chain
         if chain.halt is not None:  # raised in every view, historical ones included
             out.append(Finding("INTEGRITY_HALT", CRITICAL, (str(chain.halt),), "; ".join(chain.halt_reasons)))
-        from .publication import Publication
+        from .publication import publication_at
 
-        published = Publication(self.h, self.s.n)  # bounded at the view (R79)
+        published = publication_at(self.h, self.s.n)  # bounded at the view (R79)
         for n in published.late:  # §22.2: an overtaken admission published late
             out.append(Finding("LATE_PUBLICATION", CRITICAL, (str(n),), "an overtaken admission's effect landed later"))
         for m in published.violations:  # §22.1: derivation treats a violating entry as corrupt

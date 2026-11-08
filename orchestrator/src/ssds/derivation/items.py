@@ -1313,8 +1313,8 @@ class ItemObligation:
         if n is None:
             return None
         reports = Reports(self.w)
-        if reports.late_revert_open(n):  # R86 (revision 84): held while the revert is owed, before drift's re-dispatch
-            return Route("COORDINATE:late-revert", decisions)
+        if reports._late and any(reports.late_revert_open(e.integrated) for e in self.integrated):
+            return Route("COORDINATE:late-revert", decisions)  # R86 (revision 84): held while a revert is owed
         if n not in self.s.fences:
             return None
         answer = reports.fence_answer(n)

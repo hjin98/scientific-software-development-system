@@ -161,7 +161,10 @@ class LateRevert(unittest.TestCase):
         t.f.integrate(*change)
         o = t.coordination("late")
         self.assertIsNotNone(o, "an R1 keeps the obligation and its drift route (re-check B1)")
-        self.assertEqual(t.w().readiness(o).state, "READY", "the principal amends again")
+        readiness = t.w().readiness(o)  # amend again: no longer pending; its AMEND waits on L7 (Codex check K4)
+        self.assertEqual(readiness.state, "WAITING")
+        self.assertTrue(all("awaiting the plan change" not in why for why in readiness.waiting_on), "the principal amends again")
+        self.assertTrue(any("admitted from L7" in why for why in readiness.waiting_on))
         _, change = t.f.decide(o, "AMEND", plan_change={
             "plans/work.md": document_item(budget=2, prose="Revert the solver notes.\n")})  # R2
         t.f.integrate(*change)
@@ -193,7 +196,10 @@ class LateRevert(unittest.TestCase):
         t.f.sc.admit(human(t.reports().fence_attention(m).id, "REJECT"))
         o = t.coordination("late")
         self.assertIsNotNone(o)
-        self.assertEqual(t.w().readiness(o).state, "READY", "a kept fence on it: amend again")
+        readiness = t.w().readiness(o)  # amend again: no longer pending; its AMEND waits on L7 (Codex check K4)
+        self.assertEqual(readiness.state, "WAITING")
+        self.assertTrue(all("awaiting the plan change" not in why for why in readiness.waiting_on), "a kept fence on it: amend again")
+        self.assertTrue(any("admitted from L7" in why for why in readiness.waiting_on))
 
     def test_integrity_is_answered_by_the_late_decision(self) -> None:
         """R83: S3 no longer lists INTEGRITY(LATE_PUBLICATION) once the late decision counts."""

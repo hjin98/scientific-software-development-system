@@ -337,7 +337,11 @@ class Reports:
             if finding.integrity:
                 key = f"integrity:{finding.code}:{','.join(finding.about)}"
                 o = self._attention({"floor": key}, "CRITICAL", detail=finding.detail)
-                if not self._resolved_by_human(o.id):
+                # a late publication's attention is answered only by a counting ACCEPT or REJECT (R81; L6 coverage
+                # check's finding): any other human decision on it leaves the event undecided
+                answered = self.first_answer(o.id) is not None if finding.code == "LATE_PUBLICATION" \
+                    else self._resolved_by_human(o.id)
+                if not answered:
                     out.append(o)
         out += self._fence_attentions()
         out += self._plan_amendments()
@@ -686,7 +690,8 @@ class Reports:
         """``HUMAN_ATTENTION({"fence": <n's entry digest>})``, ``CRITICAL`` (§15.4), on the plan of ``n``'s item (R80)."""
 
         digest = self.s.h.chain.entries[n].digest
-        return self._attention({"fence": digest}, "CRITICAL", plan=self._plan_of_change(digest),
+        plan = self._plan_of_change(digest) or self._admission_plan(n)  # an item's plan, else the admission's (R91)
+        return self._attention({"fence": digest}, "CRITICAL", plan=plan,
                                detail="an integration was fenced: re-apply it (ACCEPT) or keep the fence (REJECT)")
 
     def late_attention(self, n: int) -> Any:
@@ -696,9 +701,9 @@ class Reports:
 
     @cached_property
     def _late(self) -> frozenset[int]:
-        from .publication import Publication
+        from .publication import publication_at
 
-        return frozenset(Publication(self.s.h, self.s.n).late)
+        return frozenset(publication_at(self.s.h, self.s.n).late)
 
     def first_answer(self, attention: str) -> str | None:
         """The decision answering a fence or late attention (R81): the first authenticated, in-force
@@ -755,7 +760,12 @@ class Reports:
         result = self.w.submitting_result(integration.transformation) if integration and integration.transformation \
             else None
         bound = (self.s.record(result).get("binding") or {}).get("obligation") if result else None
-        found = self.w.at(n - 1).binding_index().get(bound) if isinstance(bound, str) else None
+        if not isinstance(bound, str):
+            return None
+        earlier = self.w.at(n - 1)
+        found = earlier.binding_index().get(bound)
+        if found is None:  # an event-keyed coordination (R86, R91) is outside the binding index (Codex check K3)
+            found = next((o for o in Reports(earlier)._fence_coordinations() if o.id == bound), None)
         return found.plan if found is not None else None
 
     def _units_changed(self, n: int) -> dict[str, str | None]:
@@ -797,10 +807,38 @@ class Reports:
                 elif m not in self.s.fences:
                     state, at = "integrated", m
                 else:
-                    state = "dead" if self.fence_answer(m) == "REJECT" else "pending"
+                    state, at = self._fenced_change(m)
                 break
             out.append((c, state, at))
         return out
+
+    def _fenced_change(self, m: int) -> tuple[str, int | None]:
+        """The state of a fenced plan change at ``m`` (same-family check B1): published late and accepted, it stands
+        at ``m``; late and rejected, or its fence kept, it is dead; re-applied (fence ``ACCEPT``), it stands where the
+        re-application's ``AMEND`` integrated; otherwise (undecided) it is pending."""
+
+        if m in self._late:
+            answer = self.late_answer(m)
+            return ("integrated", m) if answer == "ACCEPT" else ("dead", None) if answer == "REJECT" else ("pending", None)
+        answer = self.fence_answer(m)
+        if answer == "REJECT":
+            return "dead", None
+        if answer == "ACCEPT":
+            reapply = self._coordination(m, "reapply")
+            done = next(((state, at) for _, state, at in self._amends(reapply.id) if state == "integrated"), None)
+            return done if done is not None else ("pending", None)
+        return "pending", None
+
+    def _coordination(self, n: int, key: str) -> Any:
+        """The event-keyed ``COORDINATE(plan)`` of admission ``n``: ``key`` is ``"late"`` (the revert) or
+        ``"reapply"`` (R86, R91)."""
+
+        from .workflow import make
+
+        item = self._integrated_item(n)
+        holder, plan = self.principal(item.plan if item is not None else self._admission_plan(n))
+        return make("COORDINATE", {"plan": plan, key: self.s.h.chain.entries[n].digest}, holder=holder, plan=plan,
+                    detail="revert a late publication" if key == "late" else "re-apply a fenced change")
 
     def _undoes(self, n: int, m: int) -> bool:
         """SD-178 (revision 84): integration ``m`` changes or removes each unit ``n`` changed that exists before
@@ -808,8 +846,7 @@ class Reports:
 
         before, after = self.s.h.view(m - 1), self.s.h.view(m)
         changed = [u for u in self._units_changed(n) if u in before.structure.units]
-        return bool(changed) and all(u not in after.structure.units or after.rev(u) != before.rev(u)
-                                     for u in changed)
+        return all(u not in after.structure.units or after.rev(u) != before.rev(u) for u in changed)  # vacuous: B2
 
     def fence_coordination_state(self, o: Any) -> tuple[str | None, str | None]:
         """(``"answered"``, ``"pending"`` or None, the ``AMEND``) of a late-revert or re-apply coordination (R86,
@@ -839,40 +876,37 @@ class Reports:
         pending = next((c for c, state, _ in amends if state == "pending"), None)
         return ("pending", pending) if pending is not None else (None, amends[-1][0])
 
+    def _fence_coordinations(self) -> list[Any]:
+        """A late ``REJECT`` of an admission with an effect derives the revert's ``COORDINATE(plan)`` (R86; SD-176
+        item, SD-178 non-item; a records-only admission has nothing to revert, A8); a fence ``ACCEPT`` of a non-item
+        admission derives the re-apply's (R91, SD-177), and keeps it if ``n`` later goes late (an earlier decision
+        stands, I10; same-family check B3). Answered only by a counted ``AMEND``. Cached per workflow (B4)."""
+
+        cache = self.w.__dict__
+        if "_fence_coordinations" in cache:
+            return cache["_fence_coordinations"]
+        out = []
+        for n in sorted(self.s.fences.keys() | self._late):
+            wanted = []
+            if n in self._late and self.late_answer(n) == "REJECT" and self.s._admission_effect(n) is not None:
+                wanted.append("late")
+            if n in self.s.fences and self.fence_answer(n) == "ACCEPT" and self._integrated_item(n) is None:
+                wanted.append("reapply")
+            for key in wanted:
+                o = self._coordination(n, key)
+                if self.fence_coordination_state(o)[0] != "answered":
+                    out.append(o)
+        cache["_fence_coordinations"] = out
+        return out
+
     def late_revert_open(self, n: int) -> bool:
         """The late revert of item integration ``n`` is owed: its late attention answered ``REJECT`` and its
         coordination not answered (R86: the item's route is held meanwhile)."""
 
         if n not in self._late or self.late_answer(n) != "REJECT":
             return False
-        o = next((o for o in self._fence_coordinations() if o.target.get("late") == self.s.h.chain.entries[n].digest),
-                 None)
-        return o is not None
-
-    def _fence_coordinations(self) -> list[Any]:
-        """A late ``REJECT`` derives the revert's ``COORDINATE(plan)`` (R86; SD-176 item, SD-178 non-item); a fence
-        ``ACCEPT`` of a non-item admission derives the re-apply's (R91, SD-177). Keyed on ``n``'s entry digest,
-        held by the principal, answered only by a counted ``AMEND``."""
-
-        from .workflow import make
-
-        out = []
-        for n in sorted(self.s.fences.keys() | self._late):
-            digest = self.s.h.chain.entries[n].digest
-            item = self._integrated_item(n)
-            plan = item.plan if item is not None else self._admission_plan(n)
-            holder, plan = self.principal(plan)
-            if n in self._late and self.late_answer(n) == "REJECT":
-                target = {"plan": plan, "late": digest}
-            elif item is None and n not in self._late and self.fence_answer(n) == "ACCEPT":
-                target = {"plan": plan, "reapply": digest}
-            else:
-                continue
-            o = make("COORDINATE", target, holder=holder, plan=plan,
-                     detail="revert a late publication" if "late" in target else "re-apply a fenced change")
-            if self.fence_coordination_state(o)[0] != "answered":
-                out.append(o)
-        return out
+        digest = self.s.h.chain.entries[n].digest
+        return any(o.target.get("late") == digest for o in self._fence_coordinations())
 
     def pem_answer(self, attention: str) -> str | None:
         """The human's standing answer to a ``pem.unavailable`` attention: the latest authenticated, in-force

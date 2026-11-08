@@ -126,4 +126,14 @@ class Publication:
         return tuple(out)
 
 
-__all__ = ["OVERTAKEN", "PENDING", "PUBLISHED", "Publication", "UNKNOWN"]
+def publication_at(history: Any, position: int) -> Publication:
+    """One ``Publication`` per history and position, shared by every reader of a derivation (its classification
+    reads Git ancestry; gate-lift plan L6, same-family check B4)."""
+
+    cache = history.__dict__.setdefault("_publications", {})
+    if position not in cache:
+        cache[position] = Publication(history, position)
+    return cache[position]
+
+
+__all__ = ["OVERTAKEN", "PENDING", "PUBLISHED", "Publication", "UNKNOWN", "publication_at"]
