@@ -4724,7 +4724,7 @@ K2, K3, K4). Repaired in revision 122.** The records are `/tmp/claude-1000/samef
   - found no regression in the other kinds or the item paths;
   - showed the model's `plan_phase` is needed;
   - killed 20 of its 23 mutants.
-- **K1:** reach under SD-185's companion question went to the stakeholder a second time. The stakeholder chose
+- **K1:** the meet-rule tension went to the stakeholder after Codex raised it a second time. The stakeholder chose
   SD-186 (record item 117), the common-tightening rule with compatible memory bindings, built pairwise
   (`plans.meet_key` without the binding, `binding_form`, `bindings_meet`, `PlanFacts.meets`).
 - **K2 (fail open):** reordering two obligations changed the key and released a standing rejection. Each resolved span
