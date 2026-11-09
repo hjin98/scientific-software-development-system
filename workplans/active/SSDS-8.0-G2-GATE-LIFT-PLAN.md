@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 110, L7f detailed (§4.9; readings R118-R127, design revision 16); its checks next; revision 109, C33 accepted (SD-179 to SD-181); L7f to be detailed next; revision 108, L7a-L7e checked (L7e's adopting-integration blocker repaired); L7f waits on C33; revision 107, L7e built (gated lifted for item integrations; end to end; dumps; models); its checks next; L7f waits on C33; revision 106, L7d checked (K1, binds_tenure for a read-back X', repaired); L7e next; revision 105, L7d built (the integrating request); its checks next; revision 104, L7c checked (its repairs' re-checks: Codex M1-M2 repaired, same family PASS); L7d next; revision 103, L7c's checks (Codex K1-K4; same-family B1-B2) repaired; a narrow re-check next; revision 102, L7c built (the publisher's procedure in Admission); its checks next; revision 101, L7b checked (its repairs' re-checks M1-M3 repaired, verified by the reviewers' own probes); L7c next; revision 100, L7b's checks (Codex K1-K3; same-family PASS, ten survivors) repaired; a narrow re-check next; revision 99, L7b built (derivation side); its checks next; revision 98, L7a-L7e's detailing checked (Codex PASS at the specification level; C33's case B repaired, design revision 15); L7b next; L7f waits on C33; revision 97, the fourth detailing re-check NO-PASS (same-family B1-B5), repaired; C33 restated (design revision 14); revision 96, L7's third detailing re-checks NO-PASS (Codex M1-M3, same-family B1-B8), repaired; L7a's lock defect repaired; C33 restated for the stakeholder (I12 non-convergence); a re-check of L7a-L7e next; revision 95, L7's detailing re-checks NO-PASS (Codex M1-M4, same-family B1-B3), repaired; C33 widened; L7a built; a re-check next; revision 94, L7's detailing checks NO-PASS (Codex D1-D5, same-family B1-B4), repaired; I12 drafted (design revision 11, C33); a re-check next; revision 93, L7 detailed (§4.9; readings R93-R111, parts L7a-L7f; L7f after I12 and C33); its checks next; revision 92, L6 recorded as checked by the stakeholder after revision 91's repair; L7 next (§4.8's records); revision 91, Codex's check of revisions 89-90: earlier findings closed, NO-PASS on M1 (pre-existing: a pending re-application hidden by non-qualifying standing positions), repaired; the stakeholder decides whether L6 is recorded as checked; revision 90, revision 89's same-family check: the runtime repair correct, NO-PASS on one missing test only, added; Codex has not checked the consolidation; the stakeholder decides whether L6 is recorded as checked; revision 89, the stakeholder-requested narrow re-checks of revision 88 NO-PASS (Codex M1, same-family B1-B3), repaired by keeping every standing position; revision 88, the final narrow re-checks NO-PASS (Codex M1, same-family S1-S3), repaired; non-convergence on one mechanism stated, to the stakeholder; revision 87, L6's narrow re-checks NO-PASS (Codex M1-M2, same-family B1-B2), repaired; a final narrow re-check next; revision 86, L6's whole-delta checks NO-PASS (Codex K1-K4, same-family B1-B4), repaired; narrow re-checks next; revision 85, L6 built (L6a-L6e); its whole-delta checks next; revision 84, R86 consolidated after the third same-family re-check (N1-N4); L6a-L6d built; L6's whole-delta checks next; revision 83, L6's second re-checks: Codex PASS, same-family NO-PASS B1-B4, repaired; a same-family re-check next; revision 82, L6's detailing re-checks NO-PASS (Codex M1-M2, M2 put as C32; same-family B1-B5), repaired under SD-178; a narrow re-check next; revision 81, L6's detailing checks NO-PASS (SC1 put as C30; C31), repaired under SD-176-SD-177; a narrow re-check next; revision 80, L6 detailed (§4.8; readings R77-R90, parts L6a-L6e, design revision 10); its checks next; revision 79, L5 built: revision 78's checks PASS (Codex and same family), N1's test added; L6 next (§4.7); revision 78, revision 77's re-checks: Codex PASS, same-family NO-PASS B1-B2 (retention's kept test), repaired; a same-family check of the repair next (§4.7); revision 77, the narrow re-checks of revision 76 NO-PASS (Codex M1-M3, same-family B1), repaired; a narrow re-check next (§4.7); revision 76, L5's whole-delta checks NO-PASS (Codex K1-K5, same-family B1-B2), repaired; a narrow re-check next (§4.7); revision 75, L5g's cost and assembled tests built by Codex and merged (SC2's repair replaced; the frame memo); L5's Codex check next (§4.7); revision 74, L5g's C27 built (SD-175); revision 73, L5c built by Codex and merged; revision 72, L5d built by Codex and applied (R75, R76); revision 71, L5a's same-family check NO-PASS A1-A2, repaired (R74); L5f's C29 and R68 built; revision 70, L5e's core built (step 8); revision 69, L5f's F42 piece built; revision 68, L5a built (the derivation side by the author, the conformance side by Codex); revision 67, L5's detailing PASSED its third narrow re-check; revision 66, the detailing's second re-check NO-PASS G1-G4 (SC2 against I7's selector, corrected in design revision 9), repaired, R73; revision 65, L5b built by Codex and applied; revision 64, L5's detailing re-check NO-PASS F1-F5, repaired, R72; revision 63, C26-C29 accepted (SD-172 to SD-175, record item 111; I7 amended by SD-172); revision 62, L5's detailing checks NO-PASS (SERIOUS CHALLENGE SC1 against I7, put as C28; D1-D10, E1-E7), repaired, readings R57-R71; revision 61, L5 detailed; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 111, L7f's detailing checks NO-PASS (Codex M1-M5, same-family B1-B6), repaired (R121's order, R122's restoring route, R124's staleness ends, R128); a narrow re-check next; revision 110, L7f detailed (§4.9; readings R118-R127, design revision 16); its checks next; revision 109, C33 accepted (SD-179 to SD-181); L7f to be detailed next; revision 108, L7a-L7e checked (L7e's adopting-integration blocker repaired); L7f waits on C33; revision 107, L7e built (gated lifted for item integrations; end to end; dumps; models); its checks next; L7f waits on C33; revision 106, L7d checked (K1, binds_tenure for a read-back X', repaired); L7e next; revision 105, L7d built (the integrating request); its checks next; revision 104, L7c checked (its repairs' re-checks: Codex M1-M2 repaired, same family PASS); L7d next; revision 103, L7c's checks (Codex K1-K4; same-family B1-B2) repaired; a narrow re-check next; revision 102, L7c built (the publisher's procedure in Admission); its checks next; revision 101, L7b checked (its repairs' re-checks M1-M3 repaired, verified by the reviewers' own probes); L7c next; revision 100, L7b's checks (Codex K1-K3; same-family PASS, ten survivors) repaired; a narrow re-check next; revision 99, L7b built (derivation side); its checks next; revision 98, L7a-L7e's detailing checked (Codex PASS at the specification level; C33's case B repaired, design revision 15); L7b next; L7f waits on C33; revision 97, the fourth detailing re-check NO-PASS (same-family B1-B5), repaired; C33 restated (design revision 14); revision 96, L7's third detailing re-checks NO-PASS (Codex M1-M3, same-family B1-B8), repaired; L7a's lock defect repaired; C33 restated for the stakeholder (I12 non-convergence); a re-check of L7a-L7e next; revision 95, L7's detailing re-checks NO-PASS (Codex M1-M4, same-family B1-B3), repaired; C33 widened; L7a built; a re-check next; revision 94, L7's detailing checks NO-PASS (Codex D1-D5, same-family B1-B4), repaired; I12 drafted (design revision 11, C33); a re-check next; revision 93, L7 detailed (§4.9; readings R93-R111, parts L7a-L7f; L7f after I12 and C33); its checks next; revision 92, L6 recorded as checked by the stakeholder after revision 91's repair; L7 next (§4.8's records); revision 91, Codex's check of revisions 89-90: earlier findings closed, NO-PASS on M1 (pre-existing: a pending re-application hidden by non-qualifying standing positions), repaired; the stakeholder decides whether L6 is recorded as checked; revision 90, revision 89's same-family check: the runtime repair correct, NO-PASS on one missing test only, added; Codex has not checked the consolidation; the stakeholder decides whether L6 is recorded as checked; revision 89, the stakeholder-requested narrow re-checks of revision 88 NO-PASS (Codex M1, same-family B1-B3), repaired by keeping every standing position; revision 88, the final narrow re-checks NO-PASS (Codex M1, same-family S1-S3), repaired; non-convergence on one mechanism stated, to the stakeholder; revision 87, L6's narrow re-checks NO-PASS (Codex M1-M2, same-family B1-B2), repaired; a final narrow re-check next; revision 86, L6's whole-delta checks NO-PASS (Codex K1-K4, same-family B1-B4), repaired; narrow re-checks next; revision 85, L6 built (L6a-L6e); its whole-delta checks next; revision 84, R86 consolidated after the third same-family re-check (N1-N4); L6a-L6d built; L6's whole-delta checks next; revision 83, L6's second re-checks: Codex PASS, same-family NO-PASS B1-B4, repaired; a same-family re-check next; revision 82, L6's detailing re-checks NO-PASS (Codex M1-M2, M2 put as C32; same-family B1-B5), repaired under SD-178; a narrow re-check next; revision 81, L6's detailing checks NO-PASS (SC1 put as C30; C31), repaired under SD-176-SD-177; a narrow re-check next; revision 80, L6 detailed (§4.8; readings R77-R90, parts L6a-L6e, design revision 10); its checks next; revision 79, L5 built: revision 78's checks PASS (Codex and same family), N1's test added; L6 next (§4.7); revision 78, revision 77's re-checks: Codex PASS, same-family NO-PASS B1-B2 (retention's kept test), repaired; a same-family check of the repair next (§4.7); revision 77, the narrow re-checks of revision 76 NO-PASS (Codex M1-M3, same-family B1), repaired; a narrow re-check next (§4.7); revision 76, L5's whole-delta checks NO-PASS (Codex K1-K5, same-family B1-B2), repaired; a narrow re-check next (§4.7); revision 75, L5g's cost and assembled tests built by Codex and merged (SC2's repair replaced; the frame memo); L5's Codex check next (§4.7); revision 74, L5g's C27 built (SD-175); revision 73, L5c built by Codex and merged; revision 72, L5d built by Codex and applied (R75, R76); revision 71, L5a's same-family check NO-PASS A1-A2, repaired (R74); L5f's C29 and R68 built; revision 70, L5e's core built (step 8); revision 69, L5f's F42 piece built; revision 68, L5a built (the derivation side by the author, the conformance side by Codex); revision 67, L5's detailing PASSED its third narrow re-check; revision 66, the detailing's second re-check NO-PASS G1-G4 (SC2 against I7's selector, corrected in design revision 9), repaired, R73; revision 65, L5b built by Codex and applied; revision 64, L5's detailing re-check NO-PASS F1-F5, repaired, R72; revision 63, C26-C29 accepted (SD-172 to SD-175, record item 111; I7 amended by SD-172); revision 62, L5's detailing checks NO-PASS (SERIOUS CHALLENGE SC1 against I7, put as C28; D1-D10, E1-E7), repaired, readings R57-R71; revision 61, L5 detailed; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -3924,28 +3924,39 @@ author.
 L7f may now be detailed from I12 (design revision 15) with these choices, then checked and built. That is the next
 step.
 
-**L7f detailed (revision 110).** From I12 at design revision 16 (below), SD-179 to SD-181 and a read-only survey
-(`/tmp/claude-1000/l7f-survey/survey.md`, scratch; Claude subagent). The survey found gaps G1-G17 and five possible
-challenges, S1-S5. None is a SERIOUS CHALLENGE against accepted authority: S1, S2 and S4 are answered by the readings
-below, S3 is stale plan text, and S5 is SD-179 read through §13.4. Each reading that the stakeholder has not decided
-is listed at the end of this part for the end-of-run report.
+**L7f detailed (revision 110; repaired in revision 111 after its checks).** From I12 at design revision 16 (below),
+SD-179 to SD-181 and a read-only survey (`/tmp/claude-1000/l7f-survey/survey.md`, scratch; Claude subagent). The
+survey found gaps G1-G17 and five possible challenges, S1-S5. S1, S2 and S4 are answered by the readings below, S3
+is stale plan text, and S5 is SD-179 read through §13.4. Codex raised one SERIOUS CHALLENGE (M1), which R122
+answers within accepted triggers. The readings the stakeholder has not decided are listed at the end of this part,
+for the end-of-run report.
 
 **What L7f is not.** F1 is unchanged, and the production composition root wires no publisher. A human-produced
 candidate stays refused until L8, and an adopting integration until A12. No candidate of another task is integrated.
 
 **Design revision 16 (one correction toward the catalogue).** I12 said "a lint error refuses". Catalogue §11.3 says
 the opposite: "A plan that fails is admitted as content (the principal's change is recorded) but its changed items
-are not issuable." I12 now follows §11.3 (R122). It also states the two refusal outcomes (R121), the coupling
-(R119), the scope of `REVIEW(X)` (R123) and the `CONTRACT` candidate's ends (R124).
+are not issuable." I12 now follows §11.3 (R122). It also states:
+- the order of refusals (R121);
+- the coupling (R119);
+- the scope of `REVIEW(X)` (R123);
+- the `CONTRACT` candidate's ends (R124).
+
+§16.11 (g) is the architecture's (Manual §16.11 (g)); the catalogue has no §16.11 (Codex's note).
 
 **Readings.**
-- **R118 (I12, §13.6, §12.3; survey (a), (b), G8, G13), the principal's contract.**
+- **R118 (I12, §13.6, §12.3; survey (a), (b), G8, G13; same-family B4), the principal's contract.**
   - **What it resolves:** `Conformance.contract` resolves §13.6's system contract for a candidate-submitting result
     bound to a `COORDINATE` or `CONTRACT` obligation. Today that result is refused "names its item's contract
     revision". The contract's two parts:
     - **write scope:** the bound obligation's plan subject, `(o.plan,)`, resolved by `writescope.scope_on` on both
-      sides, so the plan's parts and any item the change creates are inside;
+      sides;
     - **required slot:** `claims`, as `SYSTEM_SLOTS` holds it.
+  - **The manifest (a reading).** "The plan's units" includes the manifest declarations of the plan's own parts, so
+    an `AMEND` may add, remove or rename an item (§11.4). `ssds.manifest` in the write set is inside the scope only
+    when every declaration key the change makes or changes belongs to a unit whose `part_of` is `o.plan`, before or
+    after the change. This is a key-level check over `Σ`'s declaration keys. Otherwise the result is
+    `AUTH_WRITE_SCOPE`, and so is any non-plan declaration. `AUTH_PROTECTED` still applies.
   - **Event-keyed coordinations:** a late or re-apply coordination resolves through the historical fallback at the
     envelope's `issued_at`, so its plan is R91's admission plan.
   - **No plan:** a result with no plan (`o.plan is None`, N2's human fallback) resolves no contract. Its candidate is
@@ -3953,169 +3964,254 @@ are not issuable." I12 now follows §11.3 (R122). It also states the two refusal
   - **Refusal 3's replacement:** for a principal-bound integration, `integration_codes` skips its `PLAN` term. The
     `EVIDENCE_SPEC` term and `AUTH_PROTECTED` stay. Every other binding keeps refusal 3 unchanged: an implementer's
     scope never holds plan units, since lint keeps them out (§12.3).
-  - **A `CONTRACT`-bound request carrying a `COORDINATION_DECISION`:** refused `AUTH_WRITE_SCOPE`, the whole
-    request, as for a `COORDINATE`-bound candidate without an `AMEND` (R119).
-- **R119 (I12's coupling, §15.5, C8; survey S2, G3), a plan change only with its `AMEND`.**
+- **R119 (I12's coupling, §15.5, C8; survey S2, G3, G13; same-family N7), a plan change only with its `AMEND`.**
   - **C8 is tightened.** An `AMEND` passes C8 only when the request's `candidates` is exactly `[C]`, where `C` is
     the candidate of the same task's `TASK_RESULT` in the same request and its write set holds a plan unit.
-    Otherwise it is `OBLIGATION_PLAN_CHANGE_MISSING`. A plan change submitted without `candidates` no longer
-    satisfies it.
-  - **No `AMEND`:** a `COORDINATE`-bound result submitting a candidate, in a request carrying no `AMEND` of its task,
-    is refused `AUTH_WRITE_SCOPE`, the whole request. This holds with or without `candidates`, and whether the
-    request carries another decision or none.
-  - **What follows:** R86's "pending" `AMEND` (a plan change neither integrated nor refused) cannot be written by
-    Admission, as I12 says. It is kept for fixture ledgers.
-- **R120 (I12; survey G2, G11), evaluating an `X` that the same request submits.** Admission's integration reads
-  today take `X` from the pre-request support, so a one-request candidate is refused `REF_TRANSFORMATION`. Those
-  reads are:
-  - `integration_frame`, `submitted_with` and `integration_codes`;
-  - the enactment, `_integration_commit` and `integration_fields`.
+    Otherwise it is `OBLIGATION_PLAN_CHANGE_MISSING`.
+  - **The coupling refusal.** It is its own check, at step 3's authorization, since `outside_scope` never fires for
+    an `X` inside `(o.plan,)`. It refuses `AUTH_WRITE_SCOPE`, the whole request:
+    - a `COORDINATE`-bound result submitting a candidate in a request that carries no `AMEND` of its task, with or
+      without `candidates`, under another decision or none;
+    - a `CONTRACT`-bound request that carries a `COORDINATION_DECISION`.
+  - **What follows:** Admission cannot write R86's "pending" `AMEND` (a plan change neither integrated nor refused),
+    as I12 says. The state is kept for fixture ledgers.
+- **R120 (I12; survey G2, G11), evaluating an `X` that the same request submits.** Admission's integration reads take
+  `X` from the pre-request support (`integration_frame`, `submitted_with`, `integration_codes`, the enactment,
+  `_integration_commit`, `integration_fields`), so today a one-request candidate is refused `REF_TRANSFORMATION`. On
+  the one-request path:
+  - Admission derives a records-only pre-trial of the request's records at `B_n`. Its submitting result's task is
+    the enactment, and those reads read that support.
+  - The final trial then runs with the integration, as built. R97's readback already reads `X` from the entry that
+    admits its result (L7b).
+  - `review_codes` is not read, since no `REVIEW(X)` precedes it (I12).
+  - `claims` must be `[]`. R98 is carved out for `claims: []` only: a non-empty claim is still read by
+    `pending_codes` and refused as today.
+  - `gated`'s `candidates` term is lifted for this path (R125).
+- **R121 (§8.3 step 7, I12, SD-180, SD-181; survey S1, G1, G10; Codex M3, same-family B1, B6, N1-N3), the order of
+  refusals on the one-request path.** As built, a request with `candidates` is either accepted with its integration
+  or rejected outright. Under §8.3 step 7 that would lose a result that step 7 admits. The invariant: the candidate
+  integrates only if the request's `AMEND` is admitted (`COORDINATE`), or only if the result is clean and `COMPLETE`
+  (`CONTRACT`). Admission decides in this order:
+  1. **Steps 1-6:** schema, references, authorization (R118's write scope and R119's coupling included) and
+     structure. A refusal here rejects the whole request, salvaging never-lost records as built.
+  2. **Step 7's result-caused refusals:** the request is decided **records-only**. These refusals are:
+     - a result-only `HARD` template's `INCOMPLETE` or `DISCREPANCY` (`conformance_alone`, F30);
+     - a memory uncertainty step 7 does not accept (route 2 without a valid citation in both the result and the
+       decision; any route-1 uncertainty);
+     - a non-`COMPLETE` result outcome (a reading: an `AMEND` has no integrable plan change then, and it is refused
+       `OBLIGATION_PLAN_CHANGE_MISSING`).
 
-  On the one-request path:
-  - **The pre-trial:** Admission derives a records-only trial of the request's records at `B_n`. Its submitting
-    result's task is the enactment, and the integration reads above read that support.
-  - **The final trial:** it then runs with the integration, as built. R97's readback already reads `X` from the
-    entry that admits its result (L7b).
-  - **No review:** `review_codes` is not read, since no `REVIEW(X)` precedes it (I12).
-  - **Claims:** `claims` must be `[]`. R98 is carved out for `claims: []` only, so a non-empty claim is still read by
-    `pending_codes` and refused as today. `gated`'s `candidates` term is lifted for this path (R125).
-- **R121 (§8.3 step 7, I12, SD-180, SD-181; survey S1, G1, G10), the two outcomes of a refusal.** As built, a
-  request with `candidates` is either accepted with its integration or rejected outright. A rejection keeps only
-  never-lost records, and a `COMPLETE` result is not one. A one-request principal request now has three outcomes:
-  - **Clean:** integrated as in I12.
-  - **A memory uncertainty step 7 does not accept** (route 2 without a valid citation in both the result and the
-    decision; any route-1 uncertainty): the request is decided **records-only**. This is §8.3 step 7 as written: it
-    "refuses every passing judgment and principal decision in the request while its never-lost records and the result
-    are admitted". The integration is refused with the `AMEND`, as I12 says. The entry:
-    - is `ACCEPT`, with `admitted_commit = base_commit`, `integrates` null and no `C_n` written;
-    - refuses the `AMEND` (and any passing judgment) alone, keeping its bytes (R31);
-    - admits the result and the never-lost records.
+     The records-only entry:
+     - is `ACCEPT`, with `admitted_commit = base_commit`, `integrates` null and no `C_n` written;
+     - refuses the `AMEND` and every passing judgment alone, keeping their bytes (R31);
+     - admits the result, the adverse judgments and the never-lost records, and the iteration counts.
 
-    Then:
-    - **On route 2 (case B):** the `pem.unavailable` attention is derived from the admitted result, and the earlier
-      `X` never integrates (SD-180).
-    - **On route 1 (case C):** `X` becomes R124's pending candidate.
-  - **Any other refusal** (C8, the decision's own legality, binding, write scope, a conflict, conformance): the whole
-    request is refused, as I12 says: "a refused request admits neither the decision nor the result".
-    - `integrates` stays null and F35 is not read. `X` was never admitted, so nothing waits on it (G10).
-    - The coordination stays owed, and the principal resubmits.
-  - **To the stakeholder (a reading):** an accepted entry for a request that carries `candidates` and integrates
-    nothing. Derivation must read it as a records-only admission: no effect, no publication, no `X'`. Its entry-shape
-    rule must accept it.
-- **R122 (catalogue §11.3; design revision 16), lint does not refuse.** §15.5's "runs lint with the plan
-  invariants" is read with §11.3: "A plan that fails is admitted as content ... but its changed items are not
-  issuable." Admission adds no lint code. Derivation already gates on lint over the integrated state:
-  - `issuable`;
-  - the `CONTRACT` trigger;
-  - `PLAN_ACCEPT`'s wait on any lint finding.
+     The integration checks are not evaluated. After the entry:
+     - **A `COORDINATE` `X`** is inert. It never integrates and no review is derived for it (R123). In case B the
+       `pem.unavailable` attention is derived, with an already standing `ACCEPT` as its answer, so no second human
+       answer is needed (SD-180).
+     - **A `CONTRACT` `X`** is R124's pending candidate. If R124 ends it at once, `CONTRACT` is ready again.
+  3. **Otherwise:** the `AMEND`'s own legality (C8, binding) and the integration checks (the frame, a conflict,
+     step 9). A refusal here rejects the whole request: "a refused request admits neither the decision nor the
+     result" (I12). `integrates` stays null, unlike a merit `REJECT` as built (`engine.py:826-827`), since `X` was
+     never admitted. F35 is not read, and nothing waits (G10).
 
-  This also answers survey G7: lint is whole-plan with no severity, so "a lint error refuses" would have refused
-  every contract repair in a plan that held any other finding.
-- **R123 (I12, SD-180; survey G4, G15), the scope of `REVIEW(X)`.**
-  - **No review of a `COORDINATE`-bound `X`.** `_review_obligations` and `binding_index`'s `REVIEW` list derive none.
-    That covers case B's earlier `X` and any `COORDINATE` result that never integrates.
-  - **A `CONTRACT`-bound unintegrated `X` keeps `REVIEW(X)`.** Template 5 (`memory_uncertainty`) gates its passing
-    review through `legality.memory_refusals` when its result is route 1 with an uncertainty, as built.
-  - **Item candidates are unchanged,** including C7's `review_memory_wait`.
-  - **SD-180's new identity:** a next principal task re-submitting the earlier `X` is refused
-    `REF_PRODUCING_CONTEXT`, as built. A test pins it.
-- **R124 (SD-181 read through I1; survey S4, G5, G6, G14), the `CONTRACT` candidate's pending reading.**
-  - **Which candidates:** any `CONTRACT`-bound `X` admitted without integration takes the reviewed two-request
-    path. That covers:
-    - a route-1 uncertainty, with or without `candidates`;
-    - a clean result submitted without `candidates` (G14). This is stricter and adds no refusal.
-  - **The ends.** `X` is pending until the first of SD-181's three ends, read through I1, or its integration (I1
-    end 1). SD-181's three ends:
-    - **"the trigger stops holding":** I1 end 6. The `(item, rev)`-keyed `CONTRACT` obligation is no longer
-      derived.
-    - **"its merge conflicts at the head":** I1 end 3a in full, which SD-181 names as the analogue. I1's freeze
-      wait (C19) is kept.
-    - **"a merit refusal":** F35's admitted merit refusal (end 2). Also the latches I1 itself reads as "the merit
-      refusal the integration would meet, read before the Dispatcher submits":
+  **To the stakeholder (a reading):** an accepted entry for a request that carries `candidates` and integrates
+  nothing. Derivation reads it as a records-only admission: no effect, no publication, no `X'`. Its entry-shape rule
+  accepts it.
+- **R122 (catalogue §11.3, §10.2, §10.3; design revision 16; Codex M1, same-family B3), lint does not refuse, and a
+  failing plan has a restoring route.** §15.5's "runs lint with the plan invariants" is read with §11.3: "A plan
+  that fails is admitted as content ... but its changed items are not issuable." Admission adds no lint code.
+  - **The strand.** `CONTRACT` is derived only for a covered revision ("an accepted item revision lacking a
+    lint-clean contract"), and `PLAN_ACCEPT` waits on any lint finding (`workflow.py:1265-1268`). So an R2 change
+    that leaves a finding would strand: `PLAN_ACCEPT` waits, and nothing repairs the finding. Codex put this as a
+    SERIOUS CHALLENGE.
+  - **The answer.** `PLAN_ACCEPT`'s wait on lint is Phase E step 3c's D4 choice (`f3b14132`). No catalogue text
+    requires it. L7f removes it, and the plan-acceptance brief carries the plan's lint findings. Then the accepted
+    triggers restore:
+    - a `REJECTED` answer derives `COORDINATE(plan)` ("an adverse answer to an ... plan-acceptance obligation of its
+      items", §10.2), and the principal amends;
+    - an `ACCEPTED` answer covers the item, which still fails lint, so `CONTRACT` is derived (§10.2), and the
+      principal repairs it.
+
+    Either way the item stays non-issuable while lint fails (§11.3; `issuable`). The challenge is answered within
+    accepted authority, and no trigger is widened. **To the stakeholder (a reading).**
+  - **G7 is answered too:** lint is whole-plan with no severity, so "a lint error refuses" would have refused every
+    contract repair in a plan that held any other finding.
+- **R123 (I12, SD-180; survey G4, G15; same-family N5), the scope of `REVIEW(X)`.**
+  - **None for a `COORDINATE`-bound `X`.** `_review_obligations` and `binding_index`'s `REVIEW` list derive none.
+  - **A pending `CONTRACT` `X` keeps `REVIEW(X)`.**
+    - Template 5 (`memory_uncertainty`) gates its passing review through `legality.memory_refusals` when its result
+      is route 1 with an uncertainty, as built.
+    - Its readiness takes I1's freeze wait (C19).
+  - **None for an ended `CONTRACT` `X`,** as R47 does for items.
+  - **Item candidates are unchanged,** C7's `review_memory_wait` included.
+  - **SD-180's new identity:** a next principal task re-submitting the earlier `X` is refused `REF_PRODUCING_CONTEXT`,
+    as built. A test pins it.
+- **R124 (SD-181 read through I1; survey S4, G5, G6, G14; Codex M2, same-family B2, B5), the `CONTRACT` candidate.**
+  - **Which candidates:** a `CONTRACT`-bound `X` that R121's second step admits without integration. On case C's
+    path (a route-1 uncertainty), the first request may carry `candidates` or not.
+  - **A clean `COMPLETE` `CONTRACT` result submitting a candidate without `candidates`** is refused
+    `SCHEMA_UNSUPPORTED`, the whole request, fail closed. SD-179 chose the one-request path, and C33 (i)(b), the
+    two-request path for a clean contract, was not chosen. The principal resubmits with `candidates`. This replaces
+    the first draft's G14 reading.
+  - **The ends.** `X` is pending until its integration (I1 end 1) or one of SD-181's three ends, read through I1:
+    - **"the trigger stops holding":** I1 end 6. The `(item, rev)`-keyed obligation is no longer derived, and the
+      old obligation is gone, not ready.
+    - **"its merge conflicts at the head":** I1 end 3a in full, which SD-181 names as the analogue. I1's freeze wait
+      (C19) is kept.
+    - **"a merit refusal":** F35's admitted merit refusal (end 2), and the latches I1 reads as "the merit refusal
+      the integration would meet". Those latches are:
       - end 3, the own-unit move;
       - end 5, out of scope, here meaning outside the plan's units;
       - end 8, unbindable;
-      - end 4's iteration routes: a non-`COMPLETE` current result, a conformance `VIOLATION` or `DISCREPANCY`
-        (`CONFORMANCE_FAILED`, a merit code), or a standing adverse `REVIEW(X)`.
-
-    Without these, `X` would stay pending against a refusal Admission must give, and the `CONTRACT` obligation would
-    be stranded, which §10.3 forbids (survey S4). **To the stakeholder (a reading).**
-  - **Adoption:** an adopting `X` waits, as at L7e (`ADOPTING_WAIT`), until A12.
+      - end 4 in full: a non-`COMPLETE` current result, a conformance `VIOLATION` or `DISCREPANCY`, a result-intrinsic
+        `INCOMPLETE`, or a standing adverse `REVIEW(X)` or prospective acceptance.
+  - **And staleness (a reading).** For an item, I1 restores by `REVALIDATE` any state-dependent `INCOMPLETE` that
+    concerns the result: a stale HAS, a stale result basis. §10.3 limits `REVALIDATE` to "an item obligation's
+    review or task result". So for a `CONTRACT` `X` these are ends, and so is a passing `REVIEW(X)` that stops being
+    current. The next iteration follows: a fresh `CONTRACT` task authors a new candidate. The cost is the
+    principal's lost work at each such move.
+  - **Kept as waits, as I1's "Waits, not ends":**
+    - missing or stale required evidence (`REALIZE`, `RERUN`, `READING`);
+    - a rerun check execution;
+    - a freeze;
+    - an adopting `X` (`ADOPTING_WAIT` until A12).
+  - **Why:** without these ends, `X` would stay pending against a refusal Admission must give, or against a route no
+    role may take, and `CONTRACT` would be stranded, which §10.3 forbids. **To the stakeholder (a reading).**
   - **The owner:** I1's end functions, generalized over a `CONTRACT` obligation where they do not read the item
-    contract. There is no second copy of them.
-  - **Readiness:** while its `X` is pending, the `CONTRACT` obligation waits "awaiting the integration of `X`", so
-    no second `CONTRACT` task is issued (`schedule.issuable` blocks only open tasks).
-    - At an end other than integration, it is `READY` again.
-    - At integration, its trigger normally stops (R127).
-- **R125 (SD-181, R98, R99, R108; survey (c), (h), G9, G12), case C's integrating request.**
+    contract. There is no second copy.
+  - **Readiness:** while its `X` is pending, the `CONTRACT` obligation waits "awaiting the integration of `X`", so no
+    second `CONTRACT` task is issued (`schedule.issuable` blocks only open tasks). At an end other than integration
+    or end 6, it is `READY` again.
+- **R125 (SD-181, R98, R99, R108; survey (c), (h), G9, G12; same-family N8), case C's integrating request.**
   - **The request:** `integration_request` builds `claims: []` for a `CONTRACT`-bound producer.
   - **The submitter:** `integration_due` reads R124's pending reading. It skips the predicate terms, since `CONTRACT`
     has no discharge predicate. It keeps:
     - `adoption`, `frame` and `conformance`;
-    - `review`, meaning `REVIEW(X)` discharged, with template 5 carried by legality;
+    - `review`: `REVIEW(X)` discharged, with template 5 carried by legality;
     - step 8.
 
     It stays unwired from `dispatcher serve` (L9).
   - **Admission:** for a `claims: []` request whose submitting result is `CONTRACT`-bound, R98 reads R124's pending
-    reading in place of an item's. `review_codes` is read as for an item.
+    reading and its latches. `review_codes` and template 5 are read as for an item. A request racing an end is
+    refused at step 7.
   - **`gated`'s `candidates` term:**
-    - **lifted** for a principal-bound request: the one-request `COORDINATE`-with-`AMEND` and `CONTRACT` paths
-      (R120), and case C's two-request `CONTRACT` path;
-    - **kept** for every other candidate request that claims no item obligation, fail closed.
+    - lifted for a principal-bound request: the one-request paths (R120) and case C's integrating request;
+    - kept, fail closed, for every other candidate request claiming no item obligation.
 - **R126 (I12, K4; survey (d), G17), K4 removed.** `workflow.py`'s else-branch for the `late` and `reapply`
   coordinations ("admitted from L7f") is deleted. R86's "pending" wait is kept for fixture ledgers (R119).
 - **R127 (SD-179 through §13.4; survey S5, G16), acceptance after integration.** SD-179's "acceptance follows by the
-  new item revision's `PLAN_ACCEPT`" holds for an R2 change. Adding a contract changes the work key, so
-  `PLAN_ACCEPT` is owed, the item is not issuable until it is accepted, and `CONTRACT` ends. An R1 tightening repair
-  of an accepted contract stays covered and issuable, and is challengeable (§13.4, I12). Both are tested.
+  new item revision's `PLAN_ACCEPT`" holds for an R2 change:
+  - adding a contract changes the work key, so `PLAN_ACCEPT` is owed and `CONTRACT` ends;
+  - the item is not issuable until it is accepted.
+
+  An R1 tightening repair of an accepted contract stays covered, issuable and challengeable (§13.4, I12).
+- **R128 (S-10 item 8, Manual §16.11 (g)(1); Codex M4), the route reads the request as submitted.** Today
+  `Conformance.route` reads the admitted records at the result's position. Once step 7 refuses the `AMEND` alone,
+  case B's result would read as route 1, so no attention would be derived. Route 1 is defined by "its request
+  carries no passing judgment or principal decision of its task". So the predicate reads the request as submitted:
+  the admitted records, and those refused alone at step 7. The refused ones come from the entry's `refused[]`, with
+  R31's retained bytes for their kind and binding task. They are granted no answering or permissive force.
+  - **Check first:** the builder confirms that R31 retains the bytes for every refusal this reads, and that replay
+    and reload give the same route.
+  - **Dumps:** R109's frozen dumps stay byte-identical. If any changes, the change is reported, not absorbed.
 - **S3 (stale text).** §4.3's list of what replaces refusal 3 names "C7's review wait". Under SD-180 no `REVIEW(X)`
   is derived for a principal's case-B candidate (R123). The amendment class is derived after integration (R127),
-  not at Admission. That list is superseded by R118-R127.
+  not at Admission. That list is superseded by R118-R128.
 
-**Tests owed** (each citing its text; each failing on its parent where it opens or repairs):
+**Tests owed** (each citing its text; each failing on its parent where it opens or repairs; Codex M5, same-family
+N4, N6):
 - **R118:**
-  - a `COORDINATE` and a `CONTRACT` result writing their plan's units resolve the system contract with that scope;
-  - writing a unit outside the plan is `AUTH_WRITE_SCOPE`;
-  - an item candidate writing a plan unit is still refused (refusal 3 kept);
+  - a `COORDINATE` and a `CONTRACT` result writing their plan's units resolve the system contract;
+  - writing outside the plan is `AUTH_WRITE_SCOPE`;
+  - an `AMEND` that adds an item integrates, and one that also declares a non-plan unit is `AUTH_WRITE_SCOPE`;
+  - an item candidate writing a plan unit is still refused;
   - a no-plan coordination's candidate is `AUTH_WRITE_SCOPE`;
-  - an event-keyed (`late`) coordination resolves R91's plan.
-- **R119:**
+  - a `late` coordination resolves R91's plan.
+- **R119, by enumerated request shapes:**
   - an `AMEND` without `candidates`, or with another task's candidate, is `OBLIGATION_PLAN_CHANGE_MISSING`;
-  - a `COORDINATE` candidate under `DECLINE`, under `RESOLVE_LOCAL` and under no decision is `AUTH_WRITE_SCOPE`;
-  - a `CONTRACT` request with a decision is `AUTH_WRITE_SCOPE`;
-  - no admitted ledger reaches R86's "pending".
+  - a `COORDINATE` candidate under `DECLINE`, under `RESOLVE_LOCAL` and under no decision, with and without
+    `candidates`, is `AUTH_WRITE_SCOPE`, with the result not admitted;
+  - a `CONTRACT` request carrying a decision is `AUTH_WRITE_SCOPE`;
+  - a mutant leaving C8 untightened fails these tests.
 - **R120-R121 end to end** (scratch ledger, real `Publisher`):
-  - an `AMEND` with its plan change integrates in one entry, through each of I5's branches that a plan change can
-    take, and the coordination settles (E31). That makes C8's admitted case reachable, flipping
-    `test_gate_lift_l3d`'s `PrincipalDecision`;
+  - an `AMEND` with its plan change integrates in one entry, through the I5 branches a plan change can take, and the
+    coordination settles (E31). That flips `test_gate_lift_l3d`'s `PrincipalDecision`;
   - a clean `CONTRACT` integrates in one entry;
-  - a conflict at a moved head rejects the whole request, and nothing is admitted;
-  - **case B:** a records-only `ACCEPT` with `integrates` null; the `AMEND` refused alone; the attention derived;
-    no `REVIEW(X)`. After `ACCEPT`, the next task's own result, `AMEND` and new candidate integrate. Re-submitting
-    the earlier `X` is `REF_PRODUCING_CONTEXT`;
-  - a cited, standing route-2 acceptance integrates in one request with no second human answer;
+  - **records-only, for each of** a `slots_filled` `INCOMPLETE`, a `DISCREPANCY`, a `BLOCKED` outcome and a memory
+    uncertainty, on an `AMEND` and on a `CONTRACT`:
+    - the entry is `ACCEPT` with `integrates` null;
+    - the `AMEND` is refused alone;
+    - the result is admitted and its iteration counted;
+    - the `DISCREPANCY` feeds `recurrence.discrepancy`;
+  - a conflict at a moved head rejects the whole request, with `integrates` null and nothing admitted;
+  - a memory uncertainty together with a conflict is records-only (the order);
+  - **case B:**
+    - the attention is derived and no `REVIEW(X)`;
+    - after `ACCEPT`, the next task's own result, `AMEND` and new candidate integrate;
+    - re-submitting the earlier `X` is `REF_PRODUCING_CONTEXT`;
+    - with an `ACCEPT` already standing but uncited, no second human answer is needed;
+    - replay and reload preserve route 2 (R128);
+  - a cited, standing route-2 acceptance integrates in one request;
   - a records-only entry with `candidates` derives no effect, publication or `X'`.
-- **R122:** a plan change that leaves a lint finding integrates, and its changed items are not issuable.
-- **R123:** no `REVIEW(X)` for a `COORDINATE`-bound `X`; one for a pending `CONTRACT` `X`.
+- **R122:** an R2 change leaving a lint finding integrates, its items are not issuable, and `PLAN_ACCEPT` is ready.
+  Both answers are then exercised: `REJECTED` derives `COORDINATE(plan)`, and `ACCEPTED` derives `CONTRACT`. The
+  test runs through to a repaired, accepted, issuable item.
+- **R123:**
+  - no `REVIEW(X)` for a `COORDINATE`-bound `X`, nor for an ended `CONTRACT` `X`;
+  - a pending `CONTRACT` `X` derives one, with its freeze wait.
 - **R124-R125:**
-  - **case C end to end:** the result is admitted alone, `REVIEW(X)` carries `memory_uncertainty`, `integration_due`
-    is true, and `integration_request` with `claims: []` integrates `X`;
-  - each end (6, 3a, 2, 3, 5, 8, and end 4's three variants) makes `CONTRACT` `READY` again;
-  - the `CONTRACT` obligation waits while `X` is pending;
+  - **case C end to end, both first-request shapes:**
+    - a route-1 uncertainty result's conformance is clean (survey (g), same-family N4);
+    - `REVIEW(X)` carries `memory_uncertainty`;
+    - `integration_due` is true, and `integration_request` with `claims: []` integrates `X`;
+  - Admission refuses case C's integrating request:
+    - before the review;
+    - with a missing or wrong `memory_uncertainty`;
+    - after each end (a race), without integrating;
+  - each end (3a, 2, 3, 5, 8, the end 4 variants, and staleness of the result and of the review) makes `CONTRACT`
+    `READY`, with the next admissible task asserted;
+  - end 6 removes the old obligation;
+  - the obligation waits while `X` is pending;
+  - a clean `CONTRACT` result without `candidates` is `SCHEMA_UNSUPPORTED`;
   - `gated` is kept for a non-principal candidate request claiming nothing.
 - **R126:** the `late` and `reapply` `AMEND` routes become ready and settle through a real one-request integration.
   This flips `K4WaitKept` and the L6 tests the survey lists.
 - **R127:** an R2 `CONTRACT` integration owes `PLAN_ACCEPT`, and an R1 repair stays issuable.
-- **Kept:** the `test_gate_lift_l7e` and L3 refusals the survey lists as staying, with their docstrings no longer
-  naming L7f as open; R109's frozen dumps byte-identical.
+- **Kept:** the refusals the survey lists as staying, with docstrings no longer naming L7f as open; R109's frozen
+  dumps byte-identical.
 - **Suites:** the full suite and the design models.
 
-**Readings for the stakeholder** (decided under the standing authority; reported at the end of the run):
-- **R121:** an accepted, records-only entry for a request carrying `candidates`.
-- **R124:** SD-181's three ends read through I1, so that a `CONTRACT` candidate never strands.
-- **R122:** I12's lint refusal corrected to catalogue §11.3.
+**The detailing's checks (on `d7f7aa98`): Codex NO-PASS (M1-M5); same family NO-PASS (B1-B6, N1-N8). Repaired in
+revision 111.** Records: `/tmp/claude-1000/codex-l7f-detail/record.md` and
+`/tmp/claude-1000/samefam-l7f-detail/record.md`.
+- **Both families found:**
+  - the records-only outcome restricted to memory (M3 = B1): R121's order;
+  - the lint strand (M1 = B3): R122;
+  - the stale-candidate strand (M2 = B2): R124's staleness ends.
+- **Codex only:**
+  - the route after the refusal (M4): R128;
+  - the tests (M5): the tests owed.
+- **Same family only:**
+  - the manifest (B4): R118;
+  - G14 reviving an option not chosen (B5): R124;
+  - a non-`COMPLETE` result (B6): R121.
 
-**Order.** The detailing's checks (both families) come first, then the build (a Claude subagent), then its checks.
+  Its notes N1-N8 are folded into R119, R121, R123, R125 and the tests owed.
+
+**Readings for the stakeholder** (decided under the standing authority; reported at the end of the run):
+- **R118:** "the plan's units" includes the manifest declarations of the plan's own parts.
+- **R121:** an accepted, records-only entry for a request carrying `candidates`, and a non-`COMPLETE` principal result
+  decided records-only.
+- **R122:** I12's lint refusal corrected to catalogue §11.3, with Phase E's `PLAN_ACCEPT` lint wait removed so that
+  the accepted triggers restore a failing plan.
+- **R124:**
+  - SD-181's three ends read through I1, with staleness as an end for a `CONTRACT` candidate;
+  - a clean `CONTRACT` result without `candidates` refused.
+
+**Order.** A narrow re-check of revision 111 (both families) comes next, then the build (a Claude subagent), then its
+checks.
 
 
 ## 5. Acceptance cases this plan carries

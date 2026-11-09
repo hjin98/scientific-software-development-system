@@ -981,7 +981,7 @@ integrates without its decision (§15.5's coupling; third same-family re-check B
   and is not a discharge claim, so the integration claims nothing.
 - **`CONTRACT`:** C33 (i).
 - **A refused request admits neither the decision nor the result** (a conflict, the write scope, C8). The one
-  exception is §8.3 step 7's: a memory uncertainty step 7 does not accept is decided records-only (revision 16). The
+  exception is §8.3 step 7's result-caused refusals, decided records-only (revision 16; gate-lift plan R121). The
   coordination stays owed, and the principal can resubmit a corrected candidate at the new head, so this is not a
   strand.
 
@@ -1683,9 +1683,14 @@ second human answer.
 **Revision 16 (gate-lift plan revision 110, L7f's detailing).**
 - **Lint:** I12's "a lint error refuses" is corrected to catalogue §11.3: "A plan that fails is admitted as content
   ... but its changed items are not issuable" (gate-lift plan R122).
-- **Refusals:** a principal's one-request candidate is refused with its whole request. The exception is §8.3 step 7's
-  memory refusal, which is decided records-only: `ACCEPT`, `integrates` null, the `AMEND` refused alone and the
-  result admitted (R121).
+- **Refusals:** a principal's one-request candidate integrates only with its admitted `AMEND`, or with a clean
+  `COMPLETE` `CONTRACT` result. Steps 1-6 reject the whole request. Step 7's result-caused refusals (a result-only
+  template, a memory uncertainty, a non-`COMPLETE` outcome) are decided records-only: `ACCEPT`, `integrates` null,
+  the `AMEND` refused alone and the result admitted. Any later refusal rejects the whole request (R121).
+- **A failing plan's route:** Phase E's `PLAN_ACCEPT` wait on lint is removed, so a rejection derives
+  `COORDINATE(plan)` and an acceptance derives `CONTRACT` (R122).
 - **C8:** C8 is coupled to the request's `candidates` (R119).
 - **Review:** no `REVIEW(X)` is derived for a `COORDINATE`-bound candidate (R123).
-- **SD-181's ends:** they are read through I1's ends 2-6 and 8 (R124).
+- **SD-181's ends:** they are read through I1's ends 2-6 and 8, with staleness as an end, since no principal
+  `REVALIDATE` exists (R124).
+- **The route:** S-10 item 8's route reads the request as submitted (R128).
