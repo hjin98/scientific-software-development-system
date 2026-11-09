@@ -145,18 +145,19 @@ class Judgments:
 
     def plan_reached(self, denied: Any, claimed: Any) -> list[dict[str, Any]]:
         """The item revisions of ``claimed`` (a plan acceptance's ``fields`` or a ``PLAN_ACCEPT`` target) that a
-        rejection judging ``denied`` reaches (§5.10 (b)'s row, §13.4; gate-lift plan R130): those with a common
-        tightening of a revision it names, that is an equal ``meet_key``, each read under its own side's Objective
-        revision, across items and plans. A revision either side cannot resolve reaches by its exact ``(unit, rev)``
-        only: that narrows the reach, harmless only because an unparseable item is never issuable."""
+        rejection judging ``denied`` reaches (§5.10 (b)'s row, §13.4; gate-lift plan R130; SD-186): those with a
+        common tightening of a revision it names, a pairwise test (``PlanFacts.meets``: an equal ``meet_key`` and
+        compatible memory bindings), each read under its own side's Objective revision, across items and plans. A
+        revision either side cannot resolve reaches by its exact ``(unit, rev)`` only: that narrows the reach, harmless
+        only because an unparseable item is never issuable."""
 
         plans, out = self.s.plans, []
-        named = [(d["unit"], d["rev"], plans.meet_key(d["unit"], d["rev"], denied.get("objective")))
+        named = [(d["unit"], d["rev"], plans.meet(d["unit"], d["rev"], denied.get("objective")))
                  for d in denied.get("items") or []]
         for c in claimed.get("items") or []:
-            key = plans.meet_key(c["unit"], c["rev"], claimed.get("objective"))
-            if any(key == k if key is not None and k is not None else (unit, rev) == (c["unit"], c["rev"])
-                   for unit, rev, k in named):
+            meet = plans.meet(c["unit"], c["rev"], claimed.get("objective"))
+            if any(plans.meets(meet, m) if meet is not None and m is not None else (unit, rev) == (c["unit"], c["rev"])
+                   for unit, rev, m in named):
                 out.append({"unit": c["unit"], "rev": c["rev"]})
         return out
 
@@ -424,7 +425,14 @@ class Judgments:
         if is_work(record):
             return self._authors_of(sorted(self.judged_content(rid)), authors)
         if kind == "PLAN_ACCEPTANCE":
-            return self._authors_of([(i["unit"], i["rev"]) for i in record["fields"]["items"]], authors)
+            # the item revisions and, where an item's judged content holds a span of it, the Objective revision it
+            # names (§13.4 counts that span as item prose; Codex K3 on the build), at the judgment's pinned revisions
+            fields = record["fields"]
+            objective = fields.get("objective") or {}
+            pieces = [(i["unit"], i["rev"]) for i in fields["items"]]
+            if objective.get("unit") and any(self.s.plans.objective_referenced(u, r, objective) for u, r in pieces):
+                pieces.append((objective.get("unit"), objective.get("rev")))
+            return self._authors_of(pieces, authors)
         if kind == "EVIDENCE_ASSESSMENT" and is_reading(record):
             # a discriminating reading: the claim authors of both observations, and a⁻'s root authors (F108)
             r = read_reading(rid, record)

@@ -235,20 +235,29 @@ class Reach(Plans):
         other = self.judge(HUMAN_B, "ACCEPTED", "plan.other")
         self.assertEqual(self.reached(rejected, other), ["plan.other.item"], "the same terms elsewhere: reached")
 
-    def test_bindings_with_the_same_prose_and_fixed_fields_all_reach(self) -> None:
-        """R130 (revision 120; Codex M1, M4; same-family B3): the key is the rule the row and the Manual's §5.10 state,
-        "item prose is byte-identical and every field ``⊑`` holds fixed has the same value"; the binding is tightenable,
-        so ``()``, ``[PEM]`` and ``[DS-001]`` reach one another, failing closed."""
+    def test_memory_bindings_meet_when_compatible(self) -> None:
+        """SD-186 (stakeholder record item 117, replacing revision 120's reading): "memory bindings that are compatible,
+        meaning the same form, or either empty", "a pairwise check, not an equality key". With the same prose, fixed
+        fields and terms, ``()`` meets ``[PEM]`` and ``[DS-001]``, ``[DS-001]`` meets ``[DS-001, FF-001]``, and
+        ``[PEM]`` and ``[DS-001]`` have no common tightening (a mixed binding is outside the grammar), so they do not
+        meet; each pair in both directions."""
 
         bindings = {"none": 'memory = { terms = ["solver"] }', "pem": 'memory = { bind = ["PEM"], terms = ["solver"] }',
-                    "entry": 'memory = { bind = ["DS-001"], terms = ["solver"] }'}
-        for a, b in [(a, b) for a in bindings for b in bindings if a != b]:
-            with self.subTest(rejected=a, accepted=b):
-                self.ledger(work=plan(with_contract(bindings[b])), copied=copy(with_contract(bindings[b])),
-                            other=plan(with_contract(bindings[a]), title="# Other"))
-                accepted = self.judge(HUMAN_B, "ACCEPTED")
-                rejected = self.judge(HUMAN, "REJECTED", "plan.other")
-                self.assertEqual(self.reached(rejected, accepted), ["plan.work.copy", "plan.work.item"])
+                    "entry": 'memory = { bind = ["DS-001"], terms = ["solver"] }',
+                    "entries": 'memory = { bind = ["DS-001", "FF-001"], terms = ["solver"] }'}
+        pairs = {("none", "pem"): True, ("none", "entry"): True, ("entry", "entries"): True, ("pem", "entry"): False,
+                 ("pem", "entries"): False}
+        for (x, y), meets in pairs.items():
+            for a, b in ((x, y), (y, x)):
+                with self.subTest(rejected=a, accepted=b):
+                    self.ledger(work=plan(with_contract(bindings[b])), copied=copy(with_contract(bindings[b])),
+                                other=plan(with_contract(bindings[a]), title="# Other"))
+                    accepted = self.judge(HUMAN_B, "ACCEPTED")
+                    rejected = self.judge(HUMAN, "REJECTED", "plan.other")
+                    w = self.w()
+                    self.assertEqual(w.d.j.vetoed(accepted["id"]), meets)
+                    self.assertEqual(self.reached(rejected, accepted, w),
+                                     ["plan.work.copy", "plan.work.item"] if meets else [])
 
     def test_a_tightening_and_a_loosening_are_reached(self) -> None:
         """The row: a rejection of ``r*`` "denies ``r*`` and every tighter revision", and an acceptance of ``r`` claims
@@ -317,6 +326,21 @@ class Reach(Plans):
         self.assertEqual(self.reached(rejected, later, w), ["plan.work.copy"], "the copy still parses and is unchanged")
 
 
+#: an item whose ``o1`` and ``o2`` statements each name an Objective span (``#requirement``, ``#review``), so that the
+#: order of its obligations would order its referenced spans if they were read by position
+REQUIRING = PLAIN.replace('statement = { ref = "#o1" }', 'statement = { ref = "#requirement" }').replace(
+    'statement = { ref = "#o2" }', 'statement = { ref = "#review" }')
+REQUIREMENT = OBJECTIVE + "\n### Requirement\n\nThe records are complete.\n\n### Review\n\nThe change is reviewed.\n"
+
+
+def reordered(block: str) -> str:
+    """``block`` with its two ``[[contract.obligations]]`` tables swapped: the same obligation set (§13.4)."""
+
+    prefix, one, two = block.split("[[contract.obligations]]")
+    two, tail = two.split("[contract.expectations]")
+    return prefix + "[[contract.obligations]]" + two + "[[contract.obligations]]" + one + "[contract.expectations]" + tail
+
+
 class ReferencedSpans(Plans):
     """R130 (Codex M2, M5; same-family B4): the key holds "the bytes of every Objective span its ``ref``s name, read
     at the judgment's or target's Objective revision. §13.4 counts that span as item prose"; "The key is cached per
@@ -378,6 +402,118 @@ class ReferencedSpans(Plans):
         self.assertNotEqual(rejected["fields"]["objective"], accepted["fields"]["objective"])
         self.assertTrue(self.w().d.j.vetoed(accepted["id"]))
         self.assertEqual(self.reached(rejected, accepted), ["plan.work.copy", "plan.work.item"])
+
+
+class ObligationOrder(Plans):
+    """Codex K2 on the build (``order_probe.py``): the referenced spans are keyed by their reference's identity and
+    ordered as ``fixed_values`` orders the obligations (R130), so a reordering of the same obligations, which
+    ``tightens`` keeps and changes no prose, fixed value or referenced content, keeps the rejection's reach."""
+
+    def test_a_reordered_obligation_set_is_still_vetoed(self) -> None:
+        from ssds.derivation.plans import fixed_values, tightens
+
+        copied = REQUIRING.replace('item = "work"', 'item = "copy"')
+        self.ledger(work=plan(REQUIRING, objective=REQUIREMENT), copied=copy(copied))
+        rejected = self.judge(HUMAN, "REJECTED")
+        old = self.w()
+        self.absorb(work=plan(reordered(REQUIRING), objective=REQUIREMENT), copied=copy(reordered(copied)))
+        accepted = self.judge(HUMAN_B, "ACCEPTED")
+        w = self.w()
+        p, q = (x.s.plans.plans["plan.work"].items["plan.work.item"] for x in (old, w))
+        self.assertNotEqual(p.parsed, q.parsed, "the obligations are reordered")
+        self.assertEqual(fixed_values(p.parsed), fixed_values(q.parsed))
+        self.assertTrue(tightens(p.parsed, old.s.plans.prose(p), q.parsed, w.s.plans.prose(q), w.s.view))
+        self.assertEqual(w.s.plans.item_lint("plan.work.item"), ())
+        self.assertTrue(w.d.j.vetoed(accepted["id"]))
+        self.assertFalse(w.issuable("plan.work.item"), "a reordered obligation set is still within the rejection's reach")
+
+
+class UnreadableObjective(Plans):
+    """Same-family N5 on the build: a revision is unresolvable only where a reference needs an Objective span that
+    cannot be read. An item whose references all name spans of its own part needs no Objective, so a rejection naming
+    an Objective revision no view holds still reaches its copies by the meet; an item referencing the Objective there
+    reaches by its exact revision only (R130)."""
+
+    def rejection_under(self, objective_rev: str) -> dict:
+        record = self.judged(HUMAN, "REJECTED", "plan.other")
+        fields = json.loads(json.dumps({**record["fields"], "objective": {"unit": "plan.other.objective",
+                                                                          "rev": objective_rev}}, sort_keys=True))
+        rejected = judgment("PLAN_ACCEPTANCE", {"units": ["plan.other"]}, "REJECTED", actor=HUMAN,
+                            basis=record["basis"], fields=fields)
+        self.sc.admit(*attested(rejected))
+        return rejected
+
+    def test_an_item_needing_no_objective_span_keeps_its_reach(self) -> None:
+        self.ledger()
+        accepted = self.judge(HUMAN_B, "ACCEPTED")
+        rejected = self.rejection_under("sha256:" + "0" * 64)
+        w = self.w()
+        self.assertIsNotNone(w.s.plans.meet_key("plan.other.item", rejected["fields"]["items"][0]["rev"],
+                                                rejected["fields"]["objective"]))
+        self.assertTrue(w.d.j.vetoed(accepted["id"]))
+        self.assertEqual(self.reached(rejected, accepted, w), ["plan.work.copy", "plan.work.item"])
+
+    def test_an_item_needing_an_unreadable_objective_span_reaches_its_exact_revision_only(self) -> None:
+        self.ledger(work=plan(AIM, objective=aimed()), copied=copy(AIM), other=plan(AIM, objective=aimed(),
+                                                                                    title="# Other"))
+        accepted = self.judge(HUMAN_B, "ACCEPTED")
+        rejected = self.rejection_under("sha256:" + "0" * 64)
+        w = self.w()
+        self.assertFalse(w.d.j.vetoed(accepted["id"]))
+        self.assertEqual(self.reached(rejected, accepted, w), [])
+
+
+class ObjectiveAuthors(Plans):
+    """Codex K3 on the build (``authorship_probe.py``): a plan acceptance's independence counts the producers of the
+    Objective content its items' references name, at its pinned revisions (§5.10 (a): "a plan item revision's judged
+    content is its prose and fixed fields", §13.4 counting the referenced span as item prose; (e): a ``nonind``
+    record relieves nothing)."""
+
+    MAKER, OBJECTIVE_AUTHOR = "agent:maker/1", "agent:objective/1"
+
+    def made(self, block: str, objective: str) -> None:
+        """Agent ``MAKER`` produces the items; agent ``OBJECTIVE_AUTHOR`` then produces the Objective revision."""
+
+        prose = "Keep the improved records.\n"
+        self.ledger()
+        self.sc.integrate({"plans/work.md": plan(block, prose=prose, objective=aimed()),
+                           "plans/copy.md": copy(block.replace('item = "work"', 'item = "copy"'), prose=prose)},
+                          self.MAKER, "make-items")
+        self.sc.integrate({"plans/work.md": plan(block, prose=prose, objective=objective)}, self.OBJECTIVE_AUTHOR,
+                          "change-objective")
+
+    def by_agent(self, outcome: str, task: str) -> dict:
+        from ssds.ledger.read import with_id
+
+        from ._scenario import fresh
+
+        record = self.judged(self.OBJECTIVE_AUTHOR, outcome)
+        record = with_id({**record, "actor_class": "AGENT",
+                          "binding": fresh(self.OBJECTIVE_AUTHOR, task, role="REVIEWER")})
+        self.sc.admit(record)
+        return record
+
+    def test_the_referenced_objectives_producer_is_not_independent(self) -> None:
+        self.made(AIM, aimed(aim="A new requirement.\n"))
+        rejected = self.by_agent("REJECTED", "reject")
+        accepted = self.by_agent("ACCEPTED", "judge")
+        w = self.w()
+        objective = accepted["fields"]["objective"]
+        self.assertIn(self.OBJECTIVE_AUTHOR, w.s.authors(objective["unit"], objective["rev"]))
+        self.assertIn(self.OBJECTIVE_AUTHOR, w.d.j.judged_authors(accepted["id"]))
+        self.assertTrue(w.d.j.nonind(accepted["id"]))
+        self.assertFalse(w.d.j.relieved(rejected["id"], accepted["id"]))
+        self.assertIsNone(w.covered("plan.work.item"))
+
+    def test_an_unreferenced_objectives_producer_stays_independent(self) -> None:
+        """The control: items whose references name only their own parts judge no Objective span, so its producer's
+        acceptance is independent of the items' maker."""
+
+        self.made(PLAIN, aimed("A changed intro.\n"))
+        accepted = self.by_agent("ACCEPTED", "judge")
+        w = self.w()
+        self.assertNotIn(self.OBJECTIVE_AUTHOR, w.d.j.judged_authors(accepted["id"]))
+        self.assertFalse(w.d.j.nonind(accepted["id"]))
 
 
 # -- R131: relief on the exact target, from a later position --------------------------------------------------------------
@@ -539,6 +675,35 @@ class Relief(Plans):
         self.assertFalse(w.s.acts(framed["id"]), "a pending enactment's frame")
         self.assertFalse(w.d.j.relieved(rejected["id"], unattested["id"]))
         self.assertIsNone(w.covered("plan.work.item"))
+
+
+class WorkReliefOrderFree(unittest.TestCase):
+    """SD-185: "Unchanged: route 3 for transformation ``REVIEW`` and ``CONFORMANCE``" (same-family N2 on the build): their
+    relief stays order-free, so the adverse judgment's author's pass on the exact target admitted before it still
+    relieves, read in ``X``'s frame (§5.10 (d) route 3, its formula)."""
+
+    def test_an_earlier_pass_by_the_adverse_author_still_relieves(self) -> None:
+        from ssds.derivation import Support, frame_state
+
+        from .test_judgment import History
+
+        for kind, outcomes in (("REVIEW", ("NO_PASS", "PASS")), ("CONFORMANCE", ("NONCONFORMANT", "CONFORMANT"))):
+            with self.subTest(kind):
+                h = History(policy='schema = 1\n[domains.D4]\nowner = "human:SHA256:O"\n')
+                h.enact("a", "k", {"u": 1}, "A")
+                x = h.candidate({"v": 1}, "C", "k", ["u", "v"])
+                target = {"transformation": x} if kind == "REVIEW" else \
+                    {"transformation": x, "item": {"unit": "plan", "rev": h.sc.rev("plan")}}
+                frame = {"transformation": x}
+                earlier = judgment(kind, target, outcomes[1], actor="human:SHA256:R", frame=frame)
+                h.sc.admit(earlier)
+                adverse = judgment(kind, target, outcomes[0], actor="human:SHA256:R", frame=frame)
+                peer = judgment(kind, target, outcomes[1], actor="agent:P/1", actor_class="AGENT", frame=frame)
+                h.sc.admit(adverse, peer)
+                s = h.sc.derive().s
+                there = Support(frame_state(s.h, h.sc.position - 1, x, s))
+                self.assertTrue(there.j.same(adverse["id"], peer["id"]))
+                self.assertTrue(there.j.relieved(adverse["id"], peer["id"]), "an earlier pass on the exact target")
 
 
 class OwnersDisagreement(Plans):

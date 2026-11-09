@@ -248,23 +248,50 @@ def _jsonable(value: Any) -> Any:
     return value
 
 
-def meet_key(item: Item, prose: bytes, referenced: tuple[tuple[bytes, ...], ...]) -> str:
-    """The content-meet key of an item revision (catalogue §5.10 (b)'s ``PLAN_ACCEPTANCE`` row, §13.4; gate-lift plan
-    R130): two item revisions, in any item or plan, have a common tightening, so a rejection of one reaches an
-    acceptance of the other, exactly when their keys are equal.
+#: A reference's stable identity in an item: its ``objective``, or the statement of the obligation with that id. The
+#: referenced spans are keyed and ordered by it, as ``fixed_values`` orders the obligations by id, so reordering the
+#: obligations changes neither (Codex K2 on the build).
+OBJECTIVE_REF = "objective"
 
-    The key is the item's prose with the bytes of every Objective span its ``ref``s name (``referenced``, one tuple
-    per ``ref`` in ``Item.refs`` order, read at the judgment's or target's Objective revision: §13.4 counts that span
-    as item prose), and every value ``⊑`` holds fixed (``fixed_values``) but the ``item`` key, which names the item
-    rather than what was judged. It is not ``work_key``, which holds ``id`` and omits the memory ``terms``. The
-    tightenable fields have a common tightening whatever their values (the meet need not be lint-valid: a disjoint
-    ``write_scope`` still meets), so they are not in it; the memory binding is not either, the rule the row and the
-    Manual's §5.10 state ("every field ``⊑`` holds fixed has the same value"), which reaches past the existential
-    reading for A10's ``[PEM]`` against entry-list bindings and so fails closed (R130, to the stakeholder)."""
+
+def item_refs(item: Item) -> tuple[tuple[str, Ref], ...]:
+    """``item``'s references with their identities, in the canonical order (``OBJECTIVE_REF``, then by obligation id)."""
+
+    obligations = () if item.contract is None else tuple(sorted(item.contract.obligations, key=lambda o: o.id))
+    return ((OBJECTIVE_REF, item.objective), *((f"obligation:{o.id}", o.statement) for o in obligations))
+
+
+def meet_key(item: Item, prose: bytes, referenced: tuple[tuple[str, tuple[bytes, ...]], ...]) -> str:
+    """The content part of the meet of an item revision (catalogue §5.10 (b)'s ``PLAN_ACCEPTANCE`` row, §13.4; SD-184,
+    SD-186; gate-lift plan R130): two item revisions, in any item or plan, have a common tightening exactly when their
+    keys are equal and their memory bindings are compatible (``bindings_meet``), the one test that is pairwise.
+
+    The key is the item's prose with the bytes of every Objective span its references name (``referenced``: each
+    reference's identity with its spans, in ``item_refs`` order, read at the judgment's or target's Objective revision;
+    §13.4 counts that span as item prose), and every value ``⊑`` holds fixed (``fixed_values``) but the ``item`` key,
+    which names the item rather than what was judged. It is not ``work_key``, which holds ``id`` and omits the memory
+    ``terms``. The tightenable fields have a common tightening whatever their values (the meet need not be lint-valid:
+    a disjoint ``write_scope`` still meets), so they are not in it; the memory binding has one only between compatible
+    forms, which no equality key realizes (compatibility is not transitive), so it is not in it either."""
 
     fixed = {name: _jsonable(value) for name, value in fixed_values(item).items() if name != "id"}
-    spans = [[hashlib.sha256(span).hexdigest() for span in ref] for ref in referenced]
+    spans = [[identity, [hashlib.sha256(span).hexdigest() for span in found]] for identity, found in referenced]
     return "sha256:" + hashlib.sha256(prose + b"\x00" + jcs({"fixed": fixed, "referenced": spans})).hexdigest()
+
+
+def binding_form(item: Item) -> str | None:
+    """The form of an item's memory binding (S-10 item 7; ``content.plan``'s grammar): ``"PEM"`` (the whole memory),
+    ``"ENTRIES"`` (PEM entry ids) or None (no binding)."""
+
+    bind = item.contract.memory_bind if item.contract is not None else ()
+    return None if not bind else "PEM" if tuple(bind) == ("PEM",) else "ENTRIES"
+
+
+def bindings_meet(a: str | None, b: str | None) -> bool:
+    """SD-186: two memory bindings have a common tightening (``memory_tightens`` adds entries; a mixed binding is
+    outside the grammar) exactly when they have the same form or either is empty."""
+
+    return a is None or b is None or a == b
 
 
 # -- partition lint (§13.7) --------------------------------------------------------------------------
@@ -656,38 +683,68 @@ class PlanFacts:
                 return (view, region[0]) if region is not ABSENT and region is not None and len(region) == 1 else None
         return None
 
-    def referenced(self, item: Item, objective: Any) -> tuple[tuple[bytes, ...], ...] | None:
-        """The bytes of every span each of ``item``'s ``ref``s names in the Objective part at revision ``objective``
-        (``{unit, rev}``), one tuple per ``ref`` (§13.4 counts them as item prose; gate-lift plan R130), or None when
-        that revision cannot be read. Spans a ``ref`` names in the item's own part are in its prose already."""
+    def referenced(self, view: TreeView, part: ItemPart,
+                   objective: Any) -> tuple[tuple[str, tuple[bytes, ...]], ...] | None:
+        """The bytes of every span each reference of item ``part`` (read in ``view``) names in the Objective part at
+        revision ``objective`` (``{unit, rev}``), with the reference's identity, in ``item_refs`` order (§13.4 counts
+        them as item prose; gate-lift plan R130). A reference that names a span in the item's own part reads no
+        Objective (that span is in its prose already, and lint allows one span only), so an item whose references all
+        resolve there needs none and gets ``()`` (same-family N5). None only when a reference needs the Objective and
+        that revision cannot be read as one span."""
 
-        if not isinstance(objective, dict):
-            return None
-        found = self._span_at(objective.get("unit"), objective.get("rev"))
+        assert isinstance(part.parsed, Item)
+        data = view.tree[part.path].data
+        needed = [(identity, ref) for identity, ref in item_refs(part.parsed)
+                  if not named_spans(part.path, data, part.span, ref.name)]
+        if not needed:
+            return ()
+        found = self._span_at(objective.get("unit"), objective.get("rev")) if isinstance(objective, dict) else None
         if found is None:
             return None
-        view, span = found
-        data = view.tree[span.path].data
-        return tuple(tuple(data[s.start : s.end] for s in named_spans(span.path, data, span, ref.name))
-                     for ref in item.refs)
+        there, span = found
+        text = there.tree[span.path].data
+        return tuple((identity, tuple(text[s.start : s.end] for s in named_spans(span.path, text, span, ref.name)))
+                     for identity, ref in needed)
 
     @lru_cache(maxsize=None)  # noqa: B019 -- one PlanFacts per state
-    def _meet_key(self, unit: str, rev: str, objective_unit: Any, objective_rev: Any) -> str | None:
+    def _meet(self, unit: str, rev: str, objective_unit: Any, objective_rev: Any) -> tuple[str, str | None] | None:
         found = self.item_at(unit, rev)
         if found is None or not isinstance(found[1].parsed, Item):
             return None
-        referenced = self.referenced(found[1].parsed, {"unit": objective_unit, "rev": objective_rev})
+        view, part = found
+        referenced = self.referenced(view, part, {"unit": objective_unit, "rev": objective_rev})
         if referenced is None:
             return None
-        return meet_key(found[1].parsed, self.prose(found[1], found[0]), referenced)
+        return meet_key(part.parsed, self.prose(part, view), referenced), binding_form(part.parsed)
 
-    def meet_key(self, unit: str, rev: str, objective: Any) -> str | None:
-        """``meet_key`` of item revision ``(unit, rev)`` read under Objective revision ``objective`` (``{unit, rev}``),
-        or None when either cannot be resolved (an unparseable item, which is never issuable). Cached per
-        ``(unit, rev, objective revision)``: the referenced spans read the Objective (gate-lift plan R130)."""
+    def meet(self, unit: str, rev: str, objective: Any) -> tuple[str, str | None] | None:
+        """``(meet_key, binding_form)`` of item revision ``(unit, rev)`` read under Objective revision ``objective``
+        (``{unit, rev}``), or None when either cannot be resolved (an unparseable item, which is never issuable).
+        Cached per ``(unit, rev, objective revision)``: the referenced spans read the Objective (gate-lift plan R130)."""
 
         objective = objective if isinstance(objective, dict) else {}
-        return self._meet_key(unit, rev, objective.get("unit"), objective.get("rev"))
+        return self._meet(unit, rev, objective.get("unit"), objective.get("rev"))
+
+    def meet_key(self, unit: str, rev: str, objective: Any) -> str | None:
+        found = self.meet(unit, rev, objective)
+        return None if found is None else found[0]
+
+    def meets(self, a: tuple[str, str | None] | None, b: tuple[str, str | None] | None) -> bool:
+        """Two resolved revisions (``meet``'s values) have a common tightening (SD-186): equal keys and compatible
+        memory bindings, a pairwise test."""
+
+        return a is not None and b is not None and a[0] == b[0] and bindings_meet(a[1], b[1])
+
+    def objective_referenced(self, unit: str, rev: str, objective: Any) -> bool:
+        """Whether item revision ``(unit, rev)``'s judged content holds an Objective span at ``objective`` (a reference
+        resolves there), or cannot be read, failing closed: whose authors a plan acceptance's independence counts
+        (§5.10 (a) "what was judged"; Codex K3 on the build)."""
+
+        found = self.item_at(unit, rev)
+        if found is None or not isinstance(found[1].parsed, Item):
+            return True
+        referenced = self.referenced(found[0], found[1], objective)
+        return referenced is None or any(spans for _, spans in referenced)
 
     def tightens_to_current(self, unit: str, accepted_rev: str) -> bool:
         """``accepted_rev ⊑ cur``: the plan acceptance's conclusion still applies to the current revision."""

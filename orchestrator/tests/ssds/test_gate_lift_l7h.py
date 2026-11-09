@@ -21,6 +21,7 @@ from ._fixtures import record
 from .test_gate_lift_l3c import PLAIN, PlanLedger
 from .test_gate_lift_l3d import MemoryLedger
 from .test_gate_lift_l7f import CLAIMS, Principal
+from .test_gate_lift_l7g import REQUIREMENT, REQUIRING, reordered
 from .test_lint import item_block, plan_text
 
 
@@ -315,3 +316,76 @@ class ObjectiveSpan(Shaped):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ObligationOrder(Shaped):
+    """Codex K2 on the build (``order_probe.py``, through real Admission): the principal's ``AMEND`` reordering the same
+    obligations, one of whose statements names an Objective span, is a tightening that keeps the reach (R130), so it
+    re-keys the coordination and ``PLAN_ACCEPT`` keeps waiting on it (R135, R137)."""
+
+    PLAN = plan_text(REQUIRING, objective=REQUIREMENT)
+
+    def test_a_reorder_re_keys_and_keeps_the_wait(self) -> None:
+        rejection = self.reject()
+        old = self.coordination()
+        got, result, amend, x = self.amend(old, {"plans/work.md": plan_text(reordered(REQUIRING),
+                                                                            objective=REQUIREMENT)})
+        self.assert_integrated(got, result, amend, x)
+        again = self.coordination()
+        self.assertNotEqual(again.id, old.id, "the item revision changed: re-keyed")
+        self.assertEqual(again.target["rejection"], rejection["id"])
+        readiness = self.wf().readiness(self.accept_of())
+        self.assertEqual(readiness.state, "WAITING")
+        self.assertIn(f"COORDINATE {again.id}", readiness.waiting_on[0])
+
+
+class ObjectiveAuthorship(Shaped):
+    """Codex K3 on the build, at Admission's guard (``authorize``: a non-independent ``ACCEPTED`` plan acceptance is
+    ``AUTH_ACTOR``, §11.2, C6): one principal task changes the item's prose, a second changes only the Objective span
+    the item's ``objective`` ref names. A reviewer whose lineage holds the second task's session judges the referenced
+    Objective content it produced (§5.10 (a), (e); §13.4), so its acceptance is refused, though it is disjoint from
+    the items' producer."""
+
+    PLAN = AIMED
+
+    def principal_change(self, files: dict[str, str]) -> str:
+        """The plan's rejection, then the principal's ``AMEND`` of its coordination carrying ``files``; the session of
+        the principal's task (its lineage, §12.2)."""
+
+        self.reject()
+        req, result, amend, x, cand, issued = self.principal(self.coordination(), files=files)
+        self.assert_integrated(self.put(req), result, amend, x)
+        self.assertEqual(self.coordinations(), [])
+        return issued.attestation["session"]
+
+    def test_a_reviewer_holding_the_objective_producers_session_is_refused(self) -> None:
+        from ssds.admission.request import binding_digest
+        from ssds.ledger.read import with_id
+
+        from .test_gate_lift_l3d import REVIEWER_SLOTS
+
+        items = self.principal_change(self.edit("Make the solver adaptive.", "Make the solver robust."))
+        objective = self.principal_change(self.edit("Converge in fewer steps.", "Converge in fewer, larger steps."))
+        accept = self.accept_of()
+        self.branches += 1
+        issued = self.issuer.issue(task_id=f"t-{self.branches}-review", obligation_id=accept.id, role="REVIEWER",
+                                   contract_revision=self.wf().contract_revision(accept),
+                                   governs={"mode": "NATIVE", "ruleset": "ssds-rules/1"}, route="HARNESS",
+                                   issued_at_position=len(self.entries()) - 1, input_sessions=[objective])
+        session = issued.attestation["session"]
+        envelope = issued.envelope
+        binding = {"task": envelope["task_id"], "obligation": envelope["obligation_id"], "role": envelope["role"],
+                   "lineage": [session, objective], "lineage_class": "ATTESTED_FRESH",
+                   "envelope": binding_digest(issued.binding()), "item": envelope["contract_revision"]}
+        agent = {"actor": f"agent:{envelope['task_id']}/1", "actor_class": "AGENT",
+                 "governs": {"mode": "NATIVE", "ruleset": "ssds-rules/1"}}
+        acceptance = with_id({**self.plan_acceptance("ACCEPTED"), **agent, "binding": binding})
+        result = with_id({**record("TASK_RESULT", target={"task": envelope["task_id"]}, outcome="COMPLETE",
+                                   fields={"slots": dict(REVIEWER_SLOTS)}), **agent, "binding": binding})
+        self.assertNotEqual(items, objective)
+        got = self.put(self.signed(issued, [acceptance, result]))
+        w = self.wf()
+        objective_rev = acceptance["fields"]["objective"]
+        self.assertIn(objective, w.s.authors(objective_rev["unit"], objective_rev["rev"]))
+        self.assertEqual(dict(got.refused).get(acceptance["id"]), ("AUTH_ACTOR",), got)
+        self.assertIsNone(w.covered("plan.work.item"))

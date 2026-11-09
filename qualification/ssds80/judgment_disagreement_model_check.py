@@ -80,8 +80,9 @@ unions reachable by dynamic programming for covers, widest paths by levels for s
          gterm); a non-independent contrary pass still derives the owner's obligation.
   I4     every veto can be lifted by an admissible record in the state where it bites.
   I5     passing and superseding records of pending/abandoned frames change nothing in D.
-  I6     the admitted set (and, for the composing families, the admitted state's outputs)
-         is the same under two sampled reference-respecting permutations per case; not
+  I6     the admitted set and the derived outputs (base and gterm in the core family; the
+         admitted state's outputs in the composing families) are the same under two sampled
+         reference-respecting permutations per case; not
          every order is tried. A permutation keeps each plan rejection's order relative to the
          plan acceptances that may relieve it: SD-185 narrows invariant 6 for plan relief.
   I7     no admitted adjudication is below its chain's class or dependent on authors(root).
@@ -469,7 +470,8 @@ class Ledger:
             if plan and "plan_relief_plan_level" in MUT:  # K4 (SD-184): any acceptance of the plan, any order
                 on = True
             else:
-                on = y.target == z.target and (not plan or "plan_relief_without_order" in MUT or self.later(y, j))
+                ordered = plan or "relief_order_all_kinds" in MUT  # SD-185 is the plan kind's only
+                on = y.target == z.target and (not ordered or "plan_relief_without_order" in MUT or self.later(y, j))
             if (not y.adverse and y.kind == j.kind and on
                     and (y.actor == j.actor or ACTORS[y.actor][2]) and self.acts(y, G)
                     and not self.superseded(y, G) and self.status1(y.id) == "CLEAR"
@@ -910,8 +912,11 @@ def check_all(limit_fail: int = 5, verbose: bool = True) -> dict:
                                      1 if isinstance(r, J) else
                                      2 if isinstance(r, C) and r.id == "c1" else
                                      3 if r.id == "a1" else 4 if r.id == "c2" else 5, plan_phase(recs, r)))
-            if set(Ledger(perm).adm) != set(L.adm):
+            Lp = Ledger(perm)
+            if set(Lp.adm) != set(L.adm):
                 note("I6", "admitted set depends on order")
+            elif any(Lp.outputs(G, rc) != L.outputs(G, rc) for G in ("D", "F")):
+                note("I6", "admission order changed the derived outputs")  # Codex K4 on the L7g build
         # I7: class and authors(root)
         for a in L.ads:
             if not independent(a.actor):
@@ -1164,6 +1169,8 @@ MUTATIONS = {
     "challenged_record_authors": ((CORE,), "eligibility against the challenged record, not the root (6b986de B1)"),
     "gate_run_veto": ((CORE,), "gate veto keyed on the run-parameterized obligation (362af9f B1-A)"),
     "frame_acts_everywhere": ((CORE,), "frame records act in the admitted state (b46c250 B1)"),
+    "relief_order_all_kinds": ((CORE,), "SD-185's later-only relief applied to transformation REVIEW too "
+                                        "(Codex K4 on the L7g build)"),
     "base_ignores_nonind": ((CORE,), "base ignores non-independence (29da56e B1(g))"),
     "no_class_check": ((CORE,), "adjudication class not checked (51070e5 B1)"),
     "endpoint_only_equivalence_reach": (("equivalence-chain",),
