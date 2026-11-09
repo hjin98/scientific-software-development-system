@@ -4791,9 +4791,10 @@ Until its step is built, each item below keeps its current refusal, toward "not 
   explicit scratch compositions; the production composition root wires no publisher, ref reader or clock (R109);
 - L6's staged wait on the `AMEND`-only coordinations (K4): removed at L7f (R126);
 - the principal's candidate: built at L7f (I12, SD-179 to SD-181), on scratch ledgers only, since F1 refuses every
-  candidate on a real ledger. Until the stakeholder decides, two refusals stay:
-  - a plan change that leaves its plan without an Objective: `SCHEMA_UNSUPPORTED` (C34);
-  - an adverse plan acceptance's coordination: its items wait, named, until C35 (R129);
+  candidate on a real ledger. A plan change that leaves its plan without an Objective stays refused
+  `SCHEMA_UNSUPPORTED` (SD-182);
+- an adverse plan acceptance: since L7h, its condition-keyed `COORDINATE(plan)` (SD-183), on the veto owner as L7g
+  repaired it (SD-184 to SD-186);
 - each Stage S item and each Phase G piece of L8: as Phase G §6 states it, until L8;
 - a contract `memory` or `change_intent` change: S-10's R1/R2 rule since L2b (L1a's R11 ended);
 - PEM facts, candidates, binding states and memory slots on a ledger whose ruleset does not pin the PEM reader:
