@@ -41,8 +41,10 @@ What is modelled, in four families (the first checked by check_all, the others b
                  item B has one revision; item A2 is A re-identified, its one revision byte-identical
                  to one of A's. A rejection of r* reaches every acceptance, in any item, of a revision
                  with a common tightening (same prose and fixed fields); the current revision is
-                 not read; the rejecter's or owner's acceptance of a reached target relieves it
-                 (route 3). The oracle builds the common tightening from the field values.
+                 not read; the rejecter's or owner's acceptance of a reached target, admitted at a later
+                 position than the rejection, relieves it (route 3; SD-185: an earlier acceptance, its
+                 author's included, never does). The oracle builds the common tightening from the field
+                 values.
                  Supersession on the exact target while its basis holds.
            The one reach rule (SD-29) for the composing kinds: z is reached when some set of
            asserting judgments of the kind, with z, claims what the objection denies and
@@ -80,7 +82,8 @@ unions reachable by dynamic programming for covers, widest paths by levels for s
   I5     passing and superseding records of pending/abandoned frames change nothing in D.
   I6     the admitted set (and, for the composing families, the admitted state's outputs)
          is the same under two sampled reference-respecting permutations per case; not
-         every order is tried.
+         every order is tried. A permutation keeps each plan rejection's order relative to the
+         plan acceptances that may relieve it: SD-185 narrows invariant 6 for plan relief.
   I7     no admitted adjudication is below its chain's class or dependent on authors(root).
   I9     (gate-basis) current() is never asked of a record outside its domain; a gate decision's
          value reads only its required premises, never what is merely shown.
@@ -250,6 +253,8 @@ def plan_reaches(j, z) -> bool:
     # keyed on what was judged, not on the item's identity (SD-33): any item, any plan
     hits = [any((it2 == it or "plan_reach_same_item_only" not in MUT) and plan_reached(rs, r, it)
                 for it2, r in z.target) for it, rs in j.target]
+    if "plan_reach_item_identity" in MUT:  # K5 (SD-184): item-unit overlap, the reach judgment.same built
+        return bool({it for it, _ in j.target} & {it2 for it2, _ in z.target})
     if "plan_rejection_denies_set" in MUT:  # 34803df B1(b): the named set only as a whole
         return all(hits)
     return any(hits)
@@ -325,7 +330,12 @@ class Ledger:
         self.cs = [r for r in self.adm.values() if isinstance(r, C)]
         self.ads = [r for r in self.adm.values() if isinstance(r, Adj)]
         self.ros = [r for r in self.adm.values() if isinstance(r, RO)]
+        self.pos = {rid: k for k, rid in enumerate(self.adm)}  # the admission position of each admitted record
         self._memo: dict = {}
+
+    def later(self, y, j) -> bool:
+        """SD-185: a plan acceptance relieves a rejection only from a later position."""
+        return self.pos[y.id] > self.pos[j.id]
 
     # ---- Admission (§5.10 (e), §8.3 step 3)
     def _root_and_class(self, adj: Adj):
@@ -454,8 +464,13 @@ class Ledger:
     def relieved(self, j: J, z: J, G: str) -> bool:
         if j.kind not in ("REV", "PLAN") or (j.kind == "PLAN" and "plan_no_relief" in MUT):
             return False
+        plan = j.kind == "PLAN"
         for y in self.js:
-            if (not y.adverse and y.kind == j.kind and y.target == z.target
+            if plan and "plan_relief_plan_level" in MUT:  # K4 (SD-184): any acceptance of the plan, any order
+                on = True
+            else:
+                on = y.target == z.target and (not plan or "plan_relief_without_order" in MUT or self.later(y, j))
+            if (not y.adverse and y.kind == j.kind and on
                     and (y.actor == j.actor or ACTORS[y.actor][2]) and self.acts(y, G)
                     and not self.superseded(y, G) and self.status1(y.id) == "CLEAR"
                     and ("relief_ignores_nonind" in MUT or not self.nonind(y))):  # 9e5a763 B1
@@ -698,8 +713,9 @@ def oracle_resolved(L: Ledger, j: J, z: J, G: str) -> bool:
     for y in L.js:
         if not eligible_resolver(y):
             continue
-        if j.kind in ("REV", "PLAN") and y.kind == j.kind and y.target == z.target:
-            return True  # route 3: the author's or owner's pass of z's exact target
+        if j.kind in ("REV", "PLAN") and y.kind == j.kind and y.target == z.target \
+                and (j.kind != "PLAN" or L.pos[y.id] > L.pos[j.id]):
+            return True  # route 3: the author's or owner's pass of z's exact target (a plan's from later, SD-185)
         if j.id in y.supersedes and j.kind in ("REV", "ACC", "EQ", "COMP", "PLAN") and y.target == j.target:
             return True  # routes 1-2: withdrawal by judging the objection's own target
         if j.id in y.supersedes and j.kind == "GATE" and y.target[0] == j.target[0]:
@@ -893,7 +909,7 @@ def check_all(limit_fail: int = 5, verbose: bool = True) -> dict:
             perm.sort(key=lambda r: (0 if isinstance(r, J) and not r.supersedes else
                                      1 if isinstance(r, J) else
                                      2 if isinstance(r, C) and r.id == "c1" else
-                                     3 if r.id == "a1" else 4 if r.id == "c2" else 5))
+                                     3 if r.id == "a1" else 4 if r.id == "c2" else 5, plan_phase(recs, r)))
             if set(Ledger(perm).adm) != set(L.adm):
                 note("I6", "admitted set depends on order")
         # I7: class and authors(root)
@@ -910,6 +926,16 @@ def check_all(limit_fail: int = 5, verbose: bool = True) -> dict:
     if verbose:
         print(f"scenarios: {n}")
     return {"n": n, "fails": fails, "examples": examples}
+
+
+def plan_phase(recs: list, r) -> int:
+    """I6's order key under SD-185: a plan judgment's place relative to the plan rejections before it in ``recs``
+    (twice their number, plus one for a rejection), so a sampled permutation keeps each rejection's order relative
+    to every plan acceptance that may relieve it; 0 for every other record, whose order is still sampled."""
+    if not (isinstance(r, J) and r.kind == "PLAN"):
+        return 0
+    k = recs.index(r)
+    return 2 * sum(1 for q in recs[:k] if isinstance(q, J) and q.kind == "PLAN" and q.adverse) + int(r.adverse)
 
 
 # ---- composing kinds (§5.10 (b), SD-29): one generic checker over three families
@@ -1005,10 +1031,10 @@ def plan_scenarios():
     for cur in ITEM_REVS["A"]:
         for mask in range(1, 1 << len(accs)):
             chosen = [a for i, a in enumerate(accs) if mask >> i & 1]
-            for variant in ("P", "U", "pend"):
+            for variant in ("P", "U", "pend", "H"):  # H: the rejecter's own earlier acceptance (SD-185)
                 if variant != "P" and len(chosen) > 2:
                     continue
-                zs = [J(pid, "PLAN", t, False, "U" if variant == "U" and k == 0 else "P",
+                zs = [J(pid, "PLAN", t, False, variant if variant in ("U", "H") and k == 0 else "P",
                         "pend" if variant == "pend" and k == 0 else "adm") for k, (pid, t) in enumerate(chosen)]
                 yield cur, zs
                 for rej in rejections:
@@ -1114,7 +1140,7 @@ def check_family(name: str, limit_fail: int = 5, verbose: bool = True) -> dict:
             perm = recs[:]
             rng.shuffle(perm)
             perm.sort(key=lambda r: (0 if isinstance(r, J) and not r.supersedes else 1 if isinstance(r, J)
-                                     else 2 if isinstance(r, C) else 3))
+                                     else 2 if isinstance(r, C) else 3, plan_phase(recs, r)))
             Lp = Ledger(perm)
             if set(Lp.adm) != set(L.adm) or fam_outputs(Lp, "D", consumers) != fam_outputs(L, "D", consumers):
                 note("I6", "admission order changed the admitted set or outputs")
@@ -1170,6 +1196,11 @@ MUTATIONS = {
     "plan_no_relief": (("plan-coverage",), "plan acceptance has no per-target relief (83a82df option 2)"),
     "plan_reach_same_item_only": (("plan-coverage",),
                                   "a plan rejection reaches only acceptances of the same item (5895687 B1)"),
+    "plan_reach_item_identity": (("plan-coverage",), "a plan rejection reaches by item-unit overlap (K5, SD-184)"),
+    "plan_relief_plan_level": (("plan-coverage",), "relief by any acceptance of the plan, its rejecter's or owner's "
+                                                   "(K4, SD-184)"),
+    "plan_relief_without_order": (("plan-coverage",), "plan relief from an acceptance admitted before the rejection "
+                                                      "(SD-185)"),
     "gate_basis_record_all": (("gate-basis",),
                               "record mode on every record of the evidence core shown (d94a293 B1)"),
     "revision_assessment_record_mode": (("gate-basis",),

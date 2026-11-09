@@ -96,6 +96,18 @@ def principal_system(record: Any) -> str | None:
     return system if system in PRINCIPAL_SYSTEMS else None
 
 
+def rejection_wait(c: Obligation) -> str:
+    """``PLAN_ACCEPT``'s wait on an adverse plan-acceptance coordination (SD-183; gate-lift plan R137): what ends it,
+    the principal's ``AMEND`` and the other routes, so a principal disputing the rejection is pointed at its challenge
+    (§5.10 (d) route 4; same-family N5, N6)."""
+
+    reached = ", ".join(f"{e['unit']}@{e['rev']}" for e in c.target["reached"])
+    return (f"an adverse plan acceptance {c.target['rejection']} reaches {reached}: COORDINATE {c.id}, the principal's "
+            "AMEND changing a reached revision, ends it, as does the rejecter's or the owner's later relief on this "
+            "target or an upheld challenge of the rejection (an owner's supersession of a plan acceptance is unbuilt, "
+            "CONDITIONAL_SUPERSESSION)")
+
+
 @dataclass(frozen=True)
 class Readiness:
     state: str  # READY | READY_PROVISIONAL | WAITING | ANSWERED
@@ -647,9 +659,7 @@ class Workflow:
             items = sorted(plan.items)
             uncovered = [u for u in items if self.covered(u) is None]
             if uncovered and plan.objective is not None:
-                target = {"plan": subject, "objective": {"unit": plan.objective, "rev": self.s.cur(plan.objective)},
-                          "items": [{"unit": u, "rev": self.s.cur(u)} for u in items]}
-                out.append(make("PLAN_ACCEPT", target, holder=REVIEWER, plan=subject,
+                out.append(make("PLAN_ACCEPT", self.plan_target(subject), holder=REVIEWER, plan=subject,
                                 detail=f"uncovered items: {', '.join(uncovered)}"))
             for unit in items:
                 if self.covered(unit) is None:
@@ -659,6 +669,48 @@ class Workflow:
                 if lacking:
                     out.append(make("CONTRACT", {"item": unit, "rev": self.s.cur(unit)}, holder=PRINCIPAL, plan=subject))
         return out
+
+    def rejection_coordinations(self, o: Obligation | None = None) -> list[Obligation]:
+        """The adverse plan-acceptance coordinations derived here (SD-183; gate-lift plan R135:
+        ``Reports.rejection_coordinations``): those for ``PLAN_ACCEPT`` ``o``, or every one when ``o`` is None."""
+
+        from .reports import Reports
+
+        found = Reports(self).rejection_coordinations()
+        if o is None:
+            return [c for cs in found.values() for c in cs]
+        return found.get(o.id, [])
+
+    def plan_target(self, subject: str) -> dict[str, Any] | None:
+        """The whole target a plan acceptance of ``subject`` names here: its Objective and every item at its current
+        revision (§11.2; C6), ``PLAN_ACCEPT``'s target; None when the plan has no single Objective part."""
+
+        plan = self.s.plans.plans.get(subject)
+        if plan is None or plan.objective is None:
+            return None
+        return {"plan": subject, "objective": {"unit": plan.objective, "rev": self.s.cur(plan.objective)},
+                "items": [{"unit": u, "rev": self.s.cur(u)} for u in sorted(plan.items)]}
+
+    def _owner_unanswerable(self, o: Obligation) -> str | None:
+        """Why the owner's ``ADJUDICATE_DISAGREEMENT`` for a vetoed plan acceptance waits, or None (gate-lift plan R131;
+        same-family re-check B1): §5.10 (b)'s row, "while no answer of the owner is admissible the obligation is shown
+        waiting, not dispatched". As built the owner's answers are relief on the vetoed acceptance's exact target,
+        which Admission admits only while that target is its plan's whole target at the head (C6), and supersession
+        of the rejection, which is unbuilt (``CONDITIONAL_SUPERSESSION``); an upheld challenge of the rejection still
+        ends it."""
+
+        from .judgment import plan_judged
+
+        x, z = o.target["record"], o.params["vetoes"]
+        if x not in self.s.records or z not in self.s.records or self.s.record(x)["kind"] != "PLAN_ACCEPTANCE":
+            return None
+        units = (self.s.record(z).get("target") or {}).get("units") or [None]
+        current = self.plan_target(units[0]) if len(units) == 1 else None
+        if current is not None and plan_judged(self.s.record(z)["fields"]) == plan_judged(current):
+            return None
+        return (f"no answer of the owner is admissible: relieving {z} needs its exact target at the head (C6), which "
+                f"it has left, and a plan acceptance's supersession is unbuilt (CONDITIONAL_SUPERSESSION); an upheld "
+                f"challenge of the rejection {x} ends it")
 
     def _subject_obligations(self) -> list[Obligation]:
         out = []
@@ -1249,6 +1301,10 @@ class Workflow:
             return DISCHARGED
         if value == P and self.provisional_allowed(o, subject):
             return DISCHARGED_PROVISIONAL
+        if o.kind == "PLAN_ACCEPT":
+            # §5.10 (f), as it states it (gate-lift plan R132): an answered obligation whose target a standing,
+            # unrelieved rejection reaches is REFUSED, whichever answered first; the answer's own status is required
+            return REFUSED if self.answer(o) is not None and self.d.j.standing_rejections(o) else OPEN
         if self.answer(o) is not None and any(
                 ADVERSE.get(self.s.record(r)["kind"]) == self.s.record(r)["outcome"] and self.d.j.stands_adverse(r)
                 for r in self._answers(o)):
@@ -1261,14 +1317,10 @@ class Workflow:
         if o.kind in ITEM_KINDS:
             item = self.items.of(o.id)
             return item.readiness() if item is not None else Readiness(WAITING, ("not derived",))
-        if o.kind == "PLAN_ACCEPT" and (self.answer(o) is not None and self.discharge(o) == REFUSED or self.discharge(
-                o) not in (DISCHARGED, DISCHARGED_PROVISIONAL) and self.d.j.standing_rejections(o)):
-            # R129: no derivation reads an adverse PLAN_ACCEPTANCE (catalogue §10.2's COORDINATE(plan) trigger), so
-            # the plan's uncovered items wait, fail closed and named, until the stakeholder decides C35: read from the
-            # veto owner's reach and per-target relief, whether or not an answer names this exact target (Codex K2);
-            # §5.10's veto owner is unchanged
-            return Readiness(WAITING, (f"an adverse plan acceptance: its coordination is unsupported until C35 "
-                                       f"({o.detail})",))
+        if o.kind == "PLAN_ACCEPT" and self.discharge(o) not in (DISCHARGED, DISCHARGED_PROVISIONAL):
+            coordinations = self.rejection_coordinations(o)
+            if coordinations:  # SD-183, R137 (replacing R129's C35 wait): waiting, named, while one is derived
+                return Readiness(WAITING, tuple(rejection_wait(c) for c in coordinations))
         if o.kind in ANSWER_KIND and self.answer(o) is not None:
             return Readiness(ANSWERED)
         waiting: list[str] = []
@@ -1329,6 +1381,10 @@ class Workflow:
             if self._revised_kind(subject) and not self.counting(subject):
                 run = self.s.runs.rid(subject)
                 waiting.append(f"REVIEW(s, r): {revising_review_id(subject, self.s.cur(subject), run) if run else subject}")
+        if o.kind == "ADJUDICATE_DISAGREEMENT" and o.params.get("vetoes"):
+            why = self._owner_unanswerable(o)
+            if why is not None:
+                waiting.append(why)
         if o.kind == "REVALIDATE" and not self.result_revalidation(o) and "for" in o.params:
             waiting.extend(self._review_revalidation_waits(o))
         if self.result_revalidation(o):

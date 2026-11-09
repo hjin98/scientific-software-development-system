@@ -5,10 +5,10 @@ and the support system stays monotone (§5.6).
 
 Phase D scope: the subject- and name-keyed kinds (acceptance, subject-triple
 review, gate decision, equivalence chains, completeness unions, product scope,
-intake disposition). Plan-acceptance reach needs the control-tightening order
-of §13.4 (Phase E); until then a rejection vetoes every acceptance naming any
-revision of the same item, which over-approximates the settled reach.
-Judgments about work, whose reach and independence read ``W`` (§5.10 (b)),
+intake disposition), and plan acceptances: a rejection reaches by the content
+meet of §5.10 (b)'s row (``plans.meet_key``) and is relieved on the exact judged
+revisions, by a later passing judgment only (gate-lift plan R130, R131; SD-184,
+SD-185). Judgments about work, whose reach and independence read ``W`` (§5.10 (b)),
 are added with frames.
 """
 
@@ -42,6 +42,16 @@ def _delta_key(record: dict[str, Any]) -> tuple[str, str] | None:
             and len(target["key"]) == 2:
         return target["key"][0], target["key"][1]
     return None
+
+
+def plan_judged(target: Any) -> tuple[Any, tuple[tuple[Any, Any], ...]]:
+    """What a plan acceptance judged, or what a ``PLAN_ACCEPT`` asks (§5.10 (b)'s target): the Objective revision and
+    the set of item revisions, from a record's ``fields`` or an obligation's target (gate-lift plan R131)."""
+
+    target = target if isinstance(target, dict) else {}
+    objective = target.get("objective") if isinstance(target.get("objective"), dict) else {}
+    items = {(i.get("unit"), i.get("rev")) for i in target.get("items") or [] if isinstance(i, dict)}
+    return (objective.get("unit"), objective.get("rev")), tuple(sorted(items, key=json.dumps))
 
 
 def is_work(record: dict[str, Any]) -> bool:
@@ -130,9 +140,25 @@ class Judgments:
         if kind == "COMPLETENESS":
             return self._needed_in_union(a, rid)
         if kind == "PLAN_ACCEPTANCE":
-            named = {i["unit"] for i in a["fields"]["items"]}
-            return bool(named & {i["unit"] for i in z["fields"]["items"]})
+            return bool(self.plan_reached(a["fields"], z["fields"]))
         return False
+
+    def plan_reached(self, denied: Any, claimed: Any) -> list[dict[str, Any]]:
+        """The item revisions of ``claimed`` (a plan acceptance's ``fields`` or a ``PLAN_ACCEPT`` target) that a
+        rejection judging ``denied`` reaches (§5.10 (b)'s row, §13.4; gate-lift plan R130): those with a common
+        tightening of a revision it names, that is an equal ``meet_key``, each read under its own side's Objective
+        revision, across items and plans. A revision either side cannot resolve reaches by its exact ``(unit, rev)``
+        only: that narrows the reach, harmless only because an unparseable item is never issuable."""
+
+        plans, out = self.s.plans, []
+        named = [(d["unit"], d["rev"], plans.meet_key(d["unit"], d["rev"], denied.get("objective")))
+                 for d in denied.get("items") or []]
+        for c in claimed.get("items") or []:
+            key = plans.meet_key(c["unit"], c["rev"], claimed.get("objective"))
+            if any(key == k if key is not None and k is not None else (unit, rev) == (c["unit"], c["rev"])
+                   for unit, rev, k in named):
+                out.append({"unit": c["unit"], "rev": c["rev"]})
+        return out
 
     def reaches_target(self, adverse_id: str, kind: str, target: Any) -> bool:
         """Whether an adverse judgment's reach includes ``target`` asked of a judgment of ``kind`` (§5.10 (c)),
@@ -151,7 +177,7 @@ class Judgments:
         if kind == "GATE_DECISION":
             return (a["target"]["gate"], a["target"]["subject"]) == (target.get("gate"), target.get("subject"))
         if kind == "PLAN_ACCEPTANCE":
-            return bool({i["unit"] for i in a["fields"]["items"]} & {i["unit"] for i in target.get("items", [])})
+            return bool(self.plan_reached(a["fields"], target))
         return False
 
     def same_work(self, adverse_id: str, rid: str) -> bool:
@@ -229,35 +255,43 @@ class Judgments:
         return False
 
     def relieved(self, adverse_id: str, rid: str) -> bool:
-        """Route 3: the adverse judgment's author's or the owner's passing judgment on ``z``'s exact target."""
+        """Route 3: the adverse judgment's author's or the owner's passing judgment on ``z``'s exact target: for a
+        plan acceptance, the revisions ``z`` judged, its ``fields`` (gate-lift plan R131)."""
 
-        return self.relieved_on(adverse_id, self.s.record(rid)["target"])
+        z = self.s.record(rid)
+        return self.relieved_on(adverse_id, z["fields"] if z["kind"] == "PLAN_ACCEPTANCE" else z["target"])
 
     def relieved_on(self, adverse_id: str, target: Any) -> bool:
-        """Route 3 on a record target: the adverse judgment's author's or the owner's standing passing judgment on
-        exactly ``target`` (``relieved``'s one rule, read before any answer to an obligation exists)."""
+        """Route 3 on a target: the adverse judgment's author's or the owner's standing passing judgment on exactly
+        ``target`` (``relieved``'s one rule, read before any answer to an obligation exists). For a plan acceptance
+        the target is the judged Objective revision and set of item revisions (``plan_judged``: a record's ``fields``,
+        or a ``PLAN_ACCEPT``'s target; R131, SD-184), and relief counts only from a judgment admitted at a later
+        position than the rejection (SD-185): an earlier acceptance, its author's included, never relieves it, and
+        one at the rejection's own position is not later."""
 
         a = self.s.record(adverse_id)
         if not (is_work(a) or a["kind"] == "PLAN_ACCEPTANCE"):
             return False
+        plan = a["kind"] == "PLAN_ACCEPTANCE"
+        judged = plan_judged(target) if plan else None
         owner = self.owner(a)
         for y in self.s.of_kind(a["kind"]):
             record = self.s.record(y)
-            if passing(record) and record["target"] == target and record["actor"] in (a["actor"], owner) \
-                    and self.stands(y):
+            on = (plan_judged(record["fields"]) == judged and self.s.position_of(y) > self.s.position_of(adverse_id)
+                  if plan else record["target"] == target)
+            if passing(record) and on and record["actor"] in (a["actor"], owner) and self.stands(y):
                 return True
         return False
 
     def standing_rejections(self, o: Any) -> list[str]:
         """The standing, unrelieved rejections a ``PLAN_ACCEPT`` obligation's answer would meet (§5.10 (c), (d)):
         each adverse ``PLAN_ACCEPTANCE`` whose reach includes ``o``'s target (``reaches_target``), standing
-        (``stands_adverse``), not relieved for a plan acceptance of ``o``'s plan (``relieved_on``). The veto owner's
-        own reading, whether or not any answer to ``o`` exists (gate-lift plan R129; Codex K2)."""
+        (``stands_adverse``), not relieved on ``o``'s exact target (``relieved_on``). The veto owner's own reading,
+        whether or not any answer to ``o`` exists (gate-lift plan R129, R131; Codex K2)."""
 
-        target = {"units": [o.target.get("plan") or o.plan]}
         return [r for r in self.adverse_by_kind.get("PLAN_ACCEPTANCE", [])
                 if self.reaches_target(r, "PLAN_ACCEPTANCE", o.target) and self.stands_adverse(r)
-                and not self.relieved_on(r, target)]
+                and not self.relieved_on(r, o.target)]
 
     def owner(self, record: dict[str, Any]) -> str | None:
         """The actor policy names to adjudicate disagreements in the target's domain (§5.10 (e)); none for a delta

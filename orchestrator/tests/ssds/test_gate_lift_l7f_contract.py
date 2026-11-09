@@ -254,21 +254,24 @@ class LintRoute(ContractLedger):
         self.assertEqual(self.contracts(), [])
         self.assertTrue(w.items.all, "the item obligation is derived")
 
-    def test_a_rejected_plan_acceptance_waits_naming_c35(self) -> None:
-        """R129: "after a REJECTED answer, the plan's uncovered items are shown waiting 'an adverse plan acceptance:
-        its coordination is unsupported until C35', and nothing is dispatched for them" (§5.10's veto owner
-        unchanged)."""
+    def test_a_rejected_plan_acceptance_waits_on_its_coordination(self) -> None:
+        """R129, re-expressed by R138 (SD-183; R135, R137): after a ``REJECTED`` answer, ``PLAN_ACCEPT`` "is
+        ``WAITING`` and names" the adverse plan-acceptance coordination, which is derived for the plan's principal; no
+        judge is dispatched for the plan, the coordination is the principal's, and the item is not issuable."""
 
         self.integrate_contract(LINTING)
         self.accept("REJECTED")
         w = self.wf()
         (accept,) = [o for o in w.obligations if o.kind == "PLAN_ACCEPT"]
+        (coordinate,) = [o for o in w.obligations if o.kind == "COORDINATE" and "rejection" in o.target]
         readiness = w.readiness(accept)
         self.assertEqual(readiness.state, "WAITING")
-        self.assertTrue(readiness.waiting_on[0].startswith(
-            "an adverse plan acceptance: its coordination is unsupported until C35"), readiness)
+        self.assertTrue(readiness.waiting_on[0].startswith("an adverse plan acceptance"), readiness)
+        self.assertIn(f"COORDINATE {coordinate.id}", readiness.waiting_on[0])
         self.assertIn("plan.work.item", readiness.waiting_on[0])
-        self.assertEqual(sorted(self.ready() - {o.id for o in w.obligations if o.plan != "plan.work"}), [], "nothing is dispatched for them")
+        self.assertEqual((coordinate.holder, coordinate.plan), ("PRINCIPAL", "plan.work"))
+        self.assertEqual(sorted(self.ready() - {o.id for o in w.obligations if o.plan != "plan.work"}),
+                         [coordinate.id], "nothing but the principal's coordination is dispatched for them")
         self.assertFalse(w.issuable("plan.work.item"))
 
     def test_a_plan_left_without_its_objective_is_unsupported(self) -> None:
@@ -288,11 +291,12 @@ class LintRoute(ContractLedger):
 
 
 class RejectionReach(unittest.TestCase):
-    """Codex K2, R129: the C35 wait is read from the veto owner's reach and per-target relief (``judgment.py``,
-    §5.10 (c)-(d)), not only from an adverse answer to the exact target. On a scenario ledger whose plan another
-    human (not the owner) accepted: a rejection, then an R1 tightening deriving a ``PLAN_ACCEPT`` on new revisions
-    that no answer names, which the standing rejection still reaches; relief is per rejection (route 3: its own
-    author's passing judgment), so with two rejecters one relief leaves the other standing."""
+    """Codex K2, R129, re-expressed by R138: the wait (now on SD-183's coordination, R137) is read from the veto
+    owner's reach and per-target relief (``judgment.py``, §5.10 (c)-(d); R130, R131), not only from an adverse answer
+    to the exact target. On a scenario ledger whose plan another human (not the owner) accepted: a rejection, then an
+    R1 tightening deriving a ``PLAN_ACCEPT`` on new revisions that no answer names, which the standing rejection still
+    reaches; relief is per rejection (route 3: its own author's later passing judgment on the target), so with two
+    rejecters one relief leaves the other standing."""
 
     def flow(self):
         from ._scenario import HUMAN_B, Scenario
@@ -317,12 +321,16 @@ class RejectionReach(unittest.TestCase):
                     "items": [{"unit": "plan.work.item", "rev": item}]})))
 
     @staticmethod
-    def c35(f) -> list[tuple[str, bool]]:
+    def waits(f) -> list[tuple[str, bool]]:
+        """Each ``PLAN_ACCEPT`` waiting on an adverse plan-acceptance coordination (R137), with whether it is
+        unanswered."""
+
         from ssds.derivation import Workflow
 
         w = Workflow(f.sc.derive())
         return [(o.id, w.answer(o) is None) for o in w.obligations if o.kind == "PLAN_ACCEPT"
-                for why in w.readiness(o).waiting_on if "until C35" in why]
+                for why in w.readiness(o).waiting_on
+                if why.startswith("an adverse plan acceptance") and "COORDINATE" in why]
 
     def tighten(self, f) -> None:
         f.sc.absorb({"plans/work.md": plan_text(PLAIN).replace("budget = 3", "budget = 2")})
@@ -332,20 +340,21 @@ class RejectionReach(unittest.TestCase):
 
         f = self.flow()
         self.answer(f, HUMAN, "REJECTED")
-        self.assertTrue(self.c35(f))
+        self.assertTrue(self.waits(f))
         self.tighten(f)
-        waits = self.c35(f)
+        waits = self.waits(f)
         self.assertTrue(waits, "the rejection still reaches the tightened revision")
         self.assertTrue(all(unanswered for _, unanswered in waits), "no answer names its new target")
         self.answer(f, HUMAN, "ACCEPTED")  # the rejecter's own passing judgment relieves it (route 3)
-        self.assertEqual(self.c35(f), [])
+        self.assertEqual(self.waits(f), [])
         f.sc.absorb({"plans/work.md": plan_text(PLAIN, prose="Make the solver adaptive, again.\n")})  # R2
         from ssds.derivation import Workflow
 
         w = Workflow(f.sc.derive())
         self.assertTrue([o for o in w.obligations if o.kind == "PLAN_ACCEPT" and w.answer(o) is None],
                         "a new, unanswered PLAN_ACCEPT the relieved rejection still reaches")
-        self.assertEqual(self.c35(f), [], "relieved: no C35 wait, though no answer names the new target")
+        self.assertEqual(self.waits(f), [], "an R2 change outside the meet: no wait, though no answer names the new "
+                                            "target")
 
     def test_partial_relief(self) -> None:
         from ._scenario import HUMAN, OWNER
@@ -355,9 +364,9 @@ class RejectionReach(unittest.TestCase):
         self.answer(f, OWNER, "REJECTED")
         self.tighten(f)
         self.answer(f, HUMAN, "ACCEPTED")  # relieves HUMAN's rejection only
-        self.assertTrue(self.c35(f), "OWNER's rejection stands, unrelieved")
+        self.assertTrue(self.waits(f), "OWNER's rejection stands, unrelieved")
         self.answer(f, OWNER, "ACCEPTED")
-        self.assertEqual(self.c35(f), [], "both relieved")
+        self.assertEqual(self.waits(f), [], "both relieved")
 
 
 # -- R123-R125: case C's reviewed two-request path and its ends -----------------------------------------------------------

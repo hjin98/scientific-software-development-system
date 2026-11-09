@@ -17,7 +17,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds.content import (
@@ -30,8 +30,10 @@ from ssds.content import (
     ItemFailure,
     ItemPart,
     Plan,
+    Ref,
     TreeView,
     jcs,
+    named_spans,
     parse_term,
     plans,
 )
@@ -146,14 +148,31 @@ def units_in(view: TreeView, atoms: list[Atom]) -> frozenset[str]:
 # -- control tightening (§13.4) ----------------------------------------------------------------------
 
 
-def tightens(old: Item, old_prose: bytes, new: Item, new_prose: bytes, view: TreeView) -> bool:
-    """``old ⊑ new``: byte-identical prose and every field unchanged or moved in its tightening direction."""
+#: The item fields control tightening holds fixed (§13.4). One list, read by ``tightens`` and by ``meet_key`` through
+#: ``fixed_values``, so the order and the plan-acceptance reach cannot drift apart (gate-lift plan R130).
+FIXED_FIELDS = ("id", "kind", "authority", "specialist", "objective", "governing", "acceptance_criteria", "affected",
+                "gates", "depends_on")
 
-    if old_prose != new_prose:
-        return False
-    fixed = ("id", "kind", "authority", "specialist", "objective", "governing", "acceptance_criteria", "affected",
-             "gates", "depends_on")
-    if any(getattr(old, name) != getattr(new, name) for name in fixed):
+
+def fixed_values(item: Item) -> dict[str, Any]:
+    """Every value ``⊑`` holds fixed (§13.4): the item's ``FIXED_FIELDS``, and whether it has a contract and, if so,
+    the contract's obligations (each id with its statement and verifier: adding or removing one is R2), artifacts,
+    evidence and memory ``terms`` (S-10 item 7: any ``terms`` change is R2). The memory ``bind`` and the intents are
+    tightenable, so they are not here."""
+
+    out: dict[str, Any] = {name: getattr(item, name) for name in FIXED_FIELDS}
+    contract = item.contract
+    out["contract"] = None if contract is None else (
+        tuple(sorted(((o.id, o.statement, o.verifier) for o in contract.obligations), key=lambda o: o[0])),
+        contract.artifacts, contract.evidence, contract.memory_terms)
+    return out
+
+
+def tightens(old: Item, old_prose: bytes, new: Item, new_prose: bytes, view: TreeView) -> bool:
+    """``old ⊑ new``: byte-identical prose, every ``fixed_values`` entry unchanged, and every other field unchanged or
+    moved in its tightening direction."""
+
+    if old_prose != new_prose or fixed_values(old) != fixed_values(new):
         return False
     a, b = old.contract, new.contract
     if a is None or b is None:
@@ -173,20 +192,13 @@ def tightens(old: Item, old_prose: bytes, new: Item, new_prose: bytes, view: Tre
         return False
     if not set(a.frozen) <= set(b.frozen):
         return False
-    old_obligations = {o.id: o for o in a.obligations}
-    new_obligations = {o.id: o for o in b.obligations}
-    if set(old_obligations) != set(new_obligations):
-        return False  # adding or removing an obligation is R2
-    for oid, ob in old_obligations.items():
-        nb = new_obligations[oid]
-        if (nb.statement, nb.verifier) != (ob.statement, ob.verifier) or not set(ob.secondary) <= set(nb.secondary):
-            return False
+    new_obligations = {o.id: o for o in b.obligations}  # the same ids, statements and verifiers (``fixed_values``)
+    if any(not set(ob.secondary) <= set(new_obligations[ob.id].secondary) for ob in a.obligations):
+        return False
     if not (set(a.slots) <= set(b.slots) and set(a.triggers) <= set(b.triggers)):
         return False
-    if not memory_tightens(a.memory_bind, a.memory_terms, a.change_intent, b.memory_bind, b.memory_terms,
-                           b.change_intent):
-        return False
-    return (a.artifacts, a.evidence) == (b.artifacts, b.evidence)
+    return memory_tightens(a.memory_bind, a.memory_terms, a.change_intent, b.memory_bind, b.memory_terms,
+                           b.change_intent)
 
 
 def memory_tightens(old_bind: tuple[str, ...], old_terms: tuple[str, ...], old_intent: tuple[str, ...],
@@ -222,6 +234,37 @@ def work_key(item: Item, prose: bytes) -> str:
         "evidence": None if contract is None else list(contract.evidence),
     }
     return "sha256:" + hashlib.sha256(prose + b"\x00" + jcs(fixed)).hexdigest()
+
+
+def _jsonable(value: Any) -> Any:
+    """A ``fixed_values`` entry as JSON: a reference by its name, a verifier by its ``repr`` (as ``work_key``)."""
+
+    if isinstance(value, Ref):
+        return value.name
+    if isinstance(value, (Check, EvidenceVerifier)):
+        return repr(value)
+    if isinstance(value, (tuple, list)):
+        return [_jsonable(v) for v in value]
+    return value
+
+
+def meet_key(item: Item, prose: bytes, referenced: tuple[tuple[bytes, ...], ...]) -> str:
+    """The content-meet key of an item revision (catalogue §5.10 (b)'s ``PLAN_ACCEPTANCE`` row, §13.4; gate-lift plan
+    R130): two item revisions, in any item or plan, have a common tightening, so a rejection of one reaches an
+    acceptance of the other, exactly when their keys are equal.
+
+    The key is the item's prose with the bytes of every Objective span its ``ref``s name (``referenced``, one tuple
+    per ``ref`` in ``Item.refs`` order, read at the judgment's or target's Objective revision: §13.4 counts that span
+    as item prose), and every value ``⊑`` holds fixed (``fixed_values``) but the ``item`` key, which names the item
+    rather than what was judged. It is not ``work_key``, which holds ``id`` and omits the memory ``terms``. The
+    tightenable fields have a common tightening whatever their values (the meet need not be lint-valid: a disjoint
+    ``write_scope`` still meets), so they are not in it; the memory binding is not either, the rule the row and the
+    Manual's §5.10 state ("every field ``⊑`` holds fixed has the same value"), which reaches past the existential
+    reading for A10's ``[PEM]`` against entry-list bindings and so fails closed (R130, to the stakeholder)."""
+
+    fixed = {name: _jsonable(value) for name, value in fixed_values(item).items() if name != "id"}
+    spans = [[hashlib.sha256(span).hexdigest() for span in ref] for ref in referenced]
+    return "sha256:" + hashlib.sha256(prose + b"\x00" + jcs({"fixed": fixed, "referenced": spans})).hexdigest()
 
 
 # -- partition lint (§13.7) --------------------------------------------------------------------------
@@ -602,6 +645,49 @@ class PlanFacts:
                         return view, plan.items[unit]
                 return None
         return None
+
+    def _span_at(self, unit: str, rev: str) -> tuple[TreeView, Any] | None:
+        """The latest admitted view holding ``unit`` at ``rev``, with the unit's one span there, or None."""
+
+        for k in range(self.s.n, -1, -1):
+            view = self.s.h.view(k)
+            if unit in view.structure.units and view.rev(unit) == rev:
+                region = view.regions.get(unit)
+                return (view, region[0]) if region is not ABSENT and region is not None and len(region) == 1 else None
+        return None
+
+    def referenced(self, item: Item, objective: Any) -> tuple[tuple[bytes, ...], ...] | None:
+        """The bytes of every span each of ``item``'s ``ref``s names in the Objective part at revision ``objective``
+        (``{unit, rev}``), one tuple per ``ref`` (§13.4 counts them as item prose; gate-lift plan R130), or None when
+        that revision cannot be read. Spans a ``ref`` names in the item's own part are in its prose already."""
+
+        if not isinstance(objective, dict):
+            return None
+        found = self._span_at(objective.get("unit"), objective.get("rev"))
+        if found is None:
+            return None
+        view, span = found
+        data = view.tree[span.path].data
+        return tuple(tuple(data[s.start : s.end] for s in named_spans(span.path, data, span, ref.name))
+                     for ref in item.refs)
+
+    @lru_cache(maxsize=None)  # noqa: B019 -- one PlanFacts per state
+    def _meet_key(self, unit: str, rev: str, objective_unit: Any, objective_rev: Any) -> str | None:
+        found = self.item_at(unit, rev)
+        if found is None or not isinstance(found[1].parsed, Item):
+            return None
+        referenced = self.referenced(found[1].parsed, {"unit": objective_unit, "rev": objective_rev})
+        if referenced is None:
+            return None
+        return meet_key(found[1].parsed, self.prose(found[1], found[0]), referenced)
+
+    def meet_key(self, unit: str, rev: str, objective: Any) -> str | None:
+        """``meet_key`` of item revision ``(unit, rev)`` read under Objective revision ``objective`` (``{unit, rev}``),
+        or None when either cannot be resolved (an unparseable item, which is never issuable). Cached per
+        ``(unit, rev, objective revision)``: the referenced spans read the Objective (gate-lift plan R130)."""
+
+        objective = objective if isinstance(objective, dict) else {}
+        return self._meet_key(unit, rev, objective.get("unit"), objective.get("rev"))
 
     def tightens_to_current(self, unit: str, accepted_rev: str) -> bool:
         """``accepted_rev ⊑ cur``: the plan acceptance's conclusion still applies to the current revision."""

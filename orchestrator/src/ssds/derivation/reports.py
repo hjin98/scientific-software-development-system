@@ -279,6 +279,7 @@ class Reports:
         out += self._memory_unavailable()
         out += self._refused_reviews()
         out += self._fence_coordinations()
+        out += self.w.rejection_coordinations()
         return out
 
     def identities(self) -> list[Any]:
@@ -935,6 +936,36 @@ class Reports:
                 if self.fence_coordination_state(o)[0] != "answered":
                     out.append(o)
         cache["_fence_coordinations"] = out
+        return out
+
+    def rejection_coordinations(self) -> dict[str, list[Any]]:
+        """The adverse plan-acceptance coordinations, by ``PLAN_ACCEPT`` identity (catalogue §10.2's
+        ``COORDINATE(plan)``; SD-183; gate-lift plan R135): for each derived ``PLAN_ACCEPT(o)`` and each rejection
+        ``j⁻`` in ``standing_rejections(o)`` (the veto owner's reach and relief, R130, R131), ``COORDINATE`` with
+        target ``{plan, rejection: j⁻, reached}``, ``reached`` the current item revisions of ``o`` that ``j⁻`` reaches,
+        held by ``principal(plan)`` on ``o``'s plan, a rejection recorded in another plan included.
+
+        Condition-keyed: it is derived only while its condition holds, so a tightening that keeps the reach re-keys
+        it, and an R2 change outside the meet, a later relief or an upheld challenge of the rejection ends it. No
+        answer is read (not ``answers_to``): a revert recreates the same identity, which an earlier ``AMEND`` does not
+        answer (R135). Cached per workflow, as ``_fence_coordinations``."""
+
+        from .workflow import make
+
+        cache = self.w.__dict__
+        if "_rejection_coordinations" in cache:
+            return cache["_rejection_coordinations"]
+        j, out = self.w.d.j, {}
+        for o in self.w.base_obligations:
+            if o.kind != "PLAN_ACCEPT":
+                continue
+            holder, plan = self.principal(o.plan)
+            for r in j.standing_rejections(o):
+                reached = j.plan_reached(self.s.record(r)["fields"], o.target)
+                out.setdefault(o.id, []).append(make(
+                    "COORDINATE", {"plan": plan, "rejection": r, "reached": reached}, holder=holder, plan=plan,
+                    detail="an adverse plan acceptance: change a reached revision"))
+        cache["_rejection_coordinations"] = out
         return out
 
     def late_revert_open(self, n: int) -> bool:

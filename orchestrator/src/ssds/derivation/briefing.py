@@ -166,7 +166,8 @@ class Briefing:
                 out[rid]["findings"] = findings
         if o.kind == "PLAN_ACCEPT":
             for rid in self._plan_rejections(o.target.get("plan") or o.plan, standing):
-                add(rid, "a standing rejection naming an item of this plan, or the same work elsewhere")
+                add(rid, "history: a standing rejection naming an item of this plan, or the same work elsewhere "
+                         "(a listing; the veto owner's reach decides)")
         return sorted(out.values(), key=lambda e: (e["position"], e["record"]))
 
     def _unresolved_reviews(self, plan: str, asked: Any) -> list[tuple[str, Any]]:
@@ -227,6 +228,9 @@ class Briefing:
         return False
 
     def _plan_rejections(self, plan: str | None, standing: list[str]) -> list[str]:
+        """A labelled history listing for a plan-acceptance brief (gate-lift plan R134): standing rejections naming an
+        item of ``plan`` or the same work elsewhere. It decides nothing: reach is ``Judgments.plan_reached``'s."""
+
         if plan is None:
             return []
         s = self.s
@@ -455,8 +459,9 @@ class Briefing:
             return sorted(UPDATE_PROPOSED_OUTCOMES)
         if target.get("condition") == "kept-fence":
             return sorted({*ROUTE_OUTCOMES, "DECLINE"})
-        if "late" in target or "reapply" in target:
-            return ["AMEND"]  # only an AMEND answers it (SD-176 to SD-178; gate-lift plan R86, R91)
+        if "late" in target or "reapply" in target or "rejection" in target:
+            # only an AMEND answers it (SD-176 to SD-178; gate-lift plan R86, R91; SD-183, R136)
+            return ["AMEND"]
         return sorted(ROUTE_OUTCOMES)
 
     def required_evidence(self, subject: str) -> list[dict[str, Any]]:

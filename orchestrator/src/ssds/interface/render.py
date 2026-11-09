@@ -696,7 +696,17 @@ class Renderer:
             return ()
         findings = self.s.plans.lint.get(o.target.get("plan") or o.plan, ())
         text = "\n".join(f"- {f.code} on {f.item or 'the plan'}: {f.detail}" for f in findings)
-        return (("Plan lint findings (§11.3: a failing item is not issuable)", text or "none"),)
+        out = (("Plan lint findings (§11.3: a failing item is not issuable)", text or "none"),)
+        coordinations = self.w.rejection_coordinations(o)
+        if coordinations:  # SD-183; gate-lift plan R135's cost (same-family N3), shown only while one is derived
+            lines = [f"- {c.target['rejection']} reaches " + ", ".join(f"{e['unit']}@{e['rev']}"
+                                                                       for e in c.target["reached"])
+                     + f" (COORDINATE {c.id})" for c in coordinations]
+            note = ("Every plan acceptance names the whole plan (C6), so a rejection reaches each unchanged item it "
+                    "named too: each reached revision needs a change by the principal's AMEND, or the rejecter's or "
+                    "the owner's later relief on this target.")
+            out += (("Adverse plan acceptances (SD-183)", "\n".join(lines) + "\n\n" + note),)
+        return out
 
     # -- gate brief (§16.6) ---------------------------------------------------------------------------------------
 

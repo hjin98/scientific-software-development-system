@@ -27,7 +27,8 @@ The last two read the record's frame as step 6 locates it (``Currency.locate``).
   where its parts object exists (``OBLIGATION_PARTITION_INVALID``, reading E32);
 - an ``AMEND`` carries its plan change in the same request: a ``TASK_RESULT`` of its task whose candidate writes a
   plan unit, and the request's ``candidates`` is exactly that candidate (``OBLIGATION_PLAN_CHANGE_MISSING``; gate-lift
-  C8, SD-156, tightened by R119).
+  C8, SD-156, tightened by R119); one bound to an adverse plan-acceptance coordination also changes its condition,
+  read on the final trial (the same code; SD-183, R136).
 """
 
 from __future__ import annotations
@@ -241,6 +242,19 @@ class Legality:
         """C8 alone for an ``AMEND``, as R121's third step decides it on the principal's one-request path."""
 
         return set() if self._carries_plan_change(record, trial) else {"OBLIGATION_PLAN_CHANGE_MISSING"}
+
+    def condition_codes(self, record: Mapping[str, Any], final: Any) -> set[str]:
+        """SD-183's check beside C8 (gate-lift plan R136), on the final, rebased trial ``final`` (the state after the
+        integration): an ``AMEND`` bound to an adverse plan-acceptance coordination answers it only when the
+        coordination's condition differs after its plan change, so the coordination is no longer derived there (its
+        ``reached`` set changed, or the rejection no longer reaches; an Objective-only correction changing a referenced
+        span qualifies, R130). Otherwise ``OBLIGATION_PLAN_CHANGE_MISSING``. Any other ``AMEND`` meets C8 alone."""
+
+        bound = (record.get("binding") or {}).get("obligation") if isinstance(record.get("binding"), Mapping) else None
+        if bound is None or bound not in {c.id for c in self.w.rejection_coordinations()}:
+            return set()
+        after = {c.id for c in self._trial_workflow(final).rejection_coordinations()}
+        return {"OBLIGATION_PLAN_CHANGE_MISSING"} if bound in after else set()
 
     def _carries_plan_change(self, record: Mapping[str, Any], trial: Any) -> bool:
         """C8 (SD-156; Manual §15.5, §16.11 (e)), tightened (gate-lift plan R119): an ``AMEND`` integrates its plan

@@ -1335,8 +1335,9 @@ class Admission:
         3. **Otherwise, the integration:** C8 (tightened, R119), the checks only an integration meets
            (``integration_codes`` on the pre-trial: R118's write scope, ``AUTH_PROTECTED``, ``ENACTMENT_MISSING``,
            ``CYCLE_SUPPORT``, C34's plan check, step 8; no ``REVIEW(X)`` precedes it, R120), then the final trial with
-           the integration, as built. A refusal rejects the whole request, ``integrates`` null (``X`` was never
-           admitted, so F35 is not read)."""
+           the integration, as built, where an ``AMEND`` bound to an adverse plan-acceptance coordination must have
+           changed its condition (``Legality.condition_codes``; SD-183, R136). A refusal rejects the whole request,
+           ``integrates`` null (``X`` was never admitted, so F35 is not read)."""
 
         workflow = Workflow(last)
         c = workflow.conformance(one["id"])
@@ -1372,6 +1373,11 @@ class Admission:
         if not ok or more or out or after is None:  # anything refused after the integration rejects the request
             return OneRequest({"AUTH_ENVELOPE"} if not ok else set(), list(more) + list(out), [], passing, None,
                               None, False, last)
+        refused = [(r["id"], ("OBLIGATION_PLAN_CHANGE_MISSING",)) for r in kept
+                   if r["kind"] == "COORDINATION_DECISION" and r.get("outcome") == "AMEND"
+                   and final.condition_codes(r, after)]  # SD-183's condition, on the final trial (R136)
+        if refused:
+            return OneRequest(set(), refused, [], passing, None, None, False, last)
         reasons = final.request_codes(request, kept, after)
         if after.grows_a_cycle(support):
             reasons.add("CYCLE_SUPPORT")
