@@ -15,7 +15,7 @@ from ssds.ledger.read import with_id
 from ssds.derivation import Workflow, trial
 from ssds.derivation.reports import Reports
 from ssds.derivation.publication import Publication, publication_at
-from ssds.admission.legality import Legality, conformance_alone
+from ssds.admission.legality import Legality
 from ssds.admission.currency import Currency
 
 def coordinations(w):
@@ -89,15 +89,20 @@ class Findings(unittest.TestCase):
                          'R91: admission bound to original event coordination retains its plan')
 
     def test_K4_amend_only_route_is_not_ready_when_its_only_answer_is_refused(self):
+        """Flipped by L7f (gate-lift plan R126, K4 removed): the AMEND-only route is ready, its AMEND passing C8
+        with ``candidates: [C]`` (R119); without them C8 refuses it. This fixture's bindings carry no stored
+        envelope, so the result's contract and the real one-request integration are ``test_gate_lift_l7f``'s."""
         t=l6.Fenced();t.settle();t.go_late();t.decide_late('REJECT')
         f=t.f;sc=f.sc;w=t.w();o=t.coordination('late')
-        records,_=amend_records(f,o,{'plans/work.md':document_item(prose='Revert solver notes.\n')},'bound-late')
+        records,(_,cand)=amend_records(f,o,{'plans/work.md':document_item(prose='Revert solver notes.\n')},'bound-late')
         body=admission_body(sc.position,sc.head,sc.head,records=records)
         tried=trial(chain_of('demo',sc.entries,sc.objects),sc.trees.__getitem__,body,None,ancestry=t.ancestry)
-        self.assertEqual(Legality(w.d,Currency(w.d).locate).codes(records[0],tried),set())
-        self.assertIn((records[0]['id'],('CONFORMANCE_RESULT',)),conformance_alone(records,tried))
+        legality=Legality(w.d,Currency(w.d).locate)
+        self.assertEqual(legality.codes(records[0],tried),{'OBLIGATION_PLAN_CHANGE_MISSING'},'R119: no candidates')
+        legality.candidates=(cand,)
+        self.assertEqual(legality.codes(records[0],tried),set())
         self.assertEqual(w.briefing.decision_outcomes(o),['AMEND'])
-        self.assertEqual(w.readiness(o).state,'WAITING','catalogue 10.3: every offered answer is refused until L7')
+        self.assertEqual(w.readiness(o).state,'READY','catalogue 10.3: its offered answer is admissible since L7f')
 
 
 def late_rejected_nonitem():

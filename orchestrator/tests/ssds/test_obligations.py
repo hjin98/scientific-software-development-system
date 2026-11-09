@@ -409,10 +409,15 @@ class PlanObligations(unittest.TestCase):
         self.assertEqual(len(w.of_kind("PLAN_ACCEPT")), 1)
 
     def test_contract_owed_and_lint_waits(self) -> None:
+        """Flipped by gate-lift plan R122 (L7f): ``PLAN_ACCEPT`` no longer waits on lint (Phase E step 3c's D4
+        choice, which no catalogue text requires); its brief carries the findings, the failing item stays
+        non-issuable (§11.3), and an acceptance derives ``CONTRACT`` for the principal (§10.2)."""
+
         sc = self.plan(item_block(budget=11))
         w = wf(sc)
         (pa,) = w.of_kind("PLAN_ACCEPT")
-        self.assertEqual(w.readiness(pa).state, WAITING, "a plan failing lint waits on its principal")
+        self.assertTrue(w.s.plans.lint["plan.work"], "the plan fails lint")
+        self.assertEqual(w.readiness(pa).state, READY, "R122: no lint wait")
         sc.admit(*attested(self.acceptance(sc)))
         w = wf(sc)
         self.assertEqual([o.target["item"] for o in w.of_kind("CONTRACT")], ["plan.work.item"])

@@ -456,10 +456,13 @@ class PrincipalDecision(MemoryLedger):
         self.assertEqual(self.admit(req).decision, "ACCEPT")
         (self.d,) = [o for o in self.w().obligations if o.kind == "COORDINATE"]
 
-    def test_an_amend_with_its_plan_change_is_not_yet_reachable(self) -> None:
-        """C8's admitted case through Admission: a principal's plan-unit candidate names no item contract, so its
-        result fails ``slots_filled`` and the ``AMEND`` is refused ``CONFORMANCE_RESULT`` (F30): the principal's write
-        scope is the coordination contract L7 builds (refusal 3's replacement). C8 itself is tested at its owner."""
+    def test_an_amend_with_its_plan_change_is_admitted_with_its_candidates(self) -> None:
+        """C8's admitted case through Admission, reached at L7f (gate-lift plan R118-R121; flipped from "not yet
+        reachable"): the principal's plan-unit candidate resolves §13.6's system contract (R118), so without
+        ``candidates`` the ``AMEND`` is refused ``OBLIGATION_PLAN_CHANGE_MISSING`` (C8 tightened, R119), and with
+        ``candidates: [C]`` the result, the ``AMEND`` and the integration are admitted in one entry (I12; R121's
+        third step: on the unmoved branch nothing is written, so no publisher is needed). C8 itself is tested at its
+        owner."""
 
         from ssds.ledger.read import transformation_id
 
@@ -473,7 +476,10 @@ class PrincipalDecision(MemoryLedger):
         amend = self.bind(record("COORDINATION_DECISION", target={"records": [self.d.id]}, outcome="AMEND",
                                  fields={"tasks": []}), p)
         d = self.admit(self.signed(p, [res, amend]))
-        self.assertEqual(dict(d.refused).get(amend["id"]), ("CONFORMANCE_RESULT",), d)
+        self.assertEqual(dict(d.refused).get(amend["id"]), ("OBLIGATION_PLAN_CHANGE_MISSING",), d)
+        d = self.admit(self.signed(p, [res, amend], extra={"candidates": [cand]}))
+        self.assertEqual((d.decision, d.refused), ("ACCEPT", ()), d)
+        self.assertEqual(self.entry().entry["admission"]["integrates"], x)
 
 
 class SubjectAcceptance(MemoryLedger):

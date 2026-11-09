@@ -221,7 +221,7 @@ class Adoption(RequestFixture):
 class Gate(unittest.TestCase):
     def test_what_phase_f_does_not_yet_accept(self) -> None:
         items = SimpleNamespace(of=lambda c: object() if c == "item" else None)
-        support = SimpleNamespace(s=SimpleNamespace(of_kind=lambda *k: []))
+        support = SimpleNamespace(s=SimpleNamespace(of_kind=lambda *k: [], submissions={}))
         with mock.patch("ssds.admission.engine.Workflow", lambda s: SimpleNamespace(items=items)):
             finding_ = {"kind": "FINDING", "target": {"units": ["guide"]}}
             self.assertFalse(gated({}, [finding_], support, None))
@@ -231,7 +231,8 @@ class Gate(unittest.TestCase):
             self.assertTrue(gated({}, [{"kind": "TASK_RESULT", "target": {"task": "t"}, "binding": None}], support,
                                   None), "an unbound (a human's) result: R23, until L8")
             # gate-lift L7e (R108): a candidate stays gated only where its request claims no item obligation
-            self.assertTrue(gated({"candidates": ["c"]}, [], support, None), "no item claim: L7f's, after C33")
+            self.assertTrue(gated({"candidates": ["c"]}, [], support, None),
+                            "no item claim and no principal's (gate-lift R125 keeps it closed)")
             self.assertTrue(gated({"candidates": ["c"], "claims": ["other"]}, [], support, None))
             self.assertFalse(gated({"candidates": ["c"], "claims": ["item"]}, [], support, None),
                              "gate-lift L7e: an integration claiming its item obligation (R108)")

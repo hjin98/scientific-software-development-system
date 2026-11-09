@@ -82,6 +82,20 @@ def make(kind: str, target: Any, params: Any = None, holder: str = REVIEWER, pla
                       obligation_id(kind, target, params), holder, plan, detail)
 
 
+#: The principal's task kinds whose candidate writes its plan's units (catalogue §13.6; gate-lift plan R118).
+PRINCIPAL_SYSTEMS = frozenset({"COORDINATE", "CONTRACT"})
+
+
+def principal_system(record: Any) -> str | None:
+    """``COORDINATE`` or ``CONTRACT`` when ``record`` is bound to a principal's task of that kind, else None: its
+    binding names the system contract ``{system: <kind>, version}`` its envelope's ``contract_revision`` binds (§12.2,
+    F66), which authentication checks equal (``authenticate.py``), so no obligation needs resolving to read it."""
+
+    item = (record.get("binding") or {}).get("item") if isinstance(record, dict) else None
+    system = item.get("system") if isinstance(item, dict) else None
+    return system if system in PRINCIPAL_SYSTEMS else None
+
+
 @dataclass(frozen=True)
 class Readiness:
     state: str  # READY | READY_PROVISIONAL | WAITING | ANSWERED
@@ -623,6 +637,11 @@ class Workflow:
         return [o for o in self.obligations if o.kind in kinds]
 
     def _plan_obligations(self) -> list[Obligation]:
+        """``PLAN_ACCEPT`` for a plan with uncovered items and ``CONTRACT`` for a covered item lacking a lint-clean
+        contract (catalogue §10.2). ``PLAN_ACCEPT`` no longer waits on lint (gate-lift plan R122: Phase E step 3c's
+        D4 choice, which no catalogue text requires): its brief carries the plan's lint findings, and an adverse answer
+        or an acceptance then restores a failing plan (§11.3, §10.2)."""
+
         out = []
         for subject, plan in self.s.plans.plans.items():
             items = sorted(plan.items)
@@ -755,6 +774,23 @@ class Workflow:
 
         return Items(self)
 
+    # -- the principal's candidate (gate-lift plan R118-R125; the integration design I12) -------------------------
+
+    @cached_property
+    def contract_candidates(self) -> dict[str, Any]:
+        """``CONTRACT`` obligation id -> its candidate reading (``items.ContractCandidate``, R124), for every
+        ``CONTRACT`` obligation derived here. One whose obligation is no longer derived has none: end 6."""
+
+        from .items import ContractCandidate
+
+        return {o.id: ContractCandidate(self.items, o) for o in self._plan_obligations() if o.kind == "CONTRACT"}
+
+    def contract_pending(self, transformation: str) -> Any:
+        """The ``CONTRACT`` candidate reading whose pending candidate is ``X``, or None (R124, R125)."""
+
+        return next((c for c in self.contract_candidates.values()
+                     if c.pending is not None and c.pending.transformation == transformation), None)
+
     # -- conformance and REVIEW(X) (§11.5, §14) ------------------------------------------------------
 
     @cached_property
@@ -789,7 +825,7 @@ class Workflow:
             found += self._spec_and_invariant_obligations()
             found += self._intake_obligations()
             for transformation, task in sorted(self.s.submissions.items()):
-                if task not in self.s.integrated:
+                if task not in self.s.integrated and not self._coordinate_bound(transformation):
                     found.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
             for item in self.items.all:
                 found.append(item.obligation)
@@ -862,6 +898,14 @@ class Workflow:
             if result is None or self.s.record(result)["outcome"] != "COMPLETE":
                 continue
             item = self._item_of_result(result)
+            principal = principal_system(self.s.record(result))
+            if item is None and principal is not None:
+                # R123 (SD-180): no REVIEW(X) for a COORDINATE-bound X, which never integrates by itself; a CONTRACT
+                # X's only while it is pending (R124), or kept by a standing adverse answer, as R47 for items
+                pending = principal == "CONTRACT" and self.contract_pending(transformation) is not None
+                if pending or principal == "CONTRACT" and self._standing_adverse_reviews(transformation):
+                    out.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
+                continue
             if item is None:
                 if self._item_bound(result):
                     # bound to an item obligation no longer derived: X has ended (I1 end 6; check K3), so only a
@@ -875,6 +919,12 @@ class Workflow:
             if pending or item.adverse_reviews(transformation):
                 out.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
         return out
+
+    def _coordinate_bound(self, transformation: str) -> bool:
+        """``X``'s submitting result is bound to a ``COORDINATE`` task (R123): its ``REVIEW(X)`` is never derived."""
+
+        result = self.submitting_result(transformation)
+        return result is not None and principal_system(self.s.record(result)) == "COORDINATE"
 
     def _item_bound(self, result: str) -> bool:
         """Whether a candidate-submitting result was bound to an item (or part) obligation, whether or not that
@@ -1211,21 +1261,33 @@ class Workflow:
         if o.kind in ITEM_KINDS:
             item = self.items.of(o.id)
             return item.readiness() if item is not None else Readiness(WAITING, ("not derived",))
+        if o.kind == "PLAN_ACCEPT" and self.answer(o) is not None and self.discharge(o) == REFUSED:
+            # R129: no derivation reads an adverse PLAN_ACCEPTANCE (catalogue §10.2's COORDINATE(plan) trigger), so
+            # the plan's uncovered items wait, fail closed and named, until the stakeholder decides C35; §5.10's veto
+            # owner is unchanged
+            return Readiness(WAITING, (f"an adverse plan acceptance: its coordination is unsupported until C35 "
+                                       f"({o.detail})",))
         if o.kind in ANSWER_KIND and self.answer(o) is not None:
             return Readiness(ANSWERED)
         waiting: list[str] = []
+        if o.kind == "CONTRACT":
+            candidate = self.contract_candidates.get(o.id)
+            pending = candidate.pending if candidate is not None else None
+            if pending is not None:  # R124: no second CONTRACT task while its X is pending (schedule.issuable)
+                waiting.append(f"awaiting the integration of {pending.transformation}")
+                if candidate.pending_adopts:
+                    from .items import ADOPTING_WAIT
+
+                    waiting.append(ADOPTING_WAIT)
         if o.kind == "HUMAN_ATTENTION" and "escalated" in o.target:  # R92: unanswerable until R30's widening
             waiting.append("a human decision on an escalation is admitted from L8 (R30's widening)")
         if o.kind == "COORDINATE" and ("late" in o.target or "reapply" in o.target):
             from .reports import Reports
 
             state, amend = Reports(self).fence_coordination_state(o)
-            if state == "pending":  # R86: no second task while the AMEND's plan change is pending
+            if state == "pending":  # R86: no second task while the AMEND's plan change is pending (fixture ledgers;
+                # unreachable on ledgers Admission writes, where the change integrates with its AMEND, R119, R126)
                 waiting.append(f"awaiting the plan change of AMEND {amend}")
-            else:  # its only answer, an AMEND carrying a principal's candidate, is admitted from L7f (Codex check K4;
-                # gate-lift plan §4.9: L7e's lifting of gated does not lift it, C33)
-                waiting.append("an AMEND's plan-change candidate is admitted from L7f (the principal's candidate "
-                               "contract, C33)")
         if o.kind == "HUMAN_ATTENTION" and isinstance(o.target.get("fence"), str):
             n = next((e.position for e in self.s.h.chain.entries[: self.s.n + 1] if e.digest == o.target["fence"]), None)
             if n is not None and not self.s.settled(n):  # §15: "decidable once it settles" (R80, R78)
@@ -1242,6 +1304,9 @@ class Workflow:
             if item is not None:  # the candidate's own waits (the design I1, I4; L4d): a freeze, a state INCOMPLETE
                 waiting.extend(item.state_waits())
                 waiting.extend(self._stale_result_waits(o.target["transformation"], item))
+            contract = self.contract_pending(o.target["transformation"]) if item is None else None
+            if contract is not None:  # R123: a pending CONTRACT X's review takes I1's freeze wait (C19) and its waits
+                waiting.extend(contract.state_waits())
             waiting.extend(why for why in self._collateral_waits(o.target["transformation"]) if why not in waiting)
         if o.kind == "REALIZE":  # no designated runner of the specification's class: nothing can realize it (F95)
             from ssds.content import SpecDeclaration
@@ -1262,10 +1327,6 @@ class Workflow:
             if self._revised_kind(subject) and not self.counting(subject):
                 run = self.s.runs.rid(subject)
                 waiting.append(f"REVIEW(s, r): {revising_review_id(subject, self.s.cur(subject), run) if run else subject}")
-        if o.kind == "PLAN_ACCEPT":
-            findings = self.s.plans.lint.get(o.plan, ())
-            if findings:
-                waiting.append(f"lint: {len(findings)} finding(s) on {o.plan}")
         if o.kind == "REVALIDATE" and not self.result_revalidation(o) and "for" in o.params:
             waiting.extend(self._review_revalidation_waits(o))
         if self.result_revalidation(o):

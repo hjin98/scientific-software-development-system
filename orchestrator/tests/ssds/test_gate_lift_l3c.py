@@ -332,7 +332,8 @@ class Parameters(unittest.TestCase):
 
 
 class PlanChange(unittest.TestCase):
-    """C8 (SD-156) at the legality owner: an ``AMEND`` integrates its plan change in the same request."""
+    """C8 (SD-156) at the legality owner: an ``AMEND`` integrates its plan change in the same request; tightened by
+    gate-lift plan R119 (L7f): the request's ``candidates`` is exactly that result's candidate."""
 
     def test_an_amend_needs_its_plan_change(self) -> None:
         from ssds.admission.currency import Currency
@@ -352,10 +353,12 @@ class PlanChange(unittest.TestCase):
         sc = f.sc
         head = sc.derive()
 
-        def codes(*with_):
+        def codes(*with_, candidates=None):
             entry = admission_body(sc.position, sc.head, sc.head, records=[amend, *with_])
             tried = trial(chain_of("demo", sc.entries, sc.objects), sc.trees.__getitem__, entry, None)
-            return Legality(head, Currency(head).locate).codes(amend, tried)
+            legality = Legality(head, Currency(head).locate)
+            legality.candidates = candidates  # the request's (R119)
+            return legality.codes(amend, tried)
 
         def result(files, task="coord-x"):
             cand = sc.add_tree(tree(dict(sc.files, **files), sc.manifest))
@@ -373,7 +376,13 @@ class PlanChange(unittest.TestCase):
                          "a candidate writing no plan unit")
         self.assertEqual(codes(result({"plans/work.md": plan}, task="another")),
                          {"OBLIGATION_RESULT_MISSING", "OBLIGATION_PLAN_CHANGE_MISSING"}, "another task's result")
-        self.assertEqual(codes(result({"plans/work.md": plan})), set(), "its plan change in the same request")
+        changed = result({"plans/work.md": plan})
+        self.assertEqual(codes(changed), {"OBLIGATION_PLAN_CHANGE_MISSING"},
+                         "R119: a request without candidates carries no integrable plan change")
+        self.assertEqual(codes(changed, candidates=("c" * 40,)), {"OBLIGATION_PLAN_CHANGE_MISSING"},
+                         "R119: another candidate")
+        self.assertEqual(codes(changed, candidates=(changed["target"]["candidate"],)), set(),
+                         "its plan change in the same request, its candidates exactly [C]")
 
 
 

@@ -39,10 +39,13 @@ def integration_request(issued: Any, candidate: str, base_position: int, base_co
     """The integrating request for ``candidate``, which the producing task ``issued``'s admitted result submits
     (§11.5 (3): "claiming its obligation"): no record, the references read from the ledger, and ``claims: [o]``, the
     producing task's bound item obligation (a part's own obligation for a partition's task), its envelope's
-    ``obligation_id`` (the integration design I6; gate-lift plan §4.9, R99). ``base_commit`` is the head the
-    Dispatcher read."""
+    ``obligation_id`` (the integration design I6; gate-lift plan §4.9, R99). A ``CONTRACT`` task's (case C's
+    reviewed path, SD-181) claims nothing: ``claims: []`` (R125). ``base_commit`` is the head the Dispatcher read."""
 
-    request: dict[str, Any] = {"binding": None, "claims": [issued.envelope["obligation_id"]],
+    revision = issued.envelope.get("contract_revision")
+    # R125 (SD-181): a CONTRACT-bound producer's request claims nothing, since CONTRACT has no discharge predicate
+    contract = isinstance(revision, dict) and revision.get("system") == "CONTRACT"
+    request: dict[str, Any] = {"binding": None, "claims": [] if contract else [issued.envelope["obligation_id"]],
                                "base_position": base_position, "base_commit": base_commit,
                                "candidates": [candidate], "adopted_deltas": [], "records": [], "objects": {}}
     request["binding"] = issued.binding(request)
@@ -82,6 +85,8 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
 
     - **pending**: ``X`` is some item or part obligation's pending candidate (``Items.pending``, R98), the one it
       claims (the other conditions are still reported without it, but for the predicate's terms, which need ``o``);
+      or a ``CONTRACT`` obligation's (R124's reading, case C; R125), which has no discharge predicate, so no
+      predicate terms are read and ``o`` is that obligation, for reporting (its request claims nothing);
     - **adoption**: ``X``'s own ``A`` is empty: an adopting integration meets ``SCHEMA_UNSUPPORTED`` on every
       branch until A12, so the Dispatcher never submits one (I6's bound, I11; L7e's check, B1);
     - **frame**: ``Y`` exists at ``B_n`` (``icommit(X, B_n)`` has a spec, and ``D_n[Y]`` a frame, §7.4);
@@ -105,8 +110,9 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
     unmet: set[str] = set()
     claimed = next((i for i in [*workflow.items.all, *(p for i in workflow.items.all for p in i.parts)]
                     if i.pending is not None and i.pending.transformation == x), None)
-    o = claimed.obligation.id if claimed is not None else None
-    if claimed is None:
+    contract = workflow.contract_pending(x) if claimed is None else None  # R125: case C's CONTRACT candidate
+    o = claimed.obligation.id if claimed is not None else contract.obligation.id if contract is not None else None
+    if claimed is None and contract is None:
         unmet.add("pending")
     t = transformation_of(s, x)
     if t is not None and t.adopts:
@@ -126,7 +132,7 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
     if review is None or workflow.discharge(review) not in _DISCHARGED or passing_reviews \
             and not any(workflow.d.j.supports_integration(r, s.n) for r in passing_reviews):
         unmet.add("review")
-    if o is not None:
+    if claimed is not None:  # a CONTRACT candidate has no discharge predicate, so no predicate terms (R125)
         after = Workflow(integration_trial(workflow.d, frame, head))
         item = after.items.of(o)
         if item is None:

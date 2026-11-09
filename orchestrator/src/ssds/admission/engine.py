@@ -13,9 +13,10 @@ compositions only; the production composition root wires none, R109), Admission 
 itself and runs §22.3's procedure on the latest pending publication effect before each append: its own
 compare-and-swap, the takeover wait and fencing absorptions, the next entry observing ``C_n`` or an equivalent
 publication, or an absorption of anything else (R93, R101, R102). Without one, ``obs`` is the caller's, and an
-effect pending at ``B_n`` halts Admission rather than being absorbed. Still refused: a principal's candidate (L7f,
-C33), an adopting integration (A12), a human-produced candidate (L8), and, on the real shadow ledger, every candidate
-and ``TASK_RESULT`` (F1, ``shadow_boundary``).
+effect pending at ``B_n`` halts Admission rather than being absorbed. A principal's candidate integrates in the request
+that fixes it (L7f, R118-R121; SD-179, SD-180), or after its review for case C's route-1 uncertainty (R124, R125;
+SD-181). Still refused: an adopting integration (A12), a human-produced candidate (L8), and, on the real shadow ledger,
+every candidate and ``TASK_RESULT`` (F1, ``shadow_boundary``).
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
                              protected_touched, publication_accepts, publication_effect, rebase_identity_refused,
                              transformation_of, trial, trust_roots)
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
+from ssds.derivation import principal_system
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -56,7 +58,7 @@ from .loss import evidence as loss_evidence, in_force as loss_in_force, loss_pro
 from .currency import Currency
 from .evidence import (assessment_references, custody_problems, reading_shape, realization_references,
                        realization_shape)
-from .legality import Legality, Retained, conformance_alone
+from .legality import PRINCIPAL_DECISIONS, RETAINED, Legality, Retained, conformance_alone
 from .publish import PublicationFailed, PublishRefused
 from .request import (REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInvalid, PublicationWaiting, never_lost,
                       request_id)
@@ -219,6 +221,7 @@ class Admission:
         self.key = host_key(self.home, self.ledger_id)
         self.queue: list[Mapping[str, Any]] = []
         self._held_history: tuple[Any, History] | None = None
+        self._one: OneRequest | None = None  # validate's decision of the principal's one-request path (R120, R121)
         if self.publisher is not None:
             if self.ancestry is None:  # every foreign L would be undecidable while an effect is pending (R100)
                 raise ValueError("a publisher is composed with the ledger repository's graph reader (R100, R101)")
@@ -838,22 +841,26 @@ class Admission:
             frame = adoption_frame(derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s, obs,
                                    request["adopted_deltas"])
             entry["admission"]["adopted_deltas"] = frame.entry_deltas()
-        elif decision == "ACCEPT" and request.get("candidates"):
+        elif decision == "ACCEPT" and request.get("candidates") and not (self._one is not None
+                                                                          and self._one.records_only):
+            # (a principal's one-request candidate decided records-only integrates nothing: R121's second step)
             # R95: the merge branch's C_n is written only for an accepted request, after authentication and every
             # check (gated's included), so no refused or unauthenticated request writes or halts anything; validation
             # read tree(C_n) from the spec (``integration_frame_at``) and the trial from its overlay (the review of
-            # 58079dcd, note 2)
-            self._integration_commit(request, support, obs)
+            # 58079dcd, note 2). On the one-request path X is read from R120's pre-trial
+            framing = self._one.pretrial if self._one is not None else support
+            self._integration_commit(request, framing, obs)
             # I8's entry, the trial's (R107): base_commit = obs = B_n, admitted_commit = C_n, integrates = id(Y),
             # adopted_deltas = frame.entry_deltas(), read from the one owner the trial reads (frames.integration_fields)
-            frame = integration_frame(request["candidates"][0], support, obs)
+            frame = integration_frame(request["candidates"][0], framing, obs)
             fields, _ = integration_fields(frame, obs)
             entry["admission"].update(fields)
             # R95: C_n in every branch with an effect (the unmoved C imported now), and the frame's rerun commits,
             # referenced by the entry commit
             effect = self._retain([fields["admitted_commit"]]) if fields["admitted_commit"] != obs else []
+            x = integrating if integrating is not None else frame.x.rebases or frame.x.id
             referenced = list(dict.fromkeys([*referenced, *effect,
-                                             *self._retain(self._rerun_commits(support.s, integrating))]))
+                                             *self._retain(self._rerun_commits(framing.s, x))]))
         problems = entry_violations(entry) + [p for r in admitted for p in record_violations(r)]
         if problems:  # nothing that would break the chain is ever appended
             raise EntryInvalid(f"the entry for {rid} would not verify: {problems}")
@@ -1063,6 +1070,7 @@ class Admission:
         def head() -> str:
             return observed if observed is not None else self._expected(entries)
 
+        self._one = None  # the principal's one-request path, as this validation decided it (R120, R121)
         reasons = set(request_problems(request))
         if over_bounds(request):
             return reasons | {"SCHEMA_BOUND"}, [], [], None, [], None, None  # no per-record work beyond the bounds
@@ -1237,8 +1245,11 @@ class Admission:
                 reasons.add("SCHEMA_UNSUPPORTED")  # adoption with a candidate; one integration per request
                 withheld = "SCHEMA_UNSUPPORTED"
             else:
-                if request.get("candidates"):  # an integrating request (§11.5): steps 3-4 on its frame (4c-iii)
-                    # steps 1-8 run on Y in D_n[Y] at the reconciled head B_n (I6 (2)-(3); R96)
+                # the principal's one-request path (gate-lift plan R120, R121; the integration design I12): the
+                # request's own result submits its candidate, bound to a COORDINATE or CONTRACT task
+                one = principal_result(request, passing)
+                if request.get("candidates") and one is None:  # an integrating request (§11.5): steps 3-4 on its
+                    # frame (4c-iii); steps 1-8 run on Y in D_n[Y] at the reconciled head B_n (I6 (2)-(3); R96)
                     reasons |= integration_codes(request["candidates"][0], support, request.get("binding"), head())
                     change = integration_frame(request["candidates"][0], support, head())
                     found = submitted_with(request["candidates"][0], support.s)
@@ -1255,6 +1266,8 @@ class Admission:
                 currency = Currency(support, change)
                 legality = Legality(support, currency.locate)
                 legality.carried = frozenset(_task_of(r) for r in passing if r["kind"] == "TASK_RESULT") - {None}
+                legality.candidates = tuple(request.get("candidates") or ())
+                legality.defer_plan_change = one is not None  # R121: C8 is the integration's, the third step
                 passing, more, ok, alone, last = self.authorized(request, passing, chain, entries, base, auth, change,
                                                                  (currency, legality), observed=observed)
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
@@ -1264,8 +1277,25 @@ class Admission:
                                                      head())
                         after = self.trial(chain, empty, auth.objects, change)
                     reasons |= legality.request_codes(request, passing, after)
+                    reasons |= coupling_codes(before)  # R119, step 3's authorization (R121's first step)
+                    if not request.get("candidates"):
+                        reasons |= contract_candidate_codes(passing, last)  # R124's case A
+                if one is not None:
+                    alone = retained_alone(alone)  # R128: their bytes kept, read by the route predicate
                 refused += more + alone
-                if change is not None:
+                if one is not None and ok and not reasons and not blocking(refused, alone):
+                    # R121's second and third steps; the first (every records-only check) has just passed
+                    step = self._one_request(request, one, passing, alone, last, chain, entries, base, auth, support,
+                                             legality, head(), observed)
+                    reasons |= step.reasons
+                    refused += step.refused
+                    alone += step.alone
+                    passing = step.passing
+                    if step.last is not None:
+                        last = step.last
+                    change = step.change
+                    self._one = step
+                if change is not None and one is None:
                     # a rejection admits never-lost records at the head (§8.3 step 6), so their own step-3 and step-5
                     # checks are read there, not after a transformation the rejection never applies (F27)
                     kept, out, _, out_alone, _ = self.authorized(request, [r for r in before if never_lost(r)], chain,
@@ -1288,6 +1318,64 @@ class Admission:
         if not reasons and not blocking(refused, alone) and gated(request, records, support, change):
             reasons.add("SCHEMA_UNSUPPORTED")  # what Phase F does not yet accept: fail closed (§8.3 step 1; 6c)
         return reasons, refused, passing, auth, alone, salvage, integrating
+
+    def _one_request(self, request: Mapping[str, Any], one: Mapping[str, Any], passing: list[dict], alone: list,
+                     last: Any, chain, entries, base, auth, support: Any, legality: Legality, head: str,
+                     observed: str | None) -> "OneRequest":
+        """R121's second and third steps on the principal's one-request path, once its first step (every check the
+        request meets as a records-only request, R119's coupling included) has passed. ``last`` is that records-only
+        trial at ``B_n``, R120's pre-trial: the integration's reads take ``X`` from it, its submitting result's task
+        the enactment.
+
+        2. **Step 7's result-caused refusals**, decided records-only: a result-only ``HARD`` template's ``INCOMPLETE``
+           or ``DISCREPANCY`` and a memory uncertainty step 7 does not accept (refused alone in the first step), a
+           route-1 uncertainty, and a non-``COMPLETE`` outcome, whose ``AMEND`` and passing judgments are refused
+           ``CONFORMANCE_RESULT`` here (an ``AMEND`` has no integrable plan change then; re-check N11). The entry is
+           ``ACCEPT`` with ``integrates`` null and no ``C_n``; the integration checks are not evaluated.
+        3. **Otherwise, the integration:** C8 (tightened, R119), the checks only an integration meets
+           (``integration_codes`` on the pre-trial: R118's write scope, ``AUTH_PROTECTED``, ``ENACTMENT_MISSING``,
+           ``CYCLE_SUPPORT``, C34's plan check, step 8; no ``REVIEW(X)`` precedes it, R120), then the final trial with
+           the integration, as built. A refusal rejects the whole request, ``integrates`` null (``X`` was never
+           admitted, so F35 is not read)."""
+
+        workflow = Workflow(last)
+        c = workflow.conformance(one["id"])
+        caused = any(tuple(why) == ("CONFORMANCE_RESULT",) for _, why in alone) \
+            or any(h.cls in ("INCOMPLETE", "DISCREPANCY") for h in c.result_only)  # F30's, with or without a decision
+        refused: list[tuple[str, tuple[str, ...]]] = []
+        added: list[tuple[str, tuple[str, ...]]] = []
+        if one.get("outcome") != "COMPLETE":
+            added = [(r["id"], RETAINED) for r in passing
+                     if not never_lost(r) and (passing_record(r) or r["kind"] in PRINCIPAL_DECISIONS)]
+            caused = True
+        elif c.uncertainty is not None and c.route == 1:
+            caused = True  # a route-1 uncertainty is accepted only through REVIEW(X)'s template 5 (SD-181)
+        if caused:
+            gone = {rid for rid, _ in added}
+            return OneRequest(set(), added, added, [r for r in passing if r["id"] not in gone], None, None, True,
+                              None)
+        candidate = request["candidates"][0]
+        checking = Legality(support, legality.locate)
+        checking.candidates = tuple(request.get("candidates") or ())
+        refused = [(r["id"], ("OBLIGATION_PLAN_CHANGE_MISSING",)) for r in passing
+                   if r["kind"] == "COORDINATION_DECISION" and r.get("outcome") == "AMEND"
+                   and checking.plan_change_codes(r, last)]  # C8, tightened (R119)
+        reasons = integration_codes(candidate, last, request.get("binding"), head, one_request=True)
+        if refused or reasons:
+            return OneRequest(reasons, refused, [], passing, None, None, False, last)
+        frame = integration_frame(candidate, last, head)
+        currency = Currency(support, None)  # every record read in its declared frame, as the first step read it
+        final = Legality(support, currency.locate)
+        final.carried, final.candidates = legality.carried, checking.candidates
+        kept, more, ok, out, after = self.authorized(request, passing, chain, entries, base, auth, frame,
+                                                     (currency, final), observed=observed)
+        if not ok or more or out or after is None:  # anything refused after the integration rejects the request
+            return OneRequest({"AUTH_ENVELOPE"} if not ok else set(), list(more) + list(out), [], passing, None,
+                              None, False, last)
+        reasons = final.request_codes(request, kept, after)
+        if after.grows_a_cycle(support):
+            reasons.add("CYCLE_SUPPORT")
+        return OneRequest(reasons, [], [], kept if not reasons else passing, after, frame, False, last)
 
     def _base_accepted(self, history: History, base: str, position: int) -> bool:
         """``REF_BASE``'s test (§8.3 step 2; gate-lift plan R100): ``base_commit`` is the head at the request's own
@@ -1775,6 +1863,85 @@ def _shape(target: Any) -> str | None:
     return None
 
 
+@dataclass(frozen=True)
+class OneRequest:
+    """R121's second or third step on the principal's one-request path: its reasons, the records it refused (the
+    whole request's) and refused alone (step 7's, decided records-only), what passes, the final trial and the
+    integration frame when it integrates, whether it is decided records-only, and R120's pre-trial (the support the
+    integration's reads take ``X`` from)."""
+
+    reasons: set
+    refused: list
+    alone: list
+    passing: list
+    last: Any
+    change: Any
+    records_only: bool
+    pretrial: Any
+
+
+def principal_result(request: Any, records: list) -> Mapping[str, Any] | None:
+    """R120: the request's own ``TASK_RESULT`` submitting its one candidate, bound to a principal's ``COORDINATE`` or
+    ``CONTRACT`` task (``principal_system``), or None."""
+
+    candidates = request.get("candidates") if isinstance(request, Mapping) else None
+    if not isinstance(candidates, list) or len(candidates) != 1:
+        return None
+    return next((r for r in records if isinstance(r, Mapping) and r.get("kind") == "TASK_RESULT"
+                 and submits(r.get("target")) and r["target"].get("candidate") == candidates[0]
+                 and principal_system(r) is not None), None)
+
+
+def coupling_codes(records: list) -> set[str]:
+    """R119's coupling (I12, §15.5, C8): a plan change only with its ``AMEND``. Its own record-level check at step
+    3's authorization, since ``outside_scope`` never fires for an ``X`` inside the plan's units; it refuses the whole
+    request ``AUTH_WRITE_SCOPE``, whether or not the request carries ``candidates``:
+    - a ``COORDINATE``-bound result submitting a candidate in a request carrying no ``AMEND`` of its task (another
+      decision, or none);
+    - a ``CONTRACT``-bound request carrying a ``COORDINATION_DECISION``."""
+
+    records = [r for r in records if isinstance(r, Mapping)]
+    amends = {_task_of(r) for r in records if r.get("kind") == "COORDINATION_DECISION" and r.get("outcome") == "AMEND"}
+    for r in records:
+        if r.get("kind") == "TASK_RESULT" and submits(r.get("target")) and principal_system(r) == "COORDINATE" \
+                and _task_of(r) not in amends:
+            return {"AUTH_WRITE_SCOPE"}
+    if any(principal_system(r) == "CONTRACT" for r in records) \
+            and any(r.get("kind") == "COORDINATION_DECISION" for r in records):
+        return {"AUTH_WRITE_SCOPE"}
+    return set()
+
+
+def contract_candidate_codes(records: list, trial: Any) -> set[str]:
+    """R124's case A (SD-179; re-check M7): a ``COMPLETE`` ``CONTRACT`` result, conformance-clean and stating no memory
+    uncertainty, submitting its candidate in a request without ``candidates`` is refused ``SCHEMA_UNSUPPORTED``, the
+    whole request, fail closed: SD-179 chose the one-request path, and C33 (i)(b)'s two-request path was not chosen.
+    A result stating an uncertainty (case C's route 1) is not refused here: it takes SD-181's reviewed path."""
+
+    results = [r for r in records if r.get("kind") == "TASK_RESULT" and submits(r.get("target"))
+               and principal_system(r) == "CONTRACT" and r.get("outcome") == "COMPLETE"]
+    if not results or trial is None:
+        return set()
+    w = Workflow(trial)
+    for r in results:
+        c = w.conformance(r["id"])
+        if c.clean and c.uncertainty is None:
+            return {"SCHEMA_UNSUPPORTED"}
+    return set()
+
+
+def retained_alone(alone: list) -> list:
+    """R128 (re-checks N10, N13): on the principal's one-request path, every ``COORDINATION_DECISION`` and passing
+    judgment step 7 refuses alone keeps its canonical bytes, named by ``refused[].object`` (R31's ``Retained``), so
+    the route predicate reads the request as submitted. Only this path: R109's frozen entries are untouched."""
+
+    return [(rid, RETAINED if tuple(why) == ("CONFORMANCE_RESULT",) else why) for rid, why in alone]
+
+
+def passing_record(record: Mapping[str, Any]) -> bool:
+    return passing(dict(record))
+
+
 def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) -> bool:
     """What Admission does not yet accept, though every built check passed (Phase F plan step 6c): any record
     outside ``_ACCEPTED``, and a ``TASK_RESULT`` under no task binding (a human's: gate-lift R23, until L8); a
@@ -1790,24 +1957,43 @@ def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) 
     whose own ``A`` is not empty, on every branch: I6, I11); more than one candidate per request (``validate``, for
     good);
     a human-produced candidate (``AUTH_WRITE_SCOPE``, until L8); a candidate with no item claim (R98's
-    ``OBLIGATION_PREDICATE_UNMET``, refusal 1's ``AUTH_ENVELOPE``, refusal 3 and conformance; a principal's candidate
-    is L7f's and waits on C33), and here as well should nothing else refuse it; and an item claim with no candidate
-    (step 7: an item obligation's predicate needs an integration)."""
+    ``OBLIGATION_PREDICATE_UNMET``, refusal 1's ``AUTH_ENVELOPE``, refusal 3 and conformance), and here as well
+    should nothing else refuse it; and an item claim with no candidate (step 7: an item obligation's predicate needs
+    an integration).
+
+    Built at L7f (gate-lift plan R125): the ``candidates`` term is lifted for a principal-bound request
+    (``principal_request``): the one-request paths (R120) and case C's integrating request. It is kept, fail closed,
+    for every other candidate request claiming no item obligation."""
 
     if any(not isinstance(r, Mapping) or _shape(r.get("target")) not in _ACCEPTED.get(r.get("kind"), ())
            or r.get("kind") == "TASK_RESULT" and not isinstance(r.get("binding"), Mapping)
            for r in records):
         return True  # an unbound result is a human's: unsupported until L8 (R23, SD-158)
-    if request.get("candidates"):
+    if request.get("candidates") and not principal_request(request, records, support):
         items = Workflow(support).items if support is not None else None
         claims = request.get("claims") or []
         if items is None or not any(isinstance(c, str) and items.of(c) is not None for c in claims):
-            return True  # a candidate claiming no item obligation: L7f's principal candidate waits on C33 (R108)
+            return True  # a candidate claiming no item obligation, and no principal's (R108, R125): fail closed
     adopting = isinstance(change, Frame) and change.enactment is None
     if not adopting:
         return False
     written = set(change.write_set)
     return any(reads_units(support.s, r, written) for r in support.s.of_kind("REALIZATION"))
+
+
+def principal_request(request: Mapping[str, Any], records: list, support: Any) -> bool:
+    """A principal-bound candidate request (R125): its own result submits the candidate, bound to a principal's task
+    (R120's one-request path); or, carrying no such result and claiming nothing, its candidate's admitted
+    submitting result is bound to a ``CONTRACT`` task (case C's integrating request, SD-181)."""
+
+    if principal_result(request, records) is not None:
+        return True
+    candidates = request.get("candidates") or []
+    if support is None or request.get("claims") or len(candidates) != 1 or not isinstance(candidates[0], str):
+        return False
+    found = submitted_with(candidates[0], support.s)
+    result = Workflow(support).submitting_result(found[0]) if len(found) == 1 else None
+    return result is not None and principal_system(support.s.record(result)) == "CONTRACT"
 
 
 def submitted_with(candidate: str, s: Any) -> list[str]:
@@ -1853,10 +2039,21 @@ def pending_codes(x: str, claims: Any, support: Any) -> set[str]:
     """Step 7's pending check for an integrating request (the integration design I6 (3); gate-lift plan §4.9, R98):
     ``X`` is the claimed obligation's pending candidate at the head (``Items.pending``, none of I1's ends), for every
     claim; otherwise ``OBLIGATION_PREDICATE_UNMET``, a non-merit code, since ``X`` has already ended in derivation
-    and nothing waits on it (design check N14). A request claiming nothing claims no obligation ``X`` is pending for
-    (R108)."""
+    and nothing waits on it (design check N14). A request claiming nothing claims no item obligation ``X`` is pending
+    for (R108); it is admissible only as case C's integrating request, ``X`` the pending candidate of its ``CONTRACT``
+    obligation (R125)."""
 
-    items = Workflow(support).items
+    w = Workflow(support)
+    if not claims:
+        # R125 (SD-181): case C's integrating request claims nothing (CONTRACT has no discharge predicate); its X is
+        # the CONTRACT obligation's pending candidate (R124's reading and its latches), so a request racing an end is
+        # refused here and nothing is admitted for it
+        result = w.submitting_result(x)
+        if result is not None and principal_system(support.s.record(result)) == "CONTRACT" \
+                and w.contract_pending(x) is not None:
+            return set()
+        return {"OBLIGATION_PREDICATE_UNMET"}
+    items = w.items
     pending = [items.of(c).pending if isinstance(c, str) and items.of(c) is not None else None
                for c in claims or []]
     if not pending or any(p is None or p.transformation != x for p in pending):
@@ -1908,7 +2105,8 @@ def review_codes(x: str, support: Any, workflow: Any) -> set[str]:
     return set()
 
 
-def integration_codes(candidate: str, support: Any, binding: Any, head: str | None = None) -> set[str]:
+def integration_codes(candidate: str, support: Any, binding: Any, head: str | None = None,
+                      one_request: bool = False) -> set[str]:
     """Steps 3-4 of an integrating request for ``C`` (Phase F 4c-iii), on the frame of the transformation an
     admitted result submits with that candidate, bound to that result's producing task (else fail closed): its
     write set within the bound contract's write scope and clear of plan units and unnamed verification rules
@@ -1916,7 +2114,13 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     §7.6's enactment condition for every promotion or restoration (``ENACTMENT_MISSING``); and step 5's static
     support graph read in the frame, where changed structure re-routes it (``CYCLE_SUPPORT``, reading F24). All on
     ``Y`` in ``D_n[Y]`` at the reconciled head ``head`` (``integration_frame``; R96); the write scope is the contract
-    ``X``'s current result is bound to, resolved as I3 resolves it (R105, R40)."""
+    ``X``'s current result is bound to, resolved as I3 resolves it (R105, R40).
+
+    For a principal-bound integration (gate-lift plan R118; the integration design I12) the write scope is §13.6's,
+    the plan's units, with R118's manifest reading, and L3's refusal 3 (plan units) is replaced by it: its ``PLAN``
+    term is skipped, its ``EVIDENCE_SPEC`` term kept. A principal plan change leaving its plan without a resolving
+    Objective, or no longer a plan, is refused ``SCHEMA_UNSUPPORTED`` (C34's interim refusal, R122). On the
+    one-request path (``one_request``) no ``REVIEW(X)`` precedes the integration (R120)."""
 
     s = support.s
     frame = integration_frame(candidate, support, head)
@@ -1935,16 +2139,18 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     codes = {f.code for f in frame.structural.findings}
     conformance = workflow.conformance(workflow.current_result(x))  # R46
     codes |= conformance_codes(conformance)
-    codes |= review_codes(x, support, workflow)
+    if not one_request:
+        codes |= review_codes(x, support, workflow)
     contract = conformance.contract[0]
-    if contract is None or outside_scope(frame, contract.write_scope):
+    plan = conformance.principal_plan  # a principal's: the plan whose units it writes (R118)
+    if contract is None or outside_scope(frame, contract.write_scope, plan):
         codes.add("AUTH_WRITE_SCOPE")
     else:
         kinds = {u: frame.structure.kind(u) if u in frame.structure.units else frame.head_view.structure.kind(u)
                  for u in frame.write_set}
-        if any(k == "PLAN" for k in kinds.values()) or any(
+        if plan is None and any(k == "PLAN" for k in kinds.values()) or any(
                 k == "EVIDENCE_SPEC" and u not in contract.evidence_specs for u, k in kinds.items()):
-            codes.add("AUTH_WRITE_SCOPE")  # plan units and unnamed verification rules (§12.3)
+            codes.add("AUTH_WRITE_SCOPE")  # plan units (but a principal's) and unnamed verification rules (§12.3)
     agent_made = result["actor_class"] == "AGENT" or any(
         str(a).startswith("agent:") for a in (result.get("binding") or {}).get("lineage") or [])
     if agent_made and protected_touched(frame, s.policy, s.h.policy_path):
@@ -1952,6 +2158,12 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     if any(not support.prospectively_accepted(x, uid) for uid in frame.structural.tenure_starts):
         codes.add("ENACTMENT_MISSING")
     framed = frame_state(s.h, s.n, y.id, s, transformation=y)  # D_n[Y] (R96)
+    if plan is not None and framed is not None:
+        after = framed.plans.plans.get(plan)
+        if after is None or after.objective is None:
+            # C34's interim refusal (R122; same-family re-check B7): no PLAN_ACCEPT or coverage could restore a plan
+            # left without its Objective, or no longer a plan; a narrow departure from §11.3, fail closed until C34
+            codes.add("SCHEMA_UNSUPPORTED")
     if framed is not None and Support(framed).grows_a_cycle(support):
         codes.add("CYCLE_SUPPORT")  # step 5 read in the frame, where its changes re-route validity (F24)
     if framed is not None:

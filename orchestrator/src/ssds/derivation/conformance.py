@@ -71,6 +71,8 @@ RUNNER = frozenset({"OBLIGATION.mutation_strength"})
 SYSTEM_SLOTS = {"COORDINATE": ("claims",), "CONTRACT": ("claims",), "INTAKE": ("claims", "findings", "unverified_assumptions"),
                 "REVIEW_REVISION": ("claims", "findings", "revision_assessments")}
 JUDGMENT_SLOTS = ("claims", "findings")
+#: The principal's obligation kinds whose system contract writes the plan's units (§13.6; gate-lift plan R118).
+PRINCIPAL_KINDS = frozenset({"COORDINATE", "CONTRACT"})
 WHOLE = "*"  # the obligation column of a result-level or candidate-level template
 _CERTAINTY = re.compile(r"\b(proves?|proven|guarantee[sd]?|certainly|definitely|always correct|never fails)\b", re.I)
 #: Credential shapes (§14.3 credential_values); a policy may add patterns through the template's parameter.
@@ -284,24 +286,53 @@ class Conformance:
             found = reattests(self.s, self.record)
             if found is not None:
                 return self._reattestation_contract(found[2])
-            return None, None, "a result submitting a candidate names its item's contract revision in its binding"
-        bound = self.w.binding_index().get(binding.get("obligation", ""))
-        if bound is None and self.issued_at is not None:
-            # Frame evidence routes disappear when their answer is admitted (R57,
-            # R58). The task still owes the system contract it was issued under;
-            # resolve that exact obligation at the verified envelope's basis, at
-            # every head (§14.1: conformance is a function of the contract at the
-            # task's basis; L5's re-check M2). A reader needing only what every
-            # system contract shares reads ``system_result`` instead (N1's cost).
-            from .workflow import Workflow
-
-            there = Workflow.historical(self.s.h, self.issued_at)
-            bound = next((o for o in there.obligations if o.id == binding.get("obligation")), None)
+            bound = self.bound
+            if bound is None or bound.kind not in PRINCIPAL_KINDS:
+                return None, None, "a result submitting a candidate names its item's contract revision in its binding"
+            if bound.plan is None:
+                # N2's human fallback: a coordination with no plan resolves no plan, so its candidate is refused
+                # AUTH_WRITE_SCOPE and the coordination stays with its disclosed fallback (gate-lift plan R118; I12)
+                return None, None, "a coordination with no plan resolves no contract for its candidate"
+            # §13.6's system contract for a principal's candidate (gate-lift plan R118; the integration design I12):
+            # write scope the plan's units, the bound obligation's plan subject (for an event-keyed coordination,
+            # R91's admission plan, read at the envelope's issue), resolved by ``writescope.scope_on`` on both sides
+            budget = self.s.policy.flow("budget")
+            slots = system_slots(self.w, bound, self.memory_state)
+            return Contract("NOT_APPLIES", budget, (bound.plan,), (), (), (), (), (), (), (), slots, ()), None, ""
+        bound = self.bound
         if bound is None:
             return None, None, "the result names no contract and no derived obligation"
         budget = self.s.policy.flow("budget")
         slots = system_slots(self.w, bound, self.memory_state)  # memory owed as decided where it is evaluated
         return Contract("NOT_APPLIES", budget, (), (), (), (), (), (), (), (), slots, ()), None, ""
+
+    @cached_property
+    def bound(self) -> Any:
+        """The obligation the result is bound to, resolved for its system contract: at this head
+        (``binding_index``), else at the verified envelope's issue position by historical view. Frame evidence
+        routes disappear when their answer is admitted (R57, R58), and an event-keyed coordination is outside the
+        index (gate-lift plan R91, Codex K3): the task still owes the system contract it was issued under (§14.1:
+        conformance is a function of the contract at the task's basis; L5's re-check M2). A reader needing only
+        what every system contract shares reads ``system_result`` instead (N1's cost)."""
+
+        obligation = (self.record.get("binding") or {}).get("obligation", "")
+        bound = self.w.binding_index().get(obligation)
+        if bound is None and self.issued_at is not None:
+            from .workflow import Workflow
+
+            there = Workflow.historical(self.s.h, self.issued_at)
+            bound = next((o for o in there.obligations if o.id == obligation), None)
+        return bound
+
+    @cached_property
+    def principal_plan(self) -> str | None:
+        """The plan whose units a principal's candidate may write (gate-lift plan R118): the bound ``COORDINATE`` or
+        ``CONTRACT`` obligation's plan, for a candidate-submitting result that is no re-attestation; else None."""
+
+        contract, item, _ = self.contract
+        if contract is None or item is not None or not self.transformation or not contract.write_scope:
+            return None
+        return contract.write_scope[0]
 
     def _reattestation_contract(self, item_obligation: str) -> tuple[Contract | None, Item | None, str]:
         """A re-attestation's contract (the integration design I3; C20, SD-166): the original task's item contract at
@@ -597,7 +628,7 @@ class Conformance:
         """Units in the write set whose bytes lie outside the write scope: the detected boundary breaches, read
         from the frame's one write-scope owner (``writescope``)."""
 
-        return writescope.outside_scope(self.frame, contract.write_scope)
+        return writescope.outside_scope(self.frame, contract.write_scope, self.principal_plan)
 
     def owners(self, path: str) -> tuple[str, ...]:
         """The units whose region lies in ``path``, in the merged tree or else the head; ``<path>`` when none."""
@@ -1017,21 +1048,44 @@ class Conformance:
     def route(self) -> int:
         """S-10 item 8's route predicate: 1 iff the result carries a candidate (``REVIEW(X)`` judges its work) and its
         request carries no passing judgment or principal decision of its task ((g)(1)); 2 for every other result, a
-        coordination decision with its plan-unit candidate included ((g)(2))."""
+        coordination decision with its plan-unit candidate included ((g)(2)). The request is read as submitted
+        (gate-lift plan R128; Manual §16.11 (g)(1)): the records admitted with the result, and those step 7 refused
+        alone, whose bytes its entry retains (``_refused_alone``), so a case-B result stays route 2 once its
+        ``AMEND`` is refused."""
 
         from .outcomes import passing
 
         if not self.has_candidate:
             return 2
         task = (self.record.get("binding") or {}).get("task")
-        for rid, fact in self.s.records.items():
-            if fact.position != self.position or rid == self.rid:
-                continue
-            record = fact.record
+        submitted = [fact.record for rid, fact in self.s.records.items()
+                     if fact.position == self.position and rid != self.rid]
+        for record in submitted + self._refused_alone():
             if (record.get("binding") or {}).get("task") == task and task is not None \
                     and (record["kind"] == "COORDINATION_DECISION" or passing(record)):
                 return 2
         return 1
+
+    def _refused_alone(self) -> list[dict[str, Any]]:
+        """The records the result's own request carried that step 7 refused alone, read from its entry's
+        ``refused[]`` with their retained canonical bytes (Manual §21.2; R31): gate-lift plan R128, "the predicate
+        reads the request as submitted". Read for their kind and binding task only: they are granted no answering or
+        permissive force, and S0 and S2 never read them. A refusal that names no object contributes nothing."""
+
+        entries = self.s.h.chain.entries
+        if not 0 < self.position < len(entries):
+            return []
+        admission = entries[self.position].entry.get("admission") or {}
+        out = []
+        for refusal in admission.get("refused") or []:
+            data = self.s.h.objects.get(refusal.get("object")) if isinstance(refusal, dict) else None
+            try:
+                record = json.loads(data) if data is not None else None
+            except (TypeError, ValueError):
+                record = None
+            if isinstance(record, dict) and isinstance(record.get("kind"), str):
+                out.append(record)
+        return out
 
     @cached_property
     def uncertainty(self) -> tuple[str, str] | None:

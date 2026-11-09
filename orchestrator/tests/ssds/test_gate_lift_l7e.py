@@ -1,6 +1,7 @@
 """Gate-lift plan §4.9, L7e: lifting ``gated`` (R108), the end-to-end scratch scenarios on the real publisher (the
 parts table's L7e row; catalogue §22.3's failure points), L6's routes reached by a real fence, #17's integration half
-(R114), the composition's retained reader (L7c's checks, note N3), the K4 wait kept (L7f) and the dumps (R109).
+(R114), the composition's retained reader (L7c's checks, note N3), the K4 wait (removed by L7f, R126) and the dumps
+(R109).
 
 Every scenario runs the real ``Admission`` over a scratch ledger and a scratch product repository below TMPDIR: L7d's
 ``Integrating`` (L3c's ``PlanLedger``: an accepted plan, an item obligation, its task's result, each admitted by
@@ -235,7 +236,8 @@ class OpenedCases(Lifted):
 
     def test_gated_no_longer_refuses_an_item_claim_with_a_candidate(self) -> None:
         """R108 at its owner: the ``candidates`` term and the item-claim term are lifted together for a request
-        claiming an item obligation, and kept for a candidate claiming none (L7f's, C33)."""
+        claiming an item obligation, and kept for a candidate claiming none and carrying no principal's result (L7f's
+        R125 lifts it only for a principal-bound request)."""
 
         support = self.derive()
         req = self.integrating_request()
@@ -284,7 +286,8 @@ class OpenedCases(Lifted):
 
 class KeptRefused(Lifted):
     """R108's "Kept": the adoption-with-candidate term until A12, more than one candidate for good, the
-    human-produced candidate until L8; and a candidate with no item claim, by refusal 3 and conformance (L7f)."""
+    human-produced candidate until L8; and a candidate with no item claim, by refusal 3 and conformance (kept for every
+    request but a principal's, L7f's R118 and R125)."""
 
     def test_an_adopting_integration_until_a12(self) -> None:
         self.review()
@@ -323,8 +326,10 @@ class KeptRefused(Lifted):
         self.assertEqual(self.state().integrated, {})
 
     def test_a_candidate_with_no_item_claim_stays_refused(self) -> None:
-        """R108: "a candidate with no item claim stays refused, by refusal 3 and conformance ... until L7f"; R98
-        refuses it first, and ``gated`` keeps it too (at its owner, as in ``OpenedCases``)."""
+        """R108: "a candidate with no item claim stays refused"; an item producer's candidate claiming nothing is no
+        principal's, so it stays refused after L7f (R125: ``gated`` kept for every non-principal candidate request
+        claiming nothing): R98 refuses it first (no CONTRACT candidate is pending for it), and ``gated`` keeps it too
+        (at its owner, as in ``OpenedCases``)."""
 
         self.review()
         req = {**self.integrating_request(), "claims": []}
@@ -336,14 +341,17 @@ class KeptRefused(Lifted):
 
 class K4WaitKept(unittest.TestCase):
     """Plan §4.9: "L6's staged wait on the AMEND-only coordinations (K4) stays. L7e's lifting of gated does not lift
-    it"; "Fail closed while L7 is built: K4's staged wait until L7f". The late ``REJECT``'s ``COORDINATE(plan)`` is
-    answered only by an ``AMEND`` carrying a principal's plan-change candidate (I10's table), still refused (refusal
-    3, conformance), so the coordination waits; its candidate request claims no item obligation, so ``gated`` keeps
-    it too (R108)."""
+    it"; "Fail closed while L7 is built: K4's staged wait until L7f". Flipped by L7f (gate-lift plan R126: "K4
+    removed"): the late ``REJECT``'s ``COORDINATE(plan)``, answered only by an ``AMEND`` carrying a principal's
+    plan-change candidate (I10's table), is ready; its result resolves §13.6's system contract through the historical
+    fallback at the envelope's issue, the plan R91's (R118); C8 passes with ``candidates: [C]`` (R119); and ``gated``
+    is kept for a candidate request with no principal's result (R125). This fixture's bindings carry no stored
+    envelope, so the contract's historical resolution, ``gated``'s lifting and the real one-request integration of
+    these routes are ``test_gate_lift_l7f``'s, on a real ledger."""
 
     def test_the_amend_only_coordination_still_waits(self) -> None:
         from ssds.admission.currency import Currency
-        from ssds.admission.legality import Legality, conformance_alone
+        from ssds.admission.legality import Legality
         from ssds.derivation import trial
 
         from . import test_gate_lift_l6_review_findings as l6r
@@ -358,16 +366,19 @@ class K4WaitKept(unittest.TestCase):
         o = t.coordination("late")
         self.assertEqual(w.briefing.decision_outcomes(o), ["AMEND"])
         state = w.readiness(o)
-        self.assertEqual(state.state, "WAITING")
-        self.assertTrue(any("L7f" in why for why in state.waiting_on), state)
-        records, _ = l6r.amend_records(f, o, {"plans/work.md": document_item(prose="Revert solver notes.\n")},
-                                       "bound-late")
+        self.assertEqual(state.state, "READY", state)
+        self.assertFalse(any("L7f" in why for why in state.waiting_on), state)
+        records, (_, cand) = l6r.amend_records(f, o, {"plans/work.md": document_item(prose="Revert solver notes.\n")},
+                                               "bound-late")
         body = admission_body(sc.position, sc.head, sc.head, records=records)
         tried = trial(chain_of("demo", sc.entries, sc.objects), sc.trees.__getitem__, body, None, ancestry=t.ancestry)
-        self.assertEqual(Legality(w.d, Currency(w.d).locate).codes(records[0], tried), set())
-        self.assertIn((records[0]["id"], ("CONFORMANCE_RESULT",)), conformance_alone(records, tried))
+        legality = Legality(w.d, Currency(w.d).locate)
+        legality.candidates = (cand,)
+        self.assertEqual(legality.codes(records[0], tried), set(), "C8 with candidates: [C] (R119)")
+        legality.candidates = None
+        self.assertEqual(legality.codes(records[0], tried), {"OBLIGATION_PLAN_CHANGE_MISSING"}, "R119: none")
         self.assertTrue(gated({"candidates": ["c" * 40], "claims": [o.id]}, [], w.d, None),
-                        "a candidate claiming a coordination, not an item obligation: kept for L7f")
+                        "a candidate request with no principal's result claiming a coordination: kept (R125)")
 
 
 # -- end to end ---------------------------------------------------------------------------------------------------
@@ -731,7 +742,7 @@ class FenceRoutes(Lifted):
         """§22.3: "Exactly one compare-and-swap from B_n can succeed ... if C_n lands first, the next entry observes
         it"; §22.2: ``late(n)`` "when pub(n) = OVERTAKEN and a later obs newly reaches C_n": a ``LATE_PUBLICATION``
         integrity finding with ``CRITICAL`` attention; I10: the fence attention is no longer derived once ``late(n)``
-        holds; its ``REJECT`` derives ``COORDINATE(plan)``, answered only by an ``AMEND`` (K4's wait until L7f)."""
+        holds; its ``REJECT`` derives ``COORDINATE(plan)``, answered only by an ``AMEND``, ready since L7f (R126)."""
 
         first, other, n, b, c, k, fence = self.fenced(paused_fence=True)
         self.assertTrue(first.publisher.compare_and_swap(n, b, c), "n's paused publisher resumes: C_n lands first")
@@ -751,7 +762,7 @@ class FenceRoutes(Lifted):
         w = self.workflow()
         (revert,) = [o for o in w.obligations if o.kind == "COORDINATE" and "late" in o.target]
         self.assertEqual(w.briefing.decision_outcomes(revert), ["AMEND"])
-        self.assertEqual(w.readiness(revert).state, "WAITING", "K4: the AMEND's plan-change candidate is L7f's")
+        self.assertEqual(w.readiness(revert).state, "READY", "K4 removed at L7f (R126); its real AMEND: test_gate_lift_l7f")
 
     def test_aba_a_foreign_reset_to_B_n_after_the_swap_is_fenced(self) -> None:
         """§22.3's ABA policy: "A foreign reset of the integration ref to exactly B_n after a successful

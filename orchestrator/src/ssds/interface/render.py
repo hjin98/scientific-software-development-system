@@ -679,12 +679,24 @@ class Renderer:
             ("Evidence", "\n".join(evidence) or "no evidence obligation required"),
             ("Disclosure slots (the author's claims to test)", disclosure),
             ("Carried objections (another judge's)", _carried_text(carried)),
+            *self._plan_lint_section(o),
             *self._memory_sections(o),
             *self._would_stale_section(o),
             *self._uncertainty_section(o),
             ("Incompleteness notices", self._incompleteness(work, notices)),
         )
         return Brief("REVIEW", o.id, governs, tuple(ids), sections)
+
+    def _plan_lint_section(self, o: Any) -> tuple[tuple[str, str], ...]:
+        """A plan acceptance's brief carries the plan's lint findings (gate-lift plan R122): ``PLAN_ACCEPT`` no longer
+        waits on lint, and a plan that fails is admitted as content whose changed items are not issuable (catalogue
+        §11.3), so the reviewer judges coverage with the findings in view. Other briefs carry no such section."""
+
+        if o.kind != "PLAN_ACCEPT":
+            return ()
+        findings = self.s.plans.lint.get(o.target.get("plan") or o.plan, ())
+        text = "\n".join(f"- {f.code} on {f.item or 'the plan'}: {f.detail}" for f in findings)
+        return (("Plan lint findings (§11.3: a failing item is not issuable)", text or "none"),)
 
     # -- gate brief (§16.6) ---------------------------------------------------------------------------------------
 

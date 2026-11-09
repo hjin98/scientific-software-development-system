@@ -78,12 +78,35 @@ def _within(head: TreeView, merged: TreeView, unit: str, entries: Any) -> bool:
     return sides_held > 0 or unit in entries  # with no region, its declarations are written by naming it
 
 
-def outside_scope(frame: Any, entries: Any) -> list[str]:
-    """Units in the frame's write set whose bytes lie outside the write scope ``entries``."""
+#: The manifest's write-set unit (``content.writeset``): in the write set whenever the manifest's bytes change.
+MANIFEST_UNIT = "ssds.manifest"
+
+
+def plan_declarations(frame: Any, plan: str) -> bool:
+    """Gate-lift plan R118's manifest reading: "the plan's units" includes the manifest declarations of the plan's own
+    parts, so a principal's change may add, remove or rename an item (catalogue §11.4). True iff every declaration key
+    of ``Σ`` the change makes or changes, between ``T_n``'s structure and ``M_n(X)``'s, belongs to a unit whose
+    ``part_of`` is ``plan`` before or after the change: a key-level check, so any other declaration (another unit's,
+    the governed boundary's) leaves the manifest outside the plan's units."""
+
+    a, b = frame.head_view.structure.decl, frame.view.structure.decl
+    changed = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
+    return all(isinstance(k, tuple) and len(k) == 2 and plan in (a.get((k[0], "part_of")), b.get((k[0], "part_of")))
+               for k in changed)
+
+
+def outside_scope(frame: Any, entries: Any, plan: str | None = None) -> list[str]:
+    """Units in the frame's write set whose bytes lie outside the write scope ``entries``. With ``plan``, the
+    write scope is a principal's system contract, the plan's units (catalogue §13.6; gate-lift plan R118): the
+    manifest lies within it when every declaration key the change makes or changes is one of the plan's parts'
+    (``plan_declarations``)."""
 
     if frame is None or frame.merged is None:
         return []
-    return [u for u in sorted(frame.write_set) if not _within(frame.head_view, frame.view, u, entries)]
+    out = [u for u in sorted(frame.write_set) if not _within(frame.head_view, frame.view, u, entries)]
+    if plan is not None and MANIFEST_UNIT in out and plan_declarations(frame, plan):
+        out.remove(MANIFEST_UNIT)
+    return out
 
 
 def owners(frame: Any, path: str) -> tuple[str, ...]:
@@ -142,4 +165,5 @@ def protected_touched(frame: Any, policy: Any, policy_path: str | None) -> list[
     return found
 
 
-__all__ = ["outside_scope", "owners", "protected_touched", "scope_on", "uncovered_outside"]
+__all__ = ["MANIFEST_UNIT", "outside_scope", "owners", "plan_declarations", "protected_touched", "scope_on",
+           "uncovered_outside"]

@@ -41,7 +41,7 @@ from .conformance import check_basis, params_key, record_params, runner_read
 from .support import Support
 from .extension import integration_trial, trial
 from .writescope import outside_scope, protected_touched
-from .workflow import AGENT_ROLES, READY, Workflow
+from .workflow import AGENT_ROLES, READY, Workflow, principal_system
 
 
 def derive(chain, trees: TreeSource, position: int | None = None, checkpoint: bytes | None = None,
@@ -62,7 +62,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 __all__ = [
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
-    "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "baseline_structure", "consequences", "trust_roots",
+    "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "principal_system", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "baseline_structure", "consequences", "trust_roots",
     "derive", "trial", "check_basis", "params_key", "record_params", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_at", "integration_trial", "frame_destination", "integration_fields", "integration_frame_at", "integration_target", "frame_submission", "frame_state", "transformation_of", "outside_scope", "protected_touched",
     "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "spending_answers",

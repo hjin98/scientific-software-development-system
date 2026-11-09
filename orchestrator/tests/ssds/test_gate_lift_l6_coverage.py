@@ -24,7 +24,7 @@ from .test_routes import PRINCIPAL, document_item
 
 human = l6d.human
 
-L7_WAIT = "admitted from L7"
+L7_WAIT = "admitted from L7"  # K4's wait, removed by L7f (gate-lift plan R126): asserted absent
 L8_WAIT = "admitted from L8"
 AWAITING = "awaiting the plan change"
 
@@ -238,7 +238,8 @@ class LateRevertAfterR2(unittest.TestCase):
         self.assertIsNotNone(o, "a refused plan change answers nothing")
         readiness = t.w().readiness(o)
         self.assertTrue(all(AWAITING not in why for why in readiness.waiting_on), "no longer pending: amend again")
-        self.assertTrue(any(L7_WAIT in why for why in readiness.waiting_on))
+        self.assertFalse(any(L7_WAIT in why for why in readiness.waiting_on), "R126: K4 removed")
+        self.assertEqual(readiness.state, "READY", "the principal amends again, its AMEND admissible since L7f")
 
 
 class JointInvariantCoverage(unittest.TestCase):

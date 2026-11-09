@@ -26,7 +26,8 @@ The last two read the record's frame as step 6 locates it (``Currency.locate``).
 - a ``PARTITION`` answer names a lint-valid split for the holder whose decision it answers, read in the trial
   where its parts object exists (``OBLIGATION_PARTITION_INVALID``, reading E32);
 - an ``AMEND`` carries its plan change in the same request: a ``TASK_RESULT`` of its task whose candidate writes a
-  plan unit (``OBLIGATION_PLAN_CHANGE_MISSING``; gate-lift C8, SD-156).
+  plan unit, and the request's ``candidates`` is exactly that candidate (``OBLIGATION_PLAN_CHANGE_MISSING``; gate-lift
+  C8, SD-156, tightened by R119).
 """
 
 from __future__ import annotations
@@ -81,6 +82,12 @@ class Legality:
         #: before the authorization loop, so a result refused in an earlier round still counts as carried (the fourth
         #: re-check's B1); None reads the trial instead
         self.carried: frozenset[str] | None = None
+        #: the request's ``candidates``, which C8 reads (gate-lift plan R119): set by Admission; None is a request
+        #: carrying none
+        self.candidates: tuple[Any, ...] | None = None
+        #: C8 is decided in R121's third step, the integration's, on the principal's one-request path: Admission's
+        #: records-only round (R121's first step) defers it there
+        self.defer_plan_change = False
 
     def request_codes(self, request: Mapping[str, Any], records: list[Mapping[str, Any]], trial: Any = None) -> set[str]:
         """The request-level codes, over the records still passing; ``trial`` is the state after them, where a
@@ -215,7 +222,8 @@ class Legality:
         if any(n not in reports and n not in allowed for n in named) \
                 or (binding.get("obligation") and binding["obligation"] not in allowed):
             return {"OBLIGATION_NOT_DERIVED"}  # Phase E plan §6: an answer to a decision no longer derived
-        if record.get("outcome") == "AMEND" and not self._carries_plan_change(record, trial):
+        if record.get("outcome") == "AMEND" and not self.defer_plan_change \
+                and not self._carries_plan_change(record, trial):
             return {"OBLIGATION_PLAN_CHANGE_MISSING"}
         if record.get("outcome") != "PARTITION" or trial is None:
             return set()
@@ -229,11 +237,16 @@ class Legality:
                 return {"OBLIGATION_PARTITION_INVALID"}  # an invalid partition answers nothing (reading E32)
         return set()
 
+    def plan_change_codes(self, record: Mapping[str, Any], trial: Any) -> set[str]:
+        """C8 alone for an ``AMEND``, as R121's third step decides it on the principal's one-request path."""
+
+        return set() if self._carries_plan_change(record, trial) else {"OBLIGATION_PLAN_CHANGE_MISSING"}
+
     def _carries_plan_change(self, record: Mapping[str, Any], trial: Any) -> bool:
-        """C8 (SD-156; Manual §15.5, §16.11 (e)): an ``AMEND`` integrates its plan change "in the same request", so
-        its request carries a ``TASK_RESULT`` of the same task with a candidate whose write set holds a plan unit.
-        Whether the change reconciles what the decision answers is review's. Read in the trial, where the request's
-        records are admitted together."""
+        """C8 (SD-156; Manual §15.5, §16.11 (e)), tightened (gate-lift plan R119): an ``AMEND`` integrates its plan
+        change "in the same request", so its request's ``candidates`` is exactly ``[C]``, ``C`` the candidate of the
+        same task's ``TASK_RESULT`` in the request, whose write set holds a plan unit. Whether the change reconciles
+        what the decision answers is review's. Read in the trial, where the request's records are admitted together."""
 
         task = (record.get("binding") or {}).get("task") if isinstance(record.get("binding"), Mapping) else None
         if task is None or trial is None:
@@ -245,6 +258,8 @@ class Legality:
             result = s.record(rid)
             if s.position_of(rid) != position or (result.get("binding") or {}).get("task") != task:
                 continue
+            if list(self.candidates or ()) != [(result.get("target") or {}).get("candidate")]:
+                continue  # its plan change is integrated by this request, or there is none (R119)
             c = w.conformance(rid)
             structure = c.frame.view.structure if c.frame is not None and c.frame.exists else None
             if structure is not None and any(structure.kind(structure.subj(u) or u) == "PLAN" for u in c.writes):

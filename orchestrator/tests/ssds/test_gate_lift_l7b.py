@@ -528,7 +528,8 @@ class Readback(unittest.TestCase):
 
     def test_a_principal_shaped_integration_submitted_and_integrated_in_one_entry(self) -> None:
         """Revision 95, moved from L7d (Codex M2; third same-family re-check N5): a candidate submitted and integrated
-        in one hand-appended entry, at a moved head, is read back (the full principal path is L7f's)."""
+        in one hand-appended entry, at a moved head, is read back (the full principal path, through Admission, is
+        L7f's: ``test_gate_lift_l7f``)."""
 
         sc = Scenario(MANIFEST, dict(FILES))
         base = sc.head
