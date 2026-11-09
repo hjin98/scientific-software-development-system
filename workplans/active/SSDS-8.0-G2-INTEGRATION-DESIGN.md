@@ -1296,6 +1296,19 @@ before L8. L7f refuses such a change `SCHEMA_UNSUPPORTED`, fail closed, until th
 
 Recommended: (a).
 
+**C35, the adverse plan-acceptance coordination (gate-lift plan R129; L7f's last re-checks M9, M10, N14).** Catalogue
+§10.2 derives `COORDINATE(plan)` on an adverse answer to a plan-acceptance obligation of its items. It was never
+built: no derivation reads a `REJECTED` `PLAN_ACCEPTANCE`. Its lifecycle against §5.10's veto (one rejection
+reaching several item revisions, per-target relief, tightenings that keep the veto) did not converge in L7f's
+detailing. Until this is decided, the plan's uncovered items wait, named and fail closed, as before L7f.
+- **(a)** A condition-keyed coordination on the rejection and the current revisions it reaches, read from the
+  existing veto owner after relief. It is answered only by an `AMEND` that changes a reached revision, and derived
+  again on the new key while the rejection still reaches.
+- **(b)** A record-keyed coordination closing on its `AMEND`. A rejection that still reaches afterwards waits on the
+  rejecter's relief or the owner's adjudication.
+
+Recommended: (a).
+
 ## 7. Build parts, in order
 
 Integrations stay `gated` until L7's last part. So L4 to L6 are reached through fixtures, frames, conformance and
@@ -1705,4 +1718,5 @@ second human answer.
 - **SD-181's ends:** they are read through I1's ends 2-6 and 8, with staleness as an end, since no principal
   `REVALIDATE` exists (R124).
 - **The route:** S-10 item 8's route reads the request as submitted (R128).
-- **Adverse plan acceptance:** §10.2's `COORDINATE(plan)` trigger is built (R129). C34 is added to §6.
+- **Adverse plan acceptance:** §10.2's `COORDINATE(plan)` trigger is put to the stakeholder as C35 (R129). C34 and
+  C35 are added to §6.
