@@ -231,16 +231,33 @@ class Judgments:
     def relieved(self, adverse_id: str, rid: str) -> bool:
         """Route 3: the adverse judgment's author's or the owner's passing judgment on ``z``'s exact target."""
 
-        a, z = self.s.record(adverse_id), self.s.record(rid)
+        return self.relieved_on(adverse_id, self.s.record(rid)["target"])
+
+    def relieved_on(self, adverse_id: str, target: Any) -> bool:
+        """Route 3 on a record target: the adverse judgment's author's or the owner's standing passing judgment on
+        exactly ``target`` (``relieved``'s one rule, read before any answer to an obligation exists)."""
+
+        a = self.s.record(adverse_id)
         if not (is_work(a) or a["kind"] == "PLAN_ACCEPTANCE"):
             return False
         owner = self.owner(a)
         for y in self.s.of_kind(a["kind"]):
             record = self.s.record(y)
-            if passing(record) and record["target"] == z["target"] and record["actor"] in (a["actor"], owner) \
+            if passing(record) and record["target"] == target and record["actor"] in (a["actor"], owner) \
                     and self.stands(y):
                 return True
         return False
+
+    def standing_rejections(self, o: Any) -> list[str]:
+        """The standing, unrelieved rejections a ``PLAN_ACCEPT`` obligation's answer would meet (§5.10 (c), (d)):
+        each adverse ``PLAN_ACCEPTANCE`` whose reach includes ``o``'s target (``reaches_target``), standing
+        (``stands_adverse``), not relieved for a plan acceptance of ``o``'s plan (``relieved_on``). The veto owner's
+        own reading, whether or not any answer to ``o`` exists (gate-lift plan R129; Codex K2)."""
+
+        target = {"units": [o.target.get("plan") or o.plan]}
+        return [r for r in self.adverse_by_kind.get("PLAN_ACCEPTANCE", [])
+                if self.reaches_target(r, "PLAN_ACCEPTANCE", o.target) and self.stands_adverse(r)
+                and not self.relieved_on(r, target)]
 
     def owner(self, record: dict[str, Any]) -> str | None:
         """The actor policy names to adjudicate disagreements in the target's domain (§5.10 (e)); none for a delta

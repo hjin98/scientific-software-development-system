@@ -288,7 +288,9 @@ class PendingReading:
             scope = self._scope_at(k)
             if scope is not None and outside_scope(frame, *scope):
                 return ("5 out of scope", k, None)
-        issued = self._issue_key(latest.result)
+        # end 8 reads the envelope the integrating request must be bound to: X's first submitter's, s.enactment(x)
+        # (§11.5 (3); I1 end 8), never a re-submission's, whose task is not X's enactment (same-family check B1)
+        issued = self._issue_key(self.w.submitting_result(latest.transformation) or latest.result)
         if issued is not None:
             key, issued_at = issued
             roots = trust_roots(h.chain.entries[: k + 1])
@@ -1481,7 +1483,8 @@ class ContractCandidate(PendingReading):
       end 5 (outside the plan's units, R118), end 8 and end 4 in full;
     - staleness (a reading): §10.3 limits ``REVALIDATE`` to an item obligation's review or task result, so a stale
       result basis or HAS, any other state-dependent ``INCOMPLETE`` concerning the result that no listed wait
-      restores, and a passing ``REVIEW(X)`` that stops being current are ends here (``_extra_end``).
+      restores, and a passing ``REVIEW(X)`` that stops being current (stale, or revoked by an upheld challenge)
+      while no other passing review of ``X`` is, are ends here (``_extra_end``).
     Waits, as I1's "Waits, not ends": missing or stale required evidence, a rerun check execution, a freeze and an
     adopting ``X`` (``ADOPTING_WAIT`` until A12)."""
 
@@ -1514,9 +1517,15 @@ class ContractCandidate(PendingReading):
             return ("4 state INCOMPLETE concerning the result (no REVALIDATE for a principal, §10.3)", k, result)
         reviews = [r for r in self._holder_at(w, k).reviews(latest.transformation)
                    if w.s.record(r)["outcome"] == "PASS" and not w.s.superseded(r) and not w.d.j.vetoed(r)]
-        if reviews and all(framed.stale_entries(w.s.record(r), framed.frame_of(r))
-                                                  for r in reviews):
-            return ("4 review stale (no REVALIDATE for a principal, §10.3)", k, reviews[0])
+
+        def lost(r: str) -> bool:
+            # its currency lost for good: revoked by a standing upheld challenge (the judgment status owner,
+            # ``State.status1``, §5.3), or a basis entry failing in its frame; a pending challenge or adjudication
+            # (BLOCKED, PROVISIONAL) and a freeze are waits (Codex K1)
+            return w.s.status1(r) == "REVOKED" or bool(framed.stale_entries(w.s.record(r), framed.frame_of(r)))
+
+        if reviews and all(lost(r) for r in reviews):  # another passing review still current: nothing is lost
+            return ("4 review lost (no REVALIDATE for a principal, §10.3)", k, reviews[0])
         return None
 
 

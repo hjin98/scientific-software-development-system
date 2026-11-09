@@ -177,6 +177,11 @@ class Principal(MemoryLedger):
         req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
         return req
 
+    def key_lifecycle(self, action: str, key: dict) -> int:
+        rec = record("KEY_LIFECYCLE", target=None, actor=self.human(), fields={"action": action, "key": key})
+        admission = self.composed()
+        return admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), self.head())
+
     def assert_records_only(self, decision, result, amend) -> None:
         """R121's second step: ``ACCEPT``, ``admitted_commit = base_commit``, ``integrates`` null, no ``C_n``; the
         ``AMEND`` refused alone with its bytes kept (R31, R128); the result admitted."""
@@ -612,6 +617,89 @@ class Gated(Principal):
         self.assertTrue(gated(plain, [], support, None), "a candidate request with no principal's result")
         item_result = {**result, "binding": {**result["binding"], "item": {"unit": "plan.work.item", "rev": "r"}}}
         self.assertTrue(gated({**req, "records": [item_result]}, [item_result], support, None))
+
+
+class Repairs(Principal):
+    """The build checks' repairs on the AMEND side (plan revision 114's checks): Codex K3 (the manifest guard on its
+    own), same-family B1's item analogue (P8), ``binding_index``'s ``REVIEW`` exclusion for a ``COORDINATE`` ``X``
+    (R123) and the one-request path's final trial refusing (R121's third step)."""
+
+    def test_a_declaration_only_change_outside_the_plan(self) -> None:
+        """Codex K3, R118: "ssds.manifest in the write set is inside the scope only when every declaration key the
+        change makes or changes belongs to a unit whose part_of is o.plan". Plan prose plus only the governed
+        boundary's ``ignore`` (no other byte outside the plan) is ``AUTH_WRITE_SCOPE``, nothing integrated."""
+
+        o = self.coordinate()
+        files = self.amended()
+        files[".ssds/manifest.toml"] = self.text(".ssds/manifest.toml") + '\n[governed]\nignore = ["unused/**"]\n'
+        req, result, *_ = self.principal(o, files=files)
+        got = self.put(req)
+        self.assertEqual(got.decision, "REJECT", got)
+        self.assertIn("AUTH_WRITE_SCOPE", got.reasons)
+        self.assertIsNone(self.section()["integrates"])
+        self.assertEqual(self.state().integrated, {})
+
+    def test_an_item_re_submission_after_end_8(self) -> None:
+        """Same-family B1 (P8), the pre-existing item analogue at the shared owner: end 8 reads ``X``'s first
+        submitter's envelope (I1 end 8: "the producing task's envelope"), so an identical re-submission by a task
+        issued under the successor key leaves ``X`` ended and the item ready to dispatch again."""
+
+        result, x = self.submitted(ITEM_SLOTS)
+        cand, base = result["target"]["candidate"], result["target"]["base"]
+        old = self.issuer
+        self.issuer = self.issuer_at("successor")
+        self.key_lifecycle("REGISTER", self.issuer.trust_root())
+        self.key_lifecycle("RETIRE", old.trust_root())
+        self.assertEqual(self.wf().items.of(self.item.id).candidate_end[0], "8 unbindable")
+        issued = self.issue_for(self.item)
+        again = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"], "candidate": cand,
+                                                        "base": base, "transformation": x}, outcome="COMPLETE",
+                                 frame={"transformation": x}, fields={"slots": dict(ITEM_SLOTS)}), issued)
+        got = self.put(self.signed(issued, [again]), set_ref=False)
+        self.assertEqual(got.decision, "ACCEPT", got)
+        item = self.wf().items.of(self.item.id)
+        self.assertIsNone(item.pending, "the re-submission's task is not X's enactment")
+        self.assertEqual(item.candidate_end[0], "8 unbindable")
+        self.assertEqual(self.wf().readiness(self.item).state, "READY")
+
+    def test_no_review_of_a_coordinate_x_in_the_binding_index(self) -> None:
+        """R123: "_review_obligations and binding_index's REVIEW list derive none" for a COORDINATE-bound X (case B's
+        earlier candidate)."""
+
+        o = self.coordinate()
+        req, result, amend, x, *_ = self.principal(o, slots=UNCERTAIN)
+        self.assertEqual(self.put(req).decision, "ACCEPT")
+        w = self.wf()
+        self.assertIn(x, w.s.submissions)
+        review = make("REVIEW", {"transformation": x})
+        self.assertNotIn(review.id, w.binding_index())
+        self.assertNotIn(review.id, {c.id for c in w.obligations})
+
+    def test_the_final_trial_refuses_the_whole_request(self) -> None:
+        """R121's third step: "then the final trial with the integration, as built"; a record that passes the
+        records-only round but is refused once ``Y`` integrates rejects the whole request, ``integrates`` null. A
+        ``PARTITION`` of the item, valid at the head, names a split of an item obligation the ``AMEND``'s R2 prose
+        change no longer derives (``OBLIGATION_PARTITION_INVALID``, reading E32), so nothing integrates."""
+
+        import hashlib
+
+        o = self.coordinate()
+        issued = self.issue_for(o)
+        spec = canonical_json({"parts": [{"obligations": ["o1"], "write_scope": ["records.md"]},
+                                         {"obligations": ["o2"], "write_scope": []}], "order": []})
+        digest = "sha256:" + hashlib.sha256(spec).hexdigest()
+        split = self.bind(with_id({**record("COORDINATION_DECISION", target={"records": [o.id]}, outcome="PARTITION",
+                                            fields={"tasks": []}),
+                                   "refs": [{"store": "LEDGER", "digest": digest, "media_type": "application/json"}]}),
+                          issued)
+        req, result, amend, x, cand, _ = self.principal(o, issued=issued, extra=(split,))
+        req["objects"] = {digest: spec.decode()}
+        req["binding"] = issued.binding(req)
+        got = self.put(req)
+        self.assertEqual(got.decision, "REJECT", got)
+        self.assertIn((split["id"], ("OBLIGATION_PARTITION_INVALID",)), got.refused)
+        self.assertIsNone(self.section()["integrates"])
+        self.assertEqual(self.state().integrated, {})
 
 
 # -- R126: K4 removed; the late and re-apply AMEND routes through a real one-request integration --------------------------

@@ -101,7 +101,8 @@ class ContractLedger(Principal):
         basis = [content(u, frame.candidate_rev(u)) for u in sorted(frame.changed)] + list(extra_basis)
         req, verdict, _ = self.reviewer_request(x, self.verdict(x, outcome, uncertainty=uncertainty, basis=basis),
                                                 slots=REVIEWER_SLOTS)
-        return self.put(req), verdict
+        self.last_review = (self.put(req), verdict)
+        return self.last_review
 
     def integrating(self, issued, cand):
         return integration_request(issued, cand, len(self.entries()) - 1, self.head())
@@ -286,6 +287,79 @@ class LintRoute(ContractLedger):
                 self.assertNotIn(result["id"], self.wf().s.records)
 
 
+class RejectionReach(unittest.TestCase):
+    """Codex K2, R129: the C35 wait is read from the veto owner's reach and per-target relief (``judgment.py``,
+    §5.10 (c)-(d)), not only from an adverse answer to the exact target. On a scenario ledger whose plan another
+    human (not the owner) accepted: a rejection, then an R1 tightening deriving a ``PLAN_ACCEPT`` on new revisions
+    that no answer names, which the standing rejection still reaches; relief is per rejection (route 3: its own
+    author's passing judgment), so with two rejecters one relief leaves the other standing."""
+
+    def flow(self):
+        from ._scenario import HUMAN_B, Scenario
+        from .test_lint import FILES, MANIFEST
+        from .test_routes import Flow
+
+        f = Flow.__new__(Flow)
+        f.sc = Scenario(MANIFEST, {**FILES, "plans/work.md": plan_text(PLAIN)})
+        self.answer(f, HUMAN_B, "ACCEPTED")
+        return f
+
+    @staticmethod
+    def answer(f, actor: str, outcome: str) -> None:
+        from ._scenario import attested, judgment
+
+        sc = f.sc
+        objective, item = sc.rev("plan.work.objective"), sc.rev("plan.work.item")
+        sc.admit(*attested(judgment(
+            "PLAN_ACCEPTANCE", {"units": ["plan.work"]}, outcome, actor=actor,
+            basis=[content("plan.work.objective", objective), content("plan.work.item", item, "PLAN_CONTROL")],
+            fields={"objective": {"unit": "plan.work.objective", "rev": objective},
+                    "items": [{"unit": "plan.work.item", "rev": item}]})))
+
+    @staticmethod
+    def c35(f) -> list[tuple[str, bool]]:
+        from ssds.derivation import Workflow
+
+        w = Workflow(f.sc.derive())
+        return [(o.id, w.answer(o) is None) for o in w.obligations if o.kind == "PLAN_ACCEPT"
+                for why in w.readiness(o).waiting_on if "until C35" in why]
+
+    def tighten(self, f) -> None:
+        f.sc.absorb({"plans/work.md": plan_text(PLAIN).replace("budget = 3", "budget = 2")})
+
+    def test_a_tightening_after_a_rejection_still_waits(self) -> None:
+        from ._scenario import HUMAN
+
+        f = self.flow()
+        self.answer(f, HUMAN, "REJECTED")
+        self.assertTrue(self.c35(f))
+        self.tighten(f)
+        waits = self.c35(f)
+        self.assertTrue(waits, "the rejection still reaches the tightened revision")
+        self.assertTrue(all(unanswered for _, unanswered in waits), "no answer names its new target")
+        self.answer(f, HUMAN, "ACCEPTED")  # the rejecter's own passing judgment relieves it (route 3)
+        self.assertEqual(self.c35(f), [])
+        f.sc.absorb({"plans/work.md": plan_text(PLAIN, prose="Make the solver adaptive, again.\n")})  # R2
+        from ssds.derivation import Workflow
+
+        w = Workflow(f.sc.derive())
+        self.assertTrue([o for o in w.obligations if o.kind == "PLAN_ACCEPT" and w.answer(o) is None],
+                        "a new, unanswered PLAN_ACCEPT the relieved rejection still reaches")
+        self.assertEqual(self.c35(f), [], "relieved: no C35 wait, though no answer names the new target")
+
+    def test_partial_relief(self) -> None:
+        from ._scenario import HUMAN, OWNER
+
+        f = self.flow()
+        self.answer(f, HUMAN, "REJECTED")
+        self.answer(f, OWNER, "REJECTED")
+        self.tighten(f)
+        self.answer(f, HUMAN, "ACCEPTED")  # relieves HUMAN's rejection only
+        self.assertTrue(self.c35(f), "OWNER's rejection stands, unrelieved")
+        self.answer(f, OWNER, "ACCEPTED")
+        self.assertEqual(self.c35(f), [], "both relieved")
+
+
 # -- R123-R125: case C's reviewed two-request path and its ends -----------------------------------------------------------
 
 
@@ -364,8 +438,8 @@ class Ends(ContractLedger):
                                 for n in self.state().h.integrations])
         self.assertEqual(self.state().integrated, {})
 
-    def reviewed(self, extra_basis=(), files=None):
-        got, result, x, cand, issued = self.first(files=files)
+    def reviewed(self, extra_basis=(), files=None, **kw):
+        got, result, x, cand, issued = self.first(files=files, **kw)
         self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
         got, _ = self.review(x, uncertainty={"obligation": self.o.id, "cause": CAUSE}, extra_basis=extra_basis)
         self.assertEqual(got.refused, (), got)
@@ -449,12 +523,76 @@ class Ends(ContractLedger):
         """R124's staleness (a reading): "For an item, I1 restores by REVALIDATE ... a stale result basis. §10.3
         limits REVALIDATE to 'an item obligation's review or task result'. So for a CONTRACT X these are ends"."""
 
-        self.first(basis=[content("design", self.state().view.rev("design"))])
+        result, x, cand, issued = self.reviewed(basis=[content("design", self.state().view.rev("design"))])
         self.assertIsNotNone(self.candidate_reading().pending)
         self.foreign({"design.md": "# Design\nmoved\n"})
         self.put(self.human_note(), set_ref=False)
         self.assertTrue(self.candidate_reading().candidate_end[0].startswith("4 result stale"))
+        self.race(issued, cand)  # only R125's pending reading refuses it now (same-family P9b)
         self.assert_ready_again()
+
+    def test_a_state_incomplete_concerning_the_result(self) -> None:
+        """R124's staleness: "any state-dependent INCOMPLETE that concerns the result" no listed wait restores is an
+        end for a CONTRACT X: the reader recovers (a publication, R13), so the result's ``NONE``/``PEM_UNAVAILABLE``
+        slot is no longer corroborated (template 4, §16.11 (g)); the racing request is refused."""
+
+        result, x, cand, issued = self.reviewed()
+        self.publish()
+        end = self.candidate_reading().candidate_end
+        self.assertIsNotNone(end)
+        self.assertTrue(end[0].startswith("4 state INCOMPLETE concerning the result"), end)
+        self.race(issued, cand)
+        self.assert_ready_again()
+
+    def test_a_revoked_review_ends_x(self) -> None:
+        """Codex K1, R124: "a passing REVIEW(X) that stops being current" read through the judgment status owner: an
+        upheld challenge revokes the passing review, so ``X`` ends (a latch), ``CONTRACT`` is ``READY``, the ended
+        candidate's ``REVIEW(X)`` is no longer derived, and the racing integrating request is refused. While the
+        challenge is open (its adjudication pending) ``X`` stays pending: a wait. No principal ``REVALIDATE``."""
+
+        result, x, cand, issued = self.reviewed()
+        _, review = self.last_review
+        challenge = record("CHALLENGE", target={"record": review["id"]}, actor=self.human(),
+                           fields={"blocking": True, "serious": False, "inquiry": "CONFIRMATORY"})
+        got = self.by_human(challenge)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        self.assertIsNotNone(self.candidate_reading().pending, "a pending adjudication waits")
+        adjudication = record("ADJUDICATION", target={"record": challenge["id"]}, outcome="UPHELD", actor=self.human())
+        attest = record("NON_AUTHORSHIP_ATTESTATION", target={"record": adjudication["id"]}, outcome="NOT_AUTHOR",
+                        actor=self.human())
+        got = self.by_human(adjudication, attest)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = self.wf()
+        self.assertEqual(w.s.status1(review["id"]), "REVOKED")
+        end = self.candidate_reading().candidate_end
+        self.assertIsNotNone(end, "a revoked passing review ends X (else it strands, Codex K1)")
+        self.assertTrue(end[0].startswith("4 review lost"), end)
+        self.assertFalse([o for o in w.obligations if o.kind == "REVIEW" and o.target == {"transformation": x}],
+                         "the ended candidate's review is suppressed")
+        self.assertFalse([o for o in w.obligations if o.kind == "REVALIDATE"], "no principal REVALIDATE")
+        self.race(issued, cand)
+        self.assert_ready_again()
+
+    def test_a_re_submission_after_end_8(self) -> None:
+        """Same-family B1 (P6): end 8 reads the envelope of ``X``'s first submitter, the task an integrating request
+        must be bound to (``s.enactment(x)``; §11.5 (3)). A later task re-submitting the identical ``X`` (route 1, no
+        ``candidates``) after the first task's key retired cannot revive it: ``X`` stays ended, ``CONTRACT`` ready."""
+
+        got, result, x, cand, issued = self.first()
+        old = self.issuer
+        self.issuer = self.issuer_at("successor")
+        self.key_lifecycle("REGISTER", self.issuer.trust_root())
+        self.key_lifecycle("RETIRE", old.trust_root())
+        self.assertEqual(self.candidate_reading().candidate_end[0], "8 unbindable")
+        req, result2, _, x2, cand2, issued2 = self.principal(self.o, cand=cand, base=result["target"]["base"],
+                                                             slots=UNCERTAIN, decision=None, candidates=False)
+        self.assertEqual(x2, x)
+        got = self.put(req, set_ref=False)
+        self.assertEqual(got.decision, "ACCEPT", got)
+        reading = self.candidate_reading()
+        self.assertIsNone(reading.pending, "the re-submission is not X's enactment: still unbindable")
+        self.assertEqual(reading.candidate_end[0], "8 unbindable")
+        self.assertEqual(self.wf().readiness(self.o).state, "READY")
 
     def test_staleness_of_the_review(self) -> None:
         """R124: "and so is a passing REVIEW(X) that stops being current"."""
@@ -463,7 +601,7 @@ class Ends(ContractLedger):
                                                                      self.state().view.rev("numerics"))])
         self.foreign({"numerics.md": "# Numerics\nmoved\n"})
         self.put(self.human_note(), set_ref=False)
-        self.assertTrue(self.candidate_reading().candidate_end[0].startswith("4 review stale"))
+        self.assertTrue(self.candidate_reading().candidate_end[0].startswith("4 review lost"))
         self.race(issued, cand)
         self.assert_ready_again()
 
@@ -479,11 +617,6 @@ class Ends(ContractLedger):
         w = self.wf()
         self.assertNotIn(self.o.id, {o.id for o in w.obligations}, "the old obligation is gone")
         self.race(issued, cand)
-
-    def key_lifecycle(self, action: str, key: dict) -> int:
-        rec = record("KEY_LIFECYCLE", target=None, actor=self.human(), fields={"action": action, "key": key})
-        admission = self.composed()
-        return admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), self.head())
 
 
 class ReviewScope(ContractLedger):

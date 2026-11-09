@@ -1261,10 +1261,12 @@ class Workflow:
         if o.kind in ITEM_KINDS:
             item = self.items.of(o.id)
             return item.readiness() if item is not None else Readiness(WAITING, ("not derived",))
-        if o.kind == "PLAN_ACCEPT" and self.answer(o) is not None and self.discharge(o) == REFUSED:
+        if o.kind == "PLAN_ACCEPT" and (self.answer(o) is not None and self.discharge(o) == REFUSED or self.discharge(
+                o) not in (DISCHARGED, DISCHARGED_PROVISIONAL) and self.d.j.standing_rejections(o)):
             # R129: no derivation reads an adverse PLAN_ACCEPTANCE (catalogue §10.2's COORDINATE(plan) trigger), so
-            # the plan's uncovered items wait, fail closed and named, until the stakeholder decides C35; §5.10's veto
-            # owner is unchanged
+            # the plan's uncovered items wait, fail closed and named, until the stakeholder decides C35: read from the
+            # veto owner's reach and per-target relief, whether or not an answer names this exact target (Codex K2);
+            # §5.10's veto owner is unchanged
             return Readiness(WAITING, (f"an adverse plan acceptance: its coordination is unsupported until C35 "
                                        f"({o.detail})",))
         if o.kind in ANSWER_KIND and self.answer(o) is not None:
