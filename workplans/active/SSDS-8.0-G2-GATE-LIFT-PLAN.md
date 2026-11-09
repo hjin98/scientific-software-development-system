@@ -4769,7 +4769,7 @@ These go to the end-of-run report:
   under SD-186;
 - the L10 carries: the cost of repeated integration-commit computation, a checkpoint's reader composition, R100's
   readings, `work_key`'s memory `terms`, `ItemPart.prose`'s referenced spans in `tightens`, the item-path route
-  under R128, R132's `REFUSED` wording, and the same family's N1 pin.
+  under R128, and the same family's N1 pin.
 
 Nothing is pushed.
 
