@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: accepted for detailing at revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: accepted for detailing at revision 10; revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -970,7 +970,8 @@ integrates without its decision (§15.5's coupling; third same-family re-check B
 - **`AMEND` (§15.5, as the text says):** the request carries the `COORDINATION_DECISION` `AMEND`, the same task's
   `TASK_RESULT` submitting `X`, and `candidates: [C]`, with `claims: []`. Admission:
   - checks binding and role, and C8;
-  - runs plan lint with the plan invariants on `D_n[Y]` (a lint error refuses);
+  - runs plan lint with the plan invariants on `D_n[Y]`. A plan that fails is admitted as content and its changed
+    items are not issuable (catalogue §11.3; revision 16 corrects "a lint error refuses");
   - checks the write set against the plan's units (`AUTH_WRITE_SCOPE`);
   - integrates `Y` by I5, I6 (steps 1-8, with step 6's frame record), I8 and I9. `X` is read back from the entry's
     own result (gate-lift plan R97).
@@ -979,7 +980,8 @@ integrates without its decision (§15.5's coupling; third same-family re-check B
   obligations it resolves". As built and as Phase E's E31 reads it, a decision answers its `COORDINATE` by naming it,
   and is not a discharge claim, so the integration claims nothing.
 - **`CONTRACT`:** C33 (i).
-- **A refused request admits neither the decision nor the result** (a conflict, a lint error, the write scope). The
+- **A refused request admits neither the decision nor the result** (a conflict, the write scope, C8). The one
+  exception is §8.3 step 7's: a memory uncertainty step 7 does not accept is decided records-only (revision 16). The
   coordination stays owed, and the principal can resubmit a corrected candidate at the new head, so this is not a
   strand.
 
@@ -1677,3 +1679,13 @@ I12's references point to (ii) and (iii).
 case A's route-2 condition: an `AMEND` whose result states an uncertainty and whose request does not cite a standing
 acceptance in both the result and the decision, whether or not one stands. An already-standing acceptance needs no
 second human answer.
+
+**Revision 16 (gate-lift plan revision 110, L7f's detailing).**
+- **Lint:** I12's "a lint error refuses" is corrected to catalogue §11.3: "A plan that fails is admitted as content
+  ... but its changed items are not issuable" (gate-lift plan R122).
+- **Refusals:** a principal's one-request candidate is refused with its whole request. The exception is §8.3 step 7's
+  memory refusal, which is decided records-only: `ACCEPT`, `integrates` null, the `AMEND` refused alone and the
+  result admitted (R121).
+- **C8:** C8 is coupled to the request's `candidates` (R119).
+- **Review:** no `REVIEW(X)` is derived for a `COORDINATE`-bound candidate (R123).
+- **SD-181's ends:** they are read through I1's ends 2-6 and 8 (R124).
