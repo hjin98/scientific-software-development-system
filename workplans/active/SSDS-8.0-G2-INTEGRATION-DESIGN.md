@@ -1711,8 +1711,9 @@ second human answer.
   `COMPLETE` `CONTRACT` result. Steps 1-6 reject the whole request. Step 7's result-caused refusals (a result-only
   template, a memory uncertainty, a non-`COMPLETE` outcome) are decided records-only: `ACCEPT`, `integrates` null,
   the `AMEND` refused alone and the result admitted. Any later refusal rejects the whole request (R121).
-- **A failing plan's route:** Phase E's `PLAN_ACCEPT` wait on lint is removed, so a rejection derives
-  `COORDINATE(plan)` and an acceptance derives `CONTRACT` (R122).
+- **A failing plan's route:** Phase E's `PLAN_ACCEPT` wait on lint is removed, so an acceptance derives `CONTRACT`
+  (R122). A rejection's `COORDINATE(plan)` is C35, and a plan left without its Objective is refused until C34 is
+  decided.
 - **C8:** C8 is coupled to the request's `candidates` (R119).
 - **Review:** no `REVIEW(X)` is derived for a `COORDINATE`-bound candidate (R123).
 - **SD-181's ends:** they are read through I1's ends 2-6 and 8, with staleness as an end, since no principal
