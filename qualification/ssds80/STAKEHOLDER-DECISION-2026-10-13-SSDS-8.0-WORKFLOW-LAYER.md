@@ -1272,7 +1272,40 @@ each. The stakeholder chose, in the session's question form:
 
 L7f may be detailed and built from I12 with these choices. No admitted record changes.
 
+**115. L7f's confirmations C34 and C35, and the veto owner's repair (2026-11-09).** L7f's detailing and build
+(gate-lift plan §4.9, revisions 110-116) were checked by both families.
+- **C34:** a principal's plan change can leave its plan without an Objective, which no obligation can restore.
+- **C35:** catalogue §10.2's `COORDINATE(plan)` on a rejected plan acceptance was never built, and its lifecycle did
+  not converge in three detailing rounds.
+- **The veto owner:** both families found two pre-existing defects in the §5.10 veto owner for plan acceptances (K4,
+  K5), which L7f relies on:
+  - relief compares no revisions;
+  - reach is by item identity, not the content meet.
+
+The author recommended (a), (a) and the repair. The stakeholder chose, in the session's question form:
+
+> C34: "(a) Keep the refusal (Recommended)"; C35: "(a) Condition-keyed (Recommended)"; the veto owner: "Repair it
+> next (Recommended)"
+
+- **SD-182, C34 (a):** Admission refuses a principal's plan change that leaves its plan without a resolving
+  Objective, or unparseable, `SCHEMA_UNSUPPORTED`. This is a narrow departure from catalogue §11.3, for a plan that
+  would have no restoring route.
+- **SD-183, C35 (a):** the adverse plan-acceptance coordination is condition-keyed on the rejection and the current
+  item revisions it reaches, as the veto owner reads them after relief.
+  - It is held by the plan's principal.
+  - It is answered only by an `AMEND` whose plan change alters a reached revision. Any other `AMEND` is refused
+    `OBLIGATION_PLAN_CHANGE_MISSING`.
+  - It is derived again on its new key while the rejection still reaches (a tightening keeps the veto), and stops
+    otherwise.
+  - The rejecter's relief and the owner's adjudication act per target, as built.
+- **SD-184:** the §5.10 veto owner's plan-acceptance relief and reach are repaired next, before SD-183 is built.
+  - Relief is on the exact judged objective and item revisions.
+  - Reach is by the content meet of §5.10's table.
+  - The repair is detailed, built and checked by both families, with the judgment-disagreement model check re-run.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
-- Acceptance of any marked product inspectability surface (none is marked) and of the mechanism catalogue beyond the settled register of the G2 workplan; the shadow genesis gate, campaigns, G3 and G4: these are later decisions. The architecture and the Manual were accepted at G1 (item 46, SD-50); G2 was authorized by item 51 (SD-55); the program name and data home were decided by item 52 (SD-56) and the approval key by item 53 (SD-57); the bounding rule of §6.5 by item 54 (SD-58); the Phase D threat boundary for the SSDS home by item 55 (SD-59); amendments A7 and A8 were accepted by item 56 (SD-60); SC-E1 was resolved by item 57 (SD-61, amendment A9) and A9 accepted by item 58 (SD-62); the SSDP 8.0 Amendment 1 handoff was routed to a later re-derivation by item 59 (SD-63); Phase F's questions and A10's open decisions were settled by item 60 (SD-64); A10 revision 1's re-Review was approved by item 61 (SD-65); A10 was accepted, and Q-F4 and Q-F5 settled, by item 62 (SD-66 to SD-68); Q-F6 and Q-F7 were settled by item 63 (SD-69); Q-F8 and Q-F9 by item 64 (SD-70); Q-F10 by item 65 (SD-71); Q-F11 by item 66 (SD-72); Q-F12 by item 67 (SD-73); Q-F13 and Q-F14 by item 68 (SD-74, SD-75); Q-F16 by item 69 (SD-76); Q-F17 and Q-F18 by item 70 (SD-77, SD-78); Q-F19 to Q-F26 by item 71 (SD-79 to SD-86); Q-F27 to Q-F29 by item 72 (SD-87 to SD-89); the upstream D1/D2 stages by item 77 (SD-90); SC-U4 by item 78 (SD-91); the compendium of open questions by item 79 (SD-92 to SD-95); the successor key by item 80 (SD-96); Q-F30 by item 81 (SD-97); the re-read, G2 revision 4 and the retired tools by item 82 (SD-98 to SD-100); the check of the RC-C1 and RC-D1 repairs by item 83 (SD-101); the route after the re-check of `f97251af` by item 84 (SD-102); Q-F31 by item 85 (SD-103); Phase F's exit by item 86 (SD-104); the Phase G plan's Q-G1 to Q-G7 by item 87 (SD-105 to SD-111); Q-G8 by item 88 (SD-112); Q-G9 to Q-G13 and the other batched items after step 4a by item 89 (SD-113 to SD-123); Q-G14 to Q-G19 by item 90 (SD-124 to SD-129); L3's confirmations C5-C10 by item 105 (SD-153 to SD-158); C11 and C12 by item 106 (SD-159, SD-160); C13 and C14 by item 107 (SD-161, SD-162); the integration design by item 108 (SD-163); its confirmations C18-C24 by item 109 (SD-164 to SD-170); L4's C25 by item 110 (SD-171); L5's C26-C29 by item 111 (SD-172 to SD-175); L6's C30-C31 by item 112 (SD-176, SD-177); C32 by item 113 (SD-178); L7's C33 by item 114 (SD-179 to SD-181). The shadow genesis was approved at Phase D step 7 by the stakeholder's own SSH signature over its digest, which the ledger records (`qualification/ssds80/PHASE-D-STEP7-SHADOW-GENESIS-EVIDENCE-SSDS-8.0.md`); that signature is the record of the approval, so no instruction is reproduced for it here.
+- Acceptance of any marked product inspectability surface (none is marked) and of the mechanism catalogue beyond the settled register of the G2 workplan; the shadow genesis gate, campaigns, G3 and G4: these are later decisions. The architecture and the Manual were accepted at G1 (item 46, SD-50); G2 was authorized by item 51 (SD-55); the program name and data home were decided by item 52 (SD-56) and the approval key by item 53 (SD-57); the bounding rule of §6.5 by item 54 (SD-58); the Phase D threat boundary for the SSDS home by item 55 (SD-59); amendments A7 and A8 were accepted by item 56 (SD-60); SC-E1 was resolved by item 57 (SD-61, amendment A9) and A9 accepted by item 58 (SD-62); the SSDP 8.0 Amendment 1 handoff was routed to a later re-derivation by item 59 (SD-63); Phase F's questions and A10's open decisions were settled by item 60 (SD-64); A10 revision 1's re-Review was approved by item 61 (SD-65); A10 was accepted, and Q-F4 and Q-F5 settled, by item 62 (SD-66 to SD-68); Q-F6 and Q-F7 were settled by item 63 (SD-69); Q-F8 and Q-F9 by item 64 (SD-70); Q-F10 by item 65 (SD-71); Q-F11 by item 66 (SD-72); Q-F12 by item 67 (SD-73); Q-F13 and Q-F14 by item 68 (SD-74, SD-75); Q-F16 by item 69 (SD-76); Q-F17 and Q-F18 by item 70 (SD-77, SD-78); Q-F19 to Q-F26 by item 71 (SD-79 to SD-86); Q-F27 to Q-F29 by item 72 (SD-87 to SD-89); the upstream D1/D2 stages by item 77 (SD-90); SC-U4 by item 78 (SD-91); the compendium of open questions by item 79 (SD-92 to SD-95); the successor key by item 80 (SD-96); Q-F30 by item 81 (SD-97); the re-read, G2 revision 4 and the retired tools by item 82 (SD-98 to SD-100); the check of the RC-C1 and RC-D1 repairs by item 83 (SD-101); the route after the re-check of `f97251af` by item 84 (SD-102); Q-F31 by item 85 (SD-103); Phase F's exit by item 86 (SD-104); the Phase G plan's Q-G1 to Q-G7 by item 87 (SD-105 to SD-111); Q-G8 by item 88 (SD-112); Q-G9 to Q-G13 and the other batched items after step 4a by item 89 (SD-113 to SD-123); Q-G14 to Q-G19 by item 90 (SD-124 to SD-129); L3's confirmations C5-C10 by item 105 (SD-153 to SD-158); C11 and C12 by item 106 (SD-159, SD-160); C13 and C14 by item 107 (SD-161, SD-162); the integration design by item 108 (SD-163); its confirmations C18-C24 by item 109 (SD-164 to SD-170); L4's C25 by item 110 (SD-171); L5's C26-C29 by item 111 (SD-172 to SD-175); L6's C30-C31 by item 112 (SD-176, SD-177); C32 by item 113 (SD-178); L7's C33 by item 114 (SD-179 to SD-181); L7f's C34, C35 and the veto owner's repair by item 115 (SD-182 to SD-184). The shadow genesis was approved at Phase D step 7 by the stakeholder's own SSH signature over its digest, which the ledger records (`qualification/ssds80/PHASE-D-STEP7-SHADOW-GENESIS-EVIDENCE-SSDS-8.0.md`); that signature is the record of the approval, so no instruction is reproduced for it here.
