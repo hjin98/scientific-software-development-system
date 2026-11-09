@@ -1285,6 +1285,17 @@ needed. Otherwise it is the human's `ACCEPT` of the derived attention.
 
 Recommended: (i) (a), (ii) (a), (iii) (a).
 
+**C34, a plan change that leaves its plan without an Objective (gate-lift plan R122; L7f's same-family re-check B7).**
+Catalogue §11.3 admits a failing plan as content. But `PLAN_ACCEPT` is derived only for a plan whose Objective
+resolves, and coverage reads the Objective's revision. So after a principal's change that leaves no single Objective
+part, or no parseable plan, no obligation restores the plan. The amendment floor's human attention cannot repair it
+before L8. L7f refuses such a change `SCHEMA_UNSUPPORTED`, fail closed, until this is decided.
+- **(a)** Keep the refusal: a narrow departure from §11.3 for a plan that would have no restoring route.
+- **(b)** A new trigger: `COORDINATE(plan)` for a plan whose Objective does not resolve, held by the plan's
+  principal.
+
+Recommended: (a).
+
 ## 7. Build parts, in order
 
 Integrations stay `gated` until L7's last part. So L4 to L6 are reached through fixtures, frames, conformance and
@@ -1694,3 +1705,4 @@ second human answer.
 - **SD-181's ends:** they are read through I1's ends 2-6 and 8, with staleness as an end, since no principal
   `REVALIDATE` exists (R124).
 - **The route:** S-10 item 8's route reads the request as submitted (R128).
+- **Adverse plan acceptance:** §10.2's `COORDINATE(plan)` trigger is built (R129). C34 is added to §6.
