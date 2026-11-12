@@ -118,7 +118,9 @@ class Decisions(unittest.TestCase):
     def test_a_non_partition_answer_is_not_linted(self) -> None:
         rec, _ = partition(self.f, self.decision.id, [])
         decline = with_id({**rec, "outcome": "DECLINE", "refs": []})
-        self.assertEqual(step7(self.f, decline), set())
+        # not linted as a partition; but a DECLINE on a spent-budget route decision, which is no kept fence's, is
+        # refused (catalogue §31.4, §15.5; gate-lift plan R140, A16: this pin moved at L8b)
+        self.assertEqual(step7(self.f, decline), {"OBLIGATION_OUTCOME_INVALID"})
         # an AMEND carries its plan change in the same request (gate-lift C8, SD-156); this one carries none
         amend = with_id({**rec, "outcome": "AMEND", "refs": []})
         self.assertEqual(step7(self.f, amend), {"OBLIGATION_PLAN_CHANGE_MISSING"})

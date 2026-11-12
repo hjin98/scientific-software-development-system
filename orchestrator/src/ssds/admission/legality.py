@@ -23,6 +23,11 @@ The last two read the record's frame as step 6 locates it (``Currency.locate``).
 - a ``COORDINATION_DECISION`` answers decision obligations the head derives: each name in ``target.records``
   is an admitted record or such an obligation, and its bound obligation is derived (``OBLIGATION_NOT_DERIVED``),
   so an answer to a dropped part's decision, or to one never derived, cannot revive work;
+- a ``DECLINE`` naming an item decision (in ``target.records`` or by ``binding.obligation``) answers it only when
+  derivation's one predicate allows it, a kept fence's route decision (``OBLIGATION_OUTCOME_INVALID``; catalogue
+  §31.4, §15.5; gate-lift plan R140, A16). Recurrence, report and ``REFUSED``-review decisions are not item decisions,
+  nor are the event-keyed late-revert and re-apply coordinations of ``derivation/reports.py``: a ``DECLINE`` there is
+  admitted and answers nothing (R86, R91), disclosed at L10;
 - a ``PARTITION`` answer names a lint-valid split for the holder whose decision it answers, read in the trial
   where its parts object exists (``OBLIGATION_PARTITION_INVALID``, reading E32);
 - an ``AMEND`` carries its plan change in the same request: a ``TASK_RESULT`` of its task whose candidate writes a
@@ -223,6 +228,12 @@ class Legality:
         if any(n not in reports and n not in allowed for n in named) \
                 or (binding.get("obligation") and binding["obligation"] not in allowed):
             return {"OBLIGATION_NOT_DERIVED"}  # Phase E plan §6: an answer to a decision no longer derived
+        bound = [binding["obligation"]] if binding.get("obligation") else []
+        if record.get("outcome") == "DECLINE" \
+                and any(self.w.items.decline_refused(n) for n in [*(n for n in named if n not in reports), *bound]):
+            # catalogue §31.4: "a DECLINE is refused for any other decision on an item obligation" than a kept
+            # fence's (§15.5); named in target.records or by binding.obligation (gate-lift plan R140, A16)
+            return {"OBLIGATION_OUTCOME_INVALID"}
         if record.get("outcome") == "AMEND" and not self.defer_plan_change \
                 and not self._carries_plan_change(record, trial):
             return {"OBLIGATION_PLAN_CHANGE_MISSING"}

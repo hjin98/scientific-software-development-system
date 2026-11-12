@@ -84,12 +84,15 @@ class ForeignChange:
     """An intake object of the second kind (catalogue §18.4; Phase G plan reading GR14): an ``ABSORPTION`` entry
     whose observed head moves the observed tree, identified by that entry's digest as a ``delta`` target is. Its
     ``paths`` are those it changed or added; ``removed`` those it removed, kept apart because a ``QUARANTINE``
-    names observed paths only."""
+    names observed paths only. ``base`` is the view they are read against (gate-lift plan R139), the one base every
+    reader of the change shares (the advisory classifier query in ``queries.py``, which no stratum consumes, and its
+    rename evidence); it is not part of the change's identity."""
 
     absorption: str
     position: int
     paths: tuple[str, ...]
     removed: tuple[str, ...]
+    base: TreeView = field(compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -603,9 +606,8 @@ class State:
         request; reading GR14). A function of the ledger and its trees alone. None is derived from an absorption
         that leaves the tree as it was, from a fencing absorption (it observes the published head ``B_n``, SSDS's
         own content, catalogue §22.3), or from paths admitted structure declares ungoverned (§18.2 maps changed
-        paths to effective leaves). The diff base is the previous position's head; after an integration that
-        base can be a commit never observed, which is the gate-lift plan's question, since no integration is
-        admitted until then (SD-70, SD-105)."""
+        paths to effective leaves). The diff base is "the last admitted observed tree" (§18.2), read by
+        :meth:`foreign_base` (gate-lift plan R139)."""
 
         cache = self.h.__dict__.setdefault("_foreign_changes", {})  # per position, shared by every state of h
         for p in range(1, self.n + 1):
@@ -618,11 +620,42 @@ class State:
         if entry.entry.get("entry_kind") != "ABSORPTION" or entry.entry["absorption"].get("fence") is not None \
                 or self.h.head(p) == self.h.head(p - 1):
             return None
-        before, after = self.h.view(p - 1), self.h.view(p)
+        before, after = self.foreign_base(p), self.h.view(p)
         paths = tuple(sorted(path for path in after.tree
                              if before.tree.get(path) != after.tree[path] and after.governed(path)))
         removed = tuple(sorted(path for path in before.tree if path not in after.tree and before.governed(path)))
-        return ForeignChange(entry.digest, p, paths, removed) if paths or removed else None
+        return ForeignChange(entry.digest, p, paths, removed, before) if paths or removed else None
+
+    def foreign_base(self, p: int) -> TreeView:
+        """The view an absorption at ``p`` is diffed against (Manual §18.2: "the last admitted observed tree"; gate-lift
+        plan R139, revision 128): a base tree under ``Σ_{p-1}``, the admitted structure at ``p``, exactly as
+        ``view(p - 1)`` reads it, so ``governed``, ``removed`` and the rename evidence read the structure they read
+        before. Let ``m`` be the last entry before ``p`` carrying an ``obs``:
+
+        - when ``m`` is an accepted admission with ``C_m ≠ B_m`` (:func:`admission_effect`) whose effect ``p``'s
+          ``obs`` classifies ``OVERTAKEN`` (``publication_at``), the base tree is ``tree(view(m - 1))``, the tree of
+          ``m``'s own observation (a well-formed admission observes ``E`` or an equivalent publication of the pending
+          effect, §22.1), never the unobserved ``C_m``;
+        - otherwise ``tree(view(p - 1))``, as before R139: no entry before ``p`` carries an ``obs`` (genesis is folded
+          by its baseline); ``m`` is an ordinary absorption, a records-only admission, a ``PUBLISHED`` admission or a
+          fence (``F_k`` has ``B_n``'s tree, §22.3); null-``obs`` recovery entries after ``m`` carry its head forward;
+          or ``p`` classifies ``m`` ``UNKNOWN`` (no ancestry reader, or one that cannot answer), which keeps the old
+          base, disclosed (R87's and R100's rule for an ``UNKNOWN`` class: classification never raises).
+
+        A buried equivalent publication of ``m`` reads ``OVERTAKEN`` (F43's conservative class, C24), so ``m``'s own
+        content is then reported foreign: more intake, never less, disclosed. A constructed ``ADMISSION`` with a null
+        ``obs`` is skipped by the search for ``m``; no writer emits one (§22.1), a pre-existing input-validation limit
+        disclosed at L10 (R139's re-check N2)."""
+
+        before = self.h.view(p - 1)
+        m = next((k for k in range(p - 1, -1, -1) if self.h.chain.entries[k].entry.get("obs") is not None), None)
+        if m is None or admission_effect(self.h, m) is None:
+            return before
+        from .publication import OVERTAKEN, publication_at
+
+        if publication_at(self.h, p).classes.get(m) != OVERTAKEN:
+            return before
+        return TreeView(self.h.tree(m - 1), before.structure, before.manifest_path)
 
     def uncovered(self, change: ForeignChange) -> tuple[str, ...]:
         """The change's paths that ``ssds.unclassified`` owns bytes of now, by innermost ownership (Manual §18.2,

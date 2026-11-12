@@ -66,6 +66,16 @@ RECORD_DECISION_ANSWERS = frozenset({"AMEND", "PARTITION"})
 RECURRENCE_SIGNALS = frozenset({"discrepancy", "revert", "template", "family"})
 
 
+def declinable(decision: Any) -> bool:
+    """Whether ``DECLINE`` can answer an item decision, from its key alone (catalogue §15.5's decision table: on an
+    item route "for a kept fence also ``DECLINE``"; §31.4: "a ``DECLINE`` is refused for any other decision on an item
+    obligation"; gate-lift plan R140): a route decision whose condition is ``kept-fence``, and nothing else. The one
+    predicate ``ItemObligation._counts``, ``Items.counts_for`` and Admission's step 7 (``_decision_codes``) read."""
+
+    target = decision.target
+    return isinstance(target, dict) and target.get("condition") == "kept-fence"
+
+
 def memory_owed(s: Any) -> bool:
     """Memory slots are owed in ``s`` only where the PEM reader is pinned and a PEM root is named (C3, SD-149;
     S-10 §O-9: with no ``pem_root`` every PEM duty stays E3)."""
@@ -1223,13 +1233,13 @@ class ItemObligation(PendingReading):
     def _finding_decision(self, kind: str, record: str) -> Any:
         return self.items.record_decision(self.plan, self.unit, kind, record)
 
-    def _counts(self, answer: str, condition: str, held: bool) -> bool:
+    def _counts(self, answer: str, decision: Any, held: bool) -> bool:
         record = self.s.record(answer)
         outcome = record["outcome"]
         if outcome not in ITEM_ROUTE_OUTCOMES or outcome == "ESCALATE":
             return False  # ESCALATE answers nothing (§15.5)
-        if outcome == "DECLINE" and condition != "kept-fence":
-            return False
+        if outcome == "DECLINE" and not declinable(decision):
+            return False  # only a kept fence's decision (§15.5; R140's one predicate)
         if outcome == "CHALLENGE" and not held:
             return False
         if held and record["actor_class"] != "HUMAN":
@@ -1269,8 +1279,9 @@ class ItemObligation(PendingReading):
         after: str | None = None
         while True:
             decision = self._decision(condition, after, fence)
+            self.items.walked.setdefault(decision.id, decision)  # every decision a walk passes (R140's index)
             held = len(counted) >= RECURRENCE
-            answer = next((a for a in self.items.answers_to(decision.id) if self._counts(a, condition, held)), None)
+            answer = next((a for a in self.items.answers_to(decision.id) if self._counts(a, decision, held)), None)
             if answer is None:
                 if held:
                     from .workflow import HUMAN
@@ -1535,6 +1546,8 @@ class Items:
     def __init__(self, workflow: Any) -> None:
         self.w = workflow
         self.s = workflow.s
+        #: every route-chain decision a walk of this state has passed, open or answered, by identity (R140)
+        self.walked: dict[str, Any] = {}
 
     @cached_property
     def all(self) -> tuple[ItemObligation, ...]:
@@ -1575,6 +1588,8 @@ class Items:
         from .workflow import HUMAN
 
         record = self.s.record(answer)
+        if record["outcome"] == "DECLINE" and not declinable(decision):
+            return False  # R140's one predicate: no record-keyed decision is a kept fence's
         if record["outcome"] not in RECORD_DECISION_ANSWERS:
             return False
         if decision.holder == HUMAN and record["actor_class"] != "HUMAN":
@@ -1616,6 +1631,30 @@ class Items:
                     if not self.answered(o, holder):
                         out[o.id] = o
         return tuple(out.values())
+
+    @cached_property
+    def decisions(self) -> dict[str, Any]:
+        """Every decision derivation keys on an item or part in this state, open or answered, by identity (gate-lift
+        plan R140; resolved from the decisions themselves, not from ``holder_of_decision``): each decision a route
+        chain's walk passes (the item's route, its partition discovery and every part's, a part a re-partition replaced
+        included); each record-keyed decision (conformance, finding, R39's acceptance, R54's revalidation); and each
+        RR-8 orphan decision. A held decision has its unheld identity (``_held`` keeps the target)."""
+
+        record_keyed: list[Any] = []
+        routed: list[Any] = []
+        for item in self.all:
+            for holder in (item, *item._all_parts):
+                routed += holder.route.decisions  # reading the route walks its chains (``walked``)
+                record_keyed += holder._record_decisions(answered=True, identities=True)
+        out = dict(self.walked)
+        out.update((o.id, o) for o in (*routed, *record_keyed, *self.orphan_decisions))
+        return out
+
+    def decline_refused(self, decision_id: str) -> bool:
+        """R140 at step 7: ``decision_id`` names an item decision ``DECLINE`` cannot answer (:func:`declinable`)."""
+
+        decision = self.decisions.get(decision_id)
+        return decision is not None and not declinable(decision)
 
     def by_id(self, plan: str, item_id: str) -> ItemObligation | None:
         return next((o for o in self.all if o.plan == plan and o.item.id == item_id), None)

@@ -301,10 +301,13 @@ def _sole_owner(view: TreeView, path: str) -> str | None:
 
 def intake_proposals(w: Any, change: Any) -> list[dict[str, Any]]:
     """The static classifier's advisory proposal for each uncovered path of one foreign change (Manual §18.2; plan
-    §3.3, reading GR3): consumed by no stratum, never submitted (SD-112), shown as a machinery ``CANDIDATE``."""
+    §3.3, reading GR3): consumed by no stratum, never submitted (SD-112), shown as a machinery ``CANDIDATE``. Its
+    rename evidence reads the change's own base (``ForeignChange.base``, gate-lift plan R139), the base its paths
+    were diffed against."""
 
     s = w.s
-    before_view, after = s.h.view(change.position - 1), s.h.tree(change.position)
+    # the change's own base (gate-lift plan R139): proposals and INTAKE's objects read one diff base
+    before_view, after = change.base, s.h.tree(change.position)
     renames = exact_renames(before_view.tree, after)
     out = []
     for path in s.uncovered(change):
