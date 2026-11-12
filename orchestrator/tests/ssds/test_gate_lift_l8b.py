@@ -20,23 +20,28 @@ cites, never from the code under test.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import unittest
 
 from ssds.admission.authorize import _record_codes
 from ssds.admission.currency import Currency
 from ssds.admission.legality import Legality
+from ssds.admission.request import PublicationWaiting
 from ssds.derivation import trial
 from ssds.derivation.items import declinable
 from ssds.ledger.read import with_id
 
-from ._fixtures import admission_body, chain_of, record
+from ._fixtures import admission_body, chain_of, commit, record
 from ._scenario import OWNER, agent, content, fresh, judgment
 from .test_gate_lift_l2b import UNCITED, PemFlow, recurrences
-from .test_gate_lift_l3c import REF
+from .test_gate_lift_l3c import PLAIN, REF, PlanLedger
+from .test_gate_lift_l3d import UNCITED as UNCITED_AT_ADMISSION
 from .test_gate_lift_l4e import Reattesting
 from .test_gate_lift_l6e import kept, kept_decision, objective_change as kept_change
+from .test_gate_lift_l7e import WAIT, Lifted
 from .test_gate_lift_l7f import CLAIMS, Principal
-from .test_lint import item_block
+from .test_lint import item_block, plan_text
 from .test_partition import PartFlow, partitioned_and_worked
 from .test_phase_f_step5b_iii import own_result, partition
 from .test_routes import PRINCIPAL, SLOTS, Flow, document_item, objective_change
@@ -86,9 +91,9 @@ SPENDABLE = item_block(kind="DOCUMENT", write_scope='["records.md"]', affected='
 FINDING_IN = [{"finding": REF, "materiality": "ROUTINE", "units": ["records"]}]
 
 
-class AtAdmission(Principal):
+class SpentAtAdmission(Principal):
     """``Principal`` with a budget of one: an in-scope ``NO_PASS`` ends the one iteration, so the item routes
-    ``COORDINATE:budget-spent`` to its principal (§10.4)."""
+    ``COORDINATE:budget-spent`` to its principal (§10.4). A fixture: its tests are in the subclasses."""
 
     BLOCK = SPENDABLE
 
@@ -118,6 +123,10 @@ class AtAdmission(Principal):
         self.assertNotIn(dec["id"], records)
         self.assertEqual(self.w().items.all[0].route.route, "COORDINATE:budget-spent", "nothing answered")
 
+
+class AtAdmission(SpentAtAdmission):
+    """Tests 1 and 2 through the real Admission."""
+
     def test_1_a_decline_naming_the_spent_budget_decision_in_target_records(self) -> None:
         """R140 (catalogue §31.4, §15.5): a principal's ``DECLINE`` naming the spent-budget route decision in
         ``target.records``, on its issued ``COORDINATE`` task, is refused ``OBLIGATION_OUTCOME_INVALID`` at step 7,
@@ -141,6 +150,291 @@ class AtAdmission(Principal):
         self.assertEqual(dict(got.refused).get(dec["id"]), tuple(INVALID), got)
         self.assertEqual(got.admitted, ())
         self.assertNotIn(result["id"], self.state().records)
+
+
+def principal_decline(t, o, admission=None):
+    """The principal's signed request on its issued task for ``o``: its records-only ``TASK_RESULT`` (C11) and a
+    ``DECLINE`` naming ``o`` in ``target.records``, bound to ``o``. Returns (decision, result, decline)."""
+
+    issued = t.issue_for(o)
+    result = t.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                           fields={"slots": dict(CLAIMS)}), issued)
+    dec = t.bind(record("COORDINATION_DECISION", target={"records": [o.id]}, outcome="DECLINE", fields={"tasks": []}),
+                 issued)
+    request = t.signed(issued, [result, dec])
+    return (admission.admit(request) if admission is not None else t.admit(request)), result, dec
+
+
+def human_decline(t, o) -> tuple:
+    """An authenticated human's signed records-only request carrying a ``DECLINE`` naming ``o`` (§12.5: a held
+    decision is answered only by an authenticated human). Returns (decision, decline)."""
+
+    dec = record("COORDINATION_DECISION", target={"records": [o.id]}, outcome="DECLINE", actor=t.human(),
+                 actor_class="HUMAN", fields={"tasks": []})
+    return t.by_human(dec), dec
+
+
+def assert_only_invalid(t, got, *records) -> None:
+    """R140 at the real Admission: the request passes steps 1-6, and its one refusal is the ``DECLINE``'s step-7
+    ``OBLIGATION_OUTCOME_INVALID``; the whole request is rejected and nothing it carries is retained."""
+
+    dec = records[-1]
+    t.assertEqual(got.decision, "REJECT", got)
+    t.assertEqual((got.reasons, got.refused), ((), ((dec["id"], tuple(INVALID)),)), got)
+    t.assertEqual(got.admitted, ())
+    retained = t.derive().s.records
+    for rec in records:
+        t.assertNotIn(rec["id"], retained)
+
+
+def partition_spent(t) -> dict:
+    """The principal's valid ``PARTITION`` of ``t.o`` (the spent-budget decision) into ``o1`` on ``records.md`` and
+    ``o2`` writing nothing, with its result, admitted through the real Admission (E32)."""
+
+    issued = t.issue_for(t.o)
+    spec = json.dumps({"parts": [{"obligations": ["o1"], "write_scope": ["records.md"]},
+                                 {"obligations": ["o2"], "write_scope": []}], "order": []},
+                      sort_keys=True, separators=(",", ":"))  # a request carries an object as text
+    digest = "sha256:" + hashlib.sha256(spec.encode()).hexdigest()
+    answer = t.bind(with_id({**record("COORDINATION_DECISION", target={"records": [t.o.id]}, outcome="PARTITION",
+                                      fields={"tasks": []}),
+                             "refs": [{"store": "LEDGER", "digest": digest, "media_type": "application/json"}]}),
+                    issued)
+    result = t.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                           fields={"slots": dict(CLAIMS)}), issued)
+    got = t.put(t.signed(issued, [answer, result], objects={digest: spec}))
+    t.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+    return answer
+
+
+class HumansAndPartsAtAdmission(SpentAtAdmission):
+    """Tests 5 and 10 through the real Admission, on ``AtAdmission``'s spent budget (Codex build check B1)."""
+
+    def test_5_an_authenticated_humans_decline_of_the_spent_budget_decision(self) -> None:
+        """R140: a human's ``DECLINE`` is refused as a principal's is: the rule names no actor (catalogue §31.4)."""
+
+        got, dec = human_decline(self, self.o)
+        assert_only_invalid(self, got, dec)
+
+    def test_5_a_held_decision_answered_by_an_authenticated_humans_decline(self) -> None:
+        """R140, SD-55: three counted ``AMEND`` answers, each integrating its plan change (an Objective change, so the
+        item keeps its identity) in one request through the real Admission, hold the chain's fourth decision for human
+        attention; an authenticated human's signed ``DECLINE`` of it is refused ``OBLIGATION_OUTCOME_INVALID``, and the
+        decision stays held."""
+
+        for n in range(3):
+            req, *_ = self.principal(self.o, files={
+                "plans/work.md": plan_text(self.BLOCK, objective=f"Adaptive solver, round {n}.\n")})
+            got = self.put(req)
+            self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+            self.o = budget_decision(self.w().items.all[0])
+        self.assertEqual((self.o.holder, self.w().items.all[0].route.route),
+                         ("HUMAN", "human-attention:budget-spent"))
+        got, dec = human_decline(self, self.o)
+        assert_only_invalid(self, got, dec)
+        self.assertEqual(self.w().items.all[0].route.route, "human-attention:budget-spent", "still held")
+
+    def test_10_an_active_parts_route_decision(self) -> None:
+        """R140 (Codex re-check B2): after a valid ``PARTITION``, a part whose one iteration ends on an in-scope
+        ``NO_PASS`` routes its own ``COORDINATE:budget-spent`` (§13.7, §10.4); the principal's ``DECLINE`` of that part
+        decision is refused as the item's is."""
+
+        partition_spent(self)
+        part = self.w().items.all[0].parts[0]
+        issued = self.issue_for(part.obligation)
+        result, x = self.submission(issued, files={"records.md": "# Records\nThe part.\n"})
+        self.assertEqual(self.put(self.signed(issued, [result])).decision, "ACCEPT")
+        req, _, _ = self.reviewer_request(x, self.verdict(x, "NO_PASS"),
+                                          slots={"claims": [{"claim": REF}], "findings": FINDING_IN})
+        self.assertEqual(self.put(req).decision, "ACCEPT")
+        part = self.w().items.all[0].parts[0]
+        self.assertEqual(part.route.route, "COORDINATE:budget-spent")
+        o = budget_decision(part)
+        self.assertIn("part", o.target)
+        got, result, dec = principal_decline(self, o)
+        assert_only_invalid(self, got, result, dec)
+
+    def test_10_an_active_parts_record_keyed_decision(self) -> None:
+        """R140: an active part's record-keyed ``DISCREPANCY`` decision (§10.4), through the real Admission."""
+
+        partition_spent(self)
+        part = self.w().items.all[0].parts[0]
+        issued = self.issue_for(part.obligation)
+        result, _ = self.submission(issued, slots=UNCITED_AT_ADMISSION)
+        self.assertEqual(self.put(self.signed(issued, [result])).decision, "ACCEPT")
+        (o,) = [o for o in self.w().items.all[0].parts[0].route.decisions if "conformance" in o.target]
+        got, result, dec = principal_decline(self, o)
+        assert_only_invalid(self, got, result, dec)
+
+
+class RecordKeyedAtAdmission(Principal):
+    """Tests 3 and 8's record-keyed families through the real Admission (Codex build check B1)."""
+
+    def test_3_a_discrepancy_decision(self) -> None:
+        """R140: the item's ``DISCREPANCY`` decision (a result citing no record, ``citations_support``; §10.4)."""
+
+        issued = self.issue_for(self.item)
+        result, _ = self.submission(issued, slots=UNCITED_AT_ADMISSION)
+        self.assertEqual(self.admit(self.signed(issued, [result])).decision, "ACCEPT")
+        (o,) = [o for o in self.w().items.all[0].route.decisions if "conformance" in o.target]
+        got, result, dec = principal_decline(self, o)
+        assert_only_invalid(self, got, result, dec)
+
+    def test_3_an_out_of_scope_no_pass_decision(self) -> None:
+        """R140: the RR-8 finding decision of an out-of-item ``NO_PASS`` (``Principal.coordinate``)."""
+
+        o = self.coordinate()
+        self.assertIn("finding", o.target)
+        got, result, dec = principal_decline(self, o)
+        assert_only_invalid(self, got, result, dec)
+
+    def test_8_an_adverse_prospective_acceptance_decision(self) -> None:
+        """R140 with R39: a human's ``FAIL`` acceptance in the pending candidate's frame routes the item to its
+        record-keyed ``acceptance`` decision; the principal's ``DECLINE`` of it is refused."""
+
+        from ssds.derivation import transformation_of
+        from ssds.derivation.frames import frame_of
+
+        _, x = self.submitted()
+        s = self.derive().s
+        frame = frame_of(s, transformation_of(s, x))
+        rev = frame.candidate_rev("records")
+        acceptance = with_id({**record("ACCEPTANCE", target={"subject": "records",
+                                                             "scope_id": frame.view.scope_id("records"), "rev": rev},
+                                       outcome="FAIL", actor=self.human(), frame={"transformation": x},
+                                       basis=[content("records", rev)]),
+                              "governs": {"mode": "NATIVE", "ruleset": "ssds-rules/1"}})
+        self.assertEqual(self.by_human(acceptance, attest=False).refused, ())
+        (o,) = [o for o in self.w().items.all[0].route.decisions if "acceptance" in o.target]
+        got, result, dec = principal_decline(self, o)
+        assert_only_invalid(self, got, result, dec)
+
+
+class RevalidationAtAdmission(PlanLedger):
+    """Test 8's R54 family through the real Admission: ``test_gate_lift_l4e.AtAdmission``'s trajectory (an absorbed R1
+    narrowing derives ``REVALIDATE(x)``; three records-only answers spend its budget)."""
+
+    BLOCK = PLAIN.replace('write_scope = ["records.md"]', 'write_scope = ["records.md", "records"]')
+
+    def test_8_a_spent_revalidation_budget_decision(self) -> None:
+        """R140 with R54: the principal's ``DECLINE`` of the record-keyed ``revalidation`` decision is refused."""
+
+        self.accept_plan()
+        issued = self.issue_for(self.item_obligation())
+        result, _ = self.submission(issued)
+        rev = self.derive().s.view.rev("plan.work.item")
+        result = self.bind(with_id({**result, "basis": [content("plan.work.item", rev)]}), issued)
+        self.assertEqual(self.admit(self.signed(issued, [result])).refused, ())
+        (self.product / "plans/work.md").write_text(plan_text(PLAIN))
+        self.admission.absorb(self.entries(), commit(self.product, "an R1 narrowing"))
+        (o,) = [o for o in self.w().obligations if o.kind == "REVALIDATE"]
+        for _ in range(3):
+            answer_issue = self.issue_for(o)
+            rev = self.derive().s.view.rev("plan.work.item")
+            answer = self.bind(with_id({**result, "target": {"task": answer_issue.envelope["task_id"]},
+                                        "frame": "ADMITTED", "basis": [content("plan.work.item", rev)]}),
+                               answer_issue)
+            self.assertEqual(self.admit(self.signed(answer_issue, [answer])).refused, ())
+        (d,) = [d for d in self.w().items.all[0].route.decisions if d.target.get("revalidation")]
+        got, result, dec = principal_decline(self, d)
+        assert_only_invalid(self, got, result, dec)
+
+
+class FenceAndOrphanAtAdmission(Lifted):
+    """L7e's real fence (an integration whose publisher paused; another incarnation fences it after the wait), and an
+    RR-8 orphan, through the real Admission (Codex build check B1)."""
+
+    principal = Principal.principal
+    candidate_on = Principal.candidate_on
+
+    def keep_fence(self):
+        """The fence attention's ``REJECT``, admitted once ``n`` is settled (R78): the fence is kept."""
+
+        _, n, _, _ = self.integrated(paused=True)
+        other = self.incarnation()
+        attention = self.fence_attention(n)
+        with self.assertRaises(PublicationWaiting):
+            other.admit(self.decision_request(attention, "REJECT"))
+        self.now += WAIT
+        other.admit(self.decision_request(attention, "REJECT"))  # refused NOT_SETTLED; its entry settles n
+        self.assertEqual(other.admit(self.decision_request(attention, "REJECT")).refused, ())
+        self.assertEqual(self.route(), "COORDINATE:kept-fence")
+        return other
+
+    def kept(self):
+        (o,) = [o for o in self.workflow().items.of(self.o.id).route.decisions
+                if o.target.get("condition") == "kept-fence"]
+        return o
+
+    def test_6_a_principals_decline_of_a_kept_fence_is_admitted(self) -> None:
+        """§15.5: "for a kept fence also ``DECLINE``": the principal's ``DECLINE`` is admitted with its result, the
+        record retained, and the item's route resumes (S3's case)."""
+
+        other = self.keep_fence()
+        got, result, dec = principal_decline(self, self.kept(), other)
+        self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+        self.assertEqual(set(got.admitted), {result["id"], dec["id"]})
+        self.assertIn(dec["id"], self.state().records)
+        self.assertEqual(self.route(), "re-dispatch")
+
+    def test_6_an_authenticated_humans_decline_of_a_held_kept_fence_decision_is_admitted(self) -> None:
+        """§15.5 with SD-55: three counted ``AMEND`` answers integrate their plan changes; the fourth kept-fence
+        decision is held for human attention, and an authenticated human's signed ``DECLINE`` of it is admitted,
+        retained, and resumes the route."""
+
+        self.keep_fence()
+        for n in range(3):
+            req, *_ = self.principal(self.kept(), files={
+                "plans/work.md": plan_text(self.BLOCK, objective=f"Adaptive solver, round {n}.\n")})
+            got = self.composed().admit(req)
+            self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        held = self.kept()
+        self.assertEqual((held.holder, self.route()), ("HUMAN", "human-attention:kept-fence"))
+        got, dec = human_decline(self, held)
+        self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+        self.assertIn(dec["id"], self.state().records)
+        self.assertEqual(self.route(), "re-dispatch")
+
+    def test_4_an_rr8_orphan_decision_after_a_prose_amendment(self) -> None:
+        """R140 with RR-8 (B10's trajectory): an integrated enactment's standing human ``NO_PASS`` stating no findings
+        (out of scope, E30) keys a finding decision; an absorbed prose amendment and its new plan acceptance derive a
+        new item obligation, leaving the decision an orphan; the principal's ``DECLINE`` of it is refused."""
+
+        self.integrated()
+        s = self.derive().s
+        review = with_id({**record("REVIEW", target={"transformation": self.x}, outcome="NO_PASS",
+                                   frame={"transformation": self.x}, actor=self.human(),
+                                   basis=[content("plan.work.item", s.view.rev("plan.work.item"))]),
+                          "actor_class": "HUMAN", "governs": {"mode": "NATIVE", "ruleset": "ssds-rules/1"}})
+        self.assertEqual(self.by_human(review, attest=False).refused, ())
+        (self.product / "plans/work.md").write_text(plan_text(self.BLOCK, prose="Make the solver adaptive, fully.\n"))
+        self.admission.absorb(self.entries(), commit(self.product, "a prose amendment"))
+        self.accept_plan()
+        (o,) = self.workflow().items.orphan_decisions
+        self.assertEqual(o.target.get("finding"), review["id"])
+        got, result, dec = principal_decline(self, o)
+        assert_only_invalid(self, got, result, dec)
+
+
+class RecurrenceAtAdmission(PlanLedger):
+    """Test 7 through the real Admission: two results failing one template derive ``recurrence.template`` (SD-133)."""
+
+    def test_7_a_principals_decline_of_a_recurrence_decision_is_admitted(self) -> None:
+        """§15.5's recurrence rows allow ``DECLINE`` with a reason: the principal's ``DECLINE`` is admitted with its
+        result, retained, and answers the decision, which is no longer derived."""
+
+        self.accept_plan()
+        item = self.item_obligation()
+        for n in range(2):
+            issued = self.issue_for(item)
+            result, _ = self.submission(issued, files={"records.md": f"# Records {n}\n"}, slots=UNCITED_AT_ADMISSION)
+            self.assertEqual(self.admit(self.signed(issued, [result])).decision, "ACCEPT")
+        (d,) = [o for o in self.w().obligations if o.kind == "COORDINATE" and "recurrence" in o.target]
+        got, result, dec = principal_decline(self, d)
+        self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+        self.assertEqual(set(got.admitted), {result["id"], dec["id"]})
+        self.assertIn(dec["id"], self.derive().s.records)
+        self.assertNotIn(d.id, {o.id for o in self.w().obligations}, "answered")
 
 
 # -- tests 3-10: the step-7 harness on scenario ledgers ---------------------------------------------------------------
@@ -284,6 +578,23 @@ class ThePredicate(unittest.TestCase):
         self.assertNotIn(o.id, {x.id for x in w.obligations})
         self.assertTrue(declinable(w.items.decisions[o.id]))
         self.assertFalse(w.items.decline_refused(o.id))
+
+    def test_9_an_answered_record_keyed_decision_at_the_predicate(self) -> None:
+        """R140: item decisions are resolved "open or answered", the record-keyed ones included: a ``DISCREPANCY``
+        decision answered by a counting ``AMEND`` is no longer derived, yet it is still resolved and refused by the one
+        predicate, so a ``DECLINE`` naming it through the latent ``earlier`` set is refused at step 7 (same-family
+        build check N1)."""
+
+        f = Flow()
+        f.submit("# Records\nCited.\n", slots=UNCITED)
+        (o,) = [o for o in f.item().route.decisions if "conformance" in o.target]
+        answer, change = f.decide(o, "AMEND", plan_change=objective_change(1))
+        f.integrate(*change)
+        w = f.w()
+        self.assertNotIn(o.id, {x.id for x in w.obligations}, "answered: no longer derived")
+        self.assertIn(o.id, w.items.decisions)
+        self.assertTrue(w.items.decline_refused(o.id))
+        self.assertEqual(step7(f.sc, decline(o.id, supersedes=[answer["id"]])), INVALID)
 
     def test_9_the_one_predicate_reads_the_key(self) -> None:
         """R140's one predicate, from the decision's key: a route decision whose condition is ``kept-fence``, and

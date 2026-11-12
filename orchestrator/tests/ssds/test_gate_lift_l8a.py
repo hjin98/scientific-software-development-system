@@ -338,43 +338,73 @@ class EchoAtAdmission(Integrating):
         req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
         return self.admit(req)
 
+    #: the item's route once ``X`` has ended: within budget the next iteration, else the principal's (§10.4)
+    ROUTE = "re-dispatch"
+
+    def snapshot(self) -> dict:
+        """What the echo's request must not change: the result admitted, the iteration it counts, ``X`` ended (I1's
+        end 3a, not pending), the item's route and nothing integrated."""
+
+        s = self.derive().s
+        item = self.w().items.of(self.o.id)
+        return {"result": self.result["id"] in s.records, "iterations": item.iterations, "pending": item.pending,
+                "end": item.candidate_end[0] if item.candidate_end else None, "route": item.route.route,
+                "integrated": dict(self.state().integrated)}
+
     def test_10_the_echo_is_refused_the_item_iterates_and_an_absorb_adopts(self) -> None:
-        """The S-2b row's echo case at Admission (A-G11): the candidate that echoes the observed foreign value from
-        the older base is not integrated, its own frame at the head carrying ``STRUCT_REVALIDATE`` (the derivation
-        owner: "authored to a quarantined value"); the item then takes a new iteration; and an ``ABSORB`` of the delta
-        adopts the value into ``Σ``. The specific Admission reason is the next test's stop point."""
+        """The S-2b row's echo case at Admission (A-G11), through the real Admission with no ``gated`` seam: ``X``'s
+        own frame at the head carries ``STRUCT_REVALIDATE`` (the derivation owner: "authored to a quarantined value"),
+        which ends ``X`` at I1's end 3a; the integrating request is refused and changes nothing: its result stays
+        admitted, counted as the item's one iteration, and the item routes on (``ROUTE``). A later ``ABSORB`` of the
+        delta adopts the value into ``Σ`` and resurrects nothing: ``X`` stays ended, the iteration count stays 1 and
+        nothing integrates."""
 
         from ssds.derivation import transformation_of
         from ssds.derivation.frames import frame_of
 
+        before = self.snapshot()
+        self.assertEqual((before["result"], before["iterations"], before["route"]), (True, 1, "pending-candidate"))
         self.echoed()
         s = self.derive().s
         frame = frame_of(s, transformation_of(s, self.x))
         self.assertIn("STRUCT_REVALIDATE", {f.code for f in frame.structural.findings})
-        decision = self.integrate()
-        self.assertEqual(decision.decision, "REJECT", decision)
-        self.assertFalse(self.state().integrated, "nothing integrates")
-        item = self.w().items.of(self.o.id)
-        self.assertIsNone(item.pending)
-        self.assertEqual(item.route.route, "re-dispatch", "the item takes a new iteration")
+        ended = self.snapshot()
+        self.assertEqual(ended, {"result": True, "iterations": 1, "pending": None, "end": "3a no frame (ill-formed)",
+                                 "route": self.ROUTE, "integrated": {}})
+        decision = self.composed().admit(self.integrating())
+        self.assertEqual((decision.decision, decision.admitted), ("REJECT", ()), decision)
+        self.assertIsNone(self.last().entry["admission"]["integrates"], "not on its merits: no X named (F35)")
+        self.assertEqual(self.snapshot(), ended, "the refusal changes nothing")
         adopted = self.absorb_delta()
         self.assertEqual((adopted.decision, adopted.refused), ("ACCEPT", ()), adopted)
         s = self.derive().s
         self.assertNotIn(KEY, s.s0.quarantine, "adopted")
         self.assertEqual(s.h.sigma(s.n).get(KEY), ("build/",))
+        self.assertEqual(self.snapshot(), ended, "the ABSORB does not resurrect X")
 
     def test_10_the_request_reasons_at_admission(self) -> None:
-        """L8a's S-2b test as corrected at gate-lift plan revision 132 (the build's stop point): the row's echo is
-        defined on the request's own facts, and ``X``'s own frame carries ``STRUCT_REVALIDATE`` (previous test). At
-        the real Admission the request is judged on ``Y = X'`` rebased onto the reconciled head (R96), where the key
-        is untouched and carries the quarantine (the row's "Rebased onto ``T_n``" clause), and ``X`` has already ended
-        at I1's end 3a (its frame is ill-formed). So the request's reasons are ``CONFORMANCE_FAILED`` and
-        ``OBLIGATION_PREDICATE_UNMET``, not ``STRUCT_REVALIDATE``; nothing integrates either way. Pinned."""
+        """L8a's S-2b test as corrected at gate-lift plan revision 132: the row's echo is defined on the request's own
+        facts, and ``X``'s own frame carries ``STRUCT_REVALIDATE`` (previous test). At the real Admission the request
+        is judged on ``Y = X'`` rebased onto the reconciled head (R96), where the key is untouched and carries the
+        quarantine (the row's "Rebased onto ``T_n``" clause), and ``X`` has already ended at I1's end 3a (its frame is
+        ill-formed). So the request's reasons are ``CONFORMANCE_FAILED`` and ``OBLIGATION_PREDICATE_UNMET``; nothing
+        integrates either way. Pinned, through the real Admission with no ``gated`` seam."""
 
         self.echoed()
-        decision = self.integrate()  # integrate() holds gated off (NO_GATE), as L7d's fixture does
+        decision = self.composed().admit(self.integrating())
         self.assertEqual((decision.decision, decision.reasons),
                          ("REJECT", ("CONFORMANCE_FAILED", "OBLIGATION_PREDICATE_UNMET")))
+
+
+class EchoAtAdmissionBudgetOne(EchoAtAdmission):
+    """The same echo with a budget of one (§10.4): the ended ``X`` was the item's one iteration, so the item routes
+    ``COORDINATE:budget-spent`` to its principal, before and after the refused request and the ``ABSORB``."""
+
+    BLOCK = item_block(kind="DOCUMENT", write_scope='["records.md", "ssds.manifest"]',
+                       affected='["records.md", "ssds.manifest"]', o1_verifier='"REVIEW"', secondary="[]",
+                       dependencies="{}", budget=1)
+    ROUTE = "COORDINATE:budget-spent"
+
 
 if __name__ == "__main__":
     unittest.main()

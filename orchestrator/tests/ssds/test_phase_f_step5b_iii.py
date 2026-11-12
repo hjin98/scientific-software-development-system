@@ -121,6 +121,15 @@ class Decisions(unittest.TestCase):
         # not linted as a partition; but a DECLINE on a spent-budget route decision, which is no kept fence's, is
         # refused (catalogue §31.4, §15.5; gate-lift plan R140, A16: this pin moved at L8b)
         self.assertEqual(step7(self.f, decline), {"OBLIGATION_OUTCOME_INVALID"})
+        # a kept fence's DECLINE (§15.5: "for a kept fence also DECLINE") is not linted either, and is admitted at
+        # step 7 (same-family build check N3: the test keeps its "not linted" intent)
+        from .test_gate_lift_l6e import kept, kept_decision
+
+        t = kept()
+        fenced = kept_decision(t)
+        declined = with_id({**rec, "outcome": "DECLINE", "refs": [], "target": {"records": [fenced.id]},
+                            "binding": {**rec["binding"], "obligation": fenced.id}})
+        self.assertEqual(step7(t.f, declined), set())
         # an AMEND carries its plan change in the same request (gate-lift C8, SD-156); this one carries none
         amend = with_id({**rec, "outcome": "AMEND", "refs": []})
         self.assertEqual(step7(self.f, amend), {"OBLIGATION_PLAN_CHANGE_MISSING"})

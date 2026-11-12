@@ -1634,11 +1634,15 @@ class Items:
 
     @cached_property
     def decisions(self) -> dict[str, Any]:
-        """Every decision derivation keys on an item or part in this state, open or answered, by identity (gate-lift
-        plan R140; resolved from the decisions themselves, not from ``holder_of_decision``): each decision a route
-        chain's walk passes (the item's route, its partition discovery and every part's, a part a re-partition replaced
-        included); each record-keyed decision (conformance, finding, R39's acceptance, R54's revalidation); and each
-        RR-8 orphan decision. A held decision has its unheld identity (``_held`` keeps the target)."""
+        """The decisions derivation keys on an item or part in this state, by identity (gate-lift plan R140; resolved
+        from the decisions themselves, not from ``holder_of_decision``): each decision a route chain's walk passes,
+        open or answered (the item's route, its partition discovery and every part's, a part a re-partition replaced
+        included); each record-keyed decision (conformance, finding, R39's acceptance, R54's revalidation), open or
+        answered; and each open RR-8 orphan decision (``orphan_decisions``, as R140 names it, keeps only the open
+        ones). An answered orphan is not indexed. That is latent: once answered it is no longer derived, so a
+        ``DECLINE`` could name it only through the ``earlier`` set of a supersession, which authorization refuses for
+        a coordination decision (``SCHEMA_UNSUPPORTED``). A held decision keeps its identity (``_held`` keeps the
+        target)."""
 
         record_keyed: list[Any] = []
         routed: list[Any] = []
