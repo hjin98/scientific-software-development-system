@@ -217,6 +217,9 @@ def explain(w: Any, ref: str) -> dict[str, Any]:
                    "detail": o.detail}
             if o.kind == "INTAKE":
                 out["intake"] = intake_object(w, o.target)
+            realignment = w.briefing.realignment(o)
+            if realignment is not None:  # gate-lift plan A-G4: what the decision's brief shows
+                out["realignment"] = realignment
             return out
     raise QueryError(f"{ref} is no unit, record or obligation of this state")
 
@@ -227,6 +230,29 @@ def _closed_kind(kind: Any) -> Any:
     from ssds.content import KINDS
 
     return kind if kind in KINDS else "(not a unit kind; not shown)"
+
+
+def classifier_version() -> str:
+    """The static classifier's version, read from its one source (``analyzers.classify.CLASSIFIER_VERSION``) when asked:
+    what every ``INTAKE`` brief names (gate-lift plan R149)."""
+
+    return analyzers.classify.CLASSIFIER_VERSION
+
+
+def bears(s: Any, target: dict[str, Any], record_target: Any) -> bool:
+    """GR19's matching, the one predicate ``intake_object``'s view and ``INTAKE``'s discharge read (gate-lift plan
+    R145): a classification bears on a delta when its target is the delta's; on a foreign change when one of its
+    ``paths`` is a path the change changed, added or removed, or a directory holding one."""
+
+    if not isinstance(record_target, dict):
+        return False
+    if "change" in target:
+        change = next((c for c in s.foreign_changes if c.absorption == target["change"]), None)
+        if change is None or "paths" not in record_target:
+            return False
+        named = set(change.paths) | set(change.removed)
+        return any(p in named or any(n.startswith(p + "/") for n in named) for p in record_target["paths"])
+    return record_target == target
 
 
 def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
@@ -247,9 +273,6 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
         out = {"foreign_change": change.absorption, "position": change.position, "paths": list(change.paths),
                "removed": list(change.removed), "uncovered": list(s.uncovered(change)),
                "proposals": intake_proposals(w, change)}
-        named = set(change.paths) | set(change.removed)
-        bears = lambda t: "paths" in t and any(p in named or any(n.startswith(p + "/") for n in named)  # noqa: E731
-                                               for p in t["paths"])
     else:
         key = tuple(target["key"])
         observed = manifest_decl(s.view)
@@ -265,12 +288,12 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
             out["absorption"] = None
             out["note"] = ("no absorption began its run (an unparsed manifest, or a run an admission began): it cannot "
                            "be classified (GR19)")
-        bears = lambda t: t == target  # noqa: E731
     out["classifications"] = [
         {"record": rid, "label": "CANDIDATE", "proposed_kind": _closed_kind(s.record(rid)["fields"].get("kind")),
          "actor": s.record(rid)["actor"], "position": s.position_of(rid), "status": s.status1(rid), "acts": s.acts(rid),
          "loss_withheld": not s.cont(rid)}
-        for rid in s.of_kind("INTAKE_CLASSIFICATION") if bears(s.record(rid)["target"]) and not s.superseded(rid)]
+        for rid in s.of_kind("INTAKE_CLASSIFICATION") if bears(s, target, s.record(rid)["target"])
+        and not s.superseded(rid)]
     return out
 
 

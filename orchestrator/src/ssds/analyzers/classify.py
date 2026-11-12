@@ -10,7 +10,7 @@ from __future__ import annotations
 import codecs
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # annotations only: ``ssds.content`` imports ``analyzers`` while it initializes
@@ -110,7 +110,8 @@ class Proposal:
     kind: str | None
     domain: str | None
     evidence: tuple[str, ...]
-    version: str = CLASSIFIER_VERSION
+    #: the one source, read when each proposal is made, not when the class is defined (gate-lift plan R149)
+    version: str = field(default_factory=lambda: CLASSIFIER_VERSION)
 
 
 def propose(path: str, entry: Entry, renamed_from: tuple[str, str, str, str | None] | None = None) -> Proposal:

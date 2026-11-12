@@ -7,7 +7,9 @@ rules, and catalogue §12.3's Investigator outcomes.
 2d-i, the investigator step as a workflow obligation. Expected values come from catalogue §10's ``INTAKE(δ)`` row
 ("investigator, then a disposition reviewer"), §12.3's Investigator row, §8.3 step 3 (an envelope names an
 obligation its role holds), readings GR17 (the investigator step only, never answered) and GR18 (every ``INTAKE``
-waits, with its reasons), and SD-70 (a frame derives none); never from the code under test.
+waits, with its reasons), and SD-70 (a frame derives none); never from the code under test. Gate-lift L8d (readings
+R144-R148) replaces GR18's wait: the investigator step, its identity kept, is ``READY`` on every ledger until its
+discharge or its budget (``test_gate_lift_l8d``), and the foreign change's wait moves to its disposition step (R146).
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ import unittest
 
 from ssds.derivation import Support, Workflow, derive
 from ssds.derivation.frames import frame_state
-from ssds.derivation.workflow import WAITING
+from ssds.derivation.workflow import READY
 from ssds.dispatcher.schedule import ready
 from ssds.ledger.read import read_chain
 
@@ -27,10 +29,9 @@ from .test_admission_requests import RequestFixture
 from .test_phase_g_step2b import DOC, FILES, digest
 from .test_phase_g_step2c import classification
 
-# GR18's wait, reworded by the gate-lift plan's R33 once L3 lifts SD-70's gate: no true reason dropped
+# GR18's wait, reworded by the gate-lift plan's R33 once L3 lifts SD-70's gate, then removed by L8d (R148)
 GR18 = ("its task cannot close: the investigator step has no completion rule (GR17), and on a real shadow ledger its "
         "closing TASK_RESULT is refused at the boundary (F1)")
-GR14 = "its disposition target is unsettled (GR14)"
 
 
 def quarantining(sc: Scenario) -> None:
@@ -60,15 +61,18 @@ class TheInvestigatorStep(unittest.TestCase):
         self.assertTrue(all(o.id in w.binding_index() for o in found), "an envelope can name it")
 
     def test_every_one_waits_with_its_reasons(self) -> None:
+        """Rewritten by gate-lift L8d (R144-R148): with neither a classification nor a result, every investigator
+        step is ``READY`` with no wait: R33's wait is removed (R148), the foreign change's GR14 wait is its disposition
+        step's (R146), and the budget is unspent (R145)."""
+
         sc = Scenario(DOC, FILES)
         quarantining(sc)
         w = Workflow(sc.derive())
         for o in intake(w):
             with self.subTest(target=o.target):
                 r = w.readiness(o)
-                self.assertEqual(r.state, WAITING)
-                expected = (GR18, GR14) if "change" in o.target else (GR18,)
-                self.assertEqual(tuple(r.waiting_on), expected)
+                self.assertEqual((r.state, tuple(r.waiting_on)), (READY, ()))
+                self.assertNotIn(GR18, r.waiting_on)
 
     def test_never_answered_its_discharge_open(self) -> None:
         sc = Scenario(DOC, FILES)
@@ -79,14 +83,17 @@ class TheInvestigatorStep(unittest.TestCase):
             self.assertEqual(w.discharge(o), "OPEN")
 
     def test_the_dispatcher_lists_none(self) -> None:
-        """GR18: a waiting obligation is no task (``dispatcher/schedule.py``'s ``ready``), so a real ledger's
-        ``would_issue`` stays as Phase F left it."""
+        """Rewritten by gate-lift L8d (R148, L3's known-deviation pattern, disclosed): the investigator steps are
+        ``READY`` on every ledger, so ``dispatcher/schedule.py``'s ``ready`` lists one per intake object; derivation
+        does not know a ledger is real, and F1 refuses their results there."""
 
         sc = Scenario(DOC, FILES)
         quarantining(sc)
         chain = chain_of("demo", sc.entries, sc.objects)
         held = types.SimpleNamespace(current=True, provisional=None, head=chain.readable_through, state="H*")
-        self.assertEqual([t for t in ready(chain, sc.trees.__getitem__, held) if t.kind == "INTAKE"], [])
+        w = Workflow(sc.derive())
+        self.assertEqual(sorted(t.obligation_id for t in ready(chain, sc.trees.__getitem__, held) if t.kind == "INTAKE"),
+                         sorted(o.id for o in intake(w)))
 
     def test_no_human_attention_from_it(self) -> None:
         sc = Scenario(DOC, FILES)
@@ -132,7 +139,9 @@ class TheViews(unittest.TestCase):
         from ssds.derivation.queries import explain
 
         w = Workflow(self.sc.derive())
-        (o,) = [o for o in intake(w) if o.target == target]
+        # the investigator step (no params): a standing classification also derives the disposition step on the same
+        # target (gate-lift L8d, R144, R146)
+        (o,) = [o for o in intake(w) if o.target == target and not o.params]
         return explain(w, o.id)["intake"]
 
     def test_a_delta_beside_its_effective_value_and_its_absorption(self) -> None:
@@ -311,7 +320,7 @@ class TheCost(unittest.TestCase):
 
 class AnInvestigatorsEnvelope(RequestFixture):
     """The agent route of 2c, end to end: an Investigator's envelope names the routed ``INTAKE``, and its
-    classification is admitted though the obligation waits (authorization reads no readiness)."""
+    classification is admitted (authorization reads no readiness; since gate-lift L8d the step is ``READY``, R148)."""
 
     def setUp(self) -> None:
         from ssds.admission.engine import Admission
@@ -369,7 +378,7 @@ class AnInvestigatorsEnvelope(RequestFixture):
 
     def test_an_investigator_classification_is_admitted(self) -> None:
         self.assertEqual(self.intake.target, {"change": self.intake.target["change"]})
-        self.assertEqual(self.workflow.readiness(self.intake).state, WAITING)
+        self.assertEqual(self.workflow.readiness(self.intake).state, READY, "gate-lift L8d (R148): no R33 wait")
         issued = self.issue_for("INVESTIGATOR")
         self.assertEqual(issued.envelope["contract_revision"]["system"], "INTAKE")
         rec = self.bound_classification(issued)

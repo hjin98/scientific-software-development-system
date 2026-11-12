@@ -113,6 +113,43 @@ class Hit:
     waits: bool = False  # it waits on an execution or a runner, not on the candidate (Admission's step 7, 5d)
 
 
+def domain_violations(kind: str | None, authority: str | None, kinds: Any, evidence_specs: Any = (),
+                      contracted: bool = True) -> list[tuple[str, str | None, str]]:
+    """The domain rule (Manual §13.2) on a write set's unit kinds, ``(unit, kind, why)`` for each unit it refuses: the
+    one predicate ``Conformance._t_boundary_write_scope``'s kind clause and the realignment chain's restoring-item test
+    read (gate-lift plan R142). An ``IMPLEMENT``, ``REPAIR``, ``MIGRATE`` or ``DOCUMENT`` item, or a system contract
+    (``kind`` None), changes no D1-D3 unit; an ``AUTHOR`` item changes only its authority's domain, ``MANIFEST`` and
+    ``EVIDENCE_RECORD`` units, and the evidence specifications its contract names (``evidence_specs``). Before a
+    contract (``contracted`` False) an ``EVIDENCE_SPEC`` unit does not fail an ``AUTHOR`` item, since its contract
+    may still name it: the contracted form's upper bound."""
+
+    out: list[tuple[str, str | None, str]] = []
+    if kind in ("IMPLEMENT", "REPAIR", "MIGRATE", "DOCUMENT") or kind is None:
+        out += [(u, k, f"{u} is a {k} unit: only an AUTHOR item of that domain changes it")
+                for u, k in sorted(kinds.items()) if k in ("D1", "D2", "D3")]
+    elif kind == "AUTHOR":
+        allowed = {authority, "MANIFEST", "EVIDENCE_RECORD"}
+        out += [(u, k, f"{u} is a {k} unit outside the AUTHOR {authority} domain")
+                for u, k in sorted(kinds.items()) if k not in allowed and u not in evidence_specs
+                and (contracted or k != "EVIDENCE_SPEC")]
+    return out
+
+
+def issued_obligation(history: Any, obligation: Any, issued_at: int | None) -> Any:
+    """The obligation a task was issued for, read at its verified envelope's issue position by historical view
+    (``Conformance.issued_at``): what a result bound to an obligation no longer derived, or one outside the binding
+    index, still owes (§14.1: conformance is a function of the contract at the task's basis). The one historical
+    resolver ``Conformance.bound`` and publication recovery's plan read (gate-lift plan R141, R91). None when the
+    position is unknown or the obligation was not derived there."""
+
+    if issued_at is None or not isinstance(obligation, str):
+        return None
+    from .workflow import Workflow
+
+    there = Workflow.historical(history, issued_at)
+    return next((o for o in there.obligations if o.id == obligation), None)
+
+
 def system_slots(w: Any, bound: Any, memory_state: Any = None) -> tuple[str, ...]:
     """The slots a system contract owes (§13.6): by the bound obligation's kind, and ``bidirectional`` for a
     review of work under a contract with ``scientific = APPLIES``. The one owner, for conformance and briefs."""
@@ -317,11 +354,8 @@ class Conformance:
 
         obligation = (self.record.get("binding") or {}).get("obligation", "")
         bound = self.w.binding_index().get(obligation)
-        if bound is None and self.issued_at is not None:
-            from .workflow import Workflow
-
-            there = Workflow.historical(self.s.h, self.issued_at)
-            bound = next((o for o in there.obligations if o.id == obligation), None)
+        if bound is None:
+            bound = issued_obligation(self.s.h, obligation, self.issued_at)
         return bound
 
     @cached_property
@@ -641,15 +675,9 @@ class Conformance:
     def _t_boundary_write_scope(self, params: dict, contract: Contract, item: Item | None) -> list[Any]:
         findings: list[Any] = [(f"{u} changed outside the write scope", (u,)) for u in self.outside_scope(contract)]
         findings += [(f"{p} (owned by no unit) changed outside the write scope", (f"<{p}>",)) for p in self.uncovered_outside(contract)]
-        kinds = self._kinds()
-        kind = item.kind if item is not None else None
-        if kind in ("IMPLEMENT", "REPAIR", "MIGRATE", "DOCUMENT") or kind is None:
-            findings += [(f"{u} is a {k} unit: only an AUTHOR item of that domain changes it", (u,))
-                         for u, k in sorted(kinds.items()) if k in ("D1", "D2", "D3")]
-        elif kind == "AUTHOR":
-            allowed = {item.authority, "MANIFEST", "EVIDENCE_RECORD"}
-            findings += [(f"{u} is a {k} unit outside the AUTHOR {item.authority} domain", (u,))
-                         for u, k in sorted(kinds.items()) if k not in allowed and u not in contract.evidence_specs]
+        kind, authority = (item.kind, item.authority) if item is not None else (None, None)
+        findings += [(why, (u,)) for u, _, why in domain_violations(kind, authority, self._kinds(),
+                                                                    contract.evidence_specs)]
         return findings
 
     def _t_boundary_protected_surfaces(self, params: dict, contract: Contract, item: Item | None) -> list[Any]:

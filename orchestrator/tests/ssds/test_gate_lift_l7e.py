@@ -1100,12 +1100,19 @@ class Dumps(unittest.TestCase):
         """R109: "The independent dump over fixture copies of today's digest and SHADOW_3's is byte-identical across
         L7, as at L3-L6" (the design §8). The digest was generated independently by this module's ``dump()`` run
         with ``29cec8da``'s archived ``orchestrator/src`` (L6 checked, before L7a's ``9d002191``), and matched the
-        working source byte for byte."""
+        working source byte for byte.
+
+        Moved by gate-lift L8d, in its ``INTAKE`` rows only (eight, the foreign change of the PEM file at position 3):
+        R148 removes R33's wait (the investigator step is ``READY``; its GR14 wait is the disposition step's, R146) and
+        R149 names the classifier version in every ``INTAKE`` brief's governing-version section. With those rows
+        normalised so, ``L7_DUMP_DIGEST``'s dump equals today's; nothing else moved."""
 
         self.assertEqual(hashlib.sha256(dump().encode()).hexdigest(), DUMP_DIGEST)
 
 
-DUMP_DIGEST = "da3f4a9060b61a738dcc2a18079aa2ba08764802b6103b2d03d46cbd6eca04df"
+#: the dump L3-L7 kept, before L8d's R148 and R149
+L7_DUMP_DIGEST = "da3f4a9060b61a738dcc2a18079aa2ba08764802b6103b2d03d46cbd6eca04df"
+DUMP_DIGEST = "5ad84073918811b8fcb5749dc2fc4310d5a23720f23b798e331f89649f340201"
 
 
 if __name__ == "__main__":

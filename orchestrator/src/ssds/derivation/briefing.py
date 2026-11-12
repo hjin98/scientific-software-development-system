@@ -19,7 +19,7 @@ from .conformance import system_slots
 from .frames import in_enactment_frame
 from .items import IMPLEMENTER_KINDS, ItemObligation
 from .plans import resolve, units_in, work_key
-from .reports import NO_REPORT_OUTCOMES, STALE_BINDING_OUTCOMES, UPDATE_PROPOSED_OUTCOMES, Reports
+from .reports import NO_REPORT_OUTCOMES, REALIGN_OUTCOMES, STALE_BINDING_OUTCOMES, UPDATE_PROPOSED_OUTCOMES, Reports
 from .state import F
 
 ROUTE_OUTCOMES = ("AMEND", "ESCALATE", "PARTITION")  # §15.5: an item route's decision; DECLINE for a kept fence
@@ -377,6 +377,16 @@ class Briefing:
                 "route": route.text if route is not None else None,
                 "binding_state": b.states.get(target.get("entry"))}
 
+    def realignment(self, o: Any) -> dict[str, Any] | None:
+        """For a realignment decision, what its brief shows (gate-lift plan A-G4, R141-R142): the key, ``v0``, the
+        observed ``decl(T_n)[k]``, the adopting admission, the upholding record, the chain's earlier answers and, while
+        it waits, the restoring items (``Reports.realignment_view``); None for any other obligation."""
+
+        target = o.target if isinstance(o.target, dict) else {}
+        if o.kind != "COORDINATE" or "realign" not in target:
+            return None
+        return self._reports.realignment_view(o)
+
     def memory_uncertainties(self, o: Any) -> list[dict[str, str]]:
         """Route 1's required review items (Manual §16.11 (g)(1), §16.5; S-10 item 8; gate-lift L2e): the memory
         uncertainty ``{obligation, cause}`` a result carrying a candidate stated, its cause read in the frame of the
@@ -455,6 +465,8 @@ class Briefing:
             return sorted(NO_REPORT_OUTCOMES)
         if target.get("pem") == "stale_binding":
             return sorted(STALE_BINDING_OUTCOMES)
+        if "realign" in target:
+            return sorted(REALIGN_OUTCOMES)  # the register's S-1 row (gate-lift plan R142)
         if target.get("pem") == "update_proposed":
             return sorted(UPDATE_PROPOSED_OUTCOMES)
         if target.get("condition") == "kept-fence":

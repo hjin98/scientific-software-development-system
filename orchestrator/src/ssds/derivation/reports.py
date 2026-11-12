@@ -15,6 +15,7 @@ discharged only by an authenticated human decision (A8).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
@@ -51,6 +52,36 @@ STALE_BINDING_OUTCOMES = frozenset({"AMEND", "CHALLENGE", "ESCALATE"})
 UPDATE_PROPOSED_OUTCOMES = frozenset({"AMEND", "DECLINE"})
 #: The human's answers to ``HUMAN_ATTENTION`` (``pem.unavailable``) (§16.11 (g)(2); S-10 item 9).
 UNAVAILABLE_OUTCOMES = frozenset({"ACCEPT", "REJECT"})
+#: A realignment decision's answers (the register's S-1 row, SD-113; gate-lift plan R142): ``AMEND`` (an ordinary item
+#: restoring ``v0``), ``CHALLENGE`` or ``ESCALATE``; ``ESCALATE`` answers it, unlike on an item route.
+REALIGN_OUTCOMES = frozenset({"AMEND", "CHALLENGE", "ESCALATE"})
+
+
+@dataclass(frozen=True)
+class Realignment:
+    """One realignment duty (the register's S-1 row; gate-lift plan R141): the enacted ``ABSORB`` of delta
+    ``(absorption, key)``, the admission ``adopting`` that adopted it, ``v0 = Σ_{adopting-1}[key]`` (None: absent),
+    and the owner's upholding record."""
+
+    absorb: str
+    absorption: str
+    key: tuple[str, str]
+    adopting: int
+    upholding: str
+    v0: Any
+
+
+@dataclass(frozen=True)
+class RealignRoute:
+    """The chain's state at this head (R142): the decision derived (the next one owed, or the answered one whose
+    route waits), the wait's reasons (empty when owed), the counted answers in chain order, and, while an ``AMEND``
+    waits, its open restoring items."""
+
+    duty: Realignment
+    decision: Any
+    waiting: tuple[str, ...]
+    answers: tuple[str, ...]
+    restoring: tuple[str, ...]
 
 
 class Reports:
@@ -275,6 +306,7 @@ class Reports:
         out += self._floor_events()
         out += self._recurrence()
         out += self._stale_bindings()
+        out += self._realignments()
         out += self._update_proposed()
         out += self._memory_unavailable()
         out += self._refused_reviews()
@@ -608,6 +640,336 @@ class Reports:
                 out.append(o)
         return out
 
+    # -- realignment (the register's S-1 row, SD-113; gate-lift plan R141-R143) -------------------------------------
+
+    def realignment_duties(self) -> tuple[Realignment, ...]:
+        """R141: each enacted ``ABSORB`` of delta ``(a, k)`` whose duty exists. Enacted: an accepted admission ``m``
+        carries the ``ABSORB`` and its entry's ``adopted_deltas`` names ``k`` (a records-only adoption, SD-69; an
+        adopting integration is refused, I11). The duty exists while (i) the owner's upholding stands
+        (``Judgments.upholding``: GR26's predicate, the owner read at the disposition's own admission position, standing
+        as ``stands_adverse`` reads it), and (ii) ``m`` is still the latest accepted admission whose entry's
+        ``adopted_deltas`` names ``k`` (authored or adopted: the last admission that set ``Σ[k]``, a fold fact). The
+        restoring admission, a later authored change and a later adoption each end (ii); so does an overtaken authored
+        integration, whose key is folded, and a later authored admission that is then fenced (disclosed, same-family
+        N7). A later foreign delta on ``k`` is its own intake object and reopens nothing. Derived in the admitted state
+        only, as ``pem.stale_binding``: a frame's candidate never ends or starts one. Cached per workflow."""
+
+        cache = self.w.__dict__
+        if "_realignment_duties" in cache:
+            return cache["_realignment_duties"]
+        s = self.s
+        out: list[Realignment] = []
+        if s.frame is None:
+            last: dict[tuple[str, str], int] = {}
+            enacted: list[tuple[str, str, tuple[str, str], int]] = []
+            for entry in s.h.chain.entries[1: s.n + 1]:
+                body = entry.entry
+                admission = body.get("admission") if body.get("entry_kind") == "ADMISSION" else None
+                if not isinstance(admission, dict) or admission.get("decision") != "ACCEPT":
+                    continue
+                keys = {tuple(d["key"]) for d in admission.get("adopted_deltas") or []
+                        if isinstance(d, dict) and isinstance(d.get("key"), list) and len(d["key"]) == 2}
+                for key in keys:
+                    last[key] = entry.position
+                for rec in body.get("records") or []:
+                    target = rec.get("target") if isinstance(rec, dict) else None
+                    if rec.get("kind") == "INTAKE_DISPOSITION" and rec.get("outcome") == "ABSORB" \
+                            and isinstance(target, dict) and set(target) == {"absorption", "key"} \
+                            and isinstance(target["key"], list) and tuple(target["key"]) in keys \
+                            and rec.get("id") in s.records and s.acts(rec["id"]):
+                        enacted.append((rec["id"], target["absorption"], tuple(target["key"]), entry.position))
+            for absorb, absorption, key, m in enacted:
+                if last.get(key) != m:
+                    continue  # (ii): a later admission set Σ[k]
+                upholding = self.d.j.upholding(absorb)
+                if upholding is None:
+                    continue  # (i): no standing upholding by the owner
+                out.append(Realignment(absorb, absorption, key, m, upholding, s.h.sigma(m - 1).get(key)))
+        cache["_realignment_duties"] = tuple(out)
+        return cache["_realignment_duties"]
+
+    def realignment_routes(self) -> tuple[RealignRoute, ...]:
+        """Each duty's chain at this head (R142), cached per workflow."""
+
+        cache = self.w.__dict__
+        if "_realignment_routes" not in cache:
+            cache["_realignment_routes"] = tuple(self._realign_route(duty) for duty in self.realignment_duties())
+        return cache["_realignment_routes"]
+
+    def realignment_route(self, o: Any) -> RealignRoute | None:
+        """The route whose derived decision is ``o``, or None."""
+
+        return next((r for r in self.realignment_routes() if r.decision.id == o.id), None)
+
+    def _realignments(self) -> list[Any]:
+        """The realignment decisions derived here (R141, R142): per duty, its chain's next owed decision, or the
+        answered one whose route waits (``Workflow.readiness`` reads the wait). Not in ``identities()``: a result bound
+        to one resolves its plan at its envelope's issue position (``Conformance.bound``; revision 130)."""
+
+        return [r.decision for r in self.realignment_routes()]
+
+    def _realign_decision(self, duty: Realignment, after: str | None, held: bool, holder: str,
+                          plan: str | None) -> Any:
+        """``COORDINATE`` with target ``{realign: {absorption, key}, after}`` (R141): no plan in its identity, so it
+        does not move with the ``[workflow]`` policy; held by ``principal(None)`` read at the head, or the human once the
+        chain holds an ``ESCALATE`` (R142), with ``plan`` routing metadata only."""
+
+        from .workflow import HUMAN, make
+
+        detail = (f"realignment: restore {duty.key[0]}.{duty.key[1]} to its value before admission {duty.adopting} "
+                  f"(the ABSORB {duty.absorb[:19]}, upheld by {duty.upholding[:19]})")
+        if held:
+            holder, detail = HUMAN, detail + " (held for human attention)"
+        target = {"realign": {"absorption": duty.absorption, "key": list(duty.key)}, "after": after}
+        return make("COORDINATE", target, holder=holder, plan=plan, detail=detail)
+
+    def _realign_answer(self, o: Any, held: bool) -> str | None:
+        """R142's counting: the first admitted ``COORDINATION_DECISION`` naming ``o`` whose outcome is ``AMEND``,
+        ``CHALLENGE`` or ``ESCALATE``; on a decision the human holds, only an authenticated human's (SD-55's pattern).
+        Any other outcome answers nothing, as for ``pem.stale_binding``. The human holds it when the chain holds an
+        ``ESCALATE`` (``held``), or when no plan was standing where the answer was admitted (R143: "If a plan becomes
+        standing before that decision is answered, its holder becomes that plan's principal"): the holder an answer
+        met is the one it is judged against, so a later ``standing_plan`` change neither revives nor voids an answer
+        already counted (test 4: the ids and waits persist)."""
+
+        from .state import policy_at
+
+        s = self.s
+        for c in sorted(self.w.items.answers_to(o.id), key=lambda c: (s.position_of(c), c)):
+            record = s.record(c)
+            if record["outcome"] not in REALIGN_OUTCOMES:
+                continue
+            if record["actor_class"] != "HUMAN":
+                policy = policy_at(s.h, s.position_of(c))
+                if held or policy is None or not policy.flow("standing_plan"):
+                    continue  # held for an authenticated human; an unreadable policy fails closed the same way
+            return c
+        return None
+
+    def _realign_route(self, duty: Realignment) -> RealignRoute:
+        """R142's chain: the first decision has ``after: null``; each answer is followed by its own work, and the
+        route waits on it while it is pending (an ``AMEND``'s plan change, then its open restoring items; a
+        ``CHALLENGE``'s co-submitted records); when that work ends with the duty still standing, the next decision,
+        naming the answer in ``after``, is owed. An ``ESCALATE`` answers the decision and holds every later one for an
+        authenticated human, read from the chain's own answers, never from policy. A next decision already answered
+        is kept: the chain follows its answers."""
+
+        holder, plan = self.principal(None)
+        held, after, answers = False, None, []
+        while True:
+            o = self._realign_decision(duty, after, held, holder, plan)
+            answer = self._realign_answer(o, held)
+            if answer is None:
+                return RealignRoute(duty, o, (), tuple(answers), ())
+            answers.append(answer)
+            if self.s.record(answer)["outcome"] == "ESCALATE":
+                held, after = True, answer
+                continue
+            waiting, restoring = self._realign_wait(duty, answer)
+            if waiting and self._realign_answer(self._realign_decision(duty, answer, held, holder, plan), held) is None:
+                return RealignRoute(duty, o, waiting, tuple(answers), restoring)
+            after = answer
+
+    def _realign_wait(self, duty: Realignment, answer: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """(the wait's reasons, the open restoring items) of a counted ``AMEND`` or ``CHALLENGE`` (R142); empty
+        reasons when its work has ended, so the next decision is owed.
+
+        - ``CHALLENGE``: waits while a ``CHALLENGE`` record co-submitted by the same actor in the same request is open.
+          One carrying none owes the next decision at once (``ItemObligation._settled``'s challenge rule is not reused:
+          it would wait forever on an empty list).
+        - ``AMEND``: first, while its plan change, the same request's ``TASK_RESULT`` of its task, has neither
+          integrated nor been refused (``_settled``'s test); a refused or absent change owes the next decision at once.
+          Then while a restoring item it added or R2-revised is open (``restoring_items``)."""
+
+        s = self.s
+        record = s.record(answer)
+        position = s.position_of(answer)
+        if record["outcome"] == "CHALLENGE":
+            mine = sorted(c for c in s.of_kind("CHALLENGE")
+                          if s.position_of(c) == position and s.record(c)["actor"] == record["actor"] and s.open(c))
+            return ((f"awaiting-challenge:{answer}: its challenge records {', '.join(mine)} are open",), ()) if mine \
+                else ((), ())
+        task = (record.get("binding") or {}).get("task")
+        x = next((s.record(r)["target"].get("transformation") for r in s.of_kind("TASK_RESULT")
+                  if task is not None and s.position_of(r) == position
+                  and (s.record(r).get("binding") or {}).get("task") == task
+                  and s.record(r)["target"].get("transformation")), None)
+        if x is None or x in self.w.items.refused:
+            return (), ()
+        enactment = s.enactment(x)
+        integrated = s.integrated.get(enactment) if enactment is not None else None
+        if integrated is None:
+            return (f"awaiting-amendment:{answer}: its plan change {x} has neither integrated nor been refused",), ()
+        restoring = self.restoring_items(duty, integrated)
+        if not restoring:
+            return (), ()
+        named = "; ".join(f"{unit} ({state})" for unit, state in restoring)
+        return (f"awaiting-amendment:{answer}: its restoring items are open: {named}",), \
+            tuple(unit for unit, _ in restoring)
+
+    def restoration(self, duty: Realignment) -> tuple[Any, Any, frozenset[str]]:
+        """``(view_head, view_v0, W)`` (R142, revision 130): ``view_v0`` is the head tree under ``Σ_head`` with
+        ``Σ[k]`` set to ``v0`` (the key removed when ``v0`` is absent; ``Structure.override``), and ``W`` the write set
+        of the minimal restoration, computed by the real owner (``content.write_set``, with each side's governance
+        modes, as a frame's), with ``ssds.manifest`` added, since the declaration lives in the manifest's bytes."""
+
+        cache = self.w.__dict__.setdefault("_restorations", {})
+        if duty.absorb not in cache:
+            from ssds.content import TreeView, write_set
+
+            from .writescope import MANIFEST_UNIT
+
+            head = self.s.view
+            restored = TreeView(head.tree, head.structure.override(duty.key, duty.v0), head.manifest_path)
+
+            def modes(structure: Any) -> dict[str, str]:
+                return {u: self.s.h.mode(self.s.n, structure.subj(u) or u).get("mode", "UNGOVERNED")
+                        for u in structure.units}
+
+            found = write_set(head, restored, modes(head.structure), modes(restored.structure))
+            cache[duty.absorb] = (head, restored, frozenset(found) | {MANIFEST_UNIT})
+        return cache[duty.absorb]
+
+    def can_restore(self, duty: Realignment, item: Any) -> bool:
+        """Whether an item, by its fixed kind and authority and its scope, can perform the restoration (R142; its
+        capability, not its intent, disclosed):
+
+        - **scope:** with a contract, every unit of ``W`` lies within its write scope by the write-scope owner's own
+          test (``writescope._within`` over ``view_head`` and ``view_v0``, both sides, as ``AUTH_WRITE_SCOPE`` reads it);
+          before a contract, the bound lint enforces: every head-side atom of ``W`` lies within ``affected`` resolved in
+          the head view (``plans.contained``). The head-side atoms are the scope owner's per-unit projection: a unit's
+          head region, and for ``ssds.unclassified`` only its head-side pieces in the files whose unclassified content
+          changes between the two views; a unit with no head-side region contributes none (revisions 132, 133);
+        - **domain:** the domain rule admits ``W`` for the item's kind and authority (``conformance.domain_violations``,
+          conformance's kind clause factored, its evidence-specification exemption whole), over the kinds of ``W``'s
+          units in both views; before a contract an ``EVIDENCE_SPEC`` unit does not fail an ``AUTHOR`` item."""
+
+        from ssds.content import UNCLASSIFIED
+
+        from . import writescope
+        from .conformance import domain_violations
+        from .plans import contained, resolve
+
+        head, restored, written = self.restoration(duty)
+        contract = item.contract
+        if contract is not None:
+            if not all(writescope._within(head, restored, u, contract.write_scope) for u in sorted(written)):
+                return False
+        else:
+            atoms: list[Any] = []
+            for u in sorted(written):
+                if u == UNCLASSIFIED:
+                    before, after = head.unclassified_owned, restored.unclassified_owned
+                    changed = {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
+                    pieces = writescope._unclassified_pieces(head)
+                    atoms += [a for p in sorted(changed & set(pieces)) for a in pieces[p]]
+                elif u in head.structure.units:
+                    atoms += [("span", sp.path, sp.start, sp.end) for sp in head.regions.get(u) or ()]
+            affected, _ = resolve(head, item.affected)
+            if not contained(head, atoms, affected):
+                return False
+        specs = contract.evidence_specs if contract is not None else ()
+        for view in (head, restored):
+            kinds = {u: view.structure.kind(u) for u in written if u in view.structure.units}
+            if domain_violations(item.kind, item.authority, kinds, specs, contracted=contract is not None):
+                return False
+        return True
+
+    def restoring_items(self, duty: Realignment, integrated: int) -> tuple[tuple[str, str], ...]:
+        """The open restoring items of an ``AMEND`` whose plan change integrated at ``integrated`` (R142), each with
+        its state. ``P`` is the plan the change changed; an item is restoring when that revision added it or R2-revised
+        it (its unit stays, its work key changes) and it can perform the restoration (``can_restore``). Read from the
+        integrated plan content, not from item obligations, which exist only once a plan acceptance names the revision
+        and the item has a contract. One predicate, re-read at each head: a restoring item is open while it stays in
+        ``P``'s plan revision in force under its unit, that current revision can still perform the restoration (``W``
+        at the head), and that revision's item obligation is neither discharged (the item's own discharge, never one
+        part's) nor ended otherwise (derived for that revision once and no longer derived); the windows before the
+        obligation first exists are open. A non-restoring item never holds the route."""
+
+        from ssds.content import Item
+
+        from .plans import plans as plans_of
+        from .plans import work_key
+
+        s = self.s
+        before, after = s.h.view(integrated - 1), s.h.view(integrated)
+        then_before, then_after = plans_of(before), plans_of(after)
+        out: list[tuple[str, str]] = []
+        for subject, plan in sorted(then_after.items()):
+            if subject in then_before and subject in before.structure.units and before.rev(subject) == after.rev(subject):
+                continue  # not the plan the change changed
+            earlier = then_before[subject].items if subject in then_before else {}
+            for unit, part in sorted(plan.items.items()):
+                if not isinstance(part.parsed, Item):
+                    continue
+                old = earlier.get(unit)
+                if old is not None and isinstance(old.parsed, Item) and \
+                        work_key(old.parsed, old.prose(before.tree[old.path].data)) == \
+                        work_key(part.parsed, part.prose(after.tree[part.path].data)):
+                    continue  # kept, or an R1 tightening: not added or R2-revised by this change
+                state = self._restoring_state(duty, subject, unit)
+                if state is not None:
+                    out.append((unit, state))
+        return tuple(out)
+
+    def _restoring_state(self, duty: Realignment, subject: str, unit: str) -> str | None:
+        """A restoring item's state when open, else None (closed): see ``restoring_items``."""
+
+        from ssds.content import Item
+
+        from .plans import work_key
+        from .workflow import OPEN
+
+        s = self.s
+        current = s.plans.plans.get(subject)
+        part = current.items.get(unit) if current is not None else None
+        if part is None or not isinstance(part.parsed, Item) or not self.can_restore(duty, part.parsed):
+            return None  # withdrawn, unparsed, or no longer able to perform the restoration
+        item = part.parsed
+        derived = next((i for i in self.w.items.all if i.unit == unit and i.plan == subject), None)
+        if derived is not None:
+            return "open: its item obligation is undischarged" if derived.discharge() == OPEN else None
+        if item.contract is None:
+            return "waiting for its CONTRACT and its PLAN_ACCEPT"
+        key = work_key(item, s.plans.prose(part))
+        for rid in s.of_kind("PLAN_ACCEPTANCE"):
+            record = s.record(rid)
+            if record["outcome"] != "ACCEPTED":
+                continue
+            for named in record["fields"]["items"]:
+                found = s.plans.item_at(named["unit"], named["rev"]) if named["unit"] == unit else None
+                if found is not None and isinstance(found[1].parsed, Item) and \
+                        work_key(found[1].parsed, s.plans.prose(found[1], found[0])) == key:
+                    return None  # its obligation was derived for this revision and is no longer: ended otherwise
+        return "waiting for its PLAN_ACCEPT"
+
+    def realignment_view(self, o: Any) -> dict[str, Any] | None:
+        """What a realignment decision's brief and ``explain`` show (A-G4): the key, ``v0``, the observed
+        ``decl(T_n)[k]``, the adopting admission, the upholding record, the chain's earlier answers and, while it
+        waits, the restoring items. None for any other obligation."""
+
+        from ssds.content import value_to_json
+
+        from .history import manifest_decl
+
+        route = self.realignment_route(o)
+        if route is None:
+            return None
+        duty = route.duty
+
+        def shown(value: Any) -> Any:
+            return {"state": "ABSENT"} if value is None else {"state": "PRESENT",
+                                                               "value": value_to_json(duty.key[1], value)}
+
+        observed = manifest_decl(self.s.view)
+        return {"key": list(duty.key), "absorption": duty.absorption, "absorb": duty.absorb,
+                "v0": shown(duty.v0),
+                "observed": {"state": "UNPARSED"} if observed is None else shown(observed.get(duty.key)),
+                "adopting": duty.adopting, "upholding": duty.upholding,
+                "answers": [{"record": a, "outcome": self.s.record(a)["outcome"], "actor": self.s.record(a)["actor"]}
+                            for a in route.answers],
+                "waiting": list(route.waiting), "restoring": list(route.restoring)}
+
     def _update_proposed(self, every: bool = False) -> list[Any]:
         """``pem.update_proposed`` (Manual §16.11 (h); S-10 items 9 and 10; gate-lift L2f): an item result that owes
         ``closeout_learning`` (L2b's owed classes) and answers it ``UPDATE_PROPOSED`` derives one ``COORDINATE``
@@ -676,7 +1038,7 @@ class Reports:
             found = c.uncertainty
             if found is None or c.route != 2:
                 continue
-            bound = self.w.binding_index().get(obligation)
+            bound = c.bound  # the index, else the issue position's (a realignment-bound result; R141, re-check N6)
             a = make("HUMAN_ATTENTION", {"pem": "unavailable", "obligation": obligation}, {"cause": found[1]},
                      holder=HUMAN, plan=bound.plan if bound is not None else None,
                      detail=f"memory unavailable ({found[1]}) stated by {rid[:19]}: accept or reject the uncertainty "
@@ -775,6 +1137,11 @@ class Reports:
             reports = Reports(earlier)  # any event-keyed coordination at n - 1, answered or still open
             found = next((o for k in sorted(earlier.s.fences.keys() | reports._late) for key in ("late", "reapply")
                           if (o := reports._coordination(k, key)).id == bound), None)
+        if found is None:  # a realignment decision is outside it too (gate-lift plan R141, revision 131): the plan its
+            # task was issued under, at the verified envelope's issue position (Conformance.bound's one resolver)
+            from .conformance import issued_obligation
+
+            found = issued_obligation(self.s.h, bound, self.w.conformance(result).issued_at)
         return found.plan if found is not None else None
 
     def _units_changed(self, n: int) -> dict[str, str | None]:

@@ -274,7 +274,10 @@ class RenamesAndTheQuery(unittest.TestCase):
         root = pathlib.Path(analyzers.__file__).parent.parent / "derivation"
         import re
 
-        users = [p.name for p in root.glob("*.py") if re.search(r"\bintake_proposals\b|\bclassify\b", p.read_text())]
+        # a reference to the classifier itself, not the word: gate-lift L8d's R147 wait text ("nothing can classify or
+        # dispose it (F-e)") names the word in workflow.py, which consumes no classifier
+        users = [p.name for p in root.glob("*.py")
+                 if re.search(r"\bintake_proposals\b|\banalyzers\.classify\b|\bimport classify\b", p.read_text())]
         self.assertEqual(users, ["queries.py"])
 
 

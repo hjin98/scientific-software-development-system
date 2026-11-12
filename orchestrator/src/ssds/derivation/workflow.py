@@ -96,6 +96,17 @@ def principal_system(record: Any) -> str | None:
     return system if system in PRINCIPAL_SYSTEMS else None
 
 
+#: The disposition step's ``params`` (the register's S-3 row; gate-lift plan R144): the investigator step keeps today's
+#: identity, no ``params``.
+DISPOSE = {"step": "dispose"}
+#: ``INTAKE``'s waits (gate-lift plan R145-R147): a foreign change's disposition step until S-2 (L8f); F-e's
+#: investigator step, and one whose budget is spent, until R30's widening builds their human attention (C37, L8m)
+DISPOSE_WAIT = "its disposition target is unsettled (S-2, L8f)"
+FE_WAIT = "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+BUDGET_WAIT = ("its budget is spent ({n} results without a standing classification); its escalation's human attention "
+               "waits on L8m (C37)")
+
+
 def rejection_wait(c: Obligation) -> str:
     """``PLAN_ACCEPT``'s wait on an adverse plan-acceptance coordination (SD-183; gate-lift plan R137): what ends it,
     the principal's ``AMEND`` and the other routes, so a principal disputing the rejection is pointed at its challenge
@@ -371,11 +382,15 @@ class Workflow:
                 for envelope, records in sorted(pending.items())]
 
     def _intake_obligations(self) -> list[Obligation]:
-        """The investigator step of ``INTAKE``, one per intake object (catalogue §10; Phase G plan reading GR17),
-        from S3's ``Consequences.intake``, in the admitted state only: a frame derives none (SD-70). Its target is
-        the object as JSON, a delta's in the shape a ``delta`` record target has; a foreign change's as
-        ``{"change": absorption}``, which no record target matches. Not a judgment obligation: never answered, its
-        discharge ``OPEN``; the disposition step is step 4's (GR17)."""
+        """``INTAKE``'s two steps per intake object (catalogue §10; the register's S-3 row, SD-116; Phase G plan GR17;
+        gate-lift plan R144, R146), from S3's ``Consequences.intake``, in the admitted state only: a frame derives none
+        (SD-70). Both share kind and target and differ by ``params``. The investigator step keeps today's identity: its
+        target is the object as JSON (a delta's in the shape a ``delta`` record target has; a foreign change's as
+        ``{"change": absorption}``, which no record target matches), no ``params`` (R144: a representation choice), held
+        by the investigator. The disposition step, ``params {step: dispose}``, held by the human, is derived once a
+        classification bearing on the object, admitted at or after its position, stands (R146). Both vanish when the
+        object stops existing (a delta adopted or realigned). Their discharge and readiness are their own branch
+        (``intake_discharged``, R145), not a judgment obligation's."""
 
         if self.s.frame is not None:
             return []
@@ -388,8 +403,79 @@ class Workflow:
             target = {"absorption": o.about[1], "key": list(o.about[2:])} if o.about[0] == "delta" \
                 else {"change": o.about[1]}
             out.append(make("INTAKE", target, holder=INVESTIGATOR, detail=o.detail))
+            if self.intake_classifications(target):
+                out.append(make("INTAKE", target, DISPOSE, holder=HUMAN, detail=f"dispose: {o.detail}"))
         self.__dict__["_intake"] = tuple(out)
         return out
+
+    def intake_position(self, target: dict[str, Any]) -> int | None:
+        """The intake object's position: its foreign change's absorption, or the absorption that began its delta's run;
+        None for a delta whose run no absorption began (F-e) or an object no longer present."""
+
+        if "change" in target:
+            return next((c.position for c in self.s.foreign_changes if c.absorption == target["change"]), None)
+        return self.items.entry_positions.get(target.get("absorption")) if target.get("absorption") else None
+
+    def intake_classifications(self, target: dict[str, Any]) -> list[str]:
+        """R145: the classifications that move the object: bearing on it (GR19's ``queries.bears``), admitted at or
+        after its position (the round's narrowing), standing (``Judgments.stands``: a classification has no independence
+        requirement)."""
+
+        from .queries import bears
+
+        s = self.s
+        position = self.intake_position(target)
+        if position is None:
+            return []
+        return [r for r in s.of_kind("INTAKE_CLASSIFICATION")
+                if bears(s, target, s.record(r)["target"]) and s.position_of(r) >= position and self.d.j.stands(r)]
+
+    def intake_dispositions(self, target: dict[str, Any]) -> list[str]:
+        """R146: the standing dispositions of the object. An adverse ``INTAKE_DISPOSITION`` stands by existence
+        (``stands_adverse``); an ``ABSORB`` as a judgment stands (``stands``; S-2, §5.10 (d)). For a delta, its own
+        target; a foreign change's dispositions are S-2's (L8f), so none is admissible yet and none is read."""
+
+        if "change" in target:
+            return []
+        s, j = self.s, self.d.j
+        return [r for r in s.of_kind("INTAKE_DISPOSITION") if s.record(r)["target"] == target
+                and (j.stands(r) if s.record(r)["outcome"] == "ABSORB" else j.stands_adverse(r))]
+
+    def intake_discharged(self, o: Obligation) -> bool:
+        """``INTAKE``'s own discharge branch (R145, R146): the disposition step when a disposition of the object stands;
+        the investigator step also when a classification moves it. Re-derived at each head: when neither stands any
+        longer, the step is open again. A result alone never discharges: the investigator's ``TASK_RESULT`` closes the
+        task, not the step."""
+
+        if self.intake_dispositions(o.target):
+            return True
+        return o.params.get("step") != "dispose" and bool(self.intake_classifications(o.target))
+
+    def intake_iterations(self, o: Obligation) -> int:
+        """R145: the investigator step's iterations, its admitted ``TASK_RESULT``s bound to it since the object's
+        position, as §10.3 counts an item's."""
+
+        position = self.intake_position(o.target)
+        if position is None:
+            return 0
+        return sum(1 for r in self.s.of_kind("TASK_RESULT")
+                   if (self.s.record(r).get("binding") or {}).get("obligation") == o.id
+                   and self.s.position_of(r) >= position)
+
+    def _intake_waits(self, o: Obligation) -> list[str]:
+        """An undischarged ``INTAKE`` step's waits (R145-R148): a foreign change's disposition step, on S-2 (L8f); F-e's
+        investigator step (no absorption began its delta's run), on L8m, deriving no attention (R147, an interim
+        deviation); an investigator step whose budget is spent, on L8m (C37), deriving no attention (R145). Otherwise
+        ``READY``, on every ledger: derivation does not know a ledger is real (R148)."""
+
+        if o.params.get("step") == "dispose":
+            return [DISPOSE_WAIT] if "change" in o.target else []
+        if "change" not in o.target and not o.target.get("absorption"):
+            return [FE_WAIT]
+        n = self.intake_iterations(o)
+        if n >= self.s.policy.flow("budget"):
+            return [BUDGET_WAIT.format(n=n)]
+        return []
 
     def _evidence_obligations(self) -> list[Obligation]:
         """``REALIZE``, ``ASSESS``, ``RERUN`` and ``READING`` (§10.2, §6.8-§6.9; reading F95): the admitted state's,
@@ -1279,6 +1365,8 @@ class Workflow:
         if o.kind in ITEM_KINDS:
             item = self.items.of(o.id)
             return item.discharge() if item is not None else OPEN
+        if o.kind == "INTAKE":  # its own branch (R145, R146): not ANSWER_KIND, JUDGED or INDEPENDENT (GR17)
+            return DISCHARGED if self.intake_discharged(o) else OPEN
         if o.kind not in ANSWER_KIND:
             return OPEN
         support = self._support_for(o)
@@ -1323,6 +1411,11 @@ class Workflow:
                 return Readiness(WAITING, tuple(rejection_wait(c) for c in coordinations))
         if o.kind in ANSWER_KIND and self.answer(o) is not None:
             return Readiness(ANSWERED)
+        if o.kind == "INTAKE":  # readiness follows discharge (R145; same-family B3), re-derived at each head
+            if self.intake_discharged(o):
+                return Readiness(ANSWERED)
+            waits = self._intake_waits(o)
+            return Readiness(WAITING, tuple(waits)) if waits else Readiness(READY)
         waiting: list[str] = []
         if o.kind == "CONTRACT":
             candidate = self.contract_candidates.get(o.id)
@@ -1342,6 +1435,12 @@ class Workflow:
             if state == "pending":  # R86: no second task while the AMEND's plan change is pending (fixture ledgers;
                 # unreachable on ledgers Admission writes, where the change integrates with its AMEND, R119, R126)
                 waiting.append(f"awaiting the plan change of AMEND {amend}")
+        if o.kind == "COORDINATE" and "realign" in o.target:  # R142: an answered decision whose route waits, named
+            from .reports import Reports
+
+            route = Reports(self).realignment_route(o)
+            if route is not None:
+                waiting.extend(route.waiting)
         if o.kind == "HUMAN_ATTENTION" and isinstance(o.target.get("fence"), str):
             n = next((e.position for e in self.s.h.chain.entries[: self.s.n + 1] if e.digest == o.target["fence"]), None)
             if n is not None and not self.s.settled(n):  # §15: "decidable once it settles" (R80, R78)
@@ -1368,11 +1467,6 @@ class Workflow:
             declared = self.s.specs.declaration(o.params["spec"]["unit"])
             if not isinstance(declared, SpecDeclaration) or declared.runner not in self.s.policy.runners:
                 waiting.append("no designated runner of the specification's class")
-        if o.kind == "INTAKE":  # a fail-closed wait (Phase G plan reading GR18; reworded by gate-lift plan R33)
-            waiting.append("its task cannot close: the investigator step has no completion rule (GR17), and on a real "
-                           "shadow ledger its closing TASK_RESULT is refused at the boundary (F1)")
-            if "change" in o.target:
-                waiting.append("its disposition target is unsettled (GR14)")
         subject = self._subject_of(o) or (o.target.get("subject") if o.kind == REVISING_REVIEW else None)
         if o.kind in ("ACCEPT", "GATE") and subject is not None:
             if not self.d.ok(subject):

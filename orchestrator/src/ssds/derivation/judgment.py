@@ -294,13 +294,44 @@ class Judgments:
                 if self.reaches_target(r, "PLAN_ACCEPTANCE", o.target) and self.stands_adverse(r)
                 and not self.relieved_on(r, o.target)]
 
-    def owner(self, record: dict[str, Any]) -> str | None:
+    def owner(self, record: dict[str, Any], at: int | None = None) -> str | None:
         """The actor policy names to adjudicate disagreements in the target's domain (§5.10 (e)); none for a delta
-        no unit of admitted structure holds (reading GR26)."""
+        no unit of admitted structure holds (reading GR26). Read in this state (``at`` None: Phase G 4c's reading,
+        authorization's ``trial.j.owner`` at the head), or as the ledger knew it at admitted position ``at``: the
+        structure and policy in force there (gate-lift plan R141, the upholding's owner at the disposition's own
+        admission position)."""
 
+        if at is not None and not (at == self.s.n and self.s.frame is None):
+            cache = self.s.h.__dict__.setdefault("_judgments_at", {})  # a function of the prefix to ``at``
+            if at not in cache:
+                cache[at] = Judgments(State(self.s.h, at))
+            return cache[at].owner(record)
         if self.unowned(record):
             return None
         return self.s.policy.get(self.domain_of(record), "owner", None)
+
+    def upholding(self, absorb: str) -> str | None:
+        """GR26's upholding of an ``ABSORB`` (gate-lift plan R141 (i); ``test_phase_g_step4``'s
+        ``test_upheld_the_owners_adverse_disposition_supersedes_the_absorb``): the first acting ``INTAKE_DISPOSITION``,
+        adverse on the same delta, naming ``absorb`` in its ``supersedes``, whose actor was the owner of the delta's
+        unit at the disposition's own admission position (``owner(record, at)``, as Admission authorized it), and that
+        stands as an adverse judgment stands (``stands_adverse``, §5.10 (d)): by existence, so an open blocking
+        challenge does not end it, while an upheld challenge or a standing supersession does. The ``ABSORB`` author's
+        own reassessment qualifies only when that author was the owner. None when no such record stands."""
+
+        s = self.s
+        if absorb not in s.records:
+            return None
+        target = s.record(absorb)["target"]
+        for rid in sorted(s.of_kind("INTAKE_DISPOSITION"), key=lambda r: (s.position_of(r), r)):
+            record = s.record(rid)
+            if record["outcome"] == "ABSORB" or record["target"] != target \
+                    or absorb not in (record.get("supersedes") or []) or not s.acts(rid):
+                continue
+            owner = self.owner(record, s.position_of(rid))
+            if owner is not None and record["actor"] == owner and self.stands_adverse(rid):
+                return rid
+        return None
 
     def unowned(self, record: dict[str, Any]) -> bool:
         """A record on a delta with no domain (the governed key, a unit admitted structure does not hold, or one

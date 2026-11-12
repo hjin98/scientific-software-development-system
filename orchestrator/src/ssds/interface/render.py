@@ -609,9 +609,19 @@ class Renderer:
             *self._memory_sections(o),
             ("6. Open challenges, findings and provisional states", self._open_states(work)),
             ("7. Incompleteness notices", self._incompleteness(work, notices)),
-            ("8. Governing version", self._version_section(governs)),
+            ("8. Governing version", self._version_section(governs) + self._classifier_version(o)),
         )
         return Brief("TASK", o.id, governs, tuple(ids), sections)
+
+    @staticmethod
+    def _classifier_version(o: Any) -> str:
+        """Every ``INTAKE`` brief's governing-version section names the classifier version, a mandatory field for a
+        delta, a covered change and an uncovered change alike, so an issued brief's digest binds it (gate-lift plan
+        R149); its one source is ``analyzers.classify.CLASSIFIER_VERSION``, read at render time."""
+
+        if o.kind == "INTAKE":  # R149; the interface reads the classifier through derivation (fitness F6)
+            return f"; classifier {derivation.queries.classifier_version()}"
+        return ""
 
     def _intake(self, o: Any) -> list[str]:
         """An ``INTAKE`` brief names its intake object (Phase G plan §3.2 2d-iii), as ``explain`` shows it."""
@@ -810,6 +820,7 @@ class Renderer:
                 if isinstance(core, dict) and core.get("condition") == "item-level-no-part":
                     decisions += self._no_part_triggers(x)
                 decisions += self._stale_binding_lines(x)
+                decisions += self._realignment_lines(x)
         attention = [f"- {h.id}: {h.target_json} ({h.params.get('materiality')})"
                      for h in self.w.of_kind("HUMAN_ATTENTION") if h.plan == o.plan]
         since = max((self.s.position_of(r) for r in self.s.of_kind("COORDINATION_DECISION")
@@ -903,6 +914,26 @@ class Renderer:
                 f"change at position {binding['position']}; binding {binding['binding_state']}. Answering it does not "
                 "make the binding current: only a later accepted publication changing the entry's record moves its "
                 "reference position"]
+
+    def _realignment_lines(self, x: Any) -> list[str]:
+        """A realignment decision's facts (gate-lift plan A-G4): ``k``, ``v0``, the observed ``decl(T_n)[k]``, the
+        adopting admission ``m``, the upholding record, the chain's earlier answers and, while it waits, the
+        restoring items."""
+
+        view = self.w.briefing.realignment(x)
+        if view is None:
+            return []
+        lines = [f"  - realignment of {view['key'][0]}.{view['key'][1]} (delta of absorption {view['absorption']}): "
+                 f"restore v0 {_json(view['v0'])}; observed {_json(view['observed'])}; adopted by the ABSORB "
+                 f"{view['absorb']} at admission {view['adopting']}; upheld by {view['upholding']}"]
+        if view["answers"]:
+            lines.append("  - the chain's answers: " + ", ".join(f"{a['record']} {a['outcome']} by {a['actor']}"
+                                                              for a in view["answers"]))
+        if view["waiting"]:
+            lines.append("  - waiting: " + "; ".join(view["waiting"]))
+        if view["restoring"]:
+            lines.append("  - restoring items: " + ", ".join(view["restoring"]))
+        return lines
 
     # -- dispatch -------------------------------------------------------------------------------------------------
 
