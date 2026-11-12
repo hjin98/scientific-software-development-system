@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-GATE-LIFT-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 129, L8c and L8d's detailing checks NO-PASS (Codex B1-B3, same-family B1-B6), repaired (the chain's identity without the plan, restoring items from plan content, the investigator step's id kept, readiness after discharge, the INTAKE iteration bound, F-e's attention in C37 and L8m); a narrow re-check next; revision 128, R139's UNKNOWN class keeps today's base (R87's rule; same-family re-check B1); L8a and L8b's last narrow re-check next; revision 127, L8c (S-1's realignment chain, R141-R143) and L8d (S-3's two steps and the classifier version, R144-R149) detailed; their checks next; revision 126, L8a and L8b's narrow re-check (Codex B1-B2) repaired; the same-family re-check next; revision 125, L8a and L8b's detailing checks NO-PASS (Codex B1-B4, same-family B1-B4), repaired (R139's base from the last observation, R140's naming and item decisions); a narrow re-check next; revision 124, L8 surveyed and split (§4.10, parts L8a-L8n; C36-C41 owed to the stakeholder); L8a and L8b detailed (R139, R140); their checks next; revision 123, L7g and L7h checked; L7 complete (L7a-L7h); revision 122, L7g/L7h's checks (Codex K1-K4; same-family PASS) repaired; SD-186 (the common-tightening reach); a narrow re-check next; revision 121, L7g and L7h built (R130-R138); their checks next; revision 120, L7g/L7h's narrow re-checks (Codex M1/M4/M5, same-family B1-B4) repaired; R130 takes the stated meet rule (fail closed); the build next; revision 119, L7g/L7h's detailing checks NO-PASS (Codex M1-M3, same-family B1), repaired; SD-185 (self-relief); a narrow re-check next; revision 118, L7g (the veto owner, SD-184) and L7h (SD-183's coordination) detailed (R130-R138); their checks next; revision 117, C34, C35 and the veto owner decided (SD-182 to SD-184); the veto owner's repair next; revision 116, L7 checked (L7a-L7f); the §5.10 veto owner's pre-existing relief and reach defects (K4, K5) to the stakeholder with C34 and C35; revision 115, L7f's checks NO-PASS (Codex K1-K3, same-family B1), repaired; a narrow re-check next; revision 114, L7f built (R118-R129; C34 interim refusal; C35 named wait); its checks next; revision 113, L7f's last narrow re-checks NO-PASS (Codex M8-M10, same-family B9), repaired; R129's lifecycle to the stakeholder as C35 (non-convergence); the build next; revision 112, L7f's narrow re-checks NO-PASS (Codex M6-M7, same-family B7-B8), repaired (R121's first step, R129, C34); a last narrow re-check next; revision 111, L7f's detailing checks NO-PASS (Codex M1-M5, same-family B1-B6), repaired (R121's order, R122's restoring route, R124's staleness ends, R128); a narrow re-check next; revision 110, L7f detailed (§4.9; readings R118-R127, design revision 16); its checks next; revision 109, C33 accepted (SD-179 to SD-181); L7f to be detailed next; revision 108, L7a-L7e checked (L7e's adopting-integration blocker repaired); L7f waits on C33; revision 107, L7e built (gated lifted for item integrations; end to end; dumps; models); its checks next; L7f waits on C33; revision 106, L7d checked (K1, binds_tenure for a read-back X', repaired); L7e next; revision 105, L7d built (the integrating request); its checks next; revision 104, L7c checked (its repairs' re-checks: Codex M1-M2 repaired, same family PASS); L7d next; revision 103, L7c's checks (Codex K1-K4; same-family B1-B2) repaired; a narrow re-check next; revision 102, L7c built (the publisher's procedure in Admission); its checks next; revision 101, L7b checked (its repairs' re-checks M1-M3 repaired, verified by the reviewers' own probes); L7c next; revision 100, L7b's checks (Codex K1-K3; same-family PASS, ten survivors) repaired; a narrow re-check next; revision 99, L7b built (derivation side); its checks next; revision 98, L7a-L7e's detailing checked (Codex PASS at the specification level; C33's case B repaired, design revision 15); L7b next; L7f waits on C33; revision 97, the fourth detailing re-check NO-PASS (same-family B1-B5), repaired; C33 restated (design revision 14); revision 96, L7's third detailing re-checks NO-PASS (Codex M1-M3, same-family B1-B8), repaired; L7a's lock defect repaired; C33 restated for the stakeholder (I12 non-convergence); a re-check of L7a-L7e next; revision 95, L7's detailing re-checks NO-PASS (Codex M1-M4, same-family B1-B3), repaired; C33 widened; L7a built; a re-check next; revision 94, L7's detailing checks NO-PASS (Codex D1-D5, same-family B1-B4), repaired; I12 drafted (design revision 11, C33); a re-check next; revision 93, L7 detailed (§4.9; readings R93-R111, parts L7a-L7f; L7f after I12 and C33); its checks next; revision 92, L6 recorded as checked by the stakeholder after revision 91's repair; L7 next (§4.8's records); revision 91, Codex's check of revisions 89-90: earlier findings closed, NO-PASS on M1 (pre-existing: a pending re-application hidden by non-qualifying standing positions), repaired; the stakeholder decides whether L6 is recorded as checked; revision 90, revision 89's same-family check: the runtime repair correct, NO-PASS on one missing test only, added; Codex has not checked the consolidation; the stakeholder decides whether L6 is recorded as checked; revision 89, the stakeholder-requested narrow re-checks of revision 88 NO-PASS (Codex M1, same-family B1-B3), repaired by keeping every standing position; revision 88, the final narrow re-checks NO-PASS (Codex M1, same-family S1-S3), repaired; non-convergence on one mechanism stated, to the stakeholder; revision 87, L6's narrow re-checks NO-PASS (Codex M1-M2, same-family B1-B2), repaired; a final narrow re-check next; revision 86, L6's whole-delta checks NO-PASS (Codex K1-K4, same-family B1-B4), repaired; narrow re-checks next; revision 85, L6 built (L6a-L6e); its whole-delta checks next; revision 84, R86 consolidated after the third same-family re-check (N1-N4); L6a-L6d built; L6's whole-delta checks next; revision 83, L6's second re-checks: Codex PASS, same-family NO-PASS B1-B4, repaired; a same-family re-check next; revision 82, L6's detailing re-checks NO-PASS (Codex M1-M2, M2 put as C32; same-family B1-B5), repaired under SD-178; a narrow re-check next; revision 81, L6's detailing checks NO-PASS (SC1 put as C30; C31), repaired under SD-176-SD-177; a narrow re-check next; revision 80, L6 detailed (§4.8; readings R77-R90, parts L6a-L6e, design revision 10); its checks next; revision 79, L5 built: revision 78's checks PASS (Codex and same family), N1's test added; L6 next (§4.7); revision 78, revision 77's re-checks: Codex PASS, same-family NO-PASS B1-B2 (retention's kept test), repaired; a same-family check of the repair next (§4.7); revision 77, the narrow re-checks of revision 76 NO-PASS (Codex M1-M3, same-family B1), repaired; a narrow re-check next (§4.7); revision 76, L5's whole-delta checks NO-PASS (Codex K1-K5, same-family B1-B2), repaired; a narrow re-check next (§4.7); revision 75, L5g's cost and assembled tests built by Codex and merged (SC2's repair replaced; the frame memo); L5's Codex check next (§4.7); revision 74, L5g's C27 built (SD-175); revision 73, L5c built by Codex and merged; revision 72, L5d built by Codex and applied (R75, R76); revision 71, L5a's same-family check NO-PASS A1-A2, repaired (R74); L5f's C29 and R68 built; revision 70, L5e's core built (step 8); revision 69, L5f's F42 piece built; revision 68, L5a built (the derivation side by the author, the conformance side by Codex); revision 67, L5's detailing PASSED its third narrow re-check; revision 66, the detailing's second re-check NO-PASS G1-G4 (SC2 against I7's selector, corrected in design revision 9), repaired, R73; revision 65, L5b built by Codex and applied; revision 64, L5's detailing re-check NO-PASS F1-F5, repaired, R72; revision 63, C26-C29 accepted (SD-172 to SD-175, record item 111; I7 amended by SD-172); revision 62, L5's detailing checks NO-PASS (SERIOUS CHALLENGE SC1 against I7, put as C28; D1-D10, E1-E7), repaired, readings R57-R71; revision 61, L5 detailed; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
+status: accepted (revision 130, L8c and L8d's narrow re-checks NO-PASS (Codex B1-B3, same-family B1-B3), repaired (the realignment decisions kept out of the head binding index; restoring items by capability for the restoration's write set; the upholding's owner read historically; a pre-L8d brief-bound envelope disclosed); a narrow re-check next; revision 129, L8c and L8d's detailing checks NO-PASS (Codex B1-B3, same-family B1-B6), repaired (the chain's identity without the plan, restoring items from plan content, the investigator step's id kept, readiness after discharge, the INTAKE iteration bound, F-e's attention in C37 and L8m); a narrow re-check next; revision 128, R139's UNKNOWN class keeps today's base (R87's rule; same-family re-check B1); L8a and L8b's last narrow re-check next; revision 127, L8c (S-1's realignment chain, R141-R143) and L8d (S-3's two steps and the classifier version, R144-R149) detailed; their checks next; revision 126, L8a and L8b's narrow re-check (Codex B1-B2) repaired; the same-family re-check next; revision 125, L8a and L8b's detailing checks NO-PASS (Codex B1-B4, same-family B1-B4), repaired (R139's base from the last observation, R140's naming and item decisions); a narrow re-check next; revision 124, L8 surveyed and split (§4.10, parts L8a-L8n; C36-C41 owed to the stakeholder); L8a and L8b detailed (R139, R140); their checks next; revision 123, L7g and L7h checked; L7 complete (L7a-L7h); revision 122, L7g/L7h's checks (Codex K1-K4; same-family PASS) repaired; SD-186 (the common-tightening reach); a narrow re-check next; revision 121, L7g and L7h built (R130-R138); their checks next; revision 120, L7g/L7h's narrow re-checks (Codex M1/M4/M5, same-family B1-B4) repaired; R130 takes the stated meet rule (fail closed); the build next; revision 119, L7g/L7h's detailing checks NO-PASS (Codex M1-M3, same-family B1), repaired; SD-185 (self-relief); a narrow re-check next; revision 118, L7g (the veto owner, SD-184) and L7h (SD-183's coordination) detailed (R130-R138); their checks next; revision 117, C34, C35 and the veto owner decided (SD-182 to SD-184); the veto owner's repair next; revision 116, L7 checked (L7a-L7f); the §5.10 veto owner's pre-existing relief and reach defects (K4, K5) to the stakeholder with C34 and C35; revision 115, L7f's checks NO-PASS (Codex K1-K3, same-family B1), repaired; a narrow re-check next; revision 114, L7f built (R118-R129; C34 interim refusal; C35 named wait); its checks next; revision 113, L7f's last narrow re-checks NO-PASS (Codex M8-M10, same-family B9), repaired; R129's lifecycle to the stakeholder as C35 (non-convergence); the build next; revision 112, L7f's narrow re-checks NO-PASS (Codex M6-M7, same-family B7-B8), repaired (R121's first step, R129, C34); a last narrow re-check next; revision 111, L7f's detailing checks NO-PASS (Codex M1-M5, same-family B1-B6), repaired (R121's order, R122's restoring route, R124's staleness ends, R128); a narrow re-check next; revision 110, L7f detailed (§4.9; readings R118-R127, design revision 16); its checks next; revision 109, C33 accepted (SD-179 to SD-181); L7f to be detailed next; revision 108, L7a-L7e checked (L7e's adopting-integration blocker repaired); L7f waits on C33; revision 107, L7e built (gated lifted for item integrations; end to end; dumps; models); its checks next; L7f waits on C33; revision 106, L7d checked (K1, binds_tenure for a read-back X', repaired); L7e next; revision 105, L7d built (the integrating request); its checks next; revision 104, L7c checked (its repairs' re-checks: Codex M1-M2 repaired, same family PASS); L7d next; revision 103, L7c's checks (Codex K1-K4; same-family B1-B2) repaired; a narrow re-check next; revision 102, L7c built (the publisher's procedure in Admission); its checks next; revision 101, L7b checked (its repairs' re-checks M1-M3 repaired, verified by the reviewers' own probes); L7c next; revision 100, L7b's checks (Codex K1-K3; same-family PASS, ten survivors) repaired; a narrow re-check next; revision 99, L7b built (derivation side); its checks next; revision 98, L7a-L7e's detailing checked (Codex PASS at the specification level; C33's case B repaired, design revision 15); L7b next; L7f waits on C33; revision 97, the fourth detailing re-check NO-PASS (same-family B1-B5), repaired; C33 restated (design revision 14); revision 96, L7's third detailing re-checks NO-PASS (Codex M1-M3, same-family B1-B8), repaired; L7a's lock defect repaired; C33 restated for the stakeholder (I12 non-convergence); a re-check of L7a-L7e next; revision 95, L7's detailing re-checks NO-PASS (Codex M1-M4, same-family B1-B3), repaired; C33 widened; L7a built; a re-check next; revision 94, L7's detailing checks NO-PASS (Codex D1-D5, same-family B1-B4), repaired; I12 drafted (design revision 11, C33); a re-check next; revision 93, L7 detailed (§4.9; readings R93-R111, parts L7a-L7f; L7f after I12 and C33); its checks next; revision 92, L6 recorded as checked by the stakeholder after revision 91's repair; L7 next (§4.8's records); revision 91, Codex's check of revisions 89-90: earlier findings closed, NO-PASS on M1 (pre-existing: a pending re-application hidden by non-qualifying standing positions), repaired; the stakeholder decides whether L6 is recorded as checked; revision 90, revision 89's same-family check: the runtime repair correct, NO-PASS on one missing test only, added; Codex has not checked the consolidation; the stakeholder decides whether L6 is recorded as checked; revision 89, the stakeholder-requested narrow re-checks of revision 88 NO-PASS (Codex M1, same-family B1-B3), repaired by keeping every standing position; revision 88, the final narrow re-checks NO-PASS (Codex M1, same-family S1-S3), repaired; non-convergence on one mechanism stated, to the stakeholder; revision 87, L6's narrow re-checks NO-PASS (Codex M1-M2, same-family B1-B2), repaired; a final narrow re-check next; revision 86, L6's whole-delta checks NO-PASS (Codex K1-K4, same-family B1-B4), repaired; narrow re-checks next; revision 85, L6 built (L6a-L6e); its whole-delta checks next; revision 84, R86 consolidated after the third same-family re-check (N1-N4); L6a-L6d built; L6's whole-delta checks next; revision 83, L6's second re-checks: Codex PASS, same-family NO-PASS B1-B4, repaired; a same-family re-check next; revision 82, L6's detailing re-checks NO-PASS (Codex M1-M2, M2 put as C32; same-family B1-B5), repaired under SD-178; a narrow re-check next; revision 81, L6's detailing checks NO-PASS (SC1 put as C30; C31), repaired under SD-176-SD-177; a narrow re-check next; revision 80, L6 detailed (§4.8; readings R77-R90, parts L6a-L6e, design revision 10); its checks next; revision 79, L5 built: revision 78's checks PASS (Codex and same family), N1's test added; L6 next (§4.7); revision 78, revision 77's re-checks: Codex PASS, same-family NO-PASS B1-B2 (retention's kept test), repaired; a same-family check of the repair next (§4.7); revision 77, the narrow re-checks of revision 76 NO-PASS (Codex M1-M3, same-family B1), repaired; a narrow re-check next (§4.7); revision 76, L5's whole-delta checks NO-PASS (Codex K1-K5, same-family B1-B2), repaired; a narrow re-check next (§4.7); revision 75, L5g's cost and assembled tests built by Codex and merged (SC2's repair replaced; the frame memo); L5's Codex check next (§4.7); revision 74, L5g's C27 built (SD-175); revision 73, L5c built by Codex and merged; revision 72, L5d built by Codex and applied (R75, R76); revision 71, L5a's same-family check NO-PASS A1-A2, repaired (R74); L5f's C29 and R68 built; revision 70, L5e's core built (step 8); revision 69, L5f's F42 piece built; revision 68, L5a built (the derivation side by the author, the conformance side by Codex); revision 67, L5's detailing PASSED its third narrow re-check; revision 66, the detailing's second re-check NO-PASS G1-G4 (SC2 against I7's selector, corrected in design revision 9), repaired, R73; revision 65, L5b built by Codex and applied; revision 64, L5's detailing re-check NO-PASS F1-F5, repaired, R72; revision 63, C26-C29 accepted (SD-172 to SD-175, record item 111; I7 amended by SD-172); revision 62, L5's detailing checks NO-PASS (SERIOUS CHALLENGE SC1 against I7, put as C28; D1-D10, E1-E7), repaired, readings R57-R71; revision 61, L5 detailed; revision 60, the third round: Codex PASS, same-family R1 repaired; L4 built and checked; revision 59, the second round NO-PASS U1-U4 (= P1-P3), repaired; revision 58, the repairs' checks NO-PASS T1-T2 and V1-V5 (W1-W7 closed), repaired, R56; revision 57, L4's Codex whole-delta check NO-PASS W1-W7 (K1-K5 closed), repaired; R53 and R54 revised; revision 56, L4e's same-family check NO-PASS S1-S3 and a K3 regression, repaired; revision 55, L4f built by Codex and applied (R53); revision 54, L4c-L4d's Codex check NO-PASS K1-K5, repaired (R55); revision 53, L4e built (R54); revision 52, L4e part 1 (R41's general producing context) built by Codex and committed; revision 51, L4d built; revision 50, L4c built; revision 49, L4b's check repaired; revision 48, L4b built; revision 47, L4a built and checked; revision 46, L4a built; revision 45, L4m's re-check repaired; revision 44, L4m reworked after its check (NO-PASS B1-B5); revision 43, L4m built; revision 42, C25 accepted (SD-171, record item 110), L4 may be built from §4.6; revision 41, L4 detailed and checked: its last narrow re-check PASS (§4.6); revision 40, re-check NO-PASS RB1-RB3, repaired; revision 39, L4's detailing check NO-PASS B1-B6, repaired, readings R39-R49; revision 38, L4 detailed from the integration design, confirmation C25; revision 37, the integration design accepted for detailing: C18-C24 as SD-164 to SD-170, record item 109 (§4.5); revision 36, the integration design's bounded re-Review recorded: V1-V3 closed, NO-PASS on W1 only (D7 overstated), repaired in design revision 7 (§4.5); revision 35, the integration design repaired through its revision 6 (V1-V3; re-checks NB1-NB2, RB1, RB2), frozen at 0ddd3ff4 for a bounded re-Review (§4.5); revision 34, the integration design's different-family Review recorded: NO-PASS V1-V3, no SERIOUS CHALLENGE (§4.5); revision 33, the integration design drafted, checked same-family PASS at its revision 2, frozen for its Review (§4.5); revision 32, L4-L7 to one integration design (§4.5; SD-163); revision 31, L4's Stage S batch 7 (§4.4) NO-PASS B1-B5, stopped on non-convergence, C16-C17 withdrawn; revision 30, L4 detailed (§4.4), its check NO-PASS B1-B4, withdrawn: non-convergence on the rebase, to the stakeholder; revision 29, L4's Stage S batch (§4.4; the round's S-11 to S-14): its check NO-PASS B1-B4, repaired in revision 1 (S-11, S-13 decided by accepted texts; S-12 settled; S-14 a SERIOUS CHALLENGE); confirmations C13-C14; revision 28, L3 built (§4.3; 39497d1b, 615c00c5, 23cf471d, 0f458d56) under C5-C10, accepted as SD-153 to SD-158 (record item 105); its same-family check NO-PASS (SERIOUS CHALLENGE at this plan's detailing as B1, and B2-B3), B2-B3 and N3-N7 repaired (3190fef6), its narrow re-check NO-PASS RB1-RB3, repaired (a870b8b7); the next NO-PASS B1-B2, consolidated into one identifier owner; the next NO-PASS B1-B4, B1-B2 repaired, B3-B4 put as C12 (fourth round of one family: loop stopped); B1 put as C11; C11 and C12 accepted (SD-159, SD-160, record item 106) and built; revision 27, L3 detailed (§4.3), its same-family check NO-PASS B1-B5, repaired, re-check NO-PASS RB1, repaired, confirmation PASS; confirmations C5-C10 drafted; revision 26, SD-152: Q-L7 (a), built at L3; revision 25, L2e and L2f built (9204f50c); their same-family check NO-PASS B1-B2, its re-check NO-PASS RB1, repaired (69875ef8 and the RB1 tests); Q-L7 put; revision 24, L2c and L2d built (9ada8b96); their same-family check NO-PASS B1-B4, three narrow re-checks NO-PASS (NB1-NB2, NB1'-NB2', a missing test F1), all repaired (1fe6430e, 5eaee1aa, b80de1f2 and the F1 test); revision 23, SD-151: C4 yes, recurrence.discrepancy built; revision 22, SD-150: Q-L6 (a); G2 workplan and S-10 revision 7 drafted, checked (NO-PASS B1-B2, repaired); the build waits for C4; revision 21, L2a and L2b built; their same-family check NO-PASS (SC1, B1, B2), B1 and B2 repaired, SC1 put to the stakeholder as Q-L6; revision 20, SD-147 to SD-149: C1, C2 and C3 (a) accepted, L2a may be built; revision 19, L2 detailed (§4.2), its same-family check NO-PASS B1-B4, repaired; revision 18, L1a built and checked (same-family NO-PASS B1-B2, repaired); revision 17, SD-145 and SD-146: G1 (a) and L1a's in-place changes decided, L1a may be built; revision 16, L1's detailing re-checked (B1-B4 closed; NO-PASS on R1 and R5, repaired), not built; revision 15, L1's detailing repaired after its check (NO-PASS B1-B4); revision 14, L1 detailed; revision 13, P1 met: this project's memory accepted and published on main, SD-144; revision 12, accepted by the stakeholder at revision 11, SD-137, with G2 workplan revision 5, SD-136, and A11, SD-138, applied to the Manual; revision 11, the bounded P2 re-Review of 20b4830b recorded: PASS, A, B and C PASS, GB1, GB2 and GC1 closed, no new blockers; revision 10, GB1 and GC1 repaired and GB2 settled in A11 (SD-135), checked same-family PASS, re-frozen at 20b4830b for a bounded P2 re-Review; revision 9, P2 attempt 2 on cc7117f5 recorded: NO-PASS, A PASS, B and C NO-PASS, blockers GB1, GB2 (a SERIOUS CHALLENGE) and GC1; revision 8, re-frozen for P2 attempt 2 at cc7117f5 with A11 revision 3 and S-10 revision 4, after attempt 1's leads were repaired and checked; revision 7, frozen for P2 at e0610200 with A11 revision 2, handoff written; revision 6, SD-133 recorded; revision 5, the Stage S round complete for P2, Q-L5 put; revision 4, S-10's genesis mapping added to Q-L4; revision 3, the Stage S round's batches 1-4 checked and repaired, S-4 to S-6 routed to a Manual amendment, Q-L4 put; revision 2 recorded SD-130 to SD-132 (record item 92); revision 1 repaired revision 0's check (B1-B4, N1-N10) and its re-check's residual R-B1; proposed, not accepted, not Reviewed)
 created_date: 2026-11-03
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D §5.1 rules, §5.6 reopen rules; Stage S §4)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -5037,7 +5037,8 @@ revision 126.
     C38;
   - L8k builds B-G6's refusal only.
 
-**L8c detailed (S-1, the realignment chain; revision 129, revision 127's checks NO-PASS, repaired).** Source: the
+**L8c detailed (S-1, the realignment chain; revision 130, revision 127's checks and revision 129's re-checks
+NO-PASS, repaired).** Source: the
 register's S-1 row (G2 workplan §4.2, SD-136), the round's S-1 section and its sixteen cases
 (`qualification/ssds80/models/cases_gl_intake.py`, model `intake_gl.py` `realign`), Manual §18.4 under SD-113, §15.5,
 and §16.11 (e)'s pattern; survey A's A-G1 to A-G5.
@@ -5047,12 +5048,17 @@ and §16.11 (e)'s pattern; survey A's A-G1 to A-G5.
     already read both.
   - **Existence.** The decision exists while (i) and (ii) hold.
     - (i) **The upholding stands.** The predicate is GR26's, as `test_phase_g_step4.py:416-433` pins it, and is now
-      named (same-family N1). It needs an `INTAKE_DISPOSITION` that is adverse on the same delta, whose actor is
-      `Judgments.owner` of the delta's unit, and that names the vetoed `ABSORB` in its `supersedes`. It stands as
+      named (same-family N1). It needs an `INTAKE_DISPOSITION` that is adverse on the same delta, whose actor was
+      the owner of the delta's unit **at the disposition's own admission position** (`Judgments.owner` read in that
+      historical view, as Admission authorized it, `authorize.py:365-369`), and that names the vetoed `ABSORB` in its
+      `supersedes`. A later change of the domain's owner therefore neither ends nor starts the duty (revision 130,
+      re-check same-family B2). It stands as
       `Judgments.stands_adverse` reads it (§5.10 (d)), not as `stands` does. Under `stands`, an open blocking
       challenge makes it `BLOCKED` (`state.py:858-868`), and the duty would vanish while R142's `CHALLENGE` route
-      waits. The `ABSORB` author's own adverse reassessment qualifies only when that author is the owner. The
-      builder factors this into one `Judgments` reader, which Phase G 4c's upholding and R141 both use.
+      waits. The `ABSORB` author's own adverse reassessment qualifies only when that author was the owner. The
+      builder factors this into one `Judgments` reader taking the position the owner is read at. R141 passes the
+      disposition's admission position. Phase G 4c's existing use keeps its head reading, unchanged by L8c, and that
+      is disclosed at L10.
     - (ii) **`m` is the latest admission whose entry's `adopted_deltas` names `k`,** with source `ADOPTED` or
       `AUTHORED`. `Frame.entry_deltas` records both sources, so "the last admission, authored or adopted, that set
       `Σ[k]`" is a fold fact, and no new record is needed. The restoring admission, a later authored change and a
@@ -5070,12 +5076,16 @@ and §16.11 (e)'s pattern; survey A's A-G1 to A-G5.
       head: the standing plan's principal, or the human with none (§12.5). This is `pem.stale_binding`'s split:
       its target `{pem, entry, owner}` names no plan, and `plan=` is metadata only (`reports.py:603`).
     - After an `ESCALATE` the holder is the human, whatever the policy says (R142).
-    - The `AMEND`'s candidate resolves its plan through that metadata at the envelope's issue: conformance's system
-      contract reads the bound obligation there (R118, `conformance.py`). A policy change after issue therefore does
-      not move the plan the change is judged against.
+    - The `AMEND`'s candidate resolves its plan through that metadata at the envelope's issue. That holds only
+      because the decisions stay **out of the head binding index** (revision 130; both re-checks' B1):
+      `Conformance.bound` reads `binding_index()` at the head first and falls back to the verified envelope's issue
+      position only on a miss (`conformance.py:309-325`). R118's fixture keeps the event-keyed coordinations out of
+      that index for the same reason (`test_gate_lift_l7f.py:710-747`). A policy change after issue therefore does
+      not move the plan the change is judged against, and a task issued after the change carries the new plan.
   - **Derived in the admitted state only,** like `pem.stale_binding`: a frame's candidate never ends or starts one.
-  - **The binding index (same-family N9).** The decisions are added to `Reports.identities(every=True)`, as
-    `stale_binding`'s are, so a bound result resolves at the head as well as at the envelope's issue position.
+  - **The binding index (same-family N9, withdrawn at revision 130).** The decisions are not added to
+    `Reports.identities()`. A bound result resolves at the envelope's issue position, which keeps its plan
+    historical, as above. Revision 129's addition read the plan at the head.
 - **R142, the chain.** The first decision has `after: null`. Each later decision names, in `after`, the answer `d` it
   follows.
   - **Counting.** A decision is answered by the first admitted `COORDINATION_DECISION` naming it whose outcome is
@@ -5092,25 +5102,45 @@ and §16.11 (e)'s pattern; survey A's A-G1 to A-G5.
     pending (the refuted `redispatch` reading).
     - **The plan.** `P` is the plan unit that the `AMEND`'s integrated candidate changed. The integrated plan revision
       is compared with the revision it replaced.
+    - **The restoration's write set `W` (revision 130; re-check Codex B2, same-family N1).** Unit coverage was too
+      broad: restoring a declaration also writes the manifest and, for a scope key, the regions it releases or
+      claims (Codex's probe: restoring `doc.scope` writes `doc`, `ssds.manifest` and `ssds.unclassified`). So `W`
+      is the write set of the minimal restoration, computed by the real owners at the head:
+      - `content.write_set(view_head, view_v0)`, where `view_v0` is the head tree under `Σ_head` with `Σ[k]` set to
+        `v0`, or with the key removed when `v0` is absent;
+      - with `ssds.manifest` added, since the declaration lives in the manifest's bytes.
+
+      The builder confirms that `view_v0` can be built from a structure with one key replaced. If it cannot, the
+      builder stops and reports; no stand-in is used.
     - **Which items restore.** An item is restoring when both hold:
       - that revision adds it, or R2-revises it (its unit stays and its work key changes);
-      - it can reach `k`'s unit: its `affected` units include that unit and, once it has a contract, its write scope
-        covers that unit (`plans.resolve` and `contained`, the test `AUTH_WRITE_SCOPE` applies).
+      - **it can perform the restoration:** every unit of `W` lies within its scope by `writescope`'s own test
+        (`_within` over `view_head` and `view_v0`, both sides, as `AUTH_WRITE_SCOPE` reads it). Its scope is its
+        contract's write scope once it has a contract, and its `affected` units before then. Lint keeps the write
+        scope within `affected`, so a pre-contract item that fails the test cannot pass it later without a further
+        amendment.
 
-      An item that cannot reach `k`'s unit is not restoring, so its presence neither holds nor satisfies the route.
-      This is the D4 reading of "the restoring item it adds". The row gives no finer identity, and the model
-      abstracts it.
-    - **Open.** A restoring item is open while it stays in `P`'s plan revision in force under its unit and no
-      obligation of it is discharged. That includes the windows before its obligation exists: waiting for its
-      `PLAN_ACCEPT` and, for an item without a lint-clean contract, its `CONTRACT`.
-    - **Closed.** It is closed when any of these holds:
-      - it leaves the plan, withdrawn by a later amendment;
-      - a later revision narrows its scope off `k`'s unit;
-      - its item obligation is discharged.
+      An item that cannot perform the restoration is not restoring, whether or not it shares `k`'s unit. Its presence
+      neither holds nor satisfies the route.
+    - **What this reading is.** It is capability, not intent. Plan content does not say which work the principal
+      meant to restore `v0`, and the row gives no finer identity than "the restoring item it adds". A capable item
+      that is completed without restoring is closed by its discharge, below, so a wrong guess delays the next
+      decision by that item's own lifecycle and never loses it. This is the D4 reading. It is disclosed, and listed
+      in the end-of-run report.
+    - **Open, and closed (one predicate; re-check same-family N2).** A restoring item is **open** while all of these
+      hold, and **closed** otherwise:
+      - it stays in `P`'s plan revision in force under its unit;
+      - that current revision can still perform the restoration (as above, with `W` recomputed at the head);
+      - that current revision's item obligation is neither discharged nor ended otherwise.
 
-      A discharge that restored `v0` has already ended (ii). One that did not leaves (i)-(ii) holding.
+      For a partitioned item, "discharged" is the item's own discharge, never one part's. An older revision's
+      discharge does not close the current one (Codex's note). "Ended otherwise" is the row's: the obligation was
+      derived for that revision and is no longer derived while the revision stays in the plan with its work key.
+      The windows before the obligation first exists (waiting for its `PLAN_ACCEPT` and, for an item without a
+      lint-clean contract, its `CONTRACT`) are open. A discharge that restored `v0` has already ended (ii). One
+      that did not leaves (i)-(ii) holding.
     - **The next decision is owed** when the change is refused, when it adds or revises no restoring item, or once
-      every restoring item is closed while (i)-(ii) still hold. An unrelated open item never holds it.
+      every restoring item is closed while (i)-(ii) still hold. A non-restoring open item never holds it.
     - A restoring item whose own route stalls (its budget spent, `COORDINATE(plan)`) stays open. Its own route carries
       it, and the chain waits, visibly. This is disclosed.
   - **`CHALLENGE`.** The route waits while a `CHALLENGE` record co-submitted by the same actor in the same request is
@@ -5133,7 +5163,10 @@ and §16.11 (e)'s pattern; survey A's A-G1 to A-G5.
 - **R143, what stays unbuilt, and is disclosed.**
   - A human holder's `AMEND` is not admissible until C38. C8 needs the plan change in the same request, and a human has
     no `TASK_RESULT` to carry it (R23, SD-158). This covers a held decision and every decision on a ledger with no
-    standing plan. Such a human answers with `CHALLENGE` or `ESCALATE`, and the chain stays derived. Codex's probe
+    standing plan. Such a human answers with `CHALLENGE` or `ESCALATE`, and the chain stays derived. With no
+    standing plan the holder is the human, and only an authenticated human's answer counts, as on a held decision.
+    If a plan becomes standing before that decision is answered, its holder becomes that plan's principal. A chain
+    `ESCALATE` held stays with the human (re-check same-family N7). Codex's probe
     admitted a human `CHALLENGE` with a `COORDINATION_DECISION` on an existing human-held coordination at the real
     Admission. L8c's tests repeat that on the realignment decision.
   - A cross-domain key's "human change" waits on C38 too. A kind or domain key's restoration also needs SD-111's
@@ -5152,27 +5185,40 @@ and §16.11 (e)'s pattern; survey A's A-G1 to A-G5.
 - **Owners.** `derivation/reports.py` (with `derivation/workflow.py` for listing and readiness), `derivation/judgment.py`
   (the one upholding reader), `derivation/briefing.py`, `interface/render.py`; read only: `derivation/history.py`,
   `derivation/items.py`, `derivation/plans.py`.
-- **Tests owed (L8c, revision 129).**
+- **Tests owed (L8c, revision 130).**
   1. The sixteen S-1 cases at the real derivation, each citing its case name.
   2. One scratch ledger end to end, with plan acceptance and contract:
      - the upholding is admitted, and the decision is derived for the principal;
      - the principal's `AMEND` integrates in one request (L7f), with a plan change adding a `REPAIR` item that
-       reaches `k`'s unit;
+       can perform the restoration (its write scope covers `W`);
      - between the `AMEND` and the item's `PLAN_ACCEPTANCE`, and before its `CONTRACT` where it has none, the answered
        decision waits, naming the item, and no next decision is derived;
      - the item's integration restores `v0`, and the chain ends.
   3. Which items restore:
-     - (a) an `AMEND` adding only an unrelated item owes the next decision at once
+     - (a) an `AMEND` adding only an item on another unit owes the next decision at once
        (`amend_without_a_restoring_item_owes_the_next_decision`);
-     - (b) a restoring item and an unrelated item are added, then the restoring item is withdrawn while the
-       unrelated one stays open: the next decision is owed;
-     - (c) an R2 revision of an existing item that reaches `k`'s unit counts as restoring;
-     - (d) a later revision narrowing a restoring item's scope off the unit closes it.
+     - (b) the same when the only item added is on `k`'s own unit but its scope omits `ssds.manifest`, or, for a
+       scope key, the released or claimed regions (Codex's `doc.scope` fixture, `Contrary.scope_delta`). With those
+       added to its scope, it is restoring;
+     - (c) scope expansion and contraction, and an absent `v0`: `W` as the real `write_set` gives it;
+     - (d) before its contract, an item whose `affected` covers `W` waits, and one whose `affected` does not owes
+       the next decision;
+     - (e) a restoring item and a non-restoring item on the same unit are added, then the restoring item is
+       withdrawn while the other stays open: the next decision is owed;
+     - (f) an R2 revision of an existing item that can perform the restoration counts as restoring;
+     - (g) a later revision narrowing a restoring item's scope off `W` closes it;
+     - (h) a partitioned restoring item stays open after one part's discharge, and an older revision's discharge
+       does not close its current revision;
+     - (i) a capable item discharged without restoring `v0` closes, and the next decision is owed.
   4. Identity across policy. Change `standing_plan` P→Q, P→none→Q and none→P, both during a pending `AMEND` wait and
      after `ESCALATE`. In every case:
      - the decision ids do not change;
      - the wait persists;
      - after `ESCALATE` an agent's answer still does not count, and the holder stays the human.
+
+     And between the `AMEND` task's issue under P and its candidate's submission, set P→Q and P→none. The result's
+     system contract is P's, and the real Admission's `AUTH_WRITE_SCOPE` result is P's (re-check B1). A decision
+     issued after the change carries Q's plan, or the human's with none.
   5. The last setter:
      - an authored setter, a records-only adoption, an overtaken authored integration, and a later authored
        admission that is then fenced each end (ii);
@@ -5181,21 +5227,24 @@ and §16.11 (e)'s pattern; survey A's A-G1 to A-G5.
   6. `CHALLENGE`:
      - with a co-submitted record, the route waits; dismissal owes the next decision, and upholding ends the chain;
      - with no record, the next decision is owed at once;
-     - an upholding with an open challenge stays standing adverse.
+     - an upholding with an open challenge stays standing adverse (this pin passes on the parent).
   7. A held decision answered by an agent does not count. A human's `CHALLENGE` with its `COORDINATION_DECISION`,
      admitted at the real Admission, counts.
-  8. A human's `AMEND` on a held decision is refused (`OBLIGATION_PLAN_CHANGE_MISSING`, R143), and the chain stays
-     derived.
+  8. A human's `AMEND` on a held realignment decision is refused `OBLIGATION_PLAN_CHANGE_MISSING` (R143), and the
+     chain stays derived. On the parent the decision is not derived, so the code there is `OBLIGATION_NOT_DERIVED`
+     (`legality.py:222-225`); test 8 fails on the parent. The existing generic C8 pin stays separate.
   9. No duty arises when:
      - there is no upholding;
      - the adverse disposition is not the owner's;
+     - and a duty that exists survives a later change of the domain's owner (re-check same-family B2);
      - a later foreign delta on `k` appears (it reopens nothing).
 
-  Tests 1-7 fail on the parent (no realignment is derived there), apart from their no-duty halves. Tests 8 and 9 pass
-  on the parent and pin the refusal and the absence of a duty; they are kept.
+  Tests 1-8 fail on the parent (no realignment is derived there), apart from their no-duty halves and test 6's last
+  pin (re-check Codex N1, same-family N3). Test 9's no-duty cases pass on the parent and are kept as pins; its
+  owner-change case fails there.
 
-**L8d detailed (S-3's two steps; the classifier-version input; revision 129, revision 127's checks NO-PASS,
-repaired).** Source: the register's S-3 row (G2 workplan §4.2, SD-136), the round's S-3 section and its ten cases
+**L8d detailed (S-3's two steps; the classifier-version input; revision 130, revision 127's checks and revision
+129's re-checks NO-PASS, repaired).** Source: the register's S-3 row (G2 workplan §4.2, SD-136), the round's S-3 section and its ten cases
 (`cases_gl_intake.py`, model `intake_gl.py` `intake_steps`), SD-116, Phase G's GR17-GR19 and §6, R33; survey A's A-G12
 to A-G17 and A-G26.
 - **R144, the two steps (revision 129; Codex B3, same-family N2).** For an intake object `o` (`derivation/s3.py`
@@ -5210,8 +5259,15 @@ to A-G17 and A-G26.
     meaning. It is decided under the standing authority and listed in the end-of-run report.
   - **Revision 127's premise was false and is withdrawn.** GR18 says authorization and issuance do not read
     readiness. Fixture `INTAKE` envelopes were issued, and records bound to them were admitted
-    (`test_phase_g_step2d.py:312-383`; Codex's probe reproduced both). Keeping the id keeps such envelopes and
-    bindings valid, so no migration is owed.
+    (`test_phase_g_step2d.py:312-383`; Codex's probe reproduced both). Keeping the id keeps their identity lookup
+    and record bindings valid, so no migration is owed for them.
+    - **A brief-bound envelope issued before L8d does not open after it** (revision 130; re-check Codex B3,
+      same-family N4). R149's mandatory field changes every `INTAKE` brief's bytes, and `open_task` re-renders with
+      the running renderer and compares the whole digest (`operations.py:214-224`, `render.py:182-193`). Such a task
+      takes R149's disclosed lifecycle: it stays open, derives no `REISSUE`, and can still be ended by a result
+      submitted without opening it. A null-brief envelope still opens.
+    - The digest check is not weakened and no history is rewritten. This reaches fixture and scratch histories only,
+      and is disclosed at L10 with R149's limitation.
     - On `ssdp-shadow-3` nothing was issued, since no campaign ran and F1 refuses the bound kinds. No real-ledger
       inventory was taken.
     - Retained scratch journals need no treatment.
@@ -5229,6 +5285,10 @@ to A-G17 and A-G26.
   - **Readiness follows discharge (same-family B3).** `Workflow.readiness` reads that branch for `INTAKE`: a
     discharged step's readiness is `ANSWERED`. So `schedule.ready` never offers it again, and it leaves
     `would_issue`. The human-held disposition step is treated the same way.
+    - Unlike §10.3's "answered", this `ANSWERED` is not permanent: discharge is re-derived at each head. When the
+      discharging classification stops standing (superseded), the step is `READY` again, or waits on its budget,
+      as `superseded_classification_moves_nothing` requires. This is stated and tested (re-check same-family N6).
+    - Discharge takes precedence over the spent-budget wait.
   - **Results with no classification (same-family B4).** The round sends them to "the next iteration or its
     escalation (catalogue §13.7)", but §13.7's budget and `COORDINATE(plan)` are an item's. A system obligation has
     neither. So L8d bounds the iterations itself:
@@ -5288,6 +5348,9 @@ to A-G17 and A-G26.
   - **What L8d adds.** Every `INTAKE` brief's governing-version section names the classifier version, as a mandatory
     field rendered for a delta, a covered change and an uncovered change alike. The digest then binds it in all
     three forms.
+  - **One source (re-check same-family N5).** The version has one source, `analyzers/classify.py`'s
+    `CLASSIFIER_VERSION`. `Proposal.version` defaults to it when each proposal is made, not when the class is
+    defined, and the brief renders that constant. A test asserts the two agree.
   - **What it binds, and when.**
     - The version is bound only when the task is issued with its brief. `schedule.issue`'s `brief` defaults to
       `None`, `reissue` issues without one, and a null envelope brief is never compared (`operations.py:222`). The
@@ -5304,12 +5367,12 @@ to A-G17 and A-G26.
   `interface/render.py`, `dispatcher/schedule.py` (read).
 - **Pins that change.** The investigator step keeps its identity, so target-shape and target-equality assertions
   stay. These pins in `test_phase_g_step2d.py` change:
-  - `TheInvestigatorStep`'s `test_every_one_waits_with_its_reasons`, `test_never_answered_its_discharge_open` and
-    `test_the_dispatcher_lists_none`;
+  - `TheInvestigatorStep`'s `test_every_one_waits_with_its_reasons` and `test_the_dispatcher_lists_none`;
   - the readiness pin at line 372 (`assertEqual(readiness(...).state, WAITING)`).
 
-  `test_one_per_intake_object_held_by_the_investigator` gains the disposition step, and
-  `test_no_human_attention_from_it` stays. Each rewritten pin cites R144-R148. The builder lists any other pin that
+  `test_one_per_intake_object_held_by_the_investigator` and `test_never_answered_its_discharge_open` have no
+  classification, so they stay true and stay as they are (re-check same-family N8). So does
+  `test_no_human_attention_from_it`. Each rewritten pin cites R144-R148. The builder lists any other pin that
   moves.
 - **Tests owed (L8d, revision 129).**
   1. **The ten S-3 cases at the real derivation, each citing its case name, in the form named here (same-family
@@ -5323,9 +5386,11 @@ to A-G17 and A-G26.
      - In the foreign form only: `stale_classification_does_not_move_a_new_change`. A delta's classification cannot
        predate its own absorption, and the investigator's discharge for a foreign change is buildable now. This
        tests the position narrowing.
-     - A substitution and a carry: `non_standing_absorb_discharges_nothing`. Its delta form uses a superseded
-       adverse disposition, since a delta's `ABSORB` ends the object. The foreign form (an agent's `ABSORB`, S-2) is
-       carried to L8f.
+     - Carried to L8f whole: `non_standing_absorb_discharges_nothing`. A delta's `ABSORB` ends the object, and a
+       delta disposition that does not stand cannot be built: an adverse one stops standing only when a standing
+       record supersedes it, and that record is itself a disposition that discharges the step or ends the delta
+       (`judgment.py:82-95`; revision 130, re-check same-family B3). Its foreign form (an agent's `ABSORB`, S-2)
+       needs L8f.
      - R147's wait in place of the attention: `unanswerable_delta_waits_with_human_attention`. Its
        `HUMAN_ATTENTION` assertion is carried to L8m.
   2. **A scratch ledger end to end on a quarantined delta:**
@@ -5334,9 +5399,11 @@ to A-G17 and A-G26.
        `would_issue`;
      - the disposition step is ready for the human;
      - a human's `ABSORB` stands, and both steps end with the delta.
-  3. **The kept identity.** An envelope issued and a classification admitted against the investigator step before
-     L8d, with today's id, are read by the new derivation: the envelope opens, and the classification discharges the
-     step.
+  3. **The kept identity**, against envelopes and a classification made before L8d with today's id:
+     - (a) a null-brief envelope opens;
+     - (b) a brief-bound envelope is refused at open, stays open, and derives no `REISSUE` (R144, R149);
+     - (c) the admitted classification bound to the old id discharges the step;
+     - (d) an envelope issued after L8d opens.
   4. **The iteration bound.** Results without a classification leave the step `READY` until the budget is spent.
      After that it waits with R145's text, derives no attention, and is absent from `schedule.ready`. This is run
      with the default budget and with `flow("budget")` set to 1.
@@ -5353,8 +5420,38 @@ to A-G17 and A-G26.
      listed `READY`, subject to discharge (R148's disclosed deviation). A reserved-leaf delta's SD-69 `ABSORB` ends
      its steps.
 
-  Tests 1, 2 and 4-7 fail on the parent. Test 3 passes on the parent and pins the kept identity. Test 8's listing fails
-  on the parent, where R33's wait holds.
+  Tests 1, 2 and 4-7 fail on the parent. In test 3, (a) and (d) pass on the parent and pin the kept identity;
+  (b) and (c) fail there (re-check Codex N1, same-family N3). Test 8's listing fails on the parent, where R33's wait
+  holds. Add to test 4 a superseded discharging classification: the step returns to `READY` (R145).
+
+**Narrow re-checks of revision 129 (L8c and L8d).** Both NO-PASS; no SERIOUS CHALLENGE. Every finding of revision
+127's checks was closed at the rule level, except as below.
+- **Records** (scratch, with probes): Codex, `/tmp/claude-1000/l8-check4/codex/record.md` (B1-B3, N1-N4); same
+  family, `/tmp/claude-1000/l8-check4/claude/record.md` (B1-B3, N1-N8).
+- **Repaired in revision 130:**
+  - **The plan read at the head through the binding index** (both B1). The decisions stay out of the index, so the
+    `AMEND`'s contract keeps its issue-time plan. Test 4 adds the change between issue and submission.
+  - **Restoring items by unit coverage** (Codex B2, same-family N1-N2). The relation is now capability for the
+    restoration's real write set `W`, with one open/closed predicate, item-level and current-revision discharge,
+    and the residual (capability, not intent) disclosed. Test 3 grows to (a)-(i).
+  - **The upholding's owner read at the head** (same-family B2). It is now read at the disposition's admission.
+  - **A pre-L8d brief-bound envelope cannot open** (Codex B3, same-family N4). This is disclosed under R149's
+    lifecycle, and test 3 is split.
+  - **An unbuildable delta substitution** (same-family B3). The case is carried to L8f whole.
+  - **The notes:**
+    - the parent-failure claims (Codex N1, same-family N3);
+    - one version source (same-family N5);
+    - `ANSWERED` re-derived (same-family N6);
+    - the no-standing-plan holder (same-family N7);
+    - the two unneeded pin changes (same-family N8);
+    - `Reports.identities()`'s spelling (Codex's N9 row).
+- **Confirmed by both:**
+  - the plan-free identity, with no collision;
+  - the empty investigator `params` as a representation the plan may choose (the register's row says only "keyed
+    by params");
+  - the budget bound and readiness;
+  - C37 and L8m;
+  - the closed revision-127 findings.
 
 **Checks of revision 127 (L8c and L8d's detailing).** Both NO-PASS; no SERIOUS CHALLENGE.
 - **Records** (scratch, with their probes): Codex (GPT 6 Astra), `/tmp/claude-1000/l8-check3/codex/record.md`; same
