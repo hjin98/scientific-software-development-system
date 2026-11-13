@@ -8,6 +8,25 @@ This hand-off replaces `SSDS-8.0-G2-GATE-LIFT-HANDOFF-2026-11-11.md` for resumin
   the next SD is **SD-187**.
 - **Protocol:** SSDP 7.2.1.
 
+## 0. Update, later on 2026-11-12 (supersedes §1, §2 and §6 where they differ)
+
+- **L8e's detailing is checked:** plan revisions 140-142. Codex passed revision 140; the same family passed
+  revision 141's probe re-check.
+- **C36-C41 are answered,** all as recommended: stakeholder record **item 118, SD-187 to SD-192** (`a457bb37`).
+  Plan revision 143 marks them. The next item is **119**, and the next SD is **SD-193**.
+- **Running at this update:** the L8e build, by a Claude builder in a `.claude/worktrees/agent-*` worktree, from
+  `/tmp/claude-1000/l8-build-e/brief.md`. Its output is uncommitted in that worktree.
+- **Next:**
+  1. Commit the L8e build on its worktree branch.
+  2. Check the build in both families, with the real-Admission and salvage gates exercised.
+  3. Cherry-pick it onto the branch and record it in the plan.
+  4. Then, as the answers unblock them:
+     - the Stage S rounds for C37 (SD-188) and C39 (SD-190);
+     - L8f (S-2);
+     - L8g and L8h (S-6, S-7);
+     - L8i (C40), L8j, L8k (C41), L8l (S-4), L8m (after the C37 round), and L8n (C38).
+- **Codex** was at 93% of its weekly window; it resets 2026-11-13 18:05 CST.
+
 ## 1. Where things stand
 
 **Done and merged (nothing pushed):**
