@@ -273,9 +273,9 @@ def guarded_member(record: Any) -> bool:
     ``FINDING``, a human's ``REVIEW NO_PASS``), which F1 passes by kind. Each guard and its consumer:
 
     - ``TASK_RESULT.offers`` (R152) and ``REVIEW.offer_acceptance`` (R154): L8l;
-    - ``EXTERNAL_CONSULTATION.newer`` (R159): L8h. ``repository`` and the three reason tokens were guarded until
-      L8g, which lifted them with their consumers in one change (R170): the Dispatcher's link check writes them, the
-      schema requires them, and Admission checks ``repository`` against the local pin (``REF_TARGET``);
+    - ``EXTERNAL_CONSULTATION.newer`` (R159) was lifted with L8h's real producer and advisory consumer (R175-R177).
+      ``repository`` and the three reason tokens were lifted together at L8g (R170); Admission still checks the
+      exact repository against the local pin (``REF_TARGET``);
     - an ``{absorption}`` entry in an ``identity`` basis (R160), on any kind, a lifecycle kind's included. L8f (R164)
       lifts it for a foreign disposition only: an ``INTAKE_DISPOSITION`` whose own target is ``{absorption}``, for
       every ``{absorption}`` entry of its basis (its minimum, and any other, which step 2 checks for existence). It
@@ -289,8 +289,6 @@ def guarded_member(record: Any) -> bool:
     fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
     if kind == "TASK_RESULT" and "offers" in fields or kind == "REVIEW" and "offer_acceptance" in fields:
         return True  # L8l
-    if kind == "EXTERNAL_CONSULTATION" and "newer" in fields:
-        return True  # L8h
     if kind == "INTAKE_DISPOSITION" and TARGET_TYPES["absorption"](record.get("target")):
         return False  # L8f (R164): a foreign disposition's basis is read by its own step-2 branch (R162)
     basis = record.get("basis") if isinstance(record.get("basis"), list) else []

@@ -20,6 +20,7 @@ from .frames import in_enactment_frame
 from .items import IMPLEMENTER_KINDS, ItemObligation
 from .plans import resolve, units_in, work_key
 from .reports import NO_REPORT_OUTCOMES, REALIGN_OUTCOMES, STALE_BINDING_OUTCOMES, UPDATE_PROPOSED_OUTCOMES, Reports
+from .reports import NEWER_EXTERNAL_OUTCOMES
 from .state import F
 
 ROUTE_OUTCOMES = ("AMEND", "ESCALATE", "PARTITION")  # §15.5: an item route's decision; DECLINE for a kept fence
@@ -387,6 +388,19 @@ class Briefing:
             return None
         return self._reports.realignment_view(o)
 
+    def external(self, o: Any) -> dict[str, Any] | None:
+        """The shared consultation facts for a mechanical or newer-revision brief (R179)."""
+
+        from . import queries
+
+        if o.kind == "RECONSULT":
+            subject = o.target.get("subject")
+        elif o.kind == "COORDINATE" and set(o.target) == {"external", "newer"}:
+            subject = o.target["external"]
+        else:
+            return None
+        return queries.external(self.w, subject)
+
     def memory_uncertainties(self, o: Any) -> list[dict[str, str]]:
         """Route 1's required review items (Manual §16.11 (g)(1), §16.5; S-10 item 8; gate-lift L2e): the memory
         uncertainty ``{obligation, cause}`` a result carrying a candidate stated, its cause read in the frame of the
@@ -459,6 +473,8 @@ class Briefing:
         target = o.target
         if o.kind == "CONTRACT":
             return list(TASK_OUTCOMES)  # the principal authors the contract by a plan change
+        if o.kind == "COORDINATE" and set(target) == {"external", "newer"}:
+            return sorted(NEWER_EXTERNAL_OUTCOMES)
         if "report" in target and target["report"] in self.s.records:
             return sorted(self._reports.report_outcomes(target["report"]))
         if "recurrence" in target or "refused" in target:

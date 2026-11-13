@@ -55,6 +55,7 @@ UNAVAILABLE_OUTCOMES = frozenset({"ACCEPT", "REJECT"})
 #: A realignment decision's answers (the register's S-1 row, SD-113; gate-lift plan R142): ``AMEND`` (an ordinary item
 #: restoring ``v0``), ``CHALLENGE`` or ``ESCALATE``; ``ESCALATE`` answers it, unlike on an item route.
 REALIGN_OUTCOMES = frozenset({"AMEND", "CHALLENGE", "ESCALATE"})
+NEWER_EXTERNAL_OUTCOMES = frozenset({"AMEND", "DECLINE", "ESCALATE"})
 
 
 @dataclass(frozen=True)
@@ -307,11 +308,40 @@ class Reports:
         out += self._recurrence()
         out += self._stale_bindings()
         out += self._realignments()
+        out += self._newer_externals()
         out += self._update_proposed()
         out += self._memory_unavailable()
         out += self._refused_reviews()
         out += self._fence_coordinations()
         out += self.w.rejection_coordinations()
+        return out
+
+    def _newer_externals(self) -> list[Any]:
+        """R177/R178: one advisory per (external subject, newer triple), with no routing-plan identity.
+
+        Keep these conditions outside ``identities``/the head binding index: a result's contract resolves at
+        its verified issue position even after an answer, retired condition or standing-plan change.
+        """
+
+        from .queries import external
+        from .workflow import make
+
+        out = []
+        holder, plan = self.principal(None)
+        for subject in sorted(self.s.view.structure.units):
+            facts = external(self.w, subject)
+            latest = facts["latest"] if facts is not None else None
+            newer = latest.get("newer") if latest is not None else None
+            if newer is None or newer["rev"] == latest["of"]["rev"]:
+                continue
+            o = make("COORDINATE", {"external": subject, "newer": newer}, holder=holder, plan=plan,
+                     detail=f"advisory newer external revision for {subject}; blocks nothing")
+            answered = any(self.s.record(rid)["outcome"] in NEWER_EXTERNAL_OUTCOMES
+                           and (self.s.record(rid)["actor_class"] == "HUMAN"
+                                or self._issued_to_principal(o, self.s.record(rid), self.s.position_of(rid)))
+                           for rid in self.w.items.answers_to(o.id))
+            if not answered:
+                out.append(o)
         return out
 
     def identities(self) -> list[Any]:

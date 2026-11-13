@@ -847,9 +847,8 @@ class TheConsultationGuards(step8c.External):
         self.assertEqual(self.dispatch(self.with_fields(self.consultation(n=1), repository=LOCATOR)),
                          (False, ("REF_TARGET",)))
 
-    def test_each_guarded_member(self) -> None:
-        """R159's member guard kept at L8g: ``newer`` (L8h) on a schema-valid, Dispatcher-signed consultation is
-        refused per record ``SCHEMA_UNSUPPORTED`` and never on the chain."""
+    def test_newer_consumed_at_l8h(self) -> None:
+        """R176 lifts newer with its real producer and advisory consumer; all other guards stay covered."""
 
         accepted = self.consultation()
         newer = {**accepted["fields"]["of"], "rev": "sha256:" + "9" * 64}
@@ -861,10 +860,10 @@ class TheConsultationGuards(step8c.External):
                 self.assertEqual(record_violations(rec), [], "schema-valid first")
                 req = self.request([rec], base_position=len(self.entries()) - 1)
                 decision = self.admission.admit(self.issuer.sign(req), self.baseline)
-                # the record's own step-2 refusal, not gated's request-level reason (revision 140)
-                self.assertEqual((decision.decision, decision.reasons), ("REJECT", ()))
-                self.assertEqual(dict(decision.refused).get(rec["id"]), ("SCHEMA_UNSUPPORTED",))
-                self.assertNotIn(rec["id"], self.state().s.records)
+                # Only the L8h-owned guard is lifted; the other member-guard tests are unchanged.
+                self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()))
+                self.assertNotIn(rec["id"], dict(decision.refused))
+                self.assertIn(rec["id"], self.state().s.records)
 
 
 class TheResultAndReviewGuards(l3c.PlanLedger):

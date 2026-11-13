@@ -754,3 +754,60 @@ def imported_status(support: Any, triple: dict[str, str]) -> bool:
     return any(support.passing(rid) and s.record(rid)["target"] == triple and s.acts(rid) and not s.superseded(rid)
                and not support.j.vetoed(rid) and s.status1(rid) != "REVOKED"
                for rid in s.of_kind("ACCEPTANCE", "LEGACY_ACCEPTANCE"))
+
+
+def newer_accepted(support: Any, of: dict[str, str]) -> dict[str, str] | None:
+    """R175: the mapped subject's accepted current triple in this same qualified derivation, if different.
+
+    This deliberately uses SD-128's acceptance predicate, not validity or the latest historical acceptance.
+    Neither a replacement subject at the pinned path nor an unaccepted current tip supplies ``newer``.
+    """
+
+    s = support.s
+    unit = s.view.structure.units.get(of["subject"])
+    if unit is None or not unit.subject:
+        return None
+    current = dict(zip(("subject", "scope_id", "rev"), s.subject_triple(of["subject"])))
+    return current if current != of and imported_status(support, current) else None
+
+
+def external_pin(state: Any, subject: str) -> dict[str, str] | None:
+    """The effective git-pinned EXTERNAL subject, or none (R173). No external reads."""
+
+    unit = state.view.structure.units.get(subject)
+    if unit is None or not unit.subject or state.view.structure.kind(subject) != "EXTERNAL":
+        return None
+    pins = [term.to_json() for term in unit.scope if term.is_pin]
+    return pins[0] if len(pins) == 1 and "git" in pins[0] else None
+
+
+def external(w: Any, subject: str) -> dict[str, Any] | None:
+    """R173/R174/R179: one standing/latest reader and the facts both mechanical work and briefs consume.
+
+    Standing reads base (including visibly provisional observations), not an outcome-specific pass. Latest
+    includes UNQUALIFIED, which can retire an advisory without superseding an older imported acceptance.
+    The age is local admitted positions, inclusive; it applies independently of the latest outcome.
+    """
+
+    s, d = w.s, w.d
+    pin = external_pin(s, subject)
+    if pin is None:
+        return None
+    target = dict(zip(("subject", "scope_id", "rev"), s.subject_triple(subject)))
+    standing = sorted((rid for rid in s.of_kind("EXTERNAL_CONSULTATION")
+                       if s.record(rid)["target"] == target and d.base(rid) > F),
+                      key=lambda rid: (s.position_of(rid), rid))
+    consultations = [{"record": rid, "position": s.position_of(rid), "outcome": s.record(rid)["outcome"],
+                      "base": _VALUE[d.base(rid)], **s.record(rid)["fields"]} for rid in standing]
+    latest = consultations[-1] if consultations else None
+    after = s.policy.reconsult_after
+    triggers = []
+    if latest is None:
+        triggers.append("NO_STANDING_CONSULTATION")
+    else:
+        if latest["outcome"] == "UNQUALIFIED":
+            triggers.append("UNQUALIFIED")
+        if after is not None and s.n - latest["position"] >= after:
+            triggers.append("POLICY_AGE")
+    return {"subject": subject, "target": target, "pin": pin, "position": s.n, "reconsult_after": after,
+            "consultations": consultations, "latest": latest, "triggers": triggers, "advisory": True}

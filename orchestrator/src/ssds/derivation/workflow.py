@@ -717,6 +717,7 @@ class Workflow:
         found += self._reissue_obligations()
         found += self._evidence_obligations()
         found += self._intake_obligations()
+        found += self._external_obligations()
         for item in self.items.all:
             found.append(item.obligation)
             found.extend(item.route.decisions)
@@ -735,6 +736,19 @@ class Workflow:
 
     def of_kind(self, *kinds: str) -> list[Obligation]:
         return [o for o in self.obligations if o.kind in kinds]
+
+    def _external_obligations(self) -> list[Obligation]:
+        """R174: advisory Dispatcher work, never an agent task or a consumer block."""
+
+        from .queries import external
+
+        out = []
+        for subject in sorted(self.s.view.structure.units):
+            facts = external(self, subject)
+            if facts is not None and facts["triggers"]:
+                out.append(make("RECONSULT", facts["target"], holder=DISPATCHER,
+                                detail="advisory consultation: " + ", ".join(facts["triggers"])))
+        return out
 
     def _plan_obligations(self) -> list[Obligation]:
         """``PLAN_ACCEPT`` for a plan with uncovered items and ``CONTRACT`` for a covered item lacking a lint-clean

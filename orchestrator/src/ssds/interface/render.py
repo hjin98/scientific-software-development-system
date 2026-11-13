@@ -821,6 +821,7 @@ class Renderer:
                     decisions += self._no_part_triggers(x)
                 decisions += self._stale_binding_lines(x)
                 decisions += self._realignment_lines(x)
+                decisions += self._external_lines(x)
         attention = [f"- {h.id}: {h.target_json} ({h.params.get('materiality')})"
                      for h in self.w.of_kind("HUMAN_ATTENTION") if h.plan == o.plan]
         since = max((self.s.position_of(r) for r in self.s.of_kind("COORDINATION_DECISION")
@@ -937,7 +938,35 @@ class Renderer:
 
     # -- dispatch -------------------------------------------------------------------------------------------------
 
+    def _external_lines(self, o: Any) -> list[str]:
+        """Format R179's owned query facts without deriving a different latest observation here."""
+
+        facts = self.w.briefing.external(o)
+        if facts is None:
+            return []
+        latest = facts["latest"]
+        lines = [f"  - external {_json(facts['target'])}; git pin {_json(facts['pin'])}",
+                 f"  - advisory; blocks nothing; local position {facts['position']}; "
+                 f"reconsult_after {_json(facts['reconsult_after'])}; triggers {_json(facts['triggers'])}",
+                 f"  - latest standing consultation: {_json(latest)}"]
+        if latest is not None and latest["base"] == "P":
+            lines.append("  - observation is provisional; this advisory does not upgrade its support")
+        if o.kind == "COORDINATE":
+            lines.append(f"  - newer producer triple {_json(o.target['newer'])}; holder {o.holder}; "
+                         f"routing plan {_json(o.plan)}")
+            if o.holder == "HUMAN":
+                lines.append("  - AMEND unavailable: a human-held decision without a plan has no plan-writing "
+                             "candidate path; DECLINE and ESCALATE remain available")
+            lines.append("  - ESCALATE answers this decision; its human attention still waits for the human-answer path")
+        return lines
+
     def brief(self, o: Any) -> Brief:
+        if o.kind == "RECONSULT":
+            governs = self.governs(o)
+            return Brief("RECONSULT", o.id, governs, (), (
+                ("Header", self._header(o, "RECONSULT", governs)),
+                ("External consultation", "mechanical Dispatcher duty; no agent task is issued\n"
+                 + "\n".join(self._external_lines(o)))))
         if o.kind == "GATE":
             return self.gate(o)
         if o.kind in ("COORDINATE", "CONTRACT"):

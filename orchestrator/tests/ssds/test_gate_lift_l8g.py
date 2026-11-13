@@ -748,11 +748,11 @@ class TheAdmission(step8c.External):
                 self.assertTrue(record_violations(rec))
                 self.assertEqual(self.dispatch(rec), (False, ("SCHEMA_RECORD",)))
 
-    def test_newer_stays_guarded(self) -> None:
+    def test_newer_is_consumed_at_l8h(self) -> None:
         accepted = self.consultation()
         rec = self.with_fields(accepted, newer={**accepted["fields"]["of"], "rev": "sha256:" + "9" * 64})
         self.assertEqual(record_violations(rec), [], "schema-valid first")
-        self.assertEqual(self.dispatch(rec), (False, ("SCHEMA_UNSUPPORTED",)))
+        self.assertEqual(self.dispatch(rec), (True, ()))  # R176: the narrow L8h lift
 
 
 class ThePackagePinnedUnit(step8c.External):

@@ -12,6 +12,7 @@ and equals derivation from scratch; storing it is its caller's.
 from . import queries
 from .queries import consulted, imported_status  # another ledger's consultation (Phase G plan §3.7 8d)
 from .queries import unconsulted_reason  # why a git pin names no triple (gate-lift plan R169)
+from .queries import newer_accepted  # the mapped subject's accepted current triple (gate-lift plan R175)
 from .baseline import BaselineStructure, baseline_structure, genesis_structure_problems
 from .execution import configuration as run_configuration
 from .execution import effective_bound_hours, execution_basis, outcome_problems
@@ -64,6 +65,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 
 __all__ = [
+    "newer_accepted",
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
     "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "principal_system", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "unconsulted_reason", "repositories_at", "repository_lists", "forbidden_repositories", "policy_at", "baseline_structure", "consequences", "trust_roots",
     "derive", "trial", "check_basis", "params_key", "record_params", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",

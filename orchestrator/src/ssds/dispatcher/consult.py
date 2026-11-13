@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from ssds.derivation import consulted, derive, imported_status, repositories_at, unconsulted_reason
+from ssds.derivation import newer_accepted
 from ssds.ledger.qualification import currentness, host_keys
 
 from .realize import _with_id
@@ -98,6 +99,10 @@ def consultation(local: Any, subject: str, issuer_key: str, *, expected: str,
             outcome = "ACCEPTED" if triple is not None and imported_status(other, triple) else "NOT_ACCEPTED"
             if triple is not None:
                 fields["of"] = triple
+                if outcome == "ACCEPTED":
+                    newer = newer_accepted(other, triple)
+                    if newer is not None:
+                        fields["newer"] = newer
             else:
                 why = unconsulted_reason(other, pin, held.head)
                 reason = [why] if why is not None else []
