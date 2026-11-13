@@ -8,6 +8,28 @@ This hand-off replaces `SSDS-8.0-G2-GATE-LIFT-HANDOFF-2026-11-11.md` for resumin
   the next SD is **SD-187**.
 - **Protocol:** SSDP 7.2.1.
 
+## 0a. Update, 2026-11-13 morning (supersedes §0 where they differ)
+
+- **Plan:** at revision 151 (HEAD `22c4188b`).
+- **L8e:** built, repaired and merged (`ce070bc2`, `c5072d93`). The member guard now runs on every entry path:
+  step 2, `admit_lifecycle` and genesis.
+- **L8f (S-2):** detailed at revisions 145-148; the same-family check PASSED at revision 147.
+  - **Building now**, in `.claude/worktrees/agent-aef82ce13a28cb7fe`, uncommitted, from
+    `/tmp/claude-1000/l8-build-f/brief.md`.
+  - When it reports: commit on that branch, verify, cherry-pick, record.
+- **L8g (S-6):** detailed at revisions 149-151; the same-family check PASSED at revision 150. Its build follows L8f's
+  merge, since both edit `checks.guarded_member`.
+- **Codex:** at 95% until its reset at 2026-11-13 18:05 CST. The remainder is held as the cross-family reserve.
+  - After the reset, Codex checks L8f (detailing and build) and L8g's detailing.
+  - Briefs: `/tmp/claude-1000/l8f-check1/brief.md` and `/tmp/claude-1000/l8g-check1/brief.md`; write Codex
+    variants with `codex/` scratch dirs. Launch scripts as in §5.
+- **Decided under the standing authority, for the end-of-run report:** L8g's designation key also gates
+  `PROJECT_FORK` (R171, T-G2), and GR37's `of` is kept (T-G1).
+- **Still waiting on later work:**
+  - L8h (after L8g), L8i (C40), L8j, L8k (C41), L8l (after L8f), L8m (C37's Stage S round), L8n (C38);
+  - the Stage S rounds for C37 (SD-188) and C39 (SD-190).
+- **All L8 scratch** is mirrored in `scratch-l8-2026-11-11/`.
+
 ## 0. Update, later on 2026-11-12 (supersedes §1, §2 and §6 where they differ)
 
 - **L8e's detailing is checked:** plan revisions 140-142. Codex passed revision 140; the same family passed
