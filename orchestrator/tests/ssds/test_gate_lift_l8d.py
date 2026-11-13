@@ -272,6 +272,22 @@ class IterationBound(unittest.TestCase):
         (fresh_o,) = ob.steps(later).values()
         self.assertEqual(ob.w().readiness(fresh_o).state, READY)
 
+    def test_only_results_bound_to_the_step_count(self) -> None:
+        """R145 (same-family build check N1): "its admitted ``TASK_RESULT``s bound to it (``binding.obligation`` is its
+        id)": a result bound to another obligation does not spend its budget (``flow("budget")`` = 1)."""
+
+        from ssds.ledger.read import with_id
+
+        ob = Object(1)
+        (o,) = ob.steps(ob.delta).values()
+        rec = record("TASK_RESULT", target={"task": "other"}, outcome="COMPLETE", actor=agent("x"), actor_class="AGENT",
+                     fields={"slots": {"claims": {"none": "NONE_MADE"}, "findings": {"none": "NONE_FOUND"}}})
+        rec["binding"] = fresh(agent("x"), "other")
+        ob.sc.admit(with_id(rec))
+        self.assertEqual(ob.w().readiness(o).state, READY)
+        ob.result(o)
+        self.assertEqual(ob.w().readiness(o).state, WAITING, "its own bound result spends it")
+
     def test_answered_reverts(self) -> None:
         """With no standing disposition and an unspent budget, the only standing classification taken out of standing
         returns the step to ``READY``: by an open blocking challenge, by its revocation by an upheld challenge, and by
@@ -550,6 +566,34 @@ class EndToEnd(AtAdmission):
         self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
         self.assertTrue(self.workflow().d.j.stands(absorb["id"]))
         self.assertEqual([x for x in self.workflow().obligations if x.kind == "INTAKE" and x.target == self.delta], [])
+
+
+class DischargedAtAdmission(AtAdmission):
+    """Same-family build check N2: once the investigator step is discharged (R145), a further ``TASK_RESULT`` bound to
+    it is refused ``OBLIGATION_DISCHARGED`` at the real Admission (F31's existing legality consumer reading R145's
+    discharge; disclosed): a task issued before another actor's classification discharged the step cannot close by
+    its result (the stranded-task corollary, for L8f/L8m)."""
+
+    def test_a_result_bound_to_a_discharged_step_is_refused(self) -> None:
+        from ssds.ledger.read import with_id
+
+        o = self.step(self.delta)
+        head = len(self.entries()) - 1
+        revision = self.workflow().contract_revision(o)
+        issued_first, issued_late = (
+            self.issuer.issue(task_id=f"intake-{n}", obligation_id=o.id, role=o.holder, contract_revision=revision,
+                              governs=GOVERNS, route="HARNESS", issued_at_position=head) for n in (1, 2))
+        got, _ = self.investigation(issued_first, self.delta)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        self.assertEqual(self.workflow().discharge(o), "DISCHARGED")
+        none = {"claims": {"none": "NONE_MADE"}, "findings": {"none": "NONE_FOUND"},
+                "unverified_assumptions": {"none": "NONE_MADE"}}
+        own = self.bind(record("TASK_RESULT", target={"task": issued_late.envelope["task_id"]}, outcome="NONE_FOUND",
+                               fields={"slots": none}), issued_late)
+        own = with_id({**own, "binding": {**own["binding"], "item": issued_late.envelope["contract_revision"]}})
+        got = self.real.admit(self.signed(issued_late, [own], base_commit=self.observed), self.observed)
+        self.assertEqual(dict(got.refused).get(own["id"]), ("OBLIGATION_DISCHARGED",), got)
+        self.assertNotIn(own["id"], self.workflow().s.records)
 
 
 class KeptIdentity(AtAdmission):

@@ -725,26 +725,37 @@ class Reports:
 
     def _realign_answer(self, o: Any, held: bool) -> str | None:
         """R142's counting: the first admitted ``COORDINATION_DECISION`` naming ``o`` whose outcome is ``AMEND``,
-        ``CHALLENGE`` or ``ESCALATE``; on a decision the human holds, only an authenticated human's (SD-55's pattern).
-        Any other outcome answers nothing, as for ``pem.stale_binding``. The human holds it when the chain holds an
-        ``ESCALATE`` (``held``), or when no plan was standing where the answer was admitted (R143: "If a plan becomes
-        standing before that decision is answered, its holder becomes that plan's principal"): the holder an answer
-        met is the one it is judged against, so a later ``standing_plan`` change neither revives nor voids an answer
-        already counted (test 4: the ids and waits persist)."""
-
-        from .state import policy_at
+        ``CHALLENGE`` or ``ESCALATE`` and whose actor may answer it (revision 136's "who may answer"; L8c build check,
+        Codex B2). An authenticated human's answer always counts. A non-human answer counts when it is bound to an
+        envelope for this decision issued while the decision's holder was the principal (``_issued_to_principal``):
+        so a principal task validly issued under P still counts after ``standing_plan`` moves to Q or to none, and a
+        decision whose holder at issue was the human (no standing plan, or after ``ESCALATE``) has no principal
+        envelope that could count. On a held decision (``held``) only an authenticated human's answer counts (SD-55's
+        pattern). The answers are read in the admitted state, so a counted answer stays counted under any later policy
+        change. Any other outcome answers nothing, as for ``pem.stale_binding``."""
 
         s = self.s
         for c in sorted(self.w.items.answers_to(o.id), key=lambda c: (s.position_of(c), c)):
             record = s.record(c)
             if record["outcome"] not in REALIGN_OUTCOMES:
                 continue
-            if record["actor_class"] != "HUMAN":
-                policy = policy_at(s.h, s.position_of(c))
-                if held or policy is None or not policy.flow("standing_plan"):
-                    continue  # held for an authenticated human; an unreadable policy fails closed the same way
-            return c
+            if record["actor_class"] == "HUMAN" or (not held and self._issued_to_principal(o, record,
+                                                                                         s.position_of(c))):
+                return c
         return None
+
+    def _issued_to_principal(self, o: Any, record: Any, position: int) -> bool:
+        """``record`` is bound to an envelope for ``o`` (its ``binding.obligation``) whose issue position the
+        historical resolver reads (``conformance.envelope_position``, ``issued_obligation``, R141's), and there ``o``
+        was derived with the principal as its holder."""
+
+        from .conformance import envelope_position, issued_obligation
+        from .workflow import PRINCIPAL
+
+        if (record.get("binding") or {}).get("obligation") != o.id:
+            return False
+        issued = issued_obligation(self.s.h, o.id, envelope_position(self.s.h, record, position))
+        return issued is not None and issued.holder == PRINCIPAL
 
     def _realign_route(self, duty: Realignment) -> RealignRoute:
         """R142's chain: the first decision has ``after: null``; each answer is followed by its own work, and the
@@ -834,6 +845,8 @@ class Reports:
         """Whether an item, by its fixed kind and authority and its scope, can perform the restoration (R142; its
         capability, not its intent, disclosed):
 
+        - **role (revision 136):** its kind is an implementer kind (``IMPLEMENT``, ``REPAIR``, ``MIGRATE``, ``AUTHOR``,
+          ``DOCUMENT``), whose holder may write product or authority units; never ``INVESTIGATE``;
         - **scope:** with a contract, every unit of ``W`` lies within its write scope by the write-scope owner's own
           test (``writescope._within`` over ``view_head`` and ``view_v0``, both sides, as ``AUTH_WRITE_SCOPE`` reads it);
           before a contract, the bound lint enforces: every head-side atom of ``W`` lies within ``affected`` resolved in
@@ -848,8 +861,14 @@ class Reports:
 
         from . import writescope
         from .conformance import domain_violations
+        from .items import IMPLEMENTER_KINDS
         from .plans import contained, resolve
 
+        if item.kind not in IMPLEMENTER_KINDS:
+            # role (revision 136; L8c build check, Codex B1): only an implementer kind's holder may write product or
+            # authority units (Manual §10.2, §12.3); an INVESTIGATE item never restores, whatever a future contract
+            # says. R142's own test, beside the domain test, whose conformance clause keeps its meaning
+            return False
         head, restored, written = self.restoration(duty)
         contract = item.contract
         if contract is not None:

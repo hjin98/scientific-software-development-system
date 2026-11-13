@@ -166,6 +166,8 @@ class Realign:
         # a human's decision carries no task binding at Admission; a fixture's human AMEND with a plan change binds one,
         # so its wait can be read (R143: Admission refuses such a human AMEND until C38; test 8)
         binding = None if (human and plan_change is None) or not bound else fresh(actor, task, obligation=o.id)
+        if binding is not None and not human and issued_at is None:
+            issued_at = self.issue()  # an agent's task is issued at the head (R142's "who may answer", revision 136)
         if binding is not None and issued_at is not None:
             data = json.dumps({"envelope": {"task_id": task, "obligation_id": o.id, "issued_at_position": issued_at}},
                               sort_keys=True).encode()
@@ -817,6 +819,34 @@ class Restoring(unittest.TestCase):
                                 affected='["design", "ssds.manifest"]', extra_item='authority = "D3"\n'))
         self.assertEqual(route(r), ("WAIT", None, "awaiting-amendment"))
 
+    def test_l_the_role_test(self) -> None:
+        """(l) The role test (revision 136; L8c build check, Codex B1, its ``Capability`` probe): over Codex's D3
+        ``design.scope`` restoration (``W`` = ``{design, ssds.manifest, ssds.unclassified}``), a contractless
+        ``INVESTIGATE`` item whose ``affected`` covers ``W`` is lint-clean and not restoring, so the next decision is
+        owed at once; the domain test alone (conformance's clause, unchanged) does not refuse it. A same-scope ``AUTHOR``
+        D3 item is no positive here either (``W`` holds ``ssds.unclassified``, the cross-domain case); the ``REPAIR``
+        positive is test (b)'s."""
+
+        from ssds.derivation.conformance import domain_violations
+
+        d3 = dict(key=("design", "scope"), narrow='scope = [{ path = "design.md" }]',
+                  wide='scope = [{ path = "design.md" }, { path = "more.md" }]',
+                  extra_policy=f'[domains.D3]\nowner = "{OWNER}"\n')
+        scope = '["design", "ssds.manifest", "more.md", "ssds.unclassified"]'
+        r = Realign(**d3)
+        d1, _ = r.amended(r.decision(), r.adding(fix_block(kind="INVESTIGATE", write_scope=None, affected=scope)))
+        w = r.w()
+        reports = Reports(w)
+        (duty,) = reports.realignment_duties()
+        written = reports.restoration(duty)[2]
+        self.assertEqual(written, {"design", "ssds.manifest", "ssds.unclassified"})
+        part = w.s.plans.plans["plan.work"].items["plan.work.fix"]
+        self.assertEqual(w.s.plans.item_lint("plan.work.fix"), ())
+        kinds = {u: w.s.view.structure.kind(u) for u in written}
+        self.assertEqual(domain_violations("INVESTIGATE", None, kinds, contracted=False), [], "the domain clause's meaning")
+        self.assertFalse(reports.can_restore(duty, part.parsed))
+        self.assertEqual(route(r), ("OWE", d1["id"], PRINCIPAL_ROLE))
+
     def test_j_evidence_specifications(self) -> None:
         """(j) Evidence specifications (revision 132): an ``AUTHOR`` item whose contract names the ``EVIDENCE_SPEC``
         unit in ``W`` is restoring; one whose contract does not is not; before a contract, such an item waits. ``W``
@@ -1206,6 +1236,275 @@ class HumanAnswersAtAdmission(RealignAtAdmission):
         self.assertNotIn(amend["id"], self.state().records)
         (still,) = self.realign()
         self.assertEqual(still.id, held.id)
+
+
+def adopt_policy(t: RealignAtAdmission, standing: str | None) -> None:
+    """A ``RULESET_ADOPTION`` putting a policy with ``standing_plan`` at ``standing`` (removed with None) in force, as
+    a lifecycle entry appended under the ledger's own host key with its policy object and a witnessed checkpoint.
+    Admission admits no ``RULESET_ADOPTION``, so this controlled transition is a fixture (Codex's
+    ``PolicyAdmission.adopt_policy``, L8c build check); it replaces no Admission, Conformance or Reports owner."""
+
+    from ssds.ledger.append import HostKey, append_entry, write_checkpoint
+    from ssds.ledger.qualification import FileWitness
+
+    from ._fixtures import entry
+
+    s = t.state()
+    old = s.h.ruleset(s.n)
+    replacement = "" if standing is None else f'standing_plan = "{standing}"'
+    data = t.text(".ssds/policy.toml").replace('standing_plan = "plan.work"', replacement).encode()
+    digest = "sha256:" + hashlib.sha256(data).hexdigest()
+    rec = record("RULESET_ADOPTION", target=None, actor=t.human(),
+                 fields={"system": old["system"], "policy": digest, "analyzers": ["ssds.analyzer.python/1"]})
+    last = t.entries()[-1]
+    key = HostKey.from_private_bytes((t.home.root / "keys" / "admission" / "demo.ed25519").read_bytes())
+    made = append_entry(t.ledger, entry("demo", last.position + 1, last.digest, key, lifecycle=rec, obs=t.head()), key,
+                        last.commit, objects={digest: data})
+    write_checkpoint(FileWitness(t.home.witness_root), made.checkpoint)
+
+
+class InvestigatorAtAdmission(RealignAtAdmission):
+    """Test 3 (l), revision 136 (L8c build check, Codex B1; Codex's ``InvestigatorAdmission`` probe): on the dangling-D4
+    fixture, the principal's signed ``AMEND`` adding a contractless ``INVESTIGATE`` item in place of the restoring
+    ``REPAIR`` is admitted and integrates; with no capable restoring item the next decision is owed at once."""
+
+    def test_l_investigation_is_not_restoration(self) -> None:
+        files = self.fix_change()
+        files["plans/work.md"] = files["plans/work.md"].replace(
+            REPAIR, fix_block(kind="INVESTIGATE", write_scope=None, affected='["tool.py", "ssds.manifest"]'))
+        (o,) = self.realign()
+        req, result, dec, x, cand, issued = self.principal(o, files=files)
+        got = self.put(req)
+        self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+        self.assertEqual(self.section()["integrates"], x)
+        w = self.wf()
+        self.assertEqual(w.s.plans.item_lint("plan.work.fix"), ())
+        (current,) = self.realign()
+        self.assertEqual((current.target["after"], w.readiness(current).state), (dec["id"], READY),
+                         "no capable restoring item: the next decision is owed at once")
+
+
+class PolicyAtAdmission(RealignAtAdmission):
+    """Test 4's issue-time cases, revision 136 (L8c build check, Codex B2 and B3): the principal's ``AMEND`` task is
+    issued under P, ``standing_plan`` moves to Q or to none, and its signed request goes through the real Admission.
+    The request is admitted and its plan change integrates; the result's system contract is P's; the ``AMEND``
+    counts (R142's "who may answer": bound to an envelope issued while the principal held the decision), and the
+    decision waits on its restoring item. A decision issued after the change carries Q's plan, or the human's."""
+
+    def issue_then_switch(self, standing: str | None):
+        (o,) = self.realign()
+        self.assertEqual((o.holder, o.plan), ("PRINCIPAL", "plan.work"))
+        req, result, dec, x, cand, issued = self.principal(o, files=self.fix_change())
+        adopt_policy(self, standing)
+        (now,) = self.realign()
+        expected = ("PRINCIPAL", standing) if standing else ("HUMAN", None)
+        self.assertEqual((now.id, now.holder, now.plan), (o.id, *expected), "issued after the change: Q's or the human's")
+        got = self.put(req)
+        return o, got, result, dec, x
+
+    def test_4_issued_under_p_submitted_under_q_or_none(self) -> None:
+        for standing in ("plan.other", None):
+            with self.subTest(standing=standing):
+                if standing is None:  # a fresh ledger per case
+                    self.tearDown()
+                    self.setUp()
+                o, got, result, dec, x = self.issue_then_switch(standing)
+                self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+                self.assertEqual(set(got.admitted), {result["id"], dec["id"]})
+                self.assertEqual(self.section()["integrates"], x, "the plan change integrates")
+                w = self.wf()
+                self.assertEqual(w.conformance(result["id"]).contract[0].write_scope, ("plan.work",), "P's contract")
+                (waiting,) = self.realign()
+                readiness = w.readiness(waiting)
+                self.assertEqual((waiting.id, readiness.state), (o.id, WAITING), "the AMEND counts")
+                self.assertIn(f"awaiting-amendment:{dec['id']}", readiness.waiting_on[0])
+                self.assertIn("plan.work.fix", readiness.waiting_on[0])
+
+    def test_4_a_principal_envelope_issued_while_the_human_held_it_cannot_count(self) -> None:
+        """With no standing plan the decision's holder is the human: a principal-role envelope for it is not
+        issuable (``AUTH_ENVELOPE``), so no non-human answer under it can count (R143, revision 136)."""
+
+        adopt_policy(self, None)
+        (o,) = self.realign()
+        self.assertEqual(o.holder, "HUMAN")
+        req, result, dec, *_ = self.principal(o, files=self.fix_change())
+        got = self.put(req)
+        self.assertEqual((got.decision, got.reasons), ("REJECT", ("AUTH_ENVELOPE",)), got)
+        (still,) = self.realign()
+        self.assertEqual((still.id, self.wf().readiness(still).state), (o.id, READY))
+
+
+class RecoveryAtAdmission(RealignAtAdmission):
+    """Test 3 (k) through the real Admission (revision 136; L8c build check, Codex B3): the realignment ``AMEND``'s
+    integration is fenced by a takeover (l7f's ``Reapply``), the fence ``ACCEPT``ed; ``standing_plan`` moves P->Q or
+    P->none; the re-apply coordination keeps P and its id, and its own ``AMEND`` is a signed request the real
+    Admission admits, judged against P (R91, R141's resolver)."""
+
+    def fenced_reapply(self):
+        from ssds.admission.request import PublicationWaiting
+
+        from .test_gate_lift_l7e import PAUSED, WAIT
+        from .test_gate_lift_l7f import Reapply
+
+        (o,) = self.realign()
+        req, result, amend, x, cand, issued = self.principal(o, files=self.fix_change())
+        with PAUSED:  # a crash before its publisher's compare-and-swap (§22.3)
+            got = self.composed().admit(req)
+        self.assertEqual((got.decision, self.section()["integrates"]), ("ACCEPT", x), got)
+        n = got.position
+        other = self.composed(set_ref=False)
+        with self.assertRaises(PublicationWaiting):
+            other.admit(self.human_note())
+        self.now += WAIT
+        other.admit(self.human_note())  # the takeover fences n
+        attention = Reports(self.wf()).fence_attention(n).id
+        decided = other.admit(Reapply.fence_decision(self, attention, "ACCEPT"))
+        if decided.refused:  # refused NOT_SETTLED, its own entry settling n (R78): decided again
+            decided = other.admit(Reapply.fence_decision(self, attention, "ACCEPT"))
+        self.assertEqual(decided.refused, (), decided)
+        (reapply,) = [c for c in self.wf().obligations if c.kind == "COORDINATE" and "reapply" in c.target]
+        self.assertEqual(reapply.plan, "plan.work")
+        return n, reapply
+
+    def test_k_the_reapply_amend_through_the_real_admission(self) -> None:
+        for standing in ("plan.other", None):
+            with self.subTest(standing=standing):
+                if standing is None:
+                    self.tearDown()
+                    self.setUp()
+                n, before = self.fenced_reapply()
+                adopt_policy(self, standing)
+                w = self.wf()
+                (after,) = [c for c in w.obligations if c.kind == "COORDINATE" and "reapply" in c.target]
+                self.assertEqual((after.id, after.plan, after.target["plan"]), (before.id, "plan.work", "plan.work"))
+                self.assertEqual(Reports(w)._admission_plan(n), "plan.work")
+                req, result, amend, x, cand, issued = self.principal(after, files=self.amended("Re-applied."))
+                got = self.composed(set_ref=False).admit(req)
+                self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+                self.assertEqual(self.section()["integrates"], x)
+                w = self.wf()
+                self.assertEqual(w.conformance(result["id"]).contract[0].write_scope, ("plan.work",), "judged against P")
+                self.assertEqual(Reports(w).fence_coordination_state(after)[0], "answered")
+
+
+class Untested(unittest.TestCase):
+    """Same-family build check N1 (L8c/L8d): rules correct by probe, now each discriminated by a test."""
+
+    def test_a_refused_plan_change_owes_the_next_decision(self) -> None:
+        """R142: "A refused change owes the next decision at once"."""
+
+        r = Realign()
+        d1, change, _ = r.answer(r.decision(), "AMEND", plan_change=r.adding(fix_block()))
+        self.assertEqual(route(r), ("WAIT", None, "awaiting-amendment"))
+        r.refuse(change)
+        self.assertEqual(route(r), ("OWE", d1["id"], PRINCIPAL_ROLE))
+
+    def test_a_decline_answers_nothing(self) -> None:
+        """R142: "Every other outcome answers nothing, as for ``pem.stale_binding``" (disclosed: Admission admits it)."""
+
+        r = Realign()
+        r.answer(r.decision(), "DECLINE")
+        self.assertEqual(route(r), ("OWE", None, PRINCIPAL_ROLE))
+
+    def test_with_no_standing_plan_at_issue_only_a_humans_answer_counts(self) -> None:
+        """R142/R143 (revision 136): with no standing plan the human holds the decision, so an agent's envelope issued
+        then is no principal's and its answer does not count; a human's does."""
+
+        r = Realign(standing=None)
+        o = r.decision()
+        self.assertEqual(o.holder, HUMAN_ROLE)
+        r.answer(o, "CHALLENGE", actor=PRINCIPAL)
+        self.assertEqual(route(r), ("OWE", None, HUMAN_ROLE))
+        d1, _, _ = r.answer(o, "CHALLENGE", actor=HUMAN_B)
+        self.assertEqual(route(r), ("OWE", d1["id"], HUMAN_ROLE))
+
+    def test_an_unbound_agent_answer_does_not_count(self) -> None:
+        """R142 (revision 136): a non-human answer counts only bound to an envelope for this decision."""
+
+        r = Realign()
+        r.answer(r.decision(), "CHALLENGE", bound=False)
+        self.assertEqual(route(r), ("OWE", None, PRINCIPAL_ROLE))
+
+    def test_only_a_same_actor_same_request_challenge_holds(self) -> None:
+        """R142: the route waits while "a ``CHALLENGE`` record co-submitted by the same actor in the same request is
+        open": another actor's challenge in the request, or the same actor's earlier one, holds nothing."""
+
+        r = Realign()
+        o = r.decision()
+        r.counter += 1
+        binding = fresh(PRINCIPAL, "c-other", obligation=o.id)
+        data = json.dumps({"envelope": {"task_id": "c-other", "obligation_id": o.id,
+                                        "issued_at_position": r.issue()}}, sort_keys=True).encode()
+        digest = "sha256:" + hashlib.sha256(data).hexdigest()
+        r.sc.objects.setdefault(r.sc.position, {})[digest] = data
+        binding["envelope"] = digest
+        dec = judgment("COORDINATION_DECISION", {"records": [o.id]}, "CHALLENGE", actor=PRINCIPAL, actor_class="AGENT",
+                       fields={"tasks": []}, binding=binding)
+        r.sc.admit(dec, challenge({"record": r.upholding["id"]}, actor=agent("other")))
+        self.assertEqual(route(r), ("OWE", dec["id"], PRINCIPAL_ROLE), "another actor's challenge")
+        e = Realign()
+        e.sc.admit(challenge({"record": e.upholding["id"]}, actor=PRINCIPAL))
+        d1, _, _ = e.answer(e.decision(), "CHALLENGE")
+        self.assertEqual(route(e), ("OWE", d1["id"], PRINCIPAL_ROLE), "an earlier challenge")
+
+    def test_only_items_the_change_added_or_r2_revised(self) -> None:
+        """R142: a capable item already in the plan (added by another change), and an ``AMEND`` editing only the
+        Objective: the change adds or revises no restoring item, so the next decision is owed at once."""
+
+        r = Realign()
+        r.integrate(Restoring.change(r, r.adding(fix_block())))
+        d1, _ = r.amended(r.decision(), r.revising("Adaptive solver.", "Adaptive solver, realigned."))
+        self.assertEqual(route(r), ("OWE", d1["id"], PRINCIPAL_ROLE))
+
+    def test_ended_otherwise_closes_the_item(self) -> None:
+        """R142: an obligation derived for the revision and no longer derived while the revision stays (its plan
+        acceptance superseded) is "ended otherwise": closed, the next decision owed."""
+
+        r = Realign()
+        d1, _ = r.amended(r.decision(), r.adding(fix_block()))
+        acc = r.accept_plan()
+        self.assertIn("plan.work.fix", [i.unit for i in r.w().items.all])
+        self.assertEqual(route(r), ("WAIT", None, "awaiting-amendment"))
+        rej = judgment("PLAN_ACCEPTANCE", acc["target"], "REJECTED", actor=OWNER, supersedes=[acc["id"]],
+                       basis=acc.get("basis"), fields=acc["fields"])
+        r.sc.admit(*attested(rej))
+        self.assertNotIn("plan.work.fix", [i.unit for i in r.w().items.all])
+        self.assertEqual(route(r), ("OWE", d1["id"], PRINCIPAL_ROLE))
+
+
+class PemMetadataAtAdmission(RealignAtAdmission):
+    """Same-family N1's last rule (R141, re-check same-family N6): the ``pem.unavailable`` attention of a
+    realignment-bound result reads its plan through the historical resolver (the decision is outside the binding
+    index). ``RealignAtAdmission`` with L3d's PEM subject, its reader ``UNREADABLE``; the principal's result states a
+    memory uncertainty (l7f's ``UNCERTAIN``), so step 7 admits it records-only."""
+
+    EXTRA_UNITS = TOOL_UNIT + '[[unit]]\nid = "pem"\nkind = "D4"\nscope = [{ path = "PROJECT-ENGINEERING-MEMORY.md" }]\n'
+
+    @property
+    def EXTRA_FILES(self):  # noqa: N802 - PlanLedger's hook
+        from .test_gate_lift_l2a import ROOT_PATH, family, memory
+
+        return {"tool.py": "t = 1\n", ROOT_PATH: memory(family("FF-001"))}
+
+    MODES = {"pem": {"mode": "UNGOVERNED"}, **NATIVE_MODES}
+
+    def extra_policy(self) -> str:
+        from ssds.ledger.read import human_key_id
+
+        return super().extra_policy() + f'[pem]\nacceptors = ["{human_key_id(self.public)}"]\n'
+
+    def test_the_attentions_plan_is_the_issue_times(self) -> None:
+        from .test_gate_lift_l7f import UNCERTAIN
+
+        (o,) = self.realign()
+        self.assertNotIn(o.id, self.wf().binding_index())
+        req, result, amend, *_ = self.principal(o, files=self.fix_change(), slots=UNCERTAIN)
+        got = self.put(req)
+        self.assertIn(result["id"], got.admitted, got)
+        w = self.wf()
+        found = [a for obligation, a, _ in w.unavailable if obligation == o.id]
+        self.assertTrue(found, "the result's route-2 memory uncertainty derives its attention")
+        self.assertEqual(found[0].plan, "plan.work")
 
 
 def partition(r: Realign, decision, parts: list) -> dict:

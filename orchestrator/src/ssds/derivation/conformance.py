@@ -135,6 +135,24 @@ def domain_violations(kind: str | None, authority: str | None, kinds: Any, evide
     return out
 
 
+def envelope_position(history: Any, record: Any, position: int) -> int | None:
+    """The issue position of the envelope a record's binding names (R17): the stored binding object
+    ``binding.envelope`` names, as Admission verified it (``authenticate.py``), read from the ledger's objects alone.
+    None when the record names no stored envelope or its position is not before ``position``, the record's own
+    (fails closed). The one reader ``Conformance.issued_at`` and the realignment chain's counting share (gate-lift plan
+    R142, revision 136)."""
+
+    digest = ((record.get("binding") or {}) if isinstance(record, dict) else {}).get("envelope")
+    data = history.objects.get(digest) if isinstance(digest, str) else None
+    try:
+        issued = json.loads(data)["envelope"]["issued_at_position"]  # type: ignore[arg-type]
+    except (TypeError, ValueError, KeyError):
+        return None
+    if isinstance(issued, int) and not isinstance(issued, bool) and 0 <= issued < position:
+        return issued
+    return None
+
+
 def issued_obligation(history: Any, obligation: Any, issued_at: int | None) -> Any:
     """The obligation a task was issued for, read at its verified envelope's issue position by historical view
     (``Conformance.issued_at``): what a result bound to an obligation no longer derived, or one outside the binding
@@ -821,15 +839,7 @@ class Conformance:
         Admission verified it (``authenticate.py``), read from the ledger's objects alone. None when the result names
         no stored envelope or its position is not before the result's (fails closed)."""
 
-        digest = (self.record.get("binding") or {}).get("envelope")
-        data = self.s.h.objects.get(digest) if isinstance(digest, str) else None
-        try:
-            position = json.loads(data)["envelope"]["issued_at_position"]  # type: ignore[arg-type]
-        except (TypeError, ValueError, KeyError):
-            return None
-        if isinstance(position, int) and not isinstance(position, bool) and 0 <= position < self.position:
-            return position
-        return None
+        return envelope_position(self.s.h, self.record, self.position)
 
     @cached_property
     def basis(self) -> Any:
