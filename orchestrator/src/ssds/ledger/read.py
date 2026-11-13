@@ -25,7 +25,9 @@ from ssds.core.api.v1 import canonical_json
 
 from .schema import (
     ACTOR_CLASSES,
+    ACTOR_RE,
     CHALLENGE_TIER,
+    CONSULTATION_REASONS,
     KINDS,
     LIFECYCLE_TIER,
     MEMORY_NONE_REASON,
@@ -38,6 +40,7 @@ from .schema import (
     SUPPORT_TIER,
     SYSTEM_RULESET,
     SchemaViolation,
+    TARGET_TYPES,
     entry_violations,
     is_commit,
     is_digest,
@@ -416,6 +419,7 @@ def index_records(chain: Chain, through: int | None = None) -> RecordIndex:
 
 __all__ = [
     "ACTOR_CLASSES", "CHALLENGE_TIER", "Chain", "ChainRejected", "KINDS", "LEDGER_REF_PREFIX", "LIFECYCLE_TIER", "LedgerEntry",
+    "ACTOR_RE", "CONSULTATION_REASONS", "TARGET_TYPES",  # L8e: the member guards' and the policy's (R156-R160)
     "MEMORY_NONE_REASON", "MEMORY_SLOTS",
     "OBSERVATION_TIER", "PEM_READER_CAUSES", "PEM_TRIGGERS", "RECOVERY_LIFECYCLE", "RawEntry", "RecordIndex", "SCHEMA_VERSION", "SUPPORT_TIER",
     "SYSTEM_RULESET", "SchemaViolation", "entry_digest", "entry_violations", "human_key_id", "is_commit", "is_digest", "is_mode", "is_token", "index_records",

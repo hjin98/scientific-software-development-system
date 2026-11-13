@@ -167,6 +167,14 @@ TARGET_TYPES: dict[str, Check] = {
     "content_ref": shape({"digest": is_digest}),
     # a quarantined delta: the absorption entry that first observed the key's value, and the key (SD-69, F21)
     "delta": shape({"absorption": is_digest, "key": list_of(is_token)}),
+    # S-2's absorption entry, a foreign change observed as a whole (gate-lift plan R160): a disposition's target and
+    # an ``identity`` basis type; ``{record}`` cannot serve, since an absorption is an entry, not a record
+    "absorption": shape({"absorption": is_digest}),
+    # an admitted INTAKE_OFFER, which a classification or a disposition names (S-4; R153)
+    "offer": shape({"offer": is_digest}),
+    # an INTAKE_OFFER's own target, the offered commit and its base (R151). ``{commit, base}``, not ``{offer, base}``:
+    # no new target has a reference shape as its subset, since the matchers read by key subset (R150)
+    "offer_commit": shape({"commit": is_commit, "base": is_commit}),
     # an observed path set, a classification's other target (catalogue §3.4; SD-70)
     "paths": shape({"paths": list_of(is_path)}),
     "custody": shape({"runner": is_token}),
@@ -384,12 +392,34 @@ def is_repositories(v: Any) -> bool:
 
     return isinstance(v, list) and bool(v) and all(is_repository_locator(x) for x in v) and len(set(v)) == len(v)
 
+
+def is_fork_repositories(v: Any) -> bool:
+    """A ``PROJECT_FORK``'s mandatory list (gate-lift plan R158): ``is_repositories``' locator rules, with the empty
+    list allowed, the fork's explicit statement that it answers for no repository yet. Absence cannot mean "none"
+    here, since the member is required."""
+
+    return v == [] or is_repositories(v)
+
+
+def _unique_nonempty(check: Check) -> Check:
+    """A non-empty list of unique members, each ``check``'s (R9's rule: absence is the one spelling of "none")."""
+
+    return lambda v: isinstance(v, list) and bool(v) and all(check(x) for x in v) and len(set(v)) == len(v)
+
+
+#: R159: a consultation's closed reasons, beside ``REPORT_REASONS``; at most one, on a NOT_ACCEPTED without ``of``.
+#: ``NO_SINGLE_SUBJECT`` also covers a path that is absent or ungoverned at the commit.
+CONSULTATION_REASONS = frozenset({"REPOSITORY_NOT_DECLARED", "COMMIT_NOT_HELD", "NO_SINGLE_SUBJECT"})
+#: R155: a status record's statuses (A11 §4.6), on the subject triple only.
+RECONSTRUCTION_STATUSES = ("OPAQUE", "PARTIAL", "RECONSTRUCTED")
+
 KINDS: dict[str, KindSpec] = {
     # support tier
     "ACCEPTANCE": _k("support", "triple", "PASS FAIL"),
     # SD-146: a passing review may record the memory uncertainty it passed under (S-10 item 1's causes)
     "REVIEW": _k("support", "transformation|triple|integrated", "PASS NO_PASS",
-                 {"memory_uncertainty": is_memory_uncertainty}),
+                 # R154: the offered paths a transformation's passing review accepts (S-4), until L8l reads them
+                 {"memory_uncertainty": is_memory_uncertainty, "offer_acceptance": _unique_nonempty(is_path)}),
     "CONFORMANCE": _k("support", "transformation", "CONFORMANT NONCONFORMANT"),
     "EQUIVALENCE": _k("support", "equivalence", "EQUIVALENT NOT_EQUIVALENT"),
     "COMPLETENESS": _k("support", "completeness", "COMPLETE INCOMPLETE"),
@@ -402,17 +432,22 @@ KINDS: dict[str, KindSpec] = {
                           ("objective", "items")),
     # SD-69: catalogue §3.4's targets with a delta beside content_ref (units dropped) and §18.3's dispositions;
     # SD-70: a classification names an observed path set or a quarantined delta, as §3.4 says
-    "INTAKE_CLASSIFICATION": _k("support", "paths|delta", "PROPOSED", {"kind": is_token}),
-    "INTAKE_DISPOSITION": _k("support", "delta|content_ref",
+    # R153: an admitted offer is each intake kind's third target; R160: S-2's absorption replaces the observed
+    # content target (``content_ref``) on a disposition, SD-70's "delta or content_ref" superseded by S-2's row
+    "INTAKE_CLASSIFICATION": _k("support", "paths|delta|offer", "PROPOSED", {"kind": is_token}),
+    "INTAKE_DISPOSITION": _k("support", "delta|offer|absorption",
                              "ABSORB RECONCILE SPLIT ARCHIVE RETAIN_AS_EVIDENCE MARK_GENERATED QUARANTINE REJECT "
                              "DISPOSABLE", {"paths": list_of(is_path)}),
     "LEGACY_ACCEPTANCE": _k("support", "triple", "IMPORTED", {"legacy": list_of(is_token)}),
     # schema 1 corrected in place for both external kinds (SD-127; Phase G plan §3.7 8b, GR37)
     "EXTERNAL_ACCEPTANCE": _k("support", "triple", "IMPORTED"),
-    "RECONSTRUCTION_PROPOSAL": _k("support", "units", "PROPOSED PROVISIONAL UNKNOWN"),
+    # R155: S-5's status form on the subject triple, ``status`` required there and refused on units
+    "RECONSTRUCTION_PROPOSAL": _k("support", "units|triple", "PROPOSED PROVISIONAL UNKNOWN",
+                                  {"status": one_of(*RECONSTRUCTION_STATUSES)}),
     # the §12.3 roles' outcomes; INCOMPLETE is a conformance class, never an outcome (S-9; SD-153)
     "TASK_RESULT": _k("support", "task", "COMPLETE PARTIAL BLOCKED INFEASIBLE FOUND NONE_FOUND INCONCLUSIVE",
-                      {"slots": is_slots}),  # closed by L1a (SD-145; gate-lift plan §4.1)
+                      # slots closed by L1a (SD-145; gate-lift plan §4.1); R152: the offers a result names (S-4)
+                      {"slots": is_slots, "offers": _unique_nonempty(is_digest)}),
     "FINDING": _k("support", "units|records", None, _REPORT_FIELDS, ("materiality",)),
     "AMENDMENT_REQUEST": _k("support", "units|records", None, _REPORT_FIELDS, ("materiality",)),
     "BLOCKER": _k("support", "units|records", None, _REPORT_FIELDS, ("materiality",)),
@@ -453,11 +488,15 @@ KINDS: dict[str, KindSpec] = {
                           {"template": is_token, "tool": is_token,
                            "params": lambda v: isinstance(v, dict) and all(is_token(k) for k in v)}, ("template",)),
     "EXTERNAL_CONSULTATION": _k("observation", "triple", "ACCEPTED NOT_ACCEPTED FORK ROLLBACK RETIRED UNQUALIFIED",
-                                {"ledger": is_digest, "checkpoints": list_of(is_digest), "head": is_digest, "of": TRIPLE},
+                                # R159: the repository read (S-6) and S-7's newer accepted triple, each optional
+                                {"ledger": is_digest, "checkpoints": list_of(is_digest), "head": is_digest, "of": TRIPLE,
+                                 "repository": is_repository_locator, "newer": TRIPLE},
                                 ("ledger", "checkpoints")),
     "ANALYZER_OUTPUT": _k("observation", "analyzer", None, {"output": is_digest}, ("output",)),
     "AVAILABILITY": _k("observation", "content_ref", "AVAILABLE UNAVAILABLE"),
     "CUSTODY_ENUMERATION": _k("observation", "custody", None, {"runs": list_of(is_digest)}, ("runs",)),
+    # R151: S-4's offer of a commit, a human's (R3) or the Dispatcher's (R0), never an agent's; no outcome
+    "INTAKE_OFFER": _k("observation", "offer_commit", None),
     # lifecycle tier (the record carried by a LIFECYCLE entry)
     "GENESIS": _k("lifecycle", _LIFECYCLE_TARGET, None,
                   {"project": is_token, "ledger_id": is_unit, "location": is_json_object,
@@ -474,13 +513,19 @@ KINDS: dict[str, KindSpec] = {
                             "doctrine": shape({"version": is_token, "source": is_commit})},
                            ("system", "policy", "analyzers")),
     "SCHEMA_MIGRATION": _k("lifecycle", _LIFECYCLE_TARGET, None, {"to": is_int, "rules": is_json_object}, ("to", "rules")),
-    "MODE_TRANSITION": _k("lifecycle", _LIFECYCLE_TARGET, None, {"subject": is_unit, "mode": is_mode}, ("subject", "mode")),
-    "LEGACY_RELEASE": _k("lifecycle", _LIFECYCLE_TARGET, None, {"scope": list_of(is_unit)}, ("scope",)),
+    # R157: Phase G 6b's subject form ``{subject, mode}``, or the unit form ``{unit, from, to}`` (one form exactly)
+    "MODE_TRANSITION": _k("lifecycle", _LIFECYCLE_TARGET, None,
+                          {"subject": is_unit, "mode": is_mode, "unit": is_unit, "from": is_mode, "to": is_mode}),
+    "LEGACY_RELEASE": _k("lifecycle", _LIFECYCLE_TARGET, None, {"scope": _unique_nonempty(is_unit)}, ("scope",)),
     "KEY_LIFECYCLE": _k("lifecycle", _LIFECYCLE_TARGET, None,
                         {"action": one_of("REGISTER", "ROTATE", "RETIRE", "COMPROMISED"), "key": is_json_object,
                          "from_position": is_int, "outstanding": list_of(is_digest)}, ("action", "key")),
     "TRUST_MECHANISM_CHANGE": _k("lifecycle", _LIFECYCLE_TARGET, None, {"mechanism": is_json_object}, ("mechanism",)),
-    "PROJECT_FORK": _k("lifecycle", _LIFECYCLE_TARGET, None, {"project": is_token}, ("project",)),
+    "PROJECT_FORK": _k("lifecycle", _LIFECYCLE_TARGET, None, {"project": is_token, "repositories": is_fork_repositories},
+                       ("project", "repositories")),  # R158: required, and may be empty
+    # R158: S-6's declared repository identities, non-empty (R9's rule)
+    "REPOSITORY_IDENTITY": _k("lifecycle", _LIFECYCLE_TARGET, None, {"repositories": is_repositories},
+                              ("repositories",)),
     "REPLICA_REDESIGNATION": _k("lifecycle", _LIFECYCLE_TARGET, None, {"location": is_json_object}, ("location",)),
     "WITNESS_SET_REDESIGNATION": _k("lifecycle", _LIFECYCLE_TARGET, None, {"witnesses": is_json_object, "continues_from": is_digest},
                                     ("witnesses", "continues_from")),
@@ -546,6 +591,10 @@ _PROVENANCE_MEMBERS: dict[str, Check] = {
     "reissue_of": is_digest,
     "approval": shape({"actor": lambda v: isinstance(v, str) and v.startswith("human:") and bool(ACTOR_RE.fullmatch(v)),
                        "signature": lambda v: isinstance(v, str) and bool(SSHSIG_RE.fullmatch(v))}),
+    # R151: an INTAKE_OFFER's producer facts, the Dispatcher's task or a human's repository locator (GR35's bounds),
+    # each on that kind only (``_offer_provenance_problems``)
+    "task": is_token,
+    "locator": is_repository_locator,
 }
 _PROVENANCE = lambda v: bool(v) and shape({}, _PROVENANCE_MEMBERS)(v)  # noqa: E731 - one check among the table's
 
@@ -556,7 +605,9 @@ _BASIS_TARGET = {
     "execution": is_json_object,
     "record": RECORD_REF,
     "standing": RECORD_REF,
-    "identity": lambda v: RECORD_REF(v) or TRIPLE(v) or UNIT_REV(v) or TARGET_TYPES["delta"](v),
+    # R160: S-2's absorption is an identity type
+    "identity": lambda v: RECORD_REF(v) or TRIPLE(v) or UNIT_REV(v) or TARGET_TYPES["delta"](v)
+    or TARGET_TYPES["absorption"](v),
 }
 
 
@@ -656,6 +707,7 @@ def record_violations(record: Any) -> list[str]:
         problems.append("FINDING cannot block")
     if isinstance(record["provenance"], dict) and "approval" in record["provenance"] and spec.tier != "lifecycle":
         problems.append("only a lifecycle record carries a human approval in its provenance")  # F125
+    problems += _offer_provenance_problems(record)
     if set(fields) - set(spec.fields):
         problems.append(f"unknown kind fields {sorted(set(fields) - set(spec.fields))}")
     if spec.required - set(fields):
@@ -678,6 +730,10 @@ def record_violations(record: Any) -> list[str]:
     elif (record["kind"] == "CHECK_EXECUTION" or record["kind"] == "REVIEW" and isinstance(record["target"], dict)
           and "transformation" in record["target"]) and any(e["mode"] == "execution" for e in record["basis"]):
         problems.append("only a realization's execution part carries an execution basis")  # catalogue §4.1 (R21)
+    elif spec.tier == "lifecycle" and any(e["mode"] == "execution" for e in record["basis"]):
+        # catalogue §4.1 confines the mode to a realization's execution part: every lifecycle kind, the 6b subject
+        # form included (gate-lift plan R157, B3; GR15's, R21's and L1a's B3 precedent)
+        problems.append("a lifecycle record carries no execution basis")
     if record["kind"] == "EXTERNAL_CONSULTATION":  # fields by outcome (plan §3.7 8b; review of revision 52, B5)
         if record["basis"]:
             problems.append("a consultation carries no basis")  # an observation of another ledger (8b, N7)
@@ -692,6 +748,16 @@ def record_violations(record: Any) -> list[str]:
         problems.append("a QUARANTINE names paths, and no other disposition does")
     if record["kind"] == "REVIEW" and "memory_uncertainty" in fields and record["outcome"] != "PASS":
         problems.append("only a passing review records a memory uncertainty")  # SD-146
+    if record["kind"] == "REVIEW" and "offer_acceptance" in fields and (
+            record["outcome"] != "PASS" or not TARGET_TYPES["transformation"](record["target"])):
+        # R154: confined, so the member never rides on a triple review, an F1 boundary kind that F1 checks by kind
+        problems.append("only a passing review of a transformation records an offer acceptance")
+    if record["kind"] == "RECONSTRUCTION_PROPOSAL":
+        problems += _status_problems(record)
+    if record["kind"] == "MODE_TRANSITION":
+        problems += _mode_transition_form_problems(fields)
+    if record["kind"] == "EXTERNAL_CONSULTATION":
+        problems += _consultation_problems(record)
     if record["kind"] == "GATE_DECISION" and record["outcome"] == "ACCEPT" and fields.get("adequacy") != "ADEQUATE":
         problems.append("a gate ACCEPT requires adequacy ADEQUATE")
     try:
@@ -699,6 +765,71 @@ def record_violations(record: Any) -> list[str]:
             problems.append("id is not the digest of the record")
     except ValueError as exc:
         problems.append(f"not canonical JSON: {exc}")
+    return problems
+
+
+def _offer_provenance_problems(record: Mapping[str, Any]) -> list[str]:
+    """R151's per-kind clause, as F125's ``approval`` rule is one (``_PROVENANCE_MEMBERS`` is shared by every kind): on
+    an ``INTAKE_OFFER`` exactly one of ``task`` and ``locator``, matching the producer, the Dispatcher's (``MACHINERY``)
+    with its task, a human's with its locator, and never an agent's; on every other kind neither."""
+
+    provenance = record["provenance"] if isinstance(record["provenance"], dict) else {}
+    held = {m for m in ("task", "locator") if m in provenance}
+    if record["kind"] != "INTAKE_OFFER":
+        return ["only an INTAKE_OFFER carries a task or a locator in its provenance"] if held else []
+    expected = {"MACHINERY": {"task"}, "HUMAN": {"locator"}}.get(record["actor_class"])
+    if expected is None:
+        return ["an INTAKE_OFFER is a human's or the Dispatcher's (S-4; A11 §4.4)"]
+    if held != expected:
+        return [f"a {record['actor_class']} INTAKE_OFFER carries exactly its {sorted(expected)[0]} in its provenance"]
+    return []
+
+
+def _status_problems(record: Mapping[str, Any]) -> list[str]:
+    """R155: ``status`` is required on a triple and refused on units; a triple's outcome is ``PROPOSED`` only."""
+
+    triple = TRIPLE(record["target"])
+    if triple != ("status" in record["fields"]):
+        return ["a reconstruction status is recorded on the subject triple, and only there"]
+    if triple and record["outcome"] != "PROPOSED":
+        return ["a reconstruction status record proposes: its outcome is PROPOSED"]
+    return []
+
+
+def _mode_transition_form_problems(fields: Mapping[str, Any]) -> list[str]:
+    """R157: exactly one of the two closed forms. The unit form's ``from`` and ``to`` differ, and neither is
+    ``NATIVE`` until L9's cutover (its quiescence list and resumed baseline belong there)."""
+
+    if set(fields) == {"subject", "mode"}:
+        return []
+    if set(fields) != {"unit", "from", "to"}:
+        return ["a MODE_TRANSITION is {subject, mode} or {unit, from, to}, exactly one form"]
+    problems = []
+    if fields["from"] == fields["to"]:
+        problems.append("a unit MODE_TRANSITION changes the mode: from and to differ")
+    if any(isinstance(fields[k], dict) and fields[k].get("mode") == "NATIVE" for k in ("from", "to")):
+        problems.append("a unit MODE_TRANSITION to or from NATIVE waits for the cutover (L9)")
+    return problems
+
+
+def _consultation_problems(record: Mapping[str, Any]) -> list[str]:
+    """R159: ``repository`` only on ACCEPTED and NOT_ACCEPTED; at most one closed reason, only on a NOT_ACCEPTED
+    without ``of``, and none on every other consultation; ``newer`` only on ACCEPTED, a triple of ``of``'s subject
+    other than ``of``."""
+
+    fields, outcome, reasons = record["fields"], record["outcome"], record["reason"]
+    problems = []
+    if "repository" in fields and outcome not in ("ACCEPTED", "NOT_ACCEPTED"):
+        problems.append("only a consultation of a qualified head names the repository read")
+    if reasons and not (outcome == "NOT_ACCEPTED" and "of" not in fields and len(reasons) == 1
+                        and reasons[0] in CONSULTATION_REASONS):
+        problems.append(f"a consultation's reason is one of {sorted(CONSULTATION_REASONS)}, alone, on a "
+                        f"NOT_ACCEPTED naming no triple")
+    if "newer" in fields:
+        of, newer = fields.get("of"), fields["newer"]
+        if outcome != "ACCEPTED" or not isinstance(of, dict) or not isinstance(newer, dict) or newer == of \
+                or newer.get("subject") != of.get("subject"):
+            problems.append("only an ACCEPTED consultation names a newer triple, of its subject and not the one read")
     return problems
 
 

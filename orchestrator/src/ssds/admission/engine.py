@@ -42,8 +42,8 @@ from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, 
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
-from ssds.ledger.read import (LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
-                              submits, transformation_id, verify_sshsig, with_id)
+from ssds.ledger.read import (CONSULTATION_REASONS, TARGET_TYPES, LedgerEntry, entry_violations, is_commit, read_chain,
+                              record_id, record_violations, submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
@@ -110,9 +110,15 @@ def salvageable(record: Mapping[str, Any]) -> bool:
     report, a challenge or an adverse judgment, whose own step-3 and step-5 checks now exist (steps 4b-4d; step 6
     exempts them). A runner's realization and a failing assessment are salvaged once their checks exist (steps
     9d-i and 9d-ii, F99), and a designated runner's check execution since gate-lift L3c (R22, SD-154): every
-    never-lost record is now salvageable."""
+    never-lost record is now salvageable.
 
-    return True
+    Except an ``INTAKE_OFFER``, by name (gate-lift plan R151, L8e; revision 141): the kind has no outcome, so
+    ``adverse`` reads it as adverse and ``never_lost`` would salvage a human's offer from a rejected request, its
+    locator unscanned by any built check. Only that kind: every other never-lost record, a kind outside ``_ACCEPTED``
+    included (a ``GATE_DECISION REJECT``, a ``RISK_OVERRIDE``), stays salvaged (R25, L3, Manual §8.3 step 6). L8l fixes
+    the cause before it lifts this."""
+
+    return record.get("kind") != "INTAKE_OFFER"
 
 
 def blocking(refused: Iterable[tuple[str, tuple[str, ...]]], alone: Iterable[tuple[str, tuple[str, ...]]]) -> list:
@@ -1118,6 +1124,11 @@ class Admission:
                 if not own:
                     own += realization_shape(record) + custody_problems(record) + reading_shape(record)  # step 1
                     # (F78, F102, F106)
+                if not own and (unread_target(record) or guarded_member(record)):
+                    # L8e's step-2 gates (gate-lift plan R150-R160): a target its kind's step-2 reader would index
+                    # by another shape, and each new member until its consumer, refused per record, before every
+                    # reader below, so the record enters neither normal admission nor salvage (revision 140)
+                    own.append("SCHEMA_UNSUPPORTED")
                 if not own:
                     rid = record["id"]
                     if rid in known or any(p["id"] == rid for p in passing):
@@ -1679,11 +1690,16 @@ def _retiring(entry: LedgerEntry) -> bool:
 
 
 def target_type(record: Mapping[str, Any]) -> set[str]:
-    """The target shape a record uses: ``delta``, ``content_ref`` or ``paths`` for an intake record."""
+    """The target shape a record uses: ``delta``, ``absorption``, ``offer``, ``content_ref`` or ``paths`` for an intake
+    record, matched by key subset in order (gate-lift plan R150)."""
 
     target = record.get("target")
     if isinstance(target, Mapping) and {"absorption", "key"} <= set(target):
         return {"delta"}
+    if isinstance(target, Mapping) and "absorption" in target:  # S-2's absorption, after the delta (R150)
+        return {"absorption"}
+    if isinstance(target, Mapping) and "offer" in target:  # an admitted offer (R150, R153)
+        return {"offer"}
     if isinstance(target, Mapping) and "paths" in target:
         return {"paths"}
     return {"content_ref"} if isinstance(target, Mapping) and "digest" in target else set()
@@ -1851,13 +1867,16 @@ def result_adoptable(support: Any, elements: list, request: Any = ()) -> bool:
 
 
 def _shape(target: Any) -> str | None:
-    """A target's shape, by its keys."""
+    """A target's shape, by its keys, matched by subset in order: S-2's ``absorption`` after ``delta``, of which it is
+    a subset, and an admitted ``offer`` (gate-lift plan R150). ``INTAKE_OFFER``'s own ``{commit, base}`` gets its entry
+    at L8l, so until then it matches nothing here."""
 
     if not isinstance(target, Mapping):
         return None
     keys = set(target)
     for shape, needed in (("triple", {"subject", "scope_id", "rev"}), ("equivalence", {"unit", "from", "to"}),
-                          ("delta", {"absorption", "key"}), ("record", {"record"}), ("records", {"records"}),
+                          ("delta", {"absorption", "key"}), ("absorption", {"absorption"}), ("offer", {"offer"}),
+                          ("record", {"record"}), ("records", {"records"}),
                           ("units", {"units"}), ("spec", {"spec", "claim"}),
                           ("realization", {"realization", "obligation"}),
                           ("completeness", {"scope", "classes", "membership"}), ("custody", {"runner"}),
@@ -1946,6 +1965,44 @@ def retained_alone(alone: list) -> list:
 
 def passing_record(record: Mapping[str, Any]) -> bool:
     return passing(dict(record))
+
+
+#: The kinds whose step-2 readers index the target by the key their accepted shapes carry (gate-lift plan L8e, the
+#: gate before the readers): a reconstruction proposal's ``units``, a classification's ``paths`` or ``delta``. A
+#: disposition's own branch already refuses a target other than a delta first.
+_READ_TARGETS = frozenset({"RECONSTRUCTION_PROPOSAL", "INTAKE_CLASSIFICATION"})
+
+
+def unread_target(record: Mapping[str, Any]) -> bool:
+    """L8e: a target outside ``_ACCEPTED`` on a kind whose step-2 reader indexes it (R155's triple, R153's ``{offer}``),
+    refused ``SCHEMA_UNSUPPORTED`` per record before the reader runs, never a crash. Only those kinds: a target
+    ``gated`` alone refuses on any other kind keeps today's request-level refusal and salvage (R25)."""
+
+    kind = record.get("kind")
+    return kind in _READ_TARGETS and _shape(record.get("target")) not in _ACCEPTED.get(kind, ())
+
+
+def guarded_member(record: Mapping[str, Any]) -> bool:
+    """L8e's member guards (gate-lift plan §4.10, revision 140): a new member on a shape Admission already accepts,
+    which ``_ACCEPTED`` and ``_shape`` cannot see, refused per record ``SCHEMA_UNSUPPORTED`` at step 2 until its
+    consumer lifts it. Per record, not beside ``gated``: a request-level refusal leaves the record passing, and a
+    rejected request salvages a never-lost carrier (a ``FINDING``, a human's ``REVIEW NO_PASS``), which F1 passes by
+    kind. Each guard and its consumer:
+
+    - ``TASK_RESULT.offers`` (R152) and ``REVIEW.offer_acceptance`` (R154): L8l;
+    - ``EXTERNAL_CONSULTATION.newer`` (R159): L8h;
+    - ``EXTERNAL_CONSULTATION.repository`` and its three reason tokens (R159): L8g;
+    - an ``{absorption}`` entry in an ``identity`` basis (R160): L8f."""
+
+    kind = record.get("kind")
+    fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
+    if kind == "TASK_RESULT" and "offers" in fields or kind == "REVIEW" and "offer_acceptance" in fields:
+        return True  # L8l
+    if kind == "EXTERNAL_CONSULTATION" and ("newer" in fields or "repository" in fields
+                                            or set(record.get("reason") or ()) & CONSULTATION_REASONS):
+        return True  # L8h; L8g
+    return any(isinstance(e, Mapping) and e.get("mode") == "identity" and TARGET_TYPES["absorption"](e.get("target"))
+               for e in record.get("basis") or ())  # L8f
 
 
 def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) -> bool:

@@ -19,7 +19,7 @@ from typing import Any
 
 from ssds import analyzers
 from ssds.content import GOVERNED_KEY, ID_RE, Structure, TreeView, jcs, scope_identity
-from ssds.ledger.read import ACTOR_CLASSES, PEM_TRIGGERS, submits
+from ssds.ledger.read import ACTOR_CLASSES, ACTOR_RE, PEM_TRIGGERS, submits
 
 from .history import History, RecordFact, manifest_decl
 from .s0 import StructureFacts, tenure_start
@@ -165,6 +165,11 @@ class Policy:
     pem_triggers: tuple[str, ...] = ()  # ``[pem] triggers`` (C1): closed to ``tag_match``
     #: ``[publication] takeover_wait_seconds`` (SD-169; gate-lift plan R103): §22.3's takeover wait, finite and positive
     takeover_wait_seconds: float = 300.0
+    #: ``[identity] designated`` (S-6; gate-lift plan R158): the humans who designate repository identities, or None
+    #: when absent, A11's default (any authenticated human under the trust roots in force); read by L8g.
+    identity_designated: tuple[str, ...] | None = None
+    #: ``[external] reconsult_after`` (S-7; R159): an integer of at least 1, or None when absent; read by L8h.
+    reconsult_after: int | None = None
 
     @classmethod
     def parse(cls, data: bytes | None) -> Policy:
@@ -172,21 +177,26 @@ class Policy:
             return cls({})
         raw = tomllib.loads(data.decode("utf-8"))
         if raw.get("schema") != 1 or not set(raw) <= {"schema", "domains", "workflow", "runners", "pem_root", "pem",
-                                                      "publication"}:
+                                                      "publication", "identity", "external"}:
             raise ValueError("policy schema 1 has only schema, [domains.<D>], [workflow], [runners.<class>], "
-                             "[pem_root], [pem] and [publication]")
+                             "[pem_root], [pem], [publication], [identity] and [external]")
+        # R156: S-5's cutover designation, ``cutover_holders``; its qualification reuses ``acceptors``
         allowed = {"owner", "adjudicators", "acceptors", "required_judgments", "gates", "gate_holders", "evidence",
-                   "claim_owner", "humans", "unattested_agents"}
+                   "claim_owner", "humans", "unattested_agents", "cutover_holders"}
         for name, table in raw.get("domains", {}).items():
             if not set(table) <= allowed:
                 raise ValueError(f"unknown policy key in domain {name}")
             if "evidence" in table and not isinstance(table["evidence"], bool):
                 raise ValueError(f"[domains.{name}] evidence is a boolean: whether its claims require evidence "
                                  f"(§25.3; Phase F reading F87)")
+            if "cutover_holders" in table and not _humans(table["cutover_holders"]):
+                raise ValueError(f"[domains.{name}] cutover_holders is a non-empty list of human actor ids: the "
+                                 f"cutover is human-gated (S-5; gate-lift plan R156)")
         pem = _pem(raw.get("pem", {}))
         return cls(dict(raw.get("domains", {})), _workflow(raw.get("workflow", {})), _runners(raw.get("runners", {})),
                    _pem_root(raw["pem_root"]) if "pem_root" in raw else None, pem["match_cap"], pem["acceptors"],
-                   pem["mature"], pem["triggers"], _publication(raw.get("publication", {})))
+                   pem["mature"], pem["triggers"], _publication(raw.get("publication", {})),
+                   _identity(raw.get("identity", {})), _external(raw.get("external", {})))
 
     def get(self, domain: str | None, key: str, default: Any = ()) -> Any:
         return self.domains.get(domain or "", {}).get(key, default)
@@ -207,6 +217,42 @@ def _publication(raw: Any) -> float:
     if isinstance(wait, bool) or not isinstance(wait, (int, float)) or not math.isfinite(wait) or wait <= 0:
         raise ValueError("[publication] takeover_wait_seconds is finite and positive")
     return float(wait)
+
+
+def _humans(value: Any, unique: bool = False) -> bool:
+    """A non-empty list of human actor ids (§3.5's ``human:`` actors), unique when asked; a present empty list is
+    refused, as R9 refuses an empty genesis list."""
+
+    return isinstance(value, list) and bool(value) and all(
+        isinstance(v, str) and v.startswith("human:") and bool(ACTOR_RE.fullmatch(v)) for v in value) \
+        and (not unique or len(set(value)) == len(value))
+
+
+def _identity(raw: Any) -> tuple[str, ...] | None:
+    """``[identity]`` (S-6; gate-lift plan R158): only ``designated``, a non-empty, unique list of human actor ids; None
+    when absent, A11's explicit default (any authenticated human under the trust roots in force)."""
+
+    if not isinstance(raw, dict) or not set(raw) <= {"designated"}:
+        raise ValueError("[identity] has only designated")
+    if "designated" not in raw:
+        return None
+    if not _humans(raw["designated"], unique=True):
+        raise ValueError("[identity] designated is a non-empty list of unique human actor ids")
+    return tuple(raw["designated"])
+
+
+def _external(raw: Any) -> int | None:
+    """``[external]`` (S-7; gate-lift plan R159): only ``reconsult_after``, an integer of at least 1 (0 would make
+    ``RECONSULT`` permanently owed), parsed as ``match_cap`` is; None when absent, its meaning L8h's."""
+
+    if not isinstance(raw, dict) or not set(raw) <= {"reconsult_after"}:
+        raise ValueError("[external] has only reconsult_after")
+    if "reconsult_after" not in raw:
+        return None
+    after = raw["reconsult_after"]
+    if not isinstance(after, int) or isinstance(after, bool) or after < 1:
+        raise ValueError("[external] reconsult_after is an integer of at least 1")
+    return after
 
 
 def _pem_root(raw: Any) -> dict[str, Any]:

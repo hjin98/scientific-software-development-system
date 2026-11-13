@@ -197,8 +197,14 @@ _UNMOVED_KINDS = frozenset({"UNCLASSIFIED", "MANIFEST", "POLICY", "EXTERNAL"})
 def mode_transition_problems(fields: Any, state: Any) -> list[str]:
     """A non-cutover ``MODE_TRANSITION`` at the held head (Manual §19.1; Phase G plan GR29): an effective subject of a
     kind that may move, whose current mode is one of GR28's forms and differs from the new one, neither side
-    ``NATIVE`` (a cutover or a rollback, step 7) nor ``UNCLASSIFIED``."""
+    ``NATIVE`` (a cutover or a rollback, step 7) nor ``UNCLASSIFIED``.
 
+    The unit form ``{unit, from, to}`` (gate-lift plan R157) is refused here, schema-valid or not, until its carrier
+    path exists: a unit transition travels in its carrier's frame and acts at integration (A11:164, Manual §19.1),
+    and history replays only ``subject`` and ``mode``. L8k lifts this for non-NATIVE transitions, L9 for NATIVE."""
+
+    if isinstance(fields, Mapping) and "unit" in fields:
+        return ["a unit MODE_TRANSITION is not admitted until its carrier path exists (L8k; NATIVE at L9)"]
     if not isinstance(fields, Mapping) or not isinstance(fields.get("mode"), Mapping):
         return []  # the record's own grammar reports it
     subject, mode = fields.get("subject"), dict(fields["mode"])

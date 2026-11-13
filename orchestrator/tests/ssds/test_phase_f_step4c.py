@@ -1461,7 +1461,8 @@ class IntakeAtAdmission(AdmissionRequests):
                 rec = self.intake("INTAKE_CLASSIFICATION", "PROPOSED", target)
                 self.assertEqual(not record_violations(rec), ok, record_violations(rec))
         paths = self.intake("INTAKE_DISPOSITION", "ABSORB", {"paths": ["guide.md"]})
-        self.assertTrue(record_violations(paths), "a disposition keeps SD-69's delta or content_ref")
+        self.assertTrue(record_violations(paths), "a disposition's targets are a delta, an offer or an absorption "
+                                                  "(SD-69's delta; gate-lift plan R153, R160: content_ref removed)")
 
     def test_intake_beyond_adoption_and_an_adoption_of_no_delta(self) -> None:
         delta = {"absorption": "sha256:" + "4" * 64, "key": ["guide", "kind"]}
@@ -1473,8 +1474,10 @@ class IntakeAtAdmission(AdmissionRequests):
                  # Phase G step 4a admits a delta's dispositions: a rejection of a delta that never existed is
                  # REF_TARGET (catalogue §18.4; plan §3.4 4a)
                  "a rejection": (self.intake("INTAKE_DISPOSITION", "REJECT", delta), "REF_TARGET"),
+                 # gate-lift plan R160: content_ref leaves INTAKE_DISPOSITION (S-2's row REPLACEs the observed
+                 # content target), so its form is outside the schema: step 1's SCHEMA_RECORD, not step 2's gate
                  "content absorbed": (self.intake("INTAKE_DISPOSITION", "ABSORB", {"digest": "sha256:" + "5" * 64}),
-                                      "SCHEMA_UNSUPPORTED"),
+                                      "SCHEMA_RECORD"),
                  "no quarantined delta": (self.intake("INTAKE_DISPOSITION", "ABSORB", delta), "REF_DELTA")}
         for name, (rec, code) in cases.items():
             with self.subTest(case=name):

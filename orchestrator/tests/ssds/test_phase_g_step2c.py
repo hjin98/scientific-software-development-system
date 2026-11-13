@@ -156,6 +156,9 @@ class TheBoundary(unittest.TestCase):
         self.assertIn("beyond SD-69", shadow_boundary(self.request([reject])), "a disposition adopting nothing")
         self.assertIn("beyond SD-69", shadow_boundary(self.request([absorb])), "an ABSORB adopting nothing")
         self.assertIn("beyond SD-69", shadow_boundary(self.request([content])))
+        # gate-lift plan R160: the content form F1 still refuses is outside the schema too (content_ref removed)
+        self.assertIn("target outside the INTAKE_DISPOSITION target types ['delta', 'offer', 'absorption']",
+                      record_violations(content))
         self.assertIsNone(shadow_boundary(self.request([absorb], adopted)), "SD-69's own adoption passes")
 
 

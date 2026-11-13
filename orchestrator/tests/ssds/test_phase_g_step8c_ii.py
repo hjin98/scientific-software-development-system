@@ -61,12 +61,16 @@ class External(RequestFixture):
         return self.admission.admit(req, self.baseline)
 
     def consultation(self, outcome="ACCEPTED", supersedes=(), target=None, issuer=None, n=0) -> dict:
+        # Each distinct record keeps its distinction through a permitted field: an ACCEPTED one its head, any other its
+        # recorded_at, which no reader reads. Never a reason: R159 closes a consultation's reasons to three tokens, on
+        # a NOT_ACCEPTED naming no triple only, guarded until L8g (gate-lift plan L8e, test item 2)
         fields = dict(FORMS[outcome])
         if outcome == "ACCEPTED":
             fields["head"] = "sha256:" + f"{n:064x}"
-        return record("EXTERNAL_CONSULTATION", target=target or self.triple(), outcome=outcome, fields=fields,
-                      actor=f"machinery:dispatcher@{(issuer or self.issuer).key_id}", actor_class="MACHINERY",
-                      supersedes=list(supersedes), reason=[str(n)] if n else ())
+        rec = record("EXTERNAL_CONSULTATION", target=target or self.triple(), outcome=outcome, fields=fields,
+                     actor=f"machinery:dispatcher@{(issuer or self.issuer).key_id}", actor_class="MACHINERY",
+                     supersedes=list(supersedes))
+        return with_id({**rec, "recorded_at": f"2026-10-19T00:00:00.{n}Z"}) if n and outcome != "ACCEPTED" else rec
 
     def importing(self, consultation: str | None, target=None, actor=None, actor_class="HUMAN", n=0) -> dict:
         t = target or self.triple()
