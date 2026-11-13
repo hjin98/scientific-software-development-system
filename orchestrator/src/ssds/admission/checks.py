@@ -31,6 +31,10 @@ REASONS = frozenset({
     "REF_BASE", "REF_RECORD", "REF_REVISION", "REF_OBJECT", "REF_OBLIGATION", "REF_DUPLICATE",
     "REF_PRODUCING_CONTEXT", "REF_TRANSFORMATION", "REF_DELTA", "REF_ADOPTION", "REF_TARGET", "REF_EXECUTION",
     "REF_REBASE_IDENTITY",  # L4b: a candidate that is another submitted transformation's merge-branch rebase (I5)
+    # gate-lift L8f (C36, SD-187; R162): a foreign change's disposition, a QUARANTINE path it did not change or add and
+    # a basis without its target; Stage S notes for the L10 round (BASIS_MINIMUM at step 2 is a reading: catalogue
+    # §10's minimum basis is a step-6 notion)
+    "REF_PATHS", "BASIS_MINIMUM",
     # step 3: authentication and authorization (Phase F steps 3-4)
     "AUTH_ENVELOPE", "AUTH_ACTOR", "AUTH_VERSION", "AUTH_ROLE_KIND", "AUTH_TARGET_PART", "AUTH_TARGET_REVOKED",
     "AUTH_ILL_FORMED", "AUTH_TARGET_NOT_CURRENT", "AUTH_TARGET_NOT_EFFECTIVE", "AUTH_SUPERSEDES",
@@ -271,7 +275,12 @@ def guarded_member(record: Any) -> bool:
     - ``TASK_RESULT.offers`` (R152) and ``REVIEW.offer_acceptance`` (R154): L8l;
     - ``EXTERNAL_CONSULTATION.newer`` (R159): L8h;
     - ``EXTERNAL_CONSULTATION.repository`` and its three reason tokens (R159): L8g;
-    - an ``{absorption}`` entry in an ``identity`` basis (R160), on any kind, a lifecycle kind's included: L8f."""
+    - an ``{absorption}`` entry in an ``identity`` basis (R160), on any kind, a lifecycle kind's included. L8f (R164)
+      lifts it for a foreign disposition only: an ``INTAKE_DISPOSITION`` whose own target is ``{absorption}``, for
+      every ``{absorption}`` entry of its basis (its minimum, and any other, which step 2 checks for existence). It
+      stays on every other carrier, a delta disposition included, on every entry path (step 2, ``admit_lifecycle``
+      and genesis, where no record is an ``INTAKE_DISPOSITION``): a standing refusal, since F1 passes those carriers
+      and nothing consumes the member there."""
 
     if not isinstance(record, Mapping):
         return False  # its own grammar refuses it
@@ -283,9 +292,11 @@ def guarded_member(record: Any) -> bool:
     if kind == "EXTERNAL_CONSULTATION" and ("newer" in fields or "repository" in fields
                                             or {r for r in reasons if isinstance(r, str)} & CONSULTATION_REASONS):
         return True  # L8h; L8g
+    if kind == "INTAKE_DISPOSITION" and TARGET_TYPES["absorption"](record.get("target")):
+        return False  # L8f (R164): a foreign disposition's basis is read by its own step-2 branch (R162)
     basis = record.get("basis") if isinstance(record.get("basis"), list) else []
     return any(isinstance(e, Mapping) and e.get("mode") == "identity" and TARGET_TYPES["absorption"](e.get("target"))
-               for e in basis)  # L8f
+               for e in basis)  # R160, kept on every other carrier (L8f)
 
 
 def record_problems(record: Any, schema_violations) -> list[str]:

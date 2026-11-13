@@ -1163,12 +1163,19 @@ class Admission:
                     elif record["kind"] == "TASK_RESULT" and (record["target"].get("adopts") or []) \
                             and not result_adoptable(support, record["target"]["adopts"], records):
                         own.append("REF_ADOPTION")  # each element its key's current, adoptable delta (R32; S-8)
-                    elif record["kind"] == "INTAKE_DISPOSITION" and "delta" not in target_type(record):
-                        own.append("SCHEMA_UNSUPPORTED")  # a foreign change's disposition is Stage S's (SD-115)
-                    elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] != "ABSORB" \
+                    elif record["kind"] == "INTAKE_DISPOSITION" and "absorption" in target_type(record) \
+                            and (code := foreign_disposition_code(s, record)) is not None:
+                        # S-2 (gate-lift R162): a foreign change's disposition. Its branch only refuses; one that
+                        # passes falls through to the chain's remaining checks, REF_REVISION included (revision 147)
+                        own.append(code)
+                    elif record["kind"] == "INTAKE_DISPOSITION" and not target_type(record) & {"delta", "absorption"}:
+                        own.append("SCHEMA_UNSUPPORTED")  # an admitted offer's disposition: L8l's (R153)
+                    elif record["kind"] == "INTAKE_DISPOSITION" and "delta" in target_type(record) \
+                            and record["outcome"] != "ABSORB" \
                             and not s.delta_began(record["target"]["absorption"], tuple(record["target"]["key"])):
                         own.append("REF_TARGET")  # an intake object, at some position (catalogue §18.4; plan 4a)
-                    elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] == "QUARANTINE" \
+                    elif record["kind"] == "INTAKE_DISPOSITION" and "delta" in target_type(record) \
+                            and record["outcome"] == "QUARANTINE" \
                             and not set(record["fields"]["paths"]) <= s.delta_paths(
                                 record["target"]["absorption"], tuple(record["target"]["key"])):
                         own.append("REF_TARGET")  # paths of its delta (catalogue §18.4; reading GR24)
@@ -1182,8 +1189,8 @@ class Admission:
                         own.append("REF_TARGET")  # a plan, its objective and its items at the head (§11.2; C6)
                     elif record["kind"] == "INTAKE_CLASSIFICATION" and not classification_target_exists(s, record):
                         own.append("REF_TARGET")  # the target exists and matches (§8.3 step 2; plan §3.1 2c)
-                    elif record["kind"] == "INTAKE_DISPOSITION" and record["outcome"] == "ABSORB" \
-                            and not adoptable(support, record, records):
+                    elif record["kind"] == "INTAKE_DISPOSITION" and "delta" in target_type(record) \
+                            and record["outcome"] == "ABSORB" and not adoptable(support, record, records):
                         own.append("REF_DELTA")  # not the key's current delta, or an adverse one stands (F21)
                     elif referenced_revisions(record) - revisions - (fixed[named] if named is not None else set()):
                         own.append("REF_REVISION")  # a frame record's revisions may also be its frame's
@@ -1710,6 +1717,37 @@ def target_type(record: Mapping[str, Any]) -> set[str]:
     return {"content_ref"} if isinstance(target, Mapping) and "digest" in target else set()
 
 
+def foreign_disposition_code(s: Any, record: Mapping[str, Any]) -> str | None:
+    """S-2's step-2 refusal of a foreign change's ``INTAKE_DISPOSITION`` ``{absorption: a}`` (gate-lift plan R162;
+    the round's §S-2, ``intake_gl.foreign_disposition``), or None when it passes. In order:
+
+    1. ``REF_TARGET`` unless ``a`` is an intake object of the foreign kind: an ``ABSORPTION`` entry that moved the
+       observed tree (``State.foreign_changes``; catalogue §18.4, reading GR14). C39's round adds its other form;
+    2. ``BASIS_MINIMUM`` unless an ``identity`` basis entry is the target itself (SD-115; C36, SD-187);
+    3. ``REF_TARGET`` for an ``{absorption}`` identity entry naming no ``ABSORPTION`` entry (Manual §8.3 step 2:
+       every identity exists);
+    4. for a ``QUARANTINE``, ``REF_PATHS`` unless each path is one the change changed or added (exact membership in
+       its ``paths``): a path it only removed has no bytes to isolate.
+
+    The schema-level path cases (an empty ``QUARANTINE``, paths on another outcome) meet GR24's step-1 rule first and
+    read ``SCHEMA_RECORD`` (R162's mapping). Supersession across targets is step 3's ``AUTH_SUPERSEDES`` (R163)."""
+
+    a = record["target"]["absorption"]
+    change = next((c for c in s.foreign_changes if c.absorption == a), None)
+    if change is None:
+        return "REF_TARGET"
+    identities = [e["target"] for e in record.get("basis") or [] if e.get("mode") == "identity"]
+    if {"absorption": a} not in identities:
+        return "BASIS_MINIMUM"
+    absorptions = {s.h.chain.entries[p].digest for p in range(1, s.n + 1)
+                   if s.h.chain.entries[p].entry.get("entry_kind") == "ABSORPTION"}
+    if any(set(t) == {"absorption"} and t["absorption"] not in absorptions for t in identities):
+        return "REF_TARGET"
+    if record["outcome"] == "QUARANTINE" and not set(record["fields"]["paths"]) <= set(change.paths):
+        return "REF_PATHS"
+    return None
+
+
 def classification_target_exists(s: Any, record: Mapping[str, Any]) -> bool:
     """A classification's target exists and matches (Manual §8.3 step 2; Phase G plan §3.1 2c): a delta whose
     absorption began a run of the key's observed value (reading F21), current or not; or a non-empty observed path
@@ -1782,6 +1820,9 @@ _ACCEPTED["PLAN_ACCEPTANCE"] = {"units"}
 _ACCEPTED["CHECK_EXECUTION"] = {"contract"}
 # Gate-lift L3d (R30): a human's ACCEPT or REJECT of a memory uncertainty (§16.11 (g)(2)); any other stays unsupported
 _ACCEPTED["HUMAN_DECISION"] = {"obligation"}
+# Gate-lift L8f (R164): a foreign change's disposition, S-2's {absorption} target; an admitted offer's waits on L8l.
+# F1's frozen kinds and its delta-only disposition case are untouched, so F1 still refuses it on a real ledger
+_ACCEPTED["INTAKE_DISPOSITION"] = _ACCEPTED["INTAKE_DISPOSITION"] | {"absorption"}
 
 
 def plan_acceptance_target_ok(s: Any, record: Mapping[str, Any]) -> bool:

@@ -1105,14 +1105,20 @@ class Dumps(unittest.TestCase):
         Moved by gate-lift L8d, in its ``INTAKE`` rows only (eight, the foreign change of the PEM file at position 3):
         R148 removes R33's wait (the investigator step is ``READY``; its GR14 wait is the disposition step's, R146) and
         R149 names the classifier version in every ``INTAKE`` brief's governing-version section. With those rows
-        normalised so, ``L7_DUMP_DIGEST``'s dump equals today's; nothing else moved."""
+        normalised so, ``L7_DUMP_DIGEST``'s dump equals today's; nothing else moved.
+
+        Moved by gate-lift L8f in the same eight ``INTAKE`` rows, their briefs' intake object only: R166 adds the foreign
+        change's ``disposition_target`` (``{absorption: a}``) and its ``dispositions`` (none here). With those two keys
+        removed, ``L8E_DUMP_DIGEST``'s dump equals today's byte for byte; nothing else moved."""
 
         self.assertEqual(hashlib.sha256(dump().encode()).hexdigest(), DUMP_DIGEST)
 
 
 #: the dump L3-L7 kept, before L8d's R148 and R149
 L7_DUMP_DIGEST = "da3f4a9060b61a738dcc2a18079aa2ba08764802b6103b2d03d46cbd6eca04df"
-DUMP_DIGEST = "5ad84073918811b8fcb5749dc2fc4310d5a23720f23b798e331f89649f340201"
+#: the dump L8d and L8e kept, before L8f's R166
+L8E_DUMP_DIGEST = "5ad84073918811b8fcb5749dc2fc4310d5a23720f23b798e331f89649f340201"
+DUMP_DIGEST = "7539ef12a65d02f2689825855295459b3e1e20285d2d8c561c22026ecf22bc96"
 
 
 if __name__ == "__main__":

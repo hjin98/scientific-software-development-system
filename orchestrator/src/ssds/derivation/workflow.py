@@ -99,9 +99,9 @@ def principal_system(record: Any) -> str | None:
 #: The disposition step's ``params`` (the register's S-3 row; gate-lift plan R144): the investigator step keeps today's
 #: identity, no ``params``.
 DISPOSE = {"step": "dispose"}
-#: ``INTAKE``'s waits (gate-lift plan R145-R147): a foreign change's disposition step until S-2 (L8f); F-e's
-#: investigator step, and one whose budget is spent, until R30's widening builds their human attention (C37, L8m)
-DISPOSE_WAIT = "its disposition target is unsettled (S-2, L8f)"
+#: ``INTAKE``'s waits (gate-lift plan R145, R147): F-e's investigator step, and one whose budget is spent, until R30's
+#: widening builds their human attention (C37, L8m). R146's wait on a foreign change's disposition step is lifted by
+#: S-2 (L8f, R165); L8l adds its own wait for an offer if it needs one
 FE_WAIT = "nothing can classify or dispose it (F-e); its human attention waits on L8m"
 BUDGET_WAIT = ("its budget is spent ({n} results without a standing classification); its escalation's human attention "
                "waits on L8m (C37)")
@@ -433,10 +433,11 @@ class Workflow:
     def intake_dispositions(self, target: dict[str, Any]) -> list[str]:
         """R146: the standing dispositions of the object. An adverse ``INTAKE_DISPOSITION`` stands by existence
         (``stands_adverse``); an ``ABSORB`` as a judgment stands (``stands``; S-2, §5.10 (d)). For a delta, its own
-        target; a foreign change's dispositions are S-2's (L8f), so none is admissible yet and none is read."""
+        target; for a foreign change ``{change: a}``, S-2's record target ``{absorption: a}`` (gate-lift plan R165),
+        the obligation keeping its own target and id (R144)."""
 
         if "change" in target:
-            return []
+            target = {"absorption": target["change"]}  # R165: the intake target to its records' target
         s, j = self.s, self.d.j
         return [r for r in s.of_kind("INTAKE_DISPOSITION") if s.record(r)["target"] == target
                 and (j.stands(r) if s.record(r)["outcome"] == "ABSORB" else j.stands_adverse(r))]
@@ -463,13 +464,14 @@ class Workflow:
                    and self.s.position_of(r) >= position)
 
     def _intake_waits(self, o: Obligation) -> list[str]:
-        """An undischarged ``INTAKE`` step's waits (R145-R148): a foreign change's disposition step, on S-2 (L8f); F-e's
-        investigator step (no absorption began its delta's run), on L8m, deriving no attention (R147, an interim
-        deviation); an investigator step whose budget is spent, on L8m (C37), deriving no attention (R145). Otherwise
-        ``READY``, on every ledger: derivation does not know a ledger is real (R148)."""
+        """An undischarged ``INTAKE`` step's waits (R145, R147, R148): F-e's investigator step (no absorption began its
+        delta's run), on L8m, deriving no attention (R147, an interim deviation); an investigator step whose budget is
+        spent, on L8m (C37), deriving no attention (R145). Otherwise ``READY``, on every ledger: derivation does not
+        know a ledger is real (R148). A disposition step, a delta's or a foreign change's, is ready at once: R146's
+        foreign wait is lifted by S-2 (gate-lift plan R165); a human-held brief, never a task."""
 
         if o.params.get("step") == "dispose":
-            return [DISPOSE_WAIT] if "change" in o.target else []
+            return []
         if "change" not in o.target and not o.target.get("absorption"):
             return [FE_WAIT]
         n = self.intake_iterations(o)

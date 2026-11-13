@@ -17,7 +17,9 @@ and the delta it began). Tests 2, 3 and 7 run the real ``Admission``, Dispatcher
 ``non_standing_absorb_discharges_nothing`` is carried to L8f whole (an agent's ``ABSORB`` of a foreign change, S-2);
 ``unanswerable_delta_waits_with_human_attention``'s ``HUMAN_ATTENTION`` assertion is carried to L8m (R147's wait is
 built in its place); the foreign forms of ``standing_disposition_discharges_both`` and
-``disposition_without_classification_ends_investigation`` are carried to L8f.
+``disposition_without_classification_ends_investigation`` are carried to L8f. L8f built them
+(``test_gate_lift_l8f.CarriedS3``) and lifted R146's wait (R165): a foreign change's disposition step is now ``READY``
+at once, as a delta's is (the pins of ``Cases.test_classification_moves_intake_to_a_human`` and ``ForeignChange``).
 """
 
 from __future__ import annotations
@@ -39,8 +41,6 @@ from .test_phase_g_step2d import quarantining
 BUDGET = "its budget is spent ({n} results without a standing classification); its escalation's human attention waits " \
          "on L8m (C37)"
 FE = "nothing can classify or dispose it (F-e); its human attention waits on L8m"
-#: R146's foreign-change disposition wait
-UNSETTLED = "its disposition target is unsettled (S-2, L8f)"
 #: R33's wait, removed by R148
 R33 = ("its task cannot close: the investigator step has no completion rule (GR17), and on a real shadow ledger its "
        "closing TASK_RESULT is refused at the boundary (F1)")
@@ -128,7 +128,7 @@ class Cases(unittest.TestCase):
     def test_classification_moves_intake_to_a_human(self) -> None:
         """S-3 ``classification_moves_intake_to_a_human`` (SD-116), the delta form: the disposition step derived,
         held by the human, ``READY`` at once; the investigator step discharged, ``ANSWERED``. The foreign form: the
-        disposition step derived and waiting (R146)."""
+        disposition step derived and ``READY`` at once too, R146's wait lifted by S-2 (L8f, R165)."""
 
         ob = Object()
         ob.classify(ob.delta)
@@ -141,7 +141,7 @@ class Cases(unittest.TestCase):
         ob.classify({"paths": [".ssds/manifest.toml"]})
         w = ob.w()
         steps = ob.steps(ob.change, w)
-        self.assertEqual(w.readiness(steps["dispose"]), type(w.readiness(steps["dispose"]))(WAITING, (UNSETTLED,)))
+        self.assertEqual(w.readiness(steps["dispose"]), type(w.readiness(steps["dispose"]))(READY, ()))
         self.assertEqual(w.readiness(steps["investigate"]).state, ANSWERED)
 
     def test_inconclusive_result_does_not_move_intake(self) -> None:
@@ -332,15 +332,16 @@ def listed(sc: Scenario) -> tuple:
 
 
 class ForeignChange(unittest.TestCase):
-    """Test 6 (R146): a foreign change's disposition step waits; a foreign-form classification after its position
-    discharges its investigator step."""
+    """Test 6 (R146, its wait lifted by L8f's R165): a foreign change's disposition step is ``READY`` for the human; a
+    foreign-form classification after its position discharges its investigator step."""
 
-    def test_the_disposition_step_waits_and_the_investigator_step_is_discharged(self) -> None:
+    def test_the_disposition_step_is_ready_and_the_investigator_step_is_discharged(self) -> None:
         ob = Object()
         ob.classify({"paths": [".ssds/manifest.toml"]})
         w = ob.w()
         steps = ob.steps(ob.change, w)
-        self.assertEqual((steps["dispose"].holder, w.readiness(steps["dispose"]).waiting_on), (HUMAN, (UNSETTLED,)))
+        self.assertEqual((steps["dispose"].holder, w.readiness(steps["dispose"])),
+                         (HUMAN, type(w.readiness(steps["dispose"]))(READY, ())))
         self.assertEqual(w.discharge(steps["investigate"]), "DISCHARGED")
         self.assertEqual(w.readiness(steps["investigate"]).state, ANSWERED)
         ids = [t.obligation_id for t in listed(ob.sc)]

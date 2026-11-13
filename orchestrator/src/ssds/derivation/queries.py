@@ -258,7 +258,8 @@ def bears(s: Any, target: dict[str, Any], record_target: Any) -> bool:
 def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
     """An ``INTAKE`` obligation's intake object (Manual §18.5; Phase G plan §3.2 2d-ii, reading GR19): a delta's
     key, observed and effective values and the absorption that introduced it; a foreign change's position and
-    paths; and the classifications bearing on it, each a ``CANDIDATE``, never the unit's kind."""
+    paths, the target its dispositions name and those dispositions (R166); and the classifications bearing on it,
+    each a ``CANDIDATE``, never the unit's kind."""
 
     from .history import manifest_decl
 
@@ -273,6 +274,14 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
         out = {"foreign_change": change.absorption, "position": change.position, "paths": list(change.paths),
                "removed": list(change.removed), "uncovered": list(s.uncovered(change)),
                "proposals": intake_proposals(w, change)}
+        # gate-lift plan R166: the target a disposition names (S-2's, not the step's own) and its dispositions, each
+        # with whether it stands as the disposition step reads it (R165), so the human-held step is answerable
+        disposed, standing = {"absorption": change.absorption}, set(w.intake_dispositions(target))
+        out["disposition_target"] = disposed
+        out["dispositions"] = [
+            {"id": rid, "outcome": s.record(rid)["outcome"], "actor": s.record(rid)["actor"], "stands": rid in standing}
+            for rid in sorted(s.of_kind("INTAKE_DISPOSITION"), key=lambda r: (s.position_of(r), r))
+            if s.record(rid)["target"] == disposed]
     else:
         key = tuple(target["key"])
         observed = manifest_decl(s.view)

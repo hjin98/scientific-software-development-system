@@ -615,19 +615,22 @@ class TheTargetGates(Ledger):
     the kinds, outside its frozen set; the new disposition targets keep the delta-disposition special case."""
 
     def test_a_triple_status_record_and_an_offer_classification(self) -> None:
-        """R155's triple, R153's ``{offer}`` and R160's ``{absorption}``, schema-valid, refused
-        ``SCHEMA_UNSUPPORTED`` per record at the real Admission before any reader indexes them (no ``KeyError``),
-        and neither admitted nor on the chain."""
+        """R155's triple, R153's ``{offer}`` and R160's ``{absorption}``, schema-valid, refused per record at the real
+        Admission before any reader indexes them (no ``KeyError``), and neither admitted nor on the chain: the first
+        three ``SCHEMA_UNSUPPORTED``; the ``{absorption}`` disposition, whose gate L8f lifted, by its own step-2 branch
+        (R162): ``REF_TARGET``, since ``D`` is no foreign change of this ledger."""
 
-        for name, rec in (("a triple status record", self.as_human(proposal(self.triple(), status="PARTIAL"))),
-                          ("an {offer} classification", self.as_human(classification({"offer": D}))),
-                          ("an {offer} disposition", self.as_human(disposition({"offer": D}))),
-                          ("an {absorption} disposition", self.as_human(disposition({"absorption": D})))):
+        for name, rec, code in (
+                ("a triple status record", self.as_human(proposal(self.triple(), status="PARTIAL")),
+                 "SCHEMA_UNSUPPORTED"),
+                ("an {offer} classification", self.as_human(classification({"offer": D})), "SCHEMA_UNSUPPORTED"),
+                ("an {offer} disposition", self.as_human(disposition({"offer": D})), "SCHEMA_UNSUPPORTED"),
+                ("an {absorption} disposition", self.as_human(disposition({"absorption": D})), "REF_TARGET")):
             with self.subTest(name):
                 self.assertEqual(record_violations(rec), [], "schema-valid first")
                 decision, admitted, on = self.kept(self.admission, [rec])
                 self.assertEqual(decision.decision, "REJECT")
-                self.assertEqual(dict(decision.refused).get(rec["id"]), ("SCHEMA_UNSUPPORTED",))
+                self.assertEqual(dict(decision.refused).get(rec["id"]), (code,))
                 self.assertEqual((admitted, on), (set(), set()))
 
     def test_the_old_forms_are_admitted_as_today(self) -> None:

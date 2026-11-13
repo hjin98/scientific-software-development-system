@@ -21,7 +21,7 @@ from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds.content import GOVERNED_KEY
-from ssds.ledger.read import submits
+from ssds.ledger.read import TARGET_TYPES, submits
 
 from .frames import Frame, Transformation, frame_at, transformation_of
 from .outcomes import ADVERSE, PASSING, adverse, covers, passing
@@ -336,8 +336,11 @@ class Judgments:
     def unowned(self, record: dict[str, Any]) -> bool:
         """A record on a delta with no domain (the governed key, a unit admitted structure does not hold, or one
         whose kind has no domain): no owner or adjudicators, never a policy's ``[domains.""]`` table (reading GR26,
-        SD-117)."""
+        SD-117). A foreign change's disposition, S-2's unit-less ``{absorption}`` target, has none either (gate-lift
+        plan R161): its owner, routes, upholding and supersession authority all see no owner."""
 
+        if TARGET_TYPES["absorption"](record.get("target")):
+            return True  # R161: SD-117's rule for S-2's target
         return _delta_key(record) is not None and self.domain_of(record) is None
 
     def domain_of(self, record: dict[str, Any]) -> str | None:
