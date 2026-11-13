@@ -1,0 +1,55 @@
+# SSDS 8.0 G2 gate-lift — handoff, 2026-11-13
+
+This is current progress and resumable working state, **not a workplan or new acceptance**. It supersedes the 2026-11-12 handoff's progress sections, including its morning update; that file's §3 standing directives and §4 per-step method remain routed below.
+
+## Current continuation: L8h detailed and checked; build next
+
+The governing [gate-lift plan](SSDS-8.0-G2-GATE-LIFT-PLAN.md) is now **revision 154**, with checked cycle readings **R173–R180** in §4.10. The standalone [draft route](SSDS-8.0-G2-L8H-DETAILING-DRAFT.md) now points to that single semantic owner. The [closeout receipt](../../qualification/ssds80/L8H-DETAILING-CLOSEOUT-SSDS-8.0.md) binds both exact archived review inputs, Codex and authorized Claude PASS records, ten note dispositions, the closed canonical-reference coverage gap, and the passing pre-build feasibility diagnostic plus independent coordinator replay.
+
+**Pre-build gates complete:** original candidate `06aadc1a…`; revision 1 `807b1727…`; both bounded family re-checks PASS; no Serious Challenge or semantic blocker. The local wording note was applied as representation-only on insertion. The two real ordinary integrations PASS on unchanged parent `2d79e8d8`, with no absorption/adopted-content substitute; a regionless external unit must be explicitly named alongside MANIFEST in the consumer write scope. All actual S-7 implementation, integration/history/negative tests, mutants and assembled regression remain owed.
+
+**Authorization:** exact stakeholder response “Proceed. You are authorized to call claude CLI for reviews.” is record item 119 / SD-193. The original automatic rejection is historical and not a remaining blocker. Authorized calls used read-only tools; no required check was bypassed. Next stakeholder item **120**, next SD **SD-194**.
+
+**Next:** freeze revision 154 with the review/feasibility evidence, then implement in the clean isolated checkout `/tmp/ssds-codex-20261113/l8h-build` under that exact frozen contract. User authorization permits Claude CLI reviews; implementation may use the local/Codex route, with fresh independent build checks by both families before merging. The prepared checkout is still unmodified parent `2d79e8d8` until it is advanced to the detailing freeze.
+
+Keep N1's accepted literal semantics: later UNQUALIFIED/unaccepted-current-tip can retire the advisory and refuse in-flight work while old imports remain current. Keep N2's F1 case explicitly **unqualified**, permanently owed if such an external subject exists, for L10/production owner resolution; no real-ledger read or absence claim. R178's historical issue-bound contract is outside the head binding index. L8m attention answers and L8n human AMEND remain open dependencies; no passing proxy for either. The build report must disposition Phase G step 8's two disclosures and every required test/remaining limitation.
+
+## Prior checkpoint and reusable evidence
+
+- Governing plan: [`SSDS-8.0-G2-GATE-LIFT-PLAN.md`](SSDS-8.0-G2-GATE-LIFT-PLAN.md), **revision 153**, blob `177c8e8b795de30eafb59993933183e125f52099`, on `ssds-8.0-graph-native-architecture` at `2d79e8d8b564425170109702385ce0845e623dc1`. Governing protocol: **SSDP 7.2.1**.
+- Read the accepted Manual and G2 register through the plan's §1 bindings; `SSDS-8.0-G2-INTEGRATION-DESIGN.md` remains revision 16. Mutable protocol release identities remain only in `PROTOCOL-RELEASE-STATE.yaml`.
+- L8f (`efe4be13`) and L8g (`1b1ae093`) are already merged. Their deferred **Codex detailing/build reviews are now complete: both PASS**, no new blocker or Serious Challenge. Their same-family checks were already recorded in revision 153. The overall gate lift remains open.
+- No implementation, test, accepted contract, protocol source, generated package or snapshot changed. New review/evidence/readiness/handoff and proposed-detailing files are saved locally and remain uncommitted; nothing was pushed. Plan revision 153 was not amended merely to record test progress.
+
+## Completed evidence
+
+One detailed shared owner: [L8f/L8g acceptance receipt](../../qualification/ssds80/L8FG-ACCEPTANCE-RECEIPT-SSDS-8.0-2D79E8D8-CODEX.md).
+
+- **Shadow:** 159 module scopes, **3,169 tests**, **10 existing skips**. The original checkout's only failure was fitness scanning pre-existing untracked source copies in `scratch-l8-2026-11-11/`. All other 158 modules passed. The same exact candidate's clean local clone passed all **35 fitness tests**. The original failure remains recorded; user residue was left intact, so an original-checkout fitness invocation can still fail.
+- **Core:** prescribed runner, **395 tests / 13 modules PASS**, including property tests and all 32 wheel/sdist installed-product checks. Missing declared developer packages were installed in the temporary environment; no repository dependency file was edited.
+- **Snapshot/frozen resources:** `generate_protocol_snapshot.py --check` PASS; no generated bytes were edited.
+- **L8f:** [Codex review](../../qualification/ssds80/L8F-REVIEW-SSDS-8.0-2D79E8D8-CODEX.md), 233 focused tests and five independent probes. R166's root-policy challenge versus ownerless disagreement asymmetry was independently reproduced and remains an L10 disclosure.
+- **L8g:** [Codex review](../../qualification/ssds80/L8G-REVIEW-SSDS-8.0-2D79E8D8-CODEX.md), independent 13-transition signed-Admission trace, five semantic mutants killed and no-op survived. T-G1/T-G2 and all existing L10 disclosures remain.
+
+Focused counts overlap broad regression and must not be summed as additional distinct suite tests. No scientific results, live campaign, production or real-ledger qualification was performed.
+
+## L8h scope and remaining obligations
+
+The preliminary [L8h readiness survey](../../qualification/ssds80/L8H-READINESS-SURVEY-SSDS-8.0-2D79E8D8-CODEX.md) maps current owners, H1–H8, exact parent meanings, bounded readings and tests. It is **Codex intake, not a frozen detailing candidate, build, acceptance or the required fresh Claude-family review**.
+
+Two material dependencies:
+
+1. **C37/SD-188 permits L8h detailing.** S-7's reportless `ESCALATE` may answer its advisory decision and derive the existing waiting escalation attention. This does not settle L8m's later ACKNOWLEDGE/ANSWER/REDIRECT semantics; interim waits stay.
+2. **Human `AMEND` still depends on L8n/C38 implementation.** Its authorization is recorded (SD-189), but `_carries_plan_change` currently requires a bound task. L8h must preserve/disclose that staged refusal, or explicitly sequence the owning lift before claiming this branch qualified. Do not claim the no-plan human path built from its authorized intent.
+
+The draft above details S-7's RECONSULT/current-triple/standing-latest policy trigger, same-qualified-derivation `newer` construction, advisory decision identity/outcomes/answer lifetime, narrow member-gate lift, real briefs, and actual producer Admission → consumer pin Admission sequence. The survey identified the choices made explicitly in that proposal: policy age on adverse statuses, ties/currentness, current accepted versus historical accepted triple, exact triple versus rev comparison, inclusion of local external identity in the key, and post-answer binding identity. No new stakeholder question was established by intake. The required Claude-family detailing check is still required before building.
+
+After L8h, retain the plan's order/dependencies for L8i–L8n; C37's Stage S attention round (SD-188) and C39's ADMISSION-entry intake round (SD-190) remain open. L9 owns its deferred cutover/reconstruction/window work; L10 owes disclosures, the one frozen-candidate different-family exit Review with Phase G (SD-132), and stakeholder acceptance. No remaining mandatory closure condition is waived by these reviews. The next stakeholder item is **120**, next SD **SD-194**, after review authorization SD-193; no other human decision was recorded here.
+
+## Constraints, memory and environment
+
+- Follow [`AGENTS.md`](../../AGENTS.md), the governing plan's §8, and [prior handoff §3–§4](SSDS-8.0-G2-GATE-LIFT-HANDOFF-2026-11-12.md#3-standing-directives-and-constraints-binding-unchanged-from-the-2026-11-11-hand-off-3): continuous bounded work, regular decisions under standing authority, Claude/Codex allocation and fresh per-step checks, real-owner Admission evidence, isolated builder worktrees, and the cross-family review reserve. Historical usage percentages/reset timestamps are stale; do not treat them as current budget measurements.
+- **No real-ledger access without separate per-access authorization.** Every step-10 request is user-prepared and user-signed one at a time. No `ssds.protocol` import, external governed repository access, unauthorized live model campaign, push, or reading `~/.ssh`/`~/.ssds`. F1/GR13 stays frozen; Q-G3 stays deferred. The protocol sibling repository remains read-only (`git log`/`git show` only). No permission-denial workaround.
+- **PEM basis:** independently resolved designated integrated `main` at `af02a1ac6236e51e99fec3b981f88c0fa3317699`, accepted PEM blob `e389eea6f0820760d7fe8e0b9ea1d7e4b923b621` (SD-144), validated schema 1/five families/zero notices. No validated same-branch overlay; the branch's inherited protocol-project memory was not composed as one. Both review records carry HAS and UNINITIALIZED coverage limits; no PEM edit or authority promotion occurred. Refresh if the governing basis materially changes.
+- Runtime: `/tmp/claude-1000/ssds-runtime-20261112/bin/python`, Python 3.13.13, now includes declared developer requirements. `/tmp` remains disposable; rebuilding routes to `orchestrator/pyproject.toml` and `orchestrator/requirements-dev.txt` plus the prior handoff's environment setup. Core runner and snapshot command are in the receipt.
+- Raw evidence: `/tmp/ssds-codex-20261113/`, mirrored at `scratch-l8-2026-11-11/codex-20261113/` (logs, probes, module table and survey; large generated mutation-source copies were not duplicated). **Do not commit scratch.** Earlier L8 scratch and worktrees were not cleaned or changed. The clean exact-candidate clone is `/tmp/ssds-codex-20261113/clean`.
