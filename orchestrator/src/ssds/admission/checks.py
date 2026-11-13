@@ -17,7 +17,8 @@ from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.read import is_commit, is_digest, is_token, record_id, submits
+from ssds.ledger.read import (CONSULTATION_REASONS, TARGET_TYPES, is_commit, is_digest, is_token, record_id,
+                              submits)
 
 from .request import REQUEST_FIELDS, binding_digest, binding_object
 
@@ -259,6 +260,34 @@ def request_problems(request: Any) -> list[str]:
     return sorted(set(problems))
 
 
+def guarded_member(record: Any) -> bool:
+    """L8e's member guards (gate-lift plan §4.10, revisions 140 and 144): a new member on a shape Admission already
+    accepts, which ``_ACCEPTED`` and ``_shape`` cannot see, refused on every entry path before append until its
+    consumer lifts it: per record ``SCHEMA_UNSUPPORTED`` at a request's step 2, and ``EntryInvalid`` or
+    ``GenesisRefused`` for the one record a lifecycle or genesis entry carries. Per record, not beside ``gated``: a
+    request-level refusal leaves the record passing, and a rejected request salvages a never-lost carrier (a
+    ``FINDING``, a human's ``REVIEW NO_PASS``), which F1 passes by kind. Each guard and its consumer:
+
+    - ``TASK_RESULT.offers`` (R152) and ``REVIEW.offer_acceptance`` (R154): L8l;
+    - ``EXTERNAL_CONSULTATION.newer`` (R159): L8h;
+    - ``EXTERNAL_CONSULTATION.repository`` and its three reason tokens (R159): L8g;
+    - an ``{absorption}`` entry in an ``identity`` basis (R160), on any kind, a lifecycle kind's included: L8f."""
+
+    if not isinstance(record, Mapping):
+        return False  # its own grammar refuses it
+    kind = record.get("kind")
+    fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
+    if kind == "TASK_RESULT" and "offers" in fields or kind == "REVIEW" and "offer_acceptance" in fields:
+        return True  # L8l
+    reasons = record.get("reason") if isinstance(record.get("reason"), list) else []
+    if kind == "EXTERNAL_CONSULTATION" and ("newer" in fields or "repository" in fields
+                                            or {r for r in reasons if isinstance(r, str)} & CONSULTATION_REASONS):
+        return True  # L8h; L8g
+    basis = record.get("basis") if isinstance(record.get("basis"), list) else []
+    return any(isinstance(e, Mapping) and e.get("mode") == "identity" and TARGET_TYPES["absorption"](e.get("target"))
+               for e in basis)  # L8f
+
+
 def record_problems(record: Any, schema_violations) -> list[str]:
     """Step 1 at the record level: the closed schema, bounds and the secret scan, each reported."""
 
@@ -478,5 +507,5 @@ def producing_context(state: Any, record: Mapping[str, Any], *, binding: Mapping
                 return (x, scope, key), ("REF_PRODUCING_CONTEXT",)
     return (x, scope, key), ()
 
-__all__ = ["REASONS", "changes_content", "content_identity", "is_reattestation", "producing_context", "transformation_named", "record_problems", "referenced_objects",
+__all__ = ["REASONS", "changes_content", "content_identity", "guarded_member", "is_reattestation", "producing_context", "transformation_named", "record_problems", "referenced_objects",
            "referenced_records", "referenced_revisions", "request_problems", "secret_detected", "verified_objects"]

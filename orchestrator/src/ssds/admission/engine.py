@@ -42,12 +42,12 @@ from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, 
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
-from ssds.ledger.read import (CONSULTATION_REASONS, TARGET_TYPES, LedgerEntry, entry_violations, is_commit, read_chain,
-                              record_id, record_violations, submits, transformation_id, verify_sshsig, with_id)
+from ssds.ledger.read import (LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
+                              submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
-from .checks import (changes_content, content_identity, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
+from .checks import (changes_content, content_identity, guarded_member, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
                      transformation_named, verified_objects)
 from .genesis import AdmissionHome, host_key
@@ -930,6 +930,11 @@ class Admission:
         supplies its content check."""
 
         kind = record.get("kind") if isinstance(record, Mapping) else None
+        if guarded_member(record):
+            # L8e's member guards on this entry path too (gate-lift plan revision 144): an {absorption} identity
+            # basis (R160, L8f) rides on any lifecycle kind, KEY_LIFECYCLE and the opted-in MODE_TRANSITION included,
+            # and F1 passes them; refused before any state is read and before any entry is built
+            raise EntryInvalid("a lifecycle record carries a member Admission does not yet accept (L8e's member guard)")
         if kind == "LINEAGE_MIGRATION":
             # refused before any state is read until Q-F16 places it; its field checks still say what else is wrong
             # (review 80222c2 N1): §24.2's migration binds a new genesis, so its path may not be the held head at all
@@ -1980,29 +1985,6 @@ def unread_target(record: Mapping[str, Any]) -> bool:
 
     kind = record.get("kind")
     return kind in _READ_TARGETS and _shape(record.get("target")) not in _ACCEPTED.get(kind, ())
-
-
-def guarded_member(record: Mapping[str, Any]) -> bool:
-    """L8e's member guards (gate-lift plan §4.10, revision 140): a new member on a shape Admission already accepts,
-    which ``_ACCEPTED`` and ``_shape`` cannot see, refused per record ``SCHEMA_UNSUPPORTED`` at step 2 until its
-    consumer lifts it. Per record, not beside ``gated``: a request-level refusal leaves the record passing, and a
-    rejected request salvages a never-lost carrier (a ``FINDING``, a human's ``REVIEW NO_PASS``), which F1 passes by
-    kind. Each guard and its consumer:
-
-    - ``TASK_RESULT.offers`` (R152) and ``REVIEW.offer_acceptance`` (R154): L8l;
-    - ``EXTERNAL_CONSULTATION.newer`` (R159): L8h;
-    - ``EXTERNAL_CONSULTATION.repository`` and its three reason tokens (R159): L8g;
-    - an ``{absorption}`` entry in an ``identity`` basis (R160): L8f."""
-
-    kind = record.get("kind")
-    fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
-    if kind == "TASK_RESULT" and "offers" in fields or kind == "REVIEW" and "offer_acceptance" in fields:
-        return True  # L8l
-    if kind == "EXTERNAL_CONSULTATION" and ("newer" in fields or "repository" in fields
-                                            or set(record.get("reason") or ()) & CONSULTATION_REASONS):
-        return True  # L8h; L8g
-    return any(isinstance(e, Mapping) and e.get("mode") == "identity" and TARGET_TYPES["absorption"](e.get("target"))
-               for e in record.get("basis") or ())  # L8f
 
 
 def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) -> bool:

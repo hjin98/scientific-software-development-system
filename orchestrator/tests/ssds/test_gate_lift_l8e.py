@@ -29,6 +29,7 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 
 from ssds.admission import engine
 from ssds.admission.checks import record_problems
@@ -967,6 +968,113 @@ class TheLifecycleGates(step6.Guard, RequestFixture):
         genesis = read_chain(self.home.ledger_repository("demo"), "demo").genesis
         self.assertEqual(genesis["basis"], [])
         self.assertEqual(record_violations(genesis), [])
+
+
+class TheLifecycleMemberGuard(step6.Guard, RequestFixture):
+    """R160's member guard on the lifecycle entry path (gate-lift plan revision 144; both L8e build checks' blocker):
+    an ``{absorption}`` identity basis rides on any lifecycle kind, and F1 passes a lifecycle record it composes for
+    by kind. A human-signed ``KEY_LIFECYCLE`` (plain and F1-composed) and the opted-in subject ``MODE_TRANSITION``
+    carrying it are refused at ``admit_lifecycle`` with ``EntryInvalid``, the head and entry count unchanged and replay
+    intact; their old forms are admitted as today. Ported from the build checks' probes."""
+
+    def head(self) -> list[str]:
+        return [e.digest for e in self.entries()]
+
+    def replays(self) -> Any:
+        chain = read_chain(self.home.ledger_repository("demo"), "demo")
+        self.assertIsNone(chain.halt)
+        return derive(chain, self.trees)
+
+    def key(self, name: str, basis=()) -> dict:
+        return record("KEY_LIFECYCLE", target=None, actor=self.human(), basis=list(basis),
+                      fields={"action": "REGISTER", "key": self.issuer_at(name).trust_root()})
+
+    def signed(self, admission, rec: dict) -> int:
+        return admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), self.baseline)
+
+    def test_a_key_lifecycle_with_an_absorption_basis(self) -> None:
+        """R160 (revision 144): refused on the plain and the F1-composed Admission, before any append."""
+
+        for n, admission in enumerate((self.admission, Admission(self.home, "demo", self.trees,
+                                                                 entry_policy=shadow_boundary))):
+            with self.subTest(f1=bool(n)):
+                rec = self.key(f"guarded-{n}", [ABSORPTION_BASIS])
+                self.assertEqual(record_violations(rec), [], "schema-valid first")
+                before = self.head()
+                with self.assertRaises(EntryInvalid) as refused:
+                    self.signed(admission, rec)
+                self.assertIn("member guard", str(refused.exception))
+                self.assertEqual(self.head(), before, "the head and the entry count unchanged")
+                self.assertNotIn(rec["id"], self.replays().s.records)
+
+    def test_the_old_form_key_lifecycle_is_admitted(self) -> None:
+        """R160's control: the same record without the basis is admitted, F1-composed, as today."""
+
+        admission = Admission(self.home, "demo", self.trees, entry_policy=shadow_boundary)
+        before = len(self.entries())
+        self.assertEqual(self.signed(admission, self.key("plain")), before)
+        self.assertEqual(len(self.entries()), before + 1)
+        self.replays()
+
+    def test_the_opted_in_subject_transition_with_an_absorption_basis(self) -> None:
+        """R160 (revision 144): the opted-in 6b subject form carrying the basis is refused, the mode unmoved; the old
+        form is then admitted through the same composition."""
+
+        admission = self.opted()
+        rec = record("MODE_TRANSITION", target=None, actor=self.human(), basis=[ABSORPTION_BASIS],
+                     fields={"subject": "code", "mode": LEGACY})
+        self.assertEqual(record_violations(rec), [], "schema-valid first")
+        before = self.head()
+        with self.assertRaises(EntryInvalid) as refused:
+            self.signed(admission, rec)
+        self.assertIn("member guard", str(refused.exception))
+        self.assertEqual(self.head(), before)
+        self.assertEqual(self.replays().s.mode("code"), "UNGOVERNED", "nothing moved")
+        self.assertEqual(self.transition(admission, "code", LEGACY), len(before))
+        self.assertEqual(self.replays().s.mode("code"), "LEGACY")
+
+
+class TheGenesisMemberGuard(unittest.TestCase):
+    """R160's member guard on the genesis entry path (revision 144's audit): a prepared genesis is built with an empty
+    basis, so only a proposal changed in the workspace, and approved as changed, could carry an ``{absorption}``
+    identity basis; ``admit_genesis`` refuses it and creates no ledger."""
+
+    def setUp(self) -> None:
+        from .test_admission_genesis import GenesisFixture
+
+        self.fixture = type("Fixture", (GenesisFixture,), {"runTest": lambda _: None})()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+
+    def prepared(self, basis) -> str:
+        """The prepared proposal, its basis replaced and its approval message rewritten to match; the signature."""
+
+        from ssds.admission.genesis import genesis_approval_message, prepare_genesis
+        from ssds.core.api.v1 import canonical_json
+
+        f = self.fixture
+        prepared = prepare_genesis(f.spec(), f.home, f.trees)
+        self.assertTrue(prepared.valid, prepared.problems)
+        workspace = f.home.workspace("demo")
+        genesis = {**json.loads((workspace / "proposal.json").read_bytes()), "basis": list(basis)}
+        message = genesis_approval_message(genesis)
+        (workspace / "proposal.json").write_bytes(canonical_json(genesis))
+        (workspace / "approval-message.txt").write_bytes(message)
+        return sshsig(f.private, message)
+
+    def test_an_absorption_basis_is_refused_and_the_plain_one_admitted(self) -> None:
+        """R160 (revision 144): the edited genesis is refused ``GenesisRefused``, no ledger created; unedited, admitted."""
+
+        from ssds.admission.genesis import GenesisRefused, admit_genesis
+
+        f = self.fixture
+        signature = self.prepared([ABSORPTION_BASIS])
+        with self.assertRaises(GenesisRefused) as refused:
+            admit_genesis(f.home, "demo", signature)
+        self.assertTrue(any("member guard" in p for p in refused.exception.problems), refused.exception.problems)
+        self.assertFalse(f.home.ledger_repository("demo").exists())
+        admitted = admit_genesis(f.home, "demo", self.prepared([]))
+        self.assertEqual(read_chain(admitted.repository, "demo").genesis["basis"], [])
 
 
 # -- at read -----------------------------------------------------------------------------------------------------

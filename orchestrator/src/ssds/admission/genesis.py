@@ -54,7 +54,7 @@ from ssds.ledger.read import (
     verify_sshsig,
     with_id,
 )
-from .checks import secret_detected
+from .checks import guarded_member, secret_detected
 
 SHADOW_MODES = ("LEGACY", "UNGOVERNED")
 DEFAULT_POLICY = b"schema = 1\n"
@@ -95,6 +95,8 @@ def genesis_violations(genesis: Mapping[str, Any]) -> list[str]:
         problems.append("SECRET_DETECTED in a pin")
     if secret_detected(fields.get("repositories") or []):  # the same scan for the declared locators (SD-146)
         problems.append("SECRET_DETECTED in a repository locator")
+    if guarded_member(genesis):  # L8e's member guards on every entry path (gate-lift plan revision 144)
+        problems.append("the genesis carries a member Admission does not yet accept (L8e's member guard)")
     for subject, mode in fields["modes"].items():
         if mode.get("mode") not in SHADOW_MODES:
             problems.append(f"shadow genesis declares {subject} {mode.get('mode')}; only LEGACY or UNGOVERNED")
