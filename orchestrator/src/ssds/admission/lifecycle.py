@@ -26,8 +26,10 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from ssds.derivation import TrustRoots
+from ssds.derivation import TrustRoots, forbidden_repositories
 from ssds.ledger.read import human_key_id, is_digest, is_mode, is_token, is_unit, ledger_ref, record_id
+
+from .checks import secret_detected
 
 ACTIONS = frozenset({"REGISTER", "ROTATE", "RETIRE", "COMPROMISED"})
 ROLES = frozenset({"ISSUE", "RUNNER", "HUMAN"})
@@ -185,8 +187,9 @@ def redaction_problems(fields: Any, stored: Any) -> list[str]:
     return problems
 
 
-__all__ = ["ACTIONS", "ROLES", "key_identity", "lifecycle_message", "lifecycle_problems", "migration_problems",
-           "mode_transition_problems", "redaction_problems", "replica_problems", "retirement_problems"]
+__all__ = ["ACTIONS", "IDENTITY_KINDS", "ROLES", "identity_problems", "key_identity", "lifecycle_message",
+           "lifecycle_problems", "migration_problems", "mode_transition_problems", "redaction_problems",
+           "replica_problems", "retirement_problems"]
 
 
 #: Kinds whose subject's mode a ``MODE_TRANSITION`` never changes here (Phase G plan GR29): the reserved leaves, which
@@ -225,4 +228,41 @@ def mode_transition_problems(fields: Any, state: Any) -> list[str]:
         problems.append("a transition to or from NATIVE is a cutover or a rollback (step 7)")
     if "UNCLASSIFIED" in (current.get("mode"), mode.get("mode")):
         problems.append("UNCLASSIFIED has no derived meaning for a subject yet")
+    return problems
+
+
+#: S-6's identity kinds (gate-lift plan R167): observing head kinds in the engine's ``OPT_IN_LIFECYCLE``, opted in per
+#: fixture composition as the 6b subject form is, each checked by :func:`identity_problems`.
+IDENTITY_KINDS = frozenset({"REPOSITORY_IDENTITY", "PROJECT_FORK"})
+
+
+def identity_problems(kind: str, fields: Any, lists: list, position: int, policy: Any, actor: Any) -> list[str]:
+    """Why a ``REPOSITORY_IDENTITY`` or ``PROJECT_FORK`` at ``position`` cannot be admitted (gate-lift plan R167; A11
+    §4.7, Manual §19.9 as amended); none if it can. The caller has already checked that ``actor`` is a human under the
+    trust roots in force on this ledger's own chain, with a verifying approval (§3.5; on a fork, PC-B6).
+
+    - **Who may declare.** ``policy`` is the policy in force at the held head (``policy_at``). Its ``[identity]
+      designated``, when set, gates both kinds (R171's T-G2): the actor must be listed. Unset, A11's default holds:
+      any rooted human. A policy the parser refuses (``None``) refuses both kinds, the safe side.
+    - **Secret scan.** The locators are scanned as genesis's are (R10, SD-146).
+    - **Fork disjointness.** The new list shares no locator with any list declared before the latest
+      ``PROJECT_FORK`` at or before ``position``, the new record included when it is the fork (the A11 model's
+      ``forbidden``). ``lists`` is ``repository_lists`` at the held head. Checked here only; derivation does not
+      re-check at read."""
+
+    problems = []
+    if policy is None:
+        problems.append("the policy in force does not parse, so who designates repository identities is unknown "
+                        "(refused, the safe side)")
+    elif policy.identity_designated is not None and actor not in policy.identity_designated:
+        problems.append(f"{actor} is not among the humans [identity] designated names for a {kind}")
+    repositories = fields.get("repositories") if isinstance(fields, Mapping) else None
+    if not isinstance(repositories, list) or not all(isinstance(x, str) for x in repositories):
+        return problems  # the record's own grammar reports it
+    if secret_detected(repositories):
+        problems.append("SECRET_DETECTED in a repository locator")
+    shared = set(repositories) & forbidden_repositories([*lists, (position, kind, tuple(repositories))], position)
+    if shared:
+        problems.append(f"the list shares {sorted(shared)} with a list declared before the latest PROJECT_FORK "
+                        f"(A11 §19.9: a fork answers for none of its source's repositories)")
     return problems

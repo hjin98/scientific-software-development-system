@@ -6,7 +6,8 @@ path ``guide.md``) as its ``EXTERNAL`` unit ``model``. The consumer's Dispatcher
 then its chain, qualifies its head under the producer's own witness model with no high-water mark, derives it, and
 submits one consultation under its issue key. The producer's home and repository stay byte-identical. ``FORK``,
 ``ROLLBACK`` and ``RETIRED`` qualifications are Phase F's tested owner (``ledger.qualification``); here their mapping
-to outcomes is driven through ``currentness``'s result.
+to outcomes is driven through ``currentness``'s result. Since gate-lift L8g the producer's genesis declares the pin's
+repository, which the Dispatcher's link check reads before deriving (R169), and each reading outcome records it.
 """
 
 from __future__ import annotations
@@ -34,8 +35,20 @@ def snapshot(root: Path) -> dict[str, str]:
             for p in sorted(root.rglob("*")) if p.is_file() and not p.is_symlink()}
 
 
+#: The repository the consumer's pin names, which the producer's genesis declares (gate-lift plan L8g, test item 9):
+#: since L8g a consultation reads a subject only through that link (R169).
+PRODUCER_GIT = "file:///scratch/producer.git"
+
+
 class ProducerMixin(object):
-    """The producer ledger: a ``RequestFixture`` built inside a test, never collected as one (8d's check, N6)."""
+    """The producer ledger: a ``RequestFixture`` built inside a test, never collected as one (8d's check, N6). Its
+    genesis declares ``REPOSITORIES``, ``PRODUCER_GIT`` unless a test names another list (L8g)."""
+
+    REPOSITORIES: tuple[str, ...] | None = (PRODUCER_GIT,)
+
+    def spec(self, **overrides):
+        overrides.setdefault("repositories", self.REPOSITORIES)
+        return super().spec(**overrides)
 
     def accept(self, subject: str = "guide", outcome: str = "PASS", supersedes=(), reason=()) -> str:
         from ssds.admission.request import request_message
@@ -58,13 +71,18 @@ class ProducerMixin(object):
 
 
 class Consultation(External):
+    #: L8g's fixture hooks: the producer genesis's list (``None``: none declared) and the consumer pin's overrides
+    PRODUCER_REPOSITORIES: tuple[str, ...] | None = (PRODUCER_GIT,)
+    PIN: dict = {}
+
     def setUp(self) -> None:
         from ssds.cli import HomeAccess
 
-        self.producer = type("Producer", (ProducerMixin, RequestFixture), {"runTest": lambda self: None})()
+        self.producer = type("Producer", (ProducerMixin, RequestFixture),
+                             {"runTest": lambda self: None, "REPOSITORIES": self.PRODUCER_REPOSITORIES})()
         self.producer.setUp()
         self.addCleanup(self.producer.doCleanups)
-        self.pin = {"git": "file:///scratch/producer.git", "commit": self.producer.baseline, "path": "guide.md"}
+        self.pin = {"git": PRODUCER_GIT, "commit": self.producer.baseline, "path": "guide.md", **self.PIN}
         self.MANIFEST = test_admission_genesis.MANIFEST + external(self.pin)
         super().setUp()
         self.access = HomeAccess(self.producer.home, "demo")
@@ -104,6 +122,7 @@ class Reading(Consultation):
         chain = self.access.chain()
         self.assertEqual(rec["fields"]["head"], chain.entries[-1].digest)
         self.assertEqual(rec["fields"]["of"], self.producer_triple())
+        self.assertEqual((rec["fields"]["repository"], rec["reason"]), (PRODUCER_GIT, []), "the link checked (L8g)")
         self.assertEqual(rec["fields"]["ledger"], self.expected)
         self.assertTrue(rec["fields"]["checkpoints"], "the file witness's checkpoints")
         self.assertLessEqual(set(rec["fields"]["checkpoints"]), {e.digest for e in chain.entries}, "this ledger's")
@@ -116,6 +135,8 @@ class Reading(Consultation):
         self.run_consult()
         rec = self.last()
         self.assertEqual((rec["outcome"], rec["fields"]["of"]), ("NOT_ACCEPTED", self.producer_triple()))
+        # GR37 and R159 kept (R171's T-G1): a declared repository's NOT_ACCEPTED names the triple read, no reason
+        self.assertEqual((rec["fields"]["repository"], rec["reason"]), (PRODUCER_GIT, []))
 
     def test_superseded_by_its_author_is_not_accepted_and_supersedes(self) -> None:
         acceptance = self.producer.accept()

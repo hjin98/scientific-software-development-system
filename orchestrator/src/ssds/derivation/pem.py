@@ -25,6 +25,7 @@ from ssds import analyzers
 from ssds.content import RESIDUAL_SUFFIX, SYSTEM_UNITS, Span, Structure, TreeView, decl_from_json, jcs, named_spans
 from ssds.ledger.read import PEM_READER_CAUSES
 
+from .history import repositories_at
 from .outcomes import PASSING
 
 READER = analyzers.pem.ANALYZER_ID
@@ -139,11 +140,11 @@ def ungoverned_pem_subject(s: Any, subject: str) -> bool:
 
 
 def declared_repositories(s: Any) -> tuple[str, ...]:
-    """The repository identities the ledger declares in the state (Manual §19.9; A11): genesis's list, the only one
-    in force on any ledger until L8 builds ``REPOSITORY_IDENTITY`` and ``PROJECT_FORK.repositories``."""
+    """The repository identities the ledger declares in the state (Manual §19.9; A11 §4.7): the list in force at its
+    position, genesis's until a ``REPOSITORY_IDENTITY`` or ``PROJECT_FORK`` replaces it (gate-lift plan R168). Its
+    four consumers (the overlay base, the foreign predicate, the routes and the evidence) read it unchanged."""
 
-    genesis = s.h.chain.genesis or {}
-    return tuple((genesis.get("fields") or {}).get("repositories") or ())
+    return repositories_at(s.h.chain, s.n)
 
 
 def foreign(root: dict[str, Any], declared: tuple[str, ...]) -> bool:

@@ -493,19 +493,26 @@ NOT_HELD = "COMMIT_NOT_HELD"
 NEWER = {**OF, "rev": "sha256:" + "9" * 64}
 
 
+def without_repository(rec: dict) -> dict:
+    return with_id({**rec, "fields": {k: v for k, v in rec["fields"].items() if k != "repository"}})
+
+
 class TheConsultation(unittest.TestCase):
     def test_accepted(self) -> None:
-        """R159: ``repository`` optional on ACCEPTED and NOT_ACCEPTED; one closed reason on a NOT_ACCEPTED without
-        ``of``; ``newer`` on ACCEPTED; the reason and ``repository`` optional until L8g."""
+        """R159 as L8g requires it (R170, moved at L8g's test item 9): ``repository`` on ACCEPTED and NOT_ACCEPTED;
+        exactly one closed reason on a NOT_ACCEPTED without ``of``, none on one naming ``of``; ``newer`` on
+        ACCEPTED."""
 
         for outcome in ("ACCEPTED", "NOT_ACCEPTED"):
             for extra in ({}, {"repository": LOCATOR}):
                 with self.subTest(outcome=outcome, extra=extra):
-                    self.assertEqual(record_violations(consultation(outcome, **extra)), [])
+                    reason = [NOT_HELD] if outcome == "NOT_ACCEPTED" else []
+                    self.assertEqual(record_violations(consultation(outcome, reason, **extra)), [])
         for reason in ("REPOSITORY_NOT_DECLARED", "COMMIT_NOT_HELD", "NO_SINGLE_SUBJECT"):
             with self.subTest(reason=reason):
                 self.assertEqual(record_violations(consultation("NOT_ACCEPTED", [reason])), [])
                 self.assertEqual(record_violations(consultation("NOT_ACCEPTED", [reason], repository=LOCATOR)), [])
+        self.assertEqual(record_violations(consultation("NOT_ACCEPTED", of=OF)), [], "of named: no reason (GR37)")
         self.assertEqual(record_violations(consultation("ACCEPTED", newer=NEWER)), [])
         for outcome in ("FORK", "ROLLBACK", "RETIRED", "UNQUALIFIED"):
             with self.subTest(outcome=outcome):
@@ -532,6 +539,11 @@ class TheConsultation(unittest.TestCase):
             "newer equal to of": consultation("ACCEPTED", newer=OF),
             "newer of another subject": consultation("ACCEPTED", newer={**NEWER, "subject": "model"}),
             "newer not a triple": consultation("ACCEPTED", newer={"subject": "lib"}),
+            # L8g (R170): required since the link is built
+            "ACCEPTED without repository": without_repository(consultation("ACCEPTED")),
+            "NOT_ACCEPTED without repository": without_repository(consultation("NOT_ACCEPTED", [NOT_HELD])),
+            "NOT_ACCEPTED naming of, without repository": without_repository(consultation("NOT_ACCEPTED", of=OF)),
+            "NOT_ACCEPTED without of and without a reason": consultation("NOT_ACCEPTED"),
         })
         for name, rec in cases.items():
             with self.subTest(name):
@@ -815,30 +827,33 @@ class TheMemberGuards(Ledger):
 
 
 class TheConsultationGuards(step8c.External):
-    """R159's members at the real Admission, the Dispatcher's signed consultation: ``repository`` and the three
-    reasons (L8g) and ``newer`` (L8h), each refused per record ``SCHEMA_UNSUPPORTED``; a consultation without them
-    is admitted as today."""
+    """R159's members at the real Admission, the Dispatcher's signed consultation. Inverted at L8g (test item 9;
+    R170): ``repository`` and the three reasons are lifted with their consumers, so a consultation carrying them
+    (the local pin's ``repository``, a reason on a NOT_ACCEPTED naming no triple) is admitted, and Admission checks
+    the pin (``REF_TARGET``); ``newer`` stays refused per record ``SCHEMA_UNSUPPORTED`` until L8h."""
 
     def with_fields(self, rec: dict, **fields) -> dict:
         return with_id({**rec, "fields": {**rec["fields"], **fields}})
 
-    def test_the_old_forms_are_admitted(self) -> None:
-        """R159's control: ACCEPTED and NOT_ACCEPTED without the new members are admitted as today."""
+    def test_the_lifted_members_are_admitted(self) -> None:
+        """L8g (R170): ACCEPTED and NOT_ACCEPTED carrying ``repository`` and, on the NOT_ACCEPTED naming no triple,
+        its reason, are admitted; a ``repository`` other than the local pin's is ``REF_TARGET``."""
 
         # the adverse one first: with nothing standing it supersedes exactly nothing (8c-ii); ACCEPTED supersedes none
-        self.assertEqual(self.dispatch(self.consultation("NOT_ACCEPTED")), (True, ()))
+        adverse = self.consultation("NOT_ACCEPTED")
+        self.assertEqual((adverse["fields"]["repository"], adverse["reason"]), (step8c.GIT["git"], [NOT_HELD]))
+        self.assertEqual(self.dispatch(adverse), (True, ()))
         self.assertEqual(self.dispatch(self.consultation()), (True, ()))
+        self.assertEqual(self.dispatch(self.with_fields(self.consultation(n=1), repository=LOCATOR)),
+                         (False, ("REF_TARGET",)))
 
     def test_each_guarded_member(self) -> None:
-        """R159's member guards: ``repository`` and a reason (L8g) and ``newer`` (L8h) on a schema-valid,
-        Dispatcher-signed consultation, each refused per record ``SCHEMA_UNSUPPORTED`` and never on the chain."""
+        """R159's member guard kept at L8g: ``newer`` (L8h) on a schema-valid, Dispatcher-signed consultation is
+        refused per record ``SCHEMA_UNSUPPORTED`` and never on the chain."""
 
         accepted = self.consultation()
         newer = {**accepted["fields"]["of"], "rev": "sha256:" + "9" * 64}
         cases = {
-            "repository on ACCEPTED": self.with_fields(accepted, repository=LOCATOR),
-            "repository on NOT_ACCEPTED": self.with_fields(self.consultation("NOT_ACCEPTED"), repository=LOCATOR),
-            "a reason on NOT_ACCEPTED": with_id({**self.consultation("NOT_ACCEPTED"), "reason": [NOT_HELD]}),
             "newer on ACCEPTED": self.with_fields(accepted, newer=newer),
         }
         for name, rec in cases.items():
@@ -922,7 +937,7 @@ class TheResultAndReviewGuards(l3c.PlanLedger):
 class TheLifecycleGates(step6.Guard, RequestFixture):
     """R157: the unit form, schema-valid, is refused at ``admit_lifecycle`` through the opted-in composition, the
     head and entry count unchanged and later replay intact; the 6b subject form is admitted as today. R158: both
-    identity kinds are refused by ``admit_lifecycle`` until L8g opts them in."""
+    identity kinds were refused by ``admit_lifecycle`` until L8g opted them in (R167), on compositions naming them."""
 
     def state(self):
         chain = read_chain(self.home.ledger_repository("demo"), "demo")
@@ -951,19 +966,24 @@ class TheLifecycleGates(step6.Guard, RequestFixture):
         self.assertEqual(self.state()[1].s.mode("code"), "LEGACY", "the 6b subject form, through the opt-in")
 
     def test_the_identity_kinds_are_refused(self) -> None:
-        """R158: ``REPOSITORY_IDENTITY`` and ``PROJECT_FORK`` stay refused by ``admit_lifecycle``, even
-        on a composition naming them, until L8g opts them in."""
+        """R158, moved at L8g (test item 9; R167): ``REPOSITORY_IDENTITY`` and ``PROJECT_FORK`` stay refused by
+        ``admit_lifecycle`` on the plain and the 6b-opted compositions, which do not name them; the composition naming
+        them admits both since L8g opted them in."""
 
         wide = Admission(self.home, "demo", self.trees,
                          lifecycle_kinds=frozenset({"MODE_TRANSITION", "REPOSITORY_IDENTITY", "PROJECT_FORK"}))
+        kinds = (("REPOSITORY_IDENTITY", {"repositories": [LOCATOR]}),
+                 ("PROJECT_FORK", {"project": "p", "repositories": []}))
         before = len(self.entries())
-        for admission in (self.admission, self.opted(), wide):
-            for kind, fields in (("REPOSITORY_IDENTITY", {"repositories": [LOCATOR]}),
-                                 ("PROJECT_FORK", {"project": "p", "repositories": []})):
+        for admission in (self.admission, self.opted()):
+            for kind, fields in kinds:
                 with self.subTest(kind=kind):
-                    with self.assertRaises(EntryInvalid):
+                    with self.assertRaisesRegex(EntryInvalid, "not admitted through this path"):
                         self.signed_lifecycle(admission, kind, **fields)
         self.assertEqual(len(self.entries()), before)
+        for n, (kind, fields) in enumerate(kinds):
+            with self.subTest(kind=kind, composition="wide"):
+                self.assertEqual(self.signed_lifecycle(wide, kind, **fields), before + n)
 
     def test_genesis_carries_no_basis(self) -> None:
         """R157's B3 (same-family N4): ``GENESIS`` meets the lifecycle rule by construction."""

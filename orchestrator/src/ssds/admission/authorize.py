@@ -291,7 +291,9 @@ def _external_codes(record: dict, trial: Any) -> set[str]:
     """Phase G plan §3.7 8c-ii (GR36-GR38). Either kind targets the current triple of an ``EXTERNAL`` subject (an
     import, not one in ``UNCLASSIFIED`` mode). An adverse consultation supersedes exactly the consultations of its
     triple that act and that nothing else supersedes; any other names none (mandatory supersession, §20.2). An
-    import's basis names its subject's content and an acting, unsuperseded ``ACCEPTED`` consultation of its triple."""
+    ``ACCEPTED`` or ``NOT_ACCEPTED`` consultation names exactly the git of its subject's local pin as ``repository``
+    (gate-lift plan R170, ``REF_TARGET``). An import's basis names its subject's content and an acting, unsuperseded
+    ``ACCEPTED`` consultation of its triple."""
 
     s = trial.s
     codes = _acceptance_target(record, trial)
@@ -301,6 +303,14 @@ def _external_codes(record: dict, trial: Any) -> set[str]:
                       or record["kind"] == "EXTERNAL_ACCEPTANCE" and s.mode(subject) == "UNCLASSIFIED"):
         codes.add("REF_TARGET")
     if record["kind"] == "EXTERNAL_CONSULTATION":
+        if not codes and record["outcome"] in ("ACCEPTED", "NOT_ACCEPTED"):
+            # the link (gate-lift plan R170; A11 §4.8): a subject-reading consultation names exactly the git of the
+            # local pin of the current triple's subject, fixed above by _acceptance_target; a unit pinned without git
+            # has no repository identity to match (GR37 builds no such consultation). REF_TARGET is overloaded here:
+            # beside "not an EXTERNAL subject" it means "not this pin's repository", its consumer the Dispatcher's link
+            pins = [t.to_json() for t in s.view.structure.units[subject].scope if t.is_pin]
+            if len(pins) != 1 or "git" not in pins[0] or record["fields"].get("repository") != pins[0]["git"]:
+                codes.add("REF_TARGET")
         standing = sorted(c for c in s.of_kind("EXTERNAL_CONSULTATION") if c != record["id"]
                           and s.record(c)["target"] == target and s.acts(c)
                           and not [x for x in s.supersessions.get(c, []) if x != record["id"]])

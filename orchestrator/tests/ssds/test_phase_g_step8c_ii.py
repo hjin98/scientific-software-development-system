@@ -23,10 +23,12 @@ from ._fixtures import record, sshsig
 from ._scenario import content, on_record, validity
 from .test_admission_requests import RequestFixture
 from .test_phase_g_step8a import GIT, external, toml
-from .test_phase_g_step8b import FORMS
+from .test_phase_g_step8b import FORMS, reason_of
 from .test_phase_g_step8a import FORMS as PIN_FORMS
 
 FORMS_PKG = PIN_FORMS[1]
+#: ``lib``'s own git pin (gate-lift plan L8g, test item 9): a reading consultation of ``lib`` names this repository
+GIT_LIB = {"git": "https://example.org/lab/lib.git", "commit": GIT["commit"], "path": "src/lib.py"}
 
 PINNED = test_admission_genesis.MANIFEST + external(GIT).replace("[[unit]]", "\n[[unit]]", 1)
 
@@ -60,16 +62,26 @@ class External(RequestFixture):
         req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
         return self.admission.admit(req, self.baseline)
 
+    def pin_git(self, subject: str) -> str | None:
+        """The ``git`` of ``subject``'s local pin, or None (no pin, or a pin of another form)."""
+
+        pins = [t.to_json() for t in self.state().s.view.structure.units[subject].scope if t.is_pin]
+        return pins[0].get("git") if pins else None
+
     def consultation(self, outcome="ACCEPTED", supersedes=(), target=None, issuer=None, n=0) -> dict:
         # Each distinct record keeps its distinction through a permitted field: an ACCEPTED one its head, any other its
-        # recorded_at, which no reader reads. Never a reason: R159 closes a consultation's reasons to three tokens, on
-        # a NOT_ACCEPTED naming no triple only, guarded until L8g (gate-lift plan L8e, test item 2)
+        # recorded_at, which no reader reads. Never a reason for that: R159 closes a consultation's reasons to three
+        # tokens, exactly one on a NOT_ACCEPTED naming no triple (required since L8g, R170). A reading outcome names
+        # the target unit's own pin's git as its repository, as Admission checks (L8g, R170; same-family N4)
+        target = target or self.triple()
         fields = dict(FORMS[outcome])
         if outcome == "ACCEPTED":
             fields["head"] = "sha256:" + f"{n:064x}"
-        rec = record("EXTERNAL_CONSULTATION", target=target or self.triple(), outcome=outcome, fields=fields,
+        if "repository" in fields and self.pin_git(target["subject"]) is not None:
+            fields["repository"] = self.pin_git(target["subject"])
+        rec = record("EXTERNAL_CONSULTATION", target=target, outcome=outcome, fields=fields,
                      actor=f"machinery:dispatcher@{(issuer or self.issuer).key_id}", actor_class="MACHINERY",
-                     supersedes=list(supersedes))
+                     supersedes=list(supersedes), reason=reason_of(outcome, fields))
         return with_id({**rec, "recorded_at": f"2026-10-19T00:00:00.{n}Z"}) if n and outcome != "ACCEPTED" else rec
 
     def importing(self, consultation: str | None, target=None, actor=None, actor_class="HUMAN", n=0) -> dict:
@@ -337,9 +349,11 @@ class UnclassifiedExternal(NativeExternal):
 
 
 class TwoExternal(External):
-    """8c-ii's check, B1: a second ``EXTERNAL`` unit ``lib``, so a consultation of another triple is real."""
+    """8c-ii's check, B1: a second ``EXTERNAL`` unit ``lib``, so a consultation of another triple is real. ``lib`` has
+    its own git pin since L8g, whose Admission refuses a reading consultation of a package-pinned unit (R170);
+    that case is ``PackagePinned``'s."""
 
-    MANIFEST = PINNED + external(FORMS_PKG, "lib")
+    MANIFEST = PINNED + external(GIT_LIB, "lib")
 
     def test_an_import_citing_another_units_consultation_is_refused(self) -> None:
         """M1: the cited consultation must be of the import's own triple."""
@@ -360,6 +374,25 @@ class TwoExternal(External):
         self.assertEqual(self.dispatch(self.consultation("FORK", supersedes=[mine, theirs["id"]], n=8)),
                          (False, ("AUTH_SUPERSEDES",)))
         self.assertEqual(self.dispatch(self.consultation("FORK", supersedes=[mine], n=9)), (True, ()))
+
+
+class PackagePinned(External):
+    """TwoExternal's former ``lib``, pinned to a package (gate-lift plan L8g, test item 9; R169-R170, G-G8): GR37 builds
+    no package consultation, so no repository can match its pin, and Admission refuses an ``ACCEPTED`` or
+    ``NOT_ACCEPTED`` of it ``REF_TARGET``, whatever ``repository`` it names; an outcome reading no subject is
+    admitted as before."""
+
+    MANIFEST = PINNED + external(FORMS_PKG, "lib")
+
+    def test_a_reading_consultation_is_refused_and_a_fork_admitted(self) -> None:
+        lib = self.triple("lib")
+        for n, outcome in enumerate(("ACCEPTED", "NOT_ACCEPTED"), start=1):
+            for repository in (FORMS["ACCEPTED"]["repository"], GIT["git"]):
+                with self.subTest(outcome=outcome, repository=repository):
+                    rec = self.consultation(outcome, target=lib, n=n)
+                    rec = with_id({**rec, "fields": {**rec["fields"], "repository": repository}})
+                    self.assertEqual(self.dispatch(rec), (False, ("REF_TARGET",)))
+        self.assertEqual(self.dispatch(self.consultation("FORK", target=lib)), (True, ()))
 
 
 class Floors(External):

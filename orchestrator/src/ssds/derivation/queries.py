@@ -710,12 +710,26 @@ def consulted(support: Any, pin: Any, head: int) -> dict[str, str] | None:
     file, or every governed file under a directory). ``None`` for any other pin, an unreached commit, or no or several
     such subjects. ``support`` is the consulted ledger's, derived by the caller from a chain it passed in (GR10)."""
 
+    return _pin_reading(support, pin, head)[0]
+
+
+def unconsulted_reason(support: Any, pin: Any, head: int) -> str | None:
+    """Why :func:`consulted` names no triple for a git ``pin`` (gate-lift plan R169; R159's closed reasons, SD-187):
+    ``COMMIT_NOT_HELD`` when no position at or below ``head`` observed the pin's commit; ``NO_SINGLE_SUBJECT`` when
+    the path is absent or ungoverned at that commit, or zero or several subjects have exactly its region. ``None``
+    when it names one, and for a pin without ``git``, which the Dispatcher never consults (GR37). A sibling of
+    :func:`consulted`, whose return is unchanged."""
+
+    return _pin_reading(support, pin, head)[1]
+
+
+def _pin_reading(support: Any, pin: Any, head: int) -> tuple[dict[str, str] | None, str | None]:
     if not isinstance(pin, dict) or set(pin) != {"git", "commit", "path"}:
-        return None
+        return None, None
     h = support.s.h
     reached = [k for k in range(min(head, support.s.n) + 1) if h.head(k) == pin["commit"]]
     if not reached:
-        return None
+        return None, "COMMIT_NOT_HELD"
     view = h.view(reached[-1])
     path = pin["path"]
     if path in view.tree and view.governed(path):
@@ -723,12 +737,12 @@ def consulted(support: Any, pin: Any, head: int) -> dict[str, str] | None:
     else:
         expected = sorted((p, 0, len(view.tree[p].data)) for p in view.tree if p.startswith(path + "/") and view.governed(p))
     if not expected:
-        return None
+        return None, "NO_SINGLE_SUBJECT"
     found = [u for u, unit in view.structure.units.items() if unit.subject and view.regions.get(u) not in (None, ABSENT)
              and sorted((s.path, s.start, s.end) for s in view.regions[u]) == expected]
     if len(found) != 1:
-        return None
-    return {"subject": found[0], "scope_id": view.scope_id(found[0]), "rev": view.rev(found[0])}
+        return None, "NO_SINGLE_SUBJECT"
+    return {"subject": found[0], "scope_id": view.scope_id(found[0]), "rev": view.rev(found[0])}, None
 
 
 def imported_status(support: Any, triple: dict[str, str]) -> bool:

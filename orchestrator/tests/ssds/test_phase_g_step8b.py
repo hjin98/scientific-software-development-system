@@ -6,6 +6,9 @@ consulted ledger's genesis entry digest) and ``checkpoints``; ``ACCEPTED`` also 
 also ``head``, and ``of`` when a triple was identified; ``FORK``, ``ROLLBACK``, ``RETIRED`` and ``UNQUALIFIED``
 neither. Each form is closed (D-C7-OBJECTS): an open one is refused at Admission and halts authenticated reading.
 Both kinds stay outside ``_ACCEPTED`` until 8c-ii, and F1 refuses them on a real ledger (GR13).
+
+Since L8g (gate-lift plan R170; R159 as confirmed, SD-187) ``ACCEPTED`` and ``NOT_ACCEPTED`` also carry the
+``repository`` the link checked, and a ``NOT_ACCEPTED`` naming no triple its one closed reason (``reason_of``).
 """
 
 from __future__ import annotations
@@ -24,9 +27,11 @@ D = "sha256:" + "1" * 64
 TRIPLE = {"subject": "model", "scope_id": "sha256:" + "2" * 64, "rev": "sha256:" + "3" * 64}
 OF = {"subject": "lib", "scope_id": "sha256:" + "4" * 64, "rev": "sha256:" + "5" * 64}
 QUALIFIED = {"ledger": D, "checkpoints": [D], "head": "sha256:" + "6" * 64}
+REPOSITORY = "https://example.org/lab/lib.git"  # the repository the link checked (L8g, R170)
+READ = {**QUALIFIED, "repository": REPOSITORY}
 FORMS = {
-    "ACCEPTED": {**QUALIFIED, "of": OF},
-    "NOT_ACCEPTED": QUALIFIED,
+    "ACCEPTED": {**READ, "of": OF},
+    "NOT_ACCEPTED": READ,
     "FORK": {"ledger": D, "checkpoints": []},
     "ROLLBACK": {"ledger": D, "checkpoints": [D]},
     "RETIRED": {"ledger": D, "checkpoints": []},
@@ -34,9 +39,17 @@ FORMS = {
 }
 
 
-def consultation(outcome: str, fields: dict, basis=()) -> dict:
+def reason_of(outcome: str, fields: dict) -> list[str]:
+    """The record-level reason a form needs (L8g, R170): one closed reason on a NOT_ACCEPTED naming no triple, here
+    ``COMMIT_NOT_HELD``; none on every other form."""
+
+    return ["COMMIT_NOT_HELD"] if outcome == "NOT_ACCEPTED" and "of" not in fields else []
+
+
+def consultation(outcome: str, fields: dict, basis=(), reason=None) -> dict:
     return with_id(record("EXTERNAL_CONSULTATION", target=TRIPLE, outcome=outcome, fields=fields,
-                          actor="machinery:dispatcher@" + "k" * 8, actor_class="MACHINERY", basis=list(basis)))
+                          actor="machinery:dispatcher@" + "k" * 8, actor_class="MACHINERY", basis=list(basis),
+                          reason=reason_of(outcome, fields) if reason is None else reason))
 
 
 def imported(basis=()) -> dict:
@@ -48,16 +61,20 @@ class Forms(unittest.TestCase):
         for outcome, fields in FORMS.items():
             with self.subTest(outcome):
                 self.assertEqual(record_violations(consultation(outcome, fields)), [])
-        self.assertEqual(record_violations(consultation("NOT_ACCEPTED", {**QUALIFIED, "of": OF})), [],
-                         "NOT_ACCEPTED names the triple read when one was identified")
+        self.assertEqual(record_violations(consultation("NOT_ACCEPTED", {**READ, "of": OF})), [],
+                         "NOT_ACCEPTED names the triple read when one was identified, with no reason (L8g)")
         self.assertEqual(record_violations(imported([{"mode": "record", "target": {"record": D}, "class": "EXACT"}])),
                          [])
 
     def test_each_mutation_is_refused(self) -> None:
         bad = {
-            "ACCEPTED without of": ("ACCEPTED", QUALIFIED),
-            "ACCEPTED without head": ("ACCEPTED", {"ledger": D, "checkpoints": [], "of": OF}),
-            "NOT_ACCEPTED without head": ("NOT_ACCEPTED", {"ledger": D, "checkpoints": []}),
+            "ACCEPTED without of": ("ACCEPTED", READ),
+            "ACCEPTED without head": ("ACCEPTED", {"ledger": D, "checkpoints": [], "of": OF, "repository": REPOSITORY}),
+            "NOT_ACCEPTED without head": ("NOT_ACCEPTED", {"ledger": D, "checkpoints": [], "repository": REPOSITORY}),
+            # L8g (R170): the repository required on both reading outcomes
+            "ACCEPTED without repository": ("ACCEPTED", {**QUALIFIED, "of": OF}),
+            "NOT_ACCEPTED without repository": ("NOT_ACCEPTED", QUALIFIED),
+            "NOT_ACCEPTED naming a triple, without repository": ("NOT_ACCEPTED", {**QUALIFIED, "of": OF}),
             "FORK with a head": ("FORK", {"ledger": D, "checkpoints": [], "head": D}),
             "RETIRED with of": ("RETIRED", {"ledger": D, "checkpoints": [], "of": OF}),
             "UNQUALIFIED with a head": ("UNQUALIFIED", {**QUALIFIED}),
@@ -65,13 +82,16 @@ class Forms(unittest.TestCase):
             "without checkpoints": ("FORK", {"ledger": D}),
             "an extra member": ("FORK", {"ledger": D, "checkpoints": [], "state": "FORK"}),
             "a ledger id, not a digest": ("FORK", {"ledger": "demo", "checkpoints": []}),
-            "an open of": ("ACCEPTED", {**QUALIFIED, "of": {**OF, "note": "x"}}),
+            "an open of": ("ACCEPTED", {**READ, "of": {**OF, "note": "x"}}),
             "a checkpoint not a digest": ("FORK", {"ledger": D, "checkpoints": ["x"]}),
-            "a head not a digest": ("NOT_ACCEPTED", {**QUALIFIED, "head": "main"}),  # 8b's check, survivor (a)
+            "a head not a digest": ("NOT_ACCEPTED", {**READ, "head": "main"}),  # 8b's check, survivor (a)
         }
         for name, (outcome, fields) in bad.items():
             with self.subTest(name):
                 self.assertTrue(record_violations(consultation(outcome, fields)), name)
+        # L8g (R170): a NOT_ACCEPTED naming no triple carries its one reason
+        self.assertTrue(record_violations(consultation("NOT_ACCEPTED", READ, reason=[])),
+                        "NOT_ACCEPTED without of and without a reason")
         self.assertIn("a consultation carries no basis", record_violations(consultation(
             "ACCEPTED", FORMS["ACCEPTED"], [{"mode": "validity", "target": {"unit": "lib", "rev": D}, "class": "EXACT"}])))
 

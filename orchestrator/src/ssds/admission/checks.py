@@ -17,7 +17,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.read import (CONSULTATION_REASONS, TARGET_TYPES, is_commit, is_digest, is_token, record_id,
+from ssds.ledger.read import (TARGET_TYPES, is_commit, is_digest, is_token, record_id,
                               submits)
 
 from .request import REQUEST_FIELDS, binding_digest, binding_object
@@ -273,8 +273,9 @@ def guarded_member(record: Any) -> bool:
     ``FINDING``, a human's ``REVIEW NO_PASS``), which F1 passes by kind. Each guard and its consumer:
 
     - ``TASK_RESULT.offers`` (R152) and ``REVIEW.offer_acceptance`` (R154): L8l;
-    - ``EXTERNAL_CONSULTATION.newer`` (R159): L8h;
-    - ``EXTERNAL_CONSULTATION.repository`` and its three reason tokens (R159): L8g;
+    - ``EXTERNAL_CONSULTATION.newer`` (R159): L8h. ``repository`` and the three reason tokens were guarded until
+      L8g, which lifted them with their consumers in one change (R170): the Dispatcher's link check writes them, the
+      schema requires them, and Admission checks ``repository`` against the local pin (``REF_TARGET``);
     - an ``{absorption}`` entry in an ``identity`` basis (R160), on any kind, a lifecycle kind's included. L8f (R164)
       lifts it for a foreign disposition only: an ``INTAKE_DISPOSITION`` whose own target is ``{absorption}``, for
       every ``{absorption}`` entry of its basis (its minimum, and any other, which step 2 checks for existence). It
@@ -288,10 +289,8 @@ def guarded_member(record: Any) -> bool:
     fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
     if kind == "TASK_RESULT" and "offers" in fields or kind == "REVIEW" and "offer_acceptance" in fields:
         return True  # L8l
-    reasons = record.get("reason") if isinstance(record.get("reason"), list) else []
-    if kind == "EXTERNAL_CONSULTATION" and ("newer" in fields or "repository" in fields
-                                            or {r for r in reasons if isinstance(r, str)} & CONSULTATION_REASONS):
-        return True  # L8h; L8g
+    if kind == "EXTERNAL_CONSULTATION" and "newer" in fields:
+        return True  # L8h
     if kind == "INTAKE_DISPOSITION" and TARGET_TYPES["absorption"](record.get("target")):
         return False  # L8f (R164): a foreign disposition's basis is read by its own step-2 branch (R162)
     basis = record.get("basis") if isinstance(record.get("basis"), list) else []

@@ -35,6 +35,7 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
                              integration_fields, integration_frame_at, integration_target, outside_scope, passing,
                              protected_touched, publication_accepts, publication_effect, rebase_identity_refused,
                              transformation_of, trial, trust_roots)
+from ssds.derivation import policy_at, repository_lists  # R167: [identity] designated, and the lists declared
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import principal_system
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
@@ -51,8 +52,8 @@ from .checks import (changes_content, content_identity, guarded_member, is_reatt
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
                      transformation_named, verified_objects)
 from .genesis import AdmissionHome, host_key
-from .lifecycle import (lifecycle_message, lifecycle_problems, migration_problems, mode_transition_problems,
-                        redaction_problems, retirement_problems)
+from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
+                        mode_transition_problems, redaction_problems, retirement_problems)
 from .loss import evidence as loss_evidence, in_force as loss_in_force, loss_problems, redesignation_problems, \
     report_ref, resolution_problems
 from .currency import Currency
@@ -1029,6 +1030,13 @@ class Admission:
         elif kind == "MODE_TRANSITION":
             state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
             problems = record_violations(record) + mode_transition_problems(record.get("fields"), state)
+        elif kind in IDENTITY_KINDS:
+            # S-6 (gate-lift plan R167), opted in only: who may declare at the held head's policy, the secret scan and
+            # the fork disjointness over every list the ledger declares there; refused EntryInvalid (R160's mapping)
+            held_at = head.entry["position"]
+            problems = record_violations(record) + identity_problems(
+                kind, record.get("fields"), repository_lists(chain, held_at), position, policy_at(history, held_at),
+                actor)
         elif kind == "WITNESS_SET_REDESIGNATION":
             expected, report = self.loss_evidence(chain)
             unqualified = held.state == "UNQUALIFIED"
@@ -1659,8 +1667,10 @@ RECOVERY_STATES: dict[str, frozenset[str]] = {
 #: the held head, as a ``KEY_LIFECYCLE`` is (step 7g, reading F64).
 _HEAD_KINDS = frozenset({"KEY_LIFECYCLE", "REDACTION_NOTICE"})
 #: Lifecycle kinds outside Phase F's set an ``Admission`` may be built to admit, at the held head (Phase G plan GR9,
-#: §3.6 6b): fixture ledgers only, through ``Admission.lifecycle_kinds``.
-OPT_IN_LIFECYCLE = frozenset({"MODE_TRANSITION"})
+#: §3.6 6b; S-6's identity kinds since L8g, gate-lift plan R167): fixture ledgers only, through
+#: ``Admission.lifecycle_kinds``. No production composition passes it, so on a real ledger they stay refused before F1
+#: is reached; appending ``REPOSITORY_IDENTITY`` to ``ssdp-shadow-3`` stays A11 decision 10, the stakeholder's own.
+OPT_IN_LIFECYCLE = frozenset({"MODE_TRANSITION"}) | IDENTITY_KINDS
 #: The step of Phase F that supplies each recovery kind's content check; until then it is refused.
 _UNBUILT: dict[str, str] = {}
 

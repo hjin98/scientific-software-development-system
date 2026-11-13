@@ -11,6 +11,7 @@ and equals derivation from scratch; storing it is its caller's.
 
 from . import queries
 from .queries import consulted, imported_status  # another ledger's consultation (Phase G plan §3.7 8d)
+from .queries import unconsulted_reason  # why a git pin names no triple (gate-lift plan R169)
 from .baseline import BaselineStructure, baseline_structure, genesis_structure_problems
 from .execution import configuration as run_configuration
 from .execution import effective_bound_hours, execution_basis, outcome_problems
@@ -19,6 +20,7 @@ from .frames import (Frame, Transformation, frame_at, frame_destination, frame_s
 from .icommit import IntegrationCommit, fence_spec, icommit_spec, rebase_identity_refused
 from .reattest import current_result, is_reattestation, other_answers, reattests, spending_answers
 from .history import DERIVATION_VERSION, CheckpointInvalid, History, TreeSource, expected_head
+from .history import forbidden_repositories, repositories_at, repository_lists  # the list in force (R167-R168)
 from .outcomes import adverse, passing
 from .publication import Undecidable
 from .publication import accepts as publication_accepts  # R100's one predicate, read at Admission's four sites (L7c)
@@ -36,6 +38,7 @@ from .trust import TrustRoots, trust_roots
 from .s3 import Consequences, Finding, Obligation, corrupt_from
 from .state import UNKNOWN, F, ForeignChange, P, Policy, RunnerClass, T, State, triple_key
 from .state import fenced_by, publication_effect  # R104's queries, which Admission's procedure reads (L7c)
+from .state import policy_at  # the policy in force, which Admission's identity check reads (gate-lift plan R167)
 from .structural import adopted_elements_ok, adoption_codes, adoption_frame
 from .conformance import check_basis, params_key, record_params, runner_read
 from .support import Support
@@ -62,7 +65,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 __all__ = [
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
-    "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "principal_system", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "baseline_structure", "consequences", "trust_roots",
+    "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "principal_system", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "unconsulted_reason", "repositories_at", "repository_lists", "forbidden_repositories", "policy_at", "baseline_structure", "consequences", "trust_roots",
     "derive", "trial", "check_basis", "params_key", "record_params", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_at", "integration_trial", "frame_destination", "integration_fields", "integration_frame_at", "integration_target", "frame_submission", "frame_state", "transformation_of", "outside_scope", "protected_touched",
     "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "spending_answers",

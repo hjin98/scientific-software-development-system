@@ -612,6 +612,52 @@ def _pending_after(body: Mapping[str, Any], pending: tuple[str, str] | None) -> 
     return pending
 
 
+#: The lifecycle kinds after genesis that state a repository list (Manual §19.9 as amended; A11 §4.7): a
+#: ``REPOSITORY_IDENTITY`` replaces the list in force from its position, and a ``PROJECT_FORK`` states the fork's own.
+REPOSITORY_LIST_KINDS = frozenset({"REPOSITORY_IDENTITY", "PROJECT_FORK"})
+
+
+def repository_lists(chain: Chain, position: int) -> list[tuple[int, str, tuple[str, ...]]]:
+    """Every repository list the ledger declares at or before ``position``, in order, as ``(position, kind, list)``:
+    genesis's when it states one, then each ``REPOSITORY_IDENTITY`` and ``PROJECT_FORK`` (gate-lift plan R168),
+    read from lifecycle entries alone and only through the readable prefix. Admission's fork disjointness (R167) and
+    :func:`repositories_at` read it."""
+
+    out: list[tuple[int, str, tuple[str, ...]]] = []
+    genesis = chain.genesis
+    if genesis is not None and "repositories" in (genesis.get("fields") or {}):
+        out.append((0, "GENESIS", tuple(genesis["fields"]["repositories"])))
+    for entry in chain.entries[1: min(position, chain.readable_through) + 1]:
+        record = entry.lifecycle
+        if record and record.get("kind") in REPOSITORY_LIST_KINDS:
+            out.append((entry.position, record["kind"], tuple(record["fields"]["repositories"])))
+    return out
+
+
+def repositories_at(chain: Chain, position: int) -> tuple[str, ...]:
+    """The repository list in force at ``position`` (gate-lift plan R168; A11 §4.7, its model's ``declared``): the
+    latest list genesis, a ``REPOSITORY_IDENTITY`` or a ``PROJECT_FORK`` states at or before ``position``, which
+    replaces every earlier one and never merges with it; ``()`` when none is declared (an absent genesis member, or a
+    fork's ``[]``). A pure reader beside :func:`_ruleset_at`, not folded into :class:`History`, so neither the
+    checkpoint body nor ``DERIVATION_VERSION`` changes. Read on this ledger at the state evaluated, and by the
+    Dispatcher on a consulted ledger at its qualified head (R169)."""
+
+    lists = repository_lists(chain, position)
+    return lists[-1][2] if lists else ()
+
+
+def forbidden_repositories(lists: list[tuple[int, str, tuple[str, ...]]], position: int) -> set[str]:
+    """The locators no list at ``position`` may hold (gate-lift plan R167; A11 §19.9, its model's ``forbidden``):
+    every locator of every list declared before the latest ``PROJECT_FORK`` at or before ``position``, the list at
+    ``position`` included in ``lists`` when it is that fork; none on a ledger with no fork. ``lists`` is
+    :func:`repository_lists`' form."""
+
+    forks = [p for p, kind, _ in lists if kind == "PROJECT_FORK" and p <= position]
+    if not forks:
+        return set()
+    return {locator for p, _, declared in lists if p < forks[-1] for locator in declared}
+
+
 def _ruleset_at(chain: Chain, position: int) -> Mapping[str, Any]:
     """The ruleset in force at ``position``, recomputed from the ledger's lifecycle entries alone."""
 
@@ -648,4 +694,5 @@ def manifest_decl(view: TreeView) -> dict[tuple[str, str], Any] | None:
 
 
 __all__ = ["CheckpointInvalid", "DERIVATION_VERSION", "DEFAULT_MANIFEST_PATH", "History", "Integration", "RecordFact",
-           "TreeSource", "expected_head", "fold_head", "manifest_decl"]
+           "REPOSITORY_LIST_KINDS", "TreeSource", "expected_head", "fold_head", "forbidden_repositories",
+           "manifest_decl", "repositories_at", "repository_lists"]

@@ -15,7 +15,7 @@ import secrets
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from ssds.derivation import consulted, derive, imported_status
+from ssds.derivation import consulted, derive, imported_status, repositories_at, unconsulted_reason
 from ssds.ledger.qualification import currentness, host_keys
 
 from .realize import _with_id
@@ -37,17 +37,33 @@ class WrongLedger(ValueError):
     """The chain read is not the ledger the caller stated: nothing is submitted (plan §3.7 8d; re-check N-B2)."""
 
 
+class NotAGitPin(ValueError):
+    """The subject's pin names no ``git`` repository: GR37 builds no package, dataset or DOI consultation, so nothing
+    is read or submitted (gate-lift plan R169)."""
+
+
 def consultation(local: Any, subject: str, issuer_key: str, *, expected: str,
                  read_chain: Callable[[], Any], read_reports: Callable[[Any], tuple[Mapping, Mapping]],
                  trees: Any, recorded_at: str, governs: Mapping[str, Any], ancestry: Any = None,
                  parents: Any = None) -> dict[str, Any]:
     """The consultation record of ``subject``, an ``EXTERNAL`` unit of the ``local`` ledger with a git pin, against
-    the ledger whose genesis entry digest is ``expected``."""
+    the ledger whose genesis entry digest is ``expected``; a pin without ``git`` is refused (:class:`NotAGitPin`)
+    before anything is read.
+
+    On a qualified head the link is checked first (gate-lift plan R169; Manual §20.3; A11 §4.8): when the pin's
+    ``git`` is not in the consulted ledger's list in force at that head, the record is ``NOT_ACCEPTED`` with the
+    reason ``REPOSITORY_NOT_DECLARED`` and no ``of``, even where a subject would map, and it supersedes as every
+    adverse consultation does. Otherwise the head is derived and mapped as before. Every ``ACCEPTED`` and
+    ``NOT_ACCEPTED`` records the ``repository`` it checked, and a ``NOT_ACCEPTED`` naming no triple its one reason
+    (``COMMIT_NOT_HELD`` or ``NO_SINGLE_SUBJECT``, from :func:`unconsulted_reason`)."""
 
     s = local.s
     unit = s.view.structure.units[subject]
     (pin,) = [t.to_json() for t in unit.scope if t.is_pin]
+    if "git" not in pin:
+        raise NotAGitPin(f"{subject}'s pin names no git repository: no consultation is built for it (GR37)")
     fields: dict[str, Any] = {"ledger": expected, "checkpoints": []}
+    reason: list[str] = []
     try:
         first = read_chain()
         if first.entries and first.entries[0].digest != expected:
@@ -70,13 +86,21 @@ def consultation(local: Any, subject: str, issuer_key: str, *, expected: str,
     if held is None:
         outcome = "UNQUALIFIED"
     elif held.state == "QUALIFIED":
-        # the consulted ledger's graph reader (R15) and parent reader (R113; absent, R97's full fallback)
-        other = derive(chain, trees, held.head, ancestry=ancestry, parents=parents)
-        triple = consulted(other, pin, held.head)
-        outcome = "ACCEPTED" if triple is not None and imported_status(other, triple) else "NOT_ACCEPTED"
         fields["head"] = held.head_digest
-        if triple is not None:
-            fields["of"] = triple
+        fields["repository"] = pin["git"]
+        if pin["git"] not in repositories_at(chain, held.head):
+            # the link fails at the qualified head itself: no triple is named, even one that would map (R169)
+            outcome, reason = "NOT_ACCEPTED", ["REPOSITORY_NOT_DECLARED"]
+        else:
+            # the consulted ledger's graph reader (R15) and parent reader (R113; absent, R97's full fallback)
+            other = derive(chain, trees, held.head, ancestry=ancestry, parents=parents)
+            triple = consulted(other, pin, held.head)
+            outcome = "ACCEPTED" if triple is not None and imported_status(other, triple) else "NOT_ACCEPTED"
+            if triple is not None:
+                fields["of"] = triple
+            else:
+                why = unconsulted_reason(other, pin, held.head)
+                reason = [why] if why is not None else []
     else:
         outcome = OUTCOMES[held.state]
     target = dict(zip(("subject", "scope_id", "rev"), s.subject_triple(subject)))
@@ -84,7 +108,7 @@ def consultation(local: Any, subject: str, issuer_key: str, *, expected: str,
                       and s.acts(c) and not s.superseded(c))
     return _with_id({"kind": "EXTERNAL_CONSULTATION", "schema": 1, "ruleset": dict(s.h.ruleset(s.n)),
                      "actor": f"machinery:dispatcher@{issuer_key}", "actor_class": "MACHINERY", "frame": "ADMITTED",
-                     "target": target, "basis": [], "outcome": outcome, "reason": [],
+                     "target": target, "basis": [], "outcome": outcome, "reason": reason,
                      "supersedes": standing if outcome in ADVERSE else [], "binding": None, "governs": dict(governs),
                      # each consultation its own record, so a repeated one is never refused as a duplicate; the
                      # closed provenance's report nonce, as a runner's availability report carries
@@ -103,4 +127,4 @@ def consult(local: Any, issuer: Any, submit: Callable[[dict], Any], subject: str
     return submit(issuer.sign(request))
 
 
-__all__ = ["OUTCOMES", "WrongLedger", "consult", "consultation"]
+__all__ = ["OUTCOMES", "NotAGitPin", "WrongLedger", "consult", "consultation"]

@@ -734,6 +734,15 @@ class ParentReaderThreaded(Threaded):
         pin = SimpleNamespace(is_pin=True, to_json=lambda: {"git": "x", "commit": "0" * 40, "path": "a"})
         local = SimpleNamespace(s=SimpleNamespace(view=SimpleNamespace(structure=SimpleNamespace(
             units={"ext": SimpleNamespace(scope=[pin])}))))
+        # the consulted genesis declares the pin's "x", so the link holds and the Dispatcher derives (gate-lift plan
+        # L8g, test item 9; R169)
+        from ssds.ledger.read import with_id
+
+        genesis = self.flow.sc.entries[0]
+        fields = {**genesis["lifecycle"]["fields"], "repositories": ["x"]}
+        declared = with_id({**genesis["lifecycle"], "fields": fields})
+        self.flow.sc.entries[0] = {**genesis, "lifecycle": declared}
+        self.chain = chain(self.flow.sc)
 
         def run(parents, threaded):
             spy = Spy(consult.derive)

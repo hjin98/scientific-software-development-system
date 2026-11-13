@@ -813,14 +813,19 @@ def _mode_transition_form_problems(fields: Mapping[str, Any]) -> list[str]:
 
 
 def _consultation_problems(record: Mapping[str, Any]) -> list[str]:
-    """R159: ``repository`` only on ACCEPTED and NOT_ACCEPTED; at most one closed reason, only on a NOT_ACCEPTED
-    without ``of``, and none on every other consultation; ``newer`` only on ACCEPTED, a triple of ``of``'s subject
-    other than ``of``."""
+    """R159 as confirmed (SD-187), required since L8g (gate-lift plan R170): ``repository`` on every ACCEPTED and
+    NOT_ACCEPTED and on no other consultation; exactly one closed reason on a NOT_ACCEPTED without ``of``, and none on
+    every other consultation; ``newer`` only on ACCEPTED, a triple of ``of``'s subject other than ``of``."""
 
     fields, outcome, reasons = record["fields"], record["outcome"], record["reason"]
     problems = []
-    if "repository" in fields and outcome not in ("ACCEPTED", "NOT_ACCEPTED"):
+    reading = outcome in ("ACCEPTED", "NOT_ACCEPTED")
+    if "repository" in fields and not reading:
         problems.append("only a consultation of a qualified head names the repository read")
+    if reading and "repository" not in fields:
+        problems.append("a consultation of a qualified head names the repository it read (L8g)")
+    if outcome == "NOT_ACCEPTED" and "of" not in fields and not reasons:
+        problems.append("a NOT_ACCEPTED naming no triple carries its one reason (L8g)")
     if reasons and not (outcome == "NOT_ACCEPTED" and "of" not in fields and len(reasons) == 1
                         and reasons[0] in CONSULTATION_REASONS):
         problems.append(f"a consultation's reason is one of {sorted(CONSULTATION_REASONS)}, alone, on a "
