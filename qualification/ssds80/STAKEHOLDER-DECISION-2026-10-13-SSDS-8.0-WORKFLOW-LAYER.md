@@ -1429,6 +1429,14 @@ The decisions apply to the shadow cycle. No admitted record changes.
 
 No admitted record changes.
 
+**122. Exact L8i Claude recheck authorization (2026-11-13).** After the previous automatic approval rejection, the stakeholder authorized this exact review and conditioned the build on an independent PASS.
+
+> Yes. I authorize sending the frozen L8i draft at eb3cd0a3 and the SSDS source needed for its review to the configured Claude service through the read-only CLI. Continue with the build once the independent recheck passes.
+
+- **SD-197:** The read-only CLI may send the exact frozen draft at `eb3cd0a3` and necessary SSDS source to its configured Claude service. This records the review authorization and a conditional instruction to build. It does not itself record a review verdict, implementation acceptance or production authorization.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
