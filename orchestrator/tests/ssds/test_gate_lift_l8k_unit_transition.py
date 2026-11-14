@@ -194,4 +194,3 @@ class CompromisedUnitApproval(SignedUnitMove):
                        from_position=approved)
         self.assert_enactment_missing()
         self.assertEqual(self.state().view.structure.subj("u"), "s1")
-
