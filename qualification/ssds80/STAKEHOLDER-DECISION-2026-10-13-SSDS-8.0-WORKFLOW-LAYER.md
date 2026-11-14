@@ -1437,6 +1437,14 @@ No admitted record changes.
 
 No admitted record changes.
 
+**123. L8i repaired-draft Claude review authorization (2026-11-13).** The question named draft commit `c0fe729e` (SHA-256 `fe05f254cd3008b6fd58a679770f334e6991a9d58de254494f55eaae29297e97`) and asked whether the read-only Claude CLI could send that exact revision and necessary SSDS source to the configured service. The stakeholder replied:
+
+> Yes, authorize this exact revised draft and necessary source.
+
+- **SD-198:** Authorizes that exact revision and necessary source for the read-only recheck. The later clarification at `10f12839` is outside the named payload. SD-197's build condition remains in force.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
