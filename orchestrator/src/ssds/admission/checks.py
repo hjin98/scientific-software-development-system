@@ -30,6 +30,7 @@ REASONS = frozenset({
     # step 2
     "REF_BASE", "REF_RECORD", "REF_REVISION", "REF_OBJECT", "REF_OBLIGATION", "REF_DUPLICATE",
     "REF_PRODUCING_CONTEXT", "REF_TRANSFORMATION", "REF_DELTA", "REF_ADOPTION", "REF_TARGET", "REF_EXECUTION",
+    "REF_INTAKE", "REF_OUTCOME", "REF_REVIEW",  # L8l offer custody, disposition and review
     "REF_REBASE_IDENTITY",  # L4b: a candidate that is another submitted transformation's merge-branch rebase (I5)
     # gate-lift L8f (C36, SD-187; R162): a foreign change's disposition, a QUARANTINE path it did not change or add and
     # a basis without its target; Stage S notes for the L10 round (BASIS_MINIMUM at step 2 is a reading: catalogue

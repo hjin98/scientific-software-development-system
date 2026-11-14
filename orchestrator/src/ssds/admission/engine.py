@@ -1352,8 +1352,9 @@ class Admission:
                 if request.get("candidates") and one is None:  # an integrating request (§11.5): steps 3-4 on its
                     # frame (4c-iii); steps 1-8 run on Y in D_n[Y] at the reconciled head B_n (I6 (2)-(3); R96)
                     offer_merit = set()
+                    offer_context = {"offer_merit": offer_merit} if s.of_kind("INTAKE_OFFER") else {}
                     reasons |= integration_codes(request["candidates"][0], support, request.get("binding"), head(),
-                                                 offer_merit=offer_merit)
+                                                 **offer_context)
                     self._offer_merit = "REF_INTAKE" in offer_merit
                     change = integration_frame(request["candidates"][0], support, head())
                     found = submitted_with(request["candidates"][0], support.s)
