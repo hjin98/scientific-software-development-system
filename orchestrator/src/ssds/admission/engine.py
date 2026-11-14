@@ -1034,6 +1034,14 @@ class Admission:
             problems = record_violations(record)
             if not problems and "unit" in record["fields"]:
                 problems = transition_problems(support, record)
+                if not problems:
+                    x = record["frame"]["transformation"]
+                    workflow = Workflow(support)
+                    items = workflow.items.all
+                    pending = any(item.pending is not None and item.pending.transformation == x
+                                  for item in (*items, *(part for item in items for part in item.parts)))
+                    if not pending and workflow.contract_pending(x) is None:
+                        problems.append("the unit transition's carrier is no longer pending")
             elif not problems:
                 problems = subject_mode_problems(record["fields"], state)
             if not problems and "subject" in record["fields"] and state.h.ruleset(state.n)["system"] == L8KN_RULESET:

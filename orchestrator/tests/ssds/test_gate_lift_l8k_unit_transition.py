@@ -8,7 +8,7 @@ from ssds.derivation.history import History
 from ssds.ledger.read import L8KN_RULESET, read_chain, with_id
 
 from ._fixtures import record, sshsig
-from ._scenario import on_record
+from ._scenario import attested, content, on_record
 from .test_gate_lift_l8i_integration import LEGACY, NESTED, UNGOVERNED, LegacyReleaseCarrier, author_block
 
 DESTINATION_MODE = {"mode": "LEGACY", "protocol": "7.1.0"}
@@ -126,3 +126,19 @@ class UnsignedMoveIntoLegacy(UnsignedMoveGeometry):
         current = (self.product / ".ssds/manifest.toml").read_text()
         with self.assertRaisesRegex(AssertionError, "lack a retained move identity"):
             self.prepare_candidate("item", {".ssds/manifest.toml": current.replace(INITIAL, renamed)})
+
+
+class EndedCarrier(SignedUnitMove):
+    test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier = None
+
+    def test_ended_enactment_cannot_receive_a_new_approval(self):
+        frame, _ = self.prepare_change("item", INITIAL, MOVED)
+        basis = [content(self.item, self.state().view.rev(self.item))]
+        basis.extend(content(unit, frame.candidate_rev(unit)) for unit in sorted(frame.changed))
+        verdict = record("REVIEW", target={"transformation": self.x}, outcome="NO_PASS", actor=self.human(),
+                         frame={"transformation": self.x}, basis=basis)
+        self.assertIn(verdict["id"], self.by_human(*attested(verdict)).admitted)
+        self.assertIsNone(self.workflow().items.of(self.o.id).pending)
+        released = self.release("p")
+        with self.assertRaisesRegex(EntryInvalid, "no longer pending"):
+            self.transition("p", released)
