@@ -1487,18 +1487,22 @@ class Workflow:
         if o.id in self.memory_waits:  # §16.11 (g)(2): never dispatched while it waits on the human or the reader
             waiting.append(self.memory_waits[o.id])
         if o.kind == "REVIEW" and "transformation" in o.target:
-            why = self.review_memory_wait(o.target["transformation"])
+            transformation = o.target["transformation"]
+            offered = self.offer_review_check(transformation)
+            if offered is not None and offered.unreadable:
+                waiting.append("offer content unavailable: " + ", ".join(sorted(offered.unreadable)))
+            why = self.review_memory_wait(transformation)
             if why is not None:
                 waiting.append(why)
-            result = self.submitting_result(o.target["transformation"])
+            result = self.submitting_result(transformation)
             item = self._item_of_result(result) if result is not None else None
             if item is not None:  # the candidate's own waits (the design I1, I4; L4d): a freeze, a state INCOMPLETE
                 waiting.extend(item.state_waits())
-                waiting.extend(self._stale_result_waits(o.target["transformation"], item))
-            contract = self.contract_pending(o.target["transformation"]) if item is None else None
+                waiting.extend(self._stale_result_waits(transformation, item))
+            contract = self.contract_pending(transformation) if item is None else None
             if contract is not None:  # R123: a pending CONTRACT X's review takes I1's freeze wait (C19) and its waits
                 waiting.extend(contract.state_waits())
-            waiting.extend(why for why in self._collateral_waits(o.target["transformation"]) if why not in waiting)
+            waiting.extend(why for why in self._collateral_waits(transformation) if why not in waiting)
         if o.kind == "REALIZE":  # no designated runner of the specification's class: nothing can realize it (F95)
             from ssds.content import SpecDeclaration
 

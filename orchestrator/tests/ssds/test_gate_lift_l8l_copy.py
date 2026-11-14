@@ -251,7 +251,8 @@ class HeldOfferChecks(unittest.TestCase):
         flow = Flow()
         self.sc = flow.sc
         self.base = flow.sc.head
-        self.offered = flow.sc.add_tree(flow.sc.trees[self.base].replace({"records.md": b"# Records\nCopy.\n"}))
+        self.offered = flow.sc.add_tree(flow.sc.trees[self.base].replace(
+            {"records.md": b"# Records\nCopy.\n", "only-offered.md": b"other content"}))
         x, _ = flow.submit("# Records\nCopy.\n")
         earlier = flow.w()
         review, = [o for o in earlier.obligations if o.kind == "REVIEW" and o.target == {"transformation": x}]
@@ -270,6 +271,10 @@ class HeldOfferChecks(unittest.TestCase):
         self.assertNotIn("agent:fresh-reviewer", held.eligible_judges(review))
         self.assertIn("no eligible judge", held.readiness(review).waiting_on)
         self.assertIn("agent:fresh-reviewer", earlier.eligible_judges(review))
+
+        del self.sc.trees[self.offered]
+        unreadable = flow.w()
+        self.assertIn(f"offer content unavailable: {offer}", unreadable.readiness(review).waiting_on)
 
     def test_standing_offer_disagreement_waits_for_human_attention(self):
         offer = self.offer()
