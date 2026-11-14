@@ -2,7 +2,7 @@
 
 This records resumable progress, **not a workplan, stakeholder acceptance or production qualification**. It supersedes earlier progress in this handoff. The 2026-11-12 handoff's standing directives and per-step method remain routed under Constraints below; detailed earlier work remains in history and the named receipts.
 
-## Current continuation — L8h checked, L8i detailing next
+## Current continuation — L8h checked, L8i in isolated qualification
 
 Governing SSDP **7.2.1**, [gate-lift plan](SSDS-8.0-G2-GATE-LIFT-PLAN.md) revision **162**, §4.10 **R173–R180**. The [build receipt](../../qualification/ssds80/L8H-BUILD-RECEIPT-SSDS-8.0-212C9C24.md) is the detailed owner for implementation, eleven-case translation, evidence, initial failures, scope-test refinement, variant lineage, two Phase G step-8 disclosure dispositions and remaining limits.
 
@@ -17,7 +17,7 @@ Frozen implementation candidate **`212c9c24fc139aa210e6d81bf6c9b9f33a8d323d`**, 
 
 Revision **155** changes only the explicit evidence obligation for an ordinary scope-only/equal-revision producer fixture. Canonical CID/content/revision hashing incorporates declared scope terms; under collision resistance an ordinary scope change changes revision. The reserved `ssds.unclassified` construction is excluded. A real changed-scope/changed-revision consultation and a separate schema-valid synthetic scope-only/equal-revision observation through signed Admission/advisory replace the unreachable ordinary-source fixture. The source case was **structurally refined, not executed or claimed universally impossible**; R175/R177/schema/Manual meaning are unchanged. [Independent disposition](../../qualification/ssds80/L8H-SCOPE-TEST-DISPOSITION-SSDS-8.0-CODEX.md).
 
-**Next:** recheck the [L8i revision-162 draft](SSDS-8.0-G2-L8I-DETAILING-DRAFT.md). Both reviewers found the undefined rename exception after closure of the equal-region substitute case. The [Claude record](../../qualification/ssds80/L8I-DETAILING-RECHECK-32DF7B40-CLAUDE.md) preserves the NO-PASS and bounded notes. The repaired release matcher requires the exact effective unit identity and cannot consume another unit’s approval through a lineage edge. It adds retained- and consumed-rename negatives and both missing- and mixed-source controls. Preserve prior fixture evidence and build gates. No L8i build has begun.
+**L8i.** Both independent families passed the exact revision-162 design at `108b2ba8`. The [detailing review record](../../qualification/ssds80/L8I-DETAILING-RECHECK-108B2BA8.md) binds the reviewed bytes and resulting build prerequisite. The isolated candidate and executable qualification remain pending integration. For the precise source and evidence commits, completed checks, outstanding review and regression, and remaining boundaries, see the qualification record in the isolated checkout. No real ledgers were used.
 
 ## Limits that must survive continuation
 
