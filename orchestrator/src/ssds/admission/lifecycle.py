@@ -26,7 +26,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from ssds.derivation import TrustRoots, forbidden_repositories
+from ssds.derivation import TrustRoots, forbidden_repositories, subject_mode_problems as mode_transition_problems
 from ssds.ledger.read import human_key_id, is_digest, is_token, is_unit, ledger_ref, lifecycle_message
 
 from .checks import secret_detected
@@ -181,7 +181,7 @@ def redaction_problems(fields: Any, stored: Any) -> list[str]:
 
 
 __all__ = ["ACTIONS", "IDENTITY_KINDS", "ROLES", "identity_problems", "key_identity", "lifecycle_message",
-           "lifecycle_problems", "migration_problems", "redaction_problems",
+           "lifecycle_problems", "migration_problems", "mode_transition_problems", "redaction_problems",
            "replica_problems", "retirement_problems"]
 
 

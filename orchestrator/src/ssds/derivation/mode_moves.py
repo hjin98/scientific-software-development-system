@@ -250,6 +250,8 @@ def signed_mode_approval(history, entry) -> bool:
 def subject_mode_problems(fields: Any, state: Any) -> list[str]:
     """GR29's non-cutover subject restrictions, shared by Admission and /3 replay."""
 
+    if isinstance(fields, Mapping) and "unit" in fields:
+        return ["a unit MODE_TRANSITION is not admitted until its carrier path exists (L8k; NATIVE at L9)"]
     if not isinstance(fields, Mapping) or not isinstance(fields.get("mode"), Mapping):
         return []  # the record's own grammar reports it
     subject, mode = fields.get("subject"), dict(fields["mode"])
