@@ -196,6 +196,7 @@ class States(Consultation):
                 rec = self.last()
                 self.assertEqual(rec["outcome"], outcome)
                 self.assertNotIn("head", rec["fields"])
+                self.assertNotIn("newer", rec["fields"])
                 self.assertEqual(rec["supersedes"], standing if outcome != "UNQUALIFIED" else [])
                 if outcome != "UNQUALIFIED":
                     standing = [rec["id"]]

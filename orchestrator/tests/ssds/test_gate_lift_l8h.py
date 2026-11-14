@@ -212,6 +212,13 @@ class AtAdmission(_ExternalFixture):
         self.assertIn(answer['id'],self.as_human(answer).admitted); self.assertEqual(updates(Workflow(self.state())),[])
         self.assertTrue(guarded_member(record('TASK_RESULT',target={'task':'not-issued'},fields={'offers':['sha256:'+'a'*64]})))
 
+    def test_newer_requires_the_current_local_pin_repository(self):
+        rec = self.newer()
+        rec = with_id({**rec, 'fields': {**rec['fields'], 'repository': 'file:///fixture/wrong.git'}})
+        self.assertEqual(record_violations(rec), [])
+        self.assertEqual(self.dispatch(rec), (False, ('REF_TARGET',)))
+        self.assertEqual(updates(Workflow(self.state())), [])
+
     def test_escalation_answers_but_attention_answer_stays_refused(self):
         self.assertEqual(self.dispatch(self.newer()),(True,())); (o,)=updates(Workflow(self.state()))
         dec=record('COORDINATION_DECISION',target={'records':[o.id]},outcome='ESCALATE',fields={'tasks':[]},actor=self.human())
@@ -307,6 +314,18 @@ class HumanAndHistorical(_PrincipalFixture):
         self.assertIn('OBLIGATION_PLAN_CHANGE_MISSING',dict(got.refused)[rec['id']])
         self.assertEqual([x.id for x in updates(self.w())],[o.id])
 
+    def test_signed_principal_amend_without_plan_candidate_is_refused(self):
+        obligation = self.offer_newer()
+        issued = self.issue_for(obligation)
+        result = self.bind(record('TASK_RESULT', target={'task': issued.envelope['task_id']},
+                                  outcome='COMPLETE', fields={'slots': dict(pf.CLAIMS)}), issued)
+        answer = self.bind(record('COORDINATION_DECISION', target={'records': [obligation.id]},
+                                  outcome='AMEND', fields={'tasks': []}), issued)
+        decision = self.admit(self.signed(issued, [result, answer]))
+        self.assertNotIn(answer['id'], decision.admitted, decision)
+        self.assertIn('OBLIGATION_PLAN_CHANGE_MISSING', dict(decision.refused)[answer['id']])
+        self.assertEqual([o.id for o in updates(self.w())], [obligation.id])
+
     def test_retired_condition_refuses_inflight_principal_answer(self):
         o=self.offer_newer(); issued=self.issue_for(o)
         req,result,dec,x,candidate,_=self.principal(o,issued=issued)
@@ -379,6 +398,23 @@ class MultiRepository(unittest.TestCase):
         self.assertEqual(new_pin, {**pin, 'commit': pc})
         self.assertNotEqual(self.triple(c, 'model'), c.derive().s.record(old_consult['consultation'])['target'])
         self.assertEqual(c.derive().acceptances('model'), [])
+        self.assertEqual(updates(Workflow(c.derive())), [])
+        # R177/Tests1: a pure frame can restore the old pin/observation and preview an advisory;
+        # its answer remains unauthorized at the actual held head, where that condition is absent.
+        from ssds.derivation.frames import Transformation, frame_state
+        from ssds.derivation.support import Support
+        from ssds.ledger.read import transformation_id
+        admitted = c.derive()
+        x = Transformation(transformation_id(c.head(), c.baseline), c.head(), c.baseline, ())
+        framed = frame_state(admitted.s.h, admitted.s.n, x.id, admitted.s, transformation=x)
+        self.assertIsNotNone(framed)
+        (preview,) = updates(Workflow(Support(framed)))
+        self.assertEqual(preview.target, {'external': 'model', 'newer': self.triple(p, 'src')})
+        answer = record('COORDINATION_DECISION', target={'records': [preview.id]},
+                        outcome='DECLINE', fields={'tasks': []}, reason=['NOT_NEEDED'], actor=c.human())
+        refused = c.by_human(answer)
+        self.assertNotIn(answer['id'], refused.admitted, refused)
+        self.assertIn('OBLIGATION_NOT_DERIVED', dict(refused.refused)[answer['id']])
         self.assertEqual(updates(Workflow(c.derive())), [])
         self.data['consumer_new_pin'] = new_pin
         self.data['consumer_new_import'] = self.consult_and_import(c, p)
