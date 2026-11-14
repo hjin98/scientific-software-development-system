@@ -33,13 +33,11 @@ from typing import Any
 
 from ssds.content import (SpecDeclaration, TreeView, canonical_reference, is_canonical, jcs, judge,
                           recorded_identity)
-from ssds.ledger.read import L8I_RULESET
+from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS
 
 from .frames import transformation_of
 from .realization import basis_problems, context_available, on_minus
 from .state import F, P, State, T
-
-SYSTEM_RULESET = "ssds-rules/1"
 
 
 class Assessments:
@@ -274,7 +272,8 @@ class Assessments:
         return self.s.record(observation)["fields"]["execution"]
 
     def _context_available(self, basis: dict[str, Any]) -> bool:
-        return not basis_problems(basis) and context_available(basis, self.s.analyzer_set)
+        system = self.s.h.ruleset(self.s.n)["system"]
+        return not basis_problems(basis) and context_available(basis, self.s.analyzer_set, system)
 
     def on_minus(self, observation: str, tree) -> bool:
         """``on⁻``: every recorded tree-resident term re-resolves, under the record's own context, to its identity
@@ -283,7 +282,7 @@ class Assessments:
         basis = self.basis(observation)
         if basis_problems(basis):
             return True  # a basis outside its types asserts nothing permissive; adversely it links (F88, F96)
-        found = on_minus(basis, tree, self.s.analyzer_set)
+        found = on_minus(basis, tree, self.s.analyzer_set, self.s.h.ruleset(self.s.n)["system"])
         return True if found is None else found  # a host lacking the recorded context asserts nothing permissive
 
     def ext(self, o: str, x: str) -> bool:
@@ -835,7 +834,8 @@ class Assessments:
                           value: Callable[[Any], int]) -> int:
         if basis_problems(basis):
             return F  # an execution basis outside its types re-resolves nothing (F96)
-        if self.s.h.ruleset(self.s.n)["system"] == L8I_RULESET and not context_available(basis, self.s.analyzer_set):
+        system = self.s.h.ruleset(self.s.n)["system"]
+        if system in MODE_INHERITANCE_SYSTEMS and not context_available(basis, self.s.analyzer_set, system):
             return F
         tree = self.s.view.tree
         ignore = tuple(basis["context"]["ignore"])

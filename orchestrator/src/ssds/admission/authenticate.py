@@ -58,7 +58,7 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import TrustRoots, Workflow
-from ssds.ledger.read import L8I_RULESET, is_token, verify_host, verify_sshsig
+from ssds.ledger.read import HUMAN_CARRIER_PREFIX, L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, is_token, verify_host, verify_sshsig
 
 from .checks import secret_detected
 from .request import (ATTESTATION_FIELDS, ENVELOPE_FIELDS, ROUTES, attestation_message, binding_digest, binding_object,
@@ -324,9 +324,11 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
     retained_only = reissue and records and not request.get("candidates") and all(
         resubmission(record, listed or {}) is not None for record in records
     )
-    if not retained_only and ruleset_at is not None:
+    if ruleset_at is not None:
         system = ruleset_at(envelope["issued_at_position"])["system"]
-        if system == L8I_RULESET:
+        if system == L8KN_RULESET and envelope["task_id"].startswith(HUMAN_CARRIER_PREFIX):
+            return Authentication(False, frozenset({"AUTH_ENVELOPE"}))
+        if not retained_only and system in MODE_INHERITANCE_SYSTEMS:
             governs, revision = envelope["governs"], envelope["contract_revision"]
             if governs.get("mode") == "NATIVE" and governs.get("ruleset") != system:
                 return Authentication(False, frozenset({"AUTH_VERSION"}))

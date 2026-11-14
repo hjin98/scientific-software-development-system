@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from ssds.content import TreeView
-from ssds.ledger.read import L8I_RULESET
+from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS
 
 from .frames import Frame, frame_state
 from .state import F, T, triple_key
@@ -29,7 +29,7 @@ def enactment_preflight(head: Support, frame: Frame) -> tuple[Enactment, ...]:
     """Each tenure start's proof or missing components, at the held head and the same final Y."""
 
     state = head.s
-    if state.h.ruleset(state.n)["system"] != L8I_RULESET:
+    if state.h.ruleset(state.n)["system"] not in MODE_INHERITANCE_SYSTEMS:
         return ()
     framed = frame_state(state.h, state.n, frame.x.id, state, transformation=frame.x)
     if framed is None or not frame.structural.tenure_starts:

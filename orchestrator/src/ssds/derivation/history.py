@@ -27,7 +27,7 @@ from ssds.content import (
     decl_to_json,
     value_from_json,
 )
-from ssds.ledger.read import L8I_RULESET, SCHEMA_VERSION, SYSTEM_RULESET, Chain, submits
+from ssds.ledger.read import L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, SCHEMA_VERSION, SUPPORTED_SYSTEMS, Chain, submits
 
 from .modes import admitted_mode, initial_modes
 
@@ -140,10 +140,11 @@ class History:
         body = entry.entry
         record = entry.lifecycle
         next_ruleset = _adopted(record["fields"]) if record and record["kind"] == "RULESET_ADOPTION" else ruleset
-        if next_ruleset["system"] not in (SYSTEM_RULESET, L8I_RULESET):
+        problem = _system_problem(ruleset["system"], next_ruleset["system"], entry.position)
+        if problem is not None:
             from .publication import Undecidable
 
-            raise Undecidable(f"the system ruleset at position {entry.position} is unsupported: {next_ruleset['system']}")
+            raise Undecidable(problem)
         if entry.position > 0:
             head = fold_head(body, head, self._pendings[-1] if self._pendings else None, self, entry.position)
             kind = body["entry_kind"]
@@ -160,7 +161,7 @@ class History:
                                 sigma.pop(key, None)  # type: ignore[arg-type]
                             else:
                                 sigma[key] = value  # type: ignore[index]
-                        if ruleset["system"] == L8I_RULESET:
+                        if ruleset["system"] in MODE_INHERITANCE_SYSTEMS:
                             mode = self._fold_modes(entry.position, admission["admitted_commit"], prior, sigma, mode)
                     # an integration whenever the entry says so, an empty transformation (C = B) included, so it
                     # agrees with its trial (plan step 6e; plan check of 0d92c731), or when it has an effect; a
@@ -173,6 +174,10 @@ class History:
                 record = body["lifecycle"]
                 fields = record["fields"]
                 if record["kind"] == "MODE_TRANSITION":
+                    if "unit" in fields:
+                        from .publication import Undecidable
+
+                        raise Undecidable(f"unit mode transitions are unsupported at position {entry.position}")
                     mode = dict(mode)
                     mode[fields["subject"]] = dict(fields["mode"])
                 elif record["kind"] == "LEDGER_LOSS":
@@ -264,7 +269,7 @@ class History:
         sigmas = [decl_from_json(raw) for raw in body["sigma"]]
         modes = [{s: dict(m) for s, m in raw.items()} for raw in body["mode"]]
         rulesets = [dict(raw) for raw in body["ruleset"]]
-        if any(ruleset.get("system") not in (SYSTEM_RULESET, L8I_RULESET) for ruleset in rulesets):
+        if any(ruleset.get("system") not in SUPPORTED_SYSTEMS for ruleset in rulesets):
             raise CheckpointInvalid("checkpoint includes an unsupported system ruleset")
         for head, si, mi, ri in body["positions"]:
             self._heads.append(head)
@@ -693,11 +698,25 @@ def _ruleset_at(chain: Chain, position: int) -> Mapping[str, Any]:
     """The ruleset in force at ``position``, recomputed from the ledger's lifecycle entries alone."""
 
     ruleset = dict(chain.genesis["ruleset"]) if chain.genesis else {}
+    if ruleset and (problem := _system_problem(ruleset["system"], ruleset["system"], 0)) is not None:
+        raise CheckpointInvalid(problem)
     for entry in chain.entries[1: position + 1]:
         record = entry.lifecycle
         if record and record["kind"] == "RULESET_ADOPTION":
-            ruleset = _adopted(record["fields"])
+            adopted = _adopted(record["fields"])
+            problem = _system_problem(ruleset["system"], adopted["system"], entry.position)
+            if problem is not None:
+                raise CheckpointInvalid(problem)
+            ruleset = adopted
     return ruleset
+
+
+def _system_problem(before: str, after: str, position: int) -> str | None:
+    if after not in SUPPORTED_SYSTEMS:
+        return f"the system ruleset at position {position} is unsupported: {after}"
+    if before != after and L8KN_RULESET in (before, after):
+        return f"the system ruleset at position {position} cannot change to or from {L8KN_RULESET}"
+    return None
 
 
 def _adopted(fields: Mapping[str, Any]) -> dict[str, Any]:

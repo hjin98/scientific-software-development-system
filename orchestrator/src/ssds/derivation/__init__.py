@@ -28,7 +28,7 @@ from .publication import accepts as publication_accepts  # R100's one predicate,
 from .pem import pem_root_problems, ungoverned_pem_subject
 from .reading import is_reading
 from .reading import read as read_reading
-from .realization import on_minus
+from .realization import context_system_available, on_minus
 from .realization import read as read_realization
 from .realization import reads_units
 from .regression import Fall, collateral
@@ -74,7 +74,7 @@ __all__ = [
     "derive", "trial", "check_basis", "params_key", "record_params", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_at", "integration_trial", "frame_destination", "integration_fields", "integration_frame_at", "integration_target", "frame_submission", "frame_state", "transformation_of", "outside_scope", "protected_touched",
     "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "spending_answers",
-    "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
+    "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "context_system_available", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
     "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",

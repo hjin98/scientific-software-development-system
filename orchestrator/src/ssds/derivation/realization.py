@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import UNCLASSIFIED, parse_term, recorded_identity
-from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET, is_commit
+from ssds.ledger.read import L8I_RULESET, L8KN_RULESET, SUPPORTED_SYSTEMS, SYSTEM_RULESET, is_commit
 
 INCOMPLETE_REASONS = frozenset({"FAILED_TO_START", "CRASHED", "TIME_BOUND", "MALFORMED_OUTPUT", "CANCELLED"})
 _BASIS = frozenset({"tree", "context", "units", "reads", "widened", "pins", "unpinnable", "attributes", "bounded_by"})
@@ -111,20 +111,33 @@ def basis_problems(execution: Any) -> list[str]:
     return problems
 
 
-def context_available(execution: dict[str, Any], analyzers: Any) -> bool:
+def context_system_available(recorded: str, evaluated: str | None, *, new_observation: bool = False) -> bool:
+    """Recorded context tags the selected reader can interpret, including historical behavior on /1."""
+
+    if evaluated is None:
+        return recorded in SUPPORTED_SYSTEMS
+    if new_observation:
+        if evaluated == L8KN_RULESET:
+            return recorded in SUPPORTED_SYSTEMS
+        if evaluated == SYSTEM_RULESET:
+            return recorded == SYSTEM_RULESET
+    return recorded in (SYSTEM_RULESET, L8KN_RULESET if evaluated == L8KN_RULESET else L8I_RULESET)
+
+
+def context_available(execution: dict[str, Any], analyzers: Any, evaluated: str | None = None) -> bool:
     """The host has the recorded context: its ruleset system and every analyzer (§6.3)."""
 
     context = execution.get("context", {})
-    return (context.get("system", SYSTEM_RULESET) in (SYSTEM_RULESET, L8I_RULESET)
+    return (context_system_available(context.get("system", SYSTEM_RULESET), evaluated)
             and set(context.get("analyzers", ())) <= set(analyzers))
 
 
-def on_minus(execution: dict[str, Any], tree: Any, analyzers: Any) -> bool | None:
+def on_minus(execution: dict[str, Any], tree: Any, analyzers: Any, evaluated: str | None = None) -> bool | None:
     """``on⁻(o, K)`` for a well-typed basis (F97): every recorded tree-resident term re-resolves, under the record's
     own context, to its identity in ``tree``. ``None`` when the host lacks the recorded context, which makes no
     current assertion (§6.3). The one owner Admission and ``Assessments`` both read."""
 
-    if not context_available(execution, analyzers):
+    if not context_available(execution, analyzers, evaluated):
         return None
     ignore = tuple(execution["context"]["ignore"])
     terms = [t for entry in execution["units"] for t in entry["terms"]]

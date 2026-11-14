@@ -21,6 +21,10 @@ SCHEMA_VERSION = 1
 READABLE_SCHEMAS = frozenset({1})
 SYSTEM_RULESET = "ssds-rules/1"
 L8I_RULESET = "ssds-rules/2"
+L8KN_RULESET = "ssds-rules/3"
+HUMAN_CARRIER_PREFIX = "human-carrier:sha256:"
+MODE_INHERITANCE_SYSTEMS = frozenset({L8I_RULESET, L8KN_RULESET})
+SUPPORTED_SYSTEMS = MODE_INHERITANCE_SYSTEMS | {SYSTEM_RULESET}
 
 # Every grammar below is matched whole, with fullmatch: `$` alone also matches before a final newline (review FR-A1).
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")

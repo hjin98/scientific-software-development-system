@@ -21,7 +21,7 @@ from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds.content import GOVERNED_KEY
-from ssds.ledger.read import L8I_RULESET, TARGET_TYPES, submits
+from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS, TARGET_TYPES, submits
 
 from .frames import Frame, Transformation, frame_at, transformation_of
 from .outcomes import ADVERSE, PASSING, adverse, covers, passing
@@ -444,7 +444,7 @@ class Judgments:
             judged = authors(target["subject"], target["rev"])
             if kind == "ACCEPTANCE" and isinstance(record["frame"], dict):
                 position = s.position_of(rid) if at is None else at
-                if s.h.ruleset(position)["system"] == L8I_RULESET:
+                if s.h.ruleset(position)["system"] in MODE_INHERITANCE_SYSTEMS:
                     before = State(s.h, position)
                     xid = record["frame"]["transformation"]
                     x = transformation_of(before, xid)

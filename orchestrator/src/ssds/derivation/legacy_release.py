@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import SYSTEM_UNITS, TreeView
-from ssds.ledger.read import L8I_RULESET, lifecycle_message, verify_sshsig
+from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS, lifecycle_message, verify_sshsig
 
 from .frames import Frame, frame_at, transformation_of
 from .state import T, State, policy_at
@@ -86,7 +86,7 @@ def _binding(state: State, units: tuple[str, ...], position: int) -> _Approval |
 
 
 def _qualify(state: State, record: dict[str, Any]) -> tuple[_Approval | None, str | None]:
-    if state.h.ruleset(state.n)["system"] != L8I_RULESET:
+    if state.h.ruleset(state.n)["system"] not in MODE_INHERITANCE_SYSTEMS:
         return None, "LEGACY_RELEASE requires the activated fixture ruleset"
     if record["frame"] != "ADMITTED":
         return None, "a LEGACY_RELEASE has frame ADMITTED"
@@ -110,7 +110,7 @@ def release_problems(state: State, record: dict[str, Any]) -> list[str]:
 def _approved(support: Support, rid: str) -> _Approval | None:
     state = support.s
     fact = state.records.get(rid)
-    if state.h.ruleset(state.n)["system"] != L8I_RULESET or fact is None \
+    if state.h.ruleset(state.n)["system"] not in MODE_INHERITANCE_SYSTEMS or fact is None \
             or fact.record["kind"] != "LEGACY_RELEASE" or fact.position <= 0 \
             or fact.entry_kind != "LIFECYCLE" or fact.record["frame"] != "ADMITTED":
         return None

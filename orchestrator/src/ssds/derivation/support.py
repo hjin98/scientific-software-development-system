@@ -14,7 +14,7 @@ from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds.content import RESIDUAL_SUFFIX
-from ssds.ledger.read import L8I_RULESET
+from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS
 
 from .assessment import Assessments
 from .frames import Frame, frame_at, frame_of, frame_state, role_sat, transformation_of
@@ -386,7 +386,7 @@ class Support:
                 continue
             if Support(frame).current(rid) == 0:
                 continue
-            if s.h.ruleset(k - 1)["system"] == L8I_RULESET:
+            if s.h.ruleset(k - 1)["system"] in MODE_INHERITANCE_SYSTEMS:
                 from .enactment import enactment_preflight
 
                 earlier = Support(State(s.h, k - 1))

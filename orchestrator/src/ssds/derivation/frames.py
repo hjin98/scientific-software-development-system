@@ -15,7 +15,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds.content import Structure, Tree, TreeView, merge3, value_from_json, value_to_json, write_set
-from ssds.ledger.read import L8I_RULESET, submits
+from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS, submits
 
 from .history import History, manifest_decl
 from .modes import InitialMode, initial_modes, write_modes
@@ -176,7 +176,7 @@ class Frame:
 
     @cached_property
     def inherits_modes(self) -> bool:
-        return self.h.ruleset(self.n)["system"] == L8I_RULESET
+        return self.h.ruleset(self.n)["system"] in MODE_INHERITANCE_SYSTEMS
 
     @cached_property
     def mode_assignments(self) -> dict[str, InitialMode]:

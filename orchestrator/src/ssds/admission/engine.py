@@ -44,7 +44,7 @@ from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, 
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
-from ssds.ledger.read import (L8I_RULESET, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
+from ssds.ledger.read import (L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
                               submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
@@ -1031,6 +1031,11 @@ class Admission:
         elif kind == "MODE_TRANSITION":
             state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
             problems = record_violations(record) + mode_transition_problems(record.get("fields"), state)
+            if not problems and state.h.ruleset(state.n)["system"] == L8KN_RULESET:
+                if record["frame"] != "ADMITTED":
+                    problems.append("a subject MODE_TRANSITION has frame ADMITTED")
+                if state.mode_spec(record["fields"]["subject"])["mode"] == "LEGACY":
+                    problems.append("exiting an exact legacy protocol awaits the whole-subject release path (L8k)")
         elif kind == "LEGACY_RELEASE":
             malformed = record_violations(record)
             if malformed:
@@ -2276,7 +2281,7 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
         str(a).startswith("agent:") for a in (result.get("binding") or {}).get("lineage") or [])
     if agent_made and protected_touched(frame, s.policy, s.h.policy_path):
         codes.add("AUTH_PROTECTED")  # agents cannot modify a protected surface, however it is integrated (§25.3)
-    if s.h.ruleset(s.n)["system"] == L8I_RULESET:
+    if s.h.ruleset(s.n)["system"] in MODE_INHERITANCE_SYSTEMS:
         missing_enactment = any(proof.waiting_for for proof in enactment_preflight(support, frame))
     else:
         missing_enactment = any(not support.prospectively_accepted(x, uid) for uid in frame.structural.tenure_starts)

@@ -14,7 +14,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds.content import Item, ItemPart
-from ssds.ledger.read import L8I_RULESET
+from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS
 
 from .conformance import system_slots
 from .enactment import Enactment, enactment_preflight
@@ -82,7 +82,7 @@ class Briefing:
         """The held head's final frame and the exact proof it requires for each tenure start."""
 
         s = self.s
-        if s.h.ruleset(s.n)["system"] != L8I_RULESET:
+        if s.h.ruleset(s.n)["system"] not in MODE_INHERITANCE_SYSTEMS:
             return ()
         x = transformation_of(s, transformation)
         y = integration_target(s.h, s.h.head(s.n), x) if x is not None else None
@@ -93,7 +93,7 @@ class Briefing:
     def pending_enactments(self) -> tuple[Enactment, ...]:
         """Enactment waits visible to a human even after the candidate's work review is discharged."""
 
-        if self.s.h.ruleset(self.s.n)["system"] != L8I_RULESET:
+        if self.s.h.ruleset(self.s.n)["system"] not in MODE_INHERITANCE_SYSTEMS:
             return ()
         items = self.w.items.all
         carriers = [*items, *(p for item in items for p in item.parts), *self.w.contract_candidates.values()]

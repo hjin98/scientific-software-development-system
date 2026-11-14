@@ -7,3 +7,11 @@ The shared activation inherits the L8i effective-mode, prospective-enactment, re
 The first implementation stage verifies genesis, historical replay and execution before enabling either new writer. The signed whole-subject release, non-NATIVE move, and human AMEND with fresh human recovery remain separate evidence stages under the same fixture activation. The L8l staged CONTRACT, offer disposition, and copied-content guard follow SD-203 without changing the F1 composition.
 
 For a legal /3 carrier, missing transition evidence is an enactment wait. The same pending X can proceed after fresh approval. Keep STRUCT_MODE_MIXED for inadmissible geometry, including records-only adoption. Drafted follow-up consumers must use the same final-frame proof for Admission and Dispatcher. Neither the History fold nor frame existence uses that proof.
+
+## First-stage invariants
+
+The execution reader distinguishes three purposes. A standalone decoder recognizes /1, /2 and /3. Admission recognizes a new observation tagged /1 under /1, /1 or /2 under /2, and any of the three under /3. Under each system it refuses a recognized but unequal tag with REF_EXECUTION and an unrecognized tag with SCHEMA_UNSUPPORTED. A state-bound recorded evidence comparison recognizes /1 and /2 under /1 or /2, and /1 and /3 under /3. The historical /1 inline currency calculation retains its original treatment of analyzer availability and context tags. The existing record ruleset header and stable obligation rule IDs keep their inherited roles.
+
+The History fold and checkpoint key recomputation use the same ruleset transition check. A switch into or out of /3 withholds the switch and subsequent positions. Genuine pre-switch checkpoints resume the same fold and valid earlier-system checkpoint format and derivation version stay in force. Same-system adoption can change the policy or analyzer pin.
+
+The first-stage writer reserves `human-carrier:sha256:` against agent task envelopes under /3 from genesis. The lifecycle writer refuses the unit transition form, and a recorded unit transition causes the fold to withhold that position until the carrier exists. The first stage also refuses a /3 subject transition from LEGACY while the signed exact whole-subject release check is pending. Prior-system envelopes and subject transitions retain their existing rules.

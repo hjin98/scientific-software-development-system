@@ -20,8 +20,7 @@ import json
 from collections.abc import Container, Mapping
 from typing import Any
 
-from ssds.derivation import is_reading, on_minus, read_reading, read_realization
-from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET
+from ssds.derivation import context_system_available, is_reading, on_minus, read_reading, read_realization
 
 
 def realization_shape(record: Mapping[str, Any]) -> list[str]:
@@ -64,14 +63,12 @@ def realization_references(record: Mapping[str, Any], s: Any, known: Container[s
         codes.append("REF_TARGET")  # the revisions it ran on are tree(o)'s (§6.3)
     recorded_system = execution["context"]["system"]
     evaluated_system = s.h.ruleset(k)["system"]
-    # The historical evaluator did not support the activated context.
-    found = None if (evaluated_system, recorded_system) == (SYSTEM_RULESET, L8I_RULESET) else \
-        on_minus(execution, s.h.trees(execution["tree"]), s.analyzer_set)
+    # Preserve the historical evaluator's recognition of context tags even with newer decoders installed.
+    recognized = context_system_available(recorded_system, evaluated_system, new_observation=True)
+    found = on_minus(execution, s.h.trees(execution["tree"]), s.analyzer_set) if recognized else None
     if found is None:
         codes.append("SCHEMA_UNSUPPORTED")  # a host lacking the recorded context makes no current assertion (§6.3)
-    elif not found:
-        codes.append("REF_EXECUTION")
-    if evaluated_system == L8I_RULESET and recorded_system == SYSTEM_RULESET:
+    if found is False or (recognized and evaluated_system != recorded_system):
         codes.append("REF_EXECUTION")
     bounded = execution["bounded_by"]
     if isinstance(bounded, list) and any(c not in known for c in bounded):

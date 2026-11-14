@@ -857,7 +857,7 @@ class Reports:
         cache = self.w.__dict__.setdefault("_restorations", {})
         if duty.absorb not in cache:
             from ssds.content import TreeView, write_set
-            from ssds.ledger.read import L8I_RULESET
+            from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS
 
             from .modes import initial_modes, write_modes
             from .writescope import MANIFEST_UNIT
@@ -866,7 +866,7 @@ class Reports:
             restored = TreeView(head.tree, head.structure.override(duty.key, duty.v0), head.manifest_path)
 
             h, n = self.s.h, self.s.n
-            complete = h.ruleset(n)["system"] == L8I_RULESET
+            complete = h.ruleset(n)["system"] in MODE_INHERITANCE_SYSTEMS
             modes = h.modes(n)
             initial = initial_modes(head, restored, modes, h.former_subjects(n)) if complete else None
             found = write_set(head, restored, write_modes(head.structure, modes, complete=complete),

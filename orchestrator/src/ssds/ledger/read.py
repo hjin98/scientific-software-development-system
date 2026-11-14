@@ -28,8 +28,11 @@ from .schema import (
     ACTOR_RE,
     CHALLENGE_TIER,
     CONSULTATION_REASONS,
+    HUMAN_CARRIER_PREFIX,
     KINDS,
     L8I_RULESET,
+    L8KN_RULESET,
+    MODE_INHERITANCE_SYSTEMS,
     LIFECYCLE_TIER,
     MEMORY_NONE_REASON,
     MEMORY_SLOTS,
@@ -39,6 +42,7 @@ from .schema import (
     RECOVERY_LIFECYCLE,
     SCHEMA_VERSION,
     SUPPORT_TIER,
+    SUPPORTED_SYSTEMS,
     SYSTEM_RULESET,
     SchemaViolation,
     TARGET_TYPES,
@@ -430,7 +434,7 @@ __all__ = [
     "ACTOR_RE", "CONSULTATION_REASONS", "TARGET_TYPES",  # L8e: the member guards' and the policy's (R156-R160)
     "MEMORY_NONE_REASON", "MEMORY_SLOTS",
     "OBSERVATION_TIER", "PEM_READER_CAUSES", "PEM_TRIGGERS", "RECOVERY_LIFECYCLE", "RawEntry", "RecordIndex", "SCHEMA_VERSION", "SUPPORT_TIER",
-    "L8I_RULESET", "SYSTEM_RULESET", "SchemaViolation", "entry_digest", "entry_violations", "human_key_id", "is_commit", "is_digest", "is_mode", "is_token", "index_records",
+    "HUMAN_CARRIER_PREFIX", "L8I_RULESET", "L8KN_RULESET", "MODE_INHERITANCE_SYSTEMS", "SUPPORTED_SYSTEMS", "SYSTEM_RULESET", "SchemaViolation", "entry_digest", "entry_violations", "human_key_id", "is_commit", "is_digest", "is_mode", "is_token", "index_records",
     "is_unit", "ledger_head", "ledger_ref", "read_chain", "read_raw", "record_id", "record_violations", "submits", "tier", "transformation_id",
     "lifecycle_message", "verify_chain", "verify_sshsig", "with_id",
 ]
