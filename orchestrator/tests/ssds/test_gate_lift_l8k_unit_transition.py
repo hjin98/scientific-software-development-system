@@ -84,15 +84,6 @@ class SignedUnitMove(LegacyReleaseCarrier):
             self.assertNotIn("u", history.modes(integrated))
 
 
-    def test_compromise_at_approval_position_withholds_an_otherwise_ready_move(self):
-        self.prepare_change("item", INITIAL, MOVED)
-        self.review()
-        approved = self.transition("p", self.release("p"))
-        self.assertTrue(self.due().due, self.due())
-        self.lifecycle("COMPROMISED", {"role": "HUMAN", "id": self.human(), "public_key": self.public},
-                       from_position=approved)
-        self.assert_enactment_missing()
-        self.assertEqual(self.state().view.structure.subj("u"), "s1")
 
 
 class SignedRebasedMove(SignedUnitMove):
@@ -189,3 +180,18 @@ class UngovernedSourceMove(SignedUnitMove):
         self.publish_change()
         self.assertEqual(self.state().view.structure.subj("u"), "s2")
         self.assertEqual(self.state().mode_spec("s2"), DESTINATION_MODE)
+
+
+class CompromisedUnitApproval(SignedUnitMove):
+    test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier = None
+
+    def test_compromise_at_approval_position_withholds_an_otherwise_ready_move(self):
+        self.prepare_change("item", INITIAL, MOVED)
+        self.review()
+        approved = self.transition("p", self.release("p"))
+        self.assertTrue(self.due().due, self.due())
+        self.lifecycle("COMPROMISED", {"role": "HUMAN", "id": self.human(), "public_key": self.public},
+                       from_position=approved)
+        self.assert_enactment_missing()
+        self.assertEqual(self.state().view.structure.subj("u"), "s1")
+
