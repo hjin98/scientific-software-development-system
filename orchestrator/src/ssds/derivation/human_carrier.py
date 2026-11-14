@@ -28,6 +28,14 @@ def carrier_task(ledger_id: str, actor: str, decision: str, amendment: str, tran
     return HUMAN_CARRIER_PREFIX + digest
 
 
+def requests_human_carrier(records: list[dict]) -> bool:
+    """The reserved /3 lane is selected by a direct human's submitting result."""
+
+    return any(r["kind"] == "TASK_RESULT" and r["actor_class"] == "HUMAN" and r["binding"] is None
+               and submits(r["target"]) and r["target"]["task"].startswith(HUMAN_CARRIER_PREFIX)
+               for r in records)
+
+
 def carrier_pair(workflow: Any, records: list[dict], candidate: str, actor: str) -> HumanCarrier | None:
     """Resolve one unbound direct-human pair in its exact predecessor state.
 

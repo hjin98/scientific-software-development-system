@@ -38,7 +38,7 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
 from ssds.derivation import policy_at, repository_lists  # R167: [identity] designated, and the lists declared
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
-from ssds.derivation import moves_wait, reconstruction_reference_code, release_problems, subject_mode_problems, subject_release_problems, transition_problems
+from ssds.derivation import moves_wait, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -1293,6 +1293,9 @@ class Admission:
             covered = {rid for rid, _ in auth.refused}
             refused += list(auth.refused)
             passing = [r for r in passing if r["id"] not in covered]
+            if auth.ok and auth.request_signed and position != s.n and s.h.ruleset(s.n)["system"] == L8KN_RULESET \
+                    and requests_human_carrier(passing):
+                reasons.add("REF_BASE")
             if auth.ok and type(position) is int and 0 <= position <= s.n and "REF_BASE" not in reasons:
                 # SD-200 is record-local: the same verified base can still support co-submitted reports.
                 issue = None if auth.request_signed else auth.issued_at

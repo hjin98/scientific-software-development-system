@@ -165,6 +165,7 @@ class HeldHumanCarrier(HumanCarrierFixture):
 
         decision = self.put(request)
 
+        self.assertIn("REF_BASE", decision.reasons)
         self.assert_unenacted(decision, request, result, amend, before)
         self.assertEqual(self.realign()[0].id, held.id)
 
