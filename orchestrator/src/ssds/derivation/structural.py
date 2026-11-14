@@ -43,7 +43,7 @@ from ssds.ledger.read import L8KN_RULESET
 from .baseline import reserved_leaf_problems
 
 from .history import manifest_decl
-from .mode_moves import cross_mode_moves, unexplained_legacy_paths
+from .mode_moves import cross_mode_moves, unexplained_mode_paths
 from .modes import mode_key, tenure_starts
 from .s0 import StructureFacts
 from .state import triple_key
@@ -203,8 +203,8 @@ class StructuralCheck:
             # An unresolved enactment source is refused by §7.6. Its empty mode is no evidence of a mode move.
             if uid not in covered and old and new and new_mode != ("", None, None) and old_mode != new_mode:
                 out.append(Finding("STRUCT_MODE_MIXED", uid, f"its subject moves from {old} to {new} across modes"))
-        out.extend(Finding("STRUCT_MODE_MIXED", "ssds.manifest", f"legacy bytes at {path} lack a retained move identity")
-                   for path in unexplained_legacy_paths(self.frame, self.view, covered))
+        out.extend(Finding("STRUCT_MODE_MIXED", "ssds.manifest", f"cross-mode bytes at {path} lack a retained move identity")
+                   for path in unexplained_mode_paths(self.frame, self.view, covered))
         return out
 
     @cached_property

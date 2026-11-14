@@ -38,7 +38,7 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
 from ssds.derivation import policy_at, repository_lists  # R167: [identity] designated, and the lists declared
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
-from ssds.derivation import moves_wait, reconstruction_reference_code, release_problems, subject_release_problems, transition_problems
+from ssds.derivation import moves_wait, reconstruction_reference_code, release_problems, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -54,7 +54,7 @@ from .checks import (changes_content, content_identity, guarded_member, is_reatt
                      transformation_named, verified_objects)
 from .genesis import AdmissionHome, host_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
-                        mode_transition_problems, redaction_problems, retirement_problems)
+                        redaction_problems, retirement_problems)
 from .loss import evidence as loss_evidence, in_force as loss_in_force, loss_problems, redesignation_problems, \
     report_ref, resolution_problems
 from .currency import Currency
@@ -1035,7 +1035,7 @@ class Admission:
             if not problems and "unit" in record["fields"]:
                 problems = transition_problems(support, record)
             elif not problems:
-                problems = mode_transition_problems(record["fields"], state)
+                problems = subject_mode_problems(record["fields"], state)
             if not problems and "subject" in record["fields"] and state.h.ruleset(state.n)["system"] == L8KN_RULESET:
                 if record["frame"] != "ADMITTED":
                     problems.append("a subject MODE_TRANSITION has frame ADMITTED")

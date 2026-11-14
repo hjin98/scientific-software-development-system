@@ -143,16 +143,21 @@ class History:
         problem = _entry_system_problem(entry, ruleset["system"], next_ruleset["system"])
         if problem is None and record and record["kind"] == "MODE_TRANSITION" and ruleset["system"] == L8KN_RULESET:
             from .legacy_release import subject_release_problems
-            from .mode_moves import transition_problems
+            from .mode_moves import signed_mode_approval, subject_mode_problems, transition_problems
             from .state import State
             from .support import Support
 
             before = Support(State(self, entry.position - 1))
             unit = "unit" in record["fields"]
-            problems = transition_problems(before, record) if unit else subject_release_problems(before, record)
+            if unit:
+                problems = transition_problems(before, record)
+            else:
+                problems = subject_mode_problems(record["fields"], before.s) or subject_release_problems(before, record)
             if problems:
                 form = "unit" if unit else "subject"
                 problem = f"unsupported {form} mode transition at position {entry.position}: {problems[0]}"
+            elif not signed_mode_approval(self, entry):
+                problem = f"mode transition lacks its verifying human approval at position {entry.position}"
         if problem is not None:
             from .publication import Undecidable
 

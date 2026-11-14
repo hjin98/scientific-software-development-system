@@ -176,6 +176,18 @@ class SharedReplay(TestCase):
                 State(history, 1)
 
 
+    def test_subject_record_cannot_enable_native_during_replay(self):
+        sc = scenario(NESTED, NESTED_FILES, {"s1": UNGOVERNED}, system=L8KN_RULESET)
+        first = sc.derive().s.h
+        fields = {"subject": "s1", "mode": {"mode": "NATIVE", "ruleset": L8KN_RULESET}}
+        sc.lifecycle(record("MODE_TRANSITION", target=None, fields=fields))
+        chain = chain_of("demo", sc.entries, sc.objects)
+        for cached in (None, first.checkpoint(0)):
+            history = History(chain, sc.trees.__getitem__, cached)
+            with self.assertRaisesRegex(Undecidable, "cutover or a rollback"):
+                State(history, 1)
+
+
 class SignedEnvelope(RequestFixture):
 
     def spec(self, **overrides):

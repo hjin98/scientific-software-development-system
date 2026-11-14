@@ -27,7 +27,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ssds.derivation import TrustRoots, forbidden_repositories
-from ssds.ledger.read import human_key_id, is_digest, is_mode, is_token, is_unit, ledger_ref, lifecycle_message
+from ssds.ledger.read import human_key_id, is_digest, is_token, is_unit, ledger_ref, lifecycle_message
 
 from .checks import secret_detected
 
@@ -181,47 +181,8 @@ def redaction_problems(fields: Any, stored: Any) -> list[str]:
 
 
 __all__ = ["ACTIONS", "IDENTITY_KINDS", "ROLES", "identity_problems", "key_identity", "lifecycle_message",
-           "lifecycle_problems", "migration_problems", "mode_transition_problems", "redaction_problems",
+           "lifecycle_problems", "migration_problems", "redaction_problems",
            "replica_problems", "retirement_problems"]
-
-
-#: Kinds whose subject's mode a ``MODE_TRANSITION`` never changes here (Phase G plan GR29): the reserved leaves, which
-#: carry no authority, and an external unit, accepted only through its pin and consultation (§20.1-§20.2).
-_UNMOVED_KINDS = frozenset({"UNCLASSIFIED", "MANIFEST", "POLICY", "EXTERNAL"})
-
-
-def mode_transition_problems(fields: Any, state: Any) -> list[str]:
-    """A non-cutover ``MODE_TRANSITION`` at the held head (Manual §19.1; Phase G plan GR29): an effective subject of a
-    kind that may move, whose current mode is one of GR28's forms and differs from the new one, neither side
-    ``NATIVE`` (a cutover or a rollback, step 7) nor ``UNCLASSIFIED``.
-
-    The unit form ``{unit, from, to}`` (gate-lift plan R157) is refused here, schema-valid or not, until its carrier
-    path exists: a unit transition travels in its carrier's frame and acts at integration (A11:164, Manual §19.1),
-    and history replays only ``subject`` and ``mode``. L8k lifts this for non-NATIVE transitions, L9 for NATIVE."""
-
-    if isinstance(fields, Mapping) and "unit" in fields:
-        return ["a unit MODE_TRANSITION is not admitted until its carrier path exists (L8k; NATIVE at L9)"]
-    if not isinstance(fields, Mapping) or not isinstance(fields.get("mode"), Mapping):
-        return []  # the record's own grammar reports it
-    subject, mode = fields.get("subject"), dict(fields["mode"])
-    if not isinstance(subject, str):
-        return []  # the record's own grammar reports it
-    structure = state.view.structure
-    if subject not in structure.units or structure.subj(subject) != subject:
-        return [f"{subject!r} is not an effective subject at the held head (a part has no mode)"]
-    if structure.kind(subject) in _UNMOVED_KINDS:
-        return [f"a {structure.kind(subject)} subject's mode is not changed by a MODE_TRANSITION"]
-    current = dict(state.h.mode(state.n, subject))
-    problems = []
-    if not is_mode(current):
-        problems.append(f"{subject}'s current mode {current} is outside the closed mode forms")
-    if current == mode:
-        problems.append(f"{subject} is already in that mode")
-    if "NATIVE" in (current.get("mode"), mode.get("mode")):
-        problems.append("a transition to or from NATIVE is a cutover or a rollback (step 7)")
-    if "UNCLASSIFIED" in (current.get("mode"), mode.get("mode")):
-        problems.append("UNCLASSIFIED has no derived meaning for a subject yet")
-    return problems
 
 
 #: S-6's identity kinds (gate-lift plan R167): observing head kinds in the engine's ``OPT_IN_LIFECYCLE``, opted in per

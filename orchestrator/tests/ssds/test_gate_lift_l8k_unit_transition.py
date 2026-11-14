@@ -114,3 +114,15 @@ class UnsignedMoveGeometry(SignedUnitMove):
         current = (self.product / ".ssds/manifest.toml").read_text()
         with self.assertRaisesRegex(AssertionError, "lack a retained move identity"):
             self.prepare_candidate("item", {".ssds/manifest.toml": current.replace(INITIAL, renamed)})
+
+
+class UnsignedMoveIntoLegacy(UnsignedMoveGeometry):
+    MODES = {**SignedUnitMove.MODES, "s1": UNGOVERNED}
+    test_replacement_unit_cannot_bypass_exact_legacy_move_identity = None
+
+    def test_entire_replacement_subtree_cannot_bypass_transition_into_legacy(self):
+        renamed = MOVED.replace('id = "p"', 'id = "replacement"').replace(
+            'part_of = "p"', 'part_of = "replacement"').replace('id = "u"', 'id = "replacement.child"')
+        current = (self.product / ".ssds/manifest.toml").read_text()
+        with self.assertRaisesRegex(AssertionError, "lack a retained move identity"):
+            self.prepare_candidate("item", {".ssds/manifest.toml": current.replace(INITIAL, renamed)})

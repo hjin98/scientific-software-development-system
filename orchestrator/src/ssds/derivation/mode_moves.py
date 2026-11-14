@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import SYSTEM_UNITS, TreeView
-from ssds.ledger.read import L8KN_RULESET, lifecycle_message, verify_sshsig
+from ssds.ledger.read import L8KN_RULESET, is_mode, lifecycle_message, verify_sshsig
 
 from .modes import mode_key
 from .state import T
 from .trust import trust_roots
 
 OPERATIVE_MODES = frozenset({"LEGACY", "UNGOVERNED"})
+_UNMOVED_KINDS = frozenset({"UNCLASSIFIED", "MANIFEST", "POLICY", "EXTERNAL"})
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,9 @@ def cross_mode_moves(frame: Any, effect: TreeView) -> tuple[dict[str, Move], set
     for uid in sorted(common, key=lambda unit: (len(old.ancestors(unit)), unit)):
         if uid in covered or uid in SYSTEM_UNITS:
             continue
+        if (old.units[uid].part_of not in new.units and old.units[uid].part_of is not None
+                or new.units[uid].part_of not in old.units and new.units[uid].part_of is not None):
+            continue  # an existing descendant cannot stand in for a replaced composite root
         source, destination = old.subj(uid), new.subj(uid)
         if not source or not destination or source == destination or destination == uid:
             continue
@@ -76,8 +81,8 @@ def cross_mode_moves(frame: Any, effect: TreeView) -> tuple[dict[str, Move], set
     return moves, covered
 
 
-def unexplained_legacy_paths(frame: Any, effect: TreeView, covered: set[str]) -> tuple[str, ...]:
-    """Legacy bytes still present on the effect tree may leave only through a covered membership change."""
+def unexplained_mode_paths(frame: Any, effect: TreeView, covered: set[str]) -> tuple[str, ...]:
+    """Retained bytes crossing into or out of legacy governance need a covered membership change."""
 
     if frame.h.ruleset(frame.n)["system"] != L8KN_RULESET or not frame.structure_delta:
         return ()
@@ -86,18 +91,15 @@ def unexplained_legacy_paths(frame: Any, effect: TreeView, covered: set[str]) ->
     for path in sorted(held.ownership.keys() & effect.ownership.keys()):
         for old in held.ownership[path]:
             source = held.structure.subj(old.owner)
-            if source is None:
-                continue
-            mode = mode_key(frame.h.mode(frame.n, source))
-            if mode[0] != "LEGACY":
-                continue
+            mode = mode_key(frame.h.mode(frame.n, source)) if source else ("UNCOVERED", None, None)
             for new in effect.ownership[path]:
                 destination = effect.structure.subj(new.owner)
                 overlap = max(old.start, new.start) < min(old.end, new.end)
                 empty = old.start == old.end == new.start == new.end
                 if not (overlap or empty) or destination == source:
                     continue
-                if destination and mode_key(frame.mode_spec(destination)) == mode:
+                new_mode = mode_key(frame.mode_spec(destination)) if destination else ("UNCOVERED", None, None)
+                if new_mode == mode or "LEGACY" not in (mode[0], new_mode[0]):
                     continue
                 if any(
                     (held.structure.subj(unit), effect.structure.subj(unit)) == (source, destination)
@@ -222,13 +224,55 @@ def _current_approval(support, fact, frame):
     position = fact.position
     record = fact.record
     actor = record["actor"]
+    cutoff = trust_roots(entries[:state.n + 1]).compromised_humans.get(actor)
+    return (position > 0 and entries[position].lifecycle == record and state.settled(position)
+            and framed.base(record["id"]) == T and (cutoff is None or position < cutoff)
+            and signed_mode_approval(state.h, entries[position]))
+
+
+def signed_mode_approval(history, entry) -> bool:
+    """Replay the exact pre-entry approval. Later compromise is checked by each pending consumer."""
+
+    record = entry.lifecycle
     proof = (record["provenance"] or {}).get("approval")
-    current = trust_roots(entries[:state.n + 1])
-    cutoff = current.compromised_humans.get(actor)
-    public = trust_roots(entries[:position]).humans.get(actor)
-    return (position > 0 and entries[position].lifecycle == record and entries[position].entry["obs"] is not None
-            and state.settled(position) and framed.base(record["id"]) == T
-            and (cutoff is None or position < cutoff) and public is not None and proof is not None
-            and proof["actor"] == actor and verify_sshsig(
-                public, lifecycle_message(state.h.ledger_id, position, entries[position].entry["prev"], record),
-                proof["signature"]))
+    actor = record["actor"]
+    public = trust_roots(history.chain.entries[:entry.position]).humans.get(actor)
+    return (entry.entry["obs"] is not None and record["actor_class"] == "HUMAN"
+            and public is not None and proof is not None and proof["actor"] == actor
+            and verify_sshsig(public, lifecycle_message(history.ledger_id, entry.position, entry.entry["prev"], record),
+                              proof["signature"]))
+
+
+
+def subject_mode_problems(fields: Any, state: Any) -> list[str]:
+    """A non-cutover ``MODE_TRANSITION`` at the held head (Manual §19.1; Phase G plan GR29): an effective subject of a
+    kind that may move, whose current mode is one of GR28's forms and differs from the new one, neither side
+    ``NATIVE`` (a cutover or a rollback, step 7) nor ``UNCLASSIFIED``.
+
+    The unit form ``{unit, from, to}`` (gate-lift plan R157) is refused here, schema-valid or not, until its carrier
+    path exists: a unit transition travels in its carrier's frame and acts at integration (A11:164, Manual §19.1),
+    and history replays only ``subject`` and ``mode``. L8k lifts this for non-NATIVE transitions, L9 for NATIVE."""
+
+    if isinstance(fields, Mapping) and "unit" in fields:
+        return ["a unit MODE_TRANSITION is not admitted until its carrier path exists (L8k; NATIVE at L9)"]
+    if not isinstance(fields, Mapping) or not isinstance(fields.get("mode"), Mapping):
+        return []  # the record's own grammar reports it
+    subject, mode = fields.get("subject"), dict(fields["mode"])
+    if not isinstance(subject, str):
+        return []  # the record's own grammar reports it
+    structure = state.view.structure
+    if subject not in structure.units or structure.subj(subject) != subject:
+        return [f"{subject!r} is not an effective subject at the held head (a part has no mode)"]
+    if structure.kind(subject) in _UNMOVED_KINDS:
+        return [f"a {structure.kind(subject)} subject's mode is not changed by a MODE_TRANSITION"]
+    current = dict(state.h.mode(state.n, subject))
+    problems = []
+    if not is_mode(current):
+        problems.append(f"{subject}'s current mode {current} is outside the closed mode forms")
+    if current == mode:
+        problems.append(f"{subject} is already in that mode")
+    if "NATIVE" in (current.get("mode"), mode.get("mode")):
+        problems.append("a transition to or from NATIVE is a cutover or a rollback (step 7)")
+    if "UNCLASSIFIED" in (current.get("mode"), mode.get("mode")):
+        problems.append("UNCLASSIFIED has no derived meaning for a subject yet")
+    return problems
