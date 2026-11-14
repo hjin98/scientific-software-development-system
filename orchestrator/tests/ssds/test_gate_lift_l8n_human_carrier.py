@@ -6,17 +6,17 @@ from unittest import mock
 
 from ssds.admission.genesis import admit_genesis
 from ssds.admission.request import request_message
+from ssds.content import ancestry
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation.extension import trial_chain
 from ssds.derivation.history import History
 from ssds.derivation.human_carrier import admitted_carrier, carrier_pair
 from ssds.derivation.reports import Reports
-from ssds.derivation.workflow import Workflow
-from ssds.derivation.workflow import HUMAN, READY
+from ssds.derivation.workflow import HUMAN, READY, Workflow
 from ssds.ledger.read import HUMAN_CARRIER_PREFIX, L8KN_RULESET, transformation_id, with_id
 
 from . import test_gate_lift_l8c as realignment
-from ._fixtures import record, sshsig
+from ._fixtures import absorption_body, admission_body, record, sshsig
 from . import test_admission_requests as requests
 from .test_gate_lift_l7f import CLAIMS
 
@@ -128,6 +128,30 @@ class HeldHumanCarrier(HumanCarrierFixture):
         self.assertIsNone(replay(wrong))
         self.assertIsNone(replay({**got, "records": [result]}))
         self.assertIsNone(replay({**got, "admission": {**got["admission"], "integrates": None}}))
+
+    def test_late_human_carrier_needs_approval_after_its_publication_event(self):
+        held, _ = self.escalated()
+        _, result, amend = self.human_carrier(held)
+        state = self.state()
+        h = state.h
+        base, candidate = result["target"]["base"], result["target"]["candidate"]
+        position = state.n + 1
+        effect = admission_body(position, base, candidate, records=[result, amend],
+                                integrates=result["target"]["transformation"])
+        chain = trial_chain(h.chain, effect)
+        after_effect = Reports(Workflow.historical(History(chain, h.trees, ancestry=ancestry(self.product)), position))
+        attention = after_effect.late_attention(position)
+        early = record("HUMAN_DECISION", target={"obligation": attention.id}, outcome="ACCEPT", actor=self.human())
+        chain = trial_chain(chain, absorption_body(position + 1, base))
+        chain = trial_chain(chain, admission_body(position + 2, base, base, records=[early]))
+        chain = trial_chain(chain, absorption_body(position + 3, candidate))
+        after_late = Reports(Workflow.historical(History(chain, h.trees, ancestry=ancestry(self.product)), position + 3))
+        self.assertIn(position, after_late._late)
+        self.assertIsNone(after_late.late_answer(position))
+        fresh = with_id({**early, "recorded_at": "2026-10-19T00:00:01Z"})
+        chain = trial_chain(chain, admission_body(position + 4, candidate, candidate, records=[fresh]))
+        approved = Reports(Workflow.historical(History(chain, h.trees, ancestry=ancestry(self.product)), position + 4))
+        self.assertEqual(approved.late_answer(position), "ACCEPT")
 
     def test_stale_base_cannot_supply_a_human_amend(self):
         held, _ = self.escalated()

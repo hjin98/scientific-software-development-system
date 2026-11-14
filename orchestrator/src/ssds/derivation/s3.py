@@ -182,15 +182,10 @@ class Consequences:
         """``INTEGRITY(f)`` of a late publication is answered once its attention's decision counts (gate-lift plan
         R83): that decision is its human part, and the ``COORDINATE`` a ``REJECT`` derives its principal part."""
 
-        from .obligations import obligation_id
+        from .reports import Reports
+        from .workflow import Workflow
 
-        attention = obligation_id("HUMAN_ATTENTION", {"floor": f"integrity:LATE_PUBLICATION:{','.join(about)}"},
-                                  {"materiality": "CRITICAL"})
-        s = self.s
-        return any(s.record(h)["target"].get("obligation") == attention and s.record(h)["actor_class"] == "HUMAN"
-                   and s.record(h)["outcome"] in ("ACCEPT", "REJECT") and s.acts(h) and not s.superseded(h)
-                   and s.status1(h) not in ("REVOKED", "BLOCKED") and s.cont(h)
-                   for h in s.of_kind("HUMAN_DECISION"))
+        return Reports(Workflow(self.support)).late_answer(int(about[0])) is not None
 
     @cached_property
     def intake(self) -> tuple[Obligation, ...]:

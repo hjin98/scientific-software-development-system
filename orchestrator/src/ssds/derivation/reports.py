@@ -402,8 +402,8 @@ class Reports:
                 o = self._attention({"floor": key}, "CRITICAL", detail=finding.detail)
                 # a late publication's attention is answered only by a counting ACCEPT or REJECT (R81; L6 coverage
                 # check's finding): any other human decision on it leaves the event undecided
-                answered = self.first_answer(o.id) is not None if finding.code == "LATE_PUBLICATION" \
-                    else self._resolved_by_human(o.id)
+                answered = self.late_answer(int(finding.about[0])) is not None \
+                    if finding.code == "LATE_PUBLICATION" else self._resolved_by_human(o.id)
                 if not answered:
                     out.append(o)
         out += self._fence_attentions()
@@ -1127,16 +1127,37 @@ class Reports:
                          and self.s.record(h)["outcome"] in ("ACCEPT", "REJECT"))
         return answers[0][1] if answers else None
 
-    def fence_answer(self, n: int) -> str | None:
-        """``ACCEPT`` (re-apply), ``REJECT`` (keep the fence) or None: read from the decision, not the attention's
-        presence, so an earlier decision stands after an ABA ``late(n)`` (R81; re-check N-e)."""
+    def _publication_answer(self, n: int, *, late: bool) -> str | None:
+        from .human_carrier import admitted_carrier
 
-        found = self.first_answer(self.fence_attention(n).id)
-        return self.s.record(found)["outcome"] if found is not None else None
+        attention = self.late_attention(n) if late else self.fence_attention(n)
+        if admitted_carrier(self.s.h, n) is None:
+            found = self.first_answer(attention.id)
+            return self.s.record(found)["outcome"] if found is not None else None
+        from .publication import publication_at
+        from .trust import trust_roots
+
+        event = (publication_at(self.s.h, self.s.n).reaching.get(n) if late
+                 else min(self.s.fences.get(n, ()), default=None))
+        if event is None or not self.s.settled(n):
+            return None
+        cutoffs = trust_roots(self.s.h.chain.entries[:self.s.n + 1]).compromised_humans
+        for rid in self.s.of_kind("HUMAN_DECISION"):
+            record = self.s.record(rid)
+            position = self.s.position_of(rid)
+            if position > event and record["actor_class"] == "HUMAN" and self._in_force(rid) \
+                    and position < cutoffs.get(record["actor"], self.s.n + 1) \
+                    and record["target"].get("obligation") == attention.id and record["outcome"] in ("ACCEPT", "REJECT"):
+                return record["outcome"]
+        return None
+
+    def fence_answer(self, n: int) -> str | None:
+        """ACCEPT re-applies, REJECT keeps the fence. An earlier fence decision survives late publication."""
+
+        return self._publication_answer(n, late=False)
 
     def late_answer(self, n: int) -> str | None:
-        found = self.first_answer(self.late_attention(n).id)
-        return self.s.record(found)["outcome"] if found is not None else None
+        return self._publication_answer(n, late=True)
 
     def _fence_attentions(self) -> list[Any]:
         """One per fenced admission, from its first fence, until its decision counts; none once ``late(n)``: the
@@ -1147,7 +1168,7 @@ class Reports:
             if n in self._late:
                 continue
             o = self.fence_attention(n)
-            if self.first_answer(o.id) is None:
+            if self.fence_answer(n) is None:
                 out.append(o)
         return out
 
