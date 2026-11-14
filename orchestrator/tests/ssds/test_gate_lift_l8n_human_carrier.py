@@ -7,7 +7,9 @@ from unittest import mock
 from ssds.admission.genesis import admit_genesis
 from ssds.admission.request import request_message
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation.human_carrier import carrier_pair
+from ssds.derivation.extension import trial_chain
+from ssds.derivation.history import History
+from ssds.derivation.human_carrier import admitted_carrier, carrier_pair
 from ssds.derivation.workflow import HUMAN, READY
 from ssds.ledger.read import HUMAN_CARRIER_PREFIX, L8KN_RULESET, transformation_id, with_id
 
@@ -96,6 +98,30 @@ class HeldHumanCarrier(HumanCarrierFixture):
 
         self.assert_unenacted(decision, request, result, amend, before)
         self.assertEqual(self.realign()[0].id, held.id)
+
+    def test_replay_requires_the_exact_committed_pair_and_effect(self):
+        held, _ = self.escalated()
+        request, result, amend = self.human_carrier(held)
+        state = self.state()
+        history = state.h
+        head = history.chain.entries[state.n]
+        target = result["target"]
+        got = self.admission.admission_entry(
+            head, self.head(), "trial:human-carrier-evidence", "ACCEPT", (), [result, amend], (), self.head()
+        )
+        got["admission"].update(integrates=target["transformation"], admitted_commit=target["candidate"])
+
+        def replay(entry):
+            chain = trial_chain(history.chain, entry)
+            return admitted_carrier(History(chain, history.trees), state.n + 1)
+
+        pair = replay(got)
+        self.assertIsNotNone(pair)
+        self.assertEqual((pair.result, pair.amendment, pair.plan), (result["id"], amend["id"], "plan.work"))
+        wrong = {**got, "admission": {**got["admission"], "integrates": "sha256:" + "a" * 64}}
+        self.assertIsNone(replay(wrong))
+        self.assertIsNone(replay({**got, "records": [result]}))
+        self.assertIsNone(replay({**got, "admission": {**got["admission"], "integrates": None}}))
 
     def test_stale_base_cannot_supply_a_human_amend(self):
         held, _ = self.escalated()

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import jcs
-from ssds.ledger.read import HUMAN_CARRIER_PREFIX, L8KN_RULESET, submits
+from ssds.ledger.read import HUMAN_CARRIER_PREFIX, L8KN_RULESET, submits, transformation_id
 
 
 @dataclass(frozen=True)
@@ -76,3 +76,40 @@ def carrier_pair(workflow: Any, records: list[dict], candidate: str, actor: str)
         return None
     return HumanCarrier(task, actor, decision, amendment["id"], result["id"], transformation, candidate,
                         obligation.plan)
+
+
+def admitted_carrier(history: Any, position: int) -> HumanCarrier | None:
+    """Reconstruct a carrier from its admitted pair and immutable predecessor.
+
+    Use the exact integration owner to identify final Y. A records-only entry,
+    including the internal one-request pretrial, cannot establish a pair here.
+    """
+
+    if position <= 0 or history.ruleset(position - 1)["system"] != L8KN_RULESET:
+        return None
+    entry = history.chain.entries[position]
+    admission = entry.entry["admission"]
+    if admission is None or admission["decision"] != "ACCEPT" or not admission.get("integrates"):
+        return None
+    results = [r for r in entry.records if r["kind"] == "TASK_RESULT"
+               and r["actor_class"] == "HUMAN" and r["binding"] is None and submits(r["target"])
+               and r["target"]["task"].startswith(HUMAN_CARRIER_PREFIX)]
+    if len(results) != 1:
+        return None
+    result, = results
+    from .frames import Transformation
+    from .icommit import icommit_spec
+    from .workflow import Workflow
+
+    before = Workflow.historical(history, position - 1)
+    target = result["target"]
+    pair = carrier_pair(before, list(entry.records), target["candidate"], result["actor"])
+    if pair is None:
+        return None
+    x = Transformation(pair.transformation, target["base"], target["candidate"])
+    base = admission["base_commit"]
+    effect = icommit_spec(x, base, history.trees, history.manifest_path, history.ledger_id)
+    if effect is None or effect.commit != admission["admitted_commit"]:
+        return None
+    expected = transformation_id(base, effect.commit) if effect.rebase else x.id
+    return pair if expected == admission["integrates"] else None
