@@ -1,0 +1,9 @@
+# L8i direct-from-absence detailing recheck
+
+**Codex PASS for the narrow repair. Exact Claude-family recheck remains owed before build.** The reviewed draft is commit `de5dbfaede180d481eaa232c7734370f76a48cf2`, SHA-256 `b23525e5c79f7452af0b1fb8a80718bfaf4e2c9e0ef169dc3b71e75df9b61bf6`, at gate-lift plan revision 160 and SSDP 7.2.1.
+
+The authorized [Claude recheck of c0fe729e](L8I-DETAILING-RECHECK-FE05F254-CLAUDE.md) closed M1, M2 for current parts, and all eight earlier bounded notes. It returned NO-PASS on N1, which required direct-from-absence cases under native, ungoverned and legacy sources. The independent Codex reviewer verified the exact new draft hash and found N1 addressed. No new material blocker, authority decision or Serious Challenge emerged in this bounded static review.
+
+The draft takes a genuinely absent former subject's mode from its one effective covering subject's full current mode. It requires a real admitted removal before claiming end-to-end coverage. Native and ungoverned cases discriminate stale historical mode, genesis fallback, old proof and fresh approved tenure at actual integration and replay. The legacy case without an exact effective release scope requires both a refused signed lifecycle append and a separately forced integration refused with ENACTMENT_MISSING. Neither an enclosing release, an old release nor a fresh prospective judgment substitutes. Positive release-plus-restoration of a current part stays in the separate case.
+
+The inherited from-absence structural discriminator passed on unchanged source in 0.078 seconds. The new mode-specific real-owner cases and activated legacy release-plus-promotion remain executable build evidence. The Codex narrow review ran no new product tests. SD-198 applies to `c0fe729e`; transfer approval for `de5dbfae` remains pending. No build, production qualification, source transfer of the new revision or push.
