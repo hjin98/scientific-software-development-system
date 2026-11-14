@@ -64,3 +64,26 @@ def shared_offer_content(candidate_change: Mapping[str, bytes], offers: Mapping[
         frozenset(required - covered),
         {path: frozenset(actors) for path, actors in sorted(own_authors.items())},
     )
+
+
+def human_offer_base(history, position: int, offered: str) -> str | None:
+    """Latest admitted head known to be an ancestor of the immutable offered commit.
+
+    An undecidable newer comparison withholds the result. A match at an older
+    position cannot determine the base while the newer one remains possible.
+    """
+
+    compared = set()
+    for index in range(position, -1, -1):
+        head = history.head(index)
+        if head == offered:
+            return head
+        if head in compared:
+            continue
+        compared.add(head)
+        reaches = None if history.ancestry is None else history.ancestry(head, offered)
+        if reaches is None:
+            return None
+        if reaches:
+            return head
+    return None

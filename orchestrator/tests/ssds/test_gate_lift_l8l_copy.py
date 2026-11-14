@@ -3,7 +3,13 @@
 import unittest
 
 from ssds.content import Entry, Tree
-from ssds.derivation.offers import blobs_given, shared_offer_content
+from ssds.content import ancestry
+from ssds.derivation.history import History
+from ssds.derivation.offers import blobs_given, human_offer_base, shared_offer_content
+
+from ._fixtures import commit, git, record, sshsig
+from .test_admission_requests import RequestFixture
+from ssds.admission.request import request_message
 
 
 class BlobsGiven(unittest.TestCase):
@@ -66,6 +72,40 @@ class SharedContent(unittest.TestCase):
         })
         self.assertEqual(shared.required_paths, {"mixed", "other"})
         self.assertEqual(shared.own_authors, {"own": {"collector-task-actor"}, "mixed": {"collector-task-actor"}})
+
+
+class OfferBase(RequestFixture):
+    def test_isolated_offer_uses_latest_admitted_ancestor_across_absorption(self):
+        from dataclasses import replace
+
+        ancestor = self.baseline
+        git(self.product, "switch", "-c", "offer-different-ancestor")
+        (self.product / "offer.md").write_text("offered")
+        offered = commit(self.product, "offered")
+        git(self.product, "switch", "-")
+        (self.product / "new-head.md").write_text("observed")
+        observed = commit(self.product, "observed")
+        graph = ancestry(self.product)
+        admission = replace(self.admission, product=self.product, ancestry=graph)
+        report = record("FINDING", target=None, actor=self.human(),
+                        fields={"materiality": "MATERIAL", "blocking": False})
+        request = self.request([report])
+        request["binding"] = {"human": {"actor": self.human(),
+                                       "signature": sshsig(self.private, request_message(request))}}
+        admission.admit(request, observed)
+        chain = admission.chain()
+        history = History(chain, self.trees, ancestry=graph)
+        self.assertEqual(history.head(history.last), observed)
+        self.assertEqual(human_offer_base(history, history.last, offered), ancestor)
+
+    def test_unavailable_newer_ancestry_withholds_older_match(self):
+        from types import SimpleNamespace
+
+        history = SimpleNamespace(head=["ancestor", "unavailable"].__getitem__,
+                                  ancestry=lambda base, _: True if base == "ancestor" else None)
+        self.assertIsNone(human_offer_base(history, 1, "offer"))
+        self.assertEqual(human_offer_base(history, 0, "offer"), "ancestor")
+        self.assertEqual(human_offer_base(history, 1, "unavailable"), "unavailable")
 
 
 if __name__ == "__main__":
