@@ -9,6 +9,7 @@ from ssds.admission.genesis import admit_genesis
 from ssds.admission.request import BoundaryRefused, request_message
 from ssds.content import GitReadError, read_tree
 from ssds.derivation.frames import frame_of, transformation_of
+from ssds.derivation.queries import intake_object
 from ssds.ledger.read import L8KN_RULESET, with_id
 
 from . import test_admission_requests as requests
@@ -135,6 +136,7 @@ class SignedOffer(ContractLedger):
 
 
     def test_retained_offer_is_read_after_product_object_is_gone(self):
+        original_position = len(self.entries()) - 1
         offer, got = self.offered(self.contracted())
         self.assertIn(offer["id"], got.admitted)
         offered = offer["target"]["commit"]
@@ -144,10 +146,34 @@ class SignedOffer(ContractLedger):
         with self.assertRaises(GitReadError):
             read_tree(self.product, offered)
         self.assertIn("plans/work.md", read_tree(self.ledger, offered))
+        detail = intake_object(self.wf(), {"offer": offer["id"]})
+        # This records-only admission leaves the same head at a later position.
+        self.assertEqual(self.head(), offer["target"]["base"])
+        self.assertGreater(len(self.entries()) - 1, original_position)
+        self.assertEqual(detail["base_position"], original_position)
         got, _, x, _, _ = self.first(self.contracted(), slots=CLAIMS, candidates=True)
         self.assertEqual(got.decision, "ACCEPT", got)
         self.assertIsNone(self.section()["integrates"])
         self.assertIsNotNone(self.wf().contract_pending(x))
+
+    def test_intake_keeps_entry_changes_that_give_no_new_blob(self):
+        base = self.head()
+        git(self.product, "switch", "-c", "mode-only-offer", base)
+        git(self.product, "update-index", "--chmod=+x", "plans/work.md")
+        git(self.product, "commit", "-m", "Change only the plan file mode")
+        offered = git(self.product, "rev-parse", "HEAD").strip()
+        git(self.product, "switch", "--discard-changes", "--detach", base)
+        offer = record("INTAKE_OFFER", target={"commit": offered, "base": base}, actor=self.human())
+        offer = with_id({**offer, "provenance": {"locator": "fixture:mode-only-offer"}})
+        got = self.put(self.human_request([offer]))
+        self.assertIn(offer["id"], got.admitted, got)
+
+        detail = intake_object(self.wf(), {"offer": offer["id"]})
+        self.assertEqual(detail["paths"], ["plans/work.md"])
+        accepted, _, x, cand, _ = self.first(slots=CLAIMS, candidates=True)
+        self.assertEqual(accepted.decision, "ACCEPT", accepted)
+        self.assertEqual(self.section()["integrates"], x)
+        self.assertEqual(self.ref(), cand)
 
     def test_late_offer_for_an_unreviewed_path_ends_the_carrier_on_merits(self):
         files = self.contracted()

@@ -1,5 +1,6 @@
 """S-4 exact copied-content discriminators for the pure comparison owner."""
 
+import json
 import unittest
 
 from ssds.content import Entry, Tree
@@ -183,6 +184,7 @@ class HeldOfferChecks(unittest.TestCase):
         self.assertEqual(check.unreadable, {offer})
         self.assertTrue(check.intake_blocked)
         self.assertTrue(check.dispatcher_wait)
+        self.assertFalse(offer_review_accepts(self.sc.derive(), check, "unneeded"))
 
     def test_review_coverage_and_attestation_must_apply_to_one_record(self):
         self.offer()
@@ -254,9 +256,17 @@ class HeldOfferChecks(unittest.TestCase):
         earlier = flow.w()
         review, = [o for o in earlier.obligations if o.kind == "REVIEW" and o.target == {"transformation": x}]
         self.assertIn("agent:fresh-reviewer", earlier.eligible_judges(review))
-        self.offer()
+        offer = self.offer()
+        self.dispose(offer, "REJECT")
         held = flow.w()
         self.assertEqual(held.offer_review_check(x).review_required, {"records.md"})
+        from .test_briefs import renderer
+
+        section = dict(renderer(held).brief(review).sections)["Offered content requiring independent review"]
+        disclosed = json.loads(section)
+        self.assertEqual(disclosed["offer_acceptance"], ["records.md"])
+        self.assertEqual(disclosed["matching_offers"], {"records.md": [offer]})
+        self.assertEqual(disclosed["standing_adverse_dispositions"][offer][0]["outcome"], "REJECT")
         self.assertNotIn("agent:fresh-reviewer", held.eligible_judges(review))
         self.assertIn("no eligible judge", held.readiness(review).waiting_on)
         self.assertIn("agent:fresh-reviewer", earlier.eligible_judges(review))

@@ -679,10 +679,18 @@ class Renderer:
         enactments = self.w.briefing.enactments(x) if x else ()
         offered = self.w.offer_review_check(x) if x else None
         offer_paths = sorted(offered.review_required) if offered is not None else []
-        offer_sections = (("Offered content requiring independent review", _json({
-            "offer_acceptance": offer_paths,
-            "matching_offers": {path: sorted(offered.shared.matching[path]) for path in offer_paths},
-        })),) if offer_paths else ()
+        offer_sections = ()
+        if offered is not None and (offer_paths or offered.unreadable):
+            matches = {path: sorted(offered.shared.matching[path]) for path in offer_paths}
+            adverse = {}
+            for offer in sorted({offer for ids in matches.values() for offer in ids}):
+                if offer in offered.adverse_dispositions:
+                    adverse[offer] = [{"record": rid, "outcome": self.s.record(rid)["outcome"]}
+                                      for rid in offered.adverse_dispositions[offer]]
+            offer_sections = (("Offered content requiring independent review", _json({
+                "offer_acceptance": offer_paths, "matching_offers": matches,
+                "standing_adverse_dispositions": adverse, "unreadable_offers": sorted(offered.unreadable),
+            })),)
         sections = (
             ("Header", self._header(o, "REVIEW", governs)),
             ("Duties", "\n\n".join(f"### {t}\n\n{b.strip()}" for t, b in duty_texts)

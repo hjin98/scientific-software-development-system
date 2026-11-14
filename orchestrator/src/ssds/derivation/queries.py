@@ -268,7 +268,7 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
 
     s = w.s
     if "offer" in target:
-        from .offers import admitted_offer_position, blobs_given
+        from .offers import admitted_human_offer_base, admitted_offer_position
 
         rid = target["offer"]
         position = admitted_offer_position(w.d, rid)
@@ -276,12 +276,13 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
             raise QueryError(f"{rid} is no admitted offer of this state")
         commits = s.record(rid)["target"]
         out = {"offer": rid, "position": position, **commits, "loss_withheld": not s.cont(rid)}
+        out["base_position"] = admitted_human_offer_base(w.d, rid, position)
         try:
             base, offered = s.h.trees(commits["base"]), s.h.trees(commits["commit"])
         except (LookupError, RuntimeError, OSError, ValueError):
             out["content_unavailable"] = True
         else:
-            out["paths"] = sorted(blobs_given(base, offered))
+            out["paths"] = sorted(path for path in offered if base.get(path) != offered[path])
             out["removed"] = sorted(base.keys() - offered.keys())
         standing = set(w.intake_dispositions(target))
         out["disposition_target"] = target

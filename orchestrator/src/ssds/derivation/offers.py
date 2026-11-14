@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Set
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ssds.content import Tree
@@ -74,7 +74,14 @@ def shared_offer_content(candidate_change: Mapping[str, bytes], offers: Mapping[
 
 
 def human_offer_base(history, position: int, offered: str) -> str | None:
-    """Latest admitted head known to be an ancestor of the immutable offered commit.
+    """Commit at the human offer's latest eligible base position."""
+
+    index = human_offer_base_position(history, position, offered)
+    return history.head(index) if index is not None else None
+
+
+def human_offer_base_position(history, position: int, offered: str) -> int | None:
+    """Latest admitted position whose head is an ancestor of the immutable offered commit.
 
     An undecidable newer comparison withholds the result. A match at an older
     position cannot determine the base while the newer one remains possible.
@@ -84,7 +91,7 @@ def human_offer_base(history, position: int, offered: str) -> str | None:
     for index in range(position, -1, -1):
         head = history.head(index)
         if head == offered:
-            return head
+            return index
         if head in compared:
             continue
         compared.add(head)
@@ -92,7 +99,7 @@ def human_offer_base(history, position: int, offered: str) -> str | None:
         if reaches is None:
             return None
         if reaches:
-            return head
+            return index
     return None
 
 
@@ -107,6 +114,7 @@ class OfferIntegrationCheck:
     intake_adverse: frozenset[str]
     atomic: bool = False
     named_basis_missing: frozenset[str] = frozenset()
+    adverse_dispositions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
     def review_required(self) -> frozenset[str]:
@@ -145,6 +153,18 @@ def admitted_offer_position(support: Support, rid: str) -> int | None:
             and state.h.chain.entries[fact.position].entry["admission"]["decision"] == "ACCEPT":
         return fact.position
     return None
+
+
+def admitted_human_offer_base(support: Support, rid: str, position: int) -> int | None:
+    """Recover the human offer's base in its original prefix and verify the recorded commit."""
+
+    state = support.s
+    record = state.record(rid)
+    if record["actor_class"] != "HUMAN" or position <= 0:
+        return None
+    target = record["target"]
+    index = human_offer_base_position(state.h, position - 1, target["commit"])
+    return index if index is not None and state.h.head(index) == target["base"] else None
 
 
 def offer_dispositions(support: Support, offer: str) -> tuple[str, ...]:
@@ -186,6 +206,8 @@ def _human_non_authorship(support: Support, rid: str) -> bool:
 def offer_review_accepts(support: Support, check: OfferIntegrationCheck, rid: str) -> bool:
     """Additional §18.1 criteria on the same otherwise qualifying PASS record."""
 
+    if check.unreadable:
+        return False
     if not check.review_required:
         return True
     record = support.s.record(rid)
@@ -204,13 +226,13 @@ def integration_offer_check(support: Support, frame: Frame, result: Mapping, *,
         return OfferIntegrationCheck(SharedOfferContent({}, frozenset(), {}), named, frozenset(),
                                      frozenset(), frozenset(), atomic)
 
-    adverse, absorbed = set(), set()
+    adverse, absorbed = defaultdict(list), set()
     for offer in admitted:
         for rid in offer_dispositions(support, offer):
             if state.record(rid)["outcome"] == "ABSORB":
                 absorbed.add(offer)
             else:
-                adverse.add(offer)
+                adverse[offer].append(rid)
 
     offer_changes, unreadable = {}, set()
     for rid in admitted:
@@ -219,8 +241,11 @@ def integration_offer_check(support: Support, frame: Frame, result: Mapping, *,
             offer_changes[rid] = blobs_given(state.h.trees(target["base"]), state.h.trees(target["commit"]))
         except (LookupError, RuntimeError, OSError, ValueError):
             unreadable.add(rid)
-    cleared = absorbed - adverse
+    cleared = absorbed - adverse.keys()
     shared = shared_offer_content(blobs_given(frame.base_tree, frame.candidate_tree), offer_changes,
                                   named=named, cleared=cleared, obligation=obligation)
+    vetoed = frozenset(adverse)
     return OfferIntegrationCheck(shared, named - admitted, frozenset(unreadable),
-                                 named & (admitted - cleared - adverse), named & adverse, atomic, named & cleared)
+                                 named & (admitted - cleared - vetoed), named & vetoed,
+                                 atomic, named & cleared,
+                                 {offer: tuple(sorted(ids)) for offer, ids in adverse.items()})
