@@ -163,7 +163,7 @@ class SharedReplay(TestCase):
             with self.assertRaisesRegex(CheckpointInvalid, "mode transitions require a lifecycle entry at position 1"):
                 history.checkpoint_key(1)
 
-    def test_unenabled_legacy_exit_withholds_the_position(self):
+    def test_legacy_exit_without_approval_withholds_the_position(self):
         sc = scenario(NESTED, NESTED_FILES, {"s1": LEGACY}, system=L8KN_RULESET)
         prior = sc.derive().s.h
         fields = {"subject": "s1", "mode": UNGOVERNED}
@@ -172,7 +172,7 @@ class SharedReplay(TestCase):
         for cached in (None, prior.checkpoint(0)):
             history = History(chain, sc.trees.__getitem__, cached)
             self.assertEqual(history.mode(0, "s1"), LEGACY)
-            with self.assertRaisesRegex(Undecidable, "whole-subject legacy exits are unsupported at position 1"):
+            with self.assertRaisesRegex(Undecidable, "unsupported subject mode transition at position 1"):
                 State(history, 1)
 
 

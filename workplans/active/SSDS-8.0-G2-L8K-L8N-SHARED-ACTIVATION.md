@@ -15,3 +15,9 @@ The execution reader distinguishes three purposes. A standalone decoder recogniz
 The History fold and checkpoint key recomputation use the same ruleset transition check. A switch into or out of /3 withholds the switch and subsequent positions. Genuine pre-switch checkpoints resume the same fold and valid earlier-system checkpoint format and derivation version stay in force. Same-system adoption can change the policy or analyzer pin.
 
 The first-stage writer reserves `human-carrier:sha256:` against agent task envelopes under /3 from genesis. The lifecycle writer refuses the unit transition form, and a recorded unit transition causes the fold to withhold that position until the carrier exists. The first stage also refuses a /3 subject transition from LEGACY while the signed exact whole-subject release check is pending. Prior-system envelopes and subject transitions retain their existing rules.
+
+## Whole-subject transition proof
+
+A subject transition from LEGACY under /3 is a signed MODE_TRANSITION at frame ADMITTED. Its basis names exactly one LEGACY_RELEASE by record identity. Admission checks that proof against the held subject, the exact current legacy token, and the complete resolved scope. Either a direct release or one carried by the actual accepted promotion can qualify. A release confined to a part of the subject never qualifies. Entering LEGACY from UNGOVERNED requires no source release. The next transition out of the newly entered legacy protocol requires an approval issued by that protocol's designated owner after entry.
+
+For /3, the source's legacy protocol and subject tenure must remain continuous from approval through use. Scope continuity uses the existing release owner. Carried use also requires continuous protocol and tenure for the promoted subject from promotion through use. A switch away and back cannot revive an earlier proof. The /1 and /2 readers retain their interpretation.

@@ -38,7 +38,7 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
 from ssds.derivation import policy_at, repository_lists  # R167: [identity] designated, and the lists declared
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
-from ssds.derivation import reconstruction_reference_code, release_problems
+from ssds.derivation import reconstruction_reference_code, release_problems, subject_release_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -1029,13 +1029,13 @@ class Admission:
             stored = {d for e in entries for d in e.objects}
             problems = record_violations(record) + redaction_problems(record.get("fields"), stored)
         elif kind == "MODE_TRANSITION":
-            state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
+            support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
+            state = support.s
             problems = record_violations(record) + mode_transition_problems(record.get("fields"), state)
             if not problems and state.h.ruleset(state.n)["system"] == L8KN_RULESET:
                 if record["frame"] != "ADMITTED":
                     problems.append("a subject MODE_TRANSITION has frame ADMITTED")
-                if state.mode_spec(record["fields"]["subject"])["mode"] == "LEGACY":
-                    problems.append("exiting an exact legacy protocol awaits the whole-subject release path (L8k)")
+                problems.extend(subject_release_problems(support, record))
         elif kind == "LEGACY_RELEASE":
             malformed = record_violations(record)
             if malformed:

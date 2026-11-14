@@ -61,6 +61,7 @@ scope = [{{ file = "plans/work.md", heading = ["{name.title()}"] }}]
 class SignedCarrier(publication_fixture.Lifted):
     """Ordinary D3 AUTHOR results and direct, attested human judgments on a signed /2 fixture."""
 
+    SYSTEM = RULESET
     AUTHOR_SCOPE = '["ssds.manifest","s1","design"]'
     BLOCK = author_block("work", scope=AUTHOR_SCOPE)
     EXTRA_FILES = structure_fixture.NESTED_FILES
@@ -73,7 +74,7 @@ class SignedCarrier(publication_fixture.Lifted):
     def spec(self, **overrides):
         if self.MEMORY:
             overrides["repositories"] = (REPO,)
-        return super().spec(system=RULESET, **overrides)
+        return super().spec(system=self.SYSTEM, **overrides)
 
     def setUp(self):
         self.EXTRA_UNITS = self.INITIAL + "".join(item_declaration(name) for name in self.FOLLOWUPS)
@@ -102,7 +103,7 @@ class SignedCarrier(publication_fixture.Lifted):
         self.graph = ancestry(self.ledger)
         self.now = 0.0
         self.notes = 0
-        self.assertEqual(self.admission.chain().genesis["ruleset"]["system"], RULESET)
+        self.assertEqual(self.admission.chain().genesis["ruleset"]["system"], self.SYSTEM)
         if self.MEMORY and self.PUBLISH_MEMORY:
             memory_fixture.MemoryLedger.publish(self)
         state = self.derive().s
@@ -115,12 +116,12 @@ class SignedCarrier(publication_fixture.Lifted):
     def extra_policy(self):
         return f'[domains.D3]\nacceptors = ["{self.human()}"]\n'
 
-    def issue_for(self, obligation, contract=None, route="HARNESS", *, ruleset=RULESET):
+    def issue_for(self, obligation, contract=None, route="HARNESS", *, ruleset=None):
         self.branches += 1
         issued = self.issuer.issue(
             task_id=f"t-{self.branches}-{obligation.kind}", obligation_id=obligation.id, role=obligation.holder,
             contract_revision=contract or self.w().contract_revision(obligation),
-            governs={"mode": "NATIVE", "ruleset": ruleset}, route=route, issued_at_position=self.last().position,
+            governs={"mode": "NATIVE", "ruleset": ruleset or self.SYSTEM}, route=route, issued_at_position=self.last().position,
         )
         self.issued = [*getattr(self, "issued", []), issued]
         return issued

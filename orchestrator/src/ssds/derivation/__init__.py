@@ -44,7 +44,7 @@ from .structural import adopted_elements_ok, adoption_codes, adoption_frame
 from .conformance import check_basis, params_key, record_params, runner_read
 from .support import Support
 from .enactment import Enactment, enactment_preflight
-from .legacy_release import eligible_releases, release_problems
+from .legacy_release import eligible_releases, release_problems, subject_release_problems
 from .reconstruction import ReconstructionStatus, reconstruction_reference_code, reconstruction_status
 from .extension import integration_trial, trial
 from .writescope import outside_scope, protected_touched
@@ -78,5 +78,5 @@ __all__ = [
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
     "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
-    "release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
+    "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
 ]

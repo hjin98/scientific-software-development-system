@@ -142,9 +142,13 @@ class History:
         next_ruleset = _adopted(record["fields"]) if record and record["kind"] == "RULESET_ADOPTION" else ruleset
         problem = _entry_system_problem(entry, ruleset["system"], next_ruleset["system"])
         if problem is None and record and record["kind"] == "MODE_TRANSITION" and ruleset["system"] == L8KN_RULESET:
-            prior = mode.get(record["fields"]["subject"], mode.get("*", {}))
-            if prior.get("mode") == "LEGACY":
-                problem = f"whole-subject legacy exits are unsupported at position {entry.position}"
+            from .legacy_release import subject_release_problems
+            from .state import State
+            from .support import Support
+
+            problems = subject_release_problems(Support(State(self, entry.position - 1)), record)
+            if problems:
+                problem = f"unsupported subject mode transition at position {entry.position}: {problems[0]}"
         if problem is not None:
             from .publication import Undecidable
 

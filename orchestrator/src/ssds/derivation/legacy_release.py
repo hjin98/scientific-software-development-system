@@ -174,12 +174,12 @@ def _applies(state: State, approval: _Approval, subject: str, source: str, frame
         and _exact_subject_scope(approval, subject, before, after)
 
 
-def _carried(state: State, rid: str, approval: _Approval, subject: str, frame: Frame) -> bool:
+def _carried(state: State, rid: str, approval: _Approval, subject: str, before_view: TreeView,
+             after_view: TreeView) -> bool:
     """Use of the original source's approval after the one accepted promotion that selected it."""
 
     promoted = _source(state, subject)
-    if promoted is None or promoted.protocol != approval.source.protocol or promoted.tenure <= approval.position \
-            or frame.h is not state.h or frame.n != state.n or frame.merged is None:
+    if promoted is None or promoted.protocol != approval.source.protocol or promoted.tenure <= approval.position:
         return False
     history, position = state.h, promoted.tenure
     accepted = history.integrations.get(position)
@@ -204,9 +204,8 @@ def _carried(state: State, rid: str, approval: _Approval, subject: str, frame: F
         return False
     if not all(_same_at(approval, history.view(later), subject) for later in range(position, state.n + 1)):
         return False
-    after = frame.structural.view
-    held = TreeView(after.tree, state.view.structure, after.manifest_path)
-    return _routes(held, approval.units, subject) and _exact_subject_scope(approval, subject, held, after)
+    return (_routes(before_view, approval.units, subject)
+            and _exact_subject_scope(approval, subject, before_view, after_view))
 
 
 def eligible_releases(support: Support, subject: str, source: str, frame: Frame, *,
@@ -217,7 +216,40 @@ def eligible_releases(support: Support, subject: str, source: str, frame: Frame,
     promoted subject as the source. The same lookup also includes direct approvals of that source and scope.
     """
 
-    return tuple((rid, approval.source) for rid in support.s.of_kind("LEGACY_RELEASE")
+    state = support.s
+
+    def carried_on_frame(rid: str, approval: _Approval) -> bool:
+        if not carried or subject != source or frame.h is not state.h or frame.n != state.n or frame.merged is None:
+            return False
+        after = frame.structural.view
+        before = TreeView(after.tree, state.view.structure, after.manifest_path)
+        return _carried(state, rid, approval, subject, before, after)
+
+    return tuple((rid, approval.source) for rid in state.of_kind("LEGACY_RELEASE")
                  if (approval := _approved(support, rid)) is not None
-                 and (_applies(support.s, approval, subject, source, frame, promotion=not carried)
-                      or (carried and subject == source and _carried(support.s, rid, approval, subject, frame))))
+                 and (_applies(state, approval, subject, source, frame, promotion=not carried)
+                      or carried_on_frame(rid, approval)))
+
+
+def subject_release_problems(support: Support, record: dict[str, Any]) -> list[str]:
+    """A /3 whole-subject legacy departure consumes an exact prior approval named by identity."""
+
+    state = support.s
+    subject = record["fields"]["subject"]
+    if state.mode(subject) != "LEGACY":
+        return []
+    selected = [item["target"]["record"] for item in record["basis"]
+                if item["mode"] == "identity" and set(item["target"]) == {"record"}]
+    if len(selected) != 1:
+        return ["a whole-subject legacy exit names one LEGACY_RELEASE by record identity"]
+    rid, = selected
+    approval = _approved(support, rid)
+    if approval is None:
+        return ["a whole-subject legacy exit needs an admitted LEGACY_RELEASE"]
+    direct = (_source(state, subject) == approval.source and
+              all(_same_at(approval, state.h.view(position), subject)
+                  for position in range(approval.position, state.n + 1)) and
+              _exact_subject_scope(approval, subject, state.view, state.view))
+    if direct or _carried(state, rid, approval, subject, state.view, state.view):
+        return []
+    return ["the LEGACY_RELEASE does not approve the held subject's exact legacy protocol, tenure and scope"]
