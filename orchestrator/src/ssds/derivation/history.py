@@ -374,16 +374,42 @@ class History:
             if previous is not current:
                 integration = self.integrations.get(k)
                 makers = unknown
+                collected = {}
                 if integration is not None and integration.transformation:
                     makers = frozenset(self.makers(integration.transformation, k)) or unknown
+                    collected = self._collected_authors(k, integration)
                 for unit_ in current.structure.units:
                     rev_ = current.rev(unit_)
                     before = previous.rev(unit_) if previous is not None and unit_ in previous.structure.units \
                         else None
                     if before != rev_:
-                        fold["out"].setdefault((unit_, rev_), []).append((k, makers))
+                        actors = makers.union(*(collected[span.path] for span in current.regions.get(unit_) or ()
+                                                if span.path in collected))
+                        fold["out"].setdefault((unit_, rev_), []).append((k, actors))
             fold["previous"], fold["next"] = current, k + 1
         return tuple(p for p in fold["out"].get((unit, rev), ()) if p[0] <= position)
+
+    def _collected_authors(self, position: int, integration: Integration) -> dict[str, frozenset[str]]:
+        if position <= 0 or self.ruleset(position - 1)["system"] != L8KN_RULESET:
+            return {}
+        from .offers import blobs_given, offered_content_check
+        from .state import State
+        from .support import Support
+
+        held = State(self, position - 1)
+        if not held.of_kind("INTAKE_OFFER"):
+            return {}
+        state = State(self, position)
+        final = integration.transformation
+        original = self.rebased(final, position) or final
+        result = next((state.record(rid) for rid in state.of_kind("TASK_RESULT")
+                       if state.record(rid)["target"].get("transformation") == original
+                       and submits(state.record(rid)["target"])), None)
+        if result is None:
+            return {}
+        paths = blobs_given(self.trees(integration.base), self.trees(integration.admitted))
+        shared = offered_content_check(Support(held), result, paths).shared
+        return {path: actors | shared.own_lineage.get(path, frozenset()) for path, actors in shared.own_authors.items()}
 
     @cached_property
     def _producing_results(self) -> dict[str, tuple[int, list[str]]]:

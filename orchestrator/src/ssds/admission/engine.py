@@ -1529,7 +1529,8 @@ class Admission:
                 return "REF_TARGET"
         elif record["actor_class"] != "HUMAN":
             return "REF_INTAKE"
-        self._make_available(target["commit"])
+        if record["actor_class"] == "HUMAN":
+            self._make_available(target["commit"])
         if record["actor_class"] == "HUMAN":
             correct_base = human_offer_base(state.h, state.n, target["commit"]) == target["base"]
         else:
@@ -1543,6 +1544,10 @@ class Admission:
             return "REF_INTAKE"
         if record["actor_class"] == "MACHINERY" and snapshot_secret_detected(base, offered):
             return "SECRET_DETECTED"
+        if record["actor_class"] == "MACHINERY":
+            if offered == base:
+                return "REF_INTAKE"
+            self._make_available(target["commit"])
         return None
 
     def _base_accepted(self, history: History, base: str, position: int) -> bool:

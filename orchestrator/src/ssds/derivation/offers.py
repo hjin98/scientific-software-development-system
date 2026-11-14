@@ -39,7 +39,7 @@ class SharedOfferContent:
     matching: Mapping[str, frozenset[str]]
     required_paths: frozenset[str]
     own_authors: Mapping[str, frozenset[str]]
-    own_lineage: frozenset[str] = frozenset()
+    own_lineage: Mapping[str, frozenset[str]] = field(default_factory=dict)
 
 
 def shared_offer_content(candidate_change: Mapping[str, bytes], offers: Mapping[str, Mapping[str, bytes]], *,
@@ -293,7 +293,7 @@ def offer_review_accepts(support: Support, check: OfferIntegrationCheck, rid: st
         return False
     if check.shared.own_authors and not support.j.independent_of_collected(
         rid, frozenset(actor for actors in check.shared.own_authors.values() for actor in actors)
-        | check.shared.own_lineage
+        | frozenset(session for sessions in check.shared.own_lineage.values() for session in sessions)
     ):
         return False
     if not check.review_required:
@@ -305,6 +305,12 @@ def offer_review_accepts(support: Support, check: OfferIntegrationCheck, rid: st
 
 def integration_offer_check(support: Support, frame: Frame, result: Mapping, *,
                             obligation: str | None = None, atomic: bool = False) -> OfferIntegrationCheck:
+    return offered_content_check(support, result, blobs_given(frame.base_tree, frame.candidate_tree),
+                                 obligation=obligation, atomic=atomic)
+
+
+def offered_content_check(support: Support, result: Mapping, changes: Mapping[str, bytes], *,
+                          obligation: str | None = None, atomic: bool = False) -> OfferIntegrationCheck:
     """Pure S-4 check. Historical offers remain restrictive after loss of permissive continuity."""
 
     state = support.s
@@ -338,12 +344,13 @@ def integration_offer_check(support: Support, frame: Frame, result: Mapping, *,
     cleared = absorbed - adverse.keys()
     binding = result.get("binding") or {}
     holder = obligation or binding.get("obligation")
-    shared = shared_offer_content(blobs_given(frame.base_tree, frame.candidate_tree), offer_changes,
+    shared = shared_offer_content(changes, offer_changes,
                                   named=named, cleared=cleared, obligation=holder,
                                   collected_from=collected_from)
-    lineage = frozenset(session for ids in shared.matching.values() for rid in ids - named
-                        if rid in collected_from and collected_from[rid][0] == holder
-                        for session in collected_lineage[rid])
+    lineage = {path: frozenset(session for rid in ids - named
+                              if rid in collected_from and collected_from[rid][0] == holder
+                              for session in collected_lineage[rid])
+               for path, ids in shared.matching.items() if path in shared.own_authors}
     if lineage:
         shared = SharedOfferContent(shared.matching, shared.required_paths, shared.own_authors, lineage)
     vetoed = frozenset(adverse)

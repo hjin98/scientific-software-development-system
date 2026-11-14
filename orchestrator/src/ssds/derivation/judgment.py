@@ -552,7 +552,7 @@ class Judgments:
         if check is None:
             return frozenset()
         authors = {actor for actors in check.shared.own_authors.values() for actor in actors}
-        authors.update(check.shared.own_lineage)
+        authors.update(session for sessions in check.shared.own_lineage.values() for session in sessions)
         if check.review_required or check.unreadable:
             authors.add(UNKNOWN)
         return frozenset(authors)

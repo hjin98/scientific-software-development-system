@@ -80,7 +80,7 @@ def bases_at(history, position: int, original: str) -> tuple[OfferBasis, ...] | 
     from .support import Support
 
     state = State(history, position)
-    if history.ruleset(position)["system"] != L8KN_RULESET or not state.of_kind("INTAKE_OFFER"):
+    if history.ruleset(position)["system"] != L8KN_RULESET:
         return ()
     result = next((state.record(rid) for rid in state.of_kind("TASK_RESULT")
                    if state.record(rid)["target"].get("transformation") == original
@@ -158,7 +158,7 @@ def judgment_bases(state: State, record: dict) -> tuple[OfferBasis, ...] | None:
     """The implicit context for passing frame judgments. Reports and results are outside this rule."""
 
     if record["kind"] not in {"REVIEW", "CONFORMANCE", "ACCEPTANCE", "GATE_DECISION", "LEGACY_ACCEPTANCE"} \
-            or not state.of_kind("INTAKE_OFFER") or state.h.ruleset(state.n)["system"] != L8KN_RULESET:
+            or state.h.ruleset(state.n)["system"] != L8KN_RULESET:
         return ()
     declared = record["frame"]
     if not isinstance(declared, dict):
