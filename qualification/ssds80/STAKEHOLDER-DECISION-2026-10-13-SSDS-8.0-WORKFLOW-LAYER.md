@@ -1445,6 +1445,14 @@ No admitted record changes.
 
 No admitted record changes.
 
+**124. L8i revision-160 Claude recheck and future questions (2026-11-13).** The question named draft commit `de5dbfae` and asked about sending it and the SSDS source needed for its narrow recheck to the configured Claude service through the read-only CLI. The stakeholder replied:
+
+> Yes I authorize. Don't ask again unless it is a genuine design decision that you are unsure of.
+
+- **SD-199:** Authorizes the named read-only recheck and directs that routine choices proceed under standing authority. The build remains conditional on the independent recheck under SD-197.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
