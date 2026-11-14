@@ -1,0 +1,12 @@
+# L8k cross-family source recheck
+
+SSDP 7.2.1, gate-lift revision 162 and SD-201–205. The read-only Claude CLI returned a bounded source-inspection PASS for `2036dbf3be6f7530727a585dd5efd1f50072f752`. The review covers the signed fixture ruleset, earlier ruleset guards, execution context, replay and trusted-private checkpoints, whole-subject legacy release, and the non-NATIVE unit carrier. The reviewer did not run tests and had no Git metadata. Codex separately verified all 333 exported files against the pinned Git tree. The sorted SHA-256 manifest digest is `2c18690392ce16a2378b6f6ee2ee6b3fc32a94969d0256d919acc54ea2fdd999`. The raw reply is `/tmp/ssds-l8-next/cross-family-2036-retry.md`, SHA-256 `1be12129443836ae75cbe4fd2ba943ef548eef89e80cb63983f60c1252286896`.
+
+| Finding | Local disposition |
+|---|---|
+| An approved crossing disappears at the held head | Reproduced after a signed destination mode transition. The previously approved crossing produced a non-merit wait. The Dispatcher now sends the otherwise-ready carrier to Admission, where `REF_TARGET` records a merit refusal on the original transformation. The regression checks that the ref stays put and the item leaves that pending iteration. A missing proof for a surviving crossing still waits. |
+| More than one exact approval becomes applicable again | The signed control changed the moved region, approved the changed effect, then restored the original bytes. Only the first approval applied on return and integration succeeded. The shared check also gives a target refusal if more than one exact proof is applicable. The control did not reproduce that multiplicity. |
+| The reserved human-carrier stale-base guard can run before the L8n writer is enabled | The exact revision does contain the guard. A signed stale carrier with a co-submitted report reproduced the base refusal on the pinned revision and on the later fixture implementation. Both retained the independent report. The exact newer source needs the stale-base guard for enabled L8n. |
+| Principal one-request carriers cannot obtain a prior unit move approval | Distinct from the tested staged carrier. The one-request path cannot publish such an unapproved crossing. This review does not qualify a principal route for it. |
+
+The pinned review did not cover the L8l or L8n writer implementation added after `2036dbf3`. The local regression evidence for those writers attaches to the later candidate. L8l's named-offer basis and real Dispatcher collection are open in the L8l detailing draft.

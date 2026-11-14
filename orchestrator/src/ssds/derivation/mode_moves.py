@@ -167,12 +167,12 @@ def _effect(frame, move):
                  for view in (held, effect) for unit in units)
 
 
-def moves_wait(support, final) -> bool:
-    """A missing or stale approval leaves the same legal carrier pending."""
+def move_approval_code(support, final) -> str | None:
+    """Distinguish a missing approval from an invalidated or ambiguous target."""
 
     state = support.s
     if state.h.ruleset(state.n)["system"] != L8KN_RULESET or not final.exists:
-        return False
+        return None
     moves = final.structural.mode_moves[0]
     x = final.x.rebases or final.x.id
     for rid in state.of_kind("MODE_TRANSITION"):
@@ -180,8 +180,11 @@ def moves_wait(support, final) -> bool:
         unit = fact.record["fields"].get("unit")
         if unit is not None and unit not in moves and fact.record["frame"] == {"transformation": x} \
                 and _current_approval(support, fact, final):
-            return True  # the original signed crossing disappeared before integration
-    return any(_matching_approvals(support, final, move) != 1 for move in moves.values())
+            return "REF_TARGET"  # the original signed crossing disappeared before integration
+    counts = [_matching_approvals(support, final, move) for move in moves.values()]
+    if any(count > 1 for count in counts):
+        return "REF_TARGET"
+    return "ENACTMENT_MISSING" if 0 in counts else None
 
 
 def _matching_approvals(support, final, move):

@@ -29,7 +29,7 @@ import json
 from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
-from ssds.derivation import OfferIntegrationCheck, integration_offer_check, moves_wait
+from ssds.derivation import OfferIntegrationCheck, integration_offer_check, move_approval_code
 from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
                              integration_target, integration_trial, passing, transformation_of)
 
@@ -98,7 +98,9 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
       is what integrates (§5.10 (b)), and the predicate's review term after the integration;
     - **intake**: named offers await independent clearance, or offer references cannot be read. A standing adverse
       disposition and a newly required review item are decided by Admission's merit check;
-    - **enactment**: an activated tenure start has its prospective judgment and required source proof on final Y;
+    - **enactment**: an activated tenure start has its prospective judgment and required source proof on final Y,
+      and a mode move has its approval. An invalidated or ambiguous approved crossing goes to Admission for a
+      target refusal and a new iteration;
     - **status**, **gates**, **evidence**: the predicate's subject terms after the integration (§10.4) that fail
       (``F``): unblocked, every required gate, and the claimed obligation's evidence (``ev``, ``qual``) holding with
       any reruns, read in the trial of the integration (``derivation.integration_trial``), whose ``Y`` is Admission's
@@ -144,9 +146,10 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
     if offer_check is not None and offer_check.dispatcher_wait:
         unmet.add("intake")
     enactments = enactment_preflight(workflow.d, frame)
-    if any(proof.waiting_for for proof in enactments) or moves_wait(workflow.d, frame):
+    move_code = move_approval_code(workflow.d, frame)
+    if any(proof.waiting_for for proof in enactments) or move_code == "ENACTMENT_MISSING":
         unmet.add("enactment")
-    if claimed is not None and "enactment" not in unmet:
+    if claimed is not None and "enactment" not in unmet and move_code != "REF_TARGET":
         # Only evaluate a claimed predicate on an enactable Y. CONTRACT has no discharge predicate (R125).
         after = Workflow(integration_trial(workflow.d, frame, head))
         item = after.items.of(o)

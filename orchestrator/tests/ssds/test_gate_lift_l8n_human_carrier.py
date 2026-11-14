@@ -178,6 +178,9 @@ class HeldHumanCarrier(HumanCarrierFixture):
     def test_stale_base_cannot_supply_a_human_amend(self):
         held, _ = self.escalated()
         request, result, amend = self.human_carrier(held)
+        report = self.human_note()["records"][0]
+        request["records"].append(report)
+        request["binding"]["human"]["signature"] = sshsig(self.private, request_message(request))
         note = self.put(self.human_note())
         self.assertEqual(note.decision, "ACCEPT", note)
         self.assertEqual(self.realign()[0].id, held.id)
@@ -188,6 +191,7 @@ class HeldHumanCarrier(HumanCarrierFixture):
         decision = self.put(request)
 
         self.assertIn("REF_BASE", decision.reasons)
+        self.assertIn(report["id"], decision.admitted)
         self.assert_unenacted(decision, request, result, amend, before)
         self.assertEqual(self.realign()[0].id, held.id)
 

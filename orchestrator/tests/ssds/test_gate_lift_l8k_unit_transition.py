@@ -10,6 +10,7 @@ from ssds.ledger.read import L8KN_RULESET, read_chain, with_id
 from ._fixtures import record, sshsig
 from ._scenario import attested, content, on_record
 from .test_gate_lift_l8i_integration import LEGACY, NESTED, UNGOVERNED, LegacyReleaseCarrier, author_block
+from . import test_gate_lift_l8k_subject_transition as subject_transition
 
 DESTINATION_MODE = {"mode": "LEGACY", "protocol": "7.1.0"}
 DESTINATION = """
@@ -194,3 +195,58 @@ class CompromisedUnitApproval(SignedUnitMove):
                        from_position=approved)
         self.assert_enactment_missing()
         self.assertEqual(self.state().view.structure.subj("u"), "s1")
+
+
+class DisappearingCrossing(SignedUnitMove):
+    test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier = None
+
+    def extra_policy(self):
+        return super().extra_policy() + f'"7.1.0" = "{self.human()}"\n'
+
+    def test_signed_crossing_that_disappears_is_refused(self):
+        self.prepare_change("item", INITIAL, MOVED)
+        self.review()
+        self.transition("p", self.release("p"))
+        self.assertTrue(self.due().due, self.due())
+        release = self.release("s2")
+        subject_transition.WholeSubjectTransition.transition(self, "s2", LEGACY, release)
+        self.assertEqual(self.state().mode_spec("s2"), LEGACY)
+        final = integration_frame(self.cand, self.workflow().d)
+        self.assertFalse(final.structural.mode_moves[0])
+        self.assertTrue(self.due().due, self.due())
+        previous = self.head()
+
+        refused = self.composed().admit(self.integrating_request())
+
+        self.assertEqual(refused.reasons, ("REF_TARGET",), refused)
+        self.assertEqual(refused.decision, "REJECT")
+        self.assertEqual(self.last().entry["admission"]["integrates"], self.x)
+        self.assertEqual(self.head(), previous)
+        self.assertIsNone(self.workflow().items.of(self.o.id).pending)
+
+
+class RecurringMoveEffect(UngovernedSourceMove):
+    FOLLOWUPS = ("concurrent", "restore")
+    test_ungoverned_move_requires_transition_and_no_legacy_release = None
+
+    def test_return_to_first_effect_restores_only_its_approval(self):
+        self.prepare_change("item", INITIAL, MOVED)
+        self.review()
+        modes = (UNGOVERNED, DESTINATION_MODE)
+        self.transition("p", modes=modes)
+        original = self.item, self.o, self.task, self.result, self.x, self.cand
+        source = (self.product / "pkg/sub/u.py").read_text()
+
+        for item, content_ in (("concurrent", "u = 222222\n"), ("restore", source)):
+            self.prepare_candidate(item, {"pkg/sub/u.py": content_})
+            self.review()
+            self.publish_change()
+            self.item, self.o, self.task, self.result, self.x, self.cand = original
+            if item == "concurrent":
+                self.assertIn("enactment", self.due().unmet)
+                self.transition("p", modes=modes)
+
+        final = integration_frame(self.cand, self.workflow().d)
+        self.assertTrue(self.due().due, self.due())
+        self.publish_change(integrates=final.x.id)
+        self.assertEqual(self.state().view.structure.subj("u"), "s2")

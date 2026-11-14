@@ -39,7 +39,7 @@ from ssds.derivation import policy_at, repository_lists  # R167: [identity] desi
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
-from ssds.derivation import moves_wait, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
+from ssds.derivation import move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -828,8 +828,8 @@ class Admission:
                 refused.append((record["id"], ("AUTH_ENVELOPE",)))
             objects.update(auth.objects)
         head = entries[-1]
-        merit_reasons = reasons - {"REF_INTAKE"} if self._offer_merit else reasons
-        merit = on_merits(merit_reasons) or self._offer_merit and not merit_reasons
+        merit_reasons = reasons - self._integration_merits
+        merit = on_merits(merit_reasons) or bool(reasons and not merit_reasons)
         refused_x = integrating if decision == "REJECT" and auth is not None and auth.ok and merit \
             else None  # a refusal of the candidate itself routes a new iteration (F35); nothing else does
         bodies = {r["id"]: r for r in (request.get("records") if isinstance(request, Mapping) else None) or []
@@ -1114,7 +1114,7 @@ class Admission:
             return observed if observed is not None else self._expected(entries)
 
         self._one = None  # the principal's one-request path, as this validation decided it (R120, R121)
-        self._offer_merit = False
+        self._integration_merits = set()
         reasons = set(request_problems(request))
         if over_bounds(request):
             return reasons | {"SCHEMA_BOUND"}, [], [], None, [], None, None  # no per-record work beyond the bounds
@@ -1351,11 +1351,8 @@ class Admission:
                         one = next(r for r in passing if r["id"] == carrier.result)
                 if request.get("candidates") and one is None:  # an integrating request (§11.5): steps 3-4 on its
                     # frame (4c-iii); steps 1-8 run on Y in D_n[Y] at the reconciled head B_n (I6 (2)-(3); R96)
-                    offer_merit = set()
-                    offer_context = {"offer_merit": offer_merit} if s.of_kind("INTAKE_OFFER") else {}
                     reasons |= integration_codes(request["candidates"][0], support, request.get("binding"), head(),
-                                                 **offer_context)
-                    self._offer_merit = "REF_INTAKE" in offer_merit
+                                                 integration_merits=self._integration_merits)
                     change = integration_frame(request["candidates"][0], support, head())
                     found = submitted_with(request["candidates"][0], support.s)
                     integrating = found[0] if len(found) == 1 else None  # a merit REJECT names X (F35; R107)
@@ -1365,7 +1362,8 @@ class Admission:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
                 if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
-                                           or reasons & {"REF_INTAKE", "REF_REVIEW"}):
+                                           or reasons & {"REF_INTAKE", "REF_REVIEW"}
+                                           or "REF_TARGET" in self._integration_merits):
                     change = None  # an unproved tenure start is never folded into the request trial
                 position = request.get("base_position")
                 base = Workflow.historical(support.s.h, position) if "REF_BASE" not in reasons \
@@ -1381,7 +1379,8 @@ class Admission:
                                                                  (currency, legality), observed=observed, carrier=carrier)
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
                     after = last
-                    if after is None and request.get("claims"):  # a claim is judged after the request (§8.3 step 7)
+                    if after is None and request.get("claims") and "REF_TARGET" not in self._integration_merits:
+                        # A terminal crossing refusal has no integration on which to decide a discharge claim.
                         empty = self.admission_entry(entries[-1], head(), request_id(request), "ACCEPT", (), [], (),
                                                      head())
                         after = self.trial(chain, empty, auth.objects, change)
@@ -2365,7 +2364,8 @@ def review_codes(x: str, support: Any, workflow: Any, *, offers: Any = None) -> 
 
 
 def integration_codes(candidate: str, support: Any, binding: Any, head: str | None = None,
-                      one_request: bool = False, *, offer_merit: set[str] | None = None, held: Any = None) -> set[str]:
+                      one_request: bool = False, *, integration_merits: set[str] | None = None,
+                      held: Any = None) -> set[str]:
     """Steps 3-4 of an integrating request for ``C`` (Phase F 4c-iii), on the frame of the transformation an
     admitted result submits with that candidate, bound to that result's producing task (else fail closed): its
     write set within the bound contract's write scope and clear of plan units and unnamed verification rules
@@ -2401,10 +2401,10 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     offer_check = integration_offer_check(held if held is not None else support, frame, result, atomic=one_request)
     if offer_check.intake_blocked:
         codes.add("REF_INTAKE")
-        if offer_merit is not None and offer_check.intake_adverse and not (
+        if integration_merits is not None and offer_check.intake_adverse and not (
             offer_check.missing_offers or offer_check.unreadable
         ):
-            offer_merit.add("REF_INTAKE")
+            integration_merits.add("REF_INTAKE")
     elif offer_check.named_basis_missing:
         codes.add("SCHEMA_UNSUPPORTED")  # A11 §4.5 named-offer basis widening awaits its full owner.
     elif one_request and offer_check.atomic_wait:
@@ -2429,7 +2429,12 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
         missing_enactment = any(proof.waiting_for for proof in enactment_preflight(support, frame))
     else:
         missing_enactment = any(not support.prospectively_accepted(x, uid) for uid in frame.structural.tenure_starts)
-    if missing_enactment or moves_wait(support, frame):
+    move_code = move_approval_code(support, frame)
+    if move_code is not None:
+        codes.add(move_code)
+        if move_code == "REF_TARGET" and integration_merits is not None:
+            integration_merits.add(move_code)
+    if missing_enactment:
         codes.add("ENACTMENT_MISSING")
     framed = frame_state(s.h, s.n, y.id, s, transformation=y)  # D_n[Y] (R96)
     if plan is not None and framed is not None:
