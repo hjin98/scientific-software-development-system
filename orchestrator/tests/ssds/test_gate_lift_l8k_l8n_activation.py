@@ -11,7 +11,7 @@ from ssds.derivation.publication import Undecidable
 from ssds.ledger.read import HUMAN_CARRIER_PREFIX, L8I_RULESET, L8KN_RULESET, SYSTEM_RULESET, read_chain, with_id
 
 from . import test_phase_f_step9d_iii as harness
-from ._fixtures import chain_of, record, sshsig
+from ._fixtures import admission_body, chain_of, record, sshsig
 from .test_admission_genesis import GenesisFixture
 from .test_admission_requests import RequestFixture, finding
 from .test_gate_lift_l8i_modes import LEGACY, NESTED, NESTED_FILES, UNGOVERNED, scenario
@@ -145,6 +145,34 @@ class SharedReplay(TestCase):
             history = History(chain, sc.trees.__getitem__, cached)
             self.assertEqual(history.mode(0, "s1"), LEGACY)
             with self.assertRaisesRegex(Undecidable, "unit mode transitions are unsupported at position 1"):
+                State(history, 1)
+            with self.assertRaisesRegex(CheckpointInvalid, "unit mode transitions are unsupported at position 1"):
+                history.checkpoint_key(1)
+
+    def test_mode_transition_cannot_ride_in_admission_records(self):
+        sc = scenario(NESTED, NESTED_FILES, {"s1": LEGACY}, system=L8KN_RULESET)
+        prior = sc.derive().s.h
+        fields = {"unit": "p", "from": LEGACY, "to": UNGOVERNED}
+        transition = record("MODE_TRANSITION", target=None, fields=fields)
+        sc.entries.append(admission_body(1, sc.head, sc.head, records=[transition]))
+        chain = chain_of("demo", sc.entries, sc.objects)
+        for cached in (None, prior.checkpoint(0)):
+            history = History(chain, sc.trees.__getitem__, cached)
+            with self.assertRaisesRegex(Undecidable, "mode transitions require a lifecycle entry at position 1"):
+                State(history, 1)
+            with self.assertRaisesRegex(CheckpointInvalid, "mode transitions require a lifecycle entry at position 1"):
+                history.checkpoint_key(1)
+
+    def test_unenabled_legacy_exit_withholds_the_position(self):
+        sc = scenario(NESTED, NESTED_FILES, {"s1": LEGACY}, system=L8KN_RULESET)
+        prior = sc.derive().s.h
+        fields = {"subject": "s1", "mode": UNGOVERNED}
+        sc.lifecycle(record("MODE_TRANSITION", target=None, fields=fields))
+        chain = chain_of("demo", sc.entries, sc.objects)
+        for cached in (None, prior.checkpoint(0)):
+            history = History(chain, sc.trees.__getitem__, cached)
+            self.assertEqual(history.mode(0, "s1"), LEGACY)
+            with self.assertRaisesRegex(Undecidable, "whole-subject legacy exits are unsupported at position 1"):
                 State(history, 1)
 
 

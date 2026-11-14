@@ -140,7 +140,11 @@ class History:
         body = entry.entry
         record = entry.lifecycle
         next_ruleset = _adopted(record["fields"]) if record and record["kind"] == "RULESET_ADOPTION" else ruleset
-        problem = _system_problem(ruleset["system"], next_ruleset["system"], entry.position)
+        problem = _entry_system_problem(entry, ruleset["system"], next_ruleset["system"])
+        if problem is None and record and record["kind"] == "MODE_TRANSITION" and ruleset["system"] == L8KN_RULESET:
+            prior = mode.get(record["fields"]["subject"], mode.get("*", {}))
+            if prior.get("mode") == "LEGACY":
+                problem = f"whole-subject legacy exits are unsupported at position {entry.position}"
         if problem is not None:
             from .publication import Undecidable
 
@@ -174,10 +178,6 @@ class History:
                 record = body["lifecycle"]
                 fields = record["fields"]
                 if record["kind"] == "MODE_TRANSITION":
-                    if "unit" in fields:
-                        from .publication import Undecidable
-
-                        raise Undecidable(f"unit mode transitions are unsupported at position {entry.position}")
                     mode = dict(mode)
                     mode[fields["subject"]] = dict(fields["mode"])
                 elif record["kind"] == "LEDGER_LOSS":
@@ -702,13 +702,28 @@ def _ruleset_at(chain: Chain, position: int) -> Mapping[str, Any]:
         raise CheckpointInvalid(problem)
     for entry in chain.entries[1: position + 1]:
         record = entry.lifecycle
-        if record and record["kind"] == "RULESET_ADOPTION":
-            adopted = _adopted(record["fields"])
-            problem = _system_problem(ruleset["system"], adopted["system"], entry.position)
-            if problem is not None:
-                raise CheckpointInvalid(problem)
-            ruleset = adopted
+        adopted = _adopted(record["fields"]) if record and record["kind"] == "RULESET_ADOPTION" else ruleset
+        problem = _entry_system_problem(entry, ruleset["system"], adopted["system"])
+        if problem is not None:
+            raise CheckpointInvalid(problem)
+        ruleset = adopted
     return ruleset
+
+
+def _entry_system_problem(entry, before: str, after: str) -> str | None:
+    position = entry.position
+    problem = _system_problem(before, after, position)
+    if problem is not None:
+        return problem
+    lifecycle = entry.lifecycle
+    if lifecycle and lifecycle["kind"] == "MODE_TRANSITION":
+        if "unit" in lifecycle["fields"]:
+            return f"unit mode transitions are unsupported at position {position}"
+        if before == L8KN_RULESET and lifecycle["frame"] != "ADMITTED":
+            return f"subject mode transitions require an admitted frame at position {position}"
+    if before == L8KN_RULESET and any(record["kind"] == "MODE_TRANSITION" for record in entry.records):
+        return f"mode transitions require a lifecycle entry at position {position}"
+    return None
 
 
 def _system_problem(before: str, after: str, position: int) -> str | None:
