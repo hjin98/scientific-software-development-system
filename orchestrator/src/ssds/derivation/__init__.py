@@ -23,6 +23,8 @@ from .reattest import current_result, is_reattestation, other_answers, reattests
 from .history import DERIVATION_VERSION, CheckpointInvalid, History, TreeSource, expected_head
 from .history import forbidden_repositories, repositories_at, repository_lists  # the list in force (R167-R168)
 from .outcomes import adverse, passing
+from .offers import (OfferIntegrationCheck, admitted_offer_position, human_offer_base, integration_offer_check,
+                     offer_dispositions, offer_review_accepts)
 from .publication import Undecidable
 from .publication import accepts as publication_accepts  # R100's one predicate, read at Admission's four sites (L7c)
 from .pem import pem_root_problems, ungoverned_pem_subject
@@ -32,7 +34,7 @@ from .realization import context_system_available, on_minus
 from .realization import read as read_realization
 from .realization import reads_units
 from .regression import Fall, collateral
-from .reports import allowed_outcomes
+from .reports import Reports, allowed_outcomes
 from .roles import ROLE_TEMPLATES, role_permits
 from .judgment import supersession_target
 from .trust import TrustRoots, trust_roots
@@ -44,7 +46,7 @@ from .structural import adopted_elements_ok, adoption_codes, adoption_frame
 from .conformance import check_basis, params_key, record_params, runner_read
 from .support import Support
 from .enactment import Enactment, enactment_preflight
-from .human_carrier import requests_human_carrier
+from .human_carrier import HumanCarrier, carrier_for_record, carrier_pair, requests_human_carrier
 from .mode_moves import moves_wait, subject_mode_problems, transition_problems
 from .legacy_release import eligible_releases, release_problems, subject_release_problems
 from .reconstruction import ReconstructionStatus, reconstruction_reference_code, reconstruction_status
@@ -70,6 +72,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 
 __all__ = [
+    "OfferIntegrationCheck", "Reports", "admitted_offer_position", "integration_offer_check", "offer_dispositions", "offer_review_accepts",
     "newer_accepted",
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
     "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "principal_system", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "unconsulted_reason", "repositories_at", "repository_lists", "forbidden_repositories", "policy_at", "baseline_structure", "consequences", "trust_roots",
@@ -80,5 +83,5 @@ __all__ = [
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
     "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
-    "requests_human_carrier", "moves_wait", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
+    "carrier_for_record", "requests_human_carrier", "moves_wait", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
 ]

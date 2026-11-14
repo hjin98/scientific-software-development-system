@@ -204,6 +204,12 @@ class Consequences:
             out.append(Obligation("INTAKE", ("change", change.absorption),
                                   f"foreign change at position {change.position}: {len(change.paths)} changed or "
                                   f"added, {len(change.removed)} removed, {len(uncovered)} uncovered"))
+        from .offers import admitted_offer_position
+
+        for rid in self.s.of_kind("INTAKE_OFFER"):
+            position = admitted_offer_position(self.support, rid)
+            if position is not None:
+                out.append(Obligation("INTAKE", ("offer", rid), f"offered change at position {position}"))
         return tuple(out)
 
     @cached_property

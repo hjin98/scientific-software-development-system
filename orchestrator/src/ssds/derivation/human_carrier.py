@@ -20,6 +20,7 @@ class HumanCarrier:
     transformation: str
     candidate: str
     plan: str
+    obligation: Any
 
 
 def carrier_task(ledger_id: str, actor: str, decision: str, amendment: str, transformation: str,
@@ -74,7 +75,7 @@ def carrier_pair(workflow: Any, records: list[dict], candidate: str, actor: str)
         return None
     obligation = next((o for o in workflow.obligations if o.id == decision and o.kind == "COORDINATE"
                        and o.holder == "HUMAN" and o.plan is not None), None)
-    if obligation is None:
+    if obligation is None or workflow.readiness(obligation).state != "READY":
         return None
     plan = state.plans.plans.get(obligation.plan)
     if plan is None or plan.objective is None:
@@ -83,7 +84,7 @@ def carrier_pair(workflow: Any, records: list[dict], candidate: str, actor: str)
                {"unit": plan.objective, "rev": state.cur(plan.objective)} for rid in workflow.plan_acceptances):
         return None
     return HumanCarrier(task, actor, decision, amendment["id"], result["id"], transformation, candidate,
-                        obligation.plan)
+                        obligation.plan, obligation)
 
 
 def admitted_carrier(history: Any, position: int) -> HumanCarrier | None:
@@ -121,3 +122,21 @@ def admitted_carrier(history: Any, position: int) -> HumanCarrier | None:
         return None
     expected = transformation_id(base, effect.commit) if effect.rebase else x.id
     return pair if expected == admission["integrates"] else None
+
+
+def carrier_for_record(state: Any, rid: str) -> HumanCarrier | None:
+    """Read a validated trial pair or reconstruct the committed admission from its own prefix."""
+
+    fact = state.records.get(rid)
+    if fact is None or fact.record["actor_class"] != "HUMAN" or fact.record["binding"] is not None:
+        return None
+    if fact.record["kind"] not in ("TASK_RESULT", "COORDINATION_DECISION"):
+        return None
+    trial = getattr(state.h, "trial_human_carrier", None)
+    if trial is not None and fact.position == state.h.last:
+        pair = trial
+        if pair.result not in state.records or pair.amendment not in state.records:
+            return None
+    else:
+        pair = admitted_carrier(state.h, fact.position)
+    return pair if pair is not None and rid in (pair.result, pair.amendment) else None

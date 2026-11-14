@@ -267,7 +267,30 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
         return {"state": "ABSENT"} if value is None else {"state": "PRESENT", "value": value_to_json(field, value)}
 
     s = w.s
-    if "change" in target:
+    if "offer" in target:
+        from .offers import admitted_offer_position, blobs_given
+
+        rid = target["offer"]
+        position = admitted_offer_position(w.d, rid)
+        if position is None:
+            raise QueryError(f"{rid} is no admitted offer of this state")
+        commits = s.record(rid)["target"]
+        out = {"offer": rid, "position": position, **commits, "loss_withheld": not s.cont(rid)}
+        try:
+            base, offered = s.h.trees(commits["base"]), s.h.trees(commits["commit"])
+        except (LookupError, RuntimeError, OSError, ValueError):
+            out["content_unavailable"] = True
+        else:
+            out["paths"] = sorted(blobs_given(base, offered))
+            out["removed"] = sorted(base.keys() - offered.keys())
+        standing = set(w.intake_dispositions(target))
+        out["disposition_target"] = target
+        out["dispositions"] = [
+            {"id": disposition, "outcome": s.record(disposition)["outcome"],
+             "actor": s.record(disposition)["actor"], "stands": disposition in standing}
+            for disposition in s.of_kind("INTAKE_DISPOSITION") if s.record(disposition)["target"] == target
+        ]
+    elif "change" in target:
         change = next((c for c in s.foreign_changes if c.absorption == target["change"]), None)
         if change is None:
             raise QueryError(f"{target['change']} is no foreign change of this state")

@@ -65,7 +65,7 @@ REASONS = frozenset({
 #: is resolved) or a missing enactment acceptance (the review route's, recorded in ``X``'s frame; review 87b4fa8 B1).
 MERIT_PREFIXES = ("STRUCT_", "RELATION_")
 MERIT_CODES = frozenset({"AUTH_WRITE_SCOPE", "AUTH_PROTECTED", "CYCLE_SUPPORT", "CYCLE_WARRANT", "STALE_RETAINED",
-                         "OBLIGATION_REENACTED", "REGRESSION", "CONFORMANCE_FAILED"})  # INCOMPLETE waits (step 5d)
+                         "OBLIGATION_REENACTED", "REGRESSION", "CONFORMANCE_FAILED", "REF_REVIEW"})  # INCOMPLETE waits (step 5d)
 
 
 def on_merits(reasons: Iterable[str]) -> bool:
@@ -264,7 +264,7 @@ def request_problems(request: Any) -> list[str]:
     return sorted(set(problems))
 
 
-def guarded_member(record: Any) -> bool:
+def guarded_member(record: Any, *, offers: bool = False) -> bool:
     """L8e's member guards (gate-lift plan §4.10, revisions 140 and 144): a new member on a shape Admission already
     accepts, which ``_ACCEPTED`` and ``_shape`` cannot see, refused on every entry path before append until its
     consumer lifts it: per record ``SCHEMA_UNSUPPORTED`` at a request's step 2, and ``EntryInvalid`` or
@@ -287,7 +287,8 @@ def guarded_member(record: Any) -> bool:
         return False  # its own grammar refuses it
     kind = record.get("kind")
     fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
-    if kind == "TASK_RESULT" and "offers" in fields or kind == "REVIEW" and "offer_acceptance" in fields:
+    if not offers and (kind == "TASK_RESULT" and "offers" in fields
+                       or kind == "REVIEW" and "offer_acceptance" in fields):
         return True  # L8l
     if kind == "INTAKE_DISPOSITION" and TARGET_TYPES["absorption"](record.get("target")):
         return False  # L8f (R164): a foreign disposition's basis is read by its own step-2 branch (R162)

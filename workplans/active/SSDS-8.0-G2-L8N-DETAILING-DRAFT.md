@@ -29,3 +29,7 @@ Use COORDINATE’s claims slot. SD-133(b) adds no memory slots for a human-held 
 ### Committed authentication boundary
 
 The existing human request signature is verified before trial construction. The ordinary human route does not retain the raw signed request or a reusable signature object. On a verified ledger, replay relies on the qualified host's committed admission of those HUMAN records for that historical authentication fact, as for existing ordinary human judgments. It independently reconstructs the exact same-entry pair, original decision at the predecessor, carrier token, plan, integration identity and effect. The pending proof used only by the trial is supplied explicitly by Admission after authentication. Neither an unbound record elsewhere nor an entry with only one half establishes this fact. Validate this boundary with a mutated committed pair and ordinary authenticated controls.
+
+### Fixture implementation checkpoint
+
+The signed /3 fixture exercises one-request human AMEND, exact plan scope and cold replay, including a genuinely rebased final effect. Fence reapplication, late acceptance and late rejection use distinct event-specific approvals. The signed base must include the event it answers, and an unrelated later entry does not invalidate a signature that already included that event. A recovery attempt fenced in its own right reads its own event. The accepted entry authenticates the host's admission of the human decision. Cold replay independently reconstructs the event, lineage and in-force decision from the ledger.

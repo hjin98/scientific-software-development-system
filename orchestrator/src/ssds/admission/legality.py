@@ -32,8 +32,9 @@ The last two read the record's frame as step 6 locates it (``Currency.locate``).
   where its parts object exists (``OBLIGATION_PARTITION_INVALID``, reading E32);
 - an ``AMEND`` carries its plan change in the same request: a ``TASK_RESULT`` of its task whose candidate writes a
   plan unit, and the request's ``candidates`` is exactly that candidate (``OBLIGATION_PLAN_CHANGE_MISSING``; gate-lift
-  C8, SD-156, tightened by R119); one bound to an adverse plan-acceptance coordination also changes its condition,
-  read on the final trial (the same code; SD-183, R136).
+  C8, SD-156, tightened by R119). SD-189's direct human path uses its verified same-request pair and held plan.
+  One bound to an adverse plan-acceptance coordination also changes its condition, read on the final trial (the
+  same code; SD-183, R136).
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from ssds.derivation import F, Workflow, passing
+from ssds.derivation import F, Reports, Workflow, carrier_for_record, passing
 from ssds.ledger.read import SUPPORT_TIER
 
 from .request import REPORT_KINDS, never_lost
@@ -77,11 +78,12 @@ _DISCHARGED = frozenset({"DISCHARGED", "DISCHARGED_PROVISIONAL"})
 class Legality:
     """Step 7 at one head, its workflow built once for the request."""
 
-    def __init__(self, head: Any, locate: Any = None) -> None:
+    def __init__(self, head: Any, locate: Any = None, *, request_base_position: int | None = None) -> None:
         self.head = head
         self.w = Workflow(head)
         self._derived = {o.id for o in self.w.obligations}
         self.locate = locate  # step 6's frame locator: (support, frame) for a record, or None
+        self.request_base_position = request_base_position
         self._workflows: dict[int, Any] = {}  # the frame supports step 6 keeps alive, by identity
         self._trial: tuple[Any, Any] | None = None
         #: the tasks whose ``TASK_RESULT`` the request carries among its authenticated records (C11): set by Admission
@@ -145,9 +147,14 @@ class Legality:
             codes |= self._decision_codes(record, trial)
         unsettled = self._unsettled_codes(record)
         codes |= unsettled
-        if record["kind"] == "HUMAN_DECISION" and not unsettled and (record.get("target") or {}).get("obligation") \
-                not in self.w.decision_attentions():
-            codes.add("OBLIGATION_NOT_DERIVED")  # R30, widened by R82 for the fence and late attentions only
+        if record["kind"] == "HUMAN_DECISION" and not unsettled:
+            attention = (record.get("target") or {}).get("obligation")
+            if attention not in self.w.decision_attentions():
+                codes.add("OBLIGATION_NOT_DERIVED")  # R30, widened by R82 for the fence and late attentions only
+            else:
+                event = Reports(self.w).human_recovery_event(attention)
+                if event is not None and (self.request_base_position is None or self.request_base_position < event):
+                    codes.add("REF_BASE")  # SD-204: the signed prefix contains the exact publication event
         if record["kind"] != "TASK_RESULT":
             return codes
         codes |= self._identifier_codes(record, trial)
@@ -262,6 +269,10 @@ class Legality:
         span qualifies, R130). Otherwise ``OBLIGATION_PLAN_CHANGE_MISSING``. Any other ``AMEND`` meets C8 alone."""
 
         bound = (record.get("binding") or {}).get("obligation") if isinstance(record.get("binding"), Mapping) else None
+        if bound is None:
+            carrier = carrier_for_record(final.s, record["id"])
+            if carrier is not None:
+                bound = carrier.decision
         if bound is None or bound not in {c.id for c in self.w.rejection_coordinations()}:
             return set()
         after = {c.id for c in self._trial_workflow(final).rejection_coordinations()}
@@ -270,24 +281,33 @@ class Legality:
     def _carries_plan_change(self, record: Mapping[str, Any], trial: Any) -> bool:
         """C8 (SD-156; Manual §15.5, §16.11 (e)), tightened (gate-lift plan R119): an ``AMEND`` integrates its plan
         change "in the same request", so its request's ``candidates`` is exactly ``[C]``, ``C`` the candidate of the
-        same task's ``TASK_RESULT`` in the request, whose write set holds a plan unit. Whether the change reconciles
-        what the decision answers is review's. Read in the trial, where the request's records are admitted together."""
+        same task's ``TASK_RESULT`` in the request, whose write set holds a plan unit. For SD-189 use the verified
+        direct human pair and require a unit on its exact held plan. Whether the change reconciles what the decision
+        answers is review's. Read in the trial, where the request's records are admitted together."""
 
-        task = (record.get("binding") or {}).get("task") if isinstance(record.get("binding"), Mapping) else None
-        if task is None or trial is None:
+        if trial is None or record["id"] not in trial.s.records:
             return False
         s = trial.s
-        position = s.position_of(record["id"]) if record["id"] in s.records else None
+        position = s.position_of(record["id"])
+        task = (record.get("binding") or {}).get("task") if isinstance(record.get("binding"), Mapping) else None
+        carrier = carrier_for_record(s, record["id"]) if task is None else None
+        if carrier is not None:
+            results = (carrier.result,)
+        elif task is not None:
+            results = (rid for rid in s.of_kind("TASK_RESULT") if (s.record(rid).get("binding") or {}).get("task") == task)
+        else:
+            return False
         w = self._trial_workflow(trial)
-        for rid in s.of_kind("TASK_RESULT"):
+        for rid in results:
             result = s.record(rid)
-            if s.position_of(rid) != position or (result.get("binding") or {}).get("task") != task:
-                continue
-            if list(self.candidates or ()) != [(result.get("target") or {}).get("candidate")]:
+            if s.position_of(rid) != position or self.candidates != ((result.get("target") or {}).get("candidate"),):
                 continue  # its plan change is integrated by this request, or there is none (R119)
             c = w.conformance(rid)
             structure = c.frame.view.structure if c.frame is not None and c.frame.exists else None
-            if structure is not None and any(structure.kind(structure.subj(u) or u) == "PLAN" for u in c.writes):
+            if structure is None:
+                continue
+            if any(structure.kind(owner) == "PLAN" and (carrier is None or owner == carrier.plan)
+                   for owner in (structure.subj(u) or u for u in c.writes)):
                 return True
         return False
 

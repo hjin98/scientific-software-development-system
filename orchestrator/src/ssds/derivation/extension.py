@@ -22,6 +22,7 @@ from typing import Any
 from ssds.ledger.read import Chain, LedgerEntry
 
 from .history import History, TreeSource, _digest
+from .human_carrier import HumanCarrier
 from .state import State
 from .support import Support
 
@@ -41,7 +42,7 @@ def trial_chain(chain: Chain, entry: Mapping[str, Any], objects: Mapping[str, by
 
 def trial(chain: Chain, trees: TreeSource, entry: Mapping[str, Any],
           objects: Mapping[str, bytes] | None = None, frame: Any = None, ancestry: Any = None,
-          parents: Any = None) -> Support:
+          parents: Any = None, *, carrier: HumanCarrier | None = None) -> Support:
     """``D_{n+1}`` with ``entry`` admitted at ``n+1``: the state Admission reads a request's records in. With the
     ``frame`` of the request's own transformation, the state after it (reading F27): the entry adopts the frame's
     structure and, for an integration (a frame with an enactment), integrates ``Y`` at ``C_n``, the commit
@@ -63,7 +64,10 @@ def trial(chain: Chain, trees: TreeSource, entry: Mapping[str, Any],
                 (commit, merged), source = overlay, trees
                 trees = lambda c: merged if c == commit else source(c)  # noqa: E731
         entry = dict(entry, admission=admission)
-    return Support(State(History(trial_chain(chain, entry, objects), trees, ancestry=ancestry, parents=parents)))
+    history = History(trial_chain(chain, entry, objects), trees, ancestry=ancestry, parents=parents)
+    if carrier is not None:
+        history.trial_human_carrier = carrier
+    return Support(State(history))
 
 
 def integration_trial(support: Support, frame: Any, base: str | None = None) -> Support:

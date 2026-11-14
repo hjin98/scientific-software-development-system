@@ -677,6 +677,12 @@ class Renderer:
             evidence += [f"- {subject}: {_json(e)}" for e in self.w.briefing.required_evidence(subject)]
         carried = self.w.briefing.carried(o)
         enactments = self.w.briefing.enactments(x) if x else ()
+        offered = self.w.offer_review_check(x) if x else None
+        offer_paths = sorted(offered.review_required) if offered is not None else []
+        offer_sections = (("Offered content requiring independent review", _json({
+            "offer_acceptance": offer_paths,
+            "matching_offers": {path: sorted(offered.shared.matching[path]) for path in offer_paths},
+        })),) if offer_paths else ()
         sections = (
             ("Header", self._header(o, "REVIEW", governs)),
             ("Duties", "\n\n".join(f"### {t}\n\n{b.strip()}" for t, b in duty_texts)
@@ -686,6 +692,7 @@ class Renderer:
             ("Contract and item", (_json(_contract_json(contract)) if contract is not None else "no contract")
              + "\n\n" + self._item_text(work)),
             ("Candidate diff and machine-produced facts", candidate),
+            *offer_sections,
             *((("Prospective tenure proof", _json([asdict(proof) for proof in enactments])),) if enactments else ()),
             ("Conformance view", conf),
             ("Evidence", "\n".join(evidence) or "no evidence obligation required"),

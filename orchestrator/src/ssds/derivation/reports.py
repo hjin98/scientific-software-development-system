@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
+from ssds.ledger.read import L8KN_RULESET
+
 from .conformance import DISCREPANCY, FAILING
 from .library import HEURISTIC, TEMPLATES
 from .state import F, MATERIALITY
@@ -1127,18 +1129,60 @@ class Reports:
                          and self.s.record(h)["outcome"] in ("ACCEPT", "REJECT"))
         return answers[0][1] if answers else None
 
-    def _publication_answer(self, n: int, *, late: bool) -> str | None:
+    def _publication_event(self, n: int, *, late: bool) -> int | None:
+        from .publication import publication_at
+
+        if late:
+            return publication_at(self.s.h, self.s.n).reaching.get(n)
+        return min(self.s.fences.get(n, ()), default=None)
+
+    def human_recovery_event(self, attention: str) -> int | None:
+        """Publication event a signed recovery answer to this human carrier must have in its base prefix."""
+
+        for n in self.s.fences.keys() | self._late:
+            late = n in self._late
+            expected = self.late_attention(n) if late else self.fence_attention(n)
+            if expected.id == attention and self._human_recovery_lineage(n):
+                return self._publication_event(n, late=late)
+        return None
+
+    def _human_recovery_lineage(self, n: int) -> bool:
+        """Whether this admission is a human carrier or an exact recovery of one."""
+
+        from .conformance import envelope_position, issued_obligation
         from .human_carrier import admitted_carrier
 
+        state = self.s
+        while n > 0 and state.h.ruleset(n - 1)["system"] == L8KN_RULESET:
+            if admitted_carrier(state.h, n) is not None:
+                return True
+            integration = state.h.integrations.get(n)
+            if integration is None or not integration.transformation:
+                return False
+            result = self.w.at(n).submitting_result(integration.transformation)
+            if result is None or state.position_of(result) != n:
+                return False
+            record = state.record(result)
+            binding = record.get("binding") or {}
+            issue = envelope_position(state.h, record, n)
+            obligation = issued_obligation(state.h, binding.get("obligation"), issue)
+            if obligation is None or obligation.kind != "COORDINATE" or obligation.holder != "PRINCIPAL":
+                return False
+            target = obligation.target
+            parent = self.w.items.entry_positions.get(target.get("reapply") or target.get("late"))
+            if parent is None or issue is None or not 0 < parent < issue < n:
+                return False
+            n = parent
+        return False
+
+    def _publication_answer(self, n: int, *, late: bool) -> str | None:
         attention = self.late_attention(n) if late else self.fence_attention(n)
-        if admitted_carrier(self.s.h, n) is None:
+        if not self._human_recovery_lineage(n):
             found = self.first_answer(attention.id)
             return self.s.record(found)["outcome"] if found is not None else None
-        from .publication import publication_at
         from .trust import trust_roots
 
-        event = (publication_at(self.s.h, self.s.n).reaching.get(n) if late
-                 else min(self.s.fences.get(n, ()), default=None))
+        event = self._publication_event(n, late=late)
         if event is None or not self.s.settled(n):
             return None
         cutoffs = trust_roots(self.s.h.chain.entries[:self.s.n + 1]).compromised_humans

@@ -84,11 +84,10 @@ class HumanCarrierFixture(realignment.RealignAtAdmission):
 
 
 class HeldHumanCarrier(HumanCarrierFixture):
-    def test_reserved_human_carrier_stays_unbuilt(self):
+    def test_signed_carrier_integrates_both_records_and_reconstructs_plan(self):
         held, _ = self.escalated()
         self.assertEqual((held.holder, held.plan), (HUMAN, "plan.work"))
         self.assertEqual(self.wf().readiness(held).state, READY)
-        before = self.head()
         request, result, amend = self.human_carrier(held)
         candidate, = request["candidates"]
         pair = carrier_pair(self.wf(), request["records"], candidate, self.human())
@@ -98,8 +97,31 @@ class HeldHumanCarrier(HumanCarrierFixture):
 
         decision = self.put(request)
 
-        self.assert_unenacted(decision, request, result, amend, before)
-        self.assertEqual(self.realign()[0].id, held.id)
+        self.assertEqual((decision.decision, decision.reasons, decision.refused), ("ACCEPT", (), ()), decision)
+        self.assertTrue({result["id"], amend["id"]} <= set(decision.admitted))
+        self.assertEqual((self.head(), self.ref()), (candidate, candidate))
+        self.assertEqual(self.section()["integrates"], pair.transformation)
+        state = self.state()
+        self.assertEqual(admitted_carrier(state.h, state.n), pair)
+        self.assertEqual(Reports(self.wf())._admission_plan(state.n), "plan.work")
+
+    def test_signed_carrier_integrates_actual_rebase_with_exact_historical_plan(self):
+        held, _ = self.escalated()
+        candidate_base = self.head()
+        self.foreign({"unrelated.md": "unrelated observation\n"})
+        before = self.put(self.human_note(), set_ref=False)
+        self.assertEqual(before.decision, "ACCEPT", before)
+        self.assertNotEqual(self.head(), candidate_base)
+        request, result, amend = self.human_carrier(held, candidate_base=candidate_base)
+        x = result["target"]["transformation"]
+        decision = self.put(request)
+        self.assertEqual((decision.decision, decision.reasons, decision.refused), ("ACCEPT", (), ()), decision)
+        self.assertTrue({result["id"], amend["id"]} <= set(decision.admitted))
+        y = self.section()["integrates"]
+        self.assertNotEqual(y, x)
+        self.assertEqual(self.state().h.rebased(y, decision.position), x)
+        self.assertEqual(admitted_carrier(self.state().h, decision.position).plan, "plan.work")
+        self.assertEqual(self.ref(), self.head())
 
     def test_replay_requires_the_exact_committed_pair_and_effect(self):
         held, _ = self.escalated()
@@ -186,3 +208,35 @@ class NoPlanHumanCarrier(HumanCarrierFixture):
 
         self.assert_unenacted(decision, request, result, amend, before)
         self.assertEqual(self.realign()[0].id, held.id)
+
+
+class OfferBoundHumanCarrier(HumanCarrierFixture):
+    def composed(self, set_ref=True):
+        from dataclasses import replace
+
+        return replace(super().composed(set_ref), fixture_offers=True)
+
+    def test_atomic_human_amend_waits_for_independent_clearance(self):
+        held, _ = self.escalated()
+        before = self.head()
+        provisional, _, _ = self.human_carrier(held)
+        offer = record("INTAKE_OFFER", target={"commit": provisional["candidates"][0], "base": before},
+                       actor=self.human())
+        offer = with_id({**offer, "provenance": {"locator": "fixture:exact-plan-copy"}})
+        offered = self.human_records([offer], attest=False)
+        self.assertIn(offer["id"], offered.admitted)
+        request, result, amend = self.human_carrier(held)
+        refused = self.put(request)
+        self.assertIn("REF_REVIEW", refused.reasons)
+        self.assert_unenacted(refused, request, result, amend, before)
+
+        from ._scenario import on_record
+
+        clearance = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome="ABSORB",
+                           actor=self.human(), basis=[on_record(offer["id"], mode="identity")])
+        accepted = self.human_records([clearance])
+        self.assertIn(clearance["id"], accepted.admitted)
+        fresh, result, amend = self.human_carrier(held)
+        integrated = self.put(fresh)
+        self.assertEqual(integrated.decision, "ACCEPT", integrated)
+        self.assertTrue({result["id"], amend["id"]} <= set(integrated.admitted))

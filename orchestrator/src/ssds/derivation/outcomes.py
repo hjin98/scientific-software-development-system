@@ -18,6 +18,8 @@ def passing(record: dict) -> bool:
 
 
 def adverse(record: dict) -> bool:
+    if record["kind"] == "INTAKE_OFFER":
+        return False
     if record["kind"] == "INTAKE_DISPOSITION":
         return record["outcome"] != "ABSORB"
     return ADVERSE.get(record["kind"]) == record["outcome"]

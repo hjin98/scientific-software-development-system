@@ -339,7 +339,7 @@ class Judgments:
         SD-117). A foreign change's disposition, S-2's unit-less ``{absorption}`` target, has none either (gate-lift
         plan R161): its owner, routes, upholding and supersession authority all see no owner."""
 
-        if TARGET_TYPES["absorption"](record.get("target")):
+        if TARGET_TYPES["absorption"](record.get("target")) or TARGET_TYPES["offer"](record.get("target")):
             return True  # R161: SD-117's rule for S-2's target
         return _delta_key(record) is not None and self.domain_of(record) is None
 

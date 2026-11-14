@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import (Frame, History, Support, Transformation, TreeSource, Undecidable, Workflow,
+from ssds.derivation import (Frame, History, HumanCarrier, State, Support, carrier_pair, Transformation, TreeSource, Undecidable, Workflow,
                              adopted_elements_ok, adoption_codes, corrupt_from, reads_units, adoption_frame, derive,
                              fence_spec, fenced_by, frame_at, frame_state, icommit_spec, in_enactment_frame,
                              integration_fields, integration_frame_at, integration_target, outside_scope, passing,
@@ -38,6 +38,7 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
 from ssds.derivation import policy_at, repository_lists  # R167: [identity] designated, and the lists declared
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
+from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
 from ssds.derivation import moves_wait, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
@@ -108,18 +109,7 @@ UNREALIZED_STEPS: tuple[str, ...] = ()
 
 
 def salvageable(record: Mapping[str, Any]) -> bool:
-    """A never-lost record is salvaged only when every check it owes is built (Phase F plan §3.1, step 5a): a
-    report, a challenge or an adverse judgment, whose own step-3 and step-5 checks now exist (steps 4b-4d; step 6
-    exempts them). A runner's realization and a failing assessment are salvaged once their checks exist (steps
-    9d-i and 9d-ii, F99), and a designated runner's check execution since gate-lift L3c (R22, SD-154): every
-    never-lost record is now salvageable.
-
-    Except an ``INTAKE_OFFER``, by name (gate-lift plan R151, L8e; revision 141): the kind has no outcome, so
-    ``adverse`` reads it as adverse and ``never_lost`` would salvage a human's offer from a rejected request, its
-    locator unscanned by any built check. Only that kind: every other never-lost record, a kind outside ``_ACCEPTED``
-    included (a ``GATE_DECISION REJECT``, a ``RISK_OVERRIDE``), stays salvaged (R25, L3, Manual §8.3 step 6). L8l fixes
-    the cause before it lifts this."""
-
+    """Preserve L8e's exclusion for offers on all rejection paths."""
     return record.get("kind") != "INTAKE_OFFER"
 
 
@@ -222,6 +212,7 @@ class Admission:
     #: tests only (Phase G plan GR9): lifecycle kinds outside Phase F's set this Admission admits, each also one of
     #: ``OPT_IN_LIFECYCLE``; no production composition passes it, so they stay refused on every real ledger
     lifecycle_kinds: frozenset[str] = field(default=frozenset(), kw_only=True)
+    fixture_offers: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         self.home.check(self.ledger_id)
@@ -809,7 +800,10 @@ class Admission:
                 refused = [(rid, why) for rid, why in refused if rid not in read] + list(out)
                 passing = [r for r in passing if not never_lost(r)] + list(kept)
             admitted = [r for r in passing if never_lost(r) and salvageable(r)]
-            refused += [(r["id"], ("SCHEMA_UNSUPPORTED",)) for r in passing if never_lost(r) and not salvageable(r)]
+            refused += [(r["id"], ("SCHEMA_UNSUPPORTED",)) for r in passing if (
+                never_lost(r) and not salvageable(r) or r["kind"] == "INTAKE_OFFER"
+                and not (self.fixture_offers and support.s.h.ruleset(support.s.n)["system"] == L8KN_RULESET)
+            )]
             admitted, drops = self.cascade(admitted, chain)
             refused += drops
         else:
@@ -834,7 +828,9 @@ class Admission:
                 refused.append((record["id"], ("AUTH_ENVELOPE",)))
             objects.update(auth.objects)
         head = entries[-1]
-        refused_x = integrating if decision == "REJECT" and auth is not None and auth.ok and on_merits(reasons) \
+        merit_reasons = reasons - {"REF_INTAKE"} if self._offer_merit else reasons
+        merit = on_merits(merit_reasons) or self._offer_merit and not merit_reasons
+        refused_x = integrating if decision == "REJECT" and auth is not None and auth.ok and merit \
             else None  # a refusal of the candidate itself routes a new iteration (F35); nothing else does
         bodies = {r["id"]: r for r in (request.get("records") if isinstance(request, Mapping) else None) or []
                   if isinstance(r, Mapping) and isinstance(r.get("id"), str)}
@@ -869,6 +865,9 @@ class Admission:
             x = integrating if integrating is not None else frame.x.rebases or frame.x.id
             referenced = list(dict.fromkeys([*referenced, *effect,
                                              *self._retain(self._rerun_commits(framing.s, x))]))
+        if decision == "ACCEPT":
+            offered = [r["target"][key] for r in admitted if r["kind"] == "INTAKE_OFFER" for key in ("base", "commit")]
+            referenced = list(dict.fromkeys([*referenced, *self._retain(offered)]))
         problems = entry_violations(entry) + [p for r in admitted for p in record_violations(r)]
         if problems:  # nothing that would break the chain is ever appended
             raise EntryInvalid(f"the entry for {rid} would not verify: {problems}")
@@ -913,11 +912,12 @@ class Admission:
                               "refused": [{"record_id": r, "reasons": list(why), **({"object": r} if r in kept else {})}
                                           for r, why in refused]}}
 
-    def trial(self, chain, entry: Mapping[str, Any], objects: Mapping[str, bytes] | None = None, frame=None):
+    def trial(self, chain, entry: Mapping[str, Any], objects: Mapping[str, bytes] | None = None, frame=None, *,
+              carrier: HumanCarrier | None = None):
         """The derived state as if ``entry`` were appended to ``chain`` (reading F10), after ``frame``'s
         transformation when given (reading F27); nothing is written."""
 
-        return trial(chain, self.trees, entry, objects, frame, self.ancestry, self.parents)
+        return trial(chain, self.trees, entry, objects, frame, self.ancestry, self.parents, carrier=carrier)
 
     def admit_lifecycle(self, record: Mapping[str, Any], signature: str, obs: str | None) -> int:
         """Admit a human-gated lifecycle record (§25.2): its actor is a registered human whose signature over the
@@ -1114,6 +1114,7 @@ class Admission:
             return observed if observed is not None else self._expected(entries)
 
         self._one = None  # the principal's one-request path, as this validation decided it (R120, R121)
+        self._offer_merit = False
         reasons = set(request_problems(request))
         if over_bounds(request):
             return reasons | {"SCHEMA_BOUND"}, [], [], None, [], None, None  # no per-record work beyond the bounds
@@ -1131,6 +1132,7 @@ class Admission:
         else:
             support = None
         s = support.s if support is not None else None
+        offers = self.fixture_offers and s is not None and s.h.ruleset(s.n)["system"] == L8KN_RULESET
         if s is not None:
             known = set(s.records)
             revisions = {(u, s.h.view(k).rev(u)) for k in range(s.n + 1) for u in s.h.view(k).structure.units}
@@ -1161,7 +1163,7 @@ class Admission:
                 if not own:
                     own += realization_shape(record) + custody_problems(record) + reading_shape(record)  # step 1
                     # (F78, F102, F106)
-                if not own and (unread_target(record) or guarded_member(record)):
+                if not own and (unread_target(record, offers=offers) or guarded_member(record, offers=offers)):
                     # L8e's step-2 gates (gate-lift plan R150-R160): a target its kind's step-2 reader would index
                     # by another shape, and each new member until its consumer, refused per record, before every
                     # reader below, so the record enters neither normal admission nor salvage (revision 140)
@@ -1200,7 +1202,15 @@ class Admission:
                         # S-2 (gate-lift R162): a foreign change's disposition. Its branch only refuses; one that
                         # passes falls through to the chain's remaining checks, REF_REVISION included (revision 147)
                         own.append(code)
-                    elif record["kind"] == "INTAKE_DISPOSITION" and not target_type(record) & {"delta", "absorption"}:
+                    elif offers and record["kind"] in ("INTAKE_CLASSIFICATION", "INTAKE_DISPOSITION") \
+                            and "offer" in target and (code := offer_intake_code(support, record)) is not None:
+                        own.append(code)
+                    elif offers and record["kind"] == "TASK_RESULT" and any(
+                        admitted_offer_position(support, rid) is None
+                        for rid in record["fields"].get("offers", ())
+                    ):
+                        own.append("REF_TARGET")
+                    elif record["kind"] == "INTAKE_DISPOSITION" and not target_type(record) & ({"delta", "absorption", "offer"} if offers else {"delta", "absorption"}):
                         own.append("SCHEMA_UNSUPPORTED")  # an admitted offer's disposition: L8l's (R153)
                     elif record["kind"] == "INTAKE_DISPOSITION" and "delta" in target_type(record) \
                             and record["outcome"] != "ABSORB" \
@@ -1219,7 +1229,8 @@ class Admission:
                         own.append("REF_TARGET")  # its frame's candidate and a runner check its obligation names (R22)
                     elif record["kind"] == "PLAN_ACCEPTANCE" and not plan_acceptance_target_ok(s, record):
                         own.append("REF_TARGET")  # a plan, its objective and its items at the head (§11.2; C6)
-                    elif record["kind"] == "INTAKE_CLASSIFICATION" and not classification_target_exists(s, record):
+                    elif record["kind"] == "INTAKE_CLASSIFICATION" and "offer" not in target \
+                            and not classification_target_exists(s, record):
                         own.append("REF_TARGET")  # the target exists and matches (§8.3 step 2; plan §3.1 2c)
                     elif record["kind"] == "INTAKE_DISPOSITION" and "delta" in target_type(record) \
                             and record["outcome"] == "ABSORB" and not adoptable(support, record, records):
@@ -1309,6 +1320,17 @@ class Admission:
                     else:
                         refused.append((record["id"], (code,)))
                 passing = eligible
+        carrier = None
+        if offers and auth is not None and auth.ok:
+            available = []
+            for record in passing:
+                if record["kind"] == "INTAKE_OFFER":
+                    code = "REF_INTAKE" if request.get("candidates") else self.human_offer_code(s, record)
+                    if code is not None:
+                        refused.append((record["id"], (code,)))
+                        continue
+                available.append(record)
+            passing = available
         if auth is not None and (auth.ok or auth.reissue):  # step 3's authorization (steps 4b-i, 4b-ii)
             withheld = None
             adopting = bool(request.get("adopted_deltas")) or any(_absorbs(r) for r in passing)
@@ -1319,9 +1341,20 @@ class Admission:
                 # the principal's one-request path (gate-lift plan R120, R121; the integration design I12): the
                 # request's own result submits its candidate, bound to a COORDINATE or CONTRACT task
                 one = principal_result(request, passing)
+                envelope = request.get("binding")
+                human = envelope.get("human") if isinstance(envelope, Mapping) else None
+                if not reasons and auth.ok and auth.request_signed and isinstance(human, Mapping) \
+                        and not request["claims"] and len(request["candidates"]) == 1 \
+                        and requests_human_carrier(passing):
+                    carrier = carrier_pair(Workflow(support), passing, request["candidates"][0], human["actor"])
+                    if carrier is not None:
+                        one = next(r for r in passing if r["id"] == carrier.result)
                 if request.get("candidates") and one is None:  # an integrating request (§11.5): steps 3-4 on its
                     # frame (4c-iii); steps 1-8 run on Y in D_n[Y] at the reconciled head B_n (I6 (2)-(3); R96)
-                    reasons |= integration_codes(request["candidates"][0], support, request.get("binding"), head())
+                    offer_merit = set()
+                    reasons |= integration_codes(request["candidates"][0], support, request.get("binding"), head(),
+                                                 offer_merit=offer_merit)
+                    self._offer_merit = "REF_INTAKE" in offer_merit
                     change = integration_frame(request["candidates"][0], support, head())
                     found = submitted_with(request["candidates"][0], support.s)
                     integrating = found[0] if len(found) == 1 else None  # a merit REJECT names X (F35; R107)
@@ -1330,19 +1363,21 @@ class Admission:
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
-                if change is not None and change.inherits_modes and "ENACTMENT_MISSING" in reasons:
+                if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
+                                           or reasons & {"REF_INTAKE", "REF_REVIEW"}):
                     change = None  # an unproved tenure start is never folded into the request trial
                 position = request.get("base_position")
                 base = Workflow.historical(support.s.h, position) if "REF_BASE" not in reasons \
                     and isinstance(position, int) and 0 <= position <= s.n else None
                 before = passing
                 currency = Currency(support, change)
-                legality = Legality(support, currency.locate)
+                signed_base = position if base is not None and auth.request_signed else None
+                legality = Legality(support, currency.locate, request_base_position=signed_base)
                 legality.carried = frozenset(_task_of(r) for r in passing if r["kind"] == "TASK_RESULT") - {None}
                 legality.candidates = tuple(request.get("candidates") or ())
                 legality.defer_plan_change = one is not None  # R121: C8 is the integration's, the third step
                 passing, more, ok, alone, last = self.authorized(request, passing, chain, entries, base, auth, change,
-                                                                 (currency, legality), observed=observed)
+                                                                 (currency, legality), observed=observed, carrier=carrier)
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
                     after = last
                     if after is None and request.get("claims"):  # a claim is judged after the request (§8.3 step 7)
@@ -1352,14 +1387,17 @@ class Admission:
                     reasons |= legality.request_codes(request, passing, after)
                     reasons |= coupling_codes(before)  # R119, step 3's authorization (R121's first step)
                     if not request.get("candidates"):
-                        reasons |= contract_candidate_codes(passing, last)  # R124's case A
+                        reasons |= contract_candidate_codes(passing, last, held=support)  # R124's case A
                 if one is not None:
-                    alone = retained_alone(alone)  # R128: their bytes kept, read by the route predicate
+                    if carrier is None:
+                        alone = retained_alone(alone)
+                    elif alone or one["outcome"] != "COMPLETE":
+                        reasons.add("CONFORMANCE_RESULT")  # R128: their bytes kept, read by the route predicate
                 refused += more + alone
                 if one is not None and ok and not reasons and not blocking(refused, alone):
                     # R121's second and third steps; the first (every records-only check) has just passed
                     step = self._one_request(request, one, passing, alone, last, chain, entries, base, auth, support,
-                                             legality, head(), observed)
+                                             legality, head(), observed, carrier=carrier)
                     reasons |= step.reasons
                     refused += step.refused
                     alone += step.alone
@@ -1388,13 +1426,13 @@ class Admission:
                 passing = [r for r in passing if not never_lost(r)]
                 auth = replace(auth, ok=False)
                 salvage = None
-        if not reasons and not blocking(refused, alone) and gated(request, records, support, change):
+        if not reasons and not blocking(refused, alone) and gated(request, records, support, change, carrier=carrier, offers=offers):
             reasons.add("SCHEMA_UNSUPPORTED")  # what Phase F does not yet accept: fail closed (§8.3 step 1; 6c)
         return reasons, refused, passing, auth, alone, salvage, integrating
 
     def _one_request(self, request: Mapping[str, Any], one: Mapping[str, Any], passing: list[dict], alone: list,
                      last: Any, chain, entries, base, auth, support: Any, legality: Legality, head: str,
-                     observed: str | None) -> "OneRequest":
+                     observed: str | None, *, carrier: HumanCarrier | None = None) -> "OneRequest":
         """R121's second and third steps on the principal's one-request path, once its first step (every check the
         request meets as a records-only request, R119's coupling included) has passed. ``last`` is that records-only
         trial at ``B_n``, R120's pre-trial: the integration's reads take ``X`` from it, its submitting result's task
@@ -1425,24 +1463,29 @@ class Admission:
         elif c.uncertainty is not None and c.route == 1:
             caused = True  # a route-1 uncertainty is accepted only through REVIEW(X)'s template 5 (SD-181)
         if caused:
+            if carrier is not None:
+                return OneRequest({"CONFORMANCE_RESULT"}, [], [], passing, None, None, False, last)
             gone = {rid for rid, _ in added}
             return OneRequest(set(), added, added, [r for r in passing if r["id"] not in gone], None, None, True,
                               None)
         candidate = request["candidates"][0]
+        if principal_system(one) == "CONTRACT" and c.clean and c.uncertainty is None \
+                and contract_offer_stage(last, one, head, held=support):
+            return OneRequest(set(), [], [], passing, last, None, True, None)
         checking = Legality(support, legality.locate)
         checking.candidates = tuple(request.get("candidates") or ())
         refused = [(r["id"], ("OBLIGATION_PLAN_CHANGE_MISSING",)) for r in passing
                    if r["kind"] == "COORDINATION_DECISION" and r.get("outcome") == "AMEND"
                    and checking.plan_change_codes(r, last)]  # C8, tightened (R119)
-        reasons = integration_codes(candidate, last, request.get("binding"), head, one_request=True)
+        reasons = integration_codes(candidate, last, request.get("binding"), head, one_request=True, held=support)
         if refused or reasons:
             return OneRequest(reasons, refused, [], passing, None, None, False, last)
         frame = integration_frame(candidate, last, head)
         currency = Currency(support, None)  # every record read in its declared frame, as the first step read it
-        final = Legality(support, currency.locate)
+        final = Legality(support, currency.locate, request_base_position=legality.request_base_position)
         final.carried, final.candidates = legality.carried, checking.candidates
         kept, more, ok, out, after = self.authorized(request, passing, chain, entries, base, auth, frame,
-                                                     (currency, final), observed=observed)
+                                                     (currency, final), observed=observed, carrier=carrier)
         if not ok or more or out or after is None:  # anything refused after the integration rejects the request
             return OneRequest({"AUTH_ENVELOPE"} if not ok else set(), list(more) + list(out), [], passing, None,
                               None, False, last)
@@ -1455,6 +1498,36 @@ class Admission:
         if after.grows_a_cycle(support):
             reasons.add("CYCLE_SUPPORT")
         return OneRequest(reasons, [], [], kept if not reasons else passing, after, frame, False, last)
+
+    def offer_review_codes(self, chain: Any, record: Mapping[str, Any], trial: Support, head: str) -> set[str]:
+        x = record["target"].get("transformation")
+        if not x or not trial.s.of_kind("INTAKE_OFFER"):
+            return set()
+        prior = self._history(chain)
+        held = Support(State(prior, prior.last))
+        transformation = transformation_of(held.s, x)
+        if transformation is None:
+            return set()
+        frame = integration_frame(transformation.candidate, held, head)
+        if not isinstance(frame, Frame):
+            return set()
+        rid = Workflow(held).submitting_result(x)
+        check = integration_offer_check(held, frame, held.s.record(rid))
+        return set() if offer_review_accepts(trial, check, record["id"]) else {"REF_REVIEW"}
+
+    def human_offer_code(self, state: Any, record: Mapping[str, Any]) -> str | None:
+        if record["actor_class"] != "HUMAN" or record["frame"] != "ADMITTED":
+            return "REF_INTAKE"
+        target = record["target"]
+        self._make_available(target["commit"])
+        if human_offer_base(state.h, state.n, target["commit"]) != target["base"]:
+            return "REF_BASE"
+        try:
+            state.h.trees(target["commit"])
+            state.h.trees(target["base"])
+        except (LookupError, RuntimeError, OSError, ValueError):
+            return "REF_INTAKE"
+        return None
 
     def _base_accepted(self, history: History, base: str, position: int) -> bool:
         """``REF_BASE``'s test (§8.3 step 2; gate-lift plan R100): ``base_commit`` is the head at the request's own
@@ -1633,7 +1706,7 @@ class Admission:
         return None
 
     def authorized(self, request: Mapping[str, Any], passing: list[dict], chain, entries, base, auth, change=None,
-                   checks: tuple = (), observed: str | None = None):
+                   checks: tuple = (), observed: str | None = None, *, carrier: HumanCarrier | None = None):
         """Authorize the records in the trial extension of their own request (reading F10), in the state after the
         request's own transformation when ``change`` is its frame (reading F27), with the per-record ``checks`` of
         steps 6-7 (``codes(record, trial)``) joining each round's refusals (reading F10; steps 4e-ii, 5b), removing
@@ -1660,13 +1733,18 @@ class Admission:
         while passing:
             entry = self.admission_entry(head, expected, request_id(request), "ACCEPT", (), passing, (), expected)
             objects = {d: good[d] for r in passing for d in referenced_objects(r) if d in good} | auth.objects
-            last = self.trial(chain, entry, objects, change)
+            present = {r["id"] for r in passing}
+            pair = carrier if carrier is not None and {carrier.result, carrier.amendment} <= present else None
+            last = self.trial(chain, entry, objects, change, carrier=pair) if pair is not None else \
+                self.trial(chain, entry, objects, change)
             result = authorize(request, passing, last, base, auth.retained)
             if not result.ok:
                 return passing, refused, False, alone, last
             refusals = dict(result.refused)
             for record in passing:
                 more = set().union(*(check.codes(record, last) for check in checks)) if checks else set()
+                if not more and record["kind"] == "REVIEW" and record["outcome"] == "PASS":
+                    more |= self.offer_review_codes(chain, record, last, expected)
                 if more:
                     refusals[record["id"]] = tuple(sorted(set(refusals.get(record["id"], ())) | more))
             later = [] if refusals or result.alone else conformance_alone(passing, last)  # step 7, 5c
@@ -1797,6 +1875,17 @@ def foreign_disposition_code(s: Any, record: Mapping[str, Any]) -> str | None:
         return "REF_TARGET"
     if record["outcome"] == "QUARANTINE" and not set(record["fields"]["paths"]) <= set(change.paths):
         return "REF_PATHS"
+    return None
+
+
+def offer_intake_code(support: Any, record: Mapping[str, Any]) -> str | None:
+    offer = record["target"]["offer"]
+    if admitted_offer_position(support, offer) is None or not support.s.cont(offer) or record["frame"] != "ADMITTED":
+        return "REF_TARGET"
+    if record.get("outcome") in {"ARCHIVE", "MARK_GENERATED", "QUARANTINE", "DISPOSABLE"}:
+        return "REF_OUTCOME"
+    if not any(b["mode"] == "identity" and b["target"] == {"record": offer} for b in record["basis"]):
+        return "BASIS_MINIMUM"
     return None
 
 
@@ -2035,7 +2124,7 @@ def coupling_codes(records: list) -> set[str]:
     return set()
 
 
-def contract_candidate_codes(records: list, trial: Any) -> set[str]:
+def contract_candidate_codes(records: list, trial: Any, *, held: Any = None) -> set[str]:
     """R124's case A (SD-179; re-check M7): a ``COMPLETE`` ``CONTRACT`` result, conformance-clean and stating no memory
     uncertainty, submitting its candidate in a request without ``candidates`` is refused ``SCHEMA_UNSUPPORTED``, the
     whole request, fail closed: SD-179 chose the one-request path, and C33 (i)(b)'s two-request path was not chosen.
@@ -2048,9 +2137,19 @@ def contract_candidate_codes(records: list, trial: Any) -> set[str]:
     w = Workflow(trial)
     for r in results:
         c = w.conformance(r["id"])
-        if c.clean and c.uncertainty is None:
+        if c.clean and c.uncertainty is None and not contract_offer_stage(trial, r, held=held):
             return {"SCHEMA_UNSUPPORTED"}
     return set()
+
+
+def contract_offer_stage(support: Any, result: Mapping[str, Any], head: str | None = None, *, held: Any = None) -> bool:
+    """SD-203 stages clean CONTRACT only while an independently uncleared copy requires review."""
+
+    frame = integration_frame(result["target"]["candidate"], support, head)
+    if not isinstance(frame, Frame) or not frame.exists:
+        return False
+    offered = integration_offer_check(held if held is not None else support, frame, result)
+    return bool(offered.review_required and not offered.intake_blocked and not offered.named_basis_missing)
 
 
 def retained_alone(alone: list) -> list:
@@ -2071,19 +2170,30 @@ def passing_record(record: Mapping[str, Any]) -> bool:
 _READ_TARGETS = frozenset({"RECONSTRUCTION_PROPOSAL", "INTAKE_CLASSIFICATION"})
 
 
-def unread_target(record: Mapping[str, Any]) -> bool:
+def unread_target(record: Mapping[str, Any], *, offers: bool = False) -> bool:
     """Refuse unsupported forms before their step-2 readers run, preserving the R25 salvage path."""
 
     kind = record.get("kind")
     if kind not in _READ_TARGETS:
         return False
     shape = _shape(record.get("target"))
+    if offers and kind == "INTAKE_CLASSIFICATION" and shape == "offer":
+        return False
     return shape not in _ACCEPTED[kind] or (
         kind == "RECONSTRUCTION_PROPOSAL" and shape == "triple" and record.get("frame") != "ADMITTED"
     )
 
 
-def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) -> bool:
+def supported_target(record: Mapping[str, Any], *, offers: bool) -> bool:
+    kind, shape = record.get("kind"), _shape(record.get("target"))
+    if offers and (kind == "INTAKE_OFFER" or (kind, shape) in (("INTAKE_DISPOSITION", "offer"),
+                                                               ("INTAKE_CLASSIFICATION", "offer"))):
+        return True
+    return shape in _ACCEPTED.get(kind, ())
+
+
+def gated(request: Mapping[str, Any], records: list, support: Any, change: Any, *,
+          carrier: HumanCarrier | None = None, offers: bool = False) -> bool:
     """What Admission does not yet accept, though every built check passed (Phase F plan step 6c): any record
     outside ``_ACCEPTED``, and a ``TASK_RESULT`` under no task binding (a human's: gate-lift R23, until L8); a
     candidate in a request claiming no item obligation; and a records-only adoption while any admitted realization
@@ -2106,11 +2216,12 @@ def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) 
     (``principal_request``): the one-request paths (R120) and case C's integrating request. It is kept, fail closed,
     for every other candidate request claiming no item obligation."""
 
-    if any(not isinstance(r, Mapping) or _shape(r.get("target")) not in _ACCEPTED.get(r.get("kind"), ())
+    if any(not isinstance(r, Mapping) or not supported_target(r, offers=offers)
            or r.get("kind") == "TASK_RESULT" and not isinstance(r.get("binding"), Mapping)
+           and (carrier is None or r.get("id") != carrier.result)
            for r in records):
         return True  # an unbound result is a human's: unsupported until L8 (R23, SD-158)
-    if request.get("candidates") and not principal_request(request, records, support):
+    if request.get("candidates") and carrier is None and not principal_request(request, records, support):
         items = Workflow(support).items if support is not None else None
         claims = request.get("claims") or []
         if items is None or not any(isinstance(c, str) and items.of(c) is not None for c in claims):
@@ -2224,7 +2335,7 @@ def conformance_codes(conformance: Any) -> set[str]:
     return set() if conformance.clean else {"CONFORMANCE_INCOMPLETE"}
 
 
-def review_codes(x: str, support: Any, workflow: Any) -> set[str]:
+def review_codes(x: str, support: Any, workflow: Any, *, offers: Any = None) -> set[str]:
     """An integrating request claims together with its current review judgments (§11.5 (3)), read from the
     ledger (reading F32): ``REVIEW(X)`` discharged at the head (``OBLIGATION_PREDICATE_UNMET`` otherwise), by
     reviews whose judged content is what the merged state integrates (§5.10 (b); the judged-content check that
@@ -2243,11 +2354,17 @@ def review_codes(x: str, support: Any, workflow: Any) -> set[str]:
         return {"STALE_RETAINED"}  # what was reviewed is not what integrates
     if review is None or workflow.discharge(review) not in ("DISCHARGED", "DISCHARGED_PROVISIONAL"):
         return {"OBLIGATION_PREDICATE_UNMET"}  # no current, qualified, independent passing review yet
+    if offers is not None and offers.review_required and not any(
+        support.j.supports_integration(rid, s.n) and not framed.j.nonind(rid)
+        and framed.current(rid) > 0 and offer_review_accepts(support, offers, rid)
+        for rid in reviews if framed is not None
+    ):
+        return {"REF_REVIEW"}
     return set()
 
 
 def integration_codes(candidate: str, support: Any, binding: Any, head: str | None = None,
-                      one_request: bool = False) -> set[str]:
+                      one_request: bool = False, *, offer_merit: set[str] | None = None, held: Any = None) -> set[str]:
     """Steps 3-4 of an integrating request for ``C`` (Phase F 4c-iii), on the frame of the transformation an
     admitted result submits with that candidate, bound to that result's producing task (else fail closed): its
     write set within the bound contract's write scope and clear of plan units and unnamed verification rules
@@ -2280,8 +2397,19 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     codes = {f.code for f in frame.structural.findings}
     conformance = workflow.conformance(workflow.current_result(x))  # R46
     codes |= conformance_codes(conformance)
-    if not one_request:
-        codes |= review_codes(x, support, workflow)
+    offer_check = integration_offer_check(held if held is not None else support, frame, result, atomic=one_request)
+    if offer_check.intake_blocked:
+        codes.add("REF_INTAKE")
+        if offer_merit is not None and offer_check.intake_adverse and not (
+            offer_check.missing_offers or offer_check.unreadable
+        ):
+            offer_merit.add("REF_INTAKE")
+    elif offer_check.named_basis_missing:
+        codes.add("SCHEMA_UNSUPPORTED")  # A11 §4.5 named-offer basis widening awaits its full owner.
+    elif one_request and offer_check.atomic_wait:
+        codes.add("REF_REVIEW")
+    elif not one_request:
+        codes |= review_codes(x, support, workflow, offers=offer_check)
     contract = conformance.contract[0]
     plan = conformance.principal_plan  # a principal's: the plan whose units it writes (R118)
     if contract is None or outside_scope(frame, contract.write_scope, plan):

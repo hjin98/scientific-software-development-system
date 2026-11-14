@@ -42,6 +42,7 @@ from ssds.ledger.read import MEMORY_NONE_REASON, MEMORY_SLOTS, slot_value_ok
 
 from .frames import Frame, frame_of, in_enactment_frame, integrating_position, transformation_of
 from . import writescope
+from .human_carrier import HumanCarrier, carrier_for_record
 from .library import HEURISTIC, TEMPLATES
 from .plans import required_evidence_specs, required_slots, resolve
 from .state import F
@@ -352,7 +353,8 @@ class Conformance:
             # write scope the plan's units, the bound obligation's plan subject (for an event-keyed coordination,
             # R91's admission plan, read at the envelope's issue), resolved by ``writescope.scope_on`` on both sides
             budget = self.s.policy.flow("budget")
-            slots = system_slots(self.w, bound, self.memory_state)
+            memory_state = self.memory_state if self.human_carrier is None else self.s
+            slots = system_slots(self.w, bound, memory_state)
             return Contract("NOT_APPLIES", budget, (bound.plan,), (), (), (), (), (), (), (), slots, ()), None, ""
         bound = self.bound
         if bound is None:
@@ -362,14 +364,21 @@ class Conformance:
         return Contract("NOT_APPLIES", budget, (), (), (), (), (), (), (), (), slots, ()), None, ""
 
     @cached_property
+    def human_carrier(self) -> HumanCarrier | None:
+        return carrier_for_record(self.s, self.rid)
+
+    @cached_property
     def bound(self) -> Any:
         """The obligation the result is bound to, resolved for its system contract: at this head
         (``binding_index``), else at the verified envelope's issue position by historical view. Frame evidence
         routes disappear when their answer is admitted (R57, R58), and an event-keyed coordination is outside the
         index (gate-lift plan R91, Codex K3): the task still owes the system contract it was issued under (§14.1:
         conformance is a function of the contract at the task's basis; L5's re-check M2). A reader needing only
-        what every system contract shares reads ``system_result`` instead (N1's cost)."""
+        what every system contract shares reads ``system_result`` instead (N1's cost). A verified direct human
+        carrier (SD-189) uses its exact held predecessor's obligation."""
 
+        if self.human_carrier is not None:
+            return self.human_carrier.obligation
         obligation = (self.record.get("binding") or {}).get("obligation", "")
         bound = self.w.binding_index().get(obligation)
         if bound is None:
@@ -780,7 +789,12 @@ class Conformance:
 
     def _t_obligation_slots_filled(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         required = set(contract.slots) | (set(required_slots(item)) if item is not None else set()) | self.memory_slots
-        return [f"required slot {name} is empty or missing" for name in sorted(required) if not _filled(name, self.slots.get(name))]
+        findings = [f"required slot {name} is empty or missing" for name in sorted(required)
+                    if not _filled(name, self.slots.get(name))]
+        if self.human_carrier is not None:
+            findings += [f"memory slot {name} is outside the human coordination contract"
+                         for name in sorted(MEMORY_SLOTS & self.slots.keys())]
+        return findings
 
     # -- the memory templates 1-4 (catalogue §14.3; Manual §16.11 (c), (f), (g); S-10 items 5, 8; gate-lift L2e) -------
 
@@ -791,7 +805,8 @@ class Conformance:
 
         from .items import memory_owed
 
-        return memory_owed(self.memory_state) and bool(self.memory_slots or MEMORY_SLOTS & set(self.slots))
+        return self.human_carrier is None and memory_owed(self.memory_state) \
+            and bool(self.memory_slots or MEMORY_SLOTS & set(self.slots))
 
     @cached_property
     def position(self) -> int:
@@ -1089,11 +1104,11 @@ class Conformance:
         coordination decision with its plan-unit candidate included ((g)(2)). The request is read as submitted
         (gate-lift plan R128; Manual §16.11 (g)(1)): the records admitted with the result, and those step 7 refused
         alone, whose bytes its entry retains (``_refused_alone``), so a case-B result stays route 2 once its
-        ``AMEND`` is refused."""
+        ``AMEND`` is refused. A verified human carrier is coupled to its ``AMEND`` through the shared pair."""
 
         from .outcomes import passing
 
-        if not self.has_candidate:
+        if not self.has_candidate or self.human_carrier is not None:
             return 2
         task = (self.record.get("binding") or {}).get("task")
         submitted = [fact.record for rid, fact in self.s.records.items()
@@ -1136,7 +1151,7 @@ class Conformance:
         from .items import memory_owed
 
         obligation = (self.record.get("binding") or {}).get("obligation")
-        if not memory_owed(self.memory_state) or not isinstance(obligation, str) \
+        if not isinstance(obligation, str) or not memory_owed(self.memory_state) \
                 or not any(unavailable(self.slots.get(slot)) for slot in MEMORY_SLOTS):
             return None
         evaluated = self.evaluated

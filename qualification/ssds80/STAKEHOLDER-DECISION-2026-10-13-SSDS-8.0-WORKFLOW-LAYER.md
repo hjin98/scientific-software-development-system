@@ -1472,6 +1472,14 @@ No admitted record changes.
 
 No admitted record changes.
 
+**127. Pinned cross-family recheck and continuation (2026-11-14).** The stakeholder replied:
+
+> Yes, I authorize sending 2036dbf3 and the SSDS source needed for the cross-family recheck to Claude through the read-only CLI. Then continue L8l and L8n autonomously and leave any new design questions to the end.
+
+- **SD-205:** Authorizes review egress for the exact candidate `2036dbf3be6f7530727a585dd5efd1f50072f752` and necessary SSDS source through the read-only Claude CLI. Existing step-specific qualification boundaries stay in force.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

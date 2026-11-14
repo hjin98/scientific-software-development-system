@@ -4,10 +4,17 @@ import unittest
 
 from ssds.content import Entry, Tree
 from ssds.content import ancestry
+from ssds.derivation import Workflow
+from ssds.derivation.frames import Frame, Transformation
 from ssds.derivation.history import History
-from ssds.derivation.offers import blobs_given, human_offer_base, shared_offer_content
+from ssds.derivation.offers import (blobs_given, human_offer_base, integration_offer_check, offer_review_accepts,
+                                    shared_offer_content)
+from ssds.derivation.queries import intake_object
+from ssds.dispatcher.requests import integration_due
+from ssds.ledger.read import transformation_id, with_id
 
 from ._fixtures import commit, git, record, sshsig
+from ._scenario import Scenario, attested, judgment, on_record
 from .test_admission_requests import RequestFixture
 from ssds.admission.request import request_message
 
@@ -106,6 +113,163 @@ class OfferBase(RequestFixture):
         self.assertIsNone(human_offer_base(history, 1, "offer"))
         self.assertEqual(human_offer_base(history, 0, "offer"), "ancestor")
         self.assertEqual(human_offer_base(history, 1, "unavailable"), "unavailable")
+
+
+class HeldOfferChecks(unittest.TestCase):
+    """Use the actual derivation. The offer writer stays disabled, so entries here are seeded."""
+
+    def setUp(self):
+        self.sc = Scenario('[[unit]]\nid = "work"\nkind = "D3"\nscope = [{file = "work.md"}]',
+                           {"work.md": "before"})
+        self.base = self.sc.head
+        prior = self.sc.trees[self.base]
+        self.offered = self.sc.add_tree(prior.replace({"work.md": b"copied"}))
+        self.candidate = self.sc.add_tree(prior.replace({"work.md": b"copied", "unused": b"different"}))
+
+    def offer(self):
+        offer = with_id({**record("INTAKE_OFFER", target={"commit": self.offered, "base": self.base}),
+                         "provenance": {"locator": "isolated:fixture"},
+                         "recorded_at": f"2026-11-14T00:00:{self.sc.position:02d}Z"})
+        self.sc.admit(offer)
+        return offer["id"]
+
+    def dispose(self, offer, outcome, *, attest=False):
+        disposition = judgment("INTAKE_DISPOSITION", {"offer": offer}, outcome,
+                               basis=[on_record(offer, mode="identity")])
+        disposition = with_id({**disposition, "recorded_at": f"2026-11-14T00:00:{self.sc.position:02d}Z"})
+        self.sc.admit(*(attested(disposition) if attest else [disposition]))
+
+    def check(self, *named, atomic=False):
+        support = self.sc.derive()
+        xid = transformation_id(self.base, self.candidate)
+        frame = Frame(support.s.h, support.s.n, Transformation(xid, self.base, self.candidate), None)
+        return support, integration_offer_check(support, frame, {"fields": {"offers": named}}, atomic=atomic)
+
+    def test_named_offer_waits_for_independent_absorb_and_preserves_held_history(self):
+        offer = self.offer()
+        self.dispose(offer, "ABSORB")  # same outcome without the independent human attestation
+        _, earlier = self.check(offer)
+        self.assertEqual(earlier.intake_wait, {offer})
+        self.assertTrue(earlier.dispatcher_wait)
+        self.dispose(offer, "ABSORB", attest=True)
+        _, later = self.check(offer)
+        self.assertFalse(later.intake_blocked)
+        self.assertTrue(earlier.intake_blocked)
+
+    def test_adverse_and_wait_are_distinct_and_adverse_survives_loss(self):
+        rejected, pending = self.offer(), self.offer()
+        self.dispose(rejected, "REJECT")
+        self.sc.recovery()
+        _, result = self.check(rejected, pending)
+        self.assertEqual(result.intake_adverse, {rejected})
+        self.assertEqual(result.intake_wait, {pending})
+        self.assertFalse(result.dispatcher_wait)
+
+    def test_exact_match_still_requires_review_after_clearance_is_lost(self):
+        offer = self.offer()
+        self.dispose(offer, "ABSORB", attest=True)
+        self.assertFalse(self.check()[1].review_required)
+        self.sc.recovery()
+        _, check = self.check(atomic=True)
+        self.assertEqual(check.review_required, {"work.md"})
+        self.assertTrue(check.atomic_wait)
+
+    def test_missing_or_unreadable_offer_withholds_integration(self):
+        missing = "sha256:" + "a" * 64
+        self.assertEqual(self.check(missing)[1].missing_offers, {missing})
+        offer = self.offer()
+        del self.sc.trees[self.offered]
+        _, check = self.check()
+        self.assertEqual(check.unreadable, {offer})
+        self.assertTrue(check.intake_blocked)
+        self.assertTrue(check.dispatcher_wait)
+
+    def test_review_coverage_and_attestation_must_apply_to_one_record(self):
+        self.offer()
+        typed = judgment("REVIEW", {"transformation": transformation_id(self.base, self.candidate)}, "PASS",
+                         fields={"offer_acceptance": ["work.md"]})
+        attestation, = attested(typed)[1:]
+        self.sc.admit(typed)
+        self.sc.admit(attestation)  # correct digest, wrong entry
+        other = with_id({**typed, "recorded_at": "2026-11-14T00:00:00Z"})
+        self.sc.admit(*attested(other))
+        support, check = self.check()
+        self.assertFalse(offer_review_accepts(support, check, typed["id"]))
+        self.assertTrue(offer_review_accepts(support, check, other["id"]))
+
+    def test_dispatcher_waits_only_while_named_clearance_is_undecided(self):
+        from .test_routes import Flow
+
+        flow = Flow()
+        self.sc = flow.sc
+        self.base = flow.sc.head
+        self.offered = flow.sc.add_tree(flow.sc.trees[self.base].replace({"records.md": b"# Records\nCopy.\n"}))
+        offer = self.offer()
+        x, candidate = flow.submit("# Records\nCopy.\n")
+        result = flow.sc.entries[-1]["records"][0]
+        flow.sc.entries[-1]["records"][0] = with_id({**result, "fields": {**result["fields"], "offers": [offer]}})
+        flow.review(x, candidate, "PASS")
+        waiting = integration_due(flow.w(), x)
+        self.assertIn("intake", waiting.unmet)
+        self.assertEqual(waiting.offer_check.intake_wait, {offer})
+        self.dispose(offer, "REJECT")
+        adverse = integration_due(flow.w(), x)
+        self.assertNotIn("intake", adverse.unmet)
+        self.assertEqual(adverse.offer_check.intake_adverse, {offer})
+
+    def test_offer_opens_investigation_then_human_disposition(self):
+        offer = self.offer()
+        target = {"offer": offer}
+        workflow = Workflow(self.sc.derive())
+        investigator, = (o for o in workflow.obligations if o.kind == "INTAKE" and o.target == target)
+        self.assertEqual((investigator.holder, workflow.readiness(investigator).state), ("INVESTIGATOR", "READY"))
+        details = intake_object(workflow, target)
+        self.assertEqual((details["base"], details["commit"], details["paths"]),
+                         (self.base, self.offered, ["work.md"]))
+        classification = judgment("INTAKE_CLASSIFICATION", target, "PROPOSED", fields={"kind": "D4"},
+                                  basis=[on_record(offer, mode="identity")])
+        self.sc.admit(classification)
+        workflow = Workflow(self.sc.derive())
+        steps = [o for o in workflow.obligations if o.kind == "INTAKE" and o.target == target]
+        disposition, = (o for o in steps if o.params.get("step") == "dispose")
+        self.assertEqual((disposition.holder, workflow.readiness(disposition).state), ("HUMAN", "READY"))
+        self.assertEqual(workflow.readiness(investigator).state, "ANSWERED")
+        details = intake_object(workflow, target)
+        self.assertEqual(details["classifications"][0]["record"], classification["id"])
+        self.assertEqual(details["classifications"][0]["label"], "CANDIDATE")
+        self.dispose(offer, "REJECT")
+        workflow = Workflow(self.sc.derive())
+        self.assertEqual(workflow.readiness(disposition).state, "ANSWERED")
+        self.assertTrue(intake_object(workflow, target)["dispositions"][0]["stands"])
+        self.assertEqual(self.check(offer)[1].intake_adverse, {offer})
+
+    def test_late_offer_routes_review_to_human_without_reclassifying_old_prefix(self):
+        from .test_routes import Flow
+
+        flow = Flow()
+        self.sc = flow.sc
+        self.base = flow.sc.head
+        self.offered = flow.sc.add_tree(flow.sc.trees[self.base].replace({"records.md": b"# Records\nCopy.\n"}))
+        x, _ = flow.submit("# Records\nCopy.\n")
+        earlier = flow.w()
+        review, = [o for o in earlier.obligations if o.kind == "REVIEW" and o.target == {"transformation": x}]
+        self.assertIn("agent:fresh-reviewer", earlier.eligible_judges(review))
+        self.offer()
+        held = flow.w()
+        self.assertEqual(held.offer_review_check(x).review_required, {"records.md"})
+        self.assertNotIn("agent:fresh-reviewer", held.eligible_judges(review))
+        self.assertIn("no eligible judge", held.readiness(review).waiting_on)
+        self.assertIn("agent:fresh-reviewer", earlier.eligible_judges(review))
+
+    def test_standing_offer_disagreement_waits_for_human_attention(self):
+        offer = self.offer()
+        self.dispose(offer, "REJECT")
+        self.dispose(offer, "ABSORB", attest=True)
+        workflow = Workflow(self.sc.derive())
+        attention, = [o for o in workflow.obligations if o.target.get("offer") == offer
+                      and o.kind == "HUMAN_ATTENTION"]
+        self.assertEqual((attention.holder, workflow.readiness(attention).state), ("HUMAN", "WAITING"))
+        self.assertFalse(any(o.kind == "ADJUDICATE_DISAGREEMENT" for o in workflow.obligations))
 
 
 if __name__ == "__main__":

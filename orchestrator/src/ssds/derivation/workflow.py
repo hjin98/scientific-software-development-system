@@ -400,8 +400,8 @@ class Workflow:
 
         out = []
         for o in Consequences(self.d).intake:
-            target = {"absorption": o.about[1], "key": list(o.about[2:])} if o.about[0] == "delta" \
-                else {"change": o.about[1]}
+            target = ({"absorption": o.about[1], "key": list(o.about[2:])} if o.about[0] == "delta"
+                      else {o.about[0]: o.about[1]})
             out.append(make("INTAKE", target, holder=INVESTIGATOR, detail=o.detail))
             if self.intake_classifications(target):
                 out.append(make("INTAKE", target, DISPOSE, holder=HUMAN, detail=f"dispose: {o.detail}"))
@@ -414,6 +414,10 @@ class Workflow:
 
         if "change" in target:
             return next((c.position for c in self.s.foreign_changes if c.absorption == target["change"]), None)
+        if "offer" in target:
+            from .offers import admitted_offer_position
+
+            return admitted_offer_position(self.d, target["offer"])
         return self.items.entry_positions.get(target.get("absorption")) if target.get("absorption") else None
 
     def intake_classifications(self, target: dict[str, Any]) -> list[str]:
@@ -438,6 +442,10 @@ class Workflow:
 
         if "change" in target:
             target = {"absorption": target["change"]}  # R165: the intake target to its records' target
+        if "offer" in target:
+            from .offers import offer_dispositions
+
+            return list(offer_dispositions(self.d, target["offer"]))
         s, j = self.s, self.d.j
         return [r for r in s.of_kind("INTAKE_DISPOSITION") if s.record(r)["target"] == target
                 and (j.stands(r) if s.record(r)["outcome"] == "ABSORB" else j.stands_adverse(r))]
@@ -472,7 +480,7 @@ class Workflow:
 
         if o.params.get("step") == "dispose":
             return []
-        if "change" not in o.target and not o.target.get("absorption"):
+        if "change" not in o.target and "offer" not in o.target and not o.target.get("absorption"):
             return [FE_WAIT]
         n = self.intake_iterations(o)
         if n >= self.s.policy.flow("budget"):
@@ -851,6 +859,18 @@ class Workflow:
         for z in sorted(self.s.records):
             if not self.d.passing(z) or not self.s.acts(z) or self.s.superseded(z):
                 continue  # the disagreement ends with the vetoed judgment's supersession (§5.10 (d), §10.3)
+            record = self.s.record(z)
+            target = record["target"]
+            if record["kind"] == "INTAKE_DISPOSITION" and "offer" in target:
+                if self.s.frame is None:
+                    standing = self.intake_dispositions(target)
+                    if z in standing:
+                        for adverse in standing:
+                            if self.s.record(adverse)["outcome"] != "ABSORB" and not self.d.j.relieved(adverse, z):
+                                out.append(make("HUMAN_ATTENTION", {"offer": target["offer"], "adverse": adverse,
+                                                                   "vetoes": z}, holder=HUMAN,
+                                                detail="unowned offer disposition disagreement"))
+                continue
             for x in self._vetoes_of(z):
                 out.append(make("ADJUDICATE_DISAGREEMENT", {"record": x}, {"vetoes": z}, holder=REVIEWER))
         for obligation, records in sorted(self.d.a.by_obligation.items()):
@@ -1444,6 +1464,8 @@ class Workflow:
                     waiting.append(ADOPTING_WAIT)
         if o.kind == "HUMAN_ATTENTION" and "escalated" in o.target:  # R92: unanswerable until R30's widening
             waiting.append("a human decision on an escalation is admitted from L8 (R30's widening)")
+        if o.kind == "HUMAN_ATTENTION" and "offer" in o.target and "vetoes" in o.target:
+            waiting.append("a human decision on an unowned offer disagreement awaits L8m")
         if o.kind == "COORDINATE" and ("late" in o.target or "reapply" in o.target):
             from .reports import Reports
 
@@ -1620,7 +1642,14 @@ class Workflow:
                     authors |= self.s.authors(unit, rev)
             return frozenset(authors) or frozenset({UNKNOWN})
         if o.kind == "REVIEW":
-            return self.d.j.transformation_authors(target["transformation"])  # the one rule (plan review 6e0fa9e NB-1)
+            transformation = target["transformation"]
+            authors = self.d.j.transformation_authors(transformation)
+            offered = self.offer_review_check(transformation)
+            if offered is not None:
+                authors |= frozenset(actor for actors in offered.shared.own_authors.values() for actor in actors)
+                if offered.review_required or offered.unreadable:
+                    authors |= {UNKNOWN}
+            return authors
         if o.kind in ("ADJUDICATE", "ADJUDICATE_DISAGREEMENT", "REVALIDATE"):
             return self.d.j.root_authors(target["record"]) if target["record"] in self.s.records else frozenset({UNKNOWN})
         if o.kind in ("ASSESS", "READING"):  # the claim's authors and the realization's lineage (§10.3, §6.9)
@@ -1643,6 +1672,27 @@ class Workflow:
                 out |= self.d.j.root_authors(target["record"])
             return frozenset(out)
         return frozenset({UNKNOWN})
+
+    def offer_review_check(self, transformation: str):
+        """Offer items for a declared carrier on the held integration effect, before reviewer qualification."""
+
+        from .frames import integration_frame_at, integration_target, transformation_of
+        from .offers import integration_offer_check
+
+        state = self.s
+        if not state.of_kind("INTAKE_OFFER"):
+            return None
+        result = self.submitting_result(transformation)
+        original = transformation_of(state, transformation)
+        if result is None or original is None:
+            return None
+        y = integration_target(state.h, state.h.head(state.n), original)
+        if y is None:
+            return None
+        frame = integration_frame_at(state.h, state.n, y, state.enactment(transformation))
+        record = state.record(result)
+        obligation = (record["binding"] or {}).get("obligation")
+        return integration_offer_check(self.d, frame, record, obligation=obligation)
 
     # -- what the renderers read (Phase E step 7) --------------------------------------------------------
 
