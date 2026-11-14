@@ -14,6 +14,7 @@ from .state import T
 from .trust import trust_roots
 
 OPERATIVE_MODES = frozenset({"LEGACY", "UNGOVERNED"})
+ORDINARY_MODES = OPERATIVE_MODES | {"NATIVE"}
 _UNMOVED_KINDS = frozenset({"UNCLASSIFIED", "MANIFEST", "POLICY", "EXTERNAL"})
 
 
@@ -101,8 +102,8 @@ def unexplained_mode_paths(frame: Any, effect: TreeView, covered: set[str]) -> t
                 new_mode = mode_key(frame.mode_spec(destination)) if destination else ("UNCOVERED", None, None)
                 if new_mode == mode:
                     continue
-                ordinary = OPERATIVE_MODES | {"NATIVE"}
-                if (mode[0] not in ordinary or new_mode[0] not in ordinary) and "LEGACY" not in (mode[0], new_mode[0]):
+                if (mode[0] not in ORDINARY_MODES or new_mode[0] not in ORDINARY_MODES) \
+                        and "LEGACY" not in (mode[0], new_mode[0]):
                     continue
                 if any(
                     (held.structure.subj(unit), effect.structure.subj(unit)) == (source, destination)
@@ -246,18 +247,9 @@ def signed_mode_approval(history, entry) -> bool:
                               proof["signature"]))
 
 
-
 def subject_mode_problems(fields: Any, state: Any) -> list[str]:
-    """A non-cutover ``MODE_TRANSITION`` at the held head (Manual §19.1; Phase G plan GR29): an effective subject of a
-    kind that may move, whose current mode is one of GR28's forms and differs from the new one, neither side
-    ``NATIVE`` (a cutover or a rollback, step 7) nor ``UNCLASSIFIED``.
+    """GR29's non-cutover subject restrictions, shared by Admission and /3 replay."""
 
-    The unit form ``{unit, from, to}`` (gate-lift plan R157) is refused here, schema-valid or not, until its carrier
-    path exists: a unit transition travels in its carrier's frame and acts at integration (A11:164, Manual §19.1),
-    and history replays only ``subject`` and ``mode``. L8k lifts this for non-NATIVE transitions, L9 for NATIVE."""
-
-    if isinstance(fields, Mapping) and "unit" in fields:
-        return ["a unit MODE_TRANSITION is not admitted until its carrier path exists (L8k; NATIVE at L9)"]
     if not isinstance(fields, Mapping) or not isinstance(fields.get("mode"), Mapping):
         return []  # the record's own grammar reports it
     subject, mode = fields.get("subject"), dict(fields["mode"])
