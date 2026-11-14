@@ -1409,6 +1409,26 @@ No admitted record changes.
 
 No admitted record changes.
 
+**120. L8i shared legacy release and applicability (2026-11-13).** The stakeholder answered the two L8i detailing questions here.
+
+> Yes. Build the shared release path in L8i and keep mode-changing consumers in L8k.
+
+- **SD-194:** L8i owns the shared `LEGACY_RELEASE` admission path and its policy designation of one human per exact legacy protocol token. With no designation, release is refused. L8k retains mode-changing consumers. This advances the shared prerequisite previously deferred in SD-187, without advancing SD-191's deferred new-subject carve-out or SD-192's transitions.
+
+> Yes. Reuse only for the same tenure, protocol and scope.
+
+- **SD-195:** Bind the release to the exact source subject tenure, legacy protocol and resolved scope it approved. A change to any of those requires fresh approval. One still-applicable release can support both promotion and a later carve-out of the same scope.
+
+The decisions apply to the shadow cycle. No admitted record changes.
+
+**121. L8i shadow ruleset activation (2026-11-13).** After an old-format replay discriminator, the stakeholder answered whether L8i may qualify mode inheritance with a distinct system ruleset selected at signed shadow-fixture genesis.
+
+> Yes. Use a distinct ruleset for new shadow fixtures and defer existing-ledger upgrades.
+
+- **SD-196:** The new inheritance rule is scoped to a distinct ledger-bound system ruleset on newly approved shadow fixture genesis. Existing ledger prefixes retain their own rules. Existing-ledger upgrades stay with the `RULESET_ADOPTION` owner. The decision neither widens F1 nor authorizes any real-ledger action.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
