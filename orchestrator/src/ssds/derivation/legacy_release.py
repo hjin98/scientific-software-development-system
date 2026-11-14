@@ -78,21 +78,26 @@ def _binding(state: State, units: tuple[str, ...], position: int) -> _Approval |
     return _Approval(position, source, units, scope)
 
 
-def release_problems(state: State, record: dict[str, Any]) -> list[str]:
-    """Content checks for a schema-valid release, after the observing lifecycle signature gate."""
-
+def _qualify(state: State, record: dict[str, Any]) -> tuple[_Approval | None, str | None]:
     if state.h.ruleset(state.n)["system"] != L8I_RULESET:
-        return ["LEGACY_RELEASE requires the activated fixture ruleset"]
+        return None, "LEGACY_RELEASE requires the activated fixture ruleset"
     if record["frame"] != "ADMITTED":
-        return ["a LEGACY_RELEASE has frame ADMITTED"]
+        return None, "a LEGACY_RELEASE has frame ADMITTED"
     approval = _binding(state, tuple(sorted(record["fields"]["scope"])), state.n + 1)
     if approval is None:
-        return ["the release names fully resolved ordinary units of one effective legacy source"]
+        return None, "the release names fully resolved ordinary units of one effective legacy source"
     policy = policy_at(state.h, state.n)
     owner = policy.legacy_owners.get(approval.source.protocol) if policy is not None else None
     if owner != record["actor"]:
-        return ["the approving human is not the designated owner for the exact legacy protocol"]
-    return []
+        return None, "the approving human is not the designated owner for the exact legacy protocol"
+    return approval, None
+
+
+def release_problems(state: State, record: dict[str, Any]) -> list[str]:
+    """Content checks for a schema-valid release, after the observing lifecycle signature gate."""
+
+    _, problem = _qualify(state, record)
+    return [problem] if problem is not None else []
 
 
 def _approved(support: Support, rid: str) -> _Approval | None:
@@ -114,7 +119,8 @@ def _approved(support: Support, rid: str) -> _Approval | None:
     if cutoff is not None and position >= cutoff:
         return None
     before = State(history, position - 1)
-    if release_problems(before, fact.record):
+    approval, _ = _qualify(before, fact.record)
+    if approval is None:
         return None
     public = trust_roots(entries[:position]).humans.get(actor)
     proof = (fact.record["provenance"] or {}).get("approval")
@@ -122,7 +128,7 @@ def _approved(support: Support, rid: str) -> _Approval | None:
             or not verify_sshsig(public, lifecycle_message(history.ledger_id, position, entry.entry["prev"],
                                                             fact.record), proof["signature"]):
         return None
-    return _binding(before, tuple(sorted(fact.record["fields"]["scope"])), position)
+    return approval
 
 
 def _same_at(approval: _Approval, view: TreeView, source: str) -> bool:
