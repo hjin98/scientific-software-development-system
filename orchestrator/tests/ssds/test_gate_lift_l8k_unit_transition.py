@@ -120,7 +120,7 @@ class UnsignedMoveIntoLegacy(UnsignedMoveGeometry):
     MODES = {**SignedUnitMove.MODES, "s1": UNGOVERNED}
     test_replacement_unit_cannot_bypass_exact_legacy_move_identity = None
 
-    def test_entire_replacement_subtree_cannot_bypass_transition_into_legacy(self):
+    def test_entire_replacement_subtree_cannot_bypass_transition(self):
         renamed = MOVED.replace('id = "p"', 'id = "replacement"').replace(
             'part_of = "p"', 'part_of = "replacement"').replace('id = "u"', 'id = "replacement.child"')
         current = (self.product / ".ssds/manifest.toml").read_text()
@@ -146,3 +146,18 @@ class EndedCarrier(SignedUnitMove):
 
 class NativeReplacement(UnsignedMoveIntoLegacy):
     MODES = {**SignedUnitMove.MODES, "s1": {"mode": "NATIVE", "ruleset": L8KN_RULESET}, "s2": UNGOVERNED}
+
+
+class UngovernedSourceMove(SignedUnitMove):
+    MODES = {**SignedUnitMove.MODES, "s1": UNGOVERNED}
+    test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier = None
+
+    def test_ungoverned_move_requires_transition_and_no_legacy_release(self):
+        self.prepare_change("item", INITIAL, MOVED)
+        self.review()
+        self.assert_enactment_missing()
+        self.transition("p", modes=(UNGOVERNED, DESTINATION_MODE))
+        self.assertTrue(self.due().due, self.due())
+        self.publish_change()
+        self.assertEqual(self.state().view.structure.subj("u"), "s2")
+        self.assertEqual(self.state().mode_spec("s2"), DESTINATION_MODE)
