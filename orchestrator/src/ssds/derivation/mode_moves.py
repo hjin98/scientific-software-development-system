@@ -82,13 +82,13 @@ def cross_mode_moves(frame: Any, effect: TreeView) -> tuple[dict[str, Move], set
 
 
 def unexplained_mode_paths(frame: Any, effect: TreeView, covered: set[str]) -> tuple[str, ...]:
-    """Retained bytes crossing into or out of legacy governance need a covered membership change."""
+    """Retained bytes crossing governed modes need a covered membership change."""
 
     if frame.h.ruleset(frame.n)["system"] != L8KN_RULESET or not frame.structure_delta:
         return ()
     held = TreeView(effect.tree, frame.head_view.structure, effect.manifest_path)
     out = []
-    for path in sorted(held.ownership.keys() & effect.ownership.keys()):
+    for path in sorted(held.ownership.keys() & effect.ownership.keys() & frame.head_tree.keys()):
         for old in held.ownership[path]:
             source = held.structure.subj(old.owner)
             mode = mode_key(frame.h.mode(frame.n, source)) if source else ("UNCOVERED", None, None)
@@ -99,7 +99,10 @@ def unexplained_mode_paths(frame: Any, effect: TreeView, covered: set[str]) -> t
                 if not (overlap or empty) or destination == source:
                     continue
                 new_mode = mode_key(frame.mode_spec(destination)) if destination else ("UNCOVERED", None, None)
-                if new_mode == mode or "LEGACY" not in (mode[0], new_mode[0]):
+                if new_mode == mode:
+                    continue
+                ordinary = OPERATIVE_MODES | {"NATIVE"}
+                if (mode[0] not in ordinary or new_mode[0] not in ordinary) and "LEGACY" not in (mode[0], new_mode[0]):
                     continue
                 if any(
                     (held.structure.subj(unit), effect.structure.subj(unit)) == (source, destination)

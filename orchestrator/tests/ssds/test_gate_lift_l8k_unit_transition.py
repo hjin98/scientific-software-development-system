@@ -142,3 +142,7 @@ class EndedCarrier(SignedUnitMove):
         released = self.release("p")
         with self.assertRaisesRegex(EntryInvalid, "no longer pending"):
             self.transition("p", released)
+
+
+class NativeReplacement(UnsignedMoveIntoLegacy):
+    MODES = {**SignedUnitMove.MODES, "s1": {"mode": "NATIVE", "ruleset": L8KN_RULESET}, "s2": UNGOVERNED}
