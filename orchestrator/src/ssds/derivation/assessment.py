@@ -33,6 +33,7 @@ from typing import Any
 
 from ssds.content import (SpecDeclaration, TreeView, canonical_reference, is_canonical, jcs, judge,
                           recorded_identity)
+from ssds.ledger.read import L8I_RULESET
 
 from .frames import transformation_of
 from .realization import basis_problems, context_available, on_minus
@@ -834,6 +835,8 @@ class Assessments:
                           value: Callable[[Any], int]) -> int:
         if basis_problems(basis):
             return F  # an execution basis outside its types re-resolves nothing (F96)
+        if self.s.h.ruleset(self.s.n)["system"] == L8I_RULESET and not context_available(basis, self.s.analyzer_set):
+            return F
         tree = self.s.view.tree
         ignore = tuple(basis["context"]["ignore"])
         result = T

@@ -9,7 +9,7 @@ from ssds.admission.genesis import admit_genesis, prepare_genesis
 from ssds.admission.request import BoundaryRefused, EntryInvalid, request_message
 from ssds.derivation import Frame, Policy, Transformation, derive, eligible_releases, trust_roots
 from ssds.derivation.legacy_release import Source, applicable
-from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET, human_key_id, read_chain, transformation_id, with_id
+from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET, human_key_id, ledger_ref, read_chain, transformation_id, with_id
 
 from ._fixtures import commit, git, human_key, record, sshsig
 from .test_admission_genesis import GenesisFixture, LEGACY, MANIFEST
@@ -197,6 +197,28 @@ class SignedRelease(GenesisFixture):
         self.observe_content()
         held = self.held()
         self.assertFalse(applicable(held, exact, "guide.intro", "guide", self.frame(held)))
+
+    def test_loss_withholds_the_retained_release_without_continuity(self):
+        self.activate()
+        rid = self.approved()
+        held = self.held()
+        self.assertTrue(applicable(held, rid, "guide.intro", "guide", self.frame(held)))
+        retained = self.chain().entries[-1]
+        self.approved(self.release(recorded_at="2026-10-20T00:00:00Z"))
+        ledger = self.home.ledger_repository("demo")
+        git(ledger, "update-ref", ledger_ref("demo"), retained.commit)
+        recovered = self.admission.qualification(self.chain())
+        self.assertEqual(recovered.state, "ROLLBACK")
+        loss = record("LEDGER_LOSS", target=None, actor=self.actor, fields=self.admission.prepare_loss())
+        self.admission.admit_lifecycle(loss, sshsig(self.private, self.admission.lifecycle_message(loss)), None)
+
+        held = self.held()
+        self.assertIn(rid, held.s.records)
+        self.assertFalse(held.s.cont(rid))
+        self.assertFalse(applicable(held, rid, "guide.intro", "guide", self.frame(held)))
+        fresh = self.approved(self.release(recorded_at="2026-10-20T00:00:01Z"))
+        held = self.held()
+        self.assertTrue(applicable(held, fresh, "guide.intro", "guide", self.frame(held)))
 
     def test_protocol_change_breaks_source_tenure_even_after_return(self):
         self.activate()

@@ -5,7 +5,7 @@ from functools import partial
 from unittest import mock
 
 from ssds.admission.genesis import admit_genesis
-from ssds.derivation import F, on_minus
+from ssds.derivation import F, T, on_minus
 from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET, with_id
 
 from . import test_phase_f_step9d_iii as harness
@@ -36,6 +36,8 @@ class ActivatedExecution(Fixture):
             with self.subTest(system=system):
                 basis = {**execution, "context": {**execution["context"], "system": system}}
                 self.assertIs(on_minus(basis, self.trees(basis["tree"]), after.s.analyzer_set), expected)
+                entry = {"mode": "execution", "class": "CONSUMER:REALIZATION", "target": basis}
+                self.assertEqual(after.sat(entry, after.values.__getitem__), T if expected else F)
 
     def test_a_signed_runner_cannot_relabel_an_activated_execution_as_historical(self):
         executor = self.executor(GOOD)
