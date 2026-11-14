@@ -18,13 +18,15 @@ from .execution import configuration as run_configuration
 from .execution import effective_bound_hours, execution_basis, outcome_problems
 from .frames import (Frame, Transformation, frame_at, frame_destination, frame_submission, frame_state,
                      in_enactment_frame, integration_fields, integration_frame_at, integration_target, transformation_of)
-from .icommit import IntegrationCommit, fence_spec, icommit_spec, rebase_identity_refused
+from .icommit import IntegrationCommit, collected_offer_spec, fence_spec, icommit_spec, rebase_identity_refused
 from .reattest import current_result, is_reattestation, other_answers, reattests, spending_answers
 from .history import DERIVATION_VERSION, CheckpointInvalid, History, TreeSource, expected_head
 from .history import forbidden_repositories, repositories_at, repository_lists  # the list in force (R167-R168)
 from .outcomes import adverse, passing
-from .offers import (OfferIntegrationCheck, admitted_offer_position, human_offer_base, integration_offer_check,
-                     offer_dispositions, offer_review_accepts)
+from .offers import (OfferIntegrationCheck, collection_tree, admitted_offer_position, human_offer_base, integration_offer_check,
+                     offer_dispositions, offer_review_accepts, dispatcher_collection, collected_task,
+                     collection_record, collection_system)
+from .offer_basis import carrier_basis_current, judgment_bases
 from .publication import Undecidable
 from .publication import accepts as publication_accepts  # R100's one predicate, read at Admission's four sites (L7c)
 from .pem import pem_root_problems, ungoverned_pem_subject
@@ -73,6 +75,8 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 __all__ = [
     "OfferIntegrationCheck", "Reports", "admitted_offer_position", "integration_offer_check", "offer_dispositions", "offer_review_accepts",
+    "carrier_basis_current", "judgment_bases", "dispatcher_collection", "collected_task", "collection_tree",
+    "collection_record", "collection_system", "collected_offer_spec",
     "newer_accepted",
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
     "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "principal_system", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "unconsulted_reason", "repositories_at", "repository_lists", "forbidden_repositories", "policy_at", "baseline_structure", "consequences", "trust_roots",

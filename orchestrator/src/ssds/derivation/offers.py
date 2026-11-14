@@ -8,8 +8,8 @@ from collections.abc import Mapping, Set
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ssds.content import Tree
-from ssds.ledger.read import L8KN_RULESET, is_digest, submits
+from ssds.content import Entry, Tree
+from ssds.ledger.read import L8KN_RULESET, SCHEMA_VERSION, is_digest, submits, with_id
 
 from .trust import trust_roots
 
@@ -19,6 +19,28 @@ if TYPE_CHECKING:
 
 _ADVERSE_OFFER_OUTCOMES = frozenset({"RECONCILE", "SPLIT", "RETAIN_AS_EVIDENCE", "REJECT"})
 COLLECTION_MEDIA = "application/ssds-task-collection+json"
+
+
+def collection_system(state) -> bool:
+    return state.h.ruleset(state.n)["system"] == L8KN_RULESET
+
+
+def collection_tree(entries: Mapping[str, tuple[str, bytes]]) -> Tree:
+    return Tree({path: Entry(mode, data) for path, (mode, data) in entries.items()})
+
+
+def collection_record(state, issuer_key: str, task_id: str, result_id: str,
+                      commit: str, base: str, digest: str) -> dict:
+    rules = state.h.ruleset(state.n)
+    return with_id({
+        "kind": "INTAKE_OFFER", "schema": SCHEMA_VERSION, "ruleset": rules,
+        "actor": "machinery:dispatcher@" + issuer_key, "actor_class": "MACHINERY",
+        "frame": "ADMITTED", "target": {"commit": commit, "base": base},
+        "basis": [], "outcome": None, "reason": [], "supersedes": [], "binding": None,
+        "governs": {"mode": "NATIVE", "ruleset": rules["system"]}, "provenance": {"task": task_id},
+        "refs": [{"store": "LEDGER", "digest": digest, "media_type": COLLECTION_MEDIA}],
+        "recorded_at": state.record(result_id)["recorded_at"], "fields": {},
+    })
 
 
 def blobs_given(base: Tree, candidate: Tree) -> dict[str, bytes]:

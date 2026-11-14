@@ -7,12 +7,9 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from ssds.admission.checks import snapshot_secret_detected
+from ssds.admission.request import snapshot_secret_detected
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation.icommit import IntegrationCommit, commit_object, tree_objects
-from ssds.derivation.offers import COLLECTION_MEDIA, collected_task
-from ssds.derivation.trust import trust_roots
-from ssds.ledger.read import L8KN_RULESET, SCHEMA_VERSION, is_commit, with_id
+from ssds.derivation import collected_offer_spec, collected_task, collection_record, collection_system, derive, trust_roots
 
 from .runner import RUNS, Workspace, Workspaces
 
@@ -44,7 +41,7 @@ class Collector:
         issued = next((e for e in entries if e["kind"] == "ISSUED" and e["task_id"] == task_id), None)
         intent = next((e for e in entries if e["kind"] == "INTENT" and e["task_id"] == task_id), None)
         trust = trust_roots(state.h.chain.entries[:state.n + 1])
-        if state.h.ruleset(state.n)["system"] != L8KN_RULESET or issued is None or intent is None \
+        if not collection_system(state) or issued is None or intent is None \
                 or task_id not in {e["task_id"] for e in self.journal.open_tasks()} \
                 or issued["issue_key_id"] != self.issuer.key_id or self.issuer.key_id not in trust.issue \
                 or self.issuer.key_id in trust.compromised:
@@ -85,7 +82,7 @@ class Collector:
         """Collect after execution has stopped and Admission has accepted the authenticated task result."""
 
         task = collected_task(state, result_id)
-        if task is None or state.h.ruleset(state.n)["system"] != L8KN_RULESET:
+        if task is None or not collection_system(state):
             raise CollectionRefused("collection needs an admitted harness task result")
         record = state.record(result_id)
         binding = record["binding"]
@@ -98,8 +95,6 @@ class Collector:
         prior = self.journal.home.read_private(parts)
         if prior is not None:
             return self._completion(prior, result_id)
-        if not is_commit(task.base) or len(task.base) != 40:
-            raise CollectionRefused("collection needs a SHA-1 base")
         base = state.h.trees(task.base)
         snapshot = self.workspaces.snapshot(handoff.workspace, base)
         request = None
@@ -120,23 +115,11 @@ class Collector:
         return saved["request"]
 
     def _offer(self, state: Any, task: Any, snapshot: Any, result_id: str, task_id: str) -> dict:
-        tree, objects = tree_objects(snapshot)
-        message = f"ssds collect {state.h.ledger_id} {result_id}\n"
-        commit, body = commit_object(tree, (task.base,), message)
-        spec = IntegrationCommit("offer", commit, (task.base,), snapshot, message, {**objects, commit: body})
+        spec = collected_offer_spec(state.h.ledger_id, result_id, task.base, snapshot)
         self.publisher.materialize(spec, "offer/" + result_id.removeprefix("sha256:"))
         proof = canonical_json({"ledger": state.h.ledger_id, "result": result_id, "issued_at": task.issued_at})
         digest = "sha256:" + hashlib.sha256(proof).hexdigest()
-        rules = state.h.ruleset(state.n)
-        record = with_id({
-            "kind": "INTAKE_OFFER", "schema": SCHEMA_VERSION, "ruleset": rules,
-            "actor": "machinery:dispatcher@" + self.issuer.key_id, "actor_class": "MACHINERY",
-            "frame": "ADMITTED", "target": {"commit": commit, "base": task.base},
-            "basis": [], "outcome": None, "reason": [], "supersedes": [], "binding": None,
-            "governs": {"mode": "NATIVE", "ruleset": rules["system"]}, "provenance": {"task": task_id},
-            "refs": [{"store": "LEDGER", "digest": digest, "media_type": COLLECTION_MEDIA}],
-            "recorded_at": state.record(result_id)["recorded_at"], "fields": {},
-        })
+        record = collection_record(state, self.issuer.key_id, task_id, result_id, spec.commit, task.base, digest)
         return self.issuer.sign({
             "base_position": state.n, "base_commit": state.h.head(state.n), "claims": [], "candidates": [],
             "adopted_deltas": [], "records": [record], "objects": {digest: proof.decode("utf-8")},
@@ -144,8 +127,6 @@ class Collector:
 
     def submit(self, admission: Any, result_id: str, handoff: TaskWorkspace) -> Any:
         """Read Admission's held state, then send the same signed request on every retry."""
-
-        from ssds.derivation import derive
 
         if not admission.fixture_offers or admission.publisher is not self.publisher:
             raise CollectionRefused("collection requires the opted-in fixture Admission and its scratch publisher")

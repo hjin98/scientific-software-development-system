@@ -147,6 +147,15 @@ def request_message(request: Mapping[str, Any]) -> bytes:
     return b"ssds request " + request_id({**request, "binding": None}).encode("ascii") + b"\n"
 
 
+def snapshot_secret_detected(base: Any, snapshot: Any) -> bool:
+    """Admission's credential check for a proposed collected snapshot."""
+
+    from .checks import secret_detected
+
+    return any(base.get(path) != entry and secret_detected([path, entry.data.decode("utf-8", "replace")])
+               for path, entry in snapshot.items())
+
+
 def resubmitted(body: Mapping[str, Any], refused_id: str, envelope: str) -> dict[str, Any]:
     """The record a re-issue resubmits (catalogue §8.3 step 3; Phase F reading F74): the retained ``body`` unchanged
     but for its binding, which names the re-issued envelope ``envelope``, and its provenance, which cites the refusal

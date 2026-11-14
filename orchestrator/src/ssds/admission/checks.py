@@ -144,13 +144,6 @@ def secret_detected(value: Any) -> bool:
     return False
 
 
-def snapshot_secret_detected(base: Any, snapshot: Any) -> bool:
-    """Scan the paths and content newly supplied by a Dispatcher snapshot."""
-
-    return any(base.get(path) != entry and secret_detected([path, entry.data.decode("utf-8", "replace")])
-               for path, entry in snapshot.items())
-
-
 def oversize(value: Any) -> bool:
     return any(len(text) > MAX_STRING for text in _strings(value))
 

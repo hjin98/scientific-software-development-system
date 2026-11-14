@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ssds.content import Entry, Tree
+from ssds.derivation import collection_tree
 from ssds.ledger.qualification import HomeRefused, write_all
 
 from .home import DispatcherHome
@@ -130,7 +130,7 @@ class Workspaces:
         if difference:
             raise MaterializeRefused(f"the workspace is not the tree: {difference}")
 
-    def snapshot(self, workspace: Workspace, base: Tree) -> Tree:
+    def snapshot(self, workspace: Workspace, base: Mapping[str, Any]) -> Any:
         """Read a stopped task workspace's exact Git entries without traversing links."""
 
         top = self._tree(workspace)
@@ -142,18 +142,18 @@ class Workspaces:
         for path, (mode, data) in found.items():
             if mode == "empty":
                 if path in base and base[path].mode == GITLINK:
-                    entries[path] = base[path]
+                    entries[path] = (base[path].mode, base[path].data)
                 continue  # ordinary empty directories have no Git entry
             if mode.startswith("0o") and stat.S_ISREG(int(mode, 8)):  # Git reads the owner's execute bit
                 mode = "100755" if int(mode, 8) & stat.S_IXUSR else "100644"
             if mode not in (*_FILE_MODES, LINK) or path in base and base[path].mode == GITLINK:
                 raise MaterializeRefused(f"{path!r} cannot be captured as a Git entry ({mode})")
-            entry = Entry(mode, data)
-            _admissible(path, entry)
-            entries[path] = entry
+            if any(reads_as_git(part) for part in path.split("/")) or mode == LINK and b"\0" in data:
+                raise MaterializeRefused(f"{path!r} is outside the workspace entry grammar")
+            entries[path] = (mode, data)
         if any(entry.mode == GITLINK and path not in entries for path, entry in base.items()):
             raise MaterializeRefused("a gitlink cannot be captured from a materialized workspace")
-        return Tree(entries)
+        return collection_tree(entries)
 
     def remove(self, workspace: Workspace) -> None:
         """Remove the run directory through descriptors, never descending through a link (F104)."""

@@ -39,8 +39,7 @@ from ssds.derivation import policy_at, repository_lists  # R167: [identity] desi
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
-from ssds.derivation.offers import dispatcher_collection
-from ssds.derivation.offer_basis import carrier_basis_current
+from ssds.derivation import carrier_basis_current, dispatcher_collection
 from ssds.derivation import move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
@@ -54,7 +53,7 @@ from .authenticate import authenticate, reissued_tasks, retained, retained_attes
 from .authorize import authorize
 from .checks import (changes_content, content_identity, guarded_member, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
-                     snapshot_secret_detected, transformation_named, verified_objects)
+                     transformation_named, verified_objects)
 from .genesis import AdmissionHome, host_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
@@ -66,7 +65,7 @@ from .evidence import (assessment_references, custody_problems, reading_shape, r
 from .legality import PRINCIPAL_DECISIONS, RETAINED, Legality, Retained, conformance_alone
 from .publish import PublicationFailed, PublishRefused
 from .request import (REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInvalid, PublicationWaiting, never_lost,
-                      request_id)
+                      request_id, snapshot_secret_detected)
 
 #: How many times a writer that loses the ledger's compare-and-swap re-reads and revalidates before it halts.
 _CAS_ATTEMPTS = 3

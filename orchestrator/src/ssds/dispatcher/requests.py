@@ -30,7 +30,7 @@ from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
 from ssds.derivation import OfferIntegrationCheck, integration_offer_check, move_approval_code
-from ssds.derivation.offer_basis import carrier_basis_current
+from ssds.derivation import carrier_basis_current
 from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
                              integration_target, integration_trial, passing, transformation_of)
 

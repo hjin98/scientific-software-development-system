@@ -126,6 +126,17 @@ class IntegrationCommit:
         return self.branch == "merge"
 
 
+def collected_offer_spec(ledger_id: str, result: str, base: str, snapshot: Tree) -> IntegrationCommit:
+    """An exact collected tree with one parent and metadata fixed by the admitted result."""
+
+    if not _SHA1.fullmatch(base):
+        raise ValueError("collection needs a SHA-1 base")
+    tree, objects = tree_objects(snapshot)
+    message = f"ssds collect {ledger_id} {result}\n"
+    commit, body = commit_object(tree, (base,), message)
+    return IntegrationCommit("offer", commit, (base,), snapshot, message, {**objects, commit: body})
+
+
 def icommit_spec(x: Any, head: str, trees: Callable[[str], Tree], manifest_path: str,
                  ledger_id: str) -> IntegrationCommit | None:
     """I5's function for transformation ``x`` (``id``, ``base``, ``candidate``) at admitted head ``head``; ``None``

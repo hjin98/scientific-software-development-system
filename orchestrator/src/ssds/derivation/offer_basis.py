@@ -7,8 +7,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
-from ssds.content import Entry, TreeView
-from ssds.content.structure import UNCOVERED
+from ssds.content import Entry, TreeView, UNCOVERED
 from ssds.ledger.read import L8KN_RULESET, submits
 
 from .frames import frame_at, transformation_of
