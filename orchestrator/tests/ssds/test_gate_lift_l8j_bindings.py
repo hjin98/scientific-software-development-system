@@ -76,6 +76,8 @@ class InvestigatorReconstruction(investigation.AnInvestigatorsEnvelope):
 
     def test_target_created_after_issue_requires_request_signature(self):
         manual = self.issue("MANUAL")
+        git = self.issue("GIT_ENVELOPE")
+        harness = self.issue("HARNESS")
         original = self.status_proposal(manual)["target"]
         with (self.product / "guide.md").open("a") as guide:
             guide.write("\nNew guide revision after the task was issued.\n")
@@ -92,6 +94,15 @@ class InvestigatorReconstruction(investigation.AnInvestigatorsEnvelope):
 
         rejected = self.real.admit(request, self.observed)
         self.assertEqual(dict(rejected.refused).get(proposal["id"]), ("REF_TARGET",), rejected)
+        unsigned_git = self.status_proposal(git)
+        rejected = self.real.admit(self.envelope_request(git, [unsigned_git, self.own_result(git)]), self.observed)
+        self.assertEqual(dict(rejected.refused).get(unsigned_git["id"]), ("REF_TARGET",), rejected)
         accepted = self.real.admit(signed, self.observed)
         self.assertIn(proposal["id"], accepted.admitted, accepted)
-        self.assertEqual(reconstruction_status(self.chain_state(), "guide").candidates, (proposal["id"],))
+        credential_signed = self.status_proposal(harness)
+        accepted = self.real.admit(
+            self.envelope_request(harness, [credential_signed, self.own_result(harness)]), self.observed
+        )
+        self.assertIn(credential_signed["id"], accepted.admitted, accepted)
+        self.assertEqual(reconstruction_status(self.chain_state(), "guide").candidates,
+                         (proposal["id"], credential_signed["id"]))

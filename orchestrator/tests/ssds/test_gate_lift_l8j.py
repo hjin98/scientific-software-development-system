@@ -1,6 +1,7 @@
 """L8j signed Admission and Interface qualification (including SD-200)."""
 
 from dataclasses import replace
+from unittest.mock import patch
 
 from ssds.admission.engine import Admission, shadow_boundary
 from ssds.admission.genesis import admit_genesis, prepare_genesis
@@ -9,12 +10,13 @@ from ssds.cli import HomeAccess
 from ssds.derivation import reconstruction_status
 from ssds.derivation.state import T
 from ssds.interface.operations import Session
+from ssds.ledger.append import AppendRefused
 from ssds.ledger.read import human_key_id, with_id
 
 from . import test_admission_genesis as genesis
 from . import test_admission_requests as requests
 from . import test_phase_g_step6 as adoption
-from ._fixtures import commit, human_key, record, sshsig
+from ._fixtures import commit, human_key, record, sshsig, view
 
 
 ALT_SCOPE = genesis.MANIFEST.replace('scope = [{ path = "guide.md" }]',
@@ -101,6 +103,7 @@ class SignedReconstruction(adoption.Adopting, genesis.GenesisFixture):
         self.assertGreater(returned.tenure("guide"), request["base_position"])
 
         result = self.real.admit(request, observed)
+        self.assertEqual(result.decision, "REJECT")
         self.assertNotIn("REF_BASE", result.reasons)
         self.assertEqual(dict(result.refused).get(proposal["id"]), ("REF_BASE",))
         self.assert_admitted(result, report)
@@ -116,6 +119,55 @@ class SignedReconstruction(adoption.Adopting, genesis.GenesisFixture):
         self.assertNotIn(proposal["id"], self.chain_state().s.records)
         self.assert_admitted(self.submit(proposal), proposal)
         self.assertEqual((self.status().status, self.status().counting), ("PARTIAL", (proposal["id"],)))
+
+    def test_retry_rechecks_scope_at_the_new_held_head(self):
+        proposal = self.proposal()
+        report = with_id({**requests.finding(note="report from the retried request"), "actor": self.human()})
+        request = self.signed([proposal, report])
+        original = self.real
+        writer = replace(original)
+        attempts = []
+
+        def intervening_commit(entry, *args, **kwargs):
+            accepted = proposal["id"] in {rec["id"] for rec in entry["records"]}
+            attempts.append(accepted)
+            if len(attempts) == 1:
+                self.assertTrue(accepted)
+                self.change_scope(ALT_SCOPE, "intervening scope")
+                self.change_scope(genesis.MANIFEST, "return scope")
+                # CAS loss is the test seam. The competing writer uses real witnessed Admission.
+                raise AppendRefused("competing writer won")
+            return original.commit(entry, *args, **kwargs)
+
+        def reconcile_at_current_head(chain, entries, support, obs):
+            state = self.chain_state().s
+            return reconcile(chain, entries, support, state.h.head(state.n))
+
+        reconcile = writer._reconcile
+        with patch.object(writer, "commit", side_effect=intervening_commit), \
+                patch.object(writer, "_reconcile", side_effect=reconcile_at_current_head):
+            result = writer.admit(request, request["base_commit"])
+
+        self.assertEqual(attempts, [True, False])
+        self.assertEqual(dict(result.refused).get(proposal["id"]), ("REF_BASE",))
+        self.assert_admitted(result, report)
+
+    def test_quarantined_manifest_declaration_cannot_supply_a_subject_target(self):
+        declaration = genesis.MANIFEST.replace('id = "guide"', 'id = "unadopted"').replace(
+            'part_of = "guide"', 'part_of = "unadopted"')
+        observed = self.foreign(declaration, "propose replacement subject")
+        state = self.chain_state().s
+        self.assertIn("guide", state.view.structure.units)
+        self.assertNotIn("unadopted", state.view.structure.units)
+        self.assertTrue(state.s0.quarantine)
+        # Construct the would-be exact target from the observed manifest, outside effective structure.
+        proposed = view(state.view.tree)
+        triple = ("unadopted", proposed.scope_id("unadopted"), proposed.rev("unadopted"))
+        proposal = self.proposal(triple=triple)
+        request = self.signed([proposal], base_commit=observed)
+        result = self.real.admit(request, observed)
+        self.assertEqual(dict(result.refused).get(proposal["id"]), ("REF_TARGET",), result)
+        self.assertNotIn(proposal["id"], self.chain_state().s.records)
 
     def test_target_must_exist_at_signed_base_in_its_current_scope_interval(self):
         initial = self.chain_state().s.subject_triple("guide")

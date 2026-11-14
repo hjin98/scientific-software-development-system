@@ -309,3 +309,31 @@ class PolicyAndStanding(unittest.TestCase):
         self.assertFalse(present.s.cont(low["id"]))
         self.assertEqual(present.s.status1(revoked["id"]), "REVOKED")
         self.assertEqual(reconstruction_status(present, SUBJECT), ReconstructionStatus("PARTIAL", (eligible["id"],)))
+
+    def test_lost_or_revoked_replacement_does_not_restore_superseded_proposal(self) -> None:
+        for disposition in ("lost", "revoked"):
+            with self.subTest(disposition=disposition):
+                sc = Scenario(PARTS, PARTS_FILES)
+                old = proposal(sc, "PARTIAL")
+                other = proposal(sc, actor=HUMAN_B)
+                replacement = judgment("RECONSTRUCTION_PROPOSAL", sc.triple(SUBJECT), "PROPOSED",
+                                       actor=HUMAN, fields={"status": "OPAQUE"}, supersedes=[old["id"]])
+                sc.admit(replacement)
+                self.assertEqual(reconstruction_status(sc.derive(), SUBJECT),
+                                 ReconstructionStatus("OPAQUE", (other["id"], replacement["id"])))
+
+                if disposition == "lost":
+                    sc.recovery()
+                    loss, = sc.derive().s.of_kind("LEDGER_LOSS")
+                    sc.admit(judgment("CONTINUITY_ATTESTATION", {"loss": loss}, None, actor=OWNER,
+                                      fields={"scope_form": "COMPLEMENT", "listed": [replacement["id"]],
+                                              "evidence": []}))
+                    self.assertTrue(sc.derive().s.cont(old["id"]))
+                    self.assertFalse(sc.derive().s.cont(replacement["id"]))
+                else:
+                    objection = challenge({"record": replacement["id"]}, actor=HUMAN_B)
+                    sc.admit(objection)
+                    sc.admit(adjudication(objection["id"], "UPHELD"))
+                    self.assertEqual(sc.derive().s.status1(replacement["id"]), "REVOKED")
+                self.assertEqual(reconstruction_status(sc.derive(), SUBJECT),
+                                 ReconstructionStatus("RECONSTRUCTED", (other["id"],)))
