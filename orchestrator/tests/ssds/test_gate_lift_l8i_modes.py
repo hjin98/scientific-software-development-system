@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import json
 import unittest
+from unittest import mock
 
+from ssds.admission.engine import Admission
+from ssds.admission.genesis import admit_genesis, prepare_genesis
 from ssds.derivation import State, trial
 from ssds.derivation.frames import integration_frame_at, integration_target, transformation_of
 from ssds.derivation.history import CheckpointInvalid, History
@@ -16,9 +19,12 @@ from ssds.derivation.publication import Undecidable
 from ssds.derivation.structural import adoption_frame
 from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET, with_id
 
-from ._fixtures import admission_body, chain_of, record, tree
+from ._fixtures import admission_body, chain_of, commit, record, sshsig, tree
 from ._scenario import OWNER, Scenario, agent, challenge, submit
 from .test_phase_f_step4c import NESTED, NESTED_FILES, frame_for
+from .test_admission_genesis import MANIFEST, GenesisFixture
+from .test_admission_requests import RequestFixture
+from .test_phase_g_step6 import Adopting, NESTED_SUBJECT_MARK
 
 NATIVE = {"mode": "NATIVE", "ruleset": L8I_RULESET}
 UNGOVERNED = {"mode": "UNGOVERNED"}
@@ -32,6 +38,42 @@ def scenario(manifest, files, modes, *, system=L8I_RULESET):
     genesis = sc.entries[0]["lifecycle"]
     sc.entries[0]["lifecycle"] = with_id({**genesis, "ruleset": {**genesis["ruleset"], "system": system}})
     return sc
+
+
+class SignedAdoption(Adopting, GenesisFixture):
+    entries = RequestFixture.entries
+    request = RequestFixture.request
+    human = RequestFixture.human
+
+    def test_permitted_demotion_and_refused_restoration_through_adoption(self):
+        nested = MANIFEST.replace(*NESTED_SUBJECT_MARK)
+        (self.product / ".ssds/manifest.toml").write_text(nested)
+        self.baseline = commit(self.product, "adoption fixture")
+        with mock.patch("ssds.admission.genesis.SHADOW_MODES", ("LEGACY", "UNGOVERNED", "NATIVE")):
+            prepared = prepare_genesis(self.spec(
+                system=L8I_RULESET, modes={"guide": NATIVE, "guide.intro": NATIVE, "*": UNGOVERNED}
+            ), self.home, self.trees)
+            self.assertTrue(prepared.valid, prepared.problems)
+            admit_genesis(self.home, "demo", sshsig(self.private, prepared.message), fixture_ruleset=True)
+        self.real = self.admission = Admission(self.home, "demo", self.trees, product=self.product)
+        earlier = self.accept("guide.intro")
+        before = self.chain_state()
+
+        demoted = self.adopt(self.foreign(MANIFEST, "foreign demotion"))
+        self.assertEqual((demoted.decision, demoted.reasons), ("ACCEPT", ()))
+        after = self.chain_state()
+        self.assertEqual(after.s.view.structure.subj("guide.intro"), "guide")
+        self.assertEqual(after.s.h.mode(after.s.n, "guide"), NATIVE)
+        self.assertEqual(after.s.tenure("guide"), before.s.tenure("guide"))
+        self.assertIsNone(after.s.tenure("guide.intro"))
+        self.assertEqual(after.acceptances("guide.intro"), [])
+        self.assertIn(earlier, after.s.records)
+
+        observed = self.foreign(nested, "foreign return")
+        self.assertIn(("guide.intro", "subject"), self.chain_state().s.s0.quarantine)
+        refused = self.adopt(observed)
+        self.assertEqual((refused.decision, refused.reasons), ("REJECT", ("SCHEMA_UNSUPPORTED",)))
+        self.assertEqual(self.chain_state().s.view.structure.subj("guide.intro"), "guide")
 
 
 def subject(uid: str, terms: str, *, kind: str = "D3") -> str:
