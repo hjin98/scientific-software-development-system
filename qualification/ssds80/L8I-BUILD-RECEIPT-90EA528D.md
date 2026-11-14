@@ -15,7 +15,7 @@
 - Signed release checks cover exact designation, wrong signer or protocol, closed scope, prefix path-set changes and return, byte-offset changes, retirement, rotation, minimum cutoff including equality, and a known release withheld after an actual ledger loss until fresh approval. A direct post-promotion release and the release carried across its qualifying promotion are both readable. Mode-changing consumers remain L8k.
 - The mixed-mode signed fixture preserved native duties and exact legacy reliance for an unchanged unit. Changed legacy bytes needed a new exact import. The execution fixture exercised obligation derivation, the actual runner submitter and standalone recorded-context reads. The exact source Core run covered all 395 tests across 13 modules, including 32 installed package tests. Snapshot and frozen profile parity passed. Seeded design models passed.
 - Targeted independent mutation probes changed record-mode source acceptance to permit identity and moved the human compromise boundary from inclusive to exclusive. Their signed fixture tests detected both changes. Executions overlap the shadow suite and are not added to its count.
-- The assembled shadow regression is in progress at this checkpoint.
+- The assembled shadow regression completed all 166 modules, with 3,266 tests discovered, 10 inherited skips and zero failed modules. This includes the 17-test modes module from the test-only follow-up. The exact L8i integration module passed all 16 tests.
 
 ## Edges of evidence
 
