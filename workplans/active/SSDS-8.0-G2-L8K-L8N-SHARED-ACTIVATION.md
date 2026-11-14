@@ -1,0 +1,7 @@
+# Shared signed shadow-fixture activation for L8k and L8n
+
+SSDP 7.2.1, baseline `1878aa9b`, gate-lift §4.10 and SD-201–204. The new exact ledger system token is `ssds-rules/3`. Signed genesis is its only activation. The ordinary genesis composition retains its default and refuses both opt-in systems. Existing /1 and /2 ledger prefixes keep their prior interpretation. A RULESET_ADOPTION cannot introduce or leave /3. Same-system policy and analyzer changes retain their existing path and authority. The earlier system tokens remain distinct.
+
+The shared activation inherits the L8i effective-mode, prospective-enactment, release, frame, conformance and native task-context semantics. One capability set denotes systems with those rules. Operative /3-only consumers must test the exact /3 system at the held boundary. Recorded execution decoders recognize the three exact system tokens. A new observation requires the exact evaluation system. A known earlier tag on /3 is REF_EXECUTION; a later tag on an earlier system is SCHEMA_UNSUPPORTED. Earlier /1 decoding remains available for recorded execution evidence. Currency cannot treat /2 and /3 tags as interchangeable proof.
+
+The first implementation stage verifies genesis, historical replay and execution before enabling either new writer. The signed whole-subject release, non-NATIVE move, and human AMEND with fresh human recovery remain separate evidence stages under the same fixture activation. The L8l staged CONTRACT, offer disposition, and copied-content guard follow SD-203 without changing the F1 composition.
