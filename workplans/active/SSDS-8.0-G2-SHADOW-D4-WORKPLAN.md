@@ -3,10 +3,13 @@ kind: ssds-shadow-d3-d4-workplan
 workplan_id: SSDS-8.0-G2-SHADOW-D4-WORKPLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
+status: accepted
+revision_status: >-
+  accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
 created_date: 2026-10-18
 revised_date: 2026-11-05
-revision: 7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
+revision: >-
+  7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, semantic candidate dddfedf72ed9711b8fcd46865b5c99eb50771ac5; amendments A1-A3 accepted, SD-53, semantic candidate 2a17a8305db5ed312dc453f9d86ccf5faee8ab74)
 governing_workplan: workplans/active/SSDS-8.0-GRAPH-NATIVE-DETERMINISTIC-ORCHESTRATION-ARCHITECTURE.md (design revision 24, accepted at G1)
 mechanism_input: orchestrator/docs/ssds-8.0-mechanism-catalogue.md (non-authoritative; residual register RR-1 to RR-11)
