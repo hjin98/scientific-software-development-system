@@ -38,7 +38,7 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
 from ssds.derivation import policy_at, repository_lists  # R167: [identity] designated, and the lists declared
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
-from ssds.derivation import release_problems
+from ssds.derivation import reconstruction_reference_code, release_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -1194,7 +1194,7 @@ class Admission:
                             and not set(record["fields"]["paths"]) <= s.delta_paths(
                                 record["target"]["absorption"], tuple(record["target"]["key"])):
                         own.append("REF_TARGET")  # paths of its delta (catalogue §18.4; reading GR24)
-                    elif record["kind"] == "RECONSTRUCTION_PROPOSAL" and (
+                    elif record["kind"] == "RECONSTRUCTION_PROPOSAL" and "units" in target and (
                             not record["target"]["units"]
                             or len(set(record["target"]["units"])) != len(record["target"]["units"])):
                         own.append("REF_TARGET")  # it names the units it judges, each once (catalogue §3.4; GR30)
@@ -1276,6 +1276,19 @@ class Admission:
             covered = {rid for rid, _ in auth.refused}
             refused += list(auth.refused)
             passing = [r for r in passing if r["id"] not in covered]
+            if auth.ok and type(position) is int and 0 <= position <= s.n and "REF_BASE" not in reasons:
+                # SD-200 is record-local: the same verified base can still support co-submitted reports.
+                issue = None if auth.request_signed else auth.issued_at
+                eligible = []
+                for record in passing:
+                    code = None
+                    if record["kind"] == "RECONSTRUCTION_PROPOSAL" and "status" in record["fields"]:
+                        code = reconstruction_reference_code(s, record["target"], position, issue_position=issue)
+                    if code is None:
+                        eligible.append(record)
+                    else:
+                        refused.append((record["id"], (code,)))
+                passing = eligible
         if auth is not None and (auth.ok or auth.reissue):  # step 3's authorization (steps 4b-i, 4b-ii)
             withheld = None
             adopting = bool(request.get("adopted_deltas")) or any(_absorbs(r) for r in passing)
@@ -1821,8 +1834,8 @@ _ACCEPTED = {
 _BOUNDARY_KINDS = frozenset(_ACCEPTED)
 # Phase G step 2c: an advisory classification of an observed path set or a quarantined delta (plan §3.1 2c; SD-70)
 _ACCEPTED["INTAKE_CLASSIFICATION"] = {"paths", "delta"}
-# Phase G step 6d: a reconstruction proposal on units of admitted structure, enacting nothing (plan §3.6, GR30)
-_ACCEPTED["RECONSTRUCTION_PROPOSAL"] = {"units"}
+# Phase G step 6d / L8j: an investigatory units proposal, or a proposal for an admitted subject's exact triple.
+_ACCEPTED["RECONSTRUCTION_PROPOSAL"] = {"units", "triple"}
 # Phase G step 8c-ii: an import of an external subject's acceptance and the Dispatcher's consultation of another
 # ledger, each on the local EXTERNAL subject's current triple (plan §3.7 8c-ii, GR36-GR38; SD-127)
 _ACCEPTED["EXTERNAL_ACCEPTANCE"] = {"triple"}
@@ -2039,12 +2052,15 @@ _READ_TARGETS = frozenset({"RECONSTRUCTION_PROPOSAL", "INTAKE_CLASSIFICATION"})
 
 
 def unread_target(record: Mapping[str, Any]) -> bool:
-    """L8e: a target outside ``_ACCEPTED`` on a kind whose step-2 reader indexes it (R155's triple, R153's ``{offer}``),
-    refused ``SCHEMA_UNSUPPORTED`` per record before the reader runs, never a crash. Only those kinds: a target
-    ``gated`` alone refuses on any other kind keeps today's request-level refusal and salvage (R25)."""
+    """Refuse unsupported forms before their step-2 readers run, preserving the R25 salvage path."""
 
     kind = record.get("kind")
-    return kind in _READ_TARGETS and _shape(record.get("target")) not in _ACCEPTED.get(kind, ())
+    if kind not in _READ_TARGETS:
+        return False
+    shape = _shape(record.get("target"))
+    return shape not in _ACCEPTED[kind] or (
+        kind == "RECONSTRUCTION_PROPOSAL" and shape == "triple" and record.get("frame") != "ADMITTED"
+    )
 
 
 def gated(request: Mapping[str, Any], records: list, support: Any, change: Any) -> bool:

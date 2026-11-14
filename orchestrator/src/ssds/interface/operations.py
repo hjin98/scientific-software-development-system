@@ -155,6 +155,11 @@ class Session:
         subjects = sorted(u for u, unit in structure.units.items() if unit.subject and structure.subj(u) == u)
         out["subjects"] = {s: {"mode": w.s.mode(s), "rev": w.s.cur(s), "status": derivation.queries.status(w, s)}
                            for s in subjects}
+        for subject in subjects:
+            if structure.kind(subject) in ("D1", "D2", "D3", "D4"):
+                out["subjects"][subject]["reconstruction"] = dataclasses.asdict(
+                    derivation.reconstruction_status(w.d, subject)
+                )
         out["obligations"] = [{"id": o.id, "kind": o.kind, "holder": o.holder, "plan": o.plan, "target": o.target,
                                "readiness": w.readiness(o).state, "discharge": w.discharge(o)} for o in w.obligations]
         return out

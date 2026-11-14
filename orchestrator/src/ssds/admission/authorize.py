@@ -374,6 +374,8 @@ def _supersession_authorized(record: dict, superseded: str, envelope: Mapping[st
     target = supersession_target(x)
     if target is None or supersession_target(record) != target:
         return False
+    if x["kind"] == "RECONSTRUCTION_PROPOSAL" and "status" in x["fields"]:
+        return record["actor"] == x["actor"]  # §19.3: only the status proposal's own author supersedes it
     if record["actor"] != x["actor"] and record["actor"] != trial.j.owner(x):
         return False
     return not trial.j.nonind(record["id"])

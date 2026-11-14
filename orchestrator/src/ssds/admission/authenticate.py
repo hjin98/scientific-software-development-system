@@ -90,6 +90,8 @@ class Authentication:
     retired_key: bool = False  # under a retired key: only never-lost records are admissible
     reissue: str | None = None  # a verified envelope of a retired key its retirement does not list (§8.3 step 3)
     retained: Mapping[str, "Retained"] = field(default_factory=dict)  # the listed identities resubmitted here (F74)
+    request_signed: bool = False  # a verified request signature covered its base as well as its records
+    issued_at: int | None = None  # the authenticated task envelope's issue position
 
 
 @dataclass(frozen=True)
@@ -425,7 +427,9 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
         # never-lost records that passed them are refused, retained and re-issued (§8.3 step 3; review 8d274c4 B1)
         return Authentication(False, frozenset({"AUTH_ENVELOPE"}), tuple(refused), lineage, {digest: obj}, retired,
                               reissue=digest)
-    return Authentication(True, frozenset(), tuple(refused), lineage, {digest: obj}, retired, retained=resubmitted)
+    return Authentication(True, frozenset(), tuple(refused), lineage, {digest: obj}, retired, retained=resubmitted,
+                          request_signed=envelope["route"] == "HARNESS" or cosigner is not None,
+                          issued_at=envelope["issued_at_position"])
 
 
 def _attests(record: Mapping[str, Any], cosigner: str, bound_here: set) -> bool:
@@ -483,7 +487,7 @@ def _human(request: Mapping[str, Any], human: Any, records: list[dict], roots: T
         return NOT_AUTHENTICATED
     refused = [(r["id"], ("AUTH_ACTOR",)) for r in records
                if r.get("actor") != human["actor"] or r.get("actor_class") != "HUMAN" or r.get("binding") is not None]
-    return Authentication(True, frozenset(), tuple(refused), None, {})
+    return Authentication(True, frozenset(), tuple(refused), None, {}, request_signed=True)
 
 
 __all__ = ["Authentication", "DISPATCHER_KINDS", "NOT_AUTHENTICATED", "RUNNER_KINDS", "Retained", "authenticate", "lineage_closure",
