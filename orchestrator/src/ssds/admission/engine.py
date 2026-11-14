@@ -505,6 +505,10 @@ class Admission:
         pending = pending_effect(s.h)
         if self.publisher is not None:
             obs = self._observe()
+            if self.publisher.collection_only:
+                if obs != s.h.head(s.n) or not self._observation(s.h, obs):
+                    raise AdmissionHalted("the fixture integration branch differs from the qualified ledger head")
+                return obs  # collection may observe the exact published head, never reconcile a moved branch
         while True:
             if pending is not None and obs == pending.base:
                 if self.publisher is None:

@@ -1,8 +1,8 @@
 """The publisher's machinery (catalogue §22.3-§22.4; the integration design I9; gate-lift plan §4.9, L7a).
 
-One :class:`Publisher` per Admission incarnation, constructed only in tests or in an explicit scratch composition: the
-production composition root wires none, and every call refuses the governed product repository before any write
-(the design §8; R109). It holds:
+One :class:`Publisher` per Admission incarnation, constructed only in tests or in an explicit scratch composition.
+The CLI's signed fixture collection composition can write isolated offers. Every write refuses the governed product
+repository (the design §8; R109). It holds:
 
 * the scratch product repository and its integration ref, read by :meth:`Publisher.read_ref` (``L``, R93);
 * this incarnation's attempted set, in memory only (§22.3: "No durable attempt log exists");
@@ -69,6 +69,8 @@ class Publisher:
     """§22.3's publisher for one incarnation over a scratch product repository; ``governed_product`` is mandatory
     and is never a write target."""
 
+    collection_only = False
+
     def __init__(self, scratch: Path, ref: str, *, governed_product: Path,
                  clock: Callable[[], float] = time.monotonic) -> None:
         self.scratch = Path(scratch)
@@ -106,6 +108,29 @@ class Publisher:
         if result.returncode or not _SHA1.fullmatch(head):
             raise PublicationFailed(f"the integration ref {self.ref} cannot be read")
         return head
+
+    def require_collection_head(self, expected: str) -> None:
+        """A fixture collection pass observes the exact published head."""
+
+        from .request import AdmissionHalted
+
+        try:
+            actual = self.read_ref()
+        except (PublicationFailed, PublishRefused) as exc:
+            raise AdmissionHalted(str(exc)) from None
+        if actual != expected:
+            raise AdmissionHalted("the fixture integration branch differs from the qualified ledger head")
+
+    def collection_location(self) -> dict[str, str]:
+        """The repository identity and observed ref bound to a workspace."""
+
+        from .request import BoundaryRefused
+
+        try:
+            self._guard(self.ref)
+            return {"repository": str(_path(self.scratch, ["--git-common-dir"])), "ref": self.ref}
+        except (PublicationFailed, PublishRefused) as exc:
+            raise BoundaryRefused(str(exc)) from None
 
     def compare_and_swap(self, position: int, old: str, new: str) -> bool:
         """Move the integration ref ``old -> new`` from the exact predecessor (§22.3), marking ``position``
@@ -196,4 +221,18 @@ class Publisher:
         return written
 
 
-__all__ = ["PublicationFailed", "PublishRefused", "Publisher"]
+class CollectionPublisher(Publisher):
+    """The scratch writer's restricted capability for a signed fixture collection pass."""
+
+    collection_only = True
+
+    def compare_and_swap(self, position: int, old: str, new: str) -> bool:
+        raise PublishRefused("Dispatcher collection cannot move the integration ref")
+
+    def materialize(self, spec: IntegrationCommit, isolated: str) -> str | None:
+        if not isinstance(spec, IntegrationCommit) or spec.branch != "offer":
+            raise PublishRefused("Dispatcher collection can only materialize an isolated offer")
+        return super().materialize(spec, isolated)
+
+
+__all__ = ["CollectionPublisher", "PublicationFailed", "PublishRefused", "Publisher"]

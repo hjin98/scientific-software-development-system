@@ -20,14 +20,14 @@ import typer
 from typer.models import CommandInfo
 
 from ssds.admission.request import REPORT_KINDS, AdmissionHalted, AppendRefused, BoundaryRefused, EntryInvalid, \
-    request_id
+    PublicationWaiting, fixture_collection_admission, request_id
 from ssds.content import GitReadError, ancestry, branch_head, commit_parents, read_tree
 from ssds.core import cli as core_cli
 from ssds.core.api.v1 import ssds_home
 from ssds.derivation import trust_roots
 from ssds.interface.commands import make_commands
 from ssds.interface.operations import Refused, Session
-from ssds.dispatcher import DispatcherHome, observe
+from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
 from ssds.ledger.qualification import FileWitness, HighWaterMark, Home, HomeRefused, WitnessSpec, currentness, \
     lineage_witnesses
 from ssds.ledger.read import read_chain, with_id
@@ -35,6 +35,7 @@ from ssds.ledger.read import read_chain, with_id
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
 #: (review of 6de6cf0d, N3).
 PASS_REFUSALS = (Refused, HomeRefused, AdmissionHalted, BoundaryRefused, EntryInvalid, AppendRefused)
+COLLECTION_REFUSALS = PASS_REFUSALS + (CollectionRefused, JournalCorrupt, PublicationWaiting)
 
 #: §16.1's human request forms (reading F121): ``report`` submits §15.1's report kinds, ``decide`` a gate or human
 #: decision, ``submit`` any other kind.
@@ -374,6 +375,39 @@ class Composition:
         held = currentness(chain, reports, statements, self.access.high_water())
         return observe(chain, self.trees, held, self.access.ancestry(), self.parents())
 
+    def dispatcher_collection(self, name: str, governed: Path, task: str | None, result: str | None) -> dict:
+        """A fixture executor's authenticated workspace handoff or its stopped-task completion."""
+
+        if branch_head(self.repository, name) is None:
+            raise Refused("Dispatcher collection needs an existing integration branch")
+        lineage = self.access.ancestry()
+        product_parents, ledger_parents = self.parents(), commit_parents(
+            self.access.home.ledger_repository(self.access.ledger_id))
+
+        def trees(commit: str):
+            try:
+                return self.retained_trees(commit)
+            except Refused:
+                return self.trees(commit)
+
+        def parents(commit: str):
+            retained = ledger_parents(commit)
+            return product_parents(commit) if retained is None else retained
+
+        admission = fixture_collection_admission(
+            self.access.home.root, self.access.ledger_id, trees, self.repository, lineage, parents,
+            self.retained_trees, "refs/heads/" + name, governed.resolve(),
+        )
+        journal = Journal(self.access.home, self.access.ledger_id)
+        issuer = Issuer(self.access.home, self.access.ledger_id, existing=True)
+        collector = Collector(journal, issuer, admission.publisher, Workspaces(journal.home))
+        if task is not None:
+            handed = collector.handoff_from_ledger(admission, task)
+            return {"task": task, "base": handed.base, "workspace": str(handed.workspace.root)}
+        decision = collector.complete(admission, result)
+        return {"result": result, "collection": "EMPTY" if decision is None else decision.decision,
+                "decision": None if decision is None else dataclasses.asdict(decision)}
+
 
 def connect(ledger_id: str, repository: Path) -> Session:
     """A session over a ledger in the SSDS home, its trees read from ``repository``."""
@@ -467,7 +501,7 @@ REQUEST_COMMANDS: tuple[CommandInfo, ...] = (
 
 app = compose(("core", core_cli.app.registered_commands), ("ssds", SSDS_COMMANDS), ("requests", REQUEST_COMMANDS))
 
-#: The Dispatcher's commands (Phase F step 8a): ``dispatcher serve`` is observe-only on a shadow ledger (reading F8).
+#: Phase F observes. The signed /3 fixture adds an explicit task executor collection handoff.
 dispatcher_app = typer.Typer(name="dispatcher", help="The Dispatcher: what it would issue at the qualified head.",
                              no_args_is_help=True, add_completion=False)
 
@@ -475,13 +509,30 @@ dispatcher_app = typer.Typer(name="dispatcher", help="The Dispatcher: what it wo
 @dispatcher_app.command("serve")
 def dispatcher_serve(ledger: str = typer.Option(..., "--ledger", help="the ledger id in the SSDS home"),
                      repository: Path = typer.Option(Path("."), "--repository",
-                                                     help="the repository whose history the ledger names")) -> None:
-    """The would-issue set at the qualified head ``H*``, observe-only: nothing is issued, no run ref is written, and
-    no operator state changes (F8, F65)."""
+                                                     help="the repository whose history the ledger names"),
+                     handoff_task: str | None = typer.Option(None, "--handoff-task", help="hand out an issued fixture task workspace"),
+                     collect_result: str | None = typer.Option(None, "--collect-result",
+                                                                help="collect after the fixture executor has stopped for this admitted result"),
+                     observed_ref: str | None = typer.Option(None, "--observed-ref", help="the fixture integration branch"),
+                     governed_repository: Path | None = typer.Option(None, "--governed-repository",
+                                                                     help="governed repository excluded from fixture writes")) -> None:
+    """Observe the qualified head, or run a signed shadow-fixture collection handoff."""
 
-    report = Composition(ledger, repository).observe()
+    try:
+        composition = Composition(ledger, repository)
+        if handoff_task is None and collect_result is None:
+            if observed_ref is not None or governed_repository is not None:
+                raise Refused("collection options require --handoff-task or --collect-result")
+            report = composition.observe()
+        else:
+            if (handoff_task is None) == (collect_result is None) or observed_ref is None or governed_repository is None:
+                raise Refused("supply one collection operation, --observed-ref and --governed-repository")
+            report = composition.dispatcher_collection(observed_ref, governed_repository, handoff_task, collect_result)
+    except COLLECTION_REFUSALS as exc:
+        typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
+        raise typer.Exit(1) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
-    raise typer.Exit(0 if "withheld" not in report else 1)
+    raise typer.Exit(1 if "withheld" in report or report.get("collection") == "REJECT" else 0)
 
 
 #: Admission's commands (Phase F step 10b): ``admission serve`` is observe-only on the real shadow ledger (F1, F120).

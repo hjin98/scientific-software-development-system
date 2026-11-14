@@ -70,6 +70,51 @@ def shadow_boundary(request: Any) -> str | None:
     return boundary(request)
 
 
+def fixture_collection_admission(home_root: Any, ledger_id: str, trees: Any, product: Any, ancestry: Any,
+                                 parents: Any, retained_trees: Any, ref: str, governed_product: Any) -> Any:
+    """Compose the signed fixture's Dispatcher offer writer, with no integration publication capability."""
+
+    from .engine import Admission
+    from .genesis import AdmissionHome
+    from .publish import CollectionPublisher
+    from ssds.ledger.read import L8KN_RULESET, read_chain
+
+    home = AdmissionHome(home_root)
+    home.check(ledger_id)
+    for directory in (product, governed_product):
+        if directory.is_relative_to(home.root.resolve()):
+            raise BoundaryRefused("fixture collection repositories must be outside the SSDS home")
+    chain = read_chain(home.ledger_repository(ledger_id), ledger_id)
+    if chain.genesis is None or chain.genesis["ruleset"]["system"] != L8KN_RULESET:
+        raise BoundaryRefused("Dispatcher collection requires a signed /3 shadow fixture")
+    publisher = CollectionPublisher(product, ref, governed_product=governed_product)
+    publisher.collection_location()
+    return Admission(home, ledger_id, trees, product=product, ancestry=ancestry, parents=parents,
+                     retained_trees=retained_trees, publisher=publisher, fixture_offers=True,
+                     entry_policy=_collection_boundary)
+
+
+def materialize_collection(publisher: Any, spec: Any, ref: str) -> None:
+    """Write the isolated snapshot through Admission's scratch writer."""
+    from .publish import PublicationFailed, PublishRefused
+
+    try:
+        publisher.materialize(spec, ref)
+    except (PublicationFailed, PublishRefused) as exc:
+        raise AdmissionHalted(f"cannot materialize the isolated offer: {exc}") from None
+
+
+def _collection_boundary(request: Any) -> str | None:
+    if not isinstance(request, Mapping) or any(request.get(k) != [] for k in ("candidates", "claims", "adopted_deltas")):
+        return "Dispatcher collection only submits records-only observations"
+    records, binding = request.get("records"), request.get("binding")
+    if not isinstance(records, list) or len(records) != 1 or not isinstance(records[0], Mapping) \
+            or records[0].get("kind") != "INTAKE_OFFER" or records[0].get("actor_class") != "MACHINERY" \
+            or not isinstance(binding, Mapping) or set(binding) != {"dispatcher"}:
+        return "Dispatcher collection requires one Dispatcher-signed offer"
+    return None
+
+
 def expected_head(entries: Any, trees: Any = None, ancestry: Any = None) -> str | None:
     """The integration head the last entry left (``Admission.expected_head``), with the composition's tree and graph
     readers: an accepted equivalent publication is decided on them, and without them that question raises (gate-lift

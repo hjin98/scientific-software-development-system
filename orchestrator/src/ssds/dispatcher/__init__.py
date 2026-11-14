@@ -7,6 +7,10 @@ scheduling constraints, per-worktree leases, suspension and resumption.
 # replace ``dispatcher.issue`` with this same-named module.
 from . import issue as _issue_module
 from .home import DispatcherHome
+from .collection import CollectionRefused, Collector
+from .issue import Issuer
+from .journal import Journal, JournalCorrupt
+from .runner import Workspaces
 from . import issue as _issue  # load the namesake submodule before exporting schedule.issue below
 from .leases import Leases
 from .requests import IntegrationDue, integration_due, integration_request, reissue, reissues, rerequest, resubmission
@@ -15,4 +19,5 @@ from .schedule import (FRESH_REVIEWER, Judge, NotIssuable, Task, brief_for, issu
 
 __all__ = ["DispatcherHome", "IntegrationDue", "integration_due", "FRESH_REVIEWER", "Judge", "Leases", "NotIssuable", "Task", "brief_for", "issuable", "issue",
            "integration_request", "judge_provenance", "observe", "ready", "reissue", "reissues", "rerequest", "resubmission",
-           "select_judge", "task_id", "would_issue"]
+           "select_judge", "task_id", "would_issue", "CollectionRefused", "Collector", "Issuer", "Journal",
+           "JournalCorrupt", "Workspaces"]

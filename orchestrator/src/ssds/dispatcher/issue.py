@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption,
 
 from ssds.admission.request import ROUTES, attestation_message, envelope_digest, envelope_message, request_message
 from ssds.interface.render import brief_digest
-from ssds.ledger.qualification import Home
+from ssds.ledger.qualification import Home, HomeRefused
 
 from .home import DispatcherHome
 
@@ -70,16 +70,18 @@ class Issued:
 class Issuer:
     """The Dispatcher's issue key for one ledger, in the SSDS home's checked operator tree (Review e6ac009 B7)."""
 
-    def __init__(self, home: Home, ledger_id: str) -> None:
+    def __init__(self, home: Home, ledger_id: str, *, existing: bool = False) -> None:
         self.home = DispatcherHome(home.root)
         self.home.check(ledger_id)
         self.parts = self.home.issue_key_parts(ledger_id)
         self.path = self.home.path(self.parts)
-        self._key = self._load_or_create()
+        self._key = self._load_or_create(existing)
 
-    def _load_or_create(self) -> Ed25519PrivateKey:
+    def _load_or_create(self, existing: bool) -> Ed25519PrivateKey:
         data = self.home.read_private(self.parts)
         if data is None:
+            if existing:
+                raise HomeRefused("no existing Dispatcher issue key for this ledger")
             self.home.create_private(self.parts, Ed25519PrivateKey.generate().private_bytes(
                 Encoding.Raw, PrivateFormat.Raw, NoEncryption()))
             data = self.home.read_private(self.parts)  # whichever creation won (concurrent first use)

@@ -129,6 +129,16 @@ class WouldIssue(Fixture):
         report = json.loads(result.output)
         self.assertEqual((report["qualification"], report["issued"]), ("QUALIFIED", []))
         self.assertEqual(len(report["would_issue"]), len(would_issue(self.chain(), self.trees, self.held())))
+        before = len(self.chain().entries)
+        with mock.patch("ssds.cli.ssds_home", return_value=self.home.root):
+            collection = CliRunner().invoke(app, ["dispatcher", "serve", "--ledger", "demo",
+                                                  "--repository", str(self.product), "--observed-ref", "main",
+                                                  "--governed-repository", str(self.product),
+                                                  "--handoff-task", "fixture-task"])
+        self.assertEqual(collection.exit_code, 1, collection.output)
+        self.assertIn("requires a signed /3 shadow fixture", json.loads(collection.output)["refused"])
+        self.assertEqual(len(self.chain().entries), before)
+        self.assertFalse(Journal(self.home, "demo").path.exists())
         import shutil
 
         shutil.rmtree(self.home.witness_root / "demo")  # the witness holds nothing: not a named head

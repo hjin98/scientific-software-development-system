@@ -7,7 +7,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from ssds.admission.request import snapshot_secret_detected
+from ssds.admission.request import materialize_collection, snapshot_secret_detected
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import collected_offer_spec, collected_task, collection_record, collection_system, derive, trust_roots
 
@@ -34,6 +34,11 @@ class Collector:
         self.publisher = publisher
         self.workspaces = workspaces
 
+    def handoff_from_ledger(self, admission: Any, task_id: str) -> TaskWorkspace:
+        """Read the qualified issue state and bind the executor's workspace."""
+
+        return self.handoff(self._held_state(admission), task_id)
+
     def handoff(self, state: Any, task_id: str) -> TaskWorkspace:
         """Materialize and bind the held issue base to the actual workspace handed to the task."""
 
@@ -58,7 +63,8 @@ class Collector:
             return self._handoff_from(state, issued["envelope"], base, prior)
         workspace = self.workspaces.materialize(state.h.ledger_id, state.h.tree(position))
         try:
-            created = self.journal.home.create_private(parts, canonical_json({"run": workspace.run_id, "base": base}))
+            saved = {"run": workspace.run_id, "base": base, "location": self.publisher.collection_location()}
+            created = self.journal.home.create_private(parts, canonical_json(saved))
         except BaseException:
             self.workspaces.remove(workspace)
             raise
@@ -74,6 +80,8 @@ class Collector:
         saved = json.loads(data)
         if saved["base"] != base:
             raise CollectionRefused("the stored workspace has a different issue base")
+        if saved.get("location") != self.publisher.collection_location():
+            raise CollectionRefused("the task workspace belongs to a different repository or integration branch")
         run = saved["run"]
         root = self.workspaces.home.root / RUNS / state.h.ledger_id / run / "tree"
         return TaskWorkspace(Workspace(state.h.ledger_id, run, root), envelope, base)
@@ -107,6 +115,25 @@ class Collector:
             return request
         return self._completion(self.journal.home.read_private(parts), result_id)
 
+    def complete(self, admission: Any, result_id: str) -> Any:
+        """Recover the stopped executor's workspace binding from operator state and submit its offer."""
+
+        state = self._held_state(admission)
+        task = collected_task(state, result_id)
+        if task is None:
+            raise CollectionRefused("collection needs an admitted harness task result")
+        envelope = state.record(result_id)["binding"]["envelope"]
+        saved = self.journal.home.read_private(self._parts(state, "workspace", envelope))
+        if saved is None:
+            raise CollectionRefused("this task has no Dispatcher workspace handoff")
+        handoff = self._handoff_from(state, envelope, state.h.head(task.issued_at), saved)
+        decision = self._submit(admission, state, result_id, handoff)
+        task_id = state.record(result_id)["binding"]["task"]
+        if (decision is None or decision.decision == "ACCEPT") \
+                and any(entry["task_id"] == task_id for entry in self.journal.open_tasks()):
+            self.journal.finished(task_id)
+        return decision
+
     @staticmethod
     def _completion(data: bytes, result_id: str) -> dict | None:
         saved = json.loads(data)
@@ -116,7 +143,7 @@ class Collector:
 
     def _offer(self, state: Any, task: Any, snapshot: Any, result_id: str, task_id: str) -> dict:
         spec = collected_offer_spec(state.h.ledger_id, result_id, task.base, snapshot)
-        self.publisher.materialize(spec, "offer/" + result_id.removeprefix("sha256:"))
+        materialize_collection(self.publisher, spec, "offer/" + result_id.removeprefix("sha256:"))
         proof = canonical_json({"ledger": state.h.ledger_id, "result": result_id, "issued_at": task.issued_at})
         digest = "sha256:" + hashlib.sha256(proof).hexdigest()
         record = collection_record(state, self.issuer.key_id, task_id, result_id, spec.commit, task.base, digest)
@@ -128,9 +155,17 @@ class Collector:
     def submit(self, admission: Any, result_id: str, handoff: TaskWorkspace) -> Any:
         """Read Admission's held state, then send the same signed request on every retry."""
 
+        return self._submit(admission, self._held_state(admission), result_id, handoff)
+
+    def _held_state(self, admission: Any) -> Any:
         if not admission.fixture_offers or admission.publisher is not self.publisher:
             raise CollectionRefused("collection requires the opted-in fixture Admission and its scratch publisher")
         chain = admission.held_head()
         state = derive(chain, admission.trees, ancestry=admission.ancestry, parents=admission.parents).s
+        if self.publisher.collection_only:
+            self.publisher.require_collection_head(state.h.head(state.n))
+        return state
+
+    def _submit(self, admission: Any, state: Any, result_id: str, handoff: TaskWorkspace) -> Any:
         request = self.collect(state, result_id, handoff)
         return None if request is None else admission.admit(request)

@@ -1,7 +1,12 @@
 """Signed human offer and staged CONTRACT through Admission and Publisher."""
 
+import json
+import os
+import subprocess
+import sys
 from dataclasses import replace
 from functools import partial
+from pathlib import Path
 from unittest import mock
 
 from ssds.admission.engine import shadow_boundary
@@ -215,7 +220,7 @@ class DispatcherCollection(SignedOffer):
     test_intake_keeps_entry_changes_that_give_no_new_blob = None
     test_late_offer_for_an_unreviewed_path_ends_the_carrier_on_merits = None
 
-    def issue_workspace(self, obligation):
+    def issue_workspace(self, obligation, *, cli=False):
         admission = self.composed()
         chain = admission.held_head()
         held = admission.qualification(chain)
@@ -226,10 +231,121 @@ class DispatcherCollection(SignedOffer):
         workspaces = Workspaces(journal.home)
         issued = issue(journal, self.issuer, task, held, governs={"mode": "NATIVE", "ruleset": L8KN_RULESET},
                        route="HARNESS")
+        if cli:
+            report = self.dispatcher_cli("--handoff-task", task.task_id)
+            self.assertEqual(report["base"], self.head())
+            return issued, Path(report["workspace"])
         collector = Collector(journal, self.issuer, admission.publisher, workspaces)
         handoff = collector.handoff(self.state(), task.task_id)
         self.assertEqual(collector.handoff(self.state(), task.task_id), handoff)
         return collector, workspaces, issued, handoff
+
+    def dispatcher_cli(self, *args, status=0):
+        env = {**os.environ, "SSDS_HOME": str(self.home.root)}
+        completed = subprocess.run(
+            [sys.executable, "-c", "from ssds.cli import main; raise SystemExit(main())",
+             "dispatcher", "serve", "--ledger", "demo", "--repository", str(self.product),
+             "--observed-ref", "integration", "--governed-repository", str(self.governed), *args],
+            env=env, capture_output=True, text=True, check=False, timeout=40,
+        )
+        self.assertEqual(completed.returncode, status, completed.stdout + completed.stderr)
+        return json.loads(completed.stdout)
+
+    def test_serve_handoff_and_collection_with_signed_candidate(self):
+        issued, workspace = self.issue_workspace(self.o, cli=True)
+        self.assertEqual(self.dispatcher_cli("--handoff-task", issued.envelope["task_id"])["workspace"], str(workspace))
+        request, result, _, _, candidate, _ = self.principal(
+            self.o, files=self.contracted(), slots=CLAIMS, decision=None, candidates=True, issued=issued,
+        )
+        for path, contents in self.contracted().items():
+            (workspace / path).write_text(contents)
+        (workspace / "leftover.md").write_text("unreported fixture work\n")
+        self.assertIn("admitted harness task result", self.dispatcher_cli("--collect-result", result["id"],
+                                                                         status=1)["refused"])
+        self.assertIn(result["id"], self.put(request).admitted)
+        before = len(self.entries())
+        outcome = self.dispatcher_cli("--collect-result", result["id"])
+        self.assertEqual(outcome["collection"], "ACCEPT", outcome)
+        (offer,) = outcome["decision"]["admitted"]
+        self.assertEqual(len(self.entries()), before + 1)
+        journal = Journal(self.home, "demo")
+        task_id = issued.envelope["task_id"]
+        self.assertNotIn(task_id, {entry["task_id"] for entry in journal.open_tasks()})
+        held = self.composed(set_ref=False).qualification(self.composed(set_ref=False).chain())
+        self.assertTrue(held.current)
+        self.assertIsNone(held.provisional)
+        detail = intake_object(self.wf(), {"offer": offer})
+        self.assertEqual((detail["base"], detail["paths"]), (candidate, ["leftover.md"]))
+        self.assertEqual(commit_parents(self.ledger)(detail["commit"]), (candidate,))
+        self.assertEqual(self.ref(), candidate)
+        self.assertEqual(git(self.product, "rev-parse", "refs/ssds/offer/" + result["id"][7:]), detail["commit"])
+        git(self.product, "update-ref", "-d", "refs/ssds/offer/" + result["id"][7:])
+        git(self.product, "reflog", "expire", "--expire=now", "--all")
+        git(self.product, "gc", "--prune=now")
+        with self.assertRaises(GitReadError):
+            read_tree(self.product, detail["commit"])
+        self.assertEqual(intake_object(self.wf(), {"offer": offer})["paths"], ["leftover.md"])
+        replay = self.dispatcher_cli("--collect-result", result["id"])
+        self.assertEqual(replay["decision"]["admitted"], [offer])
+        self.assertFalse(replay["decision"]["appended"])
+        self.assertEqual(len(self.entries()), before + 1)
+        self.assertEqual(sum(entry["kind"] == "FINISHED" and entry["task_id"] == task_id
+                             for entry in journal.entries()), 1)
+
+    def test_serve_collection_uses_original_issue_base_after_branch_moves(self):
+        offered, received = self.offered({"intake.md": "investigate\n"})
+        self.assertIn(offered["id"], received.admitted)
+        obligation = next(o for o in self.wf().obligations if o.kind == "INTAKE"
+                          and o.target == {"offer": offered["id"]})
+        base = self.head()
+        issued, workspace = self.issue_workspace(obligation, cli=True)
+        moved = self.foreign({"concurrent.md": "change while executor worked\n"})
+        self.put(self.human_note(), set_ref=False)
+        result = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="NONE_FOUND",
+                                  fields={"slots": {}}), issued)
+        (workspace / "leftover.md").write_text("unreported fixture work\n")
+        decision = self.put(self.signed(issued, [result], base_commit=self.head()))
+        self.assertIn(result["id"], decision.admitted, decision)
+        later = self.foreign({"unexpected.md": "another unobserved move\n"})
+        before = len(self.entries())
+        refusal = self.dispatcher_cli("--collect-result", result["id"], status=1)
+        self.assertIn("differs from the qualified ledger head", refusal["refused"])
+        self.assertEqual(len(self.entries()), before)
+        self.assertEqual(self.ref(), later)
+        git(self.product, "update-ref", "refs/heads/integration", moved, later)
+        outcome = self.dispatcher_cli("--collect-result", result["id"])
+        self.assertEqual(outcome["collection"], "ACCEPT", outcome)
+        (offer,) = outcome["decision"]["admitted"]
+        detail = intake_object(self.wf(), {"offer": offer})
+        self.assertEqual((detail["base"], detail["base_position"], detail["paths"]),
+                         (base, issued.envelope["issued_at_position"], ["leftover.md"]))
+        self.assertEqual(self.ref(), moved)
+
+    def test_serve_collection_refuses_a_different_branch_and_keeps_the_task_open(self):
+        issued, workspace = self.issue_workspace(self.o, cli=True)
+        request, result, _, _, candidate, _ = self.principal(
+            self.o, files=self.contracted(), slots=CLAIMS, decision=None, candidates=True, issued=issued,
+        )
+        self.assertIn(result["id"], self.put(request).admitted)
+        for path, contents in self.contracted().items():
+            (workspace / path).write_text(contents)
+        git(self.product, "branch", "other-branch", candidate)
+        before = len(self.entries())
+        refusal = self.dispatcher_cli("--collect-result", result["id"], "--observed-ref", "other-branch", status=1)
+        self.assertIn("different repository or integration branch", refusal["refused"])
+        self.assertEqual(len(self.entries()), before)
+        outcome = self.dispatcher_cli("--collect-result", result["id"])
+        self.assertEqual(outcome["collection"], "EMPTY")
+        self.assertEqual(len(self.entries()), before)
+        self.assertEqual(self.dispatcher_cli("--collect-result", result["id"]), outcome)
+
+    def test_serve_collection_refuses_the_governed_repository(self):
+        before = len(self.entries())
+        refusal = self.dispatcher_cli("--handoff-task", "fixture-task", "--governed-repository", str(self.product),
+                                      status=1)
+        self.assertIn("refuses the governed product repository", refusal["refused"])
+        self.assertEqual(len(self.entries()), before)
+        self.assertFalse(Journal(self.home, "demo").path.exists())
 
     def test_signed_handoff_uses_the_exact_admitted_result_candidate_and_retries(self):
         collector, workspaces, issued, handoff = self.issue_workspace(self.o)
