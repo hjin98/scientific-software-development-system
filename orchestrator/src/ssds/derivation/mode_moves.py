@@ -177,10 +177,15 @@ def move_approval_code(support, final) -> str | None:
     x = final.x.rebases or final.x.id
     for rid in state.of_kind("MODE_TRANSITION"):
         fact = state.records[rid]
-        unit = fact.record["fields"].get("unit")
-        if unit is not None and unit not in moves and fact.record["frame"] == {"transformation": x} \
+        record = fact.record
+        fields = record["fields"]
+        unit = fields.get("unit")
+        if unit is None or record["frame"] != {"transformation": x}:
+            continue
+        move = moves.get(unit)
+        if (move is None or (mode_key(fields["from"]), mode_key(fields["to"])) != (move.before, move.after)) \
                 and _current_approval(support, fact, final):
-            return "REF_TARGET"  # the original signed crossing disappeared before integration
+            return "REF_TARGET"  # the held modes invalidated the signed crossing
     counts = [_matching_approvals(support, final, move) for move in moves.values()]
     if any(count > 1 for count in counts):
         return "REF_TARGET"

@@ -1380,9 +1380,10 @@ class Admission:
                 passing, more, ok, alone, last = self.authorized(request, passing, chain, entries, base, auth, change,
                                                                  (currency, legality), observed=observed, carrier=carrier)
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
-                    after = last
-                    if after is None and request.get("claims") and "REF_TARGET" not in self._integration_merits:
-                        # A terminal crossing refusal has no integration on which to decide a discharge claim.
+                    target_refused = "REF_TARGET" in self._integration_merits
+                    # A terminal crossing refusal has no integration on which to decide a discharge claim.
+                    after = None if target_refused else last
+                    if after is None and request.get("claims") and not target_refused:
                         empty = self.admission_entry(entries[-1], head(), request_id(request), "ACCEPT", (), [], (),
                                                      head())
                         after = self.trial(chain, empty, auth.objects, change)

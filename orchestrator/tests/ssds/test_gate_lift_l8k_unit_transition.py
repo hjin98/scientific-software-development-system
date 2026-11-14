@@ -204,15 +204,21 @@ class DisappearingCrossing(SignedUnitMove):
         return super().extra_policy() + f'"7.1.0" = "{self.human()}"\n'
 
     def test_signed_crossing_that_disappears_is_refused(self):
+        self.assert_changed_destination_refused(LEGACY)
+
+    def test_signed_crossing_to_a_different_destination_mode_is_refused(self):
+        self.assert_changed_destination_refused(UNGOVERNED)
+
+    def assert_changed_destination_refused(self, destination_mode):
         self.prepare_change("item", INITIAL, MOVED)
         self.review()
         self.transition("p", self.release("p"))
         self.assertTrue(self.due().due, self.due())
         release = self.release("s2")
-        subject_transition.WholeSubjectTransition.transition(self, "s2", LEGACY, release)
-        self.assertEqual(self.state().mode_spec("s2"), LEGACY)
+        subject_transition.WholeSubjectTransition.transition(self, "s2", destination_mode, release)
+        self.assertEqual(self.state().mode_spec("s2"), destination_mode)
         final = integration_frame(self.cand, self.workflow().d)
-        self.assertFalse(final.structural.mode_moves[0])
+        self.assertEqual(set(final.structural.mode_moves[0]), {"p"} if destination_mode != LEGACY else set())
         self.assertTrue(self.due().due, self.due())
         previous = self.head()
 
