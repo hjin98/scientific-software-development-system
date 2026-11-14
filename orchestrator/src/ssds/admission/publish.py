@@ -152,10 +152,12 @@ class Publisher:
             raise PublishRefused("a merge or fence spec is required")
         if spec.branch in ("empty", "unmoved"):
             return None
-        if spec.branch not in ("merge", "fence") or not spec.objects or spec.commit not in spec.objects:
-            raise PublishRefused("a merge or fence spec with its objects is required")
-        if not re.fullmatch(r"(integration|fence)/[0-9a-f]{40,64}", isolated):
-            raise PublishRefused("the isolated ref is refs/ssds/integration/<hex> or refs/ssds/fence/<hex>")
+        namespaces = {"merge": "integration", "fence": "fence", "offer": "offer"}
+        namespace = namespaces.get(spec.branch)
+        if namespace is None or not spec.objects or spec.commit not in spec.objects:
+            raise PublishRefused("a merge, fence or offer spec with its objects is required")
+        if not re.fullmatch(namespace + r"/[0-9a-f]{40,64}", isolated):
+            raise PublishRefused("the isolated ref must match the spec's namespace")
         ref = "refs/ssds/" + isolated
         self._guard(ref)
         old = _git(self.scratch, ["rev-parse", "--verify", "--quiet", ref], check=False)

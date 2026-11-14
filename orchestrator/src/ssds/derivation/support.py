@@ -19,6 +19,7 @@ from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS
 from .assessment import Assessments
 from .frames import Frame, frame_at, frame_of, frame_state, role_sat, transformation_of
 from .judgment import Judgments
+from .offer_basis import basis_value, judgment_bases
 from .outcomes import PASSING, covers
 from .realization import basis_problems
 from .s0 import nontrivial, strongly_connected
@@ -92,6 +93,10 @@ class Support:
         kind, key = node
         out: set[Node] = set()
         if kind == "current":
+            for basis in judgment_bases(self.s, self.s.record(key)) or ():
+                for rid in basis.certificates & self.s.records.keys():
+                    out.update(("current", entry["target"]["record"]) for entry in self.s.record(rid)["basis"]
+                               if entry["mode"] == "record" and entry["target"]["record"] in self.s.records)
             for entry in self.entries(key):
                 mode, target = entry["mode"], entry["target"]
                 if mode in ("content", "validity"):
@@ -212,6 +217,8 @@ class Support:
         kind, key = node
         if kind == "current":
             result = self.base(key)
+            if result != F:
+                result = min(result, self.offer_currency(self.s.record(key), value))
             for entry in self.entries(key):
                 if result == F:
                     break
@@ -257,6 +264,14 @@ class Support:
             return self.values.get(node, F)
 
         return [i for i, entry in enumerate(record.get("basis") or []) if self.sat(entry, value, None, frame) == F]
+
+    def offer_currency(self, record: dict, value: Callable[[Node], int] | None = None) -> int:
+        bases = judgment_bases(self.s, record)
+        if not bases:
+            return F if bases is None else T
+        if value is None:
+            value = lambda node: self.values.get(node, F)
+        return basis_value(self, bases, self.s.view, value)
 
     @lru_cache(maxsize=None)  # noqa: B019
     def frame_support(self, transformation: str) -> Support | None:

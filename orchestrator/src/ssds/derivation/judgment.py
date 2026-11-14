@@ -471,7 +471,10 @@ class Judgments:
         if kind == "ADJUDICATION":
             return self.root_authors(rid, at)
         if is_work(record):
-            return self._authors_of(sorted(self.judged_content(rid)), authors)
+            judged = self._authors_of(sorted(self.judged_content(rid)), authors)
+            if kind == "REVIEW" and "transformation" in target:
+                judged |= self.offer_review_authors(target["transformation"], at)
+            return judged
         if kind == "PLAN_ACCEPTANCE":
             # the item revisions and, where an item's judged content holds a span of it, the Objective revision it
             # names (§13.4 counts that span as item prose; Codex K3 on the build), at the judgment's pinned revisions
@@ -533,6 +536,29 @@ class Judgments:
 
         judged, produced = self._transformation_work(transformation, None)
         return self._authors_of(sorted(judged), lambda u, r: self.piece_authors(u, r, self.s.n, produced))
+
+    def offer_review_authors(self, transformation: str, at: int | None = None) -> frozenset[str]:
+        """Preserve the collected actor when the same obligation carries the snapshot unnamed."""
+
+        from .support import Support
+        from .workflow import Workflow
+
+        s = self.s
+        position = s.n if at is None else at - 1
+        if position < 0 or not s.of_kind("INTAKE_OFFER"):
+            return frozenset()
+        held = State(s.h, position)
+        check = Workflow(Support(held)).offer_review_check(transformation)
+        if check is None:
+            return frozenset()
+        authors = {actor for actors in check.shared.own_authors.values() for actor in actors}
+        authors.update(check.shared.own_lineage)
+        if check.review_required or check.unreadable:
+            authors.add(UNKNOWN)
+        return frozenset(authors)
+
+    def independent_of_collected(self, rid: str, actors: frozenset[str]) -> bool:
+        return not actors or bool(self._independent(self.s.record(rid), actors))
 
     def _candidate_pieces(self, record: dict[str, Any]) -> dict[tuple[str, str], frozenset[str]]:
         """The pieces of the candidate a record is about (it declares the candidate's frame, or judges its

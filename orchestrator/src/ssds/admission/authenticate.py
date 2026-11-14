@@ -298,7 +298,8 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
     if set(binding) == {"runner"}:
         return _runner(request, binding["runner"], records, roots)
     if set(binding) == {"dispatcher"}:
-        return _dispatcher(request, binding["dispatcher"], records, roots)
+        offers = ruleset_at is not None and ruleset_at(head)["system"] == L8KN_RULESET
+        return _dispatcher(request, binding["dispatcher"], records, roots, offers=offers)
     cosigned = set(binding) == TASK_BINDING | {"human"}
     if (set(binding) != TASK_BINDING and not cosigned) or not _envelope(binding["envelope"], head):
         return NOT_AUTHENTICATED
@@ -466,7 +467,8 @@ def _runner(request: Mapping[str, Any], runner: Any, records: list[dict], roots:
     return Authentication(True, frozenset(), tuple(refused), None, {})
 
 
-def _dispatcher(request: Mapping[str, Any], dispatcher: Any, records: list[dict], roots: TrustRoots) -> Authentication:
+def _dispatcher(request: Mapping[str, Any], dispatcher: Any, records: list[dict], roots: TrustRoots, *,
+                offers: bool = False) -> Authentication:
     """The Dispatcher's own binding (GR39): an issue key in force, never declared compromised, signed the request;
     it covers only ``machinery:dispatcher@<that key>`` records of ``DISPATCHER_KINDS``. F77's envelope-only limit
     lapses for these kinds alone."""
@@ -477,7 +479,8 @@ def _dispatcher(request: Mapping[str, Any], dispatcher: Any, records: list[dict]
             or not _verify(roots.issue[dispatcher["key"]], request_message(request), dispatcher["signature"]):
         return NOT_AUTHENTICATED
     refused = [(r["id"], ("AUTH_ACTOR",)) for r in records
-               if r.get("kind") not in DISPATCHER_KINDS or r.get("actor") != "machinery:dispatcher@" + dispatcher["key"]
+               if r.get("kind") not in DISPATCHER_KINDS and not (offers and r.get("kind") == "INTAKE_OFFER")
+               or r.get("actor") != "machinery:dispatcher@" + dispatcher["key"]
                or r.get("actor_class") != "MACHINERY" or r.get("binding") is not None]
     return Authentication(True, frozenset(), tuple(refused), None, {})
 

@@ -7,9 +7,14 @@ from unittest import mock
 from ssds.admission.engine import shadow_boundary
 from ssds.admission.genesis import admit_genesis
 from ssds.admission.request import BoundaryRefused, request_message
-from ssds.content import GitReadError, read_tree
+from ssds.content import GitReadError, commit_parents, read_tree
 from ssds.derivation.frames import frame_of, transformation_of
+from ssds.derivation.offers import integration_offer_check
 from ssds.derivation.queries import intake_object
+from ssds.dispatcher.collection import CollectionRefused, Collector
+from ssds.dispatcher.journal import Journal
+from ssds.dispatcher.runner import Workspaces
+from ssds.dispatcher.schedule import issue, would_issue
 from ssds.ledger.read import L8KN_RULESET, with_id
 
 from . import test_admission_requests as requests
@@ -199,3 +204,112 @@ class SignedOffer(ContractLedger):
         self.assertEqual((response.decision, response.reasons), ("REJECT", ("REF_REVIEW",)), response)
         self.assertEqual(self.section()["integrates"], x)
         self.assertIsNone(self.wf().contract_pending(x))
+
+
+class DispatcherCollection(SignedOffer):
+    test_exact_copy_stages_clean_contract_and_human_review_integrates_same_x = None
+    test_unmatched_content_keeps_clean_contract_atomic = None
+    test_offer_never_salvages_and_f1_still_refuses_it = None
+    test_independent_absorb_clears_only_the_exact_matching_offer = None
+    test_retained_offer_is_read_after_product_object_is_gone = None
+    test_intake_keeps_entry_changes_that_give_no_new_blob = None
+    test_late_offer_for_an_unreviewed_path_ends_the_carrier_on_merits = None
+
+    def issue_workspace(self, obligation):
+        admission = self.composed()
+        chain = admission.held_head()
+        held = admission.qualification(chain)
+        task = next(task for task in would_issue(chain, self.trees, held, ancestry=self.graph,
+                                                  parents=commit_parents(self.product))
+                    if task.obligation_id == obligation.id)
+        journal = Journal(self.home, "demo")
+        workspaces = Workspaces(journal.home)
+        issued = issue(journal, self.issuer, task, held, governs={"mode": "NATIVE", "ruleset": L8KN_RULESET},
+                       route="HARNESS")
+        collector = Collector(journal, self.issuer, admission.publisher, workspaces)
+        handoff = collector.handoff(self.state(), task.task_id)
+        self.assertEqual(collector.handoff(self.state(), task.task_id), handoff)
+        return collector, workspaces, issued, handoff
+
+    def test_signed_handoff_uses_the_exact_admitted_result_candidate_and_retries(self):
+        collector, workspaces, issued, handoff = self.issue_workspace(self.o)
+        request, result, _, _, candidate, _ = self.principal(
+            self.o, files=self.contracted(), slots=CLAIMS, decision=None, candidates=True, issued=issued,
+        )
+        for path, contents in self.contracted().items():
+            (handoff.workspace.root / path).write_text(contents)
+        (handoff.workspace.root / "leftover.md").write_text("unreported change\n")
+        self.assertIn(result["id"], self.put(request).admitted)
+        other = workspaces.materialize("demo", self.trees(handoff.base))
+        with self.assertRaisesRegex(CollectionRefused, "exact task"):
+            collector.collect(self.state(), result["id"], replace(handoff, workspace=other))
+        with self.assertRaisesRegex(CollectionRefused, "admitted harness task result"):
+            collector.collect(self.state(), "sha256:" + "0" * 64, handoff)
+        private = handoff.workspace.root / "private.txt"
+        private.write_text("-----BEGIN " + "PRIVATE KEY-----\n")
+        with self.assertRaisesRegex(CollectionRefused, "credential-shaped"):
+            collector.collect(self.state(), result["id"], handoff)
+        private.unlink()
+        collected = collector.collect(self.state(), result["id"], handoff)
+        offer = collected["records"][0]
+        self.assertEqual(offer["target"]["base"], candidate)
+        self.assertEqual(commit_parents(self.product)(offer["target"]["commit"]), (candidate,))
+        forged = with_id({**offer, "target": {**offer["target"], "base": handoff.base}})
+        wrong = self.issuer.sign({**collected, "records": [forged]})
+        self.assertEqual(dict(self.put(wrong).refused)[forged["id"]], ("REF_TARGET",))
+        collected_admission = replace(self.composed(), publisher=collector.publisher)
+        self.assertIn(offer["id"], collector.submit(collected_admission, result["id"], handoff).admitted)
+        self.assertEqual(self.ref(), candidate)
+        detail = intake_object(self.wf(), {"offer": offer["id"]})
+        self.assertEqual(detail["paths"], ["leftover.md"])
+        workspaces.remove(handoff.workspace)
+        self.assertEqual(collector.collect(self.state(), result["id"], handoff), collected)
+        self.assertFalse(collector.submit(collected_admission, result["id"], handoff).appended)
+
+    def test_collection_without_candidate_uses_issued_base_and_cold_replay(self):
+        offered, received = self.offered({"intake.md": "investigate\n"})
+        self.assertIn(offered["id"], received.admitted)
+        investigator = next(o for o in self.wf().obligations if o.kind == "INTAKE" and o.target == {"offer": offered["id"]})
+        collector, _, issued, handoff = self.issue_workspace(investigator)
+        task_id = issued.envelope["task_id"]
+        self.foreign({"concurrent.md": "the observed head moved after workspace handoff\n"})
+        self.put(self.human_note(), set_ref=False)
+        self.assertNotEqual(self.head(), handoff.base)
+        result = self.bind(record("TASK_RESULT", target={"task": task_id}, outcome="NONE_FOUND",
+                                  fields={"slots": {}}), issued)
+        decision = self.put(self.signed(issued, [result], base_commit=self.head()))
+        self.assertIn(result["id"], decision.admitted, decision)
+        (handoff.workspace.root / "leftover.md").write_text("unreported change\n")
+        collected = collector.collect(self.state(), result["id"], handoff)
+        offer = collected["records"][0]
+        self.assertEqual(offer["target"]["base"], handoff.base)
+        self.assertIn(offer["id"], self.put(collected).admitted)
+        detail = intake_object(self.wf(), {"offer": offer["id"]})
+        self.assertEqual(detail["base_position"], issued.envelope["issued_at_position"])
+        self.assertEqual(detail["paths"], ["leftover.md"])
+
+    def test_same_obligation_keeps_collected_author_and_lineage(self):
+        collector, _, issued, handoff = self.issue_workspace(self.o)
+        req, result, _, first_x, _, _ = self.principal(
+            self.o, files=self.contracted(), slots=CLAIMS, decision=None, outcome="BLOCKED", issued=issued,
+        )
+        self.assertIn(result["id"], self.put(req).admitted)
+        for path, contents in self.contracted().items():
+            (handoff.workspace.root / path).write_text(contents + "\nCollected plan output.\n")
+        offer = collector.collect(self.state(), result["id"], handoff)
+        self.assertIn(offer["records"][0]["id"], self.put(offer).admitted)
+        files = {path: (handoff.workspace.root / path).read_text() for path in self.contracted()}
+        req, next_result, _, x, candidate, _ = self.principal(
+            self.o, files=files, slots=CLAIMS, decision=None, candidates=True,
+        )
+        self.assertIn(next_result["id"], self.put(req).admitted)
+        self.assertNotEqual(x, first_x)
+        self.assertEqual(self.section()["integrates"], x)
+        state = self.state()
+        view = self.wf()
+        frame = frame_of(state, transformation_of(state, x))
+        check = integration_offer_check(view.d, frame, next_result)
+        self.assertEqual(check.shared.own_authors, {"plans/work.md": {result["actor"]}})
+        self.assertEqual(check.shared.own_lineage, {issued.attestation["session"]})
+        self.assertFalse(check.review_required)
+        self.assertEqual(self.ref(), candidate)

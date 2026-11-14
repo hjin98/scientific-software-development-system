@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ssds.content import Entry, Tree
 from ssds.ledger.qualification import HomeRefused, write_all
 
 from .home import DispatcherHome
@@ -128,6 +129,31 @@ class Workspaces:
             os.close(top)
         if difference:
             raise MaterializeRefused(f"the workspace is not the tree: {difference}")
+
+    def snapshot(self, workspace: Workspace, base: Tree) -> Tree:
+        """Read a stopped task workspace's exact Git entries without traversing links."""
+
+        top = self._tree(workspace)
+        try:
+            found = _read_back(top)
+        finally:
+            os.close(top)
+        entries = {}
+        for path, (mode, data) in found.items():
+            if mode == "empty":
+                if path in base and base[path].mode == GITLINK:
+                    entries[path] = base[path]
+                continue  # ordinary empty directories have no Git entry
+            if mode.startswith("0o") and stat.S_ISREG(int(mode, 8)):  # Git reads the owner's execute bit
+                mode = "100755" if int(mode, 8) & stat.S_IXUSR else "100644"
+            if mode not in (*_FILE_MODES, LINK) or path in base and base[path].mode == GITLINK:
+                raise MaterializeRefused(f"{path!r} cannot be captured as a Git entry ({mode})")
+            entry = Entry(mode, data)
+            _admissible(path, entry)
+            entries[path] = entry
+        if any(entry.mode == GITLINK and path not in entries for path, entry in base.items()):
+            raise MaterializeRefused("a gitlink cannot be captured from a materialized workspace")
+        return Tree(entries)
 
     def remove(self, workspace: Workspace) -> None:
         """Remove the run directory through descriptors, never descending through a link (F104)."""

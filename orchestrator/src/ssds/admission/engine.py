@@ -39,6 +39,8 @@ from ssds.derivation import policy_at, repository_lists  # R167: [identity] desi
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
+from ssds.derivation.offers import dispatcher_collection
+from ssds.derivation.offer_basis import carrier_basis_current
 from ssds.derivation import move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
@@ -52,7 +54,7 @@ from .authenticate import authenticate, reissued_tasks, retained, retained_attes
 from .authorize import authorize
 from .checks import (changes_content, content_identity, guarded_member, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
-                     transformation_named, verified_objects)
+                     snapshot_secret_detected, transformation_named, verified_objects)
 from .genesis import AdmissionHome, host_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
@@ -1325,7 +1327,7 @@ class Admission:
             available = []
             for record in passing:
                 if record["kind"] == "INTAKE_OFFER":
-                    code = "REF_INTAKE" if request.get("candidates") else self.human_offer_code(s, record)
+                    code = "REF_INTAKE" if request.get("candidates") else self.offer_code(s, record, good)
                     if code is not None:
                         refused.append((record["id"], (code,)))
                         continue
@@ -1365,7 +1367,7 @@ class Admission:
                 change = change if isinstance(change, Frame) and change.exists else None
                 if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
                                            or reasons & {"REF_INTAKE", "REF_REVIEW"}
-                                           or "REF_TARGET" in self._integration_merits):
+                                           or self._integration_merits & {"REF_TARGET", "STALE_RETAINED"}):
                     change = None  # an unproved tenure start is never folded into the request trial
                 position = request.get("base_position")
                 base = Workflow.historical(support.s.h, position) if "REF_BASE" not in reasons \
@@ -1380,8 +1382,8 @@ class Admission:
                 passing, more, ok, alone, last = self.authorized(request, passing, chain, entries, base, auth, change,
                                                                  (currency, legality), observed=observed, carrier=carrier)
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
-                    target_refused = "REF_TARGET" in self._integration_merits
-                    # A terminal crossing refusal has no integration on which to decide a discharge claim.
+                    target_refused = bool(self._integration_merits & {"REF_TARGET", "STALE_RETAINED"})
+                    # A terminal carrier refusal has no integration on which to decide a discharge claim.
                     after = None if target_refused else last
                     if after is None and request.get("claims") and not target_refused:
                         empty = self.admission_entry(entries[-1], head(), request_id(request), "ACCEPT", (), [], (),
@@ -1518,18 +1520,29 @@ class Admission:
         check = integration_offer_check(held, frame, held.s.record(rid))
         return set() if offer_review_accepts(trial, check, record["id"]) else {"REF_REVIEW"}
 
-    def human_offer_code(self, state: Any, record: Mapping[str, Any]) -> str | None:
-        if record["actor_class"] != "HUMAN" or record["frame"] != "ADMITTED":
+    def offer_code(self, state: Any, record: Mapping[str, Any], objects: Mapping[str, bytes]) -> str | None:
+        if record["frame"] != "ADMITTED":
             return "REF_INTAKE"
         target = record["target"]
+        if record["actor_class"] == "MACHINERY":
+            if dispatcher_collection(state, record, objects) is None:
+                return "REF_TARGET"
+        elif record["actor_class"] != "HUMAN":
+            return "REF_INTAKE"
         self._make_available(target["commit"])
-        if human_offer_base(state.h, state.n, target["commit"]) != target["base"]:
+        if record["actor_class"] == "HUMAN":
+            correct_base = human_offer_base(state.h, state.n, target["commit"]) == target["base"]
+        else:
+            correct_base = state.h.parents is not None and state.h.parents(target["commit"]) == (target["base"],)
+        if not correct_base:
             return "REF_BASE"
         try:
-            state.h.trees(target["commit"])
-            state.h.trees(target["base"])
+            offered = state.h.trees(target["commit"])
+            base = state.h.trees(target["base"])
         except (LookupError, RuntimeError, OSError, ValueError):
             return "REF_INTAKE"
+        if record["actor_class"] == "MACHINERY" and snapshot_secret_detected(base, offered):
+            return "SECRET_DETECTED"
         return None
 
     def _base_accepted(self, history: History, base: str, position: int) -> bool:
@@ -2152,7 +2165,7 @@ def contract_offer_stage(support: Any, result: Mapping[str, Any], head: str | No
     if not isinstance(frame, Frame) or not frame.exists:
         return False
     offered = integration_offer_check(held if held is not None else support, frame, result)
-    return bool(offered.review_required and not offered.intake_blocked and not offered.named_basis_missing)
+    return bool(offered.review_required and not offered.intake_blocked)
 
 
 def retained_alone(alone: list) -> list:
@@ -2357,7 +2370,7 @@ def review_codes(x: str, support: Any, workflow: Any, *, offers: Any = None) -> 
         return {"STALE_RETAINED"}  # what was reviewed is not what integrates
     if review is None or workflow.discharge(review) not in ("DISCHARGED", "DISCHARGED_PROVISIONAL"):
         return {"OBLIGATION_PREDICATE_UNMET"}  # no current, qualified, independent passing review yet
-    if offers is not None and offers.review_required and not any(
+    if offers is not None and (offers.review_required or offers.shared.own_authors) and not any(
         support.j.supports_integration(rid, s.n) and not framed.j.nonind(rid)
         and framed.current(rid) > 0 and offer_review_accepts(support, offers, rid)
         for rid in reviews if framed is not None
@@ -2408,8 +2421,10 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
             offer_check.missing_offers or offer_check.unreadable
         ):
             integration_merits.add("REF_INTAKE")
-    elif offer_check.named_basis_missing:
-        codes.add("SCHEMA_UNSUPPORTED")  # A11 §4.5 named-offer basis widening awaits its full owner.
+    elif result["fields"].get("offers") and not carrier_basis_current(support, x, frame.view):
+        if integration_merits is not None:
+            integration_merits.add("STALE_RETAINED")
+        return codes | {"STALE_RETAINED"}  # an approved offer's dependency context no longer fits final Y
     elif one_request and offer_check.atomic_wait:
         codes.add("REF_REVIEW")
     elif not one_request:

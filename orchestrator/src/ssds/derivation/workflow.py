@@ -1647,13 +1647,7 @@ class Workflow:
             return frozenset(authors) or frozenset({UNKNOWN})
         if o.kind == "REVIEW":
             transformation = target["transformation"]
-            authors = self.d.j.transformation_authors(transformation)
-            offered = self.offer_review_check(transformation)
-            if offered is not None:
-                authors |= frozenset(actor for actors in offered.shared.own_authors.values() for actor in actors)
-                if offered.review_required or offered.unreadable:
-                    authors |= {UNKNOWN}
-            return authors
+            return self.d.j.transformation_authors(transformation) | self.d.j.offer_review_authors(transformation)
         if o.kind in ("ADJUDICATE", "ADJUDICATE_DISAGREEMENT", "REVALIDATE"):
             return self.d.j.root_authors(target["record"]) if target["record"] in self.s.records else frozenset({UNKNOWN})
         if o.kind in ("ASSESS", "READING"):  # the claim's authors and the realization's lineage (§10.3, §6.9)

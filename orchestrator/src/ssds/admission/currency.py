@@ -20,7 +20,8 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from ssds.derivation import Frame, State, Support, transformation_of
+from ssds.derivation import Frame, State, Support, T, transformation_of
+from ssds.derivation.offer_basis import judgment_bases
 from ssds.ledger.read import SUPPORT_TIER
 
 from .request import REPORT_KINDS, never_lost
@@ -40,13 +41,14 @@ class Currency:
         kind = record["kind"]
         if kind not in SUPPORT_TIER or kind in REPORT_KINDS or never_lost(record):
             return set()
-        if not record.get("basis"):
+        if not record.get("basis") and judgment_bases(trial.s, dict(record)) == ():
             return set()  # no entry to satisfy
         located = self.locate(record, trial)
         if located is None:
             return {"STALE_BASIS"}  # its frame does not exist (§7.4): no entry is satisfied there
         support, frame = located
-        return {"STALE_BASIS"} if support.stale_entries(dict(record), frame) else set()
+        return {"STALE_BASIS"} if support.stale_entries(dict(record), frame) \
+            or support.offer_currency(dict(record)) != T else set()
 
     def locate(self, record: Mapping[str, Any], trial: Any) -> tuple[Any, Any] | None:
         """The support a record's entries are read on and the frame giving their roles; ``None`` when that frame

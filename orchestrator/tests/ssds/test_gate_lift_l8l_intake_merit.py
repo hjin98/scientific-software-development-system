@@ -1,16 +1,47 @@
 """Signed offer-clearance waits and merit decisions at the real integration boundary."""
 
 from ssds.admission.request import request_message
+from ssds.derivation.offer_basis import bases_at, DEPENDENCY_CLASSES
 from ssds.ledger.read import with_id
 
 from . import test_gate_lift_l8l_admission as admission_fixture
 from . import test_gate_lift_l8n_human_carrier as carrier_fixture
 from ._fixtures import record, sshsig
-from ._scenario import attested, on_record
-from .test_gate_lift_l7f_contract import UNCERTAIN
+from ._scenario import attested, content, on_record
+from .test_gate_lift_l7f_contract import CAUSE, UNCERTAIN
 
 
 class NamedOffer(admission_fixture.SignedOffer):
+    def test_complete_historical_scope_bounds_only_its_own_context(self):
+        state = self.state()
+        scope = sorted(state.view.structure.units)
+        complete = record("COMPLETENESS", actor=self.human(), outcome="COMPLETE",
+                          target={"scope": scope, "classes": sorted(DEPENDENCY_CLASSES),
+                                  "membership": state.view.membership_digest(tuple(scope))},
+                          basis=[content(unit, state.cur(unit)) for unit in scope])
+        self.assertIn(complete["id"], self.put(self.human_request(attested(complete))).admitted)
+        files = self.contracted()
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        request, result, _, x, candidate, issued = self.principal(
+            self.o, files=files, slots=UNCERTAIN, decision=None, candidates=False,
+        )
+        result = with_id({**result, "fields": {**result["fields"], "offers": [offer["id"]]}})
+        request["records"] = [result]
+        request["binding"] = issued.binding(request)
+        self.assertIn(result["id"], self.put(request).admitted)
+        state = self.state()
+        basis, = bases_at(state.h, state.n, x)
+        self.assertFalse(basis.whole_tree)
+        self.assertEqual(basis.certificates, {complete["id"]})
+        absorb = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome="ABSORB", actor=self.human(),
+                        basis=[on_record(offer["id"], mode="identity")])
+        self.assertIn(absorb["id"], self.put(self.human_request(attested(absorb))).admitted)
+        reviewed, review = self.review(x, uncertainty={"obligation": self.o.id, "cause": CAUSE})
+        self.assertIn(review["id"], reviewed.admitted, reviewed)
+        self.assertEqual(self.put(self.integrating(issued, candidate)).decision, "ACCEPT")
+        self.assertGreater(self.wf().d.current(review["id"]), 0)
+
     def test_named_wait_preserves_x_and_standing_adverse_ends_exact_x(self):
         files = self.contracted()
         offer, received = self.offered(files)
@@ -35,10 +66,79 @@ class NamedOffer(admission_fixture.SignedOffer):
         adverse = self.put(self.integrating(issued, candidate))
         self.assertEqual((adverse.decision, adverse.reasons), ("REJECT", ("REF_INTAKE",)))
         self.assertEqual(self.section()["integrates"], x)
+
+    def test_named_offer_context_is_pinned_to_original_base_and_kept_after_integration(self):
+        files = self.contracted()
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        request, result, _, x, candidate, issued = self.principal(
+            self.o, files=files, slots=UNCERTAIN, decision=None, candidates=False,
+        )
+        result = with_id({**result, "fields": {**result["fields"], "offers": [offer["id"]]}})
+        request["records"] = [result]
+        request["binding"] = issued.binding(request)
+        self.assertIn(result["id"], self.put(request).admitted)
+        absorb = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome="ABSORB", actor=self.human(),
+                        basis=[on_record(offer["id"], mode="identity")])
+        self.assertIn(absorb["id"], self.put(self.human_request(attested(absorb))).admitted)
+        reviewed, review = self.review(x, uncertainty={"obligation": self.o.id, "cause": CAUSE})
+        self.assertIn(review["id"], reviewed.admitted, reviewed)
+        self.assertEqual(self.put(self.integrating(issued, candidate)).decision, "ACCEPT")
+        self.assertGreater(self.wf().d.current(review["id"]), 0)
+
+        self.foreign({"uncovered.md": "a dependency could have been here\n"})
+        self.put(self.human_note(), set_ref=False)
+        self.assertEqual(self.wf().d.current(review["id"]), 0)
+
+    def test_new_uncovered_content_after_offer_makes_named_integration_stale(self):
+        files = self.contracted()
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        request, result, _, x, candidate, issued = self.principal(
+            self.o, files=files, slots=UNCERTAIN, decision=None, candidates=False,
+        )
+        result = with_id({**result, "fields": {**result["fields"], "offers": [offer["id"]]}})
+        request["records"] = [result]
+        request["binding"] = issued.binding(request)
+        self.assertIn(result["id"], self.put(request).admitted)
+        absorb = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome="ABSORB", actor=self.human(),
+                        basis=[on_record(offer["id"], mode="identity")])
+        self.assertIn(absorb["id"], self.put(self.human_request(attested(absorb))).admitted)
+        self.foreign({"uncovered.md": "new context outside the offer\n"})
+        self.put(self.human_note(), set_ref=False)
+        reviewed, review = self.review(x, uncertainty={"obligation": self.o.id, "cause": CAUSE})
+        self.assertIn("STALE_BASIS", dict(reviewed.refused)[review["id"]])
+        rejected = self.put(self.integrating(issued, candidate))
+        self.assertEqual((rejected.decision, rejected.reasons), ("REJECT", ("STALE_RETAINED",)), rejected)
+        self.assertEqual(self.section()["integrates"], x)
+        self.assertIsNone(self.wf().contract_pending(x))
+
+    def test_two_named_offers_cannot_hide_a_change_from_the_earlier_context(self):
+        files = self.contracted()
+        earlier, received = self.offered(files)
+        self.assertIn(earlier["id"], received.admitted)
+        self.foreign({"uncovered.md": "the later offer sees this change\n"})
+        self.put(self.human_note(), set_ref=False)
+        later, received = self.offered(files)
+        self.assertIn(later["id"], received.admitted)
+        for offer in (earlier, later):
+            absorb = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome="ABSORB",
+                            actor=self.human(), basis=[on_record(offer["id"], mode="identity")])
+            self.assertIn(absorb["id"], self.put(self.human_request(attested(absorb))).admitted)
+        request, result, _, x, candidate, issued = self.principal(
+            self.o, files=files, slots=UNCERTAIN, decision=None, candidates=False,
+        )
+        result = with_id({**result, "fields": {**result["fields"], "offers": [earlier["id"], later["id"]]}})
+        request["records"] = [result]
+        request["binding"] = issued.binding(request)
+        self.assertIn(result["id"], self.put(request).admitted)
+        rejected = self.put(self.integrating(issued, candidate))
+        self.assertEqual((rejected.decision, rejected.reasons), ("REJECT", ("STALE_RETAINED",)), rejected)
+        self.assertEqual(self.section()["integrates"], x)
         self.assertIsNone(self.wf().contract_pending(x))
 
 
-    def test_named_clearance_waits_for_the_widened_judgment_basis(self):
+    def test_named_clearance_with_original_context_allows_review_and_integration(self):
         files = self.contracted()
         offer, received = self.offered(files)
         self.assertIn(offer["id"], received.admitted)
@@ -53,10 +153,12 @@ class NamedOffer(admission_fixture.SignedOffer):
                            basis=[on_record(offer["id"], mode="identity")])
         self.assertIn(clearance["id"], self.put(self.human_request(attested(clearance))).admitted)
 
+        self.assertIn("OBLIGATION_PREDICATE_UNMET", self.put(self.integrating(issued, candidate)).reasons)
+        reviewed, review = self.review(x, uncertainty={"obligation": self.o.id, "cause": CAUSE})
+        self.assertIn(review["id"], reviewed.admitted, reviewed)
         decision = self.put(self.integrating(issued, candidate))
-        self.assertEqual((decision.decision, decision.reasons), ("REJECT", ("SCHEMA_UNSUPPORTED",)))
-        self.assertIsNone(self.section()["integrates"])
-        self.assertIsNotNone(self.wf().contract_pending(x))
+        self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
+        self.assertEqual(self.section()["integrates"], x)
 
 
 class AtomicOfferGuard(carrier_fixture.OfferBoundHumanCarrier):

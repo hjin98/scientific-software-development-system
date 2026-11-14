@@ -268,7 +268,7 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
 
     s = w.s
     if "offer" in target:
-        from .offers import admitted_human_offer_base, admitted_offer_position
+        from .offers import admitted_dispatcher_collection, admitted_human_offer_base, admitted_offer_position
 
         rid = target["offer"]
         position = admitted_offer_position(w.d, rid)
@@ -276,7 +276,15 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
             raise QueryError(f"{rid} is no admitted offer of this state")
         commits = s.record(rid)["target"]
         out = {"offer": rid, "position": position, **commits, "loss_withheld": not s.cont(rid)}
-        out["base_position"] = admitted_human_offer_base(w.d, rid, position)
+        record = s.record(rid)
+        if record["actor_class"] == "HUMAN":
+            out["base_position"] = admitted_human_offer_base(w.d, rid, position)
+        else:
+            collected = admitted_dispatcher_collection(s, record, position)
+            if collected is not None:
+                out["issued_at"] = collected.issued_at
+                out["base_position"] = collected.issued_at if collected.transformation is None else None
+                out["base_transformation"] = collected.transformation
         try:
             base, offered = s.h.trees(commits["base"]), s.h.trees(commits["commit"])
         except (LookupError, RuntimeError, OSError, ValueError):

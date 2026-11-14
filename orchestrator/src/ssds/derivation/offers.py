@@ -2,18 +2,23 @@
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from collections.abc import Mapping, Set
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ssds.content import Tree
+from ssds.ledger.read import L8KN_RULESET, is_digest, submits
+
+from .trust import trust_roots
 
 if TYPE_CHECKING:
     from .frames import Frame
     from .support import Support
 
 _ADVERSE_OFFER_OUTCOMES = frozenset({"RECONCILE", "SPLIT", "RETAIN_AS_EVIDENCE", "REJECT"})
+COLLECTION_MEDIA = "application/ssds-task-collection+json"
 
 
 def blobs_given(base: Tree, candidate: Tree) -> dict[str, bytes]:
@@ -34,6 +39,7 @@ class SharedOfferContent:
     matching: Mapping[str, frozenset[str]]
     required_paths: frozenset[str]
     own_authors: Mapping[str, frozenset[str]]
+    own_lineage: frozenset[str] = frozenset()
 
 
 def shared_offer_content(candidate_change: Mapping[str, bytes], offers: Mapping[str, Mapping[str, bytes]], *,
@@ -113,7 +119,6 @@ class OfferIntegrationCheck:
     intake_wait: frozenset[str]
     intake_adverse: frozenset[str]
     atomic: bool = False
-    named_basis_missing: frozenset[str] = frozenset()
     adverse_dispositions: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
@@ -129,7 +134,7 @@ class OfferIntegrationCheck:
         """A known adverse disposition takes the merit path even if another named offer waits."""
 
         return bool(self.missing_offers or self.unreadable or (
-            (self.intake_wait or self.named_basis_missing) and not self.intake_adverse
+            self.intake_wait and not self.intake_adverse
         ))
 
     @property
@@ -165,6 +170,84 @@ def admitted_human_offer_base(support: Support, rid: str, position: int) -> int 
     target = record["target"]
     index = human_offer_base_position(state.h, position - 1, target["commit"])
     return index if index is not None and state.h.head(index) == target["base"] else None
+
+
+@dataclass(frozen=True)
+class CollectedTask:
+    actor: str
+    obligation: str
+    base: str
+    issued_at: int
+    transformation: str | None
+    result_position: int
+    lineage: frozenset[str]
+
+
+def collected_task(state, result_id: str) -> CollectedTask | None:
+    """The task and base proved by a previously accepted, harness-bound ordinary result."""
+
+    if result_id not in state.records:
+        return None
+    fact = state.records[result_id]
+    record = fact.record
+    binding = record.get("binding") or {}
+    entry = state.h.chain.entries[fact.position]
+    if record["kind"] != "TASK_RESULT" or record["actor_class"] != "AGENT" \
+            or fact.entry_kind != "ADMISSION" or entry.entry["admission"]["decision"] != "ACCEPT" \
+            or (record.get("provenance") or {}).get("reissue_of") \
+            or not state.cont(result_id):
+        return None
+    try:
+        envelope = json.loads(entry.objects[binding["envelope"]])["envelope"]
+    except (KeyError, TypeError, ValueError):
+        return None
+    issued = envelope.get("issued_at_position")
+    target = record["target"]
+    cutoff = trust_roots(state.h.chain.entries[:state.n + 1]).compromised.get(envelope.get("issue_key_id"))
+    if envelope.get("route") != "HARNESS" or type(issued) is not int or not 0 <= issued < fact.position \
+            or state.h.ruleset(issued)["system"] != L8KN_RULESET \
+            or cutoff is not None and issued >= cutoff \
+            or (binding.get("task"), binding.get("obligation"), target.get("task")) != (
+                envelope.get("task_id"), envelope.get("obligation_id"), envelope.get("task_id")):
+        return None
+    if submits(target):
+        return CollectedTask(record["actor"], binding["obligation"], target["candidate"], issued,
+                             target["transformation"], fact.position, frozenset(binding["lineage"]))
+    if set(target) != {"task"}:
+        return None
+    return CollectedTask(record["actor"], binding["obligation"], state.h.head(issued), issued, None, fact.position,
+                         frozenset(binding["lineage"]))
+
+
+def dispatcher_collection(state, record: Mapping, objects: Mapping) -> CollectedTask | None:
+    """Resolve the exact result and collection base from the Dispatcher's signed observation."""
+
+    refs = [ref for ref in record["refs"] if ref["media_type"] == COLLECTION_MEDIA]
+    if len(refs) != 1 or refs[0]["store"] != "LEDGER":
+        return None
+    try:
+        proof = json.loads(objects[refs[0]["digest"]])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not isinstance(proof, dict) or set(proof) != {"ledger", "result", "issued_at"} \
+            or proof.get("ledger") != state.h.ledger_id \
+            or not is_digest(proof.get("result")) or type(proof.get("issued_at")) is not int:
+        return None
+    result_id = proof["result"]
+    task = collected_task(state, result_id)
+    if task is None or task.issued_at != proof["issued_at"] or task.base != record["target"]["base"] \
+            or state.record(result_id)["target"]["task"] != (record["provenance"] or {}).get("task"):
+        return None
+    return task
+
+
+def admitted_dispatcher_collection(state, record: Mapping, position: int) -> CollectedTask | None:
+    from .state import State
+
+    if position <= 0:
+        return None
+    prior = State(state.h, position - 1)
+    return dispatcher_collection(prior, record, state.h.chain.entries[position].objects)
 
 
 def offer_dispositions(support: Support, offer: str) -> tuple[str, ...]:
@@ -208,6 +291,11 @@ def offer_review_accepts(support: Support, check: OfferIntegrationCheck, rid: st
 
     if check.unreadable:
         return False
+    if check.shared.own_authors and not support.j.independent_of_collected(
+        rid, frozenset(actor for actors in check.shared.own_authors.values() for actor in actors)
+        | check.shared.own_lineage
+    ):
+        return False
     if not check.review_required:
         return True
     record = support.s.record(rid)
@@ -234,18 +322,32 @@ def integration_offer_check(support: Support, frame: Frame, result: Mapping, *,
             else:
                 adverse[offer].append(rid)
 
-    offer_changes, unreadable = {}, set()
+    offer_changes, collected_from, collected_lineage, unreadable = {}, {}, {}, set()
     for rid in admitted:
-        target = state.record(rid)["target"]
+        record = state.record(rid)
+        target = record["target"]
+        if record["actor_class"] == "MACHINERY":
+            task = admitted_dispatcher_collection(state, record, state.position_of(rid))
+            if task is not None and state.cont(rid):
+                collected_from[rid] = (task.obligation, task.actor)
+                collected_lineage[rid] = task.lineage
         try:
             offer_changes[rid] = blobs_given(state.h.trees(target["base"]), state.h.trees(target["commit"]))
         except (LookupError, RuntimeError, OSError, ValueError):
             unreadable.add(rid)
     cleared = absorbed - adverse.keys()
+    binding = result.get("binding") or {}
+    holder = obligation or binding.get("obligation")
     shared = shared_offer_content(blobs_given(frame.base_tree, frame.candidate_tree), offer_changes,
-                                  named=named, cleared=cleared, obligation=obligation)
+                                  named=named, cleared=cleared, obligation=holder,
+                                  collected_from=collected_from)
+    lineage = frozenset(session for ids in shared.matching.values() for rid in ids - named
+                        if rid in collected_from and collected_from[rid][0] == holder
+                        for session in collected_lineage[rid])
+    if lineage:
+        shared = SharedOfferContent(shared.matching, shared.required_paths, shared.own_authors, lineage)
     vetoed = frozenset(adverse)
     return OfferIntegrationCheck(shared, named - admitted, frozenset(unreadable),
                                  named & (admitted - cleared - vetoed), named & vetoed,
-                                 atomic, named & cleared,
+                                 atomic,
                                  {offer: tuple(sorted(ids)) for offer, ids in adverse.items()})
