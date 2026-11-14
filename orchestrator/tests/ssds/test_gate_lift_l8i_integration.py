@@ -9,7 +9,7 @@ from unittest import mock
 from ssds.admission.engine import integration_frame
 from ssds.admission.genesis import admit_genesis
 from ssds.admission.request import EntryInvalid
-from ssds.content import ancestry
+from ssds.content import TreeView, ancestry
 from ssds.derivation.frames import Frame, Transformation, frame_of, transformation_of
 from ssds.derivation.legacy_release import Source, eligible_releases
 from ssds.interface.render import Renderer
@@ -37,11 +37,11 @@ ABSENT = NESTED[:NESTED.index('    [[unit]]\n    id = "p"')] + NESTED[
 AUTHOR_SLOTS = {**plan_fixture.ITEM_SLOTS, "o1_content": {"none": "NONE_MADE"}}
 
 
-def author_block(name, *, restoration=False):
+def author_block(name, *, restoration=False, scope='["ssds.manifest","s1","design"]'):
     return item_block(
         kind="AUTHOR", extra_item='authority = "D3"\n',
         extra_contract='change_intent = ["restoration"]\n' if restoration else "",
-        write_scope='["ssds.manifest","s1","design"]', affected='["ssds.manifest","s1","design"]',
+        write_scope=scope, affected=scope,
         scientific="NOT_APPLIES", o1_verifier='"REVIEW"', secondary="[]", dependencies="{}",
         slots='["claims", "unverified_assumptions", "deviations", "o1_content"]',
         **({"objective_ref": f"#{name}"} if name != "work" else {}),
@@ -61,7 +61,8 @@ scope = [{{ file = "plans/work.md", heading = ["{name.title()}"] }}]
 class SignedCarrier(publication_fixture.Lifted):
     """Ordinary D3 AUTHOR results and direct, attested human judgments on a signed /2 fixture."""
 
-    BLOCK = author_block("work")
+    AUTHOR_SCOPE = '["ssds.manifest","s1","design"]'
+    BLOCK = author_block("work", scope=AUTHOR_SCOPE)
     EXTRA_FILES = structure_fixture.NESTED_FILES
     INITIAL = NESTED
     FOLLOWUPS = ("demote", "restore")
@@ -86,7 +87,7 @@ class SignedCarrier(publication_fixture.Lifted):
                 f"\n## {name.title()}\n\nImplement the declared change.\n\n"
                 "### o1\n\nThe change is independently accepted.\n\n"
                 "### o2\n\nThe change is reviewed.\n\n```ssds-item\n"
-                + author_block(name, restoration=name == "restore") + "```\n"
+                + author_block(name, restoration=name == "restore", scope=self.AUTHOR_SCOPE) + "```\n"
                 for name in self.FOLLOWUPS
             )
 
@@ -192,6 +193,7 @@ class SignedCarrier(publication_fixture.Lifted):
         self.assertIn("ENACTMENT_MISSING", refused.reasons)
         self.assertEqual(self.head(), previous)
         self.assertEqual(self.ref(), previous)
+        return refused
 
     def publish_change(self, *, integrates=None):
         got = self.submit(self.composed())
@@ -629,3 +631,81 @@ class LegacyRebase(LegacyReleaseCarrier):
         self.assertIn("prospective acceptance", self.due().enactments[0].waiting_for)
         self.assert_enactment_missing()
         self.assertIsNone(self.state().tenure("p"))
+
+
+def coverage_unit(name, *paths):
+    terms = ", ".join(f'{{ file = "{path}" }}' for path in paths)
+    return f'\n[[unit]]\nid = "{name}"\nkind = "D3"\nscope = [{terms}]\n'
+
+
+class NonUniqueRestoration(SignedCarrier):
+    """Prove a former subject cannot return by borrowing multiple owners or uncovered bytes."""
+
+    INITIAL = (
+        coverage_unit("left", "coverage/left/b.md")
+        + coverage_unit("right", "coverage/right/b.md")
+        + coverage_unit("p", "coverage/left/a.md", "coverage/right/a.md")
+    )
+    EXTRA_FILES = {
+        "coverage/left/a.md": "# Left A\n",
+        "coverage/left/b.md": "# Left B\n",
+        "coverage/right/a.md": "# Right A\n",
+        "coverage/right/b.md": "# Right B\n",
+    }
+    MODES = {"*": UNGOVERNED, "plan.work": NATIVE, "p": NATIVE}
+    AUTHOR_SCOPE = '["ssds.manifest","coverage/"]'
+    BLOCK = author_block("work", scope=AUTHOR_SCOPE)
+    FOLLOWUPS = ("restore",)
+
+    def assert_no_unique_source(self, *, uncovered):
+        former = self.acceptance("p")
+        left = coverage_unit("left", "coverage/left/a.md", "coverage/left/b.md")
+        right = coverage_unit("right", "coverage/right/b.md") if uncovered else coverage_unit(
+            "right", "coverage/right/a.md", "coverage/right/b.md",
+        )
+        manifest = (self.product / ".ssds/manifest.toml").read_text()
+        self.assertIn(self.INITIAL, manifest)
+        removed = manifest.replace(self.INITIAL, left + right)
+        if uncovered:
+            # Leave the file in Git outside the governed boundary during the absence.
+            # The candidate reintroduces the same bytes directly into the restored subject.
+            removed = removed.replace(
+                "schema = 1\n", 'schema = 1\n[governed]\nignore = ["coverage/right/a.md"]\n', 1,
+            )
+        self.prepare_candidate("item", {".ssds/manifest.toml": removed})
+        self.review()
+        removal = self.publish_change()
+        self.assertGreater(removal, 0)
+        state = self.state()
+        self.assertNotIn("p", state.view.structure.units)
+        self.assertIsNone(state.tenure("p"))
+        self.assertIn(former["id"], state.records)
+
+        frame, _ = self.prepare_candidate("restore", {".ssds/manifest.toml": manifest})
+        self.assertEqual(frame.restored, ("p",))
+        self.assertEqual(frame.structural.tenure_starts, ("p",))
+        self.assertIsNone(frame.structural.source_subject("p"))
+        self.assertEqual(frame.mode_spec("p"), {})
+        coverage = TreeView(frame.view.tree, frame.head_view.structure)
+        self.assertEqual(set(frame.changed_files), {".ssds/manifest.toml"})
+        self.assertEqual(coverage.owner_of_line("coverage/left/a.md", 0), "left")
+        if uncovered:
+            self.assertFalse(coverage.governed("coverage/right/a.md"))
+            self.assertTrue(frame.view.governed("coverage/right/a.md"))
+        else:
+            self.assertEqual(coverage.owner_of_line("coverage/right/a.md", 0), "right")
+            self.assertEqual(state.mode_spec("left"), state.mode_spec("right"))
+        self.review()
+        fresh = self.acceptance("p", frame=frame, basis=[on_record(former["id"], mode="identity")])
+        self.assertEqual(fresh["target"], former["target"])
+        self.assertEqual(self.due().unmet, ("enactment",))
+        self.assertEqual(self.due().enactments[0].waiting_for, ("source",))
+        refused = self.assert_enactment_missing()
+        self.assertEqual(set(refused.reasons), {"ENACTMENT_MISSING", "OBLIGATION_PREDICATE_UNMET"})
+        self.assertNotIn("p", self.state().view.structure.units)
+
+    def test_return_with_uncovered_bytes_refuses_through_admission(self):
+        self.assert_no_unique_source(uncovered=True)
+
+    def test_return_with_two_sources_of_same_mode_refuses_through_admission(self):
+        self.assert_no_unique_source(uncovered=False)

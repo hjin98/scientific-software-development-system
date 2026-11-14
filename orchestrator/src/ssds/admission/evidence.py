@@ -62,15 +62,16 @@ def realization_references(record: Mapping[str, Any], s: Any, known: Container[s
     if any(not isinstance(n, Mapping) or n.get("unit") not in view.structure.units or view.rev(n["unit"]) != n.get("rev")
            for n in named):
         codes.append("REF_TARGET")  # the revisions it ran on are tree(o)'s (§6.3)
-    found = on_minus(execution, s.h.trees(execution["tree"]), s.analyzer_set)
+    recorded_system = execution["context"]["system"]
+    evaluated_system = s.h.ruleset(k)["system"]
+    # The historical evaluator did not support the activated context.
+    found = None if (evaluated_system, recorded_system) == (SYSTEM_RULESET, L8I_RULESET) else \
+        on_minus(execution, s.h.trees(execution["tree"]), s.analyzer_set)
     if found is None:
         codes.append("SCHEMA_UNSUPPORTED")  # a host lacking the recorded context makes no current assertion (§6.3)
     elif not found:
         codes.append("REF_EXECUTION")
-    recorded_system = execution["context"]["system"]
-    evaluated_system = s.h.ruleset(k)["system"]
-    if recorded_system in (SYSTEM_RULESET, L8I_RULESET) and evaluated_system != recorded_system \
-            and L8I_RULESET in (evaluated_system, recorded_system):
+    if evaluated_system == L8I_RULESET and recorded_system == SYSTEM_RULESET:
         codes.append("REF_EXECUTION")
     bounded = execution["bounded_by"]
     if isinstance(bounded, list) and any(c not in known for c in bounded):

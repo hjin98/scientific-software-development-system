@@ -15,7 +15,7 @@ import hashlib
 import unittest
 
 from ssds.content import recorded_identity
-from ssds.ledger.read import with_id
+from ssds.ledger.read import L8I_RULESET, with_id
 
 from .test_phase_f_step4b import derive_state
 from .test_phase_f_step9a import OUTCOME_DIGEST, OUTCOME_TEXT, Fixture
@@ -131,6 +131,10 @@ class References(Realizations):
     def test_a_context_the_host_lacks(self) -> None:
         rec = self.realization(context={"system": "ssds-rules/9", "ignore": [], "analyzers": []})
         self.assertEqual(self.codes(rec), ("SCHEMA_UNSUPPORTED",), "§6.3: it makes no current assertion")
+
+    def test_the_activated_context_is_still_unsupported_on_the_historical_system(self) -> None:
+        rec = self.realization(context={"system": L8I_RULESET, "ignore": [], "analyzers": []})
+        self.assertEqual(self.codes(rec), ("SCHEMA_UNSUPPORTED",))
 
     def test_it_ends_by_the_head(self) -> None:
         n = self.head()  # a decision appends: read the head afresh for each request

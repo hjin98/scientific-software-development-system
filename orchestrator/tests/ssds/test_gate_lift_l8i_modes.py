@@ -61,6 +61,24 @@ def covers_two_sources():
 
 
 class ModeCoverage(unittest.TestCase):
+    def test_unknown_system_withholds_the_unknown_prefix_only(self) -> None:
+        unknown = "ssds-rules/unknown"
+        sc = scenario(NESTED, NESTED_FILES, {"s1": LEGACY}, system=unknown)
+        with self.assertRaisesRegex(Undecidable, "position 0 is unsupported"):
+            sc.derive()
+
+        sc = scenario(NESTED, NESTED_FILES, {"s1": LEGACY}, system=SYSTEM_RULESET)
+        parent = sc.derive().s.h
+        checkpoint = parent.checkpoint(0)
+        fields = {"system": unknown, "policy": parent.ruleset(0)["policy"], "analyzers": []}
+        sc.lifecycle(record("RULESET_ADOPTION", target=None, fields=fields))
+        chain = chain_of("demo", sc.entries, sc.objects)
+        for cached in (None, checkpoint):
+            history = History(chain, sc.trees.__getitem__, cached)
+            self.assertEqual(history.ruleset(0)["system"], SYSTEM_RULESET)
+            with self.assertRaisesRegex(Undecidable, "position 1 is unsupported"):
+                State(history, 1)
+
     def test_promotion_inherits_complete_legacy_mode_and_old_system_does_not(self) -> None:
         for system, expected in ((L8I_RULESET, LEGACY), (SYSTEM_RULESET, NATIVE)):
             with self.subTest(system=system):

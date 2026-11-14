@@ -27,7 +27,7 @@ from ssds.content import (
     decl_to_json,
     value_from_json,
 )
-from ssds.ledger.read import L8I_RULESET, SCHEMA_VERSION, Chain, submits
+from ssds.ledger.read import L8I_RULESET, SCHEMA_VERSION, SYSTEM_RULESET, Chain, submits
 
 from .modes import admitted_mode, initial_modes
 
@@ -138,6 +138,12 @@ class History:
 
     def _fold(self, entry, head, sigma, mode, ruleset):
         body = entry.entry
+        record = entry.lifecycle
+        next_ruleset = _adopted(record["fields"]) if record and record["kind"] == "RULESET_ADOPTION" else ruleset
+        if next_ruleset["system"] not in (SYSTEM_RULESET, L8I_RULESET):
+            from .publication import Undecidable
+
+            raise Undecidable(f"the system ruleset at position {entry.position} is unsupported: {next_ruleset['system']}")
         if entry.position > 0:
             head = fold_head(body, head, self._pendings[-1] if self._pendings else None, self, entry.position)
             kind = body["entry_kind"]
@@ -169,8 +175,6 @@ class History:
                 if record["kind"] == "MODE_TRANSITION":
                     mode = dict(mode)
                     mode[fields["subject"]] = dict(fields["mode"])
-                elif record["kind"] == "RULESET_ADOPTION":
-                    ruleset = _adopted(fields)
                 elif record["kind"] == "LEDGER_LOSS":
                     self.boundaries.append(entry.position)
         self.objects.update(entry.objects)
@@ -180,9 +184,9 @@ class History:
         self._heads.append(head)
         self._sigmas.append(sigma)
         self._modes.append(mode)
-        self._rulesets.append(ruleset)
+        self._rulesets.append(next_ruleset)
         self._pendings.append(_pending_after(body, self._pendings[-1] if self._pendings else None))
-        return head, sigma, mode, ruleset
+        return head, sigma, mode, next_ruleset
 
     def _fold_modes(self, position: int, commit: str, prior: Mapping[tuple[str, str], Any],
                     sigma: Mapping[tuple[str, str], Any],
@@ -260,6 +264,8 @@ class History:
         sigmas = [decl_from_json(raw) for raw in body["sigma"]]
         modes = [{s: dict(m) for s, m in raw.items()} for raw in body["mode"]]
         rulesets = [dict(raw) for raw in body["ruleset"]]
+        if any(ruleset.get("system") not in (SYSTEM_RULESET, L8I_RULESET) for ruleset in rulesets):
+            raise CheckpointInvalid("checkpoint includes an unsupported system ruleset")
         for head, si, mi, ri in body["positions"]:
             self._heads.append(head)
             self._sigmas.append(sigmas[si])
