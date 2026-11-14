@@ -355,6 +355,17 @@ class LegacyRestoration(LegacyReleaseCarrier):
         frame = Frame(support.s.h, support.s.n, Transformation(transformation_id(head, head), head, head), None)
         return eligible_releases(support, subject, subject, frame, carried=True)
 
+    def test_exact_release_does_not_cover_deleting_its_governed_descendant(self):
+        parent = self.acceptance("s1", legacy=True)
+        released = self.release("p")
+        without_child = PROMOTED[:PROMOTED.index('    [[unit]]\n    id = "u"')]
+        frame, _ = self.prepare_change("item", NESTED, without_child)
+        self.assert_source_and_mode(frame, LEGACY)
+        self.review()
+        self.acceptance("p", frame=frame, basis=[*self.source_basis(parent), on_record(released, mode="identity")])
+        self.assertEqual(self.due().enactments[0].waiting_for, ("legacy release",))
+        self.assert_enactment_missing()
+
     def test_signed_release_promotion_and_part_based_restoration(self):
         parent = self.acceptance("s1", legacy=True)
         frame, _ = self.prepare_change("item", NESTED, PROMOTED)

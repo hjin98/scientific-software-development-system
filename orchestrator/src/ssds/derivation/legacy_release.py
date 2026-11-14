@@ -33,6 +33,7 @@ class _Approval:
     source: Source
     units: tuple[str, ...]
     scope: tuple[UnitScope, ...]
+    descendants: tuple[tuple[str, str | None], ...]
 
 
 def _source(state: State, subject: str | None) -> Source | None:
@@ -70,12 +71,18 @@ def _routes(view: TreeView, units: tuple[str, ...], source: str) -> bool:
                and {view.structure.subj(owner) for owner in view.region_owners(uid)} == {source} for uid in units)
 
 
+def _descendant_routes(view: TreeView, units: tuple[str, ...]) -> tuple[tuple[str, str | None], ...]:
+    structure = view.structure
+    return tuple((uid, unit.part_of) for uid, unit in sorted(structure.units.items())
+                 if any(structure.is_member_of(uid, released) for released in units))
+
+
 def _binding(state: State, units: tuple[str, ...], position: int) -> _Approval | None:
     scope = _scope(state.view, units)
     source = _source(state, state.view.structure.subj(units[0])) if scope is not None else None
     if source is None or not _routes(state.view, units, source.subject):
         return None
-    return _Approval(position, source, units, scope)
+    return _Approval(position, source, units, scope, _descendant_routes(state.view, units))
 
 
 def _qualify(state: State, record: dict[str, Any]) -> tuple[_Approval | None, str | None]:
@@ -132,7 +139,8 @@ def _approved(support: Support, rid: str) -> _Approval | None:
 
 
 def _same_at(approval: _Approval, view: TreeView, source: str) -> bool:
-    return _scope(view, approval.units) == approval.scope and _routes(view, approval.units, source)
+    return (_scope(view, approval.units) == approval.scope and _routes(view, approval.units, source)
+            and _descendant_routes(view, approval.units) == approval.descendants)
 
 
 def _exact_subject_scope(approval: _Approval, subject: str, before: TreeView, after: TreeView) -> bool:
@@ -140,6 +148,7 @@ def _exact_subject_scope(approval: _Approval, subject: str, before: TreeView, af
             uid != subject and not before.structure.is_member_of(uid, subject) for uid in approval.units):
         return False
     return _scope(before, approval.units) == _scope(after, approval.units) == approval.scope \
+        and _descendant_routes(before, approval.units) == _descendant_routes(after, approval.units) == approval.descendants \
         and before.region_union(approval.units) == after.regions.get(subject)
 
 
