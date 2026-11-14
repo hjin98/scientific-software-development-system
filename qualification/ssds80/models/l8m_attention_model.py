@@ -1,16 +1,20 @@
-"""Proposed Stage S discriminators. This is not runtime authority."""
+"""Stage S proposal model. Runtime derivation and signed Admission remain separate."""
 
 from dataclasses import dataclass
+
+NOTICE = frozenset({"report-notice", "held-chain-notice", "plan-notice", "disagreement-notice", "delegate-notice"})
+RESPONSES = frozenset({"report-question", "report-escalation", "item-escalation"})
+REDIRECTABLE = frozenset({"report-notice", "report-escalation", "item-escalation"})
 
 
 @dataclass(frozen=True)
 class Attention:
     identity: str
-    needs_answer: bool
+    kind: str
     floor: bool = False
     report: str | None = None
-    triggered: bool = True
-    blocked: bool = True
+    active: bool = True
+    target_changed: bool = False
 
 
 @dataclass(frozen=True)
@@ -21,7 +25,7 @@ class Decision:
     successor: str | None = None
     human: bool = True
     in_force: bool = True
-    reason: str | None = None
+    evidence: bool = False
 
 
 @dataclass(frozen=True)
@@ -29,24 +33,47 @@ class Successor:
     matters: frozenset[str]
     current: bool
     qualified: bool
-    reaches_back: bool = False
+    covered: bool = False
 
 
-def effect(attention: Attention, decision: Decision, routes: dict[str, Successor]) -> str:
-    """Only the proposed decision's effect on delivery of the attention."""
-    if not decision.human or decision.target != attention.identity or decision.report_identity != attention.report:
+def _would_cycle(source: str, successor: str, accepted_edges: dict[str, str]) -> bool:
+    current, visited = successor, {source}
+    while current is not None:
+        if current in visited:
+            return True
+        visited.add(current)
+        current = accepted_edges.get(current)
+    return False
+
+
+def admission(attention: Attention, decision: Decision, routes: dict[str, Successor],
+              accepted_edges: dict[str, str]) -> str:
+    if (not attention.active or not decision.human or decision.target != attention.identity
+            or decision.report_identity != attention.report):
         return "REFUSE"
-    if not decision.in_force:
-        return "OPEN"
-    if decision.outcome == "MOOT":
-        return "CLOSED" if attention.report and not attention.floor and not attention.triggered and decision.reason else "REFUSE"
     if decision.outcome == "ACKNOWLEDGE":
-        return "OPEN" if attention.needs_answer else "CLOSED"
+        return "CLOSE" if attention.kind in NOTICE else "RECORD"
     if decision.outcome == "ANSWER":
-        return "CLOSED" if decision.reason else "REFUSE"
-    if decision.outcome == "REDIRECT":
-        route = routes.get(decision.successor)
-        if attention.floor or route is None or not route.qualified or route.reaches_back or attention.identity not in route.matters:
+        if not decision.evidence:
             return "REFUSE"
-        return "CLOSED" if route.current else "OPEN"
+        return "CLOSE" if attention.kind in NOTICE | RESPONSES else "RECORD"
+    if decision.outcome == "MOOT":
+        return "CLOSE" if attention.report and attention.target_changed and decision.evidence else "REFUSE"
+    if decision.outcome == "REDIRECT" and not attention.floor and attention.kind in REDIRECTABLE:
+        route = routes.get(decision.successor)
+        if (route and route.current and route.qualified and attention.identity in route.matters
+                and not _would_cycle(attention.identity, decision.successor, accepted_edges)):
+            return "CLOSE"
     return "REFUSE"
+
+
+def replay(attention: Attention, closing: Decision | None, routes: dict[str, Successor]) -> str:
+    if not attention.active:
+        return "INACTIVE"
+    if closing is None or not closing.in_force or closing.target != attention.identity:
+        return "OPEN"
+    if closing.outcome == "REDIRECT":
+        route = routes.get(closing.successor)
+        if route is None or not (route.current or route.covered):
+            return "OPEN"
+    return "CLOSED"
