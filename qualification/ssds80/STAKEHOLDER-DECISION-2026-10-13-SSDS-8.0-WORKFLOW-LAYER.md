@@ -1453,6 +1453,14 @@ No admitted record changes.
 
 No admitted record changes.
 
+**125. L8j stale signed reconstruction status after a scope break (2026-11-14).** The question asked whether Admission should refuse a signed status proposal whose subject’s scope changes and returns to the exact same triple before Admission. The stakeholder replied:
+
+> Refuse and require fresh signature (Recommended)
+
+- **SD-200:** An exact triple recurring after a scope break does not authorize an earlier signed L8j request. Refuse it at Admission and require a freshly signed request based in the current uninterrupted effective subject scope.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
