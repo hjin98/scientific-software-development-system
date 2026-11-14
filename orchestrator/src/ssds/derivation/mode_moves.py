@@ -127,7 +127,7 @@ def transition_problems(support, record):
 
     state = support.s
     if state.h.ruleset(state.n)["system"] != L8KN_RULESET:
-        return ["unit mode transitions require the shared fixture system"]
+        return ["a unit MODE_TRANSITION is not admitted until its carrier path exists (L8k; NATIVE at L9)"]
     declaration = record["frame"]
     if not isinstance(declaration, dict) or set(declaration) != {"transformation"}:
         return ["a unit mode transition names its fixed original carrier frame"]
