@@ -360,8 +360,8 @@ class F1(Identities):
 
     def test_the_boundary_is_unchanged_and_the_opt_in_names_them(self) -> None:
         self.assertEqual(set(_BOUNDARY_KINDS), PHASE_F_KINDS)
-        self.assertFalse({*IDENTITY_KINDS, "EXTERNAL_CONSULTATION"} & _BOUNDARY_KINDS)
-        self.assertEqual(OPT_IN_LIFECYCLE, OPTED)
+        self.assertFalse({*IDENTITY_KINDS, "EXTERNAL_CONSULTATION", "LEGACY_RELEASE"} & _BOUNDARY_KINDS)
+        self.assertEqual(OPT_IN_LIFECYCLE, OPTED | {"LEGACY_RELEASE"})
 
 
 # -- test item 4: the list reader (R168) ---------------------------------------------------------------------------

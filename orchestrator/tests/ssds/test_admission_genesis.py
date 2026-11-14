@@ -17,11 +17,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from ssds.admission.genesis import AdmissionHome, GenesisRefused, GenesisSpec, admit_genesis, prepare_genesis
+from ssds.admission.genesis import (AdmissionHome, GenesisRefused, GenesisSpec, admit_genesis,
+                                    genesis_approval_message, prepare_genesis)
 from ssds.content import read_tree
+from ssds.core.api.v1 import canonical_json
 from ssds.derivation import consequences
 from ssds.ledger.qualification import FileWitness, HomeRefused
-from ssds.ledger.read import read_chain
+from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET, read_chain
 
 from ._fixtures import commit, git, human_key, init_repo, sshsig
 
@@ -120,6 +122,7 @@ class Admission(GenesisFixture):
 
         view = consequences(chain, self.trees)
         self.assertTrue(view.current_assertion, view.assertion_withheld)
+        self.assertEqual(view.s.h.ruleset(0)["system"], SYSTEM_RULESET)
         self.assertEqual(view.s.mode("guide"), "LEGACY")
         self.assertEqual(view.s.mode("code"), "UNGOVERNED", "a subject without its own mode takes \"*\"")
         self.assertEqual(sorted(view.s.view.structure.units), ["code", "guide", "guide.intro", "ssds.manifest", "ssds.policy",
@@ -131,6 +134,36 @@ class Admission(GenesisFixture):
         self.assertEqual(refs, ["refs/ssds/ledger/demo"], "the append touches only the ledger ref")
         for path in (self.home.ledger_repository("demo"), self.home.witness_root, self.home.admission_key("demo")):
             self.assertTrue(path.is_relative_to(self.home.root))
+
+    def test_signed_fixture_genesis_selects_the_activated_ruleset(self) -> None:
+        prepared = prepare_genesis(self.spec(system=L8I_RULESET), self.home, self.trees)
+        self.assertTrue(prepared.valid, prepared.problems)
+        with self.assertRaisesRegex(GenesisRefused, "unsupported or disabled"):
+            admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
+        self.assertFalse(self.home.ledger_repository("demo").exists())
+        admitted = admit_genesis(self.home, "demo", sshsig(self.private, prepared.message), fixture_ruleset=True)
+        chain = read_chain(admitted.repository, "demo")
+        self.assertIsNone(chain.halt)
+        self.assertEqual(consequences(chain, self.trees).s.h.ruleset(0)["system"], L8I_RULESET)
+
+    def test_fixture_opt_in_cannot_select_a_system_for_the_approval(self) -> None:
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        original = sshsig(self.private, prepared.message)
+        proposal = prepared.workspace / "proposal.json"
+        record = json.loads(proposal.read_bytes())
+        record["ruleset"]["system"] = L8I_RULESET
+        proposal.write_bytes(canonical_json(record))
+        message_file = prepared.workspace / "approval-message.txt"
+        message_file.write_bytes(genesis_approval_message(record))
+        with self.assertRaisesRegex(GenesisRefused, "signature does not verify"):
+            admit_genesis(self.home, "demo", original, fixture_ruleset=True)
+        record["ruleset"]["system"] = "ssds-rules/unsupported"
+        proposal.write_bytes(canonical_json(record))
+        message = genesis_approval_message(record)
+        message_file.write_bytes(message)
+        with self.assertRaisesRegex(GenesisRefused, "unsupported or disabled"):
+            admit_genesis(self.home, "demo", sshsig(self.private, message), fixture_ruleset=True)
+        self.assertFalse(self.home.ledger_repository("demo").exists())
 
     def test_a_second_genesis_for_the_same_ledger_is_refused(self) -> None:
         prepared = prepare_genesis(self.spec(), self.home, self.trees)

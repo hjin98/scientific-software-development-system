@@ -186,11 +186,14 @@ class TheGuard(Guard, _requests()):
 
         from ._fixtures import sshsig
 
-        wide = Admission(self.home, "demo", self.trees, lifecycle_kinds=frozenset({"MODE_TRANSITION", "LEGACY_RELEASE"}))
+        self.admission = self.opted()
         release = record("LEGACY_RELEASE", target=None, actor=self.human(), fields={"scope": ["code"]})
         with self.assertRaisesRegex(EntryInvalid, "not admitted through this path"):
+            self.admission.admit_lifecycle(release, sshsig(self.private, self.admission.lifecycle_message(release)),
+                                           self.baseline)
+        wide = Admission(self.home, "demo", self.trees, lifecycle_kinds=frozenset({"MODE_TRANSITION", "LEGACY_RELEASE"}))
+        with self.assertRaisesRegex(EntryInvalid, "activated fixture ruleset"):
             wide.admit_lifecycle(release, sshsig(self.private, wide.lifecycle_message(release)), self.baseline)
-        self.admission = self.opted()
         self.assertGreater(self.lifecycle("REGISTER", self.issuer_at("opted").trust_root()), 0,
                            "KEY_LIFECYCLE as before")
 

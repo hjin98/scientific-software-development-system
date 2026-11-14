@@ -365,7 +365,7 @@ class EquivalentSuccessors(unittest.TestCase):
         m.sc.admit()
         h = history(m.sc, parents=m.parents)
         payload = json.loads(h.checkpoint(n))
-        self.assertEqual(payload["key"]["system"], "ssds-derivation/3")
+        self.assertEqual(payload["key"]["system"], "ssds-derivation/4")
         self.assertNotIn("rebases", json.dumps(payload["body"]))
         resumed = history(m.sc, parents=m.parents, checkpoint=h.checkpoint(n))
         self.assertEqual(resumed.rebases, h.rebases)
@@ -1252,23 +1252,19 @@ class UndecidedBoundary(unittest.TestCase):
 
 
 class OldCheckpoint(unittest.TestCase):
-    """M3 (R100, catalogue §5.9): K3 changed the fold, so ``DERIVATION_VERSION`` is ``ssds-derivation/3`` and a
-    checkpoint 741da124's fold produced at the K3 entry, which reinstates the refused observation as the head, is
-    refused rather than resumed. ``data/l7b-checkpoint-741da124-k3.json`` was produced by 741da124's
+    """M3 (R100, catalogue §5.9): the K3-era checkpoint wrongly reinstates the refused observation as the head and
+    must be refused. ``data/l7b-checkpoint-741da124-k3.json`` was produced by 741da124's
     ``derivation/history.py`` (``git show 741da124:orchestrator/src/ssds/derivation/history.py``) over this
     module's ``Equivalent`` fixture with its records-only ``ACCEPT`` of ``Q``, ``checkpoint(k)``; byte-identical
     across runs."""
 
     def test_a_checkpoint_of_the_old_fold_is_refused(self) -> None:
-        from ssds.derivation.history import DERIVATION_VERSION
-
         e = Equivalent()
         k = e.successor("ACCEPT", e.q)
         data = (Path(__file__).parent / "data" / "l7b-checkpoint-741da124-k3.json").read_bytes()
         payload = json.loads(data)
         self.assertEqual((payload["key"]["system"], payload["key"]["position"]), ("ssds-derivation/2", k))
         self.assertEqual(payload["body"]["positions"][k][0], e.q, "the old fold moved the head to the refused obs")
-        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/3")
         with self.assertRaises(CheckpointInvalid):
             history(e.sc, e.graph, checkpoint=data)
         self.assertEqual(history(e.sc, e.graph).head(k), e.candidate, "replay from genesis holds the head")
