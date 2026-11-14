@@ -340,6 +340,7 @@ class DispatcherCollection(SignedOffer):
         self.assertEqual(self.dispatcher_cli("--collect-result", result["id"]), outcome)
 
     def test_serve_collection_refuses_the_governed_repository(self):
+        self.composed()  # establish the observed branch so the protected-repository guard decides
         before = len(self.entries())
         refusal = self.dispatcher_cli("--handoff-task", "fixture-task", "--governed-repository", str(self.product),
                                       status=1)
