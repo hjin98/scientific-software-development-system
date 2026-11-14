@@ -2,7 +2,7 @@
 
 This records resumable progress, **not a workplan, stakeholder acceptance or production qualification**. It supersedes earlier progress in this handoff. The 2026-11-12 handoff's standing directives and per-step method remain routed under Constraints below; detailed earlier work remains in history and the named receipts.
 
-## Current continuation — L8h checked, L8i survey next
+## Current continuation — L8h checked, L8i detailing next
 
 Governing SSDP **7.2.1**, [gate-lift plan](SSDS-8.0-G2-GATE-LIFT-PLAN.md) revision **156**, §4.10 **R173–R180**. The [build receipt](../../qualification/ssds80/L8H-BUILD-RECEIPT-SSDS-8.0-212C9C24.md) is the detailed owner for implementation, eleven-case translation, evidence, initial failures, scope-test refinement, variant lineage, two Phase G step-8 disclosure dispositions and remaining limits.
 
@@ -17,7 +17,7 @@ Frozen implementation candidate **`212c9c24fc139aa210e6d81bf6c9b9f33a8d323d`**, 
 
 Revision **155** changes only the explicit evidence obligation for an ordinary scope-only/equal-revision producer fixture. Canonical CID/content/revision hashing incorporates declared scope terms; under collision resistance an ordinary scope change changes revision. The reserved `ssds.unclassified` construction is excluded. A real changed-scope/changed-revision consultation and a separate schema-valid synthetic scope-only/equal-revision observation through signed Admission/advisory replace the unreachable ordinary-source fixture. The source case was **structurally refined, not executed or claimed universally impossible**; R175/R177/schema/Manual meaning are unchanged. [Independent disposition](../../qualification/ssds80/L8H-SCOPE-TEST-DISPOSITION-SSDS-8.0-CODEX.md).
 
-**Next:** detail L8i promotion and restoration under C40/SD-191 before any build. The legacy-promotion release proof and the staged L8k release owner require an explicit sequencing disposition at detailing. Do not substitute a legacy import or claim an unbuilt owner passed. Continue in the listed dependency order. C37's Stage S attention round (SD-188), C39's ADMISSION-entry intake round (SD-190), L9, L10, Phase G exit, frozen exit Review and stakeholder acceptance remain open.
+**Next:** detail L8i promotion and restoration under C40/SD-191 before any build. The [L8i readiness survey](../../qualification/ssds80/L8I-READINESS-SURVEY-SSDS-8.0-EFFAFA3E-CODEX.md) traces the real owners and records five passing baseline tests. It proposes qualifying the shared release prerequisite before legacy promotion while leaving L8k’s mode-changing consumers downstream. The sequencing and exact owner binding remain for detailing and review. Do not substitute a legacy import or claim an unbuilt owner passed. Continue in the listed dependency order. C37's Stage S attention round (SD-188), C39's ADMISSION-entry intake round (SD-190), L9, L10, Phase G exit, frozen exit Review and stakeholder acceptance remain open.
 
 ## Limits that must survive continuation
 
