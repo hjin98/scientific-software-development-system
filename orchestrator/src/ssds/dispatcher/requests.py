@@ -29,7 +29,7 @@ import json
 from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
-from ssds.derivation import (F, Support, Workflow, collateral, derive, frame_state, integration_frame_at,
+from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
                              integration_target, integration_trial, passing, transformation_of)
 
 from .schedule import NotIssuable, Task, ready
@@ -55,7 +55,7 @@ def integration_request(issued: Any, candidate: str, base_position: int, base_co
 #: The discharge states (§10.4), as Admission's step 7 reads them (``legality._DISCHARGED``)
 _DISCHARGED = frozenset({"DISCHARGED", "DISCHARGED_PROVISIONAL"})
 #: I6's conditions for submitting an integrating request, in the order ``integration_due`` reports them
-DUE_CONDITIONS = ("pending", "adoption", "frame", "conformance", "review", "status", "gates", "evidence", "predicate",
+DUE_CONDITIONS = ("pending", "adoption", "frame", "conformance", "review", "enactment", "status", "gates", "evidence", "predicate",
                   "step 8")
 
 
@@ -68,6 +68,7 @@ class IntegrationDue:
     head: str
     integrates: str | None
     unmet: tuple[str, ...]
+    enactments: tuple[Enactment, ...] = ()
 
     @property
     def due(self) -> bool:
@@ -93,6 +94,7 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
     - **conformance**: clean conformance of ``X``'s current result (R46), at the head and after the integration;
     - **review**: the current review judgments: ``REVIEW(X)`` discharged at the head by reviews whose judged content
       is what integrates (§5.10 (b)), and the predicate's review term after the integration;
+    - **enactment**: an activated tenure start has its prospective judgment and required source proof on final Y;
     - **status**, **gates**, **evidence**: the predicate's subject terms after the integration (§10.4) that fail
       (``F``): unblocked, every required gate, and the claimed obligation's evidence (``ev``, ``qual``) holding with
       any reruns, read in the trial of the integration (``derivation.integration_trial``), whose ``Y`` is Admission's
@@ -132,7 +134,11 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
     if review is None or workflow.discharge(review) not in _DISCHARGED or passing_reviews \
             and not any(workflow.d.j.supports_integration(r, s.n) for r in passing_reviews):
         unmet.add("review")
-    if claimed is not None:  # a CONTRACT candidate has no discharge predicate, so no predicate terms (R125)
+    enactments = enactment_preflight(workflow.d, frame)
+    if any(proof.waiting_for for proof in enactments):
+        unmet.add("enactment")
+    if claimed is not None and "enactment" not in unmet:
+        # Only evaluate a claimed predicate on an enactable Y. CONTRACT has no discharge predicate (R125).
         after = Workflow(integration_trial(workflow.d, frame, head))
         item = after.items.of(o)
         if item is None:
@@ -145,7 +151,7 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
     framed = frame_state(s.h, s.n, y.id, s, transformation=y)
     if framed is None or collateral(workflow.d, Support(framed), x, set(frame.write_set), workflow):
         unmet.add("step 8")
-    return IntegrationDue(o, head, y.id, tuple(c for c in DUE_CONDITIONS if c in unmet))
+    return IntegrationDue(o, head, y.id, tuple(c for c in DUE_CONDITIONS if c in unmet), enactments)
 
 
 def rerequest(journal: Any, task: Task, decision: Any, chain: Any, trees: Any, held: Any,

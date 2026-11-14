@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import UNCLASSIFIED, parse_term, recorded_identity
-from ssds.ledger.read import SYSTEM_RULESET, is_commit
+from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET, is_commit
 
 INCOMPLETE_REASONS = frozenset({"FAILED_TO_START", "CRASHED", "TIME_BOUND", "MALFORMED_OUTPUT", "CANCELLED"})
 _BASIS = frozenset({"tree", "context", "units", "reads", "widened", "pins", "unpinnable", "attributes", "bounded_by"})
@@ -115,7 +115,8 @@ def context_available(execution: dict[str, Any], analyzers: Any) -> bool:
     """The host has the recorded context: its ruleset system and every analyzer (§6.3)."""
 
     context = execution.get("context", {})
-    return context.get("system", SYSTEM_RULESET) == SYSTEM_RULESET and set(context.get("analyzers", ())) <= set(analyzers)
+    return (context.get("system", SYSTEM_RULESET) in (SYSTEM_RULESET, L8I_RULESET)
+            and set(context.get("analyzers", ())) <= set(analyzers))
 
 
 def on_minus(execution: dict[str, Any], tree: Any, analyzers: Any) -> bool | None:

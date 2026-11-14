@@ -12,14 +12,14 @@ from __future__ import annotations
 import hashlib
 import math
 import tomllib
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds import analyzers
 from ssds.content import GOVERNED_KEY, ID_RE, Structure, TreeView, jcs, scope_identity
-from ssds.ledger.read import ACTOR_CLASSES, ACTOR_RE, PEM_TRIGGERS, submits
+from ssds.ledger.read import ACTOR_CLASSES, ACTOR_RE, PEM_TRIGGERS, is_token, submits
 
 from .history import History, RecordFact, manifest_decl
 from .s0 import StructureFacts, tenure_start
@@ -170,6 +170,8 @@ class Policy:
     identity_designated: tuple[str, ...] | None = None
     #: ``[external] reconsult_after`` (S-7; R159): an integer of at least 1, or None when absent; read by L8h.
     reconsult_after: int | None = None
+    #: One human release owner for each exactly designated legacy protocol (SD-194).
+    legacy_owners: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def parse(cls, data: bytes | None) -> Policy:
@@ -177,9 +179,9 @@ class Policy:
             return cls({})
         raw = tomllib.loads(data.decode("utf-8"))
         if raw.get("schema") != 1 or not set(raw) <= {"schema", "domains", "workflow", "runners", "pem_root", "pem",
-                                                      "publication", "identity", "external"}:
+                                                      "publication", "identity", "external", "legacy_owners"}:
             raise ValueError("policy schema 1 has only schema, [domains.<D>], [workflow], [runners.<class>], "
-                             "[pem_root], [pem], [publication], [identity] and [external]")
+                             "[pem_root], [pem], [publication], [identity], [external] and [legacy_owners]")
         # R156: S-5's cutover designation, ``cutover_holders``; its qualification reuses ``acceptors``
         allowed = {"owner", "adjudicators", "acceptors", "required_judgments", "gates", "gate_holders", "evidence",
                    "claim_owner", "humans", "unattested_agents", "cutover_holders"}
@@ -196,7 +198,8 @@ class Policy:
         return cls(dict(raw.get("domains", {})), _workflow(raw.get("workflow", {})), _runners(raw.get("runners", {})),
                    _pem_root(raw["pem_root"]) if "pem_root" in raw else None, pem["match_cap"], pem["acceptors"],
                    pem["mature"], pem["triggers"], _publication(raw.get("publication", {})),
-                   _identity(raw.get("identity", {})), _external(raw.get("external", {})))
+                   _identity(raw.get("identity", {})), _external(raw.get("external", {})),
+                   _legacy_owners(raw.get("legacy_owners", {})))
 
     def get(self, domain: str | None, key: str, default: Any = ()) -> Any:
         return self.domains.get(domain or "", {}).get(key, default)
@@ -239,6 +242,13 @@ def _identity(raw: Any) -> tuple[str, ...] | None:
     if not _humans(raw["designated"], unique=True):
         raise ValueError("[identity] designated is a non-empty list of unique human actor ids")
     return tuple(raw["designated"])
+
+
+def _legacy_owners(raw: Any) -> dict[str, str]:
+    if not isinstance(raw, dict) or any(not is_token(protocol) or not _humans([actor])
+                                       for protocol, actor in raw.items()):
+        raise ValueError("[legacy_owners] maps exact legacy protocol tokens to individual human actor IDs")
+    return dict(raw)
 
 
 def _external(raw: Any) -> int | None:
@@ -467,8 +477,11 @@ class State:
         digest = self.h.ruleset(self.n)["policy"]
         return Policy.parse(self.h.objects.get(digest))
 
+    def mode_spec(self, subject: str) -> Mapping[str, Any]:
+        return self.frame.mode_spec(subject) if self.frame is not None else self.h.mode(self.n, subject)
+
     def mode(self, subject: str) -> str:
-        return self.h.mode(self.n, subject).get("mode", "UNGOVERNED")
+        return self.mode_spec(subject).get("mode", "")
 
     def acceptance_kinds(self, subject: str) -> tuple[str, ...]:
         """The kinds ``ACC(s)`` counts: by mode, except that an ``EXTERNAL`` subject counts its imports alone, in any

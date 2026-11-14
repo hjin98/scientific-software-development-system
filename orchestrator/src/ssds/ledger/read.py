@@ -29,6 +29,7 @@ from .schema import (
     CHALLENGE_TIER,
     CONSULTATION_REASONS,
     KINDS,
+    L8I_RULESET,
     LIFECYCLE_TIER,
     MEMORY_NONE_REASON,
     MEMORY_SLOTS,
@@ -123,6 +124,13 @@ class Chain:
 
 def entry_digest(entry_json: bytes, signature: bytes) -> str:
     return "sha256:" + hashlib.sha256(entry_json + signature).hexdigest()
+
+
+def lifecycle_message(ledger_id: str, position: int, prev: str, record: Mapping[str, Any]) -> bytes:
+    """What the human gate signs: this ledger, this position after ``prev``, and the record."""
+
+    identity = record_id({**record, "provenance": None})
+    return f"ssds lifecycle {ledger_id} #{position} {prev} {identity}\n".encode("ascii")
 
 
 def ledger_ref(ledger_id: str) -> str:
@@ -422,7 +430,7 @@ __all__ = [
     "ACTOR_RE", "CONSULTATION_REASONS", "TARGET_TYPES",  # L8e: the member guards' and the policy's (R156-R160)
     "MEMORY_NONE_REASON", "MEMORY_SLOTS",
     "OBSERVATION_TIER", "PEM_READER_CAUSES", "PEM_TRIGGERS", "RECOVERY_LIFECYCLE", "RawEntry", "RecordIndex", "SCHEMA_VERSION", "SUPPORT_TIER",
-    "SYSTEM_RULESET", "SchemaViolation", "entry_digest", "entry_violations", "human_key_id", "is_commit", "is_digest", "is_mode", "is_token", "index_records",
+    "L8I_RULESET", "SYSTEM_RULESET", "SchemaViolation", "entry_digest", "entry_violations", "human_key_id", "is_commit", "is_digest", "is_mode", "is_token", "index_records",
     "is_unit", "ledger_head", "ledger_ref", "read_chain", "read_raw", "record_id", "record_violations", "submits", "tier", "transformation_id",
-    "verify_chain", "verify_sshsig", "with_id",
+    "lifecycle_message", "verify_chain", "verify_sshsig", "with_id",
 ]

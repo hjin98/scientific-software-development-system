@@ -27,7 +27,9 @@ from ssds.content import (
     decl_to_json,
     value_from_json,
 )
-from ssds.ledger.read import SCHEMA_VERSION, Chain, submits
+from ssds.ledger.read import L8I_RULESET, SCHEMA_VERSION, Chain, submits
+
+from .modes import admitted_mode, initial_modes
 
 TreeSource = Callable[[str], Tree]
 
@@ -51,8 +53,9 @@ class RecordFact:
 #: the fold takes an accepted equivalent ``obs`` for every entry kind ("``E`` becomes ``obs``", §22.2) and registers
 #: an integration by "``integrates`` is set, or ``admitted_commit ≠ base_commit``" (gate-lift plan §4.9, R100). Version
 #: 3: a definite no leaves the head where it was on an ``ACCEPT`` too (the review of 741da124, K3), so a version-2
-#: checkpoint, whose fold may have moved it, is refused and rebuilt by replay.
-DERIVATION_VERSION = "ssds-derivation/3"
+#: checkpoint, whose fold may have moved it, is refused and rebuilt by replay. Version 4 folds inherited modes from
+#: the retained admitted effect tree when the entry's prior system is ssds-rules/2 (L8i, SD-191 and SD-196).
+DERIVATION_VERSION = "ssds-derivation/4"
 
 
 class CheckpointInvalid(ValueError):
@@ -135,21 +138,14 @@ class History:
 
     def _fold(self, entry, head, sigma, mode, ruleset):
         body = entry.entry
-        self.objects.update(entry.objects)
         if entry.position > 0:
             head = fold_head(body, head, self._pendings[-1] if self._pendings else None, self, entry.position)
             kind = body["entry_kind"]
             if kind == "ADMISSION":
                 admission = body["admission"]
                 if admission["decision"] == "ACCEPT":
-                    # an integration whenever the entry says so, an empty transformation (C = B) included, so it
-                    # agrees with its trial (plan step 6e; plan check of 0d92c731), or when it has an effect; a
-                    # records-only admission based on an equivalent publication is none (gate-lift plan R100, p1)
-                    if admission.get("integrates") or admission["admitted_commit"] != admission["base_commit"]:
-                        self.integrations[entry.position] = Integration(
-                            entry.position, admission.get("integrates"), admission["base_commit"],
-                            admission["admitted_commit"])
                     if admission["adopted_deltas"]:
+                        prior = sigma
                         sigma = dict(sigma)
                         for delta in admission["adopted_deltas"]:
                             key = tuple(delta["key"])
@@ -158,6 +154,15 @@ class History:
                                 sigma.pop(key, None)  # type: ignore[arg-type]
                             else:
                                 sigma[key] = value  # type: ignore[index]
+                        if ruleset["system"] == L8I_RULESET:
+                            mode = self._fold_modes(entry.position, admission["admitted_commit"], prior, sigma, mode)
+                    # an integration whenever the entry says so, an empty transformation (C = B) included, so it
+                    # agrees with its trial (plan step 6e; plan check of 0d92c731), or when it has an effect; a
+                    # records-only admission based on an equivalent publication is none (gate-lift plan R100, p1)
+                    if admission.get("integrates") or admission["admitted_commit"] != admission["base_commit"]:
+                        self.integrations[entry.position] = Integration(
+                            entry.position, admission.get("integrates"), admission["base_commit"],
+                            admission["admitted_commit"])
             elif kind == "LIFECYCLE":
                 record = body["lifecycle"]
                 fields = record["fields"]
@@ -168,6 +173,7 @@ class History:
                     ruleset = _adopted(fields)
                 elif record["kind"] == "LEDGER_LOSS":
                     self.boundaries.append(entry.position)
+        self.objects.update(entry.objects)
         carried = list(body["records"]) + ([body["lifecycle"]] if body["lifecycle"] else [])
         for record in carried:
             self.records.setdefault(record["id"], RecordFact(record, entry.position, body["entry_kind"]))
@@ -177,6 +183,26 @@ class History:
         self._rulesets.append(ruleset)
         self._pendings.append(_pending_after(body, self._pendings[-1] if self._pendings else None))
         return head, sigma, mode, ruleset
+
+    def _fold_modes(self, position: int, commit: str, prior: Mapping[tuple[str, str], Any],
+                    sigma: Mapping[tuple[str, str], Any],
+                    modes: Mapping[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+        from .publication import Undecidable
+
+        try:
+            tree = self.trees(commit)
+        except Exception as exc:  # the composed reader cannot supply evidence, as in publication.equivalent
+            raise Undecidable(f"the admitted effect tree at position {position} cannot be read: {commit}") from exc
+        before = TreeView(tree, Structure(prior), self.manifest_path)
+        after = TreeView(tree, Structure(sigma), self.manifest_path)
+        added = initial_modes(before, after, modes, self.former_subjects(position - 1))
+        carried = {subject: value for subject, value in modes.items() if subject == "*"
+                   or (subject in after.structure.units and after.structure.units[subject].subject)}
+        for subject, decision in added.items():
+            if decision.value is None or decision.legacy_carveout:
+                raise Undecidable(f"no admitted initial governance mode for {subject} at position {position}")
+            carried[subject] = dict(decision.value)
+        return carried
 
     def expectation(self, position: int) -> tuple[str, tuple[str, str] | None]:
         """``(E, the latest pending admission effect)`` after ``position``: what ``publication.accepts`` reads of the
@@ -520,10 +546,9 @@ class History:
         return frozenset(out) or frozenset({"UNKNOWN"})
 
     def mode(self, position: int, subject: str) -> Mapping[str, Any]:
-        """A subject's governance mode; one first declared after genesis takes genesis's ``"*"`` mode, else UNGOVERNED."""
+        """The subject's admitted governance mode, using the ledger default when no assignment exists."""
 
-        modes = self.modes(position)
-        return modes.get(subject) or modes.get("*", {"mode": "UNGOVERNED"})
+        return admitted_mode(self.modes(position), subject)
 
 
 def fold_head(body: Mapping[str, Any], head: str | None, pending: tuple[str, str] | None, graph: Any,

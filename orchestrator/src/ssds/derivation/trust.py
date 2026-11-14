@@ -6,6 +6,7 @@ retired issue key keeps the envelopes its retirement lists verifiable for never-
 declared compromised is untrusted for envelopes it signed from the named position on. A runner key (an external
 custody runner's custody identity included) authenticates runner observations while in force; once retired, rotated
 away or declared compromised it authenticates nothing more (Phase F step 9a, readings F76-F77).
+Human compromise cutoffs are also retained for legacy-release applicability (L8i).
 
 Every action names its key by ``key.id``, and a rotation names the key it replaces by ``key.retires``, for every role
 (Review e6ac009 B6). The reading is total: Admission admits only well-formed lifecycle records, and a stored value
@@ -31,6 +32,7 @@ class TrustRoots:
     retired_at: dict[str, int] = field(default_factory=dict)  # retired issue key id -> the position retiring it
     runners: dict[str, str] = field(default_factory=dict)  # runner key id -> Ed25519 public key (hex), in force
     former_runners: frozenset[str] = frozenset()  # runner key ids retired, rotated away or compromised
+    compromised_humans: dict[str, int] = field(default_factory=dict)  # release applicability only
 
 
 def _human(public: Any) -> str | None:
@@ -55,6 +57,7 @@ def trust_roots(entries) -> TrustRoots:
     retired_at: dict[str, int] = {}
     runners: dict[str, str] = {}
     former_runners: set[str] = set()
+    compromised_humans: dict[str, int] = {}
     for item in entries:
         lifecycle = item.entry.get("lifecycle")
         fields = lifecycle.get("fields") if isinstance(lifecycle, Mapping) else None
@@ -109,8 +112,12 @@ def trust_roots(entries) -> TrustRoots:
             if isinstance(old, str) and old in humans:
                 humans.pop(old)
                 former.add(old)
+            if action == "COMPROMISED":
+                start = fields.get("from_position", item.position)
+                start = start if isinstance(start, int) and not isinstance(start, bool) else 0
+                compromised_humans[kid] = min(start, compromised_humans.get(kid, start))
     return TrustRoots(issue, retired, compromised, humans, frozenset(former), retired_at, runners,
-                      frozenset(former_runners))
+                      frozenset(former_runners), compromised_humans)
 
 
 __all__ = ["TrustRoots", "trust_roots"]

@@ -21,7 +21,7 @@ from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds.content import GOVERNED_KEY
-from ssds.ledger.read import TARGET_TYPES, submits
+from ssds.ledger.read import L8I_RULESET, TARGET_TYPES, submits
 
 from .frames import Frame, Transformation, frame_at, transformation_of
 from .outcomes import ADVERSE, PASSING, adverse, covers, passing
@@ -441,7 +441,21 @@ class Judgments:
         kind = record["kind"]
         authors = self._authors_for(record, at)
         if kind in ("ACCEPTANCE", "REVIEW") and "subject" in target and isinstance(target["subject"], str):
-            return authors(target["subject"], target["rev"])
+            judged = authors(target["subject"], target["rev"])
+            if kind == "ACCEPTANCE" and isinstance(record["frame"], dict):
+                position = s.position_of(rid) if at is None else at
+                if s.h.ruleset(position)["system"] == L8I_RULESET:
+                    before = State(s.h, position)
+                    xid = record["frame"]["transformation"]
+                    x = transformation_of(before, xid)
+                    if x is not None:
+                        frame = frame_at(s.h, position, x, before.enactment(xid))
+                        if target["subject"] in frame.mode_assignments:
+                            for entry in record["basis"]:
+                                if entry["mode"] == "content":
+                                    piece = entry["target"]
+                                    judged |= authors(piece["unit"], piece["rev"])
+            return judged
         if kind == "EQUIVALENCE":
             return authors(target["unit"], target["from"]) | authors(target["unit"], target["to"])
         if kind == "COMPLETENESS":

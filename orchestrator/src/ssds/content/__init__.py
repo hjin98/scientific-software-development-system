@@ -54,7 +54,7 @@ from .structure import (
 )
 from .tree import MODES, Entry, Tree
 from .view import ABSENT, IntegrityFinding, Segment, TreeView, jcs, recorded_identity, scope_identity
-from .writeset import write_set
+from .writeset import ModeKey, write_set
 
 __all__ = [
     "SYSTEM_TIME_CAP_HOURS", "Output", "SpecDeclaration", "SpecFailure", "Verdict", "canonical_float",
@@ -64,5 +64,5 @@ __all__ = [
     "KINDS", "MODES", "Manifest", "ManifestFailure", "RESIDUAL_SUFFIX", "Region", "SYSTEM_UNITS", "Segment",
     "Span", "StaticError", "Structure", "Term", "Tree", "TreeView", "UNCLASSIFIED", "UNCOVERED", "Unit",
     "decl_from_json", "decl_to_json", "ignored", "jcs", "merge3", "merge_text", "parse_manifest", "parse_scope_term", "parse_term", "read_tree", "ancestry", "branch_head", "commit_parents", "recorded_identity", "scope_identity", "static_errors",
-    "value_from_json", "value_to_json", "write_set",
+    "ModeKey", "value_from_json", "value_to_json", "write_set",
 ]

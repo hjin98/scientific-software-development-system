@@ -27,6 +27,8 @@ from .resolve import Region
 from .structure import RESIDUAL_SUFFIX, UNCLASSIFIED, Structure
 from .view import TreeView
 
+ModeKey = tuple[str, str | None, str | None]
+
 
 def _owned(view: TreeView, uid: str) -> tuple[dict[str, tuple[str, bytes]], dict[str, str]]:
     if uid == UNCLASSIFIED:  # the one representation its revision compares too (§1.5; re-check ad8daeb N-a)
@@ -77,7 +79,7 @@ def _region_differs(old_view: TreeView, old: Region | None, new_view: TreeView, 
     return False
 
 
-def _signature(view: TreeView, uid: str, mode: str | None) -> tuple[object, ...]:
+def _signature(view: TreeView, uid: str, mode: str | ModeKey | None) -> tuple[object, ...]:
     unit = view.structure.units[uid]
     return (unit.subject, view.scope_id(uid), view.structure.kind(uid), mode)
 
@@ -85,8 +87,8 @@ def _signature(view: TreeView, uid: str, mode: str | None) -> tuple[object, ...]
 def write_set(
     head: TreeView,
     merged: TreeView,
-    head_modes: Mapping[str, str] | None = None,
-    merged_modes: Mapping[str, str] | None = None,
+    head_modes: Mapping[str, str | ModeKey] | None = None,
+    merged_modes: Mapping[str, str | ModeKey] | None = None,
 ) -> dict[str, frozenset[str]]:
     """Unit id -> the kinds it has in either structure, for every unit in the write set."""
 
@@ -108,7 +110,7 @@ def write_set(
 
 
 def _differs(head: TreeView, merged: TreeView, uid: str, a: Structure, b: Structure,
-             head_mode: str | None, merged_mode: str | None) -> bool:
+             head_mode: str | ModeKey | None, merged_mode: str | ModeKey | None) -> bool:
     if a.keys_of(uid) != b.keys_of(uid):
         return True
     if a.members.get(uid) != b.members.get(uid):

@@ -27,20 +27,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from ssds.derivation import TrustRoots, forbidden_repositories
-from ssds.ledger.read import human_key_id, is_digest, is_mode, is_token, is_unit, ledger_ref, record_id
+from ssds.ledger.read import human_key_id, is_digest, is_mode, is_token, is_unit, ledger_ref, lifecycle_message
 
 from .checks import secret_detected
 
 ACTIONS = frozenset({"REGISTER", "ROTATE", "RETIRE", "COMPROMISED"})
 ROLES = frozenset({"ISSUE", "RUNNER", "HUMAN"})
 _PUBLIC_HEX = re.compile(r"[0-9a-f]{64}")
-
-
-def lifecycle_message(ledger_id: str, position: int, prev: str, record: Mapping[str, Any]) -> bytes:
-    """What the human gate signs: this ledger, this position after the head ``prev``, and the record."""
-
-    identity = record_id({**record, "provenance": None})
-    return f"ssds lifecycle {ledger_id} #{position} {prev} {identity}\n".encode("ascii")
 
 
 def key_identity(role: Any, public_key: Any) -> str | None:

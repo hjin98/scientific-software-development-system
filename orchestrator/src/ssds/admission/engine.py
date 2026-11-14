@@ -37,13 +37,14 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
                              transformation_of, trial, trust_roots)
 from ssds.derivation import policy_at, repository_lists  # R167: [identity] designated, and the lists declared
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
-from ssds.derivation import principal_system
+from ssds.derivation import enactment_preflight, principal_system
+from ssds.derivation import release_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
-from ssds.ledger.read import (LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
+from ssds.ledger.read import (L8I_RULESET, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
                               submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
@@ -1030,6 +1031,12 @@ class Admission:
         elif kind == "MODE_TRANSITION":
             state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
             problems = record_violations(record) + mode_transition_problems(record.get("fields"), state)
+        elif kind == "LEGACY_RELEASE":
+            malformed = record_violations(record)
+            if malformed:
+                raise EntryInvalid(f"the lifecycle record cannot be admitted: {malformed}")
+            state = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents).s
+            problems = release_problems(state, record)
         elif kind in IDENTITY_KINDS:
             # S-6 (gate-lift plan R167), opted in only: who may declare at the held head's policy, the secret scan and
             # the fork disjointness over every list the ledger declares there; refused EntryInvalid (R160's mapping)
@@ -1264,7 +1271,7 @@ class Admission:
             listed = retained(s.h, position, stored) if "REF_BASE" not in reasons and isinstance(position, int) \
                 and not isinstance(position, bool) and 0 <= position <= s.n else {}
             auth = authenticate(request, passing, trust_roots(entries), s.n, stored_attestations(stored, bindings),
-                                listed, reissued_tasks(entries))
+                                listed, reissued_tasks(entries), ruleset_at=s.h.ruleset)
             reasons |= auth.reasons
             covered = {rid for rid, _ in auth.refused}
             refused += list(auth.refused)
@@ -1290,6 +1297,8 @@ class Admission:
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
+                if change is not None and change.inherits_modes and "ENACTMENT_MISSING" in reasons:
+                    change = None  # an unproved tenure start is never folded into the request trial
                 position = request.get("base_position")
                 base = Workflow.historical(support.s.h, position) if "REF_BASE" not in reasons \
                     and isinstance(position, int) and 0 <= position <= s.n else None
@@ -1670,7 +1679,7 @@ _HEAD_KINDS = frozenset({"KEY_LIFECYCLE", "REDACTION_NOTICE"})
 #: §3.6 6b; S-6's identity kinds since L8g, gate-lift plan R167): fixture ledgers only, through
 #: ``Admission.lifecycle_kinds``. No production composition passes it, so on a real ledger they stay refused before F1
 #: is reached; appending ``REPOSITORY_IDENTITY`` to ``ssdp-shadow-3`` stays A11 decision 10, the stakeholder's own.
-OPT_IN_LIFECYCLE = frozenset({"MODE_TRANSITION"}) | IDENTITY_KINDS
+OPT_IN_LIFECYCLE = frozenset({"MODE_TRANSITION", "LEGACY_RELEASE"}) | IDENTITY_KINDS
 #: The step of Phase F that supplies each recovery kind's content check; until then it is refused.
 _UNBUILT: dict[str, str] = {}
 
@@ -2251,7 +2260,11 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
         str(a).startswith("agent:") for a in (result.get("binding") or {}).get("lineage") or [])
     if agent_made and protected_touched(frame, s.policy, s.h.policy_path):
         codes.add("AUTH_PROTECTED")  # agents cannot modify a protected surface, however it is integrated (§25.3)
-    if any(not support.prospectively_accepted(x, uid) for uid in frame.structural.tenure_starts):
+    if s.h.ruleset(s.n)["system"] == L8I_RULESET:
+        missing_enactment = any(proof.waiting_for for proof in enactment_preflight(support, frame))
+    else:
+        missing_enactment = any(not support.prospectively_accepted(x, uid) for uid in frame.structural.tenure_starts)
+    if missing_enactment:
         codes.add("ENACTMENT_MISSING")
     framed = frame_state(s.h, s.n, y.id, s, transformation=y)  # D_n[Y] (R96)
     if plan is not None and framed is not None:

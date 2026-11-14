@@ -14,9 +14,11 @@ from functools import cached_property
 from typing import Any
 
 from ssds.content import Item, ItemPart
+from ssds.ledger.read import L8I_RULESET
 
 from .conformance import system_slots
-from .frames import in_enactment_frame
+from .enactment import Enactment, enactment_preflight
+from .frames import in_enactment_frame, integration_frame_at, integration_target, transformation_of
 from .items import IMPLEMENTER_KINDS, ItemObligation
 from .plans import resolve, units_in, work_key
 from .reports import NO_REPORT_OUTCOMES, REALIGN_OUTCOMES, STALE_BINDING_OUTCOMES, UPDATE_PROPOSED_OUTCOMES, Reports
@@ -75,6 +77,28 @@ class Briefing:
         """C25 (SD-171): implementer items produce candidates, including their drift re-dispatches."""
 
         return o.kind in IMPLEMENTER_KINDS
+
+    def enactments(self, transformation: str) -> tuple[Enactment, ...]:
+        """The held head's final frame and the exact proof it requires for each tenure start."""
+
+        s = self.s
+        if s.h.ruleset(s.n)["system"] != L8I_RULESET:
+            return ()
+        x = transformation_of(s, transformation)
+        y = integration_target(s.h, s.h.head(s.n), x) if x is not None else None
+        if y is None:
+            return ()
+        return enactment_preflight(self.d, integration_frame_at(s.h, s.n, y, s.enactment(transformation)))
+
+    def pending_enactments(self) -> tuple[Enactment, ...]:
+        """Enactment waits visible to a human even after the candidate's work review is discharged."""
+
+        if self.s.h.ruleset(self.s.n)["system"] != L8I_RULESET:
+            return ()
+        items = self.w.items.all
+        carriers = [*items, *(p for item in items for p in item.parts), *self.w.contract_candidates.values()]
+        pending = {carrier.pending.transformation for carrier in carriers if carrier.pending is not None}
+        return tuple(proof for x in sorted(pending) for proof in self.enactments(x) if proof.waiting_for)
 
     def work(self, o: Any) -> Work:
         w, s = self.w, self.s
@@ -300,6 +324,9 @@ class Briefing:
             asked = self.w.subject_of(o)
             if asked is not None and asked in self.s.view.structure.units and asked != work.plan:
                 out.add((asked, self.s.cur(asked)))
+            x = o.target.get("transformation")
+            if x is not None:
+                out.update((proof.source, proof.source_rev) for proof in self.enactments(x) if proof.source is not None)
             if work.item is not None:
                 out |= {(u, r) for u, r in work.item.governing}
             return sorted(out, key=lambda g: (g[0], g[1] or ""))

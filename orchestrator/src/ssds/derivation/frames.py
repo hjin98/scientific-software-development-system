@@ -9,14 +9,16 @@ structure replaced by ``Σ_n ⊕ Δ_Σ(X)``. Without a clean merge or a well-for
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cached_property
 from typing import Any
 
 from ssds.content import Structure, Tree, TreeView, merge3, value_from_json, value_to_json, write_set
-from ssds.ledger.read import submits
+from ssds.ledger.read import L8I_RULESET, submits
 
 from .history import History, manifest_decl
+from .modes import InitialMode, initial_modes, write_modes
 from .state import F, T, State
 
 
@@ -172,8 +174,21 @@ class Frame:
             return None
         return "freeze" if all(f.code.startswith("FREEZE_") for f in findings) else "ill-formed"
 
-    def _modes(self, structure: Structure) -> dict[str, str]:
-        return {u: self.h.mode(self.n, structure.subj(u) or u).get("mode", "UNGOVERNED") for u in structure.units}
+    @cached_property
+    def inherits_modes(self) -> bool:
+        return self.h.ruleset(self.n)["system"] == L8I_RULESET
+
+    @cached_property
+    def mode_assignments(self) -> dict[str, InitialMode]:
+        if not self.inherits_modes or self.merged is None or not self.structure_delta:
+            return {}
+        before = TreeView(self.merged, self.head_view.structure, self.h.manifest_path)
+        return initial_modes(before, self.view, self.h.modes(self.n), self.h.former_subjects(self.n))
+
+    def mode_spec(self, subject: str) -> Mapping[str, Any]:
+        if subject in self.mode_assignments:
+            return self.mode_assignments[subject].value or {}
+        return self.h.mode(self.n, subject)
 
     @cached_property
     def write_set(self) -> dict[str, frozenset[str]]:
@@ -183,7 +198,9 @@ class Frame:
         if self.merged is None:
             return {}
         head = self.head_view
-        return write_set(head, self.view, self._modes(head.structure), self._modes(self.structure))
+        modes = self.h.modes(self.n)
+        return write_set(head, self.view, write_modes(head.structure, modes, complete=self.inherits_modes),
+                         write_modes(self.structure, modes, complete=self.inherits_modes, initial=self.mode_assignments))
 
     @cached_property
     def reverted(self) -> tuple[str, ...]:

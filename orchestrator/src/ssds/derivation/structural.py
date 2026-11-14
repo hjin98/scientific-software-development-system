@@ -42,6 +42,7 @@ from ssds.content import RESIDUAL_SUFFIX, Structure, TreeView, static_errors, va
 from .baseline import reserved_leaf_problems
 
 from .history import manifest_decl
+from .modes import mode_key, tenure_starts
 from .s0 import StructureFacts
 from .state import triple_key
 
@@ -155,6 +156,9 @@ class StructuralCheck:
         out += self._release_and_modes()
         out += self._freeze()
         out += self._semantic()
+        if self.frame.inherits_modes:
+            out += self._held_sdgs()
+            out += self._standing_quarantine()
         return tuple(sorted(set(out), key=lambda f: (f.code, f.unit, f.detail)))
 
     def _whole_structure(self) -> list[Finding]:
@@ -168,6 +172,11 @@ class StructuralCheck:
     def _release_and_modes(self) -> list[Finding]:
         before, after = self.frame.head_view.structure, self.structure
         out = []
+        for uid, mode in self.frame.mode_assignments.items():
+            if mode.mixed:
+                out.append(Finding("STRUCT_MODE_MIXED", uid, "its declared scope covers distinct governance modes"))
+            elif mode.legacy_carveout:
+                out.append(Finding("SCHEMA_UNSUPPORTED", uid, "its first declaration requires a legacy carve-out"))
         for uid in sorted(set(after.units) - set(before.units)):
             for source in after.units[uid].renamed_from:  # a rename carrying another kind escapes the release (F16)
                 if source in before.units and (before.kind(source) != after.kind(uid)
@@ -177,7 +186,10 @@ class StructuralCheck:
             if before.kind(uid) != after.kind(uid) or before.domain(uid) != after.domain(uid):
                 out.append(Finding("SCHEMA_UNSUPPORTED", uid, "a kind or domain change needs the old owner's release (Q-F6 (ii))"))
             old, new = before.subj(uid), after.subj(uid)
-            if old and new and self._mode(old) != self._mode(new):
+            old_mode = self._mode(old, candidate=False) if old else None
+            new_mode = self._mode(new, candidate=True) if new else None
+            # An unresolved enactment source is refused by §7.6. Its empty mode is no evidence of a mode move.
+            if old and new and new_mode != ("", None, None) and old_mode != new_mode:
                 out.append(Finding("STRUCT_MODE_MIXED", uid, f"its subject moves from {old} to {new} across modes"))
         return out
 
@@ -188,22 +200,52 @@ class StructuralCheck:
         A subject declared under a new name counts by its ``renamed_from`` lineage too (§1.11; review 23b487a B3).
         A newly declared subject is neither."""
 
-        head = self.frame.head_view.structure
-        earlier = self.h.former_subjects(self.frame.n)
-        out = []
-        for uid, unit in sorted(self.structure.units.items()):
-            if not unit.subject or (uid in head.units and head.units[uid].subject):
-                continue
-            sources = {uid, *unit.renamed_from}
-            # a head part, or a former subject absent at the head, makes it a promotion or restoration; a source
-            # that is a head subject (an ordinary rename) contributes nothing but vetoes no other (re-check 88d9a74)
-            if any((src in head.units and not head.units[src].subject) or (src not in head.units and src in earlier)
-                   for src in sources):
-                out.append(uid)
-        return tuple(out)
+        return tenure_starts(self.frame.head_view.structure, self.structure, self.h.former_subjects(self.frame.n))
 
-    def _mode(self, subject: str) -> str:
-        return self.h.mode(self.frame.n, subject).get("mode", "UNGOVERNED")
+    def source_subject(self, uid: str) -> str | None:
+        """The held source subject of a promotion or restoration under the inheritance ruleset."""
+
+        assignment = self.frame.mode_assignments.get(uid)
+        return assignment.source if assignment is not None else None
+
+    def _mode(self, subject: str, *, candidate: bool) -> Any:
+        value = self.frame.mode_spec(subject) if candidate else self.h.mode(self.frame.n, subject)
+        return mode_key(value) if self.frame.inherits_modes else value.get("mode", "UNGOVERNED")
+
+    def _standing_quarantine(self) -> list[Finding]:
+        from .support import Support
+
+        before, after = self.frame.head_view.structure, self.structure
+        paths = Support(self.s).standing_quarantine_paths
+        if not paths:
+            return []
+        out = []
+        for uid in sorted(after.units):
+            old = before.units.get(uid)
+            new = after.units[uid]
+            if old is not None and (old.scope, old.part_of, old.subject) == (new.scope, new.part_of, new.subject):
+                continue
+            blocked = sorted({span.path for span in self.view.regions.get(uid) or ()} & paths.keys())
+            if blocked:
+                out.append(Finding("AUTH_ILL_FORMED", uid, f"its changed scope falls under QUARANTINE at {blocked}"))
+        return out
+
+    def _held_sdgs(self) -> list[Finding]:
+        if not self.tenure_starts or not self.s.s0.sdgs:
+            return []
+        before, after = self.frame.head_view.structure, self.structure
+        groups = StructureFacts(self.view, self.merged_decl).sdgs
+        out = []
+        for uid in self.tenure_starts:
+            for _, gid, members in self.s.s0.sdgs:
+                if not any(m == uid or before.is_member_of(m, uid) or after.subj(m) == uid for m in members):
+                    continue
+                declarations = [owner for owner, group, ms in groups if group == gid and ms == members]
+                if not after.units[uid].composite or not all(after.subj(m) == uid and m != uid for m in members) \
+                        or not declarations or any(after.subj(owner) != uid for owner in declarations):
+                    out.append(Finding("STRUCT_SDG_MALFORMED", uid,
+                                       f"held group {gid} must move together with its declaration"))
+        return out
 
     def _freeze(self) -> list[Finding]:
         """The subject compared on the one merged tree under ``Σ_n`` and under ``Σ_{n+1}``, so only a declaration
@@ -223,9 +265,21 @@ class StructuralCheck:
             members_after = self._members(after.structure, uid) if uid in after.structure.units else frozenset()
             if members_after - members_before:
                 out.append(Finding("FREEZE_DESTINATION", uid, f"gains {sorted(members_after - members_before)}"))
-            if members_before - members_after or self._shape(before, uid) != self._shape(after, uid) \
+            if members_before - members_after or self._shape(before, uid, candidate=False) \
+                    != self._shape(after, uid, candidate=True) \
                     or self._held(before, uid) != self._held(after, uid):
                 out.append(Finding("FREEZE_SOURCE", uid, "its signature, scope, regions or membership changes"))
+        if self.frame.inherits_modes:
+            for uid in self.tenure_starts:
+                source = self.source_subject(uid)
+                if source and self.s.status1(triple_key(*self.s.subject_triple(source))) in FROZEN:
+                    out.append(Finding("FREEZE_SOURCE", source, f"it governs the scope of {uid}"))
+                target = triple_key(uid, after.scope_id(uid), after.rev(uid))
+                if self.s.status1(target) in FROZEN:
+                    out.append(Finding("FREEZE_DESTINATION", uid, "the prospective triple is frozen"))
+                if uid in self.s.view.structure.units and self.s.status1(
+                        triple_key(*self.s.subject_triple(uid))) in FROZEN:
+                    out.append(Finding("FREEZE_SOURCE", uid, "the current part's triple is frozen"))
         return out
 
     @staticmethod
@@ -246,13 +300,13 @@ class StructuralCheck:
 
         return frozenset(u for u in structure.units if u != subject and structure.is_member_of(u, subject))
 
-    def _shape(self, view: TreeView, uid: str) -> tuple[Any, ...] | None:
+    def _shape(self, view: TreeView, uid: str, *, candidate: bool) -> tuple[Any, ...] | None:
         structure = view.structure
         if uid not in structure.units:
             return None
         unit = structure.units[uid]
         resolved = tuple(view.term_region(t) is not None for t in unit.scope)
-        return (unit.subject, view.scope_id(uid), structure.kind(uid), self._mode(uid), structure.keys_of(uid),
+        return (unit.subject, view.scope_id(uid), structure.kind(uid), self._mode(uid, candidate=candidate), structure.keys_of(uid),
                 resolved)
 
     def _semantic(self) -> list[Finding]:

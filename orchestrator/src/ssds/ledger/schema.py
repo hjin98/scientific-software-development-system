@@ -20,6 +20,7 @@ from ssds.core.api.v1 import canonical_json
 SCHEMA_VERSION = 1
 READABLE_SCHEMAS = frozenset({1})
 SYSTEM_RULESET = "ssds-rules/1"
+L8I_RULESET = "ssds-rules/2"
 
 # Every grammar below is matched whole, with fullmatch: `$` alone also matches before a final newline (review FR-A1).
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")

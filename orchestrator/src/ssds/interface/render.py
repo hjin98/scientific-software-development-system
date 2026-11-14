@@ -20,7 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from ssds import derivation
@@ -215,7 +215,7 @@ class Renderer:
 
     def governs(self, o: Any) -> dict[str, Any]:
         subject = self.w.subject_of(o)
-        mode = self.s.h.mode(self.s.n, subject) if subject is not None else {"mode": "NATIVE"}
+        mode = self.s.mode_spec(subject) if subject is not None else {"mode": "NATIVE"}
         if mode.get("mode") == "LEGACY":
             protocol = mode.get("protocol")
             return {"mode": "LEGACY", "protocol": protocol, "profile": profile_for_protocol(protocol) if protocol else None}
@@ -676,6 +676,7 @@ class Renderer:
         for subject in work.subjects:
             evidence += [f"- {subject}: {_json(e)}" for e in self.w.briefing.required_evidence(subject)]
         carried = self.w.briefing.carried(o)
+        enactments = self.w.briefing.enactments(x) if x else ()
         sections = (
             ("Header", self._header(o, "REVIEW", governs)),
             ("Duties", "\n\n".join(f"### {t}\n\n{b.strip()}" for t, b in duty_texts)
@@ -685,6 +686,7 @@ class Renderer:
             ("Contract and item", (_json(_contract_json(contract)) if contract is not None else "no contract")
              + "\n\n" + self._item_text(work)),
             ("Candidate diff and machine-produced facts", candidate),
+            *((("Prospective tenure proof", _json([asdict(proof) for proof in enactments])),) if enactments else ()),
             ("Conformance view", conf),
             ("Evidence", "\n".join(evidence) or "no evidence obligation required"),
             ("Disclosure slots (the author's claims to test)", disclosure),
@@ -1056,7 +1058,11 @@ class Renderer:
                         "evidence_core": g, "framing": "none recorded (interpretation)",
                         "allowed_outcomes": "a superseding GATE_DECISION by an authenticated gate holder"})
         out.sort(key=lambda e: (-e["key"]["w"], rank.get(e["key"]["c"], 3), e["key"]["p"], e["obligation"]))
-        return _inert({"head": self.head, "entries": out, "digest": self.digest_items()})  # SD-160
+        answer = {"head": self.head, "entries": out, "digest": self.digest_items()}
+        waits_for_enactment = self.w.briefing.pending_enactments()
+        if waits_for_enactment:
+            answer["enactment_waits"] = [asdict(proof) for proof in waits_for_enactment]
+        return _inert(answer)  # SD-160
 
     def _r3_outcomes(self, h: Any) -> str:
         if h.kind == "GATE":

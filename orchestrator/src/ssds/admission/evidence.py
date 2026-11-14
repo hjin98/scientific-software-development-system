@@ -21,6 +21,7 @@ from collections.abc import Container, Mapping
 from typing import Any
 
 from ssds.derivation import is_reading, on_minus, read_reading, read_realization
+from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET
 
 
 def realization_shape(record: Mapping[str, Any]) -> list[str]:
@@ -65,6 +66,11 @@ def realization_references(record: Mapping[str, Any], s: Any, known: Container[s
     if found is None:
         codes.append("SCHEMA_UNSUPPORTED")  # a host lacking the recorded context makes no current assertion (§6.3)
     elif not found:
+        codes.append("REF_EXECUTION")
+    recorded_system = execution["context"]["system"]
+    evaluated_system = s.h.ruleset(k)["system"]
+    if recorded_system in (SYSTEM_RULESET, L8I_RULESET) and evaluated_system != recorded_system \
+            and L8I_RULESET in (evaluated_system, recorded_system):
         codes.append("REF_EXECUTION")
     bounded = execution["bounded_by"]
     if isinstance(bounded, list) and any(c not in known for c in bounded):

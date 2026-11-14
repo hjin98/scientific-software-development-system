@@ -24,7 +24,6 @@ from __future__ import annotations
 from typing import Any
 
 from ssds.content import SYSTEM_TIME_CAP_HOURS, SpecDeclaration, is_canonical, recorded_identity
-from ssds.ledger.read import SYSTEM_RULESET
 
 from .state import F
 
@@ -72,7 +71,7 @@ def execution_basis(support: Any, spec: str, claims: list[str], runner_class: st
         return None
     basis: dict[str, Any] = {
         "tree": destination[1] if destination is not None else s.h.head(s.n),
-        "context": {"system": SYSTEM_RULESET, "ignore": list(ignore), "analyzers": sorted(s.analyzer_set)},
+        "context": {"system": s.h.ruleset(s.n)["system"], "ignore": list(ignore), "analyzers": sorted(s.analyzer_set)},
         "class_attributes": list(cls.attributes), "observes_outside_reads": cls.observes_outside_reads,
     }
     if unbounded:

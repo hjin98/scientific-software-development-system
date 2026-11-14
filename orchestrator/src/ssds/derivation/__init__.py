@@ -43,6 +43,8 @@ from .state import policy_at  # the policy in force, which Admission's identity 
 from .structural import adopted_elements_ok, adoption_codes, adoption_frame
 from .conformance import check_basis, params_key, record_params, runner_read
 from .support import Support
+from .enactment import Enactment, enactment_preflight
+from .legacy_release import eligible_releases, release_problems
 from .extension import integration_trial, trial
 from .writescope import outside_scope, protected_touched
 from .workflow import AGENT_ROLES, READY, Workflow, principal_system
@@ -74,5 +76,6 @@ __all__ = [
     "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
-    "corrupt_from", "fenced_by", "publication_effect",
+    "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
+    "release_problems",
 ]

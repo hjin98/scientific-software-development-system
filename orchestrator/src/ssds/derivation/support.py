@@ -9,11 +9,12 @@ nodes once, dependencies first. Nodes are ``("current", record)`` and
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds.content import RESIDUAL_SUFFIX
+from ssds.ledger.read import L8I_RULESET
 
 from .assessment import Assessments
 from .frames import Frame, frame_at, frame_of, frame_state, role_sat, transformation_of
@@ -385,6 +386,13 @@ class Support:
                 continue
             if Support(frame).current(rid) == 0:
                 continue
+            if s.h.ruleset(k - 1)["system"] == L8I_RULESET:
+                from .enactment import enactment_preflight
+
+                earlier = Support(State(s.h, k - 1))
+                if not any(proof.subject == subject and proof.acceptance == rid
+                           for proof in enactment_preflight(earlier, frame.frame)):
+                    continue
             return k == tenure  # the first such admission is bind(j)
         return False
 
@@ -403,6 +411,15 @@ class Support:
         framed = frame_state(s.h, s.n, transformation, s)
         if framed is None:
             return False
+        return any(self.prospective_witnesses(framed, subject))
+
+    def prospective_witnesses(self, framed: State, subject: str) -> Iterator[str]:
+        """Current prospective judgments for the exact triple and structure of this frame."""
+
+        s = self.s
+        enactment = framed.frame.enactment
+        if enactment is None or enactment in s.integrated:
+            return
         triple = {"subject": subject, "scope_id": framed.view.scope_id(subject), "rev": framed.cur(subject)} \
             if subject in framed.view.structure.units else None
         support = Support(framed)
@@ -417,8 +434,7 @@ class Support:
             if frame_at(s.h, s.position_of(rid), x0, enactment).structure_delta != framed.frame.structure_delta:
                 continue
             if support.current(rid) != 0:
-                return True
-        return False
+                yield rid
 
     def qualified(self, record: dict[str, Any], domain: str | None) -> bool:
         kind = record["kind"]
@@ -481,11 +497,8 @@ class Support:
             and not self.quarantines(subject)
 
     @cached_property
-    def _quarantined_owners(self) -> dict[str, frozenset[str]]:
-        """Owner (a unit or a residual part) -> the standing ``QUARANTINE`` dispositions any byte of whose paths it
-        owns in this state's tree (the observed tree; a frame's candidate tree, as for ``aff(Q)``), by innermost
-        ownership (catalogue §18.4: "follows paths, not content"). Standing is ``stands⁻`` (§5.10(d): an adverse
-        disposition needs no independence; reading GR23)."""
+    def standing_quarantine_paths(self) -> dict[str, frozenset[str]]:
+        """Paths named by acting, standing adverse QUARANTINE dispositions (§18.4, §5.10(d))."""
 
         s, out = self.s, {}
         for rid in s.of_kind("INTAKE_DISPOSITION"):
@@ -493,8 +506,17 @@ class Support:
             if record["outcome"] != "QUARANTINE" or not s.acts(rid) or not self.j.stands_adverse(rid):
                 continue
             for path in record["fields"]["paths"]:
-                for segment in s.view.ownership.get(path, ()):
-                    out.setdefault(segment.owner, set()).add(rid)
+                out.setdefault(path, set()).add(rid)
+        return {owner: frozenset(rids) for owner, rids in out.items()}
+
+    @cached_property
+    def _quarantined_owners(self) -> dict[str, frozenset[str]]:
+        """Innermost owners of the standing QUARANTINE paths on the state's own tree."""
+
+        out: dict[str, set[str]] = {}
+        for path, records in self.standing_quarantine_paths.items():
+            for segment in self.s.view.ownership.get(path, ()):
+                out.setdefault(segment.owner, set()).update(records)
         return {owner: frozenset(rids) for owner, rids in out.items()}
 
     def quarantines(self, subject: str) -> tuple[str, ...]:

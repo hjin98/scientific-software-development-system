@@ -44,6 +44,7 @@ from ssds.ledger.qualification import (
     qualify,
 )
 from ssds.ledger.read import (
+    L8I_RULESET,
     SYSTEM_RULESET,
     entry_violations,
     human_key_id,
@@ -207,6 +208,7 @@ class GenesisSpec:
     #: The repository identities the ledger declares (SD-146; Manual §19.9), exact locators, never normalized; None
     #: declares none and leaves the field out, the one spelling of "none declared" (an empty list is refused).
     repositories: tuple[str, ...] | None = None
+    system: str = SYSTEM_RULESET  # Operators use the default; isolated fixtures can select L8I_RULESET.
 
 
 @dataclass(frozen=True)
@@ -239,6 +241,8 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     workspace = home.workspace(spec.ledger_id)
     problems: list[str] = []
     findings: list[str] = []
+    if spec.system not in (SYSTEM_RULESET, L8I_RULESET):
+        problems.append("genesis needs a supported system ruleset")
     repository = home.ledger_repository(spec.ledger_id)
     if repository.exists() or repository.is_symlink():
         problems.append(f"ledger {spec.ledger_id} already exists at {repository}: a genesis creates its own ledger "
@@ -308,7 +312,7 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     if not problems:
         key = host_key(home, spec.ledger_id)
         analyzers = canonical_json(list(SYSTEM_ANALYZERS))
-        ruleset = {"system": SYSTEM_RULESET, "policy": _digest(policy), "analyzers": _digest(analyzers)}
+        ruleset = {"system": spec.system, "policy": _digest(policy), "analyzers": _digest(analyzers)}
         fields = {
             "project": spec.project,
             "ledger_id": spec.ledger_id,
@@ -377,7 +381,8 @@ class Admitted:
     findings: tuple[str, ...] = field(default=())
 
 
-def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str) -> Admitted:
+def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
+                  fixture_ruleset: bool = False) -> Admitted:
     """Append and admit the prepared genesis once the human gate's signature verifies.
 
     The proposal is read back from the workspace and must be byte-for-byte what
@@ -405,6 +410,9 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str) -> Admi
     if repository.exists() or repository.is_symlink():
         raise GenesisRefused([f"ledger {ledger_id} already exists at {repository}: a genesis creates its own "
                               "ledger repository"])
+    supported = (SYSTEM_RULESET, L8I_RULESET) if fixture_ruleset else (SYSTEM_RULESET,)
+    if genesis["ruleset"].get("system") not in supported:
+        raise GenesisRefused(["the signed genesis system ruleset is unsupported or disabled here"])
     policy = objects["policy"].encode("utf-8")
     analyzers = canonical_json(list(objects["analyzers"]))
     if genesis["ruleset"] != {**genesis["ruleset"], "policy": _digest(policy), "analyzers": _digest(analyzers)}:

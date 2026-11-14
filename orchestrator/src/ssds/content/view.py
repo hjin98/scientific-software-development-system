@@ -322,6 +322,28 @@ class TreeView:
                 found.add(other)
         return tuple(sorted(found))
 
+    def region_contains(self, outer: str, inner: str) -> bool:
+        """Whether both effective regions resolve and the first contains the second on this tree."""
+
+        outer_region, inner_region = self.regions.get(outer), self.regions.get(inner)
+        return bool(outer_region and inner_region and _contains(outer_region, inner_region))
+
+    def region_union(self, units: tuple[str, ...]) -> Region | None:
+        """The coalesced union on this tree, unavailable if any effective region is absent."""
+
+        regions = [self.regions.get(unit) for unit in units]
+        if not regions or any(not region for region in regions):
+            return ABSENT
+        return _merge(tuple(span for region in regions if region is not None for span in region))
+
+    def region_owners(self, uid: str) -> frozenset[str]:
+        """Owners of segments intersecting the effective region, including ownership of a byteless file."""
+
+        return frozenset(segment.owner for span in self.regions.get(uid) or ()
+                         for segment in self.ownership.get(span.path, ())
+                         if span.start < segment.end and segment.start < span.end
+                         or span.start == span.end == segment.start == segment.end)
+
     def sem(self, uid: str) -> str:
         owners = set(self.inside(uid))
         owners.update(u + RESIDUAL_SUFFIX for u in list(owners))

@@ -52,13 +52,13 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import TrustRoots, Workflow
-from ssds.ledger.read import is_token, verify_host, verify_sshsig
+from ssds.ledger.read import L8I_RULESET, is_token, verify_host, verify_sshsig
 
 from .checks import secret_detected
 from .request import (ATTESTATION_FIELDS, ENVELOPE_FIELDS, ROUTES, attestation_message, binding_digest, binding_object,
@@ -284,7 +284,8 @@ def stored_attestations(objects: Mapping[str, bytes], bindings: set[str]) -> dic
 
 def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRoots, head: int,
                  attestations: Mapping[str, list[str]] | None = None,
-                 listed: Mapping[str, Retained] | None = None, reissued: frozenset[str] = frozenset()) -> Authentication:
+                 listed: Mapping[str, Retained] | None = None, reissued: frozenset[str] = frozenset(),
+                 *, ruleset_at: Callable[[int], Mapping[str, Any]] | None = None) -> Authentication:
     binding = request.get("binding")
     if not isinstance(binding, Mapping) or not _encodable(binding):
         return NOT_AUTHENTICATED
@@ -316,6 +317,19 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
         return NOT_AUTHENTICATED
     if not _verify(public, envelope_message(envelope), binding["signature"]):
         return NOT_AUTHENTICATED
+    # Reissue copies previously authenticated governing fields and validates them against the retained original.
+    reissue = envelope["task_id"] in reissued and not retired
+    retained_only = reissue and records and not request.get("candidates") and all(
+        resubmission(record, listed or {}) is not None for record in records
+    )
+    if not retained_only and ruleset_at is not None:
+        system = ruleset_at(envelope["issued_at_position"])["system"]
+        if system == L8I_RULESET:
+            governs, revision = envelope["governs"], envelope["contract_revision"]
+            if governs.get("mode") == "NATIVE" and governs.get("ruleset") != system:
+                return Authentication(False, frozenset({"AUTH_VERSION"}))
+            if isinstance(revision, Mapping) and "system" in revision and revision.get("version") != system:
+                return Authentication(False, frozenset({"AUTH_ENVELOPE"}))
     if envelope["route"] == "HARNESS":
         if not _attested(request, binding, public):
             return NOT_AUTHENTICATED
@@ -345,7 +359,6 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
         if lineage == "ATTESTED_FRESH" else []
     refused = []
     resubmitted: dict[str, Retained] = {}
-    reissue = envelope["task_id"] in reissued and not retired  # a re-issued task's envelope (B1)
     for record in records:
         own = []
         actor = record.get("actor")
