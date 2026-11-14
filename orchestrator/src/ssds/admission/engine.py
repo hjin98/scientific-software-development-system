@@ -38,7 +38,7 @@ from ssds.derivation import (Frame, History, Support, Transformation, TreeSource
 from ssds.derivation import policy_at, repository_lists  # R167: [identity] designated, and the lists declared
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
-from ssds.derivation import reconstruction_reference_code, release_problems, subject_release_problems
+from ssds.derivation import moves_wait, reconstruction_reference_code, release_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -1031,8 +1031,12 @@ class Admission:
         elif kind == "MODE_TRANSITION":
             support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
             state = support.s
-            problems = record_violations(record) + mode_transition_problems(record.get("fields"), state)
-            if not problems and state.h.ruleset(state.n)["system"] == L8KN_RULESET:
+            problems = record_violations(record)
+            if not problems and "unit" in record["fields"]:
+                problems = transition_problems(support, record)
+            elif not problems:
+                problems = mode_transition_problems(record["fields"], state)
+            if not problems and "subject" in record["fields"] and state.h.ruleset(state.n)["system"] == L8KN_RULESET:
                 if record["frame"] != "ADMITTED":
                     problems.append("a subject MODE_TRANSITION has frame ADMITTED")
                 problems.extend(subject_release_problems(support, record))
@@ -2285,7 +2289,7 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
         missing_enactment = any(proof.waiting_for for proof in enactment_preflight(support, frame))
     else:
         missing_enactment = any(not support.prospectively_accepted(x, uid) for uid in frame.structural.tenure_starts)
-    if missing_enactment:
+    if missing_enactment or moves_wait(support, frame):
         codes.add("ENACTMENT_MISSING")
     framed = frame_state(s.h, s.n, y.id, s, transformation=y)  # D_n[Y] (R96)
     if plan is not None and framed is not None:

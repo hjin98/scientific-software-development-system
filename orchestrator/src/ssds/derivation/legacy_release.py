@@ -231,6 +231,19 @@ def eligible_releases(support: Support, subject: str, source: str, frame: Frame,
                       or carried_on_frame(rid, approval)))
 
 
+def move_release_applies(support, rid, move, frame) -> bool:
+    approval = _approved(support, rid)
+    if approval is None or approval.units != (move.unit,) or _source(support.s, move.source) != approval.source:
+        return False
+    state = support.s
+    after = frame.structural.view
+    before = TreeView(after.tree, state.view.structure, after.manifest_path)
+    return (all(_same_at(approval, state.h.view(position), move.source)
+                for position in range(approval.position, state.n + 1))
+            and _same_at(approval, before, move.source) and _same_at(approval, after, move.destination)
+            and _exact_subject_scope(approval, move.unit, before, after))
+
+
 def subject_release_problems(support: Support, record: dict[str, Any]) -> list[str]:
     """A /3 whole-subject legacy departure consumes an exact prior approval named by identity."""
 

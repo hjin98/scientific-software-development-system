@@ -135,7 +135,7 @@ class SharedReplay(TestCase):
             history = History(chain, sc.trees.__getitem__, cached)
             self.assertEqual(history.ruleset(1), fields)
 
-    def test_unit_form_has_no_fold_during_activation_stage(self):
+    def test_unit_form_without_a_pending_carrier_withholds_the_position(self):
         sc = scenario(NESTED, NESTED_FILES, {"s1": LEGACY}, system=L8KN_RULESET)
         prior = sc.derive().s.h
         fields = {"unit": "p", "from": LEGACY, "to": UNGOVERNED}
@@ -144,10 +144,10 @@ class SharedReplay(TestCase):
         for cached in (None, prior.checkpoint(0)):
             history = History(chain, sc.trees.__getitem__, cached)
             self.assertEqual(history.mode(0, "s1"), LEGACY)
-            with self.assertRaisesRegex(Undecidable, "unit mode transitions are unsupported at position 1"):
+            with self.assertRaisesRegex(Undecidable, "unsupported unit mode transition at position 1"):
                 State(history, 1)
-            with self.assertRaisesRegex(CheckpointInvalid, "unit mode transitions are unsupported at position 1"):
-                history.checkpoint_key(1)
+            with self.assertRaisesRegex(Undecidable, "unsupported unit mode transition at position 1"):
+                history.checkpoint(1)
 
     def test_mode_transition_cannot_ride_in_admission_records(self):
         sc = scenario(NESTED, NESTED_FILES, {"s1": LEGACY}, system=L8KN_RULESET)

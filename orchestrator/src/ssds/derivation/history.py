@@ -143,12 +143,16 @@ class History:
         problem = _entry_system_problem(entry, ruleset["system"], next_ruleset["system"])
         if problem is None and record and record["kind"] == "MODE_TRANSITION" and ruleset["system"] == L8KN_RULESET:
             from .legacy_release import subject_release_problems
+            from .mode_moves import transition_problems
             from .state import State
             from .support import Support
 
-            problems = subject_release_problems(Support(State(self, entry.position - 1)), record)
+            before = Support(State(self, entry.position - 1))
+            unit = "unit" in record["fields"]
+            problems = transition_problems(before, record) if unit else subject_release_problems(before, record)
             if problems:
-                problem = f"unsupported subject mode transition at position {entry.position}: {problems[0]}"
+                form = "unit" if unit else "subject"
+                problem = f"unsupported {form} mode transition at position {entry.position}: {problems[0]}"
         if problem is not None:
             from .publication import Undecidable
 
@@ -181,12 +185,17 @@ class History:
             elif kind == "LIFECYCLE":
                 record = body["lifecycle"]
                 fields = record["fields"]
-                if record["kind"] == "MODE_TRANSITION":
+                if record["kind"] == "MODE_TRANSITION" and "subject" in fields:
                     mode = dict(mode)
                     mode[fields["subject"]] = dict(fields["mode"])
                 elif record["kind"] == "LEDGER_LOSS":
                     self.boundaries.append(entry.position)
         self.objects.update(entry.objects)
+        # A /3 lifecycle proof reads the partial fold. Recompute its record/integration indexes
+        # after the remaining entries have been folded.
+        if ruleset["system"] == L8KN_RULESET:
+            for cache in ("_submitted", "declared_rebases", "_readback_fold", "_producing_results"):
+                self.__dict__.pop(cache, None)
         carried = list(body["records"]) + ([body["lifecycle"]] if body["lifecycle"] else [])
         for record in carried:
             self.records.setdefault(record["id"], RecordFact(record, entry.position, body["entry_kind"]))
@@ -721,9 +730,9 @@ def _entry_system_problem(entry, before: str, after: str) -> str | None:
         return problem
     lifecycle = entry.lifecycle
     if lifecycle and lifecycle["kind"] == "MODE_TRANSITION":
-        if "unit" in lifecycle["fields"]:
+        if "unit" in lifecycle["fields"] and before != L8KN_RULESET:
             return f"unit mode transitions are unsupported at position {position}"
-        if before == L8KN_RULESET and lifecycle["frame"] != "ADMITTED":
+        if "subject" in lifecycle["fields"] and before == L8KN_RULESET and lifecycle["frame"] != "ADMITTED":
             return f"subject mode transitions require an admitted frame at position {position}"
     if before == L8KN_RULESET and any(record["kind"] == "MODE_TRANSITION" for record in entry.records):
         return f"mode transitions require a lifecycle entry at position {position}"

@@ -29,6 +29,7 @@ import json
 from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
+from ssds.derivation import moves_wait
 from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
                              integration_target, integration_trial, passing, transformation_of)
 
@@ -135,7 +136,7 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
             and not any(workflow.d.j.supports_integration(r, s.n) for r in passing_reviews):
         unmet.add("review")
     enactments = enactment_preflight(workflow.d, frame)
-    if any(proof.waiting_for for proof in enactments):
+    if any(proof.waiting_for for proof in enactments) or moves_wait(workflow.d, frame):
         unmet.add("enactment")
     if claimed is not None and "enactment" not in unmet:
         # Only evaluate a claimed predicate on an enactable Y. CONTRACT has no discharge predicate (R125).

@@ -1,0 +1,234 @@
+"""Geometry of the joint fixture's non-NATIVE unit transitions, before approvals."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from ssds.content import SYSTEM_UNITS, TreeView
+from ssds.ledger.read import L8KN_RULESET, lifecycle_message, verify_sshsig
+
+from .modes import mode_key
+from .state import T
+from .trust import trust_roots
+
+OPERATIVE_MODES = frozenset({"LEGACY", "UNGOVERNED"})
+
+
+@dataclass(frozen=True)
+class Move:
+    unit: str
+    source: str
+    destination: str
+    before: tuple
+    after: tuple
+    members: tuple[str, ...]
+
+
+def cross_mode_moves(frame: Any, effect: TreeView) -> tuple[dict[str, Move], set[str]]:
+    """Return legal roots and the crossing units they cover, independently of ledger approvals."""
+
+    if frame.h.ruleset(frame.n)["system"] != L8KN_RULESET or not frame.structure_delta \
+            or frame.x.adopts or frame.enactment is None:
+        return {}, set()
+    held = TreeView(effect.tree, frame.head_view.structure, effect.manifest_path)
+    old, new = held.structure, effect.structure
+    common = old.units.keys() & new.units.keys()
+    moves, covered = {}, set()
+    for uid in sorted(common, key=lambda unit: (len(old.ancestors(unit)), unit)):
+        if uid in covered or uid in SYSTEM_UNITS:
+            continue
+        source, destination = old.subj(uid), new.subj(uid)
+        if not source or not destination or source == destination or destination == uid:
+            continue
+        before, after = mode_key(frame.h.mode(frame.n, source)), mode_key(frame.mode_spec(destination))
+        if before == after or {before[0], after[0]} - OPERATIVE_MODES:
+            continue
+        if old.kind(uid) != new.kind(uid) or old.domain(uid) != new.domain(uid) or old.kind(uid) == "EXTERNAL":
+            continue
+        if destination not in old.units or old.subj(destination) != destination:
+            continue
+        if held.scope_id(destination) == effect.scope_id(destination):
+            continue
+        if source in new.units and new.subj(source) == source and held.scope_id(source) == effect.scope_id(source):
+            continue
+        if held.scope_id(uid) != effect.scope_id(uid) or not held.regions.get(uid) \
+                or held.regions[uid] != effect.regions.get(uid):
+            continue
+        if not held.region_contains(source, uid) or not effect.region_contains(destination, uid):
+            continue
+        if {old.subj(owner) for owner in held.region_owners(uid)} != {source} \
+                or {new.subj(owner) for owner in effect.region_owners(uid)} != {destination}:
+            continue
+        old_parts = {part for part in old.units if old.is_member_of(part, uid)}
+        new_parts = {part for part in new.units if new.is_member_of(part, uid)}
+        if old_parts != new_parts or any(
+            old.units[part].part_of != new.units[part].part_of
+            or old.subj(part) != source or new.subj(part) != destination
+            or old.kind(part) != new.kind(part) or old.domain(part) != new.domain(part)
+            or held.scope_id(part) != effect.scope_id(part) or held.regions.get(part) != effect.regions.get(part)
+            for part in old_parts
+        ):
+            continue
+        members = (uid, *sorted(old_parts))
+        moves[uid] = Move(uid, source, destination, before, after, members)
+        covered.update(members)
+    return moves, covered
+
+
+def unexplained_legacy_paths(frame: Any, effect: TreeView, covered: set[str]) -> tuple[str, ...]:
+    """Legacy bytes still present on the effect tree may leave only through a covered membership change."""
+
+    if frame.h.ruleset(frame.n)["system"] != L8KN_RULESET or not frame.structure_delta:
+        return ()
+    held = TreeView(effect.tree, frame.head_view.structure, effect.manifest_path)
+    out = []
+    for path in sorted(held.ownership.keys() & effect.ownership.keys()):
+        for old in held.ownership[path]:
+            source = held.structure.subj(old.owner)
+            if source is None:
+                continue
+            mode = mode_key(frame.h.mode(frame.n, source))
+            if mode[0] != "LEGACY":
+                continue
+            for new in effect.ownership[path]:
+                destination = effect.structure.subj(new.owner)
+                overlap = max(old.start, new.start) < min(old.end, new.end)
+                empty = old.start == old.end == new.start == new.end
+                if not (overlap or empty) or destination == source:
+                    continue
+                if destination and mode_key(frame.mode_spec(destination)) == mode:
+                    continue
+                if any(
+                    (held.structure.subj(unit), effect.structure.subj(unit)) == (source, destination)
+                    and any(span.path == path and span.start <= max(old.start, new.start)
+                            and min(old.end, new.end) <= span.end for span in effect.regions.get(unit) or ())
+                    for unit in covered
+                ):
+                    continue
+                out.append(path)
+                break
+            if out and out[-1] == path:
+                break
+    return tuple(out)
+
+
+def transition_problems(support, record):
+    """Validate a signed unit transition's exact already-fixed original carrier and selected release."""
+
+    from .frames import frame_at, transformation_of
+    from .legacy_release import move_release_applies
+
+    state = support.s
+    if state.h.ruleset(state.n)["system"] != L8KN_RULESET:
+        return ["unit mode transitions require the shared fixture system"]
+    declaration = record["frame"]
+    if not isinstance(declaration, dict) or set(declaration) != {"transformation"}:
+        return ["a unit mode transition names its fixed original carrier frame"]
+    x = declaration["transformation"]
+    transformation = transformation_of(state, x)
+    task = state.submissions.get(x)
+    if transformation is None or task is None or task in state.integrated:
+        return ["the unit mode transition needs a pending original carrier"]
+    frame = frame_at(state.h, state.n, transformation, task)
+    move = frame.structural.mode_moves[0].get(record["fields"]["unit"])
+    if move is None or not frame.exists:
+        return ["the carrier does not have a legal crossing for this root"]
+    fields = record["fields"]
+    if (mode_key(fields["from"]), mode_key(fields["to"])) != (move.before, move.after):
+        return ["the signed from and to do not match the exact carrier modes"]
+    basis = record["basis"]
+    if move.before[0] != "LEGACY":
+        if basis:
+            return ["an ungoverned source transition has no release basis"]
+    else:
+        if len(basis) != 1 or basis[0]["mode"] != "identity" or set(basis[0]["target"]) != {"record"}:
+            return ["a legacy source transition names one release by record identity"]
+        if not move_release_applies(support, basis[0]["target"]["record"], move, frame):
+            return ["the selected release does not authorize the exact moved unit"]
+    if _matching_approvals(support, frame, move):
+        return ["an applicable unit transition already approves this carrier root"]
+    return []
+
+
+def _effect(frame, move):
+    """Relevant endpoint declarations, member routing and resolved extents on the carrier effect."""
+
+    effect = frame.structural.view
+    held = TreeView(effect.tree, frame.head_view.structure, effect.manifest_path)
+    units = dict.fromkeys((move.source, move.destination, *move.members))
+    return tuple((view.structure.units.get(unit), view.regions.get(unit))
+                 for view in (held, effect) for unit in units)
+
+
+def moves_wait(support, final) -> bool:
+    """A missing or stale approval leaves the same legal carrier pending."""
+
+    state = support.s
+    if state.h.ruleset(state.n)["system"] != L8KN_RULESET or not final.exists:
+        return False
+    moves = final.structural.mode_moves[0]
+    x = final.x.rebases or final.x.id
+    for rid in state.of_kind("MODE_TRANSITION"):
+        fact = state.records[rid]
+        unit = fact.record["fields"].get("unit")
+        if unit is not None and unit not in moves and fact.record["frame"] == {"transformation": x} \
+                and _current_approval(support, fact, final):
+            return True  # the original signed crossing disappeared before integration
+    return any(_matching_approvals(support, final, move) != 1 for move in moves.values())
+
+
+def _matching_approvals(support, final, move):
+    from .frames import frame_at, transformation_of
+    from .legacy_release import move_release_applies
+    from .state import State
+
+    state = support.s
+    x = final.x.rebases or final.x.id
+    count = 0
+    for rid in state.of_kind("MODE_TRANSITION"):
+        fact = state.records[rid]
+        record = fact.record
+        if record["fields"].get("unit") != move.unit or record["frame"] != {"transformation": x} \
+                or not _current_approval(support, fact, final):
+            continue
+        prior = State(state.h, fact.position - 1)
+        carrier = transformation_of(prior, x)
+        if carrier is None or x not in prior.submissions:
+            continue
+        original = frame_at(state.h, prior.n, carrier, prior.submissions[x])
+        historical = original.structural.mode_moves[0].get(move.unit)
+        fields = record["fields"]
+        if move != historical or (mode_key(fields["from"]), mode_key(fields["to"])) != (move.before, move.after) \
+                or _effect(original, move) != _effect(final, move):
+            continue
+        if move.before[0] == "LEGACY" and not move_release_applies(
+            support, record["basis"][0]["target"]["record"], move, final
+        ):
+            continue
+        count += 1
+    return count
+
+
+def _current_approval(support, fact, frame):
+    from .state import State
+    from .support import Support
+
+    if fact.entry_kind != "LIFECYCLE":
+        return False
+    state = support.s
+    framed = Support(State(state.h, state.n, frame))
+    entries = state.h.chain.entries
+    position = fact.position
+    record = fact.record
+    actor = record["actor"]
+    proof = (record["provenance"] or {}).get("approval")
+    current = trust_roots(entries[:state.n + 1])
+    cutoff = current.compromised_humans.get(actor)
+    public = trust_roots(entries[:position]).humans.get(actor)
+    return (position > 0 and entries[position].lifecycle == record and entries[position].entry["obs"] is not None
+            and state.settled(position) and framed.base(record["id"]) == T
+            and (cutoff is None or position < cutoff) and public is not None and proof is not None
+            and proof["actor"] == actor and verify_sshsig(
+                public, lifecycle_message(state.h.ledger_id, position, entries[position].entry["prev"], record),
+                proof["signature"]))

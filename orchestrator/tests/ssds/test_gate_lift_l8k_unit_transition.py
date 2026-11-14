@@ -1,0 +1,116 @@
+"""Signed non-native unit transitions on the shared fixture ruleset."""
+
+from dataclasses import replace
+
+from ssds.admission.engine import integration_frame
+from ssds.admission.request import EntryInvalid
+from ssds.derivation.history import History
+from ssds.ledger.read import L8KN_RULESET, read_chain, with_id
+
+from ._fixtures import record, sshsig
+from ._scenario import on_record
+from .test_gate_lift_l8i_integration import LEGACY, NESTED, UNGOVERNED, LegacyReleaseCarrier, author_block
+
+DESTINATION_MODE = {"mode": "LEGACY", "protocol": "7.1.0"}
+DESTINATION = """
+[[unit]]
+id = "s2"
+kind = "D3"
+role = "composite"
+scope = [{ file = "theory.md" }]
+"""
+INITIAL = NESTED + DESTINATION
+MOVED = INITIAL.replace('scope = [{ prefix = "pkg/" }]', 'scope = [{ file = "pkg/a.py" }]').replace(
+    'part_of = "s1"', 'part_of = "s2"').replace(
+    'scope = [{ file = "theory.md" }]', 'scope = [{ file = "theory.md" }, { prefix = "pkg/sub/" }]')
+
+
+class SignedUnitMove(LegacyReleaseCarrier):
+    SYSTEM = L8KN_RULESET
+    INITIAL = INITIAL
+    MODES = {"*": UNGOVERNED, "plan.work": {"mode": "NATIVE", "ruleset": L8KN_RULESET},
+             "s1": LEGACY, "s2": DESTINATION_MODE}
+    FOLLOWUPS = ()
+    AUTHOR_SCOPE = '["ssds.manifest","s1","s2","design"]'
+    BLOCK = author_block("work", scope=AUTHOR_SCOPE)
+
+    def setUp(self):
+        super().setUp()
+        self.admission = replace(self.admission, lifecycle_kinds=self.admission.lifecycle_kinds | {"MODE_TRANSITION"})
+
+    def transition(self, uid, release=None, *, modes=(LEGACY, DESTINATION_MODE), transformation=None):
+        basis = [on_record(release, mode="identity")] if release else []
+        approval = record("MODE_TRANSITION", target=None, actor=self.human(), basis=basis,
+                          frame={"transformation": transformation or self.x},
+                          fields={"unit": uid, "from": modes[0], "to": modes[1]})
+        approval = with_id({**approval, "recorded_at": f"2026-01-01T00:00:{self.last().position:02d}Z"})
+        signature = sshsig(self.private, self.admission.lifecycle_message(approval))
+        return self.admission.admit_lifecycle(approval, signature, self.head())
+
+    def test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier(self):
+        frame, _ = self.prepare_change("item", INITIAL, MOVED)
+        self.assertEqual(frame.structure.subj("u"), "s2")
+        self.assertEqual(frame.structural.mode_moves[0]["p"].members, ("p", "u"))
+        self.review()
+        self.assertIn("enactment", self.due().unmet)
+        self.assert_enactment_missing()
+        self.assertIsNone(self.last().entry["admission"]["integrates"])
+        self.assertEqual(self.state().view.structure.subj("u"), "s1")
+        with self.assertRaisesRegex(EntryInvalid, "names one release"):
+            self.transition("p")
+        wrong = self.release("u")
+        with self.assertRaisesRegex(EntryInvalid, "exact moved unit"):
+            self.transition("p", wrong)
+        released = self.release("p")
+        with self.assertRaisesRegex(EntryInvalid, "does not have a legal crossing"):
+            self.transition("u", released)
+        with self.assertRaisesRegex(EntryInvalid, "do not match the exact carrier"):
+            self.transition("p", released, modes=(LEGACY, UNGOVERNED))
+        approval_position = self.transition("p", released)
+        self.assertEqual(self.state().view.structure.subj("u"), "s1")
+        with self.assertRaisesRegex(EntryInvalid, "already approves this carrier root"):
+            self.transition("p", released)
+        self.assertNotIn("enactment", self.due().unmet)
+        integrated = self.publish_change()
+        self.assertEqual(self.state().view.structure.subj("u"), "s2")
+        self.assertEqual(self.derive().acceptances("s2"), [])
+        chain = read_chain(self.ledger, "demo")
+        cold = History(chain, self.trees, ancestry=self.admission.ancestry, parents=self.admission.parents)
+        warm = History(chain, self.trees, cold.checkpoint(approval_position),
+                       ancestry=self.admission.ancestry, parents=self.admission.parents)
+        for history in (cold, warm):
+            self.assertEqual(history.view(approval_position).structure.subj("u"), "s1")
+            self.assertEqual(history.view(integrated).structure.subj("u"), "s2")
+            self.assertNotIn("u", history.modes(integrated))
+
+
+class SignedRebasedMove(SignedUnitMove):
+    FOLLOWUPS = ("concurrent",)
+    test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier = None
+
+    def test_unrelated_integration_preserves_the_approved_exact_move(self):
+        self.prepare_change("item", INITIAL, MOVED)
+        self.review()
+        self.transition("p", self.release("p"))
+        original = self.item, self.o, self.task, self.result, self.x, self.cand
+        self.prepare_candidate("concurrent", {"design.md": "# Design\n\nConcurrent edit.\n"})
+        self.review()
+        self.publish_change()
+        self.item, self.o, self.task, self.result, self.x, self.cand = original
+
+        final = integration_frame(self.cand, self.workflow().d)
+        self.assertEqual(final.x.rebases, self.x)
+        self.assertTrue(self.due().due, self.due())
+        merged = self.publish_change(integrates=final.x.id)
+        self.assertEqual(self.state().h.rebased(final.x.id, merged), self.x)
+        self.assertEqual(self.state().view.structure.subj("u"), "s2")
+
+
+class UnsignedMoveGeometry(SignedUnitMove):
+    test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier = None
+
+    def test_replacement_unit_cannot_bypass_exact_legacy_move_identity(self):
+        renamed = MOVED.replace('id = "p"', 'id = "replacement"').replace('part_of = "p"', 'part_of = "replacement"')
+        current = (self.product / ".ssds/manifest.toml").read_text()
+        with self.assertRaisesRegex(AssertionError, "lack a retained move identity"):
+            self.prepare_candidate("item", {".ssds/manifest.toml": current.replace(INITIAL, renamed)})
