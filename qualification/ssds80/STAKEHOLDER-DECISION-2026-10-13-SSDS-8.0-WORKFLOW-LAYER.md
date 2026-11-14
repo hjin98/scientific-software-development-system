@@ -1461,6 +1461,17 @@ No admitted record changes.
 
 No admitted record changes.
 
+**126. L8k, L8l and L8n owner decisions (2026-11-13).** The stakeholder accepted the four recommendations in the handoff and clarified the shared fixture and recovery requirements:
+
+> Yes to all four recommendations. Use the shared signed shadow-fixture ruleset for L8k and L8n, and require fresh human approval for recovery of a human AMEND. Continue autonomously and leave any new design questions to the end.
+
+- **SD-201:** Require an applicable exact whole-subject release from the original legacy process before a whole-subject departure from LEGACY(p) to a distinct non-NATIVE mode, including LEGACY(q).
+- **SD-202:** Permit an otherwise legal non-NATIVE unit-move carrier frame before transition approval and release; enforce both at integration. Activate L8k and L8n through one distinct system ID at signed shadow-fixture genesis, preserving historical systems. Existing-ledger upgrades remain with RULESET_ADOPTION.
+- **SD-203:** A clean CONTRACT with an independently uncleared exact same-path, same-blob offer match may take staged independent review. Keep the no-match clean CONTRACT one-request path. An affected atomic COORDINATE or human AMEND waits for independent offer clearance or a change that removes the match.
+- **SD-204:** A fenced or late human AMEND requires fresh human approval for recovery. The historically bound plan remains the plan scope.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
