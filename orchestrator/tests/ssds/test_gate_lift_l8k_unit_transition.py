@@ -106,6 +106,23 @@ class SignedRebasedMove(SignedUnitMove):
         self.assertEqual(self.state().view.structure.subj("u"), "s2")
 
 
+    def test_changed_moved_span_cannot_use_the_pre_rebase_approval(self):
+        self.prepare_change("item", INITIAL, MOVED)
+        self.review()
+        self.transition("p", self.release("p"))
+        original = self.item, self.o, self.task, self.result, self.x, self.cand
+        self.prepare_candidate("concurrent", {"pkg/sub/u.py": "u = 222222\n"})
+        self.review()
+        self.publish_change()
+        self.item, self.o, self.task, self.result, self.x, self.cand = original
+
+        final = integration_frame(self.cand, self.workflow().d)
+        self.assertEqual(final.x.rebases, self.x)
+        self.assertIn("enactment", self.due().unmet)
+        self.assert_enactment_missing()
+        self.assertEqual(self.state().view.structure.subj("u"), "s1")
+
+
 class UnsignedMoveGeometry(SignedUnitMove):
     test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier = None
 
