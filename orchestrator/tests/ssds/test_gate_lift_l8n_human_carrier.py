@@ -10,6 +10,8 @@ from ssds.core.api.v1 import canonical_json
 from ssds.derivation.extension import trial_chain
 from ssds.derivation.history import History
 from ssds.derivation.human_carrier import admitted_carrier, carrier_pair
+from ssds.derivation.reports import Reports
+from ssds.derivation.workflow import Workflow
 from ssds.derivation.workflow import HUMAN, READY
 from ssds.ledger.read import HUMAN_CARRIER_PREFIX, L8KN_RULESET, transformation_id, with_id
 
@@ -118,6 +120,10 @@ class HeldHumanCarrier(HumanCarrierFixture):
         pair = replay(got)
         self.assertIsNotNone(pair)
         self.assertEqual((pair.result, pair.amendment, pair.plan), (result["id"], amend["id"], "plan.work"))
+        after = Workflow.historical(History(trial_chain(history.chain, got), history.trees), state.n + 1)
+        reports = Reports(after)
+        self.assertEqual(reports._admission_plan(state.n + 1), "plan.work")
+        self.assertEqual(tuple(reports._amend_transformations(amend["id"], amend)), (target["transformation"],))
         wrong = {**got, "admission": {**got["admission"], "integrates": "sha256:" + "a" * 64}}
         self.assertIsNone(replay(wrong))
         self.assertIsNone(replay({**got, "records": [result]}))

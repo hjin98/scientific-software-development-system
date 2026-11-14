@@ -830,11 +830,7 @@ class Reports:
                           if s.position_of(c) == position and s.record(c)["actor"] == record["actor"] and s.open(c))
             return ((f"awaiting-challenge:{answer}: its challenge records {', '.join(mine)} are open",), ()) if mine \
                 else ((), ())
-        task = (record.get("binding") or {}).get("task")
-        x = next((s.record(r)["target"].get("transformation") for r in s.of_kind("TASK_RESULT")
-                  if task is not None and s.position_of(r) == position
-                  and (s.record(r).get("binding") or {}).get("task") == task
-                  and s.record(r)["target"].get("transformation")), None)
+        x = next(self._amend_transformations(answer, record, position=position), None)
         if x is None or x in self.w.items.refused:
             return (), ()
         enactment = s.enactment(x)
@@ -1177,6 +1173,11 @@ class Reports:
         """The plan of the obligation a non-item admission's result was bound to (a principal writes only its own
         plan's units; R91)."""
 
+        from .human_carrier import admitted_carrier
+
+        carrier = admitted_carrier(self.s.h, n)
+        if carrier is not None:
+            return carrier.plan
         integration = self.s.h.integrations.get(n)
         result = self.w.submitting_result(integration.transformation) if integration and integration.transformation \
             else None
@@ -1226,13 +1227,8 @@ class Reports:
             record = self.s.record(c)
             if record["outcome"] != "AMEND" or not self._in_force(c):
                 continue
-            task = (record.get("binding") or {}).get("task")
             state, at, flight = "dead", frozenset(), False
-            for rid in self.s.of_kind("TASK_RESULT"):
-                result = self.s.record(rid)
-                x = (result.get("target") or {}).get("transformation")
-                if (result.get("binding") or {}).get("task") != task or not x:
-                    continue
+            for x in self._amend_transformations(c, record):
                 m = self.s.integrated.get(self.s.enactment(x) or "")
                 if m is None:
                     state = "dead" if x in self.w.items.refused else "pending"
@@ -1248,6 +1244,23 @@ class Reports:
                 break
             out.append((c, state, at, flight or state == "pending"))
         return out
+
+    def _amend_transformations(self, rid: str, amendment: dict[str, Any], *, position: int | None = None):
+        task = (amendment.get("binding") or {}).get("task")
+        if task is None:
+            from .human_carrier import admitted_carrier
+
+            carrier = admitted_carrier(self.s.h, self.s.position_of(rid))
+            if carrier is not None and carrier.amendment == rid:
+                yield carrier.transformation
+            return
+        for result_id in self.s.of_kind("TASK_RESULT"):
+            if position is not None and self.s.position_of(result_id) != position:
+                continue
+            result = self.s.record(result_id)
+            x = result["target"].get("transformation")
+            if x and (result.get("binding") or {}).get("task") == task:
+                yield x
 
     def _landed(self, m: int) -> bool:
         """An unfenced change counts as integrated unless it is ``OVERTAKEN`` (R87's reading of "not landed"; L6's
