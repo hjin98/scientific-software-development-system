@@ -241,12 +241,12 @@ class RevisionApplicability(unittest.TestCase):
                 present = sc.derive()
                 self.assertEqual([present.current(e["id"]) for e in (parent, part)], [T, T])
                 self.assertEqual(reconstruction_status(present, SUBJECT), ReconstructionStatus("OPAQUE"))
-                if not before_proposal:
-                    # Restoring the original member set makes the pre-entry vector usable again.
-                    # The later refined member set must never become a source vector.
-                    restructure(sc, PARTS, "restore-member-set")
-                    self.assertNotEqual(sc.triple(SUBJECT), initial)
-                    self.assertEqual(reconstruction_status(sc.derive(), SUBJECT).counting, (rec["id"],))
+                # After restoring the original member set, only the original vector matches.
+                # The refined vector blocks carry exactly when it was also seen before admission.
+                restructure(sc, PARTS, "restore-member-set")
+                self.assertNotEqual(sc.triple(SUBJECT), initial)
+                expected = () if before_proposal else (rec["id"],)
+                self.assertEqual(reconstruction_status(sc.derive(), SUBJECT).counting, expected)
 
     def test_same_scope_revision_return_and_subject_scope_return_differ(self) -> None:
         sc = self.sc
