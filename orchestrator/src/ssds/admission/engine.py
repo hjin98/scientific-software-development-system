@@ -1351,8 +1351,10 @@ class Admission:
                         one = next(r for r in passing if r["id"] == carrier.result)
                 if request.get("candidates") and one is None:  # an integrating request (§11.5): steps 3-4 on its
                     # frame (4c-iii); steps 1-8 run on Y in D_n[Y] at the reconciled head B_n (I6 (2)-(3); R96)
+                    merit_context = {"integration_merits": self._integration_merits} \
+                        if s.h.ruleset(s.n)["system"] == L8KN_RULESET else {}
                     reasons |= integration_codes(request["candidates"][0], support, request.get("binding"), head(),
-                                                 integration_merits=self._integration_merits)
+                                                 **merit_context)
                     change = integration_frame(request["candidates"][0], support, head())
                     found = submitted_with(request["candidates"][0], support.s)
                     integrating = found[0] if len(found) == 1 else None  # a merit REJECT names X (F35; R107)
