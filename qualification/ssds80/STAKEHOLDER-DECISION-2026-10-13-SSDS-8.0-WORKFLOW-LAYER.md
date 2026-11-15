@@ -1480,6 +1480,22 @@ No admitted record changes.
 
 No admitted record changes.
 
+**128. L8l named-offer dependency context (2026-11-14).** Claude's cross-family review of L8l candidate `15ec4f3c6eb9b6fdc378b8d96cf13a758401fa9e` raised a SERIOUS CHALLENGE. Manual §18.1 says only that records judging a named offer's content "take the conservative widening of §4.5 from the offer's base". It does not settle the widened context's revision anchor, class set, seed, failure route or scope, and the candidate had settled each of them without a decision. The review recommended reading the widening as one over the dependency set, anchored at the judge's frame. The stakeholder replied:
+
+> I accept your SC challenge.
+
+> I mean your recommendation.
+
+- **SD-206:** Read §18.1's widening as widening the dependency set from the offer's base, not as pinning that base's revisions. The offer's base fixes what its unrecorded author changed and so which units widen; §4.5 widening addresses dependency uncertainty only.
+  - (a) Seed `closure(S, R)` at the units of the offered change (offer base to offered commit) that the carrier takes. R is all five dependency classes, since the author's unrecorded reads are unrestricted.
+  - (b) Each record that judges named-offer content takes the widened units into its implicit content context at the revisions it judged, in its own frame. Only completeness judgments current in that frame, complete for every class in R, bound the closure. Later changes inside the closure make the judgment non-current by ordinary currency.
+  - (c) The §16.5 review brief shows, for each named offer, the widened context's difference between the offer base and the judged frame, the offer's changes the carrier did not take, and any disagreement between two named offers' contexts. A PASS is then an informed revalidation and still needs §5.10 independence and, for unknown authors, a human.
+  - (d) A moved or challenged context leaves the carrier waiting on an unmet predicate for a fresh judgment, as an ordinary stale review does. It does not end the iteration. The `STALE_RETAINED` merit refusal stays only for §8.3 step 7's judged-content mismatch.
+  - (e) The context applies to the carrier's REVIEW and CONFORMANCE and to a subject judgment whose subject includes an offered path. A deletion is matched through its region in the base.
+  - The Manual text stands. This supersedes the L8l detailing draft's offer-base reading; the fixture at `338a1e58` implements that earlier reading until it is rebuilt.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
