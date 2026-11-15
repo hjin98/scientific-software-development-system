@@ -129,9 +129,9 @@ def recurrence_occasion(o: Any) -> bool:
 
 def decision_memory_slots(s: Any, o: Any) -> frozenset[str]:
     """The memory slots a coordination task answering ``o`` owes (S-10 items 2 and 9; SD-133): ``pem_activation``
-    on a recurrence decision a principal holds (E2); none on one the human holds, a held chain decision included,
-    since a human's answer carries no ``TASK_RESULT`` (E3, SD-133 (b)). ``historical_applicability`` follows an
-    activating answer, which only the result shows (conformance)."""
+    on a recurrence decision a principal holds (E2); none on one the human holds, including a held chain decision
+    or L8n's direct human carrier (SD-133 (b)). The carrier result owes claims only. ``historical_applicability``
+    follows an activating answer, which only the result shows (conformance)."""
 
     from .plans import ASSESSMENT, RECURRENCE, memory_slots
     from .workflow import PRINCIPAL
@@ -1253,13 +1253,20 @@ class ItemObligation(PendingReading):
         position = self.s.position_of(answer)
         task = (record.get("binding") or {}).get("task")
         if record["outcome"] == "AMEND":
+            from .human_carrier import carrier_for_record
+
+            carrier = carrier_for_record(self.s, answer)
+            if carrier is not None:
+                x = carrier.transformation
+                return x in self.items.refused or self.s.enactment(x) in self.s.integrated
             # The plan change follows in the same request (§15.5): settled once that change integrates, or at
             # once when it is refused or there is none, so a condition that still holds derives the next
             # decision naming this answer and the item is never left waiting (§10.3; reading E31).
             for rid in self.s.of_kind("TASK_RESULT"):
                 other = self.s.record(rid)
                 x = other["target"].get("transformation")
-                if self.s.position_of(rid) == position and (other.get("binding") or {}).get("task") == task and x:
+                if task is not None and self.s.position_of(rid) == position \
+                        and (other.get("binding") or {}).get("task") == task and x:
                     return x in self.items.refused or self.s.enactment(x) in self.s.integrated
             return True
         if record["outcome"] == "CHALLENGE":

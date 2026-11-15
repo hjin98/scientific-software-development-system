@@ -1150,11 +1150,12 @@ class Reports:
         """Whether this admission is a human carrier or an exact recovery of one."""
 
         from .conformance import envelope_position, issued_obligation
-        from .human_carrier import admitted_carrier
+        from .human_carrier import carrier_for_record
 
         state = self.s
         while n > 0 and state.h.ruleset(n - 1)["system"] == L8KN_RULESET:
-            if admitted_carrier(state.h, n) is not None:
+            if any(carrier_for_record(state, r["id"]) is not None
+                   for r in state.h.chain.entries[n].records if r["kind"] == "TASK_RESULT"):
                 return True
             integration = state.h.integrations.get(n)
             if integration is None or not integration.transformation:
@@ -1238,9 +1239,11 @@ class Reports:
         """The plan of the obligation a non-item admission's result was bound to (a principal writes only its own
         plan's units; R91)."""
 
-        from .human_carrier import admitted_carrier
+        from .human_carrier import carrier_for_record
 
-        carrier = admitted_carrier(self.s.h, n)
+        carrier = next((pair for r in self.s.h.chain.entries[n].records
+                        if r["kind"] == "TASK_RESULT"
+                        and (pair := carrier_for_record(self.s, r["id"])) is not None), None)
         if carrier is not None:
             return carrier.plan
         integration = self.s.h.integrations.get(n)
@@ -1313,9 +1316,9 @@ class Reports:
     def _amend_transformations(self, rid: str, amendment: dict[str, Any], *, position: int | None = None):
         task = (amendment.get("binding") or {}).get("task")
         if task is None:
-            from .human_carrier import admitted_carrier
+            from .human_carrier import carrier_for_record
 
-            carrier = admitted_carrier(self.s.h, self.s.position_of(rid))
+            carrier = carrier_for_record(self.s, rid)
             if carrier is not None and carrier.amendment == rid:
                 yield carrier.transformation
             return

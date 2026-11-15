@@ -1,0 +1,208 @@
+[
+  {
+    "name": "F1_revert_item_pairing",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierBoundaryControls.test_human_held_item_chain_carrier_settles_by_verified_pair"
+    ]
+  },
+  {
+    "name": "F2_revert_amend_trial_join",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_reports_read_verified_pair_in_records_only_and_final_trials"
+    ]
+  },
+  {
+    "name": "F2_revert_plan_trial_join",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_reports_read_verified_pair_in_records_only_and_final_trials"
+    ]
+  },
+  {
+    "name": "F2_revert_lineage_trial_join",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_reports_read_verified_pair_in_records_only_and_final_trials"
+    ]
+  },
+  {
+    "name": "F3_wrong_actor_pair",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_signer_differs_from_record_actor"
+    ]
+  },
+  {
+    "name": "F3_nonheld_pair",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_principal_held_decision_has_no_direct_human_carrier"
+    ]
+  },
+  {
+    "name": "F3_alias_pair",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_task_alias_existing_agent_task_id"
+    ]
+  },
+  {
+    "name": "F3_mismatched_candidate",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_request_candidate_differs_from_result_candidate"
+    ]
+  },
+  {
+    "name": "F3_committed_effect",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_mutated_committed_pair"
+    ]
+  },
+  {
+    "name": "F3_retained_request",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_retained_prior_request_is_idempotent_and_cannot_be_rebound"
+    ]
+  },
+  {
+    "name": "F3_restoration_join",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRestorationControls.test_realign_wait_sees_restoring_item_of_human_carrier",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRestorationControls.test_realign_wait_sees_restoring_item_on_rebased_final_y"
+    ]
+  },
+  {
+    "name": "F3_claims_required",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierContractControls.test_missing_claims_slot_rejects_without_answer"
+    ]
+  },
+  {
+    "name": "F3_stale_fence_approval",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRecoveryControls.test_stale_first_fence_approval_signed_before_the_fence"
+    ]
+  },
+  {
+    "name": "F3_compromised_approver",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRecoveryControls.test_compromised_approver_key_withdraws_recovery"
+    ]
+  },
+  {
+    "name": "F3_loss_approval",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierBoundaryControls.test_ledger_loss_withholds_fence_approval_and_recovery"
+    ]
+  },
+  {
+    "name": "F3_replaced_plan",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierBoundaryControls.test_plan_replaced_between_fence_and_reapplication_cannot_borrow_new_scope"
+    ]
+  },
+  {
+    "name": "Q1_lapsed_acceptance",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_sequential_carriers_wait_for_independent_plan_acceptance"
+    ]
+  },
+  {
+    "name": "F3_duplicate_pair",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_two_carriers_in_one_request"
+    ]
+  },
+  {
+    "name": "F3_late_uses_fence_approval",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRecoveryControls.test_fence_approval_does_not_answer_later_late_event"
+    ]
+  },
+  {
+    "name": "F3_salvage",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierContractControls.test_report_salvaged_when_integration_refused"
+    ]
+  },
+  {
+    "name": "F3_plan_scope",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierContractControls.test_carrier_outside_held_plan_scope_is_refused"
+    ]
+  },
+  {
+    "name": "F3_c34_objective",
+    "returncode": 1,
+    "killed": true,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierContractControls.test_carrier_removing_objective_is_refused_c34"
+    ]
+  },
+  {
+    "name": "NOOP_comment_only",
+    "returncode": 0,
+    "killed": false,
+    "tests": [
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierBoundaryControls.test_human_held_item_chain_carrier_settles_by_verified_pair",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierBoundaryControls.test_ledger_loss_withholds_fence_approval_and_recovery",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierBoundaryControls.test_plan_replaced_between_fence_and_reapplication_cannot_borrow_new_scope",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierContractControls.test_carrier_outside_held_plan_scope_is_refused",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierContractControls.test_carrier_removing_objective_is_refused_c34",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierContractControls.test_missing_claims_slot_rejects_without_answer",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierContractControls.test_report_salvaged_when_integration_refused",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRecoveryControls.test_compromised_approver_key_withdraws_recovery",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRecoveryControls.test_fence_approval_does_not_answer_later_late_event",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRecoveryControls.test_stale_first_fence_approval_signed_before_the_fence",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRestorationControls.test_realign_wait_sees_restoring_item_of_human_carrier",
+      "tests.ssds.test_gate_lift_l8n_consumers.CarrierRestorationControls.test_realign_wait_sees_restoring_item_on_rebased_final_y",
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_mutated_committed_pair",
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_principal_held_decision_has_no_direct_human_carrier",
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_reports_read_verified_pair_in_records_only_and_final_trials",
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_request_candidate_differs_from_result_candidate",
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_retained_prior_request_is_idempotent_and_cannot_be_rebound",
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_sequential_carriers_wait_for_independent_plan_acceptance",
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_signer_differs_from_record_actor",
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_task_alias_existing_agent_task_id",
+      "tests.ssds.test_gate_lift_l8n_pairing.CarrierPairingControls.test_two_carriers_in_one_request"
+    ],
+    "survived": true
+  }
+]

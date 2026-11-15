@@ -33,3 +33,20 @@ The existing human request signature is verified before trial construction. The 
 ### Fixture implementation checkpoint
 
 The signed /3 fixture exercises one-request human AMEND, exact plan scope and cold replay, including a genuinely rebased final effect. Fence reapplication, late acceptance and late rejection use distinct event-specific approvals. The signed base must include the event it answers, and an unrelated later entry does not invalidate a signature that already included that event. A recovery attempt fenced in its own right reads its own event. The accepted entry authenticates the host's admission of the human decision. Cold replay independently reconstructs the event, lineage and in-force decision from the ledger.
+
+### Pre-freeze review dispositions (2026-11-15)
+
+SD-209 (stakeholder register item 131) keeps the human route fail-closed: `carrier_pair` requires a current ACCEPTED plan acceptance naming the plan's current Objective revision. After a plan change, the next human carrier in the same S-1 chain waits for an independent PLAN_ACCEPT. This deliberately differs from the agent principal route (R118). Revisit at L9 if real chains need consecutive human AMENDs. Signed controls refuse the second carrier, re-accept the plan independently, then integrate and cold-replay both exact pairs.
+
+Item settling reads `carrier_for_record` before its agent-only task-binding fallback; absent agent tasks never establish a join. Reports' AMEND join, admission-plan attribution and human recovery lineage read that same owner, including Admission's verified pair in R121's records-only pretrial. Committed replay still reconstructs the pair from its immutable predecessor.
+
+R136's carrier branch is unreachable: rejection coordinations with a plan are PRINCIPAL-held, whereas this carrier requires a HUMAN-held coordination with a plan. The R136 clause above is conditional and supplies no exercised human-carrier condition-change claim.
+
+Area A notes N3–N6 have these bounded dispositions:
+
+- N3 (cache): defer a new replay cache. Current reconstruction is bounded by human carriers, non-carriers exit before historical derivation, and no measured scaling defect justifies extra cache ownership. Revisit on L9 chain-cost evidence.
+- N4 (provisional scope): preserve the existing current-acceptance reading (`Workflow.plan_acceptances`, current greater than F, including P). This prerequisite resolves the accepted plan and its current Objective; it does not dispatch an item and does not borrow `covered()`'s item provisional-scope authorization. R118, conformance and ordinary scope checks remain mandatory. No stronger provisional-qualification claim is made; revisit with the L9 multi-item/provisional regime.
+- N5 (`integration_target` reuse): defer consolidation. Replay validates `icommit_spec` and compares final Y using the same empty/unmoved/rebase distinction as the integration owner. The existing real rebase and new sequential cold replay controls bind today's equivalence. A change to that owner must remap these reads; this bounded repair adds no new final-Y rule.
+- N6 (refusal diagnostics): defer new codes or reason payloads. Generic REF_TRANSFORMATION plus C8 remains fail-closed; adding actionable diagnostics needs a separately scoped observable-interface choice. Revisit on L9 human workflow evidence.
+
+These are author dispositions under the bounded repair, not detailing freeze, gate acceptance, production qualification or release authorization.

@@ -1516,6 +1516,14 @@ No admitted record changes.
 
 No admitted record changes.
 
+**131. Consecutive human AMENDs remain fail-closed (2026-11-15).** The question was whether, after one human AMEND, the next human carrier in the same S-1 chain should wait for the plan to be re-accepted. The stakeholder replied:
+
+> Keep it fail-closed
+
+- **SD-209:** `carrier_pair` keeps requiring a current `ACCEPTED` plan acceptance naming the plan's current Objective revision. After a plan change, the next human carrier in the chain waits for an independent `PLAN_ACCEPT`. This differs deliberately from the agent principal route (R118). Revisit it at L9 if real chains need consecutive human AMENDs.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
