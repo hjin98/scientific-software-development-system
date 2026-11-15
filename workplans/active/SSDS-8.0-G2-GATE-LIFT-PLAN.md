@@ -6696,6 +6696,13 @@ PEM remains the previously validated integrated basis `main@af02a1ac6236e51e99fe
 
 **L8h checked (revision 156).** The [build receipt](../../qualification/ssds80/L8H-BUILD-RECEIPT-SSDS-8.0-212C9C24.md) binds production candidate `212c9c24` and evidence-only follow-up `f1071204`. Both fresh family implementation checks and the final regression dispositions are recorded there. This closes the two Phase G step-8 disclosures for the opted-in shadow boundaries. Human AMEND (L8n), attention answers (L8m), the unqualified F1 condition (L10) and final stakeholder acceptance remain open.
 
+**L8i release and activation decisions (revisions 157–158).** Stakeholder item 120 records SD-194 and SD-195. The shared release writer,
+designation and reader are in L8i. Its release must match the original source subject tenure, exact legacy protocol
+and resolved scope. An applicable release can support promotion and a later carve-out. L8k retains mode changes
+and the staged new-subject carve-out. SD-196 binds the mode change to a distinct signed fixture-genesis ruleset and
+leaves existing-ledger upgrades with the ruleset-adoption owner. The [L8i draft](SSDS-8.0-G2-L8I-DETAILING-DRAFT.md) is the proposed cycle
+reading for independent checking. The accepted decisions do not themselves pass that check.
+
 **L8i–L8n closeout (revision 163).** L8i is built and checked; L8j is detailed, checked, built and checked;
 L8k, L8l and L8n are detailed, built and checked at their signed shadow-fixture boundaries. The linked receipts
 and closeouts are AI-asserted evidence, not final stakeholder acceptance. L8m is not built. No new cycle reading
@@ -6765,9 +6772,12 @@ Until its step is built, each item below keeps its current refusal, toward "not 
   terms are lifted together for a request claiming an item obligation, which steps 1-9 now judge (L7d). A candidate
   claiming no item obligation stays `gated` (`SCHEMA_UNSUPPORTED`) unless it is principal-bound (L7f, R125), and an item
   claim with no candidate is refused at step 7 (L3 lifted SD-70's gate for a bound `TASK_RESULT` alone);
-- a human's unbound `TASK_RESULT`: `SCHEMA_UNSUPPORTED` (R23, SD-158) until L8;
+- a human's unbound `TASK_RESULT`: `SCHEMA_UNSUPPORTED` (R23, SD-158), except the result paired in L8n's direct
+  human `AMEND` carrier on the signed `ssds-rules/3` fixture (SD-189, SD-202; revision 163); every other one, a
+  records-only one on `/3` included, keeps the refusal; the L8n draft proposes no wider route;
 - Phase F §6's refusals, as L3 decided them: an integration bound to another task (`AUTH_ENVELOPE`) and more than one
-  candidate per request (`SCHEMA_UNSUPPORTED`), permanent; a human-produced candidate (`AUTH_WRITE_SCOPE`) until L8;
+  candidate per request (`SCHEMA_UNSUPPORTED`), permanent; a human-produced candidate (`AUTH_WRITE_SCOPE`) except
+  that L8n carrier's one integrating candidate;
   plan units in an integration's write set (`AUTH_WRITE_SCOPE`) for every binding but a principal's, whose scope is its
   plan's units since L7f (R118);
 - a rebase frame: `REF_TRANSFORMATION` (SD-71) until L4; with `A ≠ ∅` until S-8 and L4;
@@ -6908,6 +6918,8 @@ checks of `326305b3`; final L8n changes have a Claude cross-family recheck at `9
 `7ca3840d`. This is an author records revision for subsequent cross-family review, not a new stakeholder acceptance
 or a claim that every final delta received both families' review. L8m/C37, C39, L9, L10, F1 and final acceptance
 remain open as routed in §4.10. No production code, test assertion, release state, ledger or PEM changes.
+Claude's cross-family review of the author commit `bd84d201` restored revisions 157–158's L8i paragraph,
+which that commit had dropped, and brought §6's two human refusal lines up to date with L8n.
 
 
 **Revision 0 (2026-11-03): drafted; same-family check NO-PASS (B1-B4).** The checker confirmed all nine binding identities and found no Serious Challenge.

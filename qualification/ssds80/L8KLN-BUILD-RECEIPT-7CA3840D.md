@@ -28,7 +28,7 @@ Stakeholder items 126–131 carry SD-201–209, not acceptance of this receipt. 
 
 ## Executable evidence
 
-The prescribed interpreter is `/tmp/claude-1000/ssds-runtime-20261115/bin/python`. Orchestrator runs use `PYTHONPATH=src` from `orchestrator/`. Commands and full logs are retained at `/tmp/l8-closeout-evidence/`; the final-commit rerun, exact records commit, log hashes and any failures are reported in the originating repository's `scratch-l8-closeout-2026-11-15/CODEX-L8-CLOSEOUT-REPORT.md`. That report is separate from the frozen implementation and is not authority.
+The prescribed interpreter is `/tmp/claude-1000/ssds-runtime-20261115/bin/python`. Orchestrator runs use `PYTHONPATH=src` from `orchestrator/`. Commands and full logs are retained at `/tmp/l8-closeout-evidence/`; the final-commit rerun, exact records commit, log hashes and any failures are reported in the [author report](L8KLN-CLOSEOUT-AUTHOR-REPORT-BD84D201-CODEX.md). That report is separate from the frozen implementation and is not authority.
 
 Author precommit realizations on unchanged runtime/test bytes and the revision-163 records draft:
 
