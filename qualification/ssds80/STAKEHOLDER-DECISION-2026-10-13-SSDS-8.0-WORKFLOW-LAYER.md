@@ -1504,6 +1504,18 @@ No admitted record changes.
 
 No admitted record changes.
 
+**130. Three readings of SD-206 and SD-207 confirmed (2026-11-15).** Both review families passed the rebuild at `326305b3`. Claude asked the stakeholder about three readings the implementation had made, recommended an answer for each, and recommended integrating the result. The stakeholder replied:
+
+> Yes, apply all four
+
+- **SD-208:**
+  - (1) The window stays judged. Each judgment's named-offer context is anchored at the ledger head just before its admission, which Admission and replay read alike. Movement between a reviewer task's issue and the judgment's admission is therefore judged. The §16.5 brief says so in a "Named-offer judgment window" section. Binding the context to the issue position is not adopted. It would need Admission's frame supports to see the request's envelope objects, and the attempt made Admission and replay disagree. Reopen this if a later layer needs judgments bound at issue.
+  - (2) Under SD-207, only a pending challenge on the bounding completeness judgment itself is a wait. A blocking challenge on a record premise of that judgment fails the bound, because a bound requires its record premises to be current. The review is then lost on the ordinary route even when nothing moved. That is how a review's own challenged record premise is already treated.
+  - (3) A carrier takes an offered change at every path where the offer changed something and the carrier also changed something, whatever the carrier's final content. An edited, reverted or deleted take widens the context as an exact take does. The brief names those paths as edited by the carrier, and "not taken" means a path the carrier left untouched.
+  - (4) The rebuild is integrated: this record, the review reports under `qualification/ssds80/` and the code are committed together, and local `codex/l8-next` is fast-forwarded to that commit. Nothing is pushed, and release state does not change.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

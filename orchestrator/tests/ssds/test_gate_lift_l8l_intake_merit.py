@@ -55,6 +55,7 @@ class NamedOffer(admission_fixture.SignedOffer):
         held = self.wf()
         review, = [o for o in held.obligations if o.kind == "REVIEW" and o.target == {"transformation": x}]
         sections = dict(renderer(held).brief(review).sections)
+        self.assertIn("treated as judged by you", sections["Named-offer judgment window"])
         return {entry["offer"]: entry for entry in json.loads(
             sections["Named-offer dependency context (judged in this frame)"])}
 
@@ -440,6 +441,36 @@ class NamedOffer(admission_fixture.SignedOffer):
         self.assertGreater(self.wf().d.current(premise["id"]), 0)
         self.assertEqual(self.wf().d.frame_support(x).current(premise["id"]), 0)
         self.assertTrue(self.context(review)[0].whole_tree)
+
+    def test_a_blocking_challenge_on_a_bound_record_premise_loses_the_review(self):
+        """SD-208 (2): only a pending challenge on the bounding completeness judgment itself waits. A blocking
+        challenge on one of its record premises makes the bound non-current, so the review is lost on the ordinary
+        route and the principal's X ends, even when nothing moved."""
+
+        s = self.state()
+        subj, scope, rev = s.subject_triple("design")
+        premise = record("ACCEPTANCE", target={"subject": subj, "scope_id": scope, "rev": rev},
+                         outcome="PASS", actor=self.human(), basis=[content(subj, rev)])
+        self.assertIn(premise["id"], self.put(self.human_request(attested(premise))).admitted)
+        complete = self.certificate(self.state().s0.chain("plan.work.item")[1])
+        complete = with_id({**complete, "basis": [*complete["basis"], on_record(premise["id"])]})
+        self.assertIn(complete["id"], self.put(self.human_request(attested(complete))).admitted)
+        files = self.contracted()
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        x, candidate, issued = self.carry([offer], files)
+        self.absorb(offer)
+        review = self.reviewed(x)
+        self.assertEqual(self.context(review)[0].certificates, {complete["id"]})
+        self.assertIsNotNone(self.wf().contract_pending(x))
+        objection = challenge({"record": premise["id"]}, actor=self.human())
+        self.assertIn(objection["id"], self.put(self.human_request([objection])).admitted)
+        self.assertEqual(self.state().status1(premise["id"]), "BLOCKED")
+        self.assertIsNone(self.wf().contract_pending(x))
+        refused = self.put(self.integrating(issued, candidate))
+        self.assertEqual(refused.decision, "REJECT", refused)
+        self.assertNotIn("STALE_RETAINED", refused.reasons)
+        self.assertIsNone(self.section()["integrates"])
 
     def test_the_first_judgment_in_a_declared_rebase_frame_resolves_its_context(self):
         """Codex review of dab2246c, B1: a review declaring a rebase X' its own request introduces judges X''s frame;

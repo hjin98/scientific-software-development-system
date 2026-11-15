@@ -139,6 +139,10 @@ def _json(value: Any) -> str:
 
 #: The members of a record a brief never shows as written: author-chosen strings that resolve to nothing (SD-160).
 WITHHELD = "(author text not shown)"
+# SD-208 (1): the context is anchored just before the judgment's admission, not at this brief's issue.
+OFFER_WINDOW = ("The context shown above was read when this brief was rendered. The context your judgment is held to is "
+                "re-derived at the ledger head just before your judgment is admitted. Movement or a changed bound in "
+                "between is treated as judged by you, so re-read the current frame before you submit.")
 
 
 def _inert(value: Any) -> Any:
@@ -694,7 +698,8 @@ class Renderer:
         # SD-206 (c): a PASS revalidates the unrecorded author's possibly moved premises, so the reviewer sees them.
         context = derivation.offer_disclosure(self.s, x) if x else None
         if context:
-            offer_sections += (("Named-offer dependency context (judged in this frame)", _json(context)),)
+            offer_sections += (("Named-offer dependency context (judged in this frame)", _json(context)),
+                               ("Named-offer judgment window", OFFER_WINDOW))
         sections = (
             ("Header", self._header(o, "REVIEW", governs)),
             ("Duties", "\n\n".join(f"### {t}\n\n{b.strip()}" for t, b in duty_texts)
