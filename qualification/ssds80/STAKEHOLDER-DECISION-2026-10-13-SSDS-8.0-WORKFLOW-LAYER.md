@@ -1496,6 +1496,14 @@ No admitted record changes.
 
 No admitted record changes.
 
+**129. SD-206 (d) corrected to the ordinary lost-review route (2026-11-15).** While implementing SD-206, Claude found that (d)'s premise was false. Under Manual §10.3 an answered judgment obligation is never dispatched again, and only the judgment's author or the owner may supersede it. Under §10.4 and the catalogue route statement, a passing `REVIEW(X)` that stops being current ends a principal's CONTRACT iteration and sends an item obligation to REVALIDATE. A literal wait would leave a pending carrier depending on a non-current judgment with no ready or waiting route, which the Manual names a defect. Claude raised this as a SERIOUS CHALLENGE and proposed routing (d) through the ordinary lost-review route, or alternatively amending §10.3. The stakeholder replied:
+
+> Ordinary lost-review route
+
+- **SD-207:** Replaces SD-206 (d). A judgment whose named-offer context has moved, or whose bounding completeness judgment no longer bounds for a reason other than a pending challenge, is a lost review on the ordinary route: it ends a principal's CONTRACT iteration and derives `REVALIDATE` for an item obligation's review. A pending (blocking, unadjudicated) challenge on a bounding completeness judgment is a wait, as a pending challenge on the review itself is. Admission's `STALE_RETAINED` refusal stays only for §8.3 step 7's judged-content mismatch; movement before the judgment refuses nothing. SD-206 (a), (b), (c) and (e) stand, and the Manual text stands.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

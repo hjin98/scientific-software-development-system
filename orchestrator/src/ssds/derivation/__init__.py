@@ -26,7 +26,7 @@ from .outcomes import adverse, passing
 from .offers import (OfferIntegrationCheck, collection_tree, admitted_offer_position, human_offer_base, integration_offer_check,
                      offer_dispositions, offer_review_accepts, dispatcher_collection, collected_offer, collected_task,
                      collection_record, collection_system)
-from .offer_basis import carrier_basis_current, judgment_bases
+from .offer_basis import judgment_bases, offer_disclosure
 from .publication import Undecidable
 from .publication import accepts as publication_accepts  # R100's one predicate, read at Admission's four sites (L7c)
 from .pem import pem_root_problems, ungoverned_pem_subject
@@ -75,7 +75,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 __all__ = [
     "OfferIntegrationCheck", "Reports", "admitted_offer_position", "integration_offer_check", "offer_dispositions", "offer_review_accepts",
-    "carrier_basis_current", "judgment_bases", "dispatcher_collection", "collected_offer", "collected_task", "collection_tree",
+    "judgment_bases", "offer_disclosure", "dispatcher_collection", "collected_offer", "collected_task", "collection_tree",
     "collection_record", "collection_system", "collected_offer_spec",
     "newer_accepted",
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",

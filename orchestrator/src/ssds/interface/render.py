@@ -691,6 +691,10 @@ class Renderer:
                 "offer_acceptance": offer_paths, "matching_offers": matches,
                 "standing_adverse_dispositions": adverse, "unreadable_offers": sorted(offered.unreadable),
             })),)
+        # SD-206 (c): a PASS revalidates the unrecorded author's possibly moved premises, so the reviewer sees them.
+        context = derivation.offer_disclosure(self.s, x) if x else None
+        if context:
+            offer_sections += (("Named-offer dependency context (judged in this frame)", _json(context)),)
         sections = (
             ("Header", self._header(o, "REVIEW", governs)),
             ("Duties", "\n\n".join(f"### {t}\n\n{b.strip()}" for t, b in duty_texts)

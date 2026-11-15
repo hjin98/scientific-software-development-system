@@ -19,7 +19,7 @@ from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS
 from .assessment import Assessments
 from .frames import Frame, frame_at, frame_of, frame_state, role_sat, transformation_of
 from .judgment import Judgments
-from .offer_basis import basis_value, judgment_bases
+from .offer_basis import basis_value, context_lost, judgment_bases
 from .outcomes import PASSING, covers
 from .realization import basis_problems
 from .s0 import nontrivial, strongly_connected
@@ -264,6 +264,12 @@ class Support:
             return self.values.get(node, F)
 
         return [i for i, entry in enumerate(record.get("basis") or []) if self.sat(entry, value, None, frame) == F]
+
+    def judgment_lost(self, record: dict[str, Any], frame: Frame | None = None) -> bool:
+        """A judgment no longer current in this frame for good, as the lost-review routes read it: a basis entry fails
+        in its role (§8.3 step 6) or its named-offer context moved (SD-207)."""
+
+        return bool(self.stale_entries(record, frame)) or context_lost(self, record)
 
     def offer_currency(self, record: dict, value: Callable[[Node], int] | None = None) -> int:
         bases = judgment_bases(self.s, record)

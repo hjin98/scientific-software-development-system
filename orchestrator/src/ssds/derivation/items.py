@@ -1531,9 +1531,9 @@ class ContractCandidate(PendingReading):
 
         def lost(r: str) -> bool:
             # its currency lost for good: revoked by a standing upheld challenge (the judgment status owner,
-            # ``State.status1``, §5.3), or a basis entry failing in its frame; a pending challenge or adjudication
+            # ``State.status1``, §5.3), or a basis entry or named-offer context failing in its frame (SD-207); a pending challenge or adjudication
             # (BLOCKED, PROVISIONAL) and a freeze are waits (Codex K1)
-            return w.s.status1(r) == "REVOKED" or bool(framed.stale_entries(w.s.record(r), framed.frame_of(r)))
+            return w.s.status1(r) == "REVOKED" or framed.judgment_lost(w.s.record(r), framed.frame_of(r))
 
         if reviews and all(lost(r) for r in reviews):  # another passing review still current: nothing is lost
             return ("4 review lost (no REVALIDATE for a principal, §10.3)", k, reviews[0])

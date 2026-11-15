@@ -39,7 +39,7 @@ from ssds.derivation import policy_at, repository_lists  # R167: [identity] desi
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
-from ssds.derivation import carrier_basis_current, dispatcher_collection
+from ssds.derivation import dispatcher_collection
 from ssds.derivation import move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
@@ -2434,10 +2434,7 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
             offer_check.missing_offers or offer_check.unreadable
         ):
             integration_merits.add("REF_INTAKE")
-    elif result["fields"].get("offers") and not carrier_basis_current(support, x, frame.view):
-        if integration_merits is not None:
-            integration_merits.add("STALE_RETAINED")
-        return codes | {"STALE_RETAINED"}  # an approved offer's dependency context no longer fits final Y
+    # A named offer's moved context loses its judgments on the ordinary lost-review route, never here (SD-207).
     elif one_request and offer_check.atomic_wait:
         codes.add("REF_REVIEW")
     elif not one_request:

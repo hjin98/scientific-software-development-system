@@ -1207,7 +1207,7 @@ class Workflow:
         no passing review of ``X`` is current there, held by a reviewer (the integration design I4; §10.2, §10.4).
         Its answer is the reviewer's re-review in frame ``X`` naming ``X``'s current result: "the task result's first"
         (§10.4), so while that result is itself stale it waits on ``REVALIDATE(x)`` (``readiness``). A context move
-        that stales only the review derives it directly. None for an ended or integrated ``X`` (R47; SD-40)."""
+        that stales only the review, a named offer's included (SD-207), derives it directly. None for an ended or integrated ``X`` (R47; SD-40)."""
 
         out = []
         for item in [*self.items.all, *(p for i in self.items.all for p in i.parts)]:
@@ -1220,7 +1220,7 @@ class Workflow:
                 continue
             passing = [r for r in item.reviews(transformation) if self.s.record(r)["outcome"] == "PASS"
                        and not self.s.superseded(r) and not self.d.j.vetoed(r)]
-            stale = [r for r in passing if framed.stale_entries(self.s.record(r), framed.frame_of(r))]
+            stale = [r for r in passing if framed.judgment_lost(self.s.record(r), framed.frame_of(r))]
             if not stale or len(stale) < len(passing):
                 continue  # another passing review of X is current there: nothing depends on the stale one
             review = make("REVIEW", {"transformation": transformation}, holder=REVIEWER)
