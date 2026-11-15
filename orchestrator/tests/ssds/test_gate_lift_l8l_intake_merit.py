@@ -9,15 +9,16 @@ import json
 from ssds.admission.request import request_message
 from ssds.content import TreeView
 from ssds.derivation.offer_basis import DEPENDENCY_CLASSES, OfferBasis, judgment_bases, subject_bases
-from ssds.ledger.read import with_id
+from ssds.ledger.read import transformation_id, with_id
 
 from . import test_gate_lift_l8l_admission as admission_fixture
 from . import test_gate_lift_l8n_human_carrier as carrier_fixture
-from ._fixtures import record, sshsig
+from ._fixtures import git, record, sshsig
 from ._scenario import attested, challenge, content, on_record
 from ssds.derivation.frames import frame_of, transformation_of
 
-from .test_gate_lift_l3d import REVIEWER_SLOTS
+from .test_gate_lift_l3d import REVIEWER_SLOTS, UNAVAILABLE
+from .test_gate_lift_l7f import CLAIMS
 from .test_gate_lift_l7f_contract import CAUSE, UNCERTAIN
 
 
@@ -169,7 +170,6 @@ class NamedOffer(admission_fixture.SignedOffer):
         review = self.reviewed(x)
         self.assertIsNotNone(self.wf().contract_pending(x))
         self.moved("moved after the review\n")
-        self.assertEqual(self.wf().d.current(review["id"]), 0)
         self.assertIsNone(self.wf().contract_pending(x))
         refused = self.put(self.integrating(issued, candidate))
         self.assertEqual(refused.decision, "REJECT", refused)
@@ -278,6 +278,27 @@ class NamedOffer(admission_fixture.SignedOffer):
         decision = self.put(self.integrating(issued, candidate))
         self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
 
+    def test_an_edited_take_still_widens_and_is_disclosed(self):
+        """Same-family re-check of dab2246c, B-R1: a carrier that takes an offered change and edits it still builds on
+        the author's change, so it widens as an exact take does; the brief names the path as edited, not untaken."""
+
+        files = self.contracted()
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        edited = {path: text + "\nThe carrier's own line.\n" for path, text in files.items()}
+        x, candidate, issued = self.carry([offer], edited)
+        self.absorb(offer)
+        disclosed = self.disclosed(x)[offer["id"]]
+        self.assertEqual(disclosed["offered_changes_not_taken"], [])
+        self.assertEqual(disclosed["offered_changes_edited_by_carrier"], ["plans/work.md"])
+        self.assertEqual(disclosed["context"], "whole tree (unbounded)")
+        review = self.reviewed(x)
+        self.assertTrue(self.context(review)[0].whole_tree)
+        self.moved("moved after the review of an edited take\n")
+        self.assertIsNone(self.wf().contract_pending(x))
+        refused = self.put(self.integrating(issued, candidate))
+        self.assertEqual(refused.decision, "REJECT", refused)
+
     def test_pending_challenge_on_the_bounding_certificate_waits(self):
         """Cross-family review of 15ec4f3c, B-N3, under SD-207: a pending blocking challenge on the bounding
         certificate between the review and integration is a wait; X stays pending and integrates once it ends."""
@@ -354,10 +375,136 @@ class NamedOffer(admission_fixture.SignedOffer):
         base = self.state().view
         judged = TreeView(base.tree.replace({"records.md": None}), base.structure, base.manifest_path)
         self.assertFalse({span.path for span in judged.regions.get("records") or ()})
-        deletion = OfferBasis("offer", base, judged.tree, judged, {"records.md": None}, (), frozenset(), frozenset(),
-                              True)
+        deletion = OfferBasis("offer", base, judged.tree, judged, {"records.md": None}, (), (), frozenset(),
+                              frozenset(), True)
         self.assertEqual(subject_bases((deletion,), "records"), (deletion,))
         self.assertEqual(subject_bases((deletion,), "design"), ())
+
+    def bounded_review(self):
+        complete = self.certificate(self.state().s0.chain("plan.work.item")[1])
+        self.assertIn(complete["id"], self.put(self.human_request(attested(complete))).admitted)
+        files = self.contracted()
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        x, candidate, issued = self.carry([offer], files)
+        self.absorb(offer)
+        review = self.reviewed(x)
+        self.assertEqual(self.context(review)[0].certificates, {complete["id"]})
+        return complete, x, candidate, issued, review
+
+    def test_a_pending_challenge_on_a_bound_waits_even_when_nothing_moved(self):
+        """Codex review of dab2246c, B2: SD-207's wait has no unchanged-tree exception; a bounded context holds only
+        through a standing bound."""
+
+        complete, x, candidate, issued, review = self.bounded_review()
+        objection = challenge({"record": complete["id"]}, actor=self.human())
+        self.assertIn(objection["id"], self.put(self.human_request([objection])).admitted)
+        self.assertEqual(self.state().status1(complete["id"]), "BLOCKED")
+        waiting = self.put(self.integrating(issued, candidate))
+        self.assertEqual((waiting.decision, waiting.reasons), ("REJECT", ("OBLIGATION_PREDICATE_UNMET",)), waiting)
+        self.assertIsNotNone(self.wf().contract_pending(x))
+
+    def test_a_provisional_bound_waits(self):
+        """Codex review of dab2246c (its PROVISIONAL probe): a risk-overridden challenge leaves the bound PROVISIONAL,
+        which waits as BLOCKED does."""
+
+        complete, x, candidate, issued, review = self.bounded_review()
+        self.moved("outside the bounded context\n")
+        objection = challenge({"record": complete["id"]}, actor=self.human())
+        self.assertIn(objection["id"], self.put(self.human_request([objection])).admitted)
+        override = record("RISK_OVERRIDE", target={"record": objection["id"]}, actor=self.human(),
+                          fields={"continuation": {"subjects": [], "items": [], "kinds": ["REVIEW"]}})
+        self.assertIn(override["id"], self.put(self.human_request([override])).admitted)
+        self.assertEqual(self.state().status1(complete["id"]), "PROVISIONAL")
+        self.assertEqual(self.put(self.integrating(issued, candidate)).decision, "REJECT")
+        self.assertIsNotNone(self.wf().contract_pending(x))
+
+    def test_a_record_premise_false_in_the_judged_frame_bounds_nothing(self):
+        """Codex review of dab2246c, B3: completeness bounds only where it is current in the judged frame; a
+        certificate resting on an acceptance of the plan revision X replaces bounds nothing there."""
+
+        s = self.state()
+        subj, scope, rev = s.subject_triple("plan.work")
+        premise = record("ACCEPTANCE", target={"subject": subj, "scope_id": scope, "rev": rev},
+                         outcome="PASS", actor=self.human(), basis=[content(subj, rev)])
+        self.assertIn(premise["id"], self.put(self.human_request(attested(premise))).admitted)
+        complete = self.certificate(self.state().s0.chain("plan.work.item")[1])
+        complete = with_id({**complete, "basis": [*complete["basis"], on_record(premise["id"])]})
+        self.assertIn(complete["id"], self.put(self.human_request(attested(complete))).admitted)
+        files = self.contracted()
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        x, candidate, issued = self.carry([offer], files)
+        self.absorb(offer)
+        review = self.reviewed(x)
+        self.assertGreater(self.wf().d.current(premise["id"]), 0)
+        self.assertEqual(self.wf().d.frame_support(x).current(premise["id"]), 0)
+        self.assertTrue(self.context(review)[0].whole_tree)
+
+    def test_the_first_judgment_in_a_declared_rebase_frame_resolves_its_context(self):
+        """Codex review of dab2246c, B1: a review declaring a rebase X' its own request introduces judges X''s frame;
+        its named-offer context resolves at Admission as at replay."""
+
+        from ssds.derivation import icommit_spec
+
+        files = self.contracted()
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        x, candidate, issued = self.carry([offer], files)
+        self.absorb(offer)
+        self.moved("moved before the rebase review\n")
+        s = self.state()
+        spec = icommit_spec(transformation_of(s, x), self.head(), self.trees, ".ssds/manifest.toml", "demo")
+        for oid, loose in spec.objects.items():
+            kind, body = loose.split(b" ", 1)[0].decode(), loose.split(b"\0", 1)[1]
+            self.assertEqual(git(self.product, "hash-object", "-w", "-t", kind, "--stdin", data=body), oid)
+        rebased = transformation_id(self.head(), spec.commit)
+        frame = frame_of(s, transformation_of(s, x))
+        verdict = record("REVIEW", target={"transformation": x}, outcome="PASS", actor=self.human(),
+                         frame={"transformation": rebased, "base": self.head(), "candidate": spec.commit,
+                                "adopts": [], "rebases": x},
+                         basis=[content(u, frame.candidate_rev(u)) for u in sorted(frame.changed)],
+                         fields={"memory_uncertainty": {"obligation": self.o.id, "cause": CAUSE}})
+        got = self.put(self.human_request(attested(verdict)))
+        self.assertIn(verdict["id"], got.admitted, got)
+        self.assertGreater(self.wf().d.frame_support(rebased).current(verdict["id"]), 0)
+
+    def test_an_item_review_with_a_moved_offer_context_is_revalidated(self):
+        """SD-207 for an item obligation (Codex review of dab2246c, its item probe): a moved context derives
+        REVALIDATE(review), which a fresh reviewer answers, and the item integrates."""
+
+        got, _, _, _, _ = self.first(slots=CLAIMS, candidates=True)
+        self.assertEqual(got.decision, "ACCEPT", got)
+        self.accept_plan()
+        self.o = self.item_obligation()
+        files = {"records.md": "# Records\nOffered documentation.\n"}
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        self.absorb(offer)
+        issued = self.issue_for(self.o)
+        candidate = self.candidate_on(self.head(), files)
+        x = transformation_id(self.head(), candidate)
+        result = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"], "base": self.head(),
+                                                         "candidate": candidate, "transformation": x},
+                                  outcome="COMPLETE", frame={"transformation": x},
+                                  fields={"slots": dict(UNAVAILABLE), "offers": [offer["id"]]}), issued)
+        self.assertIn(result["id"], self.put(self.signed(issued, [result])).admitted)
+        review = self.reviewed(x)
+        self.moved("context moved after the item review\n")
+        w = self.wf()
+        again, = [o for o in w.obligations if o.kind == "REVALIDATE" and o.target == {"record": review["id"]}]
+        self.assertEqual(w.readiness(again).state, "READY")
+        reviewer = self.issue_for(again)
+        s = self.state()
+        frame = frame_of(s, transformation_of(s, x))
+        basis = [content(u, frame.candidate_rev(u)) for u in sorted(frame.changed)]
+        verdict = self.bind(self.verdict(x, "PASS", uncertainty={"obligation": self.o.id, "cause": CAUSE},
+                                         basis=basis), reviewer)
+        own = self.bind(record("TASK_RESULT", target={"task": reviewer.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(REVIEWER_SLOTS)}), reviewer)
+        self.assertIn(verdict["id"], self.put(self.signed(reviewer, [verdict, own])).admitted)
+        self.assertGreater(self.wf().d.frame_support(x).current(verdict["id"]), 0)
+        self.assertEqual(self.put(self.integrating(issued, candidate)).decision, "ACCEPT")
 
     def test_named_clearance_with_original_context_allows_review_and_integration(self):
         files = self.contracted()

@@ -33,8 +33,9 @@ class OfferBasis:
     base: TreeView  # the offer's validated base, which fixes only what the author changed
     offered: Tree  # the offered commit's tree
     judged: TreeView  # the frame the judgment judged
-    outputs: dict[str, Entry | None]  # the offer's changes the carrier takes
-    untaken: tuple[str, ...]  # the offer's changed paths the carrier did not take
+    outputs: dict[str, Entry | None]  # the offer-changed paths the carrier also changed, at the carrier's content
+    untaken: tuple[str, ...]  # the offer's changed paths the carrier left as they were
+    edited: tuple[str, ...]  # the carried paths whose content differs from the offer's
     units: frozenset[str]
     certificates: frozenset[str]
     whole_tree: bool
@@ -43,12 +44,11 @@ class OfferBasis:
         return view.tree == self.judged.tree and view.structure.decl == self.judged.structure.decl
 
     def holds(self, view: TreeView, bounds: Callable[[str, TreeView], bool]) -> bool:
-        """The widened units keep their judged revisions under standing bounds, or nothing moved at all."""
+        """An unbounded context holds while nothing moved; a bounded one only through its bounds, which must still
+        stand (SD-207: a pending challenge on a bound is a wait even when nothing moved; Codex review of dab2246c, B2)."""
 
-        if self.unchanged(view):
-            return True
         if self.whole_tree:
-            return False
+            return self.unchanged(view)
         premises = self.premises(view)
         return premises is not None \
             and all(unit in view.structure.units and view.rev(unit) == self.judged.rev(unit) for unit in self.units) \
@@ -85,7 +85,7 @@ class OfferBasis:
         return frozenset(covered | self.outputs.keys())
 
     def moved(self) -> list[str]:
-        """The context's paths whose judged content differs from the offer base with the taken outputs applied."""
+        """The context's paths whose judged content differs from the offer base with the carried paths applied."""
 
         expected = self.base.tree.replace(self.outputs)
         return sorted(path for path in self.paths if expected.get(path) != self.judged.tree.get(path))
@@ -114,16 +114,18 @@ def _source(support: Any, offer: str, position: int) -> TreeView | None:
     return TreeView(frame.candidate_tree, frame.structure, state.h.manifest_path)
 
 
-def _support_before(history: Any, position: int) -> Any:
-    """The support at a judgment's anchor, strictly before its admission: completeness standing there bounds its
-    context. Positions strictly decrease along any nesting, so building it never re-enters that judgment."""
+def _judged_support(history: Any, position: int, frame: Any) -> Any:
+    """The support of the judged frame at a judgment's anchor, strictly before its admission: completeness current
+    there, in that frame, bounds its context (SD-206 (b); Codex review of dab2246c, B3). ``frame`` is None for the
+    admitted state. Positions strictly decrease along any nesting, so building it never re-enters that judgment."""
 
     from .support import Support
 
     supports = history.__dict__.setdefault("_offer_context_supports", {})
-    if position not in supports:
-        supports[position] = Support(State(history, position))
-    return supports[position]
+    key = (position, id(frame))
+    if key not in supports:
+        supports[key] = (frame, Support(State(history, position) if frame is None else State(history, position, frame)))
+    return supports[key][1]
 
 
 def submitting_offers(state: State, original: str) -> tuple[dict, tuple[str, ...]] | None:
@@ -152,18 +154,19 @@ def _seeds(judged: TreeView, base: TreeView, outputs: dict[str, Entry | None]) -
     return starts
 
 
-def _bases(history: Any, n: int, original: str, judged_id: str, anchor: int) -> tuple[OfferBasis, ...] | None:
-    """Each named offer's context for a judgment of ``judged_id``'s frame as it stood at ``anchor``, bounded by the
-    completeness standing there. Memoized per History; ``None`` means an unresolved context."""
+def _bases(history: Any, n: int, original: str, x: Any, anchor: int) -> tuple[OfferBasis, ...] | None:
+    """Each named offer's context for a judgment of transformation ``x``'s frame as it stood at ``anchor``, bounded by
+    the completeness current there. ``x`` comes from the caller's state, so a rebase the judgment's own request
+    declares resolves (Codex review of dab2246c, B1). Memoized per History; ``None`` means an unresolved context."""
 
     memo = history.__dict__.setdefault("_offer_bases", {})
-    key = (n, original, judged_id, anchor)
+    key = (n, original, x.id, x.base, x.candidate, x.rebases, anchor)
     if key not in memo:
-        memo[key] = _compute(history, n, original, judged_id, anchor)
+        memo[key] = _compute(history, n, original, x, anchor)
     return memo[key]
 
 
-def _compute(history: Any, n: int, original: str, judged_id: str, anchor: int) -> tuple[OfferBasis, ...] | None:
+def _compute(history: Any, n: int, original: str, x: Any, anchor: int) -> tuple[OfferBasis, ...] | None:
     from .history import manifest_decl
     from .s0 import StructureFacts
     from .support import Support
@@ -176,20 +179,18 @@ def _compute(history: Any, n: int, original: str, judged_id: str, anchor: int) -
     support = Support(state)
     carrier = result["target"]
     try:
-        x = transformation_of(state, judged_id)
-        if x is None:
-            return None
         k = integrating_position(state, x.id)
         if k is not None and k <= anchor:
             # Integrated by then: a frame record of X is current in the admitted state (§7.3), so it judged that head.
+            frame = None
             judged = State(history, anchor).view
         else:
-            frame = frame_at(history, anchor, x, state.enactment(x.id))
+            frame = frame_at(history, anchor, x, state.enactment(x.rebases or x.id))
             if not frame.exists:
                 return None
             judged = frame.view
         s0 = StructureFacts(judged, manifest_decl(judged))
-        historical = _support_before(history, anchor)
+        historical = _judged_support(history, anchor, frame)
         carrier_before, carrier_after = history.trees(carrier["base"]), history.trees(carrier["candidate"])
         bases = []
         for offer in offers:
@@ -199,16 +200,19 @@ def _compute(history: Any, n: int, original: str, judged_id: str, anchor: int) -
                 return None
             offered = history.trees(state.record(offer)["target"]["commit"])
             changed = {path for path in base.tree.keys() | offered.keys() if base.tree.get(path) != offered.get(path)}
-            outputs = {path: offered.get(path) for path in changed
-                       if carrier_before.get(path) != carrier_after.get(path)
-                       and carrier_after.get(path) == offered.get(path)}
+            # Every offer-changed path the carrier also changed seeds the context, whatever its final content: an
+            # edited take still builds on the author's change (same-family re-check of dab2246c, B-R1).
+            outputs = {path: carrier_after.get(path) for path in changed
+                       if carrier_before.get(path) != carrier_after.get(path)}
             untaken = tuple(sorted(changed - outputs.keys()))
+            edited = tuple(sorted(path for path, entry in outputs.items() if entry != offered.get(path)))
             if not outputs:
-                # Nothing taken: an empty seed widens nothing (SD-206 (a)); the brief still names every untaken change.
-                bases.append(OfferBasis(offer, base, offered, judged, outputs, untaken, frozenset(), frozenset(), False))
+                # Nothing carried: an empty seed widens nothing (SD-206 (a)); the brief still names every untaken change.
+                bases.append(OfferBasis(offer, base, offered, judged, outputs, untaken, edited, frozenset(), frozenset(),
+                                        False))
                 continue
             starts = _seeds(judged, base, outputs)
-            basis = OfferBasis(offer, base, offered, judged, outputs, untaken, frozenset(), frozenset(), True)
+            basis = OfferBasis(offer, base, offered, judged, outputs, untaken, edited, frozenset(), frozenset(), True)
             premises = basis.premises(judged)
             if starts is None or premises is None:
                 bases.append(basis)
@@ -239,7 +243,7 @@ def _compute(history: Any, n: int, original: str, judged_id: str, anchor: int) -
                     scope = next(scope for scope in s0.chain(unit)
                                  if all(complete(scope, cls) for cls in DEPENDENCY_CLASSES))
                     certificates.update(certificate_for(scope, cls) for cls in sorted(DEPENDENCY_CLASSES))
-            bases.append(OfferBasis(offer, base, offered, judged, outputs, untaken,
+            bases.append(OfferBasis(offer, base, offered, judged, outputs, untaken, edited,
                                     units if not unbounded else frozenset(), frozenset(certificates), unbounded))
     except RecursionError:
         raise  # never an unresolved context: that would depend on how warm the memos were
@@ -262,9 +266,14 @@ def judgment_bases(state: State, record: dict) -> tuple[OfferBasis, ...] | None:
         return ()
     rid = record.get("id")
     position = state.position_of(rid) if rid in state.records else state.n + 1
+    judged_id = declared["transformation"]
+    judged = state.frame.x if state.frame is not None and state.frame.x.id == judged_id \
+        else transformation_of(state, judged_id)
+    if judged is None:
+        return None
     # The anchor is the head just before admission, which Admission and replay both read (the ledger holds no
     # issue-time view a trial frame can see). Movement between a reviewer's brief and its admission is judged.
-    bases = _bases(state.h, state.n, original, declared["transformation"], position - 1)
+    bases = _bases(state.h, state.n, original, judged, position - 1)
     if not bases or record["kind"] in {"REVIEW", "CONFORMANCE"}:
         return bases
     target = record["target"]["subject"]
@@ -272,7 +281,7 @@ def judgment_bases(state: State, record: dict) -> tuple[OfferBasis, ...] | None:
 
 
 def subject_bases(bases: tuple[OfferBasis, ...], subject: str) -> tuple[OfferBasis, ...]:
-    """A subject judgment takes the contexts of offers whose taken outputs lie in its subject; a deletion has no
+    """A subject judgment takes the contexts of offers whose carried paths lie in its subject; a deletion has no
     region in the judged frame, so it is matched through the subject's region in the offer's base (SD-206 (e))."""
 
     return tuple(basis for basis in bases if {span.path for view in (basis.judged, basis.base)
@@ -310,7 +319,8 @@ def offer_disclosure(state: State, transformation: str) -> list[dict[str, Any]] 
     original = state.h.rebased(transformation, state.n) or transformation
     if submitting_offers(state, original) is None:
         return None
-    bases = _bases(state.h, state.n, original, transformation, state.n)  # as a task issued now would judge it
+    x = transformation_of(state, transformation)
+    bases = None if x is None else _bases(state.h, state.n, original, x, state.n)  # as a task issued now judges it
     if bases is None:
         return [{"unresolved": "the named offers' dependency context cannot be resolved here"}]
     out = []
@@ -328,6 +338,7 @@ def offer_disclosure(state: State, transformation: str) -> list[dict[str, Any]] 
             "context": "whole tree (unbounded)" if basis.whole_tree else sorted(basis.units),
             "moved_since_offer_base": basis.moved(),
             "offered_changes_not_taken": list(basis.untaken),
+            "offered_changes_edited_by_carrier": list(basis.edited),
             "disagrees_with": disagreements,
         })
     return out
