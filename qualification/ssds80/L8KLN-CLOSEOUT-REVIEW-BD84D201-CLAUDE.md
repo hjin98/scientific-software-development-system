@@ -71,3 +71,25 @@ The code bytes are unchanged from `90aad1b8`, where I ran SSDS 3,435 and Core 39
 - **Material findings:** R1–R3 and the open SD-208 coverage gap. Nothing else.
 - **Realized results:** deterministic software regression only, and no gate evidence. The null envelope is the scope above.
 - **Variants:** none. This was one records subject plus one repair.
+
+## Addendum: GPT-family review of `b09447dd` and the B1 repair
+
+Codex Astra reviewed SD-208 and this repair: [report](L8L-SD208-AND-REV163-REVIEW-B09447DD-CODEX.md).
+
+- **SD-208, `326305b3..7f7d8259`: PASS.** That closes the open gap above.
+  - The transcription of register item 130 was checked against the original exchange.
+  - The brief's window text was checked against `offer_basis.py`.
+  - A mutant that makes a failed certificate wait is killed by the new premise control; the sibling wait control survives.
+  - SD-208's "takes" is part (3), not (4) as the handoff said. Both parts were examined.
+- **Revision-163 repair, `b09447dd`: NO-PASS on B1.** Two more §6 clauses still excluded the L8n carrier: "a candidate claiming no item obligation stays `gated` unless it is principal-bound", and plan-unit write scope "for every binding but a principal's". Astra's signed probe shows that a non-principal, no-claims human carrier that writes `plans/work.md` is admitted ACCEPT. My PASS above missed this. I had checked only the two lines I edited.
+- **Repair.** Both clauses now name the carrier's exception: its one candidate, and R118's scope over the exact held plan.
+- **Check.** I verified the repair against Admission myself:
+  - `engine.py:1356–1361` resolves the carrier only for a signed human request with no claims and one candidate.
+  - `engine.py:2253–2257` applies the no-item gate only when `carrier is None`.
+
+  Astra's probes exercise unchanged code bytes and passed at `b09447dd`.
+
+  The repair is a two-clause text change that applies the closeout Astra asked for, so per the review allocation it is not sent for another full review.
+- **Rest of §6.** I scanned the rest of §6 for principal-only or human clauses and found none left stale.
+
+With B1 repaired, the verdict on both commits is PASS, with no SERIOUS CHALLENGE.

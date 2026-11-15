@@ -6770,7 +6770,8 @@ Plus each Stage S item's cases from §3, once its row is settled.
 Until its step is built, each item below keeps its current refusal, toward "not supported":
 - an integrating request, and a claim of an item obligation: built at L7e (R108). `gated`'s `candidates` and item-claim
   terms are lifted together for a request claiming an item obligation, which steps 1-9 now judge (L7d). A candidate
-  claiming no item obligation stays `gated` (`SCHEMA_UNSUPPORTED`) unless it is principal-bound (L7f, R125), and an item
+  claiming no item obligation stays `gated` (`SCHEMA_UNSUPPORTED`) unless it is principal-bound (L7f, R125) or is the
+  one candidate of L8n's paired human `AMEND` carrier, and an item
   claim with no candidate is refused at step 7 (L3 lifted SD-70's gate for a bound `TASK_RESULT` alone);
 - a human's unbound `TASK_RESULT`: `SCHEMA_UNSUPPORTED` (R23, SD-158), except the result paired in L8n's direct
   human `AMEND` carrier on the signed `ssds-rules/3` fixture (SD-189, SD-202; revision 163); every other one, a
@@ -6779,7 +6780,7 @@ Until its step is built, each item below keeps its current refusal, toward "not 
   candidate per request (`SCHEMA_UNSUPPORTED`), permanent; a human-produced candidate (`AUTH_WRITE_SCOPE`) except
   that L8n carrier's one integrating candidate;
   plan units in an integration's write set (`AUTH_WRITE_SCOPE`) for every binding but a principal's, whose scope is its
-  plan's units since L7f (R118);
+  plan's units since L7f (R118), and L8n's paired human carrier's, which keeps R118's scope over the exact held plan;
 - a rebase frame: `REF_TRANSFORMATION` (SD-71) until L4; with `A ≠ ∅` until S-8 and L4;
 - an adopting integration: `SCHEMA_UNSUPPORTED` until A12 (I11), kept at L7e (R108) on every route: an `ABSORB` with a
   candidate (the adoption-with-candidate term in `validate`), and an integrated `X` whose own `A` is not empty, on
@@ -6919,7 +6920,10 @@ checks of `326305b3`; final L8n changes have a Claude cross-family recheck at `9
 or a claim that every final delta received both families' review. L8m/C37, C39, L9, L10, F1 and final acceptance
 remain open as routed in §4.10. No production code, test assertion, release state, ledger or PEM changes.
 Claude's cross-family review of the author commit `bd84d201` restored revisions 157–158's L8i paragraph,
-which that commit had dropped, and brought §6's two human refusal lines up to date with L8n.
+which that commit had dropped, and brought §6's two human refusal lines up to date with L8n. Codex Astra's
+GPT-family review of that repair (NO-PASS B1) found two more §6 clauses that still excluded the L8n carrier,
+the principal-only no-item candidate gate and plan-unit write scope; both now name the carrier's exception.
+The same review passed the L8l SD-208 delta `326305b3..7f7d8259`.
 
 
 **Revision 0 (2026-11-03): drafted; same-family check NO-PASS (B1-B4).** The checker confirmed all nine binding identities and found no Serious Challenge.
