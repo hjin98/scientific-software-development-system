@@ -131,23 +131,35 @@ def bases_at(history, position: int, original: str) -> tuple[OfferBasis, ...] | 
             ):
                 bases.append(OfferBasis(base, outputs, frozenset(), frozenset(), True, structure))
                 continue
-            certificates: set[str] = set()
+            found: dict[tuple[frozenset[str], str], str | None] = {}
+
+            def certificate_for(scope: frozenset[str], cls: str, found=found, historical=historical,
+                                base=base) -> str | None:
+                if (scope, cls) not in found:
+                    found[(scope, cls)] = next((
+                        rid for rid in historical.s.of_kind("COMPLETENESS")
+                        if historical.s.record(rid)["outcome"] == "COMPLETE"
+                        and frozenset(historical.s.record(rid)["target"]["scope"]) == scope
+                        and cls in historical.s.record(rid)["target"]["classes"]
+                        and historical.a.bounds_on(rid, base, historical.base,
+                                                   lambda node: historical.current(node[1]))
+                    ), None)
+                return found[(scope, cls)]
 
             def complete(scope: frozenset[str], cls: str) -> bool:
-                for rid in historical.s.of_kind("COMPLETENESS"):
-                    certificate = historical.s.record(rid)
-                    target = certificate["target"]
-                    if certificate["outcome"] == "COMPLETE" and frozenset(target["scope"]) == scope \
-                            and cls in target["classes"] and historical.a.bounds_on(
-                                rid, base, historical.base, lambda node: historical.current(node[1])
-                            ):
-                        certificates.add(rid)
-                        return True
-                return False
+                return certificate_for(scope, cls) is not None
 
-            units, unbounded = historical.s.s0.closure(starts, DEPENDENCY_CLASSES, complete)
-            bases.append(OfferBasis(base, outputs, units, frozenset() if unbounded else frozenset(certificates),
-                                    unbounded, structure))
+            s0 = historical.s.s0
+            units, unbounded = s0.closure(starts, DEPENDENCY_CLASSES, complete)
+            certificates: set[str] = set()
+            if not unbounded:
+                # §4.6: only the smallest scope bounding a reached unit for every class in R is a premise. Select it
+                # after the closure, so neither an unused partial-class judgment nor class iteration order matters.
+                for unit in sorted(units):
+                    scope = next(scope for scope in s0.chain(unit)
+                                 if all(complete(scope, cls) for cls in DEPENDENCY_CLASSES))
+                    certificates.update(certificate_for(scope, cls) for cls in sorted(DEPENDENCY_CLASSES))
+            bases.append(OfferBasis(base, outputs, units, frozenset(certificates), unbounded, structure))
     except (LookupError, RuntimeError, OSError, ValueError):
         return None
     return tuple(bases)

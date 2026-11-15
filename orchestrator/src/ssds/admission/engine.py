@@ -1328,9 +1328,14 @@ class Admission:
         carrier = None
         if offers and auth is not None and auth.ok:
             available = []
+            collected = [(r.get("provenance") or {}).get("task") for r in passing
+                         if r["kind"] == "INTAKE_OFFER" and r.get("actor_class") == "MACHINERY"]
             for record in passing:
                 if record["kind"] == "INTAKE_OFFER":
                     code = "REF_INTAKE" if request.get("candidates") else self.offer_code(s, record, good)
+                    if code is None and record.get("actor_class") == "MACHINERY" \
+                            and collected.count((record.get("provenance") or {}).get("task")) > 1:
+                        code = "REF_TARGET"  # one collection per task, also within one request (B2)
                     if code is not None:
                         refused.append((record["id"], (code,)))
                         continue

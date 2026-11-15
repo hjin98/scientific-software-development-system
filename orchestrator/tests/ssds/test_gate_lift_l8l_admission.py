@@ -292,6 +292,109 @@ class DispatcherCollection(SignedOffer):
         self.assertEqual(sum(entry["kind"] == "FINISHED" and entry["task_id"] == task_id
                              for entry in journal.entries()), 1)
 
+    def collected_candidate_task(self, *, collect=True):
+        issued, workspace = self.issue_workspace(self.o, cli=True)
+        request, result, _, _, candidate, _ = self.principal(
+            self.o, files=self.contracted(), slots=CLAIMS, decision=None, candidates=True, issued=issued,
+        )
+        for path, contents in self.contracted().items():
+            (workspace / path).write_text(contents)
+        (workspace / "leftover.md").write_text("first\n")
+        self.assertIn(result["id"], self.put(request).admitted)
+        if collect:
+            outcome = self.dispatcher_cli("--collect-result", result["id"])
+            self.assertEqual(outcome["collection"], "ACCEPT", outcome)
+        return issued, workspace, result
+
+    def offers(self):
+        state = self.state()
+        return [rid for rid in state.records if state.record(rid)["kind"] == "INTAKE_OFFER"]
+
+    def signed_collections(self, issued, result, *contents):
+        """Dispatcher-signed offers for ``result``, one per content, each on its own isolated ref."""
+
+        import hashlib
+
+        from ssds.content import Entry
+        from ssds.core.api.v1 import canonical_json
+        from ssds.derivation import collected_offer_spec, collected_task, collection_record
+
+        state = self.state()
+        task = collected_task(state, result["id"])
+        admission = self.composed()
+        proof = canonical_json({"ledger": "demo", "result": result["id"], "issued_at": task.issued_at})
+        digest = "sha256:" + hashlib.sha256(proof).hexdigest()
+        records = []
+        for index, data in enumerate(contents):
+            snapshot = state.h.trees(task.base).replace({"other.md": Entry("100644", data)})
+            spec = collected_offer_spec("demo", result["id"], task.base, snapshot)
+            admission.publisher.materialize(spec, "offer/" + f"{index:x}" * 64)
+            records.append(collection_record(state, self.issuer.key_id, issued.envelope["task_id"], result["id"],
+                                             spec.commit, task.base, digest))
+        request = self.issuer.sign({"base_position": state.n, "base_commit": state.h.head(state.n), "claims": [],
+                                    "candidates": [], "adopted_deltas": [], "records": records,
+                                    "objects": {digest: proof.decode()}})
+        return admission.admit(request), records
+
+    def test_second_dispatcher_offer_for_a_collected_task_is_refused(self):
+        """§18.1 records a stopped task's workspace once (cross-family review of 15ec4f3c, B2)."""
+
+        issued, _, result = self.collected_candidate_task()
+        decision, (second,) = self.signed_collections(issued, result, b"another offer\n")
+        self.assertEqual(dict(decision.refused)[second["id"]], ("REF_TARGET",))
+        self.assertEqual(len(self.offers()), 1)
+
+    def test_two_dispatcher_offers_for_one_task_in_one_request_are_refused(self):
+        issued, _, result = self.collected_candidate_task(collect=False)
+        decision, records = self.signed_collections(issued, result, b"one\n", b"two\n")
+        refused = dict(decision.refused)
+        self.assertEqual([refused.get(r["id"]) for r in records], [("REF_TARGET",)] * 2)
+        self.assertEqual(self.offers(), [])
+
+    def test_lost_completion_record_reuses_the_ledger_collection(self):
+        issued, workspace, result = self.collected_candidate_task()
+        envelope = self.state().record(result["id"])["binding"]["envelope"]
+        journal = Journal(self.home, "demo")
+        journal.home.path(("state", "demo", "offer-completion", envelope.removeprefix("sha256:") + ".json")).unlink()
+        git(self.product, "update-ref", "-d", "refs/ssds/offer/" + result["id"][7:])
+        (workspace / "leftover.md").write_text("second, different\n")
+        before = len(self.entries())
+        self.dispatcher_cli("--collect-result", result["id"])
+        self.assertEqual(len(self.entries()), before)
+        self.assertEqual(len(self.offers()), 1)
+        self.assertNotIn(issued.envelope["task_id"], {entry["task_id"] for entry in journal.open_tasks()})
+
+    def test_handoff_after_a_later_entry_binds_the_issue_position(self):
+        """A later admitted request never strands a handed task (cross-family review of 15ec4f3c, B3)."""
+
+        admission = self.composed()
+        chain = admission.held_head()
+        held = admission.qualification(chain)
+        task = next(task for task in would_issue(chain, self.trees, held, ancestry=self.graph,
+                                                  parents=commit_parents(self.product))
+                    if task.obligation_id == self.o.id)
+        journal = Journal(self.home, "demo")
+        issued = issue(journal, self.issuer, task, held, governs={"mode": "NATIVE", "ruleset": L8KN_RULESET},
+                       route="HARNESS")
+        base = self.head()
+        self.put(self.human_note())
+        report = self.dispatcher_cli("--handoff-task", task.task_id)
+        self.assertEqual(report["base"], base)
+        self.assertEqual(self.dispatcher_cli("--handoff-task", task.task_id), report)
+        workspace = Path(report["workspace"])
+        request, result, _, _, candidate, _ = self.principal(
+            self.o, files=self.contracted(), slots=CLAIMS, decision=None, candidates=True, issued=issued,
+        )
+        for path, contents in self.contracted().items():
+            (workspace / path).write_text(contents)
+        (workspace / "leftover.md").write_text("after a later entry\n")
+        self.assertIn(result["id"], self.put(request).admitted)
+        outcome = self.dispatcher_cli("--collect-result", result["id"])
+        self.assertEqual(outcome["collection"], "ACCEPT", outcome)
+        (offer,) = outcome["decision"]["admitted"]
+        self.assertEqual(intake_object(self.wf(), {"offer": offer})["paths"], ["leftover.md"])
+        self.assertNotIn(task.task_id, {entry["task_id"] for entry in journal.open_tasks()})
+
     def test_serve_collection_uses_original_issue_base_after_branch_moves(self):
         offered, received = self.offered({"intake.md": "investigate\n"})
         self.assertIn(offered["id"], received.admitted)

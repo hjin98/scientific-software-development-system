@@ -7,7 +7,7 @@ from ssds.ledger.read import with_id
 from . import test_gate_lift_l8l_admission as admission_fixture
 from . import test_gate_lift_l8n_human_carrier as carrier_fixture
 from ._fixtures import record, sshsig
-from ._scenario import attested, content, on_record
+from ._scenario import attested, challenge, content, on_record
 from .test_gate_lift_l7f_contract import CAUSE, UNCERTAIN
 
 
@@ -40,6 +40,49 @@ class NamedOffer(admission_fixture.SignedOffer):
         reviewed, review = self.review(x, uncertainty={"obligation": self.o.id, "cause": CAUSE})
         self.assertIn(review["id"], reviewed.admitted, reviewed)
         self.assertEqual(self.put(self.integrating(issued, candidate)).decision, "ACCEPT")
+        self.assertGreater(self.wf().d.current(review["id"]), 0)
+
+    def test_partial_class_completeness_is_never_a_named_offer_premise(self):
+        """§4.6 bounds a reached unit only by a scope complete for every class in R. A smaller scope's judgment
+        missing one class bounds nothing, so withdrawing it leaves the review current, whatever the class order
+        (cross-family review of 15ec4f3c, B1)."""
+
+        state = self.state()
+        whole = sorted(state.view.structure.units)
+
+        def certificate(scope, classes):
+            return record("COMPLETENESS", actor=self.human(), outcome="COMPLETE",
+                          target={"scope": sorted(scope), "classes": sorted(classes),
+                                  "membership": state.view.membership_digest(tuple(sorted(scope)))},
+                          basis=[content(unit, state.cur(unit)) for unit in sorted(scope)])
+
+        # Missing the class this process iterates last is the order that collected it before the repair.
+        partial = certificate(["plan.work.item"], list(DEPENDENCY_CLASSES)[:-1])
+        full = certificate(whole, DEPENDENCY_CLASSES)
+        admitted = self.put(self.human_request(attested(partial) + attested(full))).admitted
+        self.assertTrue({partial["id"], full["id"]} <= set(admitted))
+        files = self.contracted()
+        offer, received = self.offered(files)
+        self.assertIn(offer["id"], received.admitted)
+        request, result, _, x, candidate, issued = self.principal(
+            self.o, files=files, slots=UNCERTAIN, decision=None, candidates=False,
+        )
+        result = with_id({**result, "fields": {**result["fields"], "offers": [offer["id"]]}})
+        request["records"] = [result]
+        request["binding"] = issued.binding(request)
+        self.assertIn(result["id"], self.put(request).admitted)
+        state = self.state()
+        basis, = bases_at(state.h, state.n, x)
+        self.assertFalse(basis.whole_tree)
+        self.assertEqual(basis.certificates, {full["id"]})
+        absorb = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome="ABSORB", actor=self.human(),
+                        basis=[on_record(offer["id"], mode="identity")])
+        self.assertIn(absorb["id"], self.put(self.human_request(attested(absorb))).admitted)
+        reviewed, review = self.review(x, uncertainty={"obligation": self.o.id, "cause": CAUSE})
+        self.assertIn(review["id"], reviewed.admitted, reviewed)
+        self.assertEqual(self.put(self.integrating(issued, candidate)).decision, "ACCEPT")
+        objection = challenge({"record": partial["id"]}, actor=self.human())
+        self.assertIn(objection["id"], self.put(self.human_request([objection])).admitted)
         self.assertGreater(self.wf().d.current(review["id"]), 0)
 
     def test_named_wait_preserves_x_and_standing_adverse_ends_exact_x(self):

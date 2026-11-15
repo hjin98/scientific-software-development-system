@@ -257,10 +257,27 @@ def dispatcher_collection(state, record: Mapping, objects: Mapping) -> Collected
         return None
     result_id = proof["result"]
     task = collected_task(state, result_id)
+    task_id = (record["provenance"] or {}).get("task")
     if task is None or task.issued_at != proof["issued_at"] or task.base != record["target"]["base"] \
-            or state.record(result_id)["target"]["task"] != (record["provenance"] or {}).get("task"):
+            or state.record(result_id)["target"]["task"] != task_id:
+        return None
+    if collected_offer(state, task_id, besides=record.get("id")) is not None:
         return None
     return task
+
+
+def collected_offer(state, task_id: object, *, besides: str | None = None) -> str | None:
+    """The accepted Dispatcher offer already collected from ``task_id``. §18.1 records a stopped task's workspace
+    once: a second Dispatcher offer for the same task would be a second, possibly different claim about that
+    workspace (cross-family review of 15ec4f3c, B2)."""
+
+    for rid in state.of_kind("INTAKE_OFFER"):
+        fact = state.records[rid]
+        if rid != besides and fact.entry_kind == "ADMISSION" and fact.record["actor_class"] == "MACHINERY" \
+                and (fact.record["provenance"] or {}).get("task") == task_id \
+                and state.h.chain.entries[fact.position].entry["admission"]["decision"] == "ACCEPT":
+            return rid
+    return None
 
 
 def admitted_dispatcher_collection(state, record: Mapping, position: int) -> CollectedTask | None:

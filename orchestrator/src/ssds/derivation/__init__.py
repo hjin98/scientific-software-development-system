@@ -24,7 +24,7 @@ from .history import DERIVATION_VERSION, CheckpointInvalid, History, TreeSource,
 from .history import forbidden_repositories, repositories_at, repository_lists  # the list in force (R167-R168)
 from .outcomes import adverse, passing
 from .offers import (OfferIntegrationCheck, collection_tree, admitted_offer_position, human_offer_base, integration_offer_check,
-                     offer_dispositions, offer_review_accepts, dispatcher_collection, collected_task,
+                     offer_dispositions, offer_review_accepts, dispatcher_collection, collected_offer, collected_task,
                      collection_record, collection_system)
 from .offer_basis import carrier_basis_current, judgment_bases
 from .publication import Undecidable
@@ -75,7 +75,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 __all__ = [
     "OfferIntegrationCheck", "Reports", "admitted_offer_position", "integration_offer_check", "offer_dispositions", "offer_review_accepts",
-    "carrier_basis_current", "judgment_bases", "dispatcher_collection", "collected_task", "collection_tree",
+    "carrier_basis_current", "judgment_bases", "dispatcher_collection", "collected_offer", "collected_task", "collection_tree",
     "collection_record", "collection_system", "collected_offer_spec",
     "newer_accepted",
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",

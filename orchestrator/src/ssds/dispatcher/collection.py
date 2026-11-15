@@ -9,7 +9,7 @@ from typing import Any
 
 from ssds.admission.request import materialize_collection, snapshot_secret_detected
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import collected_offer_spec, collected_task, collection_record, collection_system, derive, trust_roots
+from ssds.derivation import collected_offer, collected_offer_spec, collected_task, collection_record, collection_system, derive, trust_roots
 
 from .runner import RUNS, Workspace, Workspaces
 
@@ -53,8 +53,10 @@ class Collector:
             raise CollectionRefused("expected a handed harness task")
         envelope = issued["envelope_object"]
         position = envelope["issued_at_position"]
-        if envelope["route"] != "HARNESS" or position != state.n or intent["position"] != position \
-                or state.h.chain.entries[position].digest != intent["head_digest"]:
+        # The workspace is the issue position's own tree, which stays derivable after later entries: binding it never
+        # needs that position to still be the held head (cross-family review of 15ec4f3c, B3).
+        if envelope["route"] != "HARNESS" or type(position) is not int or not 0 <= position <= state.n \
+                or intent["position"] != position or state.h.chain.entries[position].digest != intent["head_digest"]:
             raise CollectionRefused("the task's issue position is not the held workspace base")
         base = state.h.head(position)
         parts = self._parts(state, "workspace", issued["envelope"])
@@ -103,6 +105,8 @@ class Collector:
         prior = self.journal.home.read_private(parts)
         if prior is not None:
             return self._completion(prior, result_id)
+        if collected_offer(state, task_id) is not None:
+            return None  # the ledger already holds this task's one collection; its lost operator record changes nothing
         base = state.h.trees(task.base)
         snapshot = self.workspaces.snapshot(handoff.workspace, base)
         request = None
