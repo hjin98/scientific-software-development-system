@@ -1,6 +1,8 @@
 # L8m human answers to attention
 
-Proposed detailing under SSDP 7.2.1, revision 1, for independent checking. Claude (Anthropic family) drafted it.
+Proposed detailing under SSDP 7.2.1, revision 2, for independent checking. Claude (Anthropic family) drafted it.
+Revision 1 repaired the first checks, revision 1 as decided applied SD-217 and SD-218, and revision 2 repairs the
+rechecks.
 Baseline `c90581eb4285b51076925fbe982afc9b3e7115c3`; gate-lift plan §4.10, row L8m (C-G1 to C-G7, A-G15).
 
 **Authority.** The cycle's decisions are already made; this draft only realizes them.
@@ -102,22 +104,38 @@ On `/3`, the identity of each new attention is built by one constructor, which `
 - **Conditions** keep the target members that existing readers use: `{waiting: o}` and `{offer, adverse,
   vetoes}`. F-e and spent-budget conditions use the new target `{intake: s}`, where `s` is the investigator step's
   obligation id. `params` add `reason` (for intake) and `onset`.
-- **What names the run.** For a spent budget, the step's target names its absorption, so it names the run. An F-e
-  step's target is `{absorption: None, key}`, which names no run: there, the occurrence is told apart only by the
-  key and the onset.
+- **What names the run: a D4 choice.** For a spent budget, the step's target names its absorption, so it names the
+  run. An F-e step's target is `{absorption: None, key}`, which names no run. So for F-e, this draft reads S-19's
+  "exact run" as the key plus the onset. The alternative was to add a run component to the F-e target; it is not
+  taken, because F-e is defined by there being no absorption-origin run to name.
 
 **Onset** is the least position `k` such that the condition holds at every position from `k` to the evaluated
 one. It is a pure historical derivation: no counter, no latch and no operator state.
 
-At each historical position, the condition is read from facts that are not attentions, so computing it never
-recurses through an onset-bearing attention. These facts are the base obligations, the underlying obligation's
-readiness, and the intake and disposition queries. Per kind, the condition holds at a position when:
+**No recursion.** At each historical position, the condition is read from facts that never contain an
+onset-bearing attention:
+- the base obligations;
+- the underlying obligation's readiness;
+- the intake and disposition queries.
+
+On `/3`, that requires every onset-bearing attention (no eligible judge, unowned offer, F-e, spent budget) to be
+derived **outside** `base_obligations`. It is derived in the attention owner's layer, which `Workflow.obligations`
+appends, as `waiting_attention` already is. Two consequences:
+- the unowned-offer attention, built today inside `_disagreement_obligations` (part of `base_obligations`), moves to
+  that layer on `/3`;
+- the F-e and budget attentions are never placed in `_intake_obligations`.
+
+The offer condition is then read from the standing dispositions and the relief query, not from the attention.
+Under `/1` and `/2`, the offer attention stays where it is, byte for byte.
+
+Per kind, the condition holds at a position when:
 - **no eligible judge:** `o` is derived there, and its readiness waits on "no eligible judge";
 - **F-e:** an investigator step with the same target is derived there and undischarged, and its target names no
   absorption-origin run;
 - **spent budget:** an investigator step with the same target is derived there and undischarged, and R145's count
   there is at least the budget then in force;
-- **unowned offer:** the triple's standing pair is derived there.
+- **unowned offer:** the triple's standing pair is derived there, meaning the adverse and vetoed dispositions both
+  stand and the adverse one is not relieved, read from the disposition queries.
 
 The step's existence is part of the condition: an undischarged-looking query on an absent step does not count. So
 the onset never precedes the first appearance of the step or obligation. A condition that ends and later returns has
@@ -214,18 +232,34 @@ The member is refused until both consumers are in the same build commit. This is
 
 #### R186 — Admission's gate and refusal codes
 
-**Atomicity already holds.** On every system, any refusal of a record that is not never-lost rejects the whole
-request: Admission accepts only when `blocking(refused, alone)` is empty, and a `HUMAN_DECISION` is never
-never-lost. So when any HD in a request is refused, no HD in it is admitted, including PEM, fence and late HDs.
+**Atomicity already holds for human decisions.** Two independent existing classifications give it:
+- Admission accepts only when `blocking(refused, alone)` is empty. Some records are refused alone without rejecting
+  the request, such as an ineligible `ADJUDICATION` or step 7's `CONFORMANCE_RESULT`. An HD is never one of them, so
+  any refused HD rejects the request.
+- A rejected request salvages only never-lost records that pass their own checks. A schema-valid HD is never
+  never-lost, because `HUMAN_DECISION` is not an adverse kind, so no HD is salvaged.
+
+So when any HD in a request is refused, no HD in it is admitted, including PEM, fence and late HDs.
 That is exactly what SD-210 ("refuse the request's human decisions") and SD-215 ("any refused member refuses all of
 the request's human decisions") require. Two points follow:
-- the request's never-lost reports are still salvaged, as today;
+- the request's never-lost reports are still salvaged as today, subject to their own checks, authentication and
+  the cascade;
+- the existing refused-alone and salvage rules are unchanged;
 - L8m adds no batch mechanism, no extra refused-log entries for siblings and no ledger-entry change. The refused
   entry's closed `{record_id, reasons, object}` shape is unchanged.
 
-**Where the checks run.** On `/3`, the nine-kind checks run in `Legality`, against the held head's workflow, as
-R30/R82's target gate does today. `authorize` stops applying its R30 outcome and supersession branch to an HD
-whose target is a derived nine-kind attention, and keeps it unchanged for everything else.
+**Where the checks run, and the dispatch.** On `/3`, the nine-kind checks run in `Legality`, against the held head's
+workflow, as R30/R82's target gate does today. Every `/3` HD is classified once, at the held head (never in the
+trial), by the owner. Admission computes the classification and supplies it to `authorize`, much as `Legality`
+receives the held head. There are two outcomes:
+- **A control-family attention**, derived or answered (the ids R30 and R81 already resolve): `authorize`'s R30
+  outcome and supersession branch applies unchanged, and so do R30/R81/R84 and SD-204.
+- **Every other target**, whatever its shape: a nine-kind attention, whether derived, answered or ended; an unknown
+  id; or the id of an obligation that is not an attention. `authorize` does not apply the R30 branch, and the codes
+  come only from the table below. So an author's correction of an answered notification is admissible, and no code
+  is added twice.
+
+Under `/1` and `/2`, the R30 branch applies to every HD, exactly as today.
 
 **Earlier steps refuse first, and their codes stand.** An HD reaches these checks only after passing the existing
 earlier steps:
@@ -249,8 +283,11 @@ before the target gate:
 **An answered notification.** It has left the open list. The owner therefore enumerates answered notifications
 historically from their retained source events, as `pem_attentions` already reads answered memory attentions. A
 second answer then gets `OBLIGATION_ANSWERED`, and an author's correction is admissible. `OBLIGATION_NOT_DERIVED` is
-reserved for a target that never existed, and for a condition that is no longer derived, where even a correction is
-refused.
+reserved for:
+- a target that never existed;
+- a condition that is no longer derived, where even a correction is refused;
+- an unanswered notification that left the derived set without an answer (a non-floor report withdrawn by its
+  raiser or reclassified to `ROUTINE`). The historical enumeration covers answered notifications only.
 
 **Duplicates.** When two HDs in one request that reach `request_codes` name the same nine-kind attention, the
 request is refused with `OBLIGATION_RESULT_DUPLICATE`, in every record order. This is R81's request-level code,
@@ -320,15 +357,22 @@ occurrence.
 `ADJUDICATION` answers only `ADJUDICATE`. No reader treats one as another's resolving record. The baseline already
 behaves this way, and R192's negative tests keep it so.
 
-**The resumption predicate.** One derivation query owns it. For task `t`, it gives:
-- every obligation that `Reports`' routing (Manual §15.3; `Reports.obligations`) derives for each open blocking
-  report `t` raised, read from the routing owner and not from a kind list. This includes the report's attention,
-  its `COORDINATE` when it is routed one (a `BLOCKER`, an `AMENDMENT_REQUEST`, a `MATERIAL` or `CRITICAL` report
-  bearing on a plan, which includes every plan-bound `HUMAN_QUESTION`, or a routine finding naming an open item's
-  unit), and for a challenge its `ADJUDICATE`;
-- which of those are not yet resolved in force.
+**The resumption predicate.** One derivation query owns it. A **blocking report** of task `t` is a report or
+challenge record whose `fields.blocking` is true and whose binding names `t`. For each such record `r`, the query
+composes two existing routing owners, never a kind list:
+- `Reports.obligations`, for the obligations keyed `{report: r}`: its attention, and its `COORDINATE` when it is
+  routed one. That covers a `BLOCKER`, an `AMENDMENT_REQUEST`, a `MATERIAL` or `CRITICAL` report bearing on a plan
+  (which includes every plan-bound `HUMAN_QUESTION`), and a routine finding naming an open item's unit;
+- `Workflow`'s challenge obligations, for a challenge's `ADJUDICATE` keyed `{record: r}`. That owner is part of the
+  base obligations, not of `Reports.obligations`.
 
-A task may resume only when that set is empty, across every blocking report of the task.
+It also includes the escalation attention of every `ESCALATE` naming `r`. An escalated report waits for the human
+response the escalation owes; this is a D4 choice. The alternative was to treat the `ESCALATE` alone as the
+decision, but that would resume a task while the human it escalated to has not answered.
+
+The query gives which of those obligations are still derived and unresolved in force. A task may resume only when
+none is, across every blocking report of the task. A report whose obligations are no longer derived (a non-floor
+report withdrawn by its raiser, for example) requires nothing more.
 
 **Its consumer.** The real owner of resumption is the Dispatcher (Manual §15.3). Its journal's `resume` refuses while
 the query names an unresolved decision. A resumed task is a new attempt in Manual §10.3's sense, an execution of the
@@ -363,8 +407,8 @@ by reference, through the existing `_inert` projection. `_external_lines`' state
 attention waits for the human-answer path becomes `/3`-aware. The inspector's ordering and weight, `Briefing.r3`
 and `NEVER_PROVISIONAL` keep consuming the kind.
 
-Under `/1` and `/2`, all inspector and brief text stays byte-identical, so it never offers an answer that Admission
-refuses there.
+Under `/1` and `/2`, all inspector entry and brief text stays byte-identical, so it never offers an answer that
+Admission refuses there. The digest's unfloored-failures list is the one disclosed exception (R191).
 
 **Merged entries (SD-217).** The register accepts C-G5's merged entries:
 - members enumerated exactly;
@@ -432,13 +476,13 @@ marked as such.
 |---|---|---|
 | T1 | the table | every kind-by-outcome cell; an admitted cell changes only the attention; each `X` cell is `OBLIGATION_OUTCOME_INVALID` |
 | T2 | content | `ANSWER` without `content_ref`, and other outcomes with it, are `SCHEMA_RECORD`; a missing object is `REF_OBJECT`; a secret is `SECRET_DETECTED`; a `redirect` member is `SCHEMA_RECORD`; `content_ref` under `/1` and `/2` is `SCHEMA_RECORD`; a control-family HD with `content_ref` on `/3` |
-| T3 | counting | first counts; a second is `OBLIGATION_ANSWERED`, both for a notification that has left the open list and for a waiting condition; author correction admitted and counted; a foreign supersession, or one of a non-counted answer, is `AUTH_SUPERSEDES`; a `supersedes` naming no record is `REF_RECORD`; a correction after a notification leaves the open list; a correction of an ended condition is `OBLIGATION_NOT_DERIVED`; an equal-position tie (derivation-only, injected) with a later answer refused |
+| T3 | counting | first counts; a second is `OBLIGATION_ANSWERED`, both for a notification that has left the open list and for a waiting condition; author correction admitted and counted; a foreign supersession, or one of a non-counted answer, is `AUTH_SUPERSEDES`; a `supersedes` naming no record is `REF_RECORD`; a correction after a notification leaves the open list; a correction of an ended condition is `OBLIGATION_NOT_DERIVED`; an equal-position tie (derivation-only, injected) with a later answer refused; exact code sets on `/3`: an unknown-target `ACKNOWLEDGE` is exactly `{OBLIGATION_NOT_DERIVED}`, an HD naming a non-attention obligation likewise, a second notification answer exactly `{OBLIGATION_ANSWERED}`, an author correction of an answered notification admitted with no R30 code, an ended condition's correction exactly `{OBLIGATION_NOT_DERIVED}`, an unanswered withdrawn or reclassified notification `{OBLIGATION_NOT_DERIVED}`; a control-family HD keeps R30's codes |
 | T4 | atomicity and duplicates | two same-attention HDs in both record orders give `OBLIGATION_RESULT_DUPLICATE`; one of them failing an earlier step (that step's code, request rejected); identical bytes give `REF_DUPLICATE`; a mixed control and new-kind request failing at schema, authentication, reference and legality in turn admits no HD; never-lost reports salvaged in each; a valid multi-member request admitted |
 | T5 | identity | a materiality upgrade or standing-plan change keeps the id and the answer; `/1` and `/2` ids, reasons and inspector text byte-identical to the baseline, as a golden comparison |
 | T6 | acting, force and loss | an acting answer declaring an integrated frame counts, paired with a genuinely nonacting frame that does not; a pre-loss answer is withheld and the attention reopens; continuity holding only the superseded original does not revive it; revoked and blocked answers; correction, then the replacement blocked or revoked, reopens with no earlier answer revived; a correction chain; a lost condition answer makes it `READY` with the underlying wait unchanged |
 | T7 | escalation routes | each S-20 origin separately: the item route still owes `COORDINATE`; a held chain; no S-1 duplicate on `/3`; report `ESCALATE`; recurrence; refused review; `pem.stale_binding`; late-revert stays `AMEND`-only; L8h's `NEWER_EXTERNAL` answer end to end (a new test) |
-| T8 | conditions and onset | no-judge `READY` then `WAITING` with the veto kept, and `MOOT` refused. F-e's restored `waits: HUMAN_ATTENTION` (R147's carried assertion), still `WAITING` after the answer, with the `FE_WAIT` text. Budget: no reset; discharge by classification; a budget rise ends it; the `BUDGET_WAIT` text. The offer triple, never a disposition. For each of the four: onset at a genesis boundary; absent before first appearance; end and return giving a new id with the old answer not counted; cold versus reused history |
-| T9 | resolution and resumption | HD separate from `ADJUDICATE` and `COORDINATE`; a blocking question not routed a `COORDINATE` resumes after `ANSWER` or `MOOT`; a plan-bound blocking question waits for both its attention and its `COORDINATE`; a `BLOCKER` also needs `COORDINATE`; a challenge needs `ADJUDICATE`; two blocking reports on one task; the Dispatcher refuses to resume |
+| T8 | conditions and onset | no-judge `READY` then `WAITING` with the veto kept, and `MOOT` refused. F-e's restored `waits: HUMAN_ATTENTION` (R147's carried assertion), still `WAITING` after the answer, with the `FE_WAIT` text. Budget: no reset; discharge by classification; a budget rise ends it; the `BUDGET_WAIT` text. The offer triple, never a disposition. For each of the four: onset at a genesis boundary; absent before first appearance; end and return giving a new id with the old answer not counted; cold versus reused history. No recursion: on `/3` no onset-bearing attention is in `base_obligations`, and a long-lived condition computes its onset without re-entering it |
+| T9 | resolution and resumption | HD separate from `ADJUDICATE` and `COORDINATE`; a blocking question not routed a `COORDINATE` resumes after `ANSWER` or `MOOT`; a plan-bound blocking question waits for both its attention and its `COORDINATE`; a `BLOCKER` also needs `COORDINATE`; a challenge needs `ADJUDICATE`; two blocking reports on one task; the Dispatcher refuses to resume; a blocking Serious Challenge whose attention is answered while its `ADJUDICATE` is open keeps the gate closed, then the resolved case opens it; an escalated blocking report keeps the gate closed until the escalation attention is answered |
 | T10 | consumers | `unfloored_failures` with an answered floor, on `/3` and on an injected `/1` fixture; the inspector's per-kind outcomes, effects, counted answer and conflict; the decision brief's materiality and answer state; the no-judge waits edge; `_external_lines` on `/3` |
 | T11 | control families | PEM latest-counts, fence and late first-counts, `NOT_SETTLED` before the target, SD-204's `REF_BASE`, R81's duplicate code, on `/3` and `/1` |
 | T12 | `/1` and `/2` unchanged | R92, R145 and R147's waits and states; the R30/R82 codes |
@@ -463,7 +507,9 @@ marked as such.
   - a replacement's loss reviving the corrected answer;
   - an onset that ignores the step's existence;
   - `unfloored_failures` read from the open set;
-  - a resumption set built from a kind list;
+  - a resumption set built from a kind list, or from `Reports.obligations` alone;
+  - `authorize`'s R30 branch keyed on the derived set;
+  - an onset-bearing attention inside `base_obligations`;
   - `OBLIGATION_NOT_DERIVED` for a second notification answer;
   - the S-1 duplicate attention.
 
@@ -516,6 +562,29 @@ raised a SERIOUS CHALLENGE. Both checks are recorded in `qualification/ssds80/`.
   - The content shape is flagged as a D4 choice (N11).
   - Every model reading is named as a mutant (N12).
 - **R192's tests.** Extended to the boundary inputs both checks asked for.
+
+## Revision 2: repairs after both families' rechecks of `68ba14ed`
+
+The Codex Astra recheck returned NO-PASS on B1, B2 and N1, and the same-family recheck NO-PASS on B1 and B2, with
+notes N1–N8. Neither raised a SERIOUS CHALLENGE, and both found item 133 and SD-217/SD-218 faithful. What changed:
+- **R186's dispatch (Codex B2, same-family B1).** Every `/3` HD is classified once at the held head. Only a
+  control-family attention takes `authorize`'s R30 branch; every other target gets only the table's codes. So an
+  author's correction of an answered notification is admissible, an unknown target is exactly
+  `OBLIGATION_NOT_DERIVED`, and no code is added twice. T3 now asserts exact code sets.
+- **R183's recursion (same-family B2).** Onset-bearing attentions are derived outside `base_obligations`, and the
+  unowned-offer attention moves out of `_disagreement_obligations` on `/3`.
+- **R189's resumption set (Codex B1, same-family N4).** It composes `Reports.obligations` with `Workflow`'s
+  challenge obligations, because a challenge's `ADJUDICATE` is not in `Reports.obligations`. It defines "blocking
+  report", and it includes the escalation attention, flagged as a D4 choice.
+- **R186's atomicity premise (Codex N1, same-family N1).** It is restated from the two real classifications: no
+  refused-alone HD, and no never-lost HD.
+- **Notes.**
+  - The code for an unanswered notification that left the derived set (same-family N2).
+  - R190's digest exception (N3).
+  - F-e's run identity flagged as a D4 choice (N5).
+  - The options' descriptions added to item 133 (N6).
+  - Re-suspension restored to plan revision 168's L9 list, through revision 169 (N7).
+  - The revision label (N8).
 
 ## Evidence state, memory and scientific checks
 

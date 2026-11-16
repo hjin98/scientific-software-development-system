@@ -1545,9 +1545,13 @@ No admitted record changes.
 
 > Defer the merge (Recommended)
 
+  The options shown were "Defer the merge (Recommended)": "L8m keeps SD-215's answer side. The merge record and its shared-outcome display move to a later design round for §15.6's principal actions (merge, annotation, upgrade), disclosed at L10. C-G5 is recorded as partly closed."; and "Design a merge record now": "Add a new closed record kind for a principal's merge inside L8m. This needs a Stage S batch and your acceptance before L8m can be built."
+
 - "C50, L8m blocking suspension: nothing in production suspends a task when it raises a blocking report, so SD-212's resumption rule has nothing to act on. How should that be handled?"
 
 > Carry to L9 (Recommended)
+
+  The options shown were "Carry to L9 (Recommended)": "L8m builds the resumption rule and the Dispatcher's resume gate, tested with a directly recorded suspension. The suspension trigger, re-suspension after an answer's loss and new-attempt execution go to L9's Dispatcher work, disclosed at L10."; and "Build suspension in L8m": "Add the Dispatcher's suspension behaviour in L8m. This is new runtime behaviour, a larger build, and needs a detailing of its own."
 
 - **SD-217 (C49):** L8m keeps SD-215's answer side: one `HUMAN_DECISION` per attention, with any refused one refusing all of the request's human decisions, which Admission's whole-request rejection already gives. The principal's merge record and the shared-outcome display for a merged entry move to a later design round for §15.6's principal actions (merge, annotation, upgrade), disclosed at L10. C-G5 is recorded as partly closed: per-kind outcomes and effects are shown, but there is no merge.
 - **SD-218 (C50):** L8m builds SD-212's resumption predicate and the Dispatcher's resume gate, tested with a directly journaled suspension. The suspension trigger, re-suspension after an answer's loss and the new attempt's execution go to L9's Dispatcher real-owner work, disclosed at L10. Until then, SD-212's resumption clause is not reported as realized end to end.
