@@ -3,7 +3,8 @@ kind: ssds-stage-s-round-record
 governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
-status: batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+status: >-
+  batch 8 (S-18 to S-23) proposed under SD-188, not Reviewed, not accepted, conditional C42-C48; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -634,6 +635,355 @@ Evidence: S-17's three cases.
 
 **`A ≠ ∅`.** Under SD-161 an adopting integration stays refused until A12. S-8's rebase rule (`A' = A` only while
 each delta is current) goes with A12, and a rebase of an `X` with `A ≠ ∅` stays refused until then.
+
+## Batch 8: R30's widening (S-18 to S-23), proposed 2026-11-15
+
+**Status: author draft for cross-family Review and later stakeholder acceptance.** Governing SSDP 7.2.1;
+C37/SD-188 authorizes this round only. All settlements below are proposals, with the explicitly conditional
+parts awaiting C42-C48 and, where named, an accepted Manual amendment. No Stage D step, refusal lift, real-ledger
+answer, or acceptance follows from these models. R92, R145 and R147 remain in force. Author: GPT family.
+
+### Serious Challenges and decision boundary
+
+- **SC-S18 (PC-1), D3 inadequacy:** Manual §15.6/§16.8 and the register's accepted §3.4/§15 rows require
+  answerable human attention, but give no per-kind meaning to `ACKNOWLEDGE`, `ANSWER` or `REDIRECT`.
+  A blocking question can be marked answered with no answer content, or an acknowledged missing judge can
+  disappear while the veto persists. Current Admission instead refuses every answer for these targets.
+  Neither behavior establishes the required mechanism. SD-188 already routes the inadequacy to Stage S;
+  C42/C43/C46 ask for its missing choices. This is a proposed resolution, not closure of the Challenge.
+- **SC-S19 (PC-4/PC-5), consequential D3 ambiguity:** Manual §15.2 says a resolving record targeting a report
+  closes its obligations, §15.3 separately derives adjudication and attention, and §16.8 names a
+  `HUMAN_DECISION`. A human adjudication can therefore be read as closing both or only adjudication.
+  Separately, §5.10 (f), (h)(4) and §10.3 require attention in every no-eligible-judge state, while a
+  notification-style reading of §15.6 closes it after acknowledgment. The permanent-close implementation
+  does not adjudicate these readings. C44/C45 recommend explicit Manual clarification/amendment, through its
+  D3 owner before dependent implementation. The counterexamples are `adjudication_is_not_attention_answer`
+  and `no_judge_ack_keeps_visible_wait`; the opposite readings are executable below.
+
+These are documentary counterexamples and model results, not empirical ratification. They do not reopen the
+independence rule, disposition authority, or the accepted distinction between attention and held decisions.
+No D1/D2 scientific or numerical authority is changed or used to judge scientific results.
+
+### Bindings, inspected surface and memory
+
+Baseline repository commit: `688bac934422866483fcc8e4bc58c1ba80720c80`. Exact source blobs at that commit:
+
+| Source | Git blob; locators used |
+|---|---|
+| Manual, `orchestrator/docs/ssds-8.0-architecture.md` | `38f75696a94a3eb8565fccb3f09f2eba6bbc09c9`; §3, §5.2, §5.10 (f)/(h)(4), §8.3, §10.3, §15, §16.8, §18, §22.3 |
+| Catalogue, `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` | `90bf3eae031966bc7f2324082428ef33c381fd46`; §3.4, §6.8, §10.2-§10.3, §15.2-§15.6, §16.8; input through accepted register rows only |
+| G2 register | `59e15449b511ad2f1b3f67ceaf459f17fe7a3b22`; §4.2 closed kinds, §15, held-chain/S-1/S-3/S-7 and revisions 5-7; §5.6 |
+| Gate-lift plan revision 163 | `bc2d96c5f9483b017d7192c88be05e1eed9ed5a9`; R30/R81/R82/R84/R92/R145/R147, §4.10, §6, carry inventory below |
+| Stakeholder record | `de50d6ed0f89cb13b2682e6041fb95532108fe07`; SD-168, SD-187/188/189, SD-204 and SD-209 |
+
+Survey C at `scratch-l8-2026-11-11/l8-survey/survey-C.md` is a finding inventory of `e56062f9`, not authority;
+its old line numbers were not reused as current code locators. Production source inspection includes
+`admission/{authorize,legality}.py`, `derivation/{reports,workflow,items}.py`, `interface/render.py`, and the
+closed `HUMAN_DECISION` form in `ledger/schema.py`. Existing model framework, runner, intake model and cases
+supply the evidence convention, not the answer oracle. Model expectations below precede execution.
+
+The plan's P1 memory publication is independently resolved by SD-144 and the designated integrated `main`:
+
+```yaml
+pem_basis:
+  accepted_project_state: af02a1ac6236e51e99fec3b981f88c0fa3317699
+  accepted_pem: "af02a1ac6236e51e99fec3b981f88c0fa3317699:PROJECT-ENGINEERING-MEMORY.md (blob e389eea6f0820760d7fe8e0b9ea1d7e4b923b621)"
+  candidate_overlay_semantic_candidate: NONE
+has:
+  - id: DS-001
+    disposition: APPLICABLE
+    reason: external evidence only; synthetic model agreement cannot qualify production owners or prose adequacy
+  - id: PC-001
+    disposition: NOT_APPLICABLE
+    reason: no frozen resource or protocol successor changes; preservation required independently by this task
+  - id: SP-001
+    disposition: NOT_APPLICABLE
+    reason: no source-router or generated-package repair
+  - id: SP-002
+    disposition: NOT_APPLICABLE
+    reason: no protocol publication
+  - id: FF-001
+    disposition: NOT_APPLICABLE
+    reason: no public-source bootstrap publication
+```
+
+All five canonical family metadata blocks were searched, including summary-cold ones; schema validation passes.
+The candidate's older protocol-project PEM blob `15617971…` is not a validated overlay over SD-144 and was not
+composed as one. The accepted memory has `UNINITIALIZED` local-history coverage and external entries with
+`REVIEW_REQUIRED` binding health. DS-001 is a caution, not promoted authority or independent corroboration.
+The bounded historical fallback is the SD-188 source chain, batches 1-7, survey C, the register and the plan's
+complete L8m/C37 carry search. Unsearched history is not evidence of absence. No PEM is modified.
+
+### S-18. Inventory at the baseline
+
+`READY` below is derivation readiness, not end-to-end admissibility; F1 still refuses these records on real
+ledgers. `HD-any` means `Reports._resolved_by_human`: any acting, authenticated-human `HUMAN_DECISION` with the
+exact attention id, not superseded/revoked/blocked/withheld, regardless of outcome. It is reachable in direct
+fixtures even when Admission rejects that form. A judgment about the underlying problem is not HD-any.
+
+| SD-188 kind and key | Derivation owner today | What discharges/removes it today | Readiness today and why | Semantic owner |
+|---|---|---|---|---|
+| Report `{report: rid}` | `Reports.obligations`, `_attention` | HD-any; non-floor withdrawal/reclassification moves to digest, not human discharge; changed target alone never closes | READY by default; target gate refuses it; non-ACCEPT/REJECT also unsupported | Manual/catalogue §15.2-§15.6 |
+| Escalation `{escalated: decision}` | `Reports._escalations` | HD-any; code visits every acting ESCALATE, including S-1's (duplicate realization to remove under SD-188) | WAITING under R92, because no admitted HD answer | §15.5; SD-188; held register rows |
+| No eligible judge `{waiting: obligation}` | `Reports.waiting_attention`, called by `Workflow.obligations` | HD-any permanently suppresses attention while missing judge persists; absence of underlying wait also removes derivation | READY by default although Admission refuses; underlying obligation WAITING | Manual §5.10 (f)/(h)(4), §10.3; PC-5 |
+| Other integrity floors `{floor: integrity:CODE:about}` | `Reports._floor_events`, `Consequences.findings` | HD-any; underlying INTEGRITY remains while finding holds, except late-publication's separate R83 rule | READY by default; refused by R82 | §15.4, §10.2; Phase H owns recovery |
+| Plan amendment `{floor: objective:…}` / `{floor: criteria:…}` | `Reports._amendment_events`, `_plan_amendments` | HD-any; event latched across subsequent acceptance | READY by default; refused by R82 | §15.4, §11/§13.4; SD-182 remains |
+| Disagreement floor `{floor: disagreement:assessment}` | `Reports._disagreement_events`, `_disagreement_floor` | HD-any; later failure staleness or disposition does not erase the latched event | READY by default; refused by R82 | catalogue §6.8; Manual §6, §15.4 |
+| Delegate `{floor: delegate:result:slot:index}` | `Reports._delegate_floor` | HD-any for material findings under scientific=APPLIES; system results excluded | READY by default; refused by R82 | §15.4 delegate floor; §13.5 |
+| F-e's attention (delta run has no absorption) | No attention today; `Workflow._intake_waits`, `FE_WAIT` | no answer form; intake object ending ends step | investigator WAITING; no attention to rate, R147 deviation | S-3; Manual §10.3; R147 |
+| Spent INTAKE budget's attention | No attention today; `Workflow._intake_waits`, `intake_iterations` | standing classification/disposition discharges investigation before budget check; answer alone cannot | investigator WAITING; no attention, R145 deviation | S-3; R145 (system-step budget), catalogue §13.7 pattern |
+| Carried disagreement subtype: unowned offer `{offer, adverse, vetoes}` | `Workflow._disagreement_obligations` | standing pair ending removes it; currently reads no HD answer at all | WAITING explicitly for L8m | L8l, SD-117/S-2 ownership rule applied to offers; §5.10 |
+
+Unowned delta/foreign-change disagreements are not the §6.8 D1/D2 floor: they reach the **no-eligible-judge** row
+through `ADJUDICATE_DISAGREEMENT`; an offer has its own direct attention above. The proposal preserves both
+underlying derivations and their typed targets. The non-standing passing foreign ABSORB reading is carried at L10,
+not "fixed" by an attention answer.
+
+Already settled controls, outside the nine-kind widening: PEM uses latest in-force ACCEPT/REJECT, no supersedes
+(R30); fence and late publication use first in-force ACCEPT/REJECT, no supersedes, one per event/request
+(R81/SD-168). Fence waits until settled; late's answer also answers its INTEGRITY (R83). Keep R84's
+NOT_SETTLED-before-target order and SD-204's exact recovery-event base-prefix check. None is generalized away.
+Operator-journal HUMAN_ATTENTION, GATE_DECISION, and human-held COORDINATION_DECISION remain different objects.
+
+### Questions C42-C48 (no SD numbers assigned)
+
+Each recommendation is **conditional**, not silently selected as accepted authority. The executable `settled`
+label means the recommended branch of this draft only. Rejection or amendment of an option requires re-deriving
+its dependent cases/rows before detailing; model success does not select the option for the stakeholder.
+
+| Question | Recommended option | Alternatives and consequence | Dependent settlement |
+|---|---|---|---|
+| **C42 — per-kind outcomes and counting** | Adopt S-19's narrow notification/answer table; first in-force answer, with only its author's exact-target supersession permitted; one HD per attention per request | Keep all waiting pending a different design; or add ACCEPT/REJECT as endorsement/rollback for plan/report events, which needs explicit scope and effects at the Manual owner. A one-shot no-supersession rule would prevent human correction; latest-any-human could silently replace another human's decision | S-19; all new HD admissibility, counting and effect rules |
+| **C43 — answer content and in-place schema 1** | Confirm `fields.content_ref: {digest}` required for ANSWER and REDIRECT, absent otherwise; `fields.redirect: {obligation}` required only for REDIRECT; existing content-object retention and secret checks; R160-style guards until consumers built | Outcome-only ANSWER (cannot recover the answer); existing report content as the answer (mutable/ambiguous authorship); or new schema version with migration. No form accepted by SD-187 is implicitly widened | S-19/S-22; C-G6, L1c closed-object audit and refusal mappings |
+| **C44 — resolving record and blocking tasks (PC-4)** | Manual owner explicitly states separate human-attention acknowledgment and adjudication/coordination decisions: a HUMAN_DECISION targets the derived attention, which resolves to the report identity; an ADJUDICATION resolves only adjudication. A blocking task resumes as a new attempt only after all its required resolving decisions are in force | One authenticated, independent in-force ADJUDICATION could also answer that report's attention, reducing two records to one; it needs explicit outcome mapping and inspector behavior. Reading any resolving record as closing all obligations would let a principal close an R3 floor, forbidden by A8 | S-20; report/challenge double-record rule, resumption; requires accepted Manual clarification/amendment |
+| **C45 — persistent condition attentions (PC-5)** | Keep no-judge, unowned-offer, F-e and spent-budget entries visible after a human response, WAITING on the actual remedy with the response shown; no repeated READY answer prompt, no manufactured closure. Condition ending removes the condition entry; a new occurrence is a new event | A single notification closed forever hides continuing no-judge attention; immediate re-prompting spends human effort without changing eligibility; a human override of judge/budget/intake rules requires upstream authority changes and is not offered here | S-21; Manual §5.10/§10.3/§16.8 clarification/amendment, S-3 restoration and carried waits |
+| **C46 — REDIRECT** | A pointer only to an already-derived, causally corresponding COORDINATE, ADJUDICATE or ADJUDICATE_DISAGREEMENT obligation; existing holder and allowed outcomes unchanged; never creates/reopens a route. With no such target, refuse REF_TARGET | Keep REDIRECT refused (OBLIGATION_OUTCOME_INVALID) until a later design; or create a new coordination/held chain, requiring a new Manual decision. Never route to an arbitrary person, URL, task, plan, candidate or different event | S-19/S-22; schema redirect member, per-kind conditional D cells |
+| **C47 — merged inspector judgment** | One signed request explicitly carries one separate HD per listed member, all independently admissible with a common allowed outcome; duplicates refused, no wildcard/implicit members. The UI groups their one human judgment; no new multi-target record | Add a closed multi-obligation target (larger schema/identity change); or retain display-only merges and ask once per member (does not realize §15.6's one judgment). Preserve never-lost salvage outside the refused HD batch | S-22; C-G5 merged-entry realization |
+| **C48 — identity under materiality change** | Key new attention identities on their typed source event/condition occurrence, excluding display materiality and routing-plan choice. Higher/lower display priority cannot lose an answer; a distinct event can | Keep current parameter hash, so upgrading the same event re-prompts even after a human answer; or historical alias matching (more machinery). Confirm fixture-only identity change and rebuild affected fixtures; never silently rewrite old target ids or real ledgers | S-19/S-21/S-22; future L8m closed-object/identity audit; existing PEM/fence/late identities preserved |
+
+For C43 the digest denotes a retained, secret-checked content object carrying the human's answer narrative in its
+canonical home. It is inert data, not executable instructions. A digest alone is not evidence of content presence:
+missing object -> `REF_OBJECT`; wrong closed shape -> `SCHEMA_RECORD`. Presence is mechanically checked; adequacy
+and meaning of the prose are the human's responsibility and challengeable. C43/C48 are explicit in-place schema-1
+and obligation-identity changes for opt-in fixture rules only, pending stakeholder confirmation and L1c audit.
+No claim is made that every stored scratch fixture can be migrated without regeneration.
+
+### S-19. Six outcomes, effects, counting and loss
+
+The table is exhaustive over the six accepted vocabulary tokens for each of SD-188's nine kinds. A report
+question is split because acknowledgment does not answer it. Symbols below include the admissibility condition,
+meaning and effect; common counting/supersession/loss rules immediately after the table apply to **every cell**.
+
+- **A**: admit ACKNOWLEDGE, human has seen this event; closes only its notification, never its underlying work.
+- **Q**: admit ANSWER with C43 content; human supplies the requested decision/explanation, closes notification only.
+- **D**: admit REDIRECT with content and C46 target iff the matching route already exists; closes notification only,
+  exposes the unchanged route. Without target/ref correspondence refuse `REF_TARGET`.
+- **M**: admit MOOT, explicit human judgment that this event needs no further attention; closes notification only.
+  Machinery does not infer mootness from a moved target or a now-stale failure.
+- **W(A/Q/D)**: same admissibility and recorded meaning, but under C45 the still-present condition stays visible
+  WAITING on its remedy, with this answer; it is not discharged and does not become READY again merely to ask twice.
+- **X**: refuse `OBLIGATION_OUTCOME_INVALID`: this kind has no accepted/proposed domain choice or effect for that
+  token. ACCEPT/REJECT cannot stand for an acceptance, disposition, repair or rollback record. For live condition
+  rows MOOT cannot assert that a still-derived structural condition has vanished.
+
+| Kind | ACKNOWLEDGE | ANSWER | ACCEPT | REJECT | REDIRECT | MOOT |
+|---|---|---|---|---|---|---|
+| Report, notification (including Serious Challenge's attention) | A | Q | X | X | D | M |
+| Report, HUMAN_QUESTION | X (question unanswered) | Q | X | X | D | M |
+| Escalation attention, any attention route in S-20 | A | Q | X | X | D | M |
+| No eligible judge | W(A) | W(Q) | X | X | W(D) | X |
+| Other integrity floors | A | Q | X | X | D | M |
+| Plan amendment | A | Q | X | X | D | M |
+| Disagreement floor (§6.8 event) | A | Q | X | X | D | M |
+| Delegate floor | A | Q | X | X | D | M |
+| F-e | W(A) | W(Q) | X | X | W(D) if an independently derived matching route exists | X |
+| Spent INTAKE budget | W(A) | W(Q) | X | X | W(D) if an independently derived matching route exists | X |
+| Carried unowned-offer disagreement | W(A) | W(Q) | X | X | W(D) if an independently derived matching route exists | X |
+
+**What effects do not follow.** An integrity acknowledgment leaves INTEGRITY and Phase H recovery; disagreement
+acknowledgment/MOOT leaves the failure, its veto and admissible disposition routes; amendment acknowledgment
+leaves PLAN_ACCEPT and issuability, does not reject/accept a plan revision or create an AMEND. A Serious Challenge
+attention answer leaves ADJUDICATE and its freeze. A delegate answer does not erase its material finding. An
+escalation answer changes neither the originating coordination's counted answer nor any item/realignment chain.
+C42 deliberately offers no general-purpose human plan mutation through HUMAN_DECISION. L8n's accepted narrow
+human AMEND carrier remains its own route, including SD-209's current-Objective acceptance requirement.
+
+**Counting (C42).** Per typed attention identity, choose the first admitted in-force authenticated human answer
+whose outcome and fields are admissible for that kind. In-force = acting in the evaluated state (Manual §5.2),
+not superseded, REVOKED, BLOCKED, or withheld by loss (§15.2/§3.4). Two records in one request naming the same
+attention refuse the entire HD batch with `OBLIGATION_RESULT_DUPLICATE`, regardless of order or outcome;
+record-id sorting cannot choose a human decision. On later requests, a counting answer makes an ordinary second
+answer `OBLIGATION_ANSWERED`, including a condition entry still visible in WAITING. The counted answer's author
+may replace it by one explicitly superseding HD on exactly that attention (`AUTH_SUPERSEDES` otherwise); this
+exception resolves the historical target even after a notification leaves the open list. It changes no source
+report or judgment. If no answer is in force, an otherwise-derived attention is answerable anew. Unauthorized,
+wrong-target, nonacting and unsupported-outcome records never count. No new generic authority to supersede
+another human is proposed. The special R30/R81 control families retain their different rules.
+
+**Identity (C48).** Report and escalation keys name the source record; immutable amendment/disagreement/delegate
+events keep their current event components; materiality and selected standing plan are display/routing data.
+A condition key names the waiting obligation (or exact offer/adverse/vetoes triple), reason and occurrence:
+the first admitted position where this condition became continuously present. This is a pure historical
+derivation, not a new counter or operator-state latch. Across uninterrupted waiting, unrelated admissions,
+policy display changes and loss of the answer, identity stays fixed. When the condition genuinely ends and
+later returns, its new onset distinguishes a new attention; an old acknowledgment must not suppress it.
+F-e/spent attention keys additionally name the intake object's exact run and investigator-step identity.
+
+**Loss/reopen, all nine kinds.** A retained source event outlives a pre-boundary HD, which is no longer in force:
+notification reopens READY, persistent-condition attention becomes READY for a fresh response while the
+underlying obligation remains WAITING. The old answer is not revived by matching bytes. The same rule holds on
+blocking/revocation of the sole answer; authorized supersession counts its replacement only while in force.
+Already completed integrations/repairs are not undone by loss of the notification answer; their own owners
+re-evaluate their records. Reports lost inside an abandoned interval cannot be enumerated (§15.2); no invented
+reopening of unknown ids. A now-absent condition creates no attention merely because an old answer was lost.
+
+**Readings weighed/refuted.** `today_gate` keeps R82's target/outcome restrictions; `any_outcome` treats all six
+as interchangeable; `last_wins` permits another human to overwrite a response; `record_order` resolves a
+same-request conflict; `no_supersession` forbids author correction; `foreign_supersession` accepts another
+human's; `loss_keeps_answer`, `nonacting_counts` and `materiality_rekeys` lose the identity/force distinctions.
+The case module names a discriminator for each. Owner text fixes force, human class, loss and separate work;
+C42/C43/C48 choose the remaining semantics. Neither the code's HD-any nor its separate first/latest readers
+supply that authority.
+
+### S-20. ESCALATE routes, PC-2 and report resolution
+
+SD-188 decides coexistence, so no question reopens it. The route that produced the decision, not its outcome
+spelling alone, determines the realization:
+
+| Origin | After ESCALATE | After the attention's human answer |
+|---|---|---|
+| Item route: kept fence, spent item budget, out-of-scope NO_PASS, DISCREPANCY, adverse item-level no-part | Attention plus the same still-owed COORDINATE; ESCALATE answers no item decision (§15.5/R85/SD-54) | principal/held-human still owes its permitted AMEND/PARTITION, kept-fence DECLINE; attention answer cannot count as one |
+| Item chain already held by recurrence threshold | Held COORDINATE remains held; an ESCALATE still does not answer it; its notification may coexist | HD is never the held answer; only an eligible human COORDINATION_DECISION advances the chain |
+| S-1 realignment chain | ESCALATE answers that decision; next and every later chain decision is human-held (S-1/R142) | No additional escalation attention for that same S-1 transition; code's blanket `_escalations` must not duplicate it |
+| Report COORDINATE | decision answered; escalation attention owes human response (§15.5/R92) | no new COORDINATE invented; underlying challenge/plan work stays on its existing route |
+| Detected recurrence (template/family/revert/discrepancy), REFUSED integrated-result/specification review, pem.stale_binding | decision answered once; escalation attention remains (R92/S-10) | no held chain silently substituted; stale-binding/review consequences still derive under their owners |
+| Late-revert/re-apply coordinations | ESCALATE answers nothing; AMEND-only route stays derived (R86/R91) plus attention | only the actual bound AMEND answers the coordination; R30 widening cannot shortcut publication recovery |
+| NEWER_EXTERNAL advisory (S-7/R177-R178) | decision answered once; attention, no S-1 chain | same newer triple stays answered; different newer triple is a new decision; no restoration/post-answer chain |
+| pem.update_proposed | no ESCALATE in its allowed set | unchanged; cannot acquire an escalation via this widening |
+
+`all_held` and `all_attention` are refuted by item-route and S-1 cases; `human_answers_item` by the unchanged
+item decision after HD; `advisory_reopens` by the unchanged newer-triple decision. Revision 7's proposed
+recurrence.discrepancy register wording is **not accepted by revision 8**. If/when that subtype is present under
+SD-150/SD-151, its once-answered decision has the same attention behavior as the other event recurrences.
+No revision-7 threshold, firing point or disposition is altered or used to authorize a Stage D step here.
+
+**PC-4 and resumption, conditional C44.** Keep ADJUDICATION and HD as separate typed answers. A principal's
+coordination cannot close a floor; a human adjudication cannot silently close a different R3 decision. The
+report identity is reached through HD's exact attention target, satisfying persistence by typed indirection
+only after the Manual owner confirms it. If a blocking HUMAN_QUESTION's only required decision is its
+attention, ANSWER or MOOT enables a new attempt (subject to current eligibility and other waits). REDIRECT
+keeps the task waiting for its named route. If a BLOCKER or AMENDMENT_REQUEST also needs COORDINATE, HD alone
+never resumes it; if a Serious Challenge needs ADJUDICATE, neither HD alone nor mere acknowledgment does so.
+All blocking reports of the same task must be resolved; one answer cannot release a task still blocked by
+another report. Reopened decisions suspend dependent work again; no existing attempt's execution is rewritten.
+C44's Manual amendment is needed before choosing between these readings, not as a post-build documentation fix.
+
+### S-21. Condition waits, F-e, spent budget and unowned disagreements
+
+Conditional C45, acknowledgment and resolution are distinct observables: `(attention displayed, answer state,
+underlying wait)`. Before any answer they are `(true, READY, remedy)`; after a counting A/Q/D response
+`(true, WAITING, remedy)`, with actor/content/target and missing remedy shown. A new response is permitted only
+by C42 supersession, or after the old answer loses force. No perpetual fresh prompt is generated.
+
+- **No judge:** remedy is an eligible route under Manual §5.10 in this state, or legitimate changed/withdrawn
+  work. A human answer never changes independence, policy, frame acting or basis validity. The veto persists.
+- **Unowned delta/foreign/offer disagreement:** response is to the attention, not a disposition or owner
+  assignment. It never makes an ABSORB stand or lifts an adverse disposition. Existing admissible reassessment
+  and challenge routes remain exactly their owners'; R161/R166's challenge-route discrepancy stays at L10.
+- **F-e:** restore S-3's `waits: HUMAN_ATTENTION` and actually derive an answerable attention, but the investigator
+  still cannot classify a delta with no absorption-origin run. Answering lifts only the *staging wait on L8m*,
+  after acceptance/build, not the F-e impossibility. No classification/disposition form is invented; normal
+  realignment/object termination ends that instance. C39's admission-entry intake design stays separate.
+- **Spent INTAKE budget:** derive the attention when the investigator step remains undischarged and its R145
+  count reaches the current budget. Answering lifts only the L8m staging wait, never resets iterations or
+  grants another task. A standing classification/disposition discharges first; a legitimate policy budget
+  increase may make it ready under R145's count without changing that count. A new return to spent after the
+  condition ceased is a new occurrence. No item-style principal/AMEND chain is invented for a system step.
+
+`permanent_close` and `repeat_prompt` respectively hide or endlessly re-ask a persistent problem;
+`answer_repairs` clears its underlying wait; `reset_budget` grants another iteration; `reuse_episode` lets a
+past acknowledgment silence a later condition. Each has an explicit case. These choices restore the carried
+attention assertions in the **design** only; real-owner assertion migrations belong to L8m detailing/build.
+
+### S-22. Closed forms, REDIRECT and inspector
+
+C43 adds only two closed optional members to HUMAN_DECISION fields; conditionally required as specified above.
+Target stays `{obligation: id}`. Extra fields or content on ACKNOWLEDGE/ACCEPT/REJECT/MOOT are
+`SCHEMA_RECORD`. C46 redirect target must already be derived at the admitting head, be one of the three named
+kinds, and be linked by the actual derivation to the same source report/event/condition; mere matching plan,
+unit or textual similarity is not linkage. A consumed coordination is not derived and cannot be revived by a
+pointer. A cross-frame route that cannot act for the source is not matching. Record uses no new envelope,
+authority holder or role. On a persistent condition D records a pointer and leaves the condition visible; on
+other notifications it closes only the attention. The destination is never answered by the redirect itself.
+
+Proposed refusal mappings: `AUTH_ACTOR` for nonhuman; `AUTH_SUPERSEDES` for invalid replacement;
+`OBLIGATION_NOT_DERIVED` for nonexistent or not-current event (except the exact authorized replacement);
+`OBLIGATION_ANSWERED` for a second answer without replacement; `OBLIGATION_RESULT_DUPLICATE` for duplicate HDs
+in one request; `OBLIGATION_OUTCOME_INVALID` for table X; `REF_TARGET` for an invalid redirect; `REF_OBJECT`
+for missing retained content; `SCHEMA_RECORD` for malformed/extra fields; `SCHEMA_UNSUPPORTED` for the unchanged
+F1/staging boundary. Existing unrelated step codes, authentication, secret checks, NOT_SETTLED ordering and
+SD-204's REF_BASE condition still apply. The proposed mappings and widened duplicate meaning require C43
+confirmation; no new reason-code token is introduced.
+
+Inspector (§16.8): show each kind's allowed outcomes **and effects**, required content/redirect fields, counted
+answer and in-force state, source identity and revision, related still-open obligations, missing remedy,
+changed-target/withdrawn annotations, confidential-content limits and qualified head. C45 condition entries
+remain in the visible wait list, not a cold digest. C47 merges enumerate exact members; one HD cannot discharge
+an unlisted member or a later event. A mixed merge offers only the intersection of allowed outcomes; with an
+empty intersection it cannot be answered as one judgment and must be split. A refused member refuses all HDs
+of the batch; unrelated never-lost reports still follow existing salvage. No multi-target wildcard, hidden
+cross-member supersession, agent answer, or outcome inferred from a prose reference.
+
+Material realized record retained/projected (within requested design scope, not a new product expansion):
+the source event, human actor, outcome, content/redirect references, admission/frame/force/loss status and related
+unresolved work, through the existing ledger and inspector (§0.5/§16.8). The intended reader is the deciding
+human or reviewer asking what was answered, what still waits and why. The design models retain only abstract
+facts and expected/observed case results; they omit real human narratives, credentials and live ledger data.
+No new production storage/export surface or retention change is authorized; implementation remains pending.
+
+### S-23. Carry closure and evidence contract
+
+This inventory covers **all** baseline `L8m|C37` matches and the named nonliteral carries. Line numbers here
+refer only to immutable baseline `688bac93`; use rule/section identifiers after editing. Repeated status/history
+mentions route to the substantive row, not separate obligations silently dropped.
+
+| Baseline plan locator(s) | Carry | Disposition in this draft |
+|---|---|---|
+| status line 6 (revisions 124, 129, 143, 154, 156, 163); §4.10 rows 4817, 4821, 4825-4826; 4836-4837; 4865-4876 | Stage S before detailing; C37 nine-kind scope; interim waits | S-18/S-19/S-21, conditional C42-C48; no build/acceptance claim |
+| R30 §4.3; R81/R82/R84/R92 §4.8; §6 at 6805 | authorization/target gate, count, duplicate code, NOT_SETTLED, ready-but-unanswerable defect | S-19/S-22; current gates unchanged until build; R81 widening note retained for L10 |
+| 5147 (L8b), survey PC-4/PC-5 | report resolving record; persistent no-judge attention | SC-S19, C44/C45; S-20/S-21 |
+| R145 at 5557-5560; R147 at 5577-5582 | spent-budget escalation and F-e | S-21; explicit attention plus unchanged semantic wait; A-G15 closes only as a proposed design |
+| 5636, 5653 (L8d test 1); R147 original assertion | S-3 `unanswerable_delta_waits_with_human_attention`, `waits: HUMAN_ATTENTION` | model discriminator restored; future real derivation case must replace R147 substitution; tests 4/5 must add answered-but-still-waiting and no-budget-reset cases |
+| 5782, 5795, 5859 (checks/C36 pointer) | same F-e/C37 carry and C36-C41 batch | same S-21 disposition; C36 remains SD-187; no re-asking accepted forms |
+| 6235 (R161), 6317, 6398 (L8f) | route-less delta/foreign disagreement; non-standing ABSORB; challenge-route discrepancy | S-18/S-21 answers only attention; eligibility/veto semantics and R161/R166 inconsistency stay at L10 |
+| 6590, 6650, 6690, 6697 (L8h R177/R178) | newer-external ESCALATE and attention-answer closure | S-20 attention, no S-1 chain; exact L8h end-to-end answer scenario still owed at build; human-AMEND scenario stays L8n/L9 |
+| 4825, 6708, 6741-6748, 6920 (tranche closeout) | L8l unowned-offer disagreement; all attention waits still open | direct offer subtype in S-18/S-21, no invented owner/disposition; closeout and final acceptance remain open |
+| §4.9 C34/SD-182 | amendment attention cannot repair a missing Objective | S-19; no lift of missing-Objective refusal; L8n/SD-209 boundaries unchanged |
+| survey C-G1/C-G2/C-G3 | target sets, per-kind outcomes, counting/supersession/materiality | S-19/S-21, C42/C45/C48; future shared derivation owner consumed by Admission/inspector |
+| survey C-G4/C-G5/C-G6 | escalation route, inspector/merged answers, content member | S-20/S-22, C43/C44/C46/C47; L1c audit owed |
+| survey C-G7; R148; §6 final line | real-ledger F1 and shadow-3 open attention | unchanged; L10 disclosure, no production qualification |
+
+**Design evidence.** `models/attention_gl.py` and `models/cases_gl_attention.py`, wired into `run_models.py`.
+The authored candidate has 196 cases and 23 distinct refuted readings. They exercise all six outcomes per kind, the separate control families, answer histories, loss and frame-force,
+per-request duplication, supersession, existing-route redirects, merged members, recurring conditions, blocking
+resumption, held versus attention escalation and the original F-e assertion. Every refuted reading has a
+counterexample that the runner requires it to fail. The proposed branch's expected values are written from the
+named owners and conditional settlements, not generated by evaluating that branch. Table admissibility and
+state effects are separate observations, so an admitted response cannot hide an unchanged wait.
+
+The `today_gate`, `today_intake`, `permanent_close`, `all_attention` and `materiality_rekeys` readings model narrow observed
+baseline behaviors; they are not whole production implementations. A model failing them is not a failing
+production test. Production qualification remains owed at the real authenticated Admission, derivation,
+inspector and Dispatcher boundaries, including both record orders, retained content, challenge/loss replay,
+frames, condition disappearance/return, and signed fixture compositions. No orchestrator source or test changes
+are part of this round. Cross-family Review must challenge both the prose and the author-chosen oracles.
+
+**Baseline owner probe (read only).** In the unchanged `test_reports` Scenario fixture, a HUMAN_QUESTION's
+attention reads READY; `Legality.codes` on its human ACCEPT returns `{OBLIGATION_NOT_DERIVED}`. Directly
+injecting a human ACKNOWLEDGE of a no-judge attention removes that attention while the underlying obligation
+still reads `WAITING ('no eligible judge',)`. This probes real derivation and the Legality target gate, not
+signed Admission: fixture injection deliberately bypasses authorization, so it proves no admitted human answer.
+The report retains the reproduction recipe. No live ledger, agent execution or orchestrator suite was run.
 
 ## Checks
 
