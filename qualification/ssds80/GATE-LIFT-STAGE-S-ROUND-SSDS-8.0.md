@@ -819,6 +819,9 @@ exception resolves the historical target even after a notification leaves the op
 report or judgment. If no answer is in force, an otherwise-derived attention is answerable anew. Unauthorized,
 wrong-target, nonacting and unsupported-outcome records never count. No new generic authority to supersede
 another human is proposed. The special R30/R81 control families retain their different rules.
+The author-only replacement is catalogue R8's existing supersession authority by kind (a support-tier record is
+superseded only by its own author's reassessment), not a new choice that C42 introduces. *[Cross-family review,
+Claude.]*
 
 **Identity (C48).** Report and escalation keys name the source record; immutable amendment/disagreement/delegate
 events keep their current event components; materiality and selected standing plan are display/routing data.
@@ -934,6 +937,14 @@ empty intersection it cannot be answered as one judgment and must be split. A re
 of the batch; unrelated never-lost reports still follow existing salvage. No multi-target wildcard, hidden
 cross-member supersession, agent answer, or outcome inferred from a prose reference.
 
+**Consumers of the open attention set.** An answered notification leaves the derived set, so every reader
+that infers a fact from that set must read the event instead. The one found: `Briefing.unfloored_failures`
+(`derivation/briefing.py`) lists a counting failure as "failure counted, no floor event" (rendered by
+`interface/render.py`'s digest) whenever no current `HUMAN_ATTENTION` names its `disagreement:` floor. After a
+human answers that floor, the failure would be shown as never having raised one. The floor event is latched
+(§6.8) and must still count as raised whatever its attention's answer state; L8m detailing inventories every such
+consumer at the real owners. *[Cross-family review, Claude.]*
+
 Material realized record retained/projected (within requested design scope, not a new product expansion):
 the source event, human actor, outcome, content/redirect references, admission/frame/force/loss status and related
 unresolved work, through the existing ledger and inspector (§0.5/§16.8). The intended reader is the deciding
@@ -962,6 +973,7 @@ mentions route to the substantive row, not separate obligations silently dropped
 | survey C-G1/C-G2/C-G3 | target sets, per-kind outcomes, counting/supersession/materiality | S-19/S-21, C42/C45/C48; future shared derivation owner consumed by Admission/inspector |
 | survey C-G4/C-G5/C-G6 | escalation route, inspector/merged answers, content member | S-20/S-22, C43/C44/C46/C47; L1c audit owed |
 | survey C-G7; R148; §6 final line | real-ledger F1 and shadow-3 open attention | unchanged; L10 disclosure, no production qualification |
+| cross-family review of `cb55780a` | readers inferring facts from the open attention set (`unfloored_failures`) | S-22 consumer paragraph; inventoried and tested at L8m detailing |
 
 **Design evidence.** `models/attention_gl.py` and `models/cases_gl_attention.py`, wired into `run_models.py`.
 The authored candidate has 196 cases and 23 distinct refuted readings. They exercise all six outcomes per kind, the separate control families, answer histories, loss and frame-force,
