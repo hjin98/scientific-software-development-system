@@ -5,11 +5,11 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
-  revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted on the text a bounded GPT-family check of the application passes, that check pending, governing no Stage D step until then; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
+  revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted (SD-210 to SD-216) on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check (NO-PASS B1, repaired, rechecked PASS); its rows govern L8m's detailing; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
 created_date: 2026-10-18
 revised_date: 2026-11-15
 revision: >-
-  8 (S-18 to S-23, batch 8 under SD-188; decided by SD-210 to SD-216, record item 132; accepted on the checked text, check pending); 7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
+  8 (S-18 to S-23, batch 8 under SD-188; decided by SD-210 to SD-216, record item 132; accepted on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check passed); 7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, semantic candidate dddfedf72ed9711b8fcd46865b5c99eb50771ac5; amendments A1-A3 accepted, SD-53, semantic candidate 2a17a8305db5ed312dc453f9d86ccf5faee8ab74)
 governing_workplan: workplans/active/SSDS-8.0-GRAPH-NATIVE-DETERMINISTIC-ORCHESTRATION-ARCHITECTURE.md (design revision 24, accepted at G1)
 mechanism_input: orchestrator/docs/ssds-8.0-mechanism-catalogue.md (non-authoritative; residual register RR-1 to RR-11)
@@ -46,8 +46,8 @@ REVISION 5 (2026-11-03, proposed; not Reviewed, not accepted): the gate-lift pla
         any Stage D step it governs.
 REVISION 8 (2026-11-15): L8m batch 8 adds the S-18 to S-23 rows. Reviewed cross-family (Claude, PASS) and
         decided by SD-210 to SD-216 (record item 132), which settle C42-C48 and resolve SC-S18 and SC-S19. The
-        rows bind on the text a bounded GPT-family check of the application passes, and govern no Stage D step
-        until then; revision 7 retains its separate status.
+        rows bind on the text a bounded GPT-family check of the application passes: it passed at 33c646f1
+        (blob 85cde2b6) after B1's repair. Revision 7 retains its separate status.
 GOVERNS: the settlement of the mechanism catalogue against executable design models (Stage S, done at revision 1) and
          the plan for shadow implementation, Phases D-H (Stage D, authorized by G2).
 DOES NOT GOVERN: architecture (the accepted Manual owns it), any subject's governance (no SSDS authority
@@ -297,7 +297,7 @@ Closed-schema changes these rows imply are each an in-place correction for the s
 gate-lift plan's L1, as SD-67, SD-69 and SD-127 were: the `{absorption}` target and `identity` type, the
 consultation member `newer`, and the `TASK_RESULT` enumeration.
 
-**Rows added by L8m Stage S batch 8 (revision 8; decided by SD-210 to SD-216, accepted on the checked text).**
+**Rows added by L8m Stage S batch 8 (revision 8; decided by SD-210 to SD-216, accepted at `33c646f1` after the bounded GPT-family check).**
 - **Sources and conditional choices.** SD-188 (C37), the accepted Manual and the earlier accepted register
   rows as bound in [round batch 8](../../qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-8-r30s-widening-s-18-to-s-23-proposed-2026-11-15).
   S-18's inventory and S-19 to S-23 are one decision. SD-212 and SD-213 adopt C44's and C45's readings as
@@ -598,8 +598,11 @@ Every Manual §32.3 trigger applies. In addition: a Stage S model needs a semant
 the S-18 to S-23 rows. Codex drafted them (`cb55780a`); Claude's cross-family review passed them with two text
 repairs (`qualification/ssds80/L8M-STAGE-S-REVIEW-CB55780A-CLAUDE.md`); the stakeholder decided C42-C48 as
 recommended, taking the reviewer's view on C44-C46 (record item 132). Claude applied the decisions. The rows
-bind on the text a bounded GPT-family check of that application passes, and govern no Stage D step until then
-and until L8m is detailed. Revision 7's proposed
+bind on the text a bounded GPT-family check of that application passes. That check returned NO-PASS on one
+attribution (B1, catalogue R8), repaired in `33c646f1`, and its recheck passed
+(`qualification/ssds80/L8M-STAGE-S-DECISION-CHECK-DADD6DDB-CODEX.md`,
+`qualification/ssds80/L8M-STAGE-S-B1-RECHECK-33C646F1-CODEX.md`). The rows are accepted on blob 85cde2b6 at
+`33c646f1` and govern L8m's detailing; nothing is built until L8m is detailed and built. Revision 7's proposed
 status and SD-150/151 boundary are unchanged. The round owns the inventory, readings, model cases and
 remaining real-owner evidence obligations; every prior revision's text is retained.
 

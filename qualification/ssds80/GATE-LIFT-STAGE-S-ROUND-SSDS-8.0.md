@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, application's bounded GPT-family check pending; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+  batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -643,7 +643,7 @@ each delta is current) goes with A12, and a rebase of an `X` with `A ≠ ∅` st
 **Status: decided by SD-210 to SD-216 (stakeholder record item 132).** Governing SSDP 7.2.1. Codex (GPT family)
 drafted this batch at `cb55780a`; Claude reviewed it cross-family
 ([review](L8M-STAGE-S-REVIEW-CB55780A-CLAUDE.md)) and applied the decisions below. The rows bind on the exact
-text that a bounded GPT-family check of that application passes. No Stage D step, refusal lift or real-ledger
+text that a bounded GPT-family check of that application passes; the bounded GPT-family check passed at `33c646f1` ([Codex check](L8M-STAGE-S-DECISION-CHECK-DADD6DDB-CODEX.md), [B1 recheck](L8M-STAGE-S-B1-RECHECK-33C646F1-CODEX.md)), so they bind at that text. No Stage D step, refusal lift or real-ledger
 answer follows until L8m is detailed and built; R92, R145, R147 and F1 remain in force until then.
 
 **The decisions, and what they change below.** The text below keeps the questions and readings as drafted.

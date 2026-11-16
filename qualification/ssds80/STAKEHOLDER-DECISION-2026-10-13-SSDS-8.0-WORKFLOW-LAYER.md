@@ -1535,7 +1535,7 @@ No admitted record changes.
 - **SD-214 (C46):** `REDIRECT` stays refused (`OBLIGATION_OUTCOME_INVALID`) for every attention, until a design gives it a route of its own.
 - **SD-215 (C47):** a merged entry is answered by one signed request carrying one `HUMAN_DECISION` per listed member, with an outcome allowed for every member. Any refused member refuses all of the request's human decisions. There is no multi-target record and no wildcard.
 - **SD-216 (C48):** a new attention's identity is keyed on its typed source event, or on the condition and its occurrence, without display materiality or the routing plan. This is an identity change for opt-in fixtures only: affected fixtures are rebuilt, and no real ledger or old target id is rewritten. The PEM, fence and late identities are unchanged.
-- **The rows.** G2 workplan revision 8's rows are accepted as amended by SD-210 to SD-216, on the exact text that a bounded GPT-family check of that application passes. Until then they govern no Stage D step. R92, R145, R147 and F1 stay in force until L8m is detailed and built.
+- **The rows.** G2 workplan revision 8's rows are accepted as amended by SD-210 to SD-216, on the exact text that a bounded GPT-family check of that application passes. Until then they govern no Stage D step. *[Applied: Codex Astra's check returned NO-PASS on one attribution (B1), Claude repaired it in `33c646f1`, and the recheck passed; the rows bind on G2 workplan blob `85cde2b6` at that commit.]* R92, R145, R147 and F1 stay in force until L8m is detailed and built.
 
 No admitted record changes.
 
