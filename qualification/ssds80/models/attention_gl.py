@@ -1,6 +1,7 @@
-"""L8m Stage S batch 8, S-18..S-23, SSDP 7.2.1: CONDITIONAL design model.
+"""L8m Stage S batch 8, S-18..S-23, SSDP 7.2.1: design model.
 
-`settled` is the recommendation awaiting C42-C48, not accepted semantics. No production
+`settled` is the semantics SD-210 to SD-216 adopted (stakeholder record item 132), with
+REDIRECT refused (SD-214); `redirect_admitted` is C46's rejected pointer reading. No production
 imports. Events, authenticated actors, causal routes, acting/force and retained objects
 are supplied facts: this does not implement authentication, Git, S1/S2 or Admission.
 The separate case module supplies expectations from the round and owner texts.
@@ -68,7 +69,9 @@ def allowed(a: Attention, reading="settled") -> frozenset[str]:
         return OUTCOMES
     if a.kind not in NOTIFICATIONS | CONDITIONS:
         return frozenset()
-    result = {"ACKNOWLEDGE", "ANSWER", "REDIRECT"}
+    result = {"ACKNOWLEDGE", "ANSWER"}
+    if reading == "redirect_admitted":  # C46's pointer reading, not adopted (SD-214)
+        result.add("REDIRECT")
     if a.kind not in CONDITIONS:
         result.add("MOOT")
     if a.kind == "question":
@@ -126,13 +129,13 @@ def admit(a: Attention, r: Answer, history=(), routes=(), objects=frozenset({"an
         return "OBLIGATION_NOT_DERIVED"
     if r.outcome not in allowed(a, reading):
         return "SCHEMA_UNSUPPORTED" if a.kind in CONTROLS else "OBLIGATION_OUTCOME_INVALID"
-    needs_content = r.outcome in {"ANSWER", "REDIRECT"}
+    needs_content = r.outcome == "ANSWER" or (r.outcome == "REDIRECT" and reading == "redirect_admitted")
     if reading != "contentless_answer":
         if needs_content != (r.content is not None) or (r.outcome == "REDIRECT") != (r.redirect is not None):
             return "SCHEMA_RECORD"
         if needs_content and r.content not in objects:
             return "REF_OBJECT"
-    if r.outcome == "REDIRECT" and reading != "invent_redirect":
+    if r.outcome == "REDIRECT":  # reachable only under redirect_admitted
         if not any(t.id == r.redirect and t.event == a.event and t.derived and t.acts_for_source
                    and t.kind in {"COORDINATE", "ADJUDICATE", "ADJUDICATE_DISAGREEMENT"} for t in routes):
             return "REF_TARGET"

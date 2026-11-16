@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 8 (S-18 to S-23) proposed under SD-188, not Reviewed, not accepted, conditional C42-C48; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+  batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, application's bounded GPT-family check pending; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -636,12 +636,27 @@ Evidence: S-17's three cases.
 **`A ≠ ∅`.** Under SD-161 an adopting integration stays refused until A12. S-8's rebase rule (`A' = A` only while
 each delta is current) goes with A12, and a rebase of an `X` with `A ≠ ∅` stays refused until then.
 
-## Batch 8: R30's widening (S-18 to S-23), proposed 2026-11-15
+## Batch 8: R30's widening (S-18 to S-23), proposed 2026-11-15, decided 2026-11-15
 
-**Status: author draft for cross-family Review and later stakeholder acceptance.** Governing SSDP 7.2.1;
-C37/SD-188 authorizes this round only. All settlements below are proposals, with the explicitly conditional
-parts awaiting C42-C48 and, where named, an accepted Manual amendment. No Stage D step, refusal lift, real-ledger
-answer, or acceptance follows from these models. R92, R145 and R147 remain in force. Author: GPT family.
+**Status: decided by SD-210 to SD-216 (stakeholder record item 132).** Governing SSDP 7.2.1. Codex (GPT family)
+drafted this batch at `cb55780a`; Claude reviewed it cross-family
+([review](L8M-STAGE-S-REVIEW-CB55780A-CLAUDE.md)) and applied the decisions below. The rows bind on the exact
+text that a bounded GPT-family check of that application passes. No Stage D step, refusal lift or real-ledger
+answer follows until L8m is detailed and built; R92, R145, R147 and F1 remain in force until then.
+
+**The decisions, and what they change below.** The text below keeps the questions and readings as drafted.
+Where it says "conditional", "C42" to "C48" or "proposed", read the decision.
+- **SD-210 (C42):** S-19's table and counting rule, with every `REDIRECT` cell refused (`X`) by SD-214.
+- **SD-211 (C43):** one member only, `fields.content_ref`, required for `ANSWER` and absent otherwise. There is no
+  `redirect` member.
+- **SD-212 (C44) and SD-213 (C45):** S-20's report resolution and S-21's persisting conditions are register
+  readings under SD-188. Neither waits for a Manual amendment; a wording clarification may come with a later
+  amendment batch.
+- **SD-214 (C46):** `REDIRECT` stays refused (`OBLIGATION_OUTCOME_INVALID`) for every attention. Every `D` and
+  `W(D)` cell, the redirect rules in S-20 and S-22, and the `REF_TARGET` mapping are not adopted.
+- **SD-215 (C47) and SD-216 (C48):** as recommended.
+- **The Serious Challenges.** SC-S18 is survey C's PC-1, routed by SD-188, and SD-210's semantics resolve it once
+  built. SC-S19 is resolved by SD-212 and SD-213 as register readings. Neither stays open.
 
 ### Serious Challenges and decision boundary
 
@@ -788,17 +803,19 @@ meaning and effect; common counting/supersession/loss rules immediately after th
 
 | Kind | ACKNOWLEDGE | ANSWER | ACCEPT | REJECT | REDIRECT | MOOT |
 |---|---|---|---|---|---|---|
-| Report, notification (including Serious Challenge's attention) | A | Q | X | X | D | M |
-| Report, HUMAN_QUESTION | X (question unanswered) | Q | X | X | D | M |
-| Escalation attention, any attention route in S-20 | A | Q | X | X | D | M |
-| No eligible judge | W(A) | W(Q) | X | X | W(D) | X |
-| Other integrity floors | A | Q | X | X | D | M |
-| Plan amendment | A | Q | X | X | D | M |
-| Disagreement floor (§6.8 event) | A | Q | X | X | D | M |
-| Delegate floor | A | Q | X | X | D | M |
-| F-e | W(A) | W(Q) | X | X | W(D) if an independently derived matching route exists | X |
-| Spent INTAKE budget | W(A) | W(Q) | X | X | W(D) if an independently derived matching route exists | X |
-| Carried unowned-offer disagreement | W(A) | W(Q) | X | X | W(D) if an independently derived matching route exists | X |
+| Report, notification (including Serious Challenge's attention) | A | Q | X | X | X (SD-214) | M |
+| Report, HUMAN_QUESTION | X (question unanswered) | Q | X | X | X (SD-214) | M |
+| Escalation attention, any attention route in S-20 | A | Q | X | X | X (SD-214) | M |
+| No eligible judge | W(A) | W(Q) | X | X | X (SD-214) | X |
+| Other integrity floors | A | Q | X | X | X (SD-214) | M |
+| Plan amendment | A | Q | X | X | X (SD-214) | M |
+| Disagreement floor (§6.8 event) | A | Q | X | X | X (SD-214) | M |
+| Delegate floor | A | Q | X | X | X (SD-214) | M |
+| F-e | W(A) | W(Q) | X | X | X (SD-214) | X |
+| Spent INTAKE budget | W(A) | W(Q) | X | X | X (SD-214) | X |
+| Carried unowned-offer disagreement | W(A) | W(Q) | X | X | X (SD-214) | X |
+
+As drafted, the `REDIRECT` column read `D` (`W(D)` for the persisting conditions); SD-214 refuses it.
 
 **What effects do not follow.** An integrity acknowledgment leaves INTEGRITY and Phase H recovery; disagreement
 acknowledgment/MOOT leaves the failure, its veto and admissible disposition routes; amendment acknowledgment
@@ -879,7 +896,9 @@ keeps the task waiting for its named route. If a BLOCKER or AMENDMENT_REQUEST al
 never resumes it; if a Serious Challenge needs ADJUDICATE, neither HD alone nor mere acknowledgment does so.
 All blocking reports of the same task must be resolved; one answer cannot release a task still blocked by
 another report. Reopened decisions suspend dependent work again; no existing attempt's execution is rewritten.
-C44's Manual amendment is needed before choosing between these readings, not as a post-build documentation fix.
+As drafted: "C44's Manual amendment is needed before choosing between these readings". SD-212 adopts the reading
+above as a register reading instead, with no amendment precondition; the `REDIRECT` sentence above is not adopted
+(SD-214).
 
 ### S-21. Condition waits, F-e, spent budget and unowned disagreements
 
@@ -909,6 +928,10 @@ past acknowledgment silence a later condition. Each has an explicit case. These 
 attention assertions in the **design** only; real-owner assertion migrations belong to L8m detailing/build.
 
 ### S-22. Closed forms, REDIRECT and inspector
+
+**Decided.** SD-211 adds one member, `content_ref`, required for `ANSWER` only. SD-214 refuses `REDIRECT`, so
+this section's redirect member, its target rules and the `REF_TARGET` mapping are not adopted; a `redirect`
+member on any record is `SCHEMA_RECORD`. The text as drafted follows.
 
 C43 adds only two closed optional members to HUMAN_DECISION fields; conditionally required as specified above.
 Target stays `{obligation: id}`. Extra fields or content on ACKNOWLEDGE/ACCEPT/REJECT/MOOT are
@@ -976,7 +999,9 @@ mentions route to the substantive row, not separate obligations silently dropped
 | cross-family review of `cb55780a` | readers inferring facts from the open attention set (`unfloored_failures`) | S-22 consumer paragraph; inventoried and tested at L8m detailing |
 
 **Design evidence.** `models/attention_gl.py` and `models/cases_gl_attention.py`, wired into `run_models.py`.
-The authored candidate has 196 cases and 23 distinct refuted readings. They exercise all six outcomes per kind, the separate control families, answer histories, loss and frame-force,
+The authored candidate had 196 cases and 23 distinct refuted readings. Applying SD-211 and SD-214 leaves 191 cases:
+the five `REF_TARGET` cases and four other redirect cases are replaced by three refusal cases and one closed-form
+case, and the `invent_redirect` reading by `redirect_admitted` (C46's pointer reading), so 23 readings remain. They exercise all six outcomes per kind, the separate control families, answer histories, loss and frame-force,
 per-request duplication, supersession, existing-route redirects, merged members, recurring conditions, blocking
 resumption, held versus attention escalation and the original F-e assertion. Every refuted reading has a
 counterexample that the runner requires it to fail. The proposed branch's expected values are written from the

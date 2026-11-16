@@ -5,11 +5,11 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
-  revision 8 proposed (L8m batch 8, SD-188, conditional C42-C48), not Reviewed, not accepted, governing no Stage D step; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
+  revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted on the text a bounded GPT-family check of the application passes, that check pending, governing no Stage D step until then; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
 created_date: 2026-10-18
 revised_date: 2026-11-15
 revision: >-
-  8 (proposed: S-18 to S-23, batch 8 under SD-188; not Reviewed or accepted); 7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
+  8 (S-18 to S-23, batch 8 under SD-188; decided by SD-210 to SD-216, record item 132; accepted on the checked text, check pending); 7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, semantic candidate dddfedf72ed9711b8fcd46865b5c99eb50771ac5; amendments A1-A3 accepted, SD-53, semantic candidate 2a17a8305db5ed312dc453f9d86ccf5faee8ab74)
 governing_workplan: workplans/active/SSDS-8.0-GRAPH-NATIVE-DETERMINISTIC-ORCHESTRATION-ARCHITECTURE.md (design revision 24, accepted at G1)
 mechanism_input: orchestrator/docs/ssds-8.0-mechanism-catalogue.md (non-authoritative; residual register RR-1 to RR-11)
@@ -20,7 +20,7 @@ g2_authorization: SD-55 (stakeholder decision record item 51); revision 3 at afd
 stakeholder_amendment: SD-56 (item 52), after Review; the program is `ssds` and operator data lives in an SSDS home outside every repository (Manual A7); supersedes §5.1 item 1's delivery and "no Core change", and limits §2 item 6 to Core's behavior
 phase_h_handoff: SD-75 (item 68); Phase H also builds the Ledger Store's ref restore (Phase F reading F47) and §5.7's recovery under INTEGRITY_HALT (Phase F reading F50), handed off from Phase F; by SD-76 (item 69), also §24.2's replacement lineage (re-encoding, commit identity and pseudonym mapping, and LINEAGE_MIGRATION's equal-state qualification)
 upstream_authority: SD-90 (stakeholder decision record item 77); revision 4 adds §5.7, the upstream D1/D2 stages U1-U4; revision 4 passed the different-family review of 8cf829c3 (part C) and is accepted (SD-99, item 82)
-active_serious_challenge: SC-S18 and SC-S19 in proposed revision 8 (round batch 8), pending owner resolution; SC-U4 (revision 4, §5.7; Manual §14.7 HARD-template qualification; accepted and routed through U4 by SD-91, open until §14.7 is resolved; blocks no Phase F work). SC-D1 resolved by SD-56
+active_serious_challenge: SC-U4 (revision 4, §5.7; Manual §14.7 HARD-template qualification; accepted and routed through U4 by SD-91, open until §14.7 is resolved; blocks no Phase F work). SC-D1 resolved by SD-56
 ---
 
 Governing SSDP version: 7.2.1.
@@ -44,9 +44,10 @@ REVISION 5 (2026-11-03, proposed; not Reviewed, not accepted): the gate-lift pla
         SD-131) adds register rows (§4.2, last block) and the gate-lift phase row (§5.2). It is Reviewed with the
         gate-lift plan in one different-family round (plan P2) and needs the stakeholder's acceptance (P3) before
         any Stage D step it governs.
-REVISION 8 (2026-11-15, proposed): L8m batch 8 adds conditional S-18 to S-23 rows; not Reviewed, not accepted.
-        C42-C48 and the Manual owner resolve the stated choices/Challenges before detailing or build.
-        These rows govern no Stage D step until accepted; revision 7 retains its separate status.
+REVISION 8 (2026-11-15): L8m batch 8 adds the S-18 to S-23 rows. Reviewed cross-family (Claude, PASS) and
+        decided by SD-210 to SD-216 (record item 132), which settle C42-C48 and resolve SC-S18 and SC-S19. The
+        rows bind on the text a bounded GPT-family check of the application passes, and govern no Stage D step
+        until then; revision 7 retains its separate status.
 GOVERNS: the settlement of the mechanism catalogue against executable design models (Stage S, done at revision 1) and
          the plan for shadow implementation, Phases D-H (Stage D, authorized by G2).
 DOES NOT GOVERN: architecture (the accepted Manual owns it), any subject's governance (no SSDS authority
@@ -296,27 +297,28 @@ Closed-schema changes these rows imply are each an in-place correction for the s
 gate-lift plan's L1, as SD-67, SD-69 and SD-127 were: the `{absorption}` target and `identity` type, the
 consultation member `newer`, and the `TASK_RESULT` enumeration.
 
-**Rows proposed by L8m Stage S batch 8 (revision 8; not Reviewed, not accepted).**
+**Rows added by L8m Stage S batch 8 (revision 8; decided by SD-210 to SD-216, accepted on the checked text).**
 - **Sources and conditional choices.** SD-188 (C37), the accepted Manual and the earlier accepted register
   rows as bound in [round batch 8](../../qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-8-r30s-widening-s-18-to-s-23-proposed-2026-11-15).
-  S-18's inventory, C42-C48 and S-19 to S-23 are one reviewable proposal. SC-S18 and SC-S19 remain open;
-  C44/C45 require the Manual owner's accepted clarification/amendment before the dependent rows can bind.
+  S-18's inventory and S-19 to S-23 are one decision. SD-212 and SD-213 adopt C44's and C45's readings as
+  register readings with no Manual-amendment precondition, which resolves SC-S19; SD-210 resolves SC-S18
+  (survey C's PC-1) once built. SD-214 refuses `REDIRECT`, and SD-211 adds only `content_ref`.
 - **Evidence.** `models/attention_gl.py`, `models/cases_gl_attention.py`, through `run_models.py --seeds`;
-  the runner label `settled` is the conditional recommended branch, never acceptance. Production-owner
+  191 cases after the decisions; the runner label `settled` is the decided semantics. Production-owner
   qualification remains at L8m detailing/build. R92/R145/R147 and F1 stay in force meanwhile.
 - **Effect on older rows.** Only the attention-answer portions named below are proposed for replacement;
   no old disposition is silently changed now. Revision 7's recurrence.discrepancy remains proposed under
   its existing SD-150/151 implementation authority; revision 8 neither accepts it nor changes firing,
   counting or holding. When that event decision exists, S-20 classifies its escalation as an attention.
 
-| Catalogue § | Proposed disposition (all conditional; not current authority) | Realizes Manual § | Evidence | Closes if accepted, then built |
+| Catalogue § | Disposition (SD-210 to SD-216) | Realizes Manual § | Evidence | Closes once built |
 |---|---|---|---|---|
-| §3.4 HUMAN_DECISION; §15.4/§15.6 (S-18/S-19) | **REPLACE** unspecified per-kind effects by S-19's exhaustive six-outcome table, first in-force response and exact-target author correction; one answer per attention per request. Existing PEM/fence/late rules preserved. C42/C43/C48 | §3.4, §5.2, §8.3, §15.2-§15.6 | table, force/loss, counting, identity and control cases in `cases_gl_attention` | C-G1 to C-G3, PC-1's mechanism; real answers still unbuilt |
+| §3.4 HUMAN_DECISION; §15.4/§15.6 (S-18/S-19) | **REPLACE** unspecified per-kind effects by S-19's exhaustive six-outcome table (`REDIRECT` refused for every kind, SD-214), first in-force response and exact-target author correction (catalogue R8); one answer per attention per request. Existing PEM/fence/late rules preserved. SD-210, SD-211, SD-216 | §3.4, §5.2, §8.3, §15.2-§15.6 | table, force/loss, counting, identity and control cases in `cases_gl_attention` | C-G1 to C-G3, PC-1's mechanism; real answers still unbuilt |
 | §15.5, §10.2 COORDINATE (S-20) | **ACCEPT** SD-188's route distinction: item ESCALATE leaves its decision owed plus attention; S-1 advances its held chain without a duplicate attention; other event decisions keep their existing once-answer rule and attention. HD advances no coordination chain | §15.5; accepted held/S-1/S-7 rows | per-origin escalation cases | PC-2, L8h's design carry; production answer closure still owed |
-| §15.2-§15.3 resolving record (S-20) | **REPLACE**, conditional C44 and Manual amendment: separate HD attention and adjudication/coordination records, typed report indirection, all required blocking-report decisions before resumption as a new attempt | §15.2-§15.3, §16.8 after owner resolution | adjudication and resumption cases | PC-4; no implicit R3 discharge by R1 |
-| §10.2-§10.3, §15.6, S-3's attention (S-21) | **REPLACE**, conditional C45/C48 and Manual amendment: no-judge/unowned-offer/F-e/spent-budget response stays visibly WAITING on actual remedy while condition holds; no retry budget reset or veto relief; exact occurrence identity. Restore F-e and budget attentions after build only | §5.10 (f)/(h)(4), §10.3, §16.8; S-3 | condition, recurrence, intake and loss cases | PC-5, A-G15, R145/R147 carried assertions, L8l offer answer carry |
-| §3.4 fields and §16.8 answer projection (S-22) | **REPLACE**, conditional C43/C46: ANSWER/REDIRECT require closed retained content reference; REDIRECT names only an already-derived causally matching coordination/adjudication; preserve reason families and staging gates, L1c audit before build | §3.4, §8.4, §15.1, §16.8 | content, redirect, wrong event/frame and refusal cases | C-G4/C-G6; no new route or content execution |
-| §15.6 merged entries, §16.8 inspector (S-22/S-23) | **ACCEPT** one explicit signed batch judgment with one HD per member (C47), intersection of outcomes and atomic HD rejection; exact allowed effects, evidence/interpretation separation, visible unanswered remedies and loss. No wildcard target | §15.6, §16.8 | merged members, duplicate orders, invalid member, unlisted member cases; S-23 carries | C-G5; C-G7 stays F1/L10 disclosure, no real-ledger acceptance |
+| §15.2-§15.3 resolving record (S-20) | **REPLACE** (SD-212, a register reading; no Manual-amendment precondition): separate HD attention and adjudication/coordination records, typed report indirection, all required blocking-report decisions before resumption as a new attempt | §15.2-§15.3, §15.6, §16.8 | adjudication and resumption cases | PC-4; no implicit R3 discharge by R1 |
+| §10.2-§10.3, §15.6, S-3's attention (S-21) | **REPLACE** (SD-213 and SD-216, register readings; no Manual-amendment precondition): no-judge/unowned-offer/F-e/spent-budget response stays visibly WAITING on actual remedy while condition holds; no retry budget reset or veto relief; exact occurrence identity. Restore F-e and budget attentions after build only | §5.10 (f)/(h)(4), §10.3, §16.8; S-3 | condition, recurrence, intake and loss cases | PC-5, A-G15, R145/R147 carried assertions, L8l offer answer carry |
+| §3.4 fields and §16.8 answer projection (S-22) | **REPLACE** (SD-211, SD-214): `ANSWER` requires the closed retained `content_ref`, absent on every other outcome; no `redirect` member, and `REDIRECT` is refused; preserve reason families and staging gates, L1c audit before build | §3.4, §8.4, §15.1, §16.8 | content, closed-form and `REDIRECT` refusal cases | C-G4/C-G6; no new route or content execution |
+| §15.6 merged entries, §16.8 inspector (S-22/S-23) | **ACCEPT** one explicit signed batch judgment with one HD per member (SD-215), intersection of outcomes and atomic HD rejection; exact allowed effects, evidence/interpretation separation, visible unanswered remedies and loss. No wildcard target | §15.6, §16.8 | merged members, duplicate orders, invalid member, unlisted member cases; S-23 carries | C-G5; C-G7 stays F1/L10 disclosure, no real-ledger acceptance |
 
 ### 4.3 Stop rules
 
@@ -592,9 +594,12 @@ Every Manual §32.3 trigger applies. In addition: a Stage S model needs a semant
 | G2 | authorized (SD-55, 2026-10-19): criterion 13 Review PASS (afd3be2), criterion 14 met |
 | upstream D1/D2 (§5.7) | revision 4 (SD-90): U1-U4 warranted, none started; U3 keeps `ENSEMBLE` held; SC-U4 accepted and routed through U4 (SD-91), open until §14.7 is resolved; Q-U1 to Q-U5 answered as recommended (SD-95); revision 4 reviewed (different family, PASS) and accepted (SD-99) |
 
-**Revision 8 (2026-11-15; proposed).** SD-188 authorizes L8m's batch 8 design round only. §4.2 gains
-S-18 to S-23 proposed rows, conditional C42-C48 and the Manual-owner resolutions of SC-S18/SC-S19.
-Not Reviewed, not accepted; governs no Stage D step until accepted and L8m detailed. Revision 7's proposed
+**Revision 8 (2026-11-15; decided by SD-210 to SD-216).** SD-188 authorized L8m's batch 8 design round. §4.2 gains
+the S-18 to S-23 rows. Codex drafted them (`cb55780a`); Claude's cross-family review passed them with two text
+repairs (`qualification/ssds80/L8M-STAGE-S-REVIEW-CB55780A-CLAUDE.md`); the stakeholder decided C42-C48 as
+recommended, taking the reviewer's view on C44-C46 (record item 132). Claude applied the decisions. The rows
+bind on the text a bounded GPT-family check of that application passes, and govern no Stage D step until then
+and until L8m is detailed. Revision 7's proposed
 status and SD-150/151 boundary are unchanged. The round owns the inventory, readings, model cases and
 remaining real-owner evidence obligations; every prior revision's text is retained.
 

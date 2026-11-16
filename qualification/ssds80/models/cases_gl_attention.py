@@ -1,6 +1,6 @@
-"""Conditional C42-C48 oracles, stated before execution; see round batch 8.
+"""C42-C48 oracles, stated before execution; see round batch 8.
 
-S5Case's `settled` convention means proposed, not accepted. Explicit per-kind
+`settled` is the semantics SD-210 to SD-216 adopted (record item 132); REDIRECT is refused (SD-214). Explicit per-kind
 expectation rows are independent of attention_gl.allowed. No expected value is
 computed by the candidate rules. Mutants are documentary alternative readings,
 not production-code mutations or an empirical comparison of implementations.
@@ -22,17 +22,17 @@ def case(name, why, expected, fn, *refutes):
 
 # C42 table, all six outcomes. Literal expectations are from S-19, not allowed().
 TABLE = {
-    "report": (True, True, False, False, True, True),
-    "question": (False, True, False, False, True, True),
-    "escalation": (True, True, False, False, True, True),
-    "no_judge": (True, True, False, False, True, False),
-    "integrity": (True, True, False, False, True, True),
-    "amendment": (True, True, False, False, True, True),
-    "disagreement": (True, True, False, False, True, True),
-    "delegate": (True, True, False, False, True, True),
-    "fe": (True, True, False, False, True, False),
-    "budget": (True, True, False, False, True, False),
-    "offer_disagreement": (True, True, False, False, True, False),
+    "report": (True, True, False, False, False, True),
+    "question": (False, True, False, False, False, True),
+    "escalation": (True, True, False, False, False, True),
+    "no_judge": (True, True, False, False, False, False),
+    "integrity": (True, True, False, False, False, True),
+    "amendment": (True, True, False, False, False, True),
+    "disagreement": (True, True, False, False, False, True),
+    "delegate": (True, True, False, False, False, True),
+    "fe": (True, True, False, False, False, False),
+    "budget": (True, True, False, False, False, False),
+    "offer_disagreement": (True, True, False, False, False, False),
 }
 TOKENS = ("ACKNOWLEDGE", "ANSWER", "ACCEPT", "REJECT", "REDIRECT", "MOOT")
 for kind, expectations in TABLE.items():
@@ -42,8 +42,9 @@ for kind, expectations in TABLE.items():
                    else (kind, "e1"), token,
                    content="answer-object" if token in {"ANSWER", "REDIRECT"} else None,
                    redirect="route" if token == "REDIRECT" else None)
-        why = f"S-19/C42 {kind} {token}; redirect has an existing matching route (C46)"
-        refutes = ("today_gate",) if permitted else ("any_outcome",)
+        why = f"S-19/SD-210 {kind} {token}; REDIRECT refused even with an existing matching route (SD-214)"
+        refutes = (("today_gate",) if permitted else
+                   ("any_outcome", "redirect_admitted") if token == "REDIRECT" else ("any_outcome",))
         case(f"table_{kind}_{token.lower()}", why, "ADMIT" if permitted else "OBLIGATION_OUTCOME_INVALID",
              lambda reading, a=a, r=r: admit(a, r, routes=(Route("route", "e1"),), reading=reading), *refutes)
 
@@ -122,18 +123,15 @@ case("answer_object_must_be_retained", "C43: a digest is not evidence of presenc
 case("ack_carries_no_content", "C43 closed outcome-dependent members", "SCHEMA_RECORD",
      lambda r: admit(A, replace(H, content="answer-object"), reading=r))
 DH = replace(H, outcome="REDIRECT", content="answer-object", redirect="route")
-for name, routes in (
-    ("absent", ()), ("different_event", (Route("route", "e2"),)),
-    ("consumed", (Route("route", "e1", derived=False),)),
-    ("wrong_kind", (Route("route", "e1", kind="IMPLEMENT"),)),
-    ("wrong_frame", (Route("route", "e1", acts_for_source=False),)),
-):
-    case(f"redirect_{name}_refused", "C46: no invented route or authority transfer", "REF_TARGET",
-         lambda r, routes=routes: admit(A, DH, routes=routes, reading=r), "invent_redirect")
-case("redirect_existing_adjudication", "C46: existing causally matching route", "ADMIT",
-     lambda r: admit(A, DH, routes=(Route("route", "e1", kind="ADJUDICATE"),), reading=r))
-case("redirect_does_not_answer_destination", "C46: reference only, existing route remains",
-     (False, "CLOSED", "COORDINATE", "h1"), lambda r: view(A, (DH,), r), "answer_repairs")
+case("redirect_refused_with_existing_route", "SD-214: REDIRECT refused, even to a derived matching route",
+     "OBLIGATION_OUTCOME_INVALID",
+     lambda r: admit(A, DH, routes=(Route("route", "e1", kind="ADJUDICATE"),), reading=r), "redirect_admitted")
+case("redirect_refused_without_route", "SD-214: the refusal does not depend on a route", "OBLIGATION_OUTCOME_INVALID",
+     lambda r: admit(A, DH, reading=r))
+case("redirect_refused_on_condition", "SD-214: a persisting condition offers no REDIRECT either",
+     "OBLIGATION_OUTCOME_INVALID",
+     lambda r: admit(Attention("no_judge"), replace(DH, target=("no_judge", "e1", 1)),
+                     routes=(Route("route", "e1"),), reading=r), "redirect_admitted")
 
 for reverse in (False, True):
     records = (H, replace(H, id="h2", outcome="MOOT"))
@@ -172,8 +170,6 @@ case("attention_alone_does_not_resume_blocker", "C44: required coordination stil
      "any_answer_resumes")
 case("all_blocking_reports_must_resolve", "C44: another report still blocks the task", False,
      lambda r: resume(frozenset({"question1", "question2"}), frozenset({"question1"}), reading=r), "any_answer_resumes")
-case("redirect_waits_destination", "C44/C46: referenced route has not answered", False,
-     lambda r: resume(frozenset({"attention", "destination"}), frozenset({"attention"}), reading=r), "any_answer_resumes")
 case("resolved_but_other_wait_remains", "§10.3: response is not eligibility", False,
      lambda r: resume(frozenset({"question"}), frozenset({"question"}), eligible=False, reading=r))
 
@@ -225,9 +221,9 @@ case("moot_does_not_remove_veto", "§6.8/§5.10: event acknowledgment is not a f
      (False, "CLOSED", "VETO", "m"),
      lambda r: view(Attention("disagreement", remedy="VETO"),
                     (Answer("m", ("disagreement", "e1"), "MOOT"),), r), "answer_repairs")
-case("redirect_requires_content", "C43: redirect's explanation is retained", "SCHEMA_RECORD",
-     lambda r: admit(A, replace(DH, content=None), routes=(Route("route", "e1"),), reading=r), "contentless_answer")
-case("answer_has_no_redirect_member", "C43 closed form", "SCHEMA_RECORD",
+case("ack_has_no_redirect_member", "SD-211: no redirect member exists", "SCHEMA_RECORD",
+     lambda r: admit(A, replace(H, redirect="route"), reading=r))
+case("answer_has_no_redirect_member", "SD-211 closed form", "SCHEMA_RECORD",
      lambda r: admit(Q, replace(QH, redirect="route"), reading=r))
 case("acknowledged_condition_can_be_corrected", "C42/C45: WAITING entry permits exact author correction", "ADMIT",
      lambda r: admit(N, replace(NH, id="new", supersedes="nh"), (NH,), reading=r), "no_supersession")
