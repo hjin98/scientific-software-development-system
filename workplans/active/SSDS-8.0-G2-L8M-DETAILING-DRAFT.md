@@ -15,13 +15,12 @@ Baseline `c90581eb4285b51076925fbe982afc9b3e7115c3`; gate-lift plan §4.10, row 
 R181–R192 below are the cycle readings. They choose only how the build realizes the decisions. Where a reading
 makes a choice the decisions leave open, it says so and gives the alternative.
 
-**Blocked on the stakeholder (C49, C50).** Two parts of the accepted scope have no realization that this draft can
-choose on its own:
-- **C49:** C-G5's merged inspector entries (R190).
-- **C50:** the Dispatcher's suspension of a task on a blocking report (R189).
-
-Each reading states what the build does under the recommended answer. Neither part may be built, or reported closed,
-until the stakeholder answers.
+**Decided by the stakeholder (C49, C50; item 133).** Two parts of the accepted scope had no realization the author
+could choose, so they went to the stakeholder, who took both recommendations:
+- **SD-217 (C49):** C-G5's merged inspector entries. The merge record moves to a later §15.6 design round, and C-G5
+  is partly closed (R190).
+- **SD-218 (C50):** blocking-report suspension. L8m builds the resumption predicate and the resume gate, and
+  suspension goes to L9 (R189).
 
 **What does not change.**
 - R92, R145, R147 and F1 stay in force on `ssds-rules/1` and `/2`, which includes the real shadow ledger. On those
@@ -315,7 +314,7 @@ occurrence.
   derived. A legitimate rise in the policy budget makes the step `READY` under R145's unchanged count, so the
   condition ends.
 
-#### R189 — report resolution and blocking resumption (SD-212; suspension blocked on C50)
+#### R189 — report resolution and blocking resumption (SD-212, SD-218)
 
 **Separate records.** An HD answers only its attention. A `COORDINATION_DECISION` answers only `COORDINATE`, and an
 `ADJUDICATION` answers only `ADJUDICATE`. No reader treats one as another's resolving record. The baseline already
@@ -335,16 +334,19 @@ A task may resume only when that set is empty, across every blocking report of t
 the query names an unresolved decision. A resumed task is a new attempt in Manual §10.3's sense, an execution of the
 same task, which is consistent with the journal resuming the same task identity.
 
-**Blocked on C50: suspension.** No production path calls `Journal.suspend` or `Journal.resume`. So the Manual §15.3
-row "any blocking report suspends the raising task" is not realized today, and the resume gate has nothing to act on.
+**Suspension (SD-218).** No production path calls `Journal.suspend` or `Journal.resume`. So the Manual §15.3 row
+"any blocking report suspends the raising task" is not realized today, and the resume gate has nothing to act on.
 Suspension is Dispatcher runtime work outside SD-188's nine attentions.
 
-The **recommended answer** to C50 is that L8m builds the predicate and the resume gate, tested with a directly
-journaled suspension, and claims no more. The suspension trigger, repeated suspension after an answer's loss, and the
-new attempt's execution then go to L9's Dispatcher real-owner work, with an L10 disclosure. Until C50 is answered,
-SD-212's resumption clause is not reported as realized.
+Under SD-218, L8m builds the predicate and the resume gate, tested with a directly journaled suspension, and claims
+no more. Three things go to L9's Dispatcher real-owner work, with an L10 disclosure:
+- the suspension trigger;
+- repeated suspension after an answer's loss;
+- the new attempt's execution.
 
-#### R190 — the inspector (S-22) and merged entries (SD-215; merging blocked on C49)
+Until then, SD-212's resumption clause is not reported as realized end to end.
+
+#### R190 — the inspector (S-22) and merged entries (SD-215, SD-217)
 
 **Each nine-kind entry on `/3`** in `render`'s `_r3_outcomes`, `_attention_core` and `consequence`, and in the
 decision brief's attention lines, shows:
@@ -364,7 +366,7 @@ and `NEVER_PROVISIONAL` keep consuming the kind.
 Under `/1` and `/2`, all inspector and brief text stays byte-identical, so it never offers an answer that Admission
 refuses there.
 
-**Blocked on C49: merged entries.** The register accepts C-G5's merged entries:
+**Merged entries (SD-217).** The register accepts C-G5's merged entries:
 - members enumerated exactly;
 - the intersection of their allowed outcomes, with an empty intersection split;
 - no discharge of an unlisted member or a later event;
@@ -375,12 +377,9 @@ and survey C's C-G5 recorded that the target form is closed to one obligation id
 from the authorized forms. The same holds for §15.6's annotation and upgrade, which are separate gaps that SD-215
 did not address.
 
-The **recommended answer** to C49 is to keep SD-215's answer side in L8m and move the merge representation, with
-the intersection display, to a later design round for §15.6's principal actions, with an L10 disclosure. C-G5 is then
-recorded as partly closed: the outcomes and effects are shown, but there is no merge.
-
-Building a merge record in L8m would need a new closed record kind, and so a Stage S batch and stakeholder
-acceptance first. Until C49 is answered, C-G5 is reported blocked, not deferred.
+Under SD-217, L8m keeps SD-215's answer side. The merge representation, with the intersection display, moves to a
+later design round for §15.6's principal actions, with an L10 disclosure. C-G5 is recorded as partly closed: the
+outcomes and effects are shown, but there is no merge.
 
 #### R191 — readers of the open attention set, identity and materiality (S-22's inventory)
 
@@ -420,7 +419,7 @@ that infers that an event never happened from the event's absence from the open 
 - `admission/{authorize,legality,checks}.py`;
 - `ledger/schema.py`;
 - `interface/render.py`;
-- the Dispatcher's resume gate, under C50's recommended answer;
+- the Dispatcher's resume gate (SD-218);
 - the tests.
 
 Nothing else. In particular, none of the Manual, the catalogue, source distributions, release state, PEM, or the
@@ -472,14 +471,14 @@ marked as such.
 
 **Deferred, and not claimed by this draft.**
 - **F1:** real-ledger qualification, and the interim waits under `/1` (R92, R145, R147) until F1 and L10.
-- **Subject to C49 and C50:** the merge representation (R190), and blocking suspension with new-attempt execution
-  (R189).
-- **L10:** §15.6's annotation and upgrade; R161/R166's challenge-route discrepancy; the non-standing passing foreign
+- **L9 (SD-218):** blocking suspension, its repetition after an answer's loss, and new-attempt execution (R189).
+- **A later §15.6 design round (SD-217):** the merge representation and its intersection display (R190).
+- **L10:** disclosures of both of those; §15.6's annotation and upgrade; R161/R166's challenge-route discrepancy; the non-standing passing foreign
   `ABSORB`.
 - **Elsewhere:** revision 7's unaccepted recurrence.discrepancy; C39's round; L9's and L10's other obligations; final
   stakeholder acceptance.
 
-## Questions for the stakeholder
+## Questions for the stakeholder (answered: item 133, SD-217 and SD-218, both as recommended)
 
 | Question | Recommended answer | Alternative and its consequence |
 |---|---|---|
@@ -494,10 +493,11 @@ raised a SERIOUS CHALLENGE. Both checks are recorded in `qualification/ssds80/`.
 - **R184, correction (Codex B2).** An authorized supersession holds whatever happens to its replacement later.
   Chains, ties and loss are specified (same-family N4).
 - **R189, the resumption set (Codex B3, same-family B3).** It is read from the routing owner, and the false
-  "new attempt" tension is withdrawn. Suspension is put to the stakeholder as C50.
+  "new attempt" tension is withdrawn. Suspension was put to the stakeholder as C50 (SD-218).
 - **R183, onset (Codex B4, same-family N1 and N3).** The step's existence is required, the condition is read from
   non-attention facts, the cost claim is corrected, and the F-e run identity is stated.
-- **R190, merged entries (Codex B5).** C-G5 is blocked on C49 instead of being deferred unilaterally.
+- **R190, merged entries (Codex B5).** C-G5's merge was put to the stakeholder as C49 (SD-217) instead of being
+  deferred unilaterally.
 - **R186, atomicity and codes (Codex B6, same-family B1 and B2, N9 and N13).**
   - The existing whole-request rejection is recognized, so there is no batch mechanism and no sibling codes.
   - The earlier steps' codes stand.
@@ -540,7 +540,7 @@ branch is the decided semantics, but model agreement does not qualify a producti
 applicable as a caution. No PEM is modified.
 
 **Scientific checks.**
-- Findings: two material inspectability findings, now C49 and C50. There is no scientific finding.
+- Findings: two material inspectability findings, decided as SD-217 and SD-218. There is no scientific finding.
 - Realized results: none were produced or reviewed by this draft, and no gate evidence was prepared.
 - Variants: none were selected.
 - Retention: the realized record is unchanged in kind. It is the HD record, its content object and its force, kept
@@ -550,7 +550,6 @@ applicable as a caution. No PEM is modified.
 **Stop conditions.**
 - R181's non-fixture `/3` ledger.
 - R183's onset cost.
-- C49 and C50 unanswered.
 - Any build finding that a decision cannot be realized as decided: stop and route it to its owner, rather than
   patching around it.
 - A reader that infers an event's absence from the open set (R191).

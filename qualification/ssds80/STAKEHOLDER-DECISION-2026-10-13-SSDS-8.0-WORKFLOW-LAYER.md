@@ -1539,6 +1539,21 @@ No admitted record changes.
 
 No admitted record changes.
 
+**133. L8m detailing's two scope questions answered (C49, C50; 2026-11-15).** Claude drafted L8m's detailing (`workplans/active/SSDS-8.0-G2-L8M-DETAILING-DRAFT.md`, readings R181-R192) at `75a9129b`. Both families' checks returned NO-PASS with no SERIOUS CHALLENGE (`qualification/ssds80/L8M-DETAILING-CHECK-75A9129B-CODEX.md`, `-CLAUDE.md`), and Claude repaired the draft as revision 1 at `48edb5ee`. Two parts of the accepted scope had no realization the author could choose, so Claude asked two questions in the session's question dialog, each with a recommended option:
+
+- "C49, L8m merged entries: no record kind represents a principal's §15.6 merge, so C-G5's merged inspector entries can't be built from the authorized forms. The answer side SD-215 asks for (one human decision per attention, all refused together) already holds. How should C-G5's merge part be handled?"
+
+> Defer the merge (Recommended)
+
+- "C50, L8m blocking suspension: nothing in production suspends a task when it raises a blocking report, so SD-212's resumption rule has nothing to act on. How should that be handled?"
+
+> Carry to L9 (Recommended)
+
+- **SD-217 (C49):** L8m keeps SD-215's answer side: one `HUMAN_DECISION` per attention, with any refused one refusing all of the request's human decisions, which Admission's whole-request rejection already gives. The principal's merge record and the shared-outcome display for a merged entry move to a later design round for §15.6's principal actions (merge, annotation, upgrade), disclosed at L10. C-G5 is recorded as partly closed: per-kind outcomes and effects are shown, but there is no merge.
+- **SD-218 (C50):** L8m builds SD-212's resumption predicate and the Dispatcher's resume gate, tested with a directly journaled suspension. The suspension trigger, re-suspension after an answer's loss and the new attempt's execution go to L9's Dispatcher real-owner work, disclosed at L10. Until then, SD-212's resumption clause is not reported as realized end to end.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
