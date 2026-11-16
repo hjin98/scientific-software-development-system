@@ -638,6 +638,8 @@ each delta is current) goes with A12, and a rebase of an `X` with `A ≠ ∅` st
 
 ## Batch 8: R30's widening (S-18 to S-23), proposed 2026-11-15, decided 2026-11-15
 
+<a id="batch-8-r30s-widening-s-18-to-s-23-proposed-2026-11-15"></a>
+
 **Status: decided by SD-210 to SD-216 (stakeholder record item 132).** Governing SSDP 7.2.1. Codex (GPT family)
 drafted this batch at `cb55780a`; Claude reviewed it cross-family
 ([review](L8M-STAGE-S-REVIEW-CB55780A-CLAUDE.md)) and applied the decisions below. The rows bind on the exact
@@ -836,9 +838,10 @@ exception resolves the historical target even after a notification leaves the op
 report or judgment. If no answer is in force, an otherwise-derived attention is answerable anew. Unauthorized,
 wrong-target, nonacting and unsupported-outcome records never count. No new generic authority to supersede
 another human is proposed. The special R30/R81 control families retain their different rules.
-The author-only replacement is catalogue R8's existing supersession authority by kind (a support-tier record is
-superseded only by its own author's reassessment), not a new choice that C42 introduces. *[Cross-family review,
-Claude.]*
+Catalogue R8 lets a support-tier record such as `HUMAN_DECISION` be superseded by its own author's reassessment or
+by the owner's adjudication on the same target. The author's route is therefore R8's; excluding every other route,
+the owner's included, is C42's choice, adopted by SD-210. *[Cross-family review, Claude; corrected after the
+GPT-family check's B1.]*
 
 **Identity (C48).** Report and escalation keys name the source record; immutable amendment/disagreement/delegate
 events keep their current event components; materiality and selected standing plan are display/routing data.

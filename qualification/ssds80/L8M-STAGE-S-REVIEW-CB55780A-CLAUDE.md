@@ -11,7 +11,7 @@ changes six files:
 - G2 workplan revision 8 (proposed);
 - gate-lift plan revision 164.
 
-The author's report is kept untracked at `scratch-l8m-stage-s-2026-11-15/CODEX-L8M-STAGE-S-REPORT.md`.
+The author's report is [committed here](L8M-STAGE-S-AUTHOR-REPORT-CB55780A-CODEX.md).
 
 ## Verdict: PASS as a proposal for the stakeholder, after two text repairs
 
@@ -37,9 +37,11 @@ they are set out below rather than edited away.
   - §15.3–§15.5: the decisions each report derives are separate.
 - **Counting and loss.** The first in-force answer counts. A pre-loss answer is withheld and the attention reopens.
   That matches §15.2 and catalogue §3.4's "not in force; attention reopens".
-- **Supersession.** Only the author may replace their own answer. That is catalogue R8's existing rule for every
-  support-tier record, and `HUMAN_DECISION` is one (catalogue §3.4, "Support tier"). It is therefore not a new
-  choice; a sentence citing R8 is added (repair 1).
+- **Supersession.** Only the author may replace their own answer. `HUMAN_DECISION` is a support-tier record
+  (catalogue §3.4, "Support tier"), and catalogue R8 lets such a record be superseded by its own author's
+  reassessment or by the owner's adjudication on the same target. So R8 supports the author's route, and C42's
+  exclusion of every other route, the owner's included, is C42's own choice. *[Corrected after the GPT-family
+  check's B1; this record first called author-only replacement R8's whole rule.]*
 - **`ESCALATE` routes.** S-20 checks out against the register:
   - On an item route, `ESCALATE` answers nothing, and the SD-54 chain row says so.
   - S-1's `ESCALATE` answers its decision and holds the rest of the chain. S-1's row realizes "§15.5's human
@@ -63,8 +65,9 @@ they are set out below rather than edited away.
 
 ## Repairs made by the reviewer, in the follow-up commit
 
-1. **R8 citation (S-19).** C42's author-only replacement is R8's existing authority. Without the citation it reads
-   as a new choice the stakeholder must make.
+1. **R8 citation (S-19).** R8's author-reassessment route is the basis of C42's replacement rule; restricting
+   replacement to the author is C42's choice. *[Corrected after the GPT-family check's B1; the first version said
+   the restriction was R8's existing authority and no new choice.]*
 2. **A consumer of the open attention set (S-22, and S-23's carry table).** `Briefing.unfloored_failures`
    (`derivation/briefing.py:561`) is shown in the inspector digest as "failure counted, no floor event"
    (`interface/render.py:1141`). It lists a counting failure whenever no current `HUMAN_ATTENTION` names its
@@ -138,3 +141,23 @@ they are set out below rather than edited away.
   readings over two instrument revisions.
 - **Tensions:** no judgment here relies on D1 or D2 authority. The D3 owners searched were Manual §5.10 and §15,
   catalogue §3.4, §5.4 and R8, the register's SD-54 chain row, S-1 row and §15 row, and SD-188.
+
+## Addendum: GPT-family check of `cb55780a..dadd6ddb`
+
+Codex Astra checked this review's repairs and the application of SD-210 to SD-216
+([report](L8M-STAGE-S-DECISION-CHECK-DADD6DDB-CODEX.md)).
+- **B1, NO-PASS on both subjects.** Catalogue R8 lets a residual support-tier record be superseded by its own
+  author's reassessment **or the owner's adjudication on the same target** (also catalogue §8.3 step 3). This
+  review and S-19's added sentence called author-only replacement R8's whole rule and "not a new choice", and
+  SD-210, G2 revision 8's row and plan revision 165 repeated the attribution. The behaviour is right: C42
+  recommended author-only replacement, and SD-210 adopted it. The attribution was wrong.
+  **Repair:** each place now says that R8 supplies the author's route and that the exclusion of every other route
+  is C42's choice, adopted by SD-210. The stakeholder's answer and the chosen behaviour are unchanged, and no
+  model change follows.
+- **N1.** G2 revision 8's link to the round used the old heading's anchor. Repaired.
+- **Everything else checked out:** the consumer repair, D1 and D2, all seven decision mappings, no leftover
+  `REDIRECT` admission or Manual-amendment precondition presented as current, 191 cases passing, and both of
+  Astra's mutants killed (14 and 2 mismatches).
+
+The corrective delta is a text change to attributions only. Per the review allocation it is checked here against
+B1's statement rather than sent for another full review.

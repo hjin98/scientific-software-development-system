@@ -6921,7 +6921,8 @@ mislabels honest work and can fire recurrence.
 
 **Revision 165 (2026-11-15): L8m Stage S batch 8 decided.** Claude's cross-family
 [review](../../qualification/ssds80/L8M-STAGE-S-REVIEW-CB55780A-CLAUDE.md) of `cb55780a` passed it as a proposal with
-two text repairs: catalogue R8 cited for author-only replacement, and the open-attention-set consumer
+two text repairs: catalogue R8 cited as the basis of the author's replacement route (the author-only restriction is
+SD-210's choice, as corrected after the GPT-family check's B1), and the open-attention-set consumer
 `Briefing.unfloored_failures` carried to L8m detailing. The stakeholder answered C42-C48 (record item 132, SD-210
 to SD-216), and Claude applied the answers to the round, the model and cases (191 cases) and G2 revision 8. A
 bounded GPT-family check of that application is owed before the rows govern detailing. Nothing is built, no wait
