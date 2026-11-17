@@ -125,17 +125,77 @@ class Notification(unittest.TestCase):
         self.sc.admit(hd(self.a.id, "MOOT", actor=OWNER, supersedes=[first["id"]]))
         self.assertEqual(self.counted().counted, first["id"])
 
+    def test_a_later_answer_to_a_conflicted_attention_is_answered(self) -> None:
+        from ssds.admission.legality import Legality
+
+        self.sc.admit(hd(self.a.id, "ACKNOWLEDGE"), hd(self.a.id, "MOOT"))  # injected tie
+        self.assertEqual(Legality(self.sc.derive()).codes(hd(self.a.id, "ANSWER")), {"OBLIGATION_ANSWERED"})
+
+    def test_a_reclassified_unanswered_notification_is_not_derived(self) -> None:
+        from ssds.admission.legality import Legality
+
+        self.sc.admit(judgment("MATERIALITY_RECLASSIFICATION", {"record": self.report["id"]}, "ROUTINE",
+                               actor=agent("principal"), actor_class="AGENT"))
+        self.assertIsNone(find(self.w(), report=self.report["id"]), "reclassified ROUTINE: no attention (§15.6)")
+        self.assertEqual(Legality(self.sc.derive()).codes(hd(self.a.id, "ACKNOWLEDGE")), {"OBLIGATION_NOT_DERIVED"})
+
     def test_a_pre_loss_answer_is_withheld_and_the_attention_reopens(self) -> None:
         self.sc.admit(hd(self.a.id, "ACKNOWLEDGE"))
         self.assertIsNone(find(self.w(), report=self.report["id"]))
         self.sc.recovery()
         self.assertIsNotNone(find(self.w(), report=self.report["id"]), "withheld by the loss boundary (cont)")
 
+    def test_continuity_holding_only_the_superseded_original_does_not_revive_it(self) -> None:
+        """A loss boundary whose continuity attestation holds everything but the replacement (``COMPLEMENT`` listing
+        it): the replacement is withheld, the corrected original stays superseded, and the attention reopens."""
+
+        first = hd(self.a.id, "ACKNOWLEDGE")
+        self.sc.admit(first)
+        second = hd(self.a.id, "MOOT", supersedes=[first["id"]])
+        self.sc.admit(second)
+        self.sc.recovery()
+        (loss,) = self.sc.derive().s.of_kind("LEDGER_LOSS")
+        self.sc.admit(judgment("CONTINUITY_ATTESTATION", {"loss": loss}, None, actor=OWNER,
+                               fields={"scope_form": "COMPLEMENT", "listed": [second["id"]], "evidence": []}))
+        s = self.sc.derive().s
+        self.assertTrue(s.cont(first["id"]), "the original is held")
+        self.assertFalse(s.cont(second["id"]), "the replacement is withheld")
+        self.assertIsNone(self.counted().counted, "no earlier answer revives")
+        self.assertIsNotNone(find(self.w(), report=self.report["id"]))
+
     def test_matching_bytes_never_revive(self) -> None:
         answer = hd(self.a.id, "ACKNOWLEDGE")
         self.sc.admit(answer)
         self.sc.recovery()
         self.assertIsNone(self.counted().counted)
+
+
+class Table19(unittest.TestCase):
+    """T1: the owner's table is S-19's, every kind-by-outcome cell (SD-210, SD-214), read from the batch's table."""
+
+    S19 = {  # kind: (ACKNOWLEDGE, ANSWER, ACCEPT, REJECT, REDIRECT, MOOT); True is an admitted cell
+        "REPORT_NOTIFICATION": (True, True, False, False, False, True),
+        "REPORT_QUESTION": (False, True, False, False, False, True),
+        "ESCALATION": (True, True, False, False, False, True),
+        "NO_ELIGIBLE_JUDGE": (True, True, False, False, False, False),
+        "INTEGRITY_FLOOR": (True, True, False, False, False, True),
+        "PLAN_AMENDMENT": (True, True, False, False, False, True),
+        "DISAGREEMENT_FLOOR": (True, True, False, False, False, True),
+        "DELEGATE_FLOOR": (True, True, False, False, False, True),
+        "F_E": (True, True, False, False, False, False),
+        "SPENT_BUDGET": (True, True, False, False, False, False),
+        "UNOWNED_OFFER": (True, True, False, False, False, False),
+    }
+
+    def test_every_cell(self) -> None:
+        from ssds.derivation.attention import OUTCOMES
+
+        order = ("ACKNOWLEDGE", "ANSWER", "ACCEPT", "REJECT", "REDIRECT", "MOOT")
+        self.assertEqual(set(OUTCOMES), set(self.S19))
+        for kind, cells in self.S19.items():
+            for outcome, admitted in zip(order, cells):
+                with self.subTest(kind=kind, outcome=outcome):
+                    self.assertEqual(outcome in OUTCOMES[kind], admitted)
 
 
 class Acting(unittest.TestCase):
@@ -196,15 +256,40 @@ class NoJudge(unittest.TestCase):
         self.assertEqual(a.params, {"onset": self.onset})
         self.assertEqual(w.readiness(a).state, READY)
         self.sc.admit(hd(a.id, "MOOT"))  # an X cell: never counts
-        self.assertEqual(self.w().readiness(find(self.w(), waiting=o.id)).state, READY)
+        w = self.w()
+        self.assertEqual(w.readiness(self.disagreement(w)).waiting_on, ("no eligible judge",),
+                         "no record repairs the underlying wait")
+        self.assertIsNotNone(find(w, waiting=o.id))
+        self.assertEqual(w.readiness(find(w, waiting=o.id)).state, READY)
         answer = hd(a.id, "ACKNOWLEDGE")
         self.sc.admit(answer)
         w = self.w()
         a2 = find(w, waiting=o.id)
+        self.assertIsNotNone(a2, "an answered condition stays derived (SD-213)")
         self.assertEqual(a2.id, a.id, "the same occurrence")
         self.assertEqual(w.readiness(a2), type(w.readiness(a2))(
             WAITING, (f"answered by {answer['id']} (ACKNOWLEDGE); still waits on {REMEDY[NO_JUDGE]}",)))
         self.assertEqual(w.readiness(self.disagreement(w)).waiting_on, ("no eligible judge",), "the veto stands")
+
+    def test_a_lost_answer_makes_it_ready_with_the_wait_unchanged(self) -> None:
+        o = self.disagreement(self.w())
+        a = find(self.w(), waiting=o.id)
+        self.sc.admit(hd(a.id, "ACKNOWLEDGE"))
+        self.assertEqual(self.w().readiness(find(self.w(), waiting=o.id)).state, WAITING)
+        self.sc.recovery()
+        w = self.w()
+        self.assertEqual(find(w, waiting=o.id).id, a.id, "the same occurrence")
+        self.assertEqual(w.readiness(find(w, waiting=o.id)).state, READY, "READY for a fresh answer")
+        self.assertEqual(w.readiness(self.disagreement(w)).waiting_on, ("no eligible judge",))
+
+    def test_onset_at_a_genesis_boundary(self) -> None:
+        """Conditions holding since genesis (this ledger's other route-less judgments) have onset 0."""
+
+        w = self.w()
+        zero = [o for o in attentions(w) if "waiting" in o.target and o.params.get("onset") == 0]
+        self.assertTrue(zero)
+        for o in zero:
+            self.assertIn(o.id, {x.id for x in attentions(Workflow.historical(self.sc.derive().s.h, 0))})
 
     def test_onset_absent_before_first_appearance_and_cold_equals_warm(self) -> None:
         cold = Workflow(self.sc.derive())
@@ -406,6 +491,25 @@ class Floors(unittest.TestCase):
         source = inspect.getsource(Briefing.unfloored_failures)
         self.assertIn("_disagreement_events", source)
         self.assertNotIn("of_kind(\"HUMAN_ATTENTION\")", source)
+
+
+class Golden1(unittest.TestCase):
+    """T5 and T12: on ``ssds-rules/1`` the nine kinds' states derive byte for byte the baseline's obligations (ids,
+    params, details), readiness reasons (R92's, R145's and R147's waits, L8l's offer wait), inspector, briefs and
+    binding index (``_l8m_golden``; the golden was produced at ``fe273e90``)."""
+
+    def test_byte_identical_to_the_baseline(self) -> None:
+        import json
+        from pathlib import Path
+
+        from ._l8m_golden import snapshot
+
+        golden = json.loads((Path(__file__).parent / "l8m_rules1_golden.json").read_text())
+        now = snapshot()
+        for name in golden:
+            with self.subTest(name):
+                self.assertEqual(now[name], golden[name])
+        self.assertEqual(set(now), set(golden))
 
 
 if __name__ == "__main__":

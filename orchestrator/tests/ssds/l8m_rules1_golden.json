@@ -1,0 +1,2616 @@
+{
+ "answered": {
+  "binding_index": [
+   "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a",
+   "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3",
+   "sha256:0b2cc76c4c589a6c52f0c4c0c3138d29fcb106d36f8cb1c4c41fd36692a05e06",
+   "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e",
+   "sha256:6c94c709dec9a82f68de2ab6fb0ae9fefdd4299181e98ec7412f5a339aae1ad0",
+   "sha256:7d1cc1232de41a67f332b7d632b1af15a4781a6c48265afdb895151289433726",
+   "sha256:8b8c748e24610603ead29dddf3745c7b3e492ebed98c525bc4edff23cc51ad38",
+   "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd",
+   "sha256:f14ee936971de436445940327344a730eac5e38bf36ec901c120ab300b14b4eb",
+   "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b"
+  ],
+  "briefs": {
+   "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a\nTarget: {\"escalated\": \"sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 5 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"escalated by a coordination decision\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"record\": {\"actor\": \"agent:principal/1\", \"id\": \"sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde\", \"kind\": \"COORDINATION_DECISION\", \"outcome\": \"ESCALATE\", \"reason\": [], \"target\": {\"records\": [\"sha256:1abc00919b7d555f4f15274db1ff52c5830fb913e92b55e76b46a2788a5849f0\"]}}, \"target\": {\"escalated\": \"sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde\"}}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 4, \"w\": 0}"
+    ]
+   ],
+   "sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443\nTarget: {\"waiting\": \"sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 5 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd\"}, \"waiting\": \"sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23\nTarget: {\"waiting\": \"sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 5 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"REVIEW_REVISION waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3\"}, \"waiting\": \"sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 2}"
+    ]
+   ],
+   "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b\nTarget: {\"report\": \"sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 5 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"CRITICAL\", \"record\": {\"actor\": \"agent:worker/1\", \"id\": \"sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3\", \"kind\": \"HUMAN_QUESTION\", \"outcome\": null, \"reason\": [\"DECISION_NEEDED\"], \"target\": {\"units\": [\"arch\"]}}, \"target\": {\"report\": \"sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3\"}}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"CRITICAL\", \"p\": 2, \"w\": 0}"
+    ]
+   ],
+   "sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a\nTarget: {\"waiting\": \"sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 5 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e\"}, \"waiting\": \"sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ]
+  },
+  "inspector": {
+   "digest": [
+    {
+     "challengeable": true,
+     "item": "R1 decision",
+     "outcome": "ESCALATE",
+     "position": 4,
+     "record": "sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde"
+    }
+   ],
+   "entries": [
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "REVIEW_REVISION waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3"
+      },
+      "waiting": "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 2
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd"
+      },
+      "waiting": "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e"
+      },
+      "waiting": "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a"
+    },
+    {
+     "allowed_outcomes": "PASS, NO_PASS",
+     "evidence_core": {
+      "detail": "",
+      "kind": "ACCEPT",
+      "required_evidence": [],
+      "target": {
+       "rev": "sha256:9b596abffff73540690ad7146ae24b95540cd4b4fe10ec0e095cd06323146d45",
+       "scope_id": "sha256:d94ffd2b30cc8829b8ebf2b5ff6f974d4af85cdbbb0e89da05d2be484e8c652e",
+       "subject": "numerics"
+      }
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "CRITICAL",
+      "p": 0,
+      "w": 0
+     },
+     "kind": "ACCEPT",
+     "obligation": "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "CRITICAL",
+      "record": {
+       "actor": "agent:worker/1",
+       "id": "sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3",
+       "kind": "HUMAN_QUESTION",
+       "outcome": null,
+       "reason": [
+        "DECISION_NEEDED"
+       ],
+       "target": {
+        "units": [
+         "arch"
+        ]
+       }
+      },
+      "target": {
+       "report": "sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3"
+      }
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "CRITICAL",
+      "p": 2,
+      "w": 0
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "escalated by a coordination decision",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "record": {
+       "actor": "agent:principal/1",
+       "id": "sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde",
+       "kind": "COORDINATION_DECISION",
+       "outcome": "ESCALATE",
+       "reason": [],
+       "target": {
+        "records": [
+         "sha256:1abc00919b7d555f4f15274db1ff52c5830fb913e92b55e76b46a2788a5849f0"
+        ]
+       }
+      },
+      "target": {
+       "escalated": "sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde"
+      }
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 4,
+      "w": 0
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a"
+    }
+   ],
+   "head": {
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "label": "QUALIFIED",
+    "position": 5
+   }
+  },
+  "obligations": [
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:2ba73f9fd365b1f220f49c4e315e40a9f483734e7ebc68e7583c9ec7652e7c78\", \"scope_id\": \"sha256:9decaf5786e0552445e042d3666c84a7d07c0b75bbfe670cc071dd0d8f30497f\", \"subject\": \"arch\"}",
+    "{}",
+    "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:9b596abffff73540690ad7146ae24b95540cd4b4fe10ec0e095cd06323146d45\", \"scope_id\": \"sha256:d94ffd2b30cc8829b8ebf2b5ff6f974d4af85cdbbb0e89da05d2be484e8c652e\", \"subject\": \"numerics\"}",
+    "{\"run\": [\"numerics\", \"entry:sha256:0000000000000000000000000000000000000000000000000000000000000000\"]}",
+    "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd",
+    "HUMAN",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"escalated\": \"sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a",
+    "HUMAN",
+    null,
+    "escalated by a coordination decision"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"report\": \"sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3\"}",
+    "{\"materiality\": \"CRITICAL\"}",
+    "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b",
+    "HUMAN",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23",
+    "HUMAN",
+    null,
+    "REVIEW_REVISION waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "REVIEW_REVISION",
+    "{\"rev\": \"sha256:9b596abffff73540690ad7146ae24b95540cd4b4fe10ec0e095cd06323146d45\", \"subject\": \"numerics\"}",
+    "{\"run\": [\"numerics\", \"entry:sha256:0000000000000000000000000000000000000000000000000000000000000000\"]}",
+    "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3",
+    "REVIEWER",
+    null,
+    ""
+   ]
+  ],
+  "readiness": {
+   "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a": [
+    "WAITING",
+    [
+     "a human decision on an escalation is admitted from L8 (R30's widening)"
+    ]
+   ],
+   "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443": [
+    "READY",
+    []
+   ],
+   "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd": [
+    "WAITING",
+    [
+     "REVIEW(s, r): sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3",
+     "no eligible judge"
+    ]
+   ],
+   "sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23": [
+    "READY",
+    []
+   ],
+   "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b": [
+    "READY",
+    []
+   ],
+   "sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a": [
+    "READY",
+    []
+   ]
+  }
+ },
+ "budget": {
+  "binding_index": [
+   "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c",
+   "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a",
+   "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c",
+   "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338",
+   "sha256:f423e55316180aa16217b4b39e64d48342534f148e6a69e39ce1efb8d13cfc86"
+  ],
+  "briefs": {
+   "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c\nTarget: {\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 2 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}, \"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5\nTarget: {\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 2 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}, \"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868\nTarget: {\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 2 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}, \"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ]
+  },
+  "inspector": {
+   "digest": [],
+   "entries": [
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c"
+      },
+      "waiting": "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338"
+      },
+      "waiting": "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a"
+      },
+      "waiting": "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868"
+    }
+   ],
+   "head": {
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "label": "QUALIFIED",
+    "position": 2
+   }
+  },
+  "obligations": [
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:2b0856df85eac578ae3410cd14827c4d2086e97d1054aa4f3b903ebc013188d2\", \"scope_id\": \"sha256:7383cf7bf37c8d41e0476bd5aea69b149f3b177cf21d4db11b0b7d1beba76343\", \"subject\": \"impl\"}",
+    "{}",
+    "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:34d601b55456a593629059ccc42ce5dbb9367017d1d24a934b0ebafc185872fa\", \"scope_id\": \"sha256:e05a1ac11974b509ff56571f34bf79b167eff594e006c3622940116cd034991c\", \"subject\": \"doc\"}",
+    "{}",
+    "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:3af968a84277675adc92c29ad00a397beea5a4651fd448c1ca9b755504c1b137\", \"scope_id\": \"sha256:9decaf5786e0552445e042d3666c84a7d07c0b75bbfe670cc071dd0d8f30497f\", \"subject\": \"arch\"}",
+    "{}",
+    "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"sha256:0000000000000000000000000000000000000000000000000000000000000001\", \"key\": [\"doc.a\", \"scope\"]}",
+    "{}",
+    "sha256:f423e55316180aa16217b4b39e64d48342534f148e6a69e39ce1efb8d13cfc86",
+    "INVESTIGATOR",
+    null,
+    "quarantined delta"
+   ],
+   [
+    "INTAKE",
+    "{\"change\": \"sha256:0000000000000000000000000000000000000000000000000000000000000001\"}",
+    "{}",
+    "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c",
+    "INVESTIGATOR",
+    null,
+    "foreign change at position 1: 1 changed or added, 0 removed, 0 uncovered"
+   ]
+  ],
+  "readiness": {
+   "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c": [
+    "READY",
+    []
+   ],
+   "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c": [
+    "READY",
+    []
+   ],
+   "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5": [
+    "READY",
+    []
+   ],
+   "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868": [
+    "READY",
+    []
+   ],
+   "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:f423e55316180aa16217b4b39e64d48342534f148e6a69e39ce1efb8d13cfc86": [
+    "WAITING",
+    [
+     "its budget is spent (1 results without a standing classification); its escalation's human attention waits on L8m (C37)"
+    ]
+   ]
+  }
+ },
+ "fe": {
+  "binding_index": [
+   "sha256:0091ec265f8bc15be0909fbf4c4e191070c426295907914f1d640f450740cf76",
+   "sha256:0491262783683a338e1592181374e07d36a27bf788215eaecc3cfac987353bf2",
+   "sha256:0ab79da255bff11d52e7045b35474b1a185ee7fe2e0627de3f4e7d993ba076be",
+   "sha256:12e34249e1ff576bc5600c8335ad747270556a6c6120140754aca5510a9ee083",
+   "sha256:199738802d2acea9afc54ef2dd20ee405ff5a07597c10a1a7ca09fb587475ee7",
+   "sha256:33c069fc811e8d76e0c72963c22d2322226cfd66ca56b15fa4c7b27e4a443cc4",
+   "sha256:40e78b7baf7fcfc9d8ba2668ac5e417dd7f2698fb15a4c2362e6f4ddf57b170a",
+   "sha256:50c725fd3d3b37d9c2c30a037d983c9b80ce6c75e84f3aafea0edc92c4bea7bb",
+   "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c",
+   "sha256:5cb090304a6ff5a531ac250eef335bc6adb9813b58cd8aa7fcc9165e60352a1a",
+   "sha256:635779458a988b8678b221d3e65132d4d645d57c2d232e5610c895f0fbff9a75",
+   "sha256:6e6d7180c88f1a67eb693c8eb506e8f95ba2f1aacd43a01f623c16091b298653",
+   "sha256:713fecc5a9befa38b26253d85cd8a2314bccb573a942f9c11d241cb7cf23ef36",
+   "sha256:747edc1d7fa473bf9db58641c023c02c03d62345748aea825d6b6b6feec98cc1",
+   "sha256:7793a618b84ae6e5759ec166664628630b1438c85689d2aa62ecf38a559c9060",
+   "sha256:7929c2fdbd8e6e9a87cd91056af1056fef80e568860a5b2ef9cd416ff353b0b9",
+   "sha256:865cbc076a4dc0c993724d1e71937316e15b056fb9b7412ac4ceaf2e9d4fd28c",
+   "sha256:8d784272dbc3b7a3650d8610aa832c6370c84989b1d45f3b166e3fe51916d198",
+   "sha256:96ee232f442bd1002a129da3c97f94c7f516ef8dcf1dfe56ac021858167efb85",
+   "sha256:9af62fe4a8faf4d3d6a34cc7a3e23610366bd58ec6f0c9ba76d8151b3b70203e",
+   "sha256:a583342526a14af20ba431e81ecbcce53e4d7463004937f9f7adb6056b2c6525",
+   "sha256:acec3c59399fbeb663d63ffbdf599cd92281f20c98220394225da051a15df00e",
+   "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a",
+   "sha256:c551e7359b78dbcf815db25bfc6bdafffe43e434d04653606afb7fd964fbee20",
+   "sha256:c8798329bcb805ab48f43c04a30c2f84f6eaf49dbc672330f02fb9b09789fecc",
+   "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c",
+   "sha256:e26cf137a53577f391e8d635f7dd4fa3e31a5aeefc1b6468fc4ceab685c7b0ab",
+   "sha256:e5ea093d058f069a92dc5a3adf9d66b83b70278dc6a8dd78003608a2a2fc12fb",
+   "sha256:edbd6a1c60a92ce38e3f81c45a4c3e61f00c8f0149d4278155efe524dc6c2a44",
+   "sha256:f2bcced3fd7466ef45d3c160e01a005ae30d72581e8e8e1f2707704985e401f2",
+   "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338",
+   "sha256:f99af9b197b3f43e7f00afecb2e91a26c1bfa29b7bf271369b5c40f166b2f924"
+  ],
+  "briefs": {
+   "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c\nTarget: {\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 1 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}, \"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5\nTarget: {\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 1 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}, \"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868\nTarget: {\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 1 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}, \"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ]
+  },
+  "inspector": {
+   "digest": [],
+   "entries": [
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c"
+      },
+      "waiting": "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338"
+      },
+      "waiting": "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a"
+      },
+      "waiting": "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868"
+    }
+   ],
+   "head": {
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "label": "QUALIFIED",
+    "position": 1
+   }
+  },
+  "obligations": [
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:2b0856df85eac578ae3410cd14827c4d2086e97d1054aa4f3b903ebc013188d2\", \"scope_id\": \"sha256:7383cf7bf37c8d41e0476bd5aea69b149f3b177cf21d4db11b0b7d1beba76343\", \"subject\": \"impl\"}",
+    "{}",
+    "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:34d601b55456a593629059ccc42ce5dbb9367017d1d24a934b0ebafc185872fa\", \"scope_id\": \"sha256:e05a1ac11974b509ff56571f34bf79b167eff594e006c3622940116cd034991c\", \"subject\": \"doc\"}",
+    "{}",
+    "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:3af968a84277675adc92c29ad00a397beea5a4651fd448c1ca9b755504c1b137\", \"scope_id\": \"sha256:9decaf5786e0552445e042d3666c84a7d07c0b75bbfe670cc071dd0d8f30497f\", \"subject\": \"arch\"}",
+    "{}",
+    "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"arch\", \"kind\"]}",
+    "{}",
+    "sha256:635779458a988b8678b221d3e65132d4d645d57c2d232e5610c895f0fbff9a75",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"arch\", \"role\"]}",
+    "{}",
+    "sha256:8d784272dbc3b7a3650d8610aa832c6370c84989b1d45f3b166e3fe51916d198",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"arch\", \"scope\"]}",
+    "{}",
+    "sha256:6e6d7180c88f1a67eb693c8eb506e8f95ba2f1aacd43a01f623c16091b298653",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"arch\", \"subject\"]}",
+    "{}",
+    "sha256:0091ec265f8bc15be0909fbf4c4e191070c426295907914f1d640f450740cf76",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"doc\", \"kind\"]}",
+    "{}",
+    "sha256:c551e7359b78dbcf815db25bfc6bdafffe43e434d04653606afb7fd964fbee20",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"doc\", \"role\"]}",
+    "{}",
+    "sha256:c8798329bcb805ab48f43c04a30c2f84f6eaf49dbc672330f02fb9b09789fecc",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"doc\", \"scope\"]}",
+    "{}",
+    "sha256:0491262783683a338e1592181374e07d36a27bf788215eaecc3cfac987353bf2",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"doc\", \"subject\"]}",
+    "{}",
+    "sha256:865cbc076a4dc0c993724d1e71937316e15b056fb9b7412ac4ceaf2e9d4fd28c",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"doc.a\", \"part_of\"]}",
+    "{}",
+    "sha256:199738802d2acea9afc54ef2dd20ee405ff5a07597c10a1a7ca09fb587475ee7",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"doc.a\", \"role\"]}",
+    "{}",
+    "sha256:0ab79da255bff11d52e7045b35474b1a185ee7fe2e0627de3f4e7d993ba076be",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"doc.a\", \"scope\"]}",
+    "{}",
+    "sha256:e5ea093d058f069a92dc5a3adf9d66b83b70278dc6a8dd78003608a2a2fc12fb",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"doc.a\", \"subject\"]}",
+    "{}",
+    "sha256:96ee232f442bd1002a129da3c97f94c7f516ef8dcf1dfe56ac021858167efb85",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"impl\", \"kind\"]}",
+    "{}",
+    "sha256:50c725fd3d3b37d9c2c30a037d983c9b80ce6c75e84f3aafea0edc92c4bea7bb",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"impl\", \"role\"]}",
+    "{}",
+    "sha256:40e78b7baf7fcfc9d8ba2668ac5e417dd7f2698fb15a4c2362e6f4ddf57b170a",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"impl\", \"scope\"]}",
+    "{}",
+    "sha256:edbd6a1c60a92ce38e3f81c45a4c3e61f00c8f0149d4278155efe524dc6c2a44",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"impl\", \"subject\"]}",
+    "{}",
+    "sha256:f2bcced3fd7466ef45d3c160e01a005ae30d72581e8e8e1f2707704985e401f2",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.manifest\", \"kind\"]}",
+    "{}",
+    "sha256:7793a618b84ae6e5759ec166664628630b1438c85689d2aa62ecf38a559c9060",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.manifest\", \"role\"]}",
+    "{}",
+    "sha256:12e34249e1ff576bc5600c8335ad747270556a6c6120140754aca5510a9ee083",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.manifest\", \"scope\"]}",
+    "{}",
+    "sha256:33c069fc811e8d76e0c72963c22d2322226cfd66ca56b15fa4c7b27e4a443cc4",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.manifest\", \"subject\"]}",
+    "{}",
+    "sha256:5cb090304a6ff5a531ac250eef335bc6adb9813b58cd8aa7fcc9165e60352a1a",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.policy\", \"kind\"]}",
+    "{}",
+    "sha256:acec3c59399fbeb663d63ffbdf599cd92281f20c98220394225da051a15df00e",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.policy\", \"role\"]}",
+    "{}",
+    "sha256:747edc1d7fa473bf9db58641c023c02c03d62345748aea825d6b6b6feec98cc1",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.policy\", \"scope\"]}",
+    "{}",
+    "sha256:e26cf137a53577f391e8d635f7dd4fa3e31a5aeefc1b6468fc4ceab685c7b0ab",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.policy\", \"subject\"]}",
+    "{}",
+    "sha256:f99af9b197b3f43e7f00afecb2e91a26c1bfa29b7bf271369b5c40f166b2f924",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.unclassified\", \"kind\"]}",
+    "{}",
+    "sha256:713fecc5a9befa38b26253d85cd8a2314bccb573a942f9c11d241cb7cf23ef36",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.unclassified\", \"role\"]}",
+    "{}",
+    "sha256:7929c2fdbd8e6e9a87cd91056af1056fef80e568860a5b2ef9cd416ff353b0b9",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.unclassified\", \"scope\"]}",
+    "{}",
+    "sha256:a583342526a14af20ba431e81ecbcce53e4d7463004937f9f7adb6056b2c6525",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"\", \"key\": [\"ssds.unclassified\", \"subject\"]}",
+    "{}",
+    "sha256:9af62fe4a8faf4d3d6a34cc7a3e23610366bd58ec6f0c9ba76d8151b3b70203e",
+    "INVESTIGATOR",
+    null,
+    "quarantined key; no absorption began its run"
+   ],
+   [
+    "INTAKE",
+    "{\"change\": \"sha256:0000000000000000000000000000000000000000000000000000000000000001\"}",
+    "{}",
+    "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c",
+    "INVESTIGATOR",
+    null,
+    "foreign change at position 1: 1 changed or added, 0 removed, 0 uncovered"
+   ]
+  ],
+  "readiness": {
+   "sha256:0091ec265f8bc15be0909fbf4c4e191070c426295907914f1d640f450740cf76": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:0491262783683a338e1592181374e07d36a27bf788215eaecc3cfac987353bf2": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c": [
+    "READY",
+    []
+   ],
+   "sha256:0ab79da255bff11d52e7045b35474b1a185ee7fe2e0627de3f4e7d993ba076be": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:12e34249e1ff576bc5600c8335ad747270556a6c6120140754aca5510a9ee083": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:199738802d2acea9afc54ef2dd20ee405ff5a07597c10a1a7ca09fb587475ee7": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:33c069fc811e8d76e0c72963c22d2322226cfd66ca56b15fa4c7b27e4a443cc4": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:40e78b7baf7fcfc9d8ba2668ac5e417dd7f2698fb15a4c2362e6f4ddf57b170a": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:50c725fd3d3b37d9c2c30a037d983c9b80ce6c75e84f3aafea0edc92c4bea7bb": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c": [
+    "READY",
+    []
+   ],
+   "sha256:5cb090304a6ff5a531ac250eef335bc6adb9813b58cd8aa7fcc9165e60352a1a": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:635779458a988b8678b221d3e65132d4d645d57c2d232e5610c895f0fbff9a75": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5": [
+    "READY",
+    []
+   ],
+   "sha256:6e6d7180c88f1a67eb693c8eb506e8f95ba2f1aacd43a01f623c16091b298653": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:713fecc5a9befa38b26253d85cd8a2314bccb573a942f9c11d241cb7cf23ef36": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:747edc1d7fa473bf9db58641c023c02c03d62345748aea825d6b6b6feec98cc1": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:7793a618b84ae6e5759ec166664628630b1438c85689d2aa62ecf38a559c9060": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:7929c2fdbd8e6e9a87cd91056af1056fef80e568860a5b2ef9cd416ff353b0b9": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:865cbc076a4dc0c993724d1e71937316e15b056fb9b7412ac4ceaf2e9d4fd28c": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:8d784272dbc3b7a3650d8610aa832c6370c84989b1d45f3b166e3fe51916d198": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:96ee232f442bd1002a129da3c97f94c7f516ef8dcf1dfe56ac021858167efb85": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:9af62fe4a8faf4d3d6a34cc7a3e23610366bd58ec6f0c9ba76d8151b3b70203e": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868": [
+    "READY",
+    []
+   ],
+   "sha256:a583342526a14af20ba431e81ecbcce53e4d7463004937f9f7adb6056b2c6525": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:acec3c59399fbeb663d63ffbdf599cd92281f20c98220394225da051a15df00e": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a": [
+    "WAITING",
+    [
+     "doc is ill-formed, carries quarantined structure or is under a QUARANTINE disposition",
+     "no eligible judge"
+    ]
+   ],
+   "sha256:c551e7359b78dbcf815db25bfc6bdafffe43e434d04653606afb7fd964fbee20": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:c8798329bcb805ab48f43c04a30c2f84f6eaf49dbc672330f02fb9b09789fecc": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c": [
+    "WAITING",
+    [
+     "impl is ill-formed, carries quarantined structure or is under a QUARANTINE disposition",
+     "no eligible judge"
+    ]
+   ],
+   "sha256:e26cf137a53577f391e8d635f7dd4fa3e31a5aeefc1b6468fc4ceab685c7b0ab": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:e5ea093d058f069a92dc5a3adf9d66b83b70278dc6a8dd78003608a2a2fc12fb": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:edbd6a1c60a92ce38e3f81c45a4c3e61f00c8f0149d4278155efe524dc6c2a44": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:f2bcced3fd7466ef45d3c160e01a005ae30d72581e8e8e1f2707704985e401f2": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ],
+   "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338": [
+    "WAITING",
+    [
+     "arch is ill-formed, carries quarantined structure or is under a QUARANTINE disposition",
+     "no eligible judge"
+    ]
+   ],
+   "sha256:f99af9b197b3f43e7f00afecb2e91a26c1bfa29b7bf271369b5c40f166b2f924": [
+    "WAITING",
+    [
+     "nothing can classify or dispose it (F-e); its human attention waits on L8m"
+    ]
+   ]
+  }
+ },
+ "no_judge": {
+  "binding_index": [
+   "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c",
+   "sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce",
+   "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a",
+   "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c",
+   "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338",
+   "sha256:f423e55316180aa16217b4b39e64d48342534f148e6a69e39ce1efb8d13cfc86"
+  ],
+  "briefs": {
+   "sha256:03a28a43853f0ec1ca078c81d9c9dc95a26f75e471a122954ab4c72490dd4c7e": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:03a28a43853f0ec1ca078c81d9c9dc95a26f75e471a122954ab4c72490dd4c7e\nTarget: {\"waiting\": \"sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 3 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ADJUDICATE_DISAGREEMENT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce\"}, \"waiting\": \"sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 3, \"w\": 1}"
+    ]
+   ],
+   "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c\nTarget: {\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 3 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}, \"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5\nTarget: {\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 3 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}, \"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868\nTarget: {\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 3 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}, \"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ]
+  },
+  "inspector": {
+   "digest": [],
+   "entries": [
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c"
+      },
+      "waiting": "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338"
+      },
+      "waiting": "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a"
+      },
+      "waiting": "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ADJUDICATE_DISAGREEMENT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce"
+      },
+      "waiting": "sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 3,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:03a28a43853f0ec1ca078c81d9c9dc95a26f75e471a122954ab4c72490dd4c7e"
+    }
+   ],
+   "head": {
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "label": "QUALIFIED",
+    "position": 3
+   }
+  },
+  "obligations": [
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:2b0856df85eac578ae3410cd14827c4d2086e97d1054aa4f3b903ebc013188d2\", \"scope_id\": \"sha256:7383cf7bf37c8d41e0476bd5aea69b149f3b177cf21d4db11b0b7d1beba76343\", \"subject\": \"impl\"}",
+    "{}",
+    "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:34d601b55456a593629059ccc42ce5dbb9367017d1d24a934b0ebafc185872fa\", \"scope_id\": \"sha256:e05a1ac11974b509ff56571f34bf79b167eff594e006c3622940116cd034991c\", \"subject\": \"doc\"}",
+    "{}",
+    "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:3af968a84277675adc92c29ad00a397beea5a4651fd448c1ca9b755504c1b137\", \"scope_id\": \"sha256:9decaf5786e0552445e042d3666c84a7d07c0b75bbfe670cc071dd0d8f30497f\", \"subject\": \"arch\"}",
+    "{}",
+    "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ADJUDICATE_DISAGREEMENT",
+    "{\"record\": \"sha256:613e25cdc7d691f37a97c64a9089eee66f2132d06effcdd50039b99a0d3ef5cc\"}",
+    "{\"vetoes\": \"sha256:dfcbdee42d77e91c7b0bf62ce4276f56874576b44ff1472bf9b5e20b8bf288f4\"}",
+    "sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:03a28a43853f0ec1ca078c81d9c9dc95a26f75e471a122954ab4c72490dd4c7e",
+    "HUMAN",
+    null,
+    "ADJUDICATE_DISAGREEMENT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"sha256:0000000000000000000000000000000000000000000000000000000000000001\", \"key\": [\"doc.a\", \"scope\"]}",
+    "{}",
+    "sha256:f423e55316180aa16217b4b39e64d48342534f148e6a69e39ce1efb8d13cfc86",
+    "INVESTIGATOR",
+    null,
+    "quarantined delta"
+   ],
+   [
+    "INTAKE",
+    "{\"change\": \"sha256:0000000000000000000000000000000000000000000000000000000000000001\"}",
+    "{}",
+    "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c",
+    "INVESTIGATOR",
+    null,
+    "foreign change at position 1: 1 changed or added, 0 removed, 0 uncovered"
+   ]
+  ],
+  "readiness": {
+   "sha256:03a28a43853f0ec1ca078c81d9c9dc95a26f75e471a122954ab4c72490dd4c7e": [
+    "READY",
+    []
+   ],
+   "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c": [
+    "READY",
+    []
+   ],
+   "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c": [
+    "ANSWERED",
+    []
+   ],
+   "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5": [
+    "READY",
+    []
+   ],
+   "sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868": [
+    "READY",
+    []
+   ],
+   "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:f423e55316180aa16217b4b39e64d48342534f148e6a69e39ce1efb8d13cfc86": [
+    "READY",
+    []
+   ]
+  }
+ },
+ "no_judge_answered": {
+  "binding_index": [
+   "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c",
+   "sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce",
+   "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a",
+   "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c",
+   "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338",
+   "sha256:f423e55316180aa16217b4b39e64d48342534f148e6a69e39ce1efb8d13cfc86"
+  ],
+  "briefs": {
+   "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c\nTarget: {\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 4 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}, \"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5\nTarget: {\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 4 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}, \"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868\nTarget: {\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 4 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}, \"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ]
+  },
+  "inspector": {
+   "digest": [],
+   "entries": [
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c"
+      },
+      "waiting": "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338"
+      },
+      "waiting": "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a"
+      },
+      "waiting": "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868"
+    }
+   ],
+   "head": {
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "label": "QUALIFIED",
+    "position": 4
+   }
+  },
+  "obligations": [
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:2b0856df85eac578ae3410cd14827c4d2086e97d1054aa4f3b903ebc013188d2\", \"scope_id\": \"sha256:7383cf7bf37c8d41e0476bd5aea69b149f3b177cf21d4db11b0b7d1beba76343\", \"subject\": \"impl\"}",
+    "{}",
+    "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:34d601b55456a593629059ccc42ce5dbb9367017d1d24a934b0ebafc185872fa\", \"scope_id\": \"sha256:e05a1ac11974b509ff56571f34bf79b167eff594e006c3622940116cd034991c\", \"subject\": \"doc\"}",
+    "{}",
+    "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:3af968a84277675adc92c29ad00a397beea5a4651fd448c1ca9b755504c1b137\", \"scope_id\": \"sha256:9decaf5786e0552445e042d3666c84a7d07c0b75bbfe670cc071dd0d8f30497f\", \"subject\": \"arch\"}",
+    "{}",
+    "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ADJUDICATE_DISAGREEMENT",
+    "{\"record\": \"sha256:613e25cdc7d691f37a97c64a9089eee66f2132d06effcdd50039b99a0d3ef5cc\"}",
+    "{\"vetoes\": \"sha256:dfcbdee42d77e91c7b0bf62ce4276f56874576b44ff1472bf9b5e20b8bf288f4\"}",
+    "sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "INTAKE",
+    "{\"absorption\": \"sha256:0000000000000000000000000000000000000000000000000000000000000001\", \"key\": [\"doc.a\", \"scope\"]}",
+    "{}",
+    "sha256:f423e55316180aa16217b4b39e64d48342534f148e6a69e39ce1efb8d13cfc86",
+    "INVESTIGATOR",
+    null,
+    "quarantined delta"
+   ],
+   [
+    "INTAKE",
+    "{\"change\": \"sha256:0000000000000000000000000000000000000000000000000000000000000001\"}",
+    "{}",
+    "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c",
+    "INVESTIGATOR",
+    null,
+    "foreign change at position 1: 1 changed or added, 0 removed, 0 uncovered"
+   ]
+  ],
+  "readiness": {
+   "sha256:07578b429680dc56ea887d7acbfb6100c0f872c12edf5f7b661fb6d7952a6d2c": [
+    "READY",
+    []
+   ],
+   "sha256:5a52ab2b30f6ea1e8ad2d2d740d2c5987dd2717fd860290789a5aae89c48122c": [
+    "ANSWERED",
+    []
+   ],
+   "sha256:68be8911cf56b450b1dd5bf83ec427e0a7c9745484fd6cfac089ddde7a70e2c5": [
+    "READY",
+    []
+   ],
+   "sha256:757d47627b43da56e7bb990abfe9b594ebf617773866b4b67bf9fbed060c48ce": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:a288ffb535edde6e11e3cd48a32794bb3a930adf8c4d343e673cdc428bd56868": [
+    "READY",
+    []
+   ],
+   "sha256:af4d6b1ff2e1cc98e2c06a2e7425fe16b40f7bf57e55eae5049010fb4e0d004a": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:d75f0330e25c56e82e6c4d207b70f2193698ceb2eb0b4adfda8eec25734ecd6c": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:f32b3d680643dc64a48951ddabf3effad56684fe87132e61efdc9dedbadbe338": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:f423e55316180aa16217b4b39e64d48342534f148e6a69e39ce1efb8d13cfc86": [
+    "READY",
+    []
+   ]
+  }
+ },
+ "notification": {
+  "binding_index": [
+   "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a",
+   "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3",
+   "sha256:0b2cc76c4c589a6c52f0c4c0c3138d29fcb106d36f8cb1c4c41fd36692a05e06",
+   "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e",
+   "sha256:6c94c709dec9a82f68de2ab6fb0ae9fefdd4299181e98ec7412f5a339aae1ad0",
+   "sha256:7d1cc1232de41a67f332b7d632b1af15a4781a6c48265afdb895151289433726",
+   "sha256:8b8c748e24610603ead29dddf3745c7b3e492ebed98c525bc4edff23cc51ad38",
+   "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd",
+   "sha256:f14ee936971de436445940327344a730eac5e38bf36ec901c120ab300b14b4eb",
+   "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b"
+  ],
+  "briefs": {
+   "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a\nTarget: {\"escalated\": \"sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 4 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"escalated by a coordination decision\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"record\": {\"actor\": \"agent:principal/1\", \"id\": \"sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde\", \"kind\": \"COORDINATION_DECISION\", \"outcome\": \"ESCALATE\", \"reason\": [], \"target\": {\"records\": [\"sha256:1abc00919b7d555f4f15274db1ff52c5830fb913e92b55e76b46a2788a5849f0\"]}}, \"target\": {\"escalated\": \"sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde\"}}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 4, \"w\": 0}"
+    ]
+   ],
+   "sha256:7d1cc1232de41a67f332b7d632b1af15a4781a6c48265afdb895151289433726": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:7d1cc1232de41a67f332b7d632b1af15a4781a6c48265afdb895151289433726\nTarget: {\"report\": \"sha256:deabd38241565f83dda985e5ce61a035cfe25426384f2d974938e97830b5028c\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 4 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"record\": {\"actor\": \"agent:worker/1\", \"id\": \"sha256:deabd38241565f83dda985e5ce61a035cfe25426384f2d974938e97830b5028c\", \"kind\": \"FINDING\", \"outcome\": null, \"reason\": [\"ANOMALY\"], \"target\": {\"units\": [\"arch\"]}}, \"target\": {\"report\": \"sha256:deabd38241565f83dda985e5ce61a035cfe25426384f2d974938e97830b5028c\"}}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 1, \"w\": 0}"
+    ]
+   ],
+   "sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443\nTarget: {\"waiting\": \"sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 4 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd\"}, \"waiting\": \"sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23\nTarget: {\"waiting\": \"sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 4 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"REVIEW_REVISION waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3\"}, \"waiting\": \"sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 2}"
+    ]
+   ],
+   "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b\nTarget: {\"report\": \"sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 4 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"CRITICAL\", \"record\": {\"actor\": \"agent:worker/1\", \"id\": \"sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3\", \"kind\": \"HUMAN_QUESTION\", \"outcome\": null, \"reason\": [\"DECISION_NEEDED\"], \"target\": {\"units\": [\"arch\"]}}, \"target\": {\"report\": \"sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3\"}}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"CRITICAL\", \"p\": 2, \"w\": 0}"
+    ]
+   ],
+   "sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a\nTarget: {\"waiting\": \"sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 4 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e\"}, \"waiting\": \"sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ]
+  },
+  "inspector": {
+   "digest": [
+    {
+     "challengeable": true,
+     "item": "R1 decision",
+     "outcome": "ESCALATE",
+     "position": 4,
+     "record": "sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde"
+    }
+   ],
+   "entries": [
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "REVIEW_REVISION waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3"
+      },
+      "waiting": "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 2
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd"
+      },
+      "waiting": "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e"
+      },
+      "waiting": "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a"
+    },
+    {
+     "allowed_outcomes": "PASS, NO_PASS",
+     "evidence_core": {
+      "detail": "",
+      "kind": "ACCEPT",
+      "required_evidence": [],
+      "target": {
+       "rev": "sha256:9b596abffff73540690ad7146ae24b95540cd4b4fe10ec0e095cd06323146d45",
+       "scope_id": "sha256:d94ffd2b30cc8829b8ebf2b5ff6f974d4af85cdbbb0e89da05d2be484e8c652e",
+       "subject": "numerics"
+      }
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "CRITICAL",
+      "p": 0,
+      "w": 0
+     },
+     "kind": "ACCEPT",
+     "obligation": "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "CRITICAL",
+      "record": {
+       "actor": "agent:worker/1",
+       "id": "sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3",
+       "kind": "HUMAN_QUESTION",
+       "outcome": null,
+       "reason": [
+        "DECISION_NEEDED"
+       ],
+       "target": {
+        "units": [
+         "arch"
+        ]
+       }
+      },
+      "target": {
+       "report": "sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3"
+      }
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "CRITICAL",
+      "p": 2,
+      "w": 0
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "record": {
+       "actor": "agent:worker/1",
+       "id": "sha256:deabd38241565f83dda985e5ce61a035cfe25426384f2d974938e97830b5028c",
+       "kind": "FINDING",
+       "outcome": null,
+       "reason": [
+        "ANOMALY"
+       ],
+       "target": {
+        "units": [
+         "arch"
+        ]
+       }
+      },
+      "target": {
+       "report": "sha256:deabd38241565f83dda985e5ce61a035cfe25426384f2d974938e97830b5028c"
+      }
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 1,
+      "w": 0
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:7d1cc1232de41a67f332b7d632b1af15a4781a6c48265afdb895151289433726"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "escalated by a coordination decision",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "record": {
+       "actor": "agent:principal/1",
+       "id": "sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde",
+       "kind": "COORDINATION_DECISION",
+       "outcome": "ESCALATE",
+       "reason": [],
+       "target": {
+        "records": [
+         "sha256:1abc00919b7d555f4f15274db1ff52c5830fb913e92b55e76b46a2788a5849f0"
+        ]
+       }
+      },
+      "target": {
+       "escalated": "sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde"
+      }
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 4,
+      "w": 0
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a"
+    }
+   ],
+   "head": {
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "label": "QUALIFIED",
+    "position": 4
+   }
+  },
+  "obligations": [
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:2ba73f9fd365b1f220f49c4e315e40a9f483734e7ebc68e7583c9ec7652e7c78\", \"scope_id\": \"sha256:9decaf5786e0552445e042d3666c84a7d07c0b75bbfe670cc071dd0d8f30497f\", \"subject\": \"arch\"}",
+    "{}",
+    "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:9b596abffff73540690ad7146ae24b95540cd4b4fe10ec0e095cd06323146d45\", \"scope_id\": \"sha256:d94ffd2b30cc8829b8ebf2b5ff6f974d4af85cdbbb0e89da05d2be484e8c652e\", \"subject\": \"numerics\"}",
+    "{\"run\": [\"numerics\", \"entry:sha256:0000000000000000000000000000000000000000000000000000000000000000\"]}",
+    "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd",
+    "HUMAN",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"escalated\": \"sha256:0f57fc2b255800af124925921083f349b2ad7d30dee4a2b97b10b0ce70b3efde\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a",
+    "HUMAN",
+    null,
+    "escalated by a coordination decision"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"report\": \"sha256:8f41d10f4b924fceef0a6c37ca0ef4ec4fab2a823a648f3bd84424425e0afda3\"}",
+    "{\"materiality\": \"CRITICAL\"}",
+    "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b",
+    "HUMAN",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"report\": \"sha256:deabd38241565f83dda985e5ce61a035cfe25426384f2d974938e97830b5028c\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:7d1cc1232de41a67f332b7d632b1af15a4781a6c48265afdb895151289433726",
+    "HUMAN",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23",
+    "HUMAN",
+    null,
+    "REVIEW_REVISION waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "REVIEW_REVISION",
+    "{\"rev\": \"sha256:9b596abffff73540690ad7146ae24b95540cd4b4fe10ec0e095cd06323146d45\", \"subject\": \"numerics\"}",
+    "{\"run\": [\"numerics\", \"entry:sha256:0000000000000000000000000000000000000000000000000000000000000000\"]}",
+    "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3",
+    "REVIEWER",
+    null,
+    ""
+   ]
+  ],
+  "readiness": {
+   "sha256:058f7f12015ea343f5f0c33a8e1fd5e1259dbe97f380a885007d50f8032a717a": [
+    "WAITING",
+    [
+     "a human decision on an escalation is admitted from L8 (R30's widening)"
+    ]
+   ],
+   "sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:60c9ca98a1fb3e5c73114b0342fc5411d7da4bf4ae413535db568036b222844e": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ],
+   "sha256:7d1cc1232de41a67f332b7d632b1af15a4781a6c48265afdb895151289433726": [
+    "READY",
+    []
+   ],
+   "sha256:c1269dd66529ce6184d96b539839894459472f32c70687a121416e81080be443": [
+    "READY",
+    []
+   ],
+   "sha256:cb4bceae9f3d13b8cd8aa38c9e3e817d48efafa9f46eed376333874acefcfdfd": [
+    "WAITING",
+    [
+     "REVIEW(s, r): sha256:08d20d990dcbf4a770171ded08c1e8fcdfc531da59f7b0e9fa90ab17898bcad3",
+     "no eligible judge"
+    ]
+   ],
+   "sha256:daf1e471fc35a52a391168c780643ec4d7f7cb441b715921466cfda144590d23": [
+    "READY",
+    []
+   ],
+   "sha256:f6e0170ae9eca468e00e45734984ec1fd25155443b6ca18920d2cd4388592d3b": [
+    "READY",
+    []
+   ],
+   "sha256:f9d1674b98a3200f5f1a39038741fbc6433dff50ef2110cb508a324bbdd39d8a": [
+    "READY",
+    []
+   ]
+  }
+ },
+ "offer": {
+  "binding_index": [
+   "sha256:a7deba9f7c7baefe0ec967dda33eccabfb14247fefe36ce1f531a8052181cfc2",
+   "sha256:ab8af8610fdecf4af85c19f299f1d1d18ebfc85657937ac69c9555a0420243bb",
+   "sha256:e656dd68e7d407a625a48afe38473b66cb693f906f8e03c2c92c16c586cf66a1"
+  ],
+  "briefs": {
+   "sha256:45d4c64afac281240180bded6627021a5d0e9b03c86d2678506f7bd06769374e": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:45d4c64afac281240180bded6627021a5d0e9b03c86d2678506f7bd06769374e\nTarget: {\"waiting\": \"sha256:e656dd68e7d407a625a48afe38473b66cb693f906f8e03c2c92c16c586cf66a1\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 3 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"ACCEPT waits on a missing judge\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": \"MATERIAL\", \"target\": {\"waiting\": \"sha256:e656dd68e7d407a625a48afe38473b66cb693f906f8e03c2c92c16c586cf66a1\"}, \"waiting\": \"sha256:e656dd68e7d407a625a48afe38473b66cb693f906f8e03c2c92c16c586cf66a1\"}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"MATERIAL\", \"p\": 0, \"w\": 1}"
+    ]
+   ],
+   "sha256:ab8af8610fdecf4af85c19f299f1d1d18ebfc85657937ac69c9555a0420243bb": [
+    [
+     "Header",
+     "Governing version: NATIVE: ruleset ssds-rules/1; doctrine no doctrine pinned (no doctrine text rendered: the ruleset pins no doctrine)\nStatus: NOT ISSUED (Phase E: no task, envelope, route or lineage; reads not recorded)\nObligation: HUMAN_ATTENTION sha256:ab8af8610fdecf4af85c19f299f1d1d18ebfc85657937ac69c9555a0420243bb\nTarget: {\"adverse\": \"sha256:a020b7287777bc74554336c6dbc486f8acd550e783415795df33f949625f1bc2\", \"offer\": \"sha256:14ca6593c6e7c35e1648c4d3103b44acc24d4ab49a6c46dcc2aafaaaf8493544\", \"vetoes\": \"sha256:05bbf5d90364ebddd18ded29075bdc45f25687716c794811af7b8d8e1fac43c5\"}\nHolder: HUMAN\nQualified head: QUALIFIED position 3 sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    ],
+    [
+     "Evidence core",
+     "{\"detail\": \"unowned offer disposition disagreement\", \"kind\": \"HUMAN_ATTENTION\", \"materiality\": null, \"target\": {\"adverse\": \"sha256:a020b7287777bc74554336c6dbc486f8acd550e783415795df33f949625f1bc2\", \"offer\": \"sha256:14ca6593c6e7c35e1648c4d3103b44acc24d4ab49a6c46dcc2aafaaaf8493544\", \"vetoes\": \"sha256:05bbf5d90364ebddd18ded29075bdc45f25687716c794811af7b8d8e1fac43c5\"}}"
+    ],
+    [
+     "Framing (interpretation)",
+     "none recorded"
+    ],
+    [
+     "Allowed outcomes",
+     "HUMAN_DECISION by an authenticated human (A8)"
+    ],
+    [
+     "Ordering key",
+     "{\"c\": \"CRITICAL\", \"p\": 3, \"w\": 0}"
+    ]
+   ]
+  },
+  "inspector": {
+   "digest": [],
+   "entries": [
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "ACCEPT waits on a missing judge",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": "MATERIAL",
+      "target": {
+       "waiting": "sha256:e656dd68e7d407a625a48afe38473b66cb693f906f8e03c2c92c16c586cf66a1"
+      },
+      "waiting": "sha256:e656dd68e7d407a625a48afe38473b66cb693f906f8e03c2c92c16c586cf66a1"
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "MATERIAL",
+      "p": 0,
+      "w": 1
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:45d4c64afac281240180bded6627021a5d0e9b03c86d2678506f7bd06769374e"
+    },
+    {
+     "allowed_outcomes": "HUMAN_DECISION by an authenticated human (A8)",
+     "evidence_core": {
+      "detail": "unowned offer disposition disagreement",
+      "kind": "HUMAN_ATTENTION",
+      "materiality": null,
+      "target": {
+       "adverse": "sha256:a020b7287777bc74554336c6dbc486f8acd550e783415795df33f949625f1bc2",
+       "offer": "sha256:14ca6593c6e7c35e1648c4d3103b44acc24d4ab49a6c46dcc2aafaaaf8493544",
+       "vetoes": "sha256:05bbf5d90364ebddd18ded29075bdc45f25687716c794811af7b8d8e1fac43c5"
+      }
+     },
+     "framing": "none recorded (interpretation)",
+     "key": {
+      "c": "CRITICAL",
+      "p": 3,
+      "w": 0
+     },
+     "kind": "HUMAN_ATTENTION",
+     "obligation": "sha256:ab8af8610fdecf4af85c19f299f1d1d18ebfc85657937ac69c9555a0420243bb"
+    }
+   ],
+   "head": {
+    "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "label": "QUALIFIED",
+    "position": 3
+   }
+  },
+  "obligations": [
+   [
+    "ACCEPT",
+    "{\"rev\": \"sha256:40ade4ba2ece245cf0c6c229685647dd7f25987734a3f9f8a91796c28560ae89\", \"scope_id\": \"sha256:b6a9c1dc81eb30cf71b85211c76aca61b5b09c59d06c5d95c88f0b9061867422\", \"subject\": \"work\"}",
+    "{}",
+    "sha256:e656dd68e7d407a625a48afe38473b66cb693f906f8e03c2c92c16c586cf66a1",
+    "REVIEWER",
+    null,
+    ""
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"adverse\": \"sha256:a020b7287777bc74554336c6dbc486f8acd550e783415795df33f949625f1bc2\", \"offer\": \"sha256:14ca6593c6e7c35e1648c4d3103b44acc24d4ab49a6c46dcc2aafaaaf8493544\", \"vetoes\": \"sha256:05bbf5d90364ebddd18ded29075bdc45f25687716c794811af7b8d8e1fac43c5\"}",
+    "{}",
+    "sha256:ab8af8610fdecf4af85c19f299f1d1d18ebfc85657937ac69c9555a0420243bb",
+    "HUMAN",
+    null,
+    "unowned offer disposition disagreement"
+   ],
+   [
+    "HUMAN_ATTENTION",
+    "{\"waiting\": \"sha256:e656dd68e7d407a625a48afe38473b66cb693f906f8e03c2c92c16c586cf66a1\"}",
+    "{\"materiality\": \"MATERIAL\"}",
+    "sha256:45d4c64afac281240180bded6627021a5d0e9b03c86d2678506f7bd06769374e",
+    "HUMAN",
+    null,
+    "ACCEPT waits on a missing judge"
+   ],
+   [
+    "INTAKE",
+    "{\"offer\": \"sha256:14ca6593c6e7c35e1648c4d3103b44acc24d4ab49a6c46dcc2aafaaaf8493544\"}",
+    "{}",
+    "sha256:a7deba9f7c7baefe0ec967dda33eccabfb14247fefe36ce1f531a8052181cfc2",
+    "INVESTIGATOR",
+    null,
+    "offered change at position 1"
+   ]
+  ],
+  "readiness": {
+   "sha256:45d4c64afac281240180bded6627021a5d0e9b03c86d2678506f7bd06769374e": [
+    "READY",
+    []
+   ],
+   "sha256:a7deba9f7c7baefe0ec967dda33eccabfb14247fefe36ce1f531a8052181cfc2": [
+    "ANSWERED",
+    []
+   ],
+   "sha256:ab8af8610fdecf4af85c19f299f1d1d18ebfc85657937ac69c9555a0420243bb": [
+    "WAITING",
+    [
+     "a human decision on an unowned offer disagreement awaits L8m"
+    ]
+   ],
+   "sha256:e656dd68e7d407a625a48afe38473b66cb693f906f8e03c2c92c16c586cf66a1": [
+    "WAITING",
+    [
+     "no eligible judge"
+    ]
+   ]
+  }
+ }
+}

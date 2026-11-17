@@ -74,6 +74,7 @@ class Escalations(OnRules3, unittest.TestCase):
         escalate, _ = t.f.decide(kept, "ESCALATE")
         w = t.w()
         a = escalation_of(w, escalate["id"])
+        self.assertIsNotNone(a, "the escalation derives its attention")
         self.assertEqual(w.readiness(a).state, "READY")
         self.assertFalse(any(cov.L8_WAIT in why for why in w.readiness(a).waiting_on))
         t.f.sc.admit(hd(a.id, "ACKNOWLEDGE"))
@@ -92,11 +93,50 @@ class Escalations(OnRules3, unittest.TestCase):
         w = Workflow(sc.derive())
         self.assertNotIn(blocker["id"], coordinate(w), "ESCALATE answers a report's COORDINATE")
         a = escalation_of(w, escalate["id"])
+        self.assertIsNotNone(a, "the escalation derives its attention")
         self.assertEqual(w.readiness(a).state, "READY")
         sc.admit(hd(a.id, "ANSWER"))
         w = Workflow(sc.derive())
         self.assertIsNone(escalation_of(w, escalate["id"]))
         self.assertNotIn(blocker["id"], coordinate(w), "no new COORDINATE is invented")
+
+    def answered_once(self, scenario, decision, actor: str, actor_class: str) -> None:
+        """S-20: the decision is answered once by its ``ESCALATE``; the escalation attention is derived and ``READY``;
+        the human's answer closes only it, and the decision stays answered (no held chain substituted)."""
+
+        escalate = judgment("COORDINATION_DECISION", {"records": [decision.id]}, "ESCALATE", actor=actor,
+                            actor_class=actor_class, fields={"tasks": []})
+        scenario.admit(escalate)
+        w = Workflow(scenario.derive())
+        self.assertNotIn(decision.id, {o.id for o in w.obligations}, "answered once")
+        a = escalation_of(w, escalate["id"])
+        self.assertIsNotNone(a)
+        self.assertEqual(w.readiness(a).state, "READY")
+        scenario.admit(hd(a.id, "ACKNOWLEDGE"))
+        w = Workflow(scenario.derive())
+        self.assertIsNone(escalation_of(w, escalate["id"]))
+        self.assertNotIn(decision.id, {o.id for o in w.obligations}, "still answered")
+
+    def test_a_detected_recurrences_escalation(self) -> None:
+        from .test_routes import Flow
+
+        f = Flow(budget=5)
+        f.submit("# Records 1\n", outcome="PARTIAL", slots={"claims": []})
+        f.submit("# Records 2\n", outcome="PARTIAL", slots={"claims": []})
+        (found,) = [o for o in f.w().of_kind("COORDINATE") if o.target.get("recurrence") == "template"]
+        self.answered_once(f.sc, found, agent("principal"), "AGENT")
+
+    def test_a_refused_reviews_escalation(self) -> None:
+        from ._scenario import content
+        from .test_obligations import HUMANS, TWO
+
+        sc = Scenario(TWO, {"arch.md": "a\n", "impl.md": "i\n", "spec.toml": "s\n"}, policy=HUMANS)
+        sc.absorb({"impl.md": "i2\n"})
+        (joint,) = Workflow(sc.derive()).of_kind("JOINT_INVARIANT")
+        sc.admit(judgment("REVIEW", {"integrated": "JOINT_INVARIANT", "of": "arch-impl", "at": joint.target["change"],
+                                     "changes": []}, "NO_PASS", actor=HUMAN, basis=[content("impl", sc.rev("impl"))]))
+        (decision,) = [o for o in Workflow(sc.derive()).of_kind("COORDINATE") if o.target.get("refused") == joint.id]
+        self.answered_once(sc, decision, HUMAN, "HUMAN")
 
     def test_late_revert_stays_amend_only(self) -> None:
         t = l6d.Fenced()
@@ -388,6 +428,13 @@ class ControlFamilies(OnRules3, unittest.TestCase):
         self.assertNotIn(fence, {o.id for o in Workflow(d).obligations}, "ended: late(n)")
         self.assertTrue(Legality(d).classification.is_control(fence))
         self.assertEqual(self.codes(late, cov.human(fence, "MOOT")), {"OBLIGATION_NOT_DERIVED", "SCHEMA_UNSUPPORTED"})
+
+    def test_a_second_answer_to_an_answered_fence_keeps_r30s_codes(self) -> None:
+        late = cov.Late(land=False)
+        fence = Reports(Workflow(late.head())).fence_attention(late.n).id
+        late.sc.admit(cov.human(fence, "REJECT"))
+        self.assertNotIn(fence, {o.id for o in Workflow(late.head()).obligations}, "answered: no longer derived")
+        self.assertEqual(self.codes(late, cov.human(fence, "ACCEPT")), {"OBLIGATION_NOT_DERIVED"})
 
     def test_a_fence_correction_keeps_auth_supersedes(self) -> None:
         late = cov.Late(land=False)

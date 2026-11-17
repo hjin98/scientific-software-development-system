@@ -47,7 +47,7 @@ class Ledger(PlanLedger):
 
     # -- the human's requests --------------------------------------------------------------------------------------
 
-    def signed(self, records, objects=None):
+    def human_signed(self, records, objects=None):
         """A human's signed records-only request at the head."""
 
         req = self.request(list(records), base_position=len(self.entries()) - 1, objects=dict(objects or {}))
@@ -55,7 +55,7 @@ class Ledger(PlanLedger):
         return req
 
     def by(self, *records, objects=None):
-        return self.admit(self.signed(records, objects))
+        return self.admit(self.human_signed(records, objects))
 
     def report(self, kind="HUMAN_QUESTION", units=("records",), materiality="ROUTINE", reason=(), **fields) -> dict:
         """A human's report, made distinct by its typed provenance."""
@@ -119,6 +119,20 @@ class Rules3:
 
 class Ledger3(Rules3, Ledger):
     MODES = {"*": {"mode": "NATIVE", "ruleset": L8KN_RULESET}}
+    GOVERNS = {"mode": "NATIVE", "ruleset": L8KN_RULESET}
+
+    def issue_for(self, o, contract=None, route="HARNESS"):
+        head = len(self.entries()) - 1
+        self.branches += 1
+        return self.issuer.issue(task_id=f"t-{self.branches}-{o.kind}", obligation_id=o.id, role=o.holder,
+                                 contract_revision=contract or self.w().contract_revision(o), governs=self.GOVERNS,
+                                 route=route, issued_at_position=head)
+
+    def bind(self, rec, issued, keep_id=False, keep_actor=False):
+        from .test_admission_requests import RequestFixture
+
+        return RequestFixture.bind(self, with_id({**rec, "governs": issued.envelope["governs"]}), issued, keep_id,
+                                   keep_actor)
 
 
 # -- T1, T2: the table and the content member --------------------------------------------------------------------------
@@ -319,6 +333,19 @@ class Duplicates(Ledger3):
         self.assertEqual(got.decision, "REJECT", got)
         self.assertNotIn(good["id"], self.derive().s.records)
         self.assertIsNotNone(self.attention_of({"report": q1["id"]}), "the valid member is not admitted alone")
+        self.assertEqual(got.refused, ((bad["id"], ("OBLIGATION_OUTCOME_INVALID",)),), "no sibling refusal entry")
+        self.assertIn(note["id"], self.derive().s.records, "the never-lost report is salvaged")
+
+    def test_one_of_two_failing_an_earlier_step(self) -> None:
+        question = self.raised("HUMAN_QUESTION")
+        a = self.attention_of({"report": question["id"]})
+        good, objects = self.decision(a.id, "ANSWER", text="kept")
+        contentless, _ = self.decision(a.id, "ANSWER", content=False)
+        got = self.by(good, contentless, objects=objects)
+        self.assertEqual(got.decision, "REJECT", got)
+        self.assertEqual(dict(got.refused).get(contentless["id"]), ("SCHEMA_RECORD",), got)
+        self.assertNotIn("OBLIGATION_RESULT_DUPLICATE", got.reasons, "rejected by that refusal instead")
+        self.assertNotIn(good["id"], self.derive().s.records)
 
     def test_a_valid_multi_member_request_is_admitted(self) -> None:
         q1, q2 = self.raised("HUMAN_QUESTION"), self.raised("HUMAN_QUESTION")
@@ -356,6 +383,121 @@ class Unchanged1(Ledger):
         self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_NOT_DERIVED",), got)
         rec, got = self.answer(a.id, "MOOT")
         self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_NOT_DERIVED", "SCHEMA_UNSUPPORTED"), got)
+
+
+# -- T9: a plan-bound blocking question (R189) -------------------------------------------------------------------------
+
+class PlanBoundQuestion(Ledger3):
+    """A mid-task blocking ``HUMAN_QUESTION`` of an item's task bears on its plan, so it is routed a ``COORDINATE``
+    beside its attention (§15.3): the task waits for both (S-20, SD-212). Through the real signed Admission."""
+
+    def test_waits_for_its_attention_and_its_coordinate(self) -> None:
+        from ssds.derivation import resumption_blockers
+
+        self.accept_plan()
+        issued = self.issue_for(self.item_obligation())
+        task = issued.envelope["task_id"]
+        question = self.bind(record("HUMAN_QUESTION", target={"units": ["records"]}, reason=["DECISION_NEEDED"],
+                                    fields={"materiality": "ROUTINE", "blocking": True}), issued)
+        got = self.admit(self.signed(issued, [question]))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = self.w()
+        blockers = resumption_blockers(w, task)
+        kinds = sorted(o.kind for o in w.obligations if o.id in blockers)
+        self.assertEqual(kinds, ["COORDINATE", "HUMAN_ATTENTION"])
+        attention = next(o for o in w.obligations if o.id in blockers and o.kind == "HUMAN_ATTENTION")
+        rec, got = self.answer(attention.id, "ANSWER")
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = self.w()
+        self.assertEqual([o.kind for o in w.obligations if o.id in resumption_blockers(w, task)], ["COORDINATE"],
+                         "the human's answer alone never resumes it")
+
+
+# -- T11, T2: a control family on /3 through signed Admission (PEM's latest-counts) ------------------------------------
+
+from . import test_gate_lift_l3d as l3d  # noqa: E402
+
+
+class PEMDecision3(l3d.HumanDecision):
+    """L3d's R30 cases rerun on ``/3`` (its ``test_each_refusal`` and ``test_the_latest_answer_counts``): the
+    ``pem.unavailable`` attention keeps R30's outcomes, its refusal of supersession and the latest answer counting,
+    an answered one included (its membership from the owner, R186). And R185 on a control family: ``content_ref`` on
+    any outcome but ``ANSWER`` is ``SCHEMA_RECORD``."""
+
+    G3 = {"mode": "NATIVE", "ruleset": L8KN_RULESET}
+    MODES = {"pem": {"mode": "UNGOVERNED"}, "*": G3}
+
+    def spec(self, **overrides):
+        return super().spec(**{"system": L8KN_RULESET, **overrides})
+
+    def setUp(self) -> None:
+        from .test_admission_requests import RequestFixture
+
+        def bind(case, rec, issued, keep_id=False, keep_actor=False):
+            return RequestFixture.bind(case, with_id({**rec, "governs": issued.envelope["governs"]}), issued, keep_id,
+                                       keep_actor)
+
+        with mock.patch("tests.ssds.test_gate_lift_l3c.admit_genesis", partial(admit_genesis, fixture_ruleset=True)), \
+                mock.patch("tests.ssds.test_gate_lift_l3c.PlanLedger.bind", bind):
+            super().setUp()
+        self.assertEqual(self.derive().s.h.ruleset(0)["system"], L8KN_RULESET)
+
+    def issue_for(self, o, contract=None, route="HARNESS"):
+        head = len(self.entries()) - 1
+        self.branches += 1
+        return self.issuer.issue(task_id=f"t-{self.branches}-{o.kind}", obligation_id=o.id, role=o.holder,
+                                 contract_revision=contract or self.w().contract_revision(o), governs=self.G3,
+                                 route=route, issued_at_position=head)
+
+    def test_content_ref_on_a_control_family_is_a_schema_refusal(self) -> None:
+        digest, objects = stored({"answer": "accepted"})
+        rec = record("HUMAN_DECISION", target={"obligation": self.a.id}, outcome="ACCEPT", actor=self.human(),
+                     fields={"content_ref": {"digest": digest}})
+        req = self.request([rec], base_position=len(self.entries()) - 1, objects=objects)
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        got = self.admit(req)
+        self.assertEqual(dict(got.refused).get(rec["id"]), ("SCHEMA_RECORD",), got)
+
+
+# -- T7: L8h's NEWER_EXTERNAL answer, end to end (R177/R178; S-20) -----------------------------------------------------
+
+from . import test_gate_lift_l8h as l8h  # noqa: E402
+
+
+class NewerExternal3(l8h._ExternalFixture):
+    """The advisory's ``ESCALATE`` answers it once; its attention is ``READY`` on ``/3`` and an authenticated human's
+    signed ``ANSWER`` is admitted and closes only the attention: the same newer triple stays answered
+    (``advisory_reopens``). L8h's ``/1`` test keeps the refusal."""
+
+    def spec(self, **overrides):
+        return super().spec(**{"system": L8KN_RULESET, **overrides})
+
+    def setUp(self) -> None:
+        with mock.patch("tests.ssds.test_admission_requests.admit_genesis", partial(admit_genesis, fixture_ruleset=True)):
+            super().setUp()
+        self.assertEqual(self.state().s.h.ruleset(0)["system"], L8KN_RULESET)
+
+    def test_the_escalation_attention_is_answered_end_to_end(self) -> None:
+        from ssds.derivation import Workflow
+
+        self.assertEqual(self.dispatch(self.newer()), (True, ()))
+        (o,) = l8h.updates(Workflow(self.state()))
+        dec = record("COORDINATION_DECISION", target={"records": [o.id]}, outcome="ESCALATE", fields={"tasks": []},
+                     actor=self.human())
+        self.assertIn(dec["id"], self.as_human(dec).admitted)
+        w = Workflow(self.state())
+        (a,) = [x for x in w.obligations if x.kind == "HUMAN_ATTENTION" and x.target == {"escalated": dec["id"]}]
+        self.assertEqual(w.readiness(a).state, READY)
+        digest, objects = stored({"answer": "the newer revision is not needed here"})
+        answer = record("HUMAN_DECISION", target={"obligation": a.id}, outcome="ANSWER", actor=self.human(),
+                        fields={"content_ref": {"digest": digest}})
+        req = self.request([answer], base_position=len(self.entries()) - 1, objects=objects)
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        got = self.admit(req)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = Workflow(self.state())
+        self.assertEqual([x for x in w.obligations if x.target == {"escalated": dec["id"]}], [])
+        self.assertEqual(l8h.updates(w), [], "the same newer triple stays answered")
 
 
 if __name__ == "__main__":
