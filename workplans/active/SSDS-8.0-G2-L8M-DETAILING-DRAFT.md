@@ -1,13 +1,15 @@
 # L8m human answers to attention
 
-Proposed detailing under SSDP 7.2.1, revision 5. Claude (Anthropic family) drafted it. Revision 4 was checked by both
-families and closed at `1e3edbef`; revision 5 applies the stakeholder's SD-219 (SC1, raised by the build's review).
+Proposed detailing under SSDP 7.2.1, revision 6. Claude (Anthropic family) drafted it. Revision 4 was checked by both
+families and closed at `1e3edbef`; revisions 5 and 6 apply the stakeholder's SD-219 (SC1, raised by the build's review)
+and SD-220 (a qualification of R192's T1).
 The revisions so far:
 - revision 1 repaired the first checks, and then applied SD-217 and SD-218;
 - revision 2 repaired the first rechecks;
 - revision 3 repaired the second rechecks;
 - revision 4 repairs the third same-family recheck;
-- revision 5 applies SD-219 to R189 (a Serious Challenge always blocks).
+- revision 5 applies SD-219 to R189 (a Serious Challenge always blocks);
+- revision 6 applies SD-220 to R192's T1 (two kinds' cells derivation-level).
 Baseline `c90581eb4285b51076925fbe982afc9b3e7115c3`; gate-lift plan §4.10, row L8m (C-G1 to C-G7, A-G15).
 
 **Authority.** The cycle's decisions are already made; this draft only realizes them.
@@ -685,6 +687,14 @@ signed test of that counterexample (a `serious: true, blocking: false` challenge
 its `ADJUDICATE` or attention is open), and the production mutant "the resumption set ignores a non-blocking serious
 challenge". Every-system behaviour is unchanged; the schema's acceptance of that flag combination and `State.status1`'s reading of `blocking` alone are
 pre-existing divergences from §15.1, disclosed at L10.
+
+## Revision 6: SD-220 applied after the build's GPT-family recheck
+
+Codex Astra's recheck of the build at `bdb4d064` kept B1 open on R192's signed T1 cells. Nine kinds now have them.
+The stakeholder decided SD-220 (record item 135): for the integrity floor, which an `INTEGRITY_HALT` makes unreachable
+through signed Admission, and the disagreement floor, until a signed fixture builds a §6.8 counting D1/D2 failure
+through the step-9 machinery, T1's cells are tested through the real step-3 and step-7 owners on hand-built chains,
+with every allowed outcome's effect. The disagreement floor's signed cells are disclosed at L10 as owed.
 
 ## Evidence state, memory and scientific checks
 

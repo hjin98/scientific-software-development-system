@@ -1570,6 +1570,18 @@ No admitted record changes.
 
 No admitted record changes.
 
+**135. R192's signed T1 cells for two kinds (2026-11-16).** Codex Astra's bounded recheck of the L8m build at `bdb4d064` (`qualification/ssds80/L8M-BUILD-RECHECK-BDB4D064-CODEX.md`) found SC1 resolved and B2 and N1 closed, but kept B1 open, its second NO-PASS on the same test-coverage mechanism: R192 asks for every kind's outcome cells through real signed Admission. Claude repaired what was reachable at `87bd402c`: signed cells for nine of the eleven kinds, with every outcome's effect. Two remained, and Claude asked in the session's question dialog:
+
+- "L8m build, Codex recheck B1 (its second NO-PASS on the same test-coverage mechanism): R192 asks for every kind's outcome cells through real signed Admission. Nine of the eleven kinds now have signed cells. The integrity floor can't: an INTEGRITY_HALT stops the signed path. The disagreement floor would need the step-9 realization and assessment machinery through Admission, which no signed fixture builds. Both are tested through the real Admission owners on hand-built chains, with every outcome's effect. How should these two be handled?"
+
+> Accept, recorded (Recommended)
+
+  The options shown were "Accept, recorded (Recommended)": "Record a qualification of R192's T1 for those two kinds (a detailing revision 6 note and a stakeholder item): integrity is unreachable through signed Admission, and disagreement stays derivation-level until a signed step-9 fixture exists, disclosed at L10. Then a bounded Codex recheck of the repair."; and "Build a signed disagreement": "Build a signed /3 fixture for the disagreement floor (runner realizations and assessments through Admission) before Codex's recheck. A larger test build; the integrity floor stays recorded as unreachable."
+
+- **SD-220 (R192, T1):** R192's T1 is qualified for two kinds. The integrity floor's cells are tested through the real step-3 and step-7 owners on a hand-built chain, because an `INTEGRITY_HALT` stops the signed path itself. The disagreement floor's cells are tested the same way until a signed fixture builds a §6.8 counting D1/D2 failure through the step-9 realization and assessment machinery, which is disclosed at L10 as owed. Each of their admitted cells' effects is tested for every allowed outcome. The other nine kinds keep T1's signed requirement, which the build meets.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
