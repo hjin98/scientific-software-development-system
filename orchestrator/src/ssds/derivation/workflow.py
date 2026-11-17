@@ -481,8 +481,9 @@ class Workflow:
 
     def _intake_waits(self, o: Obligation) -> list[str]:
         """An undischarged ``INTAKE`` step's waits (R145, R147, R148): F-e's investigator step (no absorption began its
-        delta's run), on L8m, deriving no attention (R147, an interim deviation); an investigator step whose budget is
-        spent, on L8m (C37), deriving no attention (R145). Otherwise ``READY``, on every ledger: derivation does not
+        delta's run) and an investigator step whose budget is spent. Under ``/1`` and ``/2`` each waits on L8m and
+        derives no attention (R147, R145: interim deviations); on ``ssds-rules/3`` each names the attention L8m
+        derives, and still waits (R188). Otherwise ``READY``, on every ledger: derivation does not
         know a ledger is real (R148). A disposition step, a delta's or a foreign change's, is ready at once: R146's
         foreign wait is lifted by S-2 (gate-lift plan R165); a human-held brief, never a task."""
 

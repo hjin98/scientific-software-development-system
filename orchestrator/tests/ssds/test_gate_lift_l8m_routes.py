@@ -306,6 +306,33 @@ class ResumeGate(unittest.TestCase):
             case.doCleanups()
 
 
+class ResumeGate1(unittest.TestCase):
+    """Under ``/1`` the gate does not apply (no human answer to a blocking report's attention is admitted there), so
+    resuming is as at the baseline."""
+
+    def test_resumes_on_1(self) -> None:
+        from .test_phase_f_step8c import JournalStates
+
+        case = JournalStates("test_a_finished_task_frees_its_obligation")
+        case.setUp()
+        try:
+            from ssds.dispatcher.journal import Journal
+
+            t, _ = case.issued()
+            journal = Journal(case.home, "demo")
+            journal.suspend(t.task_id, "BLOCKER")
+            sc = Scenario(MANIFEST, FILES)
+            actor = agent("worker")
+            question = record("HUMAN_QUESTION", target={"units": ["arch"]}, actor=actor, actor_class="AGENT",
+                              fields={"materiality": "ROUTINE", "blocking": True}, reason=("DECISION_NEEDED",))
+            sc.admit(with_id({**question, "binding": fresh(actor, t.task_id)}))
+            self.assertTrue(resumption_blockers(Workflow(sc.derive()), t.task_id), "the predicate names it")
+            journal.resume(t.task_id, Workflow(sc.derive()))
+            self.assertEqual(journal.suspended(), frozenset())
+        finally:
+            case.doCleanups()
+
+
 # -- T10: the consumers (R190, R191) ----------------------------------------------------------------------------------
 
 class Consumers(OnRules3, unittest.TestCase):

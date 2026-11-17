@@ -46,6 +46,112 @@ def finding(materiality: str = "MATERIAL", note: int = 1) -> dict:
     return with_id({**rec, "provenance": {"attempt": note}})
 
 
+def codes(sc: Scenario, rec: dict) -> set[str]:
+    """Steps 3 and 7 for ``rec`` at this head (the real authorization owner in the trial holding it, ``Legality`` at the
+    held head with its classification, R186); the fixture is left as it was."""
+
+    from ssds.admission.authorize import _record_codes
+    from ssds.admission.legality import Legality
+
+    legality = Legality(sc.derive())
+    classification = legality.classification
+    sc.admit(rec)
+    try:
+        return _record_codes(rec, None, sc.derive(), None, None, frozenset(), classification) | legality.codes(rec)
+    finally:
+        sc.entries.pop()
+
+
+def cells(case: unittest.TestCase, sc: Scenario, attention, admitted: set[str]) -> None:
+    """T1: every outcome's codes on ``attention``: an admitted cell none, an ``X`` cell exactly
+    ``OBLIGATION_OUTCOME_INVALID`` (S-19)."""
+
+    for outcome in ("ACKNOWLEDGE", "ANSWER", "ACCEPT", "REJECT", "REDIRECT", "MOOT"):
+        with case.subTest(attention=attention.target_json[:40], outcome=outcome):
+            expected = set() if outcome in admitted else {"OBLIGATION_OUTCOME_INVALID"}
+            case.assertEqual(codes(sc, hd(attention.id, outcome)), expected)
+
+
+def scenario3(build):
+    """Run a fixture builder with every ``Scenario`` it makes on ``ssds-rules/3``."""
+
+    from unittest import mock
+
+    init = Scenario.__init__
+
+    def init3(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        rules3(self)
+
+    with mock.patch.object(Scenario, "__init__", init3):
+        return build()
+
+
+def budget_scenario():
+    """A quarantined delta whose investigator step has spent a budget of 1 (``test_gate_lift_l8d``'s ``Object``)."""
+
+    sc = rules3(Scenario(DOC, {**FILES, "notes.md": "n\n"}, policy="schema = 1\n[workflow]\nbudget = 1\n"))
+    quarantining(sc)
+    ob = Object.__new__(Object)
+    ob.sc, ob.a, ob.counter = sc, digest(sc, 1), 0
+    ob.delta = {"absorption": ob.a, "key": ["doc.a", "scope"]}
+    (step,) = [o for o in Workflow(sc.derive()).obligations if o.kind == "INTAKE" and o.target == ob.delta]
+    ob.result(step)
+    return sc, ob, step
+
+
+def amendment_floor() -> Scenario:
+    """S-18's plan-amendment floor (``test_step5_review``'s b5): an accepted plan whose objective changes."""
+
+    from ._scenario import content
+    from .test_routes import Flow
+
+    def build():
+        f = Flow()
+        f.sc.absorb({"plans/work.md": f.sc.files["plans/work.md"].replace("Adaptive solver.", "A different goal.")})
+        sc = f.sc
+        o, i = sc.rev("plan.work.objective"), sc.rev("plan.work.item")
+        sc.admit(judgment("PLAN_ACCEPTANCE", {"units": ["plan.work"]}, "ACCEPTED", actor=agent("reviewer"),
+                          actor_class="AGENT", basis=[content("plan.work.objective", o),
+                                                      content("plan.work.item", i, "PLAN_CONTROL")],
+                          fields={"objective": {"unit": "plan.work.objective", "rev": o},
+                                  "items": [{"unit": "plan.work.item", "rev": i}]}))
+        return sc
+
+    return scenario3(build)
+
+
+def disagreement_floor(three: bool):
+    """S-18's disagreement floor (``test_step5_review``'s b8): a counting failure on D2 authority. Returns the scenario
+    and the floor attention."""
+
+    from unittest import mock
+
+    from . import _scenario as sc_module
+    from . import test_assessment as ta
+    from .test_assessment import Runs
+
+    def build():
+        with mock.patch.object(ta, "UNITS", ta.UNITS.replace('kind = "D4"', 'kind = "D2"')), \
+                mock.patch.object(ta, "POLICY", 'schema = 1\n[domains.D2]\nevidence = true\n' + ta.RUNNERS):
+            r = Runs()
+            t0, t1 = r.tree("T0"), r.tree("T1", **{"a.py": "v = 2\n"})
+            failing = r.fail(r.run(t0, ta.BAD))
+            r.run(t0, ta.BAD)
+            good = r.run(t1, ta.GOOD)
+            view = r.sc.view(t0)
+            r.sc.admit(*attested(judgment(
+                "EVIDENCE_ASSESSMENT", {"realization": good["id"], "obligation": ta.OBL}, "PASS",
+                actor=agent("assessor"), actor_class="AGENT",
+                basis=[sc_module.on_record(good["id"]), sc_module.content("spec", view.rev("spec"))],
+                fields={"mode": "ORDINARY", "reading": {"unit": "spec", "rev": view.rev("spec")}})))
+            return r.sc, failing
+
+    sc, failing = scenario3(build) if three else build()
+    floor = next(o for o in attentions(Workflow(sc.derive())) if o.target == {"floor": f"disagreement:{failing['id']}"})
+    return sc, floor
+
+
 def attentions(w: Workflow) -> list:
     return [o for o in w.obligations if o.kind == "HUMAN_ATTENTION"]
 
@@ -196,6 +302,40 @@ class Table19(unittest.TestCase):
             for outcome, admitted in zip(order, cells):
                 with self.subTest(kind=kind, outcome=outcome):
                     self.assertEqual(outcome in OUTCOMES[kind], admitted)
+
+
+class KindCells(unittest.TestCase):
+    """T1 for the kinds whose fixtures are hand-built chains: the disagreement floor, the plan-amendment floor, F-e, a
+    spent budget and the unowned offer, through the real step-3 and step-7 owners (derivation-only ledgers)."""
+
+    NOTICE = {"ACKNOWLEDGE", "ANSWER", "MOOT"}
+    CONDITION = {"ACKNOWLEDGE", "ANSWER"}
+
+    def test_the_disagreement_floor(self) -> None:
+        sc, floor = disagreement_floor(three=True)
+        cells(self, sc, floor, self.NOTICE)
+
+    def test_the_plan_amendment_floor(self) -> None:
+        sc = amendment_floor()
+        floor = next(o for o in attentions(Workflow(sc.derive())) if str(o.target.get("floor", "")).startswith("objective:"))
+        cells(self, sc, floor, self.NOTICE)
+
+    def test_fe(self) -> None:
+        sc = rules3(Scenario(DOC, FILES))
+        sc.manifest = "schema = [\n"
+        sc.absorb({})
+        a = next(o for o in attentions(Workflow(sc.derive())) if o.params.get("reason") == "F-e")
+        cells(self, sc, a, self.CONDITION)
+
+    def test_a_spent_budget(self) -> None:
+        sc, _, step = budget_scenario()
+        cells(self, sc, find(Workflow(sc.derive()), intake=step.id), self.CONDITION)
+
+    def test_the_unowned_offer(self) -> None:
+        case = Offer("test_ready_then_waiting_and_never_a_disposition")
+        case.setUp()
+        a = find(Workflow(case.sc.derive()), offer=case.offer)
+        cells(self, case.sc, a, self.CONDITION)
 
 
 class Acting(unittest.TestCase):
@@ -363,31 +503,13 @@ class BudgetEpisodes(unittest.TestCase):
     classification (R186)."""
 
     def setUp(self) -> None:
-        self.sc = rules3(Scenario(DOC, {**FILES, "notes.md": "n\n"}, policy="schema = 1\n[workflow]\nbudget = 1\n"))
-        quarantining(self.sc)
-        ob = Object.__new__(Object)
-        ob.sc, ob.a, ob.counter = self.sc, digest(self.sc, 1), 0
-        ob.delta = {"absorption": ob.a, "key": ["doc.a", "scope"]}
-        self.ob = ob
-        (self.step,) = [o for o in Workflow(self.sc.derive()).obligations
-                        if o.kind == "INTAKE" and o.target == ob.delta]
-        ob.result(self.step)
+        self.sc, self.ob, self.step = budget_scenario()
         self.first = find(Workflow(self.sc.derive()), intake=self.step.id)
         self.answer = hd(self.first.id, "ACKNOWLEDGE")
         self.sc.admit(self.answer)
 
     def codes(self, rec: dict) -> set[str]:
-        from ssds.admission.authorize import _record_codes
-        from ssds.admission.legality import Legality
-
-        legality = Legality(self.sc.derive())
-        classification = legality.classification
-        self.sc.admit(rec)
-        try:
-            return _record_codes(rec, None, self.sc.derive(), None, None, frozenset(), classification) \
-                | legality.codes(rec)
-        finally:
-            self.sc.entries.pop()
+        return codes(self.sc, rec)
 
     def test_a_second_answer_to_the_waiting_condition(self) -> None:
         self.assertEqual(self.codes(hd(self.first.id, "ANSWER")), {"OBLIGATION_ANSWERED"})
@@ -480,17 +602,202 @@ class Offer(unittest.TestCase):
         self.assertEqual(Attentions.of(w).kind(find(w, offer=self.offer)), OFFER)
 
 
-class Floors(unittest.TestCase):
-    """R191: ``Briefing.unfloored_failures`` reads the latched floor events, never the open attention set."""
+def cold_and_warm(case: unittest.TestCase, sc: Scenario, pick) -> None:
+    """R183's cost reuse: the same attention whether the history's onset cache is cold or warmed through every earlier
+    position."""
 
-    def test_reads_the_event_owner(self) -> None:
-        import inspect
+    cold = pick(Workflow(sc.derive()))
+    d = sc.derive()
+    for k in range(d.s.n):
+        Workflow.historical(d.s.h, k).obligations  # noqa: B018 - warm the cache
+    warm = pick(Workflow(d))
+    case.assertIsNotNone(cold)
+    case.assertEqual(cold.id, warm.id)
 
-        from ssds.derivation.briefing import Briefing
 
-        source = inspect.getsource(Briefing.unfloored_failures)
-        self.assertIn("_disagreement_events", source)
-        self.assertNotIn("of_kind(\"HUMAN_ATTENTION\")", source)
+class Onsets(unittest.TestCase):
+    """T8, for each condition: onset at a genesis boundary (only no eligible judge can hold at genesis: F-e needs an
+    absorption, an offer its records, a budget its results), absent before first appearance, end and return giving a
+    new id that the old answer does not answer, and cold versus reused history (R183; ``reuse_episode``)."""
+
+    def test_no_eligible_judge(self) -> None:
+        from .test_reports import FILES as RFILES
+        from .test_reports import MANIFEST
+
+        sc = rules3(Scenario(MANIFEST, RFILES))
+
+        def accept(w):
+            return next(o for o in w.obligations if o.kind == "ACCEPT" and o.target["subject"] == "arch")
+
+        w = Workflow(sc.derive())
+        o = accept(w)
+        a = find(w, waiting=o.id)
+        self.assertEqual(a.params, {"onset": 0}, "a genesis boundary")
+        sc.admit(hd(a.id, "ACKNOWLEDGE"))
+        sc.absorb({"arch.md": "a2\n"})
+        self.assertIsNone(find(Workflow(sc.derive()), waiting=o.id), "ended: its obligation is no longer derived")
+        sc.absorb({"arch.md": "a\n"})
+        w = Workflow(sc.derive())
+        self.assertEqual(accept(w).id, o.id, "the same obligation is derived again")
+        b = find(w, waiting=o.id)
+        self.assertNotEqual(b.id, a.id)
+        self.assertEqual(b.params, {"onset": sc.position - 1})
+        self.assertEqual(w.readiness(b).state, READY, "the old answer does not answer the new occurrence")
+        cold_and_warm(self, sc, lambda w: find(w, waiting=o.id))
+
+    def test_fe(self) -> None:
+        sc = rules3(Scenario(DOC, FILES))
+        good = sc.manifest
+        self.assertFalse([x for x in attentions(Workflow(sc.derive())) if x.params.get("reason") == "F-e"])
+        sc.manifest = "schema = [\n"
+        sc.absorb({})
+        first = [x for x in attentions(Workflow(sc.derive())) if x.params.get("reason") == "F-e"]
+        self.assertTrue(first)
+        self.assertEqual({x.params["onset"] for x in first}, {1}, "absent before its first appearance")
+        sc.admit(hd(first[0].id, "ACKNOWLEDGE"))
+        sc.manifest = good
+        sc.absorb({})
+        self.assertFalse([x for x in attentions(Workflow(sc.derive())) if x.params.get("reason") == "F-e"], "ended")
+        sc.manifest = "schema = [\n"
+        sc.absorb({"x.md": "x\n"})
+        w = Workflow(sc.derive())
+        again = next(x for x in attentions(w) if x.target == first[0].target)
+        self.assertNotEqual(again.id, first[0].id)
+        self.assertEqual(again.params["onset"], sc.position - 1)
+        self.assertEqual(w.readiness(again).state, READY)
+        cold_and_warm(self, sc, lambda w: next((x for x in attentions(w) if x.target == first[0].target), None))
+
+    def test_offer(self) -> None:
+        case = Offer("test_ready_then_waiting_and_never_a_disposition")
+        case.setUp()
+        sc = case.sc
+        w = Workflow(sc.derive())
+        a = find(w, offer=case.offer)
+        self.assertIsNone(find(Workflow.historical(sc.derive().s.h, a.params["onset"] - 1), offer=case.offer),
+                          "absent before its first appearance")
+        sc.admit(hd(a.id, "ACKNOWLEDGE"))
+        ch = challenge({"record": a.target["vetoes"]}, blocking=True)
+        sc.admit(ch)
+        self.assertIsNone(find(Workflow(sc.derive()), offer=case.offer), "ended: the ABSORB no longer stands")
+        sc.admit(adjudication(ch["id"], "DISMISSED", actor=OWNER))
+        w = Workflow(sc.derive())
+        b = find(w, offer=case.offer)
+        self.assertNotEqual(b.id, a.id)
+        self.assertEqual(b.params, {"onset": sc.position - 1})
+        self.assertEqual(w.readiness(b).state, READY)
+        cold_and_warm(self, sc, lambda w: find(w, offer=case.offer))
+
+    def test_budget(self) -> None:
+        sc, _, step = budget_scenario()
+        a = find(Workflow(sc.derive()), intake=step.id)
+        self.assertIsNone(find(Workflow.historical(sc.derive().s.h, a.params["onset"] - 1), intake=step.id),
+                          "absent before its first appearance")
+        cold_and_warm(self, sc, lambda w: find(w, intake=step.id))
+
+    def test_a_long_lived_condition_never_re_enters_the_condition_layer(self) -> None:
+        """R183's no recursion: computing the onset of a condition held since genesis, across many admissions, reads
+        only non-attention facts, so the condition layer is never entered while it is being computed."""
+
+        from unittest import mock
+
+        from ssds.derivation.attention import Attentions as Owner
+
+        from .test_reports import FILES as RFILES
+        from .test_reports import MANIFEST
+
+        sc = rules3(Scenario(MANIFEST, RFILES))
+        for note in range(2, 14):
+            sc.admit(finding("ROUTINE", note=note))
+        depth, deepest = [0], [0]
+        original = Owner.conditions
+
+        def conditions(owner, base):
+            depth[0] += 1
+            deepest[0] = max(deepest[0], depth[0])
+            try:
+                return original(owner, base)
+            finally:
+                depth[0] -= 1
+
+        with mock.patch.object(Owner, "conditions", conditions):
+            w = Workflow(sc.derive())
+            o = next(o for o in w.obligations if o.kind == "ACCEPT" and o.target["subject"] == "arch")
+            self.assertEqual(find(w, waiting=o.id).params, {"onset": 0})
+        self.assertEqual(deepest[0], 1, "never re-entered")
+
+
+class Correction(unittest.TestCase):
+    """R184's authorized correction names exactly one record: an injected supersession naming the counted answer and
+    another record is not a correction, so the original still counts (``correction_any_counted_supersedes``)."""
+
+    def test_a_correction_naming_two_records_does_not_count(self) -> None:
+        sc = rules3(Scenario(DOC, FILES))
+        report = finding()
+        sc.admit(report)
+        a = find(Workflow(sc.derive()), report=report["id"])
+        first = hd(a.id, "ACKNOWLEDGE")
+        sc.admit(first)
+        sc.admit(hd(a.id, "MOOT", supersedes=[first["id"], report["id"]]))
+        self.assertEqual(Attentions.of(Workflow(sc.derive())).count(a.id, "REPORT_NOTIFICATION").counted, first["id"])
+
+
+class NonactingCorrection(unittest.TestCase):
+    """R184: a correction must act. Counting never sees a nonacting one (``State.supersessions`` lists acting records
+    only), and the owner's ``authorized`` refuses one asked directly."""
+
+    def test_a_nonacting_correction(self) -> None:
+        sc = rules3(Scenario(DOC, FILES))
+        report = finding()
+        sc.admit(report)
+        a = find(Workflow(sc.derive()), report=report["id"])
+        first = hd(a.id, "ACKNOWLEDGE")
+        sc.admit(first)
+        nonacting = hd(a.id, "MOOT", supersedes=[first["id"]], frame={"transformation": "sha256:" + "e" * 64})
+        sc.admit(nonacting)
+        owner = Attentions.of(Workflow(sc.derive()))
+        self.assertFalse(owner.authorized(nonacting["id"], a.id, "REPORT_NOTIFICATION"))
+        self.assertEqual(owner.count(a.id, "REPORT_NOTIFICATION").counted, first["id"])
+
+
+class AnsweredHistorically(unittest.TestCase):
+    """R186's historical enumeration (B1 of the build's same-family review): an answered notification reclassified
+    ROUTINE stays answered in Admission's classification."""
+
+    def test_reclassified_after_its_answer(self) -> None:
+        from ssds.admission.legality import Legality
+
+        sc = rules3(Scenario(DOC, FILES))
+        report = finding()
+        sc.admit(report)
+        a = find(Workflow(sc.derive()), report=report["id"])
+        first = hd(a.id, "ACKNOWLEDGE")
+        sc.admit(first)
+        sc.admit(judgment("MATERIALITY_RECLASSIFICATION", {"record": report["id"]}, "ROUTINE",
+                          actor=agent("principal"), actor_class="AGENT"))
+        self.assertIn(a.id, Legality(sc.derive()).classification.attentions)
+        self.assertEqual(codes(sc, hd(a.id, "ANSWER", note=3)), {"OBLIGATION_ANSWERED"})
+        self.assertEqual(codes(sc, hd(a.id, "MOOT", supersedes=[first["id"]])), set())
+
+
+class OutcomesText(unittest.TestCase):
+    """T10: the inspector's outcomes and effects for every kind, from the one table (R190)."""
+
+    def test_each_kind(self) -> None:
+        from types import SimpleNamespace
+
+        from ssds.derivation.attention import CONDITION_KINDS, OUTCOMES, UNCHANGED
+
+        for kind in OUTCOMES:
+            with self.subTest(kind=kind):
+                owner = Attentions.__new__(Attentions)
+                owner.kind = lambda o, kind=kind: kind
+                text = owner.outcomes_text(SimpleNamespace())
+                for outcome in ("ACKNOWLEDGE", "ANSWER", "MOOT"):
+                    self.assertEqual(f"{outcome} records" in text, outcome in OUTCOMES[kind], outcome)
+                self.assertIn(UNCHANGED[kind], text)
+                self.assertIn("ANSWER requires fields.content_ref", text)
+                self.assertIn("ACCEPT, REJECT and REDIRECT are refused", text)
+                self.assertEqual("stays visible, WAITING on" in text, kind in CONDITION_KINDS)
 
 
 class Golden1(unittest.TestCase):
@@ -506,6 +813,23 @@ class Golden1(unittest.TestCase):
 
         golden = json.loads((Path(__file__).parent / "l8m_rules1_golden.json").read_text())
         now = snapshot()
+        for name in golden:
+            with self.subTest(name):
+                self.assertEqual(now[name], golden[name])
+        self.assertEqual(set(now), set(golden))
+
+
+class Golden2(unittest.TestCase):
+    """T5 and T12 on ``ssds-rules/2``: the same scenarios with a ``/2`` genesis, byte for byte the baseline's."""
+
+    def test_byte_identical_to_the_baseline(self) -> None:
+        import json
+        from pathlib import Path
+
+        from ._l8m_golden import snapshot
+
+        golden = json.loads((Path(__file__).parent / "l8m_rules2_golden.json").read_text())
+        now = snapshot("ssds-rules/2")
         for name in golden:
             with self.subTest(name):
                 self.assertEqual(now[name], golden[name])

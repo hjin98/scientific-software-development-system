@@ -121,6 +121,27 @@ class Ledger3(Rules3, Ledger):
     MODES = {"*": {"mode": "NATIVE", "ruleset": L8KN_RULESET}}
     GOVERNS = {"mode": "NATIVE", "ruleset": L8KN_RULESET}
 
+    def spec(self, **overrides):
+        """With a second human key, for another human's records (T3)."""
+
+        from ._fixtures import human_key
+
+        if not hasattr(self, "public_b"):
+            self.private_b, self.public_b = human_key(self.root, "second")
+        return super().spec(**{"human_keys": (self.public, self.public_b), **overrides})
+
+    def human_b(self) -> str:
+        from ssds.ledger.read import human_key_id
+
+        return human_key_id(self.public_b)
+
+    def by_b(self, *records, objects=None):
+        """The second human's signed records-only request at the head."""
+
+        req = self.request(list(records), base_position=len(self.entries()) - 1, objects=dict(objects or {}))
+        req["binding"] = {"human": {"actor": self.human_b(), "signature": sshsig(self.private_b, request_message(req))}}
+        return self.admit(req)
+
     def issue_for(self, o, contract=None, route="HARNESS"):
         head = len(self.entries()) - 1
         self.branches += 1
@@ -173,6 +194,103 @@ class Table(Ledger3):
             with self.subTest(outcome=outcome):
                 rec, got = self.answer(a.id, outcome)
                 self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
+
+
+class SignedCells(Ledger3):
+    """T1 through Admission for an escalation attention and a no-eligible-judge condition (S-19's rows)."""
+
+    def escalation(self):
+        blocker = self.raised("BLOCKER", reason=["ENVIRONMENT"])
+        coordinate = next(o for o in self.w().obligations if o.kind == "COORDINATE" and o.target == {"report": blocker["id"]})
+        escalate = record("COORDINATION_DECISION", target={"records": [blocker["id"]]}, outcome="ESCALATE",
+                          actor=self.human(), fields={"tasks": []})
+        got = self.by(escalate)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        self.assertNotIn(coordinate.id, {o.id for o in self.w().obligations}, "ESCALATE answers the report's COORDINATE")
+        a = self.attention_of({"escalated": escalate["id"]})
+        self.assertIsNotNone(a)
+        self.assertEqual(self.w().readiness(a).state, READY, "R92's wait is not derived on /3")
+        return a
+
+    def test_escalation_cells(self) -> None:
+        a = self.escalation()
+        for outcome in ("ACCEPT", "REJECT", "REDIRECT"):
+            with self.subTest(outcome=outcome):
+                rec, got = self.answer(a.id, outcome)
+                self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
+        for outcome in ("ACKNOWLEDGE", "ANSWER", "MOOT"):
+            with self.subTest(outcome=outcome):
+                a = self.escalation()
+                rec, got = self.answer(a.id, outcome)
+                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+                self.assertIsNone(self.attention_of(a.target))
+
+    def test_no_eligible_judge_cells(self) -> None:
+        conditions = [o for o in self.attentions() if "waiting" in o.target]
+        self.assertGreaterEqual(len(conditions), 3)
+        a = conditions[0]
+        self.assertEqual(a.params, {"onset": 0}, "holding since genesis")
+        for outcome in ("ACCEPT", "REJECT", "REDIRECT", "MOOT"):
+            with self.subTest(outcome=outcome):
+                rec, got = self.answer(a.id, outcome)
+                self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
+        for outcome, target in (("ACKNOWLEDGE", conditions[1]), ("ANSWER", conditions[2])):
+            with self.subTest(outcome=outcome):
+                rec, got = self.answer(target.id, outcome)
+                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+                w = self.w()
+                still = self.attention_of(target.target, w)
+                self.assertEqual(still.id, target.id, "it stays derived (SD-213)")
+                self.assertEqual(w.readiness(still).state, WAITING)
+                rec, got = self.answer(target.id, "ANSWER", text=f"again {outcome}")
+                self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_ANSWERED",), got)
+
+
+class AnsweredThenGone(Ledger3):
+    """R186: an answered notification is enumerated historically from its retained source event, so a non-floor
+    report's attention answered and then withdrawn by its raiser stays answered: a second answer is
+    ``OBLIGATION_ANSWERED`` and its author's correction is admitted (S-19's exception)."""
+
+    def test_answered_then_withdrawn(self) -> None:
+        finding = self.raised("FINDING", materiality="MATERIAL")
+        a = self.attention_of({"report": finding["id"]})
+        first, got = self.answer(a.id, "ACKNOWLEDGE")
+        self.assertEqual(got.decision, "ACCEPT", got)
+        got = self.by(record("WITHDRAWAL", target={"record": finding["id"]}, actor=self.human()))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        rec, got = self.answer(a.id, "ANSWER", text="second")
+        self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_ANSWERED",), got)
+        rec, got = self.answer(a.id, "MOOT", supersedes=[first["id"]])
+        self.assertEqual((got.decision, got.refused, got.reasons), ("ACCEPT", (), ()), got)
+
+
+class ForeignSupersession(Ledger3):
+    """T3: only the counted answer's author corrects it (SD-210): another human's supersession, or a supersession of
+    an answer that does not count, is ``AUTH_SUPERSEDES``; another human's fresh answer is ``OBLIGATION_ANSWERED``."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        question = self.raised("HUMAN_QUESTION")
+        self.a = self.attention_of({"report": question["id"]})
+        self.first, got = self.answer(self.a.id, "ANSWER", text="first")
+        self.assertEqual(got.decision, "ACCEPT", got)
+
+    def test_another_humans_supersession(self) -> None:
+        rec = record("HUMAN_DECISION", target={"obligation": self.a.id}, outcome="MOOT", actor=self.human_b(),
+                     supersedes=[self.first["id"]])
+        got = self.by_b(rec)
+        self.assertEqual(dict(got.refused).get(rec["id"]), ("AUTH_SUPERSEDES", "OBLIGATION_ANSWERED"), got)
+
+    def test_another_humans_fresh_answer(self) -> None:
+        rec = record("HUMAN_DECISION", target={"obligation": self.a.id}, outcome="MOOT", actor=self.human_b())
+        got = self.by_b(rec)
+        self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_ANSWERED",), got)
+
+    def test_a_supersession_of_an_answer_that_no_longer_counts(self) -> None:
+        second, got = self.answer(self.a.id, "MOOT", supersedes=[self.first["id"]])
+        self.assertEqual(got.decision, "ACCEPT", got)
+        rec, got = self.answer(self.a.id, "ANSWER", text="third", supersedes=[self.first["id"]])
+        self.assertEqual(dict(got.refused).get(rec["id"]), ("AUTH_SUPERSEDES", "OBLIGATION_ANSWERED"), got)
 
 
 class Content(Ledger3):
@@ -230,6 +348,23 @@ class Content1(Ledger):
                 rec, got = self.answer(a.id, outcome, content="always")
                 self.assertEqual(dict(got.refused).get(rec["id"]), ("SCHEMA_RECORD",), got)
                 self.assertEqual(got.reasons, (), "refused at step 1, before every later step")
+
+
+class Content2(Ledger):
+    """T2 under ``/2`` (a signed fixture genesis on ``ssds-rules/2``): exactly ``{SCHEMA_RECORD}`` at step 1."""
+
+    RULES = "ssds-rules/2"
+    MODES = {"*": {"mode": "NATIVE", "ruleset": "ssds-rules/2"}}
+
+    def spec(self, **overrides):
+        return super().spec(**{"system": "ssds-rules/2", **overrides})
+
+    def setUp(self) -> None:
+        with mock.patch("tests.ssds.test_gate_lift_l3c.admit_genesis", partial(admit_genesis, fixture_ruleset=True)):
+            super().setUp()
+
+    def test_content_ref_is_exactly_schema_record(self) -> None:
+        Content1.test_content_ref_is_exactly_schema_record(self)
 
 
 # -- T3: counting, correction and the exact code sets ----------------------------------------------------------------
@@ -449,6 +584,67 @@ class PEMDecision3(l3d.HumanDecision):
                                  contract_revision=contract or self.w().contract_revision(o), governs=self.G3,
                                  route=route, issued_at_position=head)
 
+    def mixed(self, failing: dict, objects: dict, *, sign=True):
+        """A request carrying the control family's answer, a nine-kind answer and a never-lost report, one failing."""
+
+        self.notes = getattr(self, "notes", 100) + 1
+        accept = with_id({**record("HUMAN_DECISION", target={"obligation": self.a.id}, outcome="ACCEPT",
+                                   actor=self.human()), "provenance": {"attempt": self.notes}})
+        note = with_id({**record("FINDING", target={"units": ["records"]}, actor=self.human(),
+                                 fields={"materiality": "ROUTINE"}), "provenance": {"attempt": self.notes}})
+        req = self.request([accept, failing, note], base_position=len(self.entries()) - 1, objects=objects)
+        signature = sshsig(self.private, request_message(req)) if sign else "sshsig-not-a-signature"
+        req["binding"] = {"human": {"actor": self.human(), "signature": signature}}
+        return accept, note, self.admit(req)
+
+    def question(self):
+        self.notes = getattr(self, "notes", 100) + 1
+        q = with_id({**record("HUMAN_QUESTION", target={"units": ["records"]}, actor=self.human(),
+                              fields={"materiality": "ROUTINE"}), "provenance": {"attempt": self.notes}})
+        got = self.by_human(q)
+        self.assertEqual(got.refused, (), got)
+        return next(o for o in self.w().obligations if o.target == {"report": q["id"]})
+
+    def test_a_mixed_request_failing_at_each_step_admits_no_human_decision(self) -> None:
+        """T4: schema, authentication, reference and legality in turn; the request's never-lost report is salvaged
+        wherever the request is authenticated."""
+
+        q = self.question()
+        digest, objects = stored({"answer": "mixed"})
+        cases = {
+            "schema": (record("HUMAN_DECISION", target={"obligation": q.id}, outcome="ANSWER", actor=self.human()),
+                       {}, True),
+            "reference": (record("HUMAN_DECISION", target={"obligation": q.id}, outcome="ANSWER", actor=self.human(),
+                                 fields={"content_ref": {"digest": digest}}), {}, True),
+            "legality": (record("HUMAN_DECISION", target={"obligation": q.id}, outcome="ACKNOWLEDGE",
+                                actor=self.human()), {}, True),
+            "authentication": (record("HUMAN_DECISION", target={"obligation": q.id}, outcome="ANSWER",
+                                      actor=self.human(), fields={"content_ref": {"digest": digest}}), objects, False),
+        }
+        for name, (failing, objs, sign) in cases.items():
+            with self.subTest(name):
+                accept, note, got = self.mixed(failing, objs, sign=sign)
+                records = self.derive().s.records
+                self.assertEqual(got.decision, "REJECT", got)
+                self.assertNotIn(accept["id"], records, "the control family's answer is not admitted alone")
+                self.assertNotIn(failing["id"], records)
+                if sign:
+                    self.assertIn(note["id"], records, "the never-lost report is salvaged")
+        self.assertIsNotNone(next((o for o in self.w().obligations if o.id == q.id), None))
+
+    def test_a_control_familys_inspector_reading_is_kept(self) -> None:
+        """R182: on ``/3`` a ``pem.unavailable`` attention keeps its baseline readers (its params carry no materiality:
+        the evidence core shows none and the ordering key the inspector's CRITICAL default)."""
+
+        from .test_briefs import renderer
+
+        w = self.w()
+        r = renderer(w)
+        self.assertIsNone(r._attention_core(self.a)["materiality"])
+        self.assertNotIn("answer_state", r._attention_core(self.a))
+        self.assertEqual(r.consequence(self.a), "CRITICAL")
+        self.assertEqual(r._attention_line(self.a), f"- {self.a.id}: {self.a.target_json} (None)")
+
     def test_content_ref_on_a_control_family_is_a_schema_refusal(self) -> None:
         digest, objects = stored({"answer": "accepted"})
         rec = record("HUMAN_DECISION", target={"obligation": self.a.id}, outcome="ACCEPT", actor=self.human(),
@@ -457,6 +653,40 @@ class PEMDecision3(l3d.HumanDecision):
         req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
         got = self.admit(req)
         self.assertEqual(dict(got.refused).get(rec["id"]), ("SCHEMA_RECORD",), got)
+
+
+# -- R186's third caller: the final one-request round ------------------------------------------------------------------
+
+from .test_gate_lift_l8n_human_carrier import HumanCarrierFixture  # noqa: E402
+
+
+class FinalRound(HumanCarrierFixture):
+    """A signed human carrier request (L8n's, ``/3``) also answering a question's attention: its human decision is
+    authorized in the final one-request round with the held head's classification (R186), so it is admitted with
+    the integration; R30's branch would refuse its ``ANSWER``."""
+
+    def test_an_answer_rides_the_integration(self) -> None:
+        held, _ = self.escalated()
+        question = with_id({**record("HUMAN_QUESTION", target={"units": ["records"]}, actor=self.human(),
+                                     fields={"materiality": "ROUTINE"}), "provenance": {"attempt": 77}})
+        req = self.request([question], base_position=len(self.entries()) - 1)
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        got = self.put(req)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        a = next(o for o in self.wf().obligations if o.target == {"report": question["id"]})
+        request, result, amend = self.human_carrier(held)
+        digest, objects = stored({"answer": "answered with the integration"})
+        answer = record("HUMAN_DECISION", target={"obligation": a.id}, outcome="ANSWER", actor=self.human(),
+                        fields={"content_ref": {"digest": digest}})
+        request["records"].append(answer)
+        request["objects"].update(objects)
+        request["binding"] = {"human": {"actor": self.human(),
+                                        "signature": sshsig(self.private, request_message(request))}}
+        got = self.put(request)
+        self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+        self.assertTrue({result["id"], amend["id"], answer["id"]} <= set(got.admitted))
+        self.assertIsNotNone(self.section()["integrates"])
+        self.assertIsNone(next((o for o in self.wf().obligations if o.id == a.id), None))
 
 
 # -- T7: L8h's NEWER_EXTERNAL answer, end to end (R177/R178; S-20) -----------------------------------------------------

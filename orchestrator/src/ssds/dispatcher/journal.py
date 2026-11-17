@@ -78,14 +78,16 @@ class Journal:
     def resume(self, task_id: str, workflow: Any) -> None:
         """The suspended task continues by its identity, under its envelope: nothing is issued anew. Refused while
         derivation's resumption predicate, read in ``workflow`` (the derived head), names a decision one of the
-        task's blocking reports still waits on (Manual §15.3; gate-lift plan R189, SD-212). Suspension itself, its
-        repetition after an answer's loss and the new attempt's execution are L9's (SD-218)."""
+        task's blocking reports still waits on (Manual §15.3; gate-lift plan R189, SD-212). Only on ``ssds-rules/3``,
+        where those decisions are answerable (R181); under ``/1`` and ``/2`` resuming is as at the baseline, since no
+        human answer to a blocking report's attention is admitted there. Suspension itself, its repetition after an
+        answer's loss and the new attempt's execution are L9's (SD-218)."""
 
-        from ssds.derivation import resumption_blockers
+        from ssds.derivation import attention_active, resumption_blockers
 
         if task_id not in self.suspended():
             raise ValueError(f"{task_id} is not suspended")
-        blockers = resumption_blockers(workflow, task_id)
+        blockers = resumption_blockers(workflow, task_id) if attention_active(workflow.s) else ()
         if blockers:
             raise ValueError(f"{task_id} waits on {', '.join(blockers)}")
         self._append({"kind": "RESUMED", "task_id": task_id})

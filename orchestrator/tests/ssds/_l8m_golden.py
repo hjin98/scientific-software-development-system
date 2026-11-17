@@ -5,7 +5,8 @@ inspector and brief text of the nine kinds' states are byte for byte the baselin
 has, so the same function run against the baseline source produced ``l8m_rules1_golden.json``
 (``python -m tests.ssds._l8m_golden > tests/ssds/l8m_rules1_golden.json`` with the baseline's ``src`` on the path).
 R191's every-system correction of ``unfloored_failures`` differs only in states with an answered disagreement floor,
-which no scenario here holds.
+which no scenario here holds. ``l8m_rules2_golden.json`` is the same on ``ssds-rules/2`` (``... _l8m_golden
+ssds-rules/2``).
 """
 
 from __future__ import annotations
@@ -133,13 +134,35 @@ SCENARIOS = {"notification": _notification, "answered": _answered, "no_judge": _
              "no_judge_answered": _no_judge_answered, "fe": _fe, "budget": _budget, "offer": _offer}
 
 
-def snapshot() -> dict[str, Any]:
+def snapshot(system: str | None = None) -> dict[str, Any]:
+    """Each scenario's derived view; with ``system``, every scenario's genesis is on that ruleset system (``/2``)."""
+
+    from unittest import mock
+
+    init = Scenario.__init__
+
+    def on_system(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        genesis = self.entries[0]["lifecycle"]
+        self.entries[0]["lifecycle"] = with_id({**genesis, "ruleset": {**genesis["ruleset"], "system": system}})
+
     out = {}
-    for name, build in SCENARIOS.items():
-        sc = build()
-        out[name] = _view(Workflow(sc.derive()))
+    with mock.patch.object(Scenario, "__init__", on_system) if system else _nothing():
+        for name, build in SCENARIOS.items():
+            sc = build()
+            if system:
+                assert sc.derive().s.h.ruleset(0)["system"] == system
+            out[name] = _view(Workflow(sc.derive()))
     return json.loads(json.dumps(out, sort_keys=True, default=str))
 
 
+def _nothing():
+    from contextlib import nullcontext
+
+    return nullcontext()
+
+
 if __name__ == "__main__":
-    print(json.dumps(snapshot(), sort_keys=True, indent=1))
+    import sys
+
+    print(json.dumps(snapshot(sys.argv[1] if len(sys.argv) > 1 else None), sort_keys=True, indent=1))

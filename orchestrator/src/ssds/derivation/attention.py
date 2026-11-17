@@ -478,18 +478,35 @@ class Attentions:
             kind = self.kind(o)
             if kind in NINE_KINDS and o.id not in control:
                 attentions[o.id] = (kind, o)
-        for o in self.notifications():
-            kind = self.kind(o)
-            if o.id not in attentions and o.id not in control and kind in NOTIFICATION_KINDS \
-                    and self.count(o.id, kind).counted is not None:
-                attentions[o.id] = (kind, o)  # an answered notification, from its retained source event
+        for attention, decisions in self._decisions().items():
+            if attention in attentions or attention in control:
+                continue
+            found = self.historical_notification(attention, decisions[0])
+            if found is not None and self.count(attention, found[0]).counted is not None:
+                attentions[attention] = found  # an answered notification, from its retained source event
         return Classification(frozenset(control), attentions)
 
-    def notifications(self) -> list[Any]:
+    def historical_notification(self, attention: str, first: str) -> tuple[str, Any] | None:
+        """R186: the notification ``attention`` named by the human decisions here, enumerated historically from its
+        retained source event: the notification the derivation built in the state the first decision naming it was
+        admitted against (its position - 1), whatever has happened to it since (a withdrawal or reclassification of a
+        non-floor report, an integrity finding gone). None when no notification of that id was built there."""
+
+        position = self.s.position_of(first)
+        if position <= 0:
+            return None
+        earlier = Attentions.at(self.s.h, position - 1)
+        o = earlier.notification_map().get(attention)
+        if o is None:
+            return None
+        kind = earlier.kind(o)
+        return (kind, o) if kind in NOTIFICATION_KINDS else None
+
+    def notification_map(self) -> dict[str, Any]:
         """Every notification attention the derivation built here, answered or not (``Reports``' record of them)."""
 
         self.w.obligations  # noqa: B018 - Reports records each as it builds it
-        return list(self.w.__dict__.get("_notifications", {}).values())
+        return dict(self.w.__dict__.get("_notifications", {}))
 
     def _pem_family(self) -> set[str]:
         """Every ``pem.unavailable`` attention any admitted result has raised, answered or not (R186): the

@@ -1700,8 +1700,9 @@ class Admission:
             frame = record.get("frame") if isinstance(record, Mapping) else None
             if not isinstance(frame, Mapping) or "rebases" not in frame:
                 continue
-            if record_problems(record, record_violations):
-                continue  # step 1 refuses it first (L4b check B1): only a well-formed frame is judged here
+            if record_problems(record, record_violations) or content_ref_problems(record, attention_active(s)):
+                continue  # step 1 refuses it first (L4b check B1; R185's content rules): only a well-formed frame is
+                # judged here
             code = self._rebase_frame_code(s, record, frame, heads, records, fixed)
             out[record["id"]] = code
             if code is None:
@@ -1778,7 +1779,9 @@ class Admission:
             pair = carrier if carrier is not None and {carrier.result, carrier.amendment} <= present else None
             last = self.trial(chain, entry, objects, change, carrier=pair) if pair is not None else \
                 self.trial(chain, entry, objects, change)
-            result = authorize(request, passing, last, base, auth.retained, classification)
+            # R186: a /3 request's classification; under /1 and /2 the call is the baseline's, R30 for every HD
+            result = authorize(request, passing, last, base, auth.retained) if classification is None else \
+                authorize(request, passing, last, base, auth.retained, classification=classification)
             if not result.ok:
                 return passing, refused, False, alone, last
             refusals = dict(result.refused)
