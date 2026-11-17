@@ -864,7 +864,9 @@ class AttentionReasons(unittest.TestCase):
 
         def core(kind, reason):
             rec = {"kind": kind, "outcome": "ESCALATE", "target": {}, "reason": reason, "actor": "agent:t/1"}
-            s = SimpleNamespace(records={"r": rec}, record=lambda rid: rec)
+            # an ssds-rules/1 state: the activation predicate reads its ruleset (gate-lift plan R181)
+            s = SimpleNamespace(records={"r": rec}, record=lambda rid: rec, n=0,
+                                h=SimpleNamespace(ruleset=lambda n: {"system": "ssds-rules/1"}))
             w = SimpleNamespace(s=s, d=None, subject_of=lambda h: None)
             h = SimpleNamespace(kind="HUMAN_ATTENTION", target={"escalated": "r"}, params={}, detail="")
             return Renderer(w, {}, lambda source, path: None)._attention_core(h)["record"]["reason"]

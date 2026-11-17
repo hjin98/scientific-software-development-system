@@ -75,11 +75,19 @@ class Journal:
             raise ValueError(f"{task_id} is not an open, running task")
         self._append({"kind": "SUSPENDED", "task_id": task_id, "reason": reason})
 
-    def resume(self, task_id: str) -> None:
-        """The suspended task continues by its identity, under its envelope: nothing is issued anew."""
+    def resume(self, task_id: str, workflow: Any) -> None:
+        """The suspended task continues by its identity, under its envelope: nothing is issued anew. Refused while
+        derivation's resumption predicate, read in ``workflow`` (the derived head), names a decision one of the
+        task's blocking reports still waits on (Manual §15.3; gate-lift plan R189, SD-212). Suspension itself, its
+        repetition after an answer's loss and the new attempt's execution are L9's (SD-218)."""
+
+        from ssds.derivation import resumption_blockers
 
         if task_id not in self.suspended():
             raise ValueError(f"{task_id} is not suspended")
+        blockers = resumption_blockers(workflow, task_id)
+        if blockers:
+            raise ValueError(f"{task_id} waits on {', '.join(blockers)}")
         self._append({"kind": "RESUMED", "task_id": task_id})
 
     def suspended(self) -> frozenset[str]:

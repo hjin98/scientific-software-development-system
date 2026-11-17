@@ -848,8 +848,7 @@ class Renderer:
                 decisions += self._stale_binding_lines(x)
                 decisions += self._realignment_lines(x)
                 decisions += self._external_lines(x)
-        attention = [f"- {h.id}: {h.target_json} ({h.params.get('materiality')})"
-                     for h in self.w.of_kind("HUMAN_ATTENTION") if h.plan == o.plan]
+        attention = [self._attention_line(h) for h in self.w.of_kind("HUMAN_ATTENTION") if h.plan == o.plan]
         since = max((self.s.position_of(r) for r in self.s.of_kind("COORDINATION_DECISION")
                      if (self.s.record(r).get("binding") or {}).get("obligation") in owed
                      or set((self.s.record(r)["target"] or {}).get("records", [])) & set(owed)), default=0)
@@ -871,6 +870,17 @@ class Renderer:
         return Brief("DECISION", o.id, governs, tuple(ids), sections)
 
     # -- memory (§16.11 (c)-(e); gate-lift L2c, L2d): derivation's structure, worded here ---------------------------
+
+    def _attention_line(self, h: Any) -> str:
+        """A decision brief's open human-attention line: on ``ssds-rules/3`` with its display materiality's one home
+        and, for a condition waiting on its remedy, its answer state (gate-lift plan R190, R191)."""
+
+        owner = derivation.Attentions.of(self.w)
+        if not owner.active:
+            return f"- {h.id}: {h.target_json} ({h.params.get('materiality')})"
+        line = f"- {h.id}: {h.target_json} ({owner.materiality(h)})"
+        waits = owner.waits(h)
+        return line + (f"; WAITING: {'; '.join(waits)}" if waits else "")
 
     def _memory_sections(self, o: Any) -> tuple[tuple[str, str], ...]:
         """The brief's memory section where an occasion fires and the reader derives PEM facts; nothing otherwise, so
@@ -983,7 +993,12 @@ class Renderer:
             if o.holder == "HUMAN":
                 lines.append("  - AMEND unavailable: a human-held decision without a plan has no plan-writing "
                              "candidate path; DECLINE and ESCALATE remain available")
-            lines.append("  - ESCALATE answers this decision; its human attention still waits for the human-answer path")
+            if derivation.Attentions.of(self.w).active:  # R190: the human answers it on ssds-rules/3
+                lines.append("  - ESCALATE answers this decision and derives its human attention, which an "
+                             "authenticated human answers (ACKNOWLEDGE, ANSWER or MOOT)")
+            else:
+                lines.append("  - ESCALATE answers this decision; its human attention still waits for the human-answer "
+                             "path")
         return lines
 
     def brief(self, o: Any) -> Brief:
@@ -1055,7 +1070,10 @@ class Renderer:
     def consequence(self, h: Any) -> str:
         """``c``: human attention's materiality; every other decision R3 owns is ``CRITICAL`` (§15.4)."""
 
-        return h.params.get("materiality", "CRITICAL") if h.kind == "HUMAN_ATTENTION" else "CRITICAL"
+        if h.kind != "HUMAN_ATTENTION":
+            return "CRITICAL"
+        owner = derivation.Attentions.of(self.w)
+        return owner.materiality(h) if owner.active else h.params.get("materiality", "CRITICAL")
 
     def inspector(self) -> dict[str, Any]:
         """Everything R3 owns, open, by ``(-w, c, p, id)`` (§16.8): human attention, gates and every decision a
@@ -1098,6 +1116,9 @@ class Renderer:
             return ("HUMAN_DECISION by an authenticated human (A8): ACCEPT keeps the late publication; REJECT has the "
                     "principal revert it by an AMEND")
         if h.kind == "HUMAN_ATTENTION":
+            owner = derivation.Attentions.of(self.w)
+            if owner.active and owner.kind(h) in derivation.attention.NINE_KINDS:
+                return owner.outcomes_text(h)  # each outcome with its effect (gate-lift plan R190)
             return "HUMAN_DECISION by an authenticated human (A8)"
         if h.kind in ("COORDINATE", "CONTRACT"):
             return ", ".join(self.w.briefing.decision_outcomes(h)) + " (an authenticated human's decision)"
@@ -1106,7 +1127,12 @@ class Renderer:
     def _attention_core(self, h: Any) -> dict[str, Any]:
         target = h.target
         core: dict[str, Any] = {"kind": h.kind, "target": target, "detail": h.detail}
-        if h.kind == "HUMAN_ATTENTION":
+        owner = derivation.Attentions.of(self.w) if h.kind == "HUMAN_ATTENTION" else None
+        if owner is not None and owner.active:
+            core["materiality"] = owner.materiality(h)  # display materiality's one home (R183)
+            if owner.kind(h) in derivation.attention.NINE_KINDS:
+                core["answer_state"] = owner.view(h)  # counted answer, conflict, remedy and onset (R190)
+        elif h.kind == "HUMAN_ATTENTION":
             core["materiality"] = h.params.get("materiality")
         rid = target.get("report") or target.get("escalated") if isinstance(target, dict) else None
         if rid in self.s.records:

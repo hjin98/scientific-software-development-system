@@ -559,13 +559,18 @@ class Briefing:
         return out
 
     def unfloored_failures(self) -> list[tuple[str, str]]:
-        """(obligation, assessment) for every failure that counts but has raised no floor event (§16.8 digest)."""
+        """(obligation, assessment) for every failure that counts but has raised no floor event (§16.8 digest). The
+        floor events are read from their latched owner (``Reports._disagreement_events``), never from the open
+        attention set: an answered floor's attention leaves that set, but its event was raised (§6.8; gate-lift plan
+        R191, on every system)."""
+
+        from .reports import Reports
 
         a, d = self.d.a, self.d
-        floors = {h.target.get("floor") for h in self.w.of_kind("HUMAN_ATTENTION")}
+        raised = set(Reports(self.w)._disagreement_events())
         return [(obligation, rid) for obligation, records in sorted(a.by_obligation.items()) for rid in records
                 if a.failing(rid) and a.starts(rid) and not a.stale(rid, d.base, self.w._value)
-                and f"disagreement:{rid}" not in floors]
+                and rid not in raised]
 
     def qualified_gates(self) -> list[dict[str, Any]]:
         """Every eligible, unsuperseded ``QUALIFIED`` gate ``ACCEPT``, current or not: an inspector entry in each

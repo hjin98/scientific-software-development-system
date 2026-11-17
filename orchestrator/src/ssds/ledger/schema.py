@@ -460,7 +460,10 @@ KINDS: dict[str, KindSpec] = {
     "COORDINATION_DECISION": _k("support", "records|units", "RESOLVE_LOCAL AMEND CHALLENGE ESCALATE DECLINE PARTITION",
                                 {"tasks": list_of(is_token)}),
     "MATERIALITY_RECLASSIFICATION": _k("support", "record", "ROUTINE"),
-    "HUMAN_DECISION": _k("support", "obligation", "ACKNOWLEDGE ANSWER ACCEPT REJECT REDIRECT MOOT"),
+    # SD-211 (gate-lift plan R185): one closed optional member, the answer's content object; which outcomes carry it,
+    # and that only ssds-rules/3 admits it, are Admission's step-1 rules (``content_ref_problems``)
+    "HUMAN_DECISION": _k("support", "obligation", "ACKNOWLEDGE ANSWER ACCEPT REJECT REDIRECT MOOT",
+                         {"content_ref": shape({"digest": is_digest})}),
     "GATE_DECISION": _k("support", "gate", "ACCEPT REJECT",
                         {"adequacy": one_of("ADEQUATE", "INADEQUATE"),
                          "qualification": one_of("UNQUALIFIED", "QUALIFIED"), "qualifying": list_of(is_digest)},

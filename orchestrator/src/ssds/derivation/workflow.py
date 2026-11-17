@@ -105,6 +105,10 @@ DISPOSE = {"step": "dispose"}
 FE_WAIT = "nothing can classify or dispose it (F-e); its human attention waits on L8m"
 BUDGET_WAIT = ("its budget is spent ({n} results without a standing classification); its escalation's human attention "
                "waits on L8m (C37)")
+#: Their ``ssds-rules/3`` text, naming the attention L8m derives (R188): the step stays ``WAITING``.
+FE_WAIT_ATTENTION = "nothing can classify or dispose it (F-e); its human attention is {attention}"
+BUDGET_WAIT_ATTENTION = ("its budget is spent ({n} results without a standing classification); its human attention is "
+                         "{attention}")
 
 
 def rejection_wait(c: Obligation) -> str:
@@ -208,11 +212,15 @@ class Workflow:
         """Every obligation of the state: the base obligations, and the report, floor and recurrence
         obligations with human attention for judgments waiting on a missing judge (§15)."""
 
+        from .attention import Attentions, active
         from .reports import Reports
 
         reports = Reports(self)
         base = list(self.base_obligations)
-        found = base + reports.obligations + reports.waiting_attention([o for o in base if self.judged(o)])
+        if active(self.s):  # R183, R188: the persisting conditions, outside base_obligations, keyed with their onset
+            found = base + reports.obligations + Attentions.of(self).conditions(base)
+        else:
+            found = base + reports.obligations + reports.waiting_attention([o for o in base if self.judged(o)])
         unique = {o.id: o for o in found}
         # §16.11 (g)(2): the HUMAN_ATTENTION (pem.unavailable) is the route of an obligation that waits on it, so it is
         # derived only while that obligation is derived here and still open (unanswered; an item undischarged)
@@ -478,14 +486,34 @@ class Workflow:
         know a ledger is real (R148). A disposition step, a delta's or a foreign change's, is ready at once: R146's
         foreign wait is lifted by S-2 (gate-lift plan R165); a human-held brief, never a task."""
 
-        if o.params.get("step") == "dispose":
+        from .attention import BUDGET, FE, Attentions, active
+
+        reason = self.intake_condition(o)
+        if reason is None:
             return []
-        if "change" not in o.target and "offer" not in o.target and not o.target.get("absorption"):
+        if active(self.s):  # R188: the attention L8m derives, named; the step stays WAITING
+            owner = Attentions.of(self)
+            kind = FE if reason == "F-e" else BUDGET
+            attention = owner._condition(kind, {"intake": o.id}, {"reason": reason}, plan=None, detail="").id
+            if reason == "F-e":
+                return [FE_WAIT_ATTENTION.format(attention=attention)]
+            return [BUDGET_WAIT_ATTENTION.format(n=self.intake_iterations(o), attention=attention)]
+        if reason == "F-e":
             return [FE_WAIT]
-        n = self.intake_iterations(o)
-        if n >= self.s.policy.flow("budget"):
-            return [BUDGET_WAIT.format(n=n)]
-        return []
+        return [BUDGET_WAIT.format(n=self.intake_iterations(o))]
+
+    def intake_condition(self, o: Obligation) -> str | None:
+        """An undischarged investigator step's condition (R145, R147): ``"F-e"`` when no absorption began its delta's
+        run, ``"budget"`` when R145's count reaches the budget in force, else None. The one predicate the waits and
+        L8m's condition attentions read (R183)."""
+
+        if o.params.get("step") == "dispose":
+            return None
+        if "change" not in o.target and "offer" not in o.target and not o.target.get("absorption"):
+            return "F-e"
+        if self.intake_iterations(o) >= self.s.policy.flow("budget"):
+            return "budget"
+        return None
 
     def _evidence_obligations(self) -> list[Obligation]:
         """``REALIZE``, ``ASSESS``, ``RERUN`` and ``READING`` (§10.2, §6.8-§6.9; reading F95): the admitted state's,
@@ -855,6 +883,8 @@ class Workflow:
         return out
 
     def _disagreement_obligations(self) -> list[Obligation]:
+        from .attention import active
+
         out = []
         for z in sorted(self.s.records):
             if not self.d.passing(z) or not self.s.acts(z) or self.s.superseded(z):
@@ -862,14 +892,10 @@ class Workflow:
             record = self.s.record(z)
             target = record["target"]
             if record["kind"] == "INTAKE_DISPOSITION" and "offer" in target:
-                if self.s.frame is None:
-                    standing = self.intake_dispositions(target)
-                    if z in standing:
-                        for adverse in standing:
-                            if self.s.record(adverse)["outcome"] != "ABSORB" and not self.d.j.relieved(adverse, z):
-                                out.append(make("HUMAN_ATTENTION", {"offer": target["offer"], "adverse": adverse,
-                                                                   "vetoes": z}, holder=HUMAN,
-                                                detail="unowned offer disposition disagreement"))
+                if self.s.frame is None and not active(self.s):  # on /3 the attention owner's layer (R183)
+                    for offer, adverse, vetoes in self._offer_triples(z):
+                        out.append(make("HUMAN_ATTENTION", {"offer": offer, "adverse": adverse, "vetoes": vetoes},
+                                        holder=HUMAN, detail="unowned offer disposition disagreement"))
                 continue
             for x in self._vetoes_of(z):
                 out.append(make("ADJUDICATE_DISAGREEMENT", {"record": x}, {"vetoes": z}, holder=REVIEWER))
@@ -880,6 +906,33 @@ class Workflow:
                     continue  # an inadmissible assessment enters neither side (§6.2; reading F89)
                 if self.d.a.disposition(a, self._value, self.d.base, self.d.j.nonind) == F:
                     out.append(make("ADJUDICATE_DISAGREEMENT", {"record": a}, {"obligation": obligation}, holder=REVIEWER))
+        return out
+
+    def _offer_triples(self, z: str) -> list[tuple[str, str, str]]:
+        """The unowned offer disagreements a passing offer disposition ``z`` is in (L8l): each adverse disposition
+        standing beside it, unrelieved, while ``z`` stands too."""
+
+        target = self.s.record(z)["target"]
+        standing = self.intake_dispositions(target)
+        if z not in standing:
+            return []
+        return [(target["offer"], adverse, z) for adverse in standing
+                if self.s.record(adverse)["outcome"] != "ABSORB" and not self.d.j.relieved(adverse, z)]
+
+    def offer_triples(self) -> list[tuple[str, str, str]]:
+        """Every unowned offer disagreement of the admitted state: the condition L8m's offer attention reads, from the
+        standing dispositions and the relief query, never from the attention (R183)."""
+
+        if self.s.frame is not None:
+            return []
+        out = []
+        for z in sorted(self.s.records):
+            record = self.s.record(z)
+            if record["kind"] != "INTAKE_DISPOSITION" or "offer" not in (record["target"] or {}):
+                continue
+            if not self.d.passing(z) or not self.s.acts(z) or self.s.superseded(z):
+                continue
+            out += self._offer_triples(z)
         return out
 
     def _vetoes_of(self, z: str) -> list[str]:
@@ -1452,6 +1505,13 @@ class Workflow:
                 return Readiness(ANSWERED)
             waits = self._intake_waits(o)
             return Readiness(WAITING, tuple(waits)) if waits else Readiness(READY)
+        if o.kind == "HUMAN_ATTENTION":
+            from .attention import Attentions, active
+
+            if active(self.s):  # R187, R188: a nine-kind attention's readiness is the owner's
+                waits = Attentions.of(self).waits(o)
+                if waits is not None:
+                    return Readiness(WAITING, tuple(waits)) if waits else Readiness(READY)
         waiting: list[str] = []
         if o.kind == "CONTRACT":
             candidate = self.contract_candidates.get(o.id)

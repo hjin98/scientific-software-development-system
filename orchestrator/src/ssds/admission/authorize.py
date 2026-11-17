@@ -61,10 +61,12 @@ class Authorization:
 
 
 def authorize(request: Mapping[str, Any], records: list[dict], trial: Any, base: Any,
-              resubmitted: Mapping[str, Any] | None = None) -> Authorization:
+              resubmitted: Mapping[str, Any] | None = None, classification: Any = None) -> Authorization:
     """``trial`` is the trial extension's ``Support`` with ``records`` admitted; ``base`` the workflow at the
     request's base position, or ``None`` when that position is not valid (``REF_BASE``); ``resubmitted`` the listed
-    identities authentication matched (``Authentication.retained``)."""
+    identities authentication matched (``Authentication.retained``); ``classification`` the held head's
+    classification of a ``ssds-rules/3`` request's human-decision targets (gate-lift plan R186), None otherwise,
+    which keeps R30's branch for every human decision."""
 
     binding = request.get("binding") or {}
     envelope = binding.get("envelope") if "envelope" in binding else None
@@ -85,7 +87,8 @@ def authorize(request: Mapping[str, Any], records: list[dict], trial: Any, base:
         # a co-signer's attestation is the human's own record, authenticated by the co-signature: no role of the
         # envelope governs it (step 8d, reading F72; found building review 4f5caedb's N1)
         own = None if _cosigners(record, binding) else envelope
-        codes = _record_codes(record, own, trial, base, obligation, listed) | dependency_codes(record, trial)
+        codes = _record_codes(record, own, trial, base, obligation, listed, classification) \
+            | dependency_codes(record, trial)
         if codes:
             refused.append((record["id"], tuple(sorted(codes))))
         elif record["kind"] == "ADJUDICATION" and not _adjudication_eligible(record, trial):
@@ -131,7 +134,7 @@ def _adjudication_eligible(record: dict, trial: Any) -> bool:
 
 
 def _record_codes(record: dict, envelope: Mapping[str, Any] | None, trial: Any, base: Any, obligation: Any,
-                  listed: frozenset = frozenset()) -> set[str]:
+                  listed: frozenset = frozenset(), classification: Any = None) -> set[str]:
     kind = record["kind"]
     if kind in LIFECYCLE_TIER:
         return {"AUTH_ROLE_KIND"} if envelope is not None else {"SCHEMA_UNSUPPORTED"}
@@ -158,10 +161,13 @@ def _record_codes(record: dict, envelope: Mapping[str, Any] | None, trial: Any, 
         codes.add("AUTH_ACTOR")
     if kind == "AVAILABILITY" and not _availability_actor(record, trial):
         codes.add("AUTH_ACTOR")
-    if kind == "HUMAN_DECISION":
+    if kind == "HUMAN_DECISION" and (classification is None
+                                     or classification.is_control((record.get("target") or {}).get("obligation"))):
         # R30 (gate-lift L3d): only a human's ACCEPT or REJECT of a memory uncertainty, no supersession (the latest
         # answer counts); every other human decision stays unsupported. Its actor, an authenticated human, is the
-        # human floor's (``qualified``: AUTH_ACTOR), and a task's envelope binds only its agent's records
+        # human floor's (``qualified``: AUTH_ACTOR), and a task's envelope binds only its agent's records. On
+        # ssds-rules/3 only a control family's target takes this branch; every other target's codes are R186's
+        # table, in step 7 (``Legality``)
         if record.get("outcome") not in ("ACCEPT", "REJECT"):
             codes.add("SCHEMA_UNSUPPORTED")
         if record.get("supersedes"):

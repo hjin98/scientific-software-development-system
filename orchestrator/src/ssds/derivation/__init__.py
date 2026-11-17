@@ -37,6 +37,8 @@ from .realization import read as read_realization
 from .realization import reads_units
 from .regression import Fall, collateral
 from .reports import Reports, allowed_outcomes
+from .attention import Attentions, Classification, content_ref_problems, resumption_blockers  # L8m (R181-R192)
+from .attention import active as attention_active
 from .roles import ROLE_TEMPLATES, role_permits
 from .judgment import supersession_target
 from .trust import TrustRoots, trust_roots
@@ -74,6 +76,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 
 __all__ = [
+    "Attentions", "Classification", "attention_active", "content_ref_problems", "resumption_blockers",
     "OfferIntegrationCheck", "Reports", "admitted_offer_position", "integration_offer_check", "offer_dispositions", "offer_review_accepts",
     "judgment_bases", "offer_disclosure", "dispatcher_collection", "collected_offer", "collected_task", "collection_tree",
     "collection_record", "collection_system", "collected_offer_spec",

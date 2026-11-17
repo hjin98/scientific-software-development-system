@@ -40,6 +40,7 @@ from ssds.derivation import expected_head as fold_expected_head  # the fold's on
 from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
 from ssds.derivation import dispatcher_collection
+from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
 from ssds.derivation import move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
@@ -1138,6 +1139,7 @@ class Admission:
             support = None
         s = support.s if support is not None else None
         offers = self.fixture_offers and s is not None and s.h.ruleset(s.n)["system"] == L8KN_RULESET
+        rules3 = s is not None and attention_active(s)  # R181's one predicate, supplied to step 1 (R185)
         if s is not None:
             known = set(s.records)
             revisions = {(u, s.h.view(k).rev(u)) for k in range(s.n + 1) for u in s.h.view(k).structure.units}
@@ -1165,6 +1167,8 @@ class Admission:
             submitted = [x for x in (transformation_of(s, t) for t in s.submissions) if x is not None]
             for record in records:
                 own = record_problems(record, record_violations)
+                if not own:  # step 1's human-decision content rules, given the /3 activation (R185)
+                    own += content_ref_problems(record, rules3)
                 if not own:
                     own += realization_shape(record) + custody_problems(record) + reading_shape(record)  # step 1
                     # (F78, F102, F106)
@@ -1387,8 +1391,11 @@ class Admission:
                 legality.carried = frozenset(_task_of(r) for r in passing if r["kind"] == "TASK_RESULT") - {None}
                 legality.candidates = tuple(request.get("candidates") or ())
                 legality.defer_plan_change = one is not None  # R121: C8 is the integration's, the third step
+                # R186: a /3 request's human-decision targets, classified once at the held head, for every round
+                classification = legality.classification
                 passing, more, ok, alone, last = self.authorized(request, passing, chain, entries, base, auth, change,
-                                                                 (currency, legality), observed=observed, carrier=carrier)
+                                                                 (currency, legality), observed=observed, carrier=carrier,
+                                                                 classification=classification)
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
                     target_refused = bool(self._integration_merits & {"REF_TARGET", "STALE_RETAINED"})
                     # A terminal carrier refusal has no integration on which to decide a discharge claim.
@@ -1423,7 +1430,8 @@ class Admission:
                     # a rejection admits never-lost records at the head (§8.3 step 6), so their own step-3 and step-5
                     # checks are read there, not after a transformation the rejection never applies (F27)
                     kept, out, _, out_alone, _ = self.authorized(request, [r for r in before if never_lost(r)], chain,
-                                                                 entries, base, auth, observed=observed)
+                                                                 entries, base, auth, observed=observed,
+                                                                 classification=classification)
                     salvage = (kept, out + out_alone)
                 if last is not None and last.grows_a_cycle(support):
                     reasons.add("CYCLE_SUPPORT")  # step 5: the static support graph gains or grows a cycle (F24)
@@ -1487,6 +1495,7 @@ class Admission:
             return OneRequest(set(), [], [], passing, last, None, True, None)
         checking = Legality(support, legality.locate)
         checking.candidates = tuple(request.get("candidates") or ())
+        checking.classification = legality.classification  # fixed per request (R186)
         refused = [(r["id"], ("OBLIGATION_PLAN_CHANGE_MISSING",)) for r in passing
                    if r["kind"] == "COORDINATION_DECISION" and r.get("outcome") == "AMEND"
                    and checking.plan_change_codes(r, last)]  # C8, tightened (R119)
@@ -1497,8 +1506,10 @@ class Admission:
         currency = Currency(support, None)  # every record read in its declared frame, as the first step read it
         final = Legality(support, currency.locate, request_base_position=legality.request_base_position)
         final.carried, final.candidates = legality.carried, checking.candidates
+        final.classification = legality.classification  # fixed per request (R186)
         kept, more, ok, out, after = self.authorized(request, passing, chain, entries, base, auth, frame,
-                                                     (currency, final), observed=observed, carrier=carrier)
+                                                     (currency, final), observed=observed, carrier=carrier,
+                                                     classification=legality.classification)
         if not ok or more or out or after is None:  # anything refused after the integration rejects the request
             return OneRequest({"AUTH_ENVELOPE"} if not ok else set(), list(more) + list(out), [], passing, None,
                               None, False, last)
@@ -1735,7 +1746,8 @@ class Admission:
         return None
 
     def authorized(self, request: Mapping[str, Any], passing: list[dict], chain, entries, base, auth, change=None,
-                   checks: tuple = (), observed: str | None = None, *, carrier: HumanCarrier | None = None):
+                   checks: tuple = (), observed: str | None = None, *, carrier: HumanCarrier | None = None,
+                   classification: Any = None):
         """Authorize the records in the trial extension of their own request (reading F10), in the state after the
         request's own transformation when ``change`` is its frame (reading F27), with the per-record ``checks`` of
         steps 6-7 (``codes(record, trial)``) joining each round's refusals (reading F10; steps 4e-ii, 5b), removing
@@ -1766,7 +1778,7 @@ class Admission:
             pair = carrier if carrier is not None and {carrier.result, carrier.amendment} <= present else None
             last = self.trial(chain, entry, objects, change, carrier=pair) if pair is not None else \
                 self.trial(chain, entry, objects, change)
-            result = authorize(request, passing, last, base, auth.retained)
+            result = authorize(request, passing, last, base, auth.retained, classification)
             if not result.ok:
                 return passing, refused, False, alone, last
             refusals = dict(result.refused)

@@ -42,10 +42,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from ssds.derivation import F, Reports, Workflow, carrier_for_record, passing
+from ssds.derivation import Attentions, F, Reports, Workflow, attention_active, carrier_for_record, passing
 from ssds.ledger.read import SUPPORT_TIER
 
 from .request import REPORT_KINDS, never_lost
+
+_UNSET = object()
 
 #: F41's decision kinds: a human decision, the support-tier judgments, a gate decision, a coordination decision.
 _DECISION_KINDS = SUPPORT_TIER | frozenset({"HUMAN_DECISION", "GATE_DECISION", "COORDINATION_DECISION"})
@@ -96,6 +98,21 @@ class Legality:
         #: C8 is decided in R121's third step, the integration's, on the principal's one-request path: Admission's
         #: records-only round (R121's first step) defers it there
         self.defer_plan_change = False
+        self._classification: Any = _UNSET
+
+    @property
+    def classification(self) -> Any:
+        """R186: a ``ssds-rules/3`` request's human-decision targets, classified once at this held head by the attention
+        owner (never in the trial, never at the signed base); None under ``/1`` and ``/2``. Admission hands one
+        request's classification to every ``Legality`` it builds for that request, so it stays fixed per request."""
+
+        if self._classification is _UNSET:
+            self._classification = Attentions.of(self.w).classification() if attention_active(self.head.s) else None
+        return self._classification
+
+    @classification.setter
+    def classification(self, value: Any) -> None:
+        self._classification = value
 
     def request_codes(self, request: Mapping[str, Any], records: list[Mapping[str, Any]], trial: Any = None) -> set[str]:
         """The request-level codes, over the records still passing; ``trial`` is the state after them, where a
@@ -113,10 +130,12 @@ class Legality:
                 # a mid-task report request claims nothing; an integration request claims with its producing task's
                 # admitted result and carries no new judgment (§11.5 (3); review fed5d82 B2)
                 codes.add("OBLIGATION_CLAIM_UNSUPPORTED")
-        # one request, one answer to a fence or late attention (R81): two refuse the request in every order
+        # one request, one answer to a fence or late attention (R81): two refuse the request in every order; on
+        # ssds-rules/3, likewise to a nine-kind attention (R186)
         answered = [(r.get("target") or {}).get("obligation") for r in records if r["kind"] == "HUMAN_DECISION"]
         fence_or_late = self.w.decision_attentions() - self.w.pem_attentions()
-        if any(answered.count(a) > 1 for a in set(answered) & fence_or_late):
+        nine = set(self.classification.attentions) if self.classification is not None else set()
+        if any(answered.count(a) > 1 for a in set(answered) & (fence_or_late | nine)):
             codes.add("OBLIGATION_RESULT_DUPLICATE")  # its meaning widened to a second answer (Stage S note, L10)
         tasks = [_task(r) for r in results]
         admitted = {_task(s.record(rid)) for rid in s.of_kind("TASK_RESULT")}
@@ -149,7 +168,10 @@ class Legality:
         codes |= unsettled
         if record["kind"] == "HUMAN_DECISION" and not unsettled:
             attention = (record.get("target") or {}).get("obligation")
-            if attention not in self.w.decision_attentions():
+            classified = self.classification
+            if classified is not None and not classified.is_control(attention):
+                codes |= Attentions.of(self.w).answer_codes(record, classified)  # R186's table, at the held head
+            elif attention not in self.w.decision_attentions():
                 codes.add("OBLIGATION_NOT_DERIVED")  # R30, widened by R82 for the fence and late attentions only
             else:
                 event = Reports(self.w).human_recovery_event(attention)

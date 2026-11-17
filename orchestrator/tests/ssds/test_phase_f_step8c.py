@@ -122,11 +122,12 @@ class JournalStates(Fixture):
         with self.assertRaises(ValueError):
             journal.suspend(t.task_id, "again")
         issued_before = sum(1 for e in journal.entries() if e["kind"] == "ISSUED")
-        journal.resume(t.task_id)
+        head = Workflow(derive(self.chain(), self.trees))  # no blocking report: the resume gate is open (R189)
+        journal.resume(t.task_id, head)
         self.assertEqual(journal.suspended(), frozenset())
         self.assertEqual(sum(1 for e in journal.entries() if e["kind"] == "ISSUED"), issued_before, "no new envelope")
         with self.assertRaises(ValueError):
-            journal.resume(t.task_id)
+            journal.resume(t.task_id, head)
 
     def test_observe_reports_what_is_held(self) -> None:
         report = observe(self.chain(), self.trees, self.held())

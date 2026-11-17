@@ -267,9 +267,34 @@ class Reports:
                    and self._in_force(h) for h in self.s.of_kind("HUMAN_DECISION"))
 
     def _attention(self, target: dict[str, Any], materiality: str, plan: str | None = None, detail: str = "") -> Any:
+        """The one constructor of a report, escalation or floor attention, ``identities`` included (R183). On
+        ``ssds-rules/3`` a notification is keyed on its typed target with empty ``params`` and its materiality kept as
+        display data outside the id (SD-216); a control family, and every attention under ``/1`` and ``/2``, keeps its
+        ``params``."""
+
+        from .attention import Attentions, active, control_target
         from .workflow import HUMAN, make
 
+        if active(self.s) and not control_target(target):
+            o = make("HUMAN_ATTENTION", target, {}, holder=HUMAN, plan=plan, detail=detail)
+            Attentions.of(self.w).note(o, materiality)
+            return o
         return make("HUMAN_ATTENTION", target, {"materiality": materiality}, holder=HUMAN, plan=plan, detail=detail)
+
+    def _notice(self, o: Any, out: list[Any]) -> None:
+        """Derive a notification until it is answered: under ``/1`` and ``/2`` by any in-force human decision naming it
+        (HD-any, as at the baseline); on ``/3`` by R184's counted answer (R187). On ``/3`` every one built is recorded,
+        answered or not, for Admission's enumeration of answered notifications (R186)."""
+
+        from .attention import Attentions, active
+
+        if not active(self.s):
+            if not self._resolved_by_human(o.id):
+                out.append(o)
+            return
+        self.w.__dict__.setdefault("_notifications", {})[o.id] = o
+        if Attentions.of(self.w).open_notification(o):
+            out.append(o)
 
     @cached_property
     def obligations(self) -> list[Any]:
@@ -294,9 +319,7 @@ class Reports:
             wants_attention = (kind == "HUMAN_QUESTION" or materiality in ("MATERIAL", "CRITICAL")
                                or (kind == "CHALLENGE" and (record.get("fields") or {}).get("serious")))
             if wants_attention:
-                o = self._attention({"report": rid}, materiality, plan, detail)
-                if not self._resolved_by_human(o.id):
-                    out.append(o)
+                self._notice(self._attention({"report": rid}, materiality, plan, detail), out)
             coordinate = kind in ("AMENDMENT_REQUEST", "BLOCKER") or (materiality != "ROUTINE" and plan is not None)
             if kind == "FINDING" and materiality == "ROUTINE":
                 open_units = self.open_item_units() if open_units is None else open_units
@@ -364,20 +387,30 @@ class Reports:
 
     def _escalations(self, every: bool = False) -> list[Any]:
         """``ESCALATE`` means human attention (§15.5; review 879fa490 B2): one per escalating decision, at least
-        ``MATERIAL`` and at the materiality of the reports it names, until an authenticated human decides it."""
+        ``MATERIAL`` and at the materiality of the reports it names, until an authenticated human decides it. On
+        ``ssds-rules/3`` an ``ESCALATE`` that is the counted answer of an S-1 realignment decision derives none: R142's
+        human-held continuation already carries it (R187, PC-2). ``identities`` (``every``) keeps every one."""
 
+        from .attention import active
+
+        realigned: set[str] = set()
+        if not every and active(self.s):
+            realigned = {a for route in self.realignment_routes() for a in route.answers
+                         if self.s.record(a)["outcome"] == "ESCALATE"}
         out = []
         for rid in self.s.of_kind("COORDINATION_DECISION"):
             record = self.s.record(rid)
-            if record["outcome"] != "ESCALATE" or not self.s.acts(rid):
+            if record["outcome"] != "ESCALATE" or not self.s.acts(rid) or rid in realigned:
                 continue
             named = [r for r in (record["target"] or {}).get("records", []) if r in self.s.records
                      and self.s.record(r)["kind"] in REPORT_KINDS]
             level = max([_RANK["MATERIAL"]] + [_RANK[self.materiality(r)[0]] for r in named])
             plan = next((self.plan_of(r) for r in named if self.plan_of(r)), None)
             o = self._attention({"escalated": rid}, MATERIALITY[level], plan, "escalated by a coordination decision")
-            if every or not self._resolved_by_human(o.id):
+            if every:
                 out.append(o)
+            else:
+                self._notice(o, out)
         return out
 
     def waiting_attention(self, judged: list[Any]) -> list[Any]:
@@ -401,13 +434,14 @@ class Reports:
         for finding in Consequences(self.d).findings:
             if finding.integrity:
                 key = f"integrity:{finding.code}:{','.join(finding.about)}"
-                o = self._attention({"floor": key}, "CRITICAL", detail=finding.detail)
-                # a late publication's attention is answered only by a counting ACCEPT or REJECT (R81; L6 coverage
-                # check's finding): any other human decision on it leaves the event undecided
-                answered = self.late_answer(int(finding.about[0])) is not None \
-                    if finding.code == "LATE_PUBLICATION" else self._resolved_by_human(o.id)
-                if not answered:
-                    out.append(o)
+                if finding.code == "LATE_PUBLICATION":
+                    # a late publication's attention is answered only by a counting ACCEPT or REJECT (R81; L6 coverage
+                    # check's finding): any other human decision on it leaves the event undecided. A control family,
+                    # its constructor and params unchanged on every system (R183)
+                    if self.late_answer(int(finding.about[0])) is None:
+                        out.append(self._attention({"floor": key}, "CRITICAL", detail=finding.detail))
+                    continue
+                self._notice(self._attention({"floor": key}, "CRITICAL", detail=finding.detail), out)
         out += self._fence_attentions()
         out += self._plan_amendments()
         out += self._disagreement_floor()
@@ -421,9 +455,7 @@ class Reports:
 
         out = []
         for key, plan, detail in self._amendment_events():
-            o = self._attention({"floor": key}, "CRITICAL", plan, detail)
-            if not self._resolved_by_human(o.id):
-                out.append(o)
+            self._notice(self._attention({"floor": key}, "CRITICAL", plan, detail), out)
         return out
 
     def _amendment_events(self) -> list[tuple[str, str | None, str]]:
@@ -484,9 +516,8 @@ class Reports:
 
         out = []
         for rid in self._disagreement_events():
-            o = self._attention({"floor": f"disagreement:{rid}"}, "CRITICAL", detail="a counting failure on D1/D2 authority")
-            if not self._resolved_by_human(o.id):
-                out.append(o)
+            self._notice(self._attention({"floor": f"disagreement:{rid}"}, "CRITICAL",
+                                         detail="a counting failure on D1/D2 authority"), out)
         return out
 
     def _disagreement_events(self) -> list[str]:
@@ -532,10 +563,8 @@ class Reports:
                 entries = slots.get(name)
                 for index, entry in enumerate(entries if isinstance(entries, list) else []):
                     if isinstance(entry, dict) and entry.get("materiality") in ("MATERIAL", "CRITICAL"):
-                        o = self._attention({"floor": f"delegate:{rid}:{name}:{index}"}, entry["materiality"],
-                                            detail="a material finding in a scientific result's slots")
-                        if not self._resolved_by_human(o.id):
-                            out.append(o)
+                        self._notice(self._attention({"floor": f"delegate:{rid}:{name}:{index}"}, entry["materiality"],
+                                                     detail="a material finding in a scientific result's slots"), out)
         return out
 
     # -- decisions with no report (§15.5, §15.7, §10.4) ----------------------------------------------------

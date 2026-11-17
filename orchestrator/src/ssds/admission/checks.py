@@ -399,6 +399,9 @@ def referenced_objects(record: Mapping[str, Any]) -> set[str]:
     for item in fields.get("observations") or [] if record.get("kind") == "EVIDENCE_ASSESSMENT" else []:
         if isinstance(item, Mapping) and is_digest(item.get("reference")):
             out.add(item["reference"])  # a reading's content reference (F109)
+    content = fields.get("content_ref") if record.get("kind") == "HUMAN_DECISION" else None
+    if isinstance(content, Mapping) and is_digest(content.get("digest")):
+        out.add(content["digest"])  # a human answer's content object (SD-211; gate-lift plan R185)
     return out
 
 
