@@ -743,8 +743,9 @@ class SeriousChallengeBlocks(Ledger3):
 class SignedKinds(HumanCarrierFixture):
     """T1 through real signed Admission for kinds that need absorbed foreign work (L8n's ``/3`` fixture, the standing
     plan accepted): F-e (a pushed manifest that no longer parses), the plan-amendment floor (a pushed objective change)
-    and a spent ``INTAKE`` budget (three signed investigator results). Every ``X`` cell is
-    ``OBLIGATION_OUTCOME_INVALID``; each admitted cell is admitted, and its effect is S-19's."""
+    and a spent ``INTAKE`` budget (signed investigator results). Every ``X`` cell is ``OBLIGATION_OUTCOME_INVALID``;
+    each admitted cell is admitted as a first answer on its own fresh target, with S-19's effect; a second answer is
+    ``OBLIGATION_ANSWERED``."""
 
     notes = 0
 
@@ -771,42 +772,64 @@ class SignedKinds(HumanCarrierFixture):
                 rec, got = self.human_answer(attention.id, outcome)
                 self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
 
-    def condition(self, attention, kind: str) -> None:
-        w = self.wf()
-        self.assertEqual(Attentions.of(w).kind(attention), kind)
-        self.x_cells(attention, ("ACCEPT", "REJECT", "REDIRECT", "MOOT"))
-        others = {o.id: w.readiness(o) for o in w.obligations if o.id != attention.id}
-        rec, got = self.human_answer(attention.id, "ACKNOWLEDGE")
-        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
-        w = self.wf()
-        still = next(o for o in w.obligations if o.id == attention.id)
-        self.assertEqual(w.readiness(still).state, WAITING, "it stays visible, waiting on its remedy (SD-213)")
-        for oid, readiness in others.items():
-            if oid in {o.id for o in w.obligations}:
-                o = next(o for o in w.obligations if o.id == oid)
-                self.assertEqual(w.readiness(o).state, readiness.state, oid)
-        rec, got = self.human_answer(attention.id, "ANSWER")
+    def condition(self, first, second, kind: str) -> None:
+        """S-19's condition row through signed Admission: the four ``X`` cells refused on ``first``; ``ACKNOWLEDGE`` on
+        ``first`` and ``ANSWER`` (with its content object) on the fresh ``second``, each a first answer, admitted with
+        its effect (``admitted_condition``); then a second answer to ``first`` is ``OBLIGATION_ANSWERED``."""
+
+        self.assertNotEqual(first.id, second.id)
+        for a in (first, second):
+            self.assertEqual(Attentions.of(self.wf()).kind(a), kind)
+        self.x_cells(first, ("ACCEPT", "REJECT", "REDIRECT", "MOOT"))
+        self.admitted_condition(first, "ACKNOWLEDGE")
+        self.admitted_condition(second, "ANSWER")
+        rec, got = self.human_answer(first.id, "ANSWER")
         self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_ANSWERED",), got)
+
+    def admitted_condition(self, attention, outcome: str) -> None:
+        """A first answer to an unanswered condition: admitted, counted, the condition still derived and ``WAITING`` on
+        its remedy, every other obligation's identity and readiness unchanged (SD-213; R188)."""
+
+        w = self.wf()
+        self.assertIsNone(Attentions.of(w).answer(attention).counted, "a fresh, unanswered target")
+        others = {o.id: w.readiness(o) for o in w.obligations if o.id != attention.id}
+        rec, got = self.human_answer(attention.id, outcome)
+        self.assertEqual((got.decision, got.refused, got.reasons), ("ACCEPT", (), ()), got)
+        w = self.wf()
+        still = next((o for o in w.obligations if o.id == attention.id), None)
+        self.assertIsNotNone(still, "it stays visible")
+        self.assertEqual(Attentions.of(w).answer(still).counted, rec["id"], "the answer counts")
+        self.assertEqual(w.readiness(still).state, WAITING, "waiting on its remedy (SD-213)")
+        if outcome == "ANSWER":
+            self.assertIn(rec["fields"]["content_ref"]["digest"], self.entries()[-1].objects, "its content retained")
+        self.assertEqual({o.id: w.readiness(o) for o in w.obligations if o.id != attention.id}, others,
+                         "every other obligation and readiness unchanged")
 
     def test_fe(self) -> None:
         self.absorbed({".ssds/manifest.toml": "schema = [\n"})
-        a = next(o for o in self.wf().obligations if o.kind == "HUMAN_ATTENTION" and o.params.get("reason") == "F-e")
-        self.condition(a, "F_E")
+        fe = sorted((o for o in self.wf().obligations if o.kind == "HUMAN_ATTENTION" and o.params.get("reason") == "F-e"),
+                    key=lambda o: o.id)
+        self.assertGreaterEqual(len(fe), 2, "one F-e attention per delta the broken manifest leaves")
+        self.condition(fe[0], fe[1], "F_E")
 
     def test_a_spent_budget(self) -> None:
         from .test_gate_lift_l7f import CLAIMS
 
         w = self.wf()
-        step = next(o for o in w.obligations if o.kind == "INTAKE" and "change" in o.target and not o.params)
-        for n in range(w.s.policy.flow("budget")):
-            issued = self.issue_for(step)
-            result = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]},
-                                      outcome="INCONCLUSIVE", fields={"slots": dict(CLAIMS)}), issued)
-            got = self.put(self.signed(issued, [result]), set_ref=False)
-            self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
-        a = next(o for o in self.wf().obligations if o.kind == "HUMAN_ATTENTION" and o.target == {"intake": step.id})
-        self.assertEqual(a.params["reason"], "budget")
-        self.condition(a, "SPENT_BUDGET")
+        steps = sorted((o for o in w.obligations if o.kind == "INTAKE" and "change" in o.target and not o.params),
+                       key=lambda o: o.id)[:2]
+        self.assertEqual(len(steps), 2, "two investigator steps, for two fresh conditions")
+        for step in steps:
+            for n in range(w.s.policy.flow("budget")):
+                issued = self.issue_for(step)
+                result = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]},
+                                          outcome="INCONCLUSIVE", fields={"slots": dict(CLAIMS)}), issued)
+                got = self.put(self.signed(issued, [result]), set_ref=False)
+                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        spent = [next(o for o in self.wf().obligations if o.kind == "HUMAN_ATTENTION" and o.target == {"intake": s.id})
+                 for s in steps]
+        self.assertEqual({a.params["reason"] for a in spent}, {"budget"})
+        self.condition(spent[0], spent[1], "SPENT_BUDGET")
 
     def test_the_plan_amendment_floor(self) -> None:
         floors = []
@@ -880,10 +903,12 @@ class SignedOfferCells(l8l.SignedOffer):
     attested ``ABSORB`` and an adverse ``REJECT`` stand together; the offer attention's ``X`` cells are refused and its
     ``ACKNOWLEDGE`` keeps it visible, waiting, with the dispositions unchanged (never a disposition)."""
 
-    def test_offer_cells(self) -> None:
+    def disagreed_offer(self, text: str):
+        """A human's offer with an attested ``ABSORB`` and an adverse ``REJECT`` standing together: its attention."""
+
         from ._scenario import attested, on_record
 
-        offer, got = self.offered({"unrelated.md": "offered content\n"})
+        offer, got = self.offered({"unrelated.md": text})
         self.assertIn(offer["id"], got.admitted, got)
         basis = [on_record(offer["id"], mode="identity")]
         clearance = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome="ABSORB", actor=self.human(),
@@ -895,14 +920,21 @@ class SignedOfferCells(l8l.SignedOffer):
         w = self.wf()
         a = next(o for o in w.obligations if o.kind == "HUMAN_ATTENTION" and o.target.get("offer") == offer["id"])
         self.assertEqual(Attentions.of(w).kind(a), "UNOWNED_OFFER")
-        dispositions = w.intake_dispositions({"offer": offer["id"]})
+        return offer, a
 
-        def answer(outcome: str, note: int):
+    def test_offer_cells(self) -> None:
+        offer, a = self.disagreed_offer("offered content\n")
+        second_offer, fresh = self.disagreed_offer("other offered content\n")
+        w = self.wf()
+        dispositions = {o: w.intake_dispositions({"offer": o}) for o in (offer["id"], second_offer["id"])}
+
+        def answer(outcome: str, note: int, attention=None):
+            attention = attention or a
             fields, objects = {}, {}
             if outcome == "ANSWER":
                 digest, objects = stored({"answer": f"offer answer {note}"})
                 fields["content_ref"] = {"digest": digest}
-            rec = with_id({**record("HUMAN_DECISION", target={"obligation": a.id}, outcome=outcome,
+            rec = with_id({**record("HUMAN_DECISION", target={"obligation": attention.id}, outcome=outcome,
                                     actor=self.human(), fields=fields), "provenance": {"attempt": note}})
             req = self.human_request([rec])
             req["objects"] = objects
@@ -914,13 +946,21 @@ class SignedOfferCells(l8l.SignedOffer):
             with self.subTest(outcome=outcome):
                 rec, got = answer(outcome, note)
                 self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
-        rec, got = answer("ACKNOWLEDGE", 10)
-        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
-        w = self.wf()
-        still = next(o for o in w.obligations if o.id == a.id)
-        self.assertEqual(w.readiness(still).state, WAITING)
-        self.assertEqual(w.intake_dispositions({"offer": offer["id"]}), dispositions, "never a disposition")
-        rec, got = answer("ANSWER", 11)
+        for target, outcome, note in ((a, "ACKNOWLEDGE", 10), (fresh, "ANSWER", 11)):  # each a first answer
+            with self.subTest(outcome=outcome):
+                w = self.wf()
+                self.assertIsNone(Attentions.of(w).answer(target).counted, "a fresh, unanswered target")
+                others = {o.id: w.readiness(o) for o in w.obligations if o.id != target.id}
+                rec, got = answer(outcome, note, target)
+                self.assertEqual((got.decision, got.refused, got.reasons), ("ACCEPT", (), ()), got)
+                w = self.wf()
+                still = next(o for o in w.obligations if o.id == target.id)
+                self.assertEqual(Attentions.of(w).answer(still).counted, rec["id"])
+                self.assertEqual(w.readiness(still).state, WAITING)
+                self.assertEqual({o.id: w.readiness(o) for o in w.obligations if o.id != target.id}, others)
+                self.assertEqual({o: w.intake_dispositions({"offer": o}) for o in dispositions}, dispositions,
+                                 "never a disposition")
+        rec, got = answer("ANSWER", 12)
         self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_ANSWERED",), got)
 
 

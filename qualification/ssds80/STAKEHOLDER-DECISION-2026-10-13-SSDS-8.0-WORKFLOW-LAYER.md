@@ -1580,6 +1580,8 @@ No admitted record changes.
 
 - **SD-220 (R192, T1):** R192's T1 is qualified for two kinds. The integrity floor's cells are tested through the real step-3 and step-7 owners on a hand-built chain, because an `INTEGRITY_HALT` stops the signed path itself. The disagreement floor's cells are tested the same way until a signed fixture builds a §6.8 counting D1/D2 failure through the step-9 realization and assessment machinery, which is disclosed at L10 as owed. Each of their admitted cells' effects is tested for every allowed outcome. The other nine kinds keep T1's signed requirement, which the build meets.
 
+  *Correction, 2026-11-16 (Claude):* "which the build meets" was not yet true when this decision was taken. Codex Astra's second recheck (`qualification/ssds80/L8M-BUILD-RECHECK-391C51F6-CODEX.md`) found the signed tests of F-e, a spent budget and the unowned offer admitting `ACKNOWLEDGE` only, with `ANSWER` tried only as a second answer. The first signed `ANSWER` cells were added after that recheck. The decision itself, and the question and answer above, are unchanged.
+
 No admitted record changes.
 
 ## Not covered
