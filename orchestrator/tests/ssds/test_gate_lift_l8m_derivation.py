@@ -779,6 +779,21 @@ class AnsweredHistorically(unittest.TestCase):
         self.assertEqual(codes(sc, hd(a.id, "MOOT", supersedes=[first["id"]])), set())
 
 
+class ConflictedThenGone(unittest.TestCase):
+    """R186 with an injected tie (the build's same-family recheck N7): a conflicted notification whose report is then
+    withdrawn by its raiser stays answered for Admission, so a later answer is ``OBLIGATION_ANSWERED``."""
+
+    def test_conflicted_then_withdrawn(self) -> None:
+        sc = rules3(Scenario(DOC, FILES))
+        report = finding()
+        sc.admit(report)
+        a = find(Workflow(sc.derive()), report=report["id"])
+        sc.admit(hd(a.id, "ACKNOWLEDGE"), hd(a.id, "MOOT"))
+        sc.admit(record("WITHDRAWAL", target={"record": report["id"]}, actor=HUMAN))
+        self.assertIsNone(find(Workflow(sc.derive()), report=report["id"]), "withdrawn: no longer derived")
+        self.assertEqual(codes(sc, hd(a.id, "ANSWER", note=4)), {"OBLIGATION_ANSWERED"})
+
+
 class OutcomesText(unittest.TestCase):
     """T10: the inspector's outcomes and effects for every kind, from the one table (R190)."""
 

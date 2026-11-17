@@ -482,8 +482,9 @@ class Attentions:
             if attention in attentions or attention in control:
                 continue
             found = self.historical_notification(attention, decisions[0])
-            if found is not None and self.count(attention, found[0]).counted is not None:
-                attentions[attention] = found  # an answered notification, from its retained source event
+            if found is not None and self.count(attention, found[0]).answered:
+                # an answered notification (counted, or conflicted), from its retained source event
+                attentions[attention] = found
         return Classification(frozenset(control), attentions)
 
     def historical_notification(self, attention: str, first: str) -> tuple[str, Any] | None:
