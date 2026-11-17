@@ -315,17 +315,44 @@ class KindCells(unittest.TestCase):
     def test_the_disagreement_floor(self) -> None:
         sc, floor = disagreement_floor(three=True)
         cells(self, sc, floor, self.NOTICE)
+        self.notice_closes(sc, floor, "DISAGREEMENT_FLOOR")
 
     def notice_closes(self, sc, floor, kind: str) -> None:
-        """The kind is recognized from the real target, and its answer closes only that attention."""
+        """The kind is recognized from the real target, and each allowed answer (``ACKNOWLEDGE``, ``ANSWER``, ``MOOT``)
+        closes only that attention (S-19's A, Q and M cells; Codex's recheck B1)."""
 
         w = Workflow(sc.derive())
         self.assertEqual(Attentions.of(w).kind(floor), kind)
         before = {o.id for o in w.obligations} - {floor.id}
-        sc.admit(hd(floor.id, "ACKNOWLEDGE"))
-        after = {o.id for o in Workflow(sc.derive()).obligations}
-        self.assertNotIn(floor.id, after)
-        self.assertEqual(after, before, "changes nothing else")
+        for outcome in sorted(self.NOTICE):
+            with self.subTest(kind=kind, outcome=outcome):
+                sc.admit(hd(floor.id, outcome))
+                try:
+                    after = {o.id for o in Workflow(sc.derive()).obligations}
+                    self.assertNotIn(floor.id, after, "the counted answer closes the attention")
+                    self.assertEqual(after, before, "and changes nothing else")
+                finally:
+                    sc.entries.pop()
+
+    def condition_waits(self, sc, attention, kind: str) -> None:
+        """Each allowed answer (``ACKNOWLEDGE``, ``ANSWER``) leaves a condition derived, ``WAITING`` on its remedy, with
+        every other obligation and readiness unchanged (S-19's W cells, SD-213)."""
+
+        w = Workflow(sc.derive())
+        self.assertEqual(Attentions.of(w).kind(attention), kind)
+        before = {o.id: w.readiness(o) for o in w.obligations if o.id != attention.id}
+        for outcome in sorted(self.CONDITION):
+            with self.subTest(kind=kind, outcome=outcome):
+                sc.admit(hd(attention.id, outcome))
+                try:
+                    w = Workflow(sc.derive())
+                    still = next((o for o in w.obligations if o.id == attention.id), None)
+                    self.assertIsNotNone(still, "the condition stays derived")
+                    self.assertEqual(w.readiness(still).state, WAITING)
+                    self.assertEqual({o.id: w.readiness(o) for o in w.obligations if o.id != attention.id}, before,
+                                     "the underlying waits and every other obligation are unchanged")
+                finally:
+                    sc.entries.pop()
 
     def test_an_integrity_floor(self) -> None:
         def build():
@@ -364,6 +391,7 @@ class KindCells(unittest.TestCase):
         sc = amendment_floor()
         floor = next(o for o in attentions(Workflow(sc.derive())) if str(o.target.get("floor", "")).startswith("objective:"))
         cells(self, sc, floor, self.NOTICE)
+        self.notice_closes(sc, floor, "PLAN_AMENDMENT")
 
     def test_fe(self) -> None:
         sc = rules3(Scenario(DOC, FILES))
@@ -371,16 +399,20 @@ class KindCells(unittest.TestCase):
         sc.absorb({})
         a = next(o for o in attentions(Workflow(sc.derive())) if o.params.get("reason") == "F-e")
         cells(self, sc, a, self.CONDITION)
+        self.condition_waits(sc, a, "F_E")
 
     def test_a_spent_budget(self) -> None:
         sc, _, step = budget_scenario()
-        cells(self, sc, find(Workflow(sc.derive()), intake=step.id), self.CONDITION)
+        a = find(Workflow(sc.derive()), intake=step.id)
+        cells(self, sc, a, self.CONDITION)
+        self.condition_waits(sc, a, "SPENT_BUDGET")
 
     def test_the_unowned_offer(self) -> None:
         case = Offer("test_ready_then_waiting_and_never_a_disposition")
         case.setUp()
         a = find(Workflow(case.sc.derive()), offer=case.offer)
         cells(self, case.sc, a, self.CONDITION)
+        self.condition_waits(case.sc, a, "UNOWNED_OFFER")
 
 
 class Acting(unittest.TestCase):

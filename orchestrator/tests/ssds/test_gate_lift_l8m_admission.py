@@ -740,6 +740,194 @@ class SeriousChallengeBlocks(Ledger3):
         self.assertEqual(journal.suspended(), {task})
 
 
+class SignedKinds(HumanCarrierFixture):
+    """T1 through real signed Admission for kinds that need absorbed foreign work (L8n's ``/3`` fixture, the standing
+    plan accepted): F-e (a pushed manifest that no longer parses), the plan-amendment floor (a pushed objective change)
+    and a spent ``INTAKE`` budget (three signed investigator results). Every ``X`` cell is
+    ``OBLIGATION_OUTCOME_INVALID``; each admitted cell is admitted, and its effect is S-19's."""
+
+    notes = 0
+
+    def human_answer(self, attention: str, outcome: str):
+        type(self).notes += 1
+        fields, objects = {}, {}
+        if outcome == "ANSWER":
+            digest, objects = stored({"answer": f"signed answer {self.notes}"})
+            fields["content_ref"] = {"digest": digest}
+        rec = with_id({**record("HUMAN_DECISION", target={"obligation": attention}, outcome=outcome,
+                                actor=self.human(), fields=fields), "provenance": {"attempt": self.notes}})
+        req = self.request([rec], base_position=len(self.entries()) - 1, objects=objects)
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        return rec, self.put(req, set_ref=False)
+
+    def absorbed(self, files: dict) -> None:
+        self.foreign(files)
+        got = self.put(self.human_note(), set_ref=False)
+        self.assertEqual(got.decision, "ACCEPT", got)
+
+    def x_cells(self, attention, outcomes) -> None:
+        for outcome in outcomes:
+            with self.subTest(outcome=outcome):
+                rec, got = self.human_answer(attention.id, outcome)
+                self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
+
+    def condition(self, attention, kind: str) -> None:
+        w = self.wf()
+        self.assertEqual(Attentions.of(w).kind(attention), kind)
+        self.x_cells(attention, ("ACCEPT", "REJECT", "REDIRECT", "MOOT"))
+        others = {o.id: w.readiness(o) for o in w.obligations if o.id != attention.id}
+        rec, got = self.human_answer(attention.id, "ACKNOWLEDGE")
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = self.wf()
+        still = next(o for o in w.obligations if o.id == attention.id)
+        self.assertEqual(w.readiness(still).state, WAITING, "it stays visible, waiting on its remedy (SD-213)")
+        for oid, readiness in others.items():
+            if oid in {o.id for o in w.obligations}:
+                o = next(o for o in w.obligations if o.id == oid)
+                self.assertEqual(w.readiness(o).state, readiness.state, oid)
+        rec, got = self.human_answer(attention.id, "ANSWER")
+        self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_ANSWERED",), got)
+
+    def test_fe(self) -> None:
+        self.absorbed({".ssds/manifest.toml": "schema = [\n"})
+        a = next(o for o in self.wf().obligations if o.kind == "HUMAN_ATTENTION" and o.params.get("reason") == "F-e")
+        self.condition(a, "F_E")
+
+    def test_a_spent_budget(self) -> None:
+        from .test_gate_lift_l7f import CLAIMS
+
+        w = self.wf()
+        step = next(o for o in w.obligations if o.kind == "INTAKE" and "change" in o.target and not o.params)
+        for n in range(w.s.policy.flow("budget")):
+            issued = self.issue_for(step)
+            result = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]},
+                                      outcome="INCONCLUSIVE", fields={"slots": dict(CLAIMS)}), issued)
+            got = self.put(self.signed(issued, [result]), set_ref=False)
+            self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        a = next(o for o in self.wf().obligations if o.kind == "HUMAN_ATTENTION" and o.target == {"intake": step.id})
+        self.assertEqual(a.params["reason"], "budget")
+        self.condition(a, "SPENT_BUDGET")
+
+    def test_the_plan_amendment_floor(self) -> None:
+        floors = []
+        for n, goal in enumerate(("A different goal.", "Another goal.", "A third goal.")):
+            text = self.text("plans/work.md")
+            previous = "Adaptive solver." if n == 0 else ("A different goal.", "Another goal.")[n - 1]
+            self.absorbed({"plans/work.md": text.replace(previous, goal)})
+            new = [o for o in self.wf().obligations if o.kind == "HUMAN_ATTENTION"
+                   and str(o.target.get("floor", "")).startswith("objective:") and o.id not in {f.id for f in floors}]
+            self.assertEqual(len(new), 1)
+            floors.append(new[0])
+        self.assertEqual(Attentions.of(self.wf()).kind(floors[0]), "PLAN_AMENDMENT")
+        self.x_cells(floors[0], ("ACCEPT", "REJECT", "REDIRECT"))
+        for floor, outcome in zip(floors, ("ACKNOWLEDGE", "ANSWER", "MOOT")):
+            with self.subTest(outcome=outcome):
+                before = {o.id for o in self.wf().obligations} - {floor.id}
+                rec, got = self.human_answer(floor.id, outcome)
+                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+                after = {o.id for o in self.wf().obligations}
+                self.assertNotIn(floor.id, after)
+                self.assertEqual(after, before, "it closes only its attention: PLAN_ACCEPT and issuability remain")
+
+
+class SignedDelegateFloor(Ledger3):
+    """T1 for the delegate floor through real signed Admission: an accepted scientific item (``scientific =
+    APPLIES``) whose signed result carries three material findings raises three delegate floors (§15.4). Each ``X``
+    cell is refused; ``ACKNOWLEDGE``, ``ANSWER`` and ``MOOT`` each close only their floor (the finding remains)."""
+
+    from .test_lint import item_block as _block
+
+    BLOCK = _block(kind="DOCUMENT", write_scope='["records.md"]', affected='["records.md"]', o1_verifier='"REVIEW"',
+                   secondary="[]", dependencies="{}", scientific="APPLIES",
+                   slots='["claims", "unverified_assumptions", "deviations", "findings", "null_envelope", '
+                         '"variant_search", "tension_search", "choices", "retention", "delegate_returns"]')
+
+    def test_delegate_floor_cells(self) -> None:
+        from .test_gate_lift_l3c import ITEM_SLOTS
+
+        self.accept_plan()
+        issued = self.issue_for(self.item_obligation())
+        ref = {"store": "HOME", "digest": "sha256:" + "a" * 64, "media_type": "text/markdown"}
+        slots = dict(ITEM_SLOTS, **{k: {"none": "NOT_APPLICABLE"} for k in (
+            "null_envelope", "variant_search", "tension_search", "choices", "retention", "delegate_returns")},
+            findings=[{"finding": ref, "materiality": "MATERIAL"}] * 3)
+        rec, _ = self.submission(issued, slots=slots)
+        got = self.admit(self.signed(issued, [rec]))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        floors = sorted((o for o in self.attentions() if str(o.target.get("floor", "")).startswith("delegate:")),
+                        key=lambda o: o.target["floor"])
+        self.assertEqual(len(floors), 3)
+        self.assertEqual(Attentions.of(self.w()).kind(floors[0]), "DELEGATE_FLOOR")
+        for outcome in ("ACCEPT", "REJECT", "REDIRECT"):
+            with self.subTest(outcome=outcome):
+                x, got = self.answer(floors[0].id, outcome)
+                self.assertEqual(dict(got.refused).get(x["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
+        for floor, outcome in zip(floors, ("ACKNOWLEDGE", "ANSWER", "MOOT")):
+            with self.subTest(outcome=outcome):
+                before = {o.id for o in self.w().obligations} - {floor.id}
+                x, got = self.answer(floor.id, outcome)
+                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+                after = {o.id for o in self.w().obligations}
+                self.assertNotIn(floor.id, after)
+                self.assertEqual(after, before, "it closes only its floor")
+
+
+from . import test_gate_lift_l8l_admission as l8l  # noqa: E402
+
+
+class SignedOfferCells(l8l.SignedOffer):
+    """T1 for the unowned offer through real signed Admission (L8l's ``/3`` signed offer fixture): a human's offer, an
+    attested ``ABSORB`` and an adverse ``REJECT`` stand together; the offer attention's ``X`` cells are refused and its
+    ``ACKNOWLEDGE`` keeps it visible, waiting, with the dispositions unchanged (never a disposition)."""
+
+    def test_offer_cells(self) -> None:
+        from ._scenario import attested, on_record
+
+        offer, got = self.offered({"unrelated.md": "offered content\n"})
+        self.assertIn(offer["id"], got.admitted, got)
+        basis = [on_record(offer["id"], mode="identity")]
+        clearance = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome="ABSORB", actor=self.human(),
+                           basis=basis)
+        self.assertIn(clearance["id"], self.put(self.human_request(attested(clearance))).admitted)
+        adverse = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome="REJECT", actor=self.human(),
+                         basis=basis)
+        self.assertIn(adverse["id"], self.put(self.human_request([adverse])).admitted)
+        w = self.wf()
+        a = next(o for o in w.obligations if o.kind == "HUMAN_ATTENTION" and o.target.get("offer") == offer["id"])
+        self.assertEqual(Attentions.of(w).kind(a), "UNOWNED_OFFER")
+        dispositions = w.intake_dispositions({"offer": offer["id"]})
+
+        def answer(outcome: str, note: int):
+            fields, objects = {}, {}
+            if outcome == "ANSWER":
+                digest, objects = stored({"answer": f"offer answer {note}"})
+                fields["content_ref"] = {"digest": digest}
+            rec = with_id({**record("HUMAN_DECISION", target={"obligation": a.id}, outcome=outcome,
+                                    actor=self.human(), fields=fields), "provenance": {"attempt": note}})
+            req = self.human_request([rec])
+            req["objects"] = objects
+            req["binding"] = {"human": {"actor": self.human(),
+                                        "signature": sshsig(self.private, request_message(req))}}
+            return rec, self.put(req)
+
+        for note, outcome in enumerate(("ACCEPT", "REJECT", "REDIRECT", "MOOT"), 1):
+            with self.subTest(outcome=outcome):
+                rec, got = answer(outcome, note)
+                self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
+        rec, got = answer("ACKNOWLEDGE", 10)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = self.wf()
+        still = next(o for o in w.obligations if o.id == a.id)
+        self.assertEqual(w.readiness(still).state, WAITING)
+        self.assertEqual(w.intake_dispositions({"offer": offer["id"]}), dispositions, "never a disposition")
+        rec, got = answer("ANSWER", 11)
+        self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_ANSWERED",), got)
+
+
+for _name in [n for n in dir(l8l.SignedOffer) if n.startswith("test")]:
+    setattr(SignedOfferCells, _name, None)  # run only this class's own case, not L8l's again
+
+
 # -- T7: L8h's NEWER_EXTERNAL answer, end to end (R177/R178; S-20) -----------------------------------------------------
 
 from . import test_gate_lift_l8h as l8h  # noqa: E402
