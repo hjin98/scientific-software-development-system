@@ -103,6 +103,23 @@ class Ledger(PlanLedger):
     def codes(self, got) -> set[str]:
         return {c for _, why in got.refused for c in why} | set(got.reasons)
 
+    def states(self, but: str) -> dict:
+        """Every obligation but ``but``, with its readiness: what an answer to ``but`` must leave unchanged."""
+
+        w = self.w()
+        return {o.id: w.readiness(o) for o in w.obligations if o.id != but}
+
+    def closes_only(self, attention, outcome: str, **kwargs):
+        """A first answer admitted through signed Admission: the notification leaves the derived set, and every other
+        obligation and its readiness is unchanged (S-19's A, Q and M cells; R187)."""
+
+        before = self.states(attention.id)
+        rec, got = self.answer(attention.id, outcome, **kwargs)
+        self.assertEqual((got.decision, got.refused, got.reasons), ("ACCEPT", (), ()), got)
+        self.assertNotIn(attention.id, {o.id for o in self.w().obligations}, "the counted answer closes it")
+        self.assertEqual(self.states(attention.id), before, "and changes nothing else")
+        return rec
+
 
 class Rules3:
     """The mixin that gives a fixture an ``ssds-rules/3`` genesis (a signed fixture genesis, R181)."""
@@ -172,12 +189,9 @@ class Table(Ledger3):
                 rec, got = self.answer(a.id, outcome)
                 self.assertEqual(got.decision, "REJECT", got)
                 self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
-        before = {o.id for o in self.w().obligations} - {a.id}
-        rec, got = self.answer(a.id, "ANSWER")
-        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
-        after = {o.id for o in self.w().obligations}
-        self.assertNotIn(a.id, after, "a counted answer closes the notification")
-        self.assertEqual(after, before, "and changes nothing else (R187)")
+        self.closes_only(a, "ANSWER")
+        other = self.raised("HUMAN_QUESTION", reason=["DECISION_NEEDED"])
+        self.closes_only(self.attention_of({"report": other["id"]}), "MOOT")
 
     def test_notification_cells(self) -> None:
         for outcome in ("ACKNOWLEDGE", "ANSWER", "MOOT"):
@@ -185,9 +199,7 @@ class Table(Ledger3):
                 finding = self.raised("FINDING", materiality="MATERIAL")
                 a = self.attention_of({"report": finding["id"]})
                 self.assertIsNotNone(a)
-                rec, got = self.answer(a.id, outcome)
-                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
-                self.assertIsNone(self.attention_of({"report": finding["id"]}))
+                self.closes_only(a, outcome)
         finding = self.raised("FINDING", materiality="MATERIAL")
         a = self.attention_of({"report": finding["id"]})
         for outcome in ("ACCEPT", "REJECT", "REDIRECT"):
@@ -221,9 +233,7 @@ class SignedCells(Ledger3):
         for outcome in ("ACKNOWLEDGE", "ANSWER", "MOOT"):
             with self.subTest(outcome=outcome):
                 a = self.escalation()
-                rec, got = self.answer(a.id, outcome)
-                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
-                self.assertIsNone(self.attention_of(a.target))
+                self.closes_only(a, outcome)
 
     def test_no_eligible_judge_cells(self) -> None:
         conditions = [o for o in self.attentions() if "waiting" in o.target]
@@ -236,12 +246,15 @@ class SignedCells(Ledger3):
                 self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
         for outcome, target in (("ACKNOWLEDGE", conditions[1]), ("ANSWER", conditions[2])):
             with self.subTest(outcome=outcome):
+                before = self.states(target.id)
                 rec, got = self.answer(target.id, outcome)
                 self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
                 w = self.w()
                 still = self.attention_of(target.target, w)
                 self.assertEqual(still.id, target.id, "it stays derived (SD-213)")
                 self.assertEqual(w.readiness(still).state, WAITING)
+                self.assertEqual(Attentions.of(w).answer(still).counted, rec["id"], "the answer counts")
+                self.assertEqual(self.states(target.id), before, "the underlying waits and the rest unchanged")
                 rec, got = self.answer(target.id, "ANSWER", text=f"again {outcome}")
                 self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_ANSWERED",), got)
 
@@ -845,12 +858,14 @@ class SignedKinds(HumanCarrierFixture):
         self.x_cells(floors[0], ("ACCEPT", "REJECT", "REDIRECT"))
         for floor, outcome in zip(floors, ("ACKNOWLEDGE", "ANSWER", "MOOT")):
             with self.subTest(outcome=outcome):
-                before = {o.id for o in self.wf().obligations} - {floor.id}
+                w = self.wf()
+                before = {o.id: w.readiness(o) for o in w.obligations if o.id != floor.id}
                 rec, got = self.human_answer(floor.id, outcome)
-                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
-                after = {o.id for o in self.wf().obligations}
-                self.assertNotIn(floor.id, after)
-                self.assertEqual(after, before, "it closes only its attention: PLAN_ACCEPT and issuability remain")
+                self.assertEqual((got.decision, got.refused, got.reasons), ("ACCEPT", (), ()), got)
+                w = self.wf()
+                self.assertNotIn(floor.id, {o.id for o in w.obligations})
+                self.assertEqual({o.id: w.readiness(o) for o in w.obligations if o.id != floor.id}, before,
+                                 "it closes only its attention: PLAN_ACCEPT and issuability remain")
 
 
 class SignedDelegateFloor(Ledger3):
@@ -887,12 +902,7 @@ class SignedDelegateFloor(Ledger3):
                 self.assertEqual(dict(got.refused).get(x["id"]), ("OBLIGATION_OUTCOME_INVALID",), got)
         for floor, outcome in zip(floors, ("ACKNOWLEDGE", "ANSWER", "MOOT")):
             with self.subTest(outcome=outcome):
-                before = {o.id for o in self.w().obligations} - {floor.id}
-                x, got = self.answer(floor.id, outcome)
-                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
-                after = {o.id for o in self.w().obligations}
-                self.assertNotIn(floor.id, after)
-                self.assertEqual(after, before, "it closes only its floor")
+                self.closes_only(floor, outcome)
 
 
 from . import test_gate_lift_l8l_admission as l8l  # noqa: E402
