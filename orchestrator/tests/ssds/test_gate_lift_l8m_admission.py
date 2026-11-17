@@ -335,6 +335,8 @@ class Content(Ledger3):
         self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
         digest = rec["fields"]["content_ref"]["digest"]
         self.assertIn(digest, self.entries()[-1].objects, "kept with its entry")
+        view = Attentions.of(self.w()).view(self.a)
+        self.assertEqual(view["answer"]["content"], {"digest": digest, "retained": True}, "shown by reference only")
 
 
 class Content1(Ledger):
@@ -631,6 +633,16 @@ class PEMDecision3(l3d.HumanDecision):
                 if sign:
                     self.assertIn(note["id"], records, "the never-lost report is salvaged")
         self.assertIsNotNone(next((o for o in self.w().obligations if o.id == q.id), None))
+
+    def test_an_ended_pem_attention_keeps_r30s_codes(self) -> None:
+        """T3/T11: once the reader reads (the PEM publication), the unanswered ``pem.unavailable`` attention ends; a
+        human decision naming it keeps R30's exact codes on ``/3`` (its membership from the owner, never the derived
+        set: R186)."""
+
+        self.publish()
+        self.assertNotIn(self.a.id, {o.id for o in self.w().obligations}, "ended, unanswered")
+        rec, got = self.decide(self.a.id, "ACKNOWLEDGE")
+        self.assertEqual(dict(got.refused).get(rec["id"]), ("OBLIGATION_NOT_DERIVED", "SCHEMA_UNSUPPORTED"), got)
 
     def test_a_control_familys_inspector_reading_is_kept(self) -> None:
         """R182: on ``/3`` a ``pem.unavailable`` attention keeps its baseline readers (its params carry no materiality:

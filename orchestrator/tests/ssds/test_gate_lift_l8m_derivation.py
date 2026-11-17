@@ -315,6 +315,50 @@ class KindCells(unittest.TestCase):
         sc, floor = disagreement_floor(three=True)
         cells(self, sc, floor, self.NOTICE)
 
+    def notice_closes(self, sc, floor, kind: str) -> None:
+        """The kind is recognized from the real target, and its answer closes only that attention."""
+
+        w = Workflow(sc.derive())
+        self.assertEqual(Attentions.of(w).kind(floor), kind)
+        before = {o.id for o in w.obligations} - {floor.id}
+        sc.admit(hd(floor.id, "ACKNOWLEDGE"))
+        after = {o.id for o in Workflow(sc.derive()).obligations}
+        self.assertNotIn(floor.id, after)
+        self.assertEqual(after, before, "changes nothing else")
+
+    def test_an_integrity_floor(self) -> None:
+        def build():
+            from .test_gate_lift_l7b import OrderIndependentViews
+
+            m, _ = OrderIndependentViews().forged()  # an INTEGRITY_HALT finding (L7b's forged merge branch)
+            return m.sc
+
+        sc = scenario3(build)
+        floor = next(o for o in attentions(Workflow(sc.derive())) if str(o.target.get("floor", "")).startswith("integrity:"))
+        cells(self, sc, floor, self.NOTICE)
+        self.notice_closes(sc, floor, "INTEGRITY_FLOOR")
+
+    def test_a_delegate_floor(self) -> None:
+        def build():
+            from .test_conformance import SECONDARY, SLOTS, accepted_plan, submit
+            from .test_lint import item_block
+
+            block = item_block(secondary=SECONDARY, scientific="APPLIES",
+                               slots='["claims", "unverified_assumptions", "deviations", "findings", "null_envelope", '
+                                     '"variant_search", "tension_search", "choices", "retention", "delegate_returns"]')
+            sc = accepted_plan(block)
+            ref = {"store": "HOME", "digest": "sha256:" + "a" * 64, "media_type": "text/markdown"}
+            slots = dict(SLOTS, **{k: {"none": "NOT_APPLICABLE"} for k in (
+                "null_envelope", "variant_search", "tension_search", "choices", "retention", "delegate_returns")},
+                findings=[{"finding": ref, "materiality": "MATERIAL"}])
+            submit(sc, {"src/solver.py": "def step():\n    return 2\n"}, slots=slots)  # a material finding (§15.4)
+            return sc
+
+        sc = scenario3(build)
+        floor = next(o for o in attentions(Workflow(sc.derive())) if str(o.target.get("floor", "")).startswith("delegate:"))
+        cells(self, sc, floor, self.NOTICE)
+        self.notice_closes(sc, floor, "DELEGATE_FLOOR")
+
     def test_the_plan_amendment_floor(self) -> None:
         sc = amendment_floor()
         floor = next(o for o in attentions(Workflow(sc.derive())) if str(o.target.get("floor", "")).startswith("objective:"))

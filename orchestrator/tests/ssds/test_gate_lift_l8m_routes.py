@@ -138,6 +138,47 @@ class Escalations(OnRules3, unittest.TestCase):
         (decision,) = [o for o in Workflow(sc.derive()).of_kind("COORDINATE") if o.target.get("refused") == joint.id]
         self.answered_once(sc, decision, HUMAN, "HUMAN")
 
+    def test_a_stale_bindings_escalation(self) -> None:
+        from . import test_gate_lift_l2d as l2d
+
+        sc = l2d.owned(policy=l2d.ACCEPTORS)
+        l2d.published(sc, l2d.bound("PC-001", l2d.route_to(sc)))
+        l2d.change(sc, l2d.B)
+        self.assertEqual(sc.derive().s.h.ruleset(0)["system"], L8KN_RULESET)
+        (decision,) = l2d.stale_coordinates(Workflow(l2d.derived(sc)))
+        self.answered_once(sc, decision, HUMAN, "HUMAN")
+
+    def test_a_held_chains_escalation_leaves_it_held(self) -> None:
+        """S-20's held item chain: an ``ESCALATE`` does not answer the held decision, its attention may coexist, and
+        the attention's answer is never the held answer (``all_held``, ``human_answers_item``)."""
+
+        from .test_gate_lift_l2b import PemFlow
+
+        f = PemFlow(budget=1)
+        f.iterate_adverse()
+
+        def decision():
+            (d,) = [o for o in f.item().route.decisions if o.target.get("condition") == "budget-spent"]
+            return d
+
+        for n in range(3):
+            _, (x, cand) = f.decide(decision(), "AMEND", plan_change=f.objective_change(n + 1))
+            f.integrate(x, cand)
+        held = decision()
+        self.assertEqual(held.holder, "HUMAN")
+        escalate = judgment("COORDINATION_DECISION", {"records": [held.id]}, "ESCALATE", actor=HUMAN,
+                            fields={"tasks": []})
+        f.sc.admit(escalate)
+        w = f.w()
+        self.assertIn(held.id, {o.id for o in w.obligations}, "the held decision stays held")
+        a = escalation_of(w, escalate["id"])
+        self.assertIsNotNone(a)
+        self.assertEqual(w.readiness(a).state, "READY")
+        f.sc.admit(hd(a.id, "ACKNOWLEDGE"))
+        w = f.w()
+        self.assertIsNone(escalation_of(w, escalate["id"]))
+        self.assertIn(held.id, {o.id for o in w.obligations}, "an attention's answer is never the held answer")
+
     def test_late_revert_stays_amend_only(self) -> None:
         t = l6d.Fenced()
         t.settle()
@@ -306,6 +347,41 @@ class ResumeGate(unittest.TestCase):
             case.doCleanups()
 
 
+class ResumeGateChallenge(unittest.TestCase):
+    """T9 composed with the gate: a blocking Serious Challenge bound to the task, its attention answered while its
+    ``ADJUDICATE`` is open, keeps the journal from resuming; the adjudication then opens it."""
+
+    def test_the_gate_waits_for_the_adjudication(self) -> None:
+        from .test_phase_f_step8c import JournalStates
+
+        case = JournalStates("test_a_finished_task_frees_its_obligation")
+        case.setUp()
+        try:
+            from ssds.dispatcher.journal import Journal
+
+            t, _ = case.issued()
+            journal = Journal(case.home, "demo")
+            journal.suspend(t.task_id, "Serious Challenge")
+            with mock.patch.object(Scenario, "__init__", _init3):
+                sc = Scenario(MANIFEST, FILES)
+            anchor = report("FINDING", ["arch"])
+            sc.admit(anchor)
+            actor = agent("worker")
+            ch = record("CHALLENGE", target={"record": anchor["id"]}, actor=actor, actor_class="AGENT",
+                        fields={"blocking": True, "serious": True, "inquiry": "CONFIRMATORY"})
+            ch = with_id({**ch, "binding": fresh(actor, t.task_id)})
+            sc.admit(ch)
+            attention = Reports(Workflow(sc.derive()))._attention({"report": ch["id"]}, "CRITICAL").id
+            sc.admit(hd(attention, "ACKNOWLEDGE"))
+            with self.assertRaises(ValueError):
+                journal.resume(t.task_id, Workflow(sc.derive()))
+            sc.admit(adjudication(ch["id"], "DISMISSED"))
+            journal.resume(t.task_id, Workflow(sc.derive()))
+            self.assertEqual(journal.suspended(), frozenset())
+        finally:
+            case.doCleanups()
+
+
 class ResumeGate1(unittest.TestCase):
     """Under ``/1`` the gate does not apply (no human answer to a blocking report's attention is admitted there), so
     resuming is as at the baseline."""
@@ -396,6 +472,16 @@ class Consumers(OnRules3, unittest.TestCase):
         line = renderer(w)._attention_line(a)
         self.assertIn("(MATERIAL)", line)
         self.assertIn("WAITING: answered by", line)
+        # R190 on the decision brief's lines: the counted answer's actor, outcome and force, the onset and remedy,
+        # and each allowed outcome with its effect and ANSWER's required content
+        self.assertIn('"actor": "human:SHA256:test"', line)
+        self.assertIn('"outcome": "ACKNOWLEDGE"', line)
+        self.assertIn('"in_force": true', line)
+        self.assertIn(f'"onset": {a.params["onset"]}', line)
+        self.assertIn('"remedy"', line)
+        self.assertIn("ANSWER requires fields.content_ref", line)
+        self.assertIn("ACKNOWLEDGE records", line)
+        self.assertNotIn("MOOT records", line, "a condition's X cell is not offered")
         entry = next(e for e in renderer(w).inspector()["entries"] if e["obligation"] == a.id)
         self.assertEqual(entry["evidence_core"]["answer_state"]["onset"], a.params["onset"])
         self.assertIn("remedy", entry["evidence_core"]["answer_state"])

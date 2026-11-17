@@ -879,8 +879,14 @@ class Renderer:
         if not owner.active or owner.kind(h) not in derivation.attention.NINE_KINDS:  # a control family's reader stays
             return f"- {h.id}: {h.target_json} ({h.params.get('materiality')})"
         line = f"- {h.id}: {h.target_json} ({owner.materiality(h)})"
+        if h.detail:
+            line += f"; {h.detail}"  # the existing annotations (target changed since raised, withdrawn by raiser)
         waits = owner.waits(h)
-        return line + (f"; WAITING: {'; '.join(waits)}" if waits else "")
+        if waits:
+            line += f"; WAITING: {'; '.join(waits)}"
+        # R190: the counted answer (actor, outcome, content digest, retained, in force) or the conflict, a condition's
+        # remedy and onset, by reference only; then each allowed outcome with its effect
+        return line + f"\n  - answer state: {_json(_inert(owner.view(h)))}\n  - outcomes: {owner.outcomes_text(h)}"
 
     def _memory_sections(self, o: Any) -> tuple[tuple[str, str], ...]:
         """The brief's memory section where an occasion fires and the reader derives PEM facts; nothing otherwise, so
