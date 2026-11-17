@@ -556,7 +556,9 @@ class Attentions:
 
 def resumption_blockers(workflow: Any, task: str) -> tuple[str, ...]:
     """The decisions a suspended task ``task`` still waits on: for each of its blocking reports (a report or challenge
-    record whose ``fields.blocking`` is true and whose binding names ``task``), the obligations ``Reports.obligations``
+    record whose binding names ``task`` and whose ``fields.blocking`` is true, or a ``CHALLENGE`` whose binding names it
+    and whose ``fields.serious`` is true, whatever its flag: a Serious Challenge always blocks, Manual §15.1, SD-219),
+    the obligations ``Reports.obligations``
     keys on it (its attention, and its ``COORDINATE`` when routed one), its challenge's ``ADJUDICATE`` (``Workflow``'s
     challenge obligations), and the escalation attention of every ``ESCALATE`` naming it, those still derived. A task
     may resume only when none remains, across all of its blocking reports."""
@@ -564,8 +566,11 @@ def resumption_blockers(workflow: Any, task: str) -> tuple[str, ...]:
     from .reports import REPORT_KINDS, Reports
 
     s = workflow.s
-    blocking = [r for r in s.records if s.record(r)["kind"] in REPORT_KINDS and s.acts(r)
-                and ((s.record(r).get("fields") or {}).get("blocking") is True)
+    def blocks(record: Mapping[str, Any]) -> bool:
+        fields = record.get("fields") or {}
+        return fields.get("blocking") is True or (record["kind"] == "CHALLENGE" and fields.get("serious") is True)
+
+    blocking = [r for r in s.records if s.record(r)["kind"] in REPORT_KINDS and s.acts(r) and blocks(s.record(r))
                 and ((s.record(r).get("binding") or {}).get("task") == task)]
     if not blocking:
         return ()

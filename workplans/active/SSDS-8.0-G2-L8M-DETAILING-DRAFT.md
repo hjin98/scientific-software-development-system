@@ -1,11 +1,13 @@
 # L8m human answers to attention
 
-Proposed detailing under SSDP 7.2.1, revision 4, for independent checking. Claude (Anthropic family) drafted it.
+Proposed detailing under SSDP 7.2.1, revision 5. Claude (Anthropic family) drafted it. Revision 4 was checked by both
+families and closed at `1e3edbef`; revision 5 applies the stakeholder's SD-219 (SC1, raised by the build's review).
 The revisions so far:
 - revision 1 repaired the first checks, and then applied SD-217 and SD-218;
 - revision 2 repaired the first rechecks;
 - revision 3 repaired the second rechecks;
-- revision 4 repairs the third same-family recheck.
+- revision 4 repairs the third same-family recheck;
+- revision 5 applies SD-219 to R189 (a Serious Challenge always blocks).
 Baseline `c90581eb4285b51076925fbe982afc9b3e7115c3`; gate-lift plan §4.10, row L8m (C-G1 to C-G7, A-G15).
 
 **Authority.** The cycle's decisions are already made; this draft only realizes them.
@@ -411,7 +413,9 @@ occurrence.
 behaves this way, and R192's negative tests keep it so.
 
 **The resumption predicate.** One derivation query owns it. A **blocking report** of task `t` is a report or
-challenge record whose `fields.blocking` is true and whose binding names `t`. For each such record `r`, the query
+challenge record whose binding names `t` and whose `fields.blocking` is true, or a `CHALLENGE` whose binding names `t`
+and whose `fields.serious` is true, whatever its `blocking` flag (Manual §15.1: a Serious Challenge always blocks;
+SD-219, revision 5). For each such record `r`, the query
 composes two existing routing owners, never a kind list:
 - `Reports.obligations`, for the obligations keyed `{report: r}`: its attention, and its `COORDINATE` when it is
   routed one. That covers a `BLOCKER`, an `AMENDMENT_REQUEST`, a `MATERIAL` or `CRITICAL` report bearing on a plan
@@ -670,6 +674,15 @@ that the call path and the control-family membership are sound. What changed:
 - **N2.** The ended-condition reading gives its alternative.
 - **N3.** The salvage caller is named, and `authorize` given no classification keeps today's behaviour.
 - **N4.** `_floor_events` keeps the control-family constructor for `LATE_PUBLICATION`.
+
+## Revision 5: SD-219 applied after the build's GPT-family review
+
+Codex Astra's review of the build at `1b2ee224` raised SERIOUS CHALLENGE SC1: R189 read a blocking report from
+`fields.blocking` alone, so a `serious: true, blocking: false` challenge, which the schema admits, let a suspended
+task resume while its `ADJUDICATE` and attention were open, against Manual §15.1. The stakeholder decided SD-219
+(record item 134): R189 now also counts every serious challenge bound to the task. Every-system behaviour is
+unchanged; the schema's acceptance of that flag combination and `State.status1`'s reading of `blocking` alone are
+pre-existing divergences from §15.1, disclosed at L10.
 
 ## Evidence state, memory and scientific checks
 

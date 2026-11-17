@@ -701,6 +701,45 @@ class FinalRound(HumanCarrierFixture):
         self.assertIsNone(next((o for o in self.wf().obligations if o.id == a.id), None))
 
 
+class SeriousChallengeBlocks(Ledger3):
+    """SD-219 (SC1, Codex's counterexample): a Serious Challenge always blocks (Manual §15.1), so a ``serious: true,
+    blocking: false`` challenge bound to a suspended task, admitted through signed Admission, keeps the journal from
+    resuming while its ``ADJUDICATE`` or attention is open."""
+
+    def test_the_journal_refuses_until_its_decisions_are_in_force(self) -> None:
+        from ssds.derivation import resumption_blockers
+        from ssds.dispatcher.journal import Journal
+        from ssds.ledger.read import record_violations
+
+        self.accept_plan()
+        o = self.item_obligation()
+        issued = self.issue_for(o)
+        anchor = self.raised("FINDING", materiality="ROUTINE")
+        challenge = self.bind(record("CHALLENGE", target={"record": anchor["id"]},
+                                     fields={"blocking": False, "serious": True, "inquiry": "CONFIRMATORY"},
+                                     reason=["AUTHORITY_DEFECT"]), issued)
+        self.assertEqual(record_violations(challenge), [], "the schema admits the flag combination (pre-existing)")
+        got = self.admit(self.signed(issued, [challenge]))
+        self.assertEqual((got.decision, got.refused, got.reasons), ("ACCEPT", (), ()), got)
+        w = self.w()
+        task = issued.envelope["task_id"]
+        owed = {x.kind: x for x in w.obligations if x.target in ({"record": challenge["id"]}, {"report": challenge["id"]})}
+        self.assertEqual(set(owed), {"ADJUDICATE", "HUMAN_ATTENTION"})
+        self.assertEqual(set(resumption_blockers(w, task)), {owed["ADJUDICATE"].id, owed["HUMAN_ATTENTION"].id})
+        journal = Journal(self.home, "demo")
+        journal.intent(task, o.id, w.s.n, w.s.h.chain.entries[w.s.n].digest)
+        journal.issued(task, issued.binding())
+        journal.handed(task)
+        journal.suspend(task, "Serious Challenge")
+        with self.assertRaises(ValueError):
+            journal.resume(task, w)
+        rec, got = self.answer(owed["HUMAN_ATTENTION"].id, "ACKNOWLEDGE")
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        with self.assertRaises(ValueError):
+            journal.resume(task, self.w())  # its ADJUDICATE is still open
+        self.assertEqual(journal.suspended(), {task})
+
+
 # -- T7: L8h's NEWER_EXTERNAL answer, end to end (R177/R178; S-20) -----------------------------------------------------
 
 from . import test_gate_lift_l8h as l8h  # noqa: E402

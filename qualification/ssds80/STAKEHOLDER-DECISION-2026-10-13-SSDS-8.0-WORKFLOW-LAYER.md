@@ -1558,6 +1558,18 @@ No admitted record changes.
 
 No admitted record changes.
 
+**134. SERIOUS CHALLENGE SC1 on L8m's build (2026-11-16).** Claude built L8m on scratch branch `claude/l8m-build` against the detailing's revision 4 (readings R181-R192). Codex Astra's build review of `1b2ee224` (`qualification/ssds80/L8M-BUILD-REVIEW-1B2EE224-CODEX.md`) returned NO-PASS and raised SERIOUS CHALLENGE SC1 against R189: R189 defines a blocking report by `fields.blocking` alone, while Manual §15.1 and catalogue §3.4 say a Serious Challenge always blocks, and the schema admits `serious: true, blocking: false`. Codex showed, through signed `/3` Admission and the journal's methods, a task resuming while such a challenge's `ADJUDICATE` and attention were open. Claude asked in the session's question dialog:
+
+- "SERIOUS CHALLENGE SC1 (Codex, L8m build review): R189 counts a report as blocking only when its `blocking` flag is true. Manual §15.1 and catalogue §3.4 say a Serious Challenge always blocks, and Admission today accepts a challenge with `serious: true, blocking: false`. Codex showed that such a challenge, admitted through signed `/3` Admission, lets a suspended task resume while its `ADJUDICATE` and attention are open. How should it be resolved?"
+
+> Amend R189 (Recommended)
+
+  The options shown were "Amend R189 (Recommended)": "A detailing revision 5: a task's blocking reports also include every acting serious challenge bound to it, whatever its flag. Built in the /3 resumption predicate, with a test of Codex's counterexample. Every-system behaviour is unchanged: the schema accepting serious+non-blocking, and State.status1 reading `blocking` alone, are recorded as pre-existing divergences and disclosed to L10. Then a Codex recheck."; "Amend R189 and Admission": "As the first option, plus refusing a serious challenge with `blocking: false` at Admission on every system. That is a new every-system refusal outside L8m's scope: it needs its own detailing and checks before the build continues."; and "Fix upstream first": "Keep R189 literal and treat the inconsistent flags as a defect owned upstream (Admission or State.status1). L8m's build stops until that owner is repaired."
+
+- **SD-219 (SC1):** R189 is amended by the L8m detailing's revision 5: a blocking report of task `t` is a report or challenge record bound to `t` whose `fields.blocking` is true, or a `CHALLENGE` bound to `t` whose `fields.serious` is true, whatever its `blocking` flag (Manual §15.1: a Serious Challenge always blocks). It is built in the `ssds-rules/3` resumption predicate with a signed test of the counterexample, and rechecked by Codex. Every-system behaviour is unchanged: the schema's acceptance of `serious: true, blocking: false` and `State.status1`'s reading of `blocking` alone are pre-existing divergences from §15.1, recorded and disclosed at L10. SC1 is resolved by this amendment once built and rechecked.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
