@@ -474,7 +474,7 @@ class Consumers(OnRules3, unittest.TestCase):
         self.assertIn("WAITING: answered by", line)
         # R190 on the decision brief's lines: the counted answer's actor, outcome and force, the onset and remedy,
         # and each allowed outcome with its effect and ANSWER's required content
-        self.assertIn('"actor": "human:SHA256:test"', line)
+        self.assertIn(f'"actor": "{HUMAN}"', line)
         self.assertIn('"outcome": "ACKNOWLEDGE"', line)
         self.assertIn('"in_force": true', line)
         self.assertIn(f'"onset": {a.params["onset"]}', line)

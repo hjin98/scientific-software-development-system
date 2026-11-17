@@ -305,8 +305,9 @@ class Table19(unittest.TestCase):
 
 
 class KindCells(unittest.TestCase):
-    """T1 for the kinds whose fixtures are hand-built chains: the disagreement floor, the plan-amendment floor, F-e, a
-    spent budget and the unowned offer, through the real step-3 and step-7 owners (derivation-only ledgers)."""
+    """T1 for the kinds whose fixtures are hand-built chains: the integrity, delegate, disagreement and plan-amendment
+    floors, F-e, a spent budget and the unowned offer, through the real step-3 and step-7 owners, with each floor's
+    answer closing only its attention (derivation-only ledgers)."""
 
     NOTICE = {"ACKNOWLEDGE", "ANSWER", "MOOT"}
     CONDITION = {"ACKNOWLEDGE", "ANSWER"}

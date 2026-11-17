@@ -413,8 +413,8 @@ occurrence.
 behaves this way, and R192's negative tests keep it so.
 
 **The resumption predicate.** One derivation query owns it. A **blocking report** of task `t` is a report or
-challenge record whose binding names `t` and whose `fields.blocking` is true, or a `CHALLENGE` whose binding names `t`
-and whose `fields.serious` is true, whatever its `blocking` flag (Manual §15.1: a Serious Challenge always blocks;
+challenge record whose binding names `t` and whose `fields.blocking` is true, or an acting `CHALLENGE` whose binding
+names `t` and whose `fields.serious` is true, whatever its `blocking` flag (Manual §15.1: a Serious Challenge always blocks;
 SD-219, revision 5). For each such record `r`, the query
 composes two existing routing owners, never a kind list:
 - `Reports.obligations`, for the obligations keyed `{report: r}`: its attention, and its `COORDINATE` when it is
@@ -680,8 +680,10 @@ that the call path and the control-family membership are sound. What changed:
 Codex Astra's review of the build at `1b2ee224` raised SERIOUS CHALLENGE SC1: R189 read a blocking report from
 `fields.blocking` alone, so a `serious: true, blocking: false` challenge, which the schema admits, let a suspended
 task resume while its `ADJUDICATE` and attention were open, against Manual §15.1. The stakeholder decided SD-219
-(record item 134): R189 now also counts every serious challenge bound to the task. Every-system behaviour is
-unchanged; the schema's acceptance of that flag combination and `State.status1`'s reading of `blocking` alone are
+(record item 134): R189 now also counts every acting serious challenge bound to the task. R192 gains, for T9, a
+signed test of that counterexample (a `serious: true, blocking: false` challenge keeps the journal from resuming while
+its `ADJUDICATE` or attention is open), and the production mutant "the resumption set ignores a non-blocking serious
+challenge". Every-system behaviour is unchanged; the schema's acceptance of that flag combination and `State.status1`'s reading of `blocking` alone are
 pre-existing divergences from §15.1, disclosed at L10.
 
 ## Evidence state, memory and scientific checks
