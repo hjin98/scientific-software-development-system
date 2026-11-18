@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any
 
-from ssds.content import GOVERNED_KEY
+from ssds.content import GOVERNED_KEY, UNCLASSIFIED
 from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS, TARGET_TYPES, submits
 
 from .frames import Frame, Transformation, frame_at, transformation_of
@@ -28,6 +28,7 @@ from .outcomes import ADVERSE, PASSING, adverse, covers, passing
 from .reading import is_reading
 from .reading import read as read_reading
 from .state import UNKNOWN, State, target_key, triple_key
+from .writescope import _within as _within_write_scope
 
 #: Kinds whose records carry an independence requirement (§5.10 (f)); machinery records never do.
 REQUIREMENT = frozenset({"REVIEW", "CONFORMANCE", "ACCEPTANCE", "PLAN_ACCEPTANCE", "EQUIVALENCE", "COMPLETENESS",
@@ -59,6 +60,26 @@ def is_work(record: dict[str, Any]) -> bool:
 
     return record["kind"] in ("REVIEW", "CONFORMANCE") and ("transformation" in record["target"]
                                                              or "integrated" in record["target"])
+
+
+
+def _scope_units(head: Any, view: Any, work: set[str], entries: Any | None) -> set[str]:
+    """The units of ``work`` inside a work target's scope (§5.10 (b)), declared in ``view``, the state ``W`` reads.
+
+    "Inside" is the one write-scope owner's rule (``writescope``): a unit lies within the scope when its region is
+    contained in the entries' byte regions on both sides, so a unit is inside whether the scope names it, a file
+    holding it or a prefix above it (F-S24b: raw entries dropped a unit covered only by a path entry, and with it
+    its authors). A scope naming a composite holds its members; one naming a member does not hold the composite.
+    ``ssds.unclassified`` is inside only when the scope names it: its per-file write rule judges a change, not a
+    content, and how unowned content is judged is SD-222's deferred question. ``None`` (no scope) means every
+    unit; an empty scope holds none."""
+
+    units = view.structure.units
+    if entries is None:
+        return {u for u in work if u in units}
+    named = set(entries)
+    return {u for u in work if u in units
+            and (u in named or (u != UNCLASSIFIED and _within_write_scope(head, view, u, entries)))}
 
 
 class Judgments:
@@ -359,7 +380,9 @@ class Judgments:
         elif is_work(record):
             units = sorted(u for u, _ in self.judged_content(record["id"])) if record["id"] in self.s.records else []
             if not units and "transformation" in target:
-                units = sorted(self._binding(target["transformation"]).get("write_scope") or [])
+                entries = self._binding(target["transformation"]).get("write_scope") or []
+                view = self.s.view
+                units = sorted(_scope_units(view, view, set(view.structure.units), entries))
             units = units or list(target.get("scope", []))
         elif record["kind"] == "PLAN_ACCEPTANCE":
             units = [i["unit"] for i in record["fields"]["items"]]
@@ -608,8 +631,8 @@ class Judgments:
             work = self._changed_by(lambda k: self._key_of(k) == target["of"], position)
         else:
             work = self._changed_by(lambda k: s.h.integrations[k].transformation in set(target["changes"]), position)
-        scope = set(target.get("scope", at.view.structure.units))
-        judged = frozenset((u, at.cur(u)) for u in work & scope if u in at.view.structure.units)
+        inside = _scope_units(at.view, at.view, work, target.get("scope"))
+        judged = frozenset((u, at.cur(u)) for u in inside)
         return judged, {piece: at.authors(*piece) for piece in judged}
 
     def _transformation_work(self, transformation: str, head: int | None) -> tuple[frozenset[tuple[str, str]], dict]:
@@ -631,8 +654,8 @@ class Judgments:
         key = binding.get("item_key")
         work = set(frame.changed) | (self._changed_by(lambda k: key is not None and self._key_of(k) == key, base)
                                      if key else set())
-        scope = set(binding.get("write_scope") or frame.structure.units)
-        judged = frozenset((u, frame.view.rev(u)) for u in work & scope if u in frame.structure.units)
+        inside = _scope_units(frame.head_view, frame.view, work, binding.get("write_scope") or None)
+        judged = frozenset((u, frame.view.rev(u)) for u in inside)
         before = State(s.h, base)
         makers = frozenset(self._makers(transformation)) or frozenset({UNKNOWN})
         producers = {}
