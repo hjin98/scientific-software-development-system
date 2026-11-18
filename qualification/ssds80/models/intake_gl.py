@@ -32,6 +32,12 @@ weighed against. The production code never imports this module.
   ``INTAKE(o, dispose)``, held by a human, ready at once, discharged when a disposition of ``o`` stands. A delta
   whose run no absorption began (F-e) can be neither classified nor disposed: its investigator step waits with
   human attention.
+* S-24, an integration's uncovered paths (C39, batch 9; SD-221). Only an absorption is an intake object of the
+  observed kind: an ``ABSORPTION``, not a fence, that moves the tree and changes, adds or removes a governed path is
+  a foreign change, its uncovered paths flagged (GR14, GR2). An ``ADMISSION`` entry is never one, whatever paths its
+  change gives ``ssds.unclassified``: intake is over content not produced by an admitted request (Manual §18.1), and
+  an item writes unowned content through its write scope (§1.8). SD-190's option, replaced by SD-221, is the
+  refuted reading ``admission_entry``.
 """
 
 from __future__ import annotations
@@ -196,3 +202,20 @@ def summary(steps: dict):
     """A comparable digest: each derived step with its discharge (and its wait, where it waits)."""
     return tuple(sorted((k, v["holder"], v["discharged"]) + ((v["waits"],) if "waits" in v else ())
                         for k, v in steps.items()))
+
+
+# ---------------------------------------------------------------- S-24 which entries are intake objects (SD-221)
+
+
+def intake_object(entry: dict, reading: str = "settled"):
+    """entry: {kind: ABSORPTION or ADMISSION, fence, moves (the observed head moves the tree), accepted, effect
+    (C_n differs from B_n), changed_or_added, removed (governed paths), uncovered (those of changed_or_added that
+    ssds.unclassified owns)}. Returns None or (object kind, its flagged uncovered paths)."""
+    if entry["kind"] == "ABSORPTION":
+        if entry.get("fence") or not entry["moves"] or not (entry["changed_or_added"] or entry["removed"]):
+            return None
+        return ("change", tuple(sorted(entry["uncovered"])))
+    if entry["kind"] == "ADMISSION" and reading == "admission_entry" and entry.get("accepted") \
+            and entry.get("effect") and entry["uncovered"]:
+        return ("admission", tuple(sorted(entry["uncovered"])))
+    return None

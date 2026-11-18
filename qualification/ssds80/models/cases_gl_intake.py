@@ -1,4 +1,4 @@
-"""Gate-lift plan Stage S round, batch 1 cases: intake (S-1, S-2, S-2b, S-3).
+"""Gate-lift plan Stage S round, batch 1 cases: intake (S-1, S-2, S-2b, S-3); batch 9 adds S-24 (SD-221).
 
 Expectations are written from the accepted Manual §18.3-§18.5 and §5.10, the stakeholder's decisions SD-113,
 SD-115, SD-116 and SD-117, and the Phase G readings GR14, GR17-GR19, GR24, GR26, never from running the rules.
@@ -8,7 +8,8 @@ SD-115, SD-116 and SD-117, and the Phase G readings GR14, GR17-GR19, GR24, GR26,
 from __future__ import annotations
 
 from cases_s5_1 import S5Case
-from intake_gl import _realign_case, classify_key, foreign_disposition, intake_steps, realign, stands, summary
+from intake_gl import (_realign_case, classify_key, foreign_disposition, intake_object, intake_steps, realign, stands,
+                       summary)
 
 
 def _summ(o):
@@ -54,6 +55,16 @@ OBJ = {"exists": True, "position": 10}
 
 def _steps(obj, cls, dis, result=None, readings=("settled",)):
     return {r: (lambda r=r: summary(intake_steps(obj, cls, dis, result, r))) for r in readings}
+
+
+
+def _entry(kind, fence=False, moves=True, accepted=False, effect=False, changed_or_added=(), removed=(), uncovered=()):
+    return {"kind": kind, "fence": fence, "moves": moves, "accepted": accepted, "effect": effect,
+            "changed_or_added": set(changed_or_added), "removed": set(removed), "uncovered": set(uncovered)}
+
+
+def _io(entry, readings=("settled",)):
+    return {r: (lambda r=r: intake_object(entry, r)) for r in readings}
 
 
 CASES = [
@@ -275,4 +286,23 @@ CASES = [
     S5Case("ended_delta_derives_no_intake",
            "a delta that realignment or adoption ended is no longer an intake object", (),
            _steps({"exists": False, "position": 10}, [{"position": 12, "standing": True}], [])),
+    # S-24 (batch 9; SD-221) -----------------------------------------------------------------------------
+    S5Case("integration_adding_unowned_file_is_not_intake",
+           "an accepted integration whose change adds a file ssds.unclassified owns is admitted work, not intake: "
+           "intake is over content not produced by an admitted request (Manual §18.1), and an item writes unowned "
+           "content through its write scope (§1.8)", None,
+           _io(_entry("ADMISSION", accepted=True, effect=True, changed_or_added={"notes/a.txt", "src/x.py"},
+                      uncovered={"notes/a.txt"}), ("settled", "admission_entry")),
+           {"admission_entry": "Manual §18.1, §1.8 (SD-221)"}),
+    S5Case("absorbed_unowned_file_is_a_flagged_foreign_change",
+           "the same content arriving by an absorbed push is a foreign change, its uncovered path flagged "
+           "(GR14, GR2): one INTAKE per change, not per path", ("change", ("notes/a.txt",)),
+           _io(_entry("ABSORPTION", changed_or_added={"notes/a.txt", "src/x.py"}, uncovered={"notes/a.txt"}),
+               ("settled", "admission_entry"))),
+    S5Case("records_only_admission_is_not_intake",
+           "an admission with no effect changes no path", None,
+           _io(_entry("ADMISSION", accepted=True, effect=False), ("settled", "admission_entry"))),
+    S5Case("fencing_absorption_is_not_intake",
+           "a fence observes SSDS's own published head (catalogue §22.3), so it is no foreign change", None,
+           _io(_entry("ABSORPTION", fence=True, changed_or_added={"notes/a.txt"}, uncovered={"notes/a.txt"}))),
 ]

@@ -1584,6 +1584,25 @@ No admitted record changes.
 
 No admitted record changes.
 
+**136. C39's Stage S round: SERIOUS CHALLENGE SC-S24 and the review gap (2026-11-17).** Starting the Stage S round SD-190 asked for, Claude found that C39's premise ("Catalogue §10.2 and §18.4 and GR14 make such an `ADMISSION` entry an intake object") left out Manual §18.1 (intake is over content "not produced by an admitted request") and §1.8 (an item writes unowned content through its write scope), and raised SERIOUS CHALLENGE SC-S24 (`qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md`, batch 9). A same-family adversarial check found it sound with corrections (`qualification/ssds80/C39-SC-S24-CHECK-CLAUDE.md`), among them a gap in review coverage. Claude asked in the session's question dialog:
+
+- "C51 (SERIOUS CHALLENGE SC-S24): SD-190 makes an admitted integration that adds files no unit owns an intake object. But Manual §18.1 limits intake to content not produced by an admitted request, and §1.8 lets an item write such files through its write scope; C39 cited neither. Keep SD-190, or replace it?"
+
+> Replace SD-190 (Recommended)
+
+  The options shown were "Replace SD-190 (Recommended)": "Option B: an integration's unowned files are its own work, not intake. Nothing is built; today's behaviour becomes the rule; the waiting A-G25 part closes. The files stay UNCLASSIFIED and out of governing use (§18.5)."; and "Keep SD-190": "Option A: draft S-24 with a new {admission} target and identity type (schema confirmation needed), a §18.1 clarification, S-3's human disposition step per such integration, then an L8o detailing and build."
+
+- "F-S24a: Manual §13.3 requires a REVIEW only when D4 units change, so an item that writes only files no unit owns may carry no review at all. Either way C51 goes, that content can reach the tree unreviewed (though excluded from governing use). What should happen?"
+
+> Later amendment batch (Recommended)
+
+  The options shown were "Later amendment batch (Recommended)": "Record it as a question for the next Manual amendment batch (for example: an item writing unowned content owes a REVIEW). Disclosed at L10 meanwhile; nothing changes now."; and "Accept as is": "Record that unreviewed unowned content is acceptable because §18.5 keeps it out of governing use; disclose at L10."
+
+- **SD-221 (C51, SC-S24):** SD-190 is replaced. An `ADMISSION` entry is not an intake object, whatever paths its change gives `ssds.unclassified`: an admitted integration's uncovered content is its own admitted work (Manual §18.1, §1.8). It stays `UNCLASSIFIED` and excluded from governing use (§18.5) until an ordinary change declares a unit over it. Catalogue §10.2's and §18.4's "uncovered or foreign observed change" is read as an observed (absorbed) change whose uncovered paths are flagged (GR14, GR2), a register reading with no row change to S-2. The Phase G plan's aside and its §6 line naming an `ADMISSION` entry are superseded. Today's behaviour, no `INTAKE` for such an entry, is the settled behaviour, not an interim deviation, and the gate-lift plan's waiting A-G25 part closes with no part built. SC-S24 is resolved by this decision.
+- **SD-222 (F-S24a):** that an item whose change writes only unowned content may owe no `REVIEW` (Manual §13.3) goes as a question to the next Manual amendment batch, for example whether such an item owes a `REVIEW`. It is disclosed at L10 meanwhile, and nothing changes now. The related D4 lead F-S24b (`derivation/judgment.py` builds `W` from the units a write scope names, so a unit covered only by a path term may fall out of a review's judged content) is the author's to probe and route; it is not decided here.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
