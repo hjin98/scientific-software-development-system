@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases for a bounded GPT-family check; batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+  batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -1029,8 +1029,10 @@ The report retains the reproduction recipe. No live ledger, agent execution or o
 
 <a id="batch-9-an-integrations-uncovered-paths-c39-s-24-raised-2026-11-17"></a>
 
-**Status: decided by SD-221 and SD-222 (stakeholder record item 136); the reading binds on the text a bounded
-GPT-family check passes.** SERIOUS CHALLENGE SC-S24 was raised against SD-190's premise and is resolved by SD-221,
+**Status: decided by SD-221 and SD-222 (stakeholder record item 136); the reading is accepted.** The bounded
+GPT-family check of the application passed at `e68a4a88` ([Codex check](C39-DECISION-CHECK-E68A4A88-CODEX.md)), so the S-24 row binds on register blob
+`8c0ccd28`. That check also confirmed F-S24b by a real-derivation probe, and its note N1 (a clause below presumed
+a review) is repaired here. SERIOUS CHALLENGE SC-S24 was raised against SD-190's premise and is resolved by SD-221,
 which replaces SD-190 with option B below. Governing SSDP 7.2.1. Claude (Anthropic family) wrote this batch; it is AI-asserted and not stakeholder acceptance. A same-family
 adversarial check found it sound with corrections, applied below ([check](C39-SC-S24-CHECK-CLAUDE.md)). SD-190 (record
 item 118) asked for a Stage S round extending S-2 with an `ADMISSION`-entry intake target. Starting that round, the
@@ -1045,7 +1047,8 @@ detailing is drafted (C51). Until then SD-190's interim holds: such an entry der
   is an observed (absorbed) change, its uncovered paths flagged. No row of S-2 changes. Option A is not adopted.
 - **SD-222 (F-S24a):** the review gap goes to the next Manual amendment batch as a question, disclosed at L10
   meanwhile.
-- **F-S24b** stays the author's: a probe of `W` under a path-term write scope, then routing.
+- **F-S24b** stays the author's to repair. Codex's probe confirmed it: under a write scope naming `u.md` and `v`, a
+  review's `W` keeps `v` and drops the path-scoped unit `u`, and with it `u`'s author.
 
 **The reading (S-24).** Catalogue §10.2 `INTAKE(δ)`'s objects and §18.4's "an uncovered or foreign observed change":
 **ACCEPT as read** (SD-221): an observed change is an absorption entry (GR14's foreign change), its uncovered paths
@@ -1108,8 +1111,8 @@ adds can reach the tree unreviewed, though excluded from governing use (§18.5).
 
 **What depends on it.** Option A below builds a new closed target type and identity type (in-place schema-1
 changes needing confirmation, as SD-187 confirmed L8e's), an Admission branch, a derivation of the new objects with
-a publication-class rule, and S-3's two steps for each such integration, so a human disposition for content its
-review has already judged. That is a detailing part and a build part, each checked by both families. Option B builds
+a publication-class rule, and S-3's two steps for each such integration, so a human disposition of each such
+integration's unowned content. That is a detailing part and a build part, each checked by both families. Option B builds
 nothing: today's behaviour becomes the settled behaviour, and the waiting part in the plan's §4.10 table closes.
 
 **Not challenged:** S-2, S-2b, S-3, GR14's foreign changes, R139's diff base, the offer route (S-4) and R162.
