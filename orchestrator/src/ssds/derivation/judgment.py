@@ -63,23 +63,44 @@ def is_work(record: dict[str, Any]) -> bool:
 
 
 
-def _scope_units(head: Any, view: Any, work: set[str], entries: Any | None) -> set[str]:
+def _scope_units(head: Any, view: Any, work: set[str], entries: Any | None,
+                 changes: dict[str, list[tuple[Any, Any]]] | None = None) -> set[str]:
     """The units of ``work`` inside a work target's scope (§5.10 (b)), declared in ``view``, the state ``W`` reads.
 
     "Inside" is the one write-scope owner's rule (``writescope``): a unit lies within the scope when its region is
     contained in the entries' byte regions on both sides, so a unit is inside whether the scope names it, a file
     holding it or a prefix above it (F-S24b: raw entries dropped a unit covered only by a path entry, and with it
     its authors). A scope naming a composite holds its members; one naming a member does not hold the composite.
-    ``ssds.unclassified`` is inside only when the scope names it: its per-file write rule judges a change, not a
-    content, and how unowned content is judged is SD-222's deferred question. ``None`` (no scope) means every
+    A unit with a region in neither view (one the work deleted) is inside when it lay within the scope at a change
+    of the work that changed it (``changes``: unit to its changes' ``(before, after)`` views), by the same rule
+    (same-family check of b6cf8417, B2).
+
+    ``ssds.unclassified`` is inside only when the scope names it. Its region is every unowned byte, so as a piece of
+    ``W`` it would bring in unrelated content and make every reach depend on it; the Manual does not say how it
+    enters ``W`` (SC-F1). Its producers are counted by ``_unowned_makers`` instead. ``None`` (no scope) means every
     unit; an empty scope holds none."""
 
     units = view.structure.units
     if entries is None:
         return {u for u in work if u in units}
     named = set(entries)
-    return {u for u in work if u in units
-            and (u in named or (u != UNCLASSIFIED and _within_write_scope(head, view, u, entries)))}
+
+    def inside(u: str) -> bool:
+        if u in named:
+            return True
+        if u == UNCLASSIFIED:
+            return False
+        if view.regions.get(u) or head.regions.get(u):
+            return _within_write_scope(head, view, u, entries)
+        return any(_within_write_scope(b, a, u, entries) for b, a in (changes or {}).get(u, ()))
+
+    return {u for u in work if u in units and inside(u)}
+
+
+def _unowned_within(before: Any, after: Any, entries: Any | None) -> bool:
+    """A change of unowned content lies within the scope, by the write-scope owner's per-file rule."""
+
+    return entries is None or UNCLASSIFIED in set(entries) or _within_write_scope(before, after, UNCLASSIFIED, entries)
 
 
 class Judgments:
@@ -382,7 +403,7 @@ class Judgments:
             if not units and "transformation" in target:
                 entries = self._binding(target["transformation"]).get("write_scope") or []
                 view = self.s.view
-                units = sorted(_scope_units(view, view, set(view.structure.units), entries))
+                units = sorted(set(entries) | _scope_units(view, view, set(view.structure.units), entries))
             units = units or list(target.get("scope", []))
         elif record["kind"] == "PLAN_ACCEPTANCE":
             units = [i["unit"] for i in record["fields"]["items"]]
@@ -494,7 +515,7 @@ class Judgments:
         if kind == "ADJUDICATION":
             return self.root_authors(rid, at)
         if is_work(record):
-            judged = self._authors_of(sorted(self.judged_content(rid)), authors)
+            judged = self._authors_of(sorted(self.judged_content(rid)), authors) | self._work(rid)[2]
             if kind == "REVIEW" and "transformation" in target:
                 judged |= self.offer_review_authors(target["transformation"], at)
             return judged
@@ -557,8 +578,8 @@ class Judgments:
     def transformation_authors(self, transformation: str) -> frozenset[str]:
         """The authors of what an answer judging a transformation would judge, by the one rule."""
 
-        judged, produced = self._transformation_work(transformation, None)
-        return self._authors_of(sorted(judged), lambda u, r: self.piece_authors(u, r, self.s.n, produced))
+        judged, produced, unowned = self._transformation_work(transformation, None)
+        return self._authors_of(sorted(judged), lambda u, r: self.piece_authors(u, r, self.s.n, produced)) | unowned
 
     def offer_review_authors(self, transformation: str, at: int | None = None) -> frozenset[str]:
         """Preserve the collected actor when the same obligation carries the snapshot unnamed."""
@@ -610,14 +631,17 @@ class Judgments:
 
     # -- judged content of work (§5.10 (b)) ----------------------------------------------------------
 
-    def _work(self, rid: str) -> tuple[frozenset[tuple[str, str]], dict[tuple[str, str], frozenset[str]]]:
+    def _work(self, rid: str) -> tuple[frozenset[tuple[str, str]], dict[tuple[str, str], frozenset[str]],
+                                       frozenset[str]]:
         """``W(j)`` for a judgment about work, and the producers of each piece of it."""
 
         return self._target_work(json.dumps(self.s.record(rid)["target"], sort_keys=True))
 
     @lru_cache(maxsize=None)  # noqa: B019
-    def _target_work(self, target_json: str) -> tuple[frozenset[tuple[str, str]], dict[tuple[str, str], frozenset[str]]]:
-        """``W`` of a work target (a transformation or an integrated result), whether or not it is judged yet."""
+    def _target_work(self, target_json: str) -> tuple[frozenset[tuple[str, str]], dict[tuple[str, str], frozenset[str]],
+                                                     frozenset[str]]:
+        """``W`` of a work target (a transformation or an integrated result), whether or not it is judged yet: its
+        pieces, their producers, and the makers of the work's unowned content within the scope."""
 
         s = self.s
         target = json.loads(target_json)
@@ -625,17 +649,20 @@ class Judgments:
             return self._transformation_work(target["transformation"], None)
         position = self._position_of_state(target["at"])
         if position is None:
-            return frozenset(), {}
+            return frozenset(), {}, frozenset()
         at = State(s.h, position)
         if target["integrated"] == "ITEM":
-            work = self._changed_by(lambda k: self._key_of(k) == target["of"], position)
+            changes = self._work_changes(lambda k: self._key_of(k) == target["of"], position)
         else:
-            work = self._changed_by(lambda k: s.h.integrations[k].transformation in set(target["changes"]), position)
-        inside = _scope_units(at.view, at.view, work, target.get("scope"))
+            changes = self._work_changes(lambda k: s.h.integrations[k].transformation in set(target["changes"]),
+                                         position)
+        scope = target.get("scope")
+        inside = _scope_units(at.view, at.view, set(changes), scope, self._views(changes))
         judged = frozenset((u, at.cur(u)) for u in inside)
-        return judged, {piece: at.authors(*piece) for piece in judged}
+        return judged, {piece: at.authors(*piece) for piece in judged}, self._unowned_makers(changes, scope)
 
-    def _transformation_work(self, transformation: str, head: int | None) -> tuple[frozenset[tuple[str, str]], dict]:
+    def _transformation_work(self, transformation: str, head: int | None) -> tuple[frozenset[tuple[str, str]], dict,
+                                                                                  frozenset[str]]:
         """``W`` of a transformation: fixed by ``id(X)`` at its base, or recomputed over ``M_n(X)`` at ``head``. A
         rebase ``X'`` judges ``X``'s content: its ``W`` and makers are ``X``'s (L4b, check B4; §5.10 (a))."""
 
@@ -644,25 +671,28 @@ class Judgments:
         x = transformation_of(s, transformation)
         binding = self._binding(transformation)
         if x is None:
-            return frozenset(), {}
+            return frozenset(), {}, frozenset()
         base = head if head is not None else self._base_position(x)
         if base is None:
-            return frozenset(), {}
+            return frozenset(), {}, frozenset()
         frame = frame_at(s.h, base, x, s.enactment(transformation))
         if frame.merged is None:
-            return frozenset(), {}
+            return frozenset(), {}, frozenset()
         key = binding.get("item_key")
-        work = set(frame.changed) | (self._changed_by(lambda k: key is not None and self._key_of(k) == key, base)
-                                     if key else set())
-        inside = _scope_units(frame.head_view, frame.view, work, binding.get("write_scope") or None)
+        changes = self._work_changes(lambda k: self._key_of(k) == key, base) if key else {}
+        work = set(frame.changed) | set(changes)
+        scope = binding.get("write_scope") or None
+        inside = _scope_units(frame.head_view, frame.view, work, scope, self._views(changes))
         judged = frozenset((u, frame.view.rev(u)) for u in inside)
         before = State(s.h, base)
         makers = frozenset(self._makers(transformation)) or frozenset({UNKNOWN})
+        # the transformation's own change to unowned content: its makers, whatever the scope (fail closed, SC-F1)
+        unowned = self._unowned_makers(changes, scope) | (makers if UNCLASSIFIED in frame.changed else frozenset())
         producers = {}
         for unit, rev in judged:
             producers[(unit, rev)] = makers | _earlier_producers(s.h, unit, rev, base) if unit in frame.changed \
                 else before.authors(unit, rev)
-        return judged, producers
+        return judged, producers, unowned
 
     def judged_content(self, rid: str) -> frozenset[tuple[str, str]]:
         return self._work(rid)[0]
@@ -700,16 +730,39 @@ class Judgments:
     def _changed_by(self, select, through: int) -> set[str]:
         """Units an admitted integration selected by ``select`` changed, at or before ``through``."""
 
+        return set(self._work_changes(select, through))
+
+    def _work_changes(self, select, through: int) -> dict[str, list[int]]:
+        """Each unit an admitted integration selected by ``select`` changed, at or before ``through``, with the
+        positions of those integrations."""
+
         h = self.s.h
-        out: set[str] = set()
+        out: dict[str, list[int]] = {}
         for k in sorted(h.integrations):
             if k > through or k == 0 or not select(k):
                 continue
             before, after = h.view(k - 1), h.view(k)
             for unit in after.structure.units:
                 if unit not in before.structure.units or before.rev(unit) != after.rev(unit):
-                    out.add(unit)
+                    out.setdefault(unit, []).append(k)
         return out
+
+    def _views(self, changes: dict[str, list[int]]) -> dict[str, list[tuple[Any, Any]]]:
+        h = self.s.h
+        return {u: [(h.view(k - 1), h.view(k)) for k in ks] for u, ks in changes.items()}
+
+    def _unowned_makers(self, changes: dict[str, list[int]], entries: Any | None) -> frozenset[str]:
+        """The makers of each change of the work to unowned content within the scope (SC-F1's interim): they are
+        authors of the judged content although ``ssds.unclassified`` is no piece of it, so a maker whose work wrote
+        unowned content is never independent of it. A change no transformation made counts as of unknown authors."""
+
+        h = self.s.h
+        out: set[str] = set()
+        for k in changes.get(UNCLASSIFIED, ()):
+            if _unowned_within(h.view(k - 1), h.view(k), entries):
+                transformation = h.integrations[k].transformation
+                out |= set(self._makers(transformation) if transformation else ()) or {UNKNOWN}
+        return frozenset(out)
 
     def _base_position(self, x: Transformation) -> int | None:
         submitted = min((self.s.position_of(r) for r in self._submitting(x.id)), default=self.s.n)

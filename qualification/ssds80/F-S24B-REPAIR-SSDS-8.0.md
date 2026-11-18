@@ -1,84 +1,150 @@
 # F-S24b repaired: a work judgment's judged content under path-scoped write scopes
 
-**Status: repaired on the scratch branch, checks below; not integrated.** Governing SSDP 7.2.1. Claude (Anthropic
-family) wrote the repair and this record on 2026-11-18, on `245f2b51` (C39's closed round). It is AI-asserted
-build evidence, not stakeholder acceptance. The finding and its probe are in
+**Status: repair revision 2 on the scratch branch, pending its same-family re-check; not integrated.** Governing
+SSDP 7.2.1. Claude (Anthropic family) wrote the repair and this record on 2026-11-18, on `245f2b51` (C39's closed
+round). It is AI-asserted build evidence, not stakeholder acceptance. The finding and its probe are in
 [C39's batch 9](GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-9-an-integrations-uncovered-paths-c39-s-24-raised-2026-11-17)
 and [Codex Astra's check](C39-DECISION-CHECK-E68A4A88-CODEX.md) (F-S24b, high consequence, earliest owner D4).
+Revision 1, `b6cf8417`, failed its same-family check ([report](F-S24B-REPAIR-CHECK-B6CF8417-CLAUDE.md), NO-PASS
+B1 and B2, a bounded SERIOUS CHALLENGE SC-F1).
+
+## SERIOUS CHALLENGE SC-F1: how unowned content enters judged content
+
+Raised by the same-family check of `b6cf8417`, and accepted by the author as stated. **Earliest owner:** the
+Manual's §5.10 (b), with §1.8 (D3). **Kind:** an ambiguity in accepted authority.
+
+Manual §5.10 (b) judges "every unit inside its target's scope that the work has changed", and the work includes
+"the transformation's own change". `ssds.unclassified` is one unit holding every unowned byte in the tree. The
+section never says how it enters `W`, and both readings fail:
+- **By containment**, it is never inside a path scope, so a change made only of unowned bytes is never judged and
+  its maker is not an author.
+- **Whole**, as a piece `(ssds.unclassified, rev)`, it brings in unrelated content and its authors from the whole
+  tree, and every reach then hangs on unrelated unowned bytes: an adverse judgment stops reaching a re-dispatch
+  that kept the rejected content once anyone changes any unowned byte.
+
+SD-222 does not decide this. It defers a different question: whether an item that writes only unowned content owes
+a `REVIEW`. Revision 1 of this record read more into SD-222 than it says.
+
+**The D4 interim, which fails closed.** `ssds.unclassified` is no piece of `W` unless the scope names it, as before,
+so reach is unchanged. Instead the makers of every change of the work to unowned content within the scope are
+authors of `W`. This uses the write-scope owner's per-file rule, `writescope._within`. The transformation's own
+change to unowned content counts whatever the scope. A change no transformation made counts as of unknown
+authors. So no maker is independent of unowned content its work wrote, and no reach depends on it. The interim
+holds until the Manual's owner settles SC-F1.
 
 ## The defect
 
-Manual §5.10 (b): a judgment about work "judges the content, in the state its target fixes, of every unit inside its
-target's scope that the work has changed", and the authors of that content are whom the judge must be independent
-of (§5.10 (f)). `derivation/judgment.py` built `W` as `work & scope`, with `scope` the raw entries of the task's
-write scope (`_transformation_work`) or of an integrated target's `scope` (`_target_work`). A write-scope entry may
-be a unit, a file or a prefix (`plans.resolve`), so a unit covered only by a file entry fell out of `W`, and its
-authors with it. Codex's probe, through the real fixture and `derive`: under scope `["u.md"]` both target forms had
-an empty `W` and `UNKNOWN` authors; under `["u.md", "v"]` a transformation review's `W` kept `v` and its author B
-and dropped `u` and its author A.
+`derivation/judgment.py` built `W` as `work & scope`, with `scope` the raw entries of the task's write scope
+(`_transformation_work`) or of an integrated target's `scope` (`_target_work`). A write-scope entry may be a
+unit, a file or a prefix (`plans.resolve`). So a unit covered only by a file entry fell out of `W`, and its authors
+with it.
 
-## The repair
+Codex's probe ran through the real fixture and `derive`:
+- Under scope `["u.md"]`, both target forms had an empty `W` and `UNKNOWN` authors.
+- Under `["u.md", "v"]`, a transformation review's `W` kept `v` and its author B, and dropped `u` and its author
+  A.
 
-One helper, `judgment._scope_units`, now gives both target forms and the policy-domain fallback their units inside
-the scope. "Inside" is the one write-scope owner's rule (`writescope._within`, the rule `AUTH_WRITE_SCOPE` and
-conformance's write-scope template read): a unit is inside when the scope names it or its region is contained in the
-entries' byte regions on both sides. So:
-- a unit is inside whether the scope names it, a file holding it or a prefix above it;
-- a scope naming a composite holds its members (they lie inside its region, as I2's coverage by containment reads);
-  one naming a member does not hold the composite;
-- the work filter is unchanged: a covered unit the work did not change is not judged and does not widen the
-  authors (§5.10 (b)'s "content in the scope that the work never changed");
-- no scope still means every unit, and an empty integrated scope still holds none, as before.
+## The repair (revision 2)
 
-**Reading, for the review to check.** `ssds.unclassified` is inside only when the scope names it, as before. Its
-write rule is per file and judges a change, not a content: its region is every unowned byte in the tree, so
-judging it whole would bring in unrelated content and authors. How unowned content is judged is part of the review
-gap SD-222 sent to a later Manual amendment batch, disclosed at L10. Until then an item that writes only unowned
-content under a path scope has an empty `W`, as today.
+`judgment._scope_units` gives the units of the work inside the scope to both target forms and to the policy-domain
+fallback. "Inside" is the one write-scope owner's rule (`writescope._within`, the rule `AUTH_WRITE_SCOPE` and
+conformance's write-scope template read): a unit is inside when the scope names it, or when its region is contained
+in the entries' byte regions on both sides. So:
+- **Entry form.** A unit is inside whether the scope names it, a file holding it or a prefix above it.
+- **Composites.** A scope naming a composite holds its members, since they lie inside its region, as I2's coverage
+  by containment reads. This is a stated behaviour change: under a unit-id scope naming a composite, `W` now also
+  holds the composite's changed parts, which widens `W` and its authors and fails closed. A scope naming a member
+  does not hold the composite.
+- **Partial cover.** A unit only partly covered is not inside. The write-scope owner refuses a write to such a unit
+  in the enactment's own scope; for an integrated target, see N1 below.
+- **Deletions (B2).** A unit with a region in neither of the target's views, one the work deleted, is inside when it
+  lay within the scope at a change of the work that changed it, by the same rule (`_work_changes`, `_views`). A
+  deleter stays among the authors in both target forms.
+- **Unowned content (B1).** It follows SC-F1's interim above (`_unowned_makers`, `_unowned_within`). It is read by
+  both work-author readers, `judged_authors` and `transformation_authors`.
+- **The work filter is unchanged.** A covered unit the work did not change is not judged and does not widen the
+  authors (§5.10 (b)'s "content in the scope that the work never changed").
+- **The empty cases.** No scope still means every unit, and an empty integrated scope still holds none.
+- **The policy-domain fallback** (used when `W` is empty) keeps the scope's raw names, as before, and adds the units
+  inside the scope (N4).
 
-**Why containment and not intersection.** The write-scope owner refuses a write to a unit not wholly inside the
-scope, so every unit a transformation changes is inside by containment, and the rule never drops the
-transformation's own change. Intersection (`plans.units_in`) would also take a composite whenever one of its parts
-is named, judging content outside the scope.
+**Readings for review.**
+- **Both sides (N2).** A transformation's "inside" reads both sides, `Σ_n` and the merged tree, as the write-scope
+  owner does, though §5.10 (b) names one state. A unit moved into the scope from outside it is therefore not inside,
+  and `W` fails closed. Admission's write-scope check refuses such a write anyway.
+- **An integrated target's own `scope` (N1).** Containment there relies on that field equalling the item
+  revision's write scope (§5.10 (b)). Nothing checks this yet. Item-level and integrated-result reviews are L9's
+  ("template 5 ... each needs an integration"), so L9 owes the check, or a disclosure.
 
 ## Tests
 
-`orchestrator/tests/ssds/test_gate_lift_f_s24b.py`, six tests:
-- Codex's five probe cases through the real fixture and `derive` (unit and file forms, both target kinds; the
-  mixed scope keeps both authors), as assertions;
-- a covered unit the work did not change is not judged;
-- a composite scope holds its part, and a part scope not its composite;
-- the helper's rule for a prefix and a nested path, which the ledger schema does not yet admit in a binding (below),
-  and for no scope and an empty scope;
-- unowned content is judged only when named.
+`orchestrator/tests/ssds/test_gate_lift_f_s24b.py` has 18 tests.
+- **`ThroughDerivation`:** Codex's five probe cases as assertions, through the real fixture and `derive`, for the
+  unit and file forms and both target kinds; the mixed scope keeps both authors. Also: a covered unit the work did
+  not change is not judged; a composite scope holds its part, and a part scope not its composite.
+- **`FailClosed`, the check's blockers:**
+  - a maker whose work wrote only unowned content is not independent of it (`nonind`), under three scope forms;
+  - another part's unowned content keeps its maker among the authors;
+  - unowned content outside the scope adds no author;
+  - an unowned change with no recorded maker counts as of unknown authors;
+  - a deleted unit keeps its deleter, in both target forms;
+  - a file-scoped judgment supports its unchanged integration.
+- **`StructureCases`, the check's probes:**
+  - a unit the work creates in a covered file is judged;
+  - a unit moved in from outside fails closed;
+  - a partly covered unit is not inside;
+  - retained same-work content by file is judged, and another scope's is excluded;
+  - the fallback keeps the scope's names and its units.
+- **`ContainmentReading`, at the helper:**
+  - a prefix and a nested path, which the ledger schema does not yet admit in a binding (below);
+  - no scope and an empty scope;
+  - a unit undeclared in the judged state is not judged, as before;
+  - unowned content is a piece only when named.
 
-Against the code at `245f2b51` seven sub-cases fail (the file forms, the mixed scope, the uncovered-unit case, the
-composite scope, the prefix and the nested path); the unowned-content test passes on both, pinning the unchanged
-behaviour.
+**Discrimination:**
+- **At `245f2b51`,** seven of revision 1's sub-cases fail: the file forms, the mixed scope, the uncovered-unit
+  case, the composite scope, the prefix and the nested path.
+- **At `b6cf8417`,** five `FailClosed` sub-cases fail: the deletions in both forms, two unowned forms, and another
+  part's unowned content.
+- **Mutants:** `scratch-c39-2026-11-17/f-s24b/mutants_r2.py`, a source-replacement runner. It inherits the
+  environment, a no-op must survive, and a replacement that does not apply is reported, never counted as killed. The
+  results are under Evidence.
 
 ## Evidence
 
-At the repair, in the scratch clone:
-- the new module: 6 tests OK;
-- the full orchestrator suite, file by file: see `scratch-c39-2026-11-17/f-s24b/full-repair.txt`;
-- release state coherent; the protocol suite 435 tests OK, 3 skipped; models `seeds: OK`; `git diff --check` clean.
+At revision 2, in the scratch clone (run logs in the untracked `scratch-c39-2026-11-17/f-s24b/`):
+- the new module: 18 tests OK;
+- the full orchestrator suite, file by file: all 184 files OK (`full-repair-r2b.txt`);
+- release state coherent; the protocol suite 435 tests OK, 3 skipped; models `seeds: OK`; `git diff --check`
+  clean;
+- mutants, over the 28 test modules that read judged content: all 17 killed, and the no-op survives
+  (`mutants-run-r2-final.txt`). The first run left two survivors, the declared-unit filter and the unknown maker
+  of an unowned change; the last two tests above kill them.
 
 ## Found on the way, not repaired here
 
-- **F-S24c (D4; static reading, not probed).** `_binding` reads `item_key` and `write_scope` from the submitting
-  result's own binding. Reading R41 says `item_key` is "derived, never read from the record", and Admission refuses a
-  binding whose values differ from the derived ones only when they are present (`admission/checks.py`
-  `_authored_differs`). A result that omits them is admitted, and derivation then judges with no work key, so no
-  same-work enactments, and with no scope, so every changed unit. Omitting the key would drop retained content and
-  its authors from `W`, the same consequence as F-S24b. The fix belongs where the producing context is derived:
-  one owner read by Admission and by derivation, not a second reading in `judgment.py`. Owed before L10, with a probe
-  through a real item obligation first.
-- **The binding grammar (Codex's prefix qualification).** `ledger/schema.py` admits a result's `binding.write_scope`
-  and an integrated target's `scope` only as unit-grammar names (`list_of(is_unit)`), so a prefix or a nested path
-  is refused there, while a contract's write scope may hold them. A task whose contract names such a scope cannot
-  echo it in its binding; under F-S24c's current reading it omits it. This fails closed or widens `W`, never
-  narrows it. Widening the grammar is an in-place schema-1 change, which needs the stakeholder's confirmation as
-  SD-187 confirmed L8e's; it is best decided with F-S24c's repair.
+- **F-S24c (D4; confirmed statically by the same-family check).**
+  - **The defect.** `_binding` reads `item_key` and `write_scope` from the submitting result's own binding.
+    Reading R41 says `item_key` is "derived, never read from the record". Admission refuses a binding whose values
+    differ from the derived ones only when they are present (`admission/checks.py`, `_authored_differs`).
+  - **The consequence.** A result that omits them is admitted. Derivation then judges with no work key, so with no
+    same-work enactments, and with no scope, so every changed unit. Omitting the key would drop retained content
+    and its authors from `W`, the same consequence as F-S24b. `derivation/briefing.py:206` reads the authored key
+    the same way.
+  - **The fix and when.** It belongs where the producing context is derived: one owner, read by Admission and by
+    derivation, not a second reading in `judgment.py`. It is owed before L10, with a probe through a real item
+    obligation first.
+- **The binding grammar (Codex's prefix qualification).**
+  - `ledger/schema.py` admits a result's `binding.write_scope` and an integrated target's `scope` only as
+    unit-grammar names (`list_of(is_unit)`). So a prefix or a nested path is refused there, while a contract's
+    write scope may hold them.
+  - A task whose contract names such a scope cannot echo it in its binding. Under F-S24c's current reading it
+    omits it.
+  - This fails closed or widens `W`; it never narrows it.
+  - Widening the grammar is an in-place schema-1 change. That needs the stakeholder's confirmation, as SD-187
+    confirmed L8e's. It is best decided with F-S24c's repair.
+- **`_own_units`** still adds an integrated target's raw `scope` entries to `judged_units`. That fails closed
+  through `_about_d1_d2`, as the check found, and is left as it is.
 
-PEM stays cold: a first clean repair of a local defect, with no recurrence. No D1 or D2 authority is read or
-changed. The run is over synthetic fixtures; no scientific result is produced or reviewed.
+PEM stays cold: this is a first repair of a local defect, with no recurrence. No D1 or D2 authority is read or
+changed. The runs are over synthetic fixtures; no scientific result is produced or reviewed.
