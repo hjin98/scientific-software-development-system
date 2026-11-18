@@ -12,16 +12,17 @@ deleter stay among the authors.
 from __future__ import annotations
 
 import unittest
+from unittest import mock
 
 from ssds.content import UNCLASSIFIED
 from ssds.derivation.state import UNKNOWN
-from ssds.derivation.judgment import _scope_units
+from ssds.derivation.judgment import Judgments, _scope_units
 from ssds.ledger.read import transformation_id, with_id
 
-from ._fixtures import admission_body, record, tree
-from ._scenario import Scenario, agent, fresh, judgment, submit
+from ._fixtures import admission_body, record, structure_of, tree
+from ._scenario import Scenario, agent, fresh, judgment, structure_deltas, submit
 from .test_gate_lift_l4c import HEADED, WITH_P
-from .test_judgment import History, actor, key
+from .test_judgment import UNITS, History, actor, key
 
 
 def _review(h: History, target_kind: str, scope: list[str]) -> str:
@@ -158,9 +159,8 @@ class FailClosed(unittest.TestCase):
         h.sc.integrate({"notes.txt": "n1\n"}, actor("D"), "b-2", lineage=[actor("D")],
                        binding_extra={"write_scope": ["notes.txt"], "item_key": key("k")})
         review = _integrated_review(h, ["u.md", "notes.txt"])
-        d = h.derive()
-        d.j._makers = lambda transformation: []  # no maker recorded for the change: it must not drop out
-        self.assertIn(UNKNOWN, d.j.judged_authors(review["id"]))
+        with mock.patch.object(Judgments, "_makers", lambda self, transformation: []):  # no maker recorded
+            self.assertIn(UNKNOWN, h.derive().j.judged_authors(review["id"]))
 
     def test_a_deleted_unit_keeps_its_deleter_among_the_authors(self) -> None:
         for scope in (["u.md", "w.md"], ["u", "w"]):
@@ -203,6 +203,123 @@ kind = "D4"
 scope = [{ path = "u.md" }]
 """
 MF_FILES = {"a.md": "a0\n", "b.md": "b0\n", "u.md": "u0\n"}
+
+
+NO_W = UNITS.replace('''
+    [[unit]]
+    id = "w"
+    kind = "D4"
+    scope = [{ path = "w.md" }]
+''', "")
+
+
+def _enact_undeclare(h: History, author: str, scope: list[str], keep_file: bool) -> str:
+    """An integrated enactment for item ``k`` that removes ``w``'s declaration, and its file unless ``keep_file``."""
+
+    sc = h.sc
+    base = sc.head
+    merged = {p: v for p, v in sc.files.items() if keep_file or p != "w.md"}
+    candidate = sc.add_tree(tree(merged, NO_W))
+    x = transformation_id(base, candidate)
+    result = record("TASK_RESULT", target={"task": "b", "candidate": candidate, "transformation": x, "base": base},
+                    outcome="COMPLETE", actor=actor(author), actor_class="AGENT", frame={"transformation": x})
+    result["binding"] = fresh(actor(author), "b", [actor(author)], write_scope=scope, item_key=key("k"))
+    before, after = structure_of(sc.trees[base]), structure_of(sc.trees[candidate])
+    sc.entries.append(admission_body(sc.position, base, candidate, records=[with_id(result)], integrates=x,
+                                     deltas=structure_deltas(before, after)))
+    sc.files, sc.head, sc.manifest, sc.structure = merged, candidate, NO_W, after
+    return x
+
+
+def _own_review(h: History, scope: list[str], reviewer: str) -> dict:
+    target = {"integrated": "ITEM", "of": key("k"), "at": f"sha256:{h.sc.position - 1:064x}", "changes": [],
+              "scope": scope}
+    record_ = judgment("REVIEW", target, "PASS", actor=actor(reviewer), actor_class="AGENT",
+                       binding=fresh(actor(reviewer), "rv", [actor(reviewer)]))
+    h.sc.admit(record_)
+    return record_
+
+
+class RecheckCases(unittest.TestCase):
+    """The same-family recheck of 5c9376f6: two paths that still failed open."""
+
+    def test_an_unowned_change_reaching_outside_the_scope_keeps_its_maker(self) -> None:
+        two = {"notes.txt": "n1\n", "other.txt": "o1\n"}
+        for scope in (["u.md", "notes.txt"], ["u", "notes.txt"]):
+            for extra in ({}, {"w.md": "w9\n"}):
+                with self.subTest(scope=scope, owned_too=bool(extra)):
+                    h = History()
+                    h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                    h.sc.integrate({**extra, **two}, actor("D"), "b-2", lineage=[actor("D")],
+                                   binding_extra={"write_scope": ["notes.txt", "other.txt"] + (["w"] if extra else []),
+                                                  "item_key": key("k")})
+                    review = _own_review(h, scope, "D")
+                    d = h.derive()
+                    self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A"), actor("D")}))
+                    self.assertTrue(d.j.nonind(review["id"]))
+                    self.assertNotIn(UNCLASSIFIED, {u for u, _ in d.j.judged_content(review["id"])})
+
+    def test_a_retained_unowned_change_reaching_outside_the_scope_keeps_its_maker(self) -> None:
+        h = History()
+        h.sc.integrate({"notes.txt": "n1\n", "other.txt": "o1\n"}, actor("D"), "b-2", lineage=[actor("D")],
+                       binding_extra={"write_scope": ["notes.txt", "other.txt"], "item_key": key("k")})
+        x = h.candidate({"u": 1}, "A", "k", ["u.md", "notes.txt"])
+        review = judgment("REVIEW", {"transformation": x}, "PASS", actor=actor("D"), actor_class="AGENT",
+                          frame={"transformation": x}, binding=fresh(actor("D"), "rv", [actor("D")]))
+        h.sc.admit(review)
+        d = h.derive()
+        self.assertIn(actor("D"), d.j.transformation_authors(x))
+        self.assertTrue(d.j.nonind(review["id"]))
+
+    def test_unowned_content_wholly_outside_the_scope_still_adds_no_author(self) -> None:
+        h = History()
+        h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+        h.sc.integrate({"other.txt": "o1\n"}, actor("D"), "b-2", lineage=[actor("D")],
+                       binding_extra={"write_scope": ["other.txt"], "item_key": key("k")})
+        review = _own_review(h, ["u.md", "notes.txt"], "D")
+        d = h.derive()
+        self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A")}))
+        self.assertFalse(d.j.nonind(review["id"]))
+
+    def test_a_deleted_unowned_file_in_the_scope_keeps_its_deleter(self) -> None:
+        h = History()
+        h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+        h.sc.integrate({"notes.txt": "n1\n"}, actor("B"), "c", lineage=[actor("B")],
+                       binding_extra={"write_scope": ["notes.txt"], "item_key": key("other")})
+        _enact_delete(h, "notes.txt", "D", "b", ["notes.txt"])
+        review = _own_review(h, ["u.md", "notes.txt"], "D")
+        d = h.derive()
+        self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A"), actor("D")}))
+        self.assertTrue(d.j.nonind(review["id"]))
+
+    def test_an_owned_change_outside_the_scope_adds_no_author_when_unowned_content_is_named(self) -> None:
+        h = History()
+        h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+        h.sc.integrate({"w.md": "w9\n"}, actor("D"), "b-2", lineage=[actor("D")],
+                       binding_extra={"write_scope": ["w"], "item_key": key("k")})
+        review = _own_review(h, ["u", UNCLASSIFIED], "D")
+        self.assertEqual(h.derive().j.judged_authors(review["id"]), frozenset({actor("A")}))
+
+    def test_a_unit_the_work_undeclared_keeps_its_remover(self) -> None:
+        for keep_file in (False, True):
+            for scope in (["u.md", "w.md"], ["u", "w"]):
+                with self.subTest(keep_file=keep_file, scope=scope):
+                    h = History()
+                    h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                    _enact_undeclare(h, "D", ["w", "ssds.manifest"], keep_file)
+                    review = _own_review(h, scope, "D")
+                    d = h.derive()
+                    self.assertEqual({u for u, _ in d.j.judged_content(review["id"])}, {"u"})
+                    self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A"), actor("D")}))
+                    self.assertTrue(d.j.nonind(review["id"]))
+
+    def test_an_undeclared_unit_outside_the_scope_adds_no_author(self) -> None:
+        h = History()
+        h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+        _enact_undeclare(h, "D", ["w", "ssds.manifest"], False)
+        review = _own_review(h, ["u.md"], "D")
+        d = h.derive()
+        self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A")}))
 
 
 def _scenario_review(files: dict[str, str], scope: list[str], manifest: str | None = None):

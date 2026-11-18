@@ -28,6 +28,8 @@ from .outcomes import ADVERSE, PASSING, adverse, covers, passing
 from .reading import is_reading
 from .reading import read as read_reading
 from .state import UNKNOWN, State, target_key, triple_key
+from .plans import intersects
+from .writescope import _unclassified_pieces, scope_on
 from .writescope import _within as _within_write_scope
 
 #: Kinds whose records carry an independence requirement (§5.10 (f)); machinery records never do.
@@ -77,7 +79,7 @@ def _scope_units(head: Any, view: Any, work: set[str], entries: Any | None,
 
     ``ssds.unclassified`` is inside only when the scope names it. Its region is every unowned byte, so as a piece of
     ``W`` it would bring in unrelated content and make every reach depend on it; the Manual does not say how it
-    enters ``W`` (SC-F1). Its producers are counted by ``_unowned_makers`` instead. ``None`` (no scope) means every
+    enters ``W`` (SC-F1). Its producers are counted by ``_unpieced_makers`` instead. ``None`` (no scope) means every
     unit; an empty scope holds none."""
 
     units = view.structure.units
@@ -97,10 +99,39 @@ def _scope_units(head: Any, view: Any, work: set[str], entries: Any | None,
     return {u for u in work if u in units and inside(u)}
 
 
-def _unowned_within(before: Any, after: Any, entries: Any | None) -> bool:
-    """A change of unowned content lies within the scope, by the write-scope owner's per-file rule."""
+def _unowned_touches(before: Any, after: Any, entries: Any | None) -> bool:
+    """A change of unowned content touches the scope: some changed file's unowned bytes meet the scope's byte
+    regions on either side (SC-F1's interim). This is the fail-closed reading for authorship, not the write-scope
+    owner's permission test, which asks that every changed piece lie inside (recheck of 5c9376f6, B1r). A change of
+    unowned declarations alone, with no byte moved, is read as the write-scope owner reads it."""
 
-    return entries is None or UNCLASSIFIED in set(entries) or _within_write_scope(before, after, UNCLASSIFIED, entries)
+    if entries is None or UNCLASSIFIED in set(entries):
+        return True
+    old, new = before.unclassified_owned, after.unclassified_owned
+    changed = {p for p in set(old) | set(new) if old.get(p) != new.get(p)}
+    if not changed:
+        return _within_write_scope(before, after, UNCLASSIFIED, entries)
+    for view, other in ((before, after), (after, before)):
+        scope, pieces = scope_on(view, other, entries), _unclassified_pieces(view)
+        if any(intersects(view, scope, a[1], a[2], a[3]) for path in changed for a in pieces.get(path, ())):
+            return True
+    return False
+
+
+def _undeclared_touches(before: Any, after: Any, unit: str, entries: Any | None) -> bool:
+    """A change that removed ``unit``'s declaration touches the scope: the scope names it, or its region before the
+    change meets the scope (recheck of 5c9376f6, B2u). The unit is no piece of ``W``, as before, since the judged
+    state does not declare it; whether its removal is "a unit ... the work has changed" (§5.10 (b)) is the Manual's
+    reading to settle, so its makers are counted meanwhile, failing closed."""
+
+    if entries is None or unit in set(entries):
+        return True
+    scope = scope_on(before, after, entries)
+    return any(intersects(before, scope, span.path, span.start, span.end) for span in before.regions.get(unit) or ())
+
+
+def _undeclared(before: Any, after: Any) -> list[str]:
+    return sorted(u for u in before.structure.units if u not in after.structure.units)
 
 
 class Judgments:
@@ -652,14 +683,14 @@ class Judgments:
             return frozenset(), {}, frozenset()
         at = State(s.h, position)
         if target["integrated"] == "ITEM":
-            changes = self._work_changes(lambda k: self._key_of(k) == target["of"], position)
+            select = lambda k: self._key_of(k) == target["of"]  # noqa: E731
         else:
-            changes = self._work_changes(lambda k: s.h.integrations[k].transformation in set(target["changes"]),
-                                         position)
+            select = lambda k: s.h.integrations[k].transformation in set(target["changes"])  # noqa: E731
+        changes = self._work_changes(select, position)
         scope = target.get("scope")
         inside = _scope_units(at.view, at.view, set(changes), scope, self._views(changes))
         judged = frozenset((u, at.cur(u)) for u in inside)
-        return judged, {piece: at.authors(*piece) for piece in judged}, self._unowned_makers(changes, scope)
+        return judged, {piece: at.authors(*piece) for piece in judged}, self._unpieced_makers(select, position, scope)
 
     def _transformation_work(self, transformation: str, head: int | None) -> tuple[frozenset[tuple[str, str]], dict,
                                                                                   frozenset[str]]:
@@ -679,15 +710,18 @@ class Judgments:
         if frame.merged is None:
             return frozenset(), {}, frozenset()
         key = binding.get("item_key")
-        changes = self._work_changes(lambda k: self._key_of(k) == key, base) if key else {}
+        select = (lambda k: self._key_of(k) == key) if key else (lambda k: False)
+        changes = self._work_changes(select, base)
         work = set(frame.changed) | set(changes)
         scope = binding.get("write_scope") or None
         inside = _scope_units(frame.head_view, frame.view, work, scope, self._views(changes))
         judged = frozenset((u, frame.view.rev(u)) for u in inside)
         before = State(s.h, base)
         makers = frozenset(self._makers(transformation)) or frozenset({UNKNOWN})
-        # the transformation's own change to unowned content: its makers, whatever the scope (fail closed, SC-F1)
-        unowned = self._unowned_makers(changes, scope) | (makers if UNCLASSIFIED in frame.changed else frozenset())
+        # the transformation's own change to unowned content or a declaration it removes: its makers, whatever the
+        # scope (fail closed: SC-F1, and the recheck of 5c9376f6, B2u)
+        own = UNCLASSIFIED in frame.changed or bool(_undeclared(frame.head_view, frame.view))
+        unowned = self._unpieced_makers(select, base, scope) | (makers if own else frozenset())
         producers = {}
         for unit, rev in judged:
             producers[(unit, rev)] = makers | _earlier_producers(s.h, unit, rev, base) if unit in frame.changed \
@@ -727,11 +761,6 @@ class Judgments:
         transformation = self.s.h.integrations[position].transformation
         return self._binding(transformation).get("item_key") if transformation else None
 
-    def _changed_by(self, select, through: int) -> set[str]:
-        """Units an admitted integration selected by ``select`` changed, at or before ``through``."""
-
-        return set(self._work_changes(select, through))
-
     def _work_changes(self, select, through: int) -> dict[str, list[int]]:
         """Each unit an admitted integration selected by ``select`` changed, at or before ``through``, with the
         positions of those integrations."""
@@ -751,15 +780,20 @@ class Judgments:
         h = self.s.h
         return {u: [(h.view(k - 1), h.view(k)) for k in ks] for u, ks in changes.items()}
 
-    def _unowned_makers(self, changes: dict[str, list[int]], entries: Any | None) -> frozenset[str]:
-        """The makers of each change of the work to unowned content within the scope (SC-F1's interim): they are
-        authors of the judged content although ``ssds.unclassified`` is no piece of it, so a maker whose work wrote
-        unowned content is never independent of it. A change no transformation made counts as of unknown authors."""
+    def _unpieced_makers(self, select, through: int, entries: Any | None) -> frozenset[str]:
+        """The makers of the work's changes that touch the scope but leave no piece in ``W``: a change to unowned
+        content (SC-F1's interim) and a change removing a unit's declaration (B2u). They are authors of the judged
+        content, so no maker is independent of content its work wrote within the scope. A change no transformation
+        made counts as of unknown authors."""
 
         h = self.s.h
         out: set[str] = set()
-        for k in changes.get(UNCLASSIFIED, ()):
-            if _unowned_within(h.view(k - 1), h.view(k), entries):
+        for k in sorted(h.integrations):
+            if k > through or k == 0 or not select(k):
+                continue
+            before, after = h.view(k - 1), h.view(k)
+            unowned = before.rev(UNCLASSIFIED) != after.rev(UNCLASSIFIED) and _unowned_touches(before, after, entries)
+            if unowned or any(_undeclared_touches(before, after, u, entries) for u in _undeclared(before, after)):
                 transformation = h.integrations[k].transformation
                 out |= set(self._makers(transformation) if transformation else ()) or {UNKNOWN}
         return frozenset(out)
