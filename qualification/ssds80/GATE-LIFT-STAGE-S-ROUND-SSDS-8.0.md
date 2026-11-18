@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+  batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, no row drafted, C51 to the stakeholder; batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -1024,6 +1024,140 @@ injecting a human ACKNOWLEDGE of a no-judge attention removes that attention whi
 still reads `WAITING ('no eligible judge',)`. This probes real derivation and the Legality target gate, not
 signed Admission: fixture injection deliberately bypasses authorization, so it proves no admitted human answer.
 The report retains the reproduction recipe. No live ledger, agent execution or orchestrator suite was run.
+
+## Batch 9: an integration's uncovered paths (C39, S-24), raised 2026-11-17
+
+<a id="batch-9-an-integrations-uncovered-paths-c39-s-24-raised-2026-11-17"></a>
+
+**Status: SERIOUS CHALLENGE SC-S24 raised against SD-190's premise; no settlement row is drafted.** Governing SSDP
+7.2.1. Claude (Anthropic family) wrote this batch; it is AI-asserted and not stakeholder acceptance. A same-family
+adversarial check found it sound with corrections, applied below ([check](C39-SC-S24-CHECK-CLAUDE.md)). SD-190 (record
+item 118) asked for a Stage S round extending S-2 with an `ADMISSION`-entry intake target. Starting that round, the
+author found accepted text that C39 did not cite and that points the other way. The choice between the two options
+below changes everything the round would build, so it goes to the stakeholder before any row, model case or
+detailing is drafted (C51). Until then SD-190's interim holds: such an entry derives no `INTAKE`, as today.
+
+### SC-S24: is an integration's uncovered content an intake object?
+
+**Earliest owner:** the Manual's §18 (D3), through the register's §18 row. **Kind:** consequential ambiguity of
+accepted authority, and a decision taken on an incomplete premise.
+
+C39 was asked, and SD-190 decided, on this premise: "Catalogue §10.2 and §18.4 and GR14 make such an `ADMISSION`
+entry an intake object". The accepted texts below put that premise in doubt.
+1. **Manual §18.1**, and catalogue §18.1, which register row 191 accepts: intake is a set of rules "over any content
+   not produced by an admitted request." An integration's content is produced by an admitted request.
+2. **Manual §1.8 (A9, SD-61):** "An item that may write content no other unit owns names that content in its write
+   scope (§13.1)." Writing uncovered content is a route of ordinary, authorized work, and the write scope bounds it
+   (`derivation/writescope.py` judges `ssds.unclassified` file by file). The section names no intake for it. A
+   review of it is not assured, though: see the gap below.
+3. **Manual §18.5:** "uncovered content is `UNCLASSIFIED` and excluded from governing use." This is an S2 effect. It
+   holds whether or not an `INTAKE` exists, so the protection does not depend on an intake object.
+4. **Section 18's own title** is "one route for every change of unknown provenance". Manual §19.1 says changes
+   to `LEGACY(p)` or `UNGOVERNED` subjects "are absorbed and derive only intake classification for uncovered
+   paths". The catalogue's minimum basis for a disposition is "`identity` on the absorption entry and delta key"
+   (§4.3). GR14's Case C bullet classifies genesis-owned `ssds.unclassified` content with no intake object.
+5. **The phrases the premise cites all sit inside §18's intake domain.** §18.2's pipeline runs on intake content
+   and ends "INTAKE per delta, per uncovered or foreign change, and per offer". Catalogue §10.2 names "each uncovered
+   or foreign observed change", and §18.4 "an uncovered or foreign observed change". Read inside §18.1's domain, an
+   uncovered change is an observed change at uncovered paths. GR14 and GR2 already realize that: one `INTAKE` per
+   foreign change, with its uncovered paths flagged.
+6. **The texts naming an `ADMISSION` entry or an unclassified change** are all in the Phase G plan, a draft
+   reading: the aside after §3.1's step 2 table (an entry "whose integration adds uncovered paths would also be an
+   intake object (GR14)"), §6's "An `ADMISSION` entry is not an intake object until the gate lift (GR14)", and the
+   package table's "per foreign or unclassified change". None cites owner text, and GR14's own bullets name "two
+   kinds of intake object", deltas and absorptions.
+7. **C39's alternative was framed** as "amending §18.4's reading". On the texts above, it needs no amendment; it is
+   the Manual's own reading.
+
+**The strongest text for A.** In "an uncovered or foreign observed change", reading B makes "uncovered" a subset of
+"foreign", so the word adds nothing. "Observed change" is defined nowhere, and the observed tree also advances at
+admissions (§18.2: "the last admitted observed tree"). One explanation fits B: before A9, `ssds.unclassified` was
+optional (catalogue §1.8), and an admitted structure change could leave bytes in the uncovered region (catalogue
+§1.4 rule 4, a composite set to `ABSENT`). So the word may be residue of the pre-A9 model. That does not settle it,
+which is why this is an ambiguity, but §18.1's domain sentence is the governing definition.
+
+**A case neither option covers.** An admitted structure change can move existing, unchanged bytes into
+`ssds.unclassified`, by removing or narrowing a unit. Option A's object, the paths an admission changed or added,
+misses it; option B leaves it unprompted, as today. The answer should cover the whole class.
+
+**A gap found on the way, not part of C39.** Manual §13.3 requires a `REVIEW` for `IMPLEMENT` or `REPAIR` only when
+D4 units change, and `UNCLASSIFIED` has no layer. So an item that writes only unowned content may carry no review. And
+`derivation/judgment.py` builds a work judgment's content `W` from `work & scope`, the units the write scope names
+directly (`_target_work`, `_transformation_work`). A write scope naming paths therefore leaves `ssds.unclassified`,
+and possibly any unit covered only by a path term, out of `W`. That second point is a static reading, not yet probed.
+Both are routed to their owners below, whichever option is chosen; under either, unowned content an integration
+adds can reach the tree unreviewed, though excluded from governing use (§18.5).
+
+**What depends on it.** Option A below builds a new closed target type and identity type (in-place schema-1
+changes needing confirmation, as SD-187 confirmed L8e's), an Admission branch, a derivation of the new objects with
+a publication-class rule, and S-3's two steps for each such integration, so a human disposition for content its
+review has already judged. That is a detailing part and a build part, each checked by both families. Option B builds
+nothing: today's behaviour becomes the settled behaviour, and the waiting part in the plan's §4.10 table closes.
+
+**Not challenged:** S-2, S-2b, S-3, GR14's foreign changes, R139's diff base, the offer route (S-4) and R162.
+
+### The options (C51)
+
+**Option B, recommended: an integration's uncovered paths are its admitted work, not intake.**
+- **The settlement.** A register reading, with no row change to S-2. Catalogue §10.2's and §18.4's "uncovered or
+  foreign observed change" means an observed (absorbed) change, whose uncovered paths are flagged (GR14, GR2). The
+  Phase G plan's aside is withdrawn. R162's "an intake object of the foreign kind" stays the only foreign form.
+- **The content.** It stays `UNCLASSIFIED` and excluded from governing use (§18.5) until an ordinary change declares
+  a unit over it, and that change is reviewed like any other. A classification needs no intake object (GR14), so the
+  content can still be classified.
+- **The cost.** Nothing prompts a human to classify an integration's uncovered content, and, by the gap above, it
+  may not be reviewed either. The write scope bounds it, and §18.5 keeps it out of governing use.
+- **The wording.** A Manual clarification may follow with a later amendment batch (the SD-120 pattern). It is not a
+  precondition.
+- **What changes.** SD-190 is replaced. The plan's §4.10 row for A-G25 closes as settled, with no part and no L10
+  deviation, because the behaviour is then the rule rather than an interim refusal. The plan's mentions of C39's
+  round (§4.10's notes, R139, R162's wording, the L8h and L8m carry lists, the closeouts' open lists) and the Phase G
+  plan's §6 line are updated to say so.
+
+**Option A, SD-190 as decided: an `ADMISSION` entry adding uncovered paths is an intake object.** The round would
+then draft S-24 roughly as follows, for review and acceptance.
+- **Target:** a new closed type `{admission: d}`, naming an accepted admission with an effect. It is also an
+  `identity` basis type, and the minimum basis is an `identity` entry on the target.
+- **The object and its paths:** the paths the admission's own change (`tree(view(n-1))` to `tree(view(n))`) changed
+  or added that `ssds.unclassified` owns in `view(n)`, judged at `n`. Removals and covered paths are not intake.
+- **Publication:** an admission classified `OVERTAKEN` is not an object, since its content never reached the tree
+  and a revalidated request is a new admission. An `UNKNOWN` class keeps the object, so there is more intake, never
+  less.
+- **`QUARANTINE`:** names only those paths. Supersession names the same target. There is no owner, so disagreements
+  wait with human attention.
+- **Standing:** unlike S-2, the authors are known. Independence follows §5.10 (b) and (f) against the integration's
+  recorded authors, and offered or shared content counts as of unknown authors. So a fresh agent outside the
+  authors' lineage can stand.
+- **Steps:** S-3's two steps, with a human-held disposition step.
+- **Then:** a Manual clarification of §18.1 ("or uncovered content an admitted request added"), the schema
+  confirmation, and an L8o detailing and build.
+
+**Not offered: a third option.** B plus a non-intake prompt, such as a classification task after an integration
+that adds unowned content, or a rule that an item writing unowned content owes a `REVIEW`. Either is a Manual change
+for its owner, and the second is what the review gap above asks about. It is better decided there than folded into
+C39.
+
+**Why B.** It is what Manual §18.1 and §1.8 say. It adds no schema, no Admission branch and no human disposition. A
+does not close the review gap either: its human step comes after integration, and it misses bytes a structure change
+leaves unowned. The gap is better closed where it arises, at §13.3 and the review's judged content.
+
+### Bindings
+
+Repository commit `af5a2c428a376134b7ba02615cde382df1e48bcc`. The Manual is blob `38f75696` (§1.8, §5.10 (b) and
+(f), §13.1, §18.1-§18.5). The catalogue is blob `90bf3eae` (§10.2, §18.1-§18.4). The G2 register is blob `ba9e74a1`
+(rows 191 and 225-227). The Phase G plan is blob `f68fbc3d` (GR2, GR14, and the aside after step 2's table). The
+stakeholder record is blob `bad05396` (item 118, SD-190). The C36-C41 draft and survey A's C-A1, in
+`scratch-l8-2026-11-11/`, are finding inventories, not authority.
+
+**Routed findings (either option).**
+- **F-S24a, D3 (Manual §13.3):** no `REVIEW` is required of an item whose change writes only unowned content.
+  Proposed: put to the stakeholder with C51, as a question for a later Manual amendment batch.
+- **F-S24b, D4 (`derivation/judgment.py`, `_target_work` and `_transformation_work`):** `W` keeps only units the
+  write scope names, so a unit covered only by a path term may be left out, which would shrink a review's judged
+  content and its authors. To be probed against a fixture before any repair; if confirmed, a defect owed before L10.
+
+PEM stays cold: no trigger fires. This raises a reading of accepted text; it reworks no mature mechanism and recovers
+nothing. No D1 or D2 authority is read or changed, and no realized result is produced or reviewed.
 
 ## Checks
 
