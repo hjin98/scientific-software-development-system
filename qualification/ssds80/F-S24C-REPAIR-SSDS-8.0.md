@@ -1,6 +1,6 @@
 # F-S24c repaired: derivation reads the producing context from its one owner
 
-**Status: repair revision 2 on the scratch branch `claude/f-s24c`; revision 1 (`dccbb149`) passed its same-family check with notes N1-N5 ([report](F-S24C-REPAIR-CHECK-DCCBB149-CLAUDE.md)), settled here; for a GPT-family review; not integrated.**
+**Status: repair revision 2 on the scratch branch `claude/f-s24c`, frozen at `59f6c38e`; revision 1 (`dccbb149`) passed its same-family check with notes N1-N5 ([report](F-S24C-REPAIR-CHECK-DCCBB149-CLAUDE.md)), settled here; the GPT-family review PASSED at `59f6c38e` with one wording note, COV1, applied ([report](F-S24C-REVIEW-59F6C38E-CODEX.md)); not integrated.**
 Governing SSDP 7.2.1. Claude (Anthropic family) wrote the repair and this record on 2026-11-19, on `24653438`
 (F-S24b integrated, gate-lift plan revision 176). It is AI-asserted build evidence, not stakeholder acceptance. The
 finding is the author's, from the F-S24b repair
@@ -101,6 +101,18 @@ the move faithful on every Admission input, the per-state cache sound, no remain
   share, not at the issue position. It is outside R41's producing context and goes to L9 with N1, the other
   write-scope reader.
 
+## The GPT-family review of revision 2
+
+Codex Astra reviewed `59f6c38e` ([report](F-S24C-REVIEW-59F6C38E-CODEX.md)): PASS, no SERIOUS CHALLENGE, no
+blocking finding, no accepted behaviour regressed. It answered the handoff's six checks yes: F-S24c closed, the move
+faithful and the cache sound at the production Admission boundary, the binding grammar rightly left unchanged (its
+probes admitted a prefix and a nested-path contract scope), R41's owner sentence faithful D4 detailing, and the
+evidence supported. It reran the focused modules, all 185 SSDS modules (3,610 tests), the 13 Core modules (395
+tests; the installed-product module offline from cached wheels), the protocol suite, release state, the models,
+the baseline discrimination, four mutants and three probes of its own.
+- **COV1 (low; evidence wording): applied.** "The full orchestrator suite" named only the 185 SSDS modules; the
+  Evidence line now says so and that the author did not run Core. The F-S24b record's same line is corrected too.
+
 ## Evidence
 
 At revision 2, in the scratch clone (run logs in the untracked `scratch-c39-2026-11-17/f-s24c/`):
@@ -118,7 +130,8 @@ At revision 2, in the scratch clone (run logs in the untracked `scratch-c39-2026
     admitted, so the mutated branch is never reached with a pending object (the check's N4 corrected the reason
     first given).
   - Revision 1's run (`mutants-c1.txt`): 10 of 11 killed, the same equivalent survivor.
-- the full orchestrator suite, file by file: 185 files, none failed (`full-c2.txt`). At revision 1 the first run
+- the full SSDS suite, file by file: the 185 modules under `orchestrator/tests/ssds/`, none failed (`full-c2.txt`);
+  the 13 Core test modules were not run by the author (Codex's review ran them: COV1). At revision 1 the first run
   failed one file, `test_fitness` (F11, the direct module import above; `full-c1-f11.txt`), and the rerun passed
   (`full-c1.txt`);
 - release state coherent; the protocol suite OK, 3 skipped; models `seeds: OK`; `git diff --check` clean.

@@ -254,7 +254,8 @@ At revision 6, in the scratch clone (run logs in the untracked `scratch-c39-2026
   under Discrimination belong to the test revisions current then.
 - the new module: 36 tests OK; `test_judgment`, `test_gate_lift_l4b`, `test_gate_lift_l4c`, `test_support` and
   `test_phase_e_review` OK;
-- the full orchestrator suite, file by file: 184 files, none failed (`full-repair-r6.txt`);
+- the full SSDS suite, file by file: the 184 modules under `orchestrator/tests/ssds/`, none failed
+  (`full-repair-r6.txt`); the Core test modules were not run (wording corrected after F-S24c's review, COV1);
 - release state coherent; the protocol suite 435 tests OK, 3 skipped; models `seeds: OK`; `git diff --check`
   clean;
 - mutants, over the 28 test modules that read judged content (`mutants_r6.py`, `mutants-run-r6.txt`):
