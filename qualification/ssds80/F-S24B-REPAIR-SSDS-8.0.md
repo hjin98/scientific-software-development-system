@@ -64,8 +64,13 @@ are authors of `W`. "Touches" means some changed file's unowned bytes meet the s
 test, which asks that every changed piece lie inside: revision 2 reused that test, so a change reaching both inside
 and outside the scope dropped its maker (B1r). The transformation's own change to unowned content counts whatever
 the scope. A change no transformation made counts as of unknown authors. So no maker is independent of unowned
-content its work wrote within the scope and that survives there, and no reach depends on it. The interim holds until the Manual's owner
-settles SC-F1.
+content its work wrote within the scope and that survives there, and no reach depends on it. The interim holds until
+the Manual's owner settles SC-F1.
+
+**Routing (SD-223, stakeholder record item 137, 2026-11-19).** SC-F1 goes to the later Manual amendment batch with
+SD-222. The interim holds meanwhile and is disclosed at L10, with this record's stated readings: R2 with the bytes
+deleted, N2, O1 and the partial-scope over-count. SC-F1 stays open until that batch. The decision does not accept
+the interim as the Manual's reading.
 
 **Observation O1 (the third recheck; evidence, not repaired).** E removes `w`'s declaration and keeps `w.md`, so its
 bytes become unowned; then D deletes those bytes. A file scope `[u.md, w.md]` counts D. A unit-id scope `[u, w]`

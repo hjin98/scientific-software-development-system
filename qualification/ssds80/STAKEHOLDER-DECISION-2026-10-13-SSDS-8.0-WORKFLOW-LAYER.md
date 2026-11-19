@@ -1603,6 +1603,20 @@ No admitted record changes.
 
 No admitted record changes.
 
+**137. F-S24b's repair: SERIOUS CHALLENGE SC-F1 (2026-11-19).** Repairing F-S24b (`derivation/judgment.py`, a review's judged content `W` under path-scoped write scopes; `qualification/ssds80/F-S24B-REPAIR-SSDS-8.0.md`), Claude raised SERIOUS CHALLENGE SC-F1 against Manual §5.10 (b) and §1.8, which a same-family check first found: the Manual never says how `ssds.unclassified`, or a unit whose declaration the work removed, enters `W`. Six same-family rounds each found another side of that question. Claude asked in the session's question dialog:
+
+- "SC-F1 (SERIOUS CHALLENGE against Manual §5.10(b)/§1.8): the Manual never says how unowned content or a removed unit enters a review's judged content W. The F-S24b repair holds a fail-closed D4 interim (such makers are counted as authors; reach unchanged). Where should SC-F1 go?"
+
+> Later batch, keep interim (Recommended)
+
+  The options shown were "Later batch, keep interim (Recommended)": "Route SC-F1 to the later Manual amendment batch with SD-222; keep the fail-closed interim and disclose it at L10. The gate-lift continues meanwhile."; "Amend the Manual now": "Open a Manual amendment round for §5.10(b)/§1.8 before L10; the gate-lift waits on it at L10."; and "Accept interim as the rule": "Treat the fail-closed interim as the settled reading, with no Manual amendment; record it as a stakeholder decision."
+
+- **SD-223 (SC-F1):** SC-F1 goes to the later Manual amendment batch with SD-222, as the question of how unowned content and a unit whose declaration the work removed enter a judgment's `W` (§5.10 (b), §1.8). The repair record's fail-closed D4 interim holds meanwhile: neither enters `W` unless the scope names it, and the makers of the work's changes to such content within the scope are counted among the authors (a change with no recorded maker as of unknown authors). The interim is disclosed at L10, with the repair record's stated readings (R2 with the bytes deleted, N2, O1 and the partial-scope over-count). SC-F1 stays open until that batch; the gate-lift continues. The interim is not thereby accepted as the Manual's reading, and F-S24b's repair still owes its full mutant run, its full suite and one GPT-family review.
+
+The same dialog also asked whether to fast-forward the local `codex/l8-next` and `ssds-8.0-graph-native-architecture` from `af5a2c42` to `245f2b51`, C39's closed round. The answer was "Yes, fast-forward both (Recommended)". Both were fast-forwarded, and nothing was pushed.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
