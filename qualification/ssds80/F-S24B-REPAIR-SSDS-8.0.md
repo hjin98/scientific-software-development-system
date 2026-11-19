@@ -1,6 +1,6 @@
 # F-S24b repaired: a work judgment's judged content under path-scoped write scopes
 
-**Status: repair revision 6 on the scratch branch, for a GPT-family review once its runs are clean; not integrated.** Governing
+**Status: repair revision 6 on the scratch branch, its runs clean, frozen for a GPT-family review; not integrated.** Governing
 SSDP 7.2.1. Claude (Anthropic family) wrote the repair and this record on 2026-11-18, on `245f2b51` (C39's closed
 round). It is AI-asserted build evidence, not stakeholder acceptance. The finding and its probe are in
 [C39's batch 9](GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-9-an-integrations-uncovered-paths-c39-s-24-raised-2026-11-17)
@@ -224,11 +224,12 @@ in the entries' byte regions on both sides. So:
 At revision 6, in the scratch clone (run logs in the untracked `scratch-c39-2026-11-17/f-s24b/`):
 - the new module: 36 tests OK; `test_judgment`, `test_gate_lift_l4b`, `test_gate_lift_l4c`, `test_support` and
   `test_phase_e_review` OK;
-- the full orchestrator suite, file by file: pending, after the mutants (`full-repair-r6.txt`);
+- the full orchestrator suite, file by file: 184 files, none failed (`full-repair-r6.txt`);
 - release state coherent; the protocol suite 435 tests OK, 3 skipped; models `seeds: OK`; `git diff --check`
   clean;
 - mutants, over the 28 test modules that read judged content (`mutants_r6.py`, `mutants-run-r6.txt`):
-  pending (`run-r6.sh`). Against this module alone, all 34 are killed and the no-op survives.
+  all 34 killed and the no-op survives (`run-r6.sh`); none failed to apply. 33 are killed by this module alone;
+  `no_work_filter` also by `test_judgment` and `test_phase_e_review`.
   - **Revision 6's mutants of the surviving-state rule:** the earlier deletion dropped, the per-unit guard put
     back (B1v's defect), the empty-state guard dropped, files deleted by this change counted, and the scope
     ignored.
