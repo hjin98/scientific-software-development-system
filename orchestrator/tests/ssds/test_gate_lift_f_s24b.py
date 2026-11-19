@@ -322,6 +322,141 @@ class RecheckCases(unittest.TestCase):
         self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A")}))
 
 
+REPOINT = UNITS.replace('scope = [{ path = "w.md" }]', 'scope = [{ path = "w2.md" }]')
+
+
+def _repoint(h: History, author: str, scope: list[str], integrate: bool) -> str:
+    """A change by ``author`` for item ``k`` that only points ``w`` at ``w2.md`` instead of ``w.md``."""
+
+    sc = h.sc
+    base = sc.head
+    candidate = sc.add_tree(tree(dict(sc.files), REPOINT))
+    x = transformation_id(base, candidate)
+    result = record("TASK_RESULT", target={"task": "t1", "candidate": candidate, "transformation": x, "base": base},
+                    outcome="COMPLETE", actor=actor(author), actor_class="AGENT", frame={"transformation": x})
+    result["binding"] = fresh(actor(author), "t1", [actor(author)], write_scope=sorted(scope), item_key=key("k"))
+    if not integrate:
+        sc.admit(with_id(result))
+        return x
+    before, after = structure_of(sc.trees[base]), structure_of(sc.trees[candidate])
+    sc.entries.append(admission_body(sc.position, base, candidate, records=[with_id(result)], integrates=x,
+                                     deltas=structure_deltas(before, after)))
+    sc.head, sc.manifest, sc.structure = candidate, REPOINT, after
+    return x
+
+
+def _own_transformation_review(h: History, x: str, reviewer: str) -> dict:
+    record_ = judgment("REVIEW", {"transformation": x}, "PASS", actor=actor(reviewer), actor_class="AGENT",
+                       frame={"transformation": x}, binding=fresh(actor(reviewer), "rv", [actor(reviewer)]))
+    h.sc.admit(record_)
+    return record_
+
+
+class SecondRecheckCases(unittest.TestCase):
+    """The same-family recheck of 304d7537: R1-R3 and the transformation's own removed declaration (Bt)."""
+
+    def test_the_remover_of_a_unit_whose_file_was_deleted_earlier_is_an_author(self) -> None:
+        for scope in (["u.md", "w.md"], ["u", "w"]):
+            with self.subTest(scope=scope):
+                h = History()
+                h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                _enact_delete(h, "w.md", "D", "b", ["w"])
+                _enact_undeclare(h, "E", ["w", "ssds.manifest"], False)
+                review = _own_review(h, scope, "E")
+                d = h.derive()
+                self.assertIn(actor("E"), d.j.judged_authors(review["id"]))
+                self.assertTrue(d.j.nonind(review["id"]))
+
+    def test_content_the_work_wrote_and_then_undeclared_keeps_its_producer_while_its_bytes_stay(self) -> None:
+        for keep_file, expected in ((True, {"A", "D", "E"}), (False, {"A", "E"})):
+            for scope in (["u.md", "w.md"], ["u", "w"]):
+                with self.subTest(keep_file=keep_file, scope=scope):
+                    h = History()
+                    h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                    h.enact("b", "k", {"w": 9}, "D", scope=["w"])
+                    _enact_undeclare(h, "E", ["w", "ssds.manifest"], keep_file)
+                    review = _own_review(h, scope, "D")
+                    d = h.derive()
+                    # with the file deleted, D's content is gone: like superseded content, only its remover authors
+                    # the removal (the catalogue's current-content reading)
+                    self.assertEqual(d.j.judged_authors(review["id"]), frozenset(actor(a) for a in expected))
+
+    def test_a_declaration_only_move_of_unowned_content_keeps_its_maker_in_both_forms(self) -> None:
+        for scope in (["u.md", "w.md"], ["u", "w.md"]):
+            for integrate in (True, False):
+                with self.subTest(scope=scope, integrated=integrate):
+                    h = History()
+                    h.sc.integrate({"w2.md": "x\n"}, actor("B"), "c", lineage=[actor("B")],
+                                   binding_extra={"write_scope": ["w2.md"], "item_key": key("other")})
+                    h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                    x = _repoint(h, "M", ["w", "w.md", "w2.md", "ssds.manifest"] if integrate else scope, integrate)
+                    review = _own_review(h, scope, "M") if integrate else _own_transformation_review(h, x, "M")
+                    d = h.derive()
+                    self.assertIn(actor("M"), d.j.judged_authors(review["id"]))
+                    self.assertTrue(d.j.nonind(review["id"]))
+
+    def test_a_transformations_own_removed_declaration_keeps_its_maker(self) -> None:
+        h = History()
+        h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+        x = _undeclare_transformation(h, "M", ["u.md", "w.md"])  # w undeclared, w.md kept
+        review = _own_transformation_review(h, x, "M")
+        d = h.derive()
+        self.assertEqual(d.j.transformation_authors(x), frozenset({actor("A"), actor("M")}))
+        self.assertTrue(d.j.nonind(review["id"]))
+
+
+def _undeclare_transformation(h: History, author: str, scope: list[str]) -> str:
+    """A submitted, unintegrated transformation for item ``k`` that removes ``w``'s declaration, keeping the files."""
+
+    sc = h.sc
+    base = sc.head
+    candidate = sc.add_tree(tree(dict(sc.files), NO_W))
+    x = transformation_id(base, candidate)
+    result = record("TASK_RESULT", target={"task": "t1", "candidate": candidate, "transformation": x, "base": base},
+                    outcome="COMPLETE", actor=actor(author), actor_class="AGENT", frame={"transformation": x})
+    result["binding"] = fresh(actor(author), "t1", [actor(author)], write_scope=scope, item_key=key("k"))
+    sc.admit(with_id(result))
+    return x
+
+
+class MutantCases(unittest.TestCase):
+    """Revision 4's mutant survivors: a removed declaration with no bytes, a kept unit outside the scope, and a
+    transformation that undeclares content its own item wrote."""
+
+    def test_a_transformation_removing_a_bytes_free_declaration_keeps_its_maker(self) -> None:
+        # w.md was deleted earlier, so removing w's declaration moves no byte: only the removed declaration says so
+        h = History()
+        h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+        _enact_delete(h, "w.md", "D", "b", ["w"])
+        x = _undeclare_transformation(h, "M", ["u.md", "w.md"])
+        review = _own_transformation_review(h, x, "M")
+        d = h.derive()
+        self.assertIn(actor("M"), d.j.transformation_authors(x))
+        self.assertTrue(d.j.nonind(review["id"]))
+
+    def test_a_kept_undeclared_unit_outside_the_scope_adds_no_producer(self) -> None:
+        for scope in (["u.md"], ["u"]):
+            with self.subTest(scope=scope):
+                h = History()
+                h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                h.enact("b", "k", {"w": 9}, "D", scope=["w"])
+                _enact_undeclare(h, "E", ["w", "ssds.manifest"], True)
+                review = _own_review(h, scope, "D")
+                d = h.derive()
+                self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A")}))
+                self.assertFalse(d.j.nonind(review["id"]))
+
+    def test_a_transformation_undeclaring_content_its_item_wrote_keeps_the_producer(self) -> None:
+        h = History()
+        h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+        h.enact("b", "k", {"w": 9}, "D", scope=["w"])
+        x = _undeclare_transformation(h, "M", ["u.md", "w.md"])
+        review = _own_transformation_review(h, x, "D")
+        d = h.derive()
+        self.assertEqual(d.j.transformation_authors(x), frozenset({actor("A"), actor("D"), actor("M")}))
+        self.assertTrue(d.j.nonind(review["id"]))
+
+
 def _scenario_review(files: dict[str, str], scope: list[str], manifest: str | None = None):
     sc = Scenario(MF, dict(MF_FILES))
     x, _, result = submit(sc, files, agent("maker"), "t", manifest=manifest)

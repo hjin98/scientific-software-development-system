@@ -120,14 +120,32 @@ def _unowned_touches(before: Any, after: Any, entries: Any | None) -> bool:
 
 def _undeclared_touches(before: Any, after: Any, unit: str, entries: Any | None) -> bool:
     """A change that removed ``unit``'s declaration touches the scope: the scope names it, or its region before the
-    change meets the scope (recheck of 5c9376f6, B2u). The unit is no piece of ``W``, as before, since the judged
-    state does not declare it; whether its removal is "a unit ... the work has changed" (§5.10 (b)) is the Manual's
-    reading to settle, so its makers are counted meanwhile, failing closed."""
+    change, or a file its declaration names, meets the scope (rechecks of 5c9376f6, B2u, and of 304d7537, R1: a unit
+    whose file an earlier change deleted has an empty region). The unit is no piece of ``W``, as before, since the
+    judged state does not declare it; whether its removal is "a unit ... the work has changed" (§5.10 (b)) is the
+    Manual's reading to settle, so its makers are counted meanwhile, failing closed."""
 
     if entries is None or unit in set(entries):
         return True
     scope = scope_on(before, after, entries)
-    return any(intersects(before, scope, span.path, span.start, span.end) for span in before.regions.get(unit) or ())
+    spans = [(span.path, span.start, span.end) for span in before.regions.get(unit) or ()]
+    spans += [(term.file, 0, 0) for term in before.structure.units[unit].scope if term.file]
+    return any(intersects(before, scope, *span) for span in spans)
+
+
+def _undeclared_kept(before: Any, after: Any, unit: str, entries: Any | None) -> bool:
+    """A unit whose declaration a change removed while its bytes stay in the tree, within the scope: its content
+    survives as unowned content (recheck of 304d7537, R2), so, when the work wrote it, its producers before the
+    change remain authors of ``W``. Content the work never changed is not judged (§5.10 (b))."""
+
+    paths = {span.path for span in before.regions.get(unit) or () if span.path in after.tree}
+    if not paths:
+        return False
+    if entries is None or unit in set(entries):
+        return True
+    scope = scope_on(before, after, entries)
+    return any(intersects(before, scope, span.path, span.start, span.end)
+               for span in before.regions.get(unit) or () if span.path in paths)
 
 
 def _undeclared(before: Any, after: Any) -> list[str]:
@@ -720,8 +738,12 @@ class Judgments:
         makers = frozenset(self._makers(transformation)) or frozenset({UNKNOWN})
         # the transformation's own change to unowned content or a declaration it removes: its makers, whatever the
         # scope (fail closed: SC-F1, and the recheck of 5c9376f6, B2u)
-        own = UNCLASSIFIED in frame.changed or bool(_undeclared(frame.head_view, frame.view))
-        unowned = self._unpieced_makers(select, base, scope) | (makers if own else frozenset())
+        # (``Δ(X)`` reads the base under the merged structure, so a declaration-only move of unowned content is
+        # compared head to merged too: recheck of 304d7537, R3)
+        own = UNCLASSIFIED in frame.changed or frame.head_view.rev(UNCLASSIFIED) != frame.view.rev(UNCLASSIFIED) \
+            or bool(_undeclared(frame.head_view, frame.view))
+        unowned = self._unpieced_makers(select, base, scope) | (makers if own else frozenset()) \
+            | self._kept_authors(base, frame.head_view, frame.view, scope, set(changes))
         producers = {}
         for unit, rev in judged:
             producers[(unit, rev)] = makers | _earlier_producers(s.h, unit, rev, base) if unit in frame.changed \
@@ -788,6 +810,7 @@ class Judgments:
 
         h = self.s.h
         out: set[str] = set()
+        worked: set[str] = set()  # the units the work changed before ``k``
         for k in sorted(h.integrations):
             if k > through or k == 0 or not select(k):
                 continue
@@ -796,7 +819,21 @@ class Judgments:
             if unowned or any(_undeclared_touches(before, after, u, entries) for u in _undeclared(before, after)):
                 transformation = h.integrations[k].transformation
                 out |= set(self._makers(transformation) if transformation else ()) or {UNKNOWN}
+            out |= self._kept_authors(k - 1, before, after, entries, worked)
+            worked |= {u for u in after.structure.units
+                       if u not in before.structure.units or before.rev(u) != after.rev(u)}
         return frozenset(out)
+
+    def _kept_authors(self, position: int, before: Any, after: Any, entries: Any | None,
+                      worked: set[str]) -> frozenset[str]:
+        """The producers, at ``position``, of each unit the work wrote that a change undeclared while keeping its
+        bytes within the scope."""
+
+        kept = [u for u in _undeclared(before, after) if u in worked and _undeclared_kept(before, after, u, entries)]
+        if not kept:
+            return frozenset()
+        state = State(self.s.h, position)
+        return frozenset().union(*(state.authors(u, before.rev(u)) for u in kept))
 
     def _base_position(self, x: Transformation) -> int | None:
         submitted = min((self.s.position_of(r) for r in self._submitting(x.id)), default=self.s.n)
