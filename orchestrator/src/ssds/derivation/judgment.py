@@ -134,20 +134,19 @@ def _undeclared_touches(before: Any, after: Any, unit: str, entries: Any | None)
 
 
 def _undeclared_kept(before: Any, after: Any, unit: str, entries: Any | None) -> bool:
-    """A unit whose declaration a change removed while its state before the change survives within the scope, so
-    that, when the work wrote it, its producers before the change remain authors of ``W``:
-    - its bytes stay in the tree as unowned content (recheck of 304d7537, R2);
-    - or it had no bytes, because an earlier change deleted them, and that deletion survives: its deleter stays an
-      author, read at the files its declaration names (recheck of 02dfdbe9, B1).
-    When the change itself deletes the bytes, only its remover counts. Content the work never changed is not judged
-    (§5.10 (b))."""
+    """A unit whose declaration a change removed while some of its state before the change survives within the
+    scope, so that, when the work wrote it, its producers before the change remain authors of ``W``. Its state
+    survives file by file (rechecks of 304d7537, R2; of 02dfdbe9, B1; of 7cd1d124, B1v):
+    - its bytes that stay in the tree, as unowned content;
+    - a declared file an earlier change already deleted, since that deletion still stands.
+    Bytes the change itself deletes do not survive: for them only its remover counts. Content the work never changed
+    is not judged (§5.10 (b))."""
 
-    regions = before.regions.get(unit) or ()
-    spans = [(span.path, span.start, span.end) for span in regions if span.path in after.tree]
-    if regions and not spans:
+    spans = [(span.path, span.start, span.end) for span in before.regions.get(unit) or () if span.path in after.tree]
+    spans += [(term.file, 0, 0) for term in before.structure.units[unit].scope
+              if term.file and term.file not in before.tree]
+    if not spans:
         return False
-    if not regions:
-        spans = [(term.file, 0, 0) for term in before.structure.units[unit].scope if term.file]
     if entries is None or unit in set(entries):
         return True
     scope = scope_on(before, after, entries)
@@ -832,8 +831,8 @@ class Judgments:
 
     def _kept_authors(self, position: int, before: Any, after: Any, entries: Any | None,
                       worked: set[str]) -> frozenset[str]:
-        """The producers, at ``position``, of each unit the work wrote that a change undeclared while keeping its
-        bytes within the scope."""
+        """The producers, at ``position``, of each unit the work wrote that a change undeclared while some of its
+        state survives within the scope (``_undeclared_kept``)."""
 
         kept = [u for u in _undeclared(before, after) if u in worked and _undeclared_kept(before, after, u, entries)]
         if not kept:

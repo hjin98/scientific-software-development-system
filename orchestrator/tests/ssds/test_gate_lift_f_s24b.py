@@ -22,7 +22,7 @@ from ssds.ledger.read import transformation_id, with_id
 from ._fixtures import admission_body, record, structure_of, tree
 from ._scenario import Scenario, agent, fresh, judgment, structure_deltas, submit
 from .test_gate_lift_l4c import HEADED, WITH_P
-from .test_judgment import UNITS, History, actor, key
+from .test_judgment import FILES, UNITS, History, actor, key
 
 
 def _review(h: History, target_kind: str, scope: list[str]) -> str:
@@ -470,14 +470,16 @@ class MutantCases(unittest.TestCase):
             self.assertEqual(h.derive().j.judged_authors(review["id"]), frozenset({actor("A")}))
 
     def test_an_earlier_deleter_stays_an_author_of_a_transformation_that_only_undeclares(self) -> None:
-        h = History()
-        h.enact("a", "k", {"u": 1}, "A", scope=["u"])
-        _enact_delete(h, "w.md", "D", "c", ["w"])
-        x = _undeclare_transformation(h, "M", ["u.md", "w.md"])
-        review = _own_transformation_review(h, x, "D")
-        d = h.derive()
-        self.assertEqual(d.j.transformation_authors(x), frozenset({actor("A"), actor("D"), actor("M")}))
-        self.assertTrue(d.j.nonind(review["id"]))
+        for scope in (["u.md", "w.md"], ["u", "w"]):
+            with self.subTest(scope=scope):
+                h = History()
+                h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                _enact_delete(h, "w.md", "D", "c", ["w"])
+                x = _undeclare_transformation(h, "M", scope)
+                review = _own_transformation_review(h, x, "D")
+                d = h.derive()
+                self.assertEqual(d.j.transformation_authors(x), frozenset({actor("A"), actor("D"), actor("M")}))
+                self.assertTrue(d.j.nonind(review["id"]))
 
     def test_a_transformation_undeclaring_content_its_item_wrote_keeps_the_producer(self) -> None:
         h = History()
@@ -489,6 +491,72 @@ class MutantCases(unittest.TestCase):
         self.assertEqual(d.j.transformation_authors(x), frozenset({actor("A"), actor("D"), actor("M")}))
         self.assertTrue(d.j.nonind(review["id"]))
 
+
+
+_W_ONE = """
+    [[unit]]
+    id = "w"
+    kind = "D4"
+    scope = [{ path = "w.md" }]
+"""
+TWO_FILE_W = UNITS.replace(_W_ONE, _W_ONE.replace('scope = [{ path = "w.md" }]',
+                                                   'scope = [{ path = "w.md" }, { path = "w2.md" }]'))
+
+
+class _TwoFileHistory(History):
+    """``History`` with ``w`` declared over two files, ``w.md`` and ``w2.md``."""
+
+    def __init__(self) -> None:
+        self.sc = Scenario(TWO_FILE_W, FILES | {"w2.md": "w2a\n"})
+        self.count = 0
+
+
+def _undeclare_two(h: History, author: str, scope: list[str], drop: set[str]) -> None:
+    """An integrated enactment for item ``k`` that removes the two-file ``w``'s declaration and deletes ``drop``."""
+
+    sc = h.sc
+    base = sc.head
+    merged = {p: v for p, v in sc.files.items() if p not in drop}
+    candidate = sc.add_tree(tree(merged, NO_W))
+    x = transformation_id(base, candidate)
+    result = record("TASK_RESULT", target={"task": "e", "candidate": candidate, "transformation": x, "base": base},
+                    outcome="COMPLETE", actor=actor(author), actor_class="AGENT", frame={"transformation": x})
+    result["binding"] = fresh(actor(author), "e", [actor(author)], write_scope=scope, item_key=key("k"))
+    before, after = structure_of(sc.trees[base]), structure_of(sc.trees[candidate])
+    sc.entries.append(admission_body(sc.position, base, candidate, records=[with_id(result)], integrates=x,
+                                     deltas=structure_deltas(before, after)))
+    sc.files, sc.head, sc.manifest, sc.structure = merged, candidate, NO_W, after
+
+
+class FileByFileCases(unittest.TestCase):
+    """The recheck of 7cd1d124, B1v: a removed unit's state survives file by file."""
+
+    def test_an_earlier_deletion_of_one_file_survives_a_change_deleting_another(self) -> None:
+        # D deletes w.md; E then removes w's declaration and deletes w2.md: D's deletion still stands
+        assert TWO_FILE_W != UNITS
+        for scope in (["u", "w"], ["u.md", "w.md", "w2.md"]):
+            with self.subTest(scope=scope):
+                h = _TwoFileHistory()
+                h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                _enact_delete(h, "w.md", "D", "c", ["w"])
+                _undeclare_two(h, "E", ["w", "w2.md", "ssds.manifest"], {"w2.md"})
+                review = _own_review(h, scope, "D")
+                d = h.derive()
+                self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A"), actor("D"), actor("E")}))
+                self.assertTrue(d.j.nonind(review["id"]))
+
+    def test_bytes_the_remover_deletes_keep_only_the_remover(self) -> None:
+        # D wrote w.md; E removes w's declaration and deletes both files: none of D's content survives
+        for scope in (["u", "w"], ["u.md", "w.md", "w2.md"]):
+            with self.subTest(scope=scope):
+                h = _TwoFileHistory()
+                h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                h.enact("b", "k", {"w": 9}, "D", scope=["w"])
+                _undeclare_two(h, "E", ["w", "w.md", "w2.md", "ssds.manifest"], {"w.md", "w2.md"})
+                review = _own_review(h, scope, "D")
+                d = h.derive()
+                self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A"), actor("E")}))
+                self.assertFalse(d.j.nonind(review["id"]))
 
 def _scenario_review(files: dict[str, str], scope: list[str], manifest: str | None = None):
     sc = Scenario(MF, dict(MF_FILES))
