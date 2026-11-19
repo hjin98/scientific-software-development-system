@@ -25,6 +25,7 @@ from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS, TARGET_TYPES, submits
 
 from .frames import Frame, Transformation, frame_at, transformation_of
 from .outcomes import ADVERSE, PASSING, adverse, covers, passing
+from .context import derived_context
 from .reading import is_reading
 from .reading import read as read_reading
 from .state import UNKNOWN, State, target_key, triple_key
@@ -455,7 +456,7 @@ class Judgments:
         elif is_work(record):
             units = sorted(u for u, _ in self.judged_content(record["id"])) if record["id"] in self.s.records else []
             if not units and "transformation" in target:
-                entries = self._binding(target["transformation"]).get("write_scope") or []
+                entries = list(self._context(target["transformation"])[0])
                 view = self.s.view
                 units = sorted(set(entries) | _scope_units(view, view, set(view.structure.units), entries))
             units = units or list(target.get("scope", []))
@@ -723,7 +724,7 @@ class Judgments:
         s = self.s
         transformation = s.h.rebased(transformation, s.n) or transformation
         x = transformation_of(s, transformation)
-        binding = self._binding(transformation)
+        entries, key = self._context(transformation)
         if x is None:
             return frozenset(), {}, frozenset()
         base = head if head is not None else self._base_position(x)
@@ -732,11 +733,10 @@ class Judgments:
         frame = frame_at(s.h, base, x, s.enactment(transformation))
         if frame.merged is None:
             return frozenset(), {}, frozenset()
-        key = binding.get("item_key")
         select = (lambda k: self._key_of(k) == key) if key else (lambda k: False)
         changes = self._work_changes(select, base)
         work = set(frame.changed) | set(changes)
-        scope = binding.get("write_scope") or None
+        scope = list(entries) or None
         inside = _scope_units(frame.head_view, frame.view, work, scope, self._views(changes))
         judged = frozenset((u, frame.view.rev(u)) for u in inside)
         before = State(s.h, base)
@@ -777,16 +777,19 @@ class Judgments:
                 if self.s.record(r)["target"].get("transformation") == transformation
                 and submits(self.s.record(r)["target"])]
 
-    def _binding(self, transformation: str) -> dict[str, Any]:
+    def _context(self, transformation: str) -> tuple[tuple[str, ...], Any]:
+        """The submitting result's producing context (write scope, work key): derived by its one owner, never read
+        from the record's own binding (R41; F-S24c)."""
+
         found = self._submitting(self.s.h.rebased(transformation, self.s.n) or transformation)
-        return dict(self.s.record(found[0])["binding"] or {}) if found else {}
+        return derived_context(self.s, self.s.record(found[0])) if found else ((), None)
 
     def _makers(self, transformation: str) -> list[str]:
         return self.s._makers(transformation)
 
     def _key_of(self, position: int) -> str | None:
         transformation = self.s.h.integrations[position].transformation
-        return self._binding(transformation).get("item_key") if transformation else None
+        return self._context(transformation)[1] if transformation else None
 
     def _work_changes(self, select, through: int) -> dict[str, list[int]]:
         """Each unit an admitted integration selected by ``select`` changed, at or before ``through``, with the

@@ -16,6 +16,7 @@ from typing import Any
 from ssds.content import Item, ItemPart
 from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS
 
+from .context import derived_context
 from .conformance import system_slots
 from .enactment import Enactment, enactment_preflight
 from .frames import in_enactment_frame, integration_frame_at, integration_target, transformation_of
@@ -201,11 +202,7 @@ class Briefing:
         amendment or partition the work was done under (Phase E review of 09f3505 B3)."""
 
         w, s = self.w, self.s
-        keyed: dict[str, list[str]] = {}  # an item's work key -> the results its parts' tasks submitted under it
-        for result in s.of_kind("TASK_RESULT"):
-            key = (s.record(result).get("binding") or {}).get("item_key")
-            if key:
-                keyed.setdefault(key, []).append(result)
+        keyed = self.work_results()
         out = []
         for rid in s.of_kind("REVIEW"):
             record = s.record(rid)
@@ -223,6 +220,18 @@ class Briefing:
             if not self._resolved(rid):
                 out.append((rid, w.items.findings_of(rid)))
         return out
+
+    def work_results(self) -> dict[str, list[str]]:
+        """An item's work key -> the results its parts' tasks submitted under it, in ledger order: the key derived
+        by its one owner, never the record's own ``binding.item_key`` (R41; F-S24c)."""
+
+        s = self.s
+        keyed: dict[str, list[str]] = {}
+        for result in s.of_kind("TASK_RESULT"):
+            key = derived_context(s, s.record(result))[1]
+            if key:
+                keyed.setdefault(key, []).append(result)
+        return keyed
 
     def _of_plan(self, result: str, plan: str) -> bool:
         """The item a result was bound to belonged to ``plan`` when the result was admitted, or does now."""

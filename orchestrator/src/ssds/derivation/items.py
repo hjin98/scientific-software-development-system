@@ -46,6 +46,7 @@ from typing import Any
 
 from ssds.content import Item, ItemPart
 
+from .context import derived_context
 from .plans import contained, partition_violations, resolve, work_key
 from .frames import in_enactment_frame
 from .state import F, P, T, triple_key
@@ -701,7 +702,8 @@ class ItemObligation(PendingReading):
         for rid in self.s.of_kind("TASK_RESULT"):
             record = self.s.record(rid)
             binding = record.get("binding") or {}
-            if binding.get("obligation") not in ids and binding.get("item_key") != self.key:
+            # the work key derived by its one owner, never the record's own (R41; F-S24c)
+            if binding.get("obligation") not in ids and derived_context(self.s, record)[1] != self.key:
                 continue
             x, task = record["target"].get("transformation"), record["target"].get("task")
             position = self.s.integrated.get(task) if x and self.s.enactment(x) == task else None
