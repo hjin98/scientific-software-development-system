@@ -1,6 +1,6 @@
 # F-S24b repaired: a work judgment's judged content under path-scoped write scopes
 
-**Status: repair revision 4 on the scratch branch, pending its same-family re-check; not integrated.** Governing
+**Status: repair revision 5 on the scratch branch; not integrated.** Governing
 SSDP 7.2.1. Claude (Anthropic family) wrote the repair and this record on 2026-11-18, on `245f2b51` (C39's closed
 round). It is AI-asserted build evidence, not stakeholder acceptance. The finding and its probe are in
 [C39's batch 9](GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-9-an-integrations-uncovered-paths-c39-s-24-raised-2026-11-17)
@@ -9,6 +9,9 @@ Revision 1, `b6cf8417`, failed its same-family check ([report](F-S24B-REPAIR-CHE
 B1 and B2, a bounded SERIOUS CHALLENGE SC-F1). Revision 2, `5c9376f6`, failed its same-family recheck
 (NO-PASS B1r and B2u, below; [report](F-S24B-RECHECK-5C9376F6-CLAUDE.md)). Revision 3, `304d7537`, failed its
 second recheck (NO-PASS R1, R2, R3 and a false mutant claim, Bt; [report](F-S24B-RECHECK-304D7537-CLAUDE.md)).
+Revision 4, `02dfdbe9`, failed its narrow third recheck on one residue of R1 (NO-PASS B1: an earlier deleter dropped
+when a later change only removes the declaration; [report](F-S24B-RECHECK-02DFDBE9-CLAUDE.md)); that check found
+R2's kept bytes, R3 and Bt closed and the rest of revision 4 failing closed. Revision 5 repairs B1.
 
 **Why the rounds recur, and the simplification tried.** Each round found another kind of change that writes
 content within the scope while leaving no piece in `W`: unowned bytes, deletions, removed declarations, then
@@ -17,10 +20,13 @@ for simplification before another additive repair. One uniform rule was tried: t
 whose bytes or declarations meet the scope are authors. It fails four accepted catalogue cases in `test_judgment`
 (`repaired`, `foreign_then_drift`, `retained_in_scope`, `same_key_other_scope_before_issue`). There, a maker
 whose content a later change superseded is not an author: authorship follows current content, not every change
-that touched the scope. It was rejected (kept as untracked `judgment-uniform-rule-rejected.py`). So the case
+that touched the scope. It was rejected (kept as untracked `judgment-uniform-rule-rejected.py`; it also fails two
+of this repair's own tests, the third recheck found). So the case
 analysis is forced by SC-F1 itself: unowned content and removed units have no piece in `W`, so their current
 content's authors must be found case by case. The recurrence is evidence for SC-F1, which only the Manual's owner
-can close by saying how such content enters `W`.
+can close by saying how such content enters `W`. Five rounds now: the fourth NO-PASS (B1) was a residue of R1's own
+input, not a new kind of change, and the third recheck reported its one further observation (O1, below) as
+evidence for SC-F1 rather than a blocker.
 
 ## SERIOUS CHALLENGE SC-F1: how unowned content enters judged content
 
@@ -49,6 +55,12 @@ the scope. A change no transformation made counts as of unknown authors. So no m
 content its work wrote within the scope and that survives there, and no reach depends on it. The interim holds until the Manual's owner
 settles SC-F1.
 
+**Observation O1 (the third recheck; evidence, not repaired).** E removes `w`'s declaration and keeps `w.md`, so its
+bytes become unowned; then D deletes those bytes. A file scope `[u.md, w.md]` counts D. A unit-id scope `[u, w]`
+does not, because at D's change `w` names no declared unit. Whether a unit-id entry naming a removed unit still
+covers that unit's former bytes is SC-F1's own question, how removed units enter `W`, and the Manual's current text
+does not plainly require D here. It goes to the Manual's owner with SC-F1.
+
 ## The defect
 
 `derivation/judgment.py` built `W` as `work & scope`, with `scope` the raw entries of the task's write scope
@@ -61,7 +73,7 @@ Codex's probe ran through the real fixture and `derive`:
 - Under `["u.md", "v"]`, a transformation review's `W` kept `v` and its author B, and dropped `u` and its author
   A.
 
-## The repair (revision 4)
+## The repair (revision 5)
 
 `judgment._scope_units` gives the units of the work inside the scope to both target forms and to the policy-domain
 fallback. "Inside" is the one write-scope owner's rule (`writescope._within`, the rule `AUTH_WRITE_SCOPE` and
@@ -81,7 +93,9 @@ in the entries' byte regions on both sides. So:
   the judged state does not declare it. Its remover's makers are authors of `W` when the scope names the unit or
   the unit's region before the change, or a file its declaration names, meets the scope (`_undeclared_touches`;
   the declared files cover a unit whose file an earlier change deleted, R1). The transformation's own removal
-  counts whatever the scope.
+  counts whatever the scope. When an earlier change of the work deleted the unit's bytes and a later one only
+  removes its declaration, that deletion is the unit's current state and survives, so its deleter stays an author
+  as well, read at the declared files (`_undeclared_kept`; the third recheck's B1).
 - **A removed unit's surviving bytes (R2).** When a change removes a unit's declaration but keeps its bytes within
   the scope, its content survives as unowned content, and its producers just before the change remain authors of
   `W` if the work wrote it (`_undeclared_kept`, `_kept_authors`). Content the work never changed, such as genesis
@@ -112,7 +126,7 @@ in the entries' byte regions on both sides. So:
 
 ## Tests
 
-`orchestrator/tests/ssds/test_gate_lift_f_s24b.py` has 32 tests.
+`orchestrator/tests/ssds/test_gate_lift_f_s24b.py` has 34 tests.
 - **`ThroughDerivation`:** Codex's five probe cases as assertions, through the real fixture and `derive`, for the
   unit and file forms and both target kinds; the mixed scope keeps both authors. Also: a covered unit the work did
   not change is not judged; a composite scope holds its part, and a part scope not its composite.
@@ -143,7 +157,10 @@ in the entries' byte regions on both sides. So:
     once they are deleted (R2 and the stated reading);
   - a declaration-only move of unowned content keeps its maker, in both target forms (R3);
   - a transformation's own removed declaration keeps its maker (Bt).
-- **`MutantCases`, revision 4's first mutant run:**
+- **`MutantCases`, revision 4's first mutant run and the third recheck:**
+  - an earlier deleter stays an author when a later change only removes the declaration, under both scope forms,
+    with and without an earlier edit by another maker, and adds no author outside the scope (B1);
+  - the same in the transformation form (B1);
   - a transformation removing a declaration whose file an earlier change deleted keeps its maker: no byte moves, so
     only the removed-declaration guard says so;
   - a kept undeclared unit outside the scope adds no producer, under both forms;
@@ -166,19 +183,29 @@ in the entries' byte regions on both sides. So:
   scopes, the kept bytes under both forms, and the earlier-deleted remover under the file form. Of the
   `MutantCases`, the transformation's kept producer fails there; the other two pass, because they pin guards
   `304d7537` already had against their mutants.
-- **Mutants:** `scratch-c39-2026-11-17/f-s24b/mutants_r4.py`, a source-replacement runner. It inherits the
+- **At `02dfdbe9`,** five sub-cases fail: B1's four integrated sub-cases and its transformation case. B1's
+  outside-the-scope control passes there.
+- **Mutants:** `scratch-c39-2026-11-17/f-s24b/mutants_r5.py`, a source-replacement runner. It inherits the
   environment, a no-op must survive, and a replacement that does not apply is reported, never counted as killed. The
   results are under Evidence.
 
 ## Evidence
 
-At revision 4, in the scratch clone (run logs in the untracked `scratch-c39-2026-11-17/f-s24b/`):
-- the new module: 32 tests OK;
-- the full orchestrator suite, file by file: all 184 files OK (`full-repair-r4-final.txt`);
+At revision 5, in the scratch clone (run logs in the untracked `scratch-c39-2026-11-17/f-s24b/`):
+- the new module: 34 tests OK;
+- the full orchestrator suite, file by file: pending, to run after the mutants (`full-repair-r5.txt`); at
+  revision 4, all 184 files OK;
 - release state coherent; the protocol suite 435 tests OK, 3 skipped; models `seeds: OK`; `git diff --check`
   clean;
-- mutants, over the 28 test modules that read judged content (`mutants_r4.py`, `mutants-run-r4-final.txt`):
-  all 30 killed, and the no-op survives.
+- mutants, over the 28 test modules that read judged content (`mutants_r5.py`, `mutants-run-r5.txt`):
+  paused on 2026-11-19 after 20 of 34 entries (`mutants-run-r5-part1.txt`): the no-op survives and all 19
+  mutants run so far are killed. The other 14, which include revision 5's four, are pending (`resume-r5.sh`).
+  Against this module alone, all 33 are killed.
+  - **Revision 5's additions:** three mutants of B1's branch (the earlier deletion dropped, the before-regions guard
+    dropped, the same-change deletion counted) and `kept_scope_ignored` rewritten for it. `undeclared_named_only`
+    is re-targeted: in revision 4 its text also matched `_undeclared_kept`, the first occurrence, so it mutated that
+    function, not `_undeclared_touches`; it was killed there all the same, and is now killed at its intended site.
+  - **Revision 4** (`mutants-run-r4-final.txt`): all 30 killed, and the no-op survived.
   - **Revision 4's first run** (`mutants-run-r4.txt`) left three survivors, each now killed by a `MutantCases` test:
     - `no_own_undeclared`, the transformation's own removed declaration. Revision 3 of this record called it
       equivalent; that was wrong. When the bytes stay, the head-to-merged unowned guard catches the removal, so the

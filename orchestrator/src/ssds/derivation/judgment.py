@@ -134,18 +134,24 @@ def _undeclared_touches(before: Any, after: Any, unit: str, entries: Any | None)
 
 
 def _undeclared_kept(before: Any, after: Any, unit: str, entries: Any | None) -> bool:
-    """A unit whose declaration a change removed while its bytes stay in the tree, within the scope: its content
-    survives as unowned content (recheck of 304d7537, R2), so, when the work wrote it, its producers before the
-    change remain authors of ``W``. Content the work never changed is not judged (§5.10 (b))."""
+    """A unit whose declaration a change removed while its state before the change survives within the scope, so
+    that, when the work wrote it, its producers before the change remain authors of ``W``:
+    - its bytes stay in the tree as unowned content (recheck of 304d7537, R2);
+    - or it had no bytes, because an earlier change deleted them, and that deletion survives: its deleter stays an
+      author, read at the files its declaration names (recheck of 02dfdbe9, B1).
+    When the change itself deletes the bytes, only its remover counts. Content the work never changed is not judged
+    (§5.10 (b))."""
 
-    paths = {span.path for span in before.regions.get(unit) or () if span.path in after.tree}
-    if not paths:
+    regions = before.regions.get(unit) or ()
+    spans = [(span.path, span.start, span.end) for span in regions if span.path in after.tree]
+    if regions and not spans:
         return False
+    if not regions:
+        spans = [(term.file, 0, 0) for term in before.structure.units[unit].scope if term.file]
     if entries is None or unit in set(entries):
         return True
     scope = scope_on(before, after, entries)
-    return any(intersects(before, scope, span.path, span.start, span.end)
-               for span in before.regions.get(unit) or () if span.path in paths)
+    return any(intersects(before, scope, *span) for span in spans)
 
 
 def _undeclared(before: Any, after: Any) -> list[str]:

@@ -446,6 +446,39 @@ class MutantCases(unittest.TestCase):
                 self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A")}))
                 self.assertFalse(d.j.nonind(review["id"]))
 
+    def test_an_earlier_deleter_stays_an_author_when_a_later_change_only_undeclares(self) -> None:
+        # the recheck of 02dfdbe9, B1: R1's own input; the absence of w.md is D's work, which E superseded nothing of
+        for scope in (["u.md", "w.md"], ["u", "w"]):
+            for edited in (False, True):
+                with self.subTest(scope=scope, edited_first=edited):
+                    h = History()
+                    h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+                    if edited:
+                        h.enact("b", "k", {"w": 9}, "D2", scope=["w"])
+                    _enact_delete(h, "w.md", "D", "c", ["w"])
+                    _enact_undeclare(h, "E", ["w", "ssds.manifest"], False)
+                    review = _own_review(h, scope, "D")
+                    d = h.derive()
+                    self.assertEqual(d.j.judged_authors(review["id"]), frozenset({actor("A"), actor("D"), actor("E")}))
+                    self.assertTrue(d.j.nonind(review["id"]))
+        with self.subTest(outside=True):
+            h = History()
+            h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+            _enact_delete(h, "w.md", "D", "c", ["w"])
+            _enact_undeclare(h, "E", ["w", "ssds.manifest"], False)
+            review = _own_review(h, ["u.md"], "D")
+            self.assertEqual(h.derive().j.judged_authors(review["id"]), frozenset({actor("A")}))
+
+    def test_an_earlier_deleter_stays_an_author_of_a_transformation_that_only_undeclares(self) -> None:
+        h = History()
+        h.enact("a", "k", {"u": 1}, "A", scope=["u"])
+        _enact_delete(h, "w.md", "D", "c", ["w"])
+        x = _undeclare_transformation(h, "M", ["u.md", "w.md"])
+        review = _own_transformation_review(h, x, "D")
+        d = h.derive()
+        self.assertEqual(d.j.transformation_authors(x), frozenset({actor("A"), actor("D"), actor("M")}))
+        self.assertTrue(d.j.nonind(review["id"]))
+
     def test_a_transformation_undeclaring_content_its_item_wrote_keeps_the_producer(self) -> None:
         h = History()
         h.enact("a", "k", {"u": 1}, "A", scope=["u"])
