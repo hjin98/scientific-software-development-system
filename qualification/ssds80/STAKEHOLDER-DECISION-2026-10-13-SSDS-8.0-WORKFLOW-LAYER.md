@@ -1603,7 +1603,7 @@ No admitted record changes.
 
 No admitted record changes.
 
-**137. F-S24b's repair: SERIOUS CHALLENGE SC-F1 (2026-11-19).** Repairing F-S24b (`derivation/judgment.py`, a review's judged content `W` under path-scoped write scopes; `qualification/ssds80/F-S24B-REPAIR-SSDS-8.0.md`), Claude raised SERIOUS CHALLENGE SC-F1 against Manual §5.10 (b) and §1.8, which a same-family check first found: the Manual never says how `ssds.unclassified`, or a unit whose declaration the work removed, enters `W`. Six same-family rounds each found another side of that question. Claude asked in the session's question dialog:
+**137. F-S24b's repair: SERIOUS CHALLENGE SC-F1 (2026-11-19).** Repairing F-S24b (`derivation/judgment.py`, a review's judged content `W` under path-scoped write scopes; `qualification/ssds80/F-S24B-REPAIR-SSDS-8.0.md`), Claude raised SERIOUS CHALLENGE SC-F1 against Manual §5.10 (b) and §1.8, which a same-family check first found: the Manual never says how `ssds.unclassified`, or a unit whose declaration the work removed, enters `W`. Five same-family rounds, over six repair revisions, each found another side of that question (corrected 2026-11-19 after Codex's review, N2; it read "Six same-family rounds"). Claude asked in the session's question dialog:
 
 - "SC-F1 (SERIOUS CHALLENGE against Manual §5.10(b)/§1.8): the Manual never says how unowned content or a removed unit enters a review's judged content W. The F-S24b repair holds a fail-closed D4 interim (such makers are counted as authors; reach unchanged). Where should SC-F1 go?"
 

@@ -1051,7 +1051,8 @@ detailing is drafted (C51). Until then SD-190's interim holds: such an entry der
   review's `W` keeps `v` and drops the path-scoped unit `u`, and with it `u`'s author.
   **Repaired (gate-lift plan revision 175):** at `bfdba29a`, not integrated; see the
   [repair record](F-S24B-REPAIR-SSDS-8.0.md), which also raises SERIOUS CHALLENGE SC-F1 against §5.10 (b) and
-  §1.8; SD-223 (record item 137) routes it to the later Manual amendment batch with SD-222.
+  §1.8; SD-223 (record item 137) routes it to the later Manual amendment batch with SD-222. The frozen candidate
+  `3edc764b` passed its GPT-family review (plan revision 176, [report](F-S24B-REVIEW-3EDC764B-CODEX.md)).
 
 **The reading (S-24).** Catalogue §10.2 `INTAKE(δ)`'s objects and §18.4's "an uncovered or foreign observed change":
 **ACCEPT as read** (SD-221): an observed change is an absorption entry (GR14's foreign change), its uncovered paths
