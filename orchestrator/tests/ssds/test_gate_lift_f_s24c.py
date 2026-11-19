@@ -21,6 +21,7 @@ from ssds.derivation.items import ItemObligation
 from ssds.ledger.read import with_id
 
 from . import test_gate_lift_l7e as l7e
+from ._fixtures import record
 from .test_gate_lift_l3c import PlanLedger
 from .test_gate_lift_l4e_r41 import fixture_key
 
@@ -53,6 +54,24 @@ class DerivedReaders(PlanLedger):
         result, x = self.admitted({"item_key": fixture_key(), "write_scope": ["records.md"]})
         self.assertEqual(self.derive().j._context(x), (("records.md",), fixture_key()))
         self.assertEqual(derived_context(self.derive().s, result), (("records.md",), fixture_key()))
+
+    def test_w_keeps_to_the_derived_scope(self) -> None:
+        """§5.10 (b): ``W`` holds the changed units inside the target's scope. A change outside the contract's
+        ``records.md`` (here ``src``, admitted: conformance owns the write-scope check) is not judged; with no scope
+        read, ``W`` would be every changed unit (same-family check of dccbb149, N1)."""
+
+        result, x = self.submission(self.issued_item, files={"records.md": "# Records\nDocumented.\n",
+                                                             "src/io.py": "# changed\n"})
+        decision = self.admit(self.signed(self.issued_item, [result]))
+        self.assertEqual((decision.decision, decision.refused), ("ACCEPT", ()), decision)
+        self.assertEqual(sorted(u for u, _ in self.derive().j._transformation_work(x, None)[0]), ["records"])
+
+    def test_policy_units_of_an_unadmitted_review_read_the_derived_scope(self) -> None:
+        """§5.10 (e)'s fallback for a work judgment not yet admitted: the transformation's scope, derived (N1)."""
+
+        _, x = self.admitted()
+        review = record("REVIEW", target={"transformation": x}, outcome="PASS", frame={"transformation": x}, basis=[])
+        self.assertEqual(self.derive().j._policy_units(review), ["records", "records.md"])
 
     def test_the_briefing_keys_a_result_by_its_derived_key(self) -> None:
         result, _ = self.admitted()

@@ -1,12 +1,14 @@
 # F-S24c repaired: derivation reads the producing context from its one owner
 
-**Status: repair revision 1 on the scratch branch `claude/f-s24c`, for its same-family check; not integrated.**
+**Status: repair revision 2 on the scratch branch `claude/f-s24c`; revision 1 (`dccbb149`) passed its same-family check with notes N1-N5 ([report](F-S24C-REPAIR-CHECK-DCCBB149-CLAUDE.md)), settled here; for a GPT-family review; not integrated.**
 Governing SSDP 7.2.1. Claude (Anthropic family) wrote the repair and this record on 2026-11-19, on `24653438`
 (F-S24b integrated, gate-lift plan revision 176). It is AI-asserted build evidence, not stakeholder acceptance. The
 finding is the author's, from the F-S24b repair
 ([record](F-S24B-REPAIR-SSDS-8.0.md#found-on-the-way-not-repaired-here)), confirmed statically by that repair's
 same-family check ([report](F-S24B-REPAIR-CHECK-B6CF8417-CLAUDE.md), which added the briefing's reader). Earliest
-owner D4: reading R41 already states the rule; no accepted text changes.
+owner D4: reading R41 already states the rule. Only R41's "one owner" sentence changes, from
+`checks.producing_context` to `ssds.derivation.context`, in gate-lift plan revision 177 (the check's N2): it is a D4
+detailing choice, and no Manual or catalogue text changes.
 
 ## The defect
 
@@ -59,16 +61,19 @@ item-level reviews lose work found only by its key.
   contract's write scope may hold a prefix or a nested path. Derivation now reads the contract's scope, so the
   grammar no longer limits what a judgment covers: a task whose contract names such a scope simply omits the value,
   and Admission derives it. Widening the grammar, an in-place schema-1 change needing the stakeholder's
-  confirmation, is therefore not needed for F-S24c, and is not done. The F-S24b record's grammar note is answered
-  here.
+  confirmation, is therefore not needed for F-S24c, and is not done. This answers only the `binding.write_scope`
+  half of the F-S24b record's grammar note. Its other half, an integrated target's `scope` held to unit-grammar
+  names, goes to L9 with N1 and `_own_units` (the check's N3).
 - `_own_units` (an integrated target's raw `scope` entries) and N1 (an integrated target's scope not checked
   against the item revision's write scope, owed at L9) are not this repair's.
 
 ## Tests
 
-`orchestrator/tests/ssds/test_gate_lift_f_s24c.py`, 6 tests:
+`orchestrator/tests/ssds/test_gate_lift_f_s24c.py`, 8 tests:
 - **`DerivedReaders`** (a real item obligation, `PlanLedger`): judgment reads the derived context and it equals
-  Admission's; equal authored values derive the same context; the briefing keys a result by its derived key; a
+  Admission's; equal authored values derive the same context; `W` keeps to the derived scope, so an admitted
+  change outside it (`src`) is not judged; an unadmitted review's policy units read the derived scope (both added
+  for the check's N1); the briefing keys a result by its derived key; a
   result naming another candidate has no context.
 - **`UnkeyedStaleRetained`**: the accepted `STALE_RETAINED` case, run with results that author no work key, still
   refuses the integrating request `STALE_RETAINED`; and an item's retained subjects find `X1`'s integration by the
@@ -78,23 +83,44 @@ item-level reviews lose work found only by its key.
 ("'review' not found in ()"), and the retained subjects are empty. The `DerivedReaders` tests name the new owner,
 so they cannot run there; the mutants below stand in for them.
 
+## The same-family check of revision 1
+
+`dccbb149` PASSED ([report](F-S24C-REPAIR-CHECK-DCCBB149-CLAUDE.md)): no SERIOUS CHALLENGE, no blocker. It confirmed
+the move faithful on every Admission input, the per-state cache sound, no remaining reader of a record's own
+`item_key` or `write_scope` in `orchestrator/src`, and the base failing as stated. Its notes:
+- **N1 (tests): settled.** Two readers had no behavioural test, `_policy_units` and `W`'s scope in
+  `_transformation_work`; its mutants `policy_units_authored` and `work_scope_authored` survived. Two tests are
+  added, and both mutants are in the runner.
+- **N2 (plan text): settled** in plan revision 177, which names the new owner in R41 and records the
+  binding-grammar decision the plan owed.
+- **N3 (the grammar note's other half): settled** above; it goes to L9.
+- **N4 (the equivalence reason): corrected** above.
+- **N5 (simplification, later):** `context._issue_position` duplicates `conformance.envelope_position`. Left for a
+  later cleanup; it is not a defect.
+- **Observation, not examined:** conformance derives a submitted change's scope its own way, from the current part
+  share, not at the issue position. It is outside R41's producing context and goes to L9 with N1, the other
+  write-scope reader.
+
 ## Evidence
 
-At revision 1, in the scratch clone (run logs in the untracked `scratch-c39-2026-11-17/f-s24c/`):
-- the new module: 6 tests OK; `test_gate_lift_l4e_r41`, `test_gate_lift_l4e`, `test_gate_lift_f_s24b`,
+At revision 2, in the scratch clone (run logs in the untracked `scratch-c39-2026-11-17/f-s24c/`):
+- the new module: 8 tests OK; `test_gate_lift_l4e_r41`, `test_gate_lift_l4e`, `test_gate_lift_f_s24b`,
   `test_judgment` and `test_admission_requests` OK;
-- mutants (`mutants_c.py`, `mutants-c1.txt`, over the new module, `test_gate_lift_l4e_r41`, `test_gate_lift_l4e`,
-  `test_admission_requests`, `test_judgment` and `test_gate_lift_f_s24b`): 10 of 11 killed, the no-op survives,
+- mutants (`mutants_c.py`, `mutants-c2.txt`, over the new module, `test_gate_lift_l4e_r41`, `test_gate_lift_l4e`,
+  `test_admission_requests`, `test_judgment` and `test_gate_lift_f_s24b`): 12 of 13 killed, the no-op survives,
   every replacement applied.
   - Killed: judgment's context, key or scope read from the record; `_key_of` always empty; the items and briefing
     readers reverted to the record's key; the derivation never run; the authored-value check dropped; a
-    non-submitting result given a context; the pending binding dropped.
-  - **Survives, equivalent: `pending_always`** (the pending binding used even when an envelope is stored). Admission
-    passes a pending object only when its canonical digest equals the record's `binding.envelope`; a stored
-    envelope under that digest holds the same bytes, so the issue position read is the same.
-- the full orchestrator suite, file by file: 185 files, none failed (`full-c1.txt`). The first run failed one file,
-  `test_fitness` (F11, the direct module import above; `full-c1-f11.txt`); the mutants ran before that one-line
-  import change, which touches none of their targets;
+    non-submitting result given a context; the pending binding dropped; and the check's two survivors at revision
+    1, `policy_units_authored` and `work_scope_authored`, now killed by the N1 tests.
+  - **Survives, equivalent: `pending_always`** (the pending binding used even when an envelope is stored).
+    Admission's `_pending_envelope` already returns `None` whenever the envelope is stored or the record is
+    admitted, so the mutated branch is never reached with a pending object (the check's N4 corrected the reason
+    first given).
+  - Revision 1's run (`mutants-c1.txt`): 10 of 11 killed, the same equivalent survivor.
+- the full orchestrator suite, file by file: 185 files, none failed (`full-c2.txt`). At revision 1 the first run
+  failed one file, `test_fitness` (F11, the direct module import above; `full-c1-f11.txt`), and the rerun passed
+  (`full-c1.txt`);
 - release state coherent; the protocol suite OK, 3 skipped; models `seeds: OK`; `git diff --check` clean.
 
 PEM stays cold: a first clean local defect in a reader, with no recurrence, migration or memory-bound plan. No D1
