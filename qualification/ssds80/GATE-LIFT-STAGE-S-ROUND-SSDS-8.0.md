@@ -1687,8 +1687,8 @@ Option B adds the list member. Evidence: S-28's 11 cases (five `proposed`).
 integrated here).
 - **What it does:** the drifted integration is refused as a non-merit wait. Then an item's candidate waits with
   `REVALIDATE(review)`, and a principal's `CONTRACT` candidate ends "4 review lost". It is disclosed at L10.
-- **What it leaves open:** the restoring review's brief does not yet carry the uncertainty as a required item
-  (`briefing.py:451`; the review's B3, L9b's to close or bound).
+- **Its restoring review's brief** carries `X`'s current uncertainty as a required review item (L9b revision 4,
+  closing the review's B3; `briefing.py`'s `memory_uncertainties`).
 - **What stays open:** SC-L9f-1 itself, because the interim is not the register's reading. C58 decides the register
   change: whether option A adopts the interim's mechanism, as proposed, or something else.
 - **Still refused:** an item-level review, by `gated` on every system (C9-G1). F1 keeps every real ledger out of
@@ -1992,6 +1992,7 @@ CHALLENGE SC-L9T1-1.** Revision 3 repairs:
   is an alternative, no longer refuted, and §4.4's `sat` is no longer cited for it.
 - **B5:** both interim branches are stated: an item waits with `REVALIDATE(review)`, and a `CONTRACT` candidate ends
   "4 review lost". So are the no-current-uncertainty and route-2 exclusions, and the model's bounds. One `proposed`
-  case is added, and the restoring brief's gap is noted as L9b's B3.
+  case is added. The restoring brief's gap, the review's B3, is L9b's: closed in L9b revision 4, whose re-review brief
+  carries `X`'s current uncertainty as a required review item.
 
 Cases: 44 (15 `settled`, 29 `proposed`), with 10 refuted readings, all reproduced. Not re-checked.

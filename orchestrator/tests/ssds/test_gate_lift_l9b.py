@@ -386,6 +386,9 @@ class UncertaintyDrift(l7e.Seventeen):
         self.assertFalse(w.review_records_uncertainty(bound["id"], x))
         self.assertNotIn(w.discharge(self.review_obligation(x)), ("DISCHARGED", "DISCHARGED_PROVISIONAL"))
         (revalidate,) = [o for o in w.obligations if o.kind == "REVALIDATE" and o.target == {"record": bound["id"]}]
+        now = {"obligation": self.item.id, "cause": "UNPARSEABLE"}
+        self.assertEqual(w.briefing.memory_uncertainties(revalidate), [now],
+                         "the re-review's brief carries the current cause as a required review item (Codex B3)")
 
         admission = self.admission_with_publisher()
         refused = self.integrate(admission, issued, result)
@@ -394,7 +397,6 @@ class UncertaintyDrift(l7e.Seventeen):
         self.assertFalse(on_merits(refused.reasons), "X stays pending")
         self.assertEqual(Workflow(self.derive()).s.integrated, {}, "X does not integrate")
 
-        now = {"obligation": self.item.id, "cause": "UNPARSEABLE"}
         rereviewer = self.issue_for(revalidate)
         verdict = self.bind(self.verdict(x, uncertainty=now, basis=self.judged(x)), rereviewer)
         own = self.bind(record("TASK_RESULT", target={"task": rereviewer.envelope["task_id"]}, outcome="COMPLETE",

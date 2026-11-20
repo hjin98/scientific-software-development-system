@@ -1,6 +1,7 @@
 # L9b: four defects the L9 surveys found, probed and repaired, and SC-L9f-1's interim
 
-**Status:** revision 3 on `claude/l9b` (on `1b4f00de`), not integrated. Governing SSDP 7.2.1. Author: Claude.
+**Status:** revision 4 on `claude/l9-t1` (on `1b4f00de`), not integrated. Revision 4 (Codex's review of `2cb1889b`,
+B3) gives the re-review's brief its required review item; revisions 1-3 are on `claude/l9b`. Governing SSDP 7.2.1. Author: Claude.
 Revision 1 (`c7dadf8c`) had a same-family check, NO-PASS on one small blocker (B1); revision 2 (`e6480f61`) repaired
 it, applied the check's notes, and added item 5, SERIOUS CHALLENGE SC-L9f-1's fail-closed interim (SD-225). Its
 recheck was NO-PASS on a new blocker, a strand for a principal's candidate; revision 3 repairs it. A bounded check
@@ -141,8 +142,11 @@ owner text fixes the behaviour and the build departed from it.
 - **The tests** run the item's whole trajectory through the real Admission and publisher (refused,
   `REVALIDATE(review)` derived, the re-review recording `UNPARSEABLE` admitted, then integrated), and the `CONTRACT`
   candidate's end on l7f's `Ends` flow.
-- **Carried (the recheck's notes).** N2: the re-review task's brief does not say which cause it must record
-  (`briefing.py:451`), so its reviewer reads the conformance view; to L9c with S-28. N3: beside the drifted review, a
+- **The re-review's brief (revision 4; Codex's review of `2cb1889b`, B3).** `Briefing.memory_uncertainties` gave a
+  `REVALIDATE(review)` brief no required review item, so the restoring route lacked the item Manual §16.11 (g)(1)
+  and §16.5 require. A review's revalidation is answered by a re-review of `X` (the integration design I4), so its
+  brief now carries `X`'s current result's uncertainty as `REVIEW(X)`'s does; the drift test asserts it.
+- **Carried (the recheck's notes).** N2 is closed by revision 4 (above). N3: beside the drifted review, a
   current passing review that does not qualify for another reason leaves `_review_revalidations` deriving nothing (I4's
   existing rule shares it), latent and by reading; to L9d. N5: the predicate compares the whole member, looser than
   template 5 in no harmful direction; for a re-attestation the uncertainty's obligation is the result's binding, the
@@ -164,8 +168,9 @@ owner text fixes the behaviour and the build departed from it.
 - `UncertaintyDrift` (1, l7e's route-one flow): item 5's trajectory for an item.
 - `ContractUncertaintyDrift` (1, l7f's `Ends` flow): item 5 for a principal's candidate; fails on revision 2.
 
-**Discrimination.** On `1b4f00de`'s source, 15 of the 19 fail (the unreadable-reader test errors there on a name
-the repair adds); the four that pass are the controls: before the re-partition, the sibling premise, the fresh HAS
+**Discrimination.** On `1b4f00de`'s source, 15 of the 19 do not pass: 12 failures and 3 errors, as Codex counted.
+The errors include names the repair adds (the unreadable-reader test's), so not every one discriminates behaviour.
+The four that pass are the controls: before the re-partition, the sibling premise, the fresh HAS
 and the integration case. On revision 1's source, the drift, ended-carrier and signed-modes tests fail. The check's
 mutant copies M1 and M7 each fail their new test. M9 (a stale HAS beside another `INCOMPLETE`) is not caught: its
 expected value is N2's open split, carried to L9d.

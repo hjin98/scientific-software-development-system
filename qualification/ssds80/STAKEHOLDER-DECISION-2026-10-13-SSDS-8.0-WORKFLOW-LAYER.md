@@ -1649,6 +1649,21 @@ question dialog:
 
 No admitted record changes.
 
+**140. L9's first tranche: SERIOUS CHALLENGE SC-L9T1-1 (2026-11-20).** Codex Astra's GPT-family review of the frozen
+candidate `2cb1889b` (`qualification/ssds80/L9-T1-REVIEW-2CB1889B-CODEX.md`) returned NO-PASS and raised SC-L9T1-1
+from Stage S batch 10's T1: Manual §31.1's G4 row requires, per subject, "demonstrated rollback (§19.7)", while
+§19.1 and §32.2 give a subject cut over from `UNGOVERNED` no rollback. Claude asked in the session's question dialog:
+
+- "SERIOUS CHALLENGE SC-L9T1-1, from Codex's review of the L9 tranche: Manual §31.1's G4 gate needs 'demonstrated rollback (§19.7)' per subject, but §19.1 and §32.2 give a subject cut over from UNGOVERNED no rollback, so such a subject could never pass G4. Nothing in L9 enacts G4, but it decides whether a cutover from UNGOVERNED can ever be qualified. How should it go?"
+
+> Later Manual batch (Recommended)
+
+  The options shown were "Later Manual batch (Recommended)": "Route it to the later Manual amendment batch with SC-F1 and SD-222, keeping today's text as the baseline. 7a/7b may still build fixture cutovers from UNGOVERNED, marked as never G4-qualifiable under the current text, and disclosed at L10."; "Record: no G4 for them": "Decide now that a subject cut over from UNGOVERNED is permanently outside G4 (it can never be qualified), recorded as your reading of §31.1 with no amendment. Batch 10 and 7b state it as settled."; and "Amend the Manual now": "Open a Manual amendment for §19.1/§31.1 before 7a/7b, for example requiring such a subject to pass through LEGACY first. 7a/7b's UNGOVERNED cutover cases wait on it."
+
+- **SD-226 (SC-L9T1-1):** SC-L9T1-1 goes to the later Manual amendment batch with SC-F1 and SD-222, as the question of whether a subject cut over from `UNGOVERNED` can meet G4's per-subject demonstrated rollback (§31.1, §19.1, §19.7, §32.2). Today's text stays the baseline. Phase G steps 7a and 7b may build fixture cutovers from `UNGOVERNED`, marked as never G4-qualifiable under the current text, and L10 discloses it. SC-L9T1-1 stays open until that batch; the gate-lift continues. Nothing here is a G4 decision.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

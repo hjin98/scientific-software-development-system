@@ -442,19 +442,30 @@ class Briefing:
         uncertainty ``{obligation, cause}`` a result carrying a candidate stated, its cause read in the frame of the
         transformation the review judges. A ``REVIEW(X)`` brief carries its submitting result's; an item-level review
         brief carries each of the item's enactments' that no acting passing review of that transformation records as
-        its ``memory_uncertainty`` (an acceptance binds one uncertainty for one obligation). Empty for any other
-        brief, and where the reader is unpinned; the uncertainty itself is decided in the result's evaluated state."""
+        its ``memory_uncertainty`` (an acceptance binds one uncertainty for one obligation). A ``REVALIDATE`` of a
+        passing review of ``X`` is answered by a re-review of ``X`` (the integration design I4), so its brief carries
+        ``X``'s as ``REVIEW(X)``'s does: SC-L9f-1's interim derives it when the cause changed, and the re-review must
+        record the current one (SD-225; Codex's review of 2cb1889b, B3). Empty for any other brief, and where the reader
+        is unpinned; the uncertainty itself is decided in the result's evaluated state."""
 
         from .outcomes import passing
         from .pem import pinned
 
-        if o.kind != "REVIEW" or not isinstance(o.target, dict) or not pinned(self.s):
+        target = o.target if isinstance(o.target, dict) else None
+        if o.kind == "REVALIDATE" and target is not None and target.get("record") in self.s.records:
+            reviewed = self.s.record(target["record"])
+            judged = reviewed.get("target") if reviewed["kind"] == "REVIEW" else None
+            target = {"transformation": judged["transformation"]} \
+                if isinstance(judged, dict) and "transformation" in judged else None
+        elif o.kind != "REVIEW":
+            target = None
+        if target is None or not pinned(self.s):
             return []
-        if "transformation" in o.target:
-            result = self.w.current_result(o.target["transformation"])  # R46
+        if "transformation" in target:
+            result = self.w.current_result(target["transformation"])  # R46
             results = [(result, False)] if result is not None else []
-        elif o.target.get("integrated") == "ITEM":
-            holder = next((i for i in self.w.items.all if i.key == o.target.get("of")), None)
+        elif target.get("integrated") == "ITEM":
+            holder = next((i for i in self.w.items.all if i.key == target.get("of")), None)
             results = [(e.result, True) for item in ((holder, *holder.parts) if holder is not None else ())
                        for e in item.enactments if e.transformation]
         else:
