@@ -3,27 +3,23 @@
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module, and this
 module imports nothing from production code.
 
-* S-25, the cutover and rollback record (Manual §19.1, §19.5, §19.7, §0.4 B2/B3; catalogue §7.4, §19.5; A11 §4.6,
-  §4.11; register S-5 units row; R157). The shared form for every record with ``NATIVE`` on one side:
-  ``{subject|unit, from, to, quiescence}`` into ``NATIVE`` and ``{subject|unit, from, to, baseline}`` out of it.
-  ``quiescence`` is a list, possibly empty, of ``{run: {kind, locator}, disposition}`` with no run twice;
-  ``baseline`` is ``{protocol, public_source, recovery}``, full commit identities (``public_source`` may be ``NONE``,
-  as the release state allows), its ``protocol`` the target ``LEGACY(p)``'s. A subject's rollback goes back to the
-  ``LEGACY(p)`` its current ``NATIVE`` tenure was cut over from; a unit's to any ``LEGACY(p)`` subject (§19.1).
-* S-26, condition 6: the designated human's signed cutover ``MODE_TRANSITION`` (a "human-gated" lifecycle record,
-  Manual §3.5, §19.6, §19.9) is the cutover decision and condition 5's attestation; "the cutover gate" the frame
-  derives is the native subject's ordinary gates, and no separate system gate is owed. ``separate_gate`` (C55's
-  alternative) is the reading where a ``GATE_DECISION`` on a derived cutover gate is also required.
-* S-27, condition 2 on a subject: every unit of ``s`` the carrier changes needs a path of current, unvetoed
-  equivalences of a class covering ``MIGRATION`` (catalogue §4.4: ``MIGRATION``, ``EDITORIAL``, ``REPRESENTATION``)
-  from its pre-cutover revision to its native one; an unchanged tree holds vacuously; "a separately governed change"
-  is a change other than the carrier (``authoring_route``, C57's alternative, lets an ``AUTHOR`` carrier's own
-  governance stand for it).
-* S-28, template 5 with several uncertainties: on the built rules two can be outstanding at an item-level review (a
-  route-1 uncertainty read in the frame drifts between ``REVIEW(X)``'s admission and the integration, in two parts).
-  Option A (recommended, C58): an integration waits until a passing review it relies on records the uncertainty in
-  the integrating state, and the item-level carry reads only the work the review judges; the carried set is then
-  empty on every history.
+Case labels (run_models.py): ``settled`` is what owner text decides; ``proposed`` is this draft's recommended branch
+of a choice put to the stakeholder (C53, C55, C57, C58); every other computed, unrefuted reading is an alternative
+put to the stakeholder with it.
+
+* S-25, the cutover and rollback record (Manual §19.1, §19.5, §19.7, §0.4 B1-B3, §29.7, §31.1 G4; catalogue §7.4,
+  §19.5; A11 §4.6, §4.11; register S-5 units row; R157). The proposed shared form for every record with ``NATIVE``
+  on one side: ``{subject|unit, from, to, quiescence}`` into ``NATIVE`` and ``{subject|unit, from, to, baseline}``
+  out of it. Whose baseline a subject resumes is C53 (c): ``proposed`` reads the subject's own pre-cutover
+  ``LEGACY(p)``; ``repository_baseline`` (§0.4 B3, §29.7) and ``any_legacy`` are its alternatives.
+* S-26, condition 6 (C55): ``proposed`` reads the designated human's signed cutover ``MODE_TRANSITION`` as the
+  decision; ``separate_gate`` is the alternative, a Manual question if chosen.
+* S-27, condition 2 (C57): ``proposed`` is the literal reading, one current ``MIGRATION``-class equivalence on the
+  subject itself from its pre-cutover revision to its native one; ``per_part``, ``covering_classes`` and
+  ``authoring_route`` are the alternatives.
+* S-28 and SC-L9f-1 (C58): on the built rules an integration admits a route-1 uncertainty whose cause drifted after
+  its passing review, which no judgment accepted (confirmed by the check's probe through the real Admission).
+  ``option_a`` (proposed) re-reads the uncertainty at integration and waits until a passing review records it.
 """
 
 from __future__ import annotations
@@ -156,7 +152,9 @@ def frame_exists(record_from, mode_at_record, mode_at_integration, reading: str 
 
 
 def source_readings_agree() -> bool:
-    """Over every admitted history of three modes: the two readings give the same frame."""
+    """Over every admitted history of three modes, the two readings give the same frame. This holds by construction
+    (the member's admission check forces ``from`` to the held mode), so it is a definitional remark, not evidence:
+    the choice between them is representational."""
 
     modes = [L("7.2.1"), L("7.1.0"), U]
     for rec_from, at_rec, at_int in itertools.product(modes, repeat=3):
@@ -170,10 +168,10 @@ def source_readings_agree() -> bool:
 # ---------------------------------------------------------------- S-25: rollback
 
 
-REPOSITORY_BASELINE = "7.2.1"  # Manual §29.7's "currently 7.2.1", for the refuted reading only
+REPOSITORY_BASELINE = "7.2.1"  # Manual §29.7's "currently 7.2.1" (with §0.4 B3): C53 (c)'s alternative
 
 
-def subject_rollback(cut_over_from, current, fields: dict, reading: str = "settled") -> str:
+def subject_rollback(cut_over_from, current, fields: dict, reading: str = "proposed") -> str:
     """A subject's rollback at its admission (§19.1: "any other at its admission"). ``cut_over_from``: the source
     mode of the cutover that started the current NATIVE tenure, or None when no cutover did (a NATIVE genesis)."""
 
@@ -183,10 +181,12 @@ def subject_rollback(cut_over_from, current, fields: dict, reading: str = "settl
     if fields["from"] != current:
         return "REF_TARGET"                            # the record names the modes it moves between
     target = fields["to"]
-    if reading == "settled":
+    if reading == "proposed":
         if cut_over_from is None or cut_over_from.get("mode") != "LEGACY" or cut_over_from != target:
             return "ENACTMENT_ROLLBACK"                # "back to LEGACY(p)": the pre-cutover process resumes
     elif reading == "repository_baseline":
+        if cut_over_from is not None and cut_over_from.get("mode") != "LEGACY":
+            return "ENACTMENT_ROLLBACK"                # §19.1: an UNGOVERNED subject cut over has none
         if target["protocol"] != REPOSITORY_BASELINE:
             return "ENACTMENT_ROLLBACK"
     return "ADMIT"                                     # any_legacy: the form alone
@@ -254,7 +254,7 @@ COVERING = frozenset({"MIGRATION", "EDITORIAL", "REPRESENTATION"})
 
 
 def _path(unit: str, start, end, equivalences, classes, vetoed) -> bool:
-    """§4.4: a path of passing hops of covering classes, each in its recorded direction, none vetoed."""
+    """§4.4: a path of passing hops of the given classes, each in its recorded direction, none vetoed."""
 
     frontier, seen = [start], {start}
     while frontier:
@@ -268,20 +268,29 @@ def _path(unit: str, start, end, equivalences, classes, vetoed) -> bool:
     return False
 
 
-def condition_2(units, before: dict, after: dict, equivalences=frozenset(), vetoed=frozenset(),
-                carrier: str = "MIGRATE", reading: str = "settled") -> bool:
-    """Condition 2 on ``s`` (or, for a unit's cutover, on the moved unit alone): ``before`` is the pre-cutover
-    revision of each unit (by S-16, the carrier's base for its own units), ``after`` the native one (``X``'s)."""
+def condition_2(subject: str, parts: tuple, before: dict, after: dict, equivalences=frozenset(), vetoed=frozenset(),
+                carrier: str = "MIGRATE", reading: str = "proposed") -> bool:
+    """Condition 2 for ``subject`` (for a unit's cutover, ``subject`` is the moved unit and ``parts`` is empty).
+    ``before``/``after``: each unit's pre-cutover and native revision (``X``'s; by S-16 the base for its own units).
 
-    changed = [u for u in units if before[u] != after[u]]
+    ``proposed`` (literal): one current, unvetoed equivalence of class ``MIGRATION`` on the subject itself, from its
+    pre-cutover revision to its native one (Manual §19.5 (2), catalogue §19.5 (2)); an unchanged revision needs none
+    (§4.4's ``sat`` is ``T`` when the revision is the recorded one). ``per_part``: one on each changed part instead
+    (A11's per-unit pattern, stated for status). ``covering_classes``: §4.4 paths of ``MIGRATION``, ``EDITORIAL`` or
+    ``REPRESENTATION`` hops. ``authoring_route``: an ``AUTHOR`` carrier's own governance is the separately governed
+    change."""
+
     if reading == "authoring_route" and carrier == "AUTHOR":
-        return True                                    # C57's alternative: the AUTHOR route is the governed change
-    if reading == "needs_equivalence_on_unchanged" and not changed:
-        return any(e[0] in units for e in equivalences)
-    classes = {"MIGRATION"} if reading == "strict_class" else COVERING
-    if reading == "whole_subject":
-        return not changed or any(_path(u, before[u], after[u], equivalences, classes, vetoed) for u in changed)
-    return all(_path(u, before[u], after[u], equivalences, classes, vetoed) for u in changed)
+        return True
+    targets = [p for p in parts if before[p] != after[p]] if reading == "per_part" else \
+        ([subject] if before[subject] != after[subject] else [])
+    if reading == "needs_equivalence_on_unchanged" and not targets:
+        return any(e[0] in (subject, *parts) for e in equivalences)
+    classes = COVERING if reading == "covering_classes" else {"MIGRATION"}
+    if reading == "covering_classes":
+        return all(_path(u, before[u], after[u], equivalences, classes, vetoed) for u in targets)
+    return all(any(q == (u, before[u], after[u], "MIGRATION") and q[:3] not in vetoed for q in equivalences)
+               for u in targets)
 
 
 # ---------------------------------------------------------------- S-28: template 5 on an item-level review
@@ -341,9 +350,10 @@ def carried(parts: dict, integration: str = "built", reading: str = "judged_only
 
 
 def at_most_one_on_every_history(integration: str, max_parts: int = 2) -> bool:
-    """Every history of up to ``max_parts`` parts with one or two iterations each, every cause in {None, A, B} at the
-    review and at the integration, every review outcome and re-review: the judged-only carried set has at most one
-    member."""
+    """Every history of up to ``max_parts`` parts with ONE enactment each, every cause in {None, A, B} at the review
+    and at the integration, every review outcome, with and without a re-review: whether the judged-only carried set
+    has at most one member. Under ``option_a`` the result is a tautology of ``integrates`` and ``carried`` sharing
+    ``_recorded``: it shows what the rule claims, not independent evidence."""
 
     causes = [None, "A", "B"]
     one = [dict(u_review=r, review=o, integrates=True, u_int=i, rereview=rr)
@@ -361,9 +371,26 @@ def at_most_one_on_every_history(integration: str, max_parts: int = 2) -> bool:
 
 
 def carried_is_empty_on_every_history(integration: str = "option_a") -> bool:
+    """One part, one enactment, the same enumeration: the carried set is empty. A tautology under ``option_a``
+    (above)."""
+
     causes = [None, "A", "B"]
     for r, o, i, rr in itertools.product(causes, ("PASS", "NO_PASS"), causes, (False, True)):
         e = dict(u_review=r and ("o", r), review=o, integrates=True, u_int=i and ("o", i), rereview=rr)
         if carried({"p": [e]}, integration):
             return False
     return True
+
+
+def integration_outcome(e: dict, integration: str = "built") -> tuple:
+    """SC-L9f-1's drift path for one unpartitioned item (the check's probe): the integration's outcome and the route-1
+    uncertainties it carries that no passing review of ``X`` recorded. ``built``: ``review_codes`` reads discharge
+    and judged content only, so it integrates. ``option_a``: it waits (non-merit, ``X`` pending) until a passing
+    review records the uncertainty in the integrating state."""
+
+    if not e.get("integrates") or e.get("review") != "PASS":
+        return ("PENDING", [])
+    if not integrates(e, integration):
+        return ("PENDING", [])
+    u = e.get("u_int")
+    return ("INTEGRATE", [] if u is None or u in _recorded(e) else [u])
