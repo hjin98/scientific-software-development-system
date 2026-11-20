@@ -1617,6 +1617,22 @@ The same dialog also asked whether to fast-forward the local `codex/l8-next` and
 
 No admitted record changes.
 
+**138. L9's split: C52, an integrated target's `scope` (2026-11-20).** The gate-lift plan's revision 179 (§4.11)
+split L9 from three read-only surveys. Its same-family check was NO-PASS on one blocker, which was repaired, and the
+recheck PASSED. Claude asked in the session's question dialog:
+
+- "C52 (L9c): a review of an integrated item names its target by the item's work key and integration positions. The schema also allows an optional `scope` there, but only as plain unit names, while a contract's write scope can hold prefixes and nested paths. No such review has ever been admissible, so no ledger holds one. How should an `ITEM` target's `scope` work?"
+
+> Omit it, derive W (Recommended)
+
+  The options shown were "Omit it, derive W (Recommended)": "An ITEM target carries no scope; the judged work W is derived from the item's own work, as F-S24c did for the binding. A target giving a scope is refused. No schema widening, and no admitted record changes meaning, since none exists."; and "Widen the grammar": "Allow prefixes and nested paths in `scope`, and refuse a scope that differs from the item revision's write scope (N1). This is an in-place change to schema 1."
+
+- **SD-224 (C52):** an `ITEM` integrated target carries no `scope`. Its judgment's `W` is derived from the item's own work (§5.10 (b)), and a `REVIEW` whose `ITEM` target gives a `scope` is refused. Schema 1's grammar is not widened. Because no `REVIEW` of an integrated target has ever been admissible, refusing the member changes the meaning of no admitted record. N1 (a given scope checked against the item revision's write scope) has nothing left to check for `ITEM`. The scope's meaning on `JOINT_INVARIANT` and `HIGH_CONSEQUENCE` targets remains a reading for L9c.
+
+The same dialog also asked whether to fast-forward the local `codex/l8-next` and `ssds-8.0-graph-native-architecture` from `50a8b284` to `1232260e`, revision 179's closed check. The answer was "Yes, fast-forward both (Recommended)". Both were fast-forwarded, and nothing was pushed.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
