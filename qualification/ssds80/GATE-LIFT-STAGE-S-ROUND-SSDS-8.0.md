@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+  batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, not checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -1183,6 +1183,401 @@ stakeholder record is blob `bad05396` (item 118, SD-190). The C36-C41 draft and 
 
 PEM stays cold: no trigger fires. This raises a reading of accepted text; it reworks no mature mechanism and recovers
 nothing. No D1 or D2 authority is read or changed, and no realized result is produced or reviewed.
+
+## Batch 10: the cutover and rollback forms (S-25 to S-28), proposed 2026-11-20
+
+<a id="batch-10-the-cutover-and-rollback-forms-s-25-to-s-28-proposed-2026-11-20"></a>
+
+**Status: proposed, not checked.** Governing SSDP 7.2.1. Claude (Anthropic family) drafted this batch for the
+gate-lift plan's L9f (§4.11). It is AI-asserted, not stakeholder acceptance, and no row here binds until its check
+passes and the stakeholder answers C53-C58. S-29 is not drafted: it is conditional on L9e's reading.
+
+**What needs the stakeholder, first.**
+- **No item stopped as a Manual question.** Each model below uses only semantics the Manual or catalogue states.
+  Three points are readings of ambiguous accepted text, and each is put to the stakeholder with its alternative:
+  - S-25's baseline binding (C53 (c));
+  - S-26's condition 6 (C55);
+  - S-27's "separately governed change" (C57).
+  Survey B's SC-cand-1 and SC-cand-2 are not raised as SERIOUS CHALLENGEs: the texts below decide each well enough
+  to build, failing closed.
+- **S-28 does not dissolve.** On the built rules, two memory uncertainties can be outstanding at one item-level
+  review, so SC-C9-1's condition holds. C58 asks which change closes it. The same reading finds a related gap
+  outside item-level reviews: an integration can carry an uncertainty that no judgment accepted (F-S28a below). That
+  is a static reading, not probed.
+- **Wording clarifications** for the later Manual amendment batch (the SD-120 and SD-222 pattern), none a
+  precondition:
+  - the singular, repository-wide "pre-cutover baseline" of §0.4 B3 and §29.7 beside a subject's own `LEGACY(p)`
+    (S-25);
+  - catalogue §19.5's "the cutover gate" (S-26);
+  - §19.5 (2)'s "a separately governed change" (S-27).
+
+Model `models/cutover_gl.py`; cases `models/cases_gl_cutover.py` (39 cases; settled misses 0; 14 refuted readings,
+all reproduced). Three alternatives the stakeholder may choose are computed but not refuted: `separate_gate`,
+`authoring_route`, and the held source mode (inside its case). A scratch mutation pass over the model ran nine
+mutants, and all are killed. One mutant was first written so that it changed nothing; it was rewritten, and that
+rewrite is killed.
+
+### Bindings
+
+Repository commit `1b4f00de1bf129e8d9b44ca50a81b403ce87f9d8`. Blobs:
+- the Manual `38f75696`: §0.4 (B1-B3, M6), §0.6, §3.5, §16.11 (g), §19.1, §19.3, §19.5-§19.7, §19.9, §28, §29.7, §32.2;
+- the catalogue `90bf3eae`: §3.4, §4.4, §7.4-§7.6, §10.2, §13.3, §19.5-§19.7;
+- the G2 register `ff133c5d`: §19 row, S-5 status and units rows, §5.6;
+- the gate-lift plan `36580370`: §4.2's L2e reading, R46, R156-R158, R160, §4.11;
+- the stakeholder record `3acecd08`: SD-146, SD-187, SD-192, SD-194, SD-196, SD-202, SD-224;
+- A11 `da406246`: §4.6, §4.11, §4.12, §8 #10;
+- the Phase G plan `f68fbc3d`: GR10, GR28, GR29, §4's 61cd09b N6;
+- the S-10 draft `eebda3b9`: item 5, §8.
+
+Code read, at the same commit:
+- `admission/legality.py` `memory_refusals` (blob `a7811f70`);
+- `derivation/briefing.py` `memory_uncertainties` (`d0562b11`);
+- `derivation/conformance.py` `evaluated` and `uncertainty` (`333d4582`);
+- `admission/engine.py` `review_codes` (`553a7009`);
+- `ledger/schema.py` (`is_mode`, `COMMIT_RE`, the `MODE_TRANSITION` forms);
+- `derivation/items.py` (`Enactment`, `item_level_target`);
+- `derivation/workflow.py` `_review_obligations`.
+
+Surveys B and C (`6fac10e9`, `9f4711c0`) and `PROTOCOL-RELEASE-STATE.yaml` are read as data, not authority. PEM
+stays cold: no trigger fires. This designs new forms; it reworks no mature mechanism and recovers nothing. No D1 or D2
+authority is read or changed. No realized result is produced or reviewed.
+
+### S-25. The cutover and rollback record (B9-G2 to B9-G4; Manual §19.1, §19.5, §19.7; catalogue §7.4, §19.5)
+
+**Sources.** Manual §19.1, §19.5, §19.7, §0.4 B1-B3, §29.7; catalogue §7.4, §19.5; A11 §4.6, §4.11; the register's
+S-5 units row; R157; SD-187's "later" list.
+
+**The question.** The 6b subject form `{subject, mode}` names no source mode, yet catalogue §7.4 and §19.5 compare
+"the record's source mode" with `s`'s admitted mode. R157 puts the quiescence list and the resumed baseline in "one
+form shared with the subject-level cutover and rollback records", and leaves open the baseline's identity type.
+Five sub-questions:
+- (a) the source mode;
+- (b) the quiescence list's run identity, emptiness and uniqueness;
+- (c) whose baseline a rollback resumes;
+- (d) the baseline's identity type;
+- (e) what Admission can check of "never guessed" when derivation reads no release-state file (GR10).
+
+**(a) The source mode.** The two readings give the same frame on every admitted history
+(`source_mode_readings_agree_on_every_admitted_history`):
+- **a signed `from` member**, checked against `s`'s admitted mode at the record's own admission;
+- **the held mode**, `s`'s mode read at the record's position, with no member.
+
+They differ in one way. A record that misnames the mode it leaves is refused at once under the member, while under the
+held reading no such record can be written (`a_wrong_source_mode_is_refused_at_the_records_own_admission`).
+**Recommended: the member.** It lets the human's signature name the `LEGACY(p)` it leaves, which is the `p` the
+quiescence list is about ("runs bound to `p`"). It makes the subject's record the unit form's twin (§19.5: "recorded
+and admitted as a subject's cutover record is"). It also gives S-25 (c) a ledger fact to read. It is an in-place
+schema-1 change, so C53 asks for it.
+
+**The form (recommended).** Every record with `NATIVE` on one side uses one shared form; 6b's `{subject, mode}`
+stays for non-`NATIVE` subject moves only (GR29), as does `{unit, from, to}`.
+- **Into `NATIVE`:** `{subject | unit, from, to, quiescence}`, with `from` `LEGACY(p)` or `UNGOVERNED`.
+- **Out of `NATIVE`:** `{subject | unit, from, to, baseline}`, with `to` `LEGACY(p)`.
+- **Refused:** `NATIVE` to `NATIVE` (a ruleset-only change is neither a cutover nor a rollback; GR29's latent
+  difference stays unreachable); any `UNCLASSIFIED` side (`REF_MODE`); a `NATIVE` side in 6b's form.
+- **The target `NATIVE`'s ruleset** equals the system in force (B9-G8, GR29). That is 7a's check, not modelled here.
+
+**(b) The quiescence list.** Catalogue §19.5 (5): "every known in-flight legacy run on `s` (open workplans, branches
+and tasks bound to `p` that touch `s`)", each `DRAINED`, `PINNED` or `MIGRATED`, "attested complete by the human
+gate".
+- **Entry:** `{run: {kind, locator}, disposition}`, where `kind` is `WORKPLAN`, `BRANCH` or `TASK` and `locator` is an
+  exact string, compared by equality and never normalized (A11's repository-identity rule).
+- **Empty allowed:** `[]` states that no run is known. "Every known" can be none, and R158 set the precedent for the
+  fork's list.
+- **Absent refused:** an absent member states nothing, which is not an attestation (`SCHEMA_RECORD`).
+- **No run twice:** a duplicate is refused even with another disposition (S-8's B8, and R3's and R9's uniqueness).
+- **Unknown disposition refused.**
+- **The attestation is the signed record itself.** No separate member is added: the designated human signs it (S-26).
+- **What SSDS does not check.** Completeness is the human's attestation "to its knowledge" (M6), and SSDS verifies no
+  locator. The list names legacy-process runs, those bound to `p`. SSDS's own open or suspended tasks are governed by
+  derivation, and nothing derives an entry from them. The plan's L9e note gives a reason to build before 7a: "suspended
+  tasks are open tasks for the quiescence list". Under this reading that reason falls away, though L9e's other
+  reasons for preceding 7a may stand.
+
+Weighed against: `nonempty_quiescence`, `optional_quiescence` and `duplicates_allowed`, each refuted by a case.
+Not offered: a mechanical completeness check over SSDS tasks touching `s`. No text gives one, and it would be new
+semantics.
+
+**(c) Whose baseline.** Manual §19.7: "version rollback to the immutable pre-cutover baseline (B2) ... resume the
+pinned baseline process there ... The `MODE_TRANSITION` back to `LEGACY(p)`". §19.1: a unit goes "only to a `LEGACY(p)`
+subject, by a human-gated record naming the baseline from which that process resumes".
+- **The reading (recommended, C53 (c)):**
+  - **A subject** rolls back only to the `LEGACY(p)` that its current `NATIVE` tenure was cut over from (the enacting
+    cutover record's `from`). The words that settle it are "back", "resume", "pre-cutover", and §19.5's reuse of
+    the symbol `LEGACY(p)`; B1 adds that older version-bound work stays under its declared version.
+  - **No baseline exists** for a subject cut over from `UNGOVERNED` ("an `UNGOVERNED` subject cut over has none",
+    §19.1, §32.2), nor for one that no cutover made `NATIVE` (a `NATIVE` genesis). Both are refused
+    `ENACTMENT_ROLLBACK`.
+  - **A unit** may roll back into any `LEGACY(p)` subject, as §19.1 says. Its baseline is that subject's process.
+- **Weighed against, each refuted by a case:**
+  - `any_legacy`: any `LEGACY(q)` with a release entry, which would let an ex-`UNGOVERNED` subject "resume" a process
+    it never had;
+  - `repository_baseline`: the repository-wide value, "currently 7.2.1".
+- **The tension, disclosed.** §0.4 B3 ("the pre-cutover baseline is resolved from `PROTOCOL-RELEASE-STATE.yaml`") and
+  §29.7's table ("currently 7.2.1") speak of one repository-wide baseline. The two readings coincide whenever
+  the subject's `p` is that value, which is every Case B subject on today's fixtures. They differ only for a subject
+  under an older `p`, and there the reading follows §19.7's "back" and B1. A wording clarification may follow. If the
+  stakeholder prefers the repository-wide reading, it needs a ledger fact that names that baseline, which no text
+  gives, and it then becomes a Manual question.
+
+**(d) The baseline's identity type.** `baseline: {protocol, public_source, recovery}`:
+- `protocol` equals the target `LEGACY(p)`'s `p`;
+- `recovery` is a full commit identity (`COMMIT_RE`'s 40 or 64 hex digits);
+- `public_source` is a full commit identity or `NONE`, as the release state's historical entries allow (5.16.0 and
+  6.0.0 have none); §29.7 keeps "public fallback and recovery distinct".
+
+These mirror the release state's entry for `p`. They are the immutable identities the process resumes from, and SSDS
+owns neither them nor their meaning (§28's version table). Refused:
+- a ref name such as `main` (`SCHEMA_RECORD`; `ref_names` is refuted, "never guessed");
+- a protocol other than the target's (`ENACTMENT_ROLLBACK`);
+- a missing baseline (`ENACTMENT_ROLLBACK`, A11 §4.11's "a missing rollback");
+- a target of `UNGOVERNED` (`ENACTMENT_ROLLBACK`).
+
+Alternative: `{protocol, source}`, a single commit. It is simpler, but it conflates the two identities §29.7 keeps
+apart.
+
+**(e) "Never guessed".** Admission checks what it can without reading the release state:
+- the baseline is present and names no default;
+- its protocol is the target's and, for a subject, the pre-cutover `p`;
+- its references are immutable identities, never a branch, tag, "latest", accepted-current or a host's
+  installation.
+
+The resolution from `PROTOCOL-RELEASE-STATE.yaml` is the signing human's attestation, shown by the inspector. That is
+the `LEGACY_ACCEPTANCE` pattern (§19.2: it "cites" the release-state entry; its built form records the citation).
+- **Not recommended:** Admission reading the release-state blob at a cited commit. SSDS would parse a file the SSDP
+  release process owns, and in the protocol repository, which is not always the product repository.
+
+**What it realizes.** Manual §19.1, §19.5 (5), §19.7, M6 and B2. It fixes A11 §4.11's unit-form members and gives the
+6b form its `NATIVE` twin.
+
+**Proposed register row.** §19.1 and §19.7, §3.4 `MODE_TRANSITION`'s `NATIVE` forms (S-25): **REPLACE**, adding the
+shared form above to the S-5 units row and the §19 row:
+- the `quiescence` and `baseline` members and the subject's `from`;
+- a subject's rollback only to its pre-cutover `LEGACY(p)`, refused from an `UNGOVERNED` origin or with no cutover
+  (`ENACTMENT_ROLLBACK`);
+- the record's form refusals at its own admission.
+
+Evidence: S-25's 20 cases. Closes B9-G2 to B9-G4 once C53 is answered. Needs SD-187's later confirmation (C53).
+
+**Still failing closed meanwhile:**
+- every `NATIVE` record, refused `SCHEMA_RECORD` (`schema.py:818-819`), or at `admit_lifecycle` and replay
+  (`mode_moves.py:279-280`; `history.py`'s fold raises `Undecidable` under `/3`);
+- `cross_mode_moves` skipping `NATIVE` edges, so a crossing is `STRUCT_MODE_MIXED`.
+
+### S-26. Condition 6 and the cutover gate (B9-G7; Manual §19.5 (5)-(6); catalogue §19.5, §7.5, §10.2)
+
+**The question.** Is the signed cutover `MODE_TRANSITION`, with condition 5's attestation, the cutover decision? Or
+is a separate decision owed on a derived "cutover gate", and if so with what identity, holder and currency?
+
+**The reading (recommended, C55): the record is the decision.**
+1. **"Human-gated" is the Manual's word for a lifecycle record by an authenticated human.** See §3.5 and §19.9's "Like
+   every lifecycle record it is human-gated", and §19.6's "a human-gated lifecycle record". Catalogue §19.5 calls the
+   cutover record "a lifecycle record, so an authenticated human".
+2. **The designations match.** §19.3 designates a human "for its cutover decision (§19.5 condition 6)". Catalogue
+   §19.5 has "the actor policy designates" record the `MODE_TRANSITION` directly.
+3. **The gate the frame derives is the subject's ordinary one.** Catalogue §19.5 says that once the record acts,
+   "`REVIEW(s, r)`, `ACCEPT(s)` and the cutover gate are derived there like any frame obligation". The same section's
+   re-application needs "fresh acceptance and gate" while "conditions 1-6 are not re-checked". So its "gate" is the
+   native subject's ordinary gate: the carrier item's gates on `s`'s revision (§7.5, §10.2's `GATE(g)` for a
+   policy-required gate). It is not a seventh mechanism.
+4. **No text gives a system cutover gate** its identity, its readiness, its evidence core, or how its term would stay
+   out of `s`'s validity after the cutover.
+
+**Identity, holder and currency under the reading:**
+- **Holder:** the subject's domain `cutover_holders` (for a unit's cutover, `T`'s domain). With none designated, the
+  record is refused (B9-G6 below).
+- **Currency:** the enactment. The record acts only in its enactment's frames, once per enactment, and never after
+  the carrier integrates, so a new iteration needs its own record (`condition_6_is_current_only_in_its_own_enactment`).
+- **Gates:** the carrier item's ordinary gates on `s`, in the run `rid` that is `X`'s enactment.
+
+**The alternative (C55 (b)): a separate system gate.** `GATE(cutover)` on `(s, σ, r)` would be derived only in a frame
+where the record acts. It would be held by `cutover_holders`, answered by a `GATE_DECISION` in frame `id(X)`, in the
+run that is `X`'s enactment, with its term read by condition 6 alone.
+- **What it buys:**
+  - the decision comes last, on the gate brief's evidence core (§16.6);
+  - the gate gives `REJECT`, supersession and qualification.
+- **What it costs:** new register text for every part of that gate, and a rule for a `QUALIFIED` decision. Whether a
+  qualified decision enacts would be a further choice.
+
+**The costs of the reading, disclosed:**
+- **The decision comes first.** The record must be admitted before `ACCEPT(s)` is derived in the frame, so the
+  decision precedes the owner's acceptance. Conditions 1-5 stay mechanical enactment conditions at integration, and
+  condition 3 is a separate judge's.
+- **No decline route of its own.** Before integration the human can stop the cutover only by ordinary routes: a
+  report, a challenge, or withholding a gate the item requires. Afterwards there is a rollback.
+
+**Model.** The cases show:
+- the integration enacts with the record and conditions 1-5, and no gate decision
+  (`the_signed_record_is_the_cutover_decision`; `separate_gate` computes `PENDING`);
+- the frame derives `ACCEPT(s)`, `REVIEW(s, r)` for D1/D2 and the item's gates, and nothing before the record acts;
+- condition 6's currency is the enactment;
+- only the designated human records it, and never twice in an enactment or after integration.
+
+**Proposed register row.** §19 row, condition 6 (S-26): **ACCEPT as read**, adding the reading above. Evidence:
+S-26's six cases (B9-G6's and B9-G11's included). Closes B9-G7 and survey B's SC-cand-2 once C55 is answered.
+
+**Still failing closed meanwhile:** no subject cutover record is admissible (`engine.py:1054-1055` requires the
+`ADMITTED` frame), so no cutover frame or condition exists.
+
+### S-27. Condition 2 for a subject (B9-G10; catalogue §3.4, §4.4, §13.3, §19.5)
+
+**A reading first.** The catalogue settles most of this.
+- **Which units:** each unit of `s`'s scope that the carrier changes, the composite's parts included. For a unit's
+  cutover, only the moved unit (§19.5 item 2, A11). An `EQUIVALENCE` targets `(u, r_from, r_to, class)`, one unit,
+  and A11's §19.3 uses the same per-unit test.
+- **Which revisions:** from the unit's revision in the pre-cutover triple to its native revision, `X`'s. By S-16, a
+  head change to one of `X`'s own units sends it to a new iteration, so the pre-cutover revision is `rev(u, B)`.
+- **Which equivalences:** a path of current, unvetoed hops of a class covering `MIGRATION`: `MIGRATION`, `EDITORIAL`
+  or `REPRESENTATION`. Catalogue §4.4 says "`MIGRATION` covers only `MIGRATION` entries and the cutover condition"
+  and that the two meaning-preserving classes cover every class. Each hop counts in its recorded direction (§4.4).
+  A11's undirected walk is stated for the status alone. A `MIGRATE` carrier's required review is that equivalence
+  (§13.3).
+- **An unchanged tree** (`tree(C) = tree(B)`, which catalogue §19.5 provides for) holds condition 2 vacuously: no
+  revision changed, so there is nothing to relate.
+
+Weighed against, each refuted by a case:
+- `whole_subject`: one equivalence for the subject;
+- `strict_class`: only `MIGRATION` judgments count;
+- `needs_equivalence_on_unchanged`: an unchanged tree still needs an equivalence.
+
+**Not settled: "a separately governed change".** No text says what record establishes one. Two readings:
+- **(i), recommended, C57:** "separately" means a change other than the carrier. A carrier that changes meaning fails
+  condition 2. The meaning change is made before the carrier's base, under the legacy process, or after the cutover
+  as a native change. This needs no new record and fails closed.
+- **(ii) `authoring_route`:** an `AUTHOR` carrier's own authoring governance (its `REVIEW` and the domain-class
+  `ACCEPT`, §13.3) is the separately governed change. Condition 2 would then hold for every D1-D3 carrier, beside
+  condition 3.
+
+The model computes both (`a_meaning_change_in_the_carrier_is_not_separately_governed`). Choosing (ii) means reading
+D3 text, so it goes to the Manual owner as a clarification. It is not a precondition, because (i) can be built.
+
+**Proposed register row.** §19 row, condition 2 (S-27): **ACCEPT as read** (i), with C57's alternative recorded.
+Evidence: S-27's seven cases.
+
+**Still failing closed meanwhile:** no cutover integrates (S-26's refusal), so condition 2 is never read.
+
+### S-28. Template 5 with several uncertainties (SC-C9-1; plan §4.2's L2e reading; S-10 item 5; SD-146)
+
+**The question.** Can two memory uncertainties be outstanding at one item-level review? The accepted L2e reading has
+an item-level review carry "each enactment's uncertainty, unless a passing review of that transformation records the
+same `memory_uncertainty`". S-10 item 5 and SD-146 make the member a single `{obligation, cause}`.
+
+**The answer: yes, on the built rules.** Here is the path. The cause of a route-1 uncertainty is read in `X`'s frame
+at the head:
+- Template 5 checks a passing `REVIEW(X)` against `X`'s current result, read in the frame at the review's head
+  (`legality.py:438-447`).
+- Once `X` integrates, the result is evaluated at the head its integration merged onto (`conformance.py:839-849`).
+- The integration requires `REVIEW(X)` discharged and re-reads no uncertainty (`engine.py:2382-2407`). Template 4
+  still passes while the reader stays `UNREADABLE`.
+
+So when the reader's failing cause changes between a part's review and its integration (the pipeline names several
+causes: `NO_ACCEPTED_PUBLICATION`, `ABSENT`, `PARTIAL_COMPOSITION`, `UNPARSEABLE`, `CONFLICTING_COMPOSITION`), the
+integrated result states `(o, B)` and the review recorded `(o, A)`.
+- **Two parts, two uncertainties:** a partitioned item with two such parts owes two, under distinct obligations
+  (`two_drifted_parts_leave_two_uncertainties_on_the_built_rules`).
+- **The enumeration agrees:** over every history of up to two parts the built rules reach two
+  (`at_most_one_fails_on_the_built_rules_and_holds_under_option_a`).
+- **SC-C9-1's hypothesis is refuted:** `review_guarantees`, "template 5 on `REVIEW(X)` records it before
+  integration", is refuted by the first case.
+
+So the item does not dissolve into L9c's check.
+
+**Two readings hold whichever option is chosen:**
+- **Only judged work is carried.** The review carries the uncertainty "where an independent review judges the
+  result's work" (Manual §16.11 (g)(1)). The item-level target names each part's latest integration (catalogue §3.4
+  type 3; `items.py:1020-1035`). So an unintegrated iteration's uncertainty, such as a `NO_PASS`ed first iteration's,
+  is not carried. The brief does carry it today, since it lists every enactment with a transformation
+  (`briefing.py:461-464`). `as_built` is refuted by `an_unintegrated_iteration_is_not_judged_work`, and
+  `only_each_parts_latest_integration_is_judged` covers an earlier integration of the same part.
+- **The current result is read.** Each enactment is read on its current result (R46, and template 5's
+  `current_result`), not its first (`briefing.py:464` reads `e.result`). `first_result` is refuted. Re-attestation
+  itself is S-17's, proposed and not checked.
+
+**The options (C58).**
+- **Option A, recommended: close the drift where it arises.** An integration waits, as a non-merit refusal with the
+  candidate kept pending, until a passing review of `X` it relies on records the uncertainty the result states in the
+  integrating state. A re-review then lets it integrate. This realizes Manual §16.11 (g): "No permissive effect of a
+  result that states an uncertainty therefore exists before the uncertainty is accepted", and "The work's permissive
+  effects all pass through that judgment". It has the same shape as §8.3 step 7's re-read of offer items in the
+  integrating state. With the judged-work reading, the item-level carried set is then empty on every enumerated
+  history (`carried_is_empty_on_every_history`), and the single-object form stands with no schema change.
+  - **Template 5 on an item-level review** then requires the member to be absent. A carried set of two or more
+    cannot be reached; if one occurred it would be refused, fail closed, as a defect.
+  - **The route for the re-review is the detailing's.** It is either `REVIEW(X)` derived open again while no acting
+    passing review records the integrating-state uncertainty, or the author's own superseding review (R8's route).
+  - **Disclosed:** this is a property of the rule's two clauses, not independent evidence. It also re-decides the
+    accepted L2e design, which tolerated the residual by carrying it to the item-level review.
+- **Option B: the member becomes a list** `memory_uncertainty: [{obligation, cause}, ...]`. Template 5 then compares
+  sets, and the brief already lists several. This is an in-place schema-1 change, SD-146's precedent. It leaves
+  F-S28a open for every item that owes no item-level review.
+- **Not offered: survey C's interim,** refusing a passing item-level review when more than one is owed. It leaves a
+  ready obligation that no answer can pass, a defect under Manual §10.3.
+
+**F-S28a, a static reading, not probed.** Under the built rules, an integration whose route-1 cause drifted after its
+review integrates with an uncertainty no judgment accepted. For an item that owes no item-level review (no
+partition, no carried review), nothing ever accepts it. That is against §16.11 (g)'s "No permissive effect ...
+before the uncertainty is accepted". It is to be probed on a fixture at L9c, beside C9-G5. Option A closes it and
+option B does not. If it is confirmed and C58 takes option B, it is a separate defect for the S-10 row's owner.
+
+**Proposed register row.** The S-10 row's template 5 and §4.2's L2e reading (S-28): **REPLACE** by option A (an
+integration-time re-read, waiting, and the item-level carry over judged work on current results), or by option B's
+list member, as C58 decides. Evidence: S-28's six cases.
+
+**Still failing closed meanwhile:** an item-level review is refused by `gated` on every system (C9-G1), so template 5
+on it is never reached. Template 5 on `REVIEW(X)` stays as built. F-S28a stays unprobed and is disclosed at L10 if it
+is not closed.
+
+### Readings without a Stage S item (§4.11), each checked with the part that consumes it
+
+- **B9-G5, the reconstruction minimum (Manual §0.6, §19.5 (1); R156).**
+  - A `[domains.<D>]` key, proposed as `reconstruction_minimum`; the name is C53's to confirm.
+  - Its value is one status token: `OPAQUE`, `PARTIAL` or `RECONSTRUCTED`.
+  - Absent, it means §0.6's default: `RECONSTRUCTED` for D1-D3, `PARTIAL` for D4.
+  - A wrong type, an unknown token or a list raises `ValueError` in `Policy.parse`, as R156's keys do.
+  - §0.6 makes policy the owner of a change, and the default is a default, not a floor. So any of the three tokens is
+    allowed.
+  - For a unit's cutover the key is read for `T`'s domain (A11 §19.5 item 1).
+  - It is a policy-schema widening, so C53 (b) asks for it.
+- **B9-G6, who records the cutover decision (catalogue §19.5; R156; SD-194).**
+  - The subject's domain `cutover_holders`; for a unit's cutover, `T`'s domain.
+  - With no designation the record is refused, as SD-194 refuses a release with none. "The actor policy designates"
+    then designates nobody, and where the Manual has a default it states one (§19.9's `REPOSITORY_IDENTITY`).
+  - R156's sentence, "Qualification comes from the separate acceptance-eligibility branch, and L9's cutover consumer
+    reads that", is read as being about condition 1's status counting, not the decision record's author.
+    `acceptance_branch` is refuted. A plan note should say so.
+  - The rollback's designation is C56.
+- **B9-G11, the merit class.**
+  - **`ENACTMENT_CUTOVER`** is a non-merit wait at integration, like `ENACTMENT_MISSING`. Conditions 1-6 are records
+    outside the candidate that a later record can supply (F35: merit codes judge the candidate itself).
+    `on_merits` is refuted.
+  - **61cd09b N6 (b)** asserts no retry "since no owner text states one", so it does not say otherwise.
+  - **Disclosed:** a condition that cannot become true within the enactment, such as a standing `NOT_EQUIVALENT` on a
+    changed unit, leaves the candidate waiting on that judgment's ordinary disposition routes (§5.10), not ended.
+  - **`ENACTMENT_ROLLBACK`.** Under S-25's shared form, A11 #10's two rollback refusals (no baseline; to `UNGOVERNED`)
+    arise at the record's own admission, as a lifecycle `EntryInvalid` reason with no merit class. At integration, a
+    move out of `NATIVE` with no record at all stays `STRUCT_MODE_MIXED`. L9a's index maps
+    `cases_a11_model.py`'s `move_out_of_native_is_a_rollback_to_legacy_only` accordingly (R198's pattern). If 7b-iii
+    finds an integration-time case, it is non-merit.
+- **B9-G22, "promotion first" (catalogue §19.5 (4)).** It means an earlier admitted promotion, as the catalogue says
+  "the subject promoted first". The cutover record names an effective subject at the held head (GR29's pattern), the
+  carrier's item names `s`, and the source-mode comparison reads `s`'s admitted mode. None of these exists for a
+  subject that the same carrier promotes. Each is "one admission" (§19.5). The promoted subject inherits `LEGACY(p)`
+  (SD-191) and needs the release (L8i).
+- **7b-iii, "stop Admission for the affected scope" (Manual §19.7).** Read as the mode change itself. In `LEGACY(p)`,
+  SSDS "records and derives but never adjudicates" (§19.1), so Admission's governing authority over the scope ends
+  with the rollback's admission. That is B2's "never dual authority". Ordinary SSDS integrations over `LEGACY(p)`
+  subjects continue, as they do in shadow mode. The `NATIVE` tenure's frame acceptances count for nothing once tenure
+  ends (§19.7, lock 2). No further refusal is needed, so no Manual question.
+
+### Routed findings
+
+- **F-S28a, D4 or register (S-10 row):** an integration can carry an uncertainty no judgment accepted (S-28). Static;
+  to be probed at L9c. Option A closes it.
+- **F-S28b, D4 (`derivation/briefing.py:461-464`):** the item-level brief lists unintegrated enactments and reads each
+  enactment's first result. It has no live effect while item-level reviews are refused (C9-G1). It is aligned at L9c
+  with whichever template 5 C58 chooses.
+- **Plan notes:** R156's absent-`cutover_holders` sentence (B9-G6); L9e's "before 7a, since suspended tasks are open
+  tasks for the quiescence list" (S-25 (b)); L9a's index mapping of A11 #10 (B9-G11).
 
 ## Checks
 
