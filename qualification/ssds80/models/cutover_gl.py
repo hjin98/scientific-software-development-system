@@ -198,9 +198,11 @@ def subject_rollback(cut_over_from, current, fields: dict, reading: str = "propo
 def unit_origin(history) -> dict | None:
     """The unit's mode before the cutover that began its current NATIVE stay. ``history``: the cutovers that made the
     unit NATIVE, in order, each ``(kind, from_mode)`` with kind "unit_cutover" (its own record) or "subject_cutover"
-    (its subject's, since parts share their subject's mode, §19.1, M3). An earlier stay ended in a rollback, which
-    only an origin other than UNGOVERNED allows, so the last cutover gives the origin (the check of a8055110, A-B1).
-    None: no cutover made it NATIVE (a NATIVE-at-genesis unit)."""
+    (its subject's, since parts share their subject's mode, §19.1, M3). The last cutover gives the origin (the check
+    of a8055110, A-B1). An earlier stay can have ended without the unit's own rollback: a unit cut over from
+    UNGOVERNED into a NATIVE subject that was cut over from LEGACY(p) leaves NATIVE when that subject rolls back.
+    Whether §19.1's "no way back" bars that subject rollback is open in the Manual and goes with SC-L9T1-1 (SD-226);
+    the model does not decide it. None: no cutover made it NATIVE (a NATIVE-at-genesis unit)."""
 
     return history[-1][1] if history else None
 
