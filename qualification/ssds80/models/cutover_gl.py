@@ -17,9 +17,11 @@ put to the stakeholder with it.
 * S-27, condition 2 (C57): ``proposed`` is the literal reading, one current ``MIGRATION``-class equivalence on the
   subject itself from its pre-cutover revision to its native one; ``per_part``, ``covering_classes`` and
   ``authoring_route`` are the alternatives.
-* S-28 and SC-L9f-1 (C58): on the built rules an integration admits a route-1 uncertainty whose cause drifted after
-  its passing review, which no judgment accepted (confirmed by the check's probe through the real Admission).
-  ``option_a`` (proposed) re-reads the uncertainty at integration and waits until a passing review records it.
+* S-28 and SC-L9f-1 (C58): at `1b4f00de` an integration admits a route-1 uncertainty whose cause drifted after its
+  passing review, which no judgment accepted (confirmed by probe through the real Admission). ``option_a``
+  (proposed) adopts SD-225's interim: integrate when no current uncertainty is stated or a passing review records it;
+  otherwise an item's candidate waits with ``REVALIDATE(review)`` and a principal's ``CONTRACT`` candidate ends ("4
+  review lost"). Route 2 and C7 are not modelled.
 """
 
 from __future__ import annotations
@@ -192,12 +194,24 @@ def subject_rollback(cut_over_from, current, fields: dict, reading: str = "propo
     return "ADMIT"                                     # any_legacy: the form alone
 
 
-def unit_rollback(destination_mode, fields: dict) -> str:
-    """A unit leaving a NATIVE subject for a LEGACY(p) subject, checked at the carrier's integration (§19.1)."""
+def unit_origin_guard(entered_from) -> str | None:
+    """§19.1: "a unit that entered NATIVE from UNGOVERNED has no way back". ``entered_from``: the mode the unit left
+    when it entered its NATIVE subject (the source mode of that unit cutover's record), or None when no unit cutover
+    brought it into NATIVE, a case §19.1 does not address and this model does not decide."""
+
+    return "ENACTMENT_ROLLBACK" if entered_from == U else None
+
+
+def unit_rollback(destination_mode, fields: dict, entered_from=None) -> str:
+    """A unit leaving a NATIVE subject for a LEGACY(p) subject, checked at the carrier's integration (§19.1): into any
+    LEGACY(p) subject unless it entered NATIVE from UNGOVERNED (``unit_origin_guard``, composed here)."""
 
     form = record_form(fields)
     if form != "OK":
         return form
+    origin = unit_origin_guard(entered_from)
+    if origin is not None:
+        return origin
     return "ADMIT" if fields["to"] == destination_mode else "REF_TARGET"
 
 
@@ -303,7 +317,9 @@ def integrates(e: dict, integration: str) -> bool:
     if not e.get("integrates") or e.get("review") != "PASS":
         return False
     if integration == "option_a":
-        return e.get("u_int") in _recorded(e)
+        # SD-225's predicate: true when the result states no current route-1 uncertainty (workflow.py
+        # review_records_uncertainty); otherwise some passing review must record it
+        return e.get("u_int") is None or e.get("u_int") in _recorded(e)
     return True
 
 
@@ -394,3 +410,18 @@ def integration_outcome(e: dict, integration: str = "built") -> tuple:
         return ("PENDING", [])
     u = e.get("u_int")
     return ("INTEGRATE", [] if u is None or u in _recorded(e) else [u])
+
+
+def interim_lifecycle(e: dict, holder: str) -> tuple:
+    """SD-225's built interim, both branches (the l9b repair's item 5), for a route-1 candidate whose passing reviews
+    do not record its current uncertainty. ``holder``: "item" (an item's candidate) or "CONTRACT" (a principal's,
+    whose every passing review is then lost, since none records it). Route 2 and C7 are outside this model. The
+    outcome names states only; it proves no derivation, dispatch or issuability (as ``rereview=True`` proves none)."""
+
+    if integrates(e, "option_a"):
+        return ("INTEGRATE", None)
+    if holder == "item":
+        return ("PENDING", "REVALIDATE(review)")
+    if holder == "CONTRACT":
+        return ("ENDED: 4 review lost", "CONTRACT ready")   # no REVALIDATE(review) for a principal (§10.3)
+    raise ValueError(holder)

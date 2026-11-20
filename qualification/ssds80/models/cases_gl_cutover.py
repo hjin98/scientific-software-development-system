@@ -19,7 +19,8 @@ from __future__ import annotations
 from cases_s5_1 import S5Case
 from cutover_gl import (L, N, U, UC, at_most_one_on_every_history, carried, carried_is_empty_on_every_history,
                         condition_2, cutover_integration, cutover_record_admission, frame_obligations,
-                        integration_outcome, record_admission_source, record_form, source_readings_agree,
+                        integration_outcome, interim_lifecycle, record_admission_source, record_form,
+                        source_readings_agree,
                         subject_rollback, unit_rollback)
 
 C40 = "a" * 40
@@ -172,11 +173,14 @@ CASES = [
            "ENACTMENT_ROLLBACK",
            {"proposed": lambda: subject_rollback(None, N(), BACK()),
             "repository_baseline": lambda: subject_rollback(None, N(), BACK(), "repository_baseline")}),
-    S5Case("a_unit_rolls_back_into_any_legacy_subject",
-           "Manual §19.1: a unit leaving NATIVE \"goes only to a LEGACY(p) subject\", naming that process's baseline; "
-           "a record naming another mode than the destination's is the existing REF_TARGET", ("ADMIT", "REF_TARGET"),
-           {"settled": lambda: (unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit")),
-                                unit_rollback(L("7.2.1"), BACK(to=L("7.1.0"), who="unit")))}),
+    S5Case("a_unit_rolls_back_into_a_legacy_subject_unless_it_entered_from_ungoverned",
+           "Manual §19.1: a unit leaving NATIVE \"goes only to a LEGACY(p) subject\", naming that process's baseline, "
+           "and \"a unit that entered NATIVE from UNGOVERNED has no way back\" (unit_origin_guard); a record naming "
+           "another mode than the destination's is the existing REF_TARGET",
+           ("ADMIT", "REF_TARGET", "ENACTMENT_ROLLBACK"),
+           {"settled": lambda: (unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), entered_from=L("7.2.1")),
+                                unit_rollback(L("7.2.1"), BACK(to=L("7.1.0"), who="unit"), entered_from=L("7.2.1")),
+                                unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), entered_from=U))}),
     # S-26: condition 6: C55 ----------------------------------------------------------------------------------------
     S5Case("the_signed_record_is_the_cutover_decision",
            "C55, proposed: Manual §19.5 (6) \"human-gated\", the Manual's word for a lifecycle record by an "
@@ -236,14 +240,14 @@ CASES = [
                                              reading="per_part"),
                                  condition_2("s", ("p1", "p2"), REVS0, REVS1, PART_EQ, reading="per_part"))}),
     S5Case("an_unchanged_revision_holds_condition_2",
-           "catalogue §19.5's carrier \"for a mode change with no content change, ... tree(C) = tree(B)\"; §4.4's "
-           "sat is T when the revision is the recorded one, with no judgment. A MIGRATE carrier's review records one "
-           "anyway (§13.3), so this binds only an unchanged AUTHOR carrier", True,
-           {"settled": lambda: condition_2("s", ("p1",), {"s": "s0", "p1": "a0"}, {"s": "s0", "p1": "a0"}),
+           "C57 (d), proposed: catalogue §19.5 allows a carrier \"for a mode change with no content change, ... "
+           "tree(C) = tree(B)\", and this draft reads condition 2 as then needing no equivalence. Not settled: "
+           "§4.4's sat is about a content basis entry, not condition 2. needs_equivalence_on_unchanged is the "
+           "alternative. A MIGRATE carrier's review records one anyway (§13.3)", True,
+           {"proposed": lambda: condition_2("s", ("p1",), {"s": "s0", "p1": "a0"}, {"s": "s0", "p1": "a0"}),
             "needs_equivalence_on_unchanged": lambda: condition_2("s", ("p1",), {"s": "s0", "p1": "a0"},
                                                                   {"s": "s0", "p1": "a0"},
-                                                                  reading="needs_equivalence_on_unchanged")},
-           {"needs_equivalence_on_unchanged": "catalogue §19.5's unchanged-tree carrier; §4.4's sat first clause"}),
+                                                                  reading="needs_equivalence_on_unchanged")}),
     S5Case("only_a_migration_class_equivalence_states_it",
            "C57, proposed (literal): the owner text names MIGRATION only; §4.4's covering rule is stated for entries, "
            "and Manual §19.3 lists all three classes for status while §19.5 does not. covering_classes is the "
@@ -292,6 +296,22 @@ CASES = [
            "is answered once, Manual §10.3, I4), and its re-review recording (o, UNPARSEABLE) lets the same X "
            "integrate with nothing unaccepted",
            ("INTEGRATE", []), {"proposed": lambda: integration_outcome({**PROBE, "rereview": True}, "option_a")}),
+    S5Case("option_a_integrates_when_no_current_uncertainty_is_stated",
+           "C58 option A, proposed: SD-225's predicate is true when the result states no current route-1 uncertainty "
+           "(workflow.py review_records_uncertainty); a review that recorded (o, UNPARSEABLE) does not block it, as "
+           "the probe's drift-to-ABSENT control integrated on both sources", ("INTEGRATE", []),
+           {"proposed": lambda: integration_outcome({"u_review": ("o", "UNPARSEABLE"), "review": "PASS",
+                                                     "integrates": True, "u_int": None}, "option_a")}),
+    S5Case("the_interim_holds_an_items_candidate_and_ends_a_principals",
+           "C58 option A, proposed (SD-225's built interim, the l9b repair's item 5): an item's X stays pending with "
+           "REVALIDATE(review); a principal's CONTRACT candidate has no review revalidation (§10.3), so once every "
+           "passing review is lost X ends \"4 review lost\" and CONTRACT is ready; with no current uncertainty both "
+           "integrate. States only: no derivation or issuability is proved",
+           (("PENDING", "REVALIDATE(review)"), ("ENDED: 4 review lost", "CONTRACT ready"), ("INTEGRATE", None),
+            ("INTEGRATE", None)),
+           {"proposed": lambda: (interim_lifecycle(PROBE, "item"), interim_lifecycle(PROBE, "CONTRACT"),
+                                 interim_lifecycle({**PROBE, "u_int": None}, "item"),
+                                 interim_lifecycle({**PROBE, "u_int": None}, "CONTRACT"))}),
     S5Case("two_drifted_parts_leave_two_uncertainties_on_the_built_rules",
            "the same code path in a partitioned item: one unaccepted uncertainty per part at the item-level review "
            "(unreachable at runtime today, since item-level reviews are gated, C9-G1)", [("o1", "B"), ("o2", "B")],
