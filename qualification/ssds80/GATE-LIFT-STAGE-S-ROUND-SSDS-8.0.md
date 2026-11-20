@@ -1261,7 +1261,7 @@ the batch).
   - **14 `settled`**, decided by owner text;
   - **2 `provisional`**, settled on the baseline text SD-226 keeps but open under SC-L9T1-1 (the two ex-`UNGOVERNED`
     rollback cases);
-  - **30 `proposed`**, the expected value of this draft's recommended branch, not a settlement.
+  - **32 `proposed`**, the expected value of this draft's recommended branch, not a settlement.
 - **Refuted readings:** 10, all reproduced.
 - **Alternatives** put to the stakeholder, computed and never refuted: `repository_baseline`, `any_legacy` (on the
   legacy-origin leg), `separate_gate`, `per_part`, `covering_classes`, `needs_equivalence_on_unchanged`,
