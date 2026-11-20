@@ -1297,7 +1297,8 @@ Code read, at the same commit:
 The same-family check's probe `probe_f_s28a.py` (scratch, untracked) is evidence for SC-L9f-1. Surveys B and C
 (`6fac10e9`, `9f4711c0`) and `PROTOCOL-RELEASE-STATE.yaml` are read as data, not authority. PEM
 stays cold: no trigger fires. This designs new forms; it reworks no mature mechanism and recovers nothing. No D1 or D2
-authority is read or changed. No realized result is produced or reviewed.
+authority is read or changed. No empirical scientific result is produced or reviewed; the realized results are
+synthetic design diagnostics, the model harness runs and model calls each revision records.
 
 ### S-25. The cutover and rollback record (B9-G2 to B9-G4; Manual §19.1, §19.5, §19.7; catalogue §7.4, §19.5)
 
@@ -2038,6 +2039,19 @@ from `UNGOVERNED` into a `NATIVE` subject cut over from `LEGACY(p)` leaves `NATI
 Whether §19.1's "no way back" bars that subject rollback is a Manual question, routed with SC-L9T1-1 (SD-226); the
 sentence is corrected and the model states it decides nothing there. This mechanism took four rounds (C-B1, A-B1,
 E-B1 after Codex's B1); what remains is the Manual's open question, not the model's.
+
+**Batch 10 at `c49cbce5`: Codex's bounded recheck NO-PASS (R1, R2; N1, N2), repaired by the author.** B1-B5's
+original counterexamples are closed, SC-L9T1-1 is recorded faithfully to SD-226, and the E-B1 correction is sound;
+Codex adds the mixed-origin history (a unit cut over from `UNGOVERNED` into a subject cut over from `LEGACY(p)`) to
+SC-L9T1-1's question for the later Manual batch.
+- **R1:** C57 (d)'s computed alternative checked only the unit name. It now changes only the exemption: the subject's
+  own current, unvetoed `MIGRATION` equivalence relating its unchanged revisions; a new case carries Codex's six
+  discriminators (no equivalence, a valid one, another class, other endpoints, a vetoed one, a part's only).
+- **R2:** `interim_lifecycle` read "no integration attempted" as every review lost. It now reads qualification from
+  the uncertainties, as the real owners do; a new case covers both holders with and without an attempt.
+- **N1:** the docstring and the questions draft no longer justify C57 (d) by §4.4. **N2:** this batch's bindings
+  say "no empirical scientific result" and name the synthetic diagnostics.
+Both new cases fail on the earlier model (the harness shows two misses there) and pass now.
 - **N2:** the two ex-`UNGOVERNED` cases are labelled `provisional` (a third label, which `run_models.py` checks and
   reports).
 - **N3:** `interim_lifecycle` returns `PENDING` with no route when there is no passing review, its domain is

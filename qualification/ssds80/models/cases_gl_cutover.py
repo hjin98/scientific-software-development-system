@@ -270,6 +270,21 @@ CASES = [
             "needs_equivalence_on_unchanged": lambda: condition_2("s", ("p1",), {"s": "s0", "p1": "a0"},
                                                                   {"s": "s0", "p1": "a0"},
                                                                   reading="needs_equivalence_on_unchanged")}),
+    S5Case("the_unchanged_alternative_keeps_class_veto_and_endpoints",
+           "C57 (d)'s alternative, as the batch offers it (computed under its proposal, not accepted): an unchanged "
+           "revision needs the subject's own current, unvetoed MIGRATION equivalence relating its equal revisions; "
+           "it changes only the exemption, so no equivalence, another class, other endpoints, a vetoed one, or one on "
+           "a part only do not hold it (Codex's recheck of c49cbce5, R1)",
+           (False, True, False, False, False, False),
+           {"proposed": lambda: tuple(
+               condition_2("s", ("p",), {"s": "r0", "p": "p0"}, {"s": "r0", "p": "p0"}, eq, vetoed=v,
+                           carrier="AUTHOR", reading="needs_equivalence_on_unchanged")
+               for eq, v in ((frozenset(), frozenset()),
+                             ({("s", "r0", "r0", "MIGRATION")}, frozenset()),
+                             ({("s", "r0", "r0", "CONSUMER:api")}, frozenset()),
+                             ({("s", "old", "other", "MIGRATION")}, frozenset()),
+                             ({("s", "r0", "r0", "MIGRATION")}, {("s", "r0", "r0")}),
+                             ({("p", "p0", "p0", "MIGRATION")}, frozenset())))}),
     S5Case("only_a_migration_class_equivalence_states_it",
            "C57, proposed (literal): the owner text names MIGRATION only; §4.4's covering rule is stated for entries, "
            "and Manual §19.3 lists all three classes for status while §19.5 does not. covering_classes is the "
@@ -334,6 +349,19 @@ CASES = [
            {"proposed": lambda: (interim_lifecycle(PROBE, "item"), interim_lifecycle(PROBE, "CONTRACT"),
                                  interim_lifecycle({**PROBE, "u_int": None}, "item"),
                                  interim_lifecycle({**PROBE, "u_int": None}, "CONTRACT"))}),
+    S5Case("the_interim_reads_qualification_not_the_attempt",
+           "C58 option A, proposed (SD-225's predicate is read in the state, before any attempt): with no integration "
+           "attempted, a review recording the current uncertainty, or no current uncertainty, leaves X pending with no "
+           "route on both holders; the drifted case takes its branch before any attempt, as the real owners derive it "
+           "(Codex's recheck of c49cbce5, R2, which reproduced the principal's end before an attempt)",
+           (("PENDING", None), ("PENDING", None), ("PENDING", None), ("PENDING", None),
+            ("PENDING", "REVALIDATE(review)"), ("ENDED: 4 review lost", "CONTRACT ready")),
+           {"proposed": lambda: tuple(
+               interim_lifecycle({**PROBE, "integrates": False, **over}, holder)
+               for over, holder in (({"u_int": ("o", "NO_ACCEPTED_PUBLICATION")}, "item"),
+                                    ({"u_int": ("o", "NO_ACCEPTED_PUBLICATION")}, "CONTRACT"),
+                                    ({"u_int": None}, "item"), ({"u_int": None}, "CONTRACT"),
+                                    ({}, "item"), ({}, "CONTRACT")))}),
     S5Case("the_interim_needs_a_passing_review",
            "C58 option A, proposed (the interim's domain): with no passing review neither branch applies, since "
            "REVALIDATE(review) needs a stale passing review and items.py ends X only when there are reviews and all "

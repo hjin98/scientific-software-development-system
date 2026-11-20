@@ -303,8 +303,11 @@ def condition_2(subject: str, parts: tuple, before: dict, after: dict, equivalen
     ``before``/``after``: each unit's pre-cutover and native revision (``X``'s; by S-16 the base for its own units).
 
     ``proposed`` (literal): one current, unvetoed equivalence of class ``MIGRATION`` on the subject itself, from its
-    pre-cutover revision to its native one (Manual §19.5 (2), catalogue §19.5 (2)); an unchanged revision needs none
-    (§4.4's ``sat`` is ``T`` when the revision is the recorded one). ``per_part``: one on each changed part instead
+    pre-cutover revision to its native one (Manual §19.5 (2), catalogue §19.5 (2)); an unchanged revision needs none,
+    C57 (d)'s proposed and unaccepted choice (no owner text settles it; §4.4's ``sat`` is about a content basis entry).
+    ``needs_equivalence_on_unchanged``: C57 (d)'s alternative, the same equivalence also for an unchanged revision,
+    relating the equal revisions, with the class, veto and subject checks unchanged. ``per_part``: one on each
+    changed part instead
     (A11's per-unit pattern, stated for status). ``covering_classes``: §4.4 paths of ``MIGRATION``, ``EDITORIAL`` or
     ``REPRESENTATION`` hops. ``authoring_route``: an ``AUTHOR`` carrier's own governance is the separately governed
     change."""
@@ -314,7 +317,10 @@ def condition_2(subject: str, parts: tuple, before: dict, after: dict, equivalen
     targets = [p for p in parts if before[p] != after[p]] if reading == "per_part" else \
         ([subject] if before[subject] != after[subject] else [])
     if reading == "needs_equivalence_on_unchanged" and not targets:
-        return any(e[0] in (subject, *parts) for e in equivalences)
+        # C57 (d)'s alternative changes only the exemption: the subject's own current, unvetoed MIGRATION equivalence,
+        # relating its unchanged revisions (Codex's recheck of c49cbce5, R1)
+        return any(q == (subject, before[subject], after[subject], "MIGRATION") and q[:3] not in vetoed
+                   for q in equivalences)
     classes = COVERING if reading == "covering_classes" else {"MIGRATION"}
     if reading == "covering_classes":
         return all(_path(u, before[u], after[u], equivalences, classes, vetoed) for u in targets)
@@ -433,12 +439,15 @@ def interim_lifecycle(e: dict, holder: str) -> tuple:
     whose every passing review is then lost, since none records it). Route 2 and C7 are outside this model. The
     outcome names states only; it proves no derivation, dispatch or issuability (as ``rereview=True`` proves none).
     Domain: a candidate with a passing review. With none, neither branch applies (``REVALIDATE(review)`` needs a stale
-    passing review, and ``items.py`` ends ``X`` only when there are reviews and all are lost): it stays pending."""
+    passing review, and ``items.py`` ends ``X`` only when there are reviews and all are lost): it stays pending.
+    Whether the reviews still qualify is read from the uncertainties, not from whether an integration is attempted
+    (``integrates``): a qualifying candidate not yet integrating stays pending with no route, and an unqualified one
+    takes its branch before any attempt, as the real owners derive it (Codex's recheck of c49cbce5, R2)."""
 
     if e.get("review") != "PASS":
         return ("PENDING", None)
-    if integrates(e, "option_a"):
-        return ("INTEGRATE", None)
+    if e.get("u_int") is None or e.get("u_int") in _recorded(e):
+        return ("INTEGRATE", None) if e.get("integrates") else ("PENDING", None)
     if holder == "item":
         return ("PENDING", "REVALIDATE(review)")
     if holder == "CONTRACT":
