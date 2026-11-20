@@ -328,7 +328,7 @@ class Conformance:
             found = self.s.plans.item_at(named["unit"], named["rev"])
             if found is not None and isinstance(found[1].parsed, Item) and found[1].parsed.contract is not None:
                 contract = found[1].parsed.contract
-                part = self.w.items.of(binding.get("obligation", "")) if binding.get("obligation") else None
+                part = self._bound_at_basis(binding["obligation"]) if binding.get("obligation") else None
                 if part is not None and part.share is not None:
                     # A part's contract is the item's restricted mechanically to its share (§13.7).
                     _, _, obligations, scope = part.share
@@ -362,6 +362,20 @@ class Conformance:
         budget = self.s.policy.flow("budget")
         slots = system_slots(self.w, bound, self.memory_state)  # memory owed as decided where it is evaluated
         return Contract("NOT_APPLIES", budget, (), (), (), (), (), (), (), (), slots, ()), None, ""
+
+    def _bound_at_basis(self, obligation: str) -> Any:
+        """The item or part obligation the binding names, as derived at the task's basis (§14.1; §13.7: "each
+        part's task is bound to its own part obligation"): at the stored envelope's issue position, the position R41's
+        owner reads (``context.py``), so a later re-partition or item revision never widens a part's contract to the
+        item's (gate-lift plan L9b, C9-G6). With no stored envelope, the obligation derived here, a part a
+        re-partition replaced included."""
+
+        k = self.issued_at
+        if k is None:
+            return self.w.items.holder(obligation)
+        from .workflow import Workflow
+
+        return Workflow.historical(self.s.h, k).items.of(obligation)
 
     @cached_property
     def human_carrier(self) -> HumanCarrier | None:

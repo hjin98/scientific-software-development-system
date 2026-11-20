@@ -2364,15 +2364,26 @@ def _waits(hit: Any) -> bool:
     return hit.waits or hit.template == "OBLIGATION.required_evidence"
 
 
+def _stale_memory(hit: Any, conformance: Any) -> bool:
+    """A stale HAS that a re-attestation restores (§16.11 (f); the design I3): ``INCOMPLETE`` because the memory
+    advanced since the result's basis, not because of the result, so the candidate stays pending and ``REVALIDATE(x)``
+    restores it (the design I1, "Waits, not ends"), as derivation routes it (``Conformance.has_restorable``;
+    gate-lift plan L9b, A9-G7)."""
+
+    return hit.template == "OBLIGATION.has_fresh" and conformance.has_restorable
+
+
 def conformance_codes(conformance: Any) -> set[str]:
     """The exact candidate's conformance at an integration (§8.3 step 7, §14.6; step 5d). Its own defect is
     ``CONFORMANCE_FAILED``, a merit (F35): a violation; a discrepancy other than the outcome being ``COMPLETE``
     while something is still unmet, unless the result's own templates show it (F30); an ``INCOMPLETE`` that was
     evaluated (a ``DOMAIN`` template, a ``HARD`` check reporting only a signal; review b546a2b N1). What waits on an
-    execution or a runner is ``CONFORMANCE_INCOMPLETE``, and the candidate stays pending."""
+    execution or a runner is ``CONFORMANCE_INCOMPLETE``, and the candidate stays pending; so is a stale HAS that a
+    re-attestation restores (``_stale_memory``)."""
 
     own = any(h.cls == "VIOLATION" or (h.cls == "DISCREPANCY" and h.template != "FAITHFULNESS.outcome_consistent")
-              or (h.cls == "INCOMPLETE" and not _waits(h)) for h in conformance.hits) \
+              or (h.cls == "INCOMPLETE" and not _waits(h) and not _stale_memory(h, conformance))
+              for h in conformance.hits) \
         or any(h.cls in ("DISCREPANCY", "INCOMPLETE") for h in conformance.result_only)
     if own:
         return {"CONFORMANCE_FAILED"}

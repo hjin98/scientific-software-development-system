@@ -310,9 +310,11 @@ class Workflow:
     def _unsettled_fences_uncached(self) -> dict[int, frozenset[str]]:
         """Each admission fenced and not settled here -> what a decision on it names (F41, R84): its fence
         attention, its integrated enactment's records (its task results and its frame ``X`` and ``X'`` records), and
-        ``id(X)`` and ``id(X')``."""
+        ``id(X)`` and ``id(X')``. The enactment is ``X`` with every clean rebase of it (catalogue §6.9 R12), so a
+        record framed in a sibling rebase ``X'_m``, which did not integrate, is named as the integrated ``X'_n``'s is,
+        by the one frame test ``in_enactment_frame`` (gate-lift plan L9b, A9-G18)."""
 
-        from .frames import transformation_of
+        from .frames import in_enactment_frame, transformation_of
         from .reports import Reports
 
         reports = Reports(self)
@@ -325,15 +327,15 @@ class Workflow:
             x = integration.transformation if integration is not None else None
             if x:
                 original = self.s.h.rebased(x, self.s.n) or x
-                ids = {x, original}
-                names |= ids
+                names |= {original} | {r for r, found in self.s.h.rebases_through(self.s.n).items()
+                                       if found[0] == original}
                 enactment = self.s.enactment(original)
                 for rid in self.s.records:
                     record = self.s.record(rid)
-                    frame = record.get("frame")
                     target = record.get("target") or {}
-                    if (isinstance(frame, dict) and frame.get("transformation") in ids) \
-                            or (record["kind"] == "TASK_RESULT" and target.get("transformation") in ids) \
+                    if in_enactment_frame(self.s, record.get("frame"), original) \
+                            or (record["kind"] == "TASK_RESULT"
+                                and in_enactment_frame(self.s, {"transformation": target.get("transformation")}, original)) \
                             or (enactment is not None and target.get("task") == enactment):
                         names.add(rid)
             out[n] = frozenset(names)

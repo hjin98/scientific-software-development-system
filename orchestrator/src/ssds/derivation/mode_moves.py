@@ -120,7 +120,12 @@ def unexplained_mode_paths(frame: Any, effect: TreeView, covered: set[str]) -> t
 
 
 def transition_problems(support, record):
-    """Validate a signed unit transition's exact already-fixed original carrier and selected release."""
+    """Validate a signed unit transition's exact already-fixed original carrier and selected release. Each
+    refusal's reason leads with the catalogue §8.4 token L8k's detailing gives it (gate-lift plan R198, L9b): a wrong
+    frame ``ENACTMENT_FRAME``, a missing or inapplicable release ``ENACTMENT_RELEASE``, a transition into or out of
+    ``UNCLASSIFIED`` ``REF_MODE`` (GR29), and a wrong ``from``/``to`` on a legal crossing ``REF_TARGET``. A lifecycle
+    refusal stays ``EntryInvalid``, not a ``REASONS`` code (R160); at integration a missing or stale approval stays
+    ``ENACTMENT_MISSING`` (``move_approval_code``)."""
 
     from .frames import frame_at, transformation_of
     from .legacy_release import move_release_applies
@@ -130,28 +135,30 @@ def transition_problems(support, record):
         return ["a unit MODE_TRANSITION is not admitted until its carrier path exists (L8k; NATIVE at L9)"]
     declaration = record["frame"]
     if not isinstance(declaration, dict) or set(declaration) != {"transformation"}:
-        return ["a unit mode transition names its fixed original carrier frame"]
+        return ["ENACTMENT_FRAME: a unit mode transition names its fixed original carrier frame"]
     x = declaration["transformation"]
     transformation = transformation_of(state, x)
     task = state.submissions.get(x)
     if transformation is None or task is None or task in state.integrated:
-        return ["the unit mode transition needs a pending original carrier"]
+        return ["ENACTMENT_FRAME: the unit mode transition needs a pending original carrier"]
     frame = frame_at(state.h, state.n, transformation, task)
     move = frame.structural.mode_moves[0].get(record["fields"]["unit"])
     if move is None or not frame.exists:
         return ["the carrier does not have a legal crossing for this root"]
     fields = record["fields"]
+    if "UNCLASSIFIED" in (mode_key(fields["from"])[0], mode_key(fields["to"])[0]):
+        return ["REF_MODE: no unit transition into or out of UNCLASSIFIED (GR29)"]
     if (mode_key(fields["from"]), mode_key(fields["to"])) != (move.before, move.after):
-        return ["the signed from and to do not match the exact carrier modes"]
+        return ["REF_TARGET: the signed from and to do not match the exact carrier modes"]
     basis = record["basis"]
     if move.before[0] != "LEGACY":
         if basis:
             return ["an ungoverned source transition has no release basis"]
     else:
         if len(basis) != 1 or basis[0]["mode"] != "identity" or set(basis[0]["target"]) != {"record"}:
-            return ["a legacy source transition names one release by record identity"]
+            return ["ENACTMENT_RELEASE: a legacy source transition names one release by record identity"]
         if not move_release_applies(support, basis[0]["target"]["record"], move, frame):
-            return ["the selected release does not authorize the exact moved unit"]
+            return ["ENACTMENT_RELEASE: the selected release does not authorize the exact moved unit"]
     if _matching_approvals(support, frame, move):
         return ["an applicable unit transition already approves this carrier root"]
     return []
