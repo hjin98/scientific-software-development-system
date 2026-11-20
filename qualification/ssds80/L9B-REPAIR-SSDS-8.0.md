@@ -145,7 +145,9 @@ owner text fixes the behaviour and the build departed from it.
   (`briefing.py:451`), so its reviewer reads the conformance view; to L9c with S-28. N3: beside the drifted review, a
   current passing review that does not qualify for another reason leaves `_review_revalidations` deriving nothing (I4's
   existing rule shares it), latent and by reading; to L9d. N5: the predicate compares the whole member, looser than
-  template 5 in no harmful direction. N6: no cycle, no measurable cost.
+  template 5 in no harmful direction; for a re-attestation the uncertainty's obligation is the result's binding, the
+  `REVALIDATE(x)` identity, as in template 5, so a review recorded for `x1` stops counting once `x2` is current and, on
+  an item, derives `REVALIDATE(review)` (by reading). N6: no cycle, no measurable cost.
 
 ## Tests
 
@@ -162,7 +164,7 @@ owner text fixes the behaviour and the build departed from it.
 - `UncertaintyDrift` (1, l7e's route-one flow): item 5's trajectory for an item.
 - `ContractUncertaintyDrift` (1, l7f's `Ends` flow): item 5 for a principal's candidate; fails on revision 2.
 
-**Discrimination.** On `1b4f00de`'s source, 14 of the 18 fail (the unreadable-reader test errors there on a name
+**Discrimination.** On `1b4f00de`'s source, 15 of the 19 fail (the unreadable-reader test errors there on a name
 the repair adds); the four that pass are the controls: before the re-partition, the sibling premise, the fresh HAS
 and the integration case. On revision 1's source, the drift, ended-carrier and signed-modes tests fail. The check's
 mutant copies M1 and M7 each fail their new test. M9 (a stale HAS beside another `INCOMPLETE`) is not caught: its
@@ -175,7 +177,11 @@ expected value is N2's open split, carried to L9d.
   or carried as above (N6: the cost of `rebases_through` per fence is trivial at fixture scale; the clause for a
   `TASK_RESULT` naming a rebase stays untested).
 - The recheck of revision 2 ([report](L9B-REPAIR-RECHECK-E6480F61-CLAUDE.md)): NO-PASS on B1, repaired in revision 3
-  as the recheck's own candidate fix showed; N1-N6 as above.
+  as the recheck's own candidate fix showed; N1-N6 as above. The bounded check of revision 3
+  ([report](L9B-REPAIR-RECHECK-B460E1B8-CLAUDE.md)): PASS, B1 closed, nothing else changed.
 - The full SSDS suite, 186 modules file by file: OK after repairs 1-3 (`scratch-l9-2026-11-20/l9b/full-r1.txt`);
-  after all four, see `full-r2.txt`. The Core suite was not run by the author.
-- Not done: a mutant run, and the real-owner reruns L9d owes.
+  after all four (`full-r2.txt`); revision 2 (`full-r3.txt`); revision 3 (`full-r4.txt`). The Core suite was not run
+  by the author.
+- Mutants: the author ran none. The checks ran theirs on copies: M1, M3, M7, M9 (revision 1), and MA-MC and MF
+  (revision 2); M1, M3 and M7 are now caught, M9 and MC survive as stated above, and MF became revision 3's repair.
+- Not done: the real-owner reruns L9d owes.
