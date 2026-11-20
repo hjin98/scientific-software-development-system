@@ -3,7 +3,8 @@
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module, and this
 module imports nothing from production code.
 
-Case labels (run_models.py): ``settled`` is what owner text decides; ``proposed`` is this draft's recommended branch
+Case labels (run_models.py): ``settled`` is what owner text decides; ``provisional`` is settled on baseline text
+but open under SERIOUS CHALLENGE SC-L9T1-1 (SD-226); ``proposed`` is this draft's recommended branch
 of a choice put to the stakeholder (C53, C55, C57, C58); every other computed, unrefuted reading is an alternative
 put to the stakeholder with it.
 
@@ -194,22 +195,33 @@ def subject_rollback(cut_over_from, current, fields: dict, reading: str = "propo
     return "ADMIT"                                     # any_legacy: the form alone
 
 
+def unit_origin(history) -> dict | None:
+    """The unit's mode before it first became NATIVE, by any cutover. ``history``: the unit's mode-changing events in
+    order, each ``(kind, from_mode)`` with kind "unit_cutover" (its own record) or "subject_cutover" (its subject's,
+    since parts share their subject's mode, §19.1, M3). The first event gives the origin. None: no cutover made it
+    NATIVE (a NATIVE-at-genesis unit)."""
+
+    return history[0][1] if history else None
+
+
 def unit_origin_guard(entered_from) -> str | None:
-    """§19.1: "a unit that entered NATIVE from UNGOVERNED has no way back". ``entered_from``: the mode the unit left
-    when it entered its NATIVE subject (the source mode of that unit cutover's record), or None when no unit cutover
-    brought it into NATIVE, a case §19.1 does not address and this model does not decide."""
+    """§19.1: "a unit that entered NATIVE from UNGOVERNED has no way back" (§32.2: it "inherits the subject-level
+    gap"), whether it entered by its own cutover or its subject's. ``entered_from``: ``unit_origin``'s value. A
+    NATIVE-at-genesis unit (None) is not barred by any text: §19.1 lets a unit leaving NATIVE go to any LEGACY(p)
+    subject, and C53 (c) concerns subjects only."""
 
     return "ENACTMENT_ROLLBACK" if entered_from == U else None
 
 
-def unit_rollback(destination_mode, fields: dict, entered_from=None) -> str:
+def unit_rollback(destination_mode, fields: dict, history=()) -> str:
     """A unit leaving a NATIVE subject for a LEGACY(p) subject, checked at the carrier's integration (§19.1): into any
-    LEGACY(p) subject unless it entered NATIVE from UNGOVERNED (``unit_origin_guard``, composed here)."""
+    LEGACY(p) subject unless it entered NATIVE from UNGOVERNED (``unit_origin`` and ``unit_origin_guard``, composed
+    here)."""
 
     form = record_form(fields)
     if form != "OK":
         return form
-    origin = unit_origin_guard(entered_from)
+    origin = unit_origin_guard(unit_origin(history))
     if origin is not None:
         return origin
     return "ADMIT" if fields["to"] == destination_mode else "REF_TARGET"
@@ -416,8 +428,12 @@ def interim_lifecycle(e: dict, holder: str) -> tuple:
     """SD-225's built interim, both branches (the l9b repair's item 5), for a route-1 candidate whose passing reviews
     do not record its current uncertainty. ``holder``: "item" (an item's candidate) or "CONTRACT" (a principal's,
     whose every passing review is then lost, since none records it). Route 2 and C7 are outside this model. The
-    outcome names states only; it proves no derivation, dispatch or issuability (as ``rereview=True`` proves none)."""
+    outcome names states only; it proves no derivation, dispatch or issuability (as ``rereview=True`` proves none).
+    Domain: a candidate with a passing review. With none, neither branch applies (``REVALIDATE(review)`` needs a stale
+    passing review, and ``items.py`` ends ``X`` only when there are reviews and all are lost): it stays pending."""
 
+    if e.get("review") != "PASS":
+        return ("PENDING", None)
     if integrates(e, "option_a"):
         return ("INTEGRATE", None)
     if holder == "item":

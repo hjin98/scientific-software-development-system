@@ -8,11 +8,11 @@ and, for S-28's fact cases, the built code at `1b4f00de` (``admission/legality.p
 ``memory_uncertainties``) with the same-family check's probe ``probe_f_s28a.py`` through the real Admission, never
 from running the rules.
 
-Labels: a ``settled`` case is decided by owner text; a ``proposed`` case gives the expected value of this draft's
-recommended branch of a stakeholder question (C53, C55, C57, C58), not a settlement. ``refutes`` names the source
-each refuted reading is raised against; a reading put to the stakeholder is computed and never refuted, so the case
-shows where it differs, not which is chosen.
-"""
+Labels: a ``settled`` case is decided by owner text; a ``provisional`` case is settled on the baseline text but
+provisional on an open SERIOUS CHALLENGE (SC-L9T1-1, routed by SD-226); a ``proposed`` case gives the expected value
+of this draft's recommended branch of a stakeholder question (C53, C55, C57, C58), not a settlement. ``refutes`` names
+the source each refuted reading is raised against; a reading put to the stakeholder is computed and never refuted, so
+the case shows where it differs, not which is chosen."""
 
 from __future__ import annotations
 
@@ -55,6 +55,8 @@ def drifted(o):
     return {"u_review": (o, "A"), "review": "PASS", "integrates": True, "u_int": (o, "B")}
 
 
+FROM_LEGACY_OWN = (("unit_cutover", L("7.2.1")),)
+FROM_LEGACY_SUBJECT = (("subject_cutover", L("7.2.1")),)
 #: the check's probe: one unpartitioned item, its review at one cause, its integration at another
 PROBE = {"u_review": ("o", "NO_ACCEPTED_PUBLICATION"), "review": "PASS", "integrates": True,
          "u_int": ("o", "UNPARSEABLE")}
@@ -160,10 +162,11 @@ CASES = [
                                             subject_rollback(L("7.1.0"), N(), BACK(to=L("7.2.1")),
                                                              "repository_baseline"))}),
     S5Case("a_subject_cut_over_from_ungoverned_has_no_rollback",
-           "Manual §19.1: \"an UNGOVERNED subject cut over has none\" (and §32.2's \"no way back\"); no process to "
-           "resume, under every reading of C53 (c). Against G4's \"demonstrated rollback\" (§31.1): a Manual tension "
-           "for the later batch", "ENACTMENT_ROLLBACK",
-           {"settled": lambda: subject_rollback(U, N(), BACK(to=L("7.2.1"))),
+           "provisional on SC-L9T1-1 (settled on the baseline text SD-226 keeps): Manual §19.1, \"an UNGOVERNED "
+           "subject cut over has none\" (and §32.2's \"no way back\"); no process to resume, under every reading of "
+           "C53 (c). "
+           "Against G4's \"demonstrated rollback\" (§31.1): SC-L9T1-1, routed by SD-226", "ENACTMENT_ROLLBACK",
+           {"provisional": lambda: subject_rollback(U, N(), BACK(to=L("7.2.1"))),
             "repository_baseline": lambda: subject_rollback(U, N(), BACK(to=L("7.2.1")), "repository_baseline"),
             "any_legacy": lambda: subject_rollback(U, N(), BACK(to=L("7.2.1")), "any_legacy")},
            {"any_legacy": "Manual §19.1"}),
@@ -173,14 +176,27 @@ CASES = [
            "ENACTMENT_ROLLBACK",
            {"proposed": lambda: subject_rollback(None, N(), BACK()),
             "repository_baseline": lambda: subject_rollback(None, N(), BACK(), "repository_baseline")}),
-    S5Case("a_unit_rolls_back_into_a_legacy_subject_unless_it_entered_from_ungoverned",
-           "Manual §19.1: a unit leaving NATIVE \"goes only to a LEGACY(p) subject\", naming that process's baseline, "
-           "and \"a unit that entered NATIVE from UNGOVERNED has no way back\" (unit_origin_guard); a record naming "
-           "another mode than the destination's is the existing REF_TARGET",
-           ("ADMIT", "REF_TARGET", "ENACTMENT_ROLLBACK"),
-           {"settled": lambda: (unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), entered_from=L("7.2.1")),
-                                unit_rollback(L("7.2.1"), BACK(to=L("7.1.0"), who="unit"), entered_from=L("7.2.1")),
-                                unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), entered_from=U))}),
+    S5Case("a_unit_rolls_back_into_a_legacy_subject",
+           "Manual §19.1: a unit leaving NATIVE \"goes only to a LEGACY(p) subject\", naming that process's baseline; "
+           "a record naming another mode than the destination's is the existing REF_TARGET. The allowed origins: its "
+           "own or its subject's cutover from LEGACY(p), or NATIVE at genesis (no text bars it)",
+           ("ADMIT", "REF_TARGET", "ADMIT", "ADMIT"),
+           {"settled": lambda: (unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), FROM_LEGACY_OWN),
+                                unit_rollback(L("7.2.1"), BACK(to=L("7.1.0"), who="unit"), FROM_LEGACY_OWN),
+                                unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), FROM_LEGACY_SUBJECT),
+                                unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), ()))}),
+    S5Case("a_unit_that_entered_native_from_ungoverned_has_no_rollback",
+           "provisional on SC-L9T1-1 (settled on the baseline text SD-226 keeps): Manual §19.1, \"a unit that entered "
+           "NATIVE from UNGOVERNED has no way back\", whether it entered by its own cutover or its subject's (parts "
+           "share their subject's mode, §19.1, M3; §32.2: it \"inherits the subject-level gap\"); the origin is its "
+           "mode before it first became NATIVE, so a later move between NATIVE subjects does not erase it",
+           ("ENACTMENT_ROLLBACK", "ENACTMENT_ROLLBACK", "ENACTMENT_ROLLBACK"),
+           {"provisional": lambda: (unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"),
+                                                  (("unit_cutover", U),)),
+                                    unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"),
+                                                  (("subject_cutover", U),)),
+                                    unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"),
+                                                  (("subject_cutover", U), ("unit_cutover", L("7.2.1")))))}),
     # S-26: condition 6: C55 ----------------------------------------------------------------------------------------
     S5Case("the_signed_record_is_the_cutover_decision",
            "C55, proposed: Manual §19.5 (6) \"human-gated\", the Manual's word for a lifecycle record by an "
@@ -312,6 +328,12 @@ CASES = [
            {"proposed": lambda: (interim_lifecycle(PROBE, "item"), interim_lifecycle(PROBE, "CONTRACT"),
                                  interim_lifecycle({**PROBE, "u_int": None}, "item"),
                                  interim_lifecycle({**PROBE, "u_int": None}, "CONTRACT"))}),
+    S5Case("the_interim_needs_a_passing_review",
+           "C58 option A, proposed (the interim's domain): with no passing review neither branch applies, since "
+           "REVALIDATE(review) needs a stale passing review and items.py ends X only when there are reviews and all "
+           "are lost; X stays pending", (("PENDING", None), ("PENDING", None)),
+           {"proposed": lambda: (interim_lifecycle({**PROBE, "review": "NO_PASS"}, "item"),
+                                 interim_lifecycle({**PROBE, "review": "NO_PASS"}, "CONTRACT"))}),
     S5Case("two_drifted_parts_leave_two_uncertainties_on_the_built_rules",
            "the same code path in a partitioned item: one unaccepted uncertainty per part at the item-level review "
            "(unreachable at runtime today, since item-level reviews are gated, C9-G1)", [("o1", "B"), ("o2", "B")],

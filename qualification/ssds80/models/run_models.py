@@ -317,8 +317,9 @@ def main() -> int:
         for c in mod.CASES:
             for reading, fn in c.compute.items():
                 got = fn()
-                if reading in ("settled", "proposed") and got != c.expected:
-                    # "proposed": the expected value of a draft's recommended branch, not yet the stakeholder's
+                if reading in ("settled", "proposed", "provisional") and got != c.expected:
+                    # "proposed": the expected value of a draft's recommended branch, not yet the stakeholder's;
+                    # "provisional": settled on baseline text but open under a SERIOUS CHALLENGE
                     misses[c.name] = f"{reading} gives {got!r}, expected {c.expected!r} ({c.why})"
                 if reading in c.refutes and got == c.expected:
                     refuted_missing.append(f"{c.name} ({reading})")
@@ -326,9 +327,11 @@ def main() -> int:
                 if reading not in c.compute:
                     refuted_missing.append(f"{c.name} ({reading} not computed)")
         proposed = sum("proposed" in c.compute for c in mod.CASES)
+        provisional = sum("provisional" in c.compute for c in mod.CASES)
         print(f"S5 {mod_name}: {len(mod.CASES)} cases"
-              + (f" ({proposed} proposed, the rest settled)" if proposed else "")
-              + f"; misses (settled and proposed) {len(misses)}; "
+              + (f" ({proposed} proposed, {provisional} provisional, the rest settled)" if proposed or provisional
+                 else "")
+              + f"; misses (settled, proposed, provisional) {len(misses)}; "
               f"refuted readings not reproduced {len(refuted_missing)}")
         for k, v in misses.items():
             print(f"    {k}: {v}")

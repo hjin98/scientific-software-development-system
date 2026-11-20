@@ -145,8 +145,11 @@ owner text fixes the behaviour and the build departed from it.
 - **The re-review's brief (revision 4; Codex's review of `2cb1889b`, B3).** `Briefing.memory_uncertainties` gave a
   `REVALIDATE(review)` brief no required review item, so the restoring route lacked the item Manual §16.11 (g)(1)
   and §16.5 require. A review's revalidation is answered by a re-review of `X` (the integration design I4), so its
-  brief now carries `X`'s current result's uncertainty as `REVIEW(X)`'s does; the drift test asserts it.
-- **Carried (the recheck's notes).** N2 is closed by revision 4 (above). N3: beside the drifted review, a
+  brief now carries `X`'s current result's uncertainty as `REVIEW(X)`'s does; the drift test asserts the list, and
+  the bounded check of `afda4da6` confirmed the rendered brief (the review form; the Dispatcher and `open_task` share
+  the renderer). A re-review task issued before this change would fail `open_task`'s brief-digest check: shadow only.
+- **Carried (the recheck of `e6480f61`'s notes, numbered separately from the first check's).** Its N2 is closed by
+  revision 4 (above). N3: beside the drifted review, a
   current passing review that does not qualify for another reason leaves `_review_revalidations` deriving nothing (I4's
   existing rule shares it), latent and by reading; to L9d. N5: the predicate compares the whole member, looser than
   template 5 in no harmful direction; for a re-attestation the uncertainty's obligation is the result's binding, the
@@ -184,6 +187,8 @@ expected value is N2's open split, carried to L9d.
 - The recheck of revision 2 ([report](L9B-REPAIR-RECHECK-E6480F61-CLAUDE.md)): NO-PASS on B1, repaired in revision 3
   as the recheck's own candidate fix showed; N1-N6 as above. The bounded check of revision 3
   ([report](L9B-REPAIR-RECHECK-B460E1B8-CLAUDE.md)): PASS, B1 closed, nothing else changed.
+- Codex's review of `2cb1889b` ([report](L9-T1-REVIEW-2CB1889B-CODEX.md)): NO-PASS; its B3 is revision 4. The bounded
+  check of revision 4 ([report](L9B-REPAIR-CHECK-AFDA4DA6-CLAUDE.md)): PASS.
 - The full SSDS suite, 186 modules file by file: OK after repairs 1-3 (`scratch-l9-2026-11-20/l9b/full-r1.txt`);
   after all four (`full-r2.txt`); revision 2 (`full-r3.txt`); revision 3 (`full-r4.txt`). The Core suite was not run
   by the author.
