@@ -196,12 +196,13 @@ def subject_rollback(cut_over_from, current, fields: dict, reading: str = "propo
 
 
 def unit_origin(history) -> dict | None:
-    """The unit's mode before it first became NATIVE, by any cutover. ``history``: the unit's mode-changing events in
-    order, each ``(kind, from_mode)`` with kind "unit_cutover" (its own record) or "subject_cutover" (its subject's,
-    since parts share their subject's mode, §19.1, M3). The first event gives the origin. None: no cutover made it
-    NATIVE (a NATIVE-at-genesis unit)."""
+    """The unit's mode before the cutover that began its current NATIVE stay. ``history``: the cutovers that made the
+    unit NATIVE, in order, each ``(kind, from_mode)`` with kind "unit_cutover" (its own record) or "subject_cutover"
+    (its subject's, since parts share their subject's mode, §19.1, M3). An earlier stay ended in a rollback, which
+    only an origin other than UNGOVERNED allows, so the last cutover gives the origin (the check of a8055110, A-B1).
+    None: no cutover made it NATIVE (a NATIVE-at-genesis unit)."""
 
-    return history[0][1] if history else None
+    return history[-1][1] if history else None
 
 
 def unit_origin_guard(entered_from) -> str | None:

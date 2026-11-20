@@ -1380,8 +1380,9 @@ semantics.
   - The first is settled.
   - The second is provisional on SC-L9T1-1. It is the model's `unit_origin` with `unit_origin_guard`, composed in
     `unit_rollback`.
-  - The unit's origin is its mode before it first became `NATIVE` by any cutover, its own or its subject's, since parts
-    share their subject's mode (§19.1, M3). A later move between `NATIVE` subjects does not erase it.
+  - The unit's origin is its mode before the cutover that began its current `NATIVE` stay, its own or its subject's,
+    since parts share their subject's mode (§19.1, M3). A later move between `NATIVE` subjects does not erase it, and
+    an earlier stay, which only a rollback from a non-`UNGOVERNED` origin can have ended, does not decide it.
   - A `NATIVE`-at-genesis unit is barred by no text.
   - **Why:** "back", "resume" and "pre-cutover", with §19.5's reuse of the symbol `LEGACY(p)`, and B1. Version-bound
     older work then resumes under its own version.
@@ -2020,6 +2021,13 @@ Codex's B2, B4 and B5 are closed, the B3 lines are accurate, and SC-L9T1-1's rou
   (`ENACTMENT_ROLLBACK`). The docstring no longer says §19.1 leaves it undecided; only a `NATIVE`-at-genesis unit is
   unbarred by text.
 - **N1:** SD-226 is cited from record item 140.
+
+**Batch 10 at `a8055110`: bounded check NO-PASS (A-B1), repaired by the author.** `unit_origin` read the unit's
+first cutover, so a unit whose earlier `NATIVE` stay (from `LEGACY(p)`) ended in a rollback, and which then entered
+`NATIVE` from `UNGOVERNED`, was admitted. The origin is now the mode before the cutover that began the current stay
+(the last). The third refused leg, a subject cutover from `UNGOVERNED` followed by an own cutover from `LEGACY(p)`,
+could not occur (such a unit never rolls back) and is replaced by the two histories the check named; an allowed
+two-stay history is added. Under the first-cutover reading the case misses, as the harness shows.
 - **N2:** the two ex-`UNGOVERNED` cases are labelled `provisional` (a third label, which `run_models.py` checks and
   reports).
 - **N3:** `interim_lifecycle` returns `PENDING` with no route when there is no passing review, its domain is

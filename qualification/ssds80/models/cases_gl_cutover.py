@@ -179,24 +179,30 @@ CASES = [
     S5Case("a_unit_rolls_back_into_a_legacy_subject",
            "Manual §19.1: a unit leaving NATIVE \"goes only to a LEGACY(p) subject\", naming that process's baseline; "
            "a record naming another mode than the destination's is the existing REF_TARGET. The allowed origins: its "
-           "own or its subject's cutover from LEGACY(p), or NATIVE at genesis (no text bars it)",
-           ("ADMIT", "REF_TARGET", "ADMIT", "ADMIT"),
+           "own or its subject's cutover from LEGACY(p), or NATIVE at genesis (no text bars it); with two NATIVE "
+           "stays, the cutover that began the current one decides",
+           ("ADMIT", "REF_TARGET", "ADMIT", "ADMIT", "ADMIT"),
            {"settled": lambda: (unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), FROM_LEGACY_OWN),
                                 unit_rollback(L("7.2.1"), BACK(to=L("7.1.0"), who="unit"), FROM_LEGACY_OWN),
                                 unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), FROM_LEGACY_SUBJECT),
-                                unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), ()))}),
+                                unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"), ()),
+                                unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"),
+                                              (("subject_cutover", L("7.2.1")), ("unit_cutover", L("7.1.0")))))}),
     S5Case("a_unit_that_entered_native_from_ungoverned_has_no_rollback",
            "provisional on SC-L9T1-1 (settled on the baseline text SD-226 keeps): Manual §19.1, \"a unit that entered "
            "NATIVE from UNGOVERNED has no way back\", whether it entered by its own cutover or its subject's (parts "
-           "share their subject's mode, §19.1, M3; §32.2: it \"inherits the subject-level gap\"); the origin is its "
-           "mode before it first became NATIVE, so a later move between NATIVE subjects does not erase it",
-           ("ENACTMENT_ROLLBACK", "ENACTMENT_ROLLBACK", "ENACTMENT_ROLLBACK"),
+           "share their subject's mode, §19.1, M3; §32.2: it \"inherits the subject-level gap\"); the origin is the "
+           "mode before the cutover that began its current NATIVE stay, so an earlier stay from LEGACY(p), ended by a "
+           "rollback, does not lift it",
+           ("ENACTMENT_ROLLBACK", "ENACTMENT_ROLLBACK", "ENACTMENT_ROLLBACK", "ENACTMENT_ROLLBACK"),
            {"provisional": lambda: (unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"),
                                                   (("unit_cutover", U),)),
                                     unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"),
                                                   (("subject_cutover", U),)),
                                     unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"),
-                                                  (("subject_cutover", U), ("unit_cutover", L("7.2.1")))))}),
+                                                  (("unit_cutover", L("7.2.1")), ("subject_cutover", U))),
+                                    unit_rollback(L("7.1.0"), BACK(to=L("7.1.0"), who="unit"),
+                                                  (("subject_cutover", L("7.2.1")), ("unit_cutover", U))))}),
     # S-26: condition 6: C55 ----------------------------------------------------------------------------------------
     S5Case("the_signed_record_is_the_cutover_decision",
            "C55, proposed: Manual §19.5 (6) \"human-gated\", the Manual's word for a lifecycle record by an "
