@@ -1,9 +1,10 @@
 # L9b: four defects the L9 surveys found, probed and repaired, and SC-L9f-1's interim
 
-**Status:** revision 2 on `claude/l9b` (on `1b4f00de`), not integrated. Governing SSDP 7.2.1. Author: Claude.
-Revision 1 (`c7dadf8c`) had a same-family check, NO-PASS on one small blocker (B1); revision 2 repairs it, applies
-the check's notes, and adds item 5, SERIOUS CHALLENGE SC-L9f-1's fail-closed interim (SD-225). A recheck and one
-GPT-family review of the frozen candidate are owed.
+**Status:** revision 3 on `claude/l9b` (on `1b4f00de`), not integrated. Governing SSDP 7.2.1. Author: Claude.
+Revision 1 (`c7dadf8c`) had a same-family check, NO-PASS on one small blocker (B1); revision 2 (`e6480f61`) repaired
+it, applied the check's notes, and added item 5, SERIOUS CHALLENGE SC-L9f-1's fail-closed interim (SD-225). Its
+recheck was NO-PASS on a new blocker, a strand for a principal's candidate; revision 3 repairs it. A bounded check
+of the repair and one GPT-family review of the frozen candidate are owed.
 
 **Source.** The gate-lift plan's §4.11, part L9b (revision 179): three possible defects (C9-G6, A9-G18, A9-G7) and
 R198's code repair. Each was probed first by a Claude subagent on scratch and fixture ledgers; the probes, their
@@ -127,17 +128,28 @@ owner text fixes the behaviour and the build departed from it.
   states none. One predicate, two readers:
   - `_qualifies`: such a review does not discharge `REVIEW(X)`, so Admission's `review_codes` refuses the
     integration `OBLIGATION_PREDICATE_UNMET`, a non-merit code: `X` stays pending;
-  - `_review_revalidations`: such a review counts as stale, so `REVALIDATE(review)` is derived (the integration
-    design I4), and its answer, the reviewer's re-review, must record the current cause (template 5). Nothing
-    strands.
+  - `_review_revalidations`: for an item's candidate, such a review counts as stale, so `REVALIDATE(review)` is
+    derived (the integration design I4), and its answer, the reviewer's re-review, must record the current cause
+    (template 5);
+  - `ContractCandidate._extra_end`'s `lost()`: a principal has no `REVALIDATE(review)` (§10.3), so for a `CONTRACT`
+    candidate such a review is lost, and when every passing review is, `X` ends "4 review lost" and `CONTRACT` is
+    ready again (revision 3; the recheck's B1: revision 2 stranded it, `REVIEW(X)` answered and undischarged, the
+    integration refused, a fresh review refused `OBLIGATION_ANSWERED`).
+  So neither route strands (Manual §10.3, "no stranded obligation").
 - **What it does not change.** Template 5 at a review's admission; route 2 (a standing human acceptance cites its
   cause); results stating no uncertainty. It only refuses more.
-- **The test** runs the whole trajectory through the real Admission and publisher: refused, `REVALIDATE(review)`
-  derived, the re-review recording `UNPARSEABLE` admitted, then integrated.
+- **The tests** run the item's whole trajectory through the real Admission and publisher (refused,
+  `REVALIDATE(review)` derived, the re-review recording `UNPARSEABLE` admitted, then integrated), and the `CONTRACT`
+  candidate's end on l7f's `Ends` flow.
+- **Carried (the recheck's notes).** N2: the re-review task's brief does not say which cause it must record
+  (`briefing.py:451`), so its reviewer reads the conformance view; to L9c with S-28. N3: beside the drifted review, a
+  current passing review that does not qualify for another reason leaves `_review_revalidations` deriving nothing (I4's
+  existing rule shares it), latent and by reading; to L9d. N5: the predicate compares the whole member, looser than
+  template 5 in no harmful direction. N6: no cycle, no measurable cost.
 
 ## Tests
 
-`orchestrator/tests/ssds/test_gate_lift_l9b.py`, 18 tests:
+`orchestrator/tests/ssds/test_gate_lift_l9b.py`, 19 tests:
 - `ShareAtTheTasksBasis` (5): the control before the re-partition; a part result's contract after it; one admitted
   after it; an item revision after issue (kills the check's M1); one with no stored envelope.
 - `SiblingRebaseFrames` (4): the premise; every rebase and its records named; a decision naming a sibling-frame record
@@ -147,7 +159,8 @@ owner text fixes the behaviour and the build departed from it.
 - `L8kTokens` (5, on L8k's signed `/3` fixture): a wrong frame, an ended carrier, a missing or inapplicable release,
   and signed modes off the legal crossing each lead their refusal's reason with the token, nothing appended; at
   integration a missing approval stays `ENACTMENT_MISSING`.
-- `UncertaintyDrift` (1, l7e's route-one flow): item 5's trajectory.
+- `UncertaintyDrift` (1, l7e's route-one flow): item 5's trajectory for an item.
+- `ContractUncertaintyDrift` (1, l7f's `Ends` flow): item 5 for a principal's candidate; fails on revision 2.
 
 **Discrimination.** On `1b4f00de`'s source, 14 of the 18 fail (the unreadable-reader test errors there on a name
 the repair adds); the four that pass are the controls: before the re-partition, the sibling premise, the fresh HAS
@@ -157,10 +170,12 @@ expected value is N2's open split, carried to L9d.
 
 ## Evidence
 
-- `test_gate_lift_l9b`: 18 tests OK.
+- `test_gate_lift_l9b`: 19 tests OK.
 - The same-family check of revision 1 ([report](L9B-REPAIR-CHECK-C7DADF8C-CLAUDE.md)): NO-PASS on B1; N1-N6 applied
   or carried as above (N6: the cost of `rebases_through` per fence is trivial at fixture scale; the clause for a
   `TASK_RESULT` naming a rebase stays untested).
+- The recheck of revision 2 ([report](L9B-REPAIR-RECHECK-E6480F61-CLAUDE.md)): NO-PASS on B1, repaired in revision 3
+  as the recheck's own candidate fix showed; N1-N6 as above.
 - The full SSDS suite, 186 modules file by file: OK after repairs 1-3 (`scratch-l9-2026-11-20/l9b/full-r1.txt`);
   after all four, see `full-r2.txt`. The Core suite was not run by the author.
 - Not done: a mutant run, and the real-owner reruns L9d owes.

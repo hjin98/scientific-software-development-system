@@ -52,6 +52,7 @@ from .test_frames import UNITS
 from . import test_gate_lift_l3d as l3d
 from . import test_gate_lift_l7d as l7d
 from . import test_gate_lift_l7e as l7e
+from . import test_gate_lift_l7f_contract as l7f_contract
 from . import test_gate_lift_l8k_unit_transition as l8k
 from .test_partition import PartFlow
 from .test_routes import SLOTS
@@ -402,6 +403,34 @@ class UncertaintyDrift(l7e.Seventeen):
         self.assertIn(verdict["id"], decision.admitted, decision)
         accepted = self.integrate(admission, issued, result)
         self.assertEqual(accepted.decision, "ACCEPT", accepted)
+
+
+
+class ContractUncertaintyDrift(l7f_contract.Ends):
+    """The same drift on a principal's ``CONTRACT`` candidate (l7f's ``Ends`` flow, route 1): a principal has no
+    ``REVALIDATE(review)`` (§10.3), so a review that no longer records the current cause is lost and ``X`` ends ("4
+    review lost"), and ``CONTRACT`` is ready again: nothing strands (Manual §10.3; L9b's recheck B1)."""
+
+    def test_a_drifted_cause_ends_the_principals_candidate(self) -> None:
+        from .test_gate_lift_l2a import ROOT_PATH
+
+        self.foreign({ROOT_PATH: "not a memory\n"})
+        self.put(self.human_note(), set_ref=False)
+        result, x, cand, issued = self.reviewed()
+        review = self.last_review[1]["id"]
+        self.assertEqual(self.wf().conformance(result["id"]).uncertainty[1], "NO_ACCEPTED_PUBLICATION", "the premise")
+        self.publish()
+        w = self.wf()
+        self.assertEqual(w.conformance(w.current_result(x)).uncertainty[1], "UNPARSEABLE", "the cause drifted")
+        self.assertFalse(w.review_records_uncertainty(review, x))
+        reading = self.candidate_reading()
+        self.assertIsNone(reading.pending, "X is no longer pending")
+        self.assertTrue(reading.candidate_end[0].startswith("4 review lost"), reading.candidate_end)
+        self.assertEqual(w.readiness(self.o).state, "READY", w.readiness(self.o).waiting_on)
+
+
+for _name in [n for n in dir(l7f_contract.Ends) if n.startswith("test_")]:
+    setattr(ContractUncertaintyDrift, _name, None)  # the inherited tests run in their own module
 
 
 if __name__ == "__main__":
