@@ -1256,7 +1256,7 @@ the batch).
     equivalence (S-27's C57 (a)-(d)).
 
 **Model and case counts.** Model `models/cutover_gl.py`; cases `models/cases_gl_cutover.py`.
-- **Cases:** 46. They fall into three labels, and `run_models.py` checks all three expected values alike and reports
+- **Cases:** 48. They fall into three labels, and `run_models.py` checks all three expected values alike and reports
   the split:
   - **14 `settled`**, decided by owner text;
   - **2 `provisional`**, settled on the baseline text SD-226 keeps but open under SC-L9T1-1 (the two ex-`UNGOVERNED`
@@ -1578,7 +1578,8 @@ included). Closes B9-G7 and survey B's SC-cand-2 once C55 is answered.
 
 - **(d) An unchanged revision.** Catalogue §19.5 allows a carrier "for a mode change with no content change, ...
   `tree(C) = tree(B)`". It does not say whether condition 2 then needs an equivalence.
-  - **Proposed:** it holds with none. An equivalence relates two revisions, and none changed. Revision 2 cited §4.4's
+  - **Proposed:** it holds with none, since no revision changed; a judgment relating the equal revisions could still
+    exist, and the alternative requires one. Revision 2 cited §4.4's
     `sat`, which the review rightly found to be about a content basis entry, not condition 2, so it is not cited as
     owner text here.
   - **Alternative `needs_equivalence_on_unchanged`:** an equivalence relating the unchanged revisions is still
