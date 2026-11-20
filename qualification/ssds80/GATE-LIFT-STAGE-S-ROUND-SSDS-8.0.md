@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+  batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -1188,7 +1188,7 @@ nothing. No D1 or D2 authority is read or changed, and no realized result is pro
 
 <a id="batch-10-the-cutover-and-rollback-forms-s-25-to-s-28-proposed-2026-11-20"></a>
 
-**Status: proposed, revision 1 after its same-family check, not re-checked.** Governing SSDP 7.2.1.
+**Status: proposed, revision 2 after its same-family check and recheck, not re-checked.** Governing SSDP 7.2.1.
 - **Who drafted it:** Claude (Anthropic family), for the gate-lift plan's L9f (§4.11). It is AI-asserted, not
   stakeholder acceptance.
 - **Revision 0** (`d9ccbcce`) was checked by an independent same-family reviewer: **NO-PASS**, blockers B1-B4 and
@@ -1215,7 +1215,7 @@ the batch).
   - S-26's condition 6 (C55);
   - S-27's condition 2 (C57).
 
-  Choosing C55 (b) or C57's `authoring_route` would make it a Manual question.
+  Choosing C55 (b) or any of C57's alternatives would make it a Manual question.
 - **Survey B's SC-cand-1 and SC-cand-2** are left as stakeholder choices (C53 (c), C55), not SERIOUS CHALLENGEs. Each
   recommended branch can be built and fails closed.
 - **Manual tensions and wording clarifications** for the later Manual amendment batch (the SD-120 and SD-222
@@ -1312,7 +1312,9 @@ gate".
 - **Empty allowed:** `[]` states that no run is known. "Every known" can be none, and R158 set the precedent for the
   fork's list.
 - **Absent refused:** an absent member states nothing, which is not an attestation (`SCHEMA_RECORD`).
-- **No run twice:** a duplicate is refused even with another disposition (S-8's B8, and R3's and R9's uniqueness).
+- **No run twice:** a duplicate is refused even with another disposition. This rests on precedent, not owner text:
+  the round record's batches 1-4 check B8 (S-8's duplicates refused) and the gate-lift plan's R3 and R9 uniqueness
+  rules (as R157 applies them to `LEGACY_RELEASE.scope`). `duplicates_allowed` is refuted on that precedent.
 - **Unknown disposition refused.**
 - **The attestation is the signed record itself.** No separate member is added: the designated human signs it (S-26).
 - **What SSDS does not check.** Completeness is the human's attestation "to its knowledge" (M6), and SSDS verifies no
@@ -1500,15 +1502,17 @@ included). Closes B9-G7 and survey B's SC-cand-2 once C55 is answered.
     class") is stated for entries of a class. It names the cutover condition only for `MIGRATION` ("`MIGRATION`
     covers only `MIGRATION` entries and the cutover condition"). Manual §19.3 lists all three classes explicitly for
     status, and §19.5 does not.
-  - **Alternative `covering_classes`:** an `EDITORIAL` or `REPRESENTATION` equivalence also states it. It is a
-    fortiori meaning-preserving, so this reading is a wording clarification (W3).
+  - **Alternative `covering_classes`:** an `EDITORIAL` or `REPRESENTATION` equivalence also states it, as a
+    fortiori meaning-preserving. It is a Manual question if chosen (W3), because it widens the literal D3 text of
+    condition 2.
 - **(b) The subject or its parts.** An `EQUIVALENCE` targets one unit, `(u, r_from, r_to, class)` (§3.4), and a
   composite is a unit. "Part and composite equivalences do not entail each other" (catalogue :2791; Manual §32.2).
   - **Proposed (literal): one equivalence on the subject itself,** from its pre-cutover revision to its native one.
     Condition 2 speaks of "a ... equivalence" for "a cutover of a subject", and condition 3's acceptance is of that
     subject's revision.
   - **Alternative `per_part`:** one equivalence on each changed part instead, A11's per-unit pattern, which A11
-    states for status.
+    states for status. It is a Manual question if chosen (W3), because it reads condition 2's "a ... equivalence" for
+    the subject differently. So is requiring both.
   - **Neither entails the other,** so the choice can matter. Under the literal reading, a standing objection to one
     part's change does not reach the composite's equivalence (:2791). Under `per_part`, an objection to the
     composite's change does not reach the parts'. Requiring both would be stricter than either text. It is not
@@ -1541,7 +1545,8 @@ with C57's alternatives recorded. Evidence: S-27's seven cases.
 **SC-L9f-1, confirmed.** An integration admits a route-1 memory uncertainty that no judgment accepted, when the
 reader's cause drifts between `REVIEW(X)` and the integration.
 - **The probe** (the same-family check's `probe_f_s28a.py`, on a fixture ledger through the real Admission and
-  Publisher, using `l7e.Seventeen`'s route-one flow; the author reran it and reproduced it exactly):
+  Publisher, using `l7e.Seventeen`'s route-one flow). The check's reviewer ran it. The author, the coordinating Claude
+  session, reran it and reproduced its output. The drafter of this batch did not rerun it:
   1. A result states `(o, NO_ACCEPTED_PUBLICATION)`.
   2. A passing `REVIEW(X)` carrying exactly that is admitted.
   3. A human publishes the PEM subject. The reader stays `UNREADABLE`, now with cause `UNPARSEABLE`.
@@ -1597,12 +1602,16 @@ stakeholder's review with C58):
   - **Its cases are proposed dispositions, not settled:** `option_a_refuses_the_drifted_integration_as_a_wait`,
     `option_a_integrates_once_a_review_records_the_current_cause`, and `option_a_leaves_nothing_carried`. The last is
     a tautology of the proposed rule (its integration and its carry read the same records), not independent evidence.
-  - **The re-review route (N3).** `REVIEW(X)` is already discharged when the cause drifts. The proposal is that
-    derivation derives `REVIEW(X)` open again while no acting passing review records the integrating-state
-    uncertainty, so the wait is dispatched to a reviewer and no obligation strands. Without that clause the wait
-    would depend on the reviewer's own superseding review or on a human's unbound review. Both are admissible (L3d
-    judges a human's unbound review the same way), but nothing would dispatch them. Exact derivation is L9c's
-    detailing, flagged here.
+  - **The re-review route: SD-225's.** `REVIEW(X)` is answered once and never dispatched again (Manual §10.3, R9;
+    integration design I4), so it is not reopened. Instead:
+    - a passing review of `X` that does not record `X`'s current route-1 uncertainty neither discharges `REVIEW(X)`
+      nor stays current;
+    - the integration is refused `OBLIGATION_PREDICATE_UNMET`, which is non-merit, so `X` stays pending;
+    - `REVALIDATE(review)` is derived, held by a reviewer, and its answer is the re-review, which template 5 makes
+      record the current cause.
+
+    This is the route SD-225's interim built (record item 139; the l9b repair's item 5). Option A's row adopts that
+    mechanism as the register's reading.
   - **It re-decides plan §4.2's accepted L2e design,** which carried such residue to the item-level review.
 - **Option B: a list member, only together with A's closure.** A, plus `memory_uncertainty` as a list `[{obligation,
   cause}, ...]` on item-level reviews. That is an in-place schema-1 change on SD-146's precedent, for a stakeholder
@@ -1614,16 +1623,23 @@ stakeholder's review with C58):
 
 **Proposed register row.** The S-10 row's template 5 and plan §4.2's L2e reading (S-28, SC-L9f-1): **REPLACE**,
 adding:
-- an integration-time re-read of the route-1 uncertainty against the relied-on passing reviews, refusing as a
-  non-merit wait, with `REVIEW(X)` derived open while none records it;
+- an integration-time re-read of the route-1 uncertainty against the relied-on passing reviews. A passing review not
+  recording `X`'s current uncertainty neither discharges `REVIEW(X)` nor stays current. The integration is refused
+  `OBLIGATION_PREDICATE_UNMET` (non-merit), and `REVALIDATE(review)` is derived, its re-review recording the current
+  cause. This is SD-225's interim mechanism, adopted;
 - the item-level carry over judged work on current results;
 - template 5 on an item-level review requiring the member absent.
 
 Option B adds the list member. Evidence: S-28's nine cases (three `proposed`).
 
-**Still failing closed meanwhile:** an item-level review is refused by `gated` on every system (C9-G1). Template 5
-on `REVIEW(X)` stays as built, and **SC-L9f-1's integration stays open on scratch and fixture ledgers** until C58 is
-answered and built. It is disclosed at L10 if not closed, and F1 keeps every real ledger out of reach.
+**In force meanwhile: SD-225's fail-closed interim** (record item 139, built with L9b, in the l9b clone and not yet
+integrated here).
+- **What it does:** the drifted integration is refused as a non-merit wait, and `REVALIDATE(review)` is derived, as
+  above. It is disclosed at L10.
+- **What stays open:** SC-L9f-1 itself, because the interim is not the register's reading. C58 decides the register
+  change: whether option A adopts the interim's mechanism, as proposed, or something else.
+- **Still refused:** an item-level review, by `gated` on every system (C9-G1). F1 keeps every real ledger out of
+  reach.
 
 ### Readings without a Stage S item (§4.11), each checked with the part that consumes it
 
@@ -1869,13 +1885,15 @@ Admission. That probe confirmed F-S28a, which became SC-L9f-1. Revision 1 repair
   Manual tension T1.
 - **B4** (F-S28a under-classified, option B offered standalone): S-28 and C58 now lead with SC-L9f-1. The owner is the
   S-10 row and the L2e reading. Option A is recommended, with A11's §8.3 step 7 offer re-read as precedent, and option
-  B is offered only with A's closure. Three drift-path cases are added, marked `proposed`.
+  B is offered only with A's closure. Three drift-path cases are added: one `settled`
+  (`a_drifted_cause_integrates_unaccepted_on_the_built_rules`) and two `proposed`.
 
 Notes:
 - **N1:** the source-mode agreement is stated as definitional.
 - **N2:** the enumeration docstrings are corrected (one enactment per part), and option A's emptiness is stated as a
   tautology.
-- **N3:** the re-review route is stated (`REVIEW(X)` derived open again), with the cost if it is not.
+- **N3:** the re-review route is stated. Revision 1 said "`REVIEW(X)` derived open again", which the recheck's R-B1
+  corrected to SD-225's `REVALIDATE(review)` route (below).
 - **N4:** C55 (b) is a Manual question.
 - **N5:** the citations are corrected (`briefing.py:456-459`, `:458`; `legality.py:437-447`).
 - **N6:** the quote is attributed to §19.1.
@@ -1888,3 +1906,19 @@ Notes:
 Cases: 42 (16 `settled`, 26 `proposed`). `run_models.py` now checks a `proposed` expected value exactly as it checks
 a `settled` one, and reports the split. 11 refuted readings, all reproduced. A scratch mutation pass ran 12 mutants,
 all killed. Not re-checked.
+
+**Batch 10, revision 1 (`9659a3cc`): bounded same-family recheck NO-PASS (R-B1, R-B2).** B1-B4 and N1-N10 are
+closed, and no new SERIOUS CHALLENGE was raised. Revision 2 repairs:
+- **R-B1:** option A's route reopened `REVIEW(X)`, which Manual §10.3 (R9) and design I4 forbid. It is now SD-225's:
+  a non-recording passing review neither discharges `REVIEW(X)` nor stays current, the integration is refused
+  `OBLIGATION_PREDICATE_UNMET` (non-merit), and `REVALIDATE(review)` is derived.
+- **R-B2:** the probe statement now says who ran it. The check's reviewer ran it, and the author (the coordinating
+  Claude session) reran and reproduced it. The drafter did not.
+- **N-R1:** SD-225's interim is named as in force; SC-L9f-1 stays open and C58 decides the register change.
+- **N-R2:** this record's revision-1 entry now says one drift case is `settled` and two are `proposed`.
+- **N-R3:** `run_models.py`'s label now reads "misses (settled and proposed)".
+- **N-R4:** `covering_classes`, `per_part` and `authoring_route` are each a Manual question if chosen, with the
+  reason.
+- **N-R5:** `duplicates_allowed` is refuted on precedent, now cited as such.
+
+Not re-checked.

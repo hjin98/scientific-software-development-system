@@ -328,7 +328,8 @@ def main() -> int:
         proposed = sum("proposed" in c.compute for c in mod.CASES)
         print(f"S5 {mod_name}: {len(mod.CASES)} cases"
               + (f" ({proposed} proposed, the rest settled)" if proposed else "")
-              + f"; settled misses {len(misses)}; refuted readings not reproduced {len(refuted_missing)}")
+              + f"; misses (settled and proposed) {len(misses)}; "
+              f"refuted readings not reproduced {len(refuted_missing)}")
         for k, v in misses.items():
             print(f"    {k}: {v}")
         for k in refuted_missing:

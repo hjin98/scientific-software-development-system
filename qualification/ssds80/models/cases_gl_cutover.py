@@ -288,8 +288,9 @@ CASES = [
            "(non-merit, X pending), as A11's offer items are read again at integration (Manual §8.3 step 7)",
            ("PENDING", []), {"proposed": lambda: integration_outcome(PROBE, "option_a")}),
     S5Case("option_a_integrates_once_a_review_records_the_current_cause",
-           "C58 option A, proposed disposition, not settled: a review (REVIEW(X) re-derived open, the route option A "
-           "proposes) recording (o, UNPARSEABLE) lets the same X integrate with nothing unaccepted",
+           "C58 option A, proposed disposition, not settled: REVALIDATE(review) is derived (SD-225's route; REVIEW(X) "
+           "is answered once, Manual §10.3, I4), and its re-review recording (o, UNPARSEABLE) lets the same X "
+           "integrate with nothing unaccepted",
            ("INTEGRATE", []), {"proposed": lambda: integration_outcome({**PROBE, "rereview": True}, "option_a")}),
     S5Case("two_drifted_parts_leave_two_uncertainties_on_the_built_rules",
            "the same code path in a partitioned item: one unaccepted uncertainty per part at the item-level review "
