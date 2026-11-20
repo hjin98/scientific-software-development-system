@@ -1258,6 +1258,24 @@ class Workflow:
             out.append(o)
         return out
 
+    def review_records_uncertainty(self, review: str, transformation: str) -> bool:
+        """Whether a passing review of ``X`` records the memory uncertainty ``X``'s current result states on route 1,
+        read here (§16.11 (g): "an acceptance binds one uncertainty for one obligation", the same reader-state cause;
+        "no permissive effect of a result that states an uncertainty therefore exists before the uncertainty is
+        accepted"). True when the result states none. Template 5 checks it when the review is admitted (R28); the
+        cause is read in the state the result is evaluated in, so it can change before ``X`` integrates. Such a review
+        then neither discharges ``REVIEW(X)`` nor stays current, and its revalidation is derived (SERIOUS CHALLENGE
+        SC-L9f-1's fail-closed interim, SD-225; gate-lift plan L9b)."""
+
+        result = self.current_result(transformation)
+        if result is None:
+            return True
+        c = self.conformance(result)
+        if c.route != 1 or c.uncertainty is None:
+            return True
+        carried = (self.s.record(review).get("fields") or {}).get("memory_uncertainty")
+        return carried == {"obligation": c.uncertainty[0], "cause": c.uncertainty[1]}
+
     def _review_revalidations(self) -> list[Obligation]:
         """``REVALIDATE(review)`` of a passing review of a pending ``X`` that is no longer current in ``D_n[X]``, while
         no passing review of ``X`` is current there, held by a reviewer (the integration design I4; §10.2, §10.4).
@@ -1276,7 +1294,8 @@ class Workflow:
                 continue
             passing = [r for r in item.reviews(transformation) if self.s.record(r)["outcome"] == "PASS"
                        and not self.s.superseded(r) and not self.d.j.vetoed(r)]
-            stale = [r for r in passing if framed.judgment_lost(self.s.record(r), framed.frame_of(r))]
+            stale = [r for r in passing if framed.judgment_lost(self.s.record(r), framed.frame_of(r))
+                     or not self.review_records_uncertainty(r, transformation)]  # SC-L9f-1's interim
             if not stale or len(stale) < len(passing):
                 continue  # another passing review of X is current there: nothing depends on the stale one
             review = make("REVIEW", {"transformation": transformation}, holder=REVIEWER)
@@ -1446,6 +1465,9 @@ class Workflow:
         if not self.d.qualified(record, domain):
             return False
         if o.kind == "REVIEW" and "transformation" in o.target and not self.covers_outputs(rid, o.target["transformation"]):
+            return False
+        if o.kind == "REVIEW" and "transformation" in o.target \
+                and not self.review_records_uncertainty(rid, o.target["transformation"]):
             return False
         return not (o.kind in INDEPENDENT and self.d.j.nonind(rid))
 

@@ -1633,6 +1633,22 @@ The same dialog also asked whether to fast-forward the local `codex/l8-next` and
 
 No admitted record changes.
 
+**139. L9f: SERIOUS CHALLENGE SC-L9f-1 (2026-11-20).** The same-family check of Stage S batch 10's draft (S-25 to
+S-28) found, and confirmed by a probe through the real Admission on a fixture ledger, that a memory uncertainty's
+cause can change between a passing `REVIEW(X)` and `X`'s integration, and the integration is then accepted carrying
+an uncertainty no judgment recorded (Manual §16.11 (g)). The author reran the probe. Claude asked in the session's
+question dialog:
+
+- "SERIOUS CHALLENGE SC-L9f-1, confirmed by a probe through the real Admission on a fixture ledger. A review accepted a memory uncertainty with cause NO_ACCEPTED_PUBLICATION. A publication then changed the cause to UNPARSEABLE, and the integration was accepted carrying an uncertainty no judgment recorded. Manual §16.11 (g) forbids that ('no permissive effect ... before the uncertainty is accepted'), but the accepted register's template 5 checks only when the review is admitted. Shadow ledgers only: F1 refuses all of it on real ledgers. How should it be routed?"
+
+> Fail-closed interim now (Recommended)
+
+  The options shown were "Fail-closed interim now (Recommended)": "Build a D4 interim: refuse, as a non-merit wait, an integration whose result's current uncertainty no passing review it relies on recorded, so X stays pending until a review records the current cause. It only refuses more. The register change itself (S-28, option A) comes with batch 10's questions. Disclosed at L10."; and "Disclose only, decide in batch": "Change no code now. Record SC-L9f-1, disclose it at L10, and let batch 10's S-28 question decide the fix. The gap stays open on shadow ledgers meanwhile."
+
+- **SD-225 (SC-L9f-1):** a fail-closed D4 interim is built now, with L9b (`qualification/ssds80/L9B-REPAIR-SSDS-8.0.md`, item 5): a passing review of `X` that does not record the memory uncertainty `X`'s current result states on route 1 neither discharges `REVIEW(X)` nor stays current, so the integration is refused as a non-merit wait and the review's revalidation is derived. It is disclosed at L10. SC-L9f-1 stays open: its owner is the G2 register's S-10 row (template 5) and the gate-lift plan's L2e reading, and Stage S batch 10's S-28 proposes the register change with its question. The interim is not thereby accepted as the register's reading.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

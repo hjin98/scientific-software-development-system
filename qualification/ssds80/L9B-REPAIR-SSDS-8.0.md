@@ -1,7 +1,9 @@
-# L9b: four defects the L9 surveys found, probed and repaired
+# L9b: four defects the L9 surveys found, probed and repaired, and SC-L9f-1's interim
 
-**Status:** revision 1 on `claude/l9b` (on `1b4f00de`), not integrated. Governing SSDP 7.2.1. Author: Claude. A
-same-family check and one GPT-family review of the frozen candidate are owed.
+**Status:** revision 2 on `claude/l9b` (on `1b4f00de`), not integrated. Governing SSDP 7.2.1. Author: Claude.
+Revision 1 (`c7dadf8c`) had a same-family check, NO-PASS on one small blocker (B1); revision 2 repairs it, applies
+the check's notes, and adds item 5, SERIOUS CHALLENGE SC-L9f-1's fail-closed interim (SD-225). A recheck and one
+GPT-family review of the frozen candidate are owed.
 
 **Source.** The gate-lift plan's §4.11, part L9b (revision 179): three possible defects (C9-G6, A9-G18, A9-G7) and
 R198's code repair. Each was probed first by a Claude subagent on scratch and fixture ledgers; the probes, their
@@ -26,7 +28,10 @@ owner text fixes the behaviour and the build departed from it.
 - **Repair.** `Conformance._bound_at_basis` resolves the obligation the binding names at the stored envelope's issue
   position, by `Workflow.historical` (cached per history), the position R41's owner and `_reattestation_contract`
   read. With no stored envelope it reads `Items.holder`, which includes a part a re-partition replaced. A later item
-  revision cannot widen it either, since the historical workflow is the one the task was issued from.
+  revision cannot widen it either, since the historical workflow is the one the task was issued from; a test now
+  pins that (the check's N3, M1). Where the issue position derives no such obligation, which a legitimately signed
+  envelope cannot reach, it falls back to `holder`, never wider than before (N5). With no envelope, a later item
+  revision can still widen a result's contract: latent, carried with F-S24c's N5 to a later cleanup.
 - **Not done here.** F-S24c's N5 (`context._issue_position` duplicating `envelope_position`) stays a later cleanup:
   this repair reads `issued_at`, which is `envelope_position`, so it adds no third reading.
 
@@ -49,8 +54,10 @@ owner text fixes the behaviour and the build departed from it.
 - **Defect.** `conformance_codes` read a stale `historical_applicability` as `CONFORMANCE_FAILED`, a merit (F35):
   the `OBLIGATION.has_fresh` hit is `INCOMPLETE` and not `waits`. A merit refusal records `refused_x`, which ends `X`
   and re-dispatches the item. Derivation routes the same staleness to `REVALIDATE(x)` with `X` pending
-  (`items.py:460-463`, `workflow.py:1302`). So one cause took two routes, by timing: a request revalidated after a
-  memory publication landed was refused on its merits.
+  (`items.py:460-463`, `workflow.py:1302`). So, by reading, one cause took two routes: a request revalidated after a
+  memory publication landed was refused with a merit code. Whether that ended `X` depends on the request's other
+  reasons, since `on_merits` needs every reason to be a merit (the check's N4 (c)); the merit end itself was not
+  demonstrated on a fixture.
 - **Owner text.** A10 §7 #16: "the HAS becomes stale at the next evaluation (rebase or integration revalidation,
   including after an absorption)"; Manual §16.11 (f): a stale HAS makes the result `INCOMPLETE`; the integration
   design I1, "Waits, not ends": conformance `INCOMPLETE` "because of the state, not because of the result, leaves `X`
@@ -64,6 +71,11 @@ owner text fixes the behaviour and the build departed from it.
   counted as the candidate's own defect, so the integration reads `CONFORMANCE_INCOMPLETE`, a non-merit refusal, and
   `X` stays pending for `REVALIDATE(x)`. Other `INCOMPLETE` hits stay the result's own. The hit is not tagged
   `waits`: derivation reads `waits` as waiting on an execution or a runner (`items.py:441`), a different route.
+- **Not aligned yet (the check's N2, to L9d).** A `CONTRACT` or investigator candidate's stale HAS ends `X` in
+  derivation (`items.py:1533`, `:369-370`); Admission's code is now `CONFORMANCE_INCOMPLETE`, and `pending_codes`
+  already made that refusal non-merit, so no decision changes. A stale HAS beside another state-dependent
+  `INCOMPLETE` still reads that other hit as the candidate's own at Admission, while derivation routes the whole
+  result to `REVALIDATE(x)`: a split by reading, with no fixture yet.
 - **Owed at L9d.** The real-owner case, an integrating request through the real Admission after a PEM publication
   lands, with #5's and #16's other halves (a change after integration reopens nothing; an unrelated change stales
   nothing).
@@ -76,38 +88,79 @@ owner text fixes the behaviour and the build departed from it.
   the tokens. The build refused each case with an unlabelled lifecycle reason. Probe 4 confirmed every case refused,
   by test, with nothing appended.
 - **The gate allocation (R198's reading, settled here).** No owner text fixes a gate per token; L8k allows "the
-  responsible pre-append or integration gate", and R160 says a lifecycle refusal "raises `EntryInvalid` with its
-  reason ... It is not a `REASONS` code". So each token goes where its refusal happens:
-  - at the lifecycle gate (`transition_problems`), each refusal's reason leads with its token: `ENACTMENT_FRAME` (a
-    frame not naming a fixed pending original carrier), `ENACTMENT_RELEASE` (no single release by identity, or one
-    not authorizing the moved unit), `REF_MODE` (an endpoint `UNCLASSIFIED`, GR29, checked before the edge match), and
-    `REF_TARGET` (a wrong `from`/`to` on a legal crossing). The refusal stays `EntryInvalid`; no `REASONS` member is
-    added.
+  responsible pre-append or integration gate". R160 lists the three as "New" reason codes; R198 delegates to L9b to
+  state "for each token, whether it is an integration `REASONS` code or a lifecycle `EntryInvalid` reason". This
+  departs from R160's "New" list: each token goes where its refusal happens, as a reason prefix.
+  - at the lifecycle gate (`transition_problems`, and Admission's ended-carrier check at `engine.py:1050`), each
+    refusal's reason leads with its token: `ENACTMENT_FRAME` (a frame not naming a fixed pending original carrier,
+    an ended one included: the check's B1), `ENACTMENT_RELEASE` (no single release by identity, or one not
+    authorizing the moved unit), and `REF_TARGET` (signed modes that are not the legal crossing's, an `UNCLASSIFIED`
+    one included, as the A11 model's `record_must_name_the_two_modes` reads it). The refusal stays `EntryInvalid`;
+    no `REASONS` member is added.
+  - `REF_MODE` is GR29's refusal of a carrier that really crosses `UNCLASSIFIED` (the A11 model applies GR29 to the
+    carrier's actual modes first). No production genesis holds an `UNCLASSIFIED` mode (`SHADOW_MODES`), so no carrier
+    reaches it, and it is not raised: the model's `no_unit_transition_into_or_out_of_unclassified` stays unmatched,
+    unreachable (the check's N1; revision 1 raised it for a signed endpoint, which the model reads as `REF_TARGET`).
   - at integration, a missing or stale approval stays `ENACTMENT_MISSING`, the §7.6 enactment condition's code, a
-    non-merit wait the Dispatcher keys on (`dispatcher/requests.py:150`).
+    non-merit wait the Dispatcher keys on (`dispatcher/requests.py:150`). So a release that goes stale after the
+    approval was admitted carries no `ENACTMENT_RELEASE` anywhere: disclosed (N4 (b)).
   - unchanged: a `NATIVE` endpoint stays the schema's `SCHEMA_RECORD` refusal until 7b (R157); a frame with extra
     members is the schema's grammar refusal; "the carrier does not have a legal crossing" and "an ungoverned source
     transition has no release basis" keep their reasons.
 - **Receipt note.** The L8k/L8l/L8n receipt gains a note pointing here when this repair closes.
 
+## 5. SC-L9f-1's fail-closed interim (SD-225)
+
+- **The challenge.** Raised by the same-family check of Stage S batch 10's draft and confirmed by its probe through
+  the real Admission and publisher (`scratch-l9-2026-11-20/l9f/probes/probe_f_s28a.py`; the author reran it). A
+  passing `REVIEW(X)` recorded `(o, NO_ACCEPTED_PUBLICATION)`; a publication then left the reader `UNREADABLE` with
+  cause `UNPARSEABLE`; the integration was `ACCEPT` with no reason, carrying an uncertainty no judgment recorded.
+  Manual §16.11 (g): "an acceptance binds one uncertainty for one obligation"; route 2's acceptance is "the same
+  reader-state cause"; "No permissive effect of a result that states an uncertainty therefore exists before the
+  uncertainty is accepted". The register's template 5 (S-10, R28) checks the review only at its admission, and the
+  cause is read in the state the result is evaluated in (§16.11 (g)'s first sentence), so it can drift. The earliest
+  owner is the S-10 row and the L2e reading: Stage S batch 10's S-28 proposes the register change (option A).
+- **SD-225 (record item 139):** a fail-closed D4 interim now, disclosed at L10; the register change comes with
+  batch 10's questions.
+- **The interim.** `Workflow.review_records_uncertainty(review, X)`: a passing review of `X` holds only if it records
+  the memory uncertainty `X`'s current result states on route 1, read in the evaluating state; true when the result
+  states none. One predicate, two readers:
+  - `_qualifies`: such a review does not discharge `REVIEW(X)`, so Admission's `review_codes` refuses the
+    integration `OBLIGATION_PREDICATE_UNMET`, a non-merit code: `X` stays pending;
+  - `_review_revalidations`: such a review counts as stale, so `REVALIDATE(review)` is derived (the integration
+    design I4), and its answer, the reviewer's re-review, must record the current cause (template 5). Nothing
+    strands.
+- **What it does not change.** Template 5 at a review's admission; route 2 (a standing human acceptance cites its
+  cause); results stating no uncertainty. It only refuses more.
+- **The test** runs the whole trajectory through the real Admission and publisher: refused, `REVALIDATE(review)`
+  derived, the re-review recording `UNPARSEABLE` admitted, then integrated.
+
 ## Tests
 
-`orchestrator/tests/ssds/test_gate_lift_l9b.py`, 14 tests:
-- `ShareAtTheTasksBasis` (4): the control before the re-partition; a part result's contract after it; one admitted
-  after it; one with no stored envelope.
+`orchestrator/tests/ssds/test_gate_lift_l9b.py`, 18 tests:
+- `ShareAtTheTasksBasis` (5): the control before the re-partition; a part result's contract after it; one admitted
+  after it; an item revision after issue (kills the check's M1); one with no stored envelope.
 - `SiblingRebaseFrames` (4): the premise; every rebase and its records named; a decision naming a sibling-frame record
   is `NOT_SETTLED`; one targeting a sibling rebase is.
-- `StaleMemoryAtIntegration` (2): a fresh HAS integrates clean; a stale one reads `CONFORMANCE_INCOMPLETE`, not on
-  merits, with `REVALIDATE(x)` derived.
-- `L8kTokens` (4, on L8k's signed `/3` fixture): each token leads its refusal's reason, nothing appended; at
+- `StaleMemoryAtIntegration` (3): a fresh HAS integrates clean; an unreadable reader is not the restorable wait
+  (kills M7); a stale one reads `CONFORMANCE_INCOMPLETE`, not on merits, with `REVALIDATE(x)` derived.
+- `L8kTokens` (5, on L8k's signed `/3` fixture): a wrong frame, an ended carrier, a missing or inapplicable release,
+  and signed modes off the legal crossing each lead their refusal's reason with the token, nothing appended; at
   integration a missing approval stays `ENACTMENT_MISSING`.
+- `UncertaintyDrift` (1, l7e's route-one flow): item 5's trajectory.
 
-**Discrimination.** On `1b4f00de`'s source, 10 of the 14 fail: all but the control before the re-partition, the
-sibling premise, the fresh HAS and the integration case.
+**Discrimination.** On `1b4f00de`'s source, 14 of the 18 fail (the unreadable-reader test errors there on a name
+the repair adds); the four that pass are the controls: before the re-partition, the sibling premise, the fresh HAS
+and the integration case. On revision 1's source, the drift, ended-carrier and signed-modes tests fail. The check's
+mutant copies M1 and M7 each fail their new test. M9 (a stale HAS beside another `INCOMPLETE`) is not caught: its
+expected value is N2's open split, carried to L9d.
 
 ## Evidence
 
-- `test_gate_lift_l9b`: 14 tests OK.
+- `test_gate_lift_l9b`: 18 tests OK.
+- The same-family check of revision 1 ([report](L9B-REPAIR-CHECK-C7DADF8C-CLAUDE.md)): NO-PASS on B1; N1-N6 applied
+  or carried as above (N6: the cost of `rebases_through` per fence is trivial at fixture scale; the clause for a
+  `TASK_RESULT` naming a rebase stays untested).
 - The full SSDS suite, 186 modules file by file: OK after repairs 1-3 (`scratch-l9-2026-11-20/l9b/full-r1.txt`);
   after all four, see `full-r2.txt`. The Core suite was not run by the author.
 - Not done: a mutant run, and the real-owner reruns L9d owes.

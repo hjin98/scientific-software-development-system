@@ -21,6 +21,13 @@ the result, leaves ``X`` pending ... a stale HAS, which takes ``REVALIDATE`` (I3
 R198. L8k's accepted detailing names ``ENACTMENT_FRAME``, ``ENACTMENT_RELEASE`` and ``REF_MODE`` (and ``REF_TARGET``
 for a wrong ``from``/``to``) for refusals the build made with unlabelled lifecycle reasons. Each now leads its
 ``EntryInvalid`` reason with its token at the lifecycle gate, where the refusal happens.
+
+SC-L9f-1's fail-closed interim (SD-225). A passing review of ``X`` records the memory uncertainty its result states
+on route 1, checked when the review is admitted (template 5). The cause is read in the state the result is evaluated
+in, so it can change before ``X`` integrates, and the integration then carried an uncertainty no judgment accepted,
+against Manual §16.11 (g): "No permissive effect of a result that states an uncertainty therefore exists before the
+uncertainty is accepted"; "an acceptance binds one uncertainty for one obligation". Such a review no longer
+discharges ``REVIEW(X)`` and its revalidation is derived; the integration waits, not on its merits.
 """
 
 from __future__ import annotations
@@ -42,6 +49,9 @@ from ssds.ledger.read import transformation_id, with_id
 from ._fixtures import record
 from ._scenario import OWNER, Scenario, admission_body, agent, fresh, judgment, on_record, submit
 from .test_frames import UNITS
+from . import test_gate_lift_l3d as l3d
+from . import test_gate_lift_l7d as l7d
+from . import test_gate_lift_l7e as l7e
 from . import test_gate_lift_l8k_unit_transition as l8k
 from .test_partition import PartFlow
 from .test_routes import SLOTS
@@ -105,6 +115,21 @@ class ShareAtTheTasksBasis(unittest.TestCase):
     def test_admitted_after_the_re_partition_it_still_reads_its_share(self) -> None:
         self.repartition()
         self.assert_b_contract(self.conformance(self.part_result({"records.md": "# by b, later\n"}, "b-2")["id"]))
+
+    def test_an_item_revision_after_issue_keeps_the_share(self) -> None:
+        """The task's basis is its issue position: amending the item's prose afterwards, and accepting the plan
+        again, makes another item revision current; the result's contract is still ``b``'s share at issue (L9b's
+        check N3, M1)."""
+
+        from .test_partition import plan
+
+        r = self.part_result({"records.md": "# by b\n"}, "b-1")
+        rev = self.f.sc.rev("plan.work.item")
+        self.f.sc.absorb({"plans/work.md": plan().replace("Document the solver in three places.",
+                                                          "Document the solver in three careful places.")})
+        self.f.accept_plan()
+        self.assertNotEqual(self.f.sc.rev("plan.work.item"), rev, "the premise: another item revision")
+        self.assert_b_contract(self.conformance(r["id"]))
 
     def test_with_no_stored_envelope_the_replaced_part_still_restricts(self) -> None:
         r = self.part_result({"records.md": "# by b\n"}, "b-1", envelope=False)
@@ -192,6 +217,21 @@ class StaleMemoryAtIntegration(unittest.TestCase):
     def test_a_fresh_has_integrates_clean(self) -> None:
         self.assertEqual(conformance_codes(self.f.w().conformance(self.r["id"])), set())
 
+    def test_an_unreadable_reader_is_not_the_restorable_wait(self) -> None:
+        """§16.11 (g): an unreadable reader is the memory wait's, never this route's (``has_restorable``): a
+        re-attestation's fresh HAS cannot restore it (L9b's check N3, M7)."""
+
+        from ssds.admission.engine import _stale_memory
+
+        from .test_gate_lift_l2a import ROOT_PATH
+
+        self.f.sc.absorb({ROOT_PATH: "not a memory\n"})
+        c = self.f.w().conformance(self.r["id"])
+        fresh = [h for h in c.hits if h.template == "OBLIGATION.has_fresh" and h.cls == "INCOMPLETE"]
+        self.assertTrue(fresh, "the premise: freshness cannot be established")
+        self.assertFalse(c.has_restorable)
+        self.assertFalse(any(_stale_memory(h, c) for h in fresh))
+
     def test_a_stale_has_refuses_the_integration_without_ending_x(self) -> None:
         self.stale()
         w = self.f.w()
@@ -254,22 +294,114 @@ class L8kTokens(l8k.SignedUnitMove):
         self.refused("ENACTMENT_RELEASE",
                      lambda: self.raw("p", [on_record(wrong, mode="identity")], {"transformation": self.x}))
 
-    def test_unclassified_is_ref_mode_and_a_wrong_legal_edge_ref_target(self) -> None:
+    def test_signed_modes_off_the_legal_crossing_are_ref_target(self) -> None:
+        """A signed ``UNCLASSIFIED`` endpoint on a legal crossing names other modes than the carrier's: ``REF_TARGET``,
+        as the A11 model reads it (``record_must_name_the_two_modes``). ``REF_MODE`` is a carrier really crossing
+        ``UNCLASSIFIED``, which no production genesis can hold (L9b's check N1)."""
+
         from .test_gate_lift_l8i_integration import LEGACY
         from .test_gate_lift_l8k_unit_transition import DESTINATION_MODE
 
         self.carrier()
         basis = [on_record(self.release("p"), mode="identity")]
         frame = {"transformation": self.x}
-        self.refused("REF_MODE", lambda: self.raw("p", basis, frame, modes=(LEGACY, {"mode": "UNCLASSIFIED"})))
-        self.refused("REF_MODE",
+        self.refused("REF_TARGET", lambda: self.raw("p", basis, frame, modes=(LEGACY, {"mode": "UNCLASSIFIED"})))
+        self.refused("REF_TARGET",
                      lambda: self.raw("p", basis, frame, modes=({"mode": "UNCLASSIFIED"}, DESTINATION_MODE)))
         self.refused("REF_TARGET", lambda: self.raw("p", basis, frame, modes=(DESTINATION_MODE, LEGACY)))
+
+    def test_an_ended_carrier_is_enactment_frame(self) -> None:
+        """L8k's ``EndedCarrier``: a carrier whose enactment ended names no pending original carrier (L9b's check
+        B1)."""
+
+        from ._fixtures import record
+        from ._scenario import content
+
+        from .test_gate_lift_l8k_unit_transition import INITIAL, MOVED, attested
+
+        frame, _ = self.prepare_change("item", INITIAL, MOVED)
+        basis = [content(self.item, self.state().view.rev(self.item))]
+        basis.extend(content(unit, frame.candidate_rev(unit)) for unit in sorted(frame.changed))
+        verdict = record("REVIEW", target={"transformation": self.x}, outcome="NO_PASS", actor=self.human(),
+                         frame={"transformation": self.x}, basis=basis)
+        self.assertIn(verdict["id"], self.by_human(*attested(verdict)).admitted)
+        released = self.release("p")
+        self.refused("ENACTMENT_FRAME", lambda: self.transition("p", released))
 
     def test_at_integration_a_missing_approval_stays_enactment_missing(self) -> None:
         self.carrier()
         refused = self.composed().admit(self.integrating_request())
         self.assertEqual((refused.decision, "ENACTMENT_MISSING" in refused.reasons), ("REJECT", True), refused)
+
+
+
+class UncertaintyDrift(l7e.Seventeen):
+    """l7e's route-one flow (R114): the PEM file is unparseable and unpublished, so a result states
+    ``(o, NO_ACCEPTED_PUBLICATION)``, and a passing ``REVIEW(X)`` records it. The human then publishes the PEM subject:
+    the reader stays ``UNREADABLE``, now ``UNPARSEABLE``."""
+
+    test_route_one = None
+
+    def corrupt(self) -> None:
+        from ._fixtures import commit
+        from .test_gate_lift_l2a import ROOT_PATH
+
+        (self.product / ROOT_PATH).write_text("not a memory\n")
+        self.admission.absorb(self.entries(), commit(self.product, "the memory becomes unparseable"))
+
+    def admission_with_publisher(self):
+        from ssds.admission.engine import Admission
+        from ssds.admission.publish import Publisher
+        from ssds.content import ancestry as graph_of
+        from ssds.content.git import commit_parents
+
+        from ._fixtures import git
+
+        governed = l7d.init_repo(self.root / "governed")
+        git(self.product, "update-ref", l7d.INTEGRATION_REF, self.head())
+        return Admission(self.home, "demo", self.trees, ancestry=graph_of(self.home.ledger_repository("demo")),
+                         parents=commit_parents(self.product),
+                         publisher=Publisher(self.product, l7d.INTEGRATION_REF, governed_product=governed,
+                                             clock=lambda: 0.0))
+
+    def integrate(self, admission, issued, result):
+        from ssds.dispatcher.requests import integration_request
+
+        cand = result["target"]["candidate"]
+        return admission.admit(integration_request(issued, cand, len(self.entries()) - 1, self.head()))
+
+    def test_a_drifted_cause_waits_for_a_review_that_records_it(self) -> None:
+        self.corrupt()
+        result, x = self.submitted()
+        c = self.w().conformance(result["id"])
+        self.assertEqual((c.route, c.uncertainty), (1, (self.item.id, "NO_ACCEPTED_PUBLICATION")), "the premise")
+        issued = next(i for i in self.issued if i.envelope["task_id"] == result["binding"]["task"])
+        before = {"obligation": self.item.id, "cause": "NO_ACCEPTED_PUBLICATION"}
+        req, bound, _ = self.reviewer_request(x, self.verdict(x, uncertainty=before, basis=self.judged(x)))
+        self.assertIn(bound["id"], self.admission.admit(req, self.head()).admitted)
+        self.publish()
+        w = self.w()
+        self.assertEqual(w.conformance(result["id"]).uncertainty, (self.item.id, "UNPARSEABLE"), "the cause drifted")
+        self.assertFalse(w.review_records_uncertainty(bound["id"], x))
+        self.assertNotIn(w.discharge(self.review_obligation(x)), ("DISCHARGED", "DISCHARGED_PROVISIONAL"))
+        (revalidate,) = [o for o in w.obligations if o.kind == "REVALIDATE" and o.target == {"record": bound["id"]}]
+
+        admission = self.admission_with_publisher()
+        refused = self.integrate(admission, issued, result)
+        self.assertEqual(refused.decision, "REJECT", refused)
+        self.assertIn("OBLIGATION_PREDICATE_UNMET", refused.reasons)
+        self.assertFalse(on_merits(refused.reasons), "X stays pending")
+        self.assertEqual(Workflow(self.derive()).s.integrated, {}, "X does not integrate")
+
+        now = {"obligation": self.item.id, "cause": "UNPARSEABLE"}
+        rereviewer = self.issue_for(revalidate)
+        verdict = self.bind(self.verdict(x, uncertainty=now, basis=self.judged(x)), rereviewer)
+        own = self.bind(record("TASK_RESULT", target={"task": rereviewer.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(l3d.REVIEWER_SLOTS)}), rereviewer)
+        decision = self.admission.admit(self.signed(rereviewer, [verdict, own]), self.head())
+        self.assertIn(verdict["id"], decision.admitted, decision)
+        accepted = self.integrate(admission, issued, result)
+        self.assertEqual(accepted.decision, "ACCEPT", accepted)
 
 
 if __name__ == "__main__":

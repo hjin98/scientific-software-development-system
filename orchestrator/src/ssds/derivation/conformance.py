@@ -375,7 +375,8 @@ class Conformance:
             return self.w.items.holder(obligation)
         from .workflow import Workflow
 
-        return Workflow.historical(self.s.h, k).items.of(obligation)
+        found = Workflow.historical(self.s.h, k).items.of(obligation)
+        return found if found is not None else self.w.items.holder(obligation)  # never wider than before (L9b N5)
 
     @cached_property
     def human_carrier(self) -> HumanCarrier | None:

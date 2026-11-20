@@ -121,11 +121,12 @@ def unexplained_mode_paths(frame: Any, effect: TreeView, covered: set[str]) -> t
 
 def transition_problems(support, record):
     """Validate a signed unit transition's exact already-fixed original carrier and selected release. Each
-    refusal's reason leads with the catalogue §8.4 token L8k's detailing gives it (gate-lift plan R198, L9b): a wrong
-    frame ``ENACTMENT_FRAME``, a missing or inapplicable release ``ENACTMENT_RELEASE``, a transition into or out of
-    ``UNCLASSIFIED`` ``REF_MODE`` (GR29), and a wrong ``from``/``to`` on a legal crossing ``REF_TARGET``. A lifecycle
-    refusal stays ``EntryInvalid``, not a ``REASONS`` code (R160); at integration a missing or stale approval stays
-    ``ENACTMENT_MISSING`` (``move_approval_code``)."""
+    refusal's reason leads with the catalogue §8.4 token L8k's detailing gives it, at the gate R198 allocates (gate-lift
+    plan L9b): a wrong frame ``ENACTMENT_FRAME``, a missing or inapplicable release ``ENACTMENT_RELEASE``, and signed
+    modes that are not the legal crossing's ``REF_TARGET`` (an ``UNCLASSIFIED`` one included, as the A11 model reads
+    it). ``REF_MODE`` is GR29's refusal of a carrier that really crosses ``UNCLASSIFIED``, which no carrier on a
+    production genesis can (its modes exclude it), so it is not raised here. A lifecycle refusal stays
+    ``EntryInvalid``; at integration a missing or stale approval stays ``ENACTMENT_MISSING`` (``move_approval_code``)."""
 
     from .frames import frame_at, transformation_of
     from .legacy_release import move_release_applies
@@ -146,8 +147,6 @@ def transition_problems(support, record):
     if move is None or not frame.exists:
         return ["the carrier does not have a legal crossing for this root"]
     fields = record["fields"]
-    if "UNCLASSIFIED" in (mode_key(fields["from"])[0], mode_key(fields["to"])[0]):
-        return ["REF_MODE: no unit transition into or out of UNCLASSIFIED (GR29)"]
     if (mode_key(fields["from"]), mode_key(fields["to"])) != (move.before, move.after):
         return ["REF_TARGET: the signed from and to do not match the exact carrier modes"]
     basis = record["basis"]

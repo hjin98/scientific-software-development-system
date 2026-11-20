@@ -1047,7 +1047,7 @@ class Admission:
                     pending = any(item.pending is not None and item.pending.transformation == x
                                   for item in (*items, *(part for item in items for part in item.parts)))
                     if not pending and workflow.contract_pending(x) is None:
-                        problems.append("the unit transition's carrier is no longer pending")
+                        problems.append("ENACTMENT_FRAME: the unit transition's carrier is no longer pending")
             elif not problems:
                 problems = subject_mode_problems(record["fields"], state)
             if not problems and "subject" in record["fields"] and state.h.ruleset(state.n)["system"] == L8KN_RULESET:
@@ -2367,8 +2367,10 @@ def _waits(hit: Any) -> bool:
 def _stale_memory(hit: Any, conformance: Any) -> bool:
     """A stale HAS that a re-attestation restores (§16.11 (f); the design I3): ``INCOMPLETE`` because the memory
     advanced since the result's basis, not because of the result, so the candidate stays pending and ``REVALIDATE(x)``
-    restores it (the design I1, "Waits, not ends"), as derivation routes it (``Conformance.has_restorable``;
-    gate-lift plan L9b, A9-G7)."""
+    restores it (the design I1, "Waits, not ends"), as derivation routes an item's result (``has_restorable``;
+    gate-lift plan L9b, A9-G7). A ``CONTRACT`` or investigator candidate's stale HAS ends ``X`` in derivation instead,
+    where ``pending_codes`` already makes the refusal non-merit; a stale HAS beside another state-dependent
+    ``INCOMPLETE`` still reads that one as the candidate's own (L9b's check N2, carried to L9d)."""
 
     return hit.template == "OBLIGATION.has_fresh" and conformance.has_restorable
 
