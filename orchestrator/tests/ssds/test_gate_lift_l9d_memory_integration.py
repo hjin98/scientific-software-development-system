@@ -224,6 +224,7 @@ class NonQualifyingCurrentReview(l9b.UncertaintyDrift):
         req, r1, _ = self.reviewer_request(x, self.verdict(x, uncertainty=before, basis=self.judged(x)))
         self.assertIn(r1["id"], self.admission.admit(req, self.head()).admitted)
         self.publish()
+        self.drifted_result = result
         return x, r1
 
     def review_request(self, o, x, route="HARNESS"):
@@ -234,31 +235,67 @@ class NonQualifyingCurrentReview(l9b.UncertaintyDrift):
                                fields={"slots": dict(l3d.REVIEWER_SLOTS)}), issued)
         return verdict, self.admission.admit(self.signed(issued, [verdict, own]), self.head())
 
-    @unittest.expectedFailure
-    def test_no_stranded_review_obligation(self) -> None:
-        """L9d-R11, L9b's recheck N3; expected value Manual §10.3's "no stranded obligation", with I4: after a current
-        but non-qualifying re-review ``R2`` (bound under a non-``HARNESS`` route: ``lineage_class`` ``UNKNOWN``, so it
-        never counts as independent; S1 ``cases.py:136-140``), either ``REVALIDATE(R1)`` is derived or ``REVIEW(X)``
-        stays answerable.
+    def revalidations(self, w, r1):
+        return [o for o in w.obligations if o.kind == "REVALIDATE" and o.target == {"record": r1["id"]}]
 
-        **STOPPED: a D4 defect, shown at the real owners (build of L9d slice 6).** ``R2`` is admitted against
-        ``REVALIDATE(R1)``; then ``_review_revalidations`` (``derivation/workflow.py:1279-1304``; its short-circuit at
-        ``:1297-1300``, "another passing review of X is current there") derives nothing, ``REVIEW(X)`` reads
-        ``ANSWERED`` and is not discharged, and a fresh ``HARNESS`` reviewer's ``REVIEW(X)`` is refused
-        ``OBLIGATION_ANSWERED``: a strand. Routed to L9b's repair pattern on ``derivation/workflow.py`` (L9d-R15);
-        this test is its discriminator, marked ``expectedFailure`` until that repair lands (then remove the mark)."""
+    def beside_a_non_qualifying_review(self):
+        """The premise: ``R1`` drifted, ``REVALIDATE(R1)`` derived, and ``R2`` bound to it under a non-``HARNESS``
+        route admitted, current (it records the current cause) and not qualifying (``lineage_class`` ``UNKNOWN``)."""
 
         x, r1 = self.drifted()
         review_o = self.review_obligation(x)
-        (revalidate,) = [o for o in self.w().obligations if o.kind == "REVALIDATE" and o.target == {"record": r1["id"]}]
+        (revalidate,) = self.revalidations(self.w(), r1)
         r2, got = self.review_request(revalidate, x, route="MANUAL")
-        self.assertIn(r2["id"], got.admitted, "the premise: R2 is admitted, current, non-qualifying")
+        self.assertIn(r2["id"], got.admitted, "the premise: R2 is admitted")
+        w = self.w()
+        self.assertTrue(w.review_records_uncertainty(r2["id"], x), "the premise: R2 records the current cause")
+        self.assertTrue(w.d.j.nonind(r2["id"]), "the premise: R2 is not independent")
+        self.assertFalse(w._qualifies(review_o, r2["id"]), "the premise: R2 does not qualify for REVIEW(X)")
+        issued = next(i for i in self.issued if i.envelope["task_id"] == self.drifted_result["binding"]["task"])
+        return x, r1, review_o, revalidate, issued
+
+    def test_a_non_qualifying_review_alone_does_not_discharge(self) -> None:
+        """The control: ``R2`` alone discharges nothing, and ``X`` does not integrate through the real Admission and
+        publisher (``OBLIGATION_PREDICATE_UNMET``, not on its merits); ``REVIEW(X)`` stays answered once (I4), so a
+        fresh ``REVIEW(X)`` is refused ``OBLIGATION_ANSWERED`` and the revalidation is the route."""
+
+        x, r1, review_o, revalidate, issued = self.beside_a_non_qualifying_review()
         w = self.w()
         self.assertNotIn(w.discharge(review_o), ("DISCHARGED", "DISCHARGED_PROVISIONAL"), "R2 does not discharge it")
-        still = any(o.kind == "REVALIDATE" and o.target == {"record": r1["id"]} for o in w.obligations)
+        refused = self.integrate(self.admission_with_publisher(), issued, self.drifted_result)
+        self.assertEqual(refused.decision, "REJECT", refused)
+        self.assertIn("OBLIGATION_PREDICATE_UNMET", refused.reasons)
+        self.assertFalse(on_merits(refused.reasons), "X stays pending")
+        self.assertEqual(Workflow(self.derive()).s.integrated, {}, "X does not integrate")
         fresh, got = self.review_request(review_o, x)
-        self.assertTrue(still or fresh["id"] in got.admitted,
-                        f"stranded: no REVALIDATE(R1), and a fresh review is refused {got.refused}")
+        self.assertNotIn(fresh["id"], got.admitted)
+        self.assertIn("OBLIGATION_ANSWERED", dict(got.refused).get(fresh["id"], ()), got)
+
+    def test_no_stranded_review_obligation(self) -> None:
+        """L9d-R11, L9b's recheck N3; expected value Manual §10.3's "no stranded obligation", with I4 (``REVIEW(X)`` is
+        answered once; the revalidated review is the route, its answer the reviewer's re-review). After a current but
+        non-qualifying re-review ``R2`` (bound under a non-``HARNESS`` route: ``lineage_class`` ``UNKNOWN``, so it never
+        counts as independent; S1 ``cases.py:136-140``), ``REVALIDATE(R1)`` stays derived and ready, a qualifying
+        (``HARNESS``) reviewer's re-review bound to it is admitted, discharges ``REVIEW(X)``, and ``X`` integrates
+        through the real Admission and publisher.
+
+        The defect this discriminates (build of L9d slice 6, report-s56 finding 1): ``_review_revalidations``'s
+        short-circuit counted ``R2`` as "another passing review of X ... current there", so nothing was derived, a
+        re-review bound to ``REVALIDATE(R1)`` was refused ``AUTH_ENVELOPE`` and a fresh ``REVIEW(X)``
+        ``OBLIGATION_ANSWERED``: a strand. Repaired by counting only a current review that ``_qualifies`` (L9d-R15)."""
+
+        x, r1, review_o, revalidate, issued = self.beside_a_non_qualifying_review()
+        w = self.w()
+        self.assertEqual([o.id for o in self.revalidations(w, r1)], [revalidate.id], "REVALIDATE(R1) stays derived")
+        self.assertEqual(w.readiness(revalidate).state, "READY", w.readiness(revalidate).waiting_on)
+        r3, got = self.review_request(revalidate, x)
+        self.assertIn(r3["id"], got.admitted, f"a qualifying re-review is admitted: {got.decision} {got.reasons}")
+        w = self.w()
+        self.assertTrue(w._qualifies(review_o, r3["id"]))
+        self.assertIn(w.discharge(review_o), ("DISCHARGED", "DISCHARGED_PROVISIONAL"), "it discharges REVIEW(X)")
+        self.assertEqual(self.revalidations(w, r1), [], "a qualifying current review: none is needed")
+        accepted = self.integrate(self.admission_with_publisher(), issued, self.drifted_result)
+        self.assertEqual(accepted.decision, "ACCEPT", accepted)
 
 
 # ---------------------------------------------------------------------------------------------------------------

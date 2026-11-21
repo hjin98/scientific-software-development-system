@@ -1281,7 +1281,13 @@ class Workflow:
         no passing review of ``X`` is current there, held by a reviewer (the integration design I4; §10.2, §10.4).
         Its answer is the reviewer's re-review in frame ``X`` naming ``X``'s current result: "the task result's first"
         (§10.4), so while that result is itself stale it waits on ``REVALIDATE(x)`` (``readiness``). A context move
-        that stales only the review, a named offer's included (SD-207), derives it directly. None for an ended or integrated ``X`` (R47; SD-40)."""
+        that stales only the review, a named offer's included (SD-207), derives it directly. None for an ended or integrated ``X`` (R47; SD-40).
+
+        "Current" counts only a review that qualifies for ``REVIEW(X)`` (``_qualifies``: independent, among others): a
+        current review that cannot discharge it leaves ``REVIEW(X)`` answered and open with the stale review the only
+        route, so it derives the revalidation still (Manual §10.3, "no stranded obligation"; L9b's recheck N3, L9d).
+        A ``REVALIDATE`` has no answer kind (``answer`` reads none), so a re-review bound to it closes nothing: it stays
+        derived, and a qualifying reviewer's re-review answerable, while this holds."""
 
         out = []
         for item in [*self.items.all, *(p for i in self.items.all for p in i.parts)]:
@@ -1296,9 +1302,9 @@ class Workflow:
                        and not self.s.superseded(r) and not self.d.j.vetoed(r)]
             stale = [r for r in passing if framed.judgment_lost(self.s.record(r), framed.frame_of(r))
                      or not self.review_records_uncertainty(r, transformation)]  # SC-L9f-1's interim
-            if not stale or len(stale) < len(passing):
-                continue  # another passing review of X is current there: nothing depends on the stale one
             review = make("REVIEW", {"transformation": transformation}, holder=REVIEWER)
+            if not stale or any(r not in stale and self._qualifies(review, r) for r in passing):
+                continue  # another passing review of X is current there and may discharge REVIEW(X): none is needed
             for r in stale:
                 out.append(make("REVALIDATE", {"record": r}, {"for": review.id}, holder=REVIEWER))
         return out
