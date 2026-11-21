@@ -1190,9 +1190,12 @@ nothing. No D1 or D2 authority is read or changed, and no realized result is pro
 interim as template 5's register reading), SD-228 (C53: the shared forms, the reconstruction-minimum key, a subject's
 rollback to its own pre-cutover `LEGACY(p)`), SD-229 (C54: a new system ID at signed fixture genesis), SD-230 (C55: the
 signed record is the decision), SD-231 (C56: `cutover_holders` record a rollback), SD-232 (C57 (a)-(d), literal, (d)
-as proposed). The cases labelled `proposed` below are the recommended branches, now decided; they are relabelled
-`settled` when the G2 workplan revision carrying these rows is accepted. SC-L9T1-1 (SD-226) and its `provisional`
-cases stay open for the later Manual batch, with T2, W1-W3 and the mixed-origin history Codex added.
+as proposed). The cases labelled `proposed` below compute the recommended branches, now decided, with one
+exception: `the_unchanged_alternative_keeps_class_veto_and_endpoints` is a diagnostic of C57 (d)'s unselected
+`needs_equivalence_on_unchanged` alternative and stays one. Only the selected branches' cases are relabelled `settled`,
+when the G2 workplan revision carrying these rows is accepted (Codex's recheck of `58c27957`, A2). SC-L9T1-1 (SD-226)
+and its `provisional` cases stay open for the later Manual batch, with T2, W1-W3 and the mixed-origin history Codex
+added.
 
 
 <a id="batch-10-the-cutover-and-rollback-forms-s-25-to-s-28-proposed-2026-11-20"></a>
@@ -1599,13 +1602,13 @@ included). Closes B9-G7 and survey B's SC-cand-2 once C55 is answered.
 pre-cutover revision to the native one (§4.4: a judgment's `r_from` and `r_to` keep their recorded direction).
 `an_equivalence_states_its_recorded_direction` is `proposed`.
 
-**Model.** Seven cases: five `proposed`, computing `per_part`, `covering_classes`, `needs_equivalence_on_unchanged`
-and `authoring_route` without refuting them, and two `settled`. Revision 0 refuted `strict_class` and modelled
+**Model.** Eight cases (at `58c27957`): six `proposed`, computing `per_part`, `covering_classes`,
+`needs_equivalence_on_unchanged` and `authoring_route` without refuting them, and two `settled`. Revision 0 refuted `strict_class` and modelled
 `whole_subject` as "any one changed part has a path", which the check found to be a strawman. Both are withdrawn: the
 literal reading is now the proposal, and the composite alternative is computed as stated.
 
 **Proposed register row.** §19 row, condition 2 (S-27): **ACCEPT as read**, giving the proposed answers to (a)-(d)
-with C57's alternatives recorded. Evidence: S-27's seven cases.
+with C57's alternatives recorded. Evidence: S-27's eight cases.
 
 **Still failing closed meanwhile:** no cutover integrates (S-26's refusal), so condition 2 is never read.
 
@@ -1713,7 +1716,7 @@ adding:
 - the item-level carry over judged work on current results;
 - template 5 on an item-level review requiring the member absent.
 
-Option B adds the list member. Evidence: S-28's 12 cases (six `proposed`).
+Option B adds the list member. Evidence: S-28's 13 cases (seven `proposed`).
 
 **In force meanwhile: SD-225's fail-closed interim** (record item 139, built with L9b, in the l9b clone and not yet
 integrated here).
