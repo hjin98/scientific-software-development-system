@@ -77,14 +77,18 @@ class Journal:
             raise ValueError(f"{task_id} is not an open, running task")
         self._append({"kind": "SUSPENDED", "task_id": task_id, "reason": reason, "reports": list(reports)})
 
-    def resume(self, task_id: str, workflow: Any) -> int:
+    def resume(self, task_id: str, workflow: Any, *, executes: bool = True) -> int | None:
         """The suspended task continues by its identity, under its envelope, as a new attempt: nothing is issued anew
         (Manual §15.3; L9e-R6 (a)). Refused while derivation's resume condition, read in ``workflow`` (the derived
         head), names anything (``resumption_waits``): on ``ssds-rules/3`` the decisions its blocking reports wait on
         (R189, SD-212, SD-219); on ``/1`` and ``/2`` its ``BLOCKER``s' ``COORDINATE``s still derived, F67's "once its
         coordination decision is admitted" (R193; L9e-R4). The ``RESUMED`` entry records the attempt ``j`` (2 plus the
-        task's earlier resumptions: attempt 1 is the hand-out) and, as covered, the task's blocking reports at that
-        head, so none of them triggers again (L9e-R3). Returns ``j``."""
+        task's earlier resumptions that execute: attempt 1 is the hand-out) and, as covered, the task's blocking
+        reports at that head, so none of them triggers again (L9e-R3). Returns ``j``.
+
+        ``executes=False`` is a journal-only resumption (L9e-R6 (b), row 3: a task whose result is admitted is handed
+        no attempt): its entry records ``attempt: null`` and it counts as no attempt, since catalogue §10.3's attempt
+        is "one execution of one task" (a D4 reading of row 3; the build's repair of check note N4). Returns None."""
 
         from ssds.derivation import blocking_reports, resumption_waits
 
@@ -93,17 +97,26 @@ class Journal:
         waits = resumption_waits(workflow, task_id)
         if waits:
             raise ValueError(f"{task_id} waits on {', '.join(waits)}")
-        attempt = 2 + self._resumptions(task_id)
+        attempt = 2 + self._resumptions(task_id) if executes else None
         self._append({"kind": "RESUMED", "task_id": task_id, "attempt": attempt,
                       "reports": list(blocking_reports(workflow, task_id))})
         return attempt
 
     def _resumptions(self, task_id: str) -> int:
-        return sum(1 for e in self.entries() if e["kind"] == "RESUMED" and e["task_id"] == task_id)
+        """The task's resumptions that execute (each a new attempt); a journal-only one records ``attempt: null``."""
+
+        return sum(1 for e in self.entries() if e["kind"] == "RESUMED" and e["task_id"] == task_id
+                   and e.get("attempt", 0) is not None)
+
+    def resumed_before(self, task_id: str) -> bool:
+        """Any ``RESUMED`` entry of the task, journal-only ones included (L9e-R5's "has been resumed before")."""
+
+        return any(e["kind"] == "RESUMED" and e["task_id"] == task_id for e in self.entries())
 
     def current_attempt(self, task_id: str) -> int:
         """The task's current attempt ``j`` (catalogue §10.3's ``(task, j)``, recorded only here): 1 for the hand-out,
-        then the attempt its last ``RESUMED`` entry records (L9e-R6 (a))."""
+        then the attempt its last executing ``RESUMED`` entry records (L9e-R6 (a)); a journal-only resumption hands
+        out no attempt and counts as none."""
 
         return 1 + self._resumptions(task_id)
 
