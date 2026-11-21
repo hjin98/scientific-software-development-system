@@ -552,7 +552,62 @@ class Attentions:
         return codes
 
 
-# -- resumption (R189; SD-212, SD-218) ------------------------------------------------------------------------------
+# -- resumption (R189; SD-212, SD-218) and suspension (L9e) ---------------------------------------------------------
+
+def _r189_blocks(record: Mapping[str, Any]) -> bool:
+    """R189's blocking report, as SD-219 fixed it: ``fields.blocking`` true, or a ``CHALLENGE`` whose ``fields.serious``
+    is true, whatever its flag (a Serious Challenge always blocks, Manual §15.1).
+
+    C59 (SC-L9e-1) is open with the stakeholder: whether a ``BLOCKER`` without ``blocking: true`` also counts. Today's
+    accepted text counts only the flag and serious challenges; its answer A adds ``or record["kind"] == "BLOCKER"``
+    here, the one predicate ``resumption_blockers`` and the ``/3`` trigger both read (L9e-R3)."""
+
+    fields = record.get("fields") or {}
+    return fields.get("blocking") is True or (record["kind"] == "CHALLENGE" and fields.get("serious") is True)
+
+
+def _f67_blocks(record: Mapping[str, Any]) -> bool:
+    """F67's "A ``BLOCKER`` suspends a task", on ``/1`` and ``/2``: the kind, whatever its flag (R193; L9e-R3)."""
+
+    return record["kind"] == "BLOCKER"
+
+
+def _bound(s: Any, task: str, blocks: Any) -> list[str]:
+    """The acting report and challenge records bound to ``task`` (``binding.task``) that ``blocks`` selects, in record
+    order: the one selection the trigger and the resume gate share, so the two never disagree (L9e-R3)."""
+
+    from .reports import REPORT_KINDS
+
+    return [r for r in s.records if s.record(r)["kind"] in REPORT_KINDS and s.acts(r) and blocks(s.record(r))
+            and ((s.record(r).get("binding") or {}).get("task") == task)]
+
+
+def blocking_reports(workflow: Any, task: str) -> tuple[str, ...]:
+    """The blocking reports of ``task`` (Manual §15.3's "any blocking report"; gate-lift plan R193; L9e-R3): its
+    acting bound records that suspend it. On ``ssds-rules/3`` (R181's predicate) R189's set (``_r189_blocks``,
+    SD-219; C59 open); on ``/1`` and ``/2`` every ``BLOCKER``, whatever its flag (F67)."""
+
+    s = workflow.s
+    return tuple(_bound(s, task, _r189_blocks if active(s) else _f67_blocks))
+
+
+def resumption_waits(workflow: Any, task: str) -> tuple[str, ...]:
+    """What a suspended ``task`` still waits on before it may resume (R193's resume condition on each system;
+    L9e-R4). On ``ssds-rules/3``: ``resumption_blockers``, unchanged (R189, SD-212, SD-219). On ``/1`` and ``/2``: for
+    each ``BLOCKER`` in ``blocking_reports``, its ``COORDINATE`` keyed ``{report: r}`` while still derived: F67's
+    "resumed by identity once its coordination decision is admitted", read as that obligation closed by a resolving
+    record in force (Manual §15.2). The report's attention and an escalation attention are not in the ``/1`` set:
+    no record on ``/1`` or ``/2`` can answer them (R30, R82)."""
+
+    s = workflow.s
+    if active(s):
+        return resumption_blockers(workflow, task)
+    reports = set(blocking_reports(workflow, task))
+    if not reports:
+        return ()
+    return tuple(sorted(o.id for o in workflow.obligations
+                        if o.kind == "COORDINATE" and set(o.target) == {"report"} and o.target["report"] in reports))
+
 
 def resumption_blockers(workflow: Any, task: str) -> tuple[str, ...]:
     """The decisions a suspended task ``task`` still waits on: for each of its blocking reports (a report or challenge
@@ -561,17 +616,13 @@ def resumption_blockers(workflow: Any, task: str) -> tuple[str, ...]:
     the obligations ``Reports.obligations``
     keys on it (its attention, and its ``COORDINATE`` when routed one), its challenge's ``ADJUDICATE`` (``Workflow``'s
     challenge obligations), and the escalation attention of every ``ESCALATE`` naming it, those still derived. A task
-    may resume only when none remains, across all of its blocking reports."""
+    may resume only when none remains, across all of its blocking reports. System-independent; its selection is
+    ``_r189_blocks``, which the ``/3`` trigger shares (L9e-R3)."""
 
-    from .reports import REPORT_KINDS, Reports
+    from .reports import Reports
 
     s = workflow.s
-    def blocks(record: Mapping[str, Any]) -> bool:
-        fields = record.get("fields") or {}
-        return fields.get("blocking") is True or (record["kind"] == "CHALLENGE" and fields.get("serious") is True)
-
-    blocking = [r for r in s.records if s.record(r)["kind"] in REPORT_KINDS and s.acts(r) and blocks(s.record(r))
-                and ((s.record(r).get("binding") or {}).get("task") == task)]
+    blocking = _bound(s, task, _r189_blocks)
     if not blocking:
         return ()
     derived = {o.id for o in workflow.obligations}
@@ -593,4 +644,4 @@ def resumption_blockers(workflow: Any, task: str) -> tuple[str, ...]:
 __all__ = ["AnswerState", "Attentions", "BUDGET", "CONDITION_KINDS", "CONTROL", "Classification", "DELEGATE",
            "DISAGREEMENT", "ESCALATION", "FE", "INTEGRITY", "NINE_KINDS", "NOTIFICATION", "NOTIFICATION_KINDS",
            "NO_JUDGE", "OFFER", "OUTCOMES", "QUESTION", "active", "admissible_fields", "content_ref_problems",
-           "control_target", "kind_of", "resumption_blockers"]
+           "blocking_reports", "control_target", "kind_of", "resumption_blockers", "resumption_waits"]

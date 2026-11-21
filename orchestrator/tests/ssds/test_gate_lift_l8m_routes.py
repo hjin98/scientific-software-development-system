@@ -383,8 +383,9 @@ class ResumeGateChallenge(unittest.TestCase):
 
 
 class ResumeGate1(unittest.TestCase):
-    """Under ``/1`` the gate does not apply (no human answer to a blocking report's attention is admitted there), so
-    resuming is as at the baseline."""
+    """Under ``/1`` the gate reads F67's resume condition (R193; L9e-R4): a ``BLOCKER``'s ``COORDINATE`` still derived.
+    This report is a ``HUMAN_QUESTION``, not a ``BLOCKER``, so nothing on ``/1`` waits on it and the task resumes, though
+    the system-independent ``resumption_blockers`` names it."""
 
     def test_resumes_on_1(self) -> None:
         from .test_phase_f_step8c import JournalStates

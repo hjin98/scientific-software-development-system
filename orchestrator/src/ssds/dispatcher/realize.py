@@ -392,7 +392,8 @@ class Executor:
     # -- recovery --------------------------------------------------------------------------------------------
 
     def recover(self) -> list[Any]:
-        """After a restart (review of cc7abfed, B1 and B2): an undecided request is resubmitted by identity; an
+        """After a restart (review of cc7abfed, B1 and B2): an undecided request of its own is resubmitted by identity
+        (an integrating request, one with candidates, is ``ServePass``'s, which also finishes its task; L9e-R2); an
         execution intended and never ended, whose request was never journaled, is submitted ``INCOMPLETE
         CRASHED``, once, its surviving ``outputs.json`` kept as a native artifact the record references and its
         workspace removed (§6.9; F114)."""
@@ -401,6 +402,8 @@ class Executor:
 
         out = []
         for request in self.journal.undecided():
+            if request.get("candidates"):  # an integrating request is the Dispatcher pass's to recover (L9e-R2)
+                continue
             out.append(self.submit(request))  # Admission answers a decided request by its recorded decision
             self.journal.decided(request_id(request))
         requested = {(r.get("provenance") or {}).get("run") for e in self.journal.entries() if e["kind"] == "REQUEST"

@@ -67,30 +67,52 @@ class Journal:
 
         self._append({"kind": "FINISHED", "task_id": task_id})
 
-    def suspend(self, task_id: str, reason: str) -> None:
-        """A handed task waits, on a ``BLOCKER`` its coordination decision answers (reading F67). It stays open:
-        its obligation is issued no other task and it keeps its surfaces."""
+    def suspend(self, task_id: str, reason: str, reports: Iterable[str] = ()) -> None:
+        """A handed task waits on a blocking report (Manual §15.3): on ``ssds-rules/3`` R189's set (SD-219), on ``/1``
+        and ``/2`` F67's ``BLOCKER`` (R193; ``derivation.blocking_reports``). ``reports`` are the report ids this
+        suspension covers; a re-suspension (L9e-R5) covers none. It stays open: its obligation is issued no other task
+        and it keeps its surfaces (reading F67)."""
 
         if task_id not in {t["task_id"] for t in self.open_tasks()} or task_id in self.suspended():
             raise ValueError(f"{task_id} is not an open, running task")
-        self._append({"kind": "SUSPENDED", "task_id": task_id, "reason": reason})
+        self._append({"kind": "SUSPENDED", "task_id": task_id, "reason": reason, "reports": list(reports)})
 
-    def resume(self, task_id: str, workflow: Any) -> None:
-        """The suspended task continues by its identity, under its envelope: nothing is issued anew. Refused while
-        derivation's resumption predicate, read in ``workflow`` (the derived head), names a decision one of the
-        task's blocking reports still waits on (Manual §15.3; gate-lift plan R189, SD-212). Only on ``ssds-rules/3``,
-        where those decisions are answerable (R181); under ``/1`` and ``/2`` resuming is as at the baseline, since no
-        human answer to a blocking report's attention is admitted there. Suspension itself, its repetition after an
-        answer's loss and the new attempt's execution are L9's (SD-218)."""
+    def resume(self, task_id: str, workflow: Any) -> int:
+        """The suspended task continues by its identity, under its envelope, as a new attempt: nothing is issued anew
+        (Manual §15.3; L9e-R6 (a)). Refused while derivation's resume condition, read in ``workflow`` (the derived
+        head), names anything (``resumption_waits``): on ``ssds-rules/3`` the decisions its blocking reports wait on
+        (R189, SD-212, SD-219); on ``/1`` and ``/2`` its ``BLOCKER``s' ``COORDINATE``s still derived, F67's "once its
+        coordination decision is admitted" (R193; L9e-R4). The ``RESUMED`` entry records the attempt ``j`` (2 plus the
+        task's earlier resumptions: attempt 1 is the hand-out) and, as covered, the task's blocking reports at that
+        head, so none of them triggers again (L9e-R3). Returns ``j``."""
 
-        from ssds.derivation import attention_active, resumption_blockers
+        from ssds.derivation import blocking_reports, resumption_waits
 
         if task_id not in self.suspended():
             raise ValueError(f"{task_id} is not suspended")
-        blockers = resumption_blockers(workflow, task_id) if attention_active(workflow.s) else ()
-        if blockers:
-            raise ValueError(f"{task_id} waits on {', '.join(blockers)}")
-        self._append({"kind": "RESUMED", "task_id": task_id})
+        waits = resumption_waits(workflow, task_id)
+        if waits:
+            raise ValueError(f"{task_id} waits on {', '.join(waits)}")
+        attempt = 2 + self._resumptions(task_id)
+        self._append({"kind": "RESUMED", "task_id": task_id, "attempt": attempt,
+                      "reports": list(blocking_reports(workflow, task_id))})
+        return attempt
+
+    def _resumptions(self, task_id: str) -> int:
+        return sum(1 for e in self.entries() if e["kind"] == "RESUMED" and e["task_id"] == task_id)
+
+    def current_attempt(self, task_id: str) -> int:
+        """The task's current attempt ``j`` (catalogue §10.3's ``(task, j)``, recorded only here): 1 for the hand-out,
+        then the attempt its last ``RESUMED`` entry records (L9e-R6 (a))."""
+
+        return 1 + self._resumptions(task_id)
+
+    def covered(self, task_id: str) -> frozenset[str]:
+        """The reports the task's ``SUSPENDED`` and ``RESUMED`` entries cover: they trigger no further suspension
+        (L9e-R3)."""
+
+        return frozenset(r for e in self.entries() if e["kind"] in ("SUSPENDED", "RESUMED")
+                         and e["task_id"] == task_id for r in e.get("reports") or ())
 
     def suspended(self) -> frozenset[str]:
         state: dict[str, bool] = {}

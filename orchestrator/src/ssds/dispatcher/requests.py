@@ -6,8 +6,9 @@ judgment. The task's ``TASK_RESULT`` is its own records-only request, admitted f
 request carries no record, and Admission reads the transformation that admitted result submits, with its judgments,
 from the ledger (F32), signed by the producing task's credential. It claims the producing task's item obligation
 (R99), and Admission judges it on ``Y`` in ``D_n[Y]`` and integrates it (gate-lift plan §4.9: built at L7d, its
-``gated`` terms lifted at L7e, R108). ``integration_due`` says when the Dispatcher would submit it (I6); ``dispatcher
-serve`` issues none (observe-only under F1; L9), so it is submitted only by an explicit scratch composition.
+``gated`` terms lifted at L7e, R108). ``integration_due`` says when the Dispatcher would submit it (I6). The
+Dispatcher's pass (``serve.ServePass``, L9e-R1) submits it, composed only by an explicit scratch composition with a
+real ``Publisher`` (R109); the CLI's ``dispatcher serve`` stays observe-only under F1 and composes no pass.
 
 A request whose basis is overtaken is revalidated, never silently admitted (§9.1). Admission revalidates first: its
 step 9 absorbs the observed head and revalidates the same request there. The Dispatcher acts only on that outcome:
@@ -110,8 +111,8 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
       partitioned item's composite predicate fails, after the integration;
     - **step 8**: no affected term falls between the head and ``D_n[Y]`` (catalogue §8.3 step 8; I7).
 
-    Issuing the request from ``dispatcher serve`` is L9's: under F1 serve is observe-only. A tree that cannot be read
-    raises, as derivation does."""
+    The request is issued by the Dispatcher's pass (``serve.ServePass``, L9e-R1), on scratch compositions only: under
+    F1 the CLI's ``dispatcher serve`` is observe-only. A tree that cannot be read raises, as derivation does."""
 
     s = workflow.s
     head = s.h.head(s.n)
