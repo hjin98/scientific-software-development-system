@@ -123,7 +123,7 @@ class ServePass:
                 report.suspended.append({"task_id": task_id, "reports": uncovered})
                 suspended = touched = True
             # (ii) re-suspension (L9e-R5), only when (i) did not act
-            elif self.journal.current_attempt(task_id) > 1 and resumption_waits(workflow, task_id):
+            elif self.journal.resumed_before(task_id) and resumption_waits(workflow, task_id):
                 self.journal.suspend(task_id, "re-suspended", reports=())
                 report.suspended.append({"task_id": task_id, "reports": [], "re-suspended": True})
                 return
@@ -170,7 +170,7 @@ class ServePass:
         if why is not None:
             return self._finish(task_id, why, report)
         if self._result(workflow, task_id) is not None:  # row 3: journal only; its held integration is released
-            self.journal.resume(task_id, workflow)
+            self.journal.resume(task_id, workflow, executes=False)  # no attempt is handed out (N4)
             report.resumed.append({"task_id": task_id, "attempt": None, "journal_only": True})
             return RESUMED
         if self._stale(workflow, o, task_id):  # row 4

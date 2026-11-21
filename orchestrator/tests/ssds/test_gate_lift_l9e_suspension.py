@@ -31,11 +31,13 @@ REASONS = {"BLOCKER": ["ENVIRONMENT"], "HUMAN_QUESTION": ["DECISION_NEEDED"], "A
 class Signed(Journaled):
     """The item task issued through the journal on an accepted plan, its bound reports and the pass."""
 
+    ROUTE = "HARNESS"
+
     def setUp(self) -> None:
         super().setUp()
         self.accept_plan()
         self.o = self.item_obligation()
-        self.task = self.issue_for(self.o)
+        self.task = self.issue_for(self.o, route=self.ROUTE)
         self.t = self.task.envelope["task_id"]
         self.reports = 0
 
@@ -225,6 +227,20 @@ class Trigger3(Signed3):
         self.assertEqual((allowed, held[0][1]), ((), "its obligation has a task open"))
 
 
+class RunningManual3(Signed3):
+    """L9e-R7 (a)'s first condition on a non-``HARNESS`` ``/3`` task, where (c) does not apply: a running task with no
+    admitted ``TASK_RESULT`` stays open after a pass."""
+
+    ROUTE = "MANUAL"
+
+    def test_a_running_task_with_no_result_stays_open(self) -> None:
+        self.assertEqual(self.task.envelope["route"], "MANUAL")
+        self.bound("FINDING", materiality="ROUTINE")
+        report = self.serve().run()
+        self.assertEqual((report.suspended, report.finished), ([], []))
+        self.assertIn(self.t, self.open_ids())
+
+
 # -- T3: the /1 trigger and gate (L9e-R3, L9e-R4) ------------------------------------------------------------------------
 
 class Trigger1(Signed1):
@@ -248,7 +264,9 @@ class Trigger1(Signed1):
         self.bound("AMENDMENT_REQUEST", blocking=True)
         self.bound("CHALLENGE", target={"record": self.anchor()["id"]}, blocking=True, serious=True,
                    inquiry="CONFIRMATORY")
-        self.assertEqual(self.serve().run().suspended, [])
+        report = self.serve().run()
+        self.assertEqual((report.suspended, report.finished), ([], []))
+        self.assertIn(self.t, self.open_ids(), "L9e-R7 (a): no admitted TASK_RESULT, so the running task stays open")
 
     def test_resumes_after_each_outcome_with_its_attention_still_derived(self) -> None:
         """F67, "resumed by identity once its coordination decision is admitted", read as the ``COORDINATE`` closed
@@ -397,8 +415,9 @@ class NewAttempt3(Signed3):
 
 class ModelCases3(Signed3):
     """The ``/3`` model cases (N8: ``attention_alone_does_not_resume_blocker`` holds only under ``/3``'s set), their
-    expected values from ``cases_gl_attention.py``; ``resolved_but_other_wait_remains`` is the FX cell
-    ``FXModel.test_resolved_but_other_wait_remains``."""
+    expected values from ``cases_gl_attention.py``. ``resolved_but_other_wait_remains`` is the FX cell
+    ``FXModel.test_resolved_but_other_wait_remains``, which runs on ``/1`` (L4e's ``Reattesting`` genesis), not
+    ``/3``: its eligibility point is system-independent, but it is no ``/3`` evidence for L9a's index."""
 
     def resumed(self) -> bool:
         return self.serve().run().resumed != []
@@ -736,8 +755,8 @@ class FXUpheld1(FX):
 
 
 class FXModel(FX):
-    """T7's ``resolved_but_other_wait_remains`` (``False``: "§10.3: response is not eligibility") and T5's "Not
-    ``READY``" cell: a suspended review task whose question is answered while its ``REVIEW`` waits on
+    """T7's ``resolved_but_other_wait_remains`` (``False``: "§10.3: response is not eligibility"), on ``/1`` (L4e's
+    ``Reattesting`` scenario's genesis is ``ssds-rules/1``; T7 asks ``/3``, disclosed), and T5's "Not ``READY``" cell: a suspended review task whose question is answered while its ``REVIEW`` waits on
     ``REVALIDATE(x)`` after an R1 tightening (the integration design I4) stays suspended (row 6), then resumes once
     ``x2`` is re-attested and the review is ``READY`` again (row 5). Flow fixture: L4e's ``Reattesting``."""
 

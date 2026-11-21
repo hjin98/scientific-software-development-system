@@ -205,12 +205,16 @@ class Submitter(Pass):
         self.assertEqual(sent[0], sent[1], "resubmitted in identical bytes")
         self.assertEqual(sent[1], json.dumps(journaled, sort_keys=True))
         self.assertEqual(again.recovered[0]["decision"], "ACCEPT")
+        self.assertIn({"task_id": self.t, "why": "Admission's outcome is known"}, again.finished,
+                      "recovery finishes its task through rerequest (F73), not step 3's R7 (a)")
         self.assertIsNone(again.submitted, "the recovered request is not submitted a second time")
         self.assertEqual(self.journal().undecided(), [])
         self.assertNotIn(self.t, self.open_ids())
 
     def test_crash_after_journaling_recovery_resubmits_identical_bytes(self) -> None:
-        """§22.4: a crash after ``submitted`` and before ``admit``: recovery resubmits identical bytes."""
+        """§22.4: a crash after ``submitted`` and before ``admit``: recovery resubmits identical bytes. The expected
+        request takes its base from the journaled one (the head the pass read); the due cell checks the bytes at the
+        head independently."""
 
         self.review()
         admission = self.composed()
@@ -234,6 +238,7 @@ class Submitter(Pass):
         self.assertEqual(json.dumps(sent[0], sort_keys=True), json.dumps(self.expected_request_at(journaled),
                                                                           sort_keys=True))
         self.assertEqual(report.recovered[0]["decision"], "ACCEPT")
+        self.assertIn({"task_id": self.t, "why": "Admission's outcome is known"}, report.finished)
         self.assertNotIn(self.t, self.open_ids())
 
     def expected_request_at(self, journaled: dict) -> dict:
@@ -241,7 +246,8 @@ class Submitter(Pass):
 
     def test_merit_reject_finishes_and_reports_the_next_task(self) -> None:
         """F73: a merit ``REJECT``: the task is finished, and ``rerequest``'s next task for its obligation is
-        reported, not issued."""
+        reported, not issued. The merit refusal is forced by mocking Admission's ``step8_codes`` (L7d's
+        ``StalePending`` pattern, F35)."""
 
         self.review()
         with mock.patch("ssds.admission.engine.step8_codes", return_value={"REGRESSION"}):  # a merit refusal (F35)
@@ -266,6 +272,23 @@ class Submitter(Pass):
         with self.assertRaises(BoundaryRefused):
             self.serve(admission).run()
         self.assertEqual([e.digest for e in self.entries()], before, "the ledger is unchanged")
+
+    def test_a_task_that_did_not_submit_x_does_not_integrate_it(self) -> None:
+        """L9e-R2 step 4: ``Workflow.submitting_result(X)``'s binding must name the task. Another task holding ``o``
+        while ``X`` is pending (journaled directly, in ``schedule.issue``'s order, after the producer finished)
+        submits nothing."""
+
+        self.review()
+        journal = self.journal()
+        journal.finished(self.t)
+        journal.intent("task-zz", self.o.id, 0, "sha256:" + "0" * 64)
+        journal.issued("task-zz", self.task.binding())
+        journal.handed("task-zz")
+        self.assertTrue(self.due().due, "X is pending and due")
+        report = self.serve(issued={"task-zz": self.task}).run()
+        self.assertIsNone(report.submitted)
+        self.assertNotIn("REQUEST", self.kinds())
+        self.assertIn("task-zz", self.open_ids())
 
     def test_executor_recover_leaves_an_integrating_request_alone(self) -> None:
         """L9e-R2's recovery ownership: ``Executor.recover`` skips an integrating request (candidates non-empty), so
@@ -478,6 +501,28 @@ class AnsweredWhileWaiting(Reports, Pass):
         self.assertIn({"task_id": r, "why": "its obligation is answered or discharged"}, report.finished)
 
 
+class Discharged(Reports, Pass):
+    """T5's "Discharged: finished" (L9e-R6 (b), row 2's discharge half; also L9e-R7 (b)): an item obligation stays
+    derived while discharged (its route ``discharged``, ``items.py``). A suspended item task whose ``X`` is
+    integrated meanwhile by the explicit scratch composition (L7e's ``submit``) is finished by row 2, before row 3
+    would resume it journal-only."""
+
+    def test_a_suspended_tasks_obligation_discharged_finishes_it(self) -> None:
+        self.review()
+        b = self.bound("BLOCKER", self.task, blocking=True)
+        self.assertEqual(self.serve().run().suspended, [{"task_id": self.t, "reports": [b["id"]]}])
+        got = self.submit(self.composed())
+        self.assertEqual(got.decision, "ACCEPT", got)
+        w = self.workflow()
+        self.assertIn(self.o.id, {o.id for o in w.obligations}, "still derived")
+        self.assertIn(w.discharge(self.o), ("DISCHARGED", "DISCHARGED_PROVISIONAL"))
+        self.assertNotEqual(w.readiness(self.o).state, "ANSWERED", "discharged, not answered")
+        self.resolve(b["id"])
+        report = self.serve().run()
+        self.assertEqual(report.resumed, [])
+        self.assertEqual(report.finished, [{"task_id": self.t, "why": "its obligation is answered or discharged"}])
+
+
 class AdmittedResultRevisionChanged(Reports, Pass):
     """T5's R-N3 cell (L9e-R6 (b), row 3 before row 4): a suspended task with an admitted result and a pending ``X``,
     after an R1 tightening (an absorbed budget tightening, §13.4), is resumed journal-only, not finished;
@@ -516,6 +561,9 @@ class AdmittedResultRevisionChanged(Reports, Pass):
         self.resolve(b["id"])
         report = self.serve().run()
         self.assertEqual(report.resumed, [{"task_id": self.t, "attempt": None, "journal_only": True}])
+        self.assertEqual([e["attempt"] for e in self.journal().entries() if e["kind"] == "RESUMED"], [None],
+                         "a journal-only resumption records no attempt (N4)")
+        self.assertEqual(self.journal().current_attempt(self.t), 1)
         self.assertNotIn(self.t, [f["task_id"] for f in report.finished], "not finished: row 3 precedes row 4")
         self.assertIn(self.t, self.open_ids())
         self.assertFalse(integration_due(self.workflow(), self.x).due, "not due before x2")
@@ -622,6 +670,9 @@ class Collection3(Reports, Journaled, l8l.DispatcherCollection):
         self.answer_all(q["id"])
         report = self.serve().run()
         self.assertEqual(report.resumed, [{"task_id": t, "attempt": None, "journal_only": True}])
+        resumed = [e for e in self.journal().entries() if e["kind"] == "RESUMED" and e["task_id"] == t]
+        self.assertEqual([e["attempt"] for e in resumed], [None], "no attempt is handed out, none recorded (N4)")
+        self.assertEqual(self.journal().current_attempt(t), 1, "catalogue §10.3: an attempt is one execution")
         self.assertEqual(report.submitted["task_id"], t)
         self.assertEqual(report.submitted["request"]["claims"], [], "R125")
         self.assertEqual(report.submitted["decision"], "ACCEPT", report.submitted)
