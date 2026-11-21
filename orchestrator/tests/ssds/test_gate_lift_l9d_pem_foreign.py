@@ -39,7 +39,7 @@ from ssds.content.git import commit_parents
 from ssds.derivation import Workflow, derive
 from ssds.dispatcher.journal import Journal
 from ssds.dispatcher.requests import integration_request
-from ssds.dispatcher.schedule import brief_for, issuable, issue, ready
+from ssds.dispatcher.schedule import brief_for, issue, ready
 from ssds.ledger.read import read_chain, with_id
 
 from . import test_gate_lift_l7d as l7d
@@ -117,12 +117,10 @@ class Foreign(MemoryLedger):
         return Journal(self.home, "demo")
 
     def ready_ids(self) -> set[str]:
-        """The obligations the Dispatcher would issue at the held head, before and after scheduling (``ready``,
-        ``issuable``)."""
+        """The obligations ``schedule.ready`` offers at the held head (before scheduling: one task per plan's
+        coordination is ``issuable``'s, which ``issue`` applies against the open tasks)."""
 
-        tasks = ready(self.chain(), self.trees, self.held())
-        allowed, _ = issuable(tasks, self.journal().open_tasks(), self.journal().closed_readings())
-        return {t.obligation_id for t in allowed}
+        return {t.obligation_id for t in ready(self.chain(), self.trees, self.held())}
 
     def dispatch(self, o):
         """The Dispatcher's issue of ``o`` (§9.1, §16.4): the ready task, its brief rendered by ``brief_for`` and the
@@ -556,3 +554,408 @@ class Revert(RevertBuild):
         decision = self.review_and_integrate(result, x)
         self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
         self.assertEqual(self.derive().s.integrated, {task.envelope["task_id"]: decision.position})
+
+
+# =====================================================================================================================
+# T16: the uncertainty routes (#9, #17, #21, A10-R1, A10-R3 and C7)
+
+
+class Displayed(Foreign):
+    """The interface's display of a ``pem.unavailable`` attention (§16.8; A10 §7 #17, #21 "attention shown"). No
+    ``test_`` method."""
+
+    def assert_shown(self, attention, waiting) -> None:
+        status = self.session().status()
+        rows = {o["id"]: o for o in status["obligations"]}
+        self.assertEqual(rows[attention.id]["kind"], "HUMAN_ATTENTION", "status shows the attention")
+        self.assertEqual(rows[waiting.id]["readiness"], "WAITING", "and the obligation waiting on it")
+        entries = self.session().inspect()["answer"]["entries"]
+        self.assertIn(attention.id, {e["obligation"] for e in entries if e["kind"] == "HUMAN_ATTENTION"},
+                      "the inspector lists it")
+
+
+class NineReadableBuild(Foreign):
+    """#9 while ``READABLE``: an item result stating ``PEM_UNAVAILABLE`` (L9d-R16). No ``test_`` method."""
+
+    def build_nine(self):
+        self.publish()
+        self.result, self.x = self.submitted(UNAVAILABLE)
+        return self.result, self.x
+
+
+class NineReadable(NineReadableBuild):
+    def test_admitted_as_an_incomplete(self) -> None:
+        """L9d-R16 (§4.11): "rejected while ``READABLE``" is realized as an admitted ``INCOMPLETE``: the result is
+        admitted with template 4's hit (``conformance.py:1023-1033``), and states no uncertainty."""
+
+        result, _ = self.build_nine()
+        c = self.w().conformance(result["id"])
+        self.assertIn(result["id"], self.derive().s.records)
+        self.assertIsNone(c.uncertainty)
+        self.assertIn(("OBLIGATION.pem_unavailable_reason", "INCOMPLETE",
+                       "closeout_learning is NONE with PEM_UNAVAILABLE while the reader is not UNREADABLE in the "
+                       "evaluated state"), hits(self.w(), result["id"]))
+
+
+class NineReadablePassing(NineReadableBuild):
+    """STOPPED (possible defect, L9d slice 4 report). ``pem_unavailable_only_while_unreadable`` (cases_gl_pem:404-410)
+    expects, while ``READABLE``, ``{"result": "ADMIT", "passing": "REFUSE", "conformance": "INCOMPLETE"}``; its model
+    ``pem_gl.admit`` (:492-498) gives that for the passing judgments of the result's request whether or not the work is
+    under review; L9d-R16 reads it as "A reviewer's passing judgment on such a result is refused by template 5 or the
+    unclean result's refusal of passing judgments". Production admits both forms below: ``conformance_alone``
+    (``admission/legality.py:466-476``) reads only ``result_only`` (``derivation/conformance.py:536-551``: slots,
+    outcome and citations, F30), which leaves template 4 out (I1: it is state-dependent), and ``memory_refusals``
+    (``legality.py:430-437``, ``:446-452``) reads nothing while no uncertainty is stated. Not repaired here (brief:
+    a defect stops the case); each test asserts the case's value and is an expected failure until its owner decides."""
+
+    @unittest.expectedFailure
+    def test_the_passing_judgment_in_its_request_is_refused(self) -> None:
+        self.publish()
+        _, x = self.submitted(ITEM_SLOTS)
+        req, bound, own = self.reviewer_request(x, self.verdict(x), slots={**REVIEWER_SLOTS,
+                                                                            "closeout_learning": NONE})
+        decision = self.admit(req)
+        self.assertIn(own["id"], decision.admitted, "the result is admitted")
+        self.assertIn(("OBLIGATION.pem_unavailable_reason", "INCOMPLETE",
+                       "closeout_learning is NONE with PEM_UNAVAILABLE while the reader is not UNREADABLE in the "
+                       "evaluated state"), hits(self.w(), own["id"]))
+        self.assertEqual(dict(decision.refused).get(bound["id"]), ("CONFORMANCE_RESULT",), decision)
+
+    @unittest.expectedFailure
+    def test_a_reviewers_passing_judgment_of_its_work_is_refused(self) -> None:
+        _, x = self.build_nine()
+        req, bound, _ = self.reviewer_request(x, self.verdict(x))
+        decision = self.admit(req)
+        self.assertNotIn(bound["id"], decision.admitted, decision)
+
+
+class NineUnreadable(Foreign):
+    def test_an_item_owing_no_slot_proceeds_and_integrates(self) -> None:
+        """#9's last clause: "an item owing no PEM slot proceeds while memory is unreadable" (L9d-R16): its result
+        is admitted, clean, with no uncertainty, and integrates through the real publisher."""
+
+        self.assertEqual(self.derive().s.pem.facts.state, "UNREADABLE")
+        self.assertIn(self.item.id, self.ready_ids(), "the item is ready")
+        task, _ = self.dispatch(self.item)
+        result, x = self.submission(task, slots=ITEM_SLOTS)
+        self.assertIn(result["id"], self.admit(self.signed(task, [result])).admitted)
+        c = self.w().conformance(result["id"])
+        self.assertEqual((c.memory_slots, c.uncertainty, hits(self.w(), result["id"])), (frozenset(), None, set()))
+        decision = self.review_and_integrate(result, x)
+        self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
+        self.assertEqual(self.derive().s.integrated, {task.envelope["task_id"]: decision.position})
+
+
+class SeventeenBuild(RecurrenceBuild, Displayed):
+    """#17's set-up on the unreadable reader: the recurrence decision dispatched, its principal's ``DECLINE`` stating
+    ``PEM_UNAVAILABLE`` refused. No ``test_`` method."""
+
+    def build_seventeen(self):
+        for i in range(2):
+            issued = self.issue_for(self.item)
+            result, _ = self.submission(issued, files={"records.md": f"# Records {i}\n"}, slots=UNCITED)
+            self.assertEqual(self.admit(self.signed(issued, [result])).decision, "ACCEPT")
+        (self.d,) = [o for o in self.w().obligations if o.kind == "COORDINATE" and "recurrence" in o.target]
+        self.task, _ = self.dispatch(self.d)
+        self.first = self.principal_request(self.task, PRINCIPAL_NONE)
+        self.finish(self.task)
+        self.a = self.attention(self.d.id)
+        return self.first
+
+    def open(self) -> bool:
+        return self.d.id in {o.id for o in self.w().obligations}
+
+
+class Seventeen(SeventeenBuild):
+    """A10 §7 #17 with the interface and the Dispatcher: "the decision is not answered, human attention is derived and
+    shown, and an authenticated acceptance makes it answered while a rejection leaves it open"; A10-R1's redispatch
+    (§16.11 (g): "not dispatched again until the human decides or the reader is ``READABLE``"; ``waiting_route``,
+    cases_gl_pem:436, ``("WAITING_HUMAN", "READY", "WAITING_READER", "READY")``). The integration half is
+    ``test_gate_lift_l7e.Seventeen`` (R114)."""
+
+    def test_shown_then_redispatched_after_an_acceptance(self) -> None:
+        decision, res, decline = self.build_seventeen()
+        self.assertEqual(dict(decision.refused).get(decline["id"]), ("CONFORMANCE_RESULT",), decision)
+        self.assertIn(res["id"], decision.admitted)
+        self.assertTrue(self.open())
+        self.assert_shown(self.a, self.d)
+        self.assertNotIn(self.d.id, self.ready_ids(), "WAITING_HUMAN: not dispatched")
+        accept, _ = self.decide(self.a.id)
+        self.assertIn(self.d.id, self.ready_ids(), "READY after ACCEPT")
+        task, brief = self.dispatch(self.d)
+        self.assert_opened(task, brief)
+        decision, _, decline = self.principal_request(task, PRINCIPAL_NONE, basis=[standing(accept["id"])])
+        self.assertIn(decline["id"], decision.admitted, decision)
+        self.assertFalse(self.open(), "the redispatched task's cited DECLINE answers the decision")
+
+    def test_a_rejection_waits_for_the_reader(self) -> None:
+        self.build_seventeen()
+        reject, _ = self.decide(self.a.id, "REJECT")
+        self.assertNotIn(self.d.id, self.ready_ids(), "WAITING_READER after REJECT")
+        self.assertTrue(self.open())
+        self.publish()
+        self.assertIn(self.d.id, self.ready_ids(), "READY once the reader reads")
+        task, _ = self.dispatch(self.d)
+        decision, _, decline = self.principal_request(task, {**CLAIMS,
+                                                             "pem_activation": activation(("recurrence", False))})
+        self.assertIn(decline["id"], decision.admitted, decision)
+        self.assertFalse(self.open())
+
+
+class PrincipalF(Principal, Displayed):
+    """L7f's ``Principal`` on harness F, with the Dispatcher and the interface. No ``test_`` method."""
+
+
+class PlanAcceptanceBuild(PrincipalF):
+    """#21's ``PLAN_ACCEPTANCE`` variant (L9d-R8): the principal's ``AMEND`` rewrites the Objective's and the item's
+    prose, so the plan's authors are only the principal's session and ``agent:fresh-reviewer`` is eligible; the
+    ``PLAN_ACCEPT`` it derives is dispatched to a reviewer. No ``test_`` method."""
+
+    def build_plan_acceptance(self, published: bool = False):
+        if published:
+            self.publish()
+        o = self.coordinate()
+        text = self.text("plans/work.md")
+        both = {"plans/work.md": text.replace("Adaptive solver.\n", "Adaptive solver, amended.\n").replace(
+            "Make the solver adaptive.\n", "Make the solver adaptive, amended.\n")}
+        req, *_ = self.principal(o, files=both)
+        self.assertEqual(self.put(req).decision, "ACCEPT")
+        (self.pa,) = [q for q in self.wf().obligations if q.kind == "PLAN_ACCEPT"]
+        self.assertIn("agent:fresh-reviewer", self.wf().eligible_judges(self.pa), "the both-texts amendment")
+        return self.pa
+
+    def answer(self, slots=None, basis=(), dispatched: bool = True):
+        """A dispatched reviewer's records-only result and its passing ``PLAN_ACCEPTANCE`` (the fixture's issue key
+        where the obligation is not ready, so the refusal itself is the case's step)."""
+
+        task = self.dispatch(self.pa)[0] if dispatched else self.issue_for(self.pa)
+        t = self.pa.target
+        acc = self.bind(record("PLAN_ACCEPTANCE", target={"units": ["plan.work"]}, outcome="ACCEPTED",
+                               basis=[{"mode": "content", "target": e, "class": "PLAN_CONTROL"}
+                                      for e in [t["objective"], *t["items"]]] + list(basis),
+                               fields={"objective": t["objective"], "items": t["items"]}), task)
+        res = self.bind(record("TASK_RESULT", target={"task": task.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(slots or {**REVIEWER_SLOTS, "pem_activation": NONE})},
+                               basis=list(basis)), task)
+        decision = self.put(self.signed(task, [acc, res]))
+        self.finish(task)
+        return decision, acc, res
+
+    def dependents_withheld(self) -> None:
+        """"a dependent item stays not issuable and a dependent task stays not ready (readiness tested, not only the
+        obligation's label)"."""
+
+        w = self.wf()
+        self.assertFalse(w.issuable("plan.work.item"))
+        self.assertEqual(w.items.all, (), "no task of the item is derived")
+        self.assertFalse({o.id for o in w.obligations if o.kind == "DOCUMENT"} & self.ready_ids())
+
+    def dependents_ready(self) -> None:
+        w = self.wf()
+        self.assertTrue(w.issuable("plan.work.item"))
+        (item,) = w.items.all
+        self.assertEqual(item.readiness().state, "READY")
+        self.assertIn(item.obligation.id, self.ready_ids(), "the Dispatcher offers the dependent task")
+
+
+class PlanAcceptanceVariant(PlanAcceptanceBuild):
+    """A10 §7 #21, ``PLAN_ACCEPTANCE`` variant (L9d-R8; ``records_only_passing_refused_until_human``,
+    cases_gl_pem:411: ``{"result": "ADMIT", "passing": "REFUSE", "attention": ...}``; ``waiting_route``)."""
+
+    def test_withheld_until_an_acceptance_then_cited(self) -> None:
+        self.build_plan_acceptance()
+        decision, acc, res = self.answer()
+        self.assertEqual(dict(decision.refused).get(acc["id"]), ("CONFORMANCE_RESULT",), decision)
+        self.assertIn(res["id"], decision.admitted, "the result is admitted")
+        a = self.attention(self.pa.id)
+        self.assert_shown(a, self.pa)
+        self.assertNotIn(self.pa.id, self.ready_ids())
+        self.dependents_withheld()
+        accept, _ = self.decide(a.id)
+        self.assertIn(self.pa.id, self.ready_ids(), "redispatched after ACCEPT")
+        decision, acc, _ = self.answer(basis=[standing(accept["id"])])
+        self.assertIn(acc["id"], decision.admitted, decision)
+        self.dependents_ready()
+
+    def test_after_a_rejection_withheld_until_the_reader_reads(self) -> None:
+        self.build_plan_acceptance()
+        self.answer()
+        reject, _ = self.decide(self.attention(self.pa.id).id, "REJECT")
+        self.assertNotIn(self.pa.id, self.ready_ids())
+        decision, acc, _ = self.answer(basis=[standing(reject["id"])], dispatched=False)
+        self.assertEqual(dict(decision.refused).get(acc["id"]), ("CONFORMANCE_RESULT",))
+        self.dependents_withheld()
+        self.publish()
+        self.assertIn(self.pa.id, self.ready_ids(), "ready once the reader reads")
+        decision, acc, _ = self.answer(slots={**REVIEWER_SLOTS, "pem_activation": []})
+        self.assertIn(acc["id"], decision.admitted, decision)
+        self.dependents_ready()
+
+    def test_the_control_reader_published_first(self) -> None:
+        self.build_plan_acceptance(published=True)
+        decision, acc, _ = self.answer(slots={**REVIEWER_SLOTS, "pem_activation": []})
+        self.assertEqual(decision.refused, (), decision)
+        self.dependents_ready()
+
+
+MIGRATE_NONE = {**ITEM_SLOTS, "pem_activation": NONE}
+
+
+class TransitionBuild(Foreign):
+    """A ``MIGRATE`` item (so its brief carries the memory section) issued by the Dispatcher in one reader state and
+    evaluated in the other. No ``test_`` method."""
+
+    BLOCK = block("MIGRATE")
+
+    def build_unreadable_then_readable(self):
+        self.task, self.brief = self.dispatch(self.item)
+        self.publish()
+        return self.task, self.brief
+
+    def build_readable_then_unreadable(self):
+        self.publish()
+        self.task, self.brief = self.dispatch(self.item)
+        self.move_root(GARBAGE)
+        return self.task, self.brief
+
+
+class ReaderTransitions(TransitionBuild):
+    """A10-R1 (A10 §10, register: "(g) makes the evaluated state's reader state count and the brief state the
+    issue-time one"), both transitions between the Dispatcher's issue and Admission (§16.11 (g); l3d
+    ``ReaderTransitions`` with the issued brief)."""
+
+    def test_unreadable_at_issue_readable_at_admission(self) -> None:
+        task, brief = self.build_unreadable_then_readable()
+        self.assertIn("Reader state: UNREADABLE (NO_ACCEPTED_PUBLICATION)", section(brief, MEMORY_SECTION))
+        result, _ = self.submission(task, slots=MIGRATE_NONE)
+        self.assertIn(result["id"], self.admit(self.signed(task, [result])).admitted)
+        c = self.w().conformance(result["id"])
+        self.assertIsNone(c.uncertainty, "the evaluated state reads: no uncertainty")
+        self.assertIn(("OBLIGATION.pem_unavailable_reason", "INCOMPLETE", "pem_activation is NONE with "
+                       "PEM_UNAVAILABLE while the reader is not UNREADABLE in the evaluated state"),
+                      hits(self.w(), result["id"]))
+        self.assert_opened(task, brief)  # the brief stays the issue-time one
+
+    def test_readable_at_issue_unreadable_at_admission(self) -> None:
+        task, brief = self.build_readable_then_unreadable()
+        self.assertIn("Reader state: READABLE", section(brief, MEMORY_SECTION))
+        result, _ = self.submission(task, slots=MIGRATE_NONE)
+        self.assertIn(result["id"], self.admit(self.signed(task, [result])).admitted)
+        c = self.w().conformance(result["id"])
+        self.assertEqual((c.route, c.uncertainty, c.clean), (1, (self.item.id, "UNPARSEABLE"), True))
+        self.assert_opened(task, brief)
+
+
+class RouteTwoBuild(Foreign):
+    """A reviewer's records-only result stating the uncertainty (route 2, R27): its passing ``REVIEW`` of ``X`` refused,
+    ``REVIEW(X)`` waiting on the human's ``pem.unavailable`` attention. No ``test_`` method."""
+
+    SLOTS = {**REVIEWER_SLOTS, "closeout_learning": NONE}
+
+    def build_route_two(self):
+        _, self.x = self.submitted(ITEM_SLOTS)
+        self.review_o = self.review_obligation(self.x)
+        self.first_task, _ = self.dispatch(self.review_o)
+        decision, bound, own = self.reviewer(self.first_task)
+        self.assertEqual(dict(decision.refused).get(bound["id"]), ("CONFORMANCE_RESULT",), decision)
+        self.a = self.attention(self.review_o.id)
+        return self.a
+
+    def reviewer(self, task, slots=None, basis=()):
+        bound = self.bind(self.verdict(self.x, basis=basis), task)
+        own = self.bind(record("TASK_RESULT", target={"task": task.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(slots or self.SLOTS)}, basis=list(basis)), task)
+        decision = self.admit(self.signed(task, [bound, own]))
+        self.finish(task)
+        return decision, bound, own
+
+    def answered(self) -> bool:
+        return self.w().answer(self.review_o) is not None
+
+
+class Redispatch(RouteTwoBuild):
+    """A10-R1's redispatch, acceptance, rejection, recovery and cause change through the Dispatcher (§16.11 (g)(2):
+    "not dispatched again until the human decides or the reader is ``READABLE``"; "After a rejection, the obligation
+    waits for a readable reader"; the acceptance "keyed on the obligation and cause, so a re-dispatch reuses it";
+    ``waiting_route``, ``human_acceptance_same_cause_same_obligation``, ``no_decision_ready_once_readable``,
+    cases_gl_pem:424-440, :686)."""
+
+    def test_accept_then_redispatched(self) -> None:
+        a = self.build_route_two()
+        self.assertNotIn(self.review_o.id, self.ready_ids())
+        accept, _ = self.decide(a.id)
+        self.assertIn(self.review_o.id, self.ready_ids())
+        task, _ = self.dispatch(self.review_o)
+        cite = [standing(accept["id"])]
+        decision, bound, own = self.reviewer(task, basis=cite)
+        self.assertEqual(set(decision.admitted), {bound["id"], own["id"]}, decision)
+        self.assertTrue(self.answered())
+
+    def test_reject_then_the_reader(self) -> None:
+        a = self.build_route_two()
+        self.decide(a.id, "REJECT")
+        self.assertNotIn(self.review_o.id, self.ready_ids(), "waits for a readable reader")
+        self.publish()
+        self.assertIn(self.review_o.id, self.ready_ids())
+        task, _ = self.dispatch(self.review_o)
+        decision, bound, _ = self.reviewer(task, slots=REVIEWER_SLOTS)
+        self.assertIn(bound["id"], decision.admitted, decision)
+        self.assertTrue(self.answered())
+
+    def test_recovery_before_a_human_decision(self) -> None:
+        a = self.build_route_two()
+        self.publish()
+        self.assertIn(self.review_o.id, self.ready_ids(), "ready once the reader reads, no decision needed")
+        rec, d = self.decide(a.id)
+        self.assertEqual(dict(d.refused).get(rec["id"]), ("OBLIGATION_NOT_DERIVED",), "nothing left to answer")
+
+    def test_a_change_of_cause(self) -> None:
+        a = self.build_route_two()
+        accept, _ = self.decide(a.id)  # NO_ACCEPTED_PUBLICATION
+        task, _ = self.dispatch(self.review_o)
+        self.publish()
+        self.move_root(GARBAGE)  # UNPARSEABLE now, before the redispatched task's result
+        cite = [standing(accept["id"])]
+        decision, bound, own = self.reviewer(task, basis=cite)
+        self.assertEqual(self.w().conformance(own["id"]).uncertainty, (self.review_o.id, "UNPARSEABLE"))
+        self.assertEqual(dict(decision.refused).get(bound["id"]), ("CONFORMANCE_RESULT",), "another cause's")
+        b = self.attention(self.review_o.id)
+        self.assertNotEqual(b.id, a.id)
+        self.assertEqual(b.params, {"cause": "UNPARSEABLE"}, "a new attention keyed on the new cause")
+        self.assertNotIn(self.review_o.id, self.ready_ids())
+
+
+class C7Build(PrincipalF):
+    """C33 case B on harness F (l7f ``CaseB``): the principal's ``AMEND`` with a candidate whose result states the
+    uncertainty, records-only, then a standing human ``ACCEPT``. No ``test_`` method."""
+
+    def build_c7(self):
+        self.o = self.coordinate()
+        req, result, amend, x, cand, issued = self.principal(self.o, slots=UNCERTAIN)
+        self.assert_records_only(self.put(req), result, amend)
+        rec, decision = self.decide(self.attention(self.o.id).id)
+        self.assertEqual(decision.refused, ())
+        self.accept = rec
+        return rec
+
+
+class C7Citation(C7Build):
+    """A10-R3 ("the standing dependency must reach each permissive record relying on the human exception"; plan
+    :1079 "each permissive record carries its own such entry ... A result's citation alone admits nothing") and C7's
+    standing citation (SD-155, plan C7 (a)) on a route-2 result with a candidate, through the real Admission and
+    publisher: each uncited permissive record is refused ``CONFORMANCE_RESULT`` and nothing integrates; both cited,
+    the candidate integrates in one entry (I12)."""
+
+    def test_each_permissive_record_cites(self) -> None:
+        cite = [standing(self.build_c7()["id"])]
+        for name, basis, decision_basis in (("the result alone", cite, ()), ("the decision alone", (), cite),
+                                            ("neither", (), ())):
+            with self.subTest(name):
+                req, result, amend, *_ = self.principal(self.o, files=self.amended(f"Uncited: {name}."),
+                                                        slots=UNCERTAIN, basis=basis, decision_basis=decision_basis)
+                self.assert_records_only(self.put(req), result, amend)
+        req, result, amend, x, *_ = self.principal(self.o, files=self.amended("Cited."), slots=UNCERTAIN, basis=cite,
+                                                   decision_basis=cite)
+        got = self.put(req)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        self.assertEqual(self.section()["integrates"], x)
