@@ -40,10 +40,12 @@ from ssds.dispatcher.journal import Journal
 from ssds.ledger.read import read_chain, with_id
 
 from . import test_gate_lift_l3d as l3d
+from . import test_gate_lift_l7f_contract as l7f_contract
 from . import test_gate_lift_l8i_integration as l8i
 from . import test_gate_lift_l9b as l9b
 from . import test_gate_lift_l9d_pem_local as local
 from ._fixtures import record
+from ._scenario import content
 from .test_gate_lift_l2a import ROOT_PATH
 from .test_gate_lift_l2c import tagged
 from .test_gate_lift_l2d import bound
@@ -298,6 +300,117 @@ class NonQualifyingCurrentReview(l9b.UncertaintyDrift):
         self.assertEqual(accepted.decision, "ACCEPT", accepted)
 
 
+class PrincipalNonQualifyingCurrentReview(l7f_contract.Ends):
+    """The N3 repair's principal sibling (its same-family check's O1), on l7f's ``Ends`` flow: a principal's
+    ``CONTRACT`` candidate has no ``REVALIDATE(review)`` (§10.3), so a lost passing review ends ``X`` ("4 review lost")
+    unless "another passing review still current" remains (``ContractCandidate._extra_end``). The order: a
+    non-independent passing ``R2`` bound to ``REVIEW(X)`` under a non-``HARNESS`` route is admitted first (``answer``
+    skips it, ``REVIEW`` requiring independence); a qualifying ``R1`` then answers ``REVIEW(X)``; a context move stales
+    only ``R1`` (its extra basis entry on ``numerics``, as ``test_staleness_of_the_review``)."""
+
+    def bound_review(self, x, route="HARNESS", extra_basis=()):
+        s = self.state()
+        from ssds.derivation import transformation_of
+        from ssds.derivation.frames import frame_of
+
+        frame = frame_of(s, transformation_of(s, x))
+        basis = [content(u, frame.candidate_rev(u)) for u in sorted(frame.changed)] + list(extra_basis)
+        verdict = self.verdict(x, uncertainty={"obligation": self.o.id, "cause": l3d.CAUSE}, basis=basis)
+        issued = self.issue_for(self.review_obligation(x), route=route)
+        bound_ = self.bind(verdict, issued)
+        own = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(l3d.REVIEWER_SLOTS)}), issued)
+        return bound_, self.put(self.signed(issued, [bound_, own]))
+
+    def two_reviews(self):
+        """``R2`` under a ``MANUAL`` route, then a qualifying ``R1`` carrying an entry on ``numerics``; both admitted."""
+
+        result, x, cand, issued = self.pending_x()
+        review_o = self.review_obligation(x)
+        r2, got = self.bound_review(x, route="MANUAL")
+        self.assertIn(r2["id"], got.admitted, got)
+        r1, got = self.bound_review(x, extra_basis=[content("numerics", self.state().view.rev("numerics"))])
+        self.assertIn(r1["id"], got.admitted, got)
+        w = self.wf()
+        self.assertEqual(w.answer(review_o), r1["id"], "the premise: R1 answers REVIEW(X)")
+        return x, cand, issued, review_o, r1, r2
+
+    def move(self):
+        self.foreign({"numerics.md": "# Numerics\nmoved\n"})
+        self.put(self.human_note(), set_ref=False)
+
+    def test_a_lost_review_ends_x_beside_a_non_qualifying_current_one(self) -> None:
+        """Manual §10.3's "no stranded obligation": with ``R1`` lost and only the non-qualifying ``R2`` current, ``X``
+        ends "4 review lost" (on ``R1``), ``REVIEW(X)`` is no longer derived, a racing integration is refused, and
+        ``CONTRACT`` is ready again with its next task admissible (R124). Before the repair ``X`` stayed pending,
+        ``REVIEW(X)`` answered and open, a fresh review refused ``OBLIGATION_ANSWERED`` and ``CONTRACT`` waiting."""
+
+        x, cand, issued, review_o, r1, r2 = self.two_reviews()
+        w = self.wf()
+        self.assertTrue(w.d.j.nonind(r2["id"]), "the premise: R2 is not independent")
+        self.assertFalse(w._qualifies(review_o, r2["id"]), "the premise: R2 does not qualify for REVIEW(X)")
+        self.assertEqual(w.discharge(review_o), "DISCHARGED", "the premise: R1 discharges REVIEW(X)")
+        self.move()
+        w = self.wf()
+        self.assertTrue(w.review_records_uncertainty(r2["id"], x), "R2 is still current")
+        self.assertFalse(w._frame_support(x).judgment_lost(w.s.record(r2["id"]), w._frame_support(x).frame_of(
+            r2["id"])), "R2 is still current")
+        end = self.candidate_reading().candidate_end
+        self.assertIsNotNone(end, "X ends")
+        self.assertTrue(end[0].startswith("4 review lost"), end)
+        self.assertEqual(end[2], r1["id"], "on the lost review")
+        self.assertFalse([o for o in w.obligations if o.kind == "REVIEW" and o.target == {"transformation": x}],
+                         "the ended candidate's review is suppressed")
+        self.assertFalse([o for o in w.obligations if o.kind == "REVALIDATE"], "no principal REVALIDATE")
+        self.race(issued, cand)
+        self.assert_ready_again()
+
+    def test_a_qualifying_current_review_keeps_x_pending(self) -> None:
+        """The control: a qualifying review still current beside the lost ``R1`` keeps ``X`` pending. A second bound
+        ``HARNESS`` review is refused ``OBLIGATION_ANSWERED`` once ``R1`` answers ``REVIEW(X)``, so the current one is
+        an authenticated human's unbound, independent review (attesting non-authorship, §5.10 (f))."""
+
+        result, x, cand, issued = self.pending_x()
+        review_o = self.review_obligation(x)
+        r1, got = self.bound_review(x, extra_basis=[content("numerics", self.state().view.rev("numerics"))])
+        self.assertIn(r1["id"], got.admitted, got)
+        s = self.state()
+        from ssds.derivation import transformation_of
+        from ssds.derivation.frames import frame_of
+
+        frame = frame_of(s, transformation_of(s, x))
+        basis = [content(u, frame.candidate_rev(u)) for u in sorted(frame.changed)]
+        human = self.verdict(x, uncertainty={"obligation": self.o.id, "cause": l3d.CAUSE}, basis=basis,
+                             actor=self.human())
+        attest = record("NON_AUTHORSHIP_ATTESTATION", target={"record": human["id"]}, outcome="NOT_AUTHOR",
+                        actor=self.human())
+        got = self.by_human(human, attest)
+        self.assertIn(human["id"], got.admitted, got)
+        self.move()
+        w = self.wf()
+        self.assertTrue(w._qualifies(review_o, human["id"]), "the premise: the human's review qualifies")
+        reading = self.candidate_reading()
+        self.assertIsNone(reading.candidate_end, reading.candidate_end)
+        self.assertIsNotNone(reading.pending)
+        self.assertEqual(w.discharge(review_o), "DISCHARGED")
+
+    def test_a_non_qualifying_review_alone_leaves_review_x_open(self) -> None:
+        """The control with no review lost: ``R2`` alone ends nothing, and ``REVIEW(X)`` stays unanswered (``answer``
+        skips a non-independent passing review), so a qualifying review is admitted and discharges it."""
+
+        result, x, cand, issued = self.pending_x()
+        review_o = self.review_obligation(x)
+        r2, got = self.bound_review(x, route="MANUAL")
+        self.assertIn(r2["id"], got.admitted, got)
+        w = self.wf()
+        self.assertIsNone(self.candidate_reading().candidate_end)
+        self.assertIsNone(w.answer(review_o))
+        self.assertEqual(w.readiness(review_o).state, "READY", w.readiness(review_o))
+        r1, got = self.bound_review(x)
+        self.assertIn(r1["id"], got.admitted, got)
+        self.assertEqual(self.wf().discharge(review_o), "DISCHARGED")
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # Build-entry check 5 and L9b's N2 sibling: diagnostics only (L9d-R11, NB2)
 
@@ -375,6 +488,8 @@ class TemplateFourAloneDiagnostic(l9b.UncertaintyDrift):
 for _name in [n for n in dir(l9b.UncertaintyDrift) if n.startswith("test_")]:
     for _cls in (NonQualifyingCurrentReview, TemplateFourAloneDiagnostic):
         setattr(_cls, _name, None)  # l9b's own tests run in their module
+for _name in [n for n in dir(l7f_contract.Ends) if n.startswith("test_")]:
+    setattr(PrincipalNonQualifyingCurrentReview, _name, None)  # l7f's own tests run in their module
 
 
 if __name__ == "__main__":

@@ -1525,6 +1525,7 @@ class ContractCandidate(PendingReading):
 
     def _extra_end(self, w: Any, latest: Enactment, result: str, k: int) -> tuple[str, int, str | None] | None:
         from .conformance import INCOMPLETE
+        from .workflow import REVIEWER, make
 
         framed = w._frame_support(latest.transformation)
         if framed is None:
@@ -1546,8 +1547,14 @@ class ContractCandidate(PendingReading):
             return w.s.status1(r) == "REVOKED" or framed.judgment_lost(w.s.record(r), framed.frame_of(r)) \
                 or not w.review_records_uncertainty(r, latest.transformation)
 
-        if reviews and all(lost(r) for r in reviews):  # another passing review still current: nothing is lost
-            return ("4 review lost (no REVALIDATE for a principal, §10.3)", k, reviews[0])
+        # another passing review still current that qualifies for REVIEW(X) (``Workflow._qualifies``): nothing is lost.
+        # A current one that cannot discharge it does not count, else REVIEW(X), answered by the lost review, would
+        # strand (§10.3, "no stranded obligation"; the N3 repair's principal sibling, its check's O1). With none lost,
+        # no end: a non-qualifying review does not answer REVIEW(X) (``Workflow.answer``), which stays open.
+        review_x = make("REVIEW", {"transformation": latest.transformation}, holder=REVIEWER)
+        gone = [r for r in reviews if lost(r)]
+        if gone and not any(r not in gone and w._qualifies(review_x, r) for r in reviews):
+            return ("4 review lost (no REVALIDATE for a principal, §10.3)", k, gone[0])
         return None
 
 
