@@ -45,7 +45,7 @@ owner per case, so these assignments are this addendum's reading:
 | 11 | the_baselines_protocol_is_the_target_modes (122) | S-25 | proposed | `"ENACTMENT_ROLLBACK"` | 7b-iii | none |
 | 12 | a_native_side_needs_the_shared_form (126) | S-25 | proposed | `("SCHEMA_RECORD", "SCHEMA_RECORD", "OK")` | 7a (subject), 7b-ii (unit); the third element is 6b's form, built | none for the `NATIVE` elements |
 | 13 | native_to_native_is_neither_cutover_nor_rollback (132) | S-25 | proposed | `"SCHEMA_RECORD"` | 7a | none |
-| 14 | no_transition_into_or_out_of_unclassified (137) | S-25 | proposed | `("REF_MODE", "REF_MODE")` | 7b-ii (into), 7b-iii (out of) | none. Possible conflict, not resolved: L9b reads a signed `UNCLASSIFIED` endpoint as `REF_TARGET` and leaves `REF_MODE` to a carrier really crossing `UNCLASSIFIED`, which no production genesis holds ([L9b record](L9B-REPAIR-SSDS-8.0.md) §4; `T/test_gate_lift_l9b.py:298`). The case expects `REF_MODE` for the signed form. For 7b-ii's and 7b-iii's detailing |
+| 14 | no_transition_into_or_out_of_unclassified (137) | S-25 | proposed | `("REF_MODE", "REF_MODE")` | 7b-ii (into), 7b-iii (out of) | none. Possible conflict, not resolved: L9b reads a signed `UNCLASSIFIED` endpoint as `REF_TARGET` and leaves `REF_MODE` to a carrier really crossing `UNCLASSIFIED`, which no production genesis holds ([L9b record](L9B-REPAIR-SSDS-8.0.md) §4; `T/test_gate_lift_l9b.py:298`). The case expects `REF_MODE` for the signed form; on every reachable ledger the two give different tokens for the same signed record. For 7b-ii's and 7b-iii's detailing; the case is `settled` under SD-228 since `e54d7aa4`, so if their detailing cannot reconcile the two, the S-25 row is the owner |
 | 15 | source_mode_readings_agree_by_construction (141) | S-25 | settled | `True` | 7a (definitional, a property of the model) | none owed beyond #16 |
 | 16 | a_wrong_source_mode_is_refused_at_the_records_own_admission (145) | S-25 | proposed | `("REFUSED", "OK")` | 7a | none |
 | 17 | a_subject_rolls_back_to_the_process_it_was_cut_over_from (151) | S-25 | proposed | `("ADMIT", "ENACTMENT_ROLLBACK")` | 7b-iii | none |
@@ -95,7 +95,8 @@ owner per case, so these assignments are this addendum's reading:
 The index marked five S-5 cases UNMATCHED under R198 (its `cases_a11_model` table, #71, #72, #74, #75, #76). L9b
 repaired the tokens: each leads its lifecycle `EntryInvalid` reason at the lifecycle gate, and nothing is appended
 ([L9b record](L9B-REPAIR-SSDS-8.0.md) §4; `T/test_gate_lift_l9b.py:248-336`, `L8kTokens`, on L8k's signed `/3`
-fixture).
+fixture). "RA" below means the tests cover the token at the real lifecycle gate; they use `LEGACY` to `LEGACY'`
+crossings, not every case's exact crossing (some involve `UNGOVERNED`), which hold by reading `mode_moves.py:138-160`.
 
 | Index # | Case | Now |
 |---|---|---|

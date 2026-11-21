@@ -5,8 +5,8 @@ passed). Revision 4 (Codex's review of `2cb1889b`, B3) gives the re-review's bri
 revisions 1-3 are on `claude/l9b`. The receipt note (§4) was added at gate-lift plan revision 188. Governing SSDP 7.2.1. Author: Claude.
 Revision 1 (`c7dadf8c`) had a same-family check, NO-PASS on one small blocker (B1); revision 2 (`e6480f61`) repaired
 it, applied the check's notes, and added item 5, SERIOUS CHALLENGE SC-L9f-1's fail-closed interim (SD-225). Its
-recheck was NO-PASS on a new blocker, a strand for a principal's candidate; revision 3 repairs it. A bounded check
-of the repair and one GPT-family review of the frozen candidate are owed.
+recheck was NO-PASS on a new blocker, a strand for a principal's candidate; revision 3 repairs it. The bounded
+check of the repair and the GPT-family reviews of the frozen tranche followed and closed it (above).
 
 **Source.** The gate-lift plan's §4.11, part L9b (revision 179): three possible defects (C9-G6, A9-G18, A9-G7) and
 R198's code repair. Each was probed first by a Claude subagent on scratch and fixture ledgers; the probes, their

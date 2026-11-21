@@ -6091,7 +6091,7 @@ as amended; L1a's readings R1-R11 as precedent. Read-only survey by a Claude sub
         about who records the cutover. With no `cutover_holders` designated, the cutover record is refused, as SD-194
         refuses a release with none (round record, batch 10, "Readings without a Stage S item"; the
         `acceptance_branch` reading is refuted by S-26's `only_the_designated_human_records_it`). G2 workplan
-        revision 10's S-26 row states it under SD-230 and SD-231, binding when that revision's check passes; SD-231
+        revision 10's S-26 row states it under SD-230 and SD-231, bound at revision 187; SD-231
         states it for a rollback.
     - **`[identity]`:** A11's explicit default, any authenticated human under the trust roots in force.
 - **R157, the unit `MODE_TRANSITION` and `LEGACY_RELEASE` (E-G9, E-G10, E-G20).**
@@ -6899,7 +6899,7 @@ the stakeholder is detailed only after the answer.
 | **L9b** (built, revision 181; [record](../../qualification/ssds80/L9B-REPAIR-SSDS-8.0.md)) | four possible defects, each probed first, then a test or a repair through the repair pattern: conformance reading a change's contract scope from the evaluating state's part share rather than the share at issue (with F-S24c's N5 if it is repaired); `unsettled_fences` naming only the integrated `X` and its original, not a sibling rebase frame of the same enactment (R84); a stale `historical_applicability` at the integrating admission reading `CONFORMANCE_FAILED` rather than the route A10 decision 5 chose, which also gives #5's, #16's and A10-R1's integration halves their owner; and R198's repair of L8k's three codes | C9-G6, A9-G18, A9-G7, R198 | — |
 | **L9c** | the integrated-result review at Admission: the type-3 target admitted for `REVIEW` without a `scope`, with step-2 references (`of` the item's work key, `at` and `changes` the derived target); an `ITEM` target giving a `scope` refused (SD-224), so N1 has nothing to check and `_own_units` reads no raw `scope` for it; a reading of `scope` on `JOINT_INVARIANT` and `HIGH_CONSEQUENCE` targets; the argument and test that a real ledger cannot admit one; template 5 on these reviews | C9-G1 to C9-G5 | S-28 for template 5, which fails closed meanwhile |
 | **L9d** | the reruns at the real Admission and publisher on scratch ledgers: groups 2, 3 and 5 with an integration of a known author (chain class, `unknown_lineage_owner_agent` with a known-author control, route 3 and the transformation-review form, S5 §8's whole request with `fail`); the PEM discriminators #1-#4, #6-#8, #10-#13, #15, #17-#23 and A10-R1 to A10-R3 at Admission and the interface on a scratch genesis that pins the reader, #21's `PLAN_ACCEPTANCE` variant with dependents' readiness, C7's standing citation, and #24's whole-ledger replay with caches discarded; group 4 on the real publisher (re-application onto `F_k` with its `OVERTAKEN` form, D1/D2 re-gating, 730490d's fence form, `NOT_SETTLED`'s full set with `X'`, the kept-fence budget and elsewhere routes, the no-second-task trajectory through `schedule.issuable`, 8a75346 N2's `PENDING` before the restart asserted); R196's case; #8 names the memory root it qualifies (A9-G9); #9's "refused while `READABLE`" cited as a reading, an admitted `INCOMPLETE` (l3d `ReaderTransitions`) | A9-G2 to A9-G4, A9-G6, A9-G8 to A9-G13, A9-G15 to A9-G17, A9-G19 to A9-G22 | L9a's index; L9b's G7 and G18 results; L9c for item-level cases |
-| **L9e** | the Dispatcher's runtime, on scratch compositions only: `serve` submitting when `integration_due` holds (I6, R99); the suspension trigger under R193 (on `/3` R189's blocking set, so `Journal.suspend`'s docstring widens from a `BLOCKER` there; on `/1` and `/2` F67's `BLOCKER`); re-suspension when a decision a resumed task relied on leaves force (SD-218); SD-212's new attempt, with whether it needs reissue after an `AMEND` and whether it spends the retry budget decided by reading Manual §10.3 and §15.3, or by S-29 if they do not settle it; then §5's integrating cases whose producer is the Dispatcher's submission (I6) rerun through `serve`'s submitter, the explicit compositions of L9d being their real owner until then (A9-G1) | C9-G7 to C9-G10, A9-G24, A9-G25 | S-29 only if the reading fails; before 7a, though its stated reason, "since suspended tasks are open tasks for the quiescence list", fell away under SD-228 (revision 187; batch 10's S-25 (b): the list names legacy runs bound to `p`, and no SSDS task derives an entry); whether L9e still precedes 7a is for 7a's detailing to state |
+| **L9e** | the Dispatcher's runtime, on scratch compositions only: `serve` submitting when `integration_due` holds (I6, R99); the suspension trigger under R193 (on `/3` R189's blocking set, so `Journal.suspend`'s docstring widens from a `BLOCKER` there; on `/1` and `/2` F67's `BLOCKER`); re-suspension when a decision a resumed task relied on leaves force (SD-218); SD-212's new attempt, with whether it needs reissue after an `AMEND` and whether it spends the retry budget decided by reading Manual §10.3 and §15.3, or by S-29 if they do not settle it; then §5's integrating cases whose producer is the Dispatcher's submission (I6) rerun through `serve`'s submitter, the explicit compositions of L9d being their real owner until then (A9-G1) | C9-G7 to C9-G10, A9-G24, A9-G25 | S-29 only if the reading fails; before 7a, though its stated reason, "since suspended tasks are open tasks for the quiescence list", fell away under SD-228 (revision 188; batch 10's S-25 (b): the list names legacy runs bound to `p`, and no SSDS task derives an entry); whether L9e still precedes 7a is for 7a's detailing to state |
 | **L9f** (batch 10 decided, revision 184: SD-227 to SD-232; G2 workplan revision 10 accepted, revision 187) | Stage S batch 10 and one stakeholder batch for 7a and 7b, below | B9-G2 to B9-G7, B9-G10, B9-G11, B9-G18, B9-G22, SC-C9-1 | — (drafted now, beside L9a) |
 | **7a** | under the Phase G plan (SD-192): the subject cutover record's window at Admission (designated human, the carrier's `AUTHOR` or `MIGRATE` item naming `s`, once per enactment, refused after the carrier integrated or when it declares the admitted frame); in derivation, the source-mode existence clause, `s`'s prospective `NATIVE` tenure in the carrier frame, its tenure start counted by §7.6, and `REVIEW(s, r)`, `ACCEPT(s)` and the cutover decision derived from the ledger alone, with `rid_G(s)` and the target `NATIVE` mode's ruleset equal to the system in force (GR29) | B9-G1, B9-G8 | L9f's answers; L9e |
 | **7b-i** | under the Phase G plan: conditions 1-6 checked in `integration_codes`, adding `ENACTMENT_CUTOVER`, a non-merit wait at integration as `ENACTMENT_MISSING` is (batch 10's B9-G11 reading), its placement (integration `REASONS` or lifecycle `EntryInvalid`, B9-G19) deferred here by batch 10 on R198's pattern; the mode fold acting at the carrier's integrating entry, not the record's | B9-G9, B9-G12, B9-G19 (its `ENACTMENT_CUTOVER`) | 7a |
@@ -7013,7 +7013,7 @@ a point, it is left open, not filled in.
 - **The integrated-result review** (survey A's A9-G1 and A9-G14 notes; C9-G1). §4.11's correction (revision 179)
   defines it: a `REVIEW` whose target is an `integrated` target, catalogue §3.4's type 3, `ITEM`, `JOINT_INVARIANT` or
   `HIGH_CONSEQUENCE`. The target's form is `{integrated, of, at, changes}` with an optional `scope`
-  (`ledger/schema.py:145-146`). The catalogue uses the same sense: a joint invariant derives "a `REVIEW` of the
+  (`ledger/schema.py:146-147`). The catalogue uses the same sense: a joint invariant derives "a `REVIEW` of the
   integrated result against the invariant" (line 1252), and "integrated-result reviews run on high-consequence
   surfaces" (line 1260). Derivation builds the `ITEM` target for the item-level review (`derivation/items.py:1034`)
   and derives that `REVIEW` (`derivation/workflow.py:766-768`). For `ITEM`, SD-224 settles `scope`: the target
@@ -7022,7 +7022,8 @@ a point, it is left open, not filled in.
   latest integration.
   - Open, as already assigned: `scope` on `JOINT_INVARIANT` and `HIGH_CONSEQUENCE` targets (L9c's reading, SD-224);
     the admission of any type-3 target (L9c; today `gated` refuses it, `admission/engine.py:2003`); template 5 on
-    these reviews (L9c, under SD-227 once G2 workplan revision 10 binds).
+    these reviews (L9c, under SD-227, bound with G2 workplan revision 10 at revision 187, when SC-L9f-1 was
+    resolved at the register).
 
 *The plan-text corrections.* Each is corrected where it stands, with what it said:
 - A9-G5: §4.3's L3c test list and its "Changed" list (group 3's transformation-review form, group 5 with `tr`);
@@ -7033,7 +7034,8 @@ a point, it is left open, not filled in.
   lines, each with a dated note, as the gate-lift's earlier notes there are. The L9 row of §3 here already names 7a
   (revision 179).
 
-Two stale statements stand in §9's history, so the plan's reading of them is corrected here instead:
+Two stale statements stand in historical text (§9's history and a code comment), so the plan's reading of them is
+corrected here instead:
 - **A9-G15.** §9's "L6 built (revision 85)" lists "362af9f N6" among what L6e ran. Read it as the fenced form only,
   up to the re-application's frame: `test_gate_lift_l6e_assembled.py:153-188` decides the fence `ACCEPT`,
   re-dispatches, and shows the new candidate's `integration_frame` and the old enactment's `OBLIGATION_REENACTED`.
@@ -7075,8 +7077,9 @@ Two stale statements stand in §9's history, so the plan's reading of them is co
   left for the stakeholder.
 
 *The index's batch 10 coverage.* The [addendum](../../qualification/ssds80/L9A-CASE-INDEX-ADDENDUM-5BD71A21-CLAUDE.md)
-§1 lists `cases_gl_cutover.py`'s 48 cases with their labels and owning parts. No case is relabelled, since that waits
-on G2 workplan revision 10's check. Two points in it differ from "all unbuilt":
+§1 lists `cases_gl_cutover.py`'s 48 cases with their labels and owning parts. The addendum relabels no case; at revision 187
+G2 workplan revision 10's check passed and the 31 selected cases were relabelled `settled` (45 `settled`, 2
+`provisional`, 1 `proposed`). Two points in it differ from "all unbuilt":
 - three S-28 cases are exercised today, in part, by L9b's real-Admission tests of SD-225's interim, which SD-227
   adopts;
 - S-25's `no_transition_into_or_out_of_unclassified` expects `REF_MODE` for a signed `UNCLASSIFIED` endpoint, which
@@ -7275,7 +7278,10 @@ subagent; no code changed. §4.11's "L9a closed out" holds the detail.
     (SD-225), three of them exercised in part through the real Admission;
   - S-25's `REF_MODE` case against L9b's `REF_TARGET` reading, left to 7b-ii and 7b-iii;
   - R198's rows after L9b; A11 #10's mapping; S-9.
-- **Checks:** `git diff --check`, release state, the models with seeds, the finding inventory, and the protocol suite.
+- **Checks:** `git diff --check`, release state, the models with seeds, the finding inventory, and the protocol suite,
+  rerun at the tip after the same-family check's repair.
+- **Same-family check** of `735fb607`: NO-PASS on three text blockers left by the rebase and the receipt note (a
+  revision tag, a relabel sentence, the receipt's token list), repaired with its notes N1-N7.
 - **No SERIOUS CHALLENGE.**
 - **Still open:** SC-L9T1-1 (SD-226); L9c, L9d, L9e, 7a, 7b-i to 7b-iv and L9g.
 - **Rebased** onto revision 187 (G2 workplan revision 10 accepted) and renumbered from 187.
