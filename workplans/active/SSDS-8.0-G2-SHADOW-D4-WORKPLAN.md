@@ -5,11 +5,11 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
-  revision 10 (gate-lift Stage S batch 10: the S-25 to S-28 rows and the reconstruction-minimum key, decided by SD-227 to SD-232, record item 141; binds after the bounded GPT-family check; SC-L9f-1 closes then); revision 9 (C39 batch 9: SC-S24 resolved by SD-221, record item 136; the S-24 reading accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted (SD-210 to SD-216) on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check (NO-PASS B1, repaired, rechecked PASS); its rows govern L8m's detailing; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
+  revision 10 (gate-lift Stage S batch 10: the S-25 to S-28 rows and the reconstruction-minimum key, decided by SD-227 to SD-232, record item 141; accepted on blob 4ca9ffba at 5bd71a21 after the bounded GPT-family check passed; SC-L9f-1 closed); revision 9 (C39 batch 9: SC-S24 resolved by SD-221, record item 136; the S-24 reading accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted (SD-210 to SD-216) on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check (NO-PASS B1, repaired, rechecked PASS); its rows govern L8m's detailing; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
 created_date: 2026-10-18
 revised_date: 2026-11-21
 revision: >-
-  10 (S-25 to S-28 and B9-G5, batch 10 under SD-227 to SD-232; decided, record item 141; binds after the bounded GPT-family check); 9 (S-24's reading, batch 9 under SD-221: an ADMISSION entry is not an intake object; decided, record item 136; accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); 8 (S-18 to S-23, batch 8 under SD-188; decided by SD-210 to SD-216, record item 132; accepted on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check passed); 7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
+  10 (S-25 to S-28 and B9-G5, batch 10 under SD-227 to SD-232; decided, record item 141; accepted on blob 4ca9ffba at 5bd71a21 after the bounded GPT-family check passed); 9 (S-24's reading, batch 9 under SD-221: an ADMISSION entry is not an intake object; decided, record item 136; accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); 8 (S-18 to S-23, batch 8 under SD-188; decided by SD-210 to SD-216, record item 132; accepted on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check passed); 7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, semantic candidate dddfedf72ed9711b8fcd46865b5c99eb50771ac5; amendments A1-A3 accepted, SD-53, semantic candidate 2a17a8305db5ed312dc453f9d86ccf5faee8ab74)
 governing_workplan: workplans/active/SSDS-8.0-GRAPH-NATIVE-DETERMINISTIC-ORCHESTRATION-ARCHITECTURE.md (design revision 24, accepted at G1)
 mechanism_input: orchestrator/docs/ssds-8.0-mechanism-catalogue.md (non-authoritative; residual register RR-1 to RR-11)
@@ -20,7 +20,7 @@ g2_authorization: SD-55 (stakeholder decision record item 51); revision 3 at afd
 stakeholder_amendment: SD-56 (item 52), after Review; the program is `ssds` and operator data lives in an SSDS home outside every repository (Manual A7); supersedes §5.1 item 1's delivery and "no Core change", and limits §2 item 6 to Core's behavior
 phase_h_handoff: SD-75 (item 68); Phase H also builds the Ledger Store's ref restore (Phase F reading F47) and §5.7's recovery under INTEGRITY_HALT (Phase F reading F50), handed off from Phase F; by SD-76 (item 69), also §24.2's replacement lineage (re-encoding, commit identity and pseudonym mapping, and LINEAGE_MIGRATION's equal-state qualification)
 upstream_authority: SD-90 (stakeholder decision record item 77); revision 4 adds §5.7, the upstream D1/D2 stages U1-U4; revision 4 passed the different-family review of 8cf829c3 (part C) and is accepted (SD-99, item 82)
-active_serious_challenge: SC-U4 (revision 4, §5.7; Manual §14.7 HARD-template qualification; accepted and routed through U4 by SD-91, open until §14.7 is resolved; blocks no Phase F work). SC-D1 resolved by SD-56. SC-L9f-1 (the S-10 row's template 5 under a cause drift; SD-225's interim in force) closes when revision 10 binds (SD-227). SC-L9T1-1 (Manual D3; SD-226) bears on revision 10's ex-UNGOVERNED rollback legs, routed to the later Manual batch
+active_serious_challenge: SC-U4 (revision 4, §5.7; Manual §14.7 HARD-template qualification; accepted and routed through U4 by SD-91, open until §14.7 is resolved; blocks no Phase F work). SC-D1 resolved by SD-56. SC-L9f-1 (the S-10 row's template 5 under a cause drift) resolved at the register by revision 10's S-28 row, accepted at 5bd71a21 (SD-227); L9c aligns the item-level brief. SC-L9T1-1 (Manual D3; SD-226) bears on revision 10's ex-UNGOVERNED rollback legs, routed to the later Manual batch
 ---
 
 Governing SSDP version: 7.2.1.
@@ -54,9 +54,9 @@ REVISION 9 (2026-11-17): C39's batch 9 adds the S-24 reading row. SERIOUS CHALLE
         application passed at e68a4a88, so the row binds on blob 8c0ccd28.
 REVISION 10 (2026-11-21): the gate-lift plan's Stage S batch 10 adds five rows: S-25's shared NATIVE forms,
         the reconstruction-minimum key, S-26's condition 6 with the cutover and rollback holders, S-27's condition 2,
-        and S-28's template 5 at integration. Decided by SD-227 to SD-232 (record item 141). The rows bind on the
-        text a bounded GPT-family check of the application passes. SERIOUS CHALLENGE SC-L9f-1 closes then;
-        SC-L9T1-1 stays open for the later Manual batch (SD-226).
+        and S-28's template 5 at integration. Decided by SD-227 to SD-232 (record item 141). The bounded
+        GPT-family check of the application passed at 5bd71a21, so the rows bind on blob 4ca9ffba. SERIOUS
+        CHALLENGE SC-L9f-1 is resolved at the register; SC-L9T1-1 stays open for the later Manual batch (SD-226).
 GOVERNS: the settlement of the mechanism catalogue against executable design models (Stage S, done at revision 1) and
          the plan for shadow implementation, Phases D-H (Stage D, authorized by G2).
 DOES NOT GOVERN: architecture (the accepted Manual owns it), any subject's governance (no SSDS authority
@@ -337,7 +337,7 @@ the bounded GPT-family check).** Source: [round batch 9](../../qualification/ssd
 | §10.2 `INTAKE(δ)` objects; §18.4 "an uncovered or foreign observed change" (S-24) | **ACCEPT as read:** an observed change is an absorption entry (GR14's foreign change), its uncovered paths flagged (GR2); an `ADMISSION` entry is never an intake object, whatever paths its change gives `ssds.unclassified`; no `{admission}` target or identity type. Replaces SD-190 | §18.1, §1.8, §18.2, §18.5 | `cases_gl_intake` S-24, four cases | survey A's C-A1, A-G25; a production pin owed at L10 |
 
 **Rows added by the gate-lift plan's Stage S batch 10 (revision 10; decided by SD-227 to SD-232, record item 141;
-binds after the bounded GPT-family check).** Source: [round batch 10](../../qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-10-the-cutover-and-rollback-forms-s-25-to-s-28-proposed-2026-11-20).
+accepted on blob `4ca9ffba` at `5bd71a21` after the bounded GPT-family check).** Source: [round batch 10](../../qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-10-the-cutover-and-rollback-forms-s-25-to-s-28-proposed-2026-11-20).
 - **Sources.** SD-227 to SD-232 (record item 141), and the Manual (`38f75696`), catalogue (`90bf3eae`) and earlier
   accepted register rows as batch 10 binds them. Every row takes the recommended branch. Where a row reads open
   accepted text, it is a register reading with no Manual-amendment precondition. The Manual's wording questions go
@@ -345,7 +345,8 @@ binds after the bounded GPT-family check).** Source: [round batch 10](../../qual
 - **SERIOUS CHALLENGE SC-L9T1-1 stays open** (SD-226, record item 140; earliest owner the Manual, §19.1, §19.5 and
   §19.7 composed with §31.1's G4 and §32.2). Row 1's ex-`UNGOVERNED` legs stand on today's text and are provisional
   on its answer. Fixture cutovers from `UNGOVERNED` are never G4-qualifiable under the current text.
-- **SERIOUS CHALLENGE SC-L9f-1 closes when this revision binds** (SD-227). Row 5 is its register change.
+- **SERIOUS CHALLENGE SC-L9f-1 is resolved at the register** (SD-227): row 5 is its register change, bound at
+  `5bd71a21`. L9c still aligns the item-level brief (F-S28b) and does not qualify every runtime path.
 - **Where they are built.** Under SD-229, Phase G 7a and 7b build rows 1-4 on a new system ID at signed fixture
   genesis. Earlier systems keep their refusals, an existing ledger's upgrade stays with `RULESET_ADOPTION`, and F1
   is not widened. Until then every `NATIVE` record is refused (`SCHEMA_RECORD`, or at `admit_lifecycle` and
@@ -367,7 +368,7 @@ binds after the bounded GPT-family check).** Source: [round batch 10](../../qual
   - The gate-lift plan's §4.2 L2e reading ("Route 1's review items") is re-decided by row 5.
   - No other row changes.
 - **Evidence.** `models/cutover_gl.py` and `models/cases_gl_cutover.py`, through `run_models.py --seeds`: 48 cases.
-  When this revision binds, the selected branches' 31 `proposed` cases are relabelled `settled`. Two kinds keep
+  At this revision's acceptance the selected branches' 31 `proposed` cases were relabelled `settled`. Two kinds keep
   their labels: the two `provisional` cases, open under SC-L9T1-1, and the diagnostic of C57 (d)'s unselected
   alternative, `the_unchanged_alternative_keeps_class_veto_and_endpoints`. Production-owner qualification stays
   with 7a, 7b-i to 7b-iv and L9c.
@@ -658,8 +659,10 @@ Every Manual §32.3 trigger applies. In addition: a Stage S model needs a semant
 (S-25 to S-28). The same family checked it. Codex reviewed and rechecked it, both NO-PASS, each repaired. The
 stakeholder then took every recommendation (record item 141), and Codex's second recheck, which covered that record,
 passed at `58c27957` (`qualification/ssds80/L9-T1-RECHECK2-58C27957-CODEX.md`). §4.2 gains five rows below batch
-9's. They bind on the text a bounded GPT-family check of this application passes, and SC-L9f-1 closes then.
-SC-L9T1-1 (SD-226) stays open, and row 1's ex-`UNGOVERNED` legs are provisional on it.
+9's. They bind on the text a bounded GPT-family check of this application passes: that check passed at `5bd71a21`
+(`qualification/ssds80/G2-REV10-CHECK-5BD71A21-CODEX.md`), so the rows are accepted on blob `4ca9ffba`, the 31
+selected cases are relabelled `settled`, and SC-L9f-1 is resolved at the register. SC-L9T1-1 (SD-226) stays open, and
+row 1's ex-`UNGOVERNED` legs are provisional on it.
 
 **Revision 9 (2026-11-17; decided by SD-221 and SD-222).** SD-190 asked for C39's Stage S round. Claude raised
 SERIOUS CHALLENGE SC-S24 against its premise (batch 9); a same-family check found it sound with corrections

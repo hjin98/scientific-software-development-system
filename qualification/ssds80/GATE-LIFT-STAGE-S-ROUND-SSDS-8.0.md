@@ -1184,16 +1184,17 @@ stakeholder record is blob `bad05396` (item 118, SD-190). The C36-C41 draft and 
 PEM stays cold: no trigger fires. This raises a reading of accepted text; it reworks no mature mechanism and recovers
 nothing. No D1 or D2 authority is read or changed, and no realized result is produced or reviewed.
 
-## Batch 10: the cutover and rollback forms (S-25 to S-28), proposed 2026-11-20, decided 2026-11-20
+## Batch 10: the cutover and rollback forms (S-25 to S-28), proposed 2026-11-20, decided 2026-11-20, bound 2026-11-21
 
 **Decided** (stakeholder record item 141): every recommendation was taken. SD-227 (C58: option A, adopting SD-225's
 interim as template 5's register reading), SD-228 (C53: the shared forms, the reconstruction-minimum key, a subject's
 rollback to its own pre-cutover `LEGACY(p)`), SD-229 (C54: a new system ID at signed fixture genesis), SD-230 (C55: the
 signed record is the decision), SD-231 (C56: `cutover_holders` record a rollback), SD-232 (C57 (a)-(d), literal, (d)
-as proposed). The cases labelled `proposed` below compute the recommended branches, now decided, with one
-exception: `the_unchanged_alternative_keeps_class_veto_and_endpoints` is a diagnostic of C57 (d)'s unselected
-`needs_equivalence_on_unchanged` alternative and stays one. Only the selected branches' cases are relabelled `settled`,
-when the G2 workplan revision carrying these rows is accepted (Codex's recheck of `58c27957`, A2). SC-L9T1-1 (SD-226)
+as proposed). G2 workplan revision 10 carries the rows, accepted on blob `4ca9ffba` at `5bd71a21` after the bounded
+GPT-family check (`G2-REV10-CHECK-5BD71A21-CODEX.md`). The cases this batch's text calls `proposed` computed the
+recommended branches; at that acceptance the selected branches' 31 cases were relabelled `settled` in the case file.
+One keeps `proposed`: `the_unchanged_alternative_keeps_class_veto_and_endpoints`, a diagnostic of C57 (d)'s
+unselected `needs_equivalence_on_unchanged` alternative (Codex's recheck of `58c27957`, A2). SC-L9T1-1 (SD-226)
 and its `provisional` cases stay open for the later Manual batch, with T2, W1-W3 and the mixed-origin history Codex
 added.
 
@@ -1212,8 +1213,8 @@ SSDP 7.2.1.
   B1, B2, B4 and B5 for this batch. The review also raised SERIOUS CHALLENGE SC-L9T1-1 (T1, below). Its B3, the
   restoring review's brief, is L9b's. The review is in the untracked `scratch-l9-2026-11-20/CODEX-L9-T1-REVIEW.md`.
   This revision repairs those findings (§Checks, batch 10).
-- **When rows bind:** the stakeholder answered C53-C58 (record item 141). G2 workplan revision 10 carries the rows,
-  binding on the text a bounded GPT-family check of that application passes.
+- **When rows bind:** the stakeholder answered C53-C58 (record item 141). G2 workplan revision 10 carries the rows;
+  the bounded GPT-family check of that application passed at `5bd71a21`, so they bind on blob `4ca9ffba`.
 - **S-29** is not drafted: it is conditional on L9e's reading.
 
 **SERIOUS CHALLENGE SC-L9f-1: the accepted template-5 design does not realize Manual §16.11 (g) when the reader's
@@ -1725,9 +1726,8 @@ Option B adds the list member. Evidence: S-28's 13 cases (seven `proposed`).
   `REVALIDATE(review)`, and a principal's `CONTRACT` candidate ends "4 review lost". It is disclosed at L10.
 - **Its restoring review's brief** carries `X`'s current uncertainty as a required review item (L9b revision 4,
   closing the review's B3; `briefing.py`'s `memory_uncertainties`).
-- **What stays open:** SC-L9f-1 itself, until the register's reading changes. C58 was answered by SD-227: option A
-  adopts the interim's mechanism. G2 workplan revision 10's S-28 row is that change, and SC-L9f-1 closes when it
-  binds.
+- **SC-L9f-1, resolved at the register:** C58 was answered by SD-227 (option A adopts the interim's mechanism). G2
+  workplan revision 10's S-28 row is that change, bound at `5bd71a21`. L9c aligns the item-level brief (F-S28b).
 - **Still refused:** an item-level review, by `gated` on every system (C9-G1). F1 keeps every real ledger out of
   reach.
 

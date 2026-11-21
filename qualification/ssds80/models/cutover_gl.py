@@ -3,10 +3,11 @@
 Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module, and this
 module imports nothing from production code.
 
-Case labels (run_models.py): ``settled`` is what owner text decides; ``provisional`` is settled on baseline text
-but open under SERIOUS CHALLENGE SC-L9T1-1 (SD-226); ``proposed`` is this draft's recommended branch
-of a choice put to the stakeholder (C53, C55, C57, C58); every other computed, unrefuted reading is an alternative
-put to the stakeholder with it.
+Case labels (run_models.py): ``settled`` is what owner text decides, or, since G2 workplan revision 10 bound, what
+SD-227 to SD-232 decided; ``provisional`` is settled on baseline text but open under SERIOUS CHALLENGE SC-L9T1-1
+(SD-226). The reading named ``proposed`` below is the batch's recommended branch of each choice (C53, C55, C57, C58),
+which the stakeholder took; its name is kept. Every other computed, unrefuted reading is an alternative the
+stakeholder did not select.
 
 * S-25, the cutover and rollback record (Manual §19.1, §19.5, §19.7, §0.4 B1-B3, §29.7, §31.1 G4; catalogue §7.4,
   §19.5; A11 §4.6, §4.11; register S-5 units row; R157). The proposed shared form for every record with ``NATIVE``
