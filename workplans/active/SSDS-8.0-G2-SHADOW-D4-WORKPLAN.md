@@ -358,8 +358,8 @@ binds after the bounded GPT-family check).** Source: [round batch 10](../../qual
     SC-L9T1-1), and its rollback record's holder is row 3's.
   - The §19 row's **ACCEPT** stands except for §19.1 and §19.7's `NATIVE` forms and a subject's rollback, which row 1
     replaces: a subject rolls back only to its own pre-cutover `LEGACY(p)`, and the baseline that catalogue §19.7
-    resolves from `PROTOCOL-RELEASE-STATE.yaml` is the signer's attestation, which Admission does not read. The row
-    is read with rows 3 and 4 for conditions 6 and 2.
+    resolves from `PROTOCOL-RELEASE-STATE.yaml` is the signer's attestation: Admission checks the `baseline` member
+    but reads no release state. The row is read with rows 3 and 4 for conditions 6 and 2.
   - The S-5 reconstruction-status row is read with row 2 for condition 1's minimum, and with row 3 for its cutover
     designation's holders, who record both the cutover and a rollback. Both are additive.
   - The S-10 block's §3.4 judgment-schema and §8.3 step 7 rows keep their dispositions, read with row 5 for template

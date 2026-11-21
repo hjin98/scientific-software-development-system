@@ -796,10 +796,10 @@ Readings the builder took, checked and disclosed:
   `closeout_learning` and names an item revision, whether or not that item is derived now, as orphan decisions are.
   "DECLINE with reason" is not checked, as for the other no-report decisions.
 - **Route 1's review items.** `REVIEW(X)` carries the uncertainty, and template 5 is re-read at integration against
-  the passing reviews the integration relies on, so no part integrates an uncertainty its reviews did not record. An
-  item-level review carries only the work it judges, read on current results (each part's latest integration). Its
-  carried set is therefore empty, and template 5 on it requires `memory_uncertainty` absent. Joint-invariant and
-  high-consequence reviews do not carry it, because an acceptance binds once.
+  the passing reviews the integration relies on, so no part integrates a route-1 uncertainty its reviews did not
+  record. An item-level review carries only the work it judges, read on current results (each part's latest
+  integration). Its carried set is therefore empty, and template 5 on it requires `memory_uncertainty` absent.
+  Joint-invariant and high-consequence reviews do not carry it, because an acceptance binds once.
   - **Re-decided by SD-227** (G2 workplan revision 10's S-28 row; revision 186). The accepted reading was: "An
     item-level review carries each enactment's uncertainty, unless a passing review of that transformation records
     the same `memory_uncertainty`". It left SC-L9f-1's drift unaccepted where no item-level review is owed.
@@ -6908,13 +6908,14 @@ question.
 - **S-27, condition 2 for a subject (B9-G10).** Which unit and revisions a "current `MIGRATION`-class equivalence"
   names for a composite subject; whether it holds when the carrier's tree is unchanged; what record establishes "a
   separately governed change". A reading first; a case only if the catalogue does not settle it.
-- **S-28, template 5 with several uncertainties (SC-C9-1).** The accepted L2e reading (§4.2, before SD-227
-  re-decided it at revision 186) had an item-level review carry each enactment's uncertainty that no passing review
-  of that transformation recorded; S-10 item 5 and SD-146 make `memory_uncertainty` one `{obligation, cause}` object; the brief already lists several. With two outstanding,
-  no record could pass. The case first asks whether two can be outstanding at all: template 5 on each `REVIEW(X)`
-  normally records the uncertainty before `X` integrates (#17), so only a lost or superseded `REVIEW(X)`, a rebase
-  `X'`, a re-attestation or a kept-fence re-application could leave one. If at most one can, the item dissolves into
-  L9c's check; if not, the S-10 row's form needs a change, which is the stakeholder's (SD-146's precedent).
+- **S-28, template 5 with several uncertainties (SC-C9-1).** The accepted L2e reading (§4.2, before SD-227 re-decided
+  it at revision 186) had an item-level review carry each enactment's uncertainty that no passing review of that
+  transformation recorded; S-10 item 5 and SD-146 make `memory_uncertainty` one `{obligation, cause}` object; the
+  brief already lists several. With two outstanding, no record could pass. The case first asks whether two can be
+  outstanding at all: template 5 on each `REVIEW(X)` normally records the uncertainty before `X` integrates (#17), so
+  only a lost or superseded `REVIEW(X)`, a rebase `X'`, a re-attestation or a kept-fence re-application could leave
+  one. If at most one can, the item dissolves into L9c's check; if not, the S-10 row's form needs a change, which is
+  the stakeholder's (SD-146's precedent).
 - **S-29, the new attempt (C9-G9), only if L9e's reading fails.**
 
 Readings in L9f without a Stage S item, each checked with the part that consumes it: the reconstruction minimum's
