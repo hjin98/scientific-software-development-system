@@ -524,7 +524,8 @@ The check ([report](../../scratch-l9-2026-11-20/l9c/check-5d2e6275.md), untracke
   dischargeable. C-L9c-2's options and costs are restated accordingly, and L9c-R5 item 3 says the same for real
   ledgers.
 - **B1 (b).** SC-L9c-1's "Why it matters" and C-L9c-1 (A)'s cost now cover unscoped salvaged adverse `ITEM` records,
-  whose `W` changes from every unit the work changed to the units in the item's write scope. They also cover records
+  whose `W` changes from every unit the work changed to the units in the item's write scope (overstated: an unscoped
+  record's `W` can only shrink, corrected in revision 2's RB1). They also cover records
   naming no item, which keep an empty `W` and lose only their raw-scope reads.
 
 **The notes.**
