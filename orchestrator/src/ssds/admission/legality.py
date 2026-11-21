@@ -457,12 +457,29 @@ def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
     return out
 
 
+#: Template 4 (catalogue §14.3; Manual §16.11 (g)): a memory slot ``NONE``/``PEM_UNAVAILABLE`` only while ``UNREADABLE``.
+PEM_UNAVAILABLE_REASON = "OBLIGATION.pem_unavailable_reason"
+
+
+def unavailable_while_readable(c: Any) -> bool:
+    """A10 §7 #9 ("``PEM_UNAVAILABLE`` is rejected while the reader is ``READABLE``"; §16.11 (g): "corroborated by
+    derivation, never by assertion"; ``pem_unavailable_only_while_unreadable``: the result admitted with its
+    ``INCOMPLETE``, the request's passing judgments and principal decisions refused) for a result without a candidate:
+    template 4's ``INCOMPLETE``, read in its evaluated state, which for such a result is the admitted head at its
+    admission (§14.1 as A10 amends it), so the hit is a fixed fact of the result, as F30's result-only templates are.
+    A result with a candidate is unaffected: its template 4 reads ``X``'s frame, which can change while ``X`` is
+    pending, so the integration design's I1 classes it state-dependent and ``REVIEW(X)`` waits on its own route."""
+
+    return not c.has_candidate and any(h.template == PEM_UNAVAILABLE_REASON and h.cls == "INCOMPLETE" for h in c.hits)
+
+
 def conformance_alone(records: list[Mapping[str, Any]], trial: Any) -> list[tuple[str, tuple[str, ...]]]:
     """Catalogue §8.3 step 7 (Phase F step 5c, reading F30): when a co-submitted ``TASK_RESULT``'s result-only
     ``HARD`` templates yield ``INCOMPLETE`` or ``DISCREPANCY``, every passing judgment and every principal decision
     record in the request is refused alone (``CONFORMANCE_RESULT``); the result, adverse judgments and the other
     never-lost records stand, so the iteration counts. With A10's clauses (``memory_refusals``), whose refusals keep
-    their bytes (``RETAINED``)."""
+    their bytes (``RETAINED``); and with A10 §7 #9 for a result without a candidate (``unavailable_while_readable``),
+    refused the same way as a result-only template."""
 
     reviewed = any(r["kind"] == "REVIEW" and isinstance(r.get("target"), Mapping) and "transformation" in r["target"]
                    for r in records)
@@ -471,7 +488,8 @@ def conformance_alone(records: list[Mapping[str, Any]], trial: Any) -> list[tupl
     w = Workflow(trial)
     retained = memory_refusals(records, w)
     results = [r["id"] for r in records if r["kind"] == "TASK_RESULT"]
-    failing = any(h.cls in ("INCOMPLETE", "DISCREPANCY") for rid in results for h in w.conformance(rid).result_only)
+    failing = any(h.cls in ("INCOMPLETE", "DISCREPANCY") for rid in results for h in w.conformance(rid).result_only) \
+        or any(unavailable_while_readable(w.conformance(rid)) for rid in results)
     return [(r["id"], RETAINED if r["id"] in retained else ("CONFORMANCE_RESULT",)) for r in records
             if r["id"] in retained or failing and not never_lost(r) and (passing(dict(r)) or r["kind"] in PRINCIPAL_DECISIONS)]
 
