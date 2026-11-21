@@ -1,8 +1,10 @@
 # L9c the integrated-result review at Admission
 
-Proposed detailing under SSDP 7.2.1, revision 1. Claude (Anthropic family) drafted it.
+Proposed detailing under SSDP 7.2.1, revision 2. Claude (Anthropic family) drafted it.
 - Revision 0 (`5d2e6275`) had a same-family check, NO-PASS on B1.
-- Revision 1 repairs B1 and applies the check's notes N1-N10 (see the last section).
+- Revision 1 (`d46ffc6f`) repairs B1 and applies the check's notes N1-N10.
+- Its recheck was NO-PASS on RB1. Revision 2 repairs RB1 and applies RN1-RN5.
+- The repairs are listed in the last two sections.
 - Nothing is built or accepted.
 
 Baseline `e54d7aa4`, on branch `claude/g2-rev10`: G2 workplan revision 10 accepted on blob `4ca9ffba` after its
@@ -37,8 +39,8 @@ This was recorded as intended:
 - in the code, `guarded_member`'s docstring names "a human's `REVIEW NO_PASS`" among the never-lost carriers a
   rejected request salvages (`admission/checks.py:273-274`).
 
-The same-family check reran this probe, and also ran it through `cli.py`'s real-ledger composition
-(`test_gate_lift_l3b.Served`). There too, an `ITEM` `NO_PASS` with and without `scope` was admitted, and the
+The same-family check reran this probe. It also ran it through `cli.py`'s real-ledger composition
+(`test_gate_lift_l3b.Served`): the production boundary policy, over a fixture home, not a real ledger. There too, an `ITEM` `NO_PASS` with and without `scope` was admitted, and the
 `PASS` ones were not.
 
 **Probe** (fixture ledger, the real signed Admission; `l9c-probes/probe_salvage.py` in the scratchpad, on
@@ -54,13 +56,17 @@ item has, and with `changes: []`:
 - An admitted adverse `ITEM` review, with or without a `scope`, can exist on a fixture ledger. By F1's kind-only
   filter, one could also exist on a real shadow ledger. I cannot check that: F1 forbids real-ledger access here.
 - So two of L9c's changes can change admitted records' meaning or admissibility:
-  - L9c-R3 changes the `W` of every admitted adverse `ITEM` record whose `of` names an item with integrations, and
-    with `W` its reach, its independence and its subjects:
-    - a scoped record's raw `scope` is no longer read;
-    - an unscoped record's `W` changes from every unit the item's same-key work changed (`judgment.py:714-716`,
-      `_scope_units` at `83-97`) to the units inside the item's write scope.
-    - A record naming no item with integrations has an empty `W` before and after. Its raw-scope reads still change
-      (L9c-R5).
+  - L9c-R3 can change the `W` of an admitted adverse `ITEM` record whose `of` names an item with integrations.
+    Where `W` changes, the record's reach, independence and subjects change with it:
+    - **A scoped record.** Its raw `scope` is replaced by the item's write scope at `at`. Its `W` changes wherever the
+      two differ.
+    - **An unscoped record.** Its `W` can only shrink. `_scope_units` returns a subset of the work's changed units
+      whatever the scope (`judgment.py:94-97`), so `W` becomes the changed units inside the item's write scope at
+      `at`. It changes only where the work changed `ssds.unclassified` (unless the scope names it) or a unit outside
+      a later-tightened scope. On `test_partition.partitioned_and_worked`'s derived target, the recheck's probe found
+      the same `W` under both readings.
+    - **A record naming no item with integrations.** Its `W` is empty before and after. Its raw-scope reads still
+      change (L9c-R5).
   - L9c-R2's step-2 references refuse adverse `ITEM` reviews that are salvaged today. They do so on every system,
     real ledgers included: a tightening of never-lost admission there.
 - SD-224's choice itself (no `scope`, a derived `W`) is still realizable. Its stated consequence is not established.
@@ -131,7 +137,7 @@ other reading is unaffected, and the detailing can be checked meanwhile.
       absorption-derived obligation and a human's `NO_PASS`;
     - it can never be discharged, since a passing answer is `gated`.
 - No Manual, catalogue, register, release-state or PEM text changes. Nothing reaches a real ledger beyond L9c-R5's
-  stated refusal.
+  stated changes: its refusal, and, conditionally on the operator check, its second item.
 
 ## Readings
 
@@ -423,10 +429,10 @@ Not touched: `ledger/schema.py`, `shadow_boundary`, the Manual, the catalogue, t
 | T5 | a second passing review, bound to the same obligation | `OBLIGATION_ANSWERED` (§10.3; the check reads a bound record's obligation, `legality.py:362-364`) |
 | T6 | a passing review by a part's output author (an agent of a part's lineage, and an authenticated human author with no `NON_AUTHORSHIP_ATTESTATION`) | admitted, with `nonind` true; it answers nothing, so the `REVIEW` obligation stays open and the item `OPEN`. Manual §5.10 (f): a record with a requirement is independent only when its judge is not among the authors of the judged content; §5.10 (a)'s classification is fixed at admission; §13.7: its independence is measured over the item's work's authors |
 | T7 | template 5: the member present; the member absent | refused `RETAINED`; admitted (SD-227) |
-| T8 | template 5, derivation-level (hand-built history): a part's latest integration whose current result states a route-1 uncertainty, with `REVIEW(X)` not discharged in its integrating state; and, if a fixture allows it, a part integrated through a rebase `X'` whose review in `X'`'s frame recorded the uncertainty | first case: carried set non-empty, so the passing item-level review is refused `RETAINED`, the reviewer request's other permissive records too, and the same for a human's unbound review (SD-227's fail-closed clause); rebase case: carried set empty, the review admitted (L9c-R6: reliance read through `REVIEW(X)`'s own discharge owner) |
+| T8 | template 5, derivation-level (hand-built history): a part's latest integration whose current result states a route-1 uncertainty, with `REVIEW(X)` not discharged in its integrating state; and a part integrated through a rebase `X'` whose review in `X'`'s frame recorded the uncertainty. The rebase case is a hand-built rebase history at the derivation level, so it always runs | first case: carried set non-empty, so the passing item-level review is refused `RETAINED`, the reviewer request's other permissive records too, and the same for a human's unbound review (SD-227's fail-closed clause); rebase case: carried set empty, the review admitted (L9c-R6: reliance read through `REVIEW(X)`'s own discharge owner) |
 | T9 | the brief (F-S28b): unintegrated and pre-partition enactments, a first result superseded by a re-attestation before integration | none listed; the rendered brief has no "Required review items" section; l2e's revised test (L9c-R7) |
 | T10 | `W` (derivation-level): an `ITEM` record carrying a raw `scope` (hand-built); a part writing `ssds.unclassified`; an R1-tightened later revision | the raw scope ignored by `_target_work`, `_own_units` and `_policy_units`; `ssds.unclassified` outside `W`, its maker among the authors; the narrowed scope applied (§5.10 (b); F-S24b) |
-| T11 | the carried route | a no-part objection on an earlier result is retired by an admitted passing review of the newer result. Manual §16.5: a review's brief carries the standing objections, so a later review of a newer result judges them; Manual §10.4 and catalogue §10.4: an adverse item-level review naming no part routes the item's no-part decision until then |
+| T11 | the carried route | a no-part objection on an earlier result is retired by an admitted passing review of the newer result. Owner of the retirement: the plan's accepted reading E32, with same-family check of `eccd24bd` B-S8, which `items.py:1069-1071` cites. Manual §16.5 for the brief carrying the objection; Manual §10.4 and catalogue §10.4 for the no-part route until then |
 | T12 | the real-ledger argument, through `cli.py`'s composition (`test_gate_lift_l3b.RealComposition`'s form) | passing and `NO_PASS` `ITEM` reviews pass the boundary and are refused `REF_TARGET`; no item-level `REVIEW` obligation derived; `JOINT_INVARIANT` and `HIGH_CONSEQUENCE` unchanged (passing `SCHEMA_UNSUPPORTED`, adverse salvaged) (L9c-R5) |
 | T13 | the gate | `test_phase_f_step6c.py:242-245` restated: `ITEM` no longer gated; `JOINT_INVARIANT` and `HIGH_CONSEQUENCE` still are (C-L9c-2 (A)) |
 | T14 | a valid adverse `ITEM` review (of the head's derived target, and of its `at`'s) in a request rejected for another reason (a co-submitted record refused at its own step) | salvaged, present in the replayed chain (R25; Manual §8.3 step 6) |
@@ -469,8 +475,12 @@ Not touched: `ledger/schema.py`, `shadow_boundary`, the Manual, the catalogue, t
 
 | Question | Recommended answer | Alternatives and their consequences |
 |---|---|---|
-| **C-L9c-1 (SERIOUS CHALLENGE SC-L9c-1): SD-224 with its premise corrected.** An adverse review of an integrated target has been admissible all along, through never-lost salvage (R25). A salvaged one may exist, with or without a `scope`, on fixture ledgers and possibly on a real one, which is unchecked here (F1). | **(A)** SD-224 stands for every `ITEM` review, admitted ones included. Derivation reads no raw `scope`, and `W` is read in the item's write scope (L9c-R3). Step 2 refuses an `ITEM` review naming no derived target (L9c-R2), on every system. On a real ledger that refuses records salvaged today, disclosed at L10. An operator with real-ledger access checks whether the real shadow ledger holds any `REVIEW` with an `integrated` target. Any found is reported before the build, and its reading change disclosed (L9c-R5 item 2). Cost: every admitted adverse `ITEM` record on a fixture ledger whose `of` names an item with integrations changes its `W`, and with it its reach and own subjects. That holds for unscoped ones (every unit the work changed becomes the units in the item's write scope) as well as scoped ones (their raw `scope` is no longer read). A record naming no such item keeps an empty `W`, and loses only its raw-scope reads. | **(B)** Grandfather: keep reading an admitted record's raw `scope` and today's unscoped `W`, and apply L9c-R2 and L9c-R3 only to new records. One target type would then have two meanings, and N1 stays owed for the old records, whose unchecked scope keeps feeding reach and independence. **(C)** Keep today's salvage for adverse `ITEM` reviews: no step-2 check for never-lost ones, so a scoped adverse one is still salvaged. That reverses SD-224's scope refusal for adverse records, bogus adverse records stay admissible on real ledgers, and "a real ledger cannot admit one" fails. |
-| **C-L9c-2: `JOINT_INVARIANT` and `HIGH_CONSEQUENCE` reviews.** L9c's row admits the type-3 target with `ITEM`'s references, and asks only a reading for the other two. A `JOINT_INVARIANT` obligation is derived on any admitted change touching the invariant's units, absorptions included (`workflow.py:958-967`), so a real ledger declaring an invariant can derive one. Today a bound or human adverse review answers it and makes it `REFUSED`, which derives a `COORDINATE` (`workflow.py:1510-1513`, `reports.py:1549`). Such a review is salvaged, and F1 passes `REVIEW` by kind. No passing review can be admitted, so the obligation can never be discharged. `HIGH_CONSEQUENCE` is Manual §9.2 meaning with no policy key, register row or derivation. | **(A)** L9c builds `ITEM` only. The other two stay exactly as today: a passing review is `gated`; an adverse one is salvaged (R25), with its raw `scope` and `changes` read as today, and can make a `JOINT_INVARIANT` obligation `REFUSED` and open its decision, real ledgers included. `JOINT_INVARIANT` obligations therefore stay refusable but never dischargeable: one that no adverse review answers stays open, which is a Manual §10.3 stranding, as today. L9c-R4's reading and its `changes` finding are recorded for the later build. Everything is disclosed at L10. `HIGH_CONSEQUENCE` goes to Stage S, disclosed meanwhile as an unbuilt Manual mechanism. Cost: none new; the stranding and the adverse-only path continue. | **(B)** Build `JOINT_INVARIANT` in L9c, with L9c-R4's references and `W`. Its obligations become dischargeable, and adverse reviews are checked at step 2. Absorption-derived obligations become dischargeable on real ledgers too, so a real ledger could admit a passing `JOINT_INVARIANT` review: a real-ledger widening, the stakeholder's under R25 and GR13. It also re-decides `test_judgment.py:185-186`'s `changes` form. A larger build. **(B′)** As B, but a passing review only where the deriving change is an integration. That is fixture-only by construction (L9c-R5's argument). Absorption-derived obligations stay refusable but never dischargeable. |
+| **C-L9c-1 (SERIOUS CHALLENGE SC-L9c-1): SD-224 with its premise corrected.** An adverse review of an integrated target has been admissible all along, through never-lost salvage (R25). A salvaged one may exist, with or without a `scope`, on fixture ledgers and possibly on a real one, which is unchecked here (F1). | **(A)** SD-224 stands for every `ITEM` review, admitted ones included. Derivation reads no raw `scope`, and `W` is read in the item's write scope (L9c-R3). Step 2 refuses an `ITEM` review naming no derived target (L9c-R2), on every system. On a real ledger that refuses records salvaged today, disclosed at L10. An operator with real-ledger access checks whether the real shadow ledger holds any `REVIEW` with an `integrated` target. Any found is reported before the build, and its reading change disclosed (L9c-R5 item 2). Cost: on fixture ledgers, admitted adverse `ITEM` records whose `of` names an item with integrations may change their `W`, and where `W` changes, their reach and own subjects change with it. A scoped record's raw `scope` is replaced by the item's write scope at `at`. An unscoped record's `W` can only shrink, to its changed units inside that scope. It changes only where the work changed `ssds.unclassified` or a unit outside a tightened scope, and the typical record is unchanged. A record naming no such item keeps an empty `W`, and loses only its raw-scope reads. | **(B)** Grandfather: keep reading an admitted record's raw `scope` and today's unscoped `W`, and apply L9c-R2 and L9c-R3 only to new records. One target type would then have two meanings, and N1 stays owed for the old records, whose unchecked scope keeps feeding reach and independence. **(C)** Keep today's salvage for adverse `ITEM` reviews: no step-2 check for never-lost ones, so a scoped adverse one is still salvaged. That reverses SD-224's scope refusal for adverse records, bogus adverse records stay admissible on real ledgers, and "a real ledger cannot admit one" fails. |
+| **C-L9c-2: `JOINT_INVARIANT` and `HIGH_CONSEQUENCE` reviews.** L9c's row admits the type-3 target with `ITEM`'s references, and asks only a reading for the other two. A `JOINT_INVARIANT` obligation is derived on any admitted change touching the invariant's units, absorptions included (`workflow.py:958-967`), so a real ledger declaring an invariant can derive one. Today a bound or human adverse review answers it and makes it `REFUSED`, which derives a `COORDINATE` (`workflow.py:1510-1513`, `reports.py:1549`). Such a review is salvaged, and F1 passes `REVIEW` by kind. No passing review can be admitted, so the obligation can never be discharged. `HIGH_CONSEQUENCE` is Manual §9.2 meaning with no policy key, register row or derivation. | **(A)** L9c builds `ITEM` only. The other two stay exactly as today: a passing review is `gated`; an adverse one is salvaged (R25), with its raw `scope` and `changes` read as today, and can make a `JOINT_INVARIANT` obligation `REFUSED` and open its decision, real ledgers included. `JOINT_INVARIANT` obligations therefore stay refusable but never dischargeable: one that no adverse review answers stays open, which is a Manual §10.3 stranding, as today. L9c-R4's reading and its `changes` finding are recorded for the later build. Everything is disclosed at L10. `HIGH_CONSEQUENCE` goes to Stage S, disclosed meanwhile as an unbuilt Manual mechanism. Cost: none new; the stranding and the adverse-only path continue. | **(B)** Build `JOINT_INVARIANT` in L9c, with L9c-R4's references and `W`. Its obligations become dischargeable, and adverse reviews are checked at step 2. That has two real-ledger effects, both the stakeholder's under R25 and GR13:
+  - a widening: absorption-derived obligations become dischargeable on real ledgers too, so a real ledger could admit a passing `JOINT_INVARIANT` review;
+  - a tightening: bogus adverse `JOINT_INVARIANT` records, which real ledgers salvage today, are refused at step 2, as C-L9c-1 discloses for `ITEM`. It also re-decides `test_judgment.py:185-186`'s `changes` form. A larger build. **(B′)** As B, but a passing review only where the deriving change is an integration. That part is fixture-only by construction (L9c-R5's argument). Absorption-derived obligations stay refusable but never dischargeable.
+  - The step-2 check still applies to every adverse `JOINT_INVARIANT` review, whatever its deriving change: an adverse one must name a change that derived a `JOINT_INVARIANT` obligation for its invariant.
+  - So B′ keeps B's real-ledger tightening, without its widening. |
 
 ## Evidence state, memory and scientific checks
 
@@ -540,3 +550,22 @@ The check ([report](../../scratch-l9-2026-11-20/l9c/check-5d2e6275.md), untracke
 - **N9.** L9c-R6 reads reliance through `REVIEW(X)`'s own discharge owner (`_answers` and `_qualifies`, rebase frames
   included). T8 gains a rebase case and its mutant.
 - **N10.** L9c-R2 states the alternative to the head-only rule for passing reviews.
+
+## Revision 2: repairs after the bounded recheck of `d46ffc6f`
+
+The recheck ([report](../../scratch-l9-2026-11-20/l9c/recheck-d46ffc6f.md), untracked) was NO-PASS on RB1, with no
+new SERIOUS CHALLENGE. B1 (a) and N1-N10 are closed.
+- **RB1.** In SC-L9c-1's "Why it matters" and C-L9c-1 (A)'s cost, the `W` change is now stated exactly, by kind of
+  record:
+  - **Scoped:** the raw scope is replaced by the item's write scope at `at`.
+  - **Unscoped:** `W` can only shrink, to its changed units inside that scope (`judgment.py:94-97`). It changes only
+    where the work changed `ssds.unclassified` or a unit outside a tightened scope, and the recheck's probe found the
+    typical record unchanged.
+  - **Either way:** reach, independence and subjects change only where `W` does.
+- **RN1.** "What does not change" now says "L9c-R5's stated changes", naming the conditional second item.
+- **RN2.** T8's rebase case is a hand-built derivation-level history, unconditional, so its mutant is killed.
+- **RN3.** C-L9c-2 (B) names its real-ledger tightening beside the widening. (B′) applies the step-2 check to every
+  adverse `JOINT_INVARIANT` review, so it keeps the tightening without the widening.
+- **RN4.** T11 cites E32 and same-family check `eccd24bd` B-S8 as the owner of the retirement, as `items.py:1069-1071`
+  does, with Manual §16.5 and §10.4 for the brief and the route.
+- **RN5.** SC-L9c-1 says that the `cli.py` composition ran over a fixture home, not a real ledger.
