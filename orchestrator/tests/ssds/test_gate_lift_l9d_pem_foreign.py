@@ -1071,3 +1071,361 @@ class SubjectVariant(SubjectBuild):
         decision, acc, _ = self.answer(slots=REVIEWER_SLOTS)
         self.assertEqual(decision.refused, (), decision)
         self.assertTrue(self.dependent_ready())
+
+
+# =====================================================================================================================
+# T17: #12, #18 and #13
+
+
+class CloseoutBuild(Foreign):
+    """A ``REPAIR`` item (it owes ``closeout_learning``, §16.11 (h)), its memory published, its task issued by the
+    Dispatcher, its result answering ``closeout_learning`` with ``ANSWER``. No ``test_`` method."""
+
+    BLOCK = block("REPAIR")
+    ANSWER = PROPOSED
+
+    def build_closeout(self):
+        self.publish()
+        self.root_before = git(self.product, "rev-parse", f"{self.head()}:{ROOT_PATH}")  # the root's blob id
+        self.publication = self.derive().s.pem.facts.publication
+        task, _ = self.dispatch(self.item)
+        self.result, _ = self.submission(task, slots={**ITEM_SLOTS, "closeout_learning": self.ANSWER})
+        decision = self.admit(self.signed(task, [self.result]))
+        self.assertIn(self.result["id"], decision.admitted, decision)
+        self.assertEqual(hits(self.w(), self.result["id"]), set())
+        return self.result
+
+    def proposals(self) -> list:
+        return [o for o in self.w().obligations if o.kind == "COORDINATE" and o.target.get("pem") == "update_proposed"]
+
+    def assert_nothing_written(self) -> None:
+        """"No answer writes, admits or promotes memory" (§16.11 (h)): the root's bytes at the head and the accepted
+        publication are unchanged, and nothing integrated."""
+
+        s = self.derive().s
+        self.assertEqual(git(self.product, "rev-parse", f"{self.head()}:{ROOT_PATH}"), self.root_before)
+        self.assertEqual(s.pem.facts.publication, self.publication)
+        self.assertEqual(s.integrated, {})
+
+
+class UpdateProposed(CloseoutBuild):
+    """A10 §7 #12: "``UPDATE_PROPOSED`` derives a principal decision and writes nothing", through the principal
+    (``update_proposed_derives_a_decision_and_writes_nothing``, cases_gl_pem:451: kind ``COORDINATE``, key
+    ``(pem_update_proposed, result)``, holder the principal, outcomes ``AMEND``/``DECLINE``, nothing written)."""
+
+    def test_a_principal_decision_answered_by_the_principal(self) -> None:
+        result = self.build_closeout()
+        (o,) = self.proposals()
+        self.assertEqual((o.holder, o.target), ("PRINCIPAL", {"pem": "update_proposed", "result": result["id"]}))
+        self.assert_nothing_written()
+        self.assertIn(o.id, self.ready_ids(), "dispatched to the principal")
+        task, _ = self.dispatch(o)
+        res = self.bind(record("TASK_RESULT", target={"task": task.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(CLAIMS)}), task)
+        decline = self.bind(record("COORDINATION_DECISION", target={"records": [o.id]}, outcome="DECLINE",
+                                   fields={"tasks": []}), task)
+        decision = self.admit(self.signed(task, [res, decline]))
+        self.assertEqual((decision.decision, decision.refused), ("ACCEPT", ()), decision)
+        self.assertEqual(self.proposals(), [], "answered")
+        self.assert_nothing_written()
+
+
+class NotMaterial(CloseoutBuild):
+    """#12: "``REPAIR`` with ``NOT_MATERIAL`` derives nothing"."""
+
+    ANSWER = NOT_MATERIAL
+
+    def test_derives_nothing(self) -> None:
+        self.build_closeout()
+        self.assertEqual(self.proposals(), [])
+        self.assert_nothing_written()
+
+
+class MigrationAlone(CloseoutBuild):
+    """#12: "``migration`` alone owes no ``closeout_learning``" (``closeout_owed_classes``, cases_gl_pem:441,
+    ``(True, True, False, False)``'s third element; ``plans.py:413``); an ``UPDATE_PROPOSED`` given anyway derives no
+    decision (S-10 item 10: only the results that owe it)."""
+
+    BLOCK = block("MIGRATE", 'change_intent = ["migration"]')
+
+    def test_owes_none_and_derives_none(self) -> None:
+        self.publish()
+        self.assertNotIn("closeout_learning", self.w().items.of(self.item.id).required_slots)
+        task, _ = self.dispatch(self.item)
+        result, _ = self.submission(task, slots={**ITEM_SLOTS, "pem_activation": activation(("migration", False)),
+                                                 "closeout_learning": PROPOSED})
+        self.assertIn(result["id"], self.admit(self.signed(task, [result])).admitted)
+        self.assertNotIn("closeout_learning", self.w().conformance(result["id"]).memory_slots)
+        self.assertEqual(self.proposals(), [])
+
+
+class AmendBuild(PrincipalF):
+    """#18 through L7f's path: the principal's ``AMEND`` with its plan change, integrated in one request (I12),
+    rewriting only the item's contract. No ``test_`` method."""
+
+    def build_amend(self, extra: str):
+        self.publish()
+        o = self.coordinate()
+        s = self.state()
+        self.accepted_rev = s.view.rev("plan.work.item")
+        self.before_slots = set(self.wf().items.of(self.item.id).required_slots)
+        req, *_ = self.principal(o, files={"plans/work.md": test_lint.plan_text(block(extra=extra))})
+        decision = self.put(req)
+        self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
+        self.assertIsNotNone(self.section()["integrates"])
+        return self.state().plans.amendment_class("plan.work.item", self.accepted_rev)
+
+
+class MemoryAmendment(AmendBuild):
+    """A10 §7 #18: "Adding a term to ``memory.terms`` ... is classified R2; adding a ``memory.bind`` entry or a
+    ``change_intent`` value is R1 and removes no required candidate or slot" (``terms_change_r2_bind_and_intent_r1``,
+    cases_gl_pem:250; §13.4 as A10 amends it). R2 leaves the item uncovered until a new plan acceptance; R1 keeps it
+    issuable (§11.4, §13.4)."""
+
+    def test_a_terms_change_is_r2(self) -> None:
+        self.assertEqual(self.build_amend('memory = { terms = ["frozen profile"] }'), "R2")
+        w = self.wf()
+        self.assertFalse(w.issuable("plan.work.item"))
+        self.assertEqual([o.kind for o in w.obligations if o.kind == "PLAN_ACCEPT"], ["PLAN_ACCEPT"])
+
+    def check_r1(self, extra: str) -> None:
+        self.assertEqual(self.build_amend(extra), "R1")
+        w = self.wf()
+        self.assertTrue(w.issuable("plan.work.item"))
+        self.assertEqual([o for o in w.obligations if o.kind == "PLAN_ACCEPT"], [])
+        (item,) = w.items.all
+        self.assertTrue(self.before_slots <= set(item.required_slots), "no required slot removed")
+
+    def test_a_bind_entry_is_r1(self) -> None:
+        self.check_r1('memory = { bind = ["FF-001"] }')
+        (item,) = self.wf().items.all
+        self.assertEqual(self.wf().briefing.memory(item.obligation).candidates.ids, ("FF-001",),
+                         "it adds a bound candidate, removing none")
+
+    def test_a_change_intent_is_r1(self) -> None:
+        self.check_r1('change_intent = ["rework"]')
+
+
+HEADING_SENTINEL = "Lesson heading sentinel 7f3e"
+BODY_SENTINEL = "Lesson body sentinel 9c1d: never repeat a frozen profile."
+LESSON_ROOT = memory(family("FF-001", heading=f"FF-001 — {HEADING_SENTINEL}") + BODY_SENTINEL + "\n\n")
+
+
+class LessonBuild(Foreign):
+    """A root whose entry carries lesson text (its heading and a prose paragraph), an item bound to the entry and
+    matching its tag, the reader published, the item issued by the Dispatcher, its result carrying a HAS, and its
+    review. No ``test_`` method."""
+
+    EXTRA_FILES = {ROOT_PATH: LESSON_ROOT}
+    BLOCK = block("MIGRATE", 'memory = { bind = ["FF-001"], terms = ["frozen profile"] }')
+
+    def build_lessons(self):
+        self.publish()
+        self.task, self.brief = self.dispatch(self.item)
+        facts = self.derive().s.pem.facts
+        self.result, x = self.submission(self.task, slots={**ITEM_SLOTS,
+                                                           "pem_activation": activation(("migration", True)),
+                                                           "historical_applicability": has(facts, "FF-001")})
+        self.assertIn(self.result["id"], self.admit(self.signed(self.task, [self.result])).admitted)
+        req, bound, _ = self.reviewer_request(x, self.verdict(x))
+        self.assertIn(bound["id"], self.admit(req).admitted)
+        return self.task
+
+
+class NoLessonText(LessonBuild):
+    """A10 §7 #13's first clause: "No ledger record, brief section or derived-index entry contains lesson text"
+    (§16.11 (i): "never copies lesson text into a record or brief beyond entry identities, digests, enumerations and
+    content references"; ``no_lesson_text_in_records_or_briefs``, cases_gl_pem:242), read at the production consumers:
+    every admitted entry's bytes and stored objects, the brief ``brief_for`` issued and ``open_task`` reproduces, and
+    ``Session.ask("memory", ...)``'s answers."""
+
+    def test_nowhere(self) -> None:
+        task = self.build_lessons()
+        self.assertIn(BODY_SENTINEL, (self.product / ROOT_PATH).read_text(), "the control: the memory holds it")
+        texts = {"brief": self.brief.decode(), "open(task)": json.dumps(self.opened(task))}
+        for i, e in enumerate(self.entries()):
+            texts[f"entry {i}"] = json.dumps(e.entry, sort_keys=True)
+            for oid, data in e.objects.items():
+                texts[f"entry {i} object {oid}"] = data.decode("utf-8", "replace")
+        session = self.session()
+        for x in (self.item.id, "pem", "records"):
+            texts[f"ask memory {x}"] = json.dumps(session.ask("memory", x))
+        self.assertIn('"FF-001"', texts[f"ask memory {self.item.id}"], "the entry is named by its identity")
+        for name, text in texts.items():
+            with self.subTest(name):
+                for sentinel in (HEADING_SENTINEL, BODY_SENTINEL, "never repeat"):
+                    self.assertNotIn(sentinel, text)
+
+
+class RequestSet(Foreign):
+    """L9d-R7's request set on harness F: the human ``PLAN_ACCEPTANCE``, the ``LEGACY_ACCEPTANCE`` publication, the
+    item results, the reviewer's ``REVIEW`` ``NO_PASS`` and ``PASS``, the principal's ``AMEND`` with ``CLAIMS`` and
+    its candidate, and the integrating request; the reader ``READABLE`` or, the root then broken by an absorption,
+    ``UNREADABLE``. Every decision is recorded as (label, decision, reasons, refused codes, admitted count). No
+    ``test_`` method; ``runTest`` lets ``scenario`` build it outside a test run."""
+
+    READABLE = True
+
+    def runTest(self) -> None:  # pragma: no cover - driven by ``scenario``
+        pass
+
+    def record_decision(self, label: str, decision) -> None:
+        self.decisions.append((label, decision.decision, tuple(sorted(decision.reasons)),
+                               tuple(sorted(c for _, why in decision.refused for c in why)), len(decision.admitted)))
+
+    def accept_plan(self) -> dict:
+        self.decisions = []
+        acceptance = self.plan_acceptance()
+        self.record_decision("PLAN_ACCEPTANCE", self.by_human(acceptance))
+        return acceptance
+
+    def publish(self):
+        from ssds.ledger.read import with_id as _with_id  # noqa: F401  (the publication is MemoryLedger's)
+
+        s = self.derive().s
+        triple = dict(zip(("subject", "scope_id", "rev"), s.subject_triple("pem")))
+        rec = record("LEGACY_ACCEPTANCE", target=triple, outcome="IMPORTED", actor=self.human(),
+                     fields={"legacy": ["PROTOCOL-RELEASE-STATE.yaml"]})
+        self.record_decision("LEGACY_ACCEPTANCE", self.by_human(rec))
+
+    def build_requests(self) -> list:
+        from .test_gate_lift_l3d import FINDING_OUT
+
+        self.publish()
+        if not self.READABLE:
+            self.move_root(GARBAGE)
+        task = self.issue_for(self.item)
+        r1, x1 = self.submission(task, files={"records.md": "# Records\nFirst.\n"})
+        self.record_decision("item result 1", self.admit(self.signed(task, [r1])))
+        req, _, _ = self.reviewer_request(x1, self.verdict(x1, "NO_PASS"),
+                                          slots={"claims": [{"claim": REF}], "findings": FINDING_OUT})
+        self.record_decision("REVIEW NO_PASS", self.admit(req))
+        coordinate = [o for o in self.w().obligations if o.kind == "COORDINATE" and o.holder == "PRINCIPAL"]
+        self.assertEqual(len(coordinate), 1, coordinate)
+        p = Principal.principal  # L7f's request: the result with its candidate, the AMEND and ``candidates``
+        self.compose_principal()
+        req, *_ = p(self, coordinate[0], files=Principal.budget(self, 2), slots=CLAIMS)
+        self.record_decision("AMEND with CLAIMS", self.composed().admit(req))
+        item = self.w().items.of(self.item.id)
+        task = self.issue_for(item.obligation)
+        r2, x2 = self.on_head(task, {"records.md": "# Records\nSecond.\n"})
+        self.record_decision("item result 2", self.admit(self.signed(task, [r2])))
+        admission = self.composed()
+        req, _, _ = self.reviewer_request(x2, self.verdict(x2, basis=self.judged(x2)))
+        self.record_decision("REVIEW PASS", admission.admit(req))
+        self.record_decision("integrating request", self.integrate(r2, admission))
+        return self.decisions
+
+    def on_head(self, issued, files: dict) -> tuple[dict, str]:
+        """The item's result submitting a candidate made on the head the integrated ``AMEND`` left (L7f's
+        ``candidate_on``), bound to its envelope."""
+
+        from ssds.ledger.read import transformation_id
+
+        head = self.head()
+        cand = self.candidate_on(head, files)
+        x = transformation_id(head, cand)
+        rec = record("TASK_RESULT", target={"task": issued.envelope["task_id"], "candidate": cand, "base": head,
+                                            "transformation": x},
+                     outcome="COMPLETE", frame={"transformation": x}, fields={"slots": dict(ITEM_SLOTS)})
+        return self.bind(rec, issued), x
+
+    def compose_principal(self) -> None:
+        for name in ("candidate_on", "text"):
+            setattr(self, name, getattr(Principal, name).__get__(self))
+
+
+def scenario(readable: bool, removed: bool) -> list:
+    """The request set's decisions, on a fresh fixture, with every memory template removed or not (the test-time
+    library variant of ``test_gate_lift_l3d.Unchanged``: ``legality.memory_refusals`` and
+    ``conformance.MEMORY_LEVEL`` patched away)."""
+
+    case = type("Run", (RequestSet,), {"READABLE": readable})()
+    patches = (mock.patch("ssds.admission.legality.memory_refusals", return_value=set()),
+               mock.patch("ssds.derivation.conformance.MEMORY_LEVEL", ())) if removed else ()
+    try:
+        for p in patches:
+            p.start()
+        case.setUp()
+        return case.build_requests()
+    finally:
+        for p in patches:
+            p.stop()
+        case.doCleanups()
+
+
+class MemoryChecksRemoved(unittest.TestCase):
+    """A10 §7 #13's second clause, "removing every memory template leaves every non-memory admission decision
+    unchanged", over L9d-R7's live request set: harness F with the reader ``READABLE`` and ``UNREADABLE``, so the
+    memory templates are live (the existing ``test_gate_lift_l3d.Unchanged`` ran where they are inert, L9d-R7's
+    finding). None of these requests owes or carries a memory slot, so no refusal here is a memory template's, and
+    every decision must be equal across the four runs: with the templates and without, in either reader state."""
+
+    def test_every_decision_unchanged(self) -> None:
+        runs = {(readable, removed): scenario(readable, removed) for readable in (True, False)
+                for removed in (False, True)}
+        baseline = runs[(True, False)]
+        self.assertEqual([d[0] for d in baseline], ["PLAN_ACCEPTANCE", "LEGACY_ACCEPTANCE", "item result 1",
+                                                    "REVIEW NO_PASS", "AMEND with CLAIMS", "item result 2",
+                                                    "REVIEW PASS", "integrating request"])
+        self.assertTrue(all(d[1] == "ACCEPT" for d in baseline), baseline)
+        for key, decisions in runs.items():
+            with self.subTest(readable=key[0], removed=key[1]):
+                self.assertEqual(decisions, baseline)
+
+
+# =====================================================================================================================
+# Slice 7's builders (L9d-R15, N8)
+
+
+def _builder(name: str, base: type, **attrs) -> type:
+    """A configured builder: ``base`` with class attributes, and no ``test_`` method."""
+
+    return type(name, (base,), {"__module__": __name__, **attrs})
+
+
+#: Every ledger-writing scenario of this slice, for slice 7's replay (L9d-R17): (name, builder class, build method,
+#: its keyword arguments). Slice 7 mixes a builder into its own test case, runs ``setUp`` and the build method, and
+#: replays the ledger the fixture's ``home`` holds; no builder carries a ``test_`` method. ``RequestSet``'s ledgers are
+#: built by ``scenario``'s case (``build_requests``) the same way.
+BUILDERS = (
+    ("no occasion", _builder("NoOccasionBuild", OccasionBuild, BLOCK=NoOccasion.BLOCK), "build_occasion", {}),
+    ("migration", _builder("MigrationBuild", OccasionBuild, BLOCK=Migration.BLOCK, EXPECTED=Migration.EXPECTED),
+     "build_occasion", {}),
+    ("optimization", _builder("OptimizationBuild", OccasionBuild, BLOCK=Optimization.BLOCK,
+                              EXPECTED=Optimization.EXPECTED), "build_occasion", {}),
+    ("mature tag", _builder("MatureTagBuild", OccasionBuild, BLOCK=MatureTag.BLOCK, EXPECTED=MatureTag.EXPECTED,
+                            extra_policy=MatureTag.extra_policy), "build_occasion", {}),
+    ("recurrence", RecurrenceBuild, "build_recurrence", {}),
+    ("binding", BindBuild, "build_occasion", {}),
+    ("coverage", CoverageBuild, "build_occasion", {}),
+    ("revert", RevertBuild, "build_revert", {}),
+    ("#9 readable", NineReadableBuild, "build_nine", {}),
+    ("#17", SeventeenBuild, "build_seventeen", {}),
+    ("#21 plan acceptance", PlanAcceptanceBuild, "build_plan_acceptance", {}),
+    ("#21 plan acceptance, published", PlanAcceptanceBuild, "build_plan_acceptance", {"published": True}),
+    ("#21 subject", SubjectBuild, "build_subject", {}),
+    ("#21 subject, published", SubjectBuild, "build_subject", {"published": True}),
+    ("A10-R1 unreadable then readable", TransitionBuild, "build_unreadable_then_readable", {}),
+    ("A10-R1 readable then unreadable", TransitionBuild, "build_readable_then_unreadable", {}),
+    ("route 2", RouteTwoBuild, "build_route_two", {}),
+    ("C7", C7Build, "build_c7", {}),
+    ("#12 update proposed", CloseoutBuild, "build_closeout", {}),
+    ("#12 not material", _builder("NotMaterialBuild", CloseoutBuild, ANSWER=NOT_MATERIAL), "build_closeout", {}),
+    ("#18 terms", AmendBuild, "build_amend", {"extra": 'memory = { terms = ["frozen profile"] }'}),
+    ("#18 bind", AmendBuild, "build_amend", {"extra": 'memory = { bind = ["FF-001"] }'}),
+    ("#13 lessons", LessonBuild, "build_lessons", {}),
+    ("#13 request set, readable", RequestSet, "build_requests", {}),
+    ("#13 request set, unreadable", _builder("UnreadableRequestSet", RequestSet, READABLE=False), "build_requests",
+     {}),
+)
+
+
+class TheBuildersCarryNoTest(unittest.TestCase):
+    """N8: slice 7 imports builders, never test classes, so no inherited ``test_*`` method reruns."""
+
+    def test_no_builder_has_a_test_method(self) -> None:
+        for name, cls, method, _ in BUILDERS:
+            with self.subTest(name):
+                self.assertTrue(callable(getattr(cls, method)))
+                self.assertEqual([m for m in dir(cls) if m.startswith("test")], [])
