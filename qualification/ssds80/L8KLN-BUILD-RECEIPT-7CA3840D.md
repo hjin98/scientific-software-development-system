@@ -66,10 +66,10 @@ These are correlated deterministic software checks using repository fixtures, or
 ## Later note (2026-11-21, Claude; added at gate-lift plan revision 188 as R198 requires)
 
 Not part of the receipt above, which is unchanged. L8k's detailing named `ENACTMENT_FRAME`, `ENACTMENT_RELEASE` and
-`REF_MODE` (and `REF_TARGET` for a wrong `from`/`to`), and the build refused those cases without them. L9b repaired
-this under the gate-lift plan's R198: the lifecycle refusals now lead with `ENACTMENT_FRAME`, `ENACTMENT_RELEASE`
-and `REF_TARGET`, and `REF_MODE` is unreachable on a production genesis. See
-[L9b's record](L9B-REPAIR-SSDS-8.0.md) §4, integrated at `65e8d629`. The record states its departures from L8k's
-detailing: each token leads its lifecycle `EntryInvalid` reason and none is an integration `REASONS` member;
-`REF_MODE` is not raised, since no production genesis holds an `UNCLASSIFIED` mode; and a release that goes stale
-after the approval reads `ENACTMENT_MISSING` at integration.
+`REF_MODE` (and `REF_TARGET` for a wrong `from`/`to`), and at the lifecycle gate the build refused those cases without
+them. L9b repaired this under the gate-lift plan's R198: the lifecycle refusals now lead with `ENACTMENT_FRAME`,
+`ENACTMENT_RELEASE` and `REF_TARGET`, and `REF_MODE` is unreachable on a production genesis. See [L9b's
+record](L9B-REPAIR-SSDS-8.0.md) §4, integrated at `65e8d629`. The record states its departures from L8k's detailing:
+each token leads its lifecycle `EntryInvalid` reason and none is an integration `REASONS` member; `REF_MODE` is not
+raised, since no production genesis holds an `UNCLASSIFIED` mode; and a release that goes stale after the approval
+reads `ENACTMENT_MISSING` at integration.

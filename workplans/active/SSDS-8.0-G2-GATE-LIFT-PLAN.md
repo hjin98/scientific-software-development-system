@@ -7077,9 +7077,9 @@ corrected here instead:
   left for the stakeholder.
 
 *The index's batch 10 coverage.* The [addendum](../../qualification/ssds80/L9A-CASE-INDEX-ADDENDUM-5BD71A21-CLAUDE.md)
-§1 lists `cases_gl_cutover.py`'s 48 cases with their labels and owning parts. The addendum relabels no case; at revision 187
-G2 workplan revision 10's check passed and the 31 selected cases were relabelled `settled` (45 `settled`, 2
-`provisional`, 1 `proposed`). Two points in it differ from "all unbuilt":
+§1 lists `cases_gl_cutover.py`'s 48 cases with their labels and owning parts. The addendum relabels no case; at
+revision 187 G2 workplan revision 10's check passed and the 31 selected cases were relabelled `settled` (45 `settled`,
+2 `provisional`, 1 `proposed`). Two points in it differ from "all unbuilt":
 - three S-28 cases are exercised today, in part, by L9b's real-Admission tests of SD-225's interim, which SD-227
   adopts;
 - S-25's `no_transition_into_or_out_of_unclassified` expects `REF_MODE` for a signed `UNCLASSIFIED` endpoint, which
