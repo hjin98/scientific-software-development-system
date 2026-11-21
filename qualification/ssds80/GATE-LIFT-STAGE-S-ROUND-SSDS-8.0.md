@@ -1473,8 +1473,8 @@ shared form above to the S-5 units row and the §19 row:
   `UNGOVERNED` origin under every reading, and with no cutover under the proposed one (`ENACTMENT_ROLLBACK`);
 - the record's form refusals at its own admission.
 
-Evidence: S-25's 21 cases (17 `proposed`, two `provisional`). Closes B9-G2 to B9-G4 once C53 is answered. Needs
-SD-187's later confirmation (C53).
+Evidence: S-25's 21 cases (17 `proposed`, two `provisional`). Closes B9-G2 to B9-G4. C53 was
+answered by SD-228, which gives SD-187's later confirmation.
 
 **Still failing closed meanwhile:**
 - every `NATIVE` record, refused `SCHEMA_RECORD` (`schema.py:818-819`), or at `admit_lifecycle` and replay
@@ -1545,7 +1545,7 @@ alone.
 
 **Proposed register row.** §19 row, condition 6 (S-26): **ACCEPT as read**, adding the reading above, with G4's
 project approval stated as outside SSDS. Evidence: S-26's six cases, two of them `proposed` (B9-G6's and B9-G11's
-included). Closes B9-G7 and survey B's SC-cand-2 once C55 is answered.
+included). Closes B9-G7 and survey B's SC-cand-2; C55 was answered by SD-230.
 
 **Still failing closed meanwhile:** no subject cutover record is admissible (`engine.py:1054-1055` requires the
 `ADMITTED` frame), so no cutover frame or condition exists.
@@ -1606,8 +1606,8 @@ pre-cutover revision to the native one (§4.4: a judgment's `r_from` and `r_to` 
 **Model.** Eight cases (at `58c27957`): six `proposed`, computing `per_part`, `covering_classes`,
 `needs_equivalence_on_unchanged` and `authoring_route` without refuting them, and two `settled`. Revision 0 refuted
 `strict_class` and modelled `whole_subject` as "any one changed part has a path", which the check found to be a
-strawman. Both are withdrawn: the
-literal reading is now the proposal, and the composite alternative is computed as stated.
+strawman. Both are withdrawn: the literal reading is now the proposal, and the composite alternative is computed as
+stated.
 
 **Proposed register row.** §19 row, condition 2 (S-27): **ACCEPT as read**, giving the proposed answers to (a)-(d)
 with C57's alternatives recorded. Evidence: S-27's eight cases.
@@ -1725,15 +1725,16 @@ Option B adds the list member. Evidence: S-28's 13 cases (seven `proposed`).
   `REVALIDATE(review)`, and a principal's `CONTRACT` candidate ends "4 review lost". It is disclosed at L10.
 - **Its restoring review's brief** carries `X`'s current uncertainty as a required review item (L9b revision 4,
   closing the review's B3; `briefing.py`'s `memory_uncertainties`).
-- **What stays open:** SC-L9f-1 itself, because the interim is not the register's reading. C58 decides the register
-  change: whether option A adopts the interim's mechanism, as proposed, or something else.
+- **What stays open:** SC-L9f-1 itself, until the register's reading changes. C58 was answered by SD-227: option A
+  adopts the interim's mechanism. G2 workplan revision 10's S-28 row is that change, and SC-L9f-1 closes when it
+  binds.
 - **Still refused:** an item-level review, by `gated` on every system (C9-G1). F1 keeps every real ledger out of
   reach.
 
 ### Readings without a Stage S item (§4.11), each checked with the part that consumes it
 
 - **B9-G5, the reconstruction minimum (Manual §0.6, §19.5 (1); R156).**
-  - A `[domains.<D>]` key, proposed as `reconstruction_minimum`; the name is C53's to confirm.
+  - A `[domains.<D>]` key, `reconstruction_minimum` (the name confirmed by SD-228).
   - Its value is one status token: `OPAQUE`, `PARTIAL` or `RECONSTRUCTED`.
   - Absent, it means §0.6's default: `RECONSTRUCTED` for D1-D3, `PARTIAL` for D4.
   - A wrong type, an unknown token or a list raises `ValueError` in `Policy.parse`, as R156's keys do.
