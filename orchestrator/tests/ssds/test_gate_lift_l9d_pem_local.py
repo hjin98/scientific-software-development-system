@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -359,8 +360,9 @@ class LocalMemoryBuilders(LocalMemoryScenarios):
         """#6: PC-001 bound to ``design``; an EDITORIAL hop accepted; an owner change, unaccepted then accepted; a
         second accepted change."""
 
-        self.write_root(bound("PC-001", self.owner_route()))
-        self._check(at, "published")
+        written = self.head()  # the revision the builder writes into PC-001's route
+        self.write_root(bound("PC-001", self.owner_route(revision=written)))
+        self._check(at, "published", written=written)
         a = self.state().view.rev("design")
         self.push({"design.md": DESIGN.format("Editorially reworded.")})
         b = self.state().view.rev("design")
@@ -596,6 +598,21 @@ BUILDERS = (
 class TheBuildersCarryNoTest(unittest.TestCase):
     """N8: slice 7 imports builders, never test classes, so no inherited ``test_*`` method reruns."""
 
+    def test_every_tested_ledger_has_its_builder(self) -> None:
+        """Each test class of this module (other than this one) is a builder of ``BUILDERS`` or a subclass of one, so
+        slice 7 replays exactly the tested ledgers (slice 4's check, ``test_gate_lift_l9d_pem_foreign``)."""
+
+        import inspect
+
+        builders = {cls for _, cls, _, _ in BUILDERS}
+        module = sys.modules[__name__]
+        for name, cls in inspect.getmembers(module, inspect.isclass):
+            if not issubclass(cls, unittest.TestCase) or cls.__module__ != __name__ or cls is TheBuildersCarryNoTest \
+                    or not any(m.startswith("test") and callable(getattr(cls, m)) for m in dir(cls)):
+                continue
+            with self.subTest(name):
+                self.assertTrue(any(issubclass(cls, b) for b in builders), name)
+
     def test_no_builder_has_a_test_method(self) -> None:
         for name, cls, method, _ in BUILDERS:
             with self.subTest(name):
@@ -620,7 +637,7 @@ class OwnerChanges(LocalBuild):
             if point == "published":
                 self.assertEqual(self.asked()["bindings"][0] | {"reference": None},
                                  {"entry": "PC-001", "owner": "design",
-                                  "route": self.owner_route(revision=self.route_revision()),
+                                  "route": f"{REPO}@{v['written']}:design.md",  # as written, not read back
                                   "binding_state": CURRENT, "healthy": True, "reference": None})
             elif point == "editorial hop":
                 self.assertEqual((self.binding_states(), self.stale_decisions()), ({"PC-001": CURRENT}, []),

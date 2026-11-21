@@ -440,7 +440,8 @@ BUILDERS = (
 
 def persist(name: str, observed: dict) -> Path:
     """Note 6: a diagnostic's observed codes, written as JSON under the temporary directory (``SSDS_L9D_DIAGNOSTICS``
-    overrides it) and named on the test run's output, so a run leaves evidence for Stage S."""
+    overrides it) and named on the test run's output, so a run leaves evidence for Stage S. The file is shared and
+    overwritten on every run; evidence should cite the run's stderr ``[L9d diagnostic]`` line."""
 
     folder = Path(os.environ.get("SSDS_L9D_DIAGNOSTICS") or tempfile.gettempdir()) / "ssds-l9d-diagnostics"
     folder.mkdir(parents=True, exist_ok=True)
@@ -453,6 +454,21 @@ def persist(name: str, observed: dict) -> Path:
 
 class TheBuildersCarryNoTest(unittest.TestCase):
     """N8: slice 7 imports builders, never test classes, so no inherited ``test_*`` method reruns."""
+
+    def test_every_tested_ledger_has_its_builder(self) -> None:
+        """Each test class of this module (other than this one) is a builder of ``BUILDERS`` or a subclass of one, so
+        slice 7 replays exactly the tested ledgers (slice 4's check, ``test_gate_lift_l9d_pem_foreign``)."""
+
+        import inspect
+
+        builders = {cls for _, cls, _, _ in BUILDERS}
+        module = sys.modules[__name__]
+        for name, cls in inspect.getmembers(module, inspect.isclass):
+            if not issubclass(cls, unittest.TestCase) or cls.__module__ != __name__ or cls is TheBuildersCarryNoTest \
+                    or not any(m.startswith("test") and callable(getattr(cls, m)) for m in dir(cls)):
+                continue
+            with self.subTest(name):
+                self.assertTrue(any(issubclass(cls, b) for b in builders), name)
 
     def test_no_builder_has_a_test_method(self) -> None:
         for name, cls, method, _ in BUILDERS:
