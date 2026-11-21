@@ -51,6 +51,8 @@ class Collector:
                 or issued["issue_key_id"] != self.issuer.key_id or self.issuer.key_id not in trust.issue \
                 or self.issuer.key_id in trust.compromised:
             raise CollectionRefused("expected a handed harness task")
+        if task_id in self.journal.suspended():  # Manual §15.3: no workspace is handed out while it waits (L9e-R3)
+            raise CollectionRefused("the task is suspended: no workspace is handed out while it waits")
         envelope = issued["envelope_object"]
         position = envelope["issued_at_position"]
         # The workspace is the issue position's own tree, which stays derivable after later entries: binding it never

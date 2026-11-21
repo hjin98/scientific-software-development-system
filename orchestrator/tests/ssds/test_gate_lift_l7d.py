@@ -876,13 +876,17 @@ class DueStepEight(unittest.TestCase):
 
 
 class NotWired(unittest.TestCase):
-    """R99: "Do not wire it into dispatcher serve; that is L9" (serve is observe-only under F1)."""
+    """R99: "Do not wire it into dispatcher serve; that is L9" (serve is observe-only under F1). L9e-R1: the Dispatcher's
+    pass (``dispatcher/serve.py``) submits it, composed only by scratch compositions; the CLI names neither."""
 
     def test_only_the_dispatchers_requests_module_names_it(self) -> None:
         root = Path(__file__).resolve().parents[2] / "src" / "ssds"
         found = sorted(str(p.relative_to(root)) for p in root.rglob("*.py")
                        if re.search(r"\bintegration_due\s*\(|import[^\n]*\bintegration_due\b", p.read_text()))
-        self.assertEqual(found, ["dispatcher/__init__.py", "dispatcher/requests.py"])
+        self.assertEqual(found, ["dispatcher/__init__.py", "dispatcher/requests.py", "dispatcher/serve.py"])
+        cli = (root / "cli.py").read_text()
+        self.assertNotRegex(cli, r"\bintegration_due\b")
+        self.assertNotRegex(cli, r"\bServePass\b")
 
 
 
