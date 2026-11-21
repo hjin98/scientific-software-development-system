@@ -617,7 +617,9 @@ once Stage S settles it does the test assert the exact set, and only then can a 
 *Template 4 alone after recovery* (no stale HAS) is the sibling, under the same three readings and the same rule: a
 hypothesis, probed beside the mixed case. By reading the baseline gives `CONFORMANCE_FAILED` at Admission and "its own
 route" with no `REVALIDATE(x)` in derivation (`items.py:461-465`, `has_restorable` false); with SD-227 the passing
-review also stops matching. Which of (i) and (ii) holds is Stage S's, with the mixed case.
+review also stops matching. Which of (i) and (ii) holds is Stage S's, with the mixed case. The sibling goes to Stage
+S whether or not the mixed case proves reachable, since it needs only the recovery, not both hits; a mixed case that
+proves unreachable is disclosed at L10 (the recheck of `5a648af4`, R2-N2).
 
 **L9b recheck's N3: a non-qualifying current review beside a drifted one (hypothesis).** `_review_revalidations`
 (`workflow.py:1279-1304`) derives nothing when any passing, unsuperseded, unvetoed review of `X` is current (`:1299`),
@@ -967,7 +969,6 @@ Each test cites its expected value's source in its docstring.
 | Question | Recommended answer | Alternative and its consequence |
 |---|---|---|
 | **Q1 (L9d-R12): R196's positive human `AMEND` of a `NEWER_EXTERNAL` decision has no instance.** SD-189's carrier serves only a human-held coordination bound to a plan. This family is principal-held when a plan stands and plan-less when it does not. | **(a)** Record R196's positive case as empty under SD-189's scope. L9d tests the refusal with a plan, and the no-plan refusal on `/3` (`NewerExternal3`). L10 discloses that a human answers this family only with `DECLINE` or `ESCALATE`, and that `AMEND` comes from the principal. R196's text is corrected in the plan by its author. Cost: none in code; R178's "complete human-AMEND evidence" is closed as vacuous for this family. | **(b)** Widen the carrier to a human's `AMEND` of a principal-held decision. This changes SD-189's scope (a new decision). It needs a Stage S item or register row, its own detailing and both families' checks, and it reopens L8n's pairing and replay. |
-
 | **Q2 (L9d-R13): may a route's `SOURCE` contain `:`, so that a declared `https://` spelling can be a route's source?** The PEM owner's mechanical grammar (`source/project_engineering_memory.py:52`, copied by SSDS's reader) says no; Manual §16.11 (a), A11 §4.9 and S-10's case read "every spelling" as yes. Both readings fail closed today, and no accepted publication can carry such a route. | **(a) Keep the baseline.** S-10's `RESOLVED` element and the converse `EXTERNAL` are reported unmatched, with the PEM owner's grammar as the reason; T6 asserts the fail-closed `UNRESOLVED`; L10 discloses both and the scp-form residual. Cost: a declared `https://` spelling can be a root's `repository` but never an owner route's source; nothing changes in code. | **(b) Widen through the PEM schema owner:** the schema text, its validator and SSDS's `ROUTE_RE` together, through a protocol release (for example `SOURCE` as `[^@\s]+`, which the probe shows parses both cases and leaves every baseline parse unchanged), and decide the scp form's `@` there too. Cost: a protocol release and its own review; T6's two `https://` elements invert. |
 
 R194 needs no new question: it is the SD-120 batch's already, and L9d-R4 labels the dependent test.
