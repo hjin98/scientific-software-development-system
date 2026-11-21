@@ -1347,7 +1347,10 @@ def scenario(readable: bool, removed: bool) -> list:
         for p in patches:
             p.start()
         case.setUp()
-        return case.build_requests()
+        try:
+            return case.build_requests()
+        except (AssertionError, ValueError) as exc:  # a run that cannot take its next step differs at that step
+            return [*case.decisions, ("stopped", type(exc).__name__)]
     finally:
         for p in patches:
             p.stop()
