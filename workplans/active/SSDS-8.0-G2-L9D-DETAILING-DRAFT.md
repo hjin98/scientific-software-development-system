@@ -1,21 +1,25 @@
 # L9d: the reruns at the real Admission and publisher on scratch ledgers
 
-Proposed detailing under SSDP 7.2.1, revision 0. Claude (Anthropic family) drafted it; it is unchecked. Baseline
-`5bd71a21` (branch `claude/g2-rev10`); gate-lift plan §4.11, row L9d (gaps A9-G2 to A9-G4, A9-G6, A9-G8 to A9-G13,
+Proposed detailing under SSDP 7.2.1, revision 1. Claude (Anthropic family) drafted it. Revision 0 (`7e2c3403`) had a
+same-family check, NO-PASS on B1 and B2 with notes N1-N9; revision 1 repairs them (last section). Baseline `e54d7aa4`
+(G2 workplan revision 10 accepted, plan revision 187); gate-lift plan §4.11, row L9d (gaps A9-G2 to A9-G4, A9-G6, A9-G8 to A9-G13,
 A9-G15 to A9-G17, A9-G19 to A9-G22), with the items revisions 181-183 carry to L9d.
 
-**No SERIOUS CHALLENGE.** Two findings need a decision before their tests are fixed (questions Q1 and Q2 below):
+**No SERIOUS CHALLENGE.** One finding needs a stakeholder decision (Q1), and one is a possible D4 defect routed to
+the repair pattern (L9d-R13; revision 0's Q2 is withdrawn):
 - **R196's positive case has no instance (L9d-R12).** A `NEWER_EXTERNAL` decision is held by the standing plan's
   principal when one stands and by the human with no plan otherwise (`derivation/reports.py:241-250`, `:355`); L8n's
-  carrier admits a human's `AMEND` only on a human-held decision bound to a plan (`derivation/human_carrier.py:75-76`;
+  carrier admits a human's `AMEND` only on a human-held decision bound to a plan (`derivation/human_carrier.py:76-77`;
   SD-189: "on a human-held coordination"). So no human `AMEND` of that family can ever be carried, with a plan or
   without. Probed on L8h's fixtures: `(HUMAN, None)` without a standing plan; `test_gate_lift_l8h.py:250` asserts
   `(PRINCIPAL, plan.work)` with one.
-- **S-10's `https://` route source is unparseable (L9d-R13).** The case
-  `route_from_another_declared_spelling_names_this_project` expects `RESOLVED` for a route whose source is the
-  declared `https://` spelling. Production's grammar excludes `:` from `SOURCE` (`analyzers/pem.py:338`), so that route
-  reads `UNRESOLVED`, "not a route in the PEM grammar". It fails closed (never owner-bound), so it is no defect
-  against accepted text that fixes the grammar; the case's literal value is unrealizable.
+- **S-10's `https://` route source, a possible D4 defect (L9d-R13).** Manual §16.11 (a) and A11 §4.9: a route names
+  this project when its source is a declared identity, and the list holds every spelling. The settled case
+  `route_from_another_declared_spelling_names_this_project` expects `RESOLVED` for the declared `https://` spelling.
+  D4's own `ROUTE_RE` (`analyzers/pem.py:338`, built at L2a) excludes `:` from `SOURCE`, so that route reads
+  `UNRESOLVED`; and another project's `https://` route reads `UNRESOLVED` too, where S-10 item 3 says `EXTERNAL`.
+  Nothing in the generic PEM schema fixes a `SOURCE` character class. A narrower class (`[^@\s]+`) parses both
+  (probed). It goes to the repair pattern, not to the stakeholder.
 
 Other material findings, each handled inside a reading: the existing #13 test cannot discriminate (L9d-R7); #21's
 subject variant as tested cannot show dependents' readiness (L9d-R8); the `workflow.py` R86 comment is too broad, now
@@ -38,10 +42,9 @@ shown by a run (L9d-R10); L9b's N2 and N3 are concrete hypotheses with fixtures 
   - `cases_a11_model.py`.
 - L9a's index (`qualification/ssds80/L9A-CASE-INDEX-1B4F00DE-CLAUDE.md`) maps each case to its owner and expected
   value. L9b's record (`qualification/ssds80/L9B-REPAIR-SSDS-8.0.md`) gives G7's and G18's results.
-- **G2 workplan revision 10** (batch 10, SD-227 to SD-232) binds only after its bounded GPT-family check. L9d depends on
-  it in one place: #17's integration half and the drift cases read template 5 at integration as SD-227 settles it.
-  The expected value equals SD-225's built interim in both branches, so no test changes when it binds; the case is
-  cited as "SD-225, to be SD-227".
+- **G2 workplan revision 10** (batch 10, SD-227 to SD-232) binds since plan revision 187 (blob `4ca9ffba`). L9d
+  depends on it in one place: #17's integration half and the drift cases read template 5 at integration as SD-227
+  settles it, which equals SD-225's built interim in both branches. The case cites SD-227.
 
 **What does not change.**
 - No production source changes. L9d adds test modules and one frozen test-data file (L9d-R15).
@@ -63,7 +66,7 @@ scratch or fixture ledger (A9-G1)"; G2 workplan §5.1 items 2 and 4 ("at the pro
 
 **The reading.** A test counts as an L9d rerun only if every step of the case passes through one of these production
 entrypoints:
-- `Admission.admit` or `admit_lifecycle` (`admission/engine.py:736`);
+- `Admission.admit` or `admit_lifecycle` (`admission/engine.py:736`, `:928`);
 - the real `Publisher` composed by `Integrating.composed` (`test_gate_lift_l7d.py`), with `l7e.Hooked` only pausing or
   crashing it at the points its hooks name;
 - the Dispatcher's `schedule.ready`, `issuable`, `issue` and `brief_for` (`dispatcher/schedule.py:53`, `:70`, `:103`,
@@ -118,6 +121,24 @@ known author, not `UNKNOWN`.
 - `chain_needs_human(c2)` is `True` and `chain_needs_human(c1)` is `False`.
 - `ADJUDICATE(c2)`'s eligible judges hold only humans (`workflow.py:1905-1911`).
 
+**The policy table (N7).** `ADJUDICATE`'s judges come only from the domain's `adjudicators`, defaulting to the owner
+(`workflow.py:1905-1911`), so the fixture's `extra_policy` states them before the tasks are issued:
+
+```toml
+[domains.D4]
+owner = "<genesis human>"
+adjudicators = ["<genesis human>", "agent:<ADJUDICATE(c1) task id>/1", "agent:<ADJUDICATE(c2) task id>/1"]
+```
+
+The agents' ids are their tasks' actor ids (`RequestFixture.bind`: `agent:<task id>/1`), predictable from
+`issue_for`'s `t-<n>-ADJUDICATE` names. The human's upholding (step 4) is the owner's.
+
+**Binding check (build-entry check 7).** For step 6's exact `("AUTH_ACTOR",)` the agent's request must reach
+authorize's refused-alone path (`authorize.py:94`) with no other code: its envelope is bound to `ADJUDICATE(c2)`
+(holder `REVIEWER`, `workflow.py:885`), its role permits `ADJUDICATION`, and the request carries only that record and
+the task's `TASK_RESULT`. If Admission also refuses a judge the policy does not name, or any other code appears, the
+test asserts the exact set with each code's owner cited, or stops if an owner cannot be cited.
+
 **Discriminator.** A mutant that drops the class term admits step 6.
 
 #### L9d-R3 — group 2: `unknown_lineage_owner_agent` with a known-author control (A9-G3)
@@ -167,28 +188,36 @@ show that, since every root there was of unknown authorship.
 - route 2's supersession at Admission (`_supersession_authorized`, `authorize.py:192-194`);
 - `review_codes` at the integrating admission (`engine.py:2395-2420`).
 
-**The case: the transformation form, at `Lifted`, before the integration.**
-- `N` is one `REVIEW(X)` reviewer task. Its `NO_PASS` vetoes `P`'s `PASS`, from a second `REVIEW(X)` reviewer task.
-- The policy names a human owner `O`, registered through `lifecycle("REGISTER", ...)` as `Objections.second_human`
-  does. `O` is independent of `X`'s known agent author.
-- `adjudicators` names the item's implementer actor: the author adjudicator.
+**Why the author is a human (N3).** In S1's state (`cases.py:96-111`, `_state`) `H` is a human: the content's only
+author and the adjudicator. The discriminating property is that the adjudicator is an author of the judged content.
+An agent implementer cannot keep it: its envelope carries no `ADJUDICATION` (`ROLE_TEMPLATES["IMPLEMENTER"]`,
+`AUTH_ROLE_KIND`), and no other bound agent shares its lineage. So the case runs on a human-authored integrated `X`.
+
+**The harness: L8n's human carrier on `/3`.** `test_gate_lift_l8n_human_carrier.HumanCarrierFixture` integrates a
+human-produced candidate (SD-189: "an authenticated human executed it") through the real Admission and publisher
+(`HeldHumanCarrier`, l8n:87-106). `X`'s author is that human, `H`. Its policy (`extra_policy`) names a second
+registered human `O` (`Objections.second_human`'s path) as the D4 `owner`, and `adjudicators = ["<H>"]`. After the
+integration, through the real Admission:
+- `N`'s `REVIEW NO_PASS` and `P`'s `REVIEW PASS` of `{transformation: x}`, framed in `X`, are admitted. They act,
+  since `X`'s enactment is integrated (`RouteEligibility.acts`, `judgment.py:1133-1141`). `N` and `P` are bound
+  reviewer agents if the fixture derives a reviewer obligation that can carry them, else two further registered
+  humans, each independent of `H` (build-entry check 1).
+- `vetoed(P)` holds and `N` stands adverse.
 
 **Route 3, later position (unconditional).** `O`'s `REVIEW PASS` of `{transformation: x}` in frame `X`, admitted after
-`N`'s `NO_PASS`:
-- `relieved(N, P)` holds and `vetoed(P)` does not;
-- `REVIEW(X)` is discharged;
-- the integrating request is `ACCEPT` and lands through the publisher.
+`N`'s `NO_PASS`: `relieved(N, P)` holds and `vetoed(P)` does not. (The integration already happened, so the
+observable is the derivation's veto and relief read from the ledger Admission wrote, and each record's admission.)
 
 **Route 2.** On a second branch, `O`'s `PASS` with `supersedes: [N]` is admitted, and `N` no longer stands adverse.
 
-**Route 4 closed.**
-- The author adjudicator's `ADJUDICATION UPHELD` of a `CHALLENGE` of `N` is refused `AUTH_ACTOR`, because the author is
-  not independent of its chain's root.
-- The implementer's own envelope cannot carry an `ADJUDICATION`: `AUTH_ROLE_KIND`, since `ROLE_TEMPLATES["IMPLEMENTER"]`
-  does not list it. So the build must find a bound adjudicator whose lineage is `X`'s author's.
-- If the scratch harness cannot bind one, route 4's closure stays at step 12's subject-review analogue
-  (`test_phase_f_step12.py:550`), where the author is an unattested human, and the test records why.
-- This is a build-entry check (§"Build-entry checks"). It is not a reason to invent a binding.
+**Route 4 closed.** On a `CHALLENGE` of `N`, `H`'s `ADJUDICATION UPHELD` is refused alone with `("AUTH_ACTOR",)`:
+`H` is an author at the chain's root (`nonind`), and a human, so no role or class code arises. `O`'s upholding is
+admitted as the control.
+
+**Fallback.** If the carrier fixture cannot host the reviews (check 1), the case runs on `Lifted` with the agent
+author, routes 2 and 3 as above, and route 4's closure only in step 12's subject-review analogue
+(`test_phase_f_step12.py:550`). The test then records that A9-G4's route-4 closure stays unexecuted in the
+transformation form. It is not claimed.
 
 **Route 3, earlier position (conditional, R194).** `O`'s `PASS` is admitted before `N`'s `NO_PASS`, and still relieves
 it under today's text (SD-185 "Unchanged").
@@ -425,10 +454,33 @@ Notes on the table:
   row a target that is current, so the set is `NOT_SETTLED` alone. Where it cannot, the test asserts the exact set
   with each extra code's owner cited.
 - **The two decision rows.** Not probed. Their absence of a schema-valid naming form is a build-entry check.
-- **After settlement.** The same decisions read their ordinary codes.
+- **After settlement.** See `decision_codes` below; the table's other rows are not re-asserted after settlement.
 - **`fence_publisher_paused`.** `fenced(paused_fence=True)` runs, then a third incarnation's admission after the wait
   fences again (`k2`) and refuses the decision `NOT_SETTLED`. Both stale swaps return `False`, and `late(n)` is
   `False`.
+
+**`decision_codes` (N4).** `cases_gl_l6.py:570-575`, model `decision_codes`, at an idle landed fence (`fenced()`, `F_k`
+landed, no entry yet observing it), in this order:
+
+| # | Record, through the real Admission | Expected | Owner text |
+|---|---|---|---|
+| 1 | a human's never-lost record naming the enactment (a `FINDING` on `X`'s records, or a `NO_PASS` `REVIEW`), on its own setUp while unsettled | `ADMIT` | F41; `legality.py:161` |
+| 2 | `HUMAN_DECISION` `ACCEPT` on the fence attention, while unsettled | refused `NOT_SETTLED`; its entry observes `F_k` and settles `n` (R78) | R84 |
+| 3 | after (2): `HUMAN_DECISION` `ACKNOWLEDGE` on the fence attention | `SCHEMA_UNSUPPORTED` | R82: outcomes other than `ACCEPT`/`REJECT` |
+| 4 | after (2): `HUMAN_DECISION` on `n`'s late attention | `OBLIGATION_NOT_DERIVED` | no `late(n)` |
+| 5 | after (2): `HUMAN_DECISION` `REJECT` on the fence attention | `ADMIT` | R81: the first that counts |
+| 6 | after (5): `HUMAN_DECISION` `ACCEPT` on the fence attention | `OBLIGATION_NOT_DERIVED` | R81: answered, no longer derived |
+
+Each is asserted as the exact code set of its record. On `/1` (the `Lifted` default); L8m's T11 already keeps these
+codes on `/3`.
+
+**`a_successor_admitted_and_its_response_lost` (N4).** `cases_gl_l6.py:611-616`: `("NOT_SETTLED", "NOT_SETTLED", 0,
+"ADMIT")`, model `response_lost`. At the idle landed fence:
+1. request `r1`, a `HUMAN_DECISION` on the fence attention: refused `NOT_SETTLED`, one entry appended;
+2. `r1` resubmitted byte-identical: `admit` returns the recorded decision by request identity, `NOT_SETTLED`, with
+   `appended` `False` and the ledger length unchanged (the 0);
+3. a fresh request `r2` (a distinct `provenance.attempt`) with the same decision: `ADMIT`, since `r1`'s entry observed
+   `F_k` (R78).
 
 **The reading the test states.** On the real path the decision is validated at head `k2`, after `k2`'s own swap, in the
 same `admit`. "The ref still shows `B_n`" holds as a ledger fact: no entry after `n` observes anything else at that
@@ -474,7 +526,9 @@ under `PAUSED`, and a takeover fences it as `m`. `fence_coordination_state` (`re
 | `m` fenced, undecided | `("pending", amend)` | `WAITING` "awaiting the plan change of AMEND …" | no |
 | `m`'s fence kept | `(None, amend)` | `READY` | yes / yes |
 
-The author reran the probe (`probe_g_nosecond.py`), which reproduced the table.
+"no" in the last column means the coordination's task is absent from `schedule.ready()`, so `issuable` has nothing to
+pass (the probe printed `None` for it); the test asserts absence from `ready()` there, and membership of both at rows 1
+and 4. The author reran the probe (`probe_g_nosecond.py`), which reproduced the table.
 
 **Finding.** The `workflow.py:1558-1559` comment calls the pending branch "unreachable on ledgers Admission writes",
 and this run reaches it on an Admission-written ledger. The comment is too broad. Its correction is L9a's (A9-G22's
@@ -506,25 +560,48 @@ field.
 - an integration;
 - an integration after an absorption, using `move_head()`, then `submit`.
 
-**L9b's N2: the mixed `INCOMPLETE` (hypothesis).** By reading, the two owners split.
-- Admission spares only the `OBLIGATION.has_fresh` hit (`engine._stale_memory`, `:2367-2375`; `conformance_codes`,
-  `:2378-2392`).
-- Derivation routes the whole result to `REVALIDATE(x)` whenever `has_restorable` holds and any non-waiting
-  `INCOMPLETE` exists (`derivation/items.py:460-464`).
-- So a stale HAS beside a second state-dependent memory `INCOMPLETE` reads `CONFORMANCE_FAILED`, a merit, at Admission,
-  while derivation routes it as a wait.
+**L9b's N2: the mixed `INCOMPLETE` (hypothesis; revision 1, N2).**
 
-**The test of N2.** It builds such a result and asserts what owner text gives:
-- the integration design I1, "Waits, not ends": conformance `INCOMPLETE` "because of the state, not because of the
-  result, leaves `X` pending";
-- SD-152: a memory `INCOMPLETE` arising only after admission is no discrepancy.
+*What the owners do, by reading.* Admission spares only the `OBLIGATION.has_fresh` hit (`engine._stale_memory`,
+`:2367-2375`; `conformance_codes`, `:2378-2392`), so any other non-waiting `INCOMPLETE` hit is the candidate's own,
+`CONFORMANCE_FAILED`, a merit. Derivation routes the whole result to `REVALIDATE(x)` whenever `has_restorable` holds
+and any non-waiting `INCOMPLETE` exists (`derivation/items.py:460-464`).
 
-The candidate second hit is template 4 (`_t_obligation_pem_unavailable_reason`, `conformance.py:1023-1033`) after a
-recovery that also stales the HAS. The build first confirms that one result can carry both. If it cannot, N2 is
-unreachable and disclosed.
+*The second hit.* Template 4 (`_t_obligation_pem_unavailable_reason`, `conformance.py:1023-1033`), arising only after
+admission: a result admitted while the reader was `UNREADABLE`, its slot a corroborated `PEM_UNAVAILABLE` (clean, route
+1's uncertainty), and a HAS on another bound obligation; then a publication that both makes the reader `READABLE` and
+changes a dispositioned entry. At the integrating evaluation both hits hold. Whether one result can carry both is
+build-entry check 5.
 
-If the split shows, it is a D4 defect at the integration owner. It goes to L9b's repair pattern, with this test as its
-discriminator (survey M9's mutant), and L9d's case waits on that repair.
+*The route for that template-4 hit, fixed first.*
+- A10-R1 ((g)): the evaluated state's reader state counts, so after recovery the slot is `INCOMPLETE` in the
+  evaluated state (l3d `ReaderTransitions` shows the same at admission).
+- It is not result-intrinsic: the integration design I1 lists only `slots_filled`, `outcome_consistent` and
+  `citations_support` as such, and "every other template" is state-dependent. So I1's "Waits, not ends" applies:
+  `X` stays pending "with its restoring route derived".
+- The restoring route is a re-attestation: `REVALIDATE(x)`'s answer is a fresh `TASK_RESULT` for the same `X` (I3,
+  "What counts as a re-attestation"), whose slots are the result's own, so under a `READABLE` reader it can state a
+  real activation and a fresh HAS. Re-attestation cannot change content, and neither hit is about content. A10
+  decision 5's "existing `INCOMPLETE` route" is realized for a pending `X` as that `REVALIDATE(x)` (L9b §3).
+- SD-152 (Q-L7 (a)): a memory `INCOMPLETE` arising only after admission is no `DISCREPANCY`, so no principal route
+  intervenes.
+
+*The expected value.* At the integrating admission the request is refused with exactly `{CONFORMANCE_INCOMPLETE}`, a
+non-merit code: `X` stays pending, no `refused_x` ends it, and the item is not re-dispatched. Derivation derives
+`REVALIDATE(x)`. The re-attestation, under the `READABLE` reader with a fresh HAS and no `PEM_UNAVAILABLE`, is admitted
+and its integration lands.
+
+*Which side departs* is left to the probe. If Admission reads `CONFORMANCE_FAILED`, the integration owner departs. If
+derivation derives something other than `REVALIDATE(x)`, derivation does. Either goes to L9b's repair pattern with this
+test as its discriminator (L9b's mutant M9), and the case waits on that repair. If the probe shows that accepted text
+does not settle whether re-attestation restores a template-4 hit (for example because the brief at re-issue still
+names the issue-time reader state), that is a mechanism without a register row, and it goes to Stage S rather than
+being chosen here.
+
+*Template 4 alone after recovery* (no stale HAS) is the sibling: by the same reading `X` waits and `REVALIDATE(x)`
+restores it, while the baseline by reading gives `CONFORMANCE_FAILED` at Admission and "its own route" with no
+`REVALIDATE(x)` in derivation (`items.py:461-465`, `has_restorable` false). The probe runs it beside the mixed case and
+routes any departure the same way.
 
 **L9b recheck's N3: a non-qualifying current review beside a drifted one (hypothesis).** `_review_revalidations`
 (`workflow.py:1279-1304`) derives nothing when any passing, unsuperseded, unvetoed review of `X` is current (`:1299`),
@@ -555,60 +632,114 @@ shared. It goes to the repair pattern, and the test is its discriminator.
 **What the code does.**
 - `_newer_externals` takes `(holder, plan)` from `Reports.principal(None)` (`reports.py:355`). That is
   `(PRINCIPAL, standing)` with a standing plan and `(HUMAN, None)` without one (`:247-250`).
-- `carrier_pair` accepts only an obligation with `holder == "HUMAN"` and `plan is not None` (`human_carrier.py:75-76`).
+- `carrier_pair` accepts only an obligation with `holder == "HUMAN"` and `plan is not None` (`human_carrier.py:76-77`).
 
 **Probed.**
 - L8h's `_ExternalFixture` on `/3` gives `(HUMAN, None)`, with no standing plan (`l9d-probes/r196/probe_r196.py`).
 - `_PrincipalFixture` gives `(PRINCIPAL, plan.work)` (`test_gate_lift_l8h.py:250`).
 
 So "a held `NEWER_EXTERNAL` decision with a plan" does not exist:
-- with a plan, a human's `AMEND` meets a principal-held decision, which the carrier does not serve, so its unbound
-  `TASK_RESULT` stays `SCHEMA_UNSUPPORTED` (§6);
-- without a plan, the decision is the human's, and the carrier refuses it for having no plan
-  (`test_gate_lift_l8h.py:651-661`).
+- with a plan, a human's `AMEND` meets a principal-held decision, which the carrier does not serve;
+- without a plan, the decision is the human's, and the carrier refuses it for having no plan.
+
+**The no-plan half on `/3` (revision 1, B2).** `test_gate_lift_l8h.py:651` (`NoPlanAmend`) is not this evidence: it
+runs on L8h's `/1` `_ExternalFixture`, where the carrier does not exist, and submits a bare `AMEND` with no carrier
+result. The `/3` no-plan refusal l8n tests (`NoPlanHumanCarrier`, l8n:199-214) is on an S-1 realignment, not this
+family. So L9d adds it on `NewerExternal3` (`test_gate_lift_l8m_admission.py:986`, signed `/3` fixture genesis).
+Probed (`l9d-probes/r196/probe_r196_noplan.py`): a human's signed request carrying the `AMEND` of the decision and a
+human-carrier `TASK_RESULT` submitting a candidate, its task id derived as `HumanCarrierFixture.human_carrier` derives
+it:
+- `carrier_pair(...)` is `None`;
+- the decision is `REJECT` with request reasons exactly `("REF_TRANSFORMATION",)`, and the `AMEND` refused with
+  exactly `("OBLIGATION_PLAN_CHANGE_MISSING",)`; nothing admitted; one refusal entry appended;
+- the decision stays open (`updates(...)` unchanged).
+
+Each code's owner: `REF_TRANSFORMATION` is the frame reference check for a result whose transformation no admitted
+submission fixes, which a refused carrier pair leaves unfixed (the L8n detailing's baseline probe records the same
+refusal for a pair the carrier does not take); `OBLIGATION_PLAN_CHANGE_MISSING` is C8 and R119's coupling, an `AMEND`
+without its carried plan change (R178). The unbound human `TASK_RESULT` itself is the request's, not a separately
+refused record, under R23 and SD-158 as SD-189 narrows them.
 
 **What L9d tests now.**
-- (a) With a plan: the human's `AMEND` plus a submitting result against the principal-held decision, on a `/3`
-  composition joining l8h's `_PrincipalFixture` and l8n's `HumanCarrierFixture`.
-  - It is refused, with the exact code set; nothing is integrated; the decision stays open.
+- (a) With a plan: the same carrier request against the principal-held decision, on a `/3` composition joining l8h's
+  `_PrincipalFixture` and l8n's `HumanCarrierFixture` (build-entry check 6).
+  - Expected by the same reading: `carrier_pair` `None`, the request refused with nothing integrated and the decision
+    open. The exact code set is fixed at check 6, each code with its owner cited as above; a code without a citable
+    owner stops the case.
   - The human's `DECLINE` and `ESCALATE` are admitted, as R178 allows.
-- (b) Without a plan: l8h:651 already asserts the refusal. L9d cites it.
+- (b) Without a plan, on `/3`: the probe's case above, as a test.
 
 The positive case waits on Q1.
 
 **Not a SERIOUS CHALLENGE.** SD-189 and R178 are consistent. What fails is the premise of the plan's reading R196.
 R178's "complete human-AMEND evidence ... owed at L8n" has no positive instance in this family under SD-189's scope.
 
-#### L9d-R13 — S-10's declared spelling with a scheme (finding; Q2)
+#### L9d-R13 — S-10's declared spelling with a scheme: a possible D4 defect (revision 1, B1 and N1)
 
-**Owner text.** S-10 item 3 (`qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md:152-155`): an owner route has the PEM
-grammar `SOURCE@REVISION:path[#locator]`. It names this project iff `SOURCE` is a declared identity, compared exactly;
-"the list holds every spelling". A11 §4.9 says the same.
+**Owner text.**
+- Manual §16.11 (a) (`orchestrator/docs/ssds-8.0-architecture.md:1080`) as amended by A11 §4.9: "A route **names this
+  project** when its source is a declared identity"; the identities are exact locator strings and the list "holds
+  every spelling".
+- S-10 item 3 (`qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md:152-155`), the settled register text: the grammar
+  `SOURCE@REVISION:path[#locator]`; a route names this project iff `SOURCE` is a declared identity, compared exactly;
+  "One naming another source ... is external".
+- The cases: `route_from_another_declared_spelling_names_this_project` (`cases_gl_pem.py:137-147`), `("RESOLVED",
+  "EXTERNAL")`; `route_classes` (`:132-136`), another project's route `EXTERNAL`.
 
-**The PEM schema owner's grammar.** Its example is `owner/project@<rev>:path#section`
-(`source/shared/references/project-engineering-memory-schema.md:126`).
+**Who fixes the colon.** No accepted text does. The generic PEM schema gives only an example
+(`project-engineering-memory-schema.md:126`, `owner/project@<rev>:path#section`) and a preference for identity,
+revision, path and section (`:196`); it defines no `SOURCE` character class. The exclusion of `:` is D4's: `ROUTE_RE`
+(`analyzers/pem.py:338`), built at L2a, and l2a's test (`test_gate_lift_l2a.py:251`). `test_gate_lift_l8g.py:484`'s
+"a route's source carries no scheme" is a docstring.
 
-**Probe** (`l9d-probes/probe_route_https.py`, read-only):
+**Probe, both directions** (`l9d-probes/probe_route_https_r1.py`, read-only; one alternative class tried in the probe
+only):
 
-| Input | Result |
-|---|---|
-| `parse_route("https://github.com/hjin98/scientific-software-development-system@abc:a.md")` | `None` |
-| `resolve_route` of that text, with declared `(REPO, URL)` | `UNRESOLVED`, "not a route in the PEM grammar" |
-| the scheme-less `github.com/hjin98/...@abc:a.md` | parses |
-| a case variant | `EXTERNAL` |
-| `is_repositories([REPO, URL])` | `True`: the `https://` spelling can be declared, and can be a root's `repository` (`test_gate_lift_l8g.py:484-493`) |
+| Route | Baseline `ROUTE_RE` | `SOURCE` as `[^@\s]+` |
+|---|---|---|
+| this repository's `https://` spelling, declared | `UNRESOLVED` (no parse) | parses; resolves against the heads |
+| the same with `#locator` | `UNRESOLVED` | parses, locator kept |
+| another project's `https://` route | `UNRESOLVED` (no parse) | `EXTERNAL` |
+| `other/repo@abc:a.md` | `EXTERNAL` | `EXTERNAL` |
+| this repository's scheme-less spelling | parses | parses |
+| scp form `git@github.com:hjin98/x@abc:a.md` | misparses as source `git`, `EXTERNAL` | the same |
+| `URL@abc` (no path), free text | `UNRESOLVED` | `UNRESOLVED` |
 
-`test_gate_lift_l2a.py:251` pins the refusal ("a URL's ':' is outside SOURCE's grammar").
+So the settled case's `RESOLVED` is realizable, and the baseline departs from S-10 item 3 in both directions: this
+project's declared `https://` route is not resolved, and another project's `https://` route is `UNRESOLVED`, not
+`EXTERNAL`. The second matters: an `UNRESOLVED` route enters `route_states` and the dependency identity
+(`derivation/pem.py:993-1010`), which exclude `EXTERNAL` routes (E3).
 
-**Reading.** The model passes `SOURCE` as a bare string and so abstracts the grammar away. A declared spelling that
-contains `:` can never be a route's source. Such a route is `UNRESOLVED`, so it is never owner-bound and never
-misclassified as external.
+**Disposition: L9b's repair pattern, not a stakeholder question.** Accepted text fixes the behaviour and the D4 regex
+departs from it, so it is a possible D4 defect:
+1. probe (done above, read-only; the repair's probe reruns it at the real owner);
+2. repair `ROUTE_RE`'s `SOURCE` class at its one owner (`analyzers/pem.py`), read by all three route consumers
+   (`derivation/pem.py:353`, `:598`, `:649`), on every system: no route the baseline parses changes its parse, since
+   the new class is a superset only by `:`;
+3. negative tests: another project's `https://` route `EXTERNAL`; the scp form still not this project; a route
+   without a path still `UNRESOLVED`;
+4. l2a's pinned test (`test_gate_lift_l2a.py:251`) restated with its reason: a URL's `:` is inside `SOURCE`'s class
+   (A11 §4.9, S-10 item 3), and the assertion becomes the parse.
+The repair is its own serialized step on `analyzers/pem.py` (L9d-R15), checked as L9b's were. It is not part of a
+slice's test module.
 
-**What L9d tests.**
-- The scheme-less second spelling: `RESOLVED`.
-- The case variant: `EXTERNAL`.
-- The `https://` spelling's route: `UNRESOLVED`. This is asserted as the realized value pending Q2, and the case's
-  literal `RESOLVED` is reported unmatched with this reading as its reason.
+**What L9d tests (slice 5, through a real owner, N1).** On harness L (`SignedCarrier` with `MEMORY`), declare
+`[REPO, URL]` by genesis `repositories` or an admitted `REPOSITORY_IDENTITY` (l8g `Identities`, :123-147; `declare`, :374), and
+publish a root with an `AUTHORITY_BOUND` entry whose owner route names a committed owner file. Read the route's class
+from the Admission-written ledger through the production consumers: the entry's binding state and candidate standing
+in the brief (`brief_for`, `open_task`) and `Session.ask("memory", ...)`:
+- the owner route spelled with `URL` resolves and the entry is owner-bound (after the repair; before it, the test
+  fails, which is the repair's discriminator);
+- the scheme-less second spelling resolves (l2d covers it at derivation, `test_gate_lift_l2d.py:140-148`; this is
+  the owner-level rerun);
+- a case variant reads external;
+- another project's `https://` owner route reads external, and its entry is never owner-bound.
+
+**Residual, disclosed (not a question).** A declared locator containing `@` (scp form, `git@host:path`) can never be
+a route's source under S-10's own grammar, whose delimiter is `@`, with either class. It misparses as an undeclared
+source and reads `EXTERNAL`, never owner-bound. L10 discloses it beside S-10; if a register clarification is wanted
+later (split at the last `@` before `:`, or exclude `@`-bearing spellings from routes explicitly), it is S-10's
+owner's, through the SD-120 batch.
 
 #### L9d-R14 — S-4's owed tokens (L9a's index, possible finding 6)
 
@@ -648,28 +779,35 @@ They fit slice 2's fixture; the coordinating session may assign them there.
 - The new test modules below, under `orchestrator/tests/ssds/`.
 - One test-data file, `tests/ssds/data/pem-branch-1561797-PROJECT-ENGINEERING-MEMORY.md`, the frozen copy of
   `5bd71a21`'s root, asserted by blob id.
-- Nothing else: no source, no existing test, no model, no register.
+- Nothing else: no source, no existing test, no model, no register. The one exception is a repair L9d routes to
+  L9b's pattern (L9d-R11's N2 or N3 if confirmed, L9d-R13's `ROUTE_RE`), each its own step with its own record and
+  check, outside every slice; L9d-R13's repair alone also restates l2a's pinned test.
 
 **The slices.** Each has its own module and only imports existing fixtures.
 
 | Slice | Module | Cases | Harness |
 |---|---|---|---|
-| 1 Judgments | `test_gate_lift_l9d_judgments.py` | L9d-R2, R3, R4 | `Lifted` + policy tables |
-| 2 Requests | `test_gate_lift_l9d_requests.py` | L9d-R5, R12 (a), R13, R14 | `EvidenceClaims` + issuer; l8h and l8n `/3`; `SignedOffer`; l2a/l8g root fixtures |
+| 1 Judgments | `test_gate_lift_l9d_judgments.py` | L9d-R2, R3, R4 | `Lifted` + policy tables; l8n `HumanCarrierFixture` on `/3` for R4 |
+| 2 Requests | `test_gate_lift_l9d_requests.py` | L9d-R5, R12 (a) and (b), R14 | `EvidenceClaims` + issuer; l8m `NewerExternal3`, l8h and l8n on `/3`; `SignedOffer` |
 | 3 Publisher | `test_gate_lift_l9d_publisher.py` | L9d-R9, R10 | `Lifted`, l8b `FenceAndOrphanAtAdmission`, l7f `Reapply` |
 | 4 PEM, foreign root | `test_gate_lift_l9d_pem_foreign.py` | #1-#4, #9 (L9d-R16), #12, #13 (R7), #17 with interface and redispatch, #18, #21 (R8), A10-R1's reader transitions and redispatch, A10-R3 and C7 | F: l3d `MemoryLedger`, l7f `Principal`, l7e `Seventeen` |
-| 5 PEM, local root | `test_gate_lift_l9d_pem_local.py` | #6, #7, #8 (both roots), #10, #11, #15, #19, #20, #22, #23, A10-R2 | L: l8i `SignedCarrier` with `MEMORY` |
+| 5 PEM, local root | `test_gate_lift_l9d_pem_local.py` | #6, #7, #8 (both roots), #10, #11, #15, #19, #20, #22, #23, A10-R2; L9d-R13's route classes | L: l8i `SignedCarrier` with `MEMORY` |
 | 6 Memory at integration | `test_gate_lift_l9d_memory_integration.py` | L9d-R11 | l9b `StaleMemoryAtIntegration`, l7e `Seventeen` |
-| 7 Replay (#24) | `test_gate_lift_l9d_replay.py` | L9d-R17 | subclasses slices 4-6's scenario classes |
+| 7 Replay (#24) | `test_gate_lift_l9d_replay.py` | L9d-R17 | imports slices 4-6's ledger builders (not their test classes) |
 
 **Parallel and sequential.**
 - Slices 1-6 touch disjoint files: each writes only its own new module, slice 5 also the data file. So they can be
   built in parallel.
-- Slice 7 imports slices 4-6's classes and runs after them.
-- A slice that finds a defect stops at that case. The repair (L9b's pattern) is serialized on its source owner:
-  - `admission/engine.py` for L9d-R11 N2;
-  - `derivation/workflow.py` for N3.
-  It is not merged into any slice.
+- **Slice 7's structure (N8).** Slices 4-6 put each scenario that builds a ledger in a builder: a mixin with no `test_`
+  methods, or a module-level function taking a fresh fixture and returning it with its ledger written. Their own test
+  classes use the builders; slice 7 imports only the builders, so no inherited `test_*` method reruns. Slice 7 runs
+  after slices 4-6, and also after any repair that stops slice 6 (L9d-R11's N2 or N3): until such a repair lands,
+  slice 7 replays the other ledgers and records the stopped scenario as not replayed.
+- A slice that finds a defect stops at that case. The repair (L9b's pattern) is serialized on its source owner, and
+  it is not merged into any slice:
+  - L9d-R11 N2: the side the probe shows departing, `admission/engine.py` or `derivation/items.py`;
+  - L9d-R11 N3: `derivation/workflow.py`;
+  - L9d-R13: `analyzers/pem.py`, with l2a's pinned test restated. Slice 5's route-class test waits on it.
 - Item-level cases are excluded, below.
 
 #### L9d-R16 — #9 read as an admitted `INCOMPLETE`
@@ -705,7 +843,16 @@ test also clears the two content-keyed caches with `cache_clear()`.
 
 **What it asserts.** For each ledger slices 4-6 build:
 - (a) at each recorded `ADMISSION` entry, a fresh `Admission.validate` of the stored request, at its prefix, equals the
-  entry's recorded decision, reasons and refused codes;
+  entry's recorded decision, reasons and refused codes. Its inputs are pinned (N6):
+  - the prefix chain and entries read from the ledger repository, up to the entry's predecessor;
+  - `observed` set to the entry's recorded observation (`Admission.validate`'s `observed`, `engine.py:1107`), never
+    a live ref;
+  - trees from the product repository and, for fence and integration commits, the ledger repository, which retains
+    them (R95; `SignedOffer.trees`' fallback);
+  - no publisher and no clock: `validate` is steps 1-3 of the decision, before any publication or wait.
+  Whether `validate` reads anything else (a clock, a ref) is build-entry check 8. Entries whose recorded outcome
+  depends on the publication step (`ABSORPTION` entries, fences, `PublicationWaiting`) are not revalidated by (a);
+  they are replayed by derivation in (b), which reads only the ledger;
 - (b) l2f's `everything(w)` is equal across a fresh derivation and a checkpoint-resumed one, together with
   `Session.status`, `inspect`, `open_task` and `ask("memory", ...)`.
 
@@ -716,13 +863,16 @@ Slice 7 widens them from one request to whole ledgers.
 
 Each one is run before its slice's tests are fixed. A failed check stops the case and is reported. It is never
 patched around.
-1. L9d-R4: a bound adjudicator not independent of `X`'s agent author.
+1. L9d-R4: the `/3` human-carrier fixture hosting `N`'s and `P`'s reviews of the integrated human-authored `X`, and
+   `O`'s and `H`'s records.
 2. L9d-R8: the subject variant's fixture, with agent acceptors and a dependent item.
 3. L9d-R9: the earlier run's `ACCEPTANCE` and `GATE_DECISION` admitted before `n`; and the `GATE_DECISION` and
    `COORDINATION_DECISION` naming forms for `NOT_SETTLED`.
 4. L9d-R10: the fence-`ACCEPT` variant on `m`.
 5. L9d-R11: one result carrying both a stale HAS and template 4's hit.
-6. L9d-R12 (a): the `/3` composition with a standing plan and the external unit.
+6. L9d-R12 (a): the `/3` composition with a standing plan and the external unit, and its exact code set.
+7. L9d-R2: the agent adjudication's binding reaches the refused-alone path with exactly `("AUTH_ACTOR",)` (N7).
+8. L9d-R17 (a): `Admission.validate` reads no input beyond the pinned ones.
 
 ## Tests owed
 
@@ -732,22 +882,22 @@ Each test cites its expected value's source in its docstring.
 |---|---|---|---|
 | T1 | 1 | chain class | an agent upholding on an agent chain admitted; a human upholding, then an agent counter-upholding refused `AUTH_ACTOR` alone with `nonind` `False`; `chain_needs_human` on both; `ADJUDICATE(c2)`'s judges human only |
 | T2 | 1 | unknown lineage | the unattested owner agent: waiting, attention shown, its bound supersession refused; the control admitted with routes 2-4 |
-| T3 | 1 | resolver, transformation form | route 3 at a later position relieves and integrates; route 2 supersession; route 4 closed to the author adjudicator (or the recorded fallback); the earlier-position relief, labelled conditional on R194 |
+| T3 | 1 | resolver, transformation form | on the human-authored `X`: route 3 at a later position relieves; route 2 supersession; route 4 closed to `H`, refused `AUTH_ACTOR` alone, `O`'s upholding admitted (or the recorded fallback); the earlier-position relief, labelled conditional on R194 |
 | T4 | 2 | group 5 | the three S5 §8 sets with `tr` and `fail` in one request; `pass`'s and `bad`'s codes |
-| T5 | 2 | R196 | with a plan: the human's `AMEND` refused and the decision open, `DECLINE` and `ESCALATE` admitted; without a plan: l8h:651 cited |
-| T6 | 2 | S-10 route | scheme-less second spelling `RESOLVED`; case variant `EXTERNAL`; `https://` spelling `UNRESOLVED` (pending Q2) |
+| T5 | 2 | R196 | with a plan: the human carrier request refused with its exact set, nothing integrated, the decision open; `DECLINE` and `ESCALATE` admitted. Without a plan, on `NewerExternal3` (`/3`): `carrier_pair` `None`, `REJECT` with `("REF_TRANSFORMATION",)`, the `AMEND` `("OBLIGATION_PLAN_CHANGE_MISSING",)`, nothing admitted, the decision open |
+| T6 | 5 | S-10 route classes, through harness L's brief and `Session.ask` | declared `https://` owner route resolves, its entry owner-bound (fails before L9d-R13's repair); scheme-less second spelling resolves; case variant external; another project's `https://` route external, never owner-bound |
 | T7 | 2 | S-4 tokens | `REF_TARGET` ×3, `REF_OUTCOME` ×4, `BASIS_MINIMUM` ×2, admitted controls |
 | T8 | 3 | re-application | fence and `OVERTAKEN` forms; the new integration onto `F_k` or the head; the old request's exact set |
 | T9 | 3 | D1/D2 re-gating | the new run's `REVIEW(s, r1)`, `ACCEPT`, `GATE`; the earlier run's records answer nothing |
 | T10 | 3 | late after fence | kept and not kept |
 | T11 | 3 | crash after the swap | `PENDING` before each restart; the three outcomes after |
-| T12 | 3 | `NOT_SETTLED` | each naming in one request; never-lost exemption; after settlement; `fence_publisher_paused`; `id(X')` and an `X'`-framed record |
+| T12 | 3 | `NOT_SETTLED` | each naming in one request; never-lost exemption; `decision_codes`' six elements; `a_successor_admitted_and_its_response_lost`'s four; `fence_publisher_paused`; `id(X')` and an `X'`-framed record |
 | T13 | 3 | kept-fence routes | budget-spent; amend elsewhere `after == d1`; P7 per fence |
 | T14 | 3 | no second task | the four-point table through `schedule.ready` and `issuable`; the fence-`ACCEPT` row |
-| T15 | 4 | occasions and slots | #1 four occasions and none, brief through `brief_for` and `open_task`; #2; #3 against the recorded brief; #4 revert and partial revert through two integrations |
+| T15 | 4 | occasions and slots | #1 four occasions and none, brief through `brief_for` and `open_task`; #2; #3 against the recorded brief; #4 revert and partial revert through two integrations; a HAS whose `pem_basis.accepted_project_state` is `""` refused `SCHEMA_RECORD` at step 1 (`cases_gl_pem.py:598-605`'s second element, `basis_identity_checks_overlay_and_project_state`; `ledger/schema.py:342`) |
 | T16 | 4 | uncertainty routes | #9 (L9d-R16); #17 with `Session` display and redispatch through `schedule.issue`; #21 both variants (L9d-R8); A10-R1's both reader transitions, recovery, accept, reject and cause change; A10-R3: C7's citation with an uncited negative control |
-| T17 | 4 | #12, #18, #13 | `NOT_MATERIAL` and `UPDATE_PROPOSED` through the principal; a `memory.terms` `AMEND` R2 and `bind`/`change_intent` R1 through L7f's path; #13 over the live request set (L9d-R7) |
-| T18 | 5 | bindings | #6 (an owner change, `EDITORIAL` equivalence, second change), #7 and #19 (unparseable interval, A→B→A), #22 (late import and controls, `LEDGER_LOSS`), #23 and A10-R2 (two decisions, rejected `CHALLENGE`, no-plan human holder, reverse impact over an unbriefed binding) |
+| T17 | 4 | #12, #18, #13 | #12: `NOT_MATERIAL` derives nothing and `UPDATE_PROPOSED` derives a principal decision and writes nothing, through the principal; a `change_intent` of `migration` alone owes no `closeout_learning` (`plans.py:413`). #18: a `memory.terms` `AMEND` R2 and `bind`/`change_intent` R1 through L7f's path. #13's first clause: no admitted record's bytes, no brief from `brief_for`/`open_task` and no `Session.ask("memory", ...)` answer contains any entry's lesson text, only identities, kinds, states, paths and marks; its second clause over the live request set (L9d-R7) |
+| T18 | 5 | bindings | #6 (an owner change, `EDITORIAL` equivalence, second change), #7 and #19 (unparseable interval, A→B→A), #20 (reverse impact over a binding no open task's brief carries; no standing plan, the decision the human's; a rejected `CHALLENGE` and a second owner change), #22 (late import and controls, `LEDGER_LOSS`), #23 and A10-R2 (two decisions with distinct keys, the second while stale; rejected `CHALLENGE` and delayed reconciliation leave it stale) |
 | T19 | 5 | candidates and roots | #8 both roots by blob id; #10 cap and truncation count; #11 retired base entry in the frame; #15 later acceptance transition and candidate-only owner bytes review-required |
 | T20 | 6 | memory at integration | #5's and #16's other halves; A10-R1's rebase, integration and absorption checks; N2; N3 |
 | T21 | 7 | replay | L9d-R17 (a) and (b) over every slice 4-6 ledger |
@@ -767,6 +917,7 @@ Each test cites its expected value's source in its docstring.
 | `_memory_sections` dropping the owner text | T15 |
 | a non-memory template made to read the memory facts | T17's #13 |
 | `_stale_memory` restricted further | T20 |
+| `ROUTE_RE` restored to exclude `:` from `SOURCE` (after the repair) | T6 |
 | a cached `History` reused across replay | T21 |
 
 **Regression.**
@@ -799,9 +950,33 @@ Each test cites its expected value's source in its docstring.
 | Question | Recommended answer | Alternative and its consequence |
 |---|---|---|
 | **Q1 (L9d-R12): R196's positive human `AMEND` of a `NEWER_EXTERNAL` decision has no instance.** SD-189's carrier serves only a human-held coordination bound to a plan. This family is principal-held when a plan stands and plan-less when it does not. | **(a)** Record R196's positive case as empty under SD-189's scope. L9d tests the refusal with a plan, and cites the no-plan refusal. L10 discloses that a human answers this family only with `DECLINE` or `ESCALATE`, and that `AMEND` comes from the principal. R196's text is corrected in the plan by its author. Cost: none in code; R178's "complete human-AMEND evidence" is closed as vacuous for this family. | **(b)** Widen the carrier to a human's `AMEND` of a principal-held decision. This changes SD-189's scope (a new decision). It needs a Stage S item or register row, its own detailing and both families' checks, and it reopens L8n's pairing and replay. |
-| **Q2 (L9d-R13): a declared spelling with a scheme cannot be a route's source.** | **(a)** Read S-10's case through schema 1's route grammar. The settled meaning is "a parsed route's `SOURCE` compared exactly with the declared list". L9d tests a second scheme-less spelling `RESOLVED` and the `https://` route `UNRESOLVED`, and L10 discloses that such a spelling can be a root's `repository` but never a route's source. Cost: a case note; no code. | **(b)** Widen `ROUTE_RE` to accept a scheme. That changes the PEM schema owner's route grammar (generic protocol source), which is not SSDS D4's to change. An `scp`-form locator (`git@host:path`) would also make `@` and `:` ambiguous. |
+
+Revision 0's Q2 is withdrawn (revision 1, B1): accepted text (Manual §16.11 (a), A11 §4.9, S-10 item 3) fixes the
+behaviour and D4's `ROUTE_RE` departs from it, so it goes to the repair pattern (L9d-R13). No stakeholder choice
+remains for the `https://` case. The `@`-bearing (scp form) residual is a disclosure, routed to S-10's owner if a
+clarification is ever wanted.
 
 R194 needs no new question: it is the SD-120 batch's already, and L9d-R4 labels the dependent test.
+
+## Revision 1: repairs after the same-family check of `7e2c3403`
+
+The check (`scratch-l9-2026-11-20/l9d/check-7e2c3403.md`, Claude, independent of the drafter) was NO-PASS on B1 and
+B2, with notes N1-N9 and no SERIOUS CHALLENGE. The draft was first rebased onto `e54d7aa4` (G2 workplan revision 10
+accepted, plan revision 187), which changed only the header's revision-10 paragraph: SD-227 now binds.
+
+| Finding | Disposition |
+|---|---|
+| **B1** Q2 put the `:` exclusion on the generic PEM schema, called the case unrealizable, and missed the converse | Repaired. L9d-R13 rewritten: the exclusion is D4's `ROUTE_RE`; Manual §16.11 (a), A11 §4.9 and S-10 item 3 fix the behaviour; the probe now runs both directions and shows a narrower class realizes the case and makes another project's `https://` route `EXTERNAL`. Routed to L9b's repair pattern on `analyzers/pem.py`, with negative tests and l2a:251 restated; Q2 withdrawn. The scp-form residual is a disclosure. |
+| **B2** R196's no-plan half cited a `/1` test | Repaired. L9d-R12 and T5: the `/3` no-plan carrier refusal for this family on `NewerExternal3`, probed: `carrier_pair` `None`, `REJECT` with `("REF_TRANSFORMATION",)`, the `AMEND` `("OBLIGATION_PLAN_CHANGE_MISSING",)`, the decision open. Q1's conclusion stands. |
+| **N1** T6 called `resolve_route` directly | Repaired. T6 moves to slice 5 and reads the class through harness L's brief and `Session.ask`. |
+| **N2** L9b's N2 had no concrete expected value, and its owner was pre-assigned | Repaired. L9d-R11 fixes the route for a template-4 hit after recovery first (A10-R1 (g); I1's state-dependent templates; I3's re-attestation; SD-152), then states the expected value: exactly `{CONFORMANCE_INCOMPLETE}`, `X` pending, `REVALIDATE(x)`, and the re-attestation integrating. The departing side is left to the probe; a gap in accepted text goes to Stage S. The template-4-alone sibling is added. |
+| **N3** R4 mapped the model's human author to an agent | Repaired. L9d-R4 runs on L8n's `/3` human carrier, so `X`'s author is the human `H` and the transformation-review form is kept; the fallback no longer claims route 4's closure in that form. |
+| **N4** `NOT_SETTLED`'s cases not itemized | Repaired. L9d-R9 tables `decision_codes`' six elements and `a_successor_admitted_and_its_response_lost`'s four. |
+| **N5** four coverage omissions | Repaired. T17 gains #12's `migration` clause and #13's no-lesson-text clause through Admission and the interface; T18 names #20; T15 takes `basis_identity_checks_overlay_and_project_state`'s empty `accepted_project_state`. |
+| **N6** replay inputs | Repaired. L9d-R17 (a) pins the prefix, `observed`, trees and the absence of a publisher and clock; publication-dependent entries go to (b); build-entry check 8. |
+| **N7** R2's policy table and binding | Repaired. L9d-R2 states the `[domains.D4]` table and adds build-entry check 7. |
+| **N8** slice 7's structure | Repaired. L9d-R15: builders or mixins without `test_` methods; slice 7 also waits on slice 6's repairs. |
+| **N9** citations | Repaired: `human_carrier.py:76-77`; `admit_lifecycle` at `engine.py:928`; R12 (a)'s exact code set is fixed at check 6 with owners cited; T14's "no" means absent from `ready()`. |
 
 ## Evidence state, memory and scientific checks
 
@@ -810,7 +985,8 @@ R194 needs no new question: it is the SD-120 batch's already, and L9d-R4 labels 
 - They also rest on read-only probes on scratch fixtures, under
   `/tmp/claude-1000/-home-samjin-agent-skills-scientific-software-development-system/b40e5782-cd76-4a02-a1d4-96922b498644/scratchpad/l9d-probes/`.
   That scratchpad may be cleared; the outputs are summarized in the readings above.
-- **Probes the author wrote and ran:** `probe_route_https.py`, `g5/probe_group5.py`, `r196/probe_r196.py`.
+- **Probes the author wrote and ran:** `probe_route_https.py`, `g5/probe_group5.py`, `r196/probe_r196.py`; in
+  revision 1, `probe_route_https_r1.py` and `r196/probe_r196_noplan.py`.
 - **Probes the delegated agents wrote and the author reran:** `g4/probe_a_reapply.py`, `probe_b_d2.py`,
   `probe_g_nosecond.py`; `pem/p1_foreign.py`, `p3_planaccept_full.py`, `p4_redispatch.py`, `p5_groupfive.py`,
   `p7_subject.py`.
@@ -824,7 +1000,7 @@ memory-bound workplan.
 - It is not a source of lessons for this decision.
 
 **Scientific checks.**
-- Findings: Q1 and Q2; the non-discriminating #13 and #21 subject tests; the `workflow.py` comment; N2 and N3 as
+- Findings: Q1; L9d-R13's possible D4 defect; the non-discriminating #13 and #21 subject tests; the `workflow.py` comment; N2 and N3 as
   hypotheses. None is scientific.
 - Realized results: none produced, reviewed or prepared as gate evidence. The probes' outputs are feasibility
   observations, not acceptance evidence.
