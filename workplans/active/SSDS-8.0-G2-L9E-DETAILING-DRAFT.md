@@ -1,8 +1,9 @@
 # L9e the Dispatcher's runtime on scratch compositions
 
-Proposed detailing under SSDP 7.2.1, revision 1. Claude (Anthropic family) drafted it. Draft 1 (`02fe465b`) was
-NO-PASS at its same-family check on B1 and B2, with notes N1-N9 and SC-L9e-1's fairness notes. Revision 1 repairs
-them (last section). Readings are labelled provisionally `L9e-R1` to `L9e-R9` and are renumbered when merged into the
+Proposed detailing under SSDP 7.2.1, revision 2. Claude (Anthropic family) drafted it. Draft 1 (`02fe465b`) was
+NO-PASS at its same-family check on B1 and B2, with notes N1-N9 and SC-L9e-1's fairness notes. Revision 1
+(`803a0165`) repaired them. Its recheck closed B1 and B2 and was NO-PASS on R-B1, with R-N1 to R-N4, which revision 2
+repairs (last two sections). Readings are labelled provisionally `L9e-R1` to `L9e-R9` and are renumbered when merged into the
 plan.
 Baseline `5bd71a21` (`claude/g2-rev10`); gate-lift plan §4.11, row L9e (C9-G7 to C9-G10, A9-G24, A9-G25).
 
@@ -143,8 +144,10 @@ names neither `integration_due` nor `ServePass`. The stale docstrings are update
    - Any decision is recorded `DECIDED`, and its producing task is finished through `rerequest`.
 2. **Derivation.** The workflow is derived at `chain()`'s held head.
 3. **Suspension, resumption and finishing**, before any submission, so a task suspended in this pass submits
-   nothing. Each open task `t` is taken in `task_id` order, and at most one of the rules below acts on it in one pass
-   (revision 1, B2):
+   nothing. Each open task `t` is taken in `task_id` order (revision 1, B2; restated in revision 2, R-N1):
+   - (i) and (ii) are exclusive;
+   - (iii) also acts on a task that (i) suspended in this pass;
+   - (iv) acts only on a task that none of (i) to (iii) touched.
    - **(i) Trigger (L9e-R3).** If `t` is running and `blocking_reports(t)` has a member that no earlier `SUSPENDED`
      or `RESUMED` entry of `t` covers, `t` is suspended, covering every such member.
    - **(ii) Re-suspension (L9e-R5).** Only when (i) did not act: if `t` is running, has been resumed before, and
@@ -357,7 +360,7 @@ runs in.
 - **What is deferred.** Which session a live harness's attempt runs in is the adapter's, with F8, and is disclosed at
   L10. If a live adapter needs a fresh session, it is a Stage S or Manual question then.
 
-**(b) After an `AMEND`: no reissue; a non-current task is finished, not resumed.**
+**(b) After an `AMEND`: no reissue; a non-current task with no admitted result is finished, not resumed.**
 - §11.2: "tasks whose basis names a changed item become non-current ... Running tasks remain bound to their basis;
   no revision pretends an old task saw new requirements". A task reissued under the amended item would pretend
   exactly that.
@@ -375,21 +378,33 @@ first row that holds, reading `o`, `t`'s obligation, at the held head:
 | # | Condition at the held head | Outcome |
 |---|---|---|
 | 1 | `o` is no longer derived | **finished** (F73's pattern) |
-| 2 | `Workflow.contract_revision(o)` differs from the envelope's `contract_revision` (an `AMEND` changing `t`'s item; an R1 tightening) | **finished** |
-| 3 | `Workflow.readiness(o)` is `ANSWERED` (`derivation/workflow.py:1526-1527`, `:1529-1530`), or `Workflow.discharge(o)` is `DISCHARGED` or `DISCHARGED_PROVISIONAL` | **finished** |
-| 4 | `t`'s `TASK_RESULT` is admitted | **resumed** (journal only): no attempt is handed out, and its held integration is released (L9e-R3) |
+| 2 | `Workflow.readiness(o)` is `ANSWERED` (`derivation/workflow.py:1526-1527`, `:1529-1530`), or `Workflow.discharge(o)` is `DISCHARGED` or `DISCHARGED_PROVISIONAL` | **finished** |
+| 3 | `t`'s `TASK_RESULT` is admitted | **resumed** (journal only): no attempt is handed out, and its held integration is released (L9e-R3) |
+| 4 | `Workflow.contract_revision(o)` differs from the envelope's `contract_revision` (an `AMEND` changing `t`'s item; an R1 tightening) | **finished** |
 | 5 | readiness is `READY` or `READY_PROVISIONAL` | **resumed as attempt `j`** |
 | 6 | otherwise (`WAITING`) | **stays suspended**, rechecked each pass |
 
 Notes on the table:
-- **Row 3, the defect it repairs.** An answered judgment or coordination obligation stays derived but is never
-  `READY` again. Draft 1 kept such a task suspended for good, holding its envelope outstanding for key retirement
+- **Row 2, the defect it repairs (B1).** An answered judgment obligation stays derived but is never `READY` again.
+  Draft 1 kept such a task suspended for good, holding its envelope outstanding for key retirement
   (`journal.py:220-232`). Two reachable cases:
-  - while `t` waits, an authenticated human records the judgment on its target (Manual §10.3: "recorded on its target
-    by an authenticated human");
-  - a principal's coordination task waits, and its `COORDINATE` is answered by a human's decision.
-- **Row 4.** Every task ends in exactly one result (catalogue §8.3 step 7), so a task whose result is admitted is
+  - while a review task waits, an authenticated human records the judgment on its target (Manual §10.3: "recorded on
+    its target by an authenticated human");
+  - while an adjudication task waits, a human's `ADJUDICATION` answers its `ADJUDICATE`.
+- **A coordination task (revision 2, R-N2).** `COORDINATE` is not an answered kind (`ANSWER_KIND`,
+  `workflow.py:45-46`). A report's `COORDINATE` resolved by a decision in force is no longer derived
+  (`reports.py:325-330`). So a coordination task whose `COORDINATE` is answered by a human's decision is finished by
+  row 1, not row 2.
+- **Row 3.** Every task ends in exactly one result (catalogue §8.3 step 7), so a task whose result is admitted is
   never handed a new attempt.
+- **Why row 3 precedes row 4 (revision 2, R-N3).** A task with an admitted result and a held integration is not
+  finished on a contract-revision change; it is resumed, releasing its integration.
+  - Whether its `X`, produced under the earlier revision, may still integrate is derivation's and Admission's:
+    `integration_due` and steps 1-9 (§11.2: "Running tasks remain bound to their basis").
+  - Finishing the task would leave `X` pending with nobody to submit it. That would strand the item obligation, whose
+    pending candidate "keeps its own routes" (§10.4).
+  - Once `X` stops being pending, L9e-R7 (a) finishes the task.
+  - Row 4 then applies only to a task with no admitted result, whose next result F36 would refuse.
 - **Row 6, disclosed.** A `WAITING` can recover (a judge becomes eligible, a plan acceptance is admitted). It may also
   never recover: an upheld blocking challenge of `t`'s own, for example, leaves the target `BLOCKED` until a new
   revision or candidate, and a new one derives a new obligation (so row 1 then finishes `t`). Derivation cannot say
@@ -454,18 +469,31 @@ touch in this pass is finished when (a) or (b) holds, and (c) does not:
   - no `X` exists such that `Items.pending` over items and parts (or `contract_pending`, R125) names `X` for `t`'s
     obligation and `Workflow.submitting_result(X)`'s binding names `t`;
   - no journaled integrating request of `t` is undecided.
-- **(b) It is non-current while running.** L9e-R6's rows 1 to 3 hold for it: its obligation is gone, its contract
-  revision is no longer the envelope's, or the obligation is answered or discharged.
-  - This covers a task whose only `TASK_RESULT` was refused, for example `OBLIGATION_CONTRACT_STALE` (F36, F37).
+- **(b) It is non-current while running.** L9e-R6's rows 1 or 2 hold for it (its obligation is gone, answered or
+  discharged), or it has no admitted `TASK_RESULT` and row 4 holds (its contract revision is no longer the envelope's).
+  A task with an admitted result and a pending `X` is left to (a), for row 3's reason (revision 2, R-N3).
+  - This covers a task whose only `TASK_RESULT` was refused, for example `OBLIGATION_CONTRACT_STALE` (F36, F37), on
+    every system and route, `/3` harness tasks included ((c) restricts (a) only).
     Today such a task is never finished. Under an R1 tightening it keeps its obligation, so it is never issued again.
     L9e-R6's stranding argument applies to running non-current tasks as well as suspended ones.
   - On a live route, the adapter cancels the session (the harness SPI's `cancel`, catalogue line 2422; F8). Any
     result that arrives later is refused (F36), as it would be anyway.
   - **Alternative:** finish only once Admission has refused a result of the task. A manual task might never submit
     one, which strands its obligation.
-- **(c) Excluded: a `HARNESS` task on a ledger where `collection_system(state)` holds.** That is the signed `/3`
-  collection fixture, whose owner `Collector.complete` finishes the task after its offer (`collection.py:122-139`).
-  The pass must not free the obligation between the result's admission and the collection.
+- **(c) An exclusion from (a) only (revision 2, R-B1).** (a) does not finish a `HARNESS` task on any ledger where
+  `collection_system(state)` holds.
+  - **Its reach.** That predicate is `state.h.ruleset(state.n)["system"] == "ssds-rules/3"` (`derivation/offers.py:24-25`,
+    `ledger/schema.py:24`), so (c) covers every `HARNESS` task on every `/3` ledger, not only the signed collection
+    fixture.
+  - **Its reason.** For such a task, "its work is done" is `Collector.complete`'s to decide: it finishes the task after
+    an `ACCEPT` or an empty collection (`collection.py:122-139`). The pass must not free the obligation between the
+    result's admission and the collection.
+  - **(b) still applies to these tasks.** A `/3` harness task made non-current while running is finished by (b),
+    including one whose only result was refused `OBLIGATION_CONTRACT_STALE`. `Collector.complete` cannot finish it:
+    it needs an admitted result (`collection.py:126-128`).
+  - **Disclosed (revision 2, R-N4; pre-existing).** `Collector.complete` leaves a task open after a `REJECT`
+    collection (`collection.py:136-138`). Such a `/3` harness task, still current, has no finisher. It is listed for
+    L10 with the Collector as its owner. (b) finishes it if it later becomes non-current.
 
 **Alternative.** Leave it, disclosed at L10 as unbuilt mechanical retry through the journal. It is outside C9-G7 to
 C9-G10. The check of draft 1 agreed it belongs in L9e, since the pass is its only natural owner, within these limits.
@@ -555,6 +583,7 @@ revision 10 passes its check. L9e has no other reason to precede 7a:
   - R193's `/1` reach (L9e-R3), and the `/1` resumption after `ESCALATE` or `CHALLENGE` (L9e-R4);
   - which session a live attempt runs in (L9e-R6 (a), with F8);
   - a suspended task whose `WAITING` never recovers (L9e-R6, row 6);
+  - a `/3` harness task left open by `Collector.complete` after a `REJECT` collection (L9e-R7 (c), R-N4; pre-existing);
   - the `--handoff-task` route's refusal of a suspended task (What does not change);
   - the `/1`-`/3` asymmetry, if C59 is answered B or B-interim.
 
@@ -570,8 +599,8 @@ never from the code under test.
 | T2 | the `/3` trigger (L9e-R3) | Each record is admitted through signed Admission as a mid-task report bound to an open task. **Suspends:** a blocking `HUMAN_QUESTION`; a `serious: true, blocking: false` `CHALLENGE` (SD-219). **Suspends nothing:** a `blocking: false` `AMENDMENT_REQUEST`; a report bound to another task; a report that does not act. **Per C59:** a `BLOCKER` without the flag suspends (A, C) or not (B, B-interim). **Two reports in one pass:** one `SUSPENDED` entry covering both. **Decided before the pass:** suspended and resumed in the same pass as attempt 2 (§15.3). **Raised while suspended:** covered by the `RESUMED` entry; the next pass does not re-trigger. **While suspended:** obligation not re-issued (`issuable`); integration held although `integration_due` holds; `Collector.handoff` refused |
 | T3 | the `/1` trigger and gate (L9e-R3, L9e-R4) | On a scratch `/1` ledger. **Suspends:** a `BLOCKER`, with the flag true, false or absent (F67). **Suspends nothing:** a blocking `HUMAN_QUESTION`, `AMENDMENT_REQUEST` or serious `CHALLENGE` (R193). **Resume after the decision:** a `MATERIAL` `BLOCKER` resumes after an admitted `RESOLVE_LOCAL`, with its attention still derived; likewise after `ESCALATE` and after a `CHALLENGE` outcome (L9e-R4's D4 choice). **`DECLINE`:** the task resumes when still eligible, and is finished when its obligation is gone (catalogue §15.5's "resumes or ends", read through L9e-R6's table). **Waits:** the journal refuses to resume while the `COORDINATE` is open. **Carried:** `ResumeGate1` unchanged |
 | T4 | re-suspension (L9e-R5) | **On `/3`:** resumed after `ANSWER`, then re-suspended when the answer is withheld by a loss boundary and when it is revoked; the earlier attempt's admitted records unchanged (S-20); resumed again after a new answer as attempt 3. **Order (B2):** a task resumed as attempt 2 that raises a new blocking report r2 is suspended once, by the trigger, covering r2; after r2's resolution it resumes as attempt 3; the following pass records nothing, and no attempt 4 exists. **On `/1`:** a `COORDINATION_DECISION` challenged and upheld re-suspends (§15.2) |
-| T5 | the new attempt (L9e-R6) | **Same task:** no new `ISSUED` or attestation; `journal.envelope(t)` unchanged; no `REISSUE` derived. **Attempt `j`:** the journal's attempt accessor gives 2 after the first resumption and 3 after the second, and the pass's report hands that `j` to the route (Admission accepts any digits, so the admitted actor `agent:<t>/<j>` is not the discriminating assertion). **Workspace:** the same one returned on the `/3` collection fixture. **Journal level only (N3):** no new attestation is recorded. **No budget:** `(o, k)` and `journal.attempts(o)` unchanged by a resumption (§10.3, catalogue §13). **Item-changing `AMEND`** (through L7f's principal route): finished, not resumed, no `REISSUE`, and the new task issued at the new head once `READY`. **`AMEND` of another item:** resumed. **Answered while waiting (B1):** a suspended review task whose `REVIEW` is answered by an authenticated human's judgment on its target is finished; a suspended coordination task whose `COORDINATE` is answered by a human's decision is finished. **Discharged:** finished. **Not `READY`** (a review task with no eligible judge): stays suspended, then resumes when a judge is eligible. **A task whose result is admitted:** resumption hands no attempt and releases its integration |
-| T6 | finishing (L9e-R7) | A NO-PASS review of `X` leaves the implementer task finished, and `would_issue` gives iteration `k+1`'s task (F73); a records-only result's task finished; a task with a submittable `X` not finished; a task with an undecided journaled integrating request not finished. **Refused result (N5):** a running task whose result was refused `OBLIGATION_CONTRACT_STALE` after an R1 tightening is finished, and a new task under the new revision is issued once `READY`. **Harness exclusion (N5):** on the `/3` collection fixture, a `HARNESS` task whose result is admitted is not finished by the pass before `Collector.complete`, which finishes it |
+| T5 | the new attempt (L9e-R6) | **Same task:** no new `ISSUED` or attestation; `journal.envelope(t)` unchanged; no `REISSUE` derived. **Attempt `j`:** the journal's attempt accessor gives 2 after the first resumption and 3 after the second, and the pass's report hands that `j` to the route (Admission accepts any digits, so the admitted actor `agent:<t>/<j>` is not the discriminating assertion). **Workspace:** the same one returned on the `/3` collection fixture. **Journal level only (N3):** no new attestation is recorded. **No budget:** `(o, k)` and `journal.attempts(o)` unchanged by a resumption (§10.3, catalogue §13). **Item-changing `AMEND`** (through L7f's principal route): finished, not resumed, no `REISSUE`, and the new task issued at the new head once `READY`. **`AMEND` of another item:** resumed. **Answered while waiting (B1):** a suspended review task whose `REVIEW` is answered by an authenticated human's judgment on its target is finished; a suspended adjudication task whose `ADJUDICATE` is answered by a human's `ADJUDICATION` is finished (row 2); a suspended coordination task whose `COORDINATE` is resolved by a human's decision is finished (row 1, R-N2). **Result admitted, revision changed (R-N3):** a suspended task with an admitted result and a pending `X`, after an R1 tightening, is resumed journal-only and its integration is submitted when `integration_due` holds; it is not finished. **Discharged:** finished. **Not `READY`** (a review task with no eligible judge): stays suspended, then resumes when a judge is eligible. **A task whose result is admitted:** resumption hands no attempt and releases its integration |
+| T6 | finishing (L9e-R7) | A NO-PASS review of `X` leaves the implementer task finished, and `would_issue` gives iteration `k+1`'s task (F73); a records-only result's task finished; a task with a submittable `X` not finished; a task with an undecided journaled integrating request not finished. **Refused result (N5):** a running task whose result was refused `OBLIGATION_CONTRACT_STALE` after an R1 tightening is finished, and a new task under the new revision is issued once `READY`. **Harness exclusion (N5, R-B1):** on the `/3` collection fixture, a `HARNESS` task whose result is admitted is not finished by (a) before `Collector.complete`, which finishes it. **A `/3` harness task made non-current (R-B1):** one whose only result was refused `OBLIGATION_CONTRACT_STALE` after an R1 tightening is finished by (b) |
 | T7 | the model cases at the pass, on `/3` (N8: `attention_alone_does_not_resume_blocker` holds only under `/3`'s set) | `cases_gl_attention.py:166-173`: `question_answer_resumes` (`True`), `attention_alone_does_not_resume_blocker` (`False`), `all_blocking_reports_must_resolve` (`False`), `resolved_but_other_wait_remains` (`False`). L9a's index rows 134-137 move from "waits L9e" to RA |
 | T8 | the reruns (L9e-R8) | each selected L9d test, its task issued through the journal, run through the pass; the request byte-equal to `integration_request` from the same `Issued` within the rerun; the same decision, reason codes and outcome class as the L9d test expects |
 
@@ -594,7 +623,9 @@ never from the code under test.
 - `handoff` not refused while suspended;
 - R7 finishes a task with a submittable candidate;
 - the `/1` trigger skips a `BLOCKER` whose flag is false or absent;
-- the attempt number counted from 1 at the first resumption (N1).
+- the attempt number counted from 1 at the first resumption (N1);
+- (c) applied to (b): a `/3` harness task made non-current is never finished (R-B1);
+- the contract-revision row before the admitted-result row: a task holding an integration is finished and its `X` never submitted (R-N3).
 
 **Regression.**
 - the SSDS and Core suites;
@@ -611,7 +642,7 @@ never from the code under test.
 ## Notes for the check
 
 - **N1, L9e-R6's sufficiency.** Draft 1's check agreed that S-20's "subject to current eligibility" with F36
-  owns finishing a non-current task, so S-29 stays undrafted. Revision 1's table (rows 3 and 6) is to be checked.
+  owns finishing a non-current task, so S-29 stays undrafted. The table's rows 2 to 4 (revision 2's order) and row 6 are to be checked.
 - **N2, L9e-R7.** The check agreed it belongs in L9e. Its exact rule (revision 1) is to be checked.
 - **N3, L9e-R3's held-work choices.** The integration is held for a suspended task, and `Collector.handoff` refuses one,
   which also changes `--handoff-task` (disclosed). These are D4 choices with alternatives stated.
@@ -673,8 +704,8 @@ The check (Claude, `scratch-l9-2026-11-20/l9e/check-02fe465b.md`) was NO-PASS on
 fairness notes N-SC1 to N-SC4. It raised no new SERIOUS CHALLENGE and confirmed SC-L9e-1's routing.
 
 **Blockers.**
-- **B1, an answered or discharged obligation.** L9e-R6 (b) now has an ordered eligibility table. Row 3 finishes a task
-  whose obligation is `ANSWERED` or discharged. Row 6 keeps only a `WAITING` suspended, disclosing that it may never
+- **B1, an answered or discharged obligation.** L9e-R6 (b) now has an ordered eligibility table. Row 3 (row 2 since revision 2)
+  finishes a task whose obligation is `ANSWERED` or discharged. Row 6 keeps only a `WAITING` suspended, disclosing that it may never
   recover. T5 gains the answered-while-waiting cells, and the mutants list gains B1's mutant.
 - **B2, the order in step 3.** L9e-R2's step 3 now states the order: (i) trigger, (ii) re-suspension only when (i) did
   not act, (iii) eligibility and resumption, (iv) finishing only for a task (i) to (iii) did not touch.
@@ -719,3 +750,20 @@ fairness notes N-SC1 to N-SC4. It raised no new SERIOUS CHALLENGE and confirmed 
   Manual amendment batch). The SERIOUS CHALLENGE section gains the text that leans toward B.
 - **N-SC4.** A's widening of `resumption_blockers` on `/1` fixtures is stated, with behaviour unchanged.
 - The recommendation stays A.
+
+## Revision 2: repairs after the recheck of `803a0165`
+
+The recheck (Claude, `scratch-l9-2026-11-20/l9e/recheck-803a0165.md`) closed B1 and B2. It was NO-PASS on R-B1, which
+revision 1 introduced, with notes R-N1 to R-N4. It raised no new SERIOUS CHALLENGE.
+- **R-B1, repaired.** L9e-R7 (c) now restricts (a) only, and states its true reach: every `HARNESS` task on every `/3`
+  ledger, since `collection_system` is "the ruleset is `ssds-rules/3`". (b) finishes a `/3` harness task made
+  non-current, including after a refused stale result; draft text claiming otherwise is corrected. T6 gains the cell
+  and the mutants list gains "(c) applied to (b)".
+- **R-N1, applied.** Step 3's ordering sentence now says exactly which rules can act together.
+- **R-N2, applied.** Row 2's examples are a review answered by a human's judgment and an `ADJUDICATE` answered by a
+  human's `ADJUDICATION`. A resolved `COORDINATE` is attributed to row 1. T5 is updated.
+- **R-N3, reordered.** The admitted-result row now precedes the contract-revision row, with the reason: a task's
+  admitted `X` stays derivation's and Admission's to integrate or refuse, and finishing the task would strand the
+  pending candidate. L9e-R7 (b) is aligned. T5 gains the cell and the mutants list gains the reversed order.
+- **R-N4, disclosed.** `Collector.complete` leaves a task open after a `REJECT` collection (pre-existing). It is
+  listed for L10 with the Collector as its owner.
