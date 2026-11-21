@@ -1,0 +1,531 @@
+# L9e the Dispatcher's runtime on scratch compositions
+
+Proposed detailing under SSDP 7.2.1, draft 1, unchecked. Claude (Anthropic family) drafted it. Readings are labelled
+provisionally `L9e-R1` to `L9e-R9` and are renumbered when merged into the plan.
+Baseline `5bd71a21` (`claude/g2-rev10`); gate-lift plan §4.11, row L9e (C9-G7 to C9-G10, A9-G24, A9-G25).
+
+## SERIOUS CHALLENGE SC-L9e-1: a `BLOCKER` without `blocking: true` is not a blocking report on `/3`
+
+- **What is wrong.** Manual §15.1's table says a `BLOCKER` "can block" "the raising task". The table qualifies
+  `AMENDMENT_REQUEST` and `HUMAN_QUESTION` with "(if blocking)", and the challenge row with "(if blocking; serious
+  always)". It gives the `BLOCKER` no such qualifier.
+  - R189, as SD-219 amended it, defines a blocking report as a record bound to `t` "whose `fields.blocking` is true,
+    or an acting `CHALLENGE` ... whose `fields.serious` is true".
+  - The schema makes `blocking` optional on every report kind (`ledger/schema.py:206`, `:458`; only `materiality`
+    is required). A `BLOCKER` that omits the flag, or sets it false, passes `record_violations` (probe P1).
+  - Such a `BLOCKER` is outside R189's set. `resumption_blockers` names nothing for it, on `/3` and on `/1`, while its
+    `COORDINATE` is derived and open (probe P1).
+- **The consequence for L9e.** R193 gives `/3` R189's set and `/1`/`/2` F67's "A `BLOCKER` suspends a task", which
+  has no flag. Built as written:
+  - on `/1`, every `BLOCKER` suspends its task;
+  - on `/3`, the system that widens the semantics, a `BLOCKER` without the flag suspends nothing, and its task runs on
+    while its `COORDINATE` waits.
+- **Why it is material, and its precedent.** This has the structure of SC1, which SD-219 decided. SC1 was §15.1's
+  "serious always" against a flag-only set. Here it is §15.1's unqualified `BLOCKER` row against the same set. L8m's
+  same-family recheck of `68ba14ed` asked (N4) whether "blocking report" meant the field or the kind `BLOCKER`.
+  Revision 2 answered "the field" without weighing the `BLOCKER` row.
+- **Earliest owner.** R189's definition as SD-219 fixed it, a stakeholder decision. A detailing cannot widen it. It is
+  asked as C59 below.
+- **What waits on the answer.** Only L9e-R3's `/3` set and the T2 cells marked "per C59". Everything else in this
+  draft holds under either answer.
+
+## Authority
+
+The decisions are already made. This draft only realizes them.
+- **Manual (blob at `5bd71a21`):** §10.3 (iterations and attempts), §11.2, §11.5 (3), §12.2, §12.4's R0 row,
+  §15.1-§15.3, §16.8 ("suspended tasks resume").
+- **Catalogue:** §3.1 (operational facts in the journal), §8.3 step 7, §9.1, §10.3, §12.2, §13's budgets,
+  §15.3, §25.1's `AGENT` identity row.
+- **The G2 register's S-20 row (SD-212).** Its text is batch 8's "PC-4 and resumption" paragraph in the round record,
+  adopted as a register reading: "enables a new attempt (subject to current eligibility and other waits)" and
+  "Reopened decisions suspend dependent work again; no existing attempt's execution is rewritten".
+- **The stakeholder record:** SD-212, SD-218, SD-219.
+- **Accepted plan readings:**
+  - from the integration design: I6 and I11;
+  - from L7: R98, R99, R109, R125;
+  - from L8m: R181 and R189, as revision 5 amended it;
+  - from §4.11: R193;
+  - from Phase F: F8, F65, F67, F69, F73 and F95.
+- **G2 workplan revision 10 (SD-227 to SD-232).** It binds only after the bounded GPT-family check now running.
+  L9e-R9 uses one of its readings: S-25 (b)'s, that the quiescence list names legacy-process runs (SD-228). Nothing
+  else here depends on batch 10.
+
+**Survey corrections and premises used.**
+- Survey C's "`resume` is ungated on `/1`" (C9-G7) is current. Survey A's SC-A1 premise is stale since `635acbdf`,
+  as R193 says.
+- C9-G9's "nothing ties a resumption to [the retry budget]" is right. The budget it cites is F95's `Budget`
+  (`dispatcher/realize.py:85-93`). That budget bounds the Executor's runs for `REALIZE` and `RERUN`. It is not a
+  budget for agent tasks (L9e-R6).
+
+## What does not change
+
+- **F1 (GR13).** Every real ledger keeps `serve` observe-only:
+  - `cli.Composition.serve` (`cli.py:294-304`) and `dispatcher serve` → `observe` (`cli.py:509-533`,
+    `dispatcher/schedule.py:173-186`) are untouched;
+  - `engine.shadow_boundary` still refuses every candidate (`admission/engine.py:144-145`).
+- **R109.** The CLI composition root constructs no publisher, ref reader or clock (`test_gate_lift_l7a.py:211-222`,
+  `NoProductionWiring`, unchanged). GR9's lifecycle opt-in is unchanged.
+- **Derivation outputs.** Derived obligations, readiness, refusal codes and inspector text stay byte for byte on
+  every system. L9e adds two read-only queries (L9e-R3, L9e-R4) and changes no existing output.
+  - The one exception is answer A of C59: it widens `resumption_blockers` on `/3` fixtures by the `BLOCKER`s
+    without the flag.
+- **Admission is untouched**, since it never reads the journal (catalogue §3.1, F67's leases rule). So are the
+  schema, the Manual, the catalogue, release state and PEM.
+- **No live harness.** Only the stub routes exist (F8). A route's execution of a new attempt is the composition's;
+  L9e builds what the Dispatcher records and hands out.
+
+## Readings
+
+#### L9e-R1: what "`serve` submitting" is, and its real owner (A9-G1, A9-G24; F1, R109, F8)
+
+**Owner text.** R99: "Issuing requests from `dispatcher serve` is L9's: serve is observe-only under F1, and L9 runs §5's
+cases at their real owners". The integration design, I6: the Dispatcher submits. Survey A's A9-G1 gives the scratch
+reading of "real owner": the production function, on a scratch or fixture ledger, with the CLI root observe-only.
+
+**Choice.**
+- **The pass.** "`serve`" here is one Dispatcher pass, a production function in a new module, `ssds.dispatcher.serve`.
+  Its class is `ServePass`. It is built like the Executor (`dispatcher/realize.py:105-121`): a scratch composition
+  injects
+  - `chain` (Admission's held head),
+  - `trees`, `ancestry`, `parents` (R15, R113),
+  - `held` (the qualification reader `rerequest` needs, F73),
+  - `submit` (that composition's `Admission.admit`, composed with a real `Publisher`, as L7e's compositions are),
+  - `issued(task_id)` (the `Issued` the composition holds for a task it launched, or None; L9e-R2).
+- **The CLI.** It composes no pass. `dispatcher serve` stays `observe`.
+- **Real owner.** So "the real owner" of a Dispatcher-submitted integration is `ServePass.run` through a scratch
+  composition. That holds for the explicit compositions too, which call `integration_request` and `admit` directly,
+  until L9e's rerun (L9e-R8).
+- **Disclosure.** Every such case stays unexecuted on a real ledger, with F1, C3 and R109 as its owners. L10
+  discloses it.
+
+**Alternative, not taken.** A CLI fixture route like L8l's `--handoff-task` (`cli.py:378-410`). An integration needs
+a real `Publisher` (the compare-and-swap `B_n -> C_n`). R109 and `NoProductionWiring` forbid constructing one in
+`src`. L8l's `CollectionPublisher` has, by its own docstring, "no integration publication capability"
+(`admission/request.py:73-95`).
+
+**Carried assertion that changes.** `test_gate_lift_l7d.py:878-884`'s `NotWired` expects `integration_due` named only in
+`dispatcher/__init__.py` and `dispatcher/requests.py`. It gains `dispatcher/serve.py`, and asserts that `cli.py`
+names neither `integration_due` nor `ServePass`. The stale docstrings are updated as R110's were:
+- `requests.py:9-10` ("`dispatcher serve` issues none ... L9");
+- `requests.py:113`.
+
+#### L9e-R2: the submitter (C9-G10; I6, R99, R125, §11.5 (3), catalogue §9.1, §22.4, F73)
+
+**Owner text.**
+- I6, as `integration_due`'s docstring quotes it: it submits "once the discharge predicate would hold on the
+  integration Admission would perform at the head it read".
+- R99: `integration_request` claims `[o]`, and `base_commit` is the head the Dispatcher read.
+- F73: "The Dispatcher acts only on Admission's outcome ... Once it is known, the old task is finished and
+  derivation's own route at the new head governs".
+- Catalogue §22.4 and the journal's own docstring (`dispatcher/journal.py:3-6`): a request is written ahead and
+  resubmitted by identity.
+
+**Choice.** Each `run()` does, in order:
+1. **Recovery.**
+   - Every undecided journaled integrating request (`Journal.undecided()` entries with `candidates` non-empty and a
+     task binding) is resubmitted by identity, in identical bytes.
+   - `PublicationWaiting` leaves it undecided for the next pass.
+   - Any decision is recorded `DECIDED`, and its producing task is finished through `rerequest`.
+2. **Derivation.** The workflow is derived at `chain()`'s held head.
+3. **Suspension.** L9e-R3 to L9e-R6, before any submission, so a task suspended in this pass submits nothing.
+4. **Submission.** At most one integrating request per pass, in `task_id` order. The next pass re-derives; this is the
+   simplest choice, since a request moves the head. For each open task `t` that is not suspended:
+   - **Find `X`.** `X` is the pending candidate (R98) of `t`'s obligation, from `Items.pending` over items and parts,
+     or `contract_pending` for a `CONTRACT` task (R125). `Workflow.submitting_result(X)`'s binding must name `t`. A
+     task with no such `X` submits nothing. No new derivation reader is needed.
+   - **Due.** If `integration_due(workflow, X).due`, the request is
+     `integration_request(issued(t), X, s.n, due.head)`.
+   - **Journal and admit.** It is journaled (`Journal.submitted`), sent through `submit`, and recorded `DECIDED` on a
+     decision.
+   - **Finish.** `rerequest(journal, task, decision, chain, trees, held, ancestry, parents)` finishes `t`. The next
+     task it returns for `t`'s obligation, if any, is reported and not issued. Issuing stays `schedule.issue`'s.
+   - **No `Issued`.** If `issued(t)` is None, the task is reported "not submittable: no task binding held". No secret
+     is journaled (SD-59). A credential lost to a restart is the live route's (F8), and is disclosed.
+5. **Report.** It names the unmet conditions of each task that is not due (`IntegrationDue.unmet`, `DUE_CONDITIONS`
+   order), and every suspension, resumption and finish.
+
+**Recovery ownership (a D4 choice).** The Executor's `recover` today resubmits every undecided request
+(`realize.py:402-405`). The `CheckExecutor` resubmits only its own (`checks.py:227-229`). With one journal shared, the
+Executor would resubmit an integrating request and mark it decided without finishing its task. So `Executor.recover`
+gains the `CheckExecutor`'s pattern: it skips integrating requests (`candidates` non-empty). Each recovery then owns
+its own requests.
+- **Alternative:** leave `realize.py` alone, and have the pass also finish any open task whose integrating request is
+  already decided. That is a second path for one fact.
+
+**Real ledger.** A pass composed with `shadow_boundary` as its entry policy refuses with `BoundaryRefused`, and the
+ledger gains nothing (T1). The production root never composes the pass (L9e-R1).
+
+#### L9e-R3: the suspension trigger (C9-G7, A9-G25; Manual §15.3, R189/SD-219 on `/3`, F67 on `/1` and `/2`, R193)
+
+**Owner text.**
+- Manual §15.3: "any blocking report | the raising task is suspended, workspace and basis preserved; it resumes as a
+  new attempt after the decision | Dispatcher".
+- R193: on `/3` R189's blocking set; on `/1` and `/2` F67's "A `BLOCKER` suspends a task".
+- Catalogue §11.5: "a mid-task report is bound to its task ... (a blocking report suspends that task, §15)".
+
+**The blocking set: one derivation query, `blocking_reports(workflow, task)`, in `derivation/attention.py`.** It holds
+acting records (`s.acts`) whose `binding.task` is `task`. The system choice is read through R181's one predicate,
+`attention_active`:
+- **on `/3`:** R189's records, as `resumption_blockers` selects them (`derivation/attention.py:569-574`). That is a
+  report or challenge with `fields.blocking` true, or a `CHALLENGE` with `fields.serious` true. Under C59's answer A,
+  every `BLOCKER` is added whatever its flag. The selection is factored into one private helper that
+  `resumption_blockers` also uses, so the two never disagree;
+- **on `/1` and `/2`:** every `BLOCKER`, whatever its flag. F67 names the kind, and Manual §15.1 gives the `BLOCKER`
+  no "(if blocking)". This is not a widening of R193: it is F67 as written.
+
+`resumption_blockers` stays system-independent and keeps its output. `ResumeGate1` asserts that it names a blocking
+question on `/1` (`test_gate_lift_l8m_routes.py:385-411`).
+
+**The trigger is per report, recorded in the journal.**
+- `Journal.suspend(task_id, reason, reports=())` records the report ids it covers.
+- Its docstring widens: on `/3` it names R189's set (SD-219), on `/1` and `/2` F67's `BLOCKER`.
+- In step 3 of each pass, an open, running task `t` is suspended once for the members of `blocking_reports(t)`
+  that no earlier `SUSPENDED` entry of `t` covers.
+- This holds even when their decisions are already in force by the time of the pass. The task is then resumed in the
+  same pass as a new attempt (L9e-R6), so the attempt that runs has seen the decision. §15.3's "resumes as a new
+  attempt after the decision" is not skipped by a fast decision.
+- **Alternative:** trigger only on unresolved decisions. It is a single predicate, but a decision admitted between two
+  passes would leave the running attempt unaware of it.
+
+**What suspension holds (a D4 choice).**
+- A suspended task stays open. It keeps its obligation and surfaces (F67; `journal.py:70-76`, `:102-108`;
+  `issuable`).
+- The Dispatcher submits nothing bound to it. Its integrating request is held, even where `integration_due` holds
+  (L9e-R2's step 4 skips it).
+- `Collector.handoff` refuses a suspended task (`dispatcher/collection.py:42-76`), so no workspace is handed out for
+  an execution while it waits.
+- The trigger applies to every open journal task, including one whose `TASK_RESULT` is admitted. Its resumption then
+  only releases the held integration (L9e-R6).
+- **Alternative:** a task whose result is admitted is outside the trigger. That would integrate a candidate whose
+  raiser declared it blocked, before the principal decides.
+
+**R193's `/1` reach, disclosed and not changed.** On `/1` and `/2`, a blocking `AMENDMENT_REQUEST`, a blocking
+`HUMAN_QUESTION` and a blocking or serious `CHALLENGE` suspend nothing (F67 names only the `BLOCKER`). A
+`ROUTINE` amendment request's `COORDINATE` and a non-serious challenge's `ADJUDICATE` would be answerable there. So
+R193's `/1` reading is narrower than §15.3 for those kinds. R193 is the author's reading for the stakeholder's end
+review, so this draft builds it as written and lists it for L10.
+
+#### L9e-R4: the resume condition on each system (R193's "how F67's resume condition is read on `/1` and `/2`")
+
+**Owner text.**
+- F67: "resumed by identity once its coordination decision is admitted".
+- SD-212: "only after every decision it needs is in force".
+- Manual §15.2: an obligation from a report closes "only when a resolving record ... stays in force".
+- R30 and R82 refuse every human answer to a report's attention on `/1` and `/2`.
+
+**Choice.** One derivation query, `resumption_waits(workflow, task)`, in `derivation/attention.py`:
+- **on `/3`:** `resumption_blockers(workflow, task)`, unchanged (R189, SD-212, SD-219);
+- **on `/1` and `/2`:** for each `BLOCKER` in `blocking_reports(task)`, its `COORDINATE` obligations keyed
+  `{report: r}` that are still derived. "Its coordination decision is admitted" is read as that obligation closed by
+  a resolving record in force. That is §15.2's closing rule, the same "in force" as SD-212's.
+
+The report's attention and any escalation attention are not in the `/1` set. No record on `/1` and `/2` can answer
+them (R30, R82). Gating on them would suspend a `MATERIAL` `BLOCKER`'s task for good: probe P2 shows its
+`HUMAN_ATTENTION` still derived after a `RESOLVE_LOCAL`. That is survey A's SC-A1 trap.
+
+So on `/1` a `COORDINATION_DECISION` of any allowed outcome resumes the task, `ESCALATE` included: it is admitted and
+closes the `COORDINATE` (probe P2). On `/3` an `ESCALATE` keeps the task waiting for its escalation attention (R189).
+
+`Journal.resume(task_id, workflow)` (`journal.py:78-93`) refuses while `resumption_waits` names anything, on every
+system. The `attention_active` branch at `:90` is removed, and the docstring names both readings.
+
+**Carried tests.**
+- `ResumeGate1` still resumes on `/1`: its report is a `HUMAN_QUESTION`, not a `BLOCKER`. Its docstring ("the gate
+  does not apply") is corrected.
+- `test_phase_f_step8c.py:114-130` has no report and is unchanged.
+
+**Alternative:** keep `/1` ungated (today). F67's "once its coordination decision is admitted" would then go
+unrealized.
+
+#### L9e-R5: re-suspension when a relied-on decision leaves force (C9-G8; SD-218, S-20, Manual §15.2)
+
+**Owner text.**
+- S-20 (SD-212): "Reopened decisions suspend dependent work again; no existing attempt's execution is rewritten".
+- §15.2: a resolving record superseded, `REVOKED`, `BLOCKED` or "withheld by a later loss boundary" no longer closes
+  the obligation, "so the obligation reopens".
+
+**Choice.** In step 3 of each pass, a running task that has been resumed at least once is suspended again when
+`resumption_waits(t)` is non-empty. The reason is "re-suspended", with no new reports covered. These are the
+decisions its resumption relied on, read through the same query that gated it, so the gate and re-suspension cannot
+disagree.
+- **When it is read.** At each pass, at the held head: the one place the Dispatcher reads derived state. C9-G8's open
+  question ("each pass, or on collection") is answered "each pass".
+- **What happens in between.** Records the attempt already admitted stay as admitted. Nothing is withdrawn or
+  rewritten (S-20). Their later currency is derivation's own.
+- **`/1`.** The same rule applies with the `/1` set. A challenge upheld against the `COORDINATION_DECISION`, for
+  example, reopens the `COORDINATE` (`test_reports.py:123-131`). This is a D4 choice. The alternative, a one-shot gate
+  on `/1` reading F67's "admitted" literally, would leave a task running whose decision §15.2 has reopened.
+
+#### L9e-R6: the new attempt (C9-G9; Manual §10.3, §11.2, §15.3; catalogue §8.3 step 7, §10.3, §12.2, §13; S-20)
+
+**The question the row puts**, with the reading's answer: are reissue after an `AMEND`, and the retry budget,
+settled by Manual §10.3 and §15.3? **Yes**, read with the texts those sections rest on. S-29 is not drafted.
+
+**(a) Identity.**
+- §15.3: "workspace and basis preserved; it resumes as a new attempt".
+- Catalogue §10.3: "An attempt is one execution of one task, `(task, j)`, recorded only in the operator journal".
+- §12.2: one launch attestation "for the task", and the credential to "that session alone".
+
+So a new attempt is the same task under its one envelope and binding:
+- no new `ISSUED`, no new attestation and no `REISSUE`;
+- `REISSUE` is §25.2's route for a retired key's refusal only (`requests.py:18-22`).
+
+`Journal.resume` records `RESUMED` with `attempt: j`, where `j` is 1 plus the task's earlier `RESUMED` entries
+(attempt 1 is the hand-out). The attempt's records carry:
+- actor `agent:<task id>/<j>` (catalogue §25.1's `AGENT` row). Admission accepts any `[0-9]{1,9}` there
+  (`admission/authenticate.py:78`, `:402-404`) and never reads the journal, so the number is an audit fact;
+- `provenance.attempt` `j` (catalogue §3.2's `provenance` row; `ledger/schema.py:593`).
+
+The basis is the envelope's `issued_at_position`, at which `open(task)` still answers (F69). The decision reaches the
+attempt through `ask(changed)` since that basis, and the brief stays the envelope's (F69).
+
+The workspace is the one bound to the envelope. `Collector.handoff` returns the stored workspace for that envelope
+(`collection.py:62-65`).
+
+On a live harness, continuing the task's attested session is the adapter's (F8). It is not built here and is
+disclosed.
+
+**(b) After an `AMEND`: no reissue; a non-current task is finished, not resumed.**
+- §11.2: "tasks whose basis names a changed item become non-current ... Running tasks remain bound to their basis;
+  no revision pretends an old task saw new requirements". A task reissued under the amended item would pretend
+  exactly that.
+- Catalogue §8.3 step 7: a task result "bound to ... a non-current contract revision is recorded with that
+  classification and routed to revalidation". It is built as `OBLIGATION_CONTRACT_STALE` (`admission/legality.py:186-191`).
+- S-20 conditions the new attempt on "current eligibility and other waits". Model case `resolved_but_other_wait_remains`
+  (`cases_gl_attention.py:173`, expected `False`) says a response alone is not eligibility.
+
+So once `resumption_waits(t)` is empty, the pass decides:
+- **finished (F73's pattern):** when `t`'s obligation is no longer derived, or `Workflow.contract_revision(o)`
+  differs from the envelope's `contract_revision`. An `AMEND` changing `t`'s item is the second case. Derivation's
+  route at the new head then issues a new task where the obligation is `READY`, for an amended item after its plan
+  acceptance (§11.2, §11.4);
+- **stays suspended:** when the obligation is derived under the same revision but its readiness is not `READY`, for a
+  task with no admitted `TASK_RESULT` (§10.3: for example, no eligible judge). It is rechecked each pass;
+- **resumed as attempt `j`:** otherwise. A task whose `TASK_RESULT` is already admitted is never handed a new
+  attempt. Every task ends in exactly one result (catalogue §8.3 step 7). Its resumption only releases its held
+  integration (L9e-R3).
+
+An `AMEND` that changes only another item leaves `t`'s revision current, so `t` resumes. §11.2: "tasks on unchanged
+items continue".
+
+Finishing is forced as the simplest admissible realization:
+- keeping a non-current task suspended would hold its obligation (`issuable`: "its obligation has a task open")
+  while no attempt of it can be admitted. That is a stranded obligation (§10.3);
+- resuming it would spend an attempt whose result Admission must refuse.
+
+**(c) No budget is spent.**
+- Manual §10.3: "a failed attempt spends no iteration". Catalogue §10.3: an iteration counts admitted `TASK_RESULT`s,
+  and an attempt "spends no iteration budget".
+- Catalogue §13's budgets: "An operational failure is a Dispatcher retry and spends no iteration".
+- Manual §12.4's R0 row lists "suspension, resumption" apart from "iteration retry within budget".
+- §15.3's resumption is "after the decision", with no "within budget", unlike §10.3's "may be dispatched again within
+  its budget".
+
+The one retry budget built, F95's, bounds the Executor's `REALIZE` and `RERUN` runs (`realize.py:84-93`, `:181-185`).
+Those runs raise no reports, so a task that can be suspended is never one of them. So a resumption writes no
+`ATTEMPT` entry and changes no `(o, k)`. An operational failure of the new attempt itself would be a Dispatcher retry,
+as for any attempt. No agent-task retry budget exists to spend.
+
+**S-29 is not drafted.** If the check finds (b) or (c) unsettled, S-29 would carry these cases:
+- reissue after an item-changing `AMEND`: finished, no `REISSUE`;
+- after an `AMEND` of another item: resumed;
+- a resumption's effect on `(o, k)` and on F95's attempts: none;
+- a resumed attempt failing operationally: a Dispatcher retry.
+
+Its proposed register row would be "§15.3 new attempt: the same task's attempt `(task, j)`, no reissue, finished when
+non-current, no budget spent". The answers above are the reading's, not a Stage S settlement.
+
+#### L9e-R7: finishing a task whose Dispatcher work is done (a gap the row does not name)
+
+**Finding.** The journal finishes a task only through:
+- `rerequest` (`requests.py:169-180`);
+- `close_reading` (`journal.py:193-199`);
+- `Collector.complete` (`collection.py:122-139`).
+
+A task whose `TASK_RESULT` is admitted with no candidate, or whose candidate stops being pending without an
+integrating request, is never finished. It holds its obligation in `issuable`. An implementer obligation's next
+iteration `(o, k+1)` keeps `o`'s identity, so after a NO-PASS review it would never be issued again. F73's mechanical
+retry starts "when a task finishes".
+
+**Proposed (D4).** In step 3, the pass finishes a running task whose `TASK_RESULT` is admitted and that produced no
+pending candidate it could still submit. FINISHED is F67's "the task's outcome is decided: it holds nothing more".
+L9e-R6's eligibility needs the same fact.
+
+**Alternative.** Leave it, disclosed at L10 as unbuilt mechanical retry through the journal. It is outside C9-G7 to
+C9-G10, so the check may move it. It is included because the pass is its only natural owner.
+
+#### L9e-R8: §5's integrating cases rerun through `serve`'s submitter (A9-G1, the row's last clause)
+
+**Selection.** Every test L9d builds (and, for §5 rows that are already RA through them, L7e, L7f, L9b and L9c's)
+that submits an integrating request by calling `integration_request` and `admit` itself is rerun with that submission
+made by one `ServePass.run`. That covers §5 groups:
+- 2 and 3: chain class and `unknown_lineage_owner_agent`, with their known-author integrations;
+- 4: re-application with its `OVERTAKEN` form, the kept fence with D1/D2 re-gating, 730490d's fence form,
+  `NOT_SETTLED` with `X'`, and 8a75346 N2's crash after the compare-and-swap;
+- 5's S3 kept-fence cases;
+- the PEM discriminators with an integrating half (#5, #16, A10-R1, and any L9d gives one).
+
+Group 7 joins at L9g after 7b. Excluded, since their producer is not I6's:
+- records-only cases (route 3's transformation-review form, S5 §8's records-only requests);
+- L8n's human `AMEND` carrier (a human-produced candidate);
+- PEM cases at the reader, derivation or interface owners.
+
+The exact test list is L9d's index (L9a's §5 rows with L9d's tests), so it is fixed when L9d's build closes.
+
+**What a rerun asserts.**
+- **The same request.** The pass's request is byte-equal to the explicit composition's
+  `integration_request(task, X, n, head)`, which shows the producer is unchanged.
+- **The same outcome.** The decision, reasons and publication outcome are those the L9d test expects, with the same
+  cited expected values (§5's rows, the register and the Stage S cases). No expected value is taken from the pass.
+- **Failure points.** Where the case interposes at a failure point (a pause, a crash, a hooked publisher), the hook
+  stays on the composition's `Publisher`. The pass is the only change.
+
+**Sequencing.** The reruns follow L9d's build. L9e-R1 to L9e-R7 need only L9a and L9b, and can be built first, as
+L9e's first commit. The reruns are its second.
+
+#### L9e-R9: owned surface, order and what is deferred
+
+**Owned surface.**
+- `dispatcher/serve.py`, new: `ServePass`;
+- `dispatcher/journal.py`:
+  - `suspend`'s `reports` and docstring;
+  - `resume`'s gate through `resumption_waits`;
+  - `RESUMED`'s `attempt`, and an accessor for the current attempt;
+- `dispatcher/collection.py`: `handoff` refuses a suspended task;
+- `dispatcher/realize.py`: `recover`'s filter (L9e-R2);
+- `dispatcher/requests.py`: docstrings only;
+- `dispatcher/__init__.py`: the export;
+- `derivation/attention.py`: `blocking_reports` and `resumption_waits`, the shared selection helper, and C59's answer
+  if A;
+- `derivation/__init__.py`: the exports;
+- the tests:
+  - new `test_gate_lift_l9e*.py`;
+  - `NotWired`'s expected list;
+  - `ResumeGate1`'s docstring.
+
+Nothing else. In particular:
+- not `cli.py`, Admission, the schema or `publish.py`;
+- not the Manual, the catalogue, release state or PEM;
+- not the design models.
+
+**Order against 7a.** The row's reason to precede 7a ("suspended tasks are open tasks for the quiescence list") falls
+away under S-25 (b), which says the list names legacy-process runs bound to `p` and that "SSDS's own open or suspended
+tasks are governed by derivation" (round record, batch 10, S-25 (b); SD-228). That reading binds once G2 workplan
+revision 10 passes its check. L9e has no other reason to precede 7a:
+- 7a "needs no integration" (Phase G plan §3, line 149);
+- 7a reads no Dispatcher state;
+- its owned surface (Admission's window, derivation's frames and history) does not meet L9e's.
+
+**Proposed parts-table change.**
+- L9e's "Waits on" becomes: C59 for the `/3` trigger's `BLOCKER` cell; L9d's build for L9e-R8.
+- 7a's "Waits on" drops "L9e".
+- L9g waits on L9e-R8, since group 7's integrating cases at their real owner go through the pass.
+
+**Deferred, not claimed.**
+- **F1 and L10:**
+  - every case on a real ledger;
+  - a live harness's continuation of an attested session, and a credential that survives a restart (F8);
+  - R193's `/1` reach (L9e-R3);
+  - the `/1`-`/3` asymmetry, if C59 is answered B.
+- **L9g and L10:** L9e-R7, if the check moves it.
+
+## Tests owed
+
+The tests are signed and run through the real Admission and the real `Publisher` on scratch ledgers, with the pass as
+the submitter. Derivation-only cells are marked FX. Expected values come from the cited texts and the model cases,
+never from the code under test.
+
+| # | What | Includes; expected values cited |
+|---|---|---|
+| T1 | the submitter (L9e-R2) | **due:** one pass submits exactly `integration_request(issued, X, n, head)` (byte-equal), Admission accepts, `B_n -> C_n` lands, the journal has `REQUEST` then `DECIDED`, the task is `FINISHED` (I6, R99, F73). **Not due:** with `REVIEW(X)` open, no `REQUEST` is journaled and the report names `review`. **Adopting `X`:** never submitted, `adoption` (I11). **`CONTRACT` task:** `claims: []` (R125). **Order:** two tasks due, one submission per pass, the second on the next pass after re-derivation. **`PublicationWaiting`:** undecided, then resubmitted in identical bytes (§22.4). **Crash:** after `submitted` and before `admit`, recovery resubmits identical bytes. **Merit `REJECT`:** finished, and `rerequest`'s next task reported, not issued (F73). **No `Issued` held:** not submitted, reported. **Real ledger:** `shadow_boundary` as entry policy gives `BoundaryRefused` and the ledger is unchanged (F1). **Recovery:** `Executor.recover` leaves an integrating request alone. `NotWired` updated; `NoProductionWiring` unchanged |
+| T2 | the `/3` trigger (L9e-R3) | Each record is admitted through signed Admission as a mid-task report bound to an open task. **Suspends:** a blocking `HUMAN_QUESTION`; a `serious: true, blocking: false` `CHALLENGE` (SD-219). **Suspends nothing:** a `blocking: false` `AMENDMENT_REQUEST`; a report bound to another task; a report that does not act. **Per C59:** a `BLOCKER` without the flag suspends (A) or not (B). **Two reports in one pass:** one `SUSPENDED` entry covering both. **Decided before the pass:** suspended and resumed in the same pass as attempt 2 (§15.3). **While suspended:** obligation not re-issued (`issuable`); integration held although `integration_due` holds; `Collector.handoff` refused |
+| T3 | the `/1` trigger and gate (L9e-R3, L9e-R4) | On a scratch `/1` ledger. **Suspends:** a `BLOCKER`, with the flag true, false or absent (F67). **Suspends nothing:** a blocking `HUMAN_QUESTION`, `AMENDMENT_REQUEST` or serious `CHALLENGE` (R193). **Resume after the decision:** a `MATERIAL` `BLOCKER` resumes after an admitted `RESOLVE_LOCAL`, with its attention still derived; likewise after `ESCALATE` (F67 as read). **Waits:** the journal refuses to resume while the `COORDINATE` is open. **Carried:** `ResumeGate1` unchanged |
+| T4 | re-suspension (L9e-R5) | **On `/3`:** resumed after `ANSWER`, then re-suspended when the answer is withheld by a loss boundary and when it is revoked; the earlier attempt's admitted records unchanged (S-20); resumed again after a new answer as attempt 3. **On `/1`:** a `COORDINATION_DECISION` challenged and upheld re-suspends (§15.2) |
+| T5 | the new attempt (L9e-R6) | **Same task:** no new `ISSUED` or attestation; `journal.envelope(t)` unchanged; no `REISSUE` derived. **Attempt `j`:** the records' actor `agent:<t>/<j>` and `provenance.attempt` `j` admitted. **Workspace:** the same one returned on the `/3` collection fixture. **No budget:** `(o, k)` and `journal.attempts(o)` unchanged by a resumption (§10.3, catalogue §13). **Item-changing `AMEND`** (through L7f's principal route): finished, not resumed, no `REISSUE`, and the new task issued at the new head once `READY`. **`AMEND` of another item:** resumed. **Not `READY`** (a review task with no eligible judge): stays suspended, then resumes when a judge is eligible. **A task whose result is admitted:** resumption hands no attempt and releases its integration |
+| T6 | finishing (L9e-R7, if kept) | A NO-PASS review of `X` leaves the implementer task finished, and `would_issue` gives iteration `k+1`'s task (F73); a records-only result's task finished |
+| T7 | the model cases at the pass | `cases_gl_attention.py:166-173`: `question_answer_resumes` (`True`), `attention_alone_does_not_resume_blocker` (`False`), `all_blocking_reports_must_resolve` (`False`), `resolved_but_other_wait_remains` (`False`). L9a's index rows 134-137 move from "waits L9e" to RA |
+| T8 | the reruns (L9e-R8) | each selected L9d test through the pass, with byte-equal requests and the same expected values |
+
+**Mutants**, each killed by a named test:
+- the trigger misses a non-blocking serious challenge;
+- the `/1` trigger counts a `HUMAN_QUESTION`;
+- the `/1` gate reads R189's full set (a `MATERIAL` `BLOCKER` never resumes);
+- the trigger only on unresolved decisions (a decision admitted between passes is skipped);
+- a one-shot gate (no re-suspension);
+- resumption issues a new envelope;
+- resumption writes an `ATTEMPT`;
+- a non-current task resumed;
+- a suspended task's integration submitted;
+- the pass submits with `unmet` non-empty;
+- two submissions in one pass;
+- recovery changes the request's bytes;
+- `Executor.recover` resubmits an integrating request.
+
+**Regression.**
+- the SSDS and Core suites;
+- the protocol suite;
+- `run_models.py --seeds`, with no model changed;
+- R109's dump digest, unchanged.
+
+## Questions for the stakeholder
+
+| Question | Recommended answer | Alternatives and their cost |
+|---|---|---|
+| **C59 (SC-L9e-1): a `BLOCKER` without `blocking: true`.** Manual §15.1 says a `BLOCKER` blocks the raising task, with no "(if blocking)". R189 as SD-219 decided counts only the flag and serious challenges, and the schema lets a `BLOCKER` omit the flag. On `/3` such a `BLOCKER` suspends nothing, while on `/1` F67 suspends on every `BLOCKER`. | **A: amend R189.** A blocking report of `t` also includes every acting `BLOCKER` bound to `t`, whatever its flag (§15.1). It is built in the `/3` predicate and the trigger, with a signed counterexample test and a Codex recheck, as SD-219 was. The schema's acceptance of a `BLOCKER` with the flag false or absent, and `State.status1`'s reading of the flag, are disclosed at L10 as pre-existing divergences. Every-system behaviour is unchanged: on `/1` and `/2`, F67 already reads the kind | **B: keep R189 literal.** On `/3` a `BLOCKER` suspends only with the flag. The `/1`-`/3` asymmetry and the §15.1 divergence are disclosed at L10. **C: A plus an every-system Admission refusal** of a `BLOCKER` without `blocking: true`. That is a new refusal outside L9e's surface, needing its own detailing and checks |
+
+## Notes for the check
+
+- **N1, L9e-R6's sufficiency.** Is S-20's "subject to current eligibility" a sufficient owner for finishing a
+  non-current suspended task? If not, the S-29 sketch in L9e-R6 is the fallback.
+- **N2, L9e-R7.** It is beyond the row's gaps. Keep it in L9e or move it to L10.
+- **N3, L9e-R3's held-work choices.** The integration is held for a suspended task, and `Collector.handoff` refuses one.
+  These are D4 choices with alternatives stated.
+- **N4, R193's `/1` reach.** It is narrower than §15.3 for amendment requests, questions and challenges. It is
+  recorded for L10 and the end review, not changed.
+
+## Evidence state, memory and scientific checks
+
+**Basis.** The readings rest on these sources:
+- the baseline's production owners, read with line citations;
+- the Manual and catalogue text quoted above;
+- the round record's batch 8 S-20 and batch 10 S-25 (b) text;
+- SD-212, SD-218, SD-219;
+- the plan's §4.11, its revisions 179-186, and L8m's R189;
+- surveys A and C, and L9a's index.
+
+**Probes**, read-only and derivation-level (FX, `_scenario.Scenario`), on the baseline:
+- **P1:** a `BLOCKER` bound to a task with `blocking` true, false or absent, on `/3` and on `/1`.
+  - `record_violations` accepts all three.
+  - `resumption_blockers` names one obligation only with the flag true.
+  - Its `COORDINATE` is derived in every case.
+- **P2:** on `/1`, a `BLOCKER` bound to a task, `ROUTINE` and `MATERIAL`, answered `RESOLVE_LOCAL`, `ESCALATE` or
+  `DECLINE` by a human `COORDINATION_DECISION`.
+  - The `COORDINATE` closes in every case.
+  - A `MATERIAL` one's `HUMAN_ATTENTION` stays.
+  - An `ESCALATE` adds an escalation attention.
+
+The probes ran through no signed Admission. T2 to T5 owe that.
+
+The existing modules `test_gate_lift_l8m_routes`, `test_phase_f_step8c` and `test_phase_f_step8g_i`, and the
+classes `NotWired` and `NoProductionWiring`, pass at the baseline. No orchestrator code or test was changed, and no
+real or live ledger was touched.
+
+**Project memory.** PEM was checked because SC-L9e-1 has SC1's structure (a suspected recurrence). The accepted base
+on `main` lists the families FF-001, PC-001, SP-001, SP-002 and DS-001.
+- **Historical applicability set:** DS-001 applies as a caution (a scratch composition qualifies only mechanical
+  properties; the real ledger stays unexecuted). The other four are not applicable: they concern publication and
+  profiles.
+- No PEM is modified.
+
+**Scientific checks.**
+- **Findings:** SC-L9e-1, L9e-R7's gap and R193's `/1` reach. There is no scientific finding.
+- **Realized results:** none were produced or reviewed, and no gate evidence was prepared.
+- **Variants:** none were selected.
+
+**Stop conditions.**
+- **Owner unrealizable.** A build finding that a decision cannot be realized as decided: stop and route it to its
+  owner.
+- **Rerun differs.** A rerun whose pass-made request differs from the explicit composition's: stop. The producer
+  changed.
+- **Forbidden construction.** Any need to construct a `Publisher` in `src` or wire the pass into `cli.py`: stop. That
+  is R109's and F1's.
