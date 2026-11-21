@@ -1212,7 +1212,8 @@ SSDP 7.2.1.
   B1, B2, B4 and B5 for this batch. The review also raised SERIOUS CHALLENGE SC-L9T1-1 (T1, below). Its B3, the
   restoring review's brief, is L9b's. The review is in the untracked `scratch-l9-2026-11-20/CODEX-L9-T1-REVIEW.md`.
   This revision repairs those findings (§Checks, batch 10).
-- **When rows bind:** none until a re-check passes and the stakeholder answers C53-C58.
+- **When rows bind:** the stakeholder answered C53-C58 (record item 141). G2 workplan revision 10 carries the rows,
+  binding on the text a bounded GPT-family check of that application passes.
 - **S-29** is not drafted: it is conditional on L9e's reading.
 
 **SERIOUS CHALLENGE SC-L9f-1: the accepted template-5 design does not realize Manual §16.11 (g) when the reader's
@@ -1472,8 +1473,8 @@ shared form above to the S-5 units row and the §19 row:
   `UNGOVERNED` origin under every reading, and with no cutover under the proposed one (`ENACTMENT_ROLLBACK`);
 - the record's form refusals at its own admission.
 
-Evidence: S-25's 20 cases (17 `proposed`). Closes B9-G2 to B9-G4 once C53 is answered. Needs SD-187's later
-confirmation (C53).
+Evidence: S-25's 21 cases (17 `proposed`, two `provisional`). Closes B9-G2 to B9-G4 once C53 is answered. Needs
+SD-187's later confirmation (C53).
 
 **Still failing closed meanwhile:**
 - every `NATIVE` record, refused `SCHEMA_RECORD` (`schema.py:818-819`), or at `admit_lifecycle` and replay
@@ -1603,8 +1604,9 @@ pre-cutover revision to the native one (§4.4: a judgment's `r_from` and `r_to` 
 `an_equivalence_states_its_recorded_direction` is `proposed`.
 
 **Model.** Eight cases (at `58c27957`): six `proposed`, computing `per_part`, `covering_classes`,
-`needs_equivalence_on_unchanged` and `authoring_route` without refuting them, and two `settled`. Revision 0 refuted `strict_class` and modelled
-`whole_subject` as "any one changed part has a path", which the check found to be a strawman. Both are withdrawn: the
+`needs_equivalence_on_unchanged` and `authoring_route` without refuting them, and two `settled`. Revision 0 refuted
+`strict_class` and modelled `whole_subject` as "any one changed part has a path", which the check found to be a
+strawman. Both are withdrawn: the
 literal reading is now the proposal, and the composite alternative is computed as stated.
 
 **Proposed register row.** §19 row, condition 2 (S-27): **ACCEPT as read**, giving the proposed answers to (a)-(d)
@@ -1718,8 +1720,7 @@ adding:
 
 Option B adds the list member. Evidence: S-28's 13 cases (seven `proposed`).
 
-**In force meanwhile: SD-225's fail-closed interim** (record item 139, built with L9b, in the l9b clone and not yet
-integrated here).
+**In force meanwhile: SD-225's fail-closed interim** (record item 139, built with L9b, integrated at `65e8d629`).
 - **What it does:** the drifted integration is refused as a non-merit wait. Then an item's candidate waits with
   `REVALIDATE(review)`, and a principal's `CONTRACT` candidate ends "4 review lost". It is disclosed at L10.
 - **Its restoring review's brief** carries `X`'s current uncertainty as a required review item (L9b revision 4,
