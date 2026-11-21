@@ -1,5 +1,10 @@
 # L9a: case-to-test index (read-only, clone `claude/l9a` at `1b4f00de`)
 
+*Addendum (gate-lift plan revision 188):
+[L9A-CASE-INDEX-ADDENDUM-5BD71A21-CLAUDE.md](L9A-CASE-INDEX-ADDENDUM-5BD71A21-CLAUDE.md) adds Stage S batch 10's 48
+cases, restates the R198 rows after L9b, maps A11 #10 (index #79) and records S-9's verified `INCOMPLETE` route. This
+record's text is unchanged.*
+
 Governing SSDP version: 7.2.1. Scratch working record for the gate-lift plan's L9a (plan §4.11), not committed.
 Nothing in the repository was changed, committed or switched. No design model was run. Expected values are quoted
 from the case modules' source, or from the register row or review record that §5 cites. Every test citation was
