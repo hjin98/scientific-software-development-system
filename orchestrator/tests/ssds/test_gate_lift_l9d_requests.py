@@ -61,6 +61,10 @@ class WholeRequest(EvidenceClaims):
 
     l3b's ``GroupFive`` left ``fail`` out and step 12's ``RejectedRequestSalvage`` left ``tr`` out; both stay."""
 
+    # ``EvidenceClaims.fail(realization)`` shadows ``TestCase.fail``, which every ``assert*`` reports through; this
+    # class uses no fixture ``fail``, so a mismatch is reported as a failure, not a ``TypeError``
+    fail = unittest.TestCase.fail
+
     def setUp(self) -> None:
         super().setUp()
         self.issuer = RequestFixture.register_issue_key(self)
