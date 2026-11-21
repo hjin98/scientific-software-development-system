@@ -1,7 +1,8 @@
 # L9b: four defects the L9 surveys found, probed and repaired, and SC-L9f-1's interim
 
-**Status:** revision 4 on `claude/l9-t1` (on `1b4f00de`), not integrated. Revision 4 (Codex's review of `2cb1889b`,
-B3) gives the re-review's brief its required review item; revisions 1-3 are on `claude/l9b`. Governing SSDP 7.2.1. Author: Claude.
+**Status:** revision 4, closed: integrated at `65e8d629` with L9's first tranche (Codex's recheck of `58c27957`
+passed). Revision 4 (Codex's review of `2cb1889b`, B3) gives the re-review's brief its required review item;
+revisions 1-3 are on `claude/l9b`. The receipt note (§4) was added at gate-lift plan revision 188. Governing SSDP 7.2.1. Author: Claude.
 Revision 1 (`c7dadf8c`) had a same-family check, NO-PASS on one small blocker (B1); revision 2 (`e6480f61`) repaired
 it, applied the check's notes, and added item 5, SERIOUS CHALLENGE SC-L9f-1's fail-closed interim (SD-225). Its
 recheck was NO-PASS on a new blocker, a strand for a principal's candidate; revision 3 repairs it. A bounded check

@@ -62,3 +62,12 @@ The protocol-side workflow runs from the repository root: `source/release_state.
 - **Still required:** L8m's C37/SD-188 Stage S round and build; C39/SD-190's admission-entry intake Stage S round; all pre-existing L9 real-owner reruns and cutover/rollback obligations; every L10 disclosure, exit Review and stakeholder final acceptance. F1's production boundary remains unchanged and unqualified. Nothing here permits a real-ledger operation or release-state update.
 
 These are correlated deterministic software checks using repository fixtures, oracles, Python/Git/SSH and the same written authorities. Cross-family reviews improve process diversity without making those shared dependencies independent. No scientific result, empirical model qualification or production-scale outcome is inferred. Reopen the relevant closeout on a changed owner/draft, an unavailable required check or a material counterexample. The author proposes these records for Claude review only.
+
+## Later note (2026-11-21, Claude; added at gate-lift plan revision 188 as R198 requires)
+
+Not part of the receipt above, which is unchanged. L8k's three lifecycle refusal tokens (`ENACTMENT_FRAME`,
+`ENACTMENT_RELEASE`, `REF_TARGET`) were repaired at L9b under the gate-lift plan's R198: see
+[L9b's record](L9B-REPAIR-SSDS-8.0.md) §4, integrated at `65e8d629`. The record states its departures from L8k's
+detailing: each token leads its lifecycle `EntryInvalid` reason and none is an integration `REASONS` member;
+`REF_MODE` is not raised, since no production genesis holds an `UNCLASSIFIED` mode; and a release that goes stale
+after the approval reads `ENACTMENT_MISSING` at integration.
