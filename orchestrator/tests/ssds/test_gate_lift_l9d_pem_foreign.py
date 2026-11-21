@@ -959,3 +959,115 @@ class C7Citation(C7Build):
         got = self.put(req)
         self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
         self.assertEqual(self.section()["integrates"], x)
+
+
+#: Build-entry check 2's fixture: a second item, ``plan.work.two`` writing ``notes``, governed by ``records`` (so its
+#: readiness waits on ``records``' validity, ``items.py:1486-1489``), in the same accepted plan.
+TWO_UNITS = ('[[unit]]\nid = "plan.work.two"\npart_of = "plan.work"\nsubject = false\n'
+             'scope = [{ file = "plans/work.md", heading = ["Item two"] }]\n'
+             '[[unit]]\nid = "notes"\nkind = "EVIDENCE_RECORD"\nscope = [{ path = "notes.md" }]\n')
+TWO_TEXT = ("\n## Item two\n\nA dependent item.\n\n### o1\n\nThe notes are written.\n\n### o2\n\nThey are reviewed.\n\n"
+            "```ssds-item\n" + block(item="two", write="notes.md", extra_item='governing = ["records@sha256:'
+                                     + "0" * 64 + '"]').replace('ref = "#item"', 'ref = "#item-two"') + "```\n")
+
+
+class SubjectBuild(Displayed):
+    """#21's subject variant (L9d-R8, build-entry check 2): ``records`` integrated by the item's implementer (a known
+    author), the D4 ``acceptors`` admitting agents (``[domains.D4] acceptors = ["class:AGENT"]``,
+    ``workflow.py:1925-1926``), so its ``ACCEPT`` is ready for ``agent:fresh-reviewer``; a dependent item governed by
+    ``records``. No ``test_`` method."""
+
+    EXTRA_UNITS = MemoryLedger.EXTRA_UNITS + TWO_UNITS
+    EXTRA_FILES = {**MemoryLedger.EXTRA_FILES, "notes.md": "# Notes\n"}
+
+    def extra_policy(self) -> str:
+        return super().extra_policy() + '[domains.D4]\nacceptors = ["class:AGENT"]\n'
+
+    def setUp(self) -> None:
+        from . import test_gate_lift_l3c as l3c
+
+        plain = l3c.plan_text
+        with mock.patch.object(l3c, "plan_text", lambda b: plain(b) + TWO_TEXT):
+            super().setUp()
+
+    def accept_plan(self) -> dict:
+        s = self.derive().s
+        acceptance = self.plan_acceptance(items=[{"unit": u, "rev": s.view.rev(u)}
+                                                 for u in ("plan.work.item", "plan.work.two")])
+        decision = self.by_human(acceptance)
+        self.assertEqual((decision.decision, decision.refused), ("ACCEPT", ()), decision)
+        return acceptance
+
+    def item_obligation(self):
+        return self.w().items.by_id("plan.work", "work").obligation
+
+    def two(self):
+        return self.w().items.by_id("plan.work", "two")
+
+    def build_subject(self, published: bool = False):
+        if published:
+            self.publish()
+        result, x = self.submitted(ITEM_SLOTS)
+        decision = self.review_and_integrate(result, x)
+        self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
+        rev = self.derive().s.view.rev("records")
+        (self.o,) = [o for o in self.w().obligations if o.kind == "ACCEPT" and o.target.get("subject") == "records"
+                     and o.target["rev"] == rev]
+        self.assertIn("agent:fresh-reviewer", self.w().eligible_judges(self.o), "check 2: an agent may accept")
+        self.assertIn("governing unit records is not valid", self.two().readiness().waiting_on, "check 2: it waits")
+        return self.o
+
+    def answer(self, slots=None, basis=(), dispatched: bool = True):
+        task = self.dispatch(self.o)[0] if dispatched else self.issue_for(self.o)
+        t = self.o.target
+        acc = self.bind(record("ACCEPTANCE", target=dict(t), outcome="PASS",
+                               basis=[content("records", t["rev"]), *basis]), task)
+        res = self.bind(record("TASK_RESULT", target={"task": task.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(slots or {**REVIEWER_SLOTS, "closeout_learning": NONE})},
+                               basis=list(basis)), task)
+        decision = self.admit(self.signed(task, [acc, res]))
+        self.finish(task)
+        return decision, acc, res
+
+    def dependent_ready(self) -> bool:
+        two = self.two()
+        return two.readiness().state == "READY" and two.obligation.id in self.ready_ids()
+
+
+class SubjectVariant(SubjectBuild):
+    """A10 §7 #21, subject ``ACCEPTANCE`` variant with dependents' readiness (L9d-R8: the existing
+    ``test_gate_lift_l3d.SubjectAcceptance`` cannot show it, its ``ACCEPT`` lacking a judge at set-up)."""
+
+    def test_withheld_until_an_acceptance_then_cited(self) -> None:
+        self.build_subject()
+        decision, acc, res = self.answer()
+        self.assertEqual(dict(decision.refused).get(acc["id"]), ("CONFORMANCE_RESULT",), decision)
+        self.assertIn(res["id"], decision.admitted)
+        a = self.attention(self.o.id)
+        self.assert_shown(a, self.o)
+        self.assertNotIn(self.o.id, self.ready_ids())
+        self.assertFalse(self.dependent_ready(), "the dependent task is not ready")
+        accept, _ = self.decide(a.id)
+        self.assertIn(self.o.id, self.ready_ids())
+        decision, acc, _ = self.answer(basis=[standing(accept["id"])])
+        self.assertIn(acc["id"], decision.admitted, decision)
+        self.assertTrue(self.dependent_ready(), "the cited acceptance acts: the dependent task is ready")
+
+    def test_after_a_rejection_withheld_until_the_reader_reads(self) -> None:
+        self.build_subject()
+        self.answer()
+        reject, _ = self.decide(self.attention(self.o.id).id, "REJECT")
+        decision, acc, _ = self.answer(basis=[standing(reject["id"])], dispatched=False)
+        self.assertEqual(dict(decision.refused).get(acc["id"]), ("CONFORMANCE_RESULT",))
+        self.assertFalse(self.dependent_ready())
+        self.publish()
+        self.assertIn(self.o.id, self.ready_ids())
+        decision, acc, _ = self.answer(slots=REVIEWER_SLOTS)
+        self.assertIn(acc["id"], decision.admitted, decision)
+        self.assertTrue(self.dependent_ready())
+
+    def test_the_control_reader_published_first(self) -> None:
+        self.build_subject(published=True)
+        decision, acc, _ = self.answer(slots=REVIEWER_SLOTS)
+        self.assertEqual(decision.refused, (), decision)
+        self.assertTrue(self.dependent_ready())
