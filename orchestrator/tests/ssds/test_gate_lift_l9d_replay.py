@@ -13,11 +13,14 @@ with no checkpoint callback (N8). Only the builder classes are used, through the
 class of theirs is imported into this module, so no inherited ``test_`` method reruns here. Each builder is
 instantiated as its own fixture, its ``setUp`` run and its build method called; the fixture's cleanups run after.
 
-What "discarded" means (L9d-R17): no module-level derived-state cache exists; instance caches go with their objects,
+What "discarded" means (L9d-R17): instance caches go with their objects,
 so replay uses new ``Admission``, ``derive(read_chain(...))``, ``History`` and ``Session`` objects over the same ledger
 bytes; every ``functools`` cache of a loaded ``ssds`` module (the two content-keyed module caches
 ``content/lines.py:58`` and ``content/structure.py:51``, and the method caches keyed by their instance) is cleared
-with ``cache_clear()``. No production caller passes ``derive(..., checkpoint=)``; (b) passes one to compare.
+with ``cache_clear()``; and the one module-level cache that is not a ``functools`` one, ``analyzers/python.py``'s
+``_imports_retained`` (keyed by path and the bytes' SHA-256, read by ``derivation/s0.py`` and
+``derivation/conformance.py``), is emptied too (the slice 7 check's F1). No production caller passes
+``derive(..., checkpoint=)``; (b) passes one to compare.
 
 (a) At each recorded ``ADMISSION`` entry, the stored request (the request the build submitted to ``Admission.admit``,
 recorded by a pass-through spy, since the ledger stores the decision, not the request) is decided again by a fresh
@@ -34,7 +37,9 @@ recorded by a pass-through spy, since the ledger stores the decision, not the re
 The fresh Admission's writes are cut at their edges, so nothing is written and the decision is captured instead:
 ``held_head`` is the pinned prefix; ``commit`` (the append) raises ``Captured`` with the entry it would append;
 ``absorb`` and ``_fence`` (an entry before this one) fail the replay; ``_retain`` checks that the ledger repository
-already holds each commit, imports nothing and returns them; ``_integration_commit`` writes nothing (``C_n``'s
+already holds each commit, imports nothing and returns them; ``_make_available`` is not cut: it reads by identity
+(``cat-file -e``) and would fetch only a missing commit, which check 8 flags as a violation (the check's F3);
+``_integration_commit`` writes nothing (``C_n``'s
 materializing is the publication step, which (a) excludes). Everything between, ``validate`` (steps 1-3) and the
 decision's own post-processing (cascade, salvage, the entry's fields), is production's, unchanged. The captured entry's
 decision, reasons and refused codes, then the whole entry (all but its ``incarnation_id``, a fresh incarnation's) and
@@ -139,6 +144,10 @@ def caches() -> list[Any]:
 def discard_caches() -> None:
     for c in caches():
         c.cache_clear()
+    from ssds.analyzers import python as analyzers_python  # the non-functools module cache (the slice 7 check's F1)
+    with analyzers_python._imports_lock:
+        analyzers_python._imports_retained.clear()
+        analyzers_python._imports_size = 0
 
 
 # =====================================================================================================================
@@ -572,6 +581,8 @@ class WholeLedgerReplay(unittest.TestCase):
                 self.assertEqual({k: v for k, v in got.items() if k != "incarnation_id"},
                                  {k: v for k, v in e.entry.items() if k != "incarnation_id"}, "the whole entry")
                 self.assertEqual(captured.objects, dict(e.objects), "the entry's stored objects")
+                self.assertEqual(list(captured.referenced), list(e.parents[1:]),
+                                 "the commits the entry retains (R95), its commit's extra parents (the check's F2)")
                 replayed += 1
         return replayed
 
@@ -663,6 +674,17 @@ class TheReplayCoversEveryBuilder(unittest.TestCase):
         discard_caches()
         self.assertEqual((lines.comment_bodies.cache_info().currsize, structure._ignore_regex.cache_info().currsize),
                          (0, 0))
+
+    def test_the_imports_cache_is_discarded(self) -> None:
+        """The non-``functools`` module cache, ``analyzers/python.py``'s ``_imports_retained`` (the slice 7 check's
+        F1), is emptied by ``discard_caches`` too."""
+
+        from ssds.analyzers import python as analyzers_python
+
+        analyzers_python.imports("probe.py", b"import os\n")
+        self.assertGreater(len(analyzers_python._imports_retained), 0, "the premise: the cache retains a result")
+        discard_caches()
+        self.assertEqual((len(analyzers_python._imports_retained), analyzers_python._imports_size), (0, 0))
 
 
 if __name__ == "__main__":
