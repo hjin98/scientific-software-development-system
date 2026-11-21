@@ -1184,12 +1184,21 @@ stakeholder record is blob `bad05396` (item 118, SD-190). The C36-C41 draft and 
 PEM stays cold: no trigger fires. This raises a reading of accepted text; it reworks no mature mechanism and recovers
 nothing. No D1 or D2 authority is read or changed, and no realized result is produced or reviewed.
 
-## Batch 10: the cutover and rollback forms (S-25 to S-28), proposed 2026-11-20
+## Batch 10: the cutover and rollback forms (S-25 to S-28), proposed 2026-11-20, decided 2026-11-20
+
+**Decided** (stakeholder record item 141): every recommendation was taken. SD-227 (C58: option A, adopting SD-225's
+interim as template 5's register reading), SD-228 (C53: the shared forms, the reconstruction-minimum key, a subject's
+rollback to its own pre-cutover `LEGACY(p)`), SD-229 (C54: a new system ID at signed fixture genesis), SD-230 (C55: the
+signed record is the decision), SD-231 (C56: `cutover_holders` record a rollback), SD-232 (C57 (a)-(d), literal, (d)
+as proposed). The cases labelled `proposed` below are the recommended branches, now decided; they are relabelled
+`settled` when the G2 workplan revision carrying these rows is accepted. SC-L9T1-1 (SD-226) and its `provisional`
+cases stay open for the later Manual batch, with T2, W1-W3 and the mixed-origin history Codex added.
+
 
 <a id="batch-10-the-cutover-and-rollback-forms-s-25-to-s-28-proposed-2026-11-20"></a>
 
-**Status: proposed, revision 4 after its same-family check, recheck, GPT-family review and its bounded check, not
-re-checked.** Governing
+**Status: decided 2026-11-20 (record item 141), after its same-family checks, Codex's review and bounded recheck,
+each NO-PASS repaired, and the last repair's same-family check (PASS at `f53b90b3`).** Governing
 SSDP 7.2.1.
 - **Who drafted it:** Claude (Anthropic family), for the gate-lift plan's L9f (§4.11). It is AI-asserted, not
   stakeholder acceptance.

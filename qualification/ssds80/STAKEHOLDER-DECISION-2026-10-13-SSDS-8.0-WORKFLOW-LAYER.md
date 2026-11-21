@@ -1664,6 +1664,72 @@ from Stage S batch 10's T1: Manual §31.1's G4 row requires, per subject, "demon
 
 No admitted record changes.
 
+**141. Stage S batch 10 decided: C53-C58 (2026-11-20).** Batch 10 (S-25 to S-28,
+`qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md`) was checked by the same family and twice by Codex Astra
+(`L9-T1-REVIEW-2CB1889B-CODEX.md`, `L9-T1-RECHECK-C49CBCE5-CODEX.md`), each NO-PASS repaired, the last repair checked
+by the same family (PASS at `f53b90b3`). Claude asked in the session's question dialog, each with the recommendation
+first:
+
+- "C58, SERIOUS CHALLENGE SC-L9f-1: ... How should the register (template 5, the S-10 row) change?" Options: "Option A: adopt the interim (Recommended)"; "Option A plus a list member"; "Keep the interim, decide later".
+
+> Option A: adopt the interim (Recommended)
+
+- "C53, the cutover and rollback record forms (S-25, the confirmations SD-187 left for later). ... Which?" Options: "All as recommended (Recommended)"; "Forms; repository baseline"; "Forms; any accepted LEGACY".
+
+> All as recommended (Recommended)
+
+- "C54, which ledger rules version carries Phase G steps 7a and 7b (cutover and rollback)? ..." Options: "New system ID (Recommended)"; "Widen ssds-rules/3".
+
+> New system ID (Recommended)
+
+- "C55, cutover condition 6, 'the human-gated cutover decision' (S-26): what is the decision?" Options: "The signed record (Recommended)"; "A separate cutover gate".
+
+> The signed record (Recommended)
+
+- "C56, who may record a rollback out of NATIVE (Manual §19.1 says only 'a human-gated record')?" Options: "The cutover holders (Recommended)"; "Any registered human".
+
+> The cutover holders (Recommended)
+
+- "C57, cutover condition 2 (S-27): ... Which?" Options: "All as recommended (Recommended)"; "Recommended, but (d) needs one".
+
+> All as recommended (Recommended)
+
+  The full question texts and option descriptions are in the session's dialog; their content is the questions draft
+  (`scratch-l9-2026-11-20/l9f/questions-draft.md`, revision 4) as batch 10 states it.
+
+- **SD-227 (C58, SC-L9f-1):** option A. Template 5 is re-read at integration against the passing reviews the
+  integration relies on, exactly as SD-225's interim built it: a passing review of `X` that does not record the
+  memory uncertainty `X`'s current result states on route 1 neither discharges `REVIEW(X)` nor stays current, and the
+  integration is refused `OBLIGATION_PREDICATE_UNMET`; for an item's candidate `REVALIDATE(review)` is derived, whose
+  re-review records the current cause, and for a principal's `CONTRACT` candidate `X` ends "4 review lost" once every
+  passing review is lost. A result stating no current uncertainty integrates; route 2 and C7 are unchanged. An
+  item-level review carries only the work it judges, so the single-object `memory_uncertainty` stands. The accepted
+  L2e reading is re-decided accordingly. The G2 register's S-10 row changes in a G2 workplan revision; SC-L9f-1
+  closes when that revision is accepted.
+- **SD-228 (C53, S-25):** the shared `NATIVE` record forms as batch 10 recommends: into `NATIVE`
+  `{subject | unit, from, to, quiescence}`, out of it `{subject | unit, from, to, baseline}`; `quiescence` a list,
+  possibly empty, of `{run: {kind: WORKPLAN | BRANCH | TASK, locator}, disposition: DRAINED | PINNED | MIGRATED}`, no
+  run twice; `baseline` `{protocol, public_source | NONE, recovery}`, its `protocol` the target `LEGACY(p)`'s; Phase G
+  6b's `{subject, mode}` kept for non-`NATIVE` subject moves. The policy key `[domains.<D>] reconstruction_minimum`,
+  one status token, absent meaning Manual §0.6's default. A subject rolls back only to its own pre-cutover
+  `LEGACY(p)`; a unit goes into any `LEGACY(p)` subject unless it entered `NATIVE` from `UNGOVERNED` (provisional on
+  SC-L9T1-1). These are in-place schema-1 and policy-schema-1 changes, confirmed here as SD-187's "later" items. T2
+  (a subject `NATIVE` at genesis then has no rollback) goes to the later Manual batch.
+- **SD-229 (C54):** Phase G steps 7a and 7b are carried by a new system ID at signed fixture genesis, as SD-196 and
+  SD-202 did; earlier systems keep their refusals, existing-ledger upgrades stay with `RULESET_ADOPTION`, and F1 is
+  not widened. The ID's name is the detailing's.
+- **SD-230 (C55, S-26):** the designated human's signed cutover `MODE_TRANSITION` is condition 6's cutover decision
+  and condition 5's attestation; "the cutover gate" is read as the native subject's ordinary gates; §31.1's G4 human
+  approval is condition 6, and its project approval stays the stakeholder's, outside SSDS.
+- **SD-231 (C56):** a rollback out of `NATIVE` is recorded by the subject's domain `cutover_holders` (for a unit,
+  those of the `NATIVE` subject it leaves); with none designated it is refused.
+- **SD-232 (C57, S-27):** condition 2, literally: (a) only `MIGRATION`-class equivalences count; (b) one equivalence on
+  the subject itself, from its pre-cutover revision to its native one; (c) "a separately governed change" is a change
+  other than the carrier, failing closed; (d) a carrier with an unchanged tree meets condition 2 with no equivalence,
+  a proposal decided here, not owner text. W3's wording goes to the later Manual batch.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
