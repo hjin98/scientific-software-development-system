@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) proposed 2026-11-22, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its same-family check of revision 0 NO-PASS (B1-B4), revision 1 repaired, its bounded recheck NO-PASS (RB1), revision 2 repaired, its bounded recheck NO-PASS (RB2), revision 3 states the trade-off (C66 split: (a) B-i; (b) REREVIEW through the later Manual batch, a Manual question, interim a fail-closed strand), its same-family recheck PASS (RN6, RN7 applied at 2a7b6087), Codex GPT-family review of 2a7b6087 NO-PASS (B1-B4; F-W1 routed to a separate D4 repair), revision 4 repaired, not re-checked, its questions C65-C69 not asked; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+  batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) proposed 2026-11-22, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its same-family check of revision 0 NO-PASS (B1-B4), revision 1 repaired, its bounded recheck NO-PASS (RB1), revision 2 repaired, its bounded recheck NO-PASS (RB2), revision 3 states the trade-off (C66 split: (a) B-i; (b) REREVIEW through the later Manual batch, a Manual question, interim a fail-closed strand), its same-family recheck PASS (RN6, RN7 applied at 2a7b6087), Codex GPT-family review of 2a7b6087 NO-PASS (B1-B4; F-W1 routed to a separate D4 repair), revision 4 repaired, its same-family recheck PASS (RN8, RN9), Codex bounded recheck NO-PASS (R1, a model blocker), revision 5 repaired, not re-checked, its questions C65-C69 not asked; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -1793,7 +1793,7 @@ Option B adds the list member. Evidence: S-28's 13 cases (seven `proposed`).
 - **SERIOUS CHALLENGE SC-L9T1-1 (T1)** goes to the later Manual amendment batch under SD-226, with T2 (conditional)
   and W1-W3 (the batch head).
 
-## Batch 11: `REVIEW(X)` answered by a review that cannot discharge it (S-30), proposed 2026-11-22, revision 4
+## Batch 11: `REVIEW(X)` answered by a review that cannot discharge it (S-30), proposed 2026-11-22, revision 5
 
 <a id="batch-11-review-x-answered-by-a-review-that-cannot-discharge-it-s-30-proposed-2026-11-22"></a>
 
@@ -1802,8 +1802,9 @@ Option B adds the list member. Evidence: S-28's 13 cases (seven `proposed`).
 (`3b037d57`) repaired RB1, and its bounded recheck closed it and found RB2 (note RN5); revision 3 (`6b29a3b0`) stated
 RB2's trade-off instead of adding a mechanism (the stakeholder's standing rule: step back rather than keep patching),
 and its bounded same-family recheck passed it, with wording notes RN6 and RN7 applied at `2a7b6087`; Codex's
-GPT-family review of `2a7b6087` is NO-PASS (B1-B4, N1-N3, no new SERIOUS CHALLENGE); this revision 4 repairs them;
-not re-checked.** Governing SSDP 7.2.1.
+GPT-family review of `2a7b6087` is NO-PASS (B1-B4, N1-N3, no new SERIOUS CHALLENGE); revision 4 (`f427d6a7`) repaired
+them, its bounded same-family recheck passed (notes RN8, RN9), and Codex's bounded recheck is NO-PASS on one model
+blocker (R1; notes N4, N5); this revision 5 repairs R1, N4, N5, RN8 and RN9; not re-checked.** Governing SSDP 7.2.1.
 - **Who drafted it:** Claude (Anthropic family), as D3 under `source/roles/software-design/SKILL.md`, for SD-237's
   Stage S item (stakeholder record item 142). It is AI-asserted design evidence, not stakeholder acceptance, and it
   changes no accepted text and no code.
@@ -1835,7 +1836,8 @@ not re-checked.** Governing SSDP 7.2.1.
   then that leg stays a disclosed fail-closed strand (revision 3). C68's alternative, an eligibility exclusion
   (Manual §5.10 (f)), and C67's alternatives with A2 (Manual §10.3's answer) would each wait for a Manual amendment
   the same way (revision 4). Until then the family's members stay stopped,
-  recorded and disclosed at L10 (SD-237), and `test_gate_lift_l9_review_family.py`'s two cells stay `expectedFailure`.
+  recorded and disclosed at L10 (SD-237), with the member F-W1's fail-closed repair predictably adds (RN9, below), and
+  `test_gate_lift_l9_review_family.py`'s two cells stay `expectedFailure`.
 - **S-29** stays reserved for L9e.
 
 **SERIOUS CHALLENGE SC-SX-1 (confirmed against the owner text, widened): the accepted texts disagree on whether a
@@ -1986,6 +1988,9 @@ whose objection ends has no route in any accepted text.**
 | — | item level; a human's **unbound** covering `PASS` revoked (the check's B1; its probe `probe_check_human_il.py`) | answers and discharges; revoked, still the answer: `OPEN`, item `OPEN`, no `REVALIDATE`, no `COORDINATE` | yes | `REVALIDATE(lost)` held by a human (B-i), `DISCHARGED`; revision 0's re-keyed `REVIEW` strands (the human record answers it) |
 | — | item level; a human's unbound `NO_PASS` naming no part, revoked (inferred, not probed) | as the passing one | yes (inferred) | as P8 |
 | — | item level; a human's covering `PASS` R1 superseded by the same human's R2, then R2 revoked (Codex's N1, probed by Codex at `b81769b0`) | answer R1 (`CLEAR`, superseded, currency F); R2 `REVOKED`; `OPEN`; no `REVALIDATE`, no `COORDINATE` | yes | `REVALIDATE(R2)`, the unsuperseded lost successor (B-i), `DISCHARGED` |
+| — | item level; as the row above, with R1 also challenged (`BLOCKED`) before R2 is revoked (Codex's recheck R1, its input reached through signed Admission at `b81769b0`) | answer R1 (superseded, `BLOCKED`, currency F); R2 `REVOKED`; `OPEN`; nothing derived for `REVIEW` | yes | `REVALIDATE(R2)` (B-i), `DISCHARGED`; R1's `ADJUDICATE(c)` stays its own obligation |
+| — | an item's or a part's pending candidate; R1 superseded by its author's R2 (`CLEAR` or `BLOCKED`), then R2 revoked (the same-family recheck's RN8; inferred from `_review_revalidations`, which excludes superseded reviews, not probed) | answered by R1, `OPEN`, no `REVALIDATE` (no revocation route) | yes (inferred) | `REVALIDATE(R2)` (B), `DISCHARGED` |
+| — | an item's or a part's pending candidate after F-W1's predictable fail-closed repair: a review missing `W`'s retained units (the same-family recheck's RN9; inferred, not built) | answers `REVIEW(X)` and discharges nothing; a covering re-review is refused `OBLIGATION_ANSWERED` (F1's P3 on retained units, as NF-1's repair created the item-level twin) | yes, once F-W1 is repaired fail-closed (today it discharges wrongly) | refused at admission by C on `W` once built; `REVIEW(X)` stays `READY`, `DISCHARGED` |
 | twin | item level; coverless `PASS` (new at `b81769b0`) | admitted, answers, item `OPEN`; a covering one refused `OBLIGATION_ANSWERED` | yes | refused at admission (C), `READY`, `DISCHARGED` |
 | — | item; a human's **unbound** non-covering `PASS` (inferred, not probed) | answers by its second clause | yes (inferred) | as P3 |
 | — | item level; stale with no part moved (inferred: the reviewer's own recorded read moves) | no route | yes (inferred) | `REVALIDATE(lost)` (B-i) |
@@ -2012,7 +2017,10 @@ revoked `ACCEPT`/`GATE`/`PLAN_ACCEPT` was read.
   override) waits on `ADJUDICATE(c)`, is not lost, and suppresses `REVALIDATE` of its stale siblings while the
   challenge is open (`proposed`). A `BLOCKED` review that also fails another term independently (a moved basis or
   context, I4; the SD-227 uncertainty) is lost for that term and takes its `REVALIDATE` as a `CLEAR` one would, and
-  it suppresses nothing (`settled` for SD-227 alone; `proposed` beside a stale sibling).
+  it suppresses nothing (`settled` for SD-227 alone; `proposed` beside a stale sibling). A **superseded** review is
+  never otherwise-qualifying: it can never be current again (Manual §5.5), so an open challenge on it is no wait for
+  the review obligation and suppresses nothing, while its `ADJUDICATE(c)` stays its own obligation (revision 5,
+  Codex's recheck R1).
 - (iii) The independence classification stays fixed at admission (§5.10 (f)); a non-independent `PASS` does not answer.
 - (iv) I1's latches revive nothing: a revoked in-scope `NO_PASS` after end 4 leaves `X` ended and the item
   re-dispatching (P9).
@@ -2049,7 +2057,8 @@ integration, and every candidate and `TASK_RESULT` is refused at the boundary (`
     (for the principal: the integration, or `CONTRACT` ready again; for the twin: the item `DISCHARGED`).
 - **B: keep the answer, add the route after loss.**
   - Change 1: for an item's or a part's pending candidate, the loss predicate becomes `judgment_lost ∨
-    ¬review_records_uncertainty ∨ status1 = REVOKED`, over unsuperseded passing reviews. An open challenge alone
+    ¬review_records_uncertainty ∨ status1 = REVOKED`, over unsuperseded passing reviews, so a superseded review is
+    neither revalidated nor counted as another qualifying review (RN8). An open challenge alone
     (`BLOCKED`, `PROVISIONAL`) is not a loss: a review whose only failing term it is waits and suppresses its
     siblings; one that also fails `judgment_lost` or the uncertainty term is lost for that term (invariant (ii)).
     The short-circuit is "another passing, unsuperseded review of `X` that qualifies (independent, covering W,
@@ -2146,7 +2155,10 @@ integration, and every candidate and `TASK_RESULT` is refused at the boundary (`
   is `COORDINATE(plan)`.
   - Its end is the historical end condition, replayed: it occurs at a state where a qualifying review is revoked
     with no other current qualifying review, and stays once it occurred. A revocation while another qualifying
-    review stayed current ends nothing, even after that other review later goes stale (Codex's B3 trajectory,
+    review stayed current ends nothing, and still ends nothing when that other review later goes stale **provided the
+    revoked review was restored first** (by a successful counter-challenge): then no state met the condition. If the
+    revoked review is still `REVOKED` when the other goes stale, that state meets the condition and `X` ends, as the
+    rule says (Codex's recheck N5; Codex's B3 trajectory,
     `d_replays_its_end_condition_not_a_revocation_flag`; revision 3's model read a per-review revocation flag and
     invented an end, the refuted `D_flag`).
   - Closes P1, P2, P5 uniformly. At item level its `COORDINATE(plan)` meets RB2's cost: the decision completes only by
@@ -2249,7 +2261,10 @@ read at admission; the Dispatcher preferring a judge other than any revoked revi
     or admits a second answer (a bounded premise about these members only: F-W1 shows that not every review minimum
     is enforced at that build); each leaves the item `OPEN`, a liveness loss on fixture and shadow ledgers only (F1).
   - **Recommended: no.** L9c integrates on the stakeholder's yes, with these members disclosed at L10 as fail-closed
-    strands carried by L9c and with the stopped tests extended to them. Under C66 (b)'s recommendation the adverse
+    strands carried by L9c and with the stopped tests extended to them. The disclosure also names the member F-W1's
+    repair predictably creates if it is fail-closed (RN9): a review missing `W`'s retained units then answers
+    `REVIEW(X)`, discharges nothing, and a covering re-review is refused `OBLIGATION_ANSWERED`; C on `W` closes it
+    once built, so F-W1's repair record should carry it too. Under C66 (b)'s recommendation the adverse
     ones stay so until the Manual amendment, longer than the rest. Their repair is this batch's rows, built after
     the answers.
   - **Alternative:** hold L9c until the rows are built, so that no integrated build carries an item-level strand.
@@ -2266,42 +2281,50 @@ C69 is a sequencing decision and adds no row. The SD-227 row and the RR-6 row's 
 
 **Model and case counts.** Model `models/review_x_gl.py`; cases `models/cases_gl_review_x.py`, registered in
 `run_models.py` after `cases_gl_cutover`.
-- **Cases:** 50. **19 `settled`**, decided by owner text, each computed on the recommended design (with `built`
-  beside it) so the case also shows that design keeps the invariant; **31 `proposed`**, the recommended branch's
-  expected value, not a settlement. Six of the `proposed` cases are tables (`c65_table`, `c66a_table`, `c66b_table`,
-  `c67_table`, `c68_table`, `unclosed_members_table`) pinning every value the questions quote for an alternative.
-- **Revision 4 adds** (Codex's review of `2a7b6087`): coverage split into the delta and `W`'s retained units
+- **Cases:** 54. **19 `settled`**, decided by owner text, each computed on the recommended design (with `built`
+  beside it) so the case also shows that design keeps the invariant; **35 `proposed`**, the recommended branch's
+  expected value, not a settlement. Seven of the `proposed` cases are tables (`c65_table`, `c66a_table`, `c66b_table`,
+  `c67_table`, `c68_table`, `unclosed_members_table`, `supersession_controls_table`) pinning every value the
+  questions quote for an alternative.
+- **Revision 4 added** (Codex's review of `2a7b6087`): coverage split into the delta and `W`'s retained units
   (`covers_retained`, the `W_full` feature), with the F-W1 review refused by C on W and admitted by C on the delta
   (`C_delta`, refuted), its full-W control (`settled`), and discharge reading the same W; D's latch replayed over a
   `history` of states, with Codex's four-state trajectory (no end) and the counter-challenge history (an end
   occurred and stays), revision 3's flag model refuted as `D_flag`; Codex's stale-beside-blocked-and-drifted state;
   the superseded answer's revoked successor as a member, with revalidating the superseded answer refuted as
   `Bi_first`; and C68's P2 pick with R1's judge available.
+- **Revision 5 adds** (Codex's recheck of `f427d6a7`; the same-family recheck's notes): `_waits` takes B's
+  short-circuit condition, so a superseded `BLOCKED` review never suppresses (R1), with Codex's signed history, its
+  `CLEAR`-superseded and unsuperseded-`BLOCKED` controls and the item and part pending-candidate versions (RN8) in
+  `supersession_controls_table`; the components C and A2 and `c_refuses` carry the minimum on W, pinned by
+  `the_named_components_compute_the_minimum_on_w` (N4); and the member F-W1's fail-closed repair predictably creates,
+  computed as `built_fw1` (refuted by §10.3) and refused by C on W (RN9).
 - **What "closed" means** (revision 3, the recheck's RB2). `complete` follows one step. A route that stops at an
   item-level `COORDINATE(plan)` decision reports `decision only`, and `unclosed_members_table` labels such a member
   "reaches a decision", not closed: no answer short of re-executing the item completes it. The interim's adverse
   members are labelled "stranded, fail-closed, until the amendment". The `settled` case
   `the_recommended_design_strands_no_member_and_no_component_closes_them` holds §10.3 for the recommended design
   after the amendment only.
-- **Refuted readings:** 33, all reproduced: `built` by §10.3 on each of the 16 member cases and on the §10.3 case
-  (17); the components and `Bii0` on the §10.3 case (2); `Bii0` on the two human item-level members (2); B alone on
+- **Refuted readings:** 35, all reproduced: `built` by §10.3 on each of the 17 member cases and on the §10.3 case
+  (18); the components and `Bii0` on the §10.3 case (2); `Bii0` on the two human item-level members (2); B alone on
   P3 and the twin (2); D alone on P4 (1); A3 and A1 on invariant (v) (2); `cov_now` and `C_A2_cov_now` on the
   flipped review (2); `built` and `C_delta` on the F-W1 review and `built` on discharge reading W (3); `D_flag` (1);
-  `Bi_first` (1). The interim is not refuted: it is the recommended branch's disclosed state before the amendment.
+  `Bi_first` (1); `built_fw1` on the predicted F-W1 member (1). The interim is not refuted: it is the recommended
+  branch's disclosed state before the amendment.
 - **Alternatives** computed and pinned by the tables, never refuted: `interim`, `Bi_coord`, `D_route`, `Bii`,
   `coord`, `C_A2`, `A2_only` (the last two Manual questions), and the judge rules `exclude_all` and `exclude_own`
   (revision 0's row).
-- **Scratch mutation pass** (untracked `draft/mutants_review_x.py`, output `draft/mutants-r4.txt`): 45 mutants, the
-  revision 0-3 set re-targeted and six for revision 4 (W ignored at admission or at discharge, D's replay reading the
-  flag or ignoring the history, the live record taken as the answer, a superseded review counted current). **42
-  killed. Three survive:** a no-op; `REFUSED` without "answered" (an unanswered obligation under a standing adverse
-  review is not modelled); and the separate `REVOKED` clause added back to B's short-circuit, which survives because
-  it is redundant (Correction 6's evidence, the check's N4). It is evidence about the cases, not the readings.
+- **Scratch mutation pass** (untracked `draft/mutants_review_x.py`, output `draft/mutants-r5.txt`): 49 mutants, the
+  revision 0-4 set and four for revision 5 (the wait counting a superseded review, a superseded review counted in
+  B's passing set, `c_refuses` and the component C reading the delta only). **46 killed. Three survive:** a no-op;
+  `REFUSED` without "answered" (an unanswered obligation under a standing adverse review is not modelled); and the
+  separate `REVOKED` clause added back to B's short-circuit, which survives because it is redundant (Correction 6's
+  evidence, the check's N4). It is evidence about the cases, not the readings.
 - **Bounds:** the model is an abstract state with one review obligation and the reviews on its target. Its
   `complete` follows one step with a fresh covering independent answer, and stops at a `COORDINATE(plan)` decision.
   It proves no derivation, dispatch, issuability, admission or integration; those are the tests each design owes,
   through signed Admission and the real Dispatcher. Its `built` reading is transcribed from probe observations
-  (Codex's F-W1 and N1 histories included), not derived from the code; its `covers` and `covers_retained` Booleans
+  (Codex's F-W1, N1 and R1 histories included), not derived from the code; its `covers` and `covers_retained` Booleans
   assume the coverage question answered, which is the F-W1 repair's to realize. RB2's chain reading (an R1
   tightening keeps the answered target) rests on a code reading of `items.py:1020-1035`, not a probe.
 
@@ -2729,4 +2752,27 @@ SERIOUS CHALLENGE.** SC-SX-1 and SC-SX-2 held at their owners. Record: the untra
   **N3:** the status lines are refreshed, and "unable to pass" is replaced by RN6's wording.
 
 Cases: 50 (19 `settled`, 31 `proposed`), 33 refuted readings, all reproduced; scratch mutants 45, 42 killed. Not
+re-checked.
+
+**Batch 11, revision 4 (`f427d6a7`): bounded same-family recheck PASS (notes RN8, RN9); Codex's bounded GPT-family
+recheck NO-PASS (R1; notes N4, N5), no new SERIOUS CHALLENGE.** B1-B4 and N1-N3 closed at the proposal source level;
+F-W1 stays outside. Records: `recheck-f427d6a7.md` and `CODEX-BATCH-11-RECHECK.md` (untracked, in
+`scratch-l9-2026-11-20/stage-s-review-x/`). Revision 5 repairs:
+- **R1 (medium, the model):** `_waits` accepted a superseded `BLOCKED` review as a suppressing wait, so Codex's
+  history (reached through signed Admission: R1 superseded by its author's R2, R1 challenged, R2 revoked) returned
+  `WAIT(ADJUDICATE)` instead of `REVALIDATE(R2)`. `_waits` now takes B's short-circuit condition (unsuperseded,
+  otherwise qualifying); the history is a case, with its `CLEAR`-superseded and unsuperseded-`BLOCKED` controls
+  (`supersession_controls_table`); invariant (ii) states that a superseded review's challenge is no wait, its
+  `ADJUDICATE(c)` kept.
+- **N4 (low):** `DESIGNS['C']`, `DESIGNS['A2']` and `c_refuses` now carry the minimum on W; the delta-only minimum
+  is only `C_delta` and the built rules; a case pins the components on the F-W1 review.
+- **N5 (low):** design D's sentence now says the no-end history needs the revoked review restored before the other
+  goes stale; otherwise that state meets the end condition and `X` ends.
+- **RN8:** the transformation-level supersession versions (an item's and a part's pending candidate) are members
+  (inferred) and cases, killing the mutant that counts a superseded review in B's passing set.
+- **RN9:** the member F-W1's fail-closed repair predictably creates (a review missing retained W answers, discharges
+  nothing, and a covering re-review is refused `OBLIGATION_ANSWERED`) is in the member table as inferred, in C69 and
+  the L10 disclosure, computed as `built_fw1` and closed by C on W once built.
+
+Cases: 54 (19 `settled`, 35 `proposed`), 35 refuted readings, all reproduced; scratch mutants 49, 46 killed. Not
 re-checked.
