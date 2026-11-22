@@ -1795,6 +1795,20 @@ Option B adds the list member. Evidence: S-28's 13 cases (seven `proposed`).
 
 ## Batch 11: `REVIEW(X)` answered by a review that cannot discharge it (S-30), proposed 2026-11-22, revision 5
 
+**Decided 2026-11-22** (stakeholder record item 143): every recommendation was taken.
+- **SD-241 (C65):** B.
+- **SD-242 (C66 (a)):** B-i.
+- **SD-243 (C66 (b)):** `REREVIEW` after the later Manual §10.2 amendment, the adverse leg a disclosed fail-closed
+  strand meanwhile.
+- **SD-244 (C67):** C alone.
+- **SD-245 (C68):** the Dispatcher preference.
+- **SD-246 (C69):** L9c does not wait.
+- **SD-247:** F-W2's reading, outside this batch.
+
+The rows bind once they are applied as G2 workplan revision 11 and that application passes its bounded GPT-family
+check. At that acceptance, the chosen branches' `proposed` cases are relabelled `settled`. The text below is
+unchanged.
+
 <a id="batch-11-review-x-answered-by-a-review-that-cannot-discharge-it-s-30-proposed-2026-11-22"></a>
 
 **Status: proposed 2026-11-22; revision 0 (`54ae4564`) checked same-family NO-PASS (B1-B4, N1-N8); revision 1

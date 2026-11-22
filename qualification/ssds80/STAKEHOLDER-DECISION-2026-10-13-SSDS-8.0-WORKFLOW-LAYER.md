@@ -1812,6 +1812,69 @@ reading of SD-162 waits for the stakeholder's end review, and SC-L9T1-1 with T2 
 
 No admitted record changes.
 
+**143. Stage S batch 11 and F-W2: the batched questions answered (2026-11-22).** While the stakeholder was away the
+author batched the open questions (`scratch-l9-2026-11-20/QUESTIONS-2026-11-22.md`, untracked). On return the
+stakeholder answered the integration question first ("Yes, integrate": the local branches were fast-forwarded to
+`adb820c2`, gate-lift plan revisions 192-198), then asked:
+
+> Give me recommendations to all the answers.
+
+Claude answered in the session with one recommendation per question, each with its reason:
+- **C65:** B.
+- **C66 (a):** B-i.
+- **C66 (b):** `REREVIEW` after the Manual amendment, with the fail-closed interim.
+- **C67:** C alone, answered together with F-W2.
+- **C68:** the Dispatcher preference.
+- **C69:** no, already done by the integration.
+- **F-W2:** an empty judged content has no authors, with "no scope derived" kept fail-closed, decided directly as a
+  reading of the Manual, not sent to Stage S.
+- **SD-234:** a read-only script for the operator to run.
+
+The stakeholder replied:
+
+> Accept all
+
+The decisions, under Stage S batch 11 (`qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md`, S-30, revision 5
+with its records at `7771d483`) and gate-lift plan revision 198:
+- **SD-241 (C65, SC-SX-1):** option B. For an item's or a part's pending candidate, a passing review of `X` that is
+  no longer current derives `REVALIDATE(review)`, held by a reviewer. "No longer current" covers any cause but an
+  open challenge alone or a veto: a basis or context move (I4), a missing current uncertainty (SD-227), or
+  revocation by an upheld challenge. The register's row 1 of batch 11 replaces catalogue §10.4's pending-candidate
+  review route and §11.5 (3)'s basis wording. The principal's `CONTRACT` path is unchanged (O1).
+- **SD-242 (C66 (a), SC-SX-2's passing leg):** B-i. A lost passing item-level answer derives `REVALIDATE(lost)`,
+  reading §10.2's restriction as not reaching an item-level review. A human's is held by a human. It uses existing
+  kinds only.
+- **SD-243 (C66 (b), SC-SX-2's adverse leg):** B-ii's `REREVIEW(target, lost)`, through the later Manual amendment
+  batch: a Manual §10.2 amendment and a catalogue §10.2 kinds-table row, routed with W-SX1.
+  - **Until that amendment:** each lost adverse item-level answer is a disclosed fail-closed strand. It discharges
+    nothing wrongly, and the item cannot pass by any derived route.
+  - **Disclosure:** at L10, with SD-237's stopped members.
+- **SD-244 (C67, F1 and the item-level twin):** C alone. Admission refuses a passing `REVIEW` of a transformation or
+  an `ITEM` target that lacks a `content` entry on every unit of its judged content `W`, retained work included.
+  - The minimum is the register's §4.3 row (SD-46), and its coverage is read in the state the review is admitted in.
+  - Adverse reviews are exempt (§5.10 (d)).
+  - C + A2 and A2 alone are not chosen. No Manual §10.3 amendment follows.
+  - C depends on `W` being right, so it is built with SD-247's repair.
+- **SD-245 (C68):** the Dispatcher preference. When a `REVALIDATE` or re-review is issued after a revocation, the
+  Dispatcher prefers a judge other than the judges of every revoked review of the target (for a human-held one,
+  another authenticated human), falling back to any eligible judge. Eligibility (Manual §5.10 (f), SD-51) is
+  unchanged, and the brief carries the challenge and its upholding.
+- **SD-246 (C69):** L9c does not wait for batch 11's rows. It is integrated (above), and the item-level members are
+  disclosed at L10 as fail-closed strands carried by L9c, with the stopped tests extended to them. That includes the
+  member F-W1's repair predictably creates (batch 11's RN9).
+- **SD-247 (F-W2):** for a judgment whose judged content `W` is empty, the authors are none (Manual §5.10's literal
+  rule: there is no content to have authored), so such a review is independent. A binding whose scope was not
+  derived at all stays unbounded and fail-closed, as today. The D4 repair must distinguish "no scope derived" from
+  "an empty derived scope" in the context owner. This is decided directly as a reading of Manual §5.10 (b) and (f),
+  not sent to Stage S, and the repair takes both families' checks.
+- **SD-234's operator check** stays the stakeholder's. The author supplies a read-only script for the stakeholder to
+  run (F1 bars the author from the real ledger).
+
+Next: batch 11's chosen rows are applied as G2 workplan revision 11, which takes the bounded GPT-family check, and
+then they are built.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
