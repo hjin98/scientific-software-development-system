@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) proposed 2026-11-22, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its same-family check of revision 0 NO-PASS (B1-B4), revision 1 repaired, its bounded recheck NO-PASS (RB1), revision 2 repaired, its bounded recheck NO-PASS (RB2), revision 3 states the trade-off (C66 split: (a) B-i; (b) REREVIEW through the later Manual batch, a Manual question, interim a fail-closed strand), its same-family recheck PASS (RN6, RN7 applied at 2a7b6087), Codex GPT-family review of 2a7b6087 NO-PASS (B1-B4; F-W1 routed to a separate D4 repair), revision 4 repaired, its same-family recheck PASS (RN8, RN9), Codex bounded recheck NO-PASS (R1, a model blocker), revision 5 repaired, not re-checked, its questions C65-C69 not asked; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+  batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) decided 2026-11-22 by SD-241 to SD-246 (record item 143), its rows accepted as G2 workplan revision 11 on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check (G2-REV11-CHECK-F8C2F819-CODEX) and a same-family check (G2-REV11-CHECK-F8C2F819-CLAUDE) passed, rows 1, 2(a) and 3 binding and row 2(b) waiting for the Manual §10.2 amendment, 24 cases relabelled settled; proposed 2026-11-22, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its same-family check of revision 0 NO-PASS (B1-B4), revision 1 repaired, its bounded recheck NO-PASS (RB1), revision 2 repaired, its bounded recheck NO-PASS (RB2), revision 3 states the trade-off (C66 split: (a) B-i; (b) REREVIEW through the later Manual batch, a Manual question, interim a fail-closed strand), its same-family recheck PASS (RN6, RN7 applied at 2a7b6087), Codex GPT-family review of 2a7b6087 NO-PASS (B1-B4; F-W1 routed to a separate D4 repair), revision 4 repaired, its same-family recheck PASS (RN8, RN9), Codex bounded recheck NO-PASS (R1, a model blocker), revision 5 repaired, both families' bounded rechecks PASS at 0d5d7d93 (records at 7771d483), its questions C65-C69 answered by record item 143; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -1805,9 +1805,27 @@ Option B adds the list member. Evidence: S-28's 13 cases (seven `proposed`).
 - **SD-246 (C69):** L9c does not wait.
 - **SD-247:** F-W2's reading, outside this batch.
 
-The rows bind once they are applied as G2 workplan revision 11 and that application passes its bounded GPT-family
-check. At that acceptance, the chosen branches' `proposed` cases are relabelled `settled`. The text below is
-unchanged.
+**Accepted 2026-11-22 as G2 workplan revision 11** on blob `2aed7f93` at `f8c2f819`, after the bounded GPT-family
+check (`G2-REV11-CHECK-F8C2F819-CODEX.md`, PASS, notes N1, N2) and a same-family check
+(`G2-REV11-CHECK-F8C2F819-CLAUDE.md`, PASS, notes A1-A5) passed. Rows 1, 2 (a) and 3 bind; row 2 (b), `REREVIEW`,
+waits for the later Manual §10.2 amendment and a catalogue §10.2 kinds-table row, its members a disclosed
+fail-closed strand meanwhile (SD-243). Row 3 is built with SD-247's repair (F-W2).
+
+**The cases at that acceptance** (revision 11's rule, with the checks' N1 and A1). The 24 `proposed` cases whose
+expected value is a chosen branch were relabelled `settled`; Codex's check found all 24 hold under the binding
+interim design too, and a new `settled` case (`every_relabelled_case_holds_under_the_binding_interim`) checks that
+for every `settled` case. Twelve keep `proposed`:
+- the four whose value is row 2 (b)'s `REREVIEW`, until the Manual amendment: P8, the part-naming and human adverse
+  members, and `c66b_table`;
+- seven diagnostics that also pin unselected alternatives: `c65_table`, `c66a_table`, `c67_table`, `c68_table`,
+  `unclosed_members_table`, `d_replays_its_end_condition_not_a_revocation_flag` and
+  `the_named_components_compute_the_minimum_on_w`;
+- the post-amendment aggregate, `the_recommended_design_strands_no_member_and_no_component_closes_them`, relabelled
+  from `settled` to `proposed`, since it computes the design with `REREVIEW`.
+
+A `settled` companion, `the_binding_interim_design_strands_exactly_the_disclosed_adverse_members`, pins the
+interim's three disclosed strands: P8, P8_part and human_il_adverse. Final counts: 56 cases, 44 `settled`, 12
+`proposed`, 35 refuted readings, all reproduced. The text below is unchanged except its status line.
 
 <a id="batch-11-review-x-answered-by-a-review-that-cannot-discharge-it-s-30-proposed-2026-11-22"></a>
 
@@ -1818,7 +1836,9 @@ RB2's trade-off instead of adding a mechanism (the stakeholder's standing rule: 
 and its bounded same-family recheck passed it, with wording notes RN6 and RN7 applied at `2a7b6087`; Codex's
 GPT-family review of `2a7b6087` is NO-PASS (B1-B4, N1-N3, no new SERIOUS CHALLENGE); revision 4 (`f427d6a7`) repaired
 them, its bounded same-family recheck passed (notes RN8, RN9), and Codex's bounded recheck is NO-PASS on one model
-blocker (R1; notes N4, N5); this revision 5 repairs R1, N4, N5, RN8 and RN9; not re-checked.** Governing SSDP 7.2.1.
+blocker (R1; notes N4, N5); this revision 5 repaired R1, N4, N5, RN8 and RN9, and both families' bounded rechecks
+passed it at `0d5d7d93` (records at `7771d483`); decided by record item 143 and accepted as G2 workplan revision 11
+(above).** Governing SSDP 7.2.1.
 - **Who drafted it:** Claude (Anthropic family), as D3 under `source/roles/software-design/SKILL.md`, for SD-237's
   Stage S item (stakeholder record item 142). It is AI-asserted design evidence, not stakeholder acceptance, and it
   changes no accepted text and no code.

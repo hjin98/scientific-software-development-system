@@ -5,11 +5,11 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
-  revision 11 (gate-lift Stage S batch 11: S-30's three rows, decided by SD-241 to SD-246, record item 143; proposed, awaiting its bounded GPT-family check, binds after it; row 2's adverse leg also waits on the later Manual §10.2 amendment); revision 10 (gate-lift Stage S batch 10: the S-25 to S-28 rows and the reconstruction-minimum key, decided by SD-227 to SD-232, record item 141; accepted on blob 4ca9ffba at 5bd71a21 after the bounded GPT-family check passed; SC-L9f-1 closed); revision 9 (C39 batch 9: SC-S24 resolved by SD-221, record item 136; the S-24 reading accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted (SD-210 to SD-216) on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check (NO-PASS B1, repaired, rechecked PASS); its rows govern L8m's detailing; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
+  revision 11 (gate-lift Stage S batch 11: S-30's three rows, decided by SD-241 to SD-246, record item 143; accepted on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check passed (CODEX-G2-REV11) and a same-family check passed; rows 1, 2(a) and 3 bind; row 2(b) waits for the Manual §10.2 amendment); revision 10 (gate-lift Stage S batch 10: the S-25 to S-28 rows and the reconstruction-minimum key, decided by SD-227 to SD-232, record item 141; accepted on blob 4ca9ffba at 5bd71a21 after the bounded GPT-family check passed; SC-L9f-1 closed); revision 9 (C39 batch 9: SC-S24 resolved by SD-221, record item 136; the S-24 reading accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted (SD-210 to SD-216) on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check (NO-PASS B1, repaired, rechecked PASS); its rows govern L8m's detailing; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
 created_date: 2026-10-18
 revised_date: 2026-11-22
 revision: >-
-  11 (S-30, batch 11 under SD-241 to SD-246; decided, record item 143; proposed, binds after the bounded GPT-family check); 10 (S-25 to S-28 and B9-G5, batch 10 under SD-227 to SD-232; decided, record item 141; accepted on blob 4ca9ffba at 5bd71a21 after the bounded GPT-family check passed); 9 (S-24's reading, batch 9 under SD-221: an ADMISSION entry is not an intake object; decided, record item 136; accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); 8 (S-18 to S-23, batch 8 under SD-188; decided by SD-210 to SD-216, record item 132; accepted on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check passed); 7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
+  11 (S-30, batch 11 under SD-241 to SD-246; decided, record item 143; accepted on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check passed (CODEX-G2-REV11) and a same-family check passed; rows 1, 2(a) and 3 bind; row 2(b) waits for the Manual §10.2 amendment); 10 (S-25 to S-28 and B9-G5, batch 10 under SD-227 to SD-232; decided, record item 141; accepted on blob 4ca9ffba at 5bd71a21 after the bounded GPT-family check passed); 9 (S-24's reading, batch 9 under SD-221: an ADMISSION entry is not an intake object; decided, record item 136; accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); 8 (S-18 to S-23, batch 8 under SD-188; decided by SD-210 to SD-216, record item 132; accepted on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check passed); 7 (proposed: SD-150, the §10.2/§15.5 and §15 rows' recurrence sentences, with S-10 revision 7; not Reviewed); 6 (accepted, SD-140, record item 98, on blob 7da3f76d after the bounded different-family Review of da3ff199 passed it: the S-4 to S-6 rows from A11, SD-138, and S-10's restated foreign rule); revision 5 (accepted, SD-136, stakeholder decision record item 96, on blob f55ff774 after the gate-lift plan's P2 re-Review of 20b4830b passed it; revision 4 accepted by SD-99, blob 5c73256e)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, semantic candidate dddfedf72ed9711b8fcd46865b5c99eb50771ac5; amendments A1-A3 accepted, SD-53, semantic candidate 2a17a8305db5ed312dc453f9d86ccf5faee8ab74)
 governing_workplan: workplans/active/SSDS-8.0-GRAPH-NATIVE-DETERMINISTIC-ORCHESTRATION-ARCHITECTURE.md (design revision 24, accepted at G1)
 mechanism_input: orchestrator/docs/ssds-8.0-mechanism-catalogue.md (non-authoritative; residual register RR-1 to RR-11)
@@ -20,7 +20,7 @@ g2_authorization: SD-55 (stakeholder decision record item 51); revision 3 at afd
 stakeholder_amendment: SD-56 (item 52), after Review; the program is `ssds` and operator data lives in an SSDS home outside every repository (Manual A7); supersedes §5.1 item 1's delivery and "no Core change", and limits §2 item 6 to Core's behavior
 phase_h_handoff: SD-75 (item 68); Phase H also builds the Ledger Store's ref restore (Phase F reading F47) and §5.7's recovery under INTEGRITY_HALT (Phase F reading F50), handed off from Phase F; by SD-76 (item 69), also §24.2's replacement lineage (re-encoding, commit identity and pseudonym mapping, and LINEAGE_MIGRATION's equal-state qualification)
 upstream_authority: SD-90 (stakeholder decision record item 77); revision 4 adds §5.7, the upstream D1/D2 stages U1-U4; revision 4 passed the different-family review of 8cf829c3 (part C) and is accepted (SD-99, item 82)
-active_serious_challenge: SC-U4 (revision 4, §5.7; Manual §14.7 HARD-template qualification; accepted and routed through U4 by SD-91, open until §14.7 is resolved; blocks no Phase F work). SC-D1 resolved by SD-56. SC-L9f-1 (the S-10 row's template 5 under a cause drift) resolved at the register by revision 10's S-28 row, accepted at 5bd71a21 (SD-227); L9c aligns the item-level brief. SC-L9T1-1 (Manual D3; SD-226) bears on revision 10's ex-UNGOVERNED rollback legs, routed to the later Manual batch. SC-SX-1 and SC-SX-2 (Stage S batch 11, SD-237's REVIEW(X) family) are answered at the register by revision 11's rows 1 and 2 when it binds; row 2's adverse leg waits on the later Manual §10.2 amendment (SD-243)
+active_serious_challenge: SC-U4 (revision 4, §5.7; Manual §14.7 HARD-template qualification; accepted and routed through U4 by SD-91, open until §14.7 is resolved; blocks no Phase F work). SC-D1 resolved by SD-56. SC-L9f-1 (the S-10 row's template 5 under a cause drift) resolved at the register by revision 10's S-28 row, accepted at 5bd71a21 (SD-227); L9c aligns the item-level brief. SC-L9T1-1 (Manual D3; SD-226) bears on revision 10's ex-UNGOVERNED rollback legs, routed to the later Manual batch. SC-SX-1 and SC-SX-2's passing leg (Stage S batch 11, SD-237's REVIEW(X) family) are answered at the register by revision 11's rows 1 and 2(a), accepted at f8c2f819; SC-SX-2's adverse leg stays open until the later Manual §10.2 amendment (row 2(b), SD-243), a disclosed fail-closed strand meanwhile
 ---
 
 Governing SSDP version: 7.2.1.
@@ -57,13 +57,14 @@ REVISION 10 (2026-11-21): the gate-lift plan's Stage S batch 10 adds five rows: 
         and S-28's template 5 at integration. Decided by SD-227 to SD-232 (record item 141). The bounded
         GPT-family check of the application passed at 5bd71a21, so the rows bind on blob 4ca9ffba. SERIOUS
         CHALLENGE SC-L9f-1 is resolved at the register; SC-L9T1-1 stays open for the later Manual batch (SD-226).
-REVISION 11 (2026-11-22, proposed): the gate-lift plan's Stage S batch 11 (S-30) adds three rows: a pending
+REVISION 11 (2026-11-22): the gate-lift plan's Stage S batch 11 (S-30) adds three rows: a pending
         candidate's lost review takes REVALIDATE, with the Dispatcher's judge preference; a lost item-level answer
         takes REVALIDATE (passing) or REREVIEW (adverse, after a Manual §10.2 amendment); Admission refuses a passing
-        work review lacking its minimum on W. Decided by SD-241 to SD-246 (record item 143). The rows bind on the
-        text a bounded GPT-family check of the application passes; SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 are
-        answered at the register then, except row 2's adverse leg, a disclosed fail-closed strand until the Manual
-        amendment. Row 3 is built with SD-247's repair (F-W2).
+        work review lacking its minimum on W. Decided by SD-241 to SD-246 (record item 143). The bounded
+        GPT-family check of the application passed at f8c2f819, with a same-family check, so the rows are accepted
+        on blob 2aed7f93: rows 1, 2(a) and 3 bind; row 2(b) waits for the Manual §10.2 amendment, a disclosed
+        fail-closed strand meanwhile. SC-SX-1 and SC-SX-2's passing leg are answered at the register. Row 3 is
+        built with SD-247's repair (F-W2).
 GOVERNS: the settlement of the mechanism catalogue against executable design models (Stage S, done at revision 1) and
          the plan for shadow implementation, Phases D-H (Stage D, authorized by G2).
 DOES NOT GOVERN: architecture (the accepted Manual owns it), any subject's governance (no SSDS authority
@@ -389,7 +390,8 @@ accepted on blob `4ca9ffba` at `5bd71a21` after the bounded GPT-family check).**
 | §3.4 judgment schema (`REVIEW`) and §8.3 step 7: S-10's template 5; the gate-lift plan's §4.2 L2e route-1 reading (S-28, SC-L9f-1) | **REPLACE** (SD-227, option A). Template 5 is re-read at integration, in the integrating state, against the passing reviews the integration relies on. A passing review of `X` that does not record the memory uncertainty `X`'s current result states on route 1 neither discharges `REVIEW(X)` nor stays current, and the integration is refused `OBLIGATION_PREDICATE_UNMET` (non-merit). For an item's candidate, `REVALIDATE(review)` is derived, whose re-review records the current cause (the build's brief carries it as a required item). For a principal's `CONTRACT` candidate, `X` ends "4 review lost" once every passing review is lost, and `CONTRACT` is ready again. A result stating no current uncertainty integrates. Route 2 and C7 are unchanged. An item-level review carries only the work it judges, read on current results (each part's latest integration). Its carried set is therefore empty, and template 5 on it requires `memory_uncertainty` absent; a carried set that did occur would be refused, failing closed. The single-object member stands | §8.3 step 7, §10.3, §16.11 (g) | `cases_gl_cutover` S-28, 13 cases; the L9b tests `UncertaintyDrift` and `ContractUncertaintyDrift` through the real Admission (SD-225's build) | SC-L9f-1 (on this revision binding); survey C's SC-C9-1. F-S28b, the item-level brief, is aligned at L9c |
 
 **Rows added by the gate-lift plan's Stage S batch 11 (revision 11; decided by SD-241 to SD-246, record item 143;
-proposed, binds after the bounded GPT-family check).** Source: [round batch 11](../../qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-11-review-x-answered-by-a-review-that-cannot-discharge-it-s-30-proposed-2026-11-22).
+accepted on blob `2aed7f93` at `f8c2f819` after the bounded GPT-family check and a same-family check; row 2 (b)
+waits for the Manual §10.2 amendment).** Source: [round batch 11](../../qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-11-review-x-answered-by-a-review-that-cannot-discharge-it-s-30-proposed-2026-11-22).
 - **Sources.** SD-241 to SD-246 (record item 143), batch 11 at revision 5 (S-30; both families' rechecks PASS at
   `0d5d7d93`, records at `7771d483`), and the Manual (`38f75696`), catalogue (`90bf3eae`), integration design
   (`c05e3980`) and earlier accepted register rows as batch 11 binds them. Every row takes the recommended branch;
@@ -397,8 +399,8 @@ proposed, binds after the bounded GPT-family check).** Source: [round batch 11](
   A2 alone) are not carried. SD-247 (F-W2) is a reading of the Manual decided outside the batch; row 3 depends on
   its repair.
 - **SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2** (batch 11; earliest owners catalogue §10.4 with I4, and catalogue §13.7
-  with §10.4's composite route) are answered at the register by rows 1 and 2 when this revision binds, except row
-  2's adverse leg, which needs the later Manual amendment below.
+  with §10.4's composite route) are answered at the register by rows 1 and 2 (a), bound at `f8c2f819`; row 2's
+  adverse leg needs the later Manual amendment below.
 - **Manual dependence.** Rows 1 and 3 and row 2's passing leg are register rows on catalogue text the register
   already governs, with existing obligation kinds only. Row 2's adverse leg, `REREVIEW`, is a new system obligation
   kind: it binds only after a Manual §10.2 amendment and a catalogue §10.2 kinds-table row, accepted in the later
@@ -423,13 +425,17 @@ proposed, binds after the bounded GPT-family check).** Source: [round batch 11](
   - The register's §4.3 row (SD-46): its minimum is unchanged; row 3 makes it an Admission refusal.
   - No other row changes.
 - **Evidence.** `models/review_x_gl.py` and `models/cases_gl_review_x.py`, through `run_models.py --seeds`: 54
-  cases (19 `settled`, 35 `proposed`). When this revision binds, the 24 `proposed` cases whose expected value is a
-  chosen branch are relabelled `settled`. Eleven keep `proposed`: the four whose expected value is row 2's
+  cases (19 `settled`, 35 `proposed`) at the check. At this revision's acceptance the 24 `proposed` cases whose
+  expected value is a chosen branch were relabelled `settled` (all 24 hold under the binding interim design too, as
+  a `settled` case now checks), and the post-amendment aggregate below was relabelled from `settled` to `proposed`
+  (the checks' N1 and A1), with a `settled` companion pinning the interim's three disclosed strands: 56 cases, 44
+  `settled`, 12 `proposed`. Eleven of the 35 keep `proposed`: the four whose expected value is row 2's
   `REREVIEW` (P8, the part-naming and human adverse members, and `c66b_table`), until the Manual amendment; and seven
   diagnostics that also pin unselected alternatives (`c65_table`, `c66a_table`, `c67_table`, `c68_table`,
   `unclosed_members_table`, `d_replays_its_end_condition_not_a_revocation_flag`,
-  `the_named_components_compute_the_minimum_on_w`). The `settled` case
-  `the_recommended_design_strands_no_member_and_no_component_closes_them` holds after the Manual amendment only. The
+  `the_named_components_compute_the_minimum_on_w`). The case
+  `the_recommended_design_strands_no_member_and_no_component_closes_them` holds after the Manual amendment only, so
+  it is `proposed` too. The
   model qualifies no code (DS-001). Production-owner qualification stays with the builds and with the stopped
   `test_gate_lift_l9_review_family.py` cells, which are replaced by completing-route tests.
 
@@ -713,14 +719,19 @@ Every Manual §32.3 trigger applies. In addition: a Stage S model needs a semant
 | G2 | authorized (SD-55, 2026-10-19): criterion 13 Review PASS (afd3be2), criterion 14 met |
 | upstream D1/D2 (§5.7) | revision 4 (SD-90): U1-U4 warranted, none started; U3 keeps `ENSEMBLE` held; SC-U4 accepted and routed through U4 (SD-91), open until §14.7 is resolved; Q-U1 to Q-U5 answered as recommended (SD-95); revision 4 reviewed (different family, PASS) and accepted (SD-99) |
 
-**Revision 11 (2026-11-22; decided by SD-241 to SD-246; proposed).** SD-237 sent the `REVIEW(X)` family to Stage S.
+**Revision 11 (2026-11-22; decided by SD-241 to SD-246; accepted).** SD-237 sent the `REVIEW(X)` family to Stage S.
 Claude's survey (`qualification/ssds80/STAGE-S-REVIEW-X-SURVEY-B4CF6171-CLAUDE.md`) and batch 11 (S-30) followed. The
 batch went through six revisions: same-family checks and rechecks, two Codex reviews (`2a7b6087`, `f427d6a7`), each
 NO-PASS repaired, and both families' rechecks passed at `0d5d7d93` (records at `7771d483`). The stakeholder took
 every recommendation (record item 143). §4.2 gains three rows below batch 10's. They bind on the text a bounded
-GPT-family check of this application passes, and SC-SX-1 and SC-SX-2 are answered at the register then, except row
-2's adverse leg, which also waits on the later Manual §10.2 amendment (SD-243) and is a disclosed fail-closed strand
-until it. Row 3 depends on SD-247's repair (F-W2), built separately. No model case is relabelled until acceptance.
+GPT-family check of this application passes: that check passed at `f8c2f819`
+(`qualification/ssds80/G2-REV11-CHECK-F8C2F819-CODEX.md`), with a same-family check
+(`qualification/ssds80/G2-REV11-CHECK-F8C2F819-CLAUDE.md`), so the rows are accepted on blob `2aed7f93`: rows 1, 2 (a)
+and 3 bind, and SC-SX-1 and SC-SX-2's passing leg are answered at the register. Row 2 (b) waits for the later Manual
+§10.2 amendment (SD-243) and is a disclosed fail-closed strand until it. Row 3 depends on SD-247's repair (F-W2),
+built separately. The 24 selected cases are relabelled `settled`, the post-amendment aggregate `proposed`, with a
+`settled` companion on the interim. The checks' wording notes A3 and A4 on row 3 are carried to the next G2 revision
+(gate-lift plan revision 200).
 
 **Revision 10 (2026-11-21; decided by SD-227 to SD-232).** The gate-lift plan's L9f drafted Stage S batch 10
 (S-25 to S-28). The same family checked it. Codex reviewed and rechecked it, both NO-PASS, each repaired. The
