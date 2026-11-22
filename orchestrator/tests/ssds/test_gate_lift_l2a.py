@@ -248,7 +248,10 @@ class TheParse(unittest.TestCase):
 
     def test_the_route_grammar(self) -> None:
         self.assertEqual(reader.parse_route(f"{REPO}@abc:a/b.md#Sec"), (REPO, "abc", "a/b.md", "Sec"))
-        self.assertEqual(reader.parse_route(f"{URL}@abc:a.md"), None, "a URL's ':' is outside SOURCE's grammar")
+        # S-10 item 3's grammar puts no ':' restriction on SOURCE (SD-239; the validator's character class is not
+        # schema authority): a declared https:// spelling is a source. A source holding '@' (the scp form) is
+        # ambiguous in this grammar, before and after SD-239; it is the PEM schema owner's, not asserted here
+        self.assertEqual(reader.parse_route(f"{URL}@abc:a.md"), (URL, "abc", "a.md", None))
         for bad in ("free text", f"{REPO}@abc:../x.md", f"{REPO}@abc:/x.md", f"{REPO}@abc", 3, None):
             with self.subTest(bad=bad):
                 self.assertIsNone(reader.parse_route(bad))

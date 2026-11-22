@@ -1550,7 +1550,8 @@ class ContractCandidate(PendingReading):
         # another passing review still current that qualifies for REVIEW(X) (``Workflow._qualifies``): nothing is lost.
         # A current one that cannot discharge it does not count, else REVIEW(X), answered by the lost review, would
         # strand (§10.3, "no stranded obligation"; the N3 repair's principal sibling, its check's O1). With none lost,
-        # no end: a non-qualifying review does not answer REVIEW(X) (``Workflow.answer``), which stays open.
+        # no end: a non-independent passing review does not answer REVIEW(X) (``Workflow.answer``), which stays open.
+        # Other non-qualifying reviews (one not covering X's outputs) do answer it: the REVIEW(X) family (SD-237).
         review_x = make("REVIEW", {"transformation": latest.transformation}, holder=REVIEWER)
         gone = [r for r in reviews if lost(r)]
         if gone and not any(r not in gone and w._qualifies(review_x, r) for r in reviews):

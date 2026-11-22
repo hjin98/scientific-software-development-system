@@ -953,30 +953,26 @@ class Unpublished(UnpublishedBuild):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# T6: S-10's route classes through harness L's brief and Session.ask (L9d-R13; conditional on Q2)
+# T6: S-10's route classes through harness L's brief and Session.ask (L9d-R13; Q2 answered, SD-239)
 
 
 class RouteClasses(RouteClassesBuild):
-    def test_route_classes_conditional_on_q2(self) -> None:
+    def test_route_classes(self) -> None:
         """S-10 item 3 (``qualification/ssds80/GATE-LIFT-STAGE-S-S10-DRAFT.md:152-155``) and Manual §16.11 (a) as A11
         §4.9 amends it ("A route names this project when its source is a declared identity"; "the list holds every
         spelling"), with ``route_classes`` and ``route_from_another_declared_spelling_names_this_project``
         (``cases_gl_pem.py:132-147``), read through the brief (owner-bound; "Completeness ... not over ...") and
         ``Session.ask("memory", "design")``:
-        - the scheme-less second spelling resolves: owner-bound, ``CURRENT``;
-        - a case variant the list lacks is external;
-        - **conditional on Q2 (open):** the declared ``https://`` spelling reads ``UNRESOLVED`` and is not owner-bound,
-          and another project's ``https://`` route reads ``UNRESOLVED``, never owner-bound. These are the baseline's
-          fail-closed values: the PEM owner's grammar excludes ``:`` from ``SOURCE``
-          (``source/project_engineering_memory.py:52``, ``:200-207``; SSDS's reader copies it,
-          ``analyzers/pem.py:6-11``), so the case's ``RESOLVED`` and ``EXTERNAL`` for these two are reported unmatched
-          (L9d-R13). If Q2 is answered for a widening through the PEM schema owner, these two elements invert with that
-          release."""
+        - the scheme-less second spelling and the declared ``https://`` spelling resolve: owner-bound, ``CURRENT``;
+        - a case variant the list lacks is external, and so is another project's ``https://`` route.
+        S-10's grammar puts no ``:`` restriction on ``SOURCE``; the stakeholder's Q2 answer (SD-239) repaired the
+        reader to it. L9d-R13 had reported these two cells unmatched under a copy of the validator's character class."""
 
         self.build_route_classes()
         section = self.memory_section(self.item_of("brief"))
         owner_bound = {i["id"]: i["binding_state"] for t, i, _ in self.candidates_shown(section) if t == "owner-bound"}
-        self.assertEqual(owner_bound, {"PC-001": CURRENT, "PC-002": CURRENT}, "the declared spellings resolve")
+        self.assertEqual(owner_bound, {"PC-001": CURRENT, "PC-002": CURRENT, "PC-004": CURRENT},
+                         "every declared spelling resolves")
         self.assertIn("Completeness is declared only for owner-bound candidates, over resolved routes: not over "
-                      "PC-003 (EXTERNAL), PC-004 (UNRESOLVED), PC-005 (UNRESOLVED)", section)
-        self.assertEqual(self.binding_states(), {"PC-001": CURRENT, "PC-002": CURRENT})
+                      "PC-003 (EXTERNAL), PC-005 (EXTERNAL)", section)
+        self.assertEqual(self.binding_states(), {"PC-001": CURRENT, "PC-002": CURRENT, "PC-004": CURRENT})

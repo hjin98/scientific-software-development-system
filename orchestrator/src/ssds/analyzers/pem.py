@@ -334,8 +334,13 @@ def read_partition(data: bytes) -> Document:
     return Document(None, "", {k: front.get(k) for k in PARTITION_BASIS}, entries)
 
 
-#: An owner or overlay-base route: ``SOURCE@REVISION:path[#locator]`` (the PEM schema owner's grammar).
-ROUTE_RE = re.compile(r"^(?P<source>[^@\s:]+(?:/[^@\s:]+)*)@(?P<revision>[^:\s]+):(?P<path>[^#\s]+)(?:#(?P<locator>.+))?$")
+#: An owner or overlay-base route: ``SOURCE@REVISION:path[#locator]`` (the PEM grammar as S-10 item 3 settles it).
+#: ``SOURCE`` runs to the first ``@`` and may hold a ``:``, so a declared ``https://`` spelling is a source (S-10 item 3;
+#: ``route_from_another_declared_spelling_names_this_project``; SD-239). The protocol validator's ``ROUTE_RE``
+#: (``source/project_engineering_memory.py:52``) excludes ``:`` from ``SOURCE``; it is not schema authority (the
+#: schema owner's own words), and the mismatch is reported to its owner, not copied here. A source holding ``@``
+#: (the scp form) is ambiguous in this grammar, as it was before: it splits at its first ``@``. The schema owner's.
+ROUTE_RE = re.compile(r"^(?P<source>[^@\s]+)@(?P<revision>[^:\s]+):(?P<path>[^#\s]+)(?:#(?P<locator>.+))?$")
 
 
 def parse_route(value: Any) -> tuple[str, str, str, str | None] | None:
