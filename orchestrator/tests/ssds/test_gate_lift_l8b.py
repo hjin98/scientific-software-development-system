@@ -187,12 +187,12 @@ def assert_only_invalid(t, got, *records) -> None:
         t.assertNotIn(rec["id"], retained)
 
 
-def partition_spent(t) -> dict:
+def partition_spent(t, part0_scope=None) -> dict:
     """The principal's valid ``PARTITION`` of ``t.o`` (the spent-budget decision) into ``o1`` on ``records.md`` and
     ``o2`` writing nothing, with its result, admitted through the real Admission (E32)."""
 
     issued = t.issue_for(t.o)
-    spec = json.dumps({"parts": [{"obligations": ["o1"], "write_scope": ["records.md"]},
+    spec = json.dumps({"parts": [{"obligations": ["o1"], "write_scope": part0_scope or ["records.md"]},
                                  {"obligations": ["o2"], "write_scope": []}], "order": []},
                       sort_keys=True, separators=(",", ":"))  # a request carries an object as text
     digest = "sha256:" + hashlib.sha256(spec.encode()).hexdigest()

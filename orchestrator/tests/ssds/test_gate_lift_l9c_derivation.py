@@ -30,7 +30,7 @@ from ssds.derivation.workflow import OPEN, REVIEWER, make
 from ssds.ledger.read import transformation_id, with_id
 
 from ._fixtures import admission_body, chain_of, record
-from ._scenario import HUMAN, HUMAN_B, agent, content, fresh, judgment
+from ._scenario import HUMAN, HUMAN_B, agent, content, fresh, judgment, retained_output_units
 from .test_briefs import renderer
 from .test_gate_lift_l2a import ROOT_PATH, Graph, family
 from .test_gate_lift_l2e import GARBAGE, UNAVAILABLE_SLOTS, Flow, issued
@@ -89,7 +89,8 @@ class MemPartFlow(Flow):
         task = f"review-{self.counter}"
         actor = agent("checker")
         before, after = self.sc.view(), self.sc.view(cand)
-        changed = [u for u in after.structure.units if u not in before.structure.units or before.rev(u) != after.rev(u)]
+        changed = {u for u in after.structure.units if u not in before.structure.units or before.rev(u) != after.rev(u)}
+        changed |= retained_output_units(self.sc.derive().s, x, after)
         fields = {"memory_uncertainty": uncertainty} if uncertainty is not None else None
         rec = judgment("REVIEW", {"transformation": x}, "PASS", actor=actor, actor_class="AGENT",
                        frame=frame or {"transformation": x}, fields=fields, binding=fresh(actor, task),

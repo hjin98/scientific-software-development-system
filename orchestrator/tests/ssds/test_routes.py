@@ -16,7 +16,7 @@ from ssds.ledger.read import transformation_id, with_id
 from ._fixtures import typed_findings
 from ._scenario import attested
 from ._fixtures import admission_body, record, tree
-from ._scenario import HUMAN, OWNER, Scenario, agent, content, fresh, judgment
+from ._scenario import HUMAN, OWNER, Scenario, agent, content, fresh, judgment, retained_output_units
 from .test_lint import FILES, MANIFEST, item_block, plan_text
 
 PRINCIPAL = agent("principal")
@@ -82,7 +82,8 @@ class Flow:
         self.counter += 1
         task = f"review-{self.counter}"
         before, after = self.sc.view(), self.sc.view(cand)
-        changed = [u for u in after.structure.units if u not in before.structure.units or before.rev(u) != after.rev(u)]
+        changed = {u for u in after.structure.units if u not in before.structure.units or before.rev(u) != after.rev(u)}
+        changed |= retained_output_units(self.sc.derive().s, x, after)
         verdict = judgment("REVIEW", {"transformation": x}, outcome, actor=actor, actor_class="AGENT",
                            basis=[content(u, after.rev(u)) for u in sorted(changed)]
                            + [content("plan.work.item", self.sc.rev("plan.work.item"))],
