@@ -7269,10 +7269,15 @@ CHALLENGE.
 - **A sibling, beyond Codex's ask.** `_item_level_records`, the item's own item-level reviews and so its objections
   and no-part route, read the key alone too. A same-key copy's adverse review therefore objected to this item. It
   now reads `owns_target`.
-  - **Disclosed (the same-family check of `85be79bc`, N1).** A same-key copy's adverse review no longer blocks an
-    item, and neither does a record naming no integration (a hand-built `changes: []`). This changes no record SD-234
-    option A did not already re-read. On a real ledger it is nil by construction: F1 admits no integration there, so
-    no item owns any target.
+  - **Disclosed (the same-family check of `85be79bc`, N1; its recheck's RN1, RN2).** These no longer block an item:
+    - a same-key copy's adverse review;
+    - a record naming no integration (a hand-built `changes: []`);
+    - an item's old item-level reviews once the item moves to a new unit, which before kept them by key.
+
+    The records affected are among those SD-234 option A already re-reads. But SD-234 did not decide this
+    consequence: it is this repair's D4 reading, put to the stakeholder at L10.
+  - **Nil on a real ledger.** An item's objections are read only for a partitioned item, and under F1 no partition
+    can arise there.
   - It is listed at L10 and falls under SD-234's operator check.
 - **A lost commit, reconstructed.** That repair was first committed as `85be79bc` in a `/tmp` clone. An unexpected
   shutdown then wiped `/tmp` before the commit was bundled, so it was lost. `f57fa6b1` reapplies the same change from
@@ -7296,7 +7301,11 @@ CHALLENGE.
   - RB1 reverted.
 
   Full suite and protocol suite as stated in the commit.
-- **Next:** a bounded same-family recheck, then Codex's bounded recheck of `fb6961cc..` this revision's commit.
+- **The same-family recheck of `b0ccbe86`** (`qualification/ssds80/L9C-BUILD-RECHECK-B0CCBE86-CLAUDE.md`) passed:
+  - RB1 and the check's notes are closed;
+  - `f57fa6b1` is the change reviewed at `85be79bc`;
+  - RN1 and RN2 were disclosure wording, applied above.
+- **Next:** Codex's bounded recheck of `fb6961cc..` this revision's last commit.
 
 **Revision 192 (2026-11-22): L9c built, `ITEM` only; its same-family check repaired and rechecked.** On
 `claude/l9c-build`, from `78f5097f`; not integrated. The build follows the
