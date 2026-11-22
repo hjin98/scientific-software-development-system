@@ -117,4 +117,11 @@ def derived_context(state: Any, record: Mapping[str, Any]) -> tuple[tuple[str, .
     return (context[1], context[2]) if context is not None else ((), None)
 
 
-__all__ = ["derived_context", "producing_context"]
+def item_context(item: Any) -> tuple[tuple[str, ...], Any]:
+    """An item or part obligation's own (write scope, work key): its partition share's scope, else its contract's.
+    An item-level review's scope is the whole item's (gate-lift L9c-R3)."""
+
+    return _derived(item)
+
+
+__all__ = ["derived_context", "item_context", "producing_context"]

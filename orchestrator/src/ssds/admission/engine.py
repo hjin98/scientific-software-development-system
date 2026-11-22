@@ -1230,6 +1230,9 @@ class Admission:
                             and not set(record["fields"]["paths"]) <= s.delta_paths(
                                 record["target"]["absorption"], tuple(record["target"]["key"])):
                         own.append("REF_TARGET")  # paths of its delta (catalogue §18.4; reading GR24)
+                    elif record["kind"] == "REVIEW" and target.get("integrated") == "ITEM" \
+                            and not item_level_target_ok(support, record):
+                        own.append("REF_TARGET")  # the item revision's integrated result it judges (§3.4; L9c-R2)
                     elif record["kind"] == "RECONSTRUCTION_PROPOSAL" and "units" in target and (
                             not record["target"]["units"]
                             or len(set(record["target"]["units"])) != len(record["target"]["units"])):
@@ -2001,6 +2004,11 @@ _ACCEPTED["TASK_RESULT"] = {"task"}
 # (R22). Each stays off a real shadow ledger: F1's kinds are Phase F's, and a review of X names an X only an admitted
 # result fixes (R25)
 _ACCEPTED["REVIEW"] = {"triple", "transformation"}
+# Gate-lift L9c (SD-224, SD-234, SD-235): an item-level review of the item revision's integrated result, target type 3
+# with ``integrated: ITEM`` only (``supported_target``); ``JOINT_INVARIANT`` and ``HIGH_CONSEQUENCE`` stay unsupported.
+# F1's kinds are Phase F's, so ``REVIEW`` passes the boundary by kind as before; on a real ledger no part integrates, so
+# no item-level target is derived and step 2 refuses every ``ITEM`` review (L9c-R5)
+_ACCEPTED["REVIEW"] = _ACCEPTED["REVIEW"] | {"integrated"}
 _ACCEPTED["PLAN_ACCEPTANCE"] = {"units"}
 _ACCEPTED["CHECK_EXECUTION"] = {"contract"}
 # Gate-lift L3d (R30): a human's ACCEPT or REJECT of a memory uncertainty (§16.11 (g)(2)); any other stays unsupported
@@ -2100,7 +2108,8 @@ def result_adoptable(support: Any, elements: list, request: Any = ()) -> bool:
 def _shape(target: Any) -> str | None:
     """A target's shape, by its keys, matched by subset in order: S-2's ``absorption`` after ``delta``, of which it is
     a subset, and an admitted ``offer`` (gate-lift plan R150). ``INTAKE_OFFER``'s own ``{commit, base}`` gets its entry
-    at L8l, so until then it matches nothing here."""
+    at L8l, so until then it matches nothing here. An integrated result's (target type 3, gate-lift L9c): no other
+    entry's key set is a subset of its keys."""
 
     if not isinstance(target, Mapping):
         return None
@@ -2113,7 +2122,7 @@ def _shape(target: Any) -> str | None:
                           ("completeness", {"scope", "classes", "membership"}), ("custody", {"runner"}),
                           ("content_ref", {"digest"}), ("paths", {"paths"}), ("task", {"task"}),
                           ("transformation", {"transformation"}), ("contract", {"obligation", "candidate"}),
-                          ("obligation", {"obligation"})):
+                          ("obligation", {"obligation"}), ("integrated", {"integrated"})):
         if needed <= keys:
             return shape
     return None
@@ -2230,10 +2239,27 @@ def unread_target(record: Mapping[str, Any], *, offers: bool = False) -> bool:
 
 def supported_target(record: Mapping[str, Any], *, offers: bool) -> bool:
     kind, shape = record.get("kind"), _shape(record.get("target"))
+    if shape == "integrated" and record["target"].get("integrated") != "ITEM":
+        return False  # a joint-invariant or high-consequence review stays unsupported (SD-235; L9c-R4)
     if offers and (kind == "INTAKE_OFFER" or (kind, shape) in (("INTAKE_DISPOSITION", "offer"),
                                                                ("INTAKE_CLASSIFICATION", "offer"))):
         return True
     return shape in _ACCEPTED.get(kind, ())
+
+
+def item_level_target_ok(support: Any, record: Mapping[str, Any]) -> bool:
+    """Step 2 for an item-level review (gate-lift L9c-R2; Manual §3.4, §8.3 step 2, §5.10 (d); SD-224): a record of
+    frame ``ADMITTED`` whose target equals, as a whole object, the item revision's integrated result
+    (``Workflow.item_level_target_at``) of the item whose work key is ``of``. A passing review's is derived at the
+    held head; an adverse (never-lost) review's in the state at its ``at`` entry, the admitted state it judges, as
+    RRB3 admits a never-lost record about an integrated ``X``. A given ``scope``, or any other member's difference,
+    makes the target unequal to every derived one, which carries none, so it is refused here, per record."""
+
+    if support is None or record.get("frame") != "ADMITTED":
+        return False  # a type-3 target names an admitted state, and a frame record's target is its frame's (§7.5)
+    target = record["target"]
+    at = target.get("at") if never_lost(record) else None
+    return Workflow(support).item_level_target_at(target.get("of"), at) == target
 
 
 def gated(request: Mapping[str, Any], records: list, support: Any, change: Any, *,

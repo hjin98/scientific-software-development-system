@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import unittest
+from unittest import mock
 
 from ssds.derivation.judgment import Judgments, RouteEligibility
 from ssds.derivation.frames import frame_state
@@ -79,6 +80,16 @@ class History:
 
 SCOPE = ["u", "v", "w"]
 
+#: SD-224 (gate-lift L9c-R3): an item-level review's ``W`` is read in the write scope of the item whose work key is
+#: ``of``, in the state at ``at``, never in the record's own ``scope``. These hand-built histories have no plan item,
+#: so each declares its item's write scope here, through ``item_scoped``'s seam over that one reader; the cases'
+#: selection of the item's work is unchanged (the earlier raw-scope form of these targets is replaced by SD-224).
+ITEM_SCOPES: dict[str, list[str]] = {}
+
+
+def item_scoped():
+    return mock.patch.object(Judgments, "_item_scope", lambda self, of, position: list(ITEM_SCOPES.get(of, [])))
+
 
 class ItemLevelJudgedContent(unittest.TestCase):
     """cases.py ITEM_CASES: the authors of an item-level review's judged content (RR-1)."""
@@ -111,10 +122,12 @@ class ItemLevelJudgedContent(unittest.TestCase):
                     h.enact(owner, item, delta, author)
                 n = h.sc.position
                 review = judgment("REVIEW", {"integrated": "ITEM", "of": key("k"), "at": f"sha256:{n - 1:064x}",
-                                             "changes": [], "scope": SCOPE}, "PASS", actor="human:SHA256:reviewer")
+                                             "changes": []}, "PASS", actor="human:SHA256:reviewer")
                 h.sc.admit(review)
-                j = h.derive().j
-                self.assertEqual(j.judged_authors(review["id"]), frozenset(actor(a) for a in excluded))
+                ITEM_SCOPES[key("k")] = SCOPE
+                with item_scoped():
+                    j = h.derive().j
+                    self.assertEqual(j.judged_authors(review["id"]), frozenset(actor(a) for a in excluded))
 
 
 class TransformationJudgedContent(unittest.TestCase):

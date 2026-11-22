@@ -406,6 +406,17 @@ def _cites(record: Mapping[str, Any], decision: str) -> bool:
                and e["target"].get("record") == decision for e in record.get("basis") or [])
 
 
+def _template5(review: Mapping[str, Any], records: list[Mapping[str, Any]], permissive: list) -> set[str]:
+    """A passing review template 5 refuses: itself, and, in its reviewer's request (its task's result co-submitted),
+    the request's other passing judgments and decisions, as the result's result-only templates (R28)."""
+
+    task = (review.get("binding") or {}).get("task")
+    if task is not None and any(r["kind"] == "TASK_RESULT" and (r.get("binding") or {}).get("task") == task
+                                for r in records):
+        return {q["id"] for q in permissive}
+    return {review["id"]}
+
+
 def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
     """Manual §8.3 step 7's A10 clauses, read in the trial's workflow ``w`` (§16.11 (f), (g); S-10 items 8-9):
     - **route 2 (R27):** a result stating a memory uncertainty on route 2 refuses every passing judgment and principal
@@ -415,7 +426,9 @@ def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
     - **template 5 (R28):** a passing ``REVIEW`` of ``X``, whatever its binding, whose submitting result states an
       uncertainty on route 1 carries ``memory_uncertainty`` equal to it, read in ``X``'s frame at the trial head; a
       missing, extra or other member refuses it; in its reviewer's request it also stands in the result's
-      result-only templates, refusing the request's other passing judgments and decisions;
+      result-only templates, refusing the request's other passing judgments and decisions; on an item-level review
+      (SD-227; gate-lift L9c-R6) the member is absent, since its carried set (``Workflow.item_level_carried``) is
+      empty, and a carried set that did occur refuses it, failing closed, in its reviewer's request as above;
     - **route 2 with a candidate (C7, SD-155):** a passing ``REVIEW`` of such an ``X`` carries its own ``standing``
       entry on the standing ``ACCEPT`` and no ``memory_uncertainty``; the uncertainty is the one fixed at the
       result's admission, so after a ``REJECT`` ``X`` never passes review, a later recovery included; a recovery
@@ -436,6 +449,12 @@ def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
         out |= {p["id"] for p in permissive if not (cited and _cites(p, accepted))}
     for p in permissive:
         target = p["target"] if isinstance(p.get("target"), Mapping) else {}
+        if p["kind"] == "REVIEW" and target.get("integrated") == "ITEM":
+            # template 5 on an item-level review (SD-227's row; L9c-R6): its carried set is empty, so the member is
+            # absent; a member, or a carried set that did occur (no single object records a list), refuses it
+            if "memory_uncertainty" in (p.get("fields") or {}) or w.item_level_carried(dict(target)):
+                out |= _template5(p, records, permissive)
+            continue
         result = w.current_result(target["transformation"]) if p["kind"] == "REVIEW" and "transformation" in target \
             else None
         if result is None:
@@ -445,11 +464,7 @@ def memory_refusals(records: list[Mapping[str, Any]], w: Any) -> set[str]:
         if c.route == 1:
             expected = {"obligation": c.uncertainty[0], "cause": c.uncertainty[1]} if c.uncertainty else None
             if carried != expected:  # template 5
-                out.add(p["id"])
-                task = (p.get("binding") or {}).get("task")
-                if task is not None and any(r["kind"] == "TASK_RESULT" and (r.get("binding") or {}).get("task") == task
-                                            for r in records):
-                    out |= {q["id"] for q in permissive}  # the reviewer's result-only template
+                out |= _template5(p, records, permissive)
         elif c.route == 2 and c.at_admission.uncertainty is not None:  # C7, fixed at the result's admission
             accepted = w.standing_acceptance(*c.at_admission.uncertainty)
             if carried is not None or accepted is None or not _cites(p, accepted):
@@ -481,8 +496,9 @@ def conformance_alone(records: list[Mapping[str, Any]], trial: Any) -> list[tupl
     their bytes (``RETAINED``); and with A10 §7 #9 for a result without a candidate (``unavailable_while_readable``):
     a §16.11 (g) refusal like A10's, so its refused records keep their bytes too (R31; SD-236)."""
 
-    reviewed = any(r["kind"] == "REVIEW" and isinstance(r.get("target"), Mapping) and "transformation" in r["target"]
-                   for r in records)
+    reviewed = any(r["kind"] == "REVIEW" and isinstance(r.get("target"), Mapping)
+                   and ("transformation" in r["target"] or r["target"].get("integrated") == "ITEM")
+                   for r in records)  # a human's unbound item-level review too (L9c-R6)
     if trial is None or not reviewed and not any(r["kind"] == "TASK_RESULT" for r in records):
         return []  # nothing here a result's conformance or A10's clauses read
     w = Workflow(trial)

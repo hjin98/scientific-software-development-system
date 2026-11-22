@@ -441,14 +441,14 @@ class Briefing:
         """Route 1's required review items (Manual §16.11 (g)(1), §16.5; S-10 item 8; gate-lift L2e): the memory
         uncertainty ``{obligation, cause}`` a result carrying a candidate stated, its cause read in the frame of the
         transformation the review judges. A ``REVIEW(X)`` brief carries its submitting result's; an item-level review
-        brief carries each of the item's enactments' that no acting passing review of that transformation records as
-        its ``memory_uncertainty`` (an acceptance binds one uncertainty for one obligation). A ``REVALIDATE`` of a
+        brief carries the review's carried set, read on current results, each part's latest integration
+        (``Workflow.item_level_carried``, the owner template 5 reads; SD-227, F-S28b), so the two never disagree,
+        and under SD-227 it lists nothing. A ``REVALIDATE`` of a
         passing review of ``X`` is answered by a re-review of ``X`` (the integration design I4), so its brief carries
         ``X``'s as ``REVIEW(X)``'s does: SC-L9f-1's interim derives it when the cause changed, and the re-review must
         record the current one (SD-225; Codex's review of 2cb1889b, B3). Empty for any other brief, and where the reader
         is unpinned; the uncertainty itself is decided in the result's evaluated state."""
 
-        from .outcomes import passing
         from .pem import pinned
 
         target = o.target if isinstance(o.target, dict) else None
@@ -463,27 +463,18 @@ class Briefing:
             return []
         if "transformation" in target:
             result = self.w.current_result(target["transformation"])  # R46
-            results = [(result, False)] if result is not None else []
+            results = [result] if result is not None else []
         elif target.get("integrated") == "ITEM":
-            holder = next((i for i in self.w.items.all if i.key == target.get("of")), None)
-            results = [(e.result, True) for item in ((holder, *holder.parts) if holder is not None else ())
-                       for e in item.enactments if e.transformation]
+            return self.w.item_level_carried(target)  # template 5's one owner (SD-227; F-S28b, L9c-R7)
         else:
             return []
         out = []
-        for rid, settled_by_review in results:
+        for rid in results:
             c = self.w.conformance(rid)
             found = c.uncertainty
             if found is None or c.route != 1:
                 continue
             item_ = {"obligation": found[0], "cause": found[1]}
-            x = self.s.record(rid)["target"].get("transformation")
-            if settled_by_review and any(
-                    self.s.acts(r) and passing(self.s.record(r))
-                    and self.s.record(r)["target"].get("transformation") == x
-                    and (self.s.record(r).get("fields") or {}).get("memory_uncertainty") == item_
-                    for r in self.s.of_kind("REVIEW")):
-                continue
             if item_ not in out:
                 out.append(item_)
         return out

@@ -25,7 +25,7 @@ from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS, TARGET_TYPES, submits
 
 from .frames import Frame, Transformation, frame_at, transformation_of
 from .outcomes import ADVERSE, PASSING, adverse, covers, passing
-from .context import derived_context
+from .context import derived_context, item_context
 from .reading import is_reading
 from .reading import read as read_reading
 from .state import UNKNOWN, State, target_key, triple_key
@@ -459,7 +459,8 @@ class Judgments:
                 entries = list(self._context(target["transformation"])[0])
                 view = self.s.view
                 units = sorted(set(entries) | _scope_units(view, view, set(view.structure.units), entries))
-            units = units or list(target.get("scope", []))
+            if target.get("integrated") != "ITEM":  # an item-level review's units are its W's only (L9c-R3)
+                units = units or list(target.get("scope", []))
         elif record["kind"] == "PLAN_ACCEPTANCE":
             units = [i["unit"] for i in record["fields"]["items"]]
         elif record["kind"] in ("EVIDENCE_ASSESSMENT", "IMMATERIALITY"):
@@ -518,7 +519,7 @@ class Judgments:
         claim = target.get("claim")
         if isinstance(claim, list):
             units |= {c["unit"] for c in claim if isinstance(c, dict) and isinstance(c.get("unit"), str)}
-        listed = target.get("scope", target.get("units"))
+        listed = target.get("units") if target.get("integrated") == "ITEM" else target.get("scope", target.get("units"))
         if isinstance(listed, list):
             units |= {u for u in listed if isinstance(u, str)}
         subject = target.get("subject")
@@ -708,13 +709,26 @@ class Judgments:
         at = State(s.h, position)
         if target["integrated"] == "ITEM":
             select = lambda k: self._key_of(k) == target["of"]  # noqa: E731
+            scope = self._item_scope(target["of"], position)
         else:
             select = lambda k: s.h.integrations[k].transformation in set(target["changes"])  # noqa: E731
+            scope = target.get("scope")
         changes = self._work_changes(select, position)
-        scope = target.get("scope")
         inside = _scope_units(at.view, at.view, set(changes), scope, self._views(changes))
         judged = frozenset((u, at.cur(u)) for u in inside)
         return judged, {piece: at.authors(*piece) for piece in judged}, self._unpieced_makers(select, position, scope)
+
+    def _item_scope(self, key: Any, position: int) -> list[str]:
+        """An item-level review's scope (Manual §5.10 (b): "the item revision's write scope"; SD-224: ``W`` is derived
+        from the item's own work, never the record's ``scope``; gate-lift L9c-R3): the write scope of the item whose
+        work key is ``key``, in the state at ``position``, as the one context owner derives it for the whole item.
+        Empty, so ``W`` is empty and reaches only its own target, where no such item exists there: never for a record
+        step 2 admits, only for one salvaged before L9c or a hand-built history (fail closed, never ``None``)."""
+
+        from .workflow import Workflow
+
+        item = Workflow.historical(self.s.h, position).item_with_key(key)
+        return list(item_context(item)[0]) if item is not None else []
 
     def _transformation_work(self, transformation: str, head: int | None) -> tuple[frozenset[tuple[str, str]], dict,
                                                                                   frozenset[str]]:

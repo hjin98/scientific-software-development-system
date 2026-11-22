@@ -241,8 +241,12 @@ class Gate(unittest.TestCase):
             self.assertFalse(gated({}, [{"kind": "HUMAN_DECISION", "target": {"obligation": "o"}}], support, None))
             for kind, target in (("RISK_OVERRIDE", {"record": "r"}),
                                  ("GATE_DECISION", {"gate": "g", "subject": {}, "core": "c"}),
-                                 ("REVIEW", {"integrated": "ITEM", "of": "k"})):
-                self.assertTrue(gated({}, [{"kind": kind, "target": target}], support, None), kind)
+                                 ("REVIEW", {"integrated": "JOINT_INVARIANT", "of": "k"}),
+                                 ("REVIEW", {"integrated": "HIGH_CONSEQUENCE", "of": "k"})):
+                self.assertTrue(gated({}, [{"kind": kind, "target": target}], support, None), (kind, target))
+            # gate-lift L9c (SD-224, SD-235): an item-level review is accepted; step 2 checks its target
+            self.assertFalse(gated({}, [{"kind": "REVIEW", "target": {"integrated": "ITEM", "of": "k"}}], support,
+                                   None), "an item-level review (L9c)")
             self.assertFalse(gated({}, [{"kind": "REALIZATION", "target": {"spec": {}, "claim": []}}], support, None),
                              "step 9d-i (F99)")
             self.assertFalse(gated({}, [{"kind": "RECONSTRUCTION_PROPOSAL", "target": {"units": ["guide"]}}], support,

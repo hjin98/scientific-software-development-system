@@ -7,6 +7,11 @@ cases are the first tests here, through the real ledger fixture and ``derive``; 
 (the write-scope owner's rule) at the helper, for forms the ledger schema does not yet admit in a binding. The
 ``FailClosed`` cases are the same-family check of b6cf8417's blockers: unowned content's makers and a deleted unit's
 deleter stay among the authors.
+
+Gate-lift L9c (SD-224): an item-level review's ``W`` is read in its item's write scope at ``at``, never the record's
+``scope``. These histories have no plan item, so the integrated cases declare item ``k``'s write scope through
+``test_judgment.item_scoped`` and their targets carry no ``scope``: the earlier raw-scope form is replaced by SD-224,
+the containment expectations unchanged.
 """
 
 from __future__ import annotations
@@ -22,7 +27,17 @@ from ssds.ledger.read import transformation_id, with_id
 from ._fixtures import admission_body, record, structure_of, tree
 from ._scenario import Scenario, agent, fresh, judgment, structure_deltas, submit
 from .test_gate_lift_l4c import HEADED, WITH_P
-from .test_judgment import FILES, UNITS, History, actor, key
+from .test_judgment import FILES, ITEM_SCOPES, UNITS, History, actor, item_scoped, key
+
+_ITEM_SCOPE = item_scoped()  # SD-224: each hand-built history declares item ``k``'s write scope (test_judgment)
+
+
+def setUpModule() -> None:
+    _ITEM_SCOPE.start()
+
+
+def tearDownModule() -> None:
+    _ITEM_SCOPE.stop()
 
 
 def _review(h: History, target_kind: str, scope: list[str]) -> str:
@@ -31,8 +46,8 @@ def _review(h: History, target_kind: str, scope: list[str]) -> str:
         target, frame = {"transformation": x}, {"transformation": x}
     else:
         h.enact("a", "k", {"u": 1}, "A", scope=scope)
-        target = {"integrated": "ITEM", "of": key("k"), "at": f"sha256:{h.sc.position - 1:064x}", "changes": [],
-                  "scope": scope}
+        ITEM_SCOPES[key("k")] = list(scope)
+        target = {"integrated": "ITEM", "of": key("k"), "at": f"sha256:{h.sc.position - 1:064x}", "changes": []}
         frame = "ADMITTED"
     record = judgment("REVIEW", target, "PASS", actor="human:SHA256:reviewer", frame=frame)
     h.sc.admit(record)
@@ -87,8 +102,8 @@ class ThroughDerivation(unittest.TestCase):
 
 
 def _integrated_review(h: History, scope: list[str]) -> dict:
-    target = {"integrated": "ITEM", "of": key("k"), "at": f"sha256:{h.sc.position - 1:064x}", "changes": [],
-              "scope": scope}
+    ITEM_SCOPES[key("k")] = list(scope)
+    target = {"integrated": "ITEM", "of": key("k"), "at": f"sha256:{h.sc.position - 1:064x}", "changes": []}
     record_ = judgment("REVIEW", target, "PASS", actor="human:SHA256:reviewer")
     h.sc.admit(record_)
     return record_
@@ -232,8 +247,8 @@ def _enact_undeclare(h: History, author: str, scope: list[str], keep_file: bool)
 
 
 def _own_review(h: History, scope: list[str], reviewer: str) -> dict:
-    target = {"integrated": "ITEM", "of": key("k"), "at": f"sha256:{h.sc.position - 1:064x}", "changes": [],
-              "scope": scope}
+    ITEM_SCOPES[key("k")] = list(scope)
+    target = {"integrated": "ITEM", "of": key("k"), "at": f"sha256:{h.sc.position - 1:064x}", "changes": []}
     record_ = judgment("REVIEW", target, "PASS", actor=actor(reviewer), actor_class="AGENT",
                        binding=fresh(actor(reviewer), "rv", [actor(reviewer)]))
     h.sc.admit(record_)

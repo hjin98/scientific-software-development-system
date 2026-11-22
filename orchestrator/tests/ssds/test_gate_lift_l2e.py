@@ -1197,9 +1197,11 @@ class RouteOne(unittest.TestCase):
         self.assertEqual(w.conformance(rid).uncertainty, (f.item().obligation.id, "UNPARSEABLE"))
 
     def test_an_item_level_review_skips_an_accepted_uncertainty(self) -> None:
-        """An item-level review carries each enactment's route-1 uncertainty, unless a passing review of that
-        transformation records it as its ``memory_uncertainty`` (an acceptance binds one uncertainty for one
-        obligation)."""
+        """SD-227 (the S-10 template-5 row as G2 workplan revision 10 replaces it): an item-level review "carries only
+        the work it judges, read on current results (each part's latest integration)". This item is not partitioned,
+        so it has no part and the brief lists nothing, accepted or not. Re-decided at gate-lift L9c (L9c-R7, F-S28b):
+        the earlier expectation, each enactment's uncertainty unless a passing review records it, is SD-227's to
+        replace; ``test_gate_lift_l9c_derivation`` covers parts' results."""
 
         from ssds.derivation.workflow import make
 
@@ -1218,7 +1220,7 @@ class RouteOne(unittest.TestCase):
                 f.integrate(x, cand)
                 w = f.w()
                 level = make("REVIEW", {"integrated": "ITEM", "of": f.item().key})
-                self.assertEqual(w.briefing.memory_uncertainties(level), [] if accepted else [found])
+                self.assertEqual(w.briefing.memory_uncertainties(level), [])
 
     def test_no_review_item_without_an_uncertainty(self) -> None:
         f = Flow(family("FF-001"))
