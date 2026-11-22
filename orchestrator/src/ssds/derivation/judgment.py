@@ -712,11 +712,13 @@ class Judgments:
             return self._transformation_work(target["transformation"], None)
         position = self._position_of_state(target["at"])
         if position is None:
-            return frozenset(), {}, frozenset()
+            return frozenset(), {}, frozenset({UNKNOWN})
         at = State(s.h, position)
         if target["integrated"] == "ITEM":
             select = lambda k: self._key_of(k) == target["of"]  # noqa: E731
             scope = self._item_scope(target, position)
+            if scope is None:
+                return frozenset(), {}, frozenset({UNKNOWN})
         else:
             select = lambda k: s.h.integrations[k].transformation in set(target["changes"])  # noqa: E731
             scope = target.get("scope")
@@ -725,18 +727,19 @@ class Judgments:
         judged = frozenset((u, at.cur(u)) for u in inside)
         return judged, {piece: at.authors(*piece) for piece in judged}, self._unpieced_makers(select, position, scope)
 
-    def _item_scope(self, target: Any, position: int) -> list[str]:
+    def _item_scope(self, target: Any, position: int) -> list[str] | None:
         """An item-level review's scope (Manual §5.10 (b): "the item revision's write scope"; SD-224: ``W`` is derived
         from the item's own work, never the record's ``scope``; gate-lift L9c-R3): the write scope of the item
         ``target`` names in the state at ``position`` (``Workflow.item_of_target``, never the first same-key item:
         Codex's review of ``fb6961cc``, B1), as the one context owner derives it for the whole item.
-        Empty, so ``W`` is empty and reaches only its own target, where no such item exists there: never for a record
-        step 2 admits, only for one salvaged before L9c or a hand-built history (fail closed, never ``None``)."""
+        ``None`` where no such item exists there: never for a record step 2 admits, only for one salvaged before
+        L9c or a hand-built history. The caller keeps its unknown authorship fail-closed (SD-247); an empty list
+        means a resolved item's genuinely empty scope."""
 
         from .workflow import Workflow
 
         item = Workflow.historical(self.s.h, position).item_of_target(target)
-        return list(item_context(item)[0]) if item is not None else []
+        return list(item_context(item)[0]) if item is not None else None
 
     def _transformation_work(self, transformation: str, head: int | None) -> tuple[frozenset[tuple[str, str]], dict,
                                                                                   frozenset[str]]:
@@ -748,13 +751,13 @@ class Judgments:
         x = transformation_of(s, transformation)
         entries, key = self._context(transformation)
         if x is None:
-            return frozenset(), {}, frozenset()
+            return frozenset(), {}, frozenset({UNKNOWN})
         base = head if head is not None else self._base_position(x)
         if base is None:
-            return frozenset(), {}, frozenset()
+            return frozenset(), {}, frozenset({UNKNOWN})
         frame = frame_at(s.h, base, x, s.enactment(transformation))
         if frame.merged is None:
-            return frozenset(), {}, frozenset()
+            return frozenset(), {}, frozenset({UNKNOWN})
         select = (lambda k: self._key_of(k) == key) if key else (lambda k: False)
         changes = self._work_changes(select, base)
         work = set(frame.changed) | set(changes)
