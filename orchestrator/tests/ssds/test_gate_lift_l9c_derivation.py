@@ -125,10 +125,11 @@ class MemPartFlow(Flow):
 class CarriedBuild:
     """T8's histories. No ``test_`` method."""
 
-    def uncertain_part(self, recorded: bool) -> tuple[MemPartFlow, str, dict]:
+    def uncertain_part(self, recorded: bool, refused: bool = False) -> tuple[MemPartFlow, str, dict]:
         """Part ``o1`` integrates a result stating a route-1 uncertainty (the reader ``UNREADABLE``: an absorbed root
-        that does not parse), its passing review recording the uncertainty or not; ``o2`` integrates a clean empty
-        change. Returns (flow, X, the uncertainty)."""
+        that does not parse), its passing review recording the uncertainty or not, or, ``refused``, a human's
+        ``NO_PASS`` of ``X`` in its place, which makes ``REVIEW(X)`` ``REFUSED`` (the same-family check of
+        ``88967448``, B1); ``o2`` integrates a clean empty change. Returns (flow, X, the uncertainty)."""
 
         f = MemPartFlow(family("FF-001"))
         f.partitioned()
@@ -137,12 +138,27 @@ class CarriedBuild:
         c = f.w().conformance(rid)
         self.assertEqual((c.route, c.uncertainty and c.uncertainty[1]), (1, "UNPARSEABLE"), "the premise: route 1")
         found = {"obligation": c.uncertainty[0], "cause": c.uncertainty[1]}
-        f.part_review(x, cand, found if recorded else None)
+        if refused:
+            before, after = f.sc.view(), f.sc.view(cand)
+            changed = [u for u in after.structure.units
+                       if u not in before.structure.units or before.rev(u) != after.rev(u)]
+            f.sc.admit(judgment("REVIEW", {"transformation": x}, "NO_PASS", actor=HUMAN, frame={"transformation": x},
+                                basis=[content(u, after.rev(u)) for u in sorted(changed)]
+                                + [content("plan.work.item", f.sc.rev("plan.work.item"))]))
+        else:
+            self.part_verdict = f.part_review(x, cand, found if recorded else None)
         f.integrate(x, cand)
         y, ycand, _ = f.part_result(f.item().parts[1], {})
         f.part_review(y, ycand)
         f.integrate(y, ycand)
         return f, x, found
+
+    def review_x_at_integration(self, f: MemPartFlow) -> str:
+        """``REVIEW(X)``'s discharge in the state part ``o1``'s latest integration was validated against."""
+
+        e = f.item().parts[0].latest_integrated
+        return f.w().at(e.integrated - 1).discharge(make("REVIEW", {"transformation": e.transformation},
+                                                         holder=REVIEWER))
 
     def rebased_part(self) -> tuple[MemPartFlow, str, str, dict]:
         """Part ``o1``'s ``X`` (route-1 uncertainty) integrates through a rebase ``X'`` (``icommit(X, H)`` after the head
@@ -211,6 +227,38 @@ class CarriedSet(CarriedBuild, unittest.TestCase):
         self.assertEqual(f.refusals([bound, other]), {bound["id"]}, "without its task's result: itself only")
         self.assertEqual(f.refusals([bound, own, other]), {bound["id"], other["id"]},
                          "in its reviewer's request: the request's other permissive records too")
+
+    def test_t8_a_refused_review_x_carries_the_uncertainty(self) -> None:
+        """L9c-R6: carried unless ``REVIEW(X)`` was discharged in the integrating state; a ``REFUSED`` one is not
+        (the integration's own criterion, ``DISCHARGED`` or ``DISCHARGED_PROVISIONAL``: the same-family check of
+        ``88967448``, B1), so a passing item-level review is refused, failing closed (SD-227's row)."""
+
+        f, x, found = self.uncertain_part(recorded=False, refused=True)
+        self.assertEqual(self.review_x_at_integration(f), "REFUSED", "the premise")
+        target = f.item().item_level_target
+        self.assertEqual(f.w().item_level_carried(target), [found])
+        human = self.item_review(target)
+        self.assertEqual(f.refusals([human]), {human["id"]})
+
+    def test_t8_c_reliance_is_read_in_the_integrating_state(self) -> None:
+        """L9c-R6: reliance is the integration's, read in the state it was validated against, never at the head
+        (the same-family check of ``88967448``, N2): the recorded review is revoked after integration (§5.3: an
+        upheld challenge removes its force), so ``REVIEW(X)`` is no longer discharged at the head, and the
+        uncertainty is still not carried."""
+
+        f, x, found = self.uncertain_part(recorded=True)
+        challenge = judgment("CHALLENGE", {"record": self.part_verdict["id"]}, None, actor=HUMAN,
+                             fields={"blocking": True, "serious": False, "inquiry": "CONFIRMATORY"})
+        f.sc.admit(challenge)
+        upheld = judgment("ADJUDICATION", {"record": challenge["id"]}, "UPHELD", actor=HUMAN_B)
+        f.sc.admit(upheld, judgment("NON_AUTHORSHIP_ATTESTATION", {"record": upheld["id"]}, "NOT_AUTHOR",
+                                    actor=HUMAN_B))
+        w = f.w()
+        self.assertEqual(w.s.status1(self.part_verdict["id"]), "REVOKED", "the premise")
+        self.assertNotIn(w.discharge(make("REVIEW", {"transformation": x}, holder=REVIEWER)),
+                         ("DISCHARGED", "DISCHARGED_PROVISIONAL"), "the premise: not discharged at the head")
+        self.assertEqual(self.review_x_at_integration(f), "DISCHARGED", "the premise")
+        self.assertEqual(w.item_level_carried(f.item().item_level_target), [])
 
     def test_t8_a_reliance_recorded_carries_nothing(self) -> None:
         """L9c-R6: the uncertainty is not carried when ``REVIEW(X)`` was discharged in the state ``X``'s integration

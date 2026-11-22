@@ -519,7 +519,8 @@ class Judgments:
         claim = target.get("claim")
         if isinstance(claim, list):
             units |= {c["unit"] for c in claim if isinstance(c, dict) and isinstance(c.get("unit"), str)}
-        listed = target.get("units") if target.get("integrated") == "ITEM" else target.get("scope", target.get("units"))
+        # an item-level review names no units of its own: its units are its W's (``_policy_units``; L9c-R3)
+        listed = None if target.get("integrated") == "ITEM" else target.get("scope", target.get("units"))
         if isinstance(listed, list):
             units |= {u for u in listed if isinstance(u, str)}
         subject = target.get("subject")

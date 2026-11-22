@@ -38,6 +38,7 @@ def setUpModule() -> None:
 
 def tearDownModule() -> None:
     _ITEM_SCOPE.stop()
+    ITEM_SCOPES.clear()  # the seam's state is this module's only (the same-family check of 88967448, N5)
 
 
 def _review(h: History, target_kind: str, scope: list[str]) -> str:

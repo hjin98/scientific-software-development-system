@@ -1860,8 +1860,9 @@ class Workflow:
         template-5 row as G2 workplan revision 10 replaces it, SD-227: "read on current results (each part's latest
         integration)"; gate-lift L9c-R6). For each required part of the item whose work key is ``of``: its latest
         integrated enactment's transformation ``X`` and ``X``'s current result (R46); a route-1 uncertainty that
-        result states is carried unless ``REVIEW(X)`` was discharged in the state ``X``'s integration was validated
-        against, read through ``REVIEW(X)``'s own discharge owner (``discharge``: answers in ``X``'s frame or a rebase
+        result states is carried unless ``REVIEW(X)`` was discharged (``DISCHARGED`` or ``DISCHARGED_PROVISIONAL``,
+        the integration's own criterion, so a ``REFUSED`` one carries it) in the state ``X``'s integration was
+        validated against, read through ``REVIEW(X)``'s own discharge owner (``discharge``: answers in ``X``'s frame or a rebase
         ``X'``'s, and SD-227's ``review_records_uncertainty``), never a second search. Empty on every reachable
         history: SD-227 refuses an integration whose relied-on reviews do not record the current uncertainty, and an
         integrated ``X``'s result never changes. A mismatch fails closed: it can only refuse an item-level review."""
@@ -1878,7 +1879,7 @@ class Workflow:
                 continue
             carried = {"obligation": c.uncertainty[0], "cause": c.uncertainty[1]}
             review = make("REVIEW", {"transformation": e.transformation}, holder=REVIEWER)
-            if self.at(e.integrated - 1).discharge(review) != OPEN or carried in out:
+            if self.at(e.integrated - 1).discharge(review) in (DISCHARGED, DISCHARGED_PROVISIONAL) or carried in out:
                 continue
             out.append(carried)
         return out

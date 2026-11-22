@@ -25,6 +25,8 @@ from __future__ import annotations
 import unittest
 
 from ssds.admission.legality import RETAINED, Retained
+from ssds.derivation import Workflow, derive
+from ssds.ledger.read import read_chain
 from ssds.derivation import transformation_of
 from ssds.derivation.frames import frame_of
 from ssds.dispatcher.requests import integration_request
@@ -202,6 +204,15 @@ class AtTheHead(ItemLevelBuild):
             with self.subTest(name):
                 got, verdict, _ = self.by_reviewer(self.o, self.item_verdict(target, frame=frame))
                 self.assert_ref_target(got, verdict)
+        # an adverse review is checked in the state at its ``at`` (L9c-R2): each member there too, and an ``at``
+        # naming an entry no part integrated (the same-family check of 88967448, N1); refused, so not salvaged
+        genesis = entries[0]
+        for name, target in (("of", {**self.target, "of": OTHER}), ("changes", {**self.target, "changes": changes}),
+                             ("at", {**self.target, "at": genesis}),
+                             ("unknown at", {**self.target, "at": OTHER})):
+            with self.subTest(f"adverse {name}"):
+                adverse = self.human_verdict(target, "NO_PASS")
+                self.assert_ref_target(self.human_put(adverse), adverse)
 
     def test_t5_a_second_passing_review(self) -> None:
         """§10.3: an answered obligation takes no second answer. Both reviewers' requests are made at the head where
@@ -320,6 +331,9 @@ class RealLedger(l3b.Served):
                 got = admission.admit(self.human_request(rec), self.head())
                 self.assertEqual(dict(got.refused).get(rec["id"]), ("REF_TARGET",), got)
                 self.assertEqual(got.admitted, ())
+        w = Workflow(derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees))
+        self.assertEqual([o for o in w.obligations if o.kind == "REVIEW" and "integrated" in o.target], [],
+                         "no item-level REVIEW obligation is derived (L9c-R5 item 2)")
 
     def test_t12_the_other_kinds_are_unchanged(self) -> None:
         admission = self.composition().admission()

@@ -125,6 +125,7 @@ class ItemLevelJudgedContent(unittest.TestCase):
                                              "changes": []}, "PASS", actor="human:SHA256:reviewer")
                 h.sc.admit(review)
                 ITEM_SCOPES[key("k")] = SCOPE
+                self.addCleanup(ITEM_SCOPES.clear)
                 with item_scoped():
                     j = h.derive().j
                     self.assertEqual(j.judged_authors(review["id"]), frozenset(actor(a) for a in excluded))
