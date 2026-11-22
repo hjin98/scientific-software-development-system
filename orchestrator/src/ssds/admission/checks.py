@@ -458,7 +458,7 @@ def _pending_envelope(state: Any, record: Mapping[str, Any], binding: Mapping[st
 
 
 def producing_context(state: Any, record: Mapping[str, Any], *, binding: Mapping[str, Any] | None = None
-                      ) -> tuple[tuple[str, tuple[str, ...], Any] | None, tuple[str, ...]]:
+                      ) -> tuple[tuple[str, tuple[str, ...] | None, Any] | None, tuple[str, ...]]:
     """The submitted X's (write scope, work key), and authored-value refusal codes (R41; catalogue §7.1): the one
     owner's derivation (``ssds.derivation.context``, F-S24c), given the pending request's binding."""
 

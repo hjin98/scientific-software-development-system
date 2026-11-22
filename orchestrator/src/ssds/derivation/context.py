@@ -16,7 +16,7 @@ from typing import Any
 
 from ssds.ledger.read import submits
 
-Context = tuple[str, tuple[str, ...], Any]
+Context = tuple[str, tuple[str, ...] | None, Any]
 
 
 def _issue_position(state: Any, record: Mapping[str, Any], pending: bytes | None) -> int | None:
@@ -94,10 +94,12 @@ def _producing_context(state: Any, record: Mapping[str, Any], x: str, pending: b
             return None, ()  # a content change, refused REF_TRANSFORMATION at step 2 (I3)
         item = Workflow.historical(state.h, position).items.of(found[2]) if position is not None else None
         if item is None or item.item.contract is None:
-            return (x, (), None), ("REF_PRODUCING_CONTEXT",)
+            return (x, None, None), ("REF_PRODUCING_CONTEXT",)
         scope, key = _derived(item)
         return (x, scope, key), (("REF_PRODUCING_CONTEXT",) if _authored_differs(authored, scope, key) else ())
-    scope, key = tuple(sorted(authored.get("write_scope") or ())), authored.get("item_key")
+    # SD-247: an underived binding without a scope is unbounded, not an empty item/part share.
+    scope = tuple(sorted(authored["write_scope"])) if authored.get("write_scope") else None
+    key = authored.get("item_key")
     if position is not None:
         there = Workflow.historical(state.h, position)
         obligation = next((o for o in there.obligations if o.id == authored.get("obligation")), None)
@@ -109,12 +111,13 @@ def _producing_context(state: Any, record: Mapping[str, Any], x: str, pending: b
     return (x, scope, key), ()
 
 
-def derived_context(state: Any, record: Mapping[str, Any]) -> tuple[tuple[str, ...], Any]:
-    """An admitted submitting result's (write scope, work key) as derivation reads them: ``((), None)`` when it
-    submits nothing (F-S24c: never the record's own ``binding.item_key`` or ``write_scope``)."""
+def derived_context(state: Any, record: Mapping[str, Any]) -> tuple[tuple[str, ...] | None, Any]:
+    """An admitted submitting result's (write scope, work key). ``None`` means no scope was derived or supplied;
+    ``()`` is a derived empty scope (SD-247). Non-submitting records give ``(None, None)`` (F-S24c: never the
+    record's own ``binding.item_key`` or ``write_scope``)."""
 
     context, _ = producing_context(state, record)
-    return (context[1], context[2]) if context is not None else ((), None)
+    return (context[1], context[2]) if context is not None else (None, None)
 
 
 def item_context(item: Any) -> tuple[tuple[str, ...], Any]:

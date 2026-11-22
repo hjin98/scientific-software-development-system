@@ -80,7 +80,8 @@ class DerivedReaders(PlanLedger):
     def test_a_result_naming_another_candidate_has_no_context(self) -> None:
         result, x = self.admitted()
         named = {**result, "target": {"task": result["target"]["task"], "transformation": x}}
-        self.assertEqual(derived_context(self.derive().s, named), ((), None))
+        # F-S24c / SD-247: naming another candidate derives neither scope nor key (not an empty task share).
+        self.assertEqual(derived_context(self.derive().s, named), (None, None))
 
 
 class UnkeyedStaleRetained(l7e.StaleRetained):

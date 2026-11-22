@@ -1766,6 +1766,10 @@ class Workflow:
             for part in item.parts if item is not None else ():
                 for unit, rev in part.outputs.items():
                     authors |= self.s.authors(unit, rev)
+            if not authors and item is not None:
+                pieces, _, unowned = self.d.j._target_work(json.dumps(target, sort_keys=True))
+                if not pieces:
+                    return unowned  # SD-247: a resolved empty W has no piece authors; unowned content stays closed
             return frozenset(authors) or frozenset({UNKNOWN})
         if o.kind == "REVIEW":
             transformation = target["transformation"]

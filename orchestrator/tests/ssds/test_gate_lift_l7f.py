@@ -552,7 +552,7 @@ class CaseB(Principal):
         """SD-180's "new candidate of its own identity" (R123, G15): a next principal task re-submitting the earlier
         ``X`` is refused, the whole request, and ``X`` never integrates. FINDING (reported to the plan's author): the
         plan's "refused REF_PRODUCING_CONTEXT, as built" does not hold: a system binding's producing context is its
-        authored ``((), None)`` for every principal task (``checks.producing_context``, R41), so no second context
+        authored ``(None, None)`` for every principal task (``checks.producing_context``, R41, SD-247), so no second context
         differs; the refusal is I12's refusal 1, ``AUTH_ENVELOPE``: derivation takes ``X``'s first submitter as its
         enactment, so the request is not bound to ``X``'s producing task (C33 (ii)(b)'s stated cost)."""
 

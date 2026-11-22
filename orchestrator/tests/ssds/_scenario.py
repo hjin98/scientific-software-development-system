@@ -325,10 +325,9 @@ def retained_output_units(state, transformation: str, view) -> set[str]:
         before, after = state.h.view(k - 1), state.h.view(k)
         worked.update(u for u in after.structure.units
                       if u not in before.structure.units or before.rev(u) != after.rev(u))
-    # An empty producing scope does not narrow this fixture's retained-work reads: keep the
-    # integrated outputs explicitly (Manual §4.2 permits additional content reads). In particular
-    # the existing W owner still judges retained same-work outputs for the empty partition share.
-    if not scope:
+    # Manual §5.10 (b), SD-247: a derived empty task scope retains no sibling output;
+    # only an underived/unsupplied scope stays unbounded and fail-closed.
+    if scope is None:
         return worked & set(view.structure.units)
     atoms, _ = resolve(view, scope)
     return worked & set(units_in(view, atoms))

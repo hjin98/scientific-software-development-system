@@ -456,7 +456,8 @@ class Judgments:
         elif is_work(record):
             units = sorted(u for u, _ in self.judged_content(record["id"])) if record["id"] in self.s.records else []
             if not units and "transformation" in target:
-                entries = list(self._context(target["transformation"])[0])
+                # Policy's existing no-scope fallback names no units; W selection separately stays unbounded.
+                entries = list(self._context(target["transformation"])[0] or ())
                 view = self.s.view
                 units = sorted(set(entries) | _scope_units(view, view, set(view.structure.units), entries))
             if target.get("integrated") != "ITEM":  # an item-level review's units are its W's only (L9c-R3)
@@ -572,7 +573,9 @@ class Judgments:
         if kind == "ADJUDICATION":
             return self.root_authors(rid, at)
         if is_work(record):
-            judged = self._authors_of(sorted(self.judged_content(rid)), authors) | self._work(rid)[2]
+            pieces = self.judged_content(rid)
+            # SD-247 / §5.10 (b): empty W has no piece authors. Unowned content and offers still fail closed.
+            judged = (self._authors_of(sorted(pieces), authors) if pieces else frozenset()) | self._work(rid)[2]
             if kind == "REVIEW" and "transformation" in target:
                 judged |= self.offer_review_authors(target["transformation"], at)
             return judged
@@ -636,7 +639,9 @@ class Judgments:
         """The authors of what an answer judging a transformation would judge, by the one rule."""
 
         judged, produced, unowned = self._transformation_work(transformation, None)
-        return self._authors_of(sorted(judged), lambda u, r: self.piece_authors(u, r, self.s.n, produced)) | unowned
+        authors = self._authors_of(sorted(judged), lambda u, r: self.piece_authors(u, r, self.s.n, produced)) \
+            if judged else frozenset()  # SD-247: the same empty-W rule before a review exists
+        return authors | unowned
 
     def offer_review_authors(self, transformation: str, at: int | None = None) -> frozenset[str]:
         """Preserve the collected actor when the same obligation carries the snapshot unnamed."""
@@ -752,7 +757,7 @@ class Judgments:
         select = (lambda k: self._key_of(k) == key) if key else (lambda k: False)
         changes = self._work_changes(select, base)
         work = set(frame.changed) | set(changes)
-        scope = list(entries) or None
+        scope = list(entries) if entries is not None else None
         inside = _scope_units(frame.head_view, frame.view, work, scope, self._views(changes))
         judged = frozenset((u, frame.view.rev(u)) for u in inside)
         before = State(s.h, base)
@@ -793,12 +798,12 @@ class Judgments:
                 if self.s.record(r)["target"].get("transformation") == transformation
                 and submits(self.s.record(r)["target"])]
 
-    def _context(self, transformation: str) -> tuple[tuple[str, ...], Any]:
+    def _context(self, transformation: str) -> tuple[tuple[str, ...] | None, Any]:
         """The submitting result's producing context (write scope, work key): derived by its one owner, never read
         from the record's own binding (R41; F-S24c)."""
 
         found = self._submitting(self.s.h.rebased(transformation, self.s.n) or transformation)
-        return derived_context(self.s, self.s.record(found[0])) if found else ((), None)
+        return derived_context(self.s, self.s.record(found[0])) if found else (None, None)
 
     def _makers(self, transformation: str) -> list[str]:
         return self.s._makers(transformation)
