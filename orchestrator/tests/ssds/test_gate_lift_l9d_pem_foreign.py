@@ -23,9 +23,10 @@ redispatch and returns the fixture with its ledger written; the test calls it, t
 what the builder recorded at a point of its run). Slice 7 imports them (``BUILDERS``) and replays exactly the tested
 ledgers, without inheriting a test.
 
-Stopped (reported, not repaired here): #9's owed-slot form (``NineOwedSlot``): the principal's ``DECLINE`` beside a
-``NONE``/``PEM_UNAVAILABLE`` answer given while ``READABLE`` is admitted; its main assertion is marked
-``expectedFailure`` until the owners reconcile and repair it.
+#9's owed-slot form (``NineOwedSlot``) was stopped here as SERIOUS CHALLENGE SC-L9d-1 (the principal's ``DECLINE``
+beside a ``NONE``/``PEM_UNAVAILABLE`` answer given while ``READABLE`` was admitted); the stakeholder decided it a D4
+departure from A10 §7 #9 (SD-236), repaired in ``admission/legality.py`` (``unavailable_while_readable``), and its
+main assertion now runs (``test_gate_lift_l9d_pem_unavailable`` holds the repair's other forms).
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ import unittest
 from unittest import mock
 
 from ssds.admission.engine import Admission
+from ssds.admission.legality import Retained
 from ssds.admission.publish import Publisher
 from ssds.content import ancestry as graph_of
 from ssds.content.git import commit_parents
@@ -718,11 +720,9 @@ class NineOwedSlot(RecurrenceBuild):
     passing judgments and principal decisions") and A10 §7 #9 ("``PEM_UNAVAILABLE`` is rejected while the reader is
     ``READABLE``"); §16.11 (g) ("never by assertion").
 
-    STOPPED (a possible defect, or a conflict the S-10 row and plan §4.11's #9 reading must settle first; the check's
-    proposed SERIOUS CHALLENGE): production admits the ``DECLINE`` and it answers the decision, since
-    ``conformance_alone`` (``admission/legality.py:466-476``) reads only ``result_only``
-    (``derivation/conformance.py:536-551``, F30), which leaves template 4 out, and ``memory_refusals`` acts only on a
-    stated uncertainty. The main assertion is an expected failure until the repair lands; the controls pass."""
+    Stopped at the build as SERIOUS CHALLENGE SC-L9d-1 (production admitted the ``DECLINE``: ``conformance_alone``
+    read only F30's ``result_only``, which leaves template 4 out); decided a D4 departure (SD-236) and repaired by
+    ``legality.unavailable_while_readable``, the refusal's bytes retained (R31). The controls are unchanged."""
 
     def test_the_result_is_admitted_with_its_incomplete(self) -> None:
         self.build_unavailable_answer()
@@ -732,11 +732,12 @@ class NineOwedSlot(RecurrenceBuild):
         self.assertIsNone(c.uncertainty, "no uncertainty is stated while the reader reads")
         self.assertIn(T4_ACTIVATION, hits(self.w(), res["id"]))
 
-    @unittest.expectedFailure
     def test_its_decline_is_refused_and_the_decision_stays_open(self) -> None:
         self.build_unavailable_answer()
         decision, _, decline = self.first
-        self.assertEqual(dict(decision.refused).get(decline["id"]), ("CONFORMANCE_RESULT",), decision)
+        why = dict(decision.refused).get(decline["id"])
+        self.assertEqual(why, ("CONFORMANCE_RESULT",), decision)
+        self.assertIsInstance(why, Retained, "a §16.11 (g) refusal keeps its bytes (R31; SD-236)")
         self.assertTrue(self.open(), "the decision is not answered")
 
     def test_the_control_unreadable(self) -> None:

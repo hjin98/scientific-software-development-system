@@ -555,15 +555,14 @@ class Attentions:
 # -- resumption (R189; SD-212, SD-218) and suspension (L9e) ---------------------------------------------------------
 
 def _r189_blocks(record: Mapping[str, Any]) -> bool:
-    """R189's blocking report, as SD-219 fixed it: ``fields.blocking`` true, or a ``CHALLENGE`` whose ``fields.serious``
-    is true, whatever its flag (a Serious Challenge always blocks, Manual §15.1).
-
-    C59 (SC-L9e-1) is open with the stakeholder: whether a ``BLOCKER`` without ``blocking: true`` also counts. Today's
-    accepted text counts only the flag and serious challenges; its answer A adds ``or record["kind"] == "BLOCKER"``
-    here, the one predicate ``resumption_blockers`` and the ``/3`` trigger both read (L9e-R3)."""
+    """R189's blocking report, as SD-219 and SD-233 (C59, answer A) fixed it: ``fields.blocking`` true, a ``BLOCKER``
+    whatever its flag (Manual §15.1's table), or a ``CHALLENGE`` whose ``fields.serious`` is true, whatever its flag (a
+    Serious Challenge always blocks, §15.1). The one predicate ``resumption_blockers`` and the ``/3`` trigger both read
+    (L9e-R3); on a ``BLOCKER`` the ``blocking`` flag is inert, which L10 discloses."""
 
     fields = record.get("fields") or {}
-    return fields.get("blocking") is True or (record["kind"] == "CHALLENGE" and fields.get("serious") is True)
+    return fields.get("blocking") is True or record["kind"] == "BLOCKER" \
+        or (record["kind"] == "CHALLENGE" and fields.get("serious") is True)
 
 
 def _f67_blocks(record: Mapping[str, Any]) -> bool:
@@ -585,7 +584,7 @@ def _bound(s: Any, task: str, blocks: Any) -> list[str]:
 def blocking_reports(workflow: Any, task: str) -> tuple[str, ...]:
     """The blocking reports of ``task`` (Manual §15.3's "any blocking report"; gate-lift plan R193; L9e-R3): its
     acting bound records that suspend it. On ``ssds-rules/3`` (R181's predicate) R189's set (``_r189_blocks``,
-    SD-219; C59 open); on ``/1`` and ``/2`` every ``BLOCKER``, whatever its flag (F67)."""
+    SD-219, SD-233); on ``/1`` and ``/2`` every ``BLOCKER``, whatever its flag (F67)."""
 
     s = workflow.s
     return tuple(_bound(s, task, _r189_blocks if active(s) else _f67_blocks))

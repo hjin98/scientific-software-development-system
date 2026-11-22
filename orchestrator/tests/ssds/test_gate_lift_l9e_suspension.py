@@ -154,26 +154,24 @@ class Trigger3(Signed3):
         self.assertEqual(report.suspended, [])
         self.assertEqual(self.of_kind("SUSPENDED"), [])
 
-    def test_c59_a_blocker_without_the_flag_suspends_nothing_today(self) -> None:
-        """**Expected pending C59** (SC-L9e-1, open with the stakeholder). Today's accepted text, R189 as SD-219 fixed
-        it, counts only ``fields.blocking`` true and serious challenges, so on ``/3`` a ``BLOCKER`` whose flag is
-        false or absent suspends nothing (answers B and B-interim). Answer A or C flips this cell."""
+    def test_c59_option_a_a_blocker_without_the_flag_suspends(self) -> None:
+        """C59's answer A (SD-233): every acting ``BLOCKER`` bound to the task is a blocking report, whatever its flag
+        (Manual §15.1's table, which gives a ``BLOCKER`` no "if blocking" condition); the flag is inert on it."""
 
-        self.bound("BLOCKER", blocking=False)
-        self.bound("BLOCKER")  # the flag absent
+        false = self.bound("BLOCKER", blocking=False)
+        absent = self.bound("BLOCKER")  # the flag absent
+        self.assertEqual(blocking_reports(self.w(), self.t), (false["id"], absent["id"]))
+        report = self.serve().run()
+        self.assertEqual(report.suspended, [{"task_id": self.t, "reports": [false["id"], absent["id"]]}])
+
+    def test_c59_control_a_question_without_the_flag_suspends_nothing(self) -> None:
+        """SD-233 widens only ``BLOCKER``: another report kind still needs ``blocking: true`` (R189)."""
+
+        self.bound("HUMAN_QUESTION", blocking=False)
+        self.bound("HUMAN_QUESTION")
         report = self.serve().run()
         self.assertEqual(report.suspended, [])
         self.assertEqual(blocking_reports(self.w(), self.t), ())
-
-    @unittest.skip("C59 open")
-    def test_c59_option_a_a_blocker_without_the_flag_suspends(self) -> None:
-        """C59's answer A (or C): every acting ``BLOCKER`` bound to the task is a blocking report, whatever its flag
-        (Manual §15.1's table). Written now, skipped until the stakeholder answers C59."""
-
-        false = self.bound("BLOCKER", blocking=False)
-        absent = self.bound("BLOCKER")
-        report = self.serve().run()
-        self.assertEqual(report.suspended, [{"task_id": self.t, "reports": [false["id"], absent["id"]]}])
 
     def test_two_reports_in_one_pass_one_suspension(self) -> None:
         q1 = self.bound("HUMAN_QUESTION", blocking=True)

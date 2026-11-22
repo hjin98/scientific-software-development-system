@@ -478,8 +478,8 @@ def conformance_alone(records: list[Mapping[str, Any]], trial: Any) -> list[tupl
     ``HARD`` templates yield ``INCOMPLETE`` or ``DISCREPANCY``, every passing judgment and every principal decision
     record in the request is refused alone (``CONFORMANCE_RESULT``); the result, adverse judgments and the other
     never-lost records stand, so the iteration counts. With A10's clauses (``memory_refusals``), whose refusals keep
-    their bytes (``RETAINED``); and with A10 §7 #9 for a result without a candidate (``unavailable_while_readable``),
-    refused the same way as a result-only template."""
+    their bytes (``RETAINED``); and with A10 §7 #9 for a result without a candidate (``unavailable_while_readable``):
+    a §16.11 (g) refusal like A10's, so its refused records keep their bytes too (R31; SD-236)."""
 
     reviewed = any(r["kind"] == "REVIEW" and isinstance(r.get("target"), Mapping) and "transformation" in r["target"]
                    for r in records)
@@ -488,8 +488,10 @@ def conformance_alone(records: list[Mapping[str, Any]], trial: Any) -> list[tupl
     w = Workflow(trial)
     retained = memory_refusals(records, w)
     results = [r["id"] for r in records if r["kind"] == "TASK_RESULT"]
-    failing = any(h.cls in ("INCOMPLETE", "DISCREPANCY") for rid in results for h in w.conformance(rid).result_only) \
-        or any(unavailable_while_readable(w.conformance(rid)) for rid in results)
+    failing = any(h.cls in ("INCOMPLETE", "DISCREPANCY") for rid in results for h in w.conformance(rid).result_only)
+    if any(unavailable_while_readable(w.conformance(rid)) for rid in results):
+        retained |= {r["id"] for r in records
+                     if not never_lost(r) and (passing(dict(r)) or r["kind"] in PRINCIPAL_DECISIONS)}
     return [(r["id"], RETAINED if r["id"] in retained else ("CONFORMANCE_RESULT",)) for r in records
             if r["id"] in retained or failing and not never_lost(r) and (passing(dict(r)) or r["kind"] in PRINCIPAL_DECISIONS)]
 

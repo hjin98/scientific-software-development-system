@@ -14,8 +14,9 @@ Owners of the expected values, never the code under test:
   design's I1 (state-dependent templates wait) and R49 govern, unchanged here.
 
 The refusal code is step 7's records-only ``CONFORMANCE_RESULT`` (``legality.conformance_alone``), the code F30's
-result-only refusals use; its bytes are not retained, R31 retaining them only for the (g)-derived refusals A10-R4
-names (route 2's, template 5's and C7's). Every step passes through ``Admission.admit``; each principal decision is
+result-only refusals use. Its bytes are retained (R31's ``Retained``): it is a §16.11 (g) refusal like the ones
+A10-R4 names (route 2's, template 5's and C7's), as the stakeholder decided (SD-236), while F30's own result-only
+refusals keep theirs unretained. #9 reads the statement in any memory slot, owed or not (SD-236). Every step passes through ``Admission.admit``; each principal decision is
 issued by the Dispatcher (``schedule.ready``, ``brief_for``, ``issue``). No real ledger is read or written (F1).
 """
 
@@ -47,7 +48,7 @@ class Base(f.Foreign):
     def assert_refused_alone(self, decision, rid, retained: bool = False) -> None:
         why = dict(decision.refused).get(rid)
         self.assertEqual(why, ("CONFORMANCE_RESULT",), decision)
-        self.assertEqual(isinstance(why, Retained), retained, "R31 retains the bytes of A10-R4's refusals only")
+        self.assertEqual(isinstance(why, Retained), retained, "R31 retains the bytes of the (g)-derived refusals only")
         self.assertEqual(decision.decision, "ACCEPT", "refused alone: the request's result is admitted")
 
 
@@ -60,54 +61,58 @@ class PrincipalDecision(f.RecurrenceBuild, Base):
         uncertainty; its ``DECLINE`` is refused alone and the decision stays open, so the Dispatcher offers it again,
         and a true answer from the redispatched task answers it."""
 
-        d, task, _ = self.build_recurrence()
+        self.build_recurrence()
+        d, task = self.d, self.task
         self.assertEqual(self.derive().s.pem.facts.state, "READABLE")
         decision, res, decline = self.principal_request(task, {**CLAIMS, "pem_activation": NONE})
         self.assertIn(res["id"], decision.admitted, decision)
         self.assertIn(template_4("pem_activation"), f.hits(self.w(), res["id"]))
         self.assertIsNone(self.w().conformance(res["id"]).uncertainty, "a false claim states no uncertainty")
-        self.assert_refused_alone(decision, decline["id"])
-        self.assertTrue(self.open(d), "the decision is not answered")
+        self.assert_refused_alone(decision, decline["id"], retained=True)
+        self.assertTrue(self.open(), "the decision is not answered")
         self.finish(task)
         self.assertIn(d.id, self.ready_ids(), "no uncertainty, so no human wait: the decision is offered again")
         again, _ = self.dispatch(d)
         decision, _, decline = self.principal_request(again, ANSWERED)
         self.assertEqual((decision.decision, decision.refused), ("ACCEPT", ()), decision)
-        self.assertFalse(self.open(d), "the true answer's DECLINE answers the decision")
+        self.assertFalse(self.open(), "the true answer's DECLINE answers the decision")
 
     def test_an_unowed_slot_stating_the_false_claim(self) -> None:
         """#9 reads the statement, owed or not: ``pem_activation`` answered, ``closeout_learning`` (which this result
         does not owe) ``NONE``/``PEM_UNAVAILABLE`` while ``READABLE``: template 4 hits, the ``DECLINE`` is refused."""
 
-        d, task, _ = self.build_recurrence()
+        self.build_recurrence()
+        d, task = self.d, self.task
         decision, res, decline = self.principal_request(task, {**ANSWERED, "closeout_learning": NONE})
         self.assertIn(template_4("closeout_learning"), f.hits(self.w(), res["id"]))
-        self.assert_refused_alone(decision, decline["id"])
-        self.assertTrue(self.open(d))
+        self.assert_refused_alone(decision, decline["id"], retained=True)
+        self.assertTrue(self.open())
 
     def test_control_the_true_claim_while_unreadable(self) -> None:
         """Control: with the reader ``UNREADABLE`` the claim is true (no template 4 hit); route 2's uncertainty refuses
         the ``DECLINE`` (R27), its bytes retained (R31), unchanged by the repair."""
 
-        d, task, _ = self.build_recurrence()
+        self.build_recurrence()
+        d, task = self.d, self.task
         self.move_root(f.GARBAGE)
         self.assertEqual(self.derive().s.pem.facts.state, "UNREADABLE")
         decision, res, decline = self.principal_request(task, {**CLAIMS, "pem_activation": NONE})
         self.assertNotIn(TEMPLATE_4, {t for t, _, _ in f.hits(self.w(), res["id"])})
         self.assertEqual(self.w().conformance(res["id"]).uncertainty[1], "UNPARSEABLE")
         self.assert_refused_alone(decision, decline["id"], retained=True)
-        self.assertTrue(self.open(d))
+        self.assertTrue(self.open())
 
     def test_control_the_slot_missing(self) -> None:
         """Control: the owed slot missing is ``slots_filled``'s result-only ``INCOMPLETE`` (F30), unchanged."""
 
-        d, task, _ = self.build_recurrence()
+        self.build_recurrence()
+        d, task = self.d, self.task
         decision, res, decline = self.principal_request(task, CLAIMS)
         self.assertIn(("OBLIGATION.slots_filled", "INCOMPLETE", "required slot pem_activation is empty or missing"),
                       f.hits(self.w(), res["id"]))
         self.assertNotIn(TEMPLATE_4, {t for t, _, _ in f.hits(self.w(), res["id"])})
         self.assert_refused_alone(decision, decline["id"])
-        self.assertTrue(self.open(d))
+        self.assertTrue(self.open())
 
 
 class PassingJudgments(Base):
@@ -121,7 +126,7 @@ class PassingJudgments(Base):
         decision = self.admit(req)
         self.assertIn(own["id"], decision.admitted, decision)
         self.assertIn(template_4("closeout_learning"), f.hits(self.w(), own["id"]))
-        self.assert_refused_alone(decision, bound["id"])
+        self.assert_refused_alone(decision, bound["id"], retained=True)
 
     def test_control_a_reviewers_passing_review_with_no_claim(self) -> None:
         self.publish()
@@ -146,7 +151,7 @@ class PassingJudgments(Base):
         decision, acc, res, o = self.acceptance_request({**REVIEWER_SLOTS, "closeout_learning": NONE})
         self.assertIn(res["id"], decision.admitted, decision)
         self.assertIn(template_4("closeout_learning"), f.hits(self.w(), res["id"]))
-        self.assert_refused_alone(decision, acc["id"])
+        self.assert_refused_alone(decision, acc["id"], retained=True)
         self.assertTrue(self.open(o), "the acceptance obligation stays open")
 
     def test_control_an_acceptors_passing_acceptance_with_no_claim(self) -> None:
