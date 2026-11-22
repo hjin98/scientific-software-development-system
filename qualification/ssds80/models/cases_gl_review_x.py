@@ -43,7 +43,7 @@ def readings(state: State, *alts: str) -> dict:
 
 OFFERED = ("C_A2", "A2_only", "Bi_coord", "Bii", "coord", "D_route")
 ADVERSE_IL = ("P8", "P8_part", "human_il_adverse")
-PASSING_IL = ("P7", "P7_stale", "human_il")
+PASSING_IL = ("P7", "P7_stale", "human_il", "superseded_successor")
 
 # ---------------------------------------------------------------- the members (survey §2, re-observed at b81769b0)
 P1 = State("item", (Review("r1", status="REVOKED", judge="r1"),))
@@ -67,12 +67,30 @@ FLIPPED = State("item", (Review("r1", covers=True, covers_now=False, judge="r1")
 ADVERSE_NONCOVERING = State("item", (Review("n", outcome="NO_PASS", covers=False, judge="n"),))
 INTEGRATED_REVOKED = State("integrated", (Review("r1", status="REVOKED", judge="r1"),))
 BLOCKED_DRIFTED = State("item", (Review("r1", status="BLOCKED", records_u=False, judge="r1"),))
-COUNTER = State("item", (Review("r1", was_revoked=True, judge="r1"),))
+# an end occurred (r1 revoked alone) and stays ended after the counter-challenge restores r1
+COUNTER = State("item", (Review("r1", was_revoked=True, judge="r1"),),
+                history=((Review("r1", judge="r1"),), (Review("r1", status="REVOKED", judge="r1"),)))
+# Codex's B3 trajectory: R1 and R2 current; R1 revoked beside a current R2; R1 restored; R2's extra read stale. No
+# state ever met D's end condition, and R1 discharges
+_R2 = Review("R2", bound=False, human=True, judge="h")
+CODEX_D = State("item", (Review("R1", was_revoked=True, judge="r1"), Review("R2", bound=False, human=True,
+                                                                           basis_ok=False, judge="h")),
+                history=((Review("R1", judge="r1"), _R2), (Review("R1", status="REVOKED", judge="r1"), _R2),
+                         (Review("R1", was_revoked=True, judge="r1"), _R2)))
+# Codex's B1 (F-W1): a part's empty re-dispatch, its review covering the (empty) delta but not W's retained unit
+FW1 = State("part", (Review("r1", covers=True, covers_retained=False, judge="r1"),))
+FW1_FULL = State("part", (Review("r1", judge="r1"),))
+# Codex's B4 state: a stale R1 beside a BLOCKED R2 that misses the current uncertainty
+STALE_BESIDE_BLOCKED_DRIFT = State("item", (Review("R1", basis_ok=False, judge="r1"),
+                                            Review("R2", status="BLOCKED", records_u=False, judge="r3")))
+# Codex's N1: a human's covering item-level PASS R1 superseded by the same human's R2, then R2 revoked
+SUPERSEDED_SUCCESSOR = State("item_level", (Review("R1", bound=False, human=True, superseded=True, judge="h"),
+                                            Review("R2", bound=False, human=True, status="REVOKED", judge="h")))
 TWIN_PRE_C = State("item_level", (Review("r1", covers=False, pre_c=True, judge="r1"),))
 
 MEMBERS = {"P1": P1, "P2": P2, "P3": P3, "P4": P4, "P5": P5, "P6": P6, "P7": P7, "P8": P8, "twin": TWIN,
            "human_noncovering": HUMAN_NONCOVERING, "P7_stale": P7_STALE, "P8_part": P8_PART,
-           "human_il": HUMAN_IL, "human_il_adverse": HUMAN_IL_ADVERSE}
+           "human_il": HUMAN_IL, "human_il_adverse": HUMAN_IL_ADVERSE, "superseded_successor": SUPERSEDED_SUCCESSOR}
 
 
 def strands(design: str) -> list:
@@ -179,6 +197,57 @@ CASES = [
            "and strand. None exists: fixture ledgers are rebuilt per test run, their fixtures carry the minimum since "
            "b81769b0, and no real ledger reaches the target (F1). C + A2 closes it, at A2's cost",
            ("none", "stranded"), readings(TWIN_PRE_C, "C_A2", "A2_only")),
+    S5Case("a_superseded_answers_revoked_successor_is_the_record_revalidated",
+           "Codex's N1 (probed by Codex at b81769b0): a human's covering item-level PASS R1, superseded by the same "
+           "human's R2, then R2 revoked: R1 stays the answer (monotone) with currency F, R2 is REVOKED, nothing is "
+           "derived. B-i revalidates the unsuperseded lost successor R2; revalidating the superseded answer R1 ends "
+           "at once (catalogue §10.2: a REVALIDATE ends when its target is superseded) and strands",
+           (("REVALIDATE", ("R2",)), "DISCHARGED"),
+           {"proposed": lambda: (evaluate(SUPERSEDED_SUCCESSOR, "proposed")[2],
+                                 complete(SUPERSEDED_SUCCESSOR, "proposed")),
+            "built": lambda: (evaluate(SUPERSEDED_SUCCESSOR, "built")[2], complete(SUPERSEDED_SUCCESSOR, "built")),
+            "Bi_first": lambda: (evaluate(SUPERSEDED_SUCCESSOR, "Bi_first")[2],
+                                 complete(SUPERSEDED_SUCCESSOR, "Bi_first"))},
+           {"built": NO_STRAND, "Bi_first": NO_STRAND + " (catalogue §10.2: it ends when its target is superseded)"}),
+    S5Case("c_refuses_a_review_missing_ws_retained_units",
+           "Codex's B1 (F-W1, executed at b81769b0 through signed Admission): a part's empty re-dispatch keeps its "
+           "earlier output; a passing review with no content entry on that retained unit is admitted, covers_outputs "
+           "(frame.changed only) is vacuously true, and REVIEW(X) discharges and integrates: a wrong discharge, a "
+           "pre-existing D4 defect outside SD-237's strand family, repaired separately (F-W1). C stated on W (the "
+           "register's §4.3 row: every unit of W; Manual §5.10 (b)) refuses it; C stated as the helper's coverage "
+           "(revision 3) does not",
+           ([], "OPEN"),
+           {"proposed": lambda: (on_ledger(FW1, "proposed"), evaluate(FW1, "proposed")[0]),
+            "built": lambda: (on_ledger(FW1, "built"), evaluate(FW1, "built")[0]),
+            "C_delta": lambda: (on_ledger(FW1, "C_delta"), evaluate(FW1, "C_delta")[0])},
+           {"built": "the register's §4.3 row ('a content entry on every unit of W'), Manual §5.10 (b): a wrong "
+                     "discharge",
+            "C_delta": "the same: a refusal on the delta's coverage admits the review that misses retained W"}),
+    S5Case("discharge_reads_the_same_w_as_admission",
+           "Codex's B1, 'every claimed discharge consumer enforce[s] that same set': a review missing W's retained "
+           "unit that is on the ledger anyway (admitted before C, pre_c) discharges nothing under the recommended "
+           "design, whose discharge term reads W too; at b81769b0 it discharges (F-W1)",
+           "OPEN",
+           {"proposed": lambda: evaluate(State("part", (Review("r1", covers_retained=False, pre_c=True),)),
+                                         "proposed")[0],
+            "built": lambda: evaluate(State("part", (Review("r1", covers_retained=False, pre_c=True),)), "built")[0]},
+           {"built": "the register's §4.3 row and Manual §5.10 (b): a wrong discharge (F-W1)"}),
+    S5Case("a_review_covering_all_of_w_discharges_the_redispatch",
+           "F-W1's full-coverage control: with content entries on every unit of W, retained ones included, the "
+           "review is admitted and discharges", (["r1"], "DISCHARGED"),
+           {"built": lambda: (on_ledger(FW1_FULL, "built"), evaluate(FW1_FULL, "built")[0]),
+            "settled": lambda: (on_ledger(FW1_FULL, "proposed"), evaluate(FW1_FULL, "proposed")[0]),
+            "C_delta": lambda: (on_ledger(FW1_FULL, "C_delta"), evaluate(FW1_FULL, "C_delta")[0])}),
+    S5Case("a_stale_review_beside_a_blocked_one_missing_the_uncertainty_revalidates_both",
+           "Codex's B4 state: R2's open challenge is not its only defect (it misses X's current uncertainty, "
+           "SD-227), so it is no otherwise-qualifying review and suppresses nothing; both lost reviews take "
+           "REVALIDATE (I4 for R1, SD-227 for R2); only a review whose sole defect is an open challenge keeps the "
+           "wait and suppresses its siblings (ii_a_blocked_review_beside_a_stale_one_derives_no_revalidate)",
+           (("REVALIDATE", ("R1", "R2")), "DISCHARGED"),
+           {"proposed": lambda: (evaluate(STALE_BESIDE_BLOCKED_DRIFT, "proposed")[2],
+                                 complete(STALE_BESIDE_BLOCKED_DRIFT, "proposed")),
+            "built": lambda: (evaluate(STALE_BESIDE_BLOCKED_DRIFT, "built")[2],
+                              complete(STALE_BESIDE_BLOCKED_DRIFT, "built"))}),
     S5Case("the_recommended_design_strands_no_member_and_no_component_closes_them",
            "§10.3's expectation (no member strands), met by the recommended design once C66 (b)'s amendment is "
            "accepted; A2, B, C and D alone, revision 0's B-ii and the built rules do not meet it",
@@ -339,23 +408,34 @@ CASES = [
     S5Case("c65_table",
            "C65's quoted values: B derives REVALIDATE and discharges P1, P2 and P5, and after a counter-challenge "
            "of the upholding the review discharges again ('current again', §10.2); D ends X, latched, and the "
-           "candidate stays discarded after the counter-challenge",
+           "candidate stays discarded after the counter-challenge (an end occurred and stays ended); where another "
+           "review prevented any end (Codex's trajectory), D ends nothing",
            {"proposed": {"P1": ("REVALIDATE", "DISCHARGED"), "P2": ("REVALIDATE", "DISCHARGED"),
-                         "P5": ("REVALIDATE", "DISCHARGED"), "counter": ("none", "DISCHARGED")},
+                         "P5": ("REVALIDATE", "DISCHARGED"), "counter": ("none", "DISCHARGED"),
+                         "codex_d": ("none", "DISCHARGED")},
             "D_route": {"P1": ("END", "next-iteration"), "P2": ("END", "next-iteration"),
-                        "P5": ("END", "next-iteration"), "counter": ("END", "next-iteration")}},
+                        "P5": ("END", "next-iteration"), "counter": ("END", "next-iteration"),
+                        "codex_d": ("none", "DISCHARGED")}},
            {"proposed": lambda: {d: {m: outcome(st, d) for m, st in (("P1", P1), ("P2", P2), ("P5", P5),
-                                                                       ("counter", COUNTER))}
+                                                                       ("counter", COUNTER), ("codex_d", CODEX_D))}
                                  for d in ("proposed", "D_route")}}),
+    S5Case("d_replays_its_end_condition_not_a_revocation_flag",
+           "Codex's B3: D's end is the historical end condition (a qualifying review revoked with no other current "
+           "qualifying review), replayed over the history. On Codex's four-state trajectory no state met it, so R1 "
+           "discharges; revision 3's model read a per-review was_revoked flag and invented an end",
+           ("DISCHARGED", "ANSWERED", None),
+           {"proposed": lambda: evaluate(CODEX_D, "D_route"), "D_flag": lambda: evaluate(CODEX_D, "D_flag")},
+           {"D_flag": "option D's own condition ('with no other current qualifying review'): no end occurred"}),
     S5Case("c66a_table",
-           "C66 (a), a lost passing item-level answer: B-i's REVALIDATE (recommended) discharges all three; B-ii's "
-           "REREVIEW discharges them too, with a new kind; coord reaches a decision that completes only by "
-           "re-execution; revision 0's re-keyed REVIEW strands the human one",
+           "C66 (a), a lost passing item-level answer: B-i's REVALIDATE (recommended) discharges all four, the "
+           "superseded answer's revoked successor included (Codex's N1); B-ii's REREVIEW discharges them too, with a "
+           "new kind; coord reaches a decision that completes only by re-execution; revision 0's re-keyed REVIEW "
+           "strands the human ones",
            {"proposed": {m: ("REVALIDATE", "DISCHARGED") for m in PASSING_IL},
             "Bii": {m: ("REREVIEW", "DISCHARGED") for m in PASSING_IL},
             "coord": {m: ("COORDINATE", "decision only") for m in PASSING_IL},
             "Bii0": {"P7": ("REKEYED", "DISCHARGED"), "P7_stale": ("REKEYED", "DISCHARGED"),
-                     "human_il": ("none", "stranded")}},
+                     "human_il": ("none", "stranded"), "superseded_successor": ("none", "stranded")}},
            {"proposed": lambda: {d: {m: outcome(MEMBERS[m], d) for m in PASSING_IL}
                                  for d in ("proposed", "Bii", "coord", "Bii0")}}),
     S5Case("c66b_table",
@@ -400,18 +480,21 @@ CASES = [
            "review's and, with none, lets the revoked judge re-review (eligibility unchanged, nothing waits); an "
            "eligibility exclusion of every revoked judge (a Manual §5.10 (f) amendment) waits on an eligible judge; "
            "revision 0's row (exclude only the targeted review's judge) lets P2's revoked R2's judge answer "
-           "REVALIDATE(R1), the check's B4; for a human's lost item-level review, whose REVALIDATE a human holds, the "
+           "REVALIDATE(R1), the check's B4; in P2 only R2 is revoked, so R1's judge (stale, not revoked) is not "
+           "excluded by the preference (Codex's N2); for a human's lost item-level review, whose REVALIDATE a human holds, the "
            "preference means another authenticated human (the recheck's RN5)",
            {"prefer": {"P1_only_r1": "DISCHARGED", "P2_only_r3": "DISCHARGED", "P2_r3_r2_pick": "r2",
-                       "human_il_pick": "h2"},
+                       "human_il_pick": "h2", "P2_r1_r2_pick": "r1"},
             "exclude_all": {"P1_only_r1": "waits on an eligible judge", "P2_only_r3": "waits on an eligible judge",
-                            "P2_r3_r2_pick": "r2", "human_il_pick": "h2"},
+                            "P2_r3_r2_pick": "r2", "human_il_pick": "h2", "P2_r1_r2_pick": "r1"},
             "exclude_own": {"P1_only_r1": "waits on an eligible judge", "P2_only_r3": "DISCHARGED",
-                            "P2_r3_r2_pick": "r3", "human_il_pick": "h2"}},
+                            "P2_r3_r2_pick": "r3", "human_il_pick": "h2", "P2_r1_r2_pick": "r2"}},
            {"proposed": lambda: {rule: {
                "P1_only_r1": complete(State("item", P1.reviews, judges=("r1",)), "proposed", judge_rule=rule),
                "P2_only_r3": complete(State("item", P2.reviews, judges=("r3",)), "proposed", judge_rule=rule),
                "P2_r3_r2_pick": pick_judge(State("item", P2.reviews, judges=("r3", "r2")),
+                                           evaluate(P2, "proposed")[2], rule),
+               "P2_r1_r2_pick": pick_judge(State("item", P2.reviews, judges=("r1", "r2")),
                                            evaluate(P2, "proposed")[2], rule),
                "human_il_pick": pick_judge(State("item_level", HUMAN_IL.reviews, judges=("h", "h2")),
                                            evaluate(HUMAN_IL, "proposed")[2], rule)}

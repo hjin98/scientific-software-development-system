@@ -62,6 +62,9 @@ class Review:
     nonind: bool = False          # fixed at admission (Manual §5.10 (f))
     covers: bool = True           # its minimum (§4.3; register §4.3 row, SD-46) in the state it was admitted in
     covers_now: bool | None = None  # its coverage read at the current head, where that differs (None: the same)
+    covers_retained: bool = True  # content entries on W's retained units too (Manual §5.10 (b); register §4.3 row:
+    #                               every unit of W); covers_outputs at b81769b0 reads frame.changed only (F-W1)
+    superseded: bool = False      # superseded by a later record of its author or the owner (currency F)
     status: str = "CLEAR"         # CLEAR | BLOCKED | PROVISIONAL | REVOKED
     basis_ok: bool = True
     records_u: bool = True        # SD-227: records X's current route-1 uncertainty
@@ -79,6 +82,7 @@ class State:
     override_review: bool = False  # a RISK_OVERRIDE whose scope lists REVIEW (catalogue §10.5)
     part_moved: bool = False      # a part's outputs moved (item level: §13.7's wait on its re-dispatch)
     judges: tuple = ("r2",)       # eligible reviewers for a fresh answer (Manual §5.10 (f), SD-51), in preference order
+    history: tuple = ()           # earlier snapshots of ``reviews``, oldest first, which design D's latch replays
 
 
 DESIGNS = {
@@ -92,23 +96,30 @@ DESIGNS = {
     # complete designs offered to the stakeholder (plan §8's simplification rule: revision 1 recommended C alone;
     # revision 2, the recheck's RB1, B-i at item level; revision 3, the recheck's RB2, splits C66: (a) B-i for a lost
     # passing answer, (b) B-ii's REREVIEW for a lost adverse one, after a Manual §10.2 amendment)
-    "proposed": frozenset({"C", "B1", "Bi", "Bii_adv", "cov_adm"}),
-    "interim": frozenset({"C", "B1", "Bi", "cov_adm"}),          # before the amendment: (b) a fail-closed strand
-    "Bi_coord": frozenset({"C", "B1", "Bi", "coord_adv", "cov_adm"}),  # (b)'s alternative, COORDINATE(plan) now
-    "C_A2": frozenset({"C", "A2", "B1", "Bi", "Bii_adv", "cov_adm"}),
-    "A2_only": frozenset({"A2", "B1", "Bi", "Bii_adv", "cov_adm"}),
-    "Bii": frozenset({"C", "B1", "Bii", "cov_adm"}),      # a new system kind: a Manual §10.2 amendment
-    "coord": frozenset({"C", "B1", "coord", "cov_adm"}),
-    "D_route": frozenset({"C", "D", "cov_adm"}),
+    "proposed": frozenset({"C", "B1", "Bi", "Bii_adv", "cov_adm", "W_full"}),
+    "interim": frozenset({"C", "B1", "Bi", "cov_adm", "W_full"}),          # before the amendment: (b) a fail-closed strand
+    "Bi_coord": frozenset({"C", "B1", "Bi", "coord_adv", "cov_adm", "W_full"}),  # (b)'s alternative, COORDINATE(plan) now
+    "C_A2": frozenset({"C", "A2", "B1", "Bi", "Bii_adv", "cov_adm", "W_full"}),
+    "A2_only": frozenset({"A2", "B1", "Bi", "Bii_adv", "cov_adm", "W_full"}),
+    "Bii": frozenset({"C", "B1", "Bii", "cov_adm", "W_full"}),      # a new system kind: a Manual §10.2 amendment
+    "coord": frozenset({"C", "B1", "coord", "cov_adm", "W_full"}),
+    "D_route": frozenset({"C", "D", "cov_adm", "W_full"}),
     # refuted or diagnostic variants
-    "Bii0": frozenset({"C", "B1", "Bii0", "cov_adm"}),
-    "cov_now": frozenset({"C", "B1", "Bi", "Bii_adv"}),
-    "C_A2_cov_now": frozenset({"C", "A2", "B1", "Bi", "Bii_adv"}),
+    "C_delta": frozenset({"C", "B1", "Bi", "Bii_adv", "cov_adm"}),     # revision 3's C: the helper's delta only
+    "D_flag": frozenset({"C", "D", "D_flag", "cov_adm", "W_full"}),    # revision 3's D model: a revocation flag
+    "Bi_first": frozenset({"C", "B1", "Bi", "Bi_first", "Bii_adv", "cov_adm", "W_full"}),  # revalidate the answer
+    "Bii0": frozenset({"C", "B1", "Bii0", "cov_adm", "W_full"}),
+    "cov_now": frozenset({"C", "B1", "Bi", "Bii_adv", "W_full"}),
+    "C_A2_cov_now": frozenset({"C", "A2", "B1", "Bi", "Bii_adv", "W_full"}),
 }
 
 
-def _cov(r: Review, f) -> bool:
-    return r.covers if "cov_adm" in f or r.covers_now is None else r.covers_now
+def _cov(r: Review, f, state=None) -> bool:
+    """The minimum: the delta's entries (read at admission under ``cov_adm``, else at the head) and, under ``W_full``
+    or at item level (``covers_judged_content`` reads W), the retained units' too (revision 4, Codex's B1)."""
+    delta = r.covers if "cov_adm" in f or r.covers_now is None else r.covers_now
+    full = "W_full" in f or (state is not None and state.holder == "item_level")
+    return delta and (r.covers_retained or not full)
 
 
 def _work(state: State) -> bool:
@@ -118,12 +129,18 @@ def _work(state: State) -> bool:
 def acting(state: State, f) -> list:
     """The reviews on the ledger: design C refuses a passing work review lacking its minimum at admission."""
     return [r for r in state.reviews
-            if not ("C" in f and _work(state) and r.outcome == "PASS" and not r.covers and not r.pre_c)]
+            if not ("C" in f and _work(state) and r.outcome == "PASS" and not _cov_adm(r, f, state) and not r.pre_c)]
+
+
+def _cov_adm(r: Review, f, state) -> bool:
+    """What C reads in the admitting state: the delta's entries, and W's retained units' under ``W_full``."""
+    full = "W_full" in f or state.holder == "item_level"
+    return r.covers and (r.covers_retained or not full)
 
 
 def current(r: Review) -> str:
     """Manual §5.5 base: F when REVOKED or BLOCKED or a basis entry fails; P when PROVISIONAL."""
-    if not r.basis_ok or r.status in ("REVOKED", "BLOCKED"):
+    if not r.basis_ok or r.superseded or r.status in ("REVOKED", "BLOCKED"):
         return "F"
     return "P" if r.status == "PROVISIONAL" else "T"
 
@@ -131,7 +148,7 @@ def current(r: Review) -> str:
 def qualifies(state: State, r: Review, f=frozenset()) -> bool:
     """``_qualifies`` at ``b81769b0``: passing, independent, covering, and for a transformation the current
     uncertainty recorded. It reads no status."""
-    if r.outcome != "PASS" or r.nonind or not _cov(r, f):
+    if r.outcome != "PASS" or r.nonind or not _cov(r, f, state):
         return False
     return r.records_u or state.holder == "item_level"
 
@@ -143,7 +160,7 @@ def answer(state: State, f):
             continue
         if r.outcome == "PASS" and r.nonind:
             continue
-        if "A2" in f and _work(state) and r.outcome == "PASS" and not _cov(r, f):
+        if "A2" in f and _work(state) and r.outcome == "PASS" and not _cov(r, f, state):
             continue
         if "A1" in f and r.outcome == "PASS" and not qualifies(state, r, f):
             continue
@@ -190,7 +207,7 @@ def on_ledger(state: State, design: str) -> list:
 
 def _revalidations(state: State, f) -> tuple:
     """``_review_revalidations`` (workflow.py at ``b81769b0``), with B1's widening."""
-    passing = [r for r in acting(state, f) if r.outcome == "PASS"]
+    passing = [r for r in acting(state, f) if r.outcome == "PASS" and not r.superseded]
     lost = [r for r in passing if not r.basis_ok or not r.records_u or ("B1" in f and r.status == "REVOKED")]
     # "another current" (the short-circuit) excludes the lost ones, so under B1 a REVOKED review is excluded with no
     # separate clause (the survey's "must also exclude REVOKED" is implied: the scratch mutant adding that clause back,
@@ -203,10 +220,21 @@ def _revalidations(state: State, f) -> tuple:
 
 
 def _d_latched(state: State, f) -> bool:
-    """Design D: some qualifying review was revoked while no other qualifying review stayed current beside it."""
-    hit = [r for r in acting(state, f) if qualifies(state, r, f) and (r.status == "REVOKED" or r.was_revoked)]
-    others = [r for r in acting(state, f) if qualifies(state, r, f) and r not in hit and current(r) == "T"]
-    return bool(hit) and not others
+    """Design D: its end occurred at some state of the history, the current one included, where a qualifying review
+    was revoked while no other qualifying review stayed current beside it; once it occurred it stays (revision 4,
+    Codex's B3: the end condition is replayed, not read from a per-review revocation flag). ``D_flag`` is revision
+    3's model, which read ``was_revoked`` and so invented an end no state ever met."""
+    if "D_flag" in f:
+        hit = [r for r in acting(state, f) if qualifies(state, r, f) and (r.status == "REVOKED" or r.was_revoked)]
+        others = [r for r in acting(state, f) if qualifies(state, r, f) and r not in hit and current(r) == "T"]
+        return bool(hit) and not others
+    for snap in state.history + (state.reviews,):
+        at = replace(state, reviews=snap)
+        hit = [r for r in acting(at, f) if qualifies(at, r, f) and r.status == "REVOKED"]
+        others = [r for r in acting(at, f) if qualifies(at, r, f) and r not in hit and current(r) == "T"]
+        if hit and not others:
+            return True
+    return False
 
 
 def route(state: State, f, disc: str, ans) -> tuple | None:
@@ -238,8 +266,17 @@ def route(state: State, f, disc: str, ans) -> tuple | None:
     # item level
     if state.part_moved:
         return ("WAIT", "part re-dispatch")        # §13.7
-    lost_pass = ans.outcome == "PASS" and (ans.status == "REVOKED" or not ans.basis_ok)
-    lost_adverse = ans.outcome == "NO_PASS" and ans.status == "REVOKED"
+    # the live record: the answer, or, once it is superseded, its unsuperseded successor (Codex's N1); B-i revalidates
+    # the live one, since catalogue §10.2 ends a REVALIDATE whose target is superseded (``Bi_first`` revalidates the
+    # superseded answer and strands)
+    live = ans
+    if ans.superseded and "Bi_first" not in f:
+        live = next((r for r in reversed(acting(state, f)) if r.outcome == ans.outcome and not r.superseded), ans)
+    if live.superseded:
+        return None
+    lost_pass = live.outcome == "PASS" and (live.status == "REVOKED" or not live.basis_ok)
+    lost_adverse = live.outcome == "NO_PASS" and live.status == "REVOKED"
+    ans = live
     if not (lost_pass or lost_adverse):
         return None
     if "Bii" in f:
