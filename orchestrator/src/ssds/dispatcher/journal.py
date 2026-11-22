@@ -68,7 +68,7 @@ class Journal:
         self._append({"kind": "FINISHED", "task_id": task_id})
 
     def suspend(self, task_id: str, reason: str, reports: Iterable[str] = ()) -> None:
-        """A handed task waits on a blocking report (Manual §15.3): on ``ssds-rules/3`` R189's set (SD-219), on ``/1``
+        """A handed task waits on a blocking report (Manual §15.3): on ``ssds-rules/3`` R189's set (SD-219, SD-233), on ``/1``
         and ``/2`` F67's ``BLOCKER`` (R193; ``derivation.blocking_reports``). ``reports`` are the report ids this
         suspension covers; a re-suspension (L9e-R5) covers none. It stays open: its obligation is issued no other task
         and it keeps its surfaces (reading F67)."""
@@ -81,7 +81,7 @@ class Journal:
         """The suspended task continues by its identity, under its envelope, as a new attempt: nothing is issued anew
         (Manual §15.3; L9e-R6 (a)). Refused while derivation's resume condition, read in ``workflow`` (the derived
         head), names anything (``resumption_waits``): on ``ssds-rules/3`` the decisions its blocking reports wait on
-        (R189, SD-212, SD-219); on ``/1`` and ``/2`` its ``BLOCKER``s' ``COORDINATE``s still derived, F67's "once its
+        (R189, SD-212, SD-219, SD-233); on ``/1`` and ``/2`` its ``BLOCKER``s' ``COORDINATE``s still derived, F67's "once its
         coordination decision is admitted" (R193; L9e-R4). The ``RESUMED`` entry records the attempt ``j`` (2 plus the
         task's earlier resumptions that execute: attempt 1 is the hand-out) and, as covered, the task's blocking
         reports at that head, so none of them triggers again (L9e-R3). Returns ``j``.

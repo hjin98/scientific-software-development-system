@@ -7289,12 +7289,21 @@ On `claude/l9-decisions`, from `c4b15bea`; not integrated.
     - `analyzers/pem.py`'s `ROUTE_RE` takes `SOURCE` to the first `@`.
     - T6 and L2a's grammar test assert S-10's values.
     - The validator's mismatch goes to its owner; no protocol source changed.
-    - Found while repairing: a source holding `@` (the scp form) splits at its first `@`, before and after alike. It
-      is the schema owner's.
+    - Found while repairing: a source holding `@` splits at its first `@`. The scp form did so before and after
+      alike; a URL with userinfo (`ssh://git@host/...`) changes from `UNRESOLVED` (unparsed) to `EXTERNAL`. Both are
+      the schema owner's.
   - **N1:** revision 189 stated SC-L9e-1 as settled by §15.1. It is corrected in place below.
   - **N2:** O1's comment now says only a non-independent review fails to answer `REVIEW(X)`.
-- **Stops and gaps carried:** B1's two cells and F1's non-covering member (all in SD-237's Stage S item); L9d's T9
-  `GATE_DECISION` half; L9e-R8.
+- **Stops and gaps carried:**
+  - B1's two cells, F1's non-covering member and B1's unexamined part and partition variants, all in SD-237's Stage S
+    item. B1's "review answerable" cell is weak as an oracle, so the repair's tests must assert a route that completes.
+  - The protocol validator's `ROUTE_RE` mismatch (SD-239), owed as a report to the PEM validator's owner for a later
+    protocol release. It is carried to L10's disclosures until a release takes it.
+  - The SC-L9d-1 repair's "results with a candidate unchanged": the check found no discriminator. Its probe found the
+    reachable candidate form (a principal's `AMEND`) refused by other codes, so it is recorded, not tested.
+  - L9d's T9 `GATE_DECISION` half; L9e-R8.
+- **Same-family check of `c4b15bea..12278429`:** PASS, no blocker. Its notes N1-N8 were applied at the next commit
+  or recorded here (`scratch-l9-2026-11-20/l9-decisions/check-12278429.md`).
 - **Checks at the tip:** the full SSDS suite, `git diff --check`, the release state, the protocol suite and the
   models (the record in `scratch-l9-2026-11-20/l9-decisions/`).
 - **Not integrated:** `claude/l9-decisions`, for the same-family check and a bounded Codex recheck. The fast-forward

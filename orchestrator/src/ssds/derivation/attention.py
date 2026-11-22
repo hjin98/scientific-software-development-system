@@ -610,8 +610,9 @@ def resumption_waits(workflow: Any, task: str) -> tuple[str, ...]:
 
 def resumption_blockers(workflow: Any, task: str) -> tuple[str, ...]:
     """The decisions a suspended task ``task`` still waits on: for each of its blocking reports (a report or challenge
-    record whose binding names ``task`` and whose ``fields.blocking`` is true, or a ``CHALLENGE`` whose binding names it
-    and whose ``fields.serious`` is true, whatever its flag: a Serious Challenge always blocks, Manual §15.1, SD-219),
+    record whose binding names ``task`` and whose ``fields.blocking`` is true, a ``BLOCKER`` whatever its flag (SD-233),
+    or a ``CHALLENGE`` whose binding names it and whose ``fields.serious`` is true, whatever its flag: a Serious
+    Challenge always blocks, Manual §15.1, SD-219),
     the obligations ``Reports.obligations``
     keys on it (its attention, and its ``COORDINATE`` when routed one), its challenge's ``ADJUDICATE`` (``Workflow``'s
     challenge obligations), and the escalation attention of every ``ESCALATE`` naming it, those still derived. A task

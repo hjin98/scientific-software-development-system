@@ -338,8 +338,10 @@ def read_partition(data: bytes) -> Document:
 #: ``SOURCE`` runs to the first ``@`` and may hold a ``:``, so a declared ``https://`` spelling is a source (S-10 item 3;
 #: ``route_from_another_declared_spelling_names_this_project``; SD-239). The protocol validator's ``ROUTE_RE``
 #: (``source/project_engineering_memory.py:52``) excludes ``:`` from ``SOURCE``; it is not schema authority (the
-#: schema owner's own words), and the mismatch is reported to its owner, not copied here. A source holding ``@``
-#: (the scp form) is ambiguous in this grammar, as it was before: it splits at its first ``@``. The schema owner's.
+#: schema owner's own words), and the mismatch is reported to its owner, not copied here. A source holding ``@`` is
+#: ambiguous in this grammar and splits at its first ``@``: the scp form as before, while a URL with userinfo
+#: (``ssh://git@host/...``), unparsed before and so ``UNRESOLVED``, now reads its source as ``ssh://git``, which names
+#: another source (``EXTERNAL``). Both are the schema owner's.
 ROUTE_RE = re.compile(r"^(?P<source>[^@\s]+)@(?P<revision>[^:\s]+):(?P<path>[^#\s]+)(?:#(?P<locator>.+))?$")
 
 

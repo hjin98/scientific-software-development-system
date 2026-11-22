@@ -1757,7 +1757,9 @@ back to the stakeholder in the session's question dialog:
 > Fix SSDS's reader (Recommended)
 
   That option's description also said that a route holding an extra `@` (the scp form) "stays unparsed". It does
-  not: it splits at its first `@`, before and after the repair alike, so it remains the PEM schema owner's question.
+  not: it splits at its first `@`, before and after the repair alike. A URL source with userinfo
+  (`ssh://git@host/...`) did not parse before (`UNRESOLVED`) and now splits there (`EXTERNAL`). Both remain the PEM
+  schema owner's question.
 
 Also corrected here: the bytes recommendation's reason was given as "as R31/A10-R4 does for every other refusal"; R31
 retains the bytes only of the §16.11 (g) refusals A10-R4 names, and #9's refusal is retained as one of those, while
@@ -1785,15 +1787,16 @@ F30's result-only refusals keep theirs unretained.
   revision. Nothing changes on a real ledger while F1 refuses every `TASK_RESULT`.
 - **SD-237 (the `REVIEW(X)` family):** the family "`REVIEW(X)` answered by a review that cannot discharge it" goes to
   Stage S, under the integration design's I4 owner, before any further additive repair. The proposal to weigh is
-  one predicate for answering and discharging `REVIEW(X)`; Codex's B1 adds revocation to the family (a revoked item
+  one predicate for answering and discharging `REVIEW(X)`. What follows in this item is the author's reading after
+  the acceptance, not further stakeholder words: Codex's B1 adds revocation to the family (a revoked item
   review strands `REVIEW(X)`, alone or beside a stale review) and shows the proposal alone does not cover it, so the
   Stage S item also weighs currency and the route after loss, keeping adverse closure and the `BLOCKED` and
-  `PROVISIONAL` waits. Until then the open members (F1's non-covering independent review; B1's two histories) are
-  stopped, recorded and disclosed at L10.
+  `PROVISIONAL` waits, and B1's part and partition variants, which no one has examined. Until then the open members
+  (F1's non-covering independent review; B1's two histories) are stopped, recorded and disclosed at L10.
 - **SD-238 (L9d Q1):** option (a). R196's positive case is recorded as empty under SD-189: a plan-bound
   `NEWER_EXTERNAL` decision is held by the principal, and L8n's carrier takes only human-held ones. The refusal is
   tested with a plan; L10 discloses that a human answers this family only with `DECLINE` or `ESCALATE`; R196's text
-  is corrected.
+  is to be corrected at the plan's merge of the drafts.
 - **SD-239 (L9d Q2):** SSDS's PEM route reader takes S-10 item 3's grammar: `SOURCE` runs to the first `@` and may
   hold a `:`, so a declared `https://` spelling names this project and another project's is external. The protocol
   validator's narrower character class is not schema authority; its mismatch goes to its owner for a later protocol

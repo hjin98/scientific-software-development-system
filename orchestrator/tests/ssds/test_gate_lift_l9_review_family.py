@@ -15,8 +15,10 @@ Two histories, through signed Admission on scratch ledgers (no real ledger, F1):
   bound to it discharges ``REVIEW(X)``; then ``R2`` is revoked the same way. ``_qualifies`` reads no status, so N3's
   short-circuit counts ``R2`` as current and derives nothing for ``R1``.
 
-Known third member, not built here: an independent review that does not cover ``X``'s outputs (the same-family O1
-recheck's F1; plan revision 190).
+Another open member, not built here: an independent review that does not cover ``X``'s outputs (the same-family O1
+recheck's F1). Not examined: B1's part and partition variants, for the Stage S item (plan revision 190). The "review
+answerable" route is weak as a §10.3 oracle (a repair leaving ``REVIEW(X)`` waiting for ever would satisfy it); the
+repair's own tests must assert a route that can complete.
 """
 
 from __future__ import annotations
