@@ -7,6 +7,12 @@ Proposed detailing under SSDP 7.2.1, revision 2. Claude (Anthropic family) draft
 - The repairs are listed in the last two sections.
 - Nothing is built or accepted.
 
+**Decided after revision 2 (gate-lift plan revision 190; stakeholder decision record item 142).** SC-L9c-1 and
+C-L9c-1: option A (SD-234). SD-224 stands for every `ITEM` record, its premise corrected, and L10 discloses the
+tightening. The stakeholder owes an operator check of the real shadow ledger for an admitted `REVIEW` with an
+`integrated` target; if one exists, A against B reopens. C-L9c-2: option A (SD-235), `ITEM` targets only. The build
+may start. This draft's text below is unchanged and is read with these answers.
+
 Baseline `e54d7aa4`, on branch `claude/g2-rev10`: G2 workplan revision 10 accepted on blob `4ca9ffba` after its
 bounded GPT-family check passed (plan revision 187). Revision 0 was drafted at `5bd71a21`, and no
 `orchestrator/src` change lies between the two. Owner of the row: gate-lift

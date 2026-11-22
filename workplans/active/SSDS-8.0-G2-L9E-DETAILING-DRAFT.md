@@ -6,6 +6,11 @@ repaired them. Its recheck closed B1 and B2 and was NO-PASS on R-B1, with R-N1 t
 two sections). Readings are labelled provisionally `L9e-R1` to `L9e-R9` and are renumbered when merged into the plan.
 Baseline `5bd71a21` (`claude/g2-rev10`); gate-lift plan §4.11, row L9e (C9-G7 to C9-G10, A9-G24, A9-G25).
 
+**Decided after revision 2 (gate-lift plan revision 190; stakeholder decision record item 142).** C59: option A
+(SD-233). R189's blocking report counts every acting `BLOCKER`, whatever its flag, and the flag is inert on a
+`BLOCKER` (L10 discloses it). Built in `_r189_blocks`; the option-A cell runs. This was a choice between two readings
+of §15.1, as this draft's SC-L9e-1 sets them out. The text below is unchanged.
+
 ## SERIOUS CHALLENGE SC-L9e-1: a `BLOCKER` without `blocking: true` is not a blocking report on `/3`
 
 - **What is wrong.** Manual §15.1's table says a `BLOCKER` "can block" "the raising task". The table qualifies

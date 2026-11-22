@@ -1730,6 +1730,85 @@ first:
 
 No admitted record changes.
 
+**142. L9's second tranche: the batched questions answered (2026-11-21).** While the stakeholder was away the author
+batched the second tranche's questions (`scratch-l9-2026-11-20/QUESTIONS-2026-11-21.md`, untracked). On return the
+stakeholder asked:
+
+> Give me your recommendations to the questions.
+
+Claude answered in the session with one recommendation per question, each with its reason: integrate after Codex
+passes; C59 option A; SC-L9c-1 option A with an operator check of the real shadow ledger; C-L9c-2 option A;
+SC-L9d-1, integrate the prepared repair with its bytes retained and owed slots only; the `REVIEW(X)` consolidation to
+Stage S; L9d Q1 (a); L9d Q2, keep the baseline; the catalogue wording to the SD-120 batch; the carried items left as
+they were; no objection asked on the author's D4 calls. The stakeholder replied:
+
+> Accept your recommendations.
+
+Two of those recommendations rested on reasons the author then found, or Codex found, to be wrong, and each was put
+back to the stakeholder in the session's question dialog:
+
+- "I need to correct part of my SC-L9d-1 recommendation, the false 'memory unavailable' claim. I told you to refuse only when the claim is in a memory slot the result owes, saying that was all A10 §7 #9 covers. That was wrong. #9 says 'PEM_UNAVAILABLE is rejected while the reader is READABLE', with no 'owed' limit, and template 4 flags any slot. Reviewers and acceptors owe no memory slot, so 'owed only' would let a reviewer's false claim through, and the prepared repair's reviewer and acceptor tests would flip to admitted. Which scope?" Options: "Any slot (Recommended)"; "Owed slots only".
+
+> Any slot (Recommended)
+
+- After Codex Astra's GPT-family review of the frozen tranche `c4b15bea` returned NO-PASS
+  (`qualification/ssds80/L9-T2-REVIEW-C4B15BEA-CODEX.md`, B2): "Codex found, and I confirmed, that my L9d Q2 recommendation (which you accepted) was wrong. I said an https:// memory route reading UNRESOLVED was a safe fail-closed baseline because the protocol's PEM validator also rejects it. But the PEM schema says the validator 'is not schema authority'. The settled Stage S case S-10 uses SOURCE@REVISION:path with no colon ban and expects a declared https:// route to resolve. So SSDS's reader currently fails a settled case. How should it go?" Options: "Fix SSDS's reader (Recommended)"; "Defer it explicitly".
+
+> Fix SSDS's reader (Recommended)
+
+  That option's description also said that a route holding an extra `@` (the scp form) "stays unparsed". It does
+  not: it splits at its first `@`, before and after the repair alike, so it remains the PEM schema owner's question.
+
+Also corrected here: the bytes recommendation's reason was given as "as R31/A10-R4 does for every other refusal"; R31
+retains the bytes only of the §16.11 (g) refusals A10-R4 names, and #9's refusal is retained as one of those, while
+F30's result-only refusals keep theirs unretained.
+
+- **SD-233 (C59, SC-L9e-1):** option A. R189's blocking report counts every acting `BLOCKER` bound to the task,
+  whatever its `blocking` flag, beside SD-219's `blocking: true` reports and serious challenges; the flag is inert
+  on a `BLOCKER`, and L10 discloses it. This chooses between two readings of Manual §15.1: its table gives a
+  `BLOCKER` no "if blocking" condition, while its "Can block" heading and its prose's blocking flag support R189's
+  literal set (Codex's N1). The Manual's later batch may state it.
+- **SD-234 (SC-L9c-1, C-L9c-1):** option A. SD-224 stands for every `ITEM` record: an `ITEM` target giving a `scope`
+  is refused. Its premise is corrected: adverse reviews of integrated targets, with or without `scope`, were
+  admissible through the rejection salvage (R25) on fixture ledgers, so the refusal tightens what such a request may
+  carry; L10 discloses it. The stakeholder, as operator, owes a check of the real shadow ledger for any admitted
+  `REVIEW` with an `integrated` target (F1 bars the author from it); if one exists, the choice between A and B
+  reopens before L10.
+- **SD-235 (C-L9c-2):** option A. L9c builds `ITEM` targets only; `JOINT_INVARIANT` and `HIGH_CONSEQUENCE` stay as
+  they are and are disclosed.
+- **SD-236 (SC-L9d-1):** a D4 departure from A10 §7 #9, repaired: for a co-submitted `TASK_RESULT` without a
+  candidate, template 4's `INCOMPLETE` (a memory slot, owed or not, stating `NONE`/`PEM_UNAVAILABLE` while the
+  reader is not `UNREADABLE` in its evaluated state) refuses the request's passing judgments and principal decisions
+  alone (`CONFORMANCE_RESULT`), their bytes retained (R31); the result is admitted with its `INCOMPLETE`, and results
+  with a candidate are unchanged (I1, R49). The plan's §4.11 reading of #9 ("an admitted `INCOMPLETE`") is corrected
+  to this, and S-10 item 8's wording, which tags only template 5 result-only, is reconciled at the next G2 workplan
+  revision. Nothing changes on a real ledger while F1 refuses every `TASK_RESULT`.
+- **SD-237 (the `REVIEW(X)` family):** the family "`REVIEW(X)` answered by a review that cannot discharge it" goes to
+  Stage S, under the integration design's I4 owner, before any further additive repair. The proposal to weigh is
+  one predicate for answering and discharging `REVIEW(X)`; Codex's B1 adds revocation to the family (a revoked item
+  review strands `REVIEW(X)`, alone or beside a stale review) and shows the proposal alone does not cover it, so the
+  Stage S item also weighs currency and the route after loss, keeping adverse closure and the `BLOCKED` and
+  `PROVISIONAL` waits. Until then the open members (F1's non-covering independent review; B1's two histories) are
+  stopped, recorded and disclosed at L10.
+- **SD-238 (L9d Q1):** option (a). R196's positive case is recorded as empty under SD-189: a plan-bound
+  `NEWER_EXTERNAL` decision is held by the principal, and L8n's carrier takes only human-held ones. The refusal is
+  tested with a plan; L10 discloses that a human answers this family only with `DECLINE` or `ESCALATE`; R196's text
+  is corrected.
+- **SD-239 (L9d Q2):** SSDS's PEM route reader takes S-10 item 3's grammar: `SOURCE` runs to the first `@` and may
+  hold a `:`, so a declared `https://` spelling names this project and another project's is external. The protocol
+  validator's narrower character class is not schema authority; its mismatch goes to its owner for a later protocol
+  release, and no protocol source changes here.
+- **SD-240 (SD-120's batch):** catalogue §13.7's and §14.4's unqualified `INCOMPLETE` wording joins the SD-120
+  clarification batch.
+
+Also decided by the acceptance: the local branches fast-forward to the tranche once Codex passes it. Codex's
+NO-PASS means that has not happened; the repaired candidate needs its recheck first. The author's D4 calls stand
+(a journal-only resumption records no attempt; R198's receipt note as a dated later note; 7a's "Waits on: L9e"
+dropped if nothing else holds it). L9d's T9 `GATE_DECISION` half stays unexecuted and is disclosed at L10. S-12/R101's
+reading of SD-162 waits for the stakeholder's end review, and SC-L9T1-1 with T2 and W1-W3 for the later Manual batch.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

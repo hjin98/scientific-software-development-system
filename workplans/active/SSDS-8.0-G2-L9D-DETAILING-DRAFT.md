@@ -6,6 +6,17 @@ on NB1 and NB2, repaired in revision 2 (the last two sections). Baseline `e54d7a
 (G2 workplan revision 10 accepted, plan revision 187); gate-lift plan §4.11, row L9d (gaps A9-G2 to A9-G4, A9-G6, A9-G8 to A9-G13,
 A9-G15 to A9-G17, A9-G19 to A9-G22), with the items revisions 181-183 carry to L9d.
 
+**Decided after revision 2 (gate-lift plan revision 190; stakeholder decision record item 142).** Read the text
+below with these answers; it is otherwise unchanged:
+- **Q1:** option (a) (SD-238).
+- **Q2:** SSDS's reader is repaired to S-10 item 3's grammar (SD-239). `SOURCE` runs to the first `@` and may hold
+  a `:`. This draft's "Who fixes the colon" passage and its recommended answer to Q2 gave the protocol validator's
+  character class an authority the PEM schema denies it (Codex's B2). They are superseded, and T6 asserts S-10's
+  values.
+- **L9d-R16 (#9):** SC-L9d-1 was decided a D4 departure and is repaired (SD-236). A candidate-less result stating
+  `PEM_UNAVAILABLE` in any memory slot while `READABLE` refuses its request's passing judgments and principal
+  decisions, their bytes retained. "An admitted `INCOMPLETE`" holds for the result alone.
+
 **No SERIOUS CHALLENGE.** Two findings carry a stakeholder question (Q1, and Q2 as reframed in revision 2):
 - **R196's positive case has no instance (L9d-R12).** A `NEWER_EXTERNAL` decision is held by the standing plan's
   principal when one stands and by the human with no plan otherwise (`derivation/reports.py:241-250`, `:355`); L8n's
