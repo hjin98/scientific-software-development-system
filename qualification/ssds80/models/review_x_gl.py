@@ -1,0 +1,291 @@
+"""Gate-lift plan Stage S round, batch 11 (SD-237): ``REVIEW(X)`` answered by a review that cannot discharge it (S-30).
+
+Governing SSDP version: 7.2.1. Design evidence only (DS-001). The production code never imports this module, and this
+module imports nothing from production code. It qualifies no code: the built behaviour it reproduces (``built``) is
+transcribed from the probes of the batch's survey and its drafting probe at ``b81769b0``, not derived from the code.
+
+The abstract state is one review obligation and the reviews admitted on its target, in admission order:
+
+* the obligation's **holder**: an item's pending candidate (``item``), a part's (``part``), a principal's ``CONTRACT``
+  candidate (``principal``), or a partitioned item's item-level review of its integrated result (``item_level``);
+* each review's **outcome** (``PASS``/``NO_PASS``), whether it is **bound** or a human's, its admission-fixed
+  ``nonind`` and ``covers`` (its basis carries the mechanical minimum: catalogue §4.3; Manual §4.2), its S1
+  **status** (``CLEAR``, ``BLOCKED``, ``PROVISIONAL``, ``REVOKED``; Manual §5.3), whether its basis is satisfied
+  (``basis_ok``), whether it records ``X``'s current route-1 uncertainty (``records_u``; SD-225, SD-227) and, for a
+  ``NO_PASS``, where its findings lie (``scope``).
+
+``evaluate(state, design)`` gives ``(discharge, readiness, route)``; ``complete(state, design)`` follows the route one
+step with a fresh covering, independent, current answer from a different judge (Codex's oracle limit: a route must
+complete) and gives what it reaches. A design is a set of features:
+
+* ``A1``/``A3`` (refuted): ``answer`` requires the whole of ``_qualifies`` (A1), and currency too (A3);
+* ``A2``: ``answer`` skips a passing review of a transformation or item-level target that does not carry its
+  minimum (an admission-fixed fact);
+* ``B1``: the pending candidate's ``REVALIDATE(review)`` also fires for a ``REVOKED`` review, and the short-circuit's
+  "another current" excludes ``REVOKED`` (a ``BLOCKED`` or ``PROVISIONAL`` one still counts as present);
+* ``Bii``: after the item-level answer is lost (revoked, passing or adverse, or stale), a fresh item-level ``REVIEW``
+  re-keyed on the lost answer; ``Bi``: ``REVALIDATE`` of a lost passing item-level review, with ``COORDINATE(plan)``
+  for a revoked adverse one (which no ``REVALIDATE`` can answer); ``coord``: ``COORDINATE(plan)`` for every such loss;
+* ``C``: Admission refuses a passing review of a transformation or item-level target that lacks its minimum (a record
+  admitted before the refusal existed, ``pre_c``, is kept);
+* ``D``: a revoked review on which ``REVIEW(X)`` rested, with no other current qualifying review, ends ``X`` (I1 end
+  4, latched) for an item's or a part's candidate; at item level, ``COORDINATE(plan)``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+TRANSFORMATION = ("item", "part", "principal")
+
+
+@dataclass(frozen=True)
+class Review:
+    rid: str
+    outcome: str = "PASS"
+    bound: bool = True
+    human: bool = False
+    nonind: bool = False          # fixed at admission (Manual §5.10 (f))
+    covers: bool = True           # its minimum (catalogue §4.3; register §4.3 row, SD-46): fixed by id(X) and the record
+    status: str = "CLEAR"         # CLEAR | BLOCKED | PROVISIONAL | REVOKED
+    basis_ok: bool = True
+    records_u: bool = True        # SD-227: records X's current route-1 uncertainty
+    scope: str = "in"             # NO_PASS findings: in | out | no_part | part
+    pre_c: bool = False           # admitted before design C's refusal existed (fixture ledgers)
+    was_revoked: bool = False     # revoked at some earlier head (a later counter-challenge cleared it)
+    judge: str = ""
+
+
+@dataclass(frozen=True)
+class State:
+    holder: str
+    reviews: tuple = ()
+    ended4: bool = False          # I1 end 4 already latched by an adverse review that stood (P9)
+    override_review: bool = False  # a RISK_OVERRIDE whose scope lists REVIEW (catalogue §10.5)
+    part_moved: bool = False      # a part's outputs moved (item level: §13.7's wait on its re-dispatch)
+    judges: tuple = ("r2",)       # eligible reviewers for a fresh answer, besides each review's own judge
+
+
+DESIGNS = {
+    "built": frozenset(),
+    "A1": frozenset({"A1"}),
+    "A3": frozenset({"A1", "A3"}),
+    "A2": frozenset({"A2"}),
+    "B": frozenset({"B1", "Bii"}),
+    "C": frozenset({"C"}),
+    "D": frozenset({"D"}),
+    # complete designs offered to the stakeholder
+    "proposed": frozenset({"C", "A2", "B1", "Bii"}),
+    "Bi": frozenset({"C", "A2", "B1", "Bi"}),
+    "coord": frozenset({"C", "A2", "B1", "coord"}),
+    "D_route": frozenset({"C", "A2", "D"}),
+    "A2_only": frozenset({"A2", "B1", "Bii"}),
+    "C_only": frozenset({"C", "B1", "Bii"}),
+}
+
+
+def _work(state: State) -> bool:
+    return state.holder in TRANSFORMATION or state.holder == "item_level"
+
+
+def acting(state: State, f) -> list:
+    """The reviews on the ledger: design C refuses a passing work review lacking its minimum at admission."""
+    return [r for r in state.reviews
+            if not ("C" in f and _work(state) and r.outcome == "PASS" and not r.covers and not r.pre_c)]
+
+
+def current(r: Review) -> str:
+    """Manual §5.5 base: F when REVOKED or BLOCKED or a basis entry fails; P when PROVISIONAL."""
+    if not r.basis_ok or r.status in ("REVOKED", "BLOCKED"):
+        return "F"
+    return "P" if r.status == "PROVISIONAL" else "T"
+
+
+def qualifies(state: State, r: Review) -> bool:
+    """``_qualifies`` at ``b81769b0``: passing, independent, covering, and for a transformation the current
+    uncertainty recorded. It reads no status."""
+    if r.outcome != "PASS" or r.nonind or not r.covers:
+        return False
+    return r.records_u or state.holder == "item_level"
+
+
+def answer(state: State, f):
+    """Manual §10.3: the first acting judgment of its kind, bound or a human's, skipping a non-independent pass."""
+    for r in acting(state, f):
+        if not (r.bound or r.human):
+            continue
+        if r.outcome == "PASS" and r.nonind:
+            continue
+        if "A2" in f and _work(state) and r.outcome == "PASS" and not r.covers:
+            continue
+        if "A1" in f and r.outcome == "PASS" and not qualifies(state, r):
+            continue
+        if "A3" in f and r.outcome == "PASS" and current(r) == "F":
+            continue
+        return r
+    return None
+
+
+def _standing_adverse(state: State, f):
+    return [r for r in acting(state, f) if r.outcome == "NO_PASS" and r.status != "REVOKED"]
+
+
+def discharge(state: State, f) -> str:
+    """Manual/catalogue §10.4: REFUSED for an answered obligation under a standing adverse judgment; otherwise the best
+    current qualifying passing judgment on the target, whichever answered (not latched, SD-36)."""
+    if answer(state, f) is not None and _standing_adverse(state, f):
+        return "REFUSED"
+    best = {current(r) for r in acting(state, f) if qualifies(state, r)}
+    if "T" in best:
+        return "DISCHARGED"
+    if "P" in best:
+        return "DISCHARGED_PROVISIONAL" if state.override_review else "OPEN"
+    return "OPEN"
+
+
+def _waits(state: State, f) -> bool:
+    """A qualifying review under an open challenge (BLOCKED, or PROVISIONAL outside the override) waits on
+    ADJUDICATE(c), derived for every open challenge (invariant (ii))."""
+    return any(qualifies(state, r) and r.basis_ok and (r.status == "BLOCKED" or
+                                                        (r.status == "PROVISIONAL" and not state.override_review))
+               for r in acting(state, f))
+
+
+def _revalidations(state: State, f) -> tuple:
+    """``_review_revalidations`` (workflow.py at ``b81769b0``), with B1's widening."""
+    passing = [r for r in acting(state, f) if r.outcome == "PASS"]
+    lost = [r for r in passing if not r.basis_ok or not r.records_u or ("B1" in f and r.status == "REVOKED")]
+    other = [r for r in passing if r not in lost and qualifies(state, r)
+             and not ("B1" in f and r.status == "REVOKED")]
+    if not lost or other:
+        return ()
+    return tuple(r.rid for r in lost)
+
+
+def _d_latched(state: State, f) -> bool:
+    """Design D: some qualifying review was revoked while no other qualifying review stayed current beside it."""
+    hit = [r for r in acting(state, f) if qualifies(state, r) and (r.status == "REVOKED" or r.was_revoked)]
+    others = [r for r in acting(state, f) if qualifies(state, r) and r not in hit and current(r) == "T"]
+    return bool(hit) and not others
+
+
+def route(state: State, f, disc: str, ans) -> tuple | None:
+    """The route derived beside an undischarged obligation, or None (a strand when the obligation is answered)."""
+    if "D" in f and state.holder in ("item", "part") and _d_latched(state, f):
+        return ("END", "4 review revoked")        # D's end is a latch, as I1's ends are: a later un-revocation is moot
+    if disc in ("DISCHARGED", "DISCHARGED_PROVISIONAL"):
+        return None
+    if state.holder in ("item", "part") and state.ended4:
+        return ("END", "next-iteration")          # I1's latch: REVIEW(X) no longer derived; the holder re-dispatches
+    if disc == "REFUSED":
+        adverse = _standing_adverse(state, f)[0]
+        if state.holder == "item_level":
+            return ("COORDINATE",) if adverse.scope == "no_part" else ("PART_ROUTE",)
+        return ("END", "next-iteration") if adverse.scope == "in" else ("COORDINATE",)
+    if ans is None:
+        return ("READY",)
+    if _waits(state, f):
+        return ("WAIT", "ADJUDICATE")
+    if state.holder == "principal":
+        passing = [r for r in acting(state, f) if r.outcome == "PASS" and not r.nonind]
+        lost = [r for r in passing if r.status == "REVOKED" or not r.basis_ok or not r.records_u]
+        return ("END", "4 review lost") if passing and len(lost) == len(passing) else None
+    if state.holder in ("item", "part"):
+        targets = _revalidations(state, f)
+        return ("REVALIDATE", targets) if targets else None
+    # item level
+    if state.part_moved:
+        return ("WAIT", "part re-dispatch")        # §13.7
+    lost_pass = ans.outcome == "PASS" and (ans.status == "REVOKED" or not ans.basis_ok)
+    lost_adverse = ans.outcome == "NO_PASS" and ans.status == "REVOKED"
+    if not (lost_pass or lost_adverse):
+        return None
+    if "Bii" in f:
+        return ("REKEYED", ans.rid)
+    if "Bi" in f:
+        return ("REVALIDATE", (ans.rid,)) if lost_pass else ("COORDINATE",)
+    if "coord" in f or "D" in f:
+        return ("COORDINATE",)
+    return None
+
+
+def evaluate(state: State, design: str) -> tuple:
+    f = DESIGNS[design]
+    ans = answer(state, f)
+    disc = discharge(state, f)
+    readiness = "ANSWERED" if ans is not None else "READY"
+    return disc, readiness, route(state, f, disc, ans)
+
+
+def stranded(state: State, design: str) -> bool:
+    """Manual §10.3: an answered, undischarged obligation with neither a ready nor a waiting route."""
+    disc, readiness, r = evaluate(state, design)
+    return disc not in ("DISCHARGED", "DISCHARGED_PROVISIONAL") and readiness == "ANSWERED" and r is None
+
+
+def fresh(state: State, exclude: str = "", rid: str = "fresh") -> State | None:
+    """A fresh covering, independent, current PASS from an eligible judge other than ``exclude``, bound to the
+    obligation the route derived (step 7 refuses a passing judgment bound to an answered ``REVIEW(X)``)."""
+    judges = [j for j in state.judges if j != exclude]
+    if not judges:
+        return None
+    return replace(state, reviews=state.reviews + (Review(rid, judge=judges[0]),))
+
+
+def complete(state: State, design: str, exclude_revoked_judge: bool = True) -> str:
+    """Follow the derived route one step and give what it reaches: a discharge, an end's next iteration, the
+    principal's decision, a wait's resolution, or ``stranded``."""
+    disc, readiness, r = evaluate(state, design)
+    if r is not None and r[0] == "END":
+        return "next-iteration" if r[1] != "4 review lost" else "CONTRACT ready"
+    if disc in ("DISCHARGED", "DISCHARGED_PROVISIONAL"):
+        return disc
+    if r is None:
+        return "stranded" if readiness == "ANSWERED" else disc
+    kind = r[0]
+    if kind in ("COORDINATE", "PART_ROUTE"):
+        return kind
+    if kind == "WAIT":
+        if r[1] == "ADJUDICATE":   # a DISMISSED adjudication clears the challenge (§5.3)
+            cleared = tuple(replace(x, status="CLEAR") if x.status in ("BLOCKED", "PROVISIONAL") else x
+                            for x in state.reviews)
+            return evaluate(replace(state, reviews=cleared), design)[0]
+        return "WAIT"
+    exclude = ""
+    if exclude_revoked_judge:
+        revoked = [x.judge for x in state.reviews if x.status == "REVOKED" and x.judge]
+        exclude = revoked[0] if revoked else ""
+    nxt = fresh(state, exclude)
+    if nxt is None:
+        return "waits on an eligible judge"
+    if kind == "READY":
+        return evaluate(nxt, design)[0]
+    if kind in ("REVALIDATE", "REKEYED"):
+        # the re-review answers the separate obligation, not REVIEW(X): it is admissible (not OBLIGATION_ANSWERED)
+        return evaluate(nxt, design)[0]
+    return "?"
+
+
+def answered_before_after(state: State, change: dict, design: str) -> tuple:
+    """Invariant (v): whether the answer is the same record before and after a change of state to its first review."""
+    f = DESIGNS[design]
+    before = answer(state, f)
+    changed = replace(state, reviews=(replace(state.reviews[0], **change),) + state.reviews[1:])
+    after = answer(changed, f)
+    return (before.rid if before else None, after.rid if after else None)
+
+
+def two_routes_after_drift(state: State, design: str) -> tuple:
+    """A1's two routes for one loss: after a cause drift, is REVIEW(X) ready again and is REVALIDATE derived?"""
+    f = DESIGNS[design]
+    return answer(state, f) is None, bool(_revalidations(state, f))
+
+
+def c_refuses(target: str, r: Review) -> bool:
+    """Design C's scope: transformation and item-level targets only; a subject-triple REVIEW or an ACCEPTANCE,
+    which reach the real ledger, are untouched; an adverse review objects by existence (§5.10 (d))."""
+    return target in ("transformation", "item_level") and r.outcome == "PASS" and not r.covers
+
+
+__all__ = ["Review", "State", "DESIGNS", "evaluate", "stranded", "complete", "answered_before_after",
+           "two_routes_after_drift", "c_refuses"]
