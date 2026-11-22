@@ -88,9 +88,26 @@ SUPERSEDED_SUCCESSOR = State("item_level", (Review("R1", bound=False, human=True
                                             Review("R2", bound=False, human=True, status="REVOKED", judge="h")))
 TWIN_PRE_C = State("item_level", (Review("r1", covers=False, pre_c=True, judge="r1"),))
 
+# Codex's recheck R1 (reached through signed Admission): R1 superseded by its author's R2, then R1 challenged (BLOCKED),
+# then R2 revoked; and the transformation-level versions on an item's and a part's pending candidate (RN8)
+SUPERSEDED_BLOCKED = State("item_level", (Review("R1", bound=False, human=True, superseded=True, status="BLOCKED",
+                                                 judge="h"),
+                                          Review("R2", bound=False, human=True, status="REVOKED", judge="h")))
+ITEM_SUPERSEDED = State("item", (Review("R1", superseded=True, judge="r1"), Review("R2", status="REVOKED", judge="r1")))
+ITEM_SUPERSEDED_BLOCKED = State("item", (Review("R1", superseded=True, status="BLOCKED", judge="r1"),
+                                         Review("R2", status="REVOKED", judge="r1")))
+PART_SUPERSEDED_BLOCKED = State("part", ITEM_SUPERSEDED_BLOCKED.reviews)
+UNSUPERSEDED_BLOCKED_BESIDE_REVOKED = State("item", (Review("R1", status="BLOCKED", judge="r1"),
+                                                     Review("R2", status="REVOKED", judge="r3")))
+# RN9: the member F-W1's fail-closed repair predictably creates (discharge reads all of W, Admission does not): a
+# review missing retained W answers REVIEW(X), discharges nothing, and a covering re-review is refused
+FW1_TWIN = FW1
+
 MEMBERS = {"P1": P1, "P2": P2, "P3": P3, "P4": P4, "P5": P5, "P6": P6, "P7": P7, "P8": P8, "twin": TWIN,
            "human_noncovering": HUMAN_NONCOVERING, "P7_stale": P7_STALE, "P8_part": P8_PART,
-           "human_il": HUMAN_IL, "human_il_adverse": HUMAN_IL_ADVERSE, "superseded_successor": SUPERSEDED_SUCCESSOR}
+           "human_il": HUMAN_IL, "human_il_adverse": HUMAN_IL_ADVERSE, "superseded_successor": SUPERSEDED_SUCCESSOR,
+           "superseded_blocked": SUPERSEDED_BLOCKED, "item_superseded": ITEM_SUPERSEDED,
+           "item_superseded_blocked": ITEM_SUPERSEDED_BLOCKED, "part_superseded_blocked": PART_SUPERSEDED_BLOCKED}
 
 
 def strands(design: str) -> list:
@@ -209,6 +226,43 @@ CASES = [
             "Bi_first": lambda: (evaluate(SUPERSEDED_SUCCESSOR, "Bi_first")[2],
                                  complete(SUPERSEDED_SUCCESSOR, "Bi_first"))},
            {"built": NO_STRAND, "Bi_first": NO_STRAND + " (catalogue §10.2: it ends when its target is superseded)"}),
+    S5Case("a_superseded_blocked_answer_does_not_hide_its_successors_revalidate",
+           "Codex's recheck R1, reached through signed Admission at b81769b0: a human's covering item-level PASS R1, "
+           "superseded by the same human's R2, then R1 challenged (BLOCKED), then R2 revoked. R1 stays the answer; "
+           "being superseded it can never be current again (Manual §5.5), so its open challenge is no wait for the "
+           "item-level REVIEW and suppresses nothing; its ADJUDICATE stays its own obligation. B-i revalidates R2. "
+           "Revision 4's model returned WAIT(ADJUDICATE) here",
+           (("REVALIDATE", ("R2",)), "DISCHARGED"),
+           {"proposed": lambda: (evaluate(SUPERSEDED_BLOCKED, "proposed")[2], complete(SUPERSEDED_BLOCKED, "proposed")),
+            "built": lambda: (evaluate(SUPERSEDED_BLOCKED, "built")[2], complete(SUPERSEDED_BLOCKED, "built"))},
+           {"built": NO_STRAND}),
+    S5Case("supersession_controls_table",
+           "R1's controls and RN8's transformation-level versions: CLEAR-superseded R1 (N1) and BLOCKED-superseded R1 "
+           "(R1) both give REVALIDATE(R2) at item level, on an item's and on a part's pending candidate; an "
+           "unsuperseded BLOCKED R1 that otherwise qualifies keeps the ADJUDICATE wait and suppresses R2's "
+           "revalidation; a superseded R1 is never counted as another qualifying review (RN8)",
+           {"item_level_clear": ("REVALIDATE", ("R2",)), "item_level_blocked": ("REVALIDATE", ("R2",)),
+            "item_clear": ("REVALIDATE", ("R2",)), "item_blocked": ("REVALIDATE", ("R2",)),
+            "part_blocked": ("REVALIDATE", ("R2",)), "unsuperseded_blocked": ("WAIT", "ADJUDICATE"),
+            "unsuperseded_blocked_targets": ()},
+           {"proposed": lambda: {
+               "item_level_clear": evaluate(SUPERSEDED_SUCCESSOR, "proposed")[2],
+               "item_level_blocked": evaluate(SUPERSEDED_BLOCKED, "proposed")[2],
+               "item_clear": evaluate(ITEM_SUPERSEDED, "proposed")[2],
+               "item_blocked": evaluate(ITEM_SUPERSEDED_BLOCKED, "proposed")[2],
+               "part_blocked": evaluate(PART_SUPERSEDED_BLOCKED, "proposed")[2],
+               "unsuperseded_blocked": evaluate(UNSUPERSEDED_BLOCKED_BESIDE_REVOKED, "proposed")[2],
+               "unsuperseded_blocked_targets": revalidate_targets(UNSUPERSEDED_BLOCKED_BESIDE_REVOKED, "proposed")}}),
+    S5Case("the_predicted_f_w1_twin_is_refused_by_c",
+           "the same-family recheck's RN9 (inferred, not built): repaired fail-closed as NF-1 was, F-W1 makes "
+           "discharge read all of W while Admission still admits a review missing retained W; that review answers "
+           "REVIEW(X), discharges nothing, and a covering re-review is refused OBLIGATION_ANSWERED: F1's P3 on "
+           "retained units. C on W refuses the review, so REVIEW(X) stays ready. At b81769b0 the same review "
+           "discharges wrongly instead (F-W1 itself)",
+           ("READY", "DISCHARGED"),
+           {"proposed": lambda: outcome(FW1_TWIN, "proposed"), "built_fw1": lambda: outcome(FW1_TWIN, "built_fw1"),
+            "built": lambda: outcome(FW1_TWIN, "built")},
+           {"built_fw1": NO_STRAND}),
     S5Case("c_refuses_a_review_missing_ws_retained_units",
            "Codex's B1 (F-W1, executed at b81769b0 through signed Admission): a part's empty re-dispatch keeps its "
            "earlier output; a passing review with no content entry on that retained unit is admitted, covers_outputs "
@@ -267,8 +321,8 @@ CASES = [
            {"proposed": {}, "C_A2": {}, "A2_only": {}, "Bii": {},
             "interim": {m: "stranded, fail-closed, until the amendment" for m in ADVERSE_IL},
             "Bi_coord": {m: "reaches a decision" for m in ADVERSE_IL},
-            "coord": {m: "reaches a decision" for m in ADVERSE_IL + PASSING_IL},
-            "D_route": {m: "reaches a decision" for m in ADVERSE_IL + PASSING_IL}},
+            "coord": {m: "reaches a decision" for m in ADVERSE_IL + PASSING_IL + ("superseded_blocked",)},
+            "D_route": {m: "reaches a decision" for m in ADVERSE_IL + PASSING_IL + ("superseded_blocked",)}},
            {"proposed": lambda: {d: unclosed(d) for d in ("proposed", "C_A2", "A2_only", "Bii", "interim",
                                                           "Bi_coord", "coord", "D_route")}}),
 
@@ -505,11 +559,16 @@ CASES = [
            "nothing; under A2 alone it is admitted and only answer skips it", ([], []),
            {"proposed": lambda: (on_ledger(P3, "proposed"), on_ledger(TWIN, "proposed")),
             "A2_only": lambda: (on_ledger(P3, "A2_only"), on_ledger(TWIN, "A2_only"))}),
+    S5Case("the_named_components_compute_the_minimum_on_w",
+           "Codex's recheck N4: the components C and A2 alone carry revision 4's minimum on W, so on the F-W1 review "
+           "C refuses it and A2 skips it; the delta-only minimum is only the refuted C_delta and the built rules",
+           ([], "READY", ["r1"]),
+           {"proposed": lambda: (on_ledger(FW1, "C"), evaluate(FW1, "A2")[1], on_ledger(FW1, "C_delta"))}),
     S5Case("c_is_scoped_away_from_the_real_ledgers_kinds",
            "design C refuses a coverless passing review only of a transformation or item-level target; a subject-"
            "triple REVIEW or ACCEPTANCE (boundary kinds on the real ledger, engine.py _BOUNDARY_KINDS) and an "
            "adverse review (§5.10 (d)) are untouched", (True, True, False, False),
-           {"proposed": lambda: (c_refuses("transformation", Review("r", covers=False)),
+           {"proposed": lambda: (c_refuses("transformation", Review("r", covers=True, covers_retained=False)),
                                  c_refuses("item_level", Review("r", covers=False)),
                                  c_refuses("subject", Review("r", covers=False)),
                                  c_refuses("transformation", Review("r", outcome="NO_PASS", covers=False)))}),

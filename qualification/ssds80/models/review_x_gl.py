@@ -89,9 +89,11 @@ DESIGNS = {
     "built": frozenset(),
     "A1": frozenset({"A1"}),
     "A3": frozenset({"A1", "A3"}),
-    "A2": frozenset({"A2"}),
+    # the partial components carry revision 4's minimum on W (revision 5, Codex's recheck N4); the delta-only C is the
+    # refuted ``C_delta`` and today's built rules are ``built``
+    "A2": frozenset({"A2", "W_full"}),
     "B": frozenset({"B1", "Bi"}),
-    "C": frozenset({"C"}),
+    "C": frozenset({"C", "W_full"}),
     "D": frozenset({"D"}),
     # complete designs offered to the stakeholder (plan §8's simplification rule: revision 1 recommended C alone;
     # revision 2, the recheck's RB1, B-i at item level; revision 3, the recheck's RB2, splits C66: (a) B-i for a lost
@@ -107,6 +109,7 @@ DESIGNS = {
     # refuted or diagnostic variants
     "C_delta": frozenset({"C", "B1", "Bi", "Bii_adv", "cov_adm"}),     # revision 3's C: the helper's delta only
     "D_flag": frozenset({"C", "D", "D_flag", "cov_adm", "W_full"}),    # revision 3's D model: a revocation flag
+    "built_fw1": frozenset({"W_full"}),   # the built rules after F-W1's predictable fail-closed repair (RN9), no C
     "Bi_first": frozenset({"C", "B1", "Bi", "Bi_first", "Bii_adv", "cov_adm", "W_full"}),  # revalidate the answer
     "Bii0": frozenset({"C", "B1", "Bii0", "cov_adm", "W_full"}),
     "cov_now": frozenset({"C", "B1", "Bi", "Bii_adv", "W_full"}),
@@ -188,9 +191,12 @@ def discharge(state: State, f) -> str:
 
 
 def _waits(state: State, f) -> bool:
-    """A qualifying review under an open challenge (BLOCKED, or PROVISIONAL outside the override) waits on
-    ADJUDICATE(c), derived for every open challenge (invariant (ii))."""
-    return any(qualifies(state, r, f) and r.basis_ok and (r.status == "BLOCKED" or
+    """An otherwise-qualifying review whose sole defect is an open challenge (BLOCKED, or PROVISIONAL outside the
+    override) waits on ADJUDICATE(c), derived for every open challenge (invariant (ii)). Otherwise-qualifying is B's
+    short-circuit condition: passing, unsuperseded, independent, covering W, recording the current uncertainty, its
+    basis satisfied (revision 5, Codex's recheck R1: a superseded BLOCKED review never suppresses; its challenge's own
+    ADJUDICATE stays derived, but it is no route for REVIEW(X))."""
+    return any(qualifies(state, r, f) and r.basis_ok and not r.superseded and (r.status == "BLOCKED" or
                                                         (r.status == "PROVISIONAL" and not state.override_review))
                for r in acting(state, f))
 
@@ -405,8 +411,9 @@ def two_routes_after_drift(state: State, design: str) -> tuple:
 
 def c_refuses(target: str, r: Review) -> bool:
     """Design C's scope: transformation and item-level targets only; a subject-triple REVIEW or an ACCEPTANCE,
-    which reach the real ledger, are untouched; an adverse review objects by existence (§5.10 (d))."""
-    return target in ("transformation", "item_level") and r.outcome == "PASS" and not r.covers
+    which reach the real ledger, are untouched; an adverse review objects by existence (§5.10 (d)). The minimum is
+    every unit of W, retained work included (revision 5, Codex's recheck N4)."""
+    return target in ("transformation", "item_level") and r.outcome == "PASS" and not (r.covers and r.covers_retained)
 
 
 __all__ = ["Review", "State", "DESIGNS", "JUDGE_RULES", "evaluate", "revalidate_targets", "on_ledger", "stranded",
