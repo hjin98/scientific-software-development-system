@@ -26,13 +26,15 @@ complete) and gives what it reaches. A design is a set of features:
   is unintegrated (``frames.py:315-322``), so a review's coverage can differ from its admission's;
 * ``B1``: the pending candidate's ``REVALIDATE(review)`` also fires for a ``REVOKED`` review (a ``BLOCKED`` or
   ``PROVISIONAL`` one still counts as present); the short-circuit then excludes it with no separate clause;
-* ``Bii`` (revision 1): after the item-level answer is lost (revoked, passing or adverse, or stale with no part
-  moved), ``REREVIEW(target, lost)``: like ``REVALIDATE`` it has no answer kind, so nothing answers it and a human's
-  lost record cannot close it (the check's B1); a qualifying review bound to it discharges the item-level ``REVIEW``,
-  and it ends when that holds. ``Bii0`` is revision 0's re-keyed ``REVIEW`` under §10.3's answer rule, refuted: a
+* ``Bii`` (revision 1; an alternative since revision 2): after the item-level answer is lost (revoked, passing or
+  adverse, or stale with no part moved), ``REREVIEW(target, lost)``: like ``REVALIDATE`` it has no answer kind, so
+  nothing answers it and a human's lost record cannot close it (the check's B1); a qualifying review bound to it
+  discharges the item-level ``REVIEW``, and it ends when that holds. It is a new system obligation kind, so it needs a
+  Manual §10.2 amendment (the recheck's RB1). ``Bii0`` is revision 0's re-keyed ``REVIEW`` under §10.3's answer rule, refuted: a
   human's lost answer answers it at once;
-* ``Bi``: ``REVALIDATE`` of a lost passing item-level review, with ``COORDINATE(plan)`` for a revoked adverse one
-  (which no ``REVALIDATE`` can answer); ``coord``: ``COORDINATE(plan)`` for every such loss;
+* ``Bi`` (recommended since revision 2): ``REVALIDATE`` of a lost passing item-level review, §10.2's restriction
+  read as not reaching an item-level review, with ``COORDINATE(plan)`` for a revoked adverse one (which no
+  ``REVALIDATE`` can take); the model stops at that decision, which inherits route 4's settlement; ``coord``: ``COORDINATE(plan)`` for every such loss;
 * ``C``: Admission refuses a passing review of a transformation or item-level target that lacks its minimum, an
   adverse one exempt (a record admitted before the refusal existed, ``pre_c``, is kept);
 * ``D``: a revoked review on which ``REVIEW(X)`` rested, with no other current qualifying review, ends ``X`` (I1 end
@@ -82,20 +84,21 @@ DESIGNS = {
     "A1": frozenset({"A1"}),
     "A3": frozenset({"A1", "A3"}),
     "A2": frozenset({"A2"}),
-    "B": frozenset({"B1", "Bii"}),
+    "B": frozenset({"B1", "Bi"}),
     "C": frozenset({"C"}),
     "D": frozenset({"D"}),
-    # complete designs offered to the stakeholder (revision 1: C alone recommended, plan §8's simplification rule)
-    "proposed": frozenset({"C", "B1", "Bii", "cov_adm"}),
-    "C_A2": frozenset({"C", "A2", "B1", "Bii", "cov_adm"}),
-    "A2_only": frozenset({"A2", "B1", "Bii", "cov_adm"}),
-    "Bi": frozenset({"C", "B1", "Bi", "cov_adm"}),
+    # complete designs offered to the stakeholder (plan §8's simplification rule: revision 1 recommended C alone;
+    # revision 2, the recheck's RB1, recommends B-i, existing obligation kinds only, at item level)
+    "proposed": frozenset({"C", "B1", "Bi", "cov_adm"}),
+    "C_A2": frozenset({"C", "A2", "B1", "Bi", "cov_adm"}),
+    "A2_only": frozenset({"A2", "B1", "Bi", "cov_adm"}),
+    "Bii": frozenset({"C", "B1", "Bii", "cov_adm"}),      # a new system kind: a Manual §10.2 amendment
     "coord": frozenset({"C", "B1", "coord", "cov_adm"}),
     "D_route": frozenset({"C", "D", "cov_adm"}),
     # refuted or diagnostic variants
     "Bii0": frozenset({"C", "B1", "Bii0", "cov_adm"}),
-    "cov_now": frozenset({"C", "B1", "Bii"}),
-    "C_A2_cov_now": frozenset({"C", "A2", "B1", "Bii"}),
+    "cov_now": frozenset({"C", "B1", "Bi"}),
+    "C_A2_cov_now": frozenset({"C", "A2", "B1", "Bi"}),
 }
 
 

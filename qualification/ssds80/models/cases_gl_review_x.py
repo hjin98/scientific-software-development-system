@@ -10,8 +10,8 @@ wherever it strands, by Manual and catalogue §10.3 ("no stranded obligation").
 
 Labels: ``settled`` is decided by owner text, and its computing reading is the recommended design, so the case shows
 that design keeps the invariant (``built`` is computed beside it); ``proposed`` is the expected value of the batch's
-recommended branch (revision 1: C + B with B-ii as ``REREVIEW``, coverage read at admission, the Dispatcher's
-preference for a judge other than a revoked review's), not a settlement. A ``*_table`` case (revision 1, the check's
+recommended branch (revision 2: C + B with B-i at item level, existing obligation kinds only, coverage read at
+admission, the Dispatcher's preference for a judge other than a revoked review's), not a settlement. A ``*_table`` case (revision 1, the check's
 N3) is ``proposed`` too: its expected value is the table of every offered design's value that the batch's questions
 quote, so each alternative's quoted value is checked, not only computed. Every other computed, unrefuted reading is an
 alternative put to the stakeholder (C65-C68). The partial designs ``A2``, ``B``, ``C`` and ``D`` alone are
@@ -39,7 +39,7 @@ def readings(state: State, *alts: str) -> dict:
     return out
 
 
-OFFERED = ("C_A2", "A2_only", "Bi", "coord", "D_route")
+OFFERED = ("C_A2", "A2_only", "Bii", "coord", "D_route")
 
 # ---------------------------------------------------------------- the members (survey §2, re-observed at b81769b0)
 P1 = State("item", (Review("r1", status="REVOKED", judge="r1"),))
@@ -62,6 +62,7 @@ HUMAN_IL_ADVERSE = State("item_level", (Review("h", outcome="NO_PASS", scope="no
 FLIPPED = State("item", (Review("r1", covers=True, covers_now=False, judge="r1"),))
 ADVERSE_NONCOVERING = State("item", (Review("n", outcome="NO_PASS", covers=False, judge="n"),))
 INTEGRATED_REVOKED = State("integrated", (Review("r1", status="REVOKED", judge="r1"),))
+BLOCKED_DRIFTED = State("item", (Review("r1", status="BLOCKED", records_u=False, judge="r1"),))
 COUNTER = State("item", (Review("r1", was_revoked=True, judge="r1"),))
 TWIN_PRE_C = State("item_level", (Review("r1", covers=False, pre_c=True, judge="r1"),))
 
@@ -79,7 +80,7 @@ CASES = [
     S5Case("p1_a_revoked_item_review_takes_revalidate_and_discharges",
            "P1 (B1 alone): B1 widens the pending candidate's loss to REVOKED, so REVALIDATE(r1) is derived; a "
            "different judge's re-review bound to it is admitted and REVIEW(X) discharges (D ends X instead)",
-           ("REVALIDATE", "DISCHARGED"), readings(P1, "D_route", "Bi"), {"built": NO_STRAND}),
+           ("REVALIDATE", "DISCHARGED"), readings(P1, "D_route", "Bii"), {"built": NO_STRAND}),
     S5Case("p2_a_revoked_review_beside_a_stale_one_revalidates_both",
            "P2 (B1 beside stale): the short-circuit no longer counts the revoked R2, so REVALIDATE(R1) and "
            "REVALIDATE(R2) are derived (the first qualifying re-review ends the other, no longer depended on)",
@@ -99,29 +100,42 @@ CASES = [
     S5Case("p5_a_revoked_part_review_takes_revalidate",
            "P5 (part, revoked): a part's pending candidate takes the same _review_revalidations path as an item's",
            ("REVALIDATE", "DISCHARGED"), readings(P5, "D_route"), {"built": NO_STRAND}),
+    S5Case("p5_a_revoked_part_review_beside_a_stale_one_revalidates_both",
+           "P5 with P2's history on a part's pending candidate (inferred from P2 and P5): the part takes the pending "
+           "candidate's _review_revalidations path, so both lost reviews are revalidated, not only the answer",
+           (("REVALIDATE", ("R1", "R2")), "DISCHARGED"),
+           {"proposed": lambda: (evaluate(State("part", P2.reviews), "proposed")[2],
+                                 complete(State("part", P2.reviews), "proposed")),
+            "built": lambda: (evaluate(State("part", P2.reviews), "built")[2],
+                              complete(State("part", P2.reviews), "built"))},
+           {"built": NO_STRAND}),
     S5Case("p6_a_noncovering_part_review_is_refused",
            "P6 (part, non-covering): as P3", ("READY", "DISCHARGED"), readings(P6, "C_A2", "A2_only"),
            {"built": NO_STRAND}),
-    S5Case("p7_a_revoked_item_level_pass_takes_rereview",
-           "P7 (item level, a covering PASS revoked, re-observed at b81769b0 with the minimum): B-ii derives "
-           "REREVIEW(target, lost), which has no answer kind; a qualifying review bound to it discharges the item. "
+    S5Case("p7_a_revoked_item_level_pass_takes_revalidate",
+           "P7 (item level, a covering PASS revoked, re-observed at b81769b0 with the minimum): B-i derives "
+           "REVALIDATE of the lost review (§10.2's general trigger, its item restriction read as not reaching an "
+           "item-level review, SC-SX-2's first reading); a qualifying re-review bound to it discharges the item. "
            "NF-2's repair closed the fixture-envelope exit (a second bound PASS is refused OBLIGATION_ANSWERED)",
-           ("REREVIEW", "DISCHARGED"), readings(P7, "Bi", "coord", "D_route", "Bii0"), {"built": NO_STRAND}),
-    S5Case("p8_a_revoked_item_level_nopass_naming_no_part_takes_rereview",
-           "P8: the objection gone, route 4's COORDINATE is gone; B-ii derives REREVIEW on the lost adverse answer "
-           "(REVALIDATE is for a passing judgment, so B-i falls back to COORDINATE(plan))",
-           ("REREVIEW", "DISCHARGED"), readings(P8, "Bi", "coord", "D_route", "Bii0"), {"built": NO_STRAND}),
-    S5Case("a_revoked_humans_unbound_item_level_pass_takes_rereview",
+           ("REVALIDATE", "DISCHARGED"), readings(P7, "Bii", "coord", "D_route", "Bii0"), {"built": NO_STRAND}),
+    S5Case("p8_a_revoked_item_level_nopass_naming_no_part_goes_to_the_principal",
+           "P8: the objection gone, route 4's COORDINATE is gone; REVALIDATE cannot take a lost adverse answer, so "
+           "B-i derives COORDINATE(plan), which inherits route 4's settlement (SD-54's chain); B-ii would derive "
+           "REREVIEW, a new kind",
+           ("COORDINATE", "COORDINATE"), readings(P8, "Bii", "coord", "D_route", "Bii0"), {"built": NO_STRAND}),
+    S5Case("a_revoked_humans_unbound_item_level_pass_takes_revalidate",
            "the check's B1 member (probe_check_human_il.py at b81769b0): a human's unbound covering item-level PASS "
            "answers and discharges; revoked, it stays the answer and strands. Revision 0's B-ii, a re-keyed REVIEW "
            "on the same target, is answered at once by that human record under §10.3's answer rule, so the strand "
-           "recurs; REREVIEW has no answer kind and completes",
-           ("REREVIEW", "DISCHARGED"), readings(HUMAN_IL, "Bi", "coord", "Bii0"),
+           "recurs; REVALIDATE has no answer kind and completes (held by a human, as _revalidations holds a "
+           "human's)",
+           ("REVALIDATE", "DISCHARGED"), readings(HUMAN_IL, "Bii", "coord", "Bii0"),
            {"built": NO_STRAND, "Bii0": NO_STRAND + " (§10.3's answer rule: 'or recorded on its target by an "
                                                     "authenticated human')"}),
-    S5Case("a_revoked_humans_unbound_item_level_nopass_takes_rereview",
-           "the check's B1, adverse variant (inferred, not probed): as the passing one, and B-i falls back to "
-           "COORDINATE(plan)", ("REREVIEW", "DISCHARGED"), readings(HUMAN_IL_ADVERSE, "Bi", "coord", "Bii0"),
+    S5Case("a_revoked_humans_unbound_item_level_nopass_goes_to_the_principal",
+           "the check's B1, adverse variant (inferred, not probed): B-i derives COORDINATE(plan); revision 0's "
+           "re-keyed REVIEW strands", ("COORDINATE", "COORDINATE"),
+           readings(HUMAN_IL_ADVERSE, "Bii", "coord", "Bii0"),
            {"built": NO_STRAND, "Bii0": NO_STRAND}),
     S5Case("the_item_level_coverless_twin_is_refused_and_stays_ready",
            "the item-level twin of F1 (b81769b0's fail-closed NF-1 repair: a coverless item-level PASS is admitted, "
@@ -133,13 +147,14 @@ CASES = [
            "inferred, not probed: a human's unbound non-covering PASS answers as 'recorded on its target by an "
            "authenticated human' (Manual §10.3); C refuses it and A2 skips it alike",
            ("READY", "DISCHARGED"), readings(HUMAN_NONCOVERING, "C_A2", "A2_only"), {"built": NO_STRAND}),
-    S5Case("an_item_level_review_stale_with_no_part_moved_takes_rereview",
+    S5Case("an_item_level_review_stale_with_no_part_moved_takes_revalidate",
            "inferred, not probed: an item-level reviewer's own recorded read moves, no part's outputs move "
-           "(catalogue §13.7's wait does not apply)", ("REREVIEW", "DISCHARGED"),
-           readings(P7_STALE, "Bi", "coord"), {"built": NO_STRAND}),
-    S5Case("a_revoked_item_level_nopass_naming_a_part_takes_rereview",
+           "(catalogue §13.7's wait does not apply)", ("REVALIDATE", "DISCHARGED"),
+           readings(P7_STALE, "Bii", "coord"), {"built": NO_STRAND}),
+    S5Case("a_revoked_item_level_nopass_naming_a_part_goes_to_the_principal",
            "inferred, not built: once revoked, the named part's predicate holds again and nothing re-derives the "
-           "item-level review", ("REREVIEW", "DISCHARGED"), readings(P8_PART, "Bi", "coord"), {"built": NO_STRAND}),
+           "item-level review; B-i derives COORDINATE(plan)", ("COORDINATE", "COORDINATE"),
+           readings(P8_PART, "Bii", "coord"), {"built": NO_STRAND}),
     S5Case("a_coverless_record_admitted_before_c_stays_a_disclosed_residual",
            "revision 1 (C alone, the check's N6): a coverless PASS admitted before C existed would stay on the ledger "
            "and strand. None exists: fixture ledgers are rebuilt per test run, their fixtures carry the minimum since "
@@ -207,6 +222,13 @@ CASES = [
            {"proposed": lambda: (evaluate(BESIDE_BLOCKED, "proposed")[2],
                                  revalidate_targets(BESIDE_BLOCKED, "proposed")),
             "built": lambda: (evaluate(BESIDE_BLOCKED, "built")[2], revalidate_targets(BESIDE_BLOCKED, "built"))}),
+    S5Case("ii_a_blocked_pass_missing_the_uncertainty_takes_sd227s_revalidate",
+           "the recheck's RN3: a BLOCKED pass that does not record X's current route-1 uncertainty does not qualify "
+           "(SD-227's row: it 'neither discharges REVIEW(X) nor stays current'), so its challenge's wait is no "
+           "route for REVIEW(X); SD-227's REVALIDATE(review) is derived as for a CLEAR one",
+           ("REVALIDATE", ("r1",)),
+           {"built": lambda: evaluate(BLOCKED_DRIFTED, "built")[2],
+            "settled": lambda: evaluate(BLOCKED_DRIFTED, "proposed")[2]}),
     S5Case("iii_a_nonindependent_pass_does_not_answer",
            "invariant (iii): Manual §10.3, §5.10 (f)-(g): it does not answer; its class is fixed at admission",
            ("OPEN", "READY", ("READY",)),
@@ -295,14 +317,15 @@ CASES = [
                                                                        ("counter", COUNTER))}
                                  for d in ("proposed", "D_route")}}),
     S5Case("c66_table",
-           "C66's quoted values over the item-level members: B-ii's REREVIEW discharges all six; B-i discharges the "
-           "passing losses and sends the adverse ones to the principal; coord sends all six to the principal; "
-           "revision 0's re-keyed REVIEW strands the human ones (refuted, the aggregate case)",
-           {"proposed": {m: ("REREVIEW", "DISCHARGED") for m in ("P7", "P8", "P7_stale", "P8_part", "human_il",
-                                                               "human_il_adverse")},
-            "Bi": {"P7": ("REVALIDATE", "DISCHARGED"), "P8": ("COORDINATE", "COORDINATE"),
-                   "P7_stale": ("REVALIDATE", "DISCHARGED"), "P8_part": ("COORDINATE", "COORDINATE"),
-                   "human_il": ("REVALIDATE", "DISCHARGED"), "human_il_adverse": ("COORDINATE", "COORDINATE")},
+           "C66's quoted values over the item-level members: B-i (recommended since revision 2) discharges the "
+           "passing losses through REVALIDATE and sends the adverse ones to the principal; B-ii's REREVIEW (a new "
+           "kind, a Manual §10.2 amendment) discharges all six; coord sends all six to the principal; revision 0's "
+           "re-keyed REVIEW strands the human ones (refuted, the aggregate case)",
+           {"proposed": {"P7": ("REVALIDATE", "DISCHARGED"), "P8": ("COORDINATE", "COORDINATE"),
+                         "P7_stale": ("REVALIDATE", "DISCHARGED"), "P8_part": ("COORDINATE", "COORDINATE"),
+                         "human_il": ("REVALIDATE", "DISCHARGED"), "human_il_adverse": ("COORDINATE", "COORDINATE")},
+            "Bii": {m: ("REREVIEW", "DISCHARGED") for m in ("P7", "P8", "P7_stale", "P8_part", "human_il",
+                                                          "human_il_adverse")},
             "coord": {m: ("COORDINATE", "COORDINATE") for m in ("P7", "P8", "P7_stale", "P8_part", "human_il",
                                                               "human_il_adverse")},
             "Bii0": {"P7": ("REKEYED", "DISCHARGED"), "P8": ("REKEYED", "DISCHARGED"),
@@ -310,7 +333,7 @@ CASES = [
                      "human_il": ("none", "stranded"), "human_il_adverse": ("none", "stranded")}},
            {"proposed": lambda: {d: {m: outcome(MEMBERS[m], d) for m in ("P7", "P8", "P7_stale", "P8_part",
                                                                           "human_il", "human_il_adverse")}
-                                 for d in ("proposed", "Bi", "coord", "Bii0")}}),
+                                 for d in ("proposed", "Bii", "coord", "Bii0")}}),
     S5Case("c67_table",
            "C67's quoted values: C alone (recommended) refuses every coverless member at admission and leaves "
            "REVIEW(X) ready; C + A2 and A2 alone close them too; only C keeps the record off the ledger; an adverse "
