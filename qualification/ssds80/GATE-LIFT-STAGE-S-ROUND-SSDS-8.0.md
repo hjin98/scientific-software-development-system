@@ -2053,8 +2053,8 @@ integration, and every candidate and `TASK_RESULT` is refused at the boundary (`
   - **Recommended: C + A2.** Computed: P3, P4, P6, the human variant and the twin are refused at admission and stay
     `READY`; a pre-C record is skipped by `answer`.
   - **Alternative: A2 alone,** the minimum a derivation term only. Computed: every member closes, but the coverless
-    pass stays admitted and visible to every reader of admitted records (`c67_c_keeps_a_coverless_pass_off_the_ledger_
-    and_a2_alone_does_not`).
+    pass stays admitted and visible to every reader of admitted records
+    (`c67_c_keeps_a_coverless_pass_off_the_ledger_and_a2_alone_does_not`).
   - **Alternative: C alone.** Computed: closes every member except a coverless record admitted before C
     (`a_coverless_record_admitted_before_c_is_skipped_by_a2`), which exists only on fixture ledgers.
 - **C68 (D4 under B, for confirmation). Is a revoked review's own judge excluded from its `REVALIDATE`?**
