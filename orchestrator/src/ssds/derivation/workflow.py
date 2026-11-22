@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
-from ssds.content import Item
+from ssds.content import Item, TreeView
 from ssds.ledger.read import submits
 
 from .frames import in_enactment_frame
@@ -1088,33 +1088,36 @@ class Workflow:
         return self.__dict__["_binding_index"]
 
     def covers_outputs(self, review: str, transformation: str) -> bool:
-        """A judgment about work carries a content entry on every unit of its judged content (§4.3, §5.10 (b)):
-        each unit ``X`` changed, at its output revision (step 4 review B13; Admission's §8.3 minimum in Phase F)."""
+        """A transformation review covers all of ``W`` (register §4.3, SD-46; Manual §5.10 (b)), including
+        retained work. Containment (I2) reads the same fixed base frame that defines ``W`` of ``id(X)``;
+        currentness and support for a later integration are separate tests."""
 
-        from .frames import frame_of, transformation_of
+        from .frames import frame_at, transformation_of
 
+        transformation = self.s.h.rebased(transformation, self.s.n) or transformation
         x = transformation_of(self.s, transformation)
         if x is None:
             return False
-        frame = frame_of(self.s, x)
-        entries = {(e["target"].get("unit"), e["target"].get("rev")) for e in self.s.record(review)["basis"]
-                   if e["mode"] == "content"}
-        # coverage by containment (the integration design I2; L4c): an output entry on a unit covers every changed
-        # unit its region contains, at its recorded revision, so a byte-preserving refinement leaves it covering
-        covering = [unit for unit, rev in entries
-                    if unit in frame.structure.units and rev == frame.candidate_rev(unit)]
-        inside = {unit: set(frame.candidate_view.inside(unit)) for unit in covering}
-        return all((unit, frame.candidate_rev(unit)) in entries or any(unit in inside[e] for e in covering)
-                   for unit in frame.changed)
+        position = self.d.j._base_position(x)
+        if position is None:
+            return False
+        frame = frame_at(self.s.h, position, x, self.s.enactment(transformation))
+        return frame.merged is not None and self._covers_judged_content(review, frame.view)
 
     def covers_judged_content(self, review: str) -> bool:
-        """An item-level review carries a content entry on every unit of its judged content ``W`` (the register's
-        §4.3 row as SD-46's REPLACE reads it: "a ``content`` entry on every unit of ``W`` for the target's type";
-        Manual §4.2: an actor "can add to the mechanical minimum, never remove from it"), at its revision in ``W``,
-        or on a unit whose region contains it there, as ``covers_outputs`` reads containment (the REVIEW(X) family
-        survey, NF-1). Vacuous for an empty ``W``."""
+        """An integrated-result review covers every piece of ``W`` at its target's fixed state (register §4.3,
+        SD-46; Manual §4.2: an actor can add to the mechanical minimum, never remove from it)."""
 
         from .state import State
+
+        position = self.entry_position(self.s.record(review)["target"].get("at"))
+        view = State(self.s.h, position).view if position is not None else None
+        return self._covers_judged_content(review, view)
+
+    def _covers_judged_content(self, review: str, view: TreeView | None) -> bool:
+        """One coverage test for work: every ``(unit, rev)`` in the judged-content owner's ``W`` has a content
+        entry, or a content entry on a unit containing it at that unit's revision in the target's state (I2).
+        Empty ``W`` is covered vacuously."""
 
         record = self.s.record(review)
         judged = self.d.j.judged_content(review)
@@ -1122,13 +1125,11 @@ class Workflow:
                    if e["mode"] == "content" and isinstance(e.get("target"), dict)}
         if judged <= entries:
             return True
-        position = self.entry_position(record["target"].get("at"))
-        if position is None:
+        if view is None:
             return False
-        view = State(self.s.h, position).view
-        covering = [(u, rev) for u, rev in entries if u in view.structure.units and rev == view.rev(u)]
-        inside = {u: set(view.inside(u)) for u, _ in covering}
-        return all(piece in entries or any(piece[0] in inside[u] for u, _ in covering) for piece in judged)
+        covering = [u for u, rev in entries if u in view.structure.units and rev == view.rev(u)]
+        inside = {u: set(view.inside(u)) for u in covering}
+        return all(piece in entries or any(piece[0] in inside[u] for u in covering) for piece in judged)
 
     def submitting_result(self, transformation: str) -> str | None:
         """The task result that first submitted ``X`` (§7.1); a rebase ``X'``'s is ``X``'s, mapped back through

@@ -32,7 +32,7 @@ from ssds.dispatcher.requests import integration_request
 from ssds.ledger.read import read_chain, transformation_id, with_id
 
 from ._fixtures import git, record
-from ._scenario import content
+from ._scenario import content, retained_output_units
 from . import test_gate_lift_l3b as l3b
 from .test_gate_lift_l3c import ITEM_SLOTS, REF
 from .test_gate_lift_l8b import FINDING_IN, SpentAtAdmission, partition_spent
@@ -49,8 +49,11 @@ class ItemLevelBuild(SpentAtAdmission):
     def part_verdict(self, x: str) -> dict:
         s = self.derive().s
         frame = frame_of(s, transformation_of(s, x))
+        # Register §4.3 (SD-46), Manual §5.10 (b): retained outputs come independently from
+        # integrated before/after history, never from judged_content or the coverage predicate.
+        worked = set(frame.changed) | retained_output_units(s, x, frame.view)
         basis = [content("plan.work.item", s.view.rev("plan.work.item"))] + \
-            [content(u, frame.candidate_rev(u)) for u in sorted(frame.changed)]
+            [content(u, frame.view.rev(u)) for u in sorted(worked) if u in frame.structure.units]
         return self.verdict(x, "PASS", basis=basis)
 
     def part_result(self, issued, files: dict[str, str]) -> tuple[dict, str]:

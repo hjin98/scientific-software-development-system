@@ -289,3 +289,41 @@ def store(sc: Scenario, value: dict) -> str:
     digest = "sha256:" + hashlib.sha256(data).hexdigest()
     sc.objects.setdefault(sc.position, {})[digest] = data
     return digest
+
+
+def retained_output_units(state, transformation: str, view) -> set[str]:
+    """Fixture minimum from integrated before/after output history (register §4.3, Manual §5.10 (b)).
+
+    Reuse only the producing-context owner for work key/scope, never judged_content or coverage. The explicit
+    integration scan is independent of the judged-content construction; extra intersecting units are harmless
+    additional content reads (§4.2). Keep integrations at/before the candidate's base, not later history.
+    """
+    from ssds.derivation.context import derived_context
+    from ssds.derivation.plans import resolve, units_in
+
+    submitted = [r for r in state.of_kind("TASK_RESULT")
+                 if state.record(r)["target"].get("transformation") == transformation
+                 and "candidate" in state.record(r)["target"]]
+    if not submitted:
+        return set()
+    result = state.record(submitted[0])
+    scope, key = derived_context(state, result)
+    if key is None:
+        return set()
+    base = result["target"]["base"]
+    positions = [k for k in range(state.position_of(submitted[0]) + 1) if state.h.head(k) == base]
+    if not positions:
+        return set()
+    through = max(positions)
+    worked = set()
+    for rid in state.of_kind("TASK_RESULT"):
+        record = state.record(rid)
+        target = record["target"]
+        k = state.integrated.get(target.get("task"))
+        if k is None or k > through or "candidate" not in target or derived_context(state, record)[1] != key:
+            continue
+        before, after = state.h.view(k - 1), state.h.view(k)
+        worked.update(u for u in after.structure.units
+                      if u not in before.structure.units or before.rev(u) != after.rev(u))
+    atoms, _ = resolve(view, scope)
+    return worked & set(units_in(view, atoms))
