@@ -1769,7 +1769,8 @@ class Workflow:
             if not authors and item is not None:
                 pieces, _, unowned = self.d.j._target_work(json.dumps(target, sort_keys=True))
                 if not pieces:
-                    return unowned  # SD-247: a resolved empty W has no piece authors; unowned content stays closed
+                    # SD-247 applies to clean empty work; preserve SC-F1's unpieced-content fallback.
+                    return unowned | frozenset({UNKNOWN}) if unowned else frozenset()
             return frozenset(authors) or frozenset({UNKNOWN})
         if o.kind == "REVIEW":
             transformation = target["transformation"]

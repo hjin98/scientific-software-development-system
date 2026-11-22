@@ -597,7 +597,11 @@ class StructureCases(unittest.TestCase):
         moved = MF.replace('scope = [{ path = "u.md" }]', 'scope = [{ path = "v.md" }]')
         d, rid = _scenario_review({"v.md": "u1\n"}, ["v.md"], manifest=moved)
         self.assertEqual(d.j.judged_content(rid), frozenset())
+        # Manual §5.10 (b), (f), F-S24b check b6cf8417 N2 / SC-F1: a structure move leaves
+        # unpieced content; SD-247's clean empty-work exception must not erase its UNKNOWN fallback.
         self.assertIn(UNKNOWN, d.j.judged_authors(rid))
+        self.assertIn(UNKNOWN, d.j.transformation_authors(d.s.record(rid)["target"]["transformation"]))
+        self.assertTrue(d.j.nonind(rid), "unknown authorship is never independent of an agent")
         d, rid = _scenario_review({"v.md": "u1\n"}, ["v.md", "u.md"], manifest=moved)
         self.assertEqual({u for u, _ in d.j.judged_content(rid)}, {"u"})
 

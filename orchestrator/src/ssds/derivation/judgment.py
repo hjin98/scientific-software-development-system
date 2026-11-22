@@ -573,9 +573,10 @@ class Judgments:
         if kind == "ADJUDICATION":
             return self.root_authors(rid, at)
         if is_work(record):
-            pieces = self.judged_content(rid)
-            # SD-247 / §5.10 (b): empty W has no piece authors. Unowned content and offers still fail closed.
-            judged = (self._authors_of(sorted(pieces), authors) if pieces else frozenset()) | self._work(rid)[2]
+            pieces, _, unowned = self._work(rid)
+            # SD-247: clean empty work has no authors. SC-F1's unpieced content is not clean empty work;
+            # retain its UNKNOWN fallback as well as its makers (F-S24b, moved-in structure control).
+            judged = (self._authors_of(sorted(pieces), authors) if pieces or unowned else frozenset()) | unowned
             if kind == "REVIEW" and "transformation" in target:
                 judged |= self.offer_review_authors(target["transformation"], at)
             return judged
@@ -640,7 +641,7 @@ class Judgments:
 
         judged, produced, unowned = self._transformation_work(transformation, None)
         authors = self._authors_of(sorted(judged), lambda u, r: self.piece_authors(u, r, self.s.n, produced)) \
-            if judged else frozenset()  # SD-247: the same empty-W rule before a review exists
+            if judged or unowned else frozenset()  # SD-247: only clean empty work has no authors
         return authors | unowned
 
     def offer_review_authors(self, transformation: str, at: int | None = None) -> frozenset[str]:

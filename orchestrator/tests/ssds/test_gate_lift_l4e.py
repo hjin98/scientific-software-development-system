@@ -439,7 +439,8 @@ class AtAdmission(PlanLedger):
         x2, _ = self.answer(self.result, self.revalidate())
         unissued = with_id({**x2, "binding": {**x2["binding"], "envelope": "sha256:" + "0" * 64}})
         context, codes = producing_context(self.derive().s, unissued)
-        self.assertEqual((context, codes), ((self.x, (), None), ("REF_PRODUCING_CONTEXT",)))
+        # SD-247 / F-S24c: no derivable context is absent, not a derived empty share; refusal unchanged.
+        self.assertEqual((context, codes), ((self.x, None, None), ("REF_PRODUCING_CONTEXT",)))
 
     def records_only(self, o, outcome: str) -> dict:
         answer, issued = self.answer(self.result, o)
