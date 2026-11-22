@@ -25,12 +25,10 @@ from __future__ import annotations
 import unittest
 
 from ssds.admission.legality import RETAINED, Retained
-from ssds.derivation import Workflow, derive
-from ssds.ledger.read import read_chain
-from ssds.derivation import transformation_of
+from ssds.derivation import Workflow, derive, transformation_of
 from ssds.derivation.frames import frame_of
 from ssds.dispatcher.requests import integration_request
-from ssds.ledger.read import transformation_id, with_id
+from ssds.ledger.read import read_chain, transformation_id, with_id
 
 from ._fixtures import git, record
 from ._scenario import content

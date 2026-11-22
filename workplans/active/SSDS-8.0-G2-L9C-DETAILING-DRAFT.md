@@ -13,6 +13,11 @@ tightening. The stakeholder owes an operator check of the real shadow ledger for
 `integrated` target; if one exists, A against B reopens. C-L9c-2: option A (SD-235), `ITEM` targets only. The build
 may start. This draft's text below is unchanged and is read with these answers.
 
+**Built (gate-lift plan revision 192).** Built on `claude/l9c-build` and same-family checked, B1 repaired. The
+build's deviations from L9c-R8's test table are recorded in `test_gate_lift_l9c`'s docstring and the plan's §9 entry.
+T5's expected code here, `OBLIGATION_ANSWERED`, misread the route: a discharged item derives no item-level `REVIEW`,
+so a second review is refused `OBLIGATION_NOT_DERIVED`.
+
 Baseline `e54d7aa4`, on branch `claude/g2-rev10`: G2 workplan revision 10 accepted on blob `4ca9ffba` after its
 bounded GPT-family check passed (plan revision 187). Revision 0 was drafted at `5bd71a21`, and no
 `orchestrator/src` change lies between the two. Owner of the row: gate-lift
