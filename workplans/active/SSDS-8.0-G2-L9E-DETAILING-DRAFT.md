@@ -11,6 +11,18 @@ Baseline `5bd71a21` (`claude/g2-rev10`); gate-lift plan §4.11, row L9e (C9-G7 t
 `BLOCKER` (L10 discloses it). Built in `_r189_blocks`; the option-A cell runs. This was a choice between two readings
 of §15.1, as this draft's SC-L9e-1 sets them out. The text below is unchanged.
 
+**L9e-R8 built (gate-lift plan revision 197), with one reading recorded.** Codex Sol built the reruns. A Claude-family
+review and recheck passed them, and the records are `qualification/ssds80/L9E-R8-*`. The build raised a question
+about §L9e-R8's selection: some original tests submit while `integration_due` is false, or for a finished or ended
+enactment, and the pass is built to withhold exactly those (I6, R99; L9e-R2, R7). The author's reading is that R8's
+purpose, "the pass submits what the explicit composition would", decides it:
+- **A negative submission** is an Admission control, not an I6-produced submission. It stays in its original module
+  and is not rerun. The rerun module asserts that the pass withholds it.
+- **A due submission in the same history** is rerun through the pass.
+- **The exclusion applies per submission, not per test**, so no due submission is dropped.
+
+The reviewer judged this a faithful D4 reading, so no SERIOUS CHALLENGE is needed.
+
 ## SERIOUS CHALLENGE SC-L9e-1: a `BLOCKER` without `blocking: true` is not a blocking report on `/3`
 
 - **What is wrong.** Manual §15.1's table says a `BLOCKER` "can block" "the raising task". The table qualifies
