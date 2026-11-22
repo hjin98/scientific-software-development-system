@@ -2250,8 +2250,9 @@ def supported_target(record: Mapping[str, Any], *, offers: bool) -> bool:
 def item_level_target_ok(support: Any, record: Mapping[str, Any]) -> bool:
     """Step 2 for an item-level review (gate-lift L9c-R2; Manual §3.4, §8.3 step 2, §5.10 (d); SD-224): a record of
     frame ``ADMITTED`` whose target equals, as a whole object, the item revision's integrated result
-    (``Workflow.item_level_target_at``) of the item whose work key is ``of``. A passing review's is derived at the
-    held head; an adverse (never-lost) review's in the state at its ``at`` entry, the admitted state it judges, as
+    (``Workflow.item_level_target_at``) of the item it names, resolved by its ``changes`` and never by its work
+    key ``of`` alone, which a same-work copy shares (Codex's review of ``fb6961cc``, B1). A passing review's is
+    derived at the held head; an adverse (never-lost) review's in the state at its ``at`` entry, the admitted state it judges, as
     RRB3 admits a never-lost record about an integrated ``X``. A given ``scope``, or any other member's difference,
     makes the target unequal to every derived one, which carries none, so it is refused here, per record."""
 
@@ -2259,7 +2260,7 @@ def item_level_target_ok(support: Any, record: Mapping[str, Any]) -> bool:
         return False  # a type-3 target names an admitted state, and a frame record's target is its frame's (§7.5)
     target = record["target"]
     at = target.get("at") if never_lost(record) else None
-    return Workflow(support).item_level_target_at(target.get("of"), at) == target
+    return Workflow(support).item_level_target_at(target, at) == target
 
 
 def gated(request: Mapping[str, Any], records: list, support: Any, change: Any, *,

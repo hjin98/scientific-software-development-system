@@ -514,5 +514,91 @@ class Scope(ScopeBuild, unittest.TestCase):
         self.assertNotIn(agent("stray"), self.work(f, newer)[2], "the tightened scope: notes/c.md outside it")
 
 
+class SameKeyCopiesBuild:
+    """Two accepted plans whose items share a work key (Manual §13.4; §5.10 (b): work copied across items or plans),
+    with different write scopes: ``plan.<copy>.item`` on ``records.md`` only, unpartitioned; ``plan.work.item`` on
+    ``records.md`` and ``notes/``, partitioned, both parts worked and integrated. Codex's review of ``fb6961cc``, B1,
+    its reproduction B. No ``test_`` method."""
+
+    def copies(self, copy: str) -> PartFlow:
+        from ._scenario import OWNER, Scenario, attested
+        from .test_partition import FILES, MANIFEST, NOTES, plan
+
+        units = MANIFEST[:MANIFEST.index('    [[unit]]\n    id = "src"')].replace("plan.work", f"plan.{copy}") \
+            .replace("plans/work.md", f"plans/{copy}.md")
+        narrow = plan().replace('write_scope = ["records.md", "notes/"]', 'write_scope = ["records.md"]')
+
+        class Copies(PartFlow):
+            def __init__(self) -> None:
+                self.sc = Scenario(units + MANIFEST + NOTES, {**FILES, "plans/work.md": plan(),
+                                                              f"plans/{copy}.md": narrow, "notes/a.md": "a\n",
+                                                              "notes/b.md": "b\n"})
+                self.accept_plan()
+                sc = self.sc
+                objective = {"unit": f"plan.{copy}.objective", "rev": sc.rev(f"plan.{copy}.objective")}
+                item = {"unit": f"plan.{copy}.item", "rev": sc.rev(f"plan.{copy}.item")}
+                sc.admit(*attested(judgment("PLAN_ACCEPTANCE", {"units": [f"plan.{copy}"]}, "ACCEPTED", actor=OWNER,
+                                            basis=[content(objective["unit"], objective["rev"]),
+                                                   content(item["unit"], item["rev"], "PLAN_CONTROL")],
+                                            fields={"objective": objective, "items": [item]})))
+                self.counter = 0
+
+            def item(self):
+                return next(i for i in self.w().items.all if i.unit == "plan.work.item")
+
+        f = Copies()
+        f.spend(f.item().obligation)
+        f.partition(f.budget_decision(f.item()), [(["o1"], ["records"]), (["o2", "o3"], ["notes.a", "notes.b"])])
+        f.work_part(f.item().parts[0], {"records.md": "# Records done\n"})
+        f.work_part(f.item().parts[1], {"notes/a.md": "a done\n", "notes/b.md": "b done\n"})
+        w = f.w()
+        self.assertEqual(len({i.key for i in w.items.all}), 1, "the premise: one work key")
+        self.assertEqual(sorted(i.unit for i in w.items.all), sorted(["plan.work.item", f"plan.{copy}.item"]))
+        self.assertEqual([list(w.s.plans.item_lint(i.unit)) for i in w.items.all], [[], []], "both lint clean")
+        return f
+
+
+class SameKeyCopies(SameKeyCopiesBuild, unittest.TestCase):
+    """B1 at derivation: the item a target names is resolved by its integrations, whichever plan sorts first."""
+
+    def test_the_target_names_its_own_item(self) -> None:
+        """§8.3 step 2 and §13.7 (the derived review's target matches, PASS and NO_PASS); §5.10 (b): ``W`` is the
+        item revision's write scope, here ``records.md`` and ``notes/``; the authors, the brief's item and the records
+        read the same item; the copy owns none of its records (§10.4's objections are the item's own); a target naming
+        no integration is no item's."""
+
+        import json as json_
+
+        from ssds.admission.engine import item_level_target_ok
+
+        for copy in ("aaa", "zzz"):
+            with self.subTest(copy=copy):
+                f = self.copies(copy)
+                w, target = f.w(), f.item().item_level_target
+                self.assertEqual(f.item().route.route, "item-level-review")
+                self.assertEqual(w.item_of_target(target).unit, "plan.work.item")
+                for outcome in ("PASS", "NO_PASS"):
+                    self.assertTrue(item_level_target_ok(w.d, judgment("REVIEW", target, outcome, actor=HUMAN)),
+                                    outcome)
+                units = sorted(u for u, _ in w.d.j._target_work(json_.dumps(target, sort_keys=True))[0])
+                self.assertEqual(units, ["notes.a", "notes.b", "records"])
+                (o,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target == target]
+                self.assertEqual(w.judged_authors(o), frozenset({agent("maker")}))
+                work = w.briefing.work(o)  # the brief's item, plan and written units (§16.5)
+                self.assertEqual((work.plan, sorted(work.written)), (f.item().plan, ["notes.a", "notes.b", "records"]))
+                adverse = f.item_level("NO_PASS")
+                w = f.w()
+                copy_item = next(i for i in w.items.all if i.unit == f"plan.{copy}.item")
+                self.assertEqual((copy_item._item_level_records, f.item()._item_level_records),
+                                 ([], [adverse["id"]]))
+                # a target naming no integration (a hand-built ``changes: []``) is no item's: fail closed
+                bare = judgment("REVIEW", {**target, "changes": []}, "NO_PASS", actor=HUMAN)
+                f.sc.admit(bare)
+                w = f.w()
+                self.assertIsNone(w.item_of_target(bare["target"]))
+                self.assertEqual(w.d.j._target_work(json_.dumps(bare["target"], sort_keys=True))[0], frozenset())
+                self.assertNotIn(bare["id"], f.item()._item_level_records)
+
+
 if __name__ == "__main__":
     unittest.main()

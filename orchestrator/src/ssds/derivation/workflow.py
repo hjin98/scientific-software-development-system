@@ -1730,7 +1730,7 @@ class Workflow:
                 out |= self.s.authors(entry["unit"], entry["rev"])
             return frozenset(out)
         if o.kind == "REVIEW" and "integrated" in target:
-            item = next((i for i in self.items.all if i.key == target["of"]), None)
+            item = self.item_of_target(target)  # never a same-key copy's (Codex's review of fb6961cc, B1)
             authors: set[str] = set()
             for part in item.parts if item is not None else ():
                 for unit, rev in part.outputs.items():
@@ -1831,20 +1831,22 @@ class Workflow:
 
     # -- the item-level review (§3.4 type 3, §13.7; gate-lift L9c) ----------------------------------------------
 
-    def item_with_key(self, key: Any) -> Any:
-        """The plan item whose work key is ``key`` (an item-level target's ``of``), or None."""
+    def item_of_target(self, target: Any) -> Any:
+        """The plan item whose integrated result an item-level target names (``ItemObligation.owns_target``), or None.
+        Never the first item with the target's work key: a same-work copy shares it (Codex's review of ``fb6961cc``,
+        B1). At most one item owns a target, since each integration entry integrates one item's work."""
 
-        return next((i for i in self.items.all if i.key == key), None)
+        return next((i for i in self.items.all if i.owns_target(target)), None)
 
     def entry_position(self, digest: Any) -> int | None:
         """The position of the entry whose digest is ``digest``, at or before the head, or None."""
 
         return next((e.position for e in self.s.h.chain.entries[: self.s.n + 1] if e.digest == digest), None)
 
-    def item_level_target_at(self, key: Any, at: Any = None) -> dict[str, Any] | None:
-        """The item revision's integrated result (``ItemObligation.item_level_target``) of the item whose work key is
-        ``key``: at the head, or, given an entry digest ``at``, in the state at that entry, the admitted state an
-        adverse review of it judges (gate-lift L9c-R2). None where no such item, entry or target exists."""
+    def item_level_target_at(self, target: Any, at: Any = None) -> dict[str, Any] | None:
+        """The integrated result (``ItemObligation.item_level_target``) of the item ``target`` names
+        (``item_of_target``): at the head, or, given an entry digest ``at``, in the state at that entry, the admitted
+        state an adverse review of it judges (gate-lift L9c-R2). None where no such item, entry or target exists."""
 
         w = self
         if at is not None:
@@ -1852,13 +1854,13 @@ class Workflow:
             if position is None:
                 return None
             w = self.at(position)
-        item = w.item_with_key(key)
+        item = w.item_of_target(target)
         return item.item_level_target if item is not None else None
 
     def item_level_carried(self, target: Any) -> list[dict[str, str]]:
         """The memory uncertainties an item-level review of ``target`` carries (Manual §16.11 (g); the register's S-10
         template-5 row as G2 workplan revision 10 replaces it, SD-227: "read on current results (each part's latest
-        integration)"; gate-lift L9c-R6). For each required part of the item whose work key is ``of``: its latest
+        integration)"; gate-lift L9c-R6). For each required part of the item the target names (``item_of_target``): its latest
         integrated enactment's transformation ``X`` and ``X``'s current result (R46); a route-1 uncertainty that
         result states is carried unless ``REVIEW(X)`` was discharged (``DISCHARGED`` or ``DISCHARGED_PROVISIONAL``,
         the integration's own criterion, so a ``REFUSED`` one carries it) in the state ``X``'s integration was
@@ -1867,7 +1869,7 @@ class Workflow:
         history: SD-227 refuses an integration whose relied-on reviews do not record the current uncertainty, and an
         integrated ``X``'s result never changes. A mismatch fails closed: it can only refuse an item-level review."""
 
-        item = self.item_with_key(target.get("of")) if isinstance(target, dict) else None
+        item = self.item_of_target(target)
         out: list[dict[str, str]] = []
         for part in item.parts if item is not None else ():
             e = part.latest_integrated

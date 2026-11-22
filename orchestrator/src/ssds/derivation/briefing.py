@@ -121,7 +121,7 @@ class Briefing:
             if holder is not None and w.current_result(o.target["transformation"]) != result:
                 item, part = holder.item, holder.part  # re-attested (R46): the revision its current result binds
         elif o.kind == "REVIEW" and o.target.get("integrated") == "ITEM":
-            holder = next((i for i in w.items.all if i.key == o.target.get("of")), None)
+            holder = w.item_of_target(o.target)  # the item it names, never a same-key copy (fb6961cc's B1)
             if holder is not None:
                 item, part, plan = holder.item, holder.part, holder.plan
         elif w.result_revalidation(o):

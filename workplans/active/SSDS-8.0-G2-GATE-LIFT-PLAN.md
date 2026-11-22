@@ -7284,8 +7284,9 @@ mislabels honest work and can fire recurrence.
     Disclosed at L10 beside F1.
   - RN2: no provisionally discharged `REVIEW(X)` case. The narrower mutant fails closed.
 - **Evidence:** full SSDS suite 199 files with none failing, the Core suite (363 tests; the wheel build needs
-  network), the protocol suite (435), `run_models.py --seeds` and the inventory check. Every mutant is killed, and the
-  no-op survives: 6 Admission-level, 11 derivation-level and the check's 4.
+  network), the protocol suite (435), `run_models.py --seeds` and the inventory check. Mutants: the 6
+  Admission-level, the 11 derivation-level and the check's 4 are each killed, and the no-op survives; the recheck's
+  S7 survives (RN2). (Corrected in place at revision 193: Codex's review of `fb6961cc`, N1.)
 - **Owed, unchanged:**
   - the stakeholder's operator check for SD-234 (N7);
   - N6, the cost of one historical derivation per part for each passing `ITEM` review, unmeasured;

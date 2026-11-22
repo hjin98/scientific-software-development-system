@@ -1035,12 +1035,31 @@ class ItemObligation(PendingReading):
                 "changes": sorted(entries[p].digest for p in positions)}
 
     @cached_property
-    def _item_level_records(self) -> list[str]:
-        """Every acting item-level review of this item's work, at any of its integrated results."""
+    def integration_entries(self) -> frozenset[str]:
+        """The digests of the entries integrating any of this item's parts, required or not: an integration entry
+        integrates one part's transformation, so these are this item's alone, never a same-key copy's."""
 
-        return [r for r in self.s.of_kind("REVIEW") if self.s.acts(r)
-                and isinstance(self.s.record(r)["target"], dict) and self.s.record(r)["target"].get("integrated") == "ITEM"
-                and self.s.record(r)["target"].get("of") == self.key]
+        entries = self.s.h.chain.entries
+        return frozenset(entries[e.integrated].digest for part in self._all_parts for e in part.integrated)
+
+    def owns_target(self, target: Any) -> bool:
+        """Whether an item-level target names this item's integrated result (§3.4 type 3, §13.7): its ``of`` is this
+        item's work key and every one of its ``changes`` integrated one of this item's parts. The work key alone is a
+        work-equivalence key, which a same-work copy in another item or plan shares (§13.4, §5.10 (b)); the changes
+        tell the items apart (Codex's review of ``fb6961cc``, B1). A target naming no integration is no item's. A
+        target's own ``scope`` is not read (SD-224)."""
+
+        if not isinstance(target, dict) or target.get("integrated") != "ITEM" or target.get("of") != self.key:
+            return False
+        changes = target.get("changes")
+        return isinstance(changes, list) and bool(changes) and set(changes) <= self.integration_entries
+
+    @cached_property
+    def _item_level_records(self) -> list[str]:
+        """Every acting item-level review of this item's work, at any of its integrated results: of a target this
+        item owns (``owns_target``), never a same-key copy's (Codex's review of ``fb6961cc``, B1)."""
+
+        return [r for r in self.s.of_kind("REVIEW") if self.s.acts(r) and self.owns_target(self.s.record(r)["target"])]
 
     def item_level_reviews(self) -> list[str]:
         target = self.item_level_target

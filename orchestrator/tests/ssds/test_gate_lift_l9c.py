@@ -315,6 +315,67 @@ class AfterReintegration(ItemLevelBuild):
         self.assertIn(adverse["id"], self.state().records)
 
 
+def copy_units(name: str) -> str:
+    """The manifest units of a second plan ``plan.<name>`` (``plans/<name>.md``), a copy of the fixture's plan."""
+
+    from .test_lint import MANIFEST
+
+    return MANIFEST[:MANIFEST.index('    [[unit]]\n    id = "src"')].replace("plan.work", f"plan.{name}") \
+        .replace("plans/work.md", f"plans/{name}.md")
+
+
+class SameKeyCopyBuild(ItemLevelBuild):
+    """A second plan, ``plan.<COPY>``, whose one item has the same prose and fixed fields as ``plan.work.item``, so
+    the same work key (Manual §13.4; §5.10 (b): work copied across items or plans). Accepted after the original item's
+    parts integrate. No ``test_`` method (Codex's review of ``fb6961cc``, B1, its reproduction A)."""
+
+    COPY = "aaa"
+
+    def setUp(self) -> None:
+        from .test_lint import plan_text
+
+        self.EXTRA_UNITS = ItemLevelBuild.EXTRA_UNITS + copy_units(self.COPY)
+        self.EXTRA_FILES = {**ItemLevelBuild.EXTRA_FILES, f"plans/{self.COPY}.md": plan_text(self.BLOCK)}
+        super().setUp()
+
+    def accept_copy(self) -> None:
+        s, copy = self.derive().s, f"plan.{self.COPY}"
+        acceptance = self.plan_acceptance(units=(copy,), objective={"unit": f"{copy}.objective",
+                                                                    "rev": s.view.rev(f"{copy}.objective")},
+                                          items=[{"unit": f"{copy}.item", "rev": s.view.rev(f"{copy}.item")}])
+        got = self.by_human(acceptance)  # PlanLedger's: an authenticated human's, attested
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        items = self.w().items.all
+        self.assertEqual((len(items), len({i.key for i in items})), (2, 1), "the premise: one work key, two items")
+
+
+class SameKeyCopy(SameKeyCopyBuild):
+    """B1: a same-work copy, whichever plan sorts first (``aaa`` here, ``zzz`` in ``SameKeyCopyAfter``), never
+    changes which item a target names."""
+
+    def test_the_original_items_review_is_admitted_beside_a_copy(self) -> None:
+        """Manual §13.7: the review of the item revision's integrated result; §8.3 step 2: its target exists and
+        matches. An unrelated item sharing the work key is not the item reviewed."""
+
+        target = self.parts_integrated()
+        self.accept_copy()
+        o = self.item_review()
+        self.assertEqual(o.target, target, "the premise: the original's review is still derived")
+        got, verdict, _ = self.by_reviewer(o, self.item_verdict(target))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = self.w()
+        self.assertEqual(w.answer(o), verdict["id"])
+        self.assertEqual(w.item_of_target(target).unit, "plan.work.item")
+        original = next(i for i in w.items.all if i.unit == "plan.work.item")
+        self.assertEqual(original.discharge(), "DISCHARGED")
+
+
+class SameKeyCopyAfter(SameKeyCopy):
+    """The order control: the copy's plan sorts after the original's."""
+
+    COPY = "zzz"
+
+
 class RealLedger(l3b.Served):
     """T12, L9c-R5 through ``cli.py``'s real-ledger composition (over a fixture home, never a real ledger, F1): no
     part can integrate there, so no item-level target is derived and step 2 refuses every ``ITEM`` review; the other

@@ -88,7 +88,8 @@ ITEM_SCOPES: dict[str, list[str]] = {}
 
 
 def item_scoped():
-    return mock.patch.object(Judgments, "_item_scope", lambda self, of, position: list(ITEM_SCOPES.get(of, [])))
+    return mock.patch.object(Judgments, "_item_scope",
+                             lambda self, target, position: list(ITEM_SCOPES.get(target.get("of"), [])))
 
 
 class ItemLevelJudgedContent(unittest.TestCase):

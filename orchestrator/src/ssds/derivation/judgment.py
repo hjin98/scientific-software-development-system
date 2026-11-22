@@ -710,7 +710,7 @@ class Judgments:
         at = State(s.h, position)
         if target["integrated"] == "ITEM":
             select = lambda k: self._key_of(k) == target["of"]  # noqa: E731
-            scope = self._item_scope(target["of"], position)
+            scope = self._item_scope(target, position)
         else:
             select = lambda k: s.h.integrations[k].transformation in set(target["changes"])  # noqa: E731
             scope = target.get("scope")
@@ -719,16 +719,17 @@ class Judgments:
         judged = frozenset((u, at.cur(u)) for u in inside)
         return judged, {piece: at.authors(*piece) for piece in judged}, self._unpieced_makers(select, position, scope)
 
-    def _item_scope(self, key: Any, position: int) -> list[str]:
+    def _item_scope(self, target: Any, position: int) -> list[str]:
         """An item-level review's scope (Manual §5.10 (b): "the item revision's write scope"; SD-224: ``W`` is derived
-        from the item's own work, never the record's ``scope``; gate-lift L9c-R3): the write scope of the item whose
-        work key is ``key``, in the state at ``position``, as the one context owner derives it for the whole item.
+        from the item's own work, never the record's ``scope``; gate-lift L9c-R3): the write scope of the item
+        ``target`` names in the state at ``position`` (``Workflow.item_of_target``, never the first same-key item:
+        Codex's review of ``fb6961cc``, B1), as the one context owner derives it for the whole item.
         Empty, so ``W`` is empty and reaches only its own target, where no such item exists there: never for a record
         step 2 admits, only for one salvaged before L9c or a hand-built history (fail closed, never ``None``)."""
 
         from .workflow import Workflow
 
-        item = Workflow.historical(self.s.h, position).item_with_key(key)
+        item = Workflow.historical(self.s.h, position).item_of_target(target)
         return list(item_context(item)[0]) if item is not None else []
 
     def _transformation_work(self, transformation: str, head: int | None) -> tuple[frozenset[tuple[str, str]], dict,
