@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
+  batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) proposed 2026-11-22, not checked, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its questions C65-C69 not asked; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
 Governing SSDP version: 7.2.1.
@@ -1792,6 +1792,334 @@ Option B adds the list member. Evidence: S-28's 13 cases (seven `proposed`).
   7b-iii.
 - **SERIOUS CHALLENGE SC-L9T1-1 (T1)** goes to the later Manual amendment batch under SD-226, with T2 (conditional)
   and W1-W3 (the batch head).
+
+## Batch 11: `REVIEW(X)` answered by a review that cannot discharge it (S-30), proposed 2026-11-22
+
+<a id="batch-11-review-x-answered-by-a-review-that-cannot-discharge-it-s-30-proposed-2026-11-22"></a>
+
+**Status: proposed 2026-11-22, not checked.** Governing SSDP 7.2.1.
+- **Who drafted it:** Claude (Anthropic family), as D3 under `source/roles/software-design/SKILL.md`, for SD-237's
+  Stage S item (stakeholder record item 142). It is AI-asserted design evidence, not stakeholder acceptance, and it
+  changes no accepted text and no code.
+- **Input:** the same-family survey `STAGE-S-REVIEW-X-SURVEY-B4CF6171-CLAUDE.md` (blob `fec1792a`), read in full and
+  re-verified here against the owner text it cites. Where the text does not support it, this batch corrects it
+  ("Corrections to the survey", below). Since the survey, plan revision 195 (`b81769b0`) repaired NF-1 and NF-2.
+- **Re-observed at `b81769b0`:** the survey's three probes and one drafting probe (`probe_sx4.py`: the item-level
+  coverless twin, and P7 with the minimum), all through signed Admission on scratch ledgers, no real ledger, no
+  network. The probes and their output (`draft/probe-run-b81769b0.txt`) are in the untracked
+  `scratch-l9-2026-11-20/stage-s-review-x/`. Every survey row reproduced except where NF-1's or NF-2's repair changed
+  it (P7, the twin; below).
+- **When rows bind:** only after the stakeholder answers C65-C69, the rows are applied as G2 workplan revision 11,
+  and a bounded GPT-family check of that application passes. Until then the family's members stay stopped, recorded
+  and disclosed at L10 (SD-237), and `test_gate_lift_l9_review_family.py`'s two cells stay `expectedFailure`.
+- **S-29** stays reserved for L9e.
+
+**SERIOUS CHALLENGE SC-SX-1 (confirmed against the owner text, widened): the accepted texts disagree on whether a
+pending candidate's review that loses currency for a cause other than its basis derives a route, and the reading the
+code takes leaves a revoked review with none.**
+- **Texts that derive one.** Catalogue §10.3: "A passing answer that later stops being current derives
+  `REVALIDATE`, a separate obligation". Catalogue §4.1: "a non-current judgment that a current obligation depends on
+  derives `REVALIDATE` (§10.2)". Catalogue §10.2's `REVALIDATE` row: "a judgment acting in the state (§5.2), no
+  longer current there, that a current obligation depends on". Catalogue §10.3's no-stranding paragraph lists among
+  the restoring routes "`REVALIDATE` (for an item obligation's review or task result, only of a pending candidate,
+  §10.4)": a limit by the holder's state, not by the cause.
+- **Texts that narrow it.** The same `REVALIDATE` row: "for an item obligation's review or task result, only where
+  §10.4's routes give it". §10.4's pending-candidate routes give a review's only for "a clean rebase that makes the
+  candidate's task result or review non-current". Catalogue §11.5 (3): "review is re-requested only where the
+  review's basis no longer holds, by the routes §10.4 gives a pending candidate". I4 widens §10.4 to "a context move
+  that stales only the review" and says it realizes §11.5 (3)'s basis wording; it is silent on revocation.
+- **The defect the narrow reading leaves.** A revoked review is acting (§5.2), its base is `F` (§5.3, §5.5), and
+  `REVIEW(X)` depends on it, so under the narrow reading P1, P2 and P5 below hold "a non-current judgment that a
+  current obligation depends on with neither a ready nor a waiting route" (catalogue §10.3; Manual §10.3: "with no
+  ready or waiting route"), a defect by the owner's own words.
+- **The code takes the narrow reading:** `_review_revalidations` (`workflow.py:1307-1338` at `b81769b0`) reads
+  `judgment_lost` and the SD-227 uncertainty only.
+- **Earliest owner:** catalogue §10.4, "the one owner of an item obligation's route", with the `REVALIDATE` row's
+  clause and §11.5 (3)'s "where the review's basis no longer holds" that point to it. I4 realizes them and is the
+  owner SD-237 names for the item. Manual §10.4 and §11.5 (3) need no change if they are read as summaries ("by the
+  routes §10.4 gives a pending candidate").
+
+**SERIOUS CHALLENGE SC-SX-2 (confirmed, narrowed for the passing half): after integration, a partitioned item's
+item-level review that loses currency has two simultaneously applicable readings, and an adverse item-level answer
+whose objection ends has no route in any accepted text.**
+- **The passing half is an ambiguity, not a silence** (the survey said "no route in any accepted text"). The
+  general `REVALIDATE` rule above applies literally unless the item-level review is "an item obligation's review"
+  under the row's restriction. An item obligation is an implementer's or investigator's (§10.4: "For an item
+  obligation `o` (implementer or investigator)"), and the item-level review judges the item revision's integrated
+  result (§13.7, target type 3), so the literal restriction may not reach it. SD-40's "no `REVALIDATE` ... for an
+  integrated enactment's review" names an enactment's review, which this is not. §10.4's closing paragraph ("A
+  judgment obligation keyed on a past event (... a partitioned item's item-level review) is derived only while what it
+  judged can still be current ..., so none waits on a revalidation that no admissible answer can satisfy")
+  presupposes such an obligation can wait on a revalidation. The opposite reading treats the item-level review as
+  the item's review under the restriction, and §13.7 then gives it only "waits on a part's re-dispatch" and "derived
+  anew when a part integrates again". The code takes the second reading.
+- **The adverse half has no route.** §10.3's adverse closure names "a new target, the adverse judgment's own author's
+  reassessment, or the owner's adjudication". Once an upheld challenge has revoked the adverse answer, the target is
+  unchanged and nothing derives either of the other two. `REVALIDATE` is for a passing judgment. Route 4's
+  `COORDINATE(plan)` reads a standing adverse review, so it ends with the objection (P8).
+- **Earliest owner:** catalogue §13.7 with §10.4's composite route, the register's REPLACE row "§10.4 route 4 for an
+  item-level review naming no part; §13.7 partition" (RR-6).
+
+**Decision boundary.**
+- **Decided by owner text, not asked:** invariants (i)-(v) below, the controls, and the principal path's close of
+  revocation (O1's "4 review lost").
+- **Put to the stakeholder,** each with its alternatives computed, never refuted: C65 (SC-SX-1), C66 (SC-SX-2), C67
+  (F1 and its item-level twin), C68 (the judge after revocation, a D4 detail for confirmation) and C69 (L9c's
+  integration).
+- **Not offered, refuted by owner text:** A1 and A3 (they make "answered" depend on state, against §10.3 and I4), and
+  E (re-dispatching `REVIEW(X)` after a loss, which is A3 by another route). Each partial design alone (A2, B, C or D)
+  strands some member, so none is offered alone; the one-predicate proposal alone does not close the family, as
+  Codex's B1 said.
+- **No item stopped as a Manual question.** Every recommended branch is a register REPLACE row on catalogue text the
+  register already governs.
+
+### Corrections to the survey
+
+1. **SC-SX-1 rests on four texts, not two** (above). The survey omitted catalogue §10.3's no-stranding parenthesis
+   ("only of a pending candidate"), which supports option B, and catalogue §11.5 (3)'s "only where the review's basis
+   no longer holds", which supports the narrow reading and which option B must replace. It also quoted the Manual's
+   §11.5 (3), which lacks the basis words, as I4's source; I4 cites the catalogue's.
+2. **SC-SX-2's passing half is an ambiguity** between two current readings, not a silence (above). B-i is therefore
+   a reading of present text, not a stretch of it; the adverse half is still unrouted.
+3. **NF-1 is repaired, fail-closed** (`b81769b0`): `covers_judged_content` is now required by `_qualifies` and by the
+   item predicate's review term. The minimum it enforces is the register's §4.3 row (SD-46's REPLACE: "a `content`
+   entry on every unit of `W`"), which governs, not the catalogue §4.3 row's "output `content` on every unit the parts'
+   latest integrated enactments changed" that the survey quoted. The repair creates the **item-level coverless twin of
+   F1**: re-observed, a coverless item-level `PASS` is admitted (`ACCEPT`), answers, discharges nothing, and a fresh
+   covering `PASS` on a fresh envelope is refused `OBLIGATION_ANSWERED`. It joins the family as a member.
+4. **P7's row is stale.** Its premise (an empty basis discharging the item) no longer holds. Re-observed with the
+   minimum, the covering item-level `PASS` discharges, its revocation strands, and NF-2's repair closed the
+   fixture-envelope exit the survey recorded (a second bound `PASS` is now refused `OBLIGATION_ANSWERED`). The strand
+   is unchanged; the escape is gone.
+5. **A2 must reach item-level targets too,** or the twin stays open under A2 alone. Its coverage is admission-fixed
+   there: `covers_judged_content` reads containment at the target's own `at` position.
+6. **B change 1's "the short-circuit's 'another current' must also exclude `REVOKED`" is implied,** not separate: the
+   short-circuit counts only reviews outside the lost set, and B widens that set to `REVOKED`. A scratch mutant of the
+   separate clause survives in the model for that reason.
+7. **Survey question 4** (wait for C, or integrate L9c with NF-1 open) is superseded by the repair and is restated as
+   C69.
+
+### S-30. The family: members, invariants, designs (SD-237; Manual §4.2, §5.3, §5.10, §10.3, §10.4, §13.7; catalogue §4.1, §4.3, §10.2-§10.4, §11.5 (3), §13.7; I1, I4; register SD-227 row)
+
+**What "answer", "discharge" and "current" mean (verified; survey §1).**
+- **Answer** (Manual and catalogue §10.3, R9): the first judgment acting there of its kind on its exact target, bound
+  to the obligation or recorded on its target by an authenticated human; a non-independent passing judgment does not
+  answer an obligation that requires independence. Nothing makes an answer depend on currency, status, coverage or
+  uncertainty, and "answered" is monotone: "never dispatched again" (§10.3); "`REVIEW(X)` itself is answered once" (I4).
+  The only exception is a task that ended with no admitted judgment. `Workflow.answer` and `_answers` implement this.
+- **Discharge** (Manual and catalogue §10.4): some current qualifying passing judgment of its kind on its subject,
+  read over all judgments, not the answer; `REFUSED` for an answered obligation under a standing adverse judgment;
+  not latched (SD-36).
+- **Current** (§5.5): base `F` for a `REVOKED` or `BLOCKED` record, a failed basis entry, a vetoed or non-independent
+  one; `P` when `PROVISIONAL`. Coverage is not a currency term: it is the kind's mechanical minimum (Manual §4.2:
+  "An actor can add to the mechanical minimum, never remove from it"; catalogue §4.3; the register's §4.3 row).
+- **The family's root:** "a passing answer discharges it (§10.4)" (Manual §10.3) is false as a universal statement.
+  A passing answer can be non-covering (F1, the twin), stale, revoked or blocked, or lack the current uncertainty
+  (SD-227). Of these, only staleness and the uncertainty drift have a stated route today; `BLOCKED` and `PROVISIONAL`
+  are waits by design.
+
+**The member table (observed at `b81769b0` unless marked).** Every history uses signed Admission on scratch ledgers.
+"Revoke" is a human's blocking `CHALLENGE` then an attested human `ADJUDICATION UPHELD`.
+
+| # | Holder and history | At `b81769b0` | Strands? | Recommended route, completed |
+|---|---|---|---|---|
+| P1 | item; a covering `PASS` revoked (B1 alone) | answered, `OPEN`, no `REVALIDATE`, no end | yes | `REVALIDATE(r)`, a different judge's re-review, `DISCHARGED` |
+| P2 | item; `R1` stale, `R2` bound to `REVALIDATE(R1)` revoked | answer `R1`; no `REVALIDATE` (the short-circuit counts `R2`) | yes | `REVALIDATE(R1)`, `REVALIDATE(R2)`; the first qualifying re-review ends the other; `DISCHARGED` |
+| P3 | item; independent `PASS`, basis misses `X`'s outputs (F1) | admitted, answers, `qualifies` False; a covering one refused `OBLIGATION_ANSWERED` | yes | refused at admission (C); `REVIEW(X)` stays `READY`; `DISCHARGED` |
+| P4 | principal `CONTRACT` candidate; as P3 | `CONTRACT` `WAITING`, no end (O1 needs a lost review) | yes | as P3 |
+| P5 | part's pending candidate; covering `PASS` revoked | as P1 | yes | as P1 |
+| P6 | part; as P3 | as P3 | yes | as P3 |
+| P7 | item level; covering `PASS` revoked (re-observed with the minimum) | answered, `OPEN`, item `OPEN`, parts `DISCHARGED`; a second bound `PASS` refused `OBLIGATION_ANSWERED` | yes | a re-keyed item-level `REVIEW` (B-ii), `DISCHARGED` |
+| P8 | item level; `NO_PASS` naming no part, revoked | `COORDINATE` gone with the objection; answered, `OPEN` | yes | re-keyed (B-ii), `DISCHARGED` |
+| twin | item level; coverless `PASS` (new at `b81769b0`) | admitted, answers, item `OPEN`; a covering one refused `OBLIGATION_ANSWERED` | yes | refused at admission (C), `READY`, `DISCHARGED` |
+| — | item; a human's **unbound** non-covering `PASS` (inferred, not probed) | answers by its second clause | yes (inferred) | as P3 |
+| — | item level; stale with no part moved (inferred: the reviewer's own recorded read moves) | no route | yes (inferred) | re-keyed (B-ii) |
+| — | item level; revoked `NO_PASS` naming a part (inferred, not built) | the part's predicate holds again; nothing re-derives | yes (inferred) | re-keyed (B-ii) |
+
+**Not members** (survey §2, verified): a stale review (I4's `REVALIDATE`); an uncertainty drift (SD-227's row); a
+`BLOCKED` or `PROVISIONAL` review (the `ADJUDICATE(c)` wait); a vetoed one (`REFUSED`, end 4 and
+`ADJUDICATE_DISAGREEMENT`); a revoked principal review (O1's "4 review lost"). Not examined: supersession of a revoked
+review, `LEDGER_LOSS` and `REQUALIFY`, rebase frames, `JOINT_INVARIANT` and `HIGH_CONSEQUENCE` (SD-235), and the
+other judgment kinds (`ACCEPT`, `GATE`, `PLAN_ACCEPT`, `SPEC_REVIEW`), of which only `_revalidations`' handling of a
+revoked `ACCEPT`/`GATE`/`PLAN_ACCEPT` was read.
+
+**Invariants every design keeps (each with its control, all `settled`).**
+- (i) An adverse answer closes the obligation and stays `REFUSED` while it stands: an item's in-scope `NO_PASS` ends
+  `X` (I1 end 4) and takes the next iteration; an item-level one naming no part goes to `COORDINATE(plan)` (route 4).
+- (ii) `BLOCKED` and `PROVISIONAL` stay waits on `ADJUDICATE(c)`, with no route around a pending challenge (P10, P11);
+  `PROVISIONAL` discharges as `DISCHARGED_PROVISIONAL` only inside an override whose scope lists `REVIEW` (catalogue
+  §10.5; not probed). Under B a `BLOCKED` qualifying review beside a stale one still counts as present, so no
+  `REVALIDATE` of the stale sibling is derived while the challenge is open (`proposed`).
+- (iii) The independence classification stays fixed at admission (§5.10 (f)); a non-independent `PASS` does not answer.
+- (iv) I1's latches revive nothing: a revoked in-scope `NO_PASS` after end 4 leaves `X` ended and the item
+  re-dispatching (P9).
+- (v) "Answered" stays monotone: revocation leaves the same record the answer, and a cause drift keeps the answer and
+  derives one route (SD-227's row).
+- **Controls also kept:** P12, a human's unbound covering `PASS`, discharges `REVIEW(X)` but is an exit outside
+  derivation, not a §10.3 route; the real-ledger entry policy (`shadow_boundary`) still refuses candidates and
+  `TASK_RESULT`s.
+
+**The designs.** Each is computed in `models/review_x_gl.py`. Its real-ledger effect under F1 is none in every case:
+`REVIEW` passes `shadow_boundary` by kind, but a transformation or item-level target needs a candidate or an
+integration, and every candidate and `TASK_RESULT` is refused at the boundary (`admission/engine.py`,
+`_BOUNDARY_KINDS`). That rests on a code reading, not the ledger's contents; SD-234's operator check stays owed.
+
+- **A2: one predicate's admission-fixed part.** `answer` skips a passing review of a transformation or item-level
+  target that lacks its minimum (`covers_outputs`; `covers_judged_content`). Currency stays discharge's alone.
+  - Closes F1 (P3, P4, P6), the human unbound variant and the twin; keeps (i)-(v), since coverage is fixed by `id(X)`
+    or the target's `at` and the record. A structural change under a transformation's frame could alter I2's
+    containment: D4 must show it cannot, or re-read it at integration.
+  - Leaves B1 (P1, P2, P5) and the item level (P7, P8) stranded.
+  - Must be scoped to those targets: applied to `ACCEPT` or a subject-triple `REVIEW` (boundary kinds on the real
+    ledger) it would change Admission's `OBLIGATION_ANSWERED` and `HUMAN_ATTENTION`'s `_open`.
+  - Tests owed: after the non-covering review, `REVIEW(X)` reads `READY` with an eligible reviewer; the real
+    Dispatcher issues it (`would_issue`, not a fixture envelope); a covering review bound to it is admitted through
+    signed Admission with no `OBLIGATION_ANSWERED`, reads `DISCHARGED`, and the integrating request is `ACCEPT`ed
+    (for the principal: the integration, or `CONTRACT` ready again; for the twin: the item `DISCHARGED`).
+- **B: keep the answer, add the route after loss.**
+  - Change 1: for an item's or a part's pending candidate, the loss predicate becomes `judgment_lost ∨
+    ¬review_records_uncertainty ∨ status1 = REVOKED`. `BLOCKED` and `PROVISIONAL` are not losses. A later successful
+    counter-challenge makes the review current again and its `REVALIDATE` ends ("current again", §10.2): nothing
+    latches. The principal path is unchanged (O1). It aligns the review path with `_revalidations`, which already
+    derives `REVALIDATE` for a revoked `ACCEPT`/`GATE`/`PLAN_ACCEPT` answer.
+  - Change 2, B-ii: after an item-level answer is lost (revoked, passing or adverse; or passing and stale with no
+    part's outputs moved), a fresh item-level `REVIEW` keyed on the item revision's integrated result and the lost
+    answer, as SD-54's chain keys a decision "on the answer it follows". It is unanswered and dispatchable, and its
+    brief carries the challenge and its upholding, or the moved read.
+  - Change 2, B-i: `REVALIDATE` of a lost passing item-level review (the general rule, under SC-SX-2's first reading),
+    with `COORDINATE(plan)` for a revoked adverse one, which no `REVALIDATE` can answer.
+  - Closes P1, P2, P5, and with change 2 P7, P8 and the inferred item-level members. Leaves F1 and the twin (nothing
+    is lost), so it needs C or A2 beside it. Keeps (i)-(v).
+  - Tests owed: P1, P2, P5: `REVALIDATE(<revoked>)` (and `REVALIDATE(R1)` in P2) is derived and `READY` with an
+    eligible judge; the Dispatcher issues it; a re-review bound to it is admitted through signed Admission;
+    `REVIEW(X)` reads `DISCHARGED`; the integrating request is `ACCEPT`ed, the integration entry being the completing
+    route. P7, P8: the re-keyed obligation (or B-i's `REVALIDATE`) is `READY` and issued; a fresh review is admitted;
+    the item reads `DISCHARGED` (or, for a fresh `NO_PASS`, `REFUSED` then its `COORDINATE` chain). Each test carries
+    a mutant control restoring today's predicate, which must fail.
+- **C: enforce the review's minimum at Admission.** A passing `REVIEW` of a transformation or item-level target whose
+  basis lacks the minimum is refused, at step 6 or by step 2's existing `BASIS_MINIMUM` reading, with a named code,
+  reading the same coverage `covers_outputs` and `covers_judged_content` read. Adverse reviews are exempt (§5.10 (d):
+  they object by existence). Scoped away from subject-triple `REVIEW` and `ACCEPTANCE`.
+  - Closes F1, the human unbound variant and the twin at the source, so no reader of admitted records sees a pass
+    that discharges nothing; it is Manual §4.2's "never remove from it" made an Admission refusal, which
+    `admission/checks.py:35-37` today calls "a reading".
+  - Leaves a coverless record admitted before C (fixture ledgers only) stranded unless A2 is beside it.
+  - Fixture consequence: tests that admit coverless reviews must carry the minimum, as `b81769b0` already did for
+    `PartFlow.item_level` and L9c's `item_verdict`. That is test data, not a regression.
+  - Tests owed: the non-covering review is refused with the named code; `REVIEW(X)` is still `READY`, a covering
+    review discharges it, and the integration is `ACCEPT`ed; at item level the coverless `PASS` is refused and a
+    covering one discharges the item.
+- **D: a revoked review ends `X`.** I1's end 4 gains "the review on which `REVIEW(X)` rests revoked, with no other
+  current qualifying review", for an item's and a part's candidate (O1's principal rule); at item level the parallel
+  is `COORDINATE(plan)`.
+  - Closes P1, P2, P5 uniformly, and P7, P8 through the principal. It latches like R56's "4 current result revoked",
+    so a later counter-challenge restores nothing: the candidate, whose review and not whose work was found wrong, is
+    discarded, iteration budget is spent, and a spent budget goes to `COORDINATE(plan)`. R56's reason ("a
+    re-attestation would bypass the ruling") does not carry over: a fresh review does not bypass a ruling on the old
+    review.
+  - Tests owed: after revocation the end is latched, the next iteration's task is issuable through `would_issue`, and
+    its result is admitted.
+- **Refuted, not offered:** A1 (`answer` requires the whole of `_qualifies`) makes `REVIEW(X)` ready again beside
+  SD-227's `REVALIDATE` after a drift, two routes for one loss; A3 (and currency) and E (re-dispatch `REVIEW(X)` after
+  loss) break "answered once" (§10.3, I4) and would re-dispatch past a `BLOCKED` wait unless they duplicated (ii).
+
+**Recommendation: C + A2 + B, with B-ii at item level, and the revoked review's judge excluded from its re-review.**
+- C closes F1 and the twin where the owner puts the duty, on the record's basis. A2 is defence in depth for records
+  admitted before C, and gives "one predicate" its sound meaning: answer and discharge share admission-fixed
+  eligibility, and currency stays discharge's alone.
+- B gives the route after loss with the `REVALIDATE` that catalogue §10.3 and §4.1 already name, keeps the answer,
+  latches nothing, and aligns the review path with the general `_revalidations`.
+- B-ii is the only item-level option that routes a revoked adverse answer without sending a re-reviewable question
+  to the principal.
+- D is the conservative fallback if the stakeholder wants no new route.
+
+**Questions for the stakeholder (none asked yet).**
+- **C65 (SC-SX-1). May a pending candidate's revoked review derive `REVALIDATE(review)`?**
+  - **Recommended: yes (B).** The register replaces catalogue §10.4's pending-candidate review route ("a clean
+    rebase") and §11.5 (3)'s "where the review's basis no longer holds" with "a passing review that stops being
+    current, for any cause but an open challenge or a veto", for items and parts. Computed: P1, P2 and P5 take
+    `REVALIDATE` and discharge; after a counter-challenge the review discharges again
+    (`c65_a_counter_challenge_restores_the_review_under_b_not_under_d`).
+  - **Alternative: D,** revocation ends `X` as it already does for a principal's candidate. Computed: P1, P2 and P5
+    take the next iteration; after a counter-challenge the candidate stays discarded.
+- **C66 (SC-SX-2). After an item-level answer is lost, which route?**
+  - **Recommended: B-ii,** a fresh item-level `REVIEW` re-keyed on the lost answer, for a revoked passing or adverse
+    answer and a stale passing one with no part moved. Computed: P7, P8 and both inferred members discharge.
+  - **Alternative B-i:** `REVALIDATE` of a lost passing item-level review (adopting SC-SX-2's first reading of
+    present text), with `COORDINATE(plan)` for a revoked adverse answer. Computed: P7 discharges; P8 goes to the
+    principal.
+  - **Alternative: `COORDINATE(plan)`** for every such loss. Computed: P7 and P8 go to the principal.
+- **C67 (F1 and the twin). Is Manual §4.2's "never remove from it" an Admission refusal?**
+  - **Recommended: C + A2.** Computed: P3, P4, P6, the human variant and the twin are refused at admission and stay
+    `READY`; a pre-C record is skipped by `answer`.
+  - **Alternative: A2 alone,** the minimum a derivation term only. Computed: every member closes, but the coverless
+    pass stays admitted and visible to every reader of admitted records (`c67_c_keeps_a_coverless_pass_off_the_ledger_
+    and_a2_alone_does_not`).
+  - **Alternative: C alone.** Computed: closes every member except a coverless record admitted before C
+    (`a_coverless_record_admitted_before_c_is_skipped_by_a2`), which exists only on fixture ledgers.
+- **C68 (D4 under B, for confirmation). Is a revoked review's own judge excluded from its `REVALIDATE`?**
+  - **Recommended: yes,** and the brief carries the challenge and its upholding. Computed: with only that judge
+    eligible, the obligation waits on an eligible judge (human attention, SD-51).
+  - **Alternative:** the judge stays eligible. Computed: that judge's re-review discharges.
+- **C69. Does L9c's integration wait for this batch's rows to be built?**
+  - **Recommended: no.** L9c integrates with the family's item-level members (P7, P8, the twin and the inferred ones)
+    disclosed at L10 as fail-closed strands. After NF-1's and NF-2's repairs none of them discharges wrongly or
+    admits a second answer; every one leaves the item `OPEN`, a liveness loss on fixture and shadow ledgers only (F1).
+    SD-237 orders Stage S before further additive repair of the family, not before unrelated integration.
+  - **Alternative:** hold L9c until the rows are built, so that no integrated build carries an item-level strand.
+
+**Proposed register rows (G2 workplan revision 11; text only, the workplan is not edited).**
+
+| Catalogue § | Disposition | Realizes Manual § | Evidence | Closes once built |
+|---|---|---|---|---|
+| §10.4 "Routes of an item obligation", the pending-candidate ordinary routes; §10.2's `REVALIDATE` row ("only where §10.4's routes give it"); §11.5 (3); the integration design I4 (S-30, SC-SX-1, C65) | **REPLACE** (C65 option B). For an item's or a part's pending candidate, a passing review of `X` that is no longer current, for any cause (basis or context moved, I4; `X`'s current route-1 uncertainty not recorded, SD-227; `REVOKED` by an upheld challenge), derives `REVALIDATE(review)`, held by a reviewer other than that review's judge, while no other passing review of `X` qualifies and is outside the lost set. A `BLOCKED` or `PROVISIONAL` review is not lost: it keeps `ADJUDICATE(c)`'s wait, and no `REVALIDATE` of a stale sibling is derived while it is open. A review current again ends its `REVALIDATE`. The brief carries the challenge and its upholding. `REVIEW(X)` stays answered. The principal's `CONTRACT` candidate is unchanged (O1, "4 review lost"). §11.5 (3) reads "where the review is no longer current". Option D instead adds to I1's end 4 "the review on which `REVIEW(X)` rests revoked, with no other current qualifying review", latched | §10.3, §10.4, §11.5 (3) | `cases_gl_review_x` S-30 (P1, P2, P5, C65, C68, invariants (ii), (v)); the stopped `test_gate_lift_l9_review_family.py` cells replaced by completing-route tests | Codex's B1 (c4b15bea), both histories; P5 |
+| §13.7 the item-level review; §10.4 route 4 for an item-level review naming no part (the RR-6 REPLACE row) (S-30, SC-SX-2, C66) | **REPLACE**, adding (C66 option B-ii): after a partitioned item's item-level answer is lost (a `REVOKED` passing or adverse answer, or a passing answer no longer current while no part's outputs have moved), a fresh item-level `REVIEW` is derived, keyed on the item revision's integrated result and the lost answer (SD-54's chain pattern). It is unanswered and dispatchable, step 7's answered refusal reads its own identity, and its brief carries the challenge and upholding or the moved read. Route 4 and §13.7's waits are unchanged. Option B-i instead derives `REVALIDATE` of a lost passing item-level review and `COORDINATE(plan)` for a revoked adverse one; the third option is `COORDINATE(plan)` for every loss | §10.3, §13.7 | `cases_gl_review_x` S-30 (P7, P8, the inferred item-level members) | P7, P8 |
+| §4.3 the `REVIEW` row and the register's §4.3 row (`W`); §8.3 steps 2 and 6; §10.3's answer (S-30, F1, C67) | **REPLACE**, adding (C67, C + A2): Admission refuses, with a named code, a passing `REVIEW` of a transformation or item-level target whose basis lacks its mechanical minimum (the content entries `covers_outputs` and `covers_judged_content` read). Adverse reviews are exempt. A subject-triple `REVIEW` and `ACCEPTANCE` are untouched. A passing review of those targets lacking its minimum answers nothing (A2), for records admitted before the refusal | §4.2, §8.3, §10.3 | `cases_gl_review_x` S-30 (P3, P4, P6, the twin, the human variant, the pre-C record, C67) | F1 (O1's recheck), the item-level twin (`b81769b0`) |
+
+C69 is a sequencing decision and adds no row. The SD-227 row and the RR-6 row's route 4 keep their dispositions.
+
+**Model and case counts.** Model `models/review_x_gl.py`; cases `models/cases_gl_review_x.py`, registered in
+`run_models.py` after `cases_gl_cutover`.
+- **Cases:** 32. **14 `settled`**, decided by owner text, each computed on the recommended design (with `built`
+  beside it) so the case also shows that design keeps the invariant; **18 `proposed`**, the recommended branch's
+  expected value, not a settlement.
+- **Refuted readings:** 20, all reproduced. `built` is refuted by §10.3 on each of the 13 member cases and on the
+  aggregate; the components A2, B, C and D alone on the aggregate; B alone on P3 and the twin; D alone on P4; A3 and
+  A1 on invariant (v).
+- **Alternatives** computed, never refuted: `D_route`, `Bi`, `coord`, `A2_only`, `C_only`, `judge_allowed`.
+- **Scratch mutation pass** (untracked `draft/mutants_review_x.py`): 10 mutants. Eight killed: B1's widening
+  removed, B1 also treating `BLOCKED` as a loss, B-ii removed, C removed, A2 removed, the `ADJUDICATE` wait removed,
+  D's latch removed, the judge exclusion removed. Two survive: a no-op, and `REFUSED` without "answered" (an
+  unanswered obligation under a standing adverse review is not modelled). It is evidence about the cases, not the
+  readings.
+- **Bounds:** the model is an abstract state with one review obligation and the reviews on its target. Its
+  `complete` follows one step with a fresh covering independent answer. It proves no derivation, dispatch,
+  issuability, admission or integration; those are the tests each design owes, through signed Admission and the real
+  Dispatcher. Its `built` reading is transcribed from probe observations, not derived from the code.
+
+### Bindings
+
+Candidate `b81769b0460ee2b4f6a31221738c213da21bf080`. Blobs:
+- the Manual `38f75696`: §4.2, §5.3, §5.10 (f)-(g), §8.3 step 7, §10.3, §10.4, §11.5 (3), §13.7;
+- the catalogue `90bf3eae`: §4.1, §4.3 (the `REVIEW` row), §10.2 (the `REVALIDATE` row), §10.3 (no stranded
+  obligation; answered judgment obligations), §10.4 (discharge; routes 1-6 and the closing paragraph), §10.5,
+  §11.5 (3), §13.7;
+- the integration design `c05e3980`: I1, I4;
+- the G2 register `6de907ee`: §4.2's §4.3 row (SD-46), the RR-6 row, revision 10's SD-227 row;
+- the stakeholder record `6ce06b20`: SD-40, SD-54, SD-227, SD-234, SD-235, SD-237;
+- the gate-lift plan `c903cf12`: revisions 190-195;
+- the survey `fec1792a`; Codex's review `b357a494` (B1) and recheck `bad284dd` (its oracle limit).
+
+Code read, at the same commit: `derivation/workflow.py` (`fe92b374`: `answer`, `_answers`, `_qualifies`,
+`discharge`, `_revalidations`, `_review_revalidations`, `covers_outputs`, `covers_judged_content`, `binding_index`),
+`derivation/items.py` (`a0a08517`: the item predicate's review term, `ContractCandidate`'s lost reviews) and
+`admission/legality.py` (`043bb774`: step 7's answered refusal). Stopped tests read:
+`orchestrator/tests/ssds/test_gate_lift_l9_review_family.py`.
+
+PEM stays cold: SD-237 already admitted the family to Stage S, and its history is the cited records; no memory
+question changes this batch's decision. No D1 or D2 authority is read or changed. No empirical scientific result is
+produced or reviewed; the realized results are the probe runs on scratch ledgers, the model harness and the scratch
+mutation pass, all design diagnostics.
 
 ## Checks
 
