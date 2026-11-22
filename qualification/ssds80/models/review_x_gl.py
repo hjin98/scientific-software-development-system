@@ -327,7 +327,9 @@ def complete(state: State, design: str, judge_rule: str = "prefer") -> str:
         # the recheck's RB2: a lost adverse item-level answer keeps answering the target, which is keyed on the work
         # key and the parts' latest integrations, so the decision's chain completes only by an R2 amendment, a
         # withdrawal or a PARTITION, each re-executing work no one found wrong (an AMEND elsewhere loops to the
-        # recurrence hold; a DECLINE is route 4's open point)
+        # recurrence hold; a DECLINE is route 4's open point). Only a lost adverse answer reaches this branch in the
+        # cases; route 4's own decision for a standing adverse review is not "decision only" and no case models it
+        # (the recheck of batch 11 revision 3, RN7)
         return "decision only"
     if kind in ("COORDINATE", "PART_ROUTE"):
         return kind

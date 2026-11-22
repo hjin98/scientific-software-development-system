@@ -2152,8 +2152,10 @@ read at admission; the Dispatcher preferring a judge other than any revoked revi
       part-naming one and the human adverse member discharge on a fresh review. After an adverse re-review it reaches
       route 4 and route 4's `DECLINE` point (RN1).
     - **The interim, until the amendment:** each adverse member stays a disclosed fail-closed strand. It discharges
-      nothing wrongly; the item stays `OPEN` and cannot pass (computed: `stranded`, the item `OPEN`). It is disclosed
-      at L10 with SD-237's other stopped members.
+      nothing wrongly; the item stays `OPEN` and cannot pass by any derived route (computed: `stranded`, the item
+      `OPEN`). An authenticated human's unbound covering item-level `PASS` is still admitted and discharges it (P12's
+      exit, a legitimate judgment, not a derived route; the recheck of `3b037d57`'s revision, RN6). It is disclosed at
+      L10 with SD-237's other stopped members.
     - **Alternative: `COORDINATE(plan)` now,** existing kinds. Its cost (RB2): the decision's chain completes only by
       an R2 amendment, a withdrawal or a `PARTITION`, each re-executing work no one found wrong; an `AMEND` elsewhere
       loops to the recurrence hold, and a `DECLINE` is route 4's open point. Computed: `reaches a decision`.
