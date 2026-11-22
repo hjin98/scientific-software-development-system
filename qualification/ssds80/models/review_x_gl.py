@@ -32,9 +32,11 @@ complete) and gives what it reaches. A design is a set of features:
   discharges the item-level ``REVIEW``, and it ends when that holds. It is a new system obligation kind, so it needs a
   Manual §10.2 amendment (the recheck's RB1). ``Bii0`` is revision 0's re-keyed ``REVIEW`` under §10.3's answer rule, refuted: a
   human's lost answer answers it at once;
-* ``Bi`` (recommended since revision 2): ``REVALIDATE`` of a lost passing item-level review, §10.2's restriction
-  read as not reaching an item-level review, with ``COORDINATE(plan)`` for a revoked adverse one (which no
-  ``REVALIDATE`` can take); the model stops at that decision, which inherits route 4's settlement; ``coord``: ``COORDINATE(plan)`` for every such loss;
+* ``Bi`` (C66 (a), recommended since revision 2): ``REVALIDATE`` of a lost passing item-level review, §10.2's
+  restriction read as not reaching an item-level review. For a lost adverse one (which no ``REVALIDATE`` can take),
+  C66 (b) since revision 3: ``Bii_adv``, ``REREVIEW`` after the Manual §10.2 amendment (recommended); ``coord_adv``,
+  ``COORDINATE(plan)`` now, whose chain completes only by re-executing the item (``complete`` reports "decision
+  only"); or neither, the ``interim`` before the amendment, a fail-closed strand; ``coord``: ``COORDINATE(plan)`` for every such loss;
 * ``C``: Admission refuses a passing review of a transformation or item-level target that lacks its minimum, an
   adverse one exempt (a record admitted before the refusal existed, ``pre_c``, is kept);
 * ``D``: a revoked review on which ``REVIEW(X)`` rested, with no other current qualifying review, ends ``X`` (I1 end
@@ -88,17 +90,20 @@ DESIGNS = {
     "C": frozenset({"C"}),
     "D": frozenset({"D"}),
     # complete designs offered to the stakeholder (plan §8's simplification rule: revision 1 recommended C alone;
-    # revision 2, the recheck's RB1, recommends B-i, existing obligation kinds only, at item level)
-    "proposed": frozenset({"C", "B1", "Bi", "cov_adm"}),
-    "C_A2": frozenset({"C", "A2", "B1", "Bi", "cov_adm"}),
-    "A2_only": frozenset({"A2", "B1", "Bi", "cov_adm"}),
+    # revision 2, the recheck's RB1, B-i at item level; revision 3, the recheck's RB2, splits C66: (a) B-i for a lost
+    # passing answer, (b) B-ii's REREVIEW for a lost adverse one, after a Manual §10.2 amendment)
+    "proposed": frozenset({"C", "B1", "Bi", "Bii_adv", "cov_adm"}),
+    "interim": frozenset({"C", "B1", "Bi", "cov_adm"}),          # before the amendment: (b) a fail-closed strand
+    "Bi_coord": frozenset({"C", "B1", "Bi", "coord_adv", "cov_adm"}),  # (b)'s alternative, COORDINATE(plan) now
+    "C_A2": frozenset({"C", "A2", "B1", "Bi", "Bii_adv", "cov_adm"}),
+    "A2_only": frozenset({"A2", "B1", "Bi", "Bii_adv", "cov_adm"}),
     "Bii": frozenset({"C", "B1", "Bii", "cov_adm"}),      # a new system kind: a Manual §10.2 amendment
     "coord": frozenset({"C", "B1", "coord", "cov_adm"}),
     "D_route": frozenset({"C", "D", "cov_adm"}),
     # refuted or diagnostic variants
     "Bii0": frozenset({"C", "B1", "Bii0", "cov_adm"}),
-    "cov_now": frozenset({"C", "B1", "Bi"}),
-    "C_A2_cov_now": frozenset({"C", "A2", "B1", "Bi"}),
+    "cov_now": frozenset({"C", "B1", "Bi", "Bii_adv"}),
+    "C_A2_cov_now": frozenset({"C", "A2", "B1", "Bi", "Bii_adv"}),
 }
 
 
@@ -244,7 +249,14 @@ def route(state: State, f, disc: str, ans) -> tuple | None:
         # recorded on its target by an authenticated human: a human's lost answer is that judgment (the check's B1)
         return None if ans.human else ("REKEYED", ans.rid)
     if "Bi" in f:
-        return ("REVALIDATE", (ans.rid,)) if lost_pass else ("COORDINATE",)
+        if lost_pass:
+            return ("REVALIDATE", (ans.rid,))
+        # the adverse leg (revision 3, the recheck's RB2): REVALIDATE cannot take a lost adverse answer
+        if "Bii_adv" in f:
+            return ("REREVIEW", ans.rid)       # after the Manual §10.2 amendment (C66 (b), recommended)
+        if "coord_adv" in f:
+            return ("COORDINATE",)             # C66 (b)'s alternative: completes only by re-executing the item
+        return None                            # the interim: a disclosed fail-closed strand until the amendment
     if "coord" in f or "D" in f:
         return ("COORDINATE",)
     return None
@@ -311,6 +323,12 @@ def complete(state: State, design: str, judge_rule: str = "prefer") -> str:
     if r is None:
         return "stranded" if readiness == "ANSWERED" else disc
     kind = r[0]
+    if kind == "COORDINATE" and state.holder == "item_level":
+        # the recheck's RB2: a lost adverse item-level answer keeps answering the target, which is keyed on the work
+        # key and the parts' latest integrations, so the decision's chain completes only by an R2 amendment, a
+        # withdrawal or a PARTITION, each re-executing work no one found wrong (an AMEND elsewhere loops to the
+        # recurrence hold; a DECLINE is route 4's open point)
+        return "decision only"
     if kind in ("COORDINATE", "PART_ROUTE"):
         return kind
     if kind == "WAIT":
