@@ -90,7 +90,9 @@ DESIGNS = {
     "A1": frozenset({"A1"}),
     "A3": frozenset({"A1", "A3"}),
     # the partial components carry revision 4's minimum on W (revision 5, Codex's recheck N4); the delta-only C is the
-    # refuted ``C_delta`` and today's built rules are ``built``
+    # refuted ``C_delta`` and today's built rules are ``built``. They omit ``cov_adm`` (coverage read at admission,
+    # invariant (v)), which only the complete designs below carry: a partial label's output is not evidence of
+    # admission-fixed coverage (Codex's second recheck, its nonblocking note)
     "A2": frozenset({"A2", "W_full"}),
     "B": frozenset({"B1", "Bi"}),
     "C": frozenset({"C", "W_full"}),
@@ -263,7 +265,9 @@ def route(state: State, f, disc: str, ans) -> tuple | None:
     if _waits(state, f):
         return ("WAIT", "ADJUDICATE")
     if state.holder == "principal":
-        passing = [r for r in acting(state, f) if r.outcome == "PASS" and not r.nonind]
+        # O1's principal end reads unsuperseded passing reviews, as the built code does (items.py's principal path;
+        # the same-family recheck of revision 5, RN10)
+        passing = [r for r in acting(state, f) if r.outcome == "PASS" and not r.nonind and not r.superseded]
         lost = [r for r in passing if r.status == "REVOKED" or not r.basis_ok or not r.records_u]
         return ("END", "4 review lost") if passing and len(lost) == len(passing) else None
     if state.holder in ("item", "part"):

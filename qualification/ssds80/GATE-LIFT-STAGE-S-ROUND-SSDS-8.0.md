@@ -2776,3 +2776,18 @@ F-W1 stays outside. Records: `recheck-f427d6a7.md` and `CODEX-BATCH-11-RECHECK.m
 
 Cases: 54 (19 `settled`, 35 `proposed`), 35 refuted readings, all reproduced; scratch mutants 49, 46 killed. Not
 re-checked.
+
+**Batch 11, revision 5 (`0d5d7d93`): both families' bounded rechecks PASS.**
+- **The rechecks.** The same-family recheck (`STAGE-S-BATCH-11-RECHECK-0D5D7D93-CLAUDE.md`) and Codex's second
+  bounded recheck (`STAGE-S-BATCH-11-RECHECK2-0D5D7D93-CODEX.md`) both passed. Neither raised a new SERIOUS CHALLENGE,
+  and SC-SX-1 and SC-SX-2 stay open at their owners. Both close R1, N4, N5, RN8 and RN9.
+- **Their notes, applied after the rechecks:**
+  - **RN10 (same-family).** The model's principal branch counted superseded reviews, where the built code does not.
+    It now excludes them, and `supersession_controls_table` gains the principal holder, which ends `X` with "4 review
+    lost".
+  - **Codex's nonblocking note.** The partial labels `A2` and `C` omit `cov_adm`, so their output is not evidence of
+    admission-fixed coverage. This is documented at `DESIGNS`; only the complete designs carry it.
+
+  No value the questions quote changes.
+- **The batch is ready for the stakeholder's C65-C69.** Nothing is accepted. F-W1 is repaired separately and is not
+  part of this batch.

@@ -97,6 +97,8 @@ ITEM_SUPERSEDED = State("item", (Review("R1", superseded=True, judge="r1"), Revi
 ITEM_SUPERSEDED_BLOCKED = State("item", (Review("R1", superseded=True, status="BLOCKED", judge="r1"),
                                          Review("R2", status="REVOKED", judge="r1")))
 PART_SUPERSEDED_BLOCKED = State("part", ITEM_SUPERSEDED_BLOCKED.reviews)
+# RN10: a principal's candidate, R1 superseded, R2 revoked: O1's end, "4 review lost", as the built code reads it
+PRINCIPAL_SUPERSEDED = State("principal", ITEM_SUPERSEDED.reviews)
 UNSUPERSEDED_BLOCKED_BESIDE_REVOKED = State("item", (Review("R1", status="BLOCKED", judge="r1"),
                                                      Review("R2", status="REVOKED", judge="r3")))
 # RN9: the member F-W1's fail-closed repair predictably creates (discharge reads all of W, Admission does not): a
@@ -240,11 +242,12 @@ CASES = [
            "R1's controls and RN8's transformation-level versions: CLEAR-superseded R1 (N1) and BLOCKED-superseded R1 "
            "(R1) both give REVALIDATE(R2) at item level, on an item's and on a part's pending candidate; an "
            "unsuperseded BLOCKED R1 that otherwise qualifies keeps the ADJUDICATE wait and suppresses R2's "
-           "revalidation; a superseded R1 is never counted as another qualifying review (RN8)",
+           "revalidation; a superseded R1 is never counted as another qualifying review (RN8); on a principal's "
+           "candidate, R1 superseded and R2 revoked end X, \"4 review lost\", as the built code does (RN10)",
            {"item_level_clear": ("REVALIDATE", ("R2",)), "item_level_blocked": ("REVALIDATE", ("R2",)),
             "item_clear": ("REVALIDATE", ("R2",)), "item_blocked": ("REVALIDATE", ("R2",)),
             "part_blocked": ("REVALIDATE", ("R2",)), "unsuperseded_blocked": ("WAIT", "ADJUDICATE"),
-            "unsuperseded_blocked_targets": ()},
+            "unsuperseded_blocked_targets": (), "principal_clear": ("END", "4 review lost")},
            {"proposed": lambda: {
                "item_level_clear": evaluate(SUPERSEDED_SUCCESSOR, "proposed")[2],
                "item_level_blocked": evaluate(SUPERSEDED_BLOCKED, "proposed")[2],
@@ -252,7 +255,8 @@ CASES = [
                "item_blocked": evaluate(ITEM_SUPERSEDED_BLOCKED, "proposed")[2],
                "part_blocked": evaluate(PART_SUPERSEDED_BLOCKED, "proposed")[2],
                "unsuperseded_blocked": evaluate(UNSUPERSEDED_BLOCKED_BESIDE_REVOKED, "proposed")[2],
-               "unsuperseded_blocked_targets": revalidate_targets(UNSUPERSEDED_BLOCKED_BESIDE_REVOKED, "proposed")}}),
+               "unsuperseded_blocked_targets": revalidate_targets(UNSUPERSEDED_BLOCKED_BESIDE_REVOKED, "proposed"),
+               "principal_clear": evaluate(PRINCIPAL_SUPERSEDED, "proposed")[2]}}),
     S5Case("the_predicted_f_w1_twin_is_refused_by_c",
            "the same-family recheck's RN9 (inferred, not built): repaired fail-closed as NF-1 was, F-W1 makes "
            "discharge read all of W while Admission still admits a review missing retained W; that review answers "
