@@ -1,6 +1,6 @@
 """L9e-R8 / T8: L9a §5 integrating histories through one real ServePass per submission.
 
-Selection at b4cf6171 (names below are original tests, retained verbatim):
+Selection inherited from b4cf6171, refreshed at 8ad1ba73 (names below are original tests, retained verbatim):
 - §5 row 1: l9d_judgments.ChainClass, both test_an_agent_* methods.
 - §5 row 2: l9d_judgments.UnknownLineageOwnerAgent and KnownLineageOwnerAgent,
   test_the_unattested_owner_agent_waits_and_its_supersession_is_refused and
@@ -42,28 +42,66 @@ Selection at b4cf6171 (names below are original tests, retained verbatim):
 - §5 row 28, cases_gl_pem row 57 (L9c's item-level continuation): l9c.AtTheHead.
   test_t1_a_passing_independent_review_discharges_the_item / test_t2_a_given_scope_is_refused /
   test_t3_each_member_and_the_frame / test_t5_a_second_passing_review / test_t6_a_part_lineage_reviewer /
-  test_t7_template_5 / test_t14_a_valid_adverse_review_is_salvaged;
+  test_t7_template_5 / test_t14_a_valid_adverse_review_is_salvaged /
+  test_the_minimum_is_needed_to_discharge / test_an_answered_item_level_review_refuses_a_second;
   l9c.AfterReintegration.test_t4_an_earlier_result /
   test_t14_a_valid_adverse_review_of_an_earlier_result_is_salvaged;
   l9c.SameKeyCopy.test_the_original_items_review_is_admitted_beside_a_copy and its SameKeyCopyAfter variant.
-- Additional positive continuations of rows 4 and 28: ReapplicationReady's fence/OVERTAKEN tests,
+- Additional positive continuations of rows 4 and 28 (S-28 #38/#40 item branch for DriftReady): ReapplicationReady's fence/OVERTAKEN tests,
   RouteOneReady.test_the_reviewed_uncertainty_integrates_through_the_pass and
-  ContractReady.test_the_reviewed_contract_integrates_with_empty_claims (both first-request shapes).
-- StopBoundaries: ten normal guards, one per STOPS entry, bound to the same §5 row as its stopped original.
+  ContractReady.test_the_reviewed_contract_integrates_with_empty_claims (both first-request shapes), and
+  DriftReady.test_drift_rereview_then_integrates_through_the_pass.
+- StopBoundaries: ten ordinary guards, one per WITHHELD entry; every withheld submission is checked.
 
-Conservative choices: include whole integrating histories (even when the final assertion is records-only),
-all L9c Admission histories using work_part, and diagnostic integrating halves. Keep principal one-request
-AMEND/CONTRACT submissions as fixture preparation: they carry records and are not I6's integrating_request.
-Exclude records-only L9d request/judgment forms, NoSecondTask (only principal one-request carriers),
-the two non-integrating principal-review controls, reader/derivation/interface-only PEM cases, replay-only
-#24, L8n's human carrier and group 7 (L9g). Negative integrating probes are attempted through the pass too;
-a pass that correctly refuses to produce them is a stopped case, never a fabricated Admission decision.
+Selection is per submission: only due submissions by an open task with a pending candidate are rerun.
+Excluded Admission controls (the original modules retain their decision/reason assertions unchanged):
+- §5 row 28: l7f_contract.CaseC.test_end_to_end_both_first_request_shapes: two not-due review
+  probes per first-request shape (four total); its due submissions have ContractReady continuations.
+- §5 rows 21/31: l9d_memory_integration.MemoryAtIntegration.
+  test_16_candidate_result_at_integration_and_after_an_absorption: both stale-HAS submissions are not due.
+- §5 rows 28/31: l9d_memory_integration.MixedIncompleteDiagnostic.
+  test_check_5_one_result_with_a_stale_has_and_template_four: unclean conformance, not due.
+- §5 row 28: l9d_memory_integration.NonQualifyingCurrentReview.
+  test_a_non_qualifying_review_alone_does_not_discharge: current review does not qualify, not due.
+- §5 row 28: l9d_memory_integration.PrincipalNonQualifyingCurrentReview.
+  test_a_lost_review_ends_x_beside_a_non_qualifying_current_one: candidate ended ("4 review lost").
+- §5 row 4: l9d_publisher.Reapplication.test_the_fence_form: both old-task retries are finished;
+  the new enactment's due submission has ReapplicationReady's fence continuation.
+- §5 row 4: l9d_publisher.Reapplication.test_the_overtaken_form: both old-task retries are finished;
+  the new enactment's due submission has ReapplicationReady's OVERTAKEN continuation.
+- §5 row 28: l7e.Seventeen.test_route_one: not due before its uncertainty review; RouteOneReady continues.
+- §5 rows 28/31: l9d_memory_integration.TemplateFourAloneDiagnostic.test_observed_codes_after_recovery:
+  unclean conformance, not due.
+- §5 row 28, S-28 #37: l9b.UncertaintyDrift.test_a_drifted_cause_waits_for_a_review_that_records_it:
+  not due before the re-review records the current cause; DriftReady continues (#38/#40's item branch).
+The two diagnostics stay excluded only while Stage S's template-4 question leaves conformance unclean;
+if that changes, reconsider their due submissions for R8. Also excluded: §5 row 23 (PEM #9),
+l9d_pem_unavailable.WithACandidate.test_unchanged: not due, CONFORMANCE_FAILED / OBLIGATION_PREDICATE_UNMET.
+
+The ten guards call the unchanged original history on test-free builders. At EACH negative probe they
+run the real pass and assert withholding (no Admission entry, no journal REQUEST, expected unmet/finished
+kind), then let the original Admission control advance that history, preserving its original assertions.
+These direct controls are fixture progression, not pass-produced decisions or R8 reruns. Any due submissions
+in the history still use the pass; separate positive continuations omit the negative control prefixes.
+
+Conservative overlap inherited from the first build stays fixed: whole integrating histories even when
+final assertions are records-only, L9c Admission histories using work_part, and the named late-fence/crash/
+merge trajectories. L7e FailurePoints.test_fence_publisher_paused (§5 row 8) and
+FailurePoints.test_publisher_paused_takeover_fences_human_decides_publisher_resumes (row 16) are out:
+neither makes its cited row RA; row 8 already has L9d's real-owner rerun, and row 16's added FX history
+is outside the required RA selection. No new overlap is added in this bounded repair.
+Keep principal one-request AMEND/CONTRACT submissions as fixture preparation: they carry records and
+are not I6's integration_request. Exclude records-only L9d request/judgment forms, NoSecondTask
+(only principal one-request carriers), the two non-integrating principal-review controls,
+reader/derivation/interface-only PEM cases, replay-only #24, L8n's human carrier and group 7 (L9g).
 
 The fixture seam wraps Admission.admit only at the caller boundary. The callback calls the original real
 method on the original composition with its original Publisher; no production function is replaced inside
 ServePass, derivation, Admission or publication. All expected outcomes remain the original test's cited
 literals. Every submitted request additionally asserts ACCEPT, no reasons/refusals and PENDING immediately
 at its own ledger entry (I9 / catalogue §22.3), before the successor observation classifies publication.
+This ACCEPT-only seam cannot rerun a future merit-REJECT selection: extend the seam's outcome oracle
+from that case's cited owner before adding such a case. No current selected due submission expects REJECT.
 """
 from __future__ import annotations
 
@@ -100,7 +138,7 @@ def wire_bytes(request):
 
 
 class RerunStopped(AssertionError):
-    """The real pass/journal cannot produce the selected original submission; source stays unchanged."""
+    """The real pass withholds an excluded Admission control; never fabricate its decision."""
 
 
 class RerunBuild:
@@ -192,6 +230,8 @@ class RerunBuild:
             report = serve.run()
         finally:
             self.r8_active = False
+        if report.submitted and "waiting" in report.submitted:
+            self.fail(f"L9e-R8: the pass's own submission raised PublicationWaiting: {report.submitted['waiting']}")
         if not decisions:
             self.assertEqual(len(self.entries()), before_entries, "no Admission decision manufactured")
             self.assertEqual([e for e in journal.entries() if e["kind"] == "REQUEST"], before_requests)
@@ -239,7 +279,7 @@ UnknownOwner = selected("UnknownOwner", judges.UnknownLineageOwnerAgent, [
     "test_the_unattested_owner_agent_waits_and_its_supersession_is_refused"])
 KnownOwner = selected("KnownOwner", judges.KnownLineageOwnerAgent, [
     "test_the_attested_owner_agent_has_the_routes_and_supersedes"])
-Reapplication = selected("Reapplication", pub.Reapplication, ["test_the_fence_form", "test_the_overtaken_form"])
+ReapplicationBuild = selected("ReapplicationBuild", pub.Reapplication, [])
 Regating = selected("Regating", pub.Regating, ["test_a_kept_fence_regates_numerics_in_a_new_run"])
 LateAfterFence = selected("LateAfterFence", pub.LateAfterFence, ["test_not_kept", "test_kept"])
 CrashAfterSwap = selected("CrashAfterSwap", pub.CrashAfterSwap, [
@@ -253,21 +293,16 @@ KeptFenceBudget = selected("KeptFenceBudget", pub.KeptFenceBudget, ["test_kept_f
 KeptFenceRoutes = selected("KeptFenceRoutes", pub.KeptFenceRoutes, [
     "test_kept_fence_amend_elsewhere_integrated", "test_p7_per_fence"])
 MemoryAtIntegration = selected("MemoryAtIntegration", memory.MemoryAtIntegration, [
-    "test_5_16_unrelated_change_then_integration_then_a_dispositioned_change",
-    "test_16_candidate_result_at_integration_and_after_an_absorption"])
-RouteOne = selected("RouteOne", l7e.Seventeen, ["test_route_one"])
-ContractRouteOne = selected("ContractRouteOne", contract.CaseC, ["test_end_to_end_both_first_request_shapes"])
-UncertaintyDrift = selected("UncertaintyDrift", l9b.UncertaintyDrift, [
-    "test_a_drifted_cause_waits_for_a_review_that_records_it"])
-NonQualifying = selected("NonQualifying", memory.NonQualifyingCurrentReview, [
-    "test_a_non_qualifying_review_alone_does_not_discharge", "test_no_stranded_review_obligation"])
-PrincipalReview = selected("PrincipalReview", memory.PrincipalNonQualifyingCurrentReview, [
-    "test_a_lost_review_ends_x_beside_a_non_qualifying_current_one",
-])
-MixedDiagnostic = selected("MixedDiagnostic", memory.MixedIncompleteDiagnostic, [
-    "test_check_5_one_result_with_a_stale_has_and_template_four"])
-TemplateFourDiagnostic = selected("TemplateFourDiagnostic", memory.TemplateFourAloneDiagnostic, [
-    "test_observed_codes_after_recovery"])
+    "test_5_16_unrelated_change_then_integration_then_a_dispositioned_change"])
+MemoryAtIntegrationBuild = selected("MemoryAtIntegrationBuild", memory.MemoryAtIntegration, [])
+RouteOneBuild = selected("RouteOneBuild", l7e.Seventeen, [])
+ContractRouteOneBuild = selected("ContractRouteOneBuild", contract.CaseC, [])
+UncertaintyDriftBuild = selected("UncertaintyDriftBuild", l9b.UncertaintyDrift, [])
+NonQualifying = selected("NonQualifying", memory.NonQualifyingCurrentReview, ["test_no_stranded_review_obligation"])
+NonQualifyingBuild = selected("NonQualifyingBuild", memory.NonQualifyingCurrentReview, [])
+PrincipalReviewBuild = selected("PrincipalReviewBuild", memory.PrincipalNonQualifyingCurrentReview, [])
+MixedDiagnosticBuild = selected("MixedDiagnosticBuild", memory.MixedIncompleteDiagnostic, [])
+TemplateFourDiagnosticBuild = selected("TemplateFourDiagnosticBuild", memory.TemplateFourAloneDiagnostic, [])
 ItemAtHead = selected("ItemAtHead", l9c.AtTheHead, [n for n in l9c.AtTheHead.__dict__ if n.startswith("test_")])
 ItemAfterReintegration = selected("ItemAfterReintegration", l9c.AfterReintegration,
                                  [n for n in l9c.AfterReintegration.__dict__ if n.startswith("test_")])
@@ -336,6 +371,7 @@ class RouteOneReady(RouteOneReadyBuild):
     def test_the_reviewed_uncertainty_integrates_through_the_pass(self):
         """A10 #17 / R114: matching uncertainty accepted by REVIEW(X), ACCEPT, no codes, published."""
         got, result, issued = self.build_ready()
+        self.assertEqual(len(self.r8_requests), 1, "the continuation submitted through the pass")
         self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()))
         self.assertEqual(self.derive().s.integrated, {issued.envelope["task_id"]: got.position})
         from .test_gate_lift_l7d import INTEGRATION_REF
@@ -369,6 +405,7 @@ class ContractReady(ContractReadyBuild):
                     self.doCleanups()
                     self.setUp()
                 got, x, issued = self.build_ready(candidates)
+                self.assertEqual(len(self.r8_requests), 1, "each shape submitted through the pass")
                 self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()))
                 self.assertEqual(self.section()["integrates"], x)
                 self.assertEqual(self.wf().s.integrated, {issued.envelope["task_id"]: got.position})
@@ -377,7 +414,7 @@ class ContractReady(ContractReadyBuild):
 
 
 class ReapplicationReadyBuild(RerunBuild, pub.Reapplication):
-    """Row 4's new-enactment continuation; the two old-enactment probes remain stopped above."""
+    """Row 4's new-enactment continuation; the old-enactment probes stay Admission controls."""
 
     def build_reapplication(self, fence):
         from ._fixtures import git
@@ -402,7 +439,9 @@ class ReapplicationReadyBuild(RerunBuild, pub.Reapplication):
         self.cand = self.result["target"]["candidate"]
         self.assertEqual(self.admit(self.signed(self.task, [self.result])).decision, "ACCEPT")
         self.review()
+        before = len(self.r8_requests)
         got = self.submit(admission)
+        self.assertEqual(len(self.r8_requests), before + 1, "the new enactment submitted through the pass")
         return got, old_x, base
 
 
@@ -428,44 +467,93 @@ class ReapplicationReady(ReapplicationReadyBuild):
         self.assertEqual(self.ref(), section["admitted_commit"])
 
 
-# A normal, non-xfail guard replays each stopped prefix and checks its exact boundary. The companion original
-# remains expectedFailure as requested; the guard prevents a fixture error or an unrelated failure being hidden.
-STOPS = (
-    (ContractRouteOne, "test_end_to_end_both_first_request_shapes", "review"),
-    (MemoryAtIntegration, "test_16_candidate_result_at_integration_and_after_an_absorption", "conformance"),
-    (MixedDiagnostic, "test_check_5_one_result_with_a_stale_has_and_template_four", "conformance"),
-    (NonQualifying, "test_a_non_qualifying_review_alone_does_not_discharge", "review"),
-    (PrincipalReview, "test_a_lost_review_ends_x_beside_a_non_qualifying_current_one", "ended"),
-    (Reapplication, "test_the_fence_form", "finished"),
-    (Reapplication, "test_the_overtaken_form", "finished"),
-    (RouteOne, "test_route_one", "review"),
-    (TemplateFourDiagnostic, "test_observed_codes_after_recovery", "conformance"),
-    (UncertaintyDrift, "test_a_drifted_cause_waits_for_a_review_that_records_it", "review"),
+class DriftReadyBuild(RerunBuild, l9b.UncertaintyDrift):
+    """S-28 #38/#40 item branch: re-review records the drifted cause, then X integrates."""
+
+
+for _name in [n for n in dir(DriftReadyBuild) if n.startswith("test_")]:
+    setattr(DriftReadyBuild, _name, None)
+
+
+class DriftReady(DriftReadyBuild):
+    def test_drift_rereview_then_integrates_through_the_pass(self):
+        """L9a addendum #38: (INTEGRATE, []); #40's item branch, after REVALIDATE(R1)."""
+        from . import test_gate_lift_l3d as l3d
+        from ._fixtures import record
+        self.corrupt()
+        result, x = self.submitted()
+        issued = next(i for i in self.issued if i.envelope["task_id"] == result["binding"]["task"])
+        before = {"obligation": self.item.id, "cause": "NO_ACCEPTED_PUBLICATION"}
+        req, bound, _ = self.reviewer_request(x, self.verdict(x, uncertainty=before, basis=self.judged(x)))
+        self.assertIn(bound["id"], self.admission.admit(req, self.head()).admitted)
+        self.publish()
+        w = self.w()
+        self.assertEqual(w.conformance(result["id"]).uncertainty, (self.item.id, "UNPARSEABLE"))
+        self.assertFalse(w.review_records_uncertainty(bound["id"], x))
+        (revalidate,) = [o for o in w.obligations if o.kind == "REVALIDATE" and o.target == {"record": bound["id"]}]
+        now = {"obligation": self.item.id, "cause": "UNPARSEABLE"}
+        admission = self.admission_with_publisher()
+        rereviewer = self.issue_for(revalidate)
+        verdict = self.bind(self.verdict(x, uncertainty=now, basis=self.judged(x)), rereviewer)
+        own = self.bind(record("TASK_RESULT", target={"task": rereviewer.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(l3d.REVIEWER_SLOTS)}), rereviewer)
+        decision = self.admission.admit(self.signed(rereviewer, [verdict, own]), self.head())
+        self.assertIn(verdict["id"], decision.admitted, decision)
+        accepted = self.integrate(admission, issued, result)
+        self.assertEqual(len(self.r8_requests), 1, "the drift continuation submitted through the pass")
+        self.assertEqual((accepted.decision, accepted.reasons, accepted.refused), ("ACCEPT", (), ()), accepted)
+        self.assertEqual(Workflow(self.derive()).s.integrated, {issued.envelope["task_id"]: accepted.position})
+
+
+# The expected count includes EVERY negative submission, including both CONTRACT shapes and late retries.
+WITHHELD = (
+    (ContractRouteOneBuild, "test_end_to_end_both_first_request_shapes", "review", 4),
+    (MemoryAtIntegrationBuild, "test_16_candidate_result_at_integration_and_after_an_absorption", "conformance", 2),
+    (MixedDiagnosticBuild, "test_check_5_one_result_with_a_stale_has_and_template_four", "conformance", 1),
+    (NonQualifyingBuild, "test_a_non_qualifying_review_alone_does_not_discharge", "review", 1),
+    (PrincipalReviewBuild, "test_a_lost_review_ends_x_beside_a_non_qualifying_current_one", "ended", 1),
+    (ReapplicationBuild, "test_the_fence_form", "finished", 2),
+    (ReapplicationBuild, "test_the_overtaken_form", "finished", 2),
+    (RouteOneBuild, "test_route_one", "review", 1),
+    (TemplateFourDiagnosticBuild, "test_observed_codes_after_recovery", "conformance", 1),
+    (UncertaintyDriftBuild, "test_a_drifted_cause_waits_for_a_review_that_records_it", "review", 1),
 )
 
 
 class StopBoundaries(unittest.TestCase):
-    """Passing guards establish the stops; expected failures cannot absorb a different boundary unnoticed."""
+    """Every excluded control is withheld; the original Admission control only advances fixture history."""
 
 
-def stop_guard(cls, name, kind):
+def stop_guard(cls, name, kind, count):
     def check(self):
-        fixture = cls(name)
+        fixture = cls()
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
-        with self.assertRaises(RerunStopped) as caught:
-            getattr(fixture, name)()
-        self.assertEqual(caught.exception.kind, kind)
-    check.__doc__ = f"{cls.__name__}.{name}: exact {kind} stop; owner L9e-R8 vs I6/R99."
+        through_pass = fixture.through_pass
+        withheld = []  # survives CaseC's setUp between its two first-request shapes
+
+        def checked(admission, request):
+            before = len(fixture.r8_requests)
+            try:
+                return through_pass(admission, request)
+            except RerunStopped as stopped:
+                self.assertEqual(stopped.kind, kind)
+                self.assertEqual(len(fixture.r8_requests), before, "the pass withheld this control")
+                withheld.append(stopped.kind)
+                # Keep the original control's real Admission result, never synthesize a pass decision.
+                return _ADMIT(admission, request)
+
+        fixture.through_pass = checked
+        getattr(cls.original_fixture, name)(fixture)
+        self.assertEqual(withheld, [kind] * count, "every negative submission in the original history")
+    check.__doc__ = f"{cls.original_fixture.__name__}.{name}: all {count} {kind} controls withheld (I6/R7/F73)."
     return check
 
 
-for _cls, _method, _kind in STOPS:
-    setattr(StopBoundaries, f"test_{_cls.__name__}_{_method.removeprefix('test_')}",
-            stop_guard(_cls, _method, _kind))
-    # Do not decorate the shared original function: that would mutate collection in the original module.
-    setattr(_cls, _method, unittest.expectedFailure(getattr(_cls, _method)))
-del _cls, _method, _kind
+for _cls, _method, _kind, _count in WITHHELD:
+    setattr(StopBoundaries, f"test_{_cls.__name__.removesuffix('Build')}_{_method.removeprefix('test_')}",
+            stop_guard(_cls, _method, _kind, _count))
+del _cls, _method, _kind, _count
 
 
 # Conservative overlap: §5 rows 6/13 cite these RA trajectories as well as L9d's stronger discriminators.
