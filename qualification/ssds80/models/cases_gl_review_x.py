@@ -18,8 +18,8 @@ refuted by §10.3 and named in ``refutes``."""
 from __future__ import annotations
 
 from cases_s5_1 import S5Case
-from review_x_gl import (DESIGNS, Review, State, answered_before_after, c_refuses, complete, evaluate, stranded,
-                         two_routes_after_drift)
+from review_x_gl import (DESIGNS, Review, State, answered_before_after, c_refuses, complete, evaluate, on_ledger,
+                         revalidate_targets, stranded, two_routes_after_drift)
 
 NO_STRAND = "Manual §10.3 and catalogue §10.3: an answered, undischarged obligation with neither a ready nor a " \
             "waiting route is a defect"
@@ -53,6 +53,7 @@ TWIN = State("item_level", (Review("r1", covers=False, judge="r1"),))
 HUMAN_NONCOVERING = State("item", (Review("h", bound=False, human=True, covers=False, judge="h"),))
 P7_STALE = State("item_level", (Review("r1", basis_ok=False, judge="r1"),))
 P8_PART = State("item_level", (Review("r1", outcome="NO_PASS", scope="part", status="REVOKED", judge="r1"),))
+BESIDE_BLOCKED = State("item", (Review("R1", basis_ok=False), Review("R2", status="BLOCKED")))
 TWIN_PRE_C = State("item_level", (Review("r1", covers=False, pre_c=True, judge="r1"),))
 
 MEMBERS = {"P1": P1, "P2": P2, "P3": P3, "P4": P4, "P5": P5, "P6": P6, "P7": P7, "P8": P8, "twin": TWIN,
@@ -177,9 +178,10 @@ CASES = [
                                  evaluate(State("item", (Review("r1", status="PROVISIONAL"),)), "proposed"))}),
     S5Case("ii_a_blocked_review_beside_a_stale_one_derives_no_revalidate",
            "B1 keeps a BLOCKED qualifying review as present: no REVALIDATE of a stale sibling while its challenge "
-           "is open (no route around a pending challenge)", ("WAIT", "ADJUDICATE"),
-           {"proposed": lambda: evaluate(State("item", (Review("R1", basis_ok=False), Review("R2", status="BLOCKED"))),
-                                         "proposed")[2]}),
+           "is open (no route around a pending challenge)", (("WAIT", "ADJUDICATE"), ()),
+           {"proposed": lambda: (evaluate(BESIDE_BLOCKED, "proposed")[2],
+                                 revalidate_targets(BESIDE_BLOCKED, "proposed")),
+            "built": lambda: (evaluate(BESIDE_BLOCKED, "built")[2], revalidate_targets(BESIDE_BLOCKED, "built"))}),
     S5Case("iii_a_nonindependent_pass_does_not_answer",
            "invariant (iii): Manual §10.3, §5.10 (f)-(g): it does not answer; its class is fixed at admission",
            ("OPEN", "READY", ("READY",)),
@@ -240,6 +242,12 @@ CASES = [
            {"proposed": lambda: complete(State("item", P1.reviews, judges=("r1",)), "proposed"),
             "judge_allowed": lambda: complete(State("item", P1.reviews, judges=("r1",)), "proposed",
                                               exclude_revoked_judge=False)}),
+    S5Case("c67_c_keeps_a_coverless_pass_off_the_ledger_and_a2_alone_does_not",
+           "C67: under C the coverless PASS is refused at admission, so no reader of admitted records (Admission's "
+           "OBLIGATION_ANSWERED, HUMAN_ATTENTION's _open, briefs, the inspector) sees a pass that discharges "
+           "nothing; under A2 alone it is admitted and only answer skips it", ([], []),
+           {"proposed": lambda: (on_ledger(P3, "proposed"), on_ledger(TWIN, "proposed")),
+            "A2_only": lambda: (on_ledger(P3, "A2_only"), on_ledger(TWIN, "A2_only"))}),
     S5Case("c_is_scoped_away_from_the_real_ledgers_kinds",
            "design C refuses a coverless passing review only of a transformation or item-level target; a subject-"
            "triple REVIEW or ACCEPTANCE (boundary kinds on the real ledger, engine.py _BOUNDARY_KINDS) and an "

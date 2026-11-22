@@ -151,12 +151,23 @@ def _waits(state: State, f) -> bool:
                for r in acting(state, f))
 
 
+def revalidate_targets(state: State, design: str) -> tuple:
+    """The REVALIDATE(review) targets the pending candidate's derivation gives, read on their own (before waits)."""
+    return _revalidations(state, DESIGNS[design])
+
+
+def on_ledger(state: State, design: str) -> list:
+    """The reviews Admission admitted: design C keeps a coverless passing work review off the ledger."""
+    return [r.rid for r in acting(state, DESIGNS[design])]
+
+
 def _revalidations(state: State, f) -> tuple:
     """``_review_revalidations`` (workflow.py at ``b81769b0``), with B1's widening."""
     passing = [r for r in acting(state, f) if r.outcome == "PASS"]
     lost = [r for r in passing if not r.basis_ok or not r.records_u or ("B1" in f and r.status == "REVOKED")]
-    other = [r for r in passing if r not in lost and qualifies(state, r)
-             and not ("B1" in f and r.status == "REVOKED")]
+    # "another current" (the short-circuit) excludes the lost ones, so under B1 a REVOKED review is excluded with no
+    # separate clause (the survey's "must also exclude REVOKED" is implied; a scratch mutant of it survives)
+    other = [r for r in passing if r not in lost and qualifies(state, r)]
     if not lost or other:
         return ()
     return tuple(r.rid for r in lost)
@@ -287,5 +298,5 @@ def c_refuses(target: str, r: Review) -> bool:
     return target in ("transformation", "item_level") and r.outcome == "PASS" and not r.covers
 
 
-__all__ = ["Review", "State", "DESIGNS", "evaluate", "stranded", "complete", "answered_before_after",
+__all__ = ["Review", "State", "DESIGNS", "evaluate", "revalidate_targets", "on_ledger", "stranded", "complete", "answered_before_after",
            "two_routes_after_drift", "c_refuses"]
