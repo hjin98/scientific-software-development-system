@@ -126,8 +126,12 @@ class PartFlow(Flow):
         target = item.item_level_target
         self.counter += 1
         task = f"il-{self.counter}"
+        # the mechanical minimum: a content entry on every unit of its judged content, the parts' outputs at the
+        # integrated result (the register's §4.3 row: every unit of W; survey NF-1), and the fixture's "records" one
+        outputs = {u: rev for part in item.parts for u, rev in part.outputs.items()}
+        outputs.setdefault("records", self.sc.rev("records"))
         verdict = judgment("REVIEW", target, outcome, actor=actor, actor_class="HUMAN" if actor.startswith("human:") else "AGENT",
-                           basis=[content("records", self.sc.rev("records"))], binding=fresh(actor, task))
+                           basis=[content(u, rev) for u, rev in sorted(outputs.items())], binding=fresh(actor, task))
         result = record("TASK_RESULT", target={"task": task}, outcome="COMPLETE", actor=actor, actor_class="AGENT",
                         fields={"slots": {"claims": [], "findings": typed_findings(findings) if findings is not None else {"none": "NONE_FOUND"}}})
         result["binding"] = fresh(actor, task)

@@ -1067,6 +1067,11 @@ class Workflow:
                 # bound to one names its contract after its own answer (Astra's re-check V1)
                 for holder in (item, *item.parts):
                     found.extend(holder._record_decisions(answered=True, identities=True))
+                # the item-level REVIEW of its current integrated result, derived or not, as REVIEW(X) is for every
+                # unintegrated submission: step 7's answered refusal reads a bound record's obligation here
+                # (Manual §8.3 step 7; the REVIEW(X) family survey, NF-2)
+                if item.item_level_target is not None:
+                    found.append(make("REVIEW", item.item_level_target, holder=REVIEWER, plan=item.plan))
             found += self.items.orphan_decisions
             from .reports import Reports
 
@@ -1101,6 +1106,29 @@ class Workflow:
         inside = {unit: set(frame.candidate_view.inside(unit)) for unit in covering}
         return all((unit, frame.candidate_rev(unit)) in entries or any(unit in inside[e] for e in covering)
                    for unit in frame.changed)
+
+    def covers_judged_content(self, review: str) -> bool:
+        """An item-level review carries a content entry on every unit of its judged content ``W`` (the register's
+        §4.3 row as SD-46's REPLACE reads it: "a ``content`` entry on every unit of ``W`` for the target's type";
+        Manual §4.2: an actor "can add to the mechanical minimum, never remove from it"), at its revision in ``W``,
+        or on a unit whose region contains it there, as ``covers_outputs`` reads containment (the REVIEW(X) family
+        survey, NF-1). Vacuous for an empty ``W``."""
+
+        from .state import State
+
+        record = self.s.record(review)
+        judged = self.d.j.judged_content(review)
+        entries = {(e["target"].get("unit"), e["target"].get("rev")) for e in record["basis"]
+                   if e["mode"] == "content" and isinstance(e.get("target"), dict)}
+        if judged <= entries:
+            return True
+        position = self.entry_position(record["target"].get("at"))
+        if position is None:
+            return False
+        view = State(self.s.h, position).view
+        covering = [(u, rev) for u, rev in entries if u in view.structure.units and rev == view.rev(u)]
+        inside = {u: set(view.inside(u)) for u, _ in covering}
+        return all(piece in entries or any(piece[0] in inside[u] for u, _ in covering) for piece in judged)
 
     def submitting_result(self, transformation: str) -> str | None:
         """The task result that first submitted ``X`` (§7.1); a rebase ``X'``'s is ``X``'s, mapped back through
@@ -1475,6 +1503,8 @@ class Workflow:
         if o.kind == "REVIEW" and "transformation" in o.target \
                 and not self.review_records_uncertainty(rid, o.target["transformation"]):
             return False
+        if o.kind == "REVIEW" and "integrated" in o.target and not self.covers_judged_content(rid):
+            return False  # the item-level review's mechanical minimum (NF-1)
         return not (o.kind in INDEPENDENT and self.d.j.nonind(rid))
 
     def discharge(self, o: Obligation) -> str:

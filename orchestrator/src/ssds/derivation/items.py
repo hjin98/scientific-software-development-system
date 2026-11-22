@@ -1186,7 +1186,8 @@ class ItemObligation(PendingReading):
             return F  # its predicate fails while an item-level review naming no part is adverse (RR-6)
         if self.waived:
             return value
-        reviews = [r for r in self.item_level_reviews() if self.s.record(r)["outcome"] == "PASS" and not self.d.j.nonind(r)]
+        reviews = [r for r in self.item_level_reviews() if self.s.record(r)["outcome"] == "PASS" and not self.d.j.nonind(r)
+                   and self.w.covers_judged_content(r)]  # its mechanical minimum (§4.3 row, W; survey NF-1)
         return min(value, max((self.d.current(r) for r in reviews), default=F))
 
     @cached_property

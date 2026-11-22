@@ -13,7 +13,8 @@ Deviations from the detailing's T1-T14, recorded for the build's review:
 - T1's dependent-item consumer (L9c-R1 item 2) is not built: the consumers read only the item's ``discharge()``,
   which T1 asserts, and the fixture's plan has one item.
 - T5: the first answer discharges the item, whose route then derives no item-level ``REVIEW`` (unchanged by L9c), so
-  the second review is refused ``OBLIGATION_NOT_DERIVED`` at the head, not step 7's ``OBLIGATION_ANSWERED``.
+  the second review is refused ``OBLIGATION_NOT_DERIVED`` at the head. Step 7's ``OBLIGATION_ANSWERED`` is shown
+  where the obligation stays derived (``test_an_answered_item_level_review_refuses_a_second``).
 - T6's human-author case is derivation-level: no human can author a part's output through Admission before L8.
 - T11 (the carried route) is not rebuilt at Admission: reaching it needs the principal's no-part decision answered
   and a spent part re-dispatched. Its review's target is the head's derived target, which T1 admits; the retirement
@@ -104,8 +105,16 @@ class ItemLevelBuild(SpentAtAdmission):
         (o,) = [o for o in self.w().obligations if o.kind == "REVIEW" and "integrated" in o.target]
         return o
 
-    def item_verdict(self, target: dict, outcome: str = "PASS", frame="ADMITTED", fields=None, actor=None) -> dict:
-        return record("REVIEW", target=dict(target), outcome=outcome, frame=frame, fields=fields,
+    def item_verdict(self, target: dict, outcome: str = "PASS", frame="ADMITTED", fields=None, actor=None,
+                     basis=None) -> dict:
+        """An item-level review of ``target``, carrying by default its mechanical minimum: a content entry on every
+        unit the item's parts' integrations output (the register's §4.3 row: every unit of ``W``; survey NF-1)."""
+
+        if basis is None:
+            item = next((i for i in self.w().items.all if i.unit == "plan.work.item"), None)
+            outputs = {u: rev for part in (item.parts if item else ()) for u, rev in part.outputs.items()}
+            basis = [content(u, rev) for u, rev in sorted(outputs.items())]
+        return record("REVIEW", target=dict(target), outcome=outcome, frame=frame, fields=fields, basis=list(basis),
                       **({"actor": actor} if actor else {}))
 
     def reviewer_signed(self, o, verdict: dict, slots=None, issued=None):
@@ -273,6 +282,32 @@ class AtTheHead(ItemLevelBuild):
         self.assertIsNone(self.w().answer(self.o))
         got, verdict, _ = self.by_reviewer(self.o, self.item_verdict(self.target))
         self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), "absent: admitted")
+
+    def test_the_minimum_is_needed_to_discharge(self) -> None:
+        """The register's §4.3 row (SD-46's REPLACE): a judgment about work carries "a ``content`` entry on every unit of
+        ``W`` for the target's type"; Manual §4.2: an actor "can add to the mechanical minimum, never remove from it".
+        A passing item-level review without an entry on ``records``, the unit part ``o1`` output, is admitted (Admission
+        does not check the minimum, as for ``REVIEW(X)``) but discharges nothing (the REVIEW(X) family survey, NF-1).
+        That it then answers ``REVIEW`` and strands it is the family's (SD-237, Stage S)."""
+
+        got, verdict, _ = self.by_reviewer(self.o, self.item_verdict(self.target, basis=[]))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = self.w()
+        self.assertFalse(w.covers_judged_content(verdict["id"]))
+        self.assertEqual((w.discharge(self.o), w.items.all[0].discharge()), ("OPEN", "OPEN"))
+
+    def test_an_answered_item_level_review_refuses_a_second(self) -> None:
+        """Manual §8.3 step 7: "An answered judgment obligation refuses a later passing judgment bound to it"; §10.3.
+        The first, coverless review answers without discharging, so the obligation stays derived; a second, covering
+        one bound to it is refused ``OBLIGATION_ANSWERED`` (the REVIEW(X) family survey, NF-2)."""
+
+        got, first, _ = self.by_reviewer(self.o, self.item_verdict(self.target, basis=[]))
+        self.assertEqual(got.decision, "ACCEPT", got)
+        self.assertEqual(self.w().answer(self.o), first["id"], "the premise: answered, not discharged")
+        second = with_id({**self.item_verdict(self.target), "provenance": {"attempt": 2}})
+        got, verdict, _ = self.by_reviewer(self.o, second)
+        self.assertIn("OBLIGATION_ANSWERED", dict(got.refused).get(verdict["id"], ()), got)
+        self.assertNotIn(verdict["id"], self.state().records)
 
     def test_t14_a_valid_adverse_review_is_salvaged(self) -> None:
         """R25; Manual §8.3 step 6: a never-lost record that passes its own checks is admitted whatever the request's
