@@ -1036,15 +1036,27 @@ class ItemObligation(PendingReading):
 
     @cached_property
     def integration_entries(self) -> frozenset[str]:
-        """The digests of the entries integrating any of this item's parts, required or not: an integration entry
-        integrates one part's transformation, so these are this item's alone, never a same-key copy's."""
+        """The digests of the entries integrating this item's work: a ``TASK_RESULT`` bound to any obligation the
+        item's work may be bound to (``_work_obligations``: the whole item's and every part's of every partition,
+        current, replaced or invalidated by an R1 tightening), whose transformation integrated. An obligation's
+        identity carries its item's unit, so these are this item's alone, never a same-key copy's (Codex's review of
+        ``fb6961cc``, B1), and a part an R1 tightening dropped keeps its integrations here (the same-family check of
+        ``85be79bc``, RB1)."""
 
-        entries = self.s.h.chain.entries
-        return frozenset(entries[e.integrated].digest for part in self._all_parts for e in part.integrated)
+        entries, ids, out = self.s.h.chain.entries, self._work_obligations, set()
+        for rid in self.s.of_kind("TASK_RESULT"):
+            record = self.s.record(rid)
+            if (record.get("binding") or {}).get("obligation") not in ids:
+                continue
+            x, task = record["target"].get("transformation"), record["target"].get("task")
+            position = self.s.integrated.get(task) if x and self.s.enactment(x) == task else None
+            if position is not None:
+                out.add(entries[position].digest)
+        return frozenset(out)
 
     def owns_target(self, target: Any) -> bool:
         """Whether an item-level target names this item's integrated result (§3.4 type 3, §13.7): its ``of`` is this
-        item's work key and every one of its ``changes`` integrated one of this item's parts. The work key alone is a
+        item's work key and every one of its ``changes`` integrated this item's work. The work key alone is a
         work-equivalence key, which a same-work copy in another item or plan shares (§13.4, §5.10 (b)); the changes
         tell the items apart (Codex's review of ``fb6961cc``, B1). A target naming no integration is no item's. A
         target's own ``scope`` is not read (SD-224)."""

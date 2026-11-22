@@ -520,13 +520,13 @@ class SameKeyCopiesBuild:
     ``records.md`` and ``notes/``, partitioned, both parts worked and integrated. Codex's review of ``fb6961cc``, B1,
     its reproduction B. No ``test_`` method."""
 
-    def copies(self, copy: str) -> PartFlow:
+    def copies(self, copy: str, both: bool = False) -> PartFlow:
         from ._scenario import OWNER, Scenario, attested
         from .test_partition import FILES, MANIFEST, NOTES, plan
 
         units = MANIFEST[:MANIFEST.index('    [[unit]]\n    id = "src"')].replace("plan.work", f"plan.{copy}") \
             .replace("plans/work.md", f"plans/{copy}.md")
-        narrow = plan().replace('write_scope = ["records.md", "notes/"]', 'write_scope = ["records.md"]')
+        narrow = plan() if both else plan().replace('write_scope = ["records.md", "notes/"]', 'write_scope = ["records.md"]')
 
         class Copies(PartFlow):
             def __init__(self) -> None:
@@ -542,15 +542,20 @@ class SameKeyCopiesBuild:
                                                    content(item["unit"], item["rev"], "PLAN_CONTROL")],
                                             fields={"objective": objective, "items": [item]})))
                 self.counter = 0
+                self.which = "plan.work.item"
 
             def item(self):
-                return next(i for i in self.w().items.all if i.unit == "plan.work.item")
+                return next(i for i in self.w().items.all if i.unit == self.which)
 
         f = Copies()
-        f.spend(f.item().obligation)
-        f.partition(f.budget_decision(f.item()), [(["o1"], ["records"]), (["o2", "o3"], ["notes.a", "notes.b"])])
-        f.work_part(f.item().parts[0], {"records.md": "# Records done\n"})
-        f.work_part(f.item().parts[1], {"notes/a.md": "a done\n", "notes/b.md": "b done\n"})
+        for unit in ("plan.work.item", f"plan.{copy}.item") if both else ("plan.work.item",):
+            f.which = unit
+            tag = unit.split(".")[1]
+            f.spend(f.item().obligation)
+            f.partition(f.budget_decision(f.item()), [(["o1"], ["records"]), (["o2", "o3"], ["notes.a", "notes.b"])])
+            f.work_part(f.item().parts[0], {"records.md": f"# Records {tag}\n"})
+            f.work_part(f.item().parts[1], {"notes/a.md": f"a {tag}\n", "notes/b.md": f"b {tag}\n"})
+        f.which = "plan.work.item"
         w = f.w()
         self.assertEqual(len({i.key for i in w.items.all}), 1, "the premise: one work key")
         self.assertEqual(sorted(i.unit for i in w.items.all), sorted(["plan.work.item", f"plan.{copy}.item"]))
@@ -598,6 +603,81 @@ class SameKeyCopies(SameKeyCopiesBuild, unittest.TestCase):
                 self.assertIsNone(w.item_of_target(bare["target"]))
                 self.assertEqual(w.d.j._target_work(json_.dumps(bare["target"], sort_keys=True))[0], frozenset())
                 self.assertNotIn(bare["id"], f.item()._item_level_records)
+
+
+class BothCopies(SameKeyCopiesBuild, unittest.TestCase):
+    """Both same-key items partitioned and integrated, each with its own target (the same-family check of
+    ``85be79bc``, N2 and N5)."""
+
+    def test_each_target_is_its_own_items(self) -> None:
+        """§3.4 type 3 and §13.7: a target names one item's integrated result; a target mixing the two items'
+        integrations names neither (it is no derived result); each item's records are its own."""
+
+        from ssds.admission.engine import item_level_target_ok
+
+        for copy in ("aaa", "zzz"):
+            with self.subTest(copy=copy):
+                f = self.copies(copy, both=True)
+                w = f.w()
+                targets = {i.unit: i.item_level_target for i in w.items.all}
+                self.assertNotEqual(*targets.values())
+                for unit, target in targets.items():
+                    self.assertEqual([i.unit for i in w.items.all if i.owns_target(target)], [unit])
+                    self.assertTrue(item_level_target_ok(w.d, judgment("REVIEW", target, "PASS", actor=HUMAN)))
+                original, other = targets["plan.work.item"], targets[f"plan.{copy}.item"]
+                mixed = {**original, "changes": sorted(set(original["changes"]) | set(other["changes"]))}
+                self.assertEqual([i.unit for i in w.items.all if i.owns_target(mixed)], [])
+                reviews = {}
+                for unit in targets:
+                    f.which = unit
+                    reviews[unit] = f.item_level("NO_PASS", findings=[{"part": 0, "units": ["records"]}])["id"]
+                w = f.w()
+                self.assertEqual({i.unit: i._item_level_records for i in w.items.all},
+                                 {u: [r] for u, r in reviews.items()})
+
+    def test_the_carried_set_reads_the_targets_own_parts(self) -> None:
+        """L9c-R6: the carried set reads the current results of the parts of the item the target names, never a
+        same-key copy's. A spy on ``current_result`` records which transformations it reads."""
+
+        from unittest import mock
+
+        for copy in ("aaa", "zzz"):
+            with self.subTest(copy=copy):
+                f = self.copies(copy, both=True)
+                w = f.w()
+                item = f.item()
+                own = {p.latest_integrated.transformation for p in item.parts}
+                asked: list[str] = []
+                real = type(w).current_result
+
+                def spy(self_, x, *args, **kw):
+                    asked.append(x)
+                    return real(self_, x, *args, **kw)
+
+                with mock.patch.object(type(w), "current_result", spy):
+                    self.assertEqual(w.item_level_carried(item.item_level_target), [])
+                self.assertEqual(set(asked), own)
+
+
+class RTightening(unittest.TestCase):
+    """An R1 tightening that drops an integrated part keeps the item's own item-level review its own (the same-family
+    check of ``85be79bc``, RB1): R1 keeps the work key and the obligation (§13.4), so the dropped part's integration
+    is still this item's work, and a finding naming it counts as naming no part, the principal's to decide (E32,
+    E-R5; B9: a finding is never lost)."""
+
+    def test_rb1_an_r1_tightening_keeps_the_items_own_review(self) -> None:
+        from .test_partition import partitioned_and_worked
+
+        f = partitioned_and_worked()
+        target = f.item().item_level_target
+        adverse = f.item_level("NO_PASS", findings=[{"part": 1, "units": ["notes.a"]}])
+        amend(f, BLOCK.replace('write_scope = ["records.md", "notes/"]', 'write_scope = ["records.md"]'))
+        item, w = f.item(), f.w()
+        self.assertEqual(item.key, target["of"], "the premise: R1 keeps the work key")
+        self.assertEqual(len(item._all_parts), 1, "the premise: the tightening dropped the notes part")
+        self.assertEqual(w.item_of_target(target).unit, item.unit)
+        self.assertIn(adverse["id"], item._item_level_records)
+        self.assertEqual((item.no_part_objections, item.no_part_condition), ([adverse["id"]], True))
 
 
 if __name__ == "__main__":
