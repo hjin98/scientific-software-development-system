@@ -1870,9 +1870,10 @@ whose objection ends has no route in any accepted text.**
   anew when a part integrates again". The code takes the second reading.
 - **The adverse half has no route.** Catalogue §10.3's adverse closure names "a new candidate or revision (a new
   target, hence a new obligation), the adverse judgment's own author's reassessment, or the owner's adjudication"
-  (Manual §10.3: "a new target, the adverse judgment's author's reassessment or the owner's adjudication"). Once an upheld challenge has revoked the adverse answer, the target is
-  unchanged and nothing derives either of the other two. `REVALIDATE` is for a passing judgment. Route 4's
-  `COORDINATE(plan)` reads a standing adverse review, so it ends with the objection (P8).
+  (Manual §10.3: "a new target, the adverse judgment's author's reassessment or the owner's adjudication"). Once an
+  upheld challenge has revoked the adverse answer, the target is unchanged and nothing derives either of the other two.
+  `REVALIDATE` is for a passing judgment. Route 4's `COORDINATE(plan)` reads a standing adverse review, so it ends with
+  the objection (P8).
 - **Earliest owner:** catalogue §13.7 with §10.4's composite route, the register's REPLACE row "§10.4 route 4 for an
   item-level review naming no part; §13.7 partition" (RR-6).
 
@@ -1883,9 +1884,9 @@ whose objection ends has no route in any accepted text.**
   (F1 and its item-level twin), C68 (the judge after revocation) and C69 (L9c's integration).
 - **Not offered, refuted by owner text:** A1 and A3 (they make "answered" depend on state, against §10.3 and I4), E
   (re-dispatching `REVIEW(X)` after a loss, which is A3 by another route), and revision 0's B-ii (a re-keyed
-  `REVIEW` that a human's lost answer answers at once, against §10.3's no-strand rule). Each partial design alone (A2, B, C or D)
-  strands some member, so none is offered alone; the one-predicate proposal alone does not close the family, as
-  Codex's B1 said.
+  `REVIEW` that a human's lost answer answers at once, against §10.3's no-strand rule). Each partial design alone (A2,
+  B, C or D) strands some member, so none is offered alone; the one-predicate proposal alone does not close the family,
+  as Codex's B1 said.
 - **No recommended branch is a Manual question;** each is a register REPLACE row on catalogue text the register
   already governs, using existing obligation kinds only (revision 2). **Two alternatives are Manual questions:**
   - C66's B-ii, `REREVIEW`, is a new system obligation kind. Manual §10.2 [D3 decision] enumerates "The system kinds
@@ -2029,8 +2030,9 @@ integration, and every candidate and `TASK_RESULT` is refused at the boundary (`
     `REVALIDATE` can take (it is not depended on), derives `COORDINATE(plan)`, an existing kind given one more
     condition in catalogue §10.2's `COORDINATE(plan)` row; it inherits route 4's settlement (SD-54's chain, the
     register's §10.2/§15.5 row), including route 4's own open point after a `DECLINE` (the recheck's RN1, below).
-  - Change 2, B-ii (an alternative since revision 2; restated in revision 1, the check's B1): after an item-level answer is lost (revoked, passing or
-    adverse; or passing and stale with no part's outputs moved), `REREVIEW(target, lost)`, shaped as `REVALIDATE`:
+  - Change 2, B-ii (an alternative since revision 2; restated in revision 1, the check's B1): after an item-level
+    answer is lost (revoked, passing or adverse; or passing and stale with no part's outputs moved),
+    `REREVIEW(target, lost)`, shaped as `REVALIDATE`:
     held by a reviewer, it has **no answer kind**, so nothing answers it, and a review bound to it is admissible
     (step 7's answered refusal reads the item-level `REVIEW`, not it). Its re-review discharges the item-level
     `REVIEW` when it qualifies; it ends when that `REVIEW` discharges, when a standing adverse item-level review
@@ -2042,8 +2044,8 @@ integration, and every candidate and `TASK_RESULT` is refused at the boundary (`
     an answered judgment obligation, and §10.3's answer rule ("bound to it or recorded on its target by an
     authenticated human") makes a human's lost answer its answer at once, so the strand recurs (the check's probe;
     `Bii0` in the model).
-  - Closes P1, P2, P5, and with change 2 P7, P8, the human item-level members and the inferred ones. Leaves F1 and the twin (nothing
-    is lost), so it needs C or A2 beside it. Keeps (i)-(v).
+  - Closes P1, P2, P5, and with change 2 P7, P8, the human item-level members and the inferred ones. Leaves F1 and the
+    twin (nothing is lost), so it needs C or A2 beside it. Keeps (i)-(v).
   - Tests owed: P1, P2, P5: `REVALIDATE(<revoked>)` (and `REVALIDATE(R1)` in P2) is derived and `READY` with an
     eligible judge; the Dispatcher issues it; a re-review bound to it is admitted through signed Admission;
     `REVIEW(X)` reads `DISCHARGED`; the integrating request is `ACCEPT`ed, the integration entry being the completing
@@ -2208,7 +2210,8 @@ C69 is a sequencing decision and adds no row. The SD-227 row and the RR-6 row's 
 ### Bindings
 
 Candidate `b81769b0460ee2b4f6a31221738c213da21bf080`. Blobs:
-- the Manual `38f75696`: §4.2, §10.2 (the system kinds; A10's `REQUALIFY`), §5.3, §5.10 (f)-(g), §8.3 step 7, §10.3, §10.4, §11.5 (3), §13.7;
+- the Manual `38f75696`: §4.2, §10.2 (the system kinds; A10's `REQUALIFY`), §5.3, §5.10 (f)-(g), §8.3 step 7, §10.3,
+  §10.4, §11.5 (3), §13.7;
 - the catalogue `90bf3eae`: §4.1, §4.3 (the `REVIEW` row), §10.2 (the kinds table, the `REVALIDATE` and
   `COORDINATE(plan)` rows), §10.3 (no stranded
   obligation; answered judgment obligations), §10.4 (discharge; routes 1-6 and the closing paragraph), §10.5,
