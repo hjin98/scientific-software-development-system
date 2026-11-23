@@ -243,3 +243,41 @@ class Revalidation(Cutover4DispatchFixture):
     def human_signed(self, records):
         from .test_gate_lift_l9_review_family import Revocation
         return Revocation.human_signed(self, records)
+
+
+class FrameTaskClaim(Cutover4DispatchFixture):
+    DOMAIN = "D3"
+
+    def extra_policy(self):
+        # An ordinary non-gated acceptance isolates the request's discharge
+        # predicate from the inherited, unsupported gate producer.
+        h = self.human()
+        return (f'[domains.D3]\nacceptors = ["class:AGENT", "{h}"]\n'
+                f'humans = ["{h}"]\ncutover_holders = ["{h}"]\n')
+
+    def test_answered_frame_obligation_keeps_its_context_for_the_claim(self):
+        """T13 real request boundary; §7.5, §8.3 step 7, §10.4: judge the claimed discharge in its frame.
+
+        A passing acceptance removes ACCEPT from derivation. That disappearance
+        must not make the trial check its own claim in the still-legacy state.
+        """
+        from ._fixtures import record
+        from ._scenario import content
+        from .test_gate_lift_l9c import NONE_FOUND
+        self.prepare_assessed(changed=True)
+        self.cutover()
+        task, issued, _ = self.dispatch("ACCEPT")
+        w = self.frame_workflow()
+        o = next(o for o in w.of_kind("ACCEPT") if o.id == task.obligation_id)
+        verdict = self.bind(record("ACCEPTANCE", target=o.target, outcome="PASS", frame={"transformation": self.x},
+                                   basis=[content("s1", w.s.cur("s1"))]), issued)
+        result = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                                  frame={"transformation": self.x}, fields={"slots": dict(NONE_FOUND)}), issued)
+        request = self.signed(issued, [verdict, result], extra={"claims": [o.id]})
+        got = self.admit(request)
+        self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+        self.assertTrue({verdict["id"], result["id"]} <= set(got.admitted))
+        w = self.frame_workflow()
+        self.assertNotIn(o.id, {n.id for n in w.obligations})
+        self.assertEqual(w.discharge(o), "DISCHARGED")
+        self.assertEqual(self.state().mode_spec("s1"), LEGACY)

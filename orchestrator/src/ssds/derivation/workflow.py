@@ -1274,7 +1274,10 @@ class Workflow:
         if len(declarations) != 1:
             return self
         framed = self.cutover_workflow(next(iter(declarations)))
-        if framed is not None and any(o.id == envelope.get("obligation_id") for o in framed.obligations):
+        if framed is not None:
+            # The trial may already have answered this obligation. Keep its
+            # frame for discharge; authorization/legality check current
+            # derivation separately; the issue-prefix check below remains.
             # R6: the revising task is issued after the lifecycle, not a guessed
             # obligation issued earlier and relabeled once the record arrives.
             issue = envelope.get("issued_at_position")
