@@ -104,6 +104,7 @@ this successor**, authorized by SD-229's fixture system; they do not alter the o
 | L8m R189 with SD-212/SD-218/SD-219, resume gate | `/4` uses the blocking-report/serious-challenge decision predicate and same-task new attempt | On `/1` and `/2` no `/3` attention gate is injected; `/3` still cannot resume across unresolved decisions |
 | GL R193 and L9e's per-system suspension | `/4` selects the `/3` blocking-report branch, including serious challenges and re-suspension | `/1` and `/2` retain F67's BLOCKER/coordination branch, not the broader blocking-report trigger |
 | `admission/request.py:fixture_collection_admission`, L8l `/3` entry | **No widening**: still exactly `/3`; `/4` uses the named scratch composition in R6 | `/4` is refused by this factory, `/1` and `/2` remain refused, `/3` retains offer-only behavior |
+| `State.prospective_tenure` / catalogue §10.2, Manual §7.5 (recorded at plan revision 205 from the build review's N3 disposition) | `/4` uses the `(subject, enactment)` prospective tenure for **every** tenure start, promotions and restorations included, not only cutovers: the frame rid equals the run after integration (§10.2, SD-25) and the frame's ACC equals the integration's (§7.5), as R5's shared tenure-start classification requires | `/3` (and by code `/1`, `/2`) keep their built frame run, which for a byte-unchanged promotion departs from §10.2 (finding F-RUN, routed to the run-derivation owner; not patched here) |
 
 Audit the corresponding guards individually, including:
 
