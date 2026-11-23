@@ -1310,7 +1310,10 @@ class Workflow:
         no passing review of ``X`` is current there, held by a reviewer (the integration design I4; §10.2, §10.4).
         Its answer is the reviewer's re-review in frame ``X`` naming ``X``'s current result: "the task result's first"
         (§10.4), so while that result is itself stale it waits on ``REVALIDATE(x)`` (``readiness``). A context move
-        that stales only the review, a named offer's included (SD-207), derives it directly. None for an ended or integrated ``X`` (R47; SD-40).
+        that stales only the review, a named offer's included (SD-207), derives it directly.
+        Revision 11 row 1 (SD-241) also counts REVOKED as loss. An open challenge alone
+        is a wait, not loss; a superseded or vetoed review never suppresses a lost sibling.
+        None for an ended or integrated ``X`` (R47; SD-40).
 
         "Current" counts only a review that qualifies for ``REVIEW(X)`` (``_qualifies``: independent, among others): a
         current review that cannot discharge it leaves ``REVIEW(X)`` answered and open with the stale review the only
@@ -1328,8 +1331,9 @@ class Workflow:
             if framed is None:
                 continue
             passing = [r for r in item.reviews(transformation) if self.s.record(r)["outcome"] == "PASS"
-                       and not self.s.superseded(r) and not self.d.j.vetoed(r)]
-            stale = [r for r in passing if framed.judgment_lost(self.s.record(r), framed.frame_of(r))
+                       and not framed.s.superseded(r) and not self.d.j.vetoed(r)]
+            stale = [r for r in passing if self.s.status1(r) == "REVOKED"
+                     or framed.judgment_lost(self.s.record(r), framed.frame_of(r))
                      or not self.review_records_uncertainty(r, transformation)]  # SC-L9f-1's interim
             review = make("REVIEW", {"transformation": transformation}, holder=REVIEWER)
             if not stale or any(r not in stale and self._qualifies(review, r) for r in passing):
@@ -1337,6 +1341,22 @@ class Workflow:
             for r in stale:
                 out.append(make("REVALIDATE", {"record": r}, {"for": review.id}, holder=REVIEWER))
         return out
+
+    def revoked_reviews(self, o: Obligation) -> tuple[str, ...]:
+        """SD-245: every revoked review of the work target being re-reviewed, including siblings
+        of the record a REVALIDATE names. This changes selection preference, never eligibility.
+        """
+
+        target = o.target
+        if o.kind == "REVALIDATE" and target.get("record") in self.s.records:
+            record = self.s.record(target["record"])
+            target = record["target"] if record["kind"] == "REVIEW" else None
+        elif o.kind != "REVIEW":
+            target = None
+        if not isinstance(target, dict) or not ("transformation" in target or target.get("integrated") == "ITEM"):
+            return ()
+        return tuple(r for r in self.s.of_kind("REVIEW")
+                     if self.s.record(r)["target"] == target and self.s.status1(r) == "REVOKED")
 
     def judged(self, o: Obligation) -> bool:
         """Whether an answer to ``o`` is a judgment, so independence and eligible judges apply (§5.10): the judged

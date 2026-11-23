@@ -154,6 +154,12 @@ def select_judge(workflow: Any, o: Any) -> Judge | None:
     route, whose independence is §5.10 (f)'s human rule; with none, nothing (readiness waits)."""
 
     eligible = workflow.eligible_judges(o)
+    if o.holder == "HUMAN":
+        eligible = tuple(e for e in eligible if e.startswith("human:"))
+    # SD-245 (revision 11 row 1): prefer a new judge across every revoked review
+    # of X. Keep the original set as fallback, so this creates no new wait.
+    revoked = {workflow.s.record(r)["actor"] for r in workflow.revoked_reviews(o)}
+    eligible = tuple(e for e in eligible if e not in revoked) or eligible
     if FRESH_REVIEWER in eligible:
         return Judge(FRESH_REVIEWER, "HARNESS")
     humans = sorted(e for e in eligible if e.startswith("human:"))

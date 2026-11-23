@@ -26,11 +26,24 @@ from .test_admission_requests import RequestFixture, finding
 
 class Selection(unittest.TestCase):
     def test_a_fresh_agent_reviewer_is_preferred_then_a_human(self) -> None:
-        w = SimpleNamespace(eligible_judges=lambda o: ("human:SHA256:zed", "human:SHA256:amy", FRESH_REVIEWER))
-        self.assertEqual(select_judge(w, None), Judge(FRESH_REVIEWER, "HARNESS"))
-        w = SimpleNamespace(eligible_judges=lambda o: ("human:SHA256:zed", "human:SHA256:amy"))
-        self.assertEqual(select_judge(w, None), Judge("human:SHA256:amy", "MANUAL"))
-        self.assertIsNone(select_judge(SimpleNamespace(eligible_judges=lambda o: ()), None))
+        w = SimpleNamespace(revoked_reviews=lambda o: (), eligible_judges=lambda o: ("human:SHA256:zed", "human:SHA256:amy", FRESH_REVIEWER))
+        self.assertEqual(select_judge(w, SimpleNamespace(holder="REVIEWER")), Judge(FRESH_REVIEWER, "HARNESS"))
+        w = SimpleNamespace(revoked_reviews=lambda o: (), eligible_judges=lambda o: ("human:SHA256:zed", "human:SHA256:amy"))
+        self.assertEqual(select_judge(w, SimpleNamespace(holder="REVIEWER")), Judge("human:SHA256:amy", "MANUAL"))
+        self.assertIsNone(select_judge(SimpleNamespace(revoked_reviews=lambda o: (), eligible_judges=lambda o: ()), SimpleNamespace(holder="REVIEWER")))
+
+    def test_revoked_judges_are_a_preference_with_fallback(self) -> None:
+        # SD-245: the real selector, with eligibility as an input boundary. All revoked
+        # siblings count, even when REVALIDATE names another review; eligibility is not edited.
+        o = SimpleNamespace(holder="HUMAN")
+        actors = {"r1": "human:a", "r2": "human:b"}
+        w = SimpleNamespace(eligible_judges=lambda o: ("human:a", "human:b", "human:c"),
+                            revoked_reviews=lambda o: tuple(actors),
+                            s=SimpleNamespace(record=lambda r: {"actor": actors[r]}))
+        self.assertEqual(select_judge(w, o), Judge("human:c", "MANUAL"))
+        self.assertEqual(w.eligible_judges(o), ("human:a", "human:b", "human:c"))
+        w.eligible_judges = lambda o: ("human:a",)
+        self.assertEqual(select_judge(w, o), Judge("human:a", "MANUAL"), "SD-245: fallback, no wait")
 
     def test_the_judges_facts_are_an_audit_stamp(self) -> None:
         issued = SimpleNamespace(envelope={"lineage_class": "ATTESTED_FRESH", "route": "HARNESS"})
