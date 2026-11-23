@@ -37,6 +37,29 @@ class SignedGenesis(genesis.GenesisFixture):
         self.assertEqual(cold.ruleset(0), warm.ruleset(0))
         self.assertEqual(warm.ruleset(0)["system"], CUTOVER_RULESET)
 
+    def test_checkpoint_activation_is_bound_to_signed_genesis(self):
+        """T2/T15; SD-229/R1 and §5.9: a rechecksummed cache body cannot select or drop /4."""
+        import json
+        from ssds.derivation.history import _digest
+        for old, new in [(s, CUTOVER_RULESET) for s in SYSTEMS[:3]] + [(CUTOVER_RULESET, s) for s in SYSTEMS[:3]]:
+            with self.subTest(old=old, new=new):
+                f = genesis.GenesisFixture(methodName="runTest")
+                try:
+                    f.setUp()
+                    proposal = prepare_genesis(f.spec(system=old), f.home, f.trees)
+                    admitted = admit_genesis(f.home, "demo", sshsig(f.private, proposal.message), fixture_ruleset=True)
+                    chain = read_chain(admitted.repository, "demo")
+                    cold = History(chain, f.trees)
+                    cache = cold.checkpoint(0)
+                    self.assertEqual(History(chain, f.trees, cache).ruleset(0)["system"], old)
+                    payload = json.loads(cache)
+                    payload["body"]["ruleset"][0]["system"] = new
+                    payload["digest"] = _digest(payload["body"])
+                    with self.assertRaisesRegex(CheckpointInvalid, "cutover activation.*genesis"):
+                        History(chain, f.trees, json.dumps(payload).encode())
+                finally:
+                    f.doCleanups()
+
     def test_collection_factory_is_still_three_only(self):
         """T2; R1: L8l's factory must refuse /4; scratch composition is separate."""
         from ssds.admission.request import fixture_collection_admission

@@ -311,6 +311,11 @@ class History:
         rulesets = [dict(raw) for raw in body["ruleset"]]
         if any(ruleset.get("system") not in SUPPORTED_SYSTEMS for ruleset in rulesets):
             raise CheckpointInvalid("checkpoint includes an unsupported system ruleset")
+        # /4 is selected at signed fixture genesis only, never by a cache body. Valid
+        # /4 histories cannot adopt another system (R1); preserve older cache readers.
+        cutover_genesis = self.chain.genesis["ruleset"]["system"] == CUTOVER_RULESET
+        if any((ruleset.get("system") == CUTOVER_RULESET) != cutover_genesis for ruleset in rulesets):
+            raise CheckpointInvalid("checkpoint cutover activation disagrees with ledger genesis")
         for head, si, mi, ri in body["positions"]:
             self._heads.append(head)
             self._sigmas.append(sigmas[si])
