@@ -143,6 +143,7 @@ class RevokedBesideStale(RevokedBesideStaleBuild):
         self.assertEqual({o.target["record"] for o in routes}, {self.r1["id"], self.r2})
         chosen = next(o for o in routes if o.target == {"record": self.r1["id"]})
         self.assertEqual({c["kind"] for c in w.briefing.carried(chosen)}, {"CHALLENGE", "ADJUDICATION"})
+        self.assertEqual(w.readiness(chosen).state, "READY", "SD-241: the completing route is dispatchable")
         r3, got = self.review_request(chosen, self.x)
         self.assertIn(r3["id"], got.admitted, got)
         w = self.w()

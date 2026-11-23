@@ -55,6 +55,13 @@ class ItemMinimum(RevokedAloneBuild):
         w = Workflow(trial(chain, self.trees, entry, None, None, self.graph))
         self.assertEqual(w.answer(o), old["id"])
         self.assertEqual(w.discharge(o), "OPEN")
+        # SD-244 requires the item predicate to read that same minimum too. A pre-C
+        # integration trial is history-read evidence only, never sent to Admission/published.
+        entry = admission_body(len(chain.entries), self.head(), self.cand, records=[old], integrates=self.x)
+        integrated = Workflow(trial(chain, self.trees, entry, None, None, self.graph))
+        item = integrated.items.all[0]
+        self.assertEqual(item.predicate_terms["review"], 0, "SD-244/SD-46: pre-C coverless review supports no item")
+        self.assertEqual(item.discharge(), "OPEN")
 
     def test_c_exempts_adverse_and_subject_judgments(self):
         # SD-244 scope; §5.10(d) permits the coverless objection by existence.

@@ -53,6 +53,7 @@ class ItemLevelBuild(PendingPartBuild):
 
     def complete_item(self, route):
         w = self.w()
+        self.assertEqual(w.readiness(route).state, "READY", "SD-242: a usable reviewer/human recovery route")
         eligible = w.eligible_judges(route)
         judge = select_judge(w, route)
         if route.holder == "HUMAN":

@@ -56,6 +56,7 @@ class PendingPartBuild(Revocation, ItemLevelBuild):
                 w.s.record(o.target["record"])["target"] == {"transformation": self.x}]
 
     def complete(self, route):
+        self.assertEqual(self.w().readiness(route).state, "READY", "SD-241: a usable recovery route")
         r = self.review_pass(route)
         w = self.w()
         self.assertEqual(w.discharge(self.review_o), "DISCHARGED")
