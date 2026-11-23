@@ -1,6 +1,6 @@
 # L9g: Phase G group 7 hand-back, revisits and L10 disclosures
 
-Governing SSDP **7.2.1**. **Proposed detailing, drafted by Codex Astra (GPT family), nothing built or accepted.**
+Governing SSDP **7.2.1**. **Proposed detailing, drafted by Codex Astra (GPT family), nothing built or accepted; Claude cross-family check NO-PASS, repaired, rechecked PASS; recorded at gate-lift plan revision 204 with closeout notes RN1-RN3 applied.**
 Repair 1 baseline: plan revision **203**, `16aa15164d50743168bea3fe349d6d046013ad06`; private clone
 `/tmp/codex-l9g-r1`, branch `codex/l9g-repair`. Original draft `10111c64eec646df32ff8cd6fa86ec1811efb1af`
 (blob `232ec55f`) was merged onto this baseline before repair. The author designation is the assigned gpt-6-astra
@@ -187,7 +187,7 @@ PG §4's every-behaviour rule; `qualification/ssds80/F-GR29-FINDING-5CE7068E-COD
 bypasses at `5ce7068e`. Existing 6b/L8k §19 receipts do **not** cover this freeze. **TO EXECUTE, owed from F-GR29's
 build/review**, reconciled by Q13: LEGACY(p)→UNGOVERNED, UNGOVERNED→LEGACY(p), LEGACY(p)→LEGACY(q≠p), each with
 BLOCKED, overridden-open PROVISIONAL and REVOKED at the held current triple. Real signed lifecycle admission
-must refuse with FREEZE_SOURCE, no append, no mode/tenure change; CLEAR and resolved/withdrawn-challenge controls
+must refuse with the freeze token F-GR29's reviewed build adopts (proposed `FREEZE_SOURCE`; closeout RN1: defer to that build), no append, no mode/tenure change; CLEAR and resolved/withdrawn-challenge controls
 must retain their otherwise legal transition. Include `/3` historical-replay compatibility: previously admitted
 prefixes remain readable, never retroactively rejected by an append guard. This is separate from i T28's
 frame/integration freeze and does not increase the 17 core-case count.
@@ -214,7 +214,7 @@ prior evidence; no adopting half is thereby executed.
 | #69, P1 | Model/register say STRUCT_MODE_MIXED without record. Legal native entry uses ENACTMENT_MISSING/non-merit in ii-R8/T16; illegal geometry remains structural refusal | ii.2 T16, BLOCKED for literal model-match claim pending P1; recorded/native-exit absence split in iii.2 T14/T15. No model edit or quiet relabel |
 | #70 | signed modes must match: lifecycle REF_TARGET; later eligible native attribution drift is ii's declared widened merit REF_TARGET | ii.1/2 T18/T26; iii.2; preserve L9b's prior mapping and actual reached boundary |
 | #71/#72 (A11 #10 frame legs) | carrier-frame requirement regardless of mode; ENACTMENT_FRAME at lifecycle boundary | ii.1 T3, iii.2 T3/T11; 7a staged native support is not final rollback evidence; **RP required**, ii T21/T22 + iii T19; applicable real-Admission/equality receipts owed |
-| #73 (A11 #9 NATIVE domain leg)/#78 | model domain-release requirement, SD-111 maps unsupported kind/domain change to SCHEMA_UNSUPPORTED | ii.2 T15 and iii.2 domain controls; positive cross-domain move UNEXECUTED/DISCLOSED under SD-111; **RP required**, ii T21/T22 (negative SD-111 control only; positive domain move still A12-independent SD-111 blocked); applicable real-Admission/equality receipts owed |
+| #73 (A11 #9 NATIVE domain leg)/#78 | model domain-release requirement, SD-111 maps unsupported kind/domain change to SCHEMA_UNSUPPORTED | ii.2 T15 and iii.2 domain controls; positive cross-domain move UNEXECUTED/DISCLOSED under SD-111; **RP required**, ii T21/T22 (negative SD-111 control only; the positive cross-domain move stays blocked by SD-111, independently of A12); applicable real-Admission/equality receipts owed |
 | #74 | native shared form's unequal UNCLASSIFIED endpoint -> REF_MODE; non-native old shape keeps L9b REF_TARGET; equal sides have S-25 form precedence | ii.1 T2/T15, iii.1/2 T2; no global token rewrite |
 | #75/#76 (A11 #9 NATIVE release leg)/#77 | legacy departure needs release; UNGOVERNED departure does not. Native record may precede release; integration missing release -> ENACTMENT_RELEASE | ii.1 T28 optional-basis controls, ii.2 T11/T12; prior non-native L8k/L9b receipts separately retained; **RP required**, ii T21/T22 for #76; applicable real-Admission/equality receipts owed |
 | #79 / A11 #10 exit legs | native exit without baseline or to UNGOVERNED -> lifecycle ENACTMENT_ROLLBACK/no append; eligible unit exit -> integration applies; **no unit record** -> STRUCT_MODE_MIXED/merit; **ineligible recorded approval** -> ENACTMENT_MISSING/non-merit | iii.1/2 T1–T3/T9–T18; iii recheck RN3. Origin/whole-subject tenure legs BLOCKED as applicable. No single rollback token claimed for every boundary; **RP required**, iii T19 + iv T18 for composed return; applicable real-Admission/equality receipts owed |
