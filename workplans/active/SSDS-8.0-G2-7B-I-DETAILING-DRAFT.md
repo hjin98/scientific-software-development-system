@@ -56,6 +56,64 @@ Each finding was checked against the owners cited in its repaired reading; none 
 
 These are author dispositions awaiting the same Claude-family recheck, not finding closure by the reviewer.
 
+## Repair 2 — F-R1: signature freeze on subject cutover
+
+Bounded delta from 7b-i blob `a0cff120846632c0f8bbcf09c50e9b5bca35cce4` (Repair 1, recheck PASS,
+not accepted), authored on `codex/7b-iv-repair` in `/tmp/codex-7b-r3`. This section supplements R2/R8-R10
+and their slice acceptance; it changes no condition-5/6 record-currency rule in R7. Repair 1's recheck is
+historical evidence for that input; Repair 2 needs its own Claude-family check. Nothing is built here.
+
+| Finding | Disposition |
+|---|---|
+| F-R1 from `check-7b-iv-42c87e09.md` | Upheld: Manual §1.6 includes mode in signature; §19.4 and catalogue §8.3 step 4(b) freeze it. Bind the check to the prospective mode change in the shared frame/structural owner and the carrier's integration, not a new cutover-record admission condition. T28 below is mandatory before opening integration. |
+
+**Owner and boundary decision.** Manual §19.1/§19.5 and catalogue §7.6 enact a subject cutover only at its
+carrier's integration. Recording the human decision in 7a's window enacts no mode/signature change. Thus the
+freeze is a structural well-formedness prerequisite of that prospective change (§7.4), re-evaluated at the
+held prefix of integration (§8.3 step 4(b)); it is not a seventh enactment condition, a cutover wait, or a
+one-time check on the record's admission prefix. A later blocking challenge must still stop integration even
+when the signed decision and the candidate's native acceptance predate it. Conversely, an acceptance of r1
+does not unfreeze the held current r0 merely because their triples differ.
+
+Read the affected subject's **held current triple** at n, before the mode overlay. If its `status1` is
+`BLOCKED`, `PROVISIONAL` from an overridden unresolved blocking challenge, or `REVOKED`, the signature change
+is frozen. Use the existing challenge/status owner, not `valid(s)` or the candidate triple as a substitute.
+All existing source/destination structural freezes continue to apply. `structural._freeze` at `de7ed2e0`
+compares declarations and cannot by itself see a records-only mode change: the shared structural/frame query
+must include the proposed record-derived mode-signature delta, including an equal-tree integration.
+
+**R198-style placement:** emit existing **FREEZE_SOURCE** for a subject's own held-signature change at the
+structural/integration boundary (integration `REASONS`, ordinary merit classification); preserve
+FREEZE_DESTINATION where an actual destination gain independently requires it. Do not recode either as
+ENACTMENT_CUTOVER/non-merit or invent a lifecycle EntryInvalid FREEZE_SOURCE solely for recording the
+cutover decision. Rollback differs: its subject mode change happens at lifecycle admission, so repaired
+7b-iii-R3/R7 place FREEZE_SOURCE there. This is one freeze at each transition's actual effect boundary.
+
+Frame well-formedness and integration must consume the same predicate: no positive native prospective frame
+may be used to bypass the freeze. A historical no-frame event can already end X under §7.4/Items.candidate_end;
+then preserve its actual earlier refusal/pending outcome (R98), including OBLIGATION_PREDICATE_UNMET, rather
+than demanding an isolated FREEZE_SOURCE as the only final request code. Keep the structural finding
+inspectable, verify the real caller path, and never resurrect X after resolution. Use a fresh eligible carrier
+for the resolved-challenge positive control. Normal 7a frame/window checks may refuse an ill-formed carrier;
+no new independent record-admission freeze is specified.
+
+**7a build impact.** F-R1 does not require a new admission-window condition in the 7a draft or a finding that
+`34620741` must reject a records-only decision solely for this freeze. Its shared frame owner is nevertheless
+an affected consumer: the later assembled 7b-i build must bind the reviewed 7a implementation, reconcile this
+predicate into that owner, and qualify prospective-frame refusal as well as integration before removing either
+7a-R8 guard. No 7a build was imported, executed or qualified here. If its real API cannot preserve that shared
+well-formedness contract, report the concrete upstream defect; do not implement an integration-only bypass.
+
+| ID | Required negative/control trajectory | Expected owner result |
+|---|---|---|
+| T28 | Otherwise qualified signed subject cutover r0→r1, with current r0 separately BLOCKED, overridden-but-open PROVISIONAL, or REVOKED; also equal-tree mode-only control and adverse record arriving after cutover decision; resolved-challenge fresh carrier control | Manual §1.6/§19.4, catalogue §7.4/§8.3 step 4(b): each frozen held triple refuses the signature change through FREEZE_SOURCE at the structural/integration owner, with no native mode, tenure, binding, run, publication or trial effect. A valid candidate r1 acceptance cannot bypass held r0. Assert frame nonexistence and any earlier historical end/token separately. Resolution permits only an otherwise eligible fresh carrier, never revival of an ended X. |
+
+T28's frame/structural proof belongs to slice 1; real integration, every trial caller, historical replay and
+cold/warm checkpoint parity belong to slice 2 **before** either guard is removed. A manufactured accepted
+frozen cutover is an invalid historical transition, not a positive fixture; earlier prefixes remain queryable
+under the existing replay-integrity owner. Slice 3 carries presentation and L9g/L10 receipts. Missing execution
+blocks those build boundaries. F1, /3-only collection and prior-system refusals remain required.
+
 ## Binding, authority and attention
 
 All locators below resolve at the full baseline above. Manual means `orchestrator/docs/ssds-8.0-architecture.md`;
