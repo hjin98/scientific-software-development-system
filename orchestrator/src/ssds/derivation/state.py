@@ -141,6 +141,11 @@ def _runners(raw: Any) -> dict[str, RunnerClass]:
 #: The default cap on a brief's tag-matched memory entries (S-10 item 6), which ``[pem] match_cap`` replaces.
 PEM_MATCH_CAP = 10
 
+# Manual §19.3, SD-228: ordered statuses and policy defaults (not floors).
+RECONSTRUCTION_STATUSES = ("OPAQUE", "PARTIAL", "RECONSTRUCTED")
+RECONSTRUCTION_MINIMUM = {"D1": "RECONSTRUCTED", "D2": "RECONSTRUCTED",
+                          "D3": "RECONSTRUCTED", "D4": "PARTIAL"}
+
 
 @dataclass(frozen=True)
 class Policy:
@@ -184,10 +189,13 @@ class Policy:
                              "[pem_root], [pem], [publication], [identity], [external] and [legacy_owners]")
         # R156: S-5's cutover designation, ``cutover_holders``; its qualification reuses ``acceptors``
         allowed = {"owner", "adjudicators", "acceptors", "required_judgments", "gates", "gate_holders", "evidence",
-                   "claim_owner", "humans", "unattested_agents", "cutover_holders"}
+                   "claim_owner", "humans", "unattested_agents", "cutover_holders", "reconstruction_minimum"}
         for name, table in raw.get("domains", {}).items():
             if not set(table) <= allowed:
                 raise ValueError(f"unknown policy key in domain {name}")
+            if "reconstruction_minimum" in table and (not isinstance(table["reconstruction_minimum"], str)
+                    or table["reconstruction_minimum"] not in RECONSTRUCTION_STATUSES):
+                raise ValueError(f"[domains.{name}] reconstruction_minimum is OPAQUE, PARTIAL or RECONSTRUCTED")
             if "evidence" in table and not isinstance(table["evidence"], bool):
                 raise ValueError(f"[domains.{name}] evidence is a boolean: whether its claims require evidence "
                                  f"(§25.3; Phase F reading F87)")
@@ -203,6 +211,12 @@ class Policy:
 
     def get(self, domain: str | None, key: str, default: Any = ()) -> Any:
         return self.domains.get(domain or "", {}).get(key, default)
+
+    def reconstruction_minimum(self, domain: str | None) -> str | None:
+        """SD-228: an explicit minimum replaces the domain default, including OPAQUE."""
+
+        minimum = self.get(domain, "reconstruction_minimum", None)
+        return minimum if minimum is not None else RECONSTRUCTION_MINIMUM.get(domain)
 
     def flow(self, key: str) -> Any:
         """A ``[workflow]`` value, or its system default."""

@@ -153,3 +153,119 @@ def transition_problems(support: Any, record: Any) -> list[str]:
     if fields["to"] != {"mode": "NATIVE", "ruleset": system}:
         return ["AUTH_VERSION: the native target must pin the held fixture system"]
     return []
+
+
+@dataclass(frozen=True)
+class CutoverConditions:
+    """Held-prefix premises for one admitted decision, numbered as Manual §19.5.
+
+    Diagnostic only until 7b-i slice 2 connects the query to integration/replay.
+    A structural refusal remains structural, even though an absent frame cannot
+    supply the acting-record premises (5/6).
+    """
+
+    subject: str
+    record: str
+    reconstruction: Any
+    minimum: str | None
+    endpoints: tuple[str | None, str | None]
+    equivalences: tuple[str, ...]
+    acceptance: str | None
+    promotion: tuple[int, str | None] | None
+    release_required: bool
+    releases: tuple[str, ...]
+    conditions: tuple[bool, bool, bool, bool, bool, bool]
+
+    @property
+    def diagnostics(self) -> tuple[str, ...]:
+        """C-7BI-1 provisional fail-closed reason; no default is invented."""
+
+        if self.minimum is None:
+            return (f"ENACTMENT_CUTOVER: {self.subject}: condition 1 has no reconstruction minimum",)
+        return ()
+
+    @property
+    def missing(self) -> tuple[int, ...]:
+        return tuple(i for i, holds in enumerate(self.conditions, 1) if not holds)
+
+
+def _promotion(state: State, subject: str) -> tuple[int, str | None] | None:
+    """Last admitted part-to-subject/restoration boundary; scope/mode changes do not erase it.
+
+    None means a whole subject at genesis. An unresolved retained episode has a
+    position but no source, and fails closed rather than acquiring that exemption.
+    """
+
+    for position in range(state.n, 0, -1):
+        after, before = state.h.view(position).structure, state.h.view(position - 1).structure
+        if subject not in after.units or after.subj(subject) != subject:
+            continue
+        if subject in before.units and before.subj(subject) == subject:
+            continue
+        admitted = State(state.h, position)
+        integration = state.h.integrations.get(position)
+        x = transformation_of(admitted, integration.transformation) if integration is not None else None
+        e = admitted.enactment(x.id) if x is not None else None
+        if x is None or e is None:
+            return position, None
+        historical = frame_at(state.h, position - 1, x, e)
+        return position, historical.structural.source_subject(subject)
+    return None
+
+
+def conditions(head: Any, frame: Any) -> tuple[CutoverConditions, ...]:
+    """7b-i-R2–R7: read H at n, and exact final Y/F, never submitted request evidence.
+
+    No record means no requested cutover, not a synthetic missing-decision wait.
+    Admission-time schema, signature, designation and window are 7a's owners;
+    lifecycle facts have no Support.current/S2 currency requirement.
+    """
+
+    from ssds.content import TreeView
+    from .enactment import enactment_preflight
+    from .frames import frame_state
+    from .legacy_release import eligible_releases
+    from .reconstruction import reconstruction_status
+    from .state import RECONSTRUCTION_STATUSES, T
+    from .support import Support
+
+    state = head.s
+    if frame.h is not state.h or frame.n != state.n:
+        raise ValueError("cutover conditions require the held prefix and its final frame")
+    facts = records(state, frame.enactment) if frame.enactment is not None else ()
+    if not facts:
+        return ()
+    framed = frame_state(state.h, state.n, frame.x.id, state, transformation=frame.x)
+    final = Support(framed) if framed is not None else None
+    proofs = {proof.subject: proof for proof in enactment_preflight(head, frame)}
+    # The old owned scope must not be replaced with the candidate declaration:
+    # an equivalence relates revisions of one scope, never two different scopes.
+    base = TreeView(frame.base_tree, frame.head_view.structure, state.h.manifest_path)
+    out = []
+    for fact in facts:
+        record = fact.record
+        subject = record["fields"]["subject"]
+        status = reconstruction_status(head, subject)
+        minimum = state.policy.reconstruction_minimum(state.view.structure.domain(subject))
+        before, after = frame.rev_f(base, subject), frame.rev_f(frame.view, subject)
+        same_scope = base.scope_id(subject) == frame.view.scope_id(subject)
+        unchanged = same_scope and before is not None and before == after
+        equivalences = tuple(rid for rid in state.of_kind("EQUIVALENCE") if final is not None
+                             and same_scope and state.record(rid)["target"] == {
+                                 "unit": subject, "from": before, "to": after, "class": "MIGRATION"}
+                             and state.record(rid)["outcome"] == "EQUIVALENT" and final.current(rid) == T)
+        proof = proofs.get(subject)
+        promotion = _promotion(state, subject)
+        unresolved = promotion is not None and promotion[1] is None
+        required = state.mode(subject) == "LEGACY" and promotion is not None and (unresolved or state.h.mode(
+            promotion[0] - 1, promotion[1])["mode"] == "LEGACY")
+        releases = tuple(rid for rid, _ in eligible_releases(head, subject, subject, frame, carried=True)) \
+            if required and not unresolved else ()
+        acting = frame.exists and frame.cutovers.get(subject) == fact
+        out.append(CutoverConditions(
+            subject, record["id"], status, minimum, (before, after), equivalences,
+            proof.acceptance if proof is not None else None, promotion, required, releases,
+            (minimum is not None and RECONSTRUCTION_STATUSES.index(status.status) >= RECONSTRUCTION_STATUSES.index(minimum),
+             unchanged or bool(equivalences), proof is not None and not proof.waiting_for,
+             not required or bool(releases), acting, acting)))
+    return tuple(out)
