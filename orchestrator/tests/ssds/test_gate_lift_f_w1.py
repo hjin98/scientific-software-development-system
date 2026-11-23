@@ -5,8 +5,10 @@ The oracle is explicit retained bytes and their producing integrations, not judg
 from __future__ import annotations
 
 from ssds.derivation.frames import frame_of, transformation_of
+from ssds.derivation import Workflow, trial
 from ssds.dispatcher.requests import integration_request
-from ._fixtures import record
+from ssds.ledger.read import read_chain
+from ._fixtures import admission_body, record
 from ._scenario import content
 from .test_gate_lift_l9c import ItemLevelBuild, NONE_FOUND
 from .test_gate_lift_l8b import partition_spent
@@ -65,6 +67,18 @@ scope = [{ path = "notes/a.md" }]
             self.assertEqual(dict(got.refused).get(review["id"]), ("REVIEW_BASIS_MINIMUM",), got)
             self.assertNotIn(review["id"], self.state().records)
             self.assertIsNone(self.w().answer(self.review_obligation(x)))
+            # SD-244/SD-46: restore F-W1's direct part-consumer check, removed
+            # when C started refusing this review. A pre-C partial-basis history
+            # must still read the full retained W, independently of Admission.
+            chain = read_chain(self.ledger, "demo")
+            entry = admission_body(len(chain.entries), self.head(), result["target"]["candidate"],
+                                   records=[review], integrates=x)
+            historical = Workflow(trial(chain, self.trees, entry, None, None, self.graph))
+            p = historical.items.all[0].parts[0]
+            self.assertEqual(historical.d.j.judged_content(review["id"]), expected)
+            self.assertFalse(historical.covers_outputs(review["id"], x))
+            self.assertEqual(p.predicate_terms["review"], 0, "SD-244: retained W at the part consumer")
+            self.assertEqual(p.discharge(), "OPEN")
             req, _, _ = self.reviewer_request(x, self.verdict(x, basis=basis +
                 [content(u, r) for u, r in sorted(expected)]), slots=NONE_FOUND)
             self.assertEqual(self.put(req).decision, "ACCEPT")

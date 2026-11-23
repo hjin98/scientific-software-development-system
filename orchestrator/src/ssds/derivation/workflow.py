@@ -1282,6 +1282,15 @@ class Workflow:
             answer = self.answer(o)
             if answer is None:
                 continue
+            # S-30 invariant (ii), row 2(a): as for pending candidates, an
+            # otherwise qualifying sibling waits on its open challenge. It must
+            # not be bypassed by revalidating the lost answer. A second defect
+            # (basis/context loss), revocation, supersession or veto cannot wait.
+            if any(not self.s.superseded(r) and not self.d.j.vetoed(r)
+                   and self.s.status1(r) != "REVOKED"
+                   and not self.d.judgment_lost(self.s.record(r), self.d.frame_of(r))
+                   and self._qualifies(o, r) for r in self._answers(o)):
+                continue
             live, pending, seen = [], [answer], set()
             while pending:
                 r = pending.pop()
