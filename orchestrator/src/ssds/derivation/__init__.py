@@ -48,7 +48,7 @@ from .s3 import Consequences, Finding, Obligation, corrupt_from
 from .state import UNKNOWN, F, ForeignChange, P, Policy, RunnerClass, T, State, triple_key
 from .state import fenced_by, publication_effect  # R104's queries, which Admission's procedure reads (L7c)
 from .state import policy_at  # the policy in force, which Admission's identity check reads (gate-lift plan R167)
-from .structural import adopted_elements_ok, adoption_codes, adoption_frame
+from .structural import FROZEN, adopted_elements_ok, adoption_codes, adoption_frame
 from .conformance import check_basis, params_key, record_params, runner_read
 from .support import Support
 from .enactment import Enactment, enactment_preflight
@@ -90,7 +90,7 @@ __all__ = [
     "derive", "trial", "check_basis", "params_key", "record_params", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_at", "integration_trial", "frame_destination", "integration_fields", "integration_frame_at", "integration_target", "frame_submission", "frame_state", "transformation_of", "outside_scope", "protected_touched",
     "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "derived_context", "producing_context", "spending_answers",
-    "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "context_system_available", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
+    "FROZEN", "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "READY", "UNKNOWN", "context_system_available", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
     "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",

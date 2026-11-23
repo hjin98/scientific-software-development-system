@@ -42,6 +42,7 @@ from ssds.derivation import admitted_offer_position, human_offer_base, integrati
 from ssds.derivation import dispatcher_collection
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
 from ssds.derivation import cutover_records, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
+from ssds.derivation import FROZEN, triple_key
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -1057,6 +1058,14 @@ class Admission:
                     problems = ["SCHEMA_RECORD: a native subject transition needs the cutover form"]
                 else:
                     problems = subject_mode_problems(record["fields"], state)
+                    if not problems:
+                        subject = record["fields"]["subject"]
+                        # Manual §1.6, §8.3 step 4, §19.4: mode changes the signature. Check only the
+                        # writer, not the shared replay validators: old /3 prefixes retain their meaning.
+                        # On every system (6b's pre-/3 opt-in, /3, /4), not only /3; a cutover record's
+                        # freeze binds at its frame and integration instead (7b-i Repair 2).
+                        if state.status1(triple_key(*state.subject_triple(subject))) in FROZEN:
+                            problems.append("FREEZE_SOURCE: the subject's current triple is frozen")
             if not problems and not cutover and "subject" in record["fields"] and state.h.ruleset(state.n)["system"] in JOINT_FIXTURE_SYSTEMS:
                 if record["frame"] != "ADMITTED":
                     problems.append("a subject MODE_TRANSITION has frame ADMITTED")
