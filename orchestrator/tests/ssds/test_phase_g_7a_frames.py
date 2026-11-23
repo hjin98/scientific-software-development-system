@@ -17,6 +17,27 @@ from .test_phase_g_7a_schema import LEGACY, NATIVE
 
 
 class Prospective(CutoverFixture):
+    def test_records_only_adoption_cannot_borrow_pending_cutover(self):
+        """T8/N7; 7a-R4/R5, catalogue §7.5/§18.4: adoption has no producing enactment.
+
+        At the real adoption-frame constructor, even the same head and ledger
+        cannot give a records-only proposal another carrier's prospective mode
+        or tenure start. This supplied same-kind delta claims no absorption or
+        adoption Admission; its purpose is the frame/enactment discriminator.
+        """
+        from ssds.derivation.structural import adoption_frame
+
+        self.prepare()
+        self.cutover()
+        self.assertEqual(self.frame().structural.tenure_starts, ("s1",))
+        state = self.state()
+        elements = [{"absorption": "sha256:" + "1" * 64, "key": ["design", "kind"], "value": "D3"}]
+        frame = adoption_frame(state, self.head(), elements)
+        self.assertIsNone(frame.enactment)
+        self.assertFalse(frame.cutovers)
+        self.assertEqual(frame.mode_spec("s1"), LEGACY)
+        self.assertEqual(frame.structural.tenure_starts, ())
+
     def test_mode_only_frame_is_native_with_missing_proof_but_admitted_mode_stays(self):
         """T8/T10; §7.4/§7.6/§19.5: missing acceptance waits without destroying the frame or enacting tenure."""
         original = self.prepare()
@@ -98,6 +119,58 @@ class Prospective(CutoverFixture):
 
 
 class WitnessControls(CutoverFixture):
+    def test_membership_move_into_cutover_subject_is_not_covered(self):
+        """T8/N1; 7a-R5, catalogue §7.4/§19.5: only retained parts share the cutover exemption.
+
+        Demoting UNGOVERNED design into s1 is a unit move reserved for 7b-ii,
+        even when the candidate expands s1's scope to contain design's bytes.
+        """
+        from ssds.ledger.read import transformation_id
+
+        self.prepare()
+        self.cutover()
+        manifest = (self.product / ".ssds/manifest.toml").read_text()
+        block = 'id = "design"\nkind = "D3"\nscope = [{ path = "design.md" }]'
+        self.assertEqual(manifest.count(block), 1)
+        changed = manifest.replace(
+            block, 'id = "design"\npart_of = "s1"\nsubject = false\nscope = [{ path = "design.md" }]')
+        scope = 'scope = [{ prefix = "pkg/" }]'
+        self.assertEqual(changed.count(scope), 1)
+        changed = changed.replace(scope, 'scope = [{ prefix = "pkg/" }, { file = "design.md" }]', 1)
+        cand = self.candidate({".ssds/manifest.toml": changed})
+        state = self.state()
+        x = Transformation(transformation_id(self.head(), cand), self.head(), cand, (), self.x)
+        frame = Frame(state.h, state.n, x, self.task.envelope["task_id"])
+        self.assertIn(("STRUCT_MODE_MIXED", "design"),
+                      [(f.code, f.unit) for f in frame.structural.findings])
+        self.assertFalse(frame.exists)
+        self.assertEqual(frame.no_frame, "ill-formed")
+
+    def test_admitted_blocking_challenge_freezes_mode_only_cutover_frame(self):
+        """T8/N7; Manual §1.6/§8.3(4)/§19.4, SD-165: a signature change waits on a real challenge.
+
+        The record itself changes no admitted signature; the pending prospective
+        frame freezes after the signed challenge, without a patched status owner.
+        """
+        from ._scenario import challenge
+
+        self.prepare()
+        self.cutover()
+        self.assertTrue(self.frame().exists)
+        state = self.state()
+        subject, scope, rev = state.subject_triple("s1")
+        blocking = challenge({"subject": subject, "scope_id": scope, "rev": rev}, actor=self.human())
+        got = self.by_human(blocking)
+        self.assertIn(blocking["id"], got.admitted, got)
+        frame = self.frame()
+        self.assertFalse(frame.exists)
+        self.assertEqual(frame.no_frame, "freeze")
+        self.assertIn(("FREEZE_SOURCE", "s1"), [(f.code, f.unit) for f in frame.structural.findings])
+        self.assertEqual(self.state().mode_spec("s1"), LEGACY)
+        item = next(i for i in self.w().items.all if i.unit == self.item)
+        self.assertIsNotNone(item.pending)
+        self.assertEqual(item.pending.transformation, self.x)
+
     def test_clean_rebase_preserves_exact_witness_at_preflight_and_staged_guard(self):
         """T10/T12; §7.6: same enactment/structure/current basis reuses proof, still no 7b integration."""
         from ssds.admission.engine import integration_codes, integration_frame

@@ -22,6 +22,40 @@ from .test_phase_g_7a_schema import LEGACY, NATIVE
 
 
 class Window(CutoverFixture):
+    def test_undeclared_merge_branch_cutover_integration_is_unsupported_on_readback(self):
+        """T15/N2; 7a-R8, Manual §7.6/§19.5: refuse premature X' first discovered in k itself.
+
+        Real merge construction; manufactured accepted entry only at the semantic
+        readback boundary, cold and checkpoint-resumed. Replace this staged
+        refusal when 7b-i installs all cutover conditions and the integrating fold.
+        """
+        from ssds.admission.engine import integration_frame
+        from ssds.derivation.icommit import icommit_spec
+        from ssds.dispatcher.effects import IntegrationCommitWriter
+
+        self.prepare(files={"pkg/a.py": "a = 2\n"})
+        self.cutover()
+        saved = self.saved_carrier()
+        self.prepare("concurrent", {"design.md": "# Design\n\nUnrelated accepted change.\n"})
+        self.review()
+        self.publish_change()
+        self.restore_carrier(saved)
+        final = integration_frame(self.cand, Support(self.state()))
+        self.assertEqual(final.x.rebases, self.x)
+        spec = icommit_spec(self.frame().x, self.head(), self.trees, ".ssds/manifest.toml", "demo")
+        written = IntegrationCommitWriter(self.product, governed_product=self.governed).write(spec, final.x.id)
+        self.assertEqual(written, final.x.candidate)
+        chain = read_chain(self.ledger, "demo")
+        self.assertIsNone(History(chain, self.trees).rebased(final.x.id, len(chain.entries) - 1))
+        p = len(chain.entries)
+        body = admission_body(p, self.head(), final.x.candidate, integrates=final.x.id)
+        bad = Chain("demo", (*chain.entries, replace(chain.entries[-1], position=p, entry=body)))
+        for checkpoint in (None, History(chain, self.trees).checkpoint(p - 1)):
+            with self.subTest(checkpoint=checkpoint is not None):
+                history = History(bad, self.trees, checkpoint)
+                with self.assertRaisesRegex(Undecidable, "premature cutover integration"):
+                    State(history, p)
+
     def test_record_admits_before_conditions_without_enacting_mode(self):
         """T4/T12/T15; Manual §19.5: record after result, before conditions, mode/tenure unchanged."""
         self.prepare()
