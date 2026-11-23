@@ -46,6 +46,15 @@ class Window(CutoverFixture):
         o = next(i.obligation for i in self.w().items.all if i.unit == self.item)
         issued = self.issue_for(o)
         self.result, self.x = self.submission(issued, {"pkg/a.py": "a = 1\n"}, slots=self.BUILDER_SLOTS)
+        from ssds.dispatcher.journal import Journal
+        journal = Journal(self.home, "demo")
+        task = issued.envelope["task_id"]
+        journal.intent(task, o.id, self.last().position, self.last().digest)
+        journal.issued(task, issued.binding())
+        journal.handed(task)
+        self.assertIsNotNone(journal.envelope(task))
+        journal.submitted(self.signed(issued, [self.result]))
+        self.assertEqual(len(journal.undecided()), 1)
         self.assert_refused("ENACTMENT_FRAME", self.cutover_record())
         self.assert_refused("ENACTMENT_FRAME", self.cutover_record(declaration="ADMITTED"))
         self.assert_refused("ENACTMENT_FRAME", self.cutover_record(declaration={"transformation": "sha256:" + "f" * 64}))
