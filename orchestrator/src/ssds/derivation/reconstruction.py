@@ -11,12 +11,12 @@ from ssds.content import SYSTEM_UNITS, TreeView
 
 from .history import History, RecordFact
 from .outcomes import passing
-from .state import T, State, policy_at
+from .state import RECONSTRUCTION_STATUSES, T, State, policy_at
 from .support import Support
 
 _AUTHORITY_DOMAINS = frozenset({"D1", "D2", "D3", "D4"})
 _EQUIVALENCE_CLASSES = frozenset({"EDITORIAL", "REPRESENTATION", "MIGRATION"})
-_STATUS_ORDER = ("OPAQUE", "PARTIAL", "RECONSTRUCTED")
+_STATUS_ORDER = RECONSTRUCTION_STATUSES
 _RevisionVector = tuple[tuple[str, str, str], ...]  # unit, declared scope, revision
 
 
