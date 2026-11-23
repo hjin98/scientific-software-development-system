@@ -41,7 +41,7 @@ from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
 from ssds.derivation import dispatcher_collection
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
-from ssds.derivation import move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
+from ssds.derivation import cutover_records, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -1040,8 +1040,6 @@ class Admission:
             problems = [f"SCHEMA_RECORD: {p}" for p in record_violations(record)]
             cutover = not problems and is_subject_cutover(record["fields"])
             if cutover:
-                from ssds.derivation.cutover import transition_problems as cutover_problems
-
                 problems = cutover_problems(support, record)
             elif not problems and "unit" in record["fields"]:
                 problems = transition_problems(support, record)
@@ -1389,8 +1387,6 @@ class Admission:
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
-                from ssds.derivation.cutover import records as cutover_records
-
                 if change is not None and change.enactment is not None and cutover_records(s, change.enactment):
                     change = None  # R8: do not trial an integration whose staged refusal is already known
                 if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
@@ -2240,6 +2236,8 @@ def unread_target(record: Mapping[str, Any], *, offers: bool = False) -> bool:
     """Refuse unsupported forms before their step-2 readers run, preserving the R25 salvage path."""
 
     kind = record.get("kind")
+    if kind == "MODE_TRANSITION" and is_subject_cutover(record.get("fields", {})):
+        return True  # 7a-R3: the new lifecycle form never enters an ordinary request trial
     if kind not in _READ_TARGETS:
         return False
     shape = _shape(record.get("target"))
@@ -2484,8 +2482,6 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
         return {frame}
     y = frame.x
     x = y.rebases or y.id
-    from ssds.derivation.cutover import records as cutover_records
-
     enactment = s.enactment(x)
     if enactment is not None and cutover_records(s, enactment):
         return {"SCHEMA_UNSUPPORTED"}  # 7a-R8; replaced with conditions and fold in 7b-i

@@ -62,6 +62,18 @@ class Window(CutoverFixture):
         self.assertIn(self.result["id"], got.admitted, got)
         self.cutover()
 
+    def test_ordinary_request_refuses_cutover_before_replay_trial(self):
+        """T4; Manual §3.3/§19.5 and R3: ordinary signed submission is a controlled refusal, never a lifecycle."""
+        self.prepare()
+        r = self.cutover_record()
+        before = self.state()
+        got = self.by_human(r)
+        self.assertEqual(got.decision, "REJECT")
+        self.assertIn("SCHEMA_UNSUPPORTED", dict(got.refused).get(r["id"], ()))
+        self.assertNotIn(r["id"], self.state().records)
+        self.assertEqual((self.state().mode_spec("s1"), self.state().tenure("s1")),
+                         (before.mode_spec("s1"), before.tenure("s1")))
+
     def test_duplicate_is_subject_and_enactment_not_bytes(self):
         """T6; §19.5: a fresh signed list/timestamp cannot spend the same subject window twice (7b prefix recoding)."""
         self.prepare()
