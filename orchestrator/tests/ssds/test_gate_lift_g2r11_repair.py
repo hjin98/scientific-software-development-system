@@ -93,7 +93,8 @@ class SelectorScope(unittest.TestCase):
 
     def test_human_held_without_revocation_keeps_existing_selection(self):
         # SD-245 applies after revocation of a work REVIEW, not to every HUMAN
-        # obligation (e.g. revalidation of an ACCEPTANCE).
+        # obligation (e.g. revalidation of an ACCEPTANCE). REPAIR-2 explicitly
+        # preserves this pre-existing selector behavior, not its admissibility.
         w = self.workflow((FRESH_REVIEWER, "human:a"))
         self.assertEqual(select_judge(w, SimpleNamespace(holder="HUMAN")), Judge(FRESH_REVIEWER, "HARNESS"))
 
@@ -101,11 +102,26 @@ class SelectorScope(unittest.TestCase):
         w = self.workflow((FRESH_REVIEWER, "human:a", "human:b"), ("revoked-review",))
         self.assertEqual(select_judge(w, SimpleNamespace(holder="HUMAN")), Judge("human:b", "MANUAL"))
 
-    def test_post_revocation_without_humans_falls_back_to_eligible_agent(self):
-        # SD-245: fallback to any eligible judge; eligibility and readiness are
-        # unchanged. A selector-only human filter must introduce no missing judge.
+    def test_post_revocation_without_humans_selects_none(self):
+        # Manual §10.2/§10.3: the holder answers; an unbound answer requires an
+        # authenticated human. authorize.authorize rejects a HUMAN envelope
+        # (HUMAN is absent from ROLE_TEMPLATES). SD-245's eligible fallback
+        # therefore cannot be an agent for this holder (REPAIR-2, N4).
+        for eligible in ((FRESH_REVIEWER,), ()):
+            with self.subTest(eligible=eligible):
+                w = self.workflow(eligible, ("revoked-review",))
+                self.assertIsNone(select_judge(w, SimpleNamespace(holder="HUMAN")))
+
+    def test_post_revocation_falls_back_to_same_human(self):
+        # SD-245: prefer another human, then any eligible human, including the
+        # revoked review's judge; eligibility itself is unchanged (§5.10(f)).
+        w = self.workflow((FRESH_REVIEWER, "human:a"), ("revoked-review",))
+        self.assertEqual(select_judge(w, SimpleNamespace(holder="HUMAN")), Judge("human:a", "MANUAL"))
+
+    def test_nonhuman_holder_keeps_agent_fallback(self):
+        # REPAIR-2 preserves every non-HUMAN path; SD-245 is a preference.
         w = self.workflow((FRESH_REVIEWER,), ("revoked-review",))
-        self.assertEqual(select_judge(w, SimpleNamespace(holder="HUMAN")), Judge(FRESH_REVIEWER, "HARNESS"))
+        self.assertEqual(select_judge(w, SimpleNamespace(holder="REVIEWER")), Judge(FRESH_REVIEWER, "HARNESS"))
 
 
 class BriefScope(unittest.TestCase):
