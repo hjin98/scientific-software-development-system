@@ -80,9 +80,11 @@ _DISCHARGED = frozenset({"DISCHARGED", "DISCHARGED_PROVISIONAL"})
 class Legality:
     """Step 7 at one head, its workflow built once for the request."""
 
-    def __init__(self, head: Any, locate: Any = None, *, request_base_position: int | None = None) -> None:
+    def __init__(self, head: Any, locate: Any = None, *, request_base_position: int | None = None,
+                 request: Any = None) -> None:
         self.head = head
-        self.w = Workflow(head)
+        self.request = request or {}
+        self.w = Workflow(head).task_workflow(self.request)
         self._derived = {o.id for o in self.w.obligations}
         self.locate = locate  # step 6's frame locator: (support, frame) for a record, or None
         self.request_base_position = request_base_position
@@ -335,7 +337,8 @@ class Legality:
 
     def _trial_workflow(self, trial: Any) -> Any:
         if self._trial is None or self._trial[0] is not trial:
-            self._trial = (trial, Workflow(trial))  # one slot per round: a rebuilt trial is never served stale
+            # One slot per round: a rebuilt trial is never served stale.
+            self._trial = (trial, Workflow(trial).task_workflow(self.request))
         return self._trial[1]
 
     def _workflow(self, support: Any) -> Any:

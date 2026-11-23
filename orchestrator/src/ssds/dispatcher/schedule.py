@@ -50,14 +50,24 @@ def would_issue(chain: Any, trees: Any, held: Any, open_tasks: Any = (), ancestr
     return issuable(ready(chain, trees, held, ancestry, parents), open_tasks)[0]
 
 
-def ready(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: Any = None) -> tuple[Task, ...]:
-    """Every ``READY`` agent-held obligation at ``held``'s head, as a task, before scheduling."""
+def ready(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: Any = None, *,
+          frame: str | None = None) -> tuple[Task, ...]:
+    """Every ``READY`` agent-held obligation at ``held``'s head, before scheduling.
+
+    An explicit ``frame`` reads the /4 pending cutover workflow (7a-R6). It
+    neither projects those obligations into the admitted state nor changes the
+    default observe-only composition. The named qualified prefix is unchanged.
+    """
 
     if not held.current or held.provisional is not None or held.head is None:
         raise NotIssuable(f"the ledger is {held.state} at {held.head}, provisional {held.provisional}: "
                           f"nothing is issued (§23.4)")
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
     workflow = Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents))
+    if frame is not None:
+        workflow = workflow.cutover_workflow(frame)
+        if workflow is None:
+            raise NotIssuable(f"{frame} has no pending cutover frame at the named head")
     out = []
     for o in workflow.obligations:
         if o.holder in AGENT_ROLES and workflow.readiness(o).state == READY:
@@ -121,16 +131,21 @@ def issue(journal: Any, issuer: Any, task: Task, held: Any, *, governs: Any, rou
 
 
 def brief_for(chain: Any, trees: Any, held: Any, task: Task, route: str, doctrine: Any,
-              ancestry: Any = None, parents: Any = None) -> bytes:
+              ancestry: Any = None, parents: Any = None, *, frame: str | None = None) -> bytes:
     """The rendered brief a task is issued with (§16.4; reading F69): its obligation's brief at the head it is
     issued at, naming the task and its route, so ``open(task)`` reproduces these bytes at the task's basis.
     ``ancestry`` is the composition's commit-graph reader, as the interface's (R15), and ``parents`` its parent reader
-    (R113)."""
+    (R113). ``frame`` selects the same explicit /4 cutover view as ``ready``.
+    """
 
     from ssds.interface.render import Renderer
 
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
     workflow = Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents))
+    if frame is not None:
+        workflow = workflow.cutover_workflow(frame)
+        if workflow is None:
+            raise NotIssuable(f"{frame} has no pending cutover frame at the named head")
     o = next(o for o in workflow.obligations if o.id == task.obligation_id)
     head = {"label": "QUALIFIED", "position": held.head, "digest": held.head_digest}
     renderer = Renderer(workflow, head, doctrine, {"task_id": task.task_id, "route": route})
