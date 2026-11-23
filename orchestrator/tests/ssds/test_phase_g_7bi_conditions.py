@@ -153,6 +153,20 @@ class PolicyAndReasons(TestCase):
             with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "reconstruction_minimum"):
                 Policy.parse(f'schema=1\n[domains.D4]\nreconstruction_minimum={raw}\n'.encode())
 
+    def test_t1_other_domains(self):
+        """SD-228/R3 any explicit domain; absent provisional on C-7BI-1."""
+        for domain, table in (("plan", "plan"), (None, '\"\"')):
+            for minimum in (None, "OPAQUE", "PARTIAL", "RECONSTRUCTED"):
+                with self.subTest(domain=domain, minimum=minimum):
+                    text = f"schema=1\n[domains.{table}]\n"
+                    if minimum is not None:
+                        text += f'reconstruction_minimum="{minimum}"\n'
+                    try:
+                        observed = Policy.parse(text.encode()).reconstruction_minimum(domain)
+                    except KeyError as error:
+                        observed = ("raised KeyError", error.args)
+                    self.assertEqual(observed, minimum, "explicit key wins; no undefined default lookup")
+
     def test_nonmerit_reason(self):
         """R8/B9-G11/G19: registered step-4 reason, non-merit; freeze stays non-merit."""
         self.assertIn("ENACTMENT_CUTOVER", REASONS)
@@ -432,11 +446,12 @@ class EndpointControls(TestCase):
             self.assertTrue(f.one().conditions[1])
 
     def test_t7_changed_scope_does_not_become_same_revision_exemption(self):
-        """T7/R4; §4.4: a same-byte scope change cannot be self-equivalenced across scopes."""
+        """T7/R4; §4.4: changed scope also changes semantic revision; neither is exempt."""
         with fixture() as f:
             f.prepare_change("item", 'scope = [{ prefix = "pkg/" }]',
                              'scope = [{ file = "pkg/a.py" }, { prefix = "pkg/sub/" }]')
             f.cutover()
+            self.assertNotEqual(*f.one().endpoints)
             self.assertFalse(f.one().conditions[1])
             self.assertEqual(f.one().equivalences, ())
 
@@ -474,6 +489,64 @@ class EndpointControls(TestCase):
             self.assertIsNone(f.one().acceptance)
 
 class DomainMinimum(TestCase):
+    def test_t2_other_domains_signed(self):
+        """SD-228/R3; missing-key refusal/diagnostic provisional on C-7BI-1."""
+        from unittest.mock import patch
+        from . import _cutover4_dispatch_fixture as dispatch
+        from .test_lint import item_block
+        for domain in ("plan", None):
+            for minimum in (None, "OPAQUE"):
+                with self.subTest(domain=domain, minimum=minimum):
+                    key = '' if minimum is None else f'reconstruction_minimum="{minimum}"\n'
+                    if domain == "plan":
+                        class Signed(Premises):
+                            FOLLOWUPS = ()
+                            MODES = {**Premises.MODES, "plan.work": LEGACY}
+                            BLOCK = item_block(kind="MIGRATE", write_scope="[]", affected='["plan.work"]',
+                                scientific="NOT_APPLIES", o1_verifier='"REVIEW"', secondary="[]", dependencies="{}",
+                                slots='["claims","unverified_assumptions","deviations","o1_content"]')
+                            issue_for = dispatch.Cutover4DispatchFixture.issue_for
+                            def extra_policy(self):
+                                h = self.human()
+                                return super().extra_policy() + f'\n[domains.plan]\nacceptors=["{h}"]\ncutover_holders=["{h}"]\n' + key
+                        subject = "plan.work"
+                    else:
+                        class Signed(dispatch.Cutover4DispatchFixture):
+                            DOMAIN = "D4"
+                            def extra_policy(self):
+                                h = self.human()
+                                return f'[domains.""]\nacceptors=["{h}"]\nhumans=["{h}"]\ncutover_holders=["{h}"]\ngates=["ordinary"]\ngate_holders=["{h}"]\n' + key
+                        subject = "s1"
+                    f = Signed("runTest")
+                    # Only fixture genesis data is controlled, never a semantic owner.
+                    with patch.object(dispatch, "NESTED", NESTED.replace('kind = "D3"', 'kind = "EVIDENCE_RECORD"')):
+                        try:
+                            f.setUp()
+                            if domain == "plan":
+                                f.prepare()
+                            else:
+                                f.prepare_assessed()
+                            f.cutover(f.cutover_record(subject=subject))
+                            state = f.state()
+                            self.assertEqual(state.view.structure.domain(subject), domain)
+                            frame = Frame(state.h, state.n, f.frame().x, f.task.envelope["task_id"])
+                            self.assertTrue(frame.exists)
+                            try:
+                                q, = conditions(Support(state), frame)
+                            except (KeyError, ValueError) as error:
+                                self.fail(f"condition 1 must return a fail-closed diagnostic, never raise: {error!r}")
+                            self.assertEqual(q.minimum, minimum)
+                            self.assertEqual(q.reconstruction.status, "OPAQUE")
+                            self.assertEqual(q.reconstruction.counting, ())
+                            self.assertEqual(q.conditions[0], minimum is not None)
+                            if minimum is None:
+                                self.assertIn(1, q.missing)
+                                self.assertEqual(q.diagnostics, (f"ENACTMENT_CUTOVER: {subject}: condition 1 has no reconstruction minimum",))
+                            else:
+                                self.assertEqual(q.diagnostics, ())
+                        finally:
+                            f.doCleanups()
+
     def test_t2_d1_explicit_opaque_no_proposals(self):
         """T2; SD-228: D1 default is not a floor, explicit OPAQUE is permitted."""
         from ._cutover4_dispatch_fixture import Cutover4DispatchFixture

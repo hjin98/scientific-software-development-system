@@ -212,10 +212,11 @@ class Policy:
     def get(self, domain: str | None, key: str, default: Any = ()) -> Any:
         return self.domains.get(domain or "", {}).get(key, default)
 
-    def reconstruction_minimum(self, domain: str) -> str:
+    def reconstruction_minimum(self, domain: str | None) -> str | None:
         """SD-228: an explicit minimum replaces the domain default, including OPAQUE."""
 
-        return self.get(domain, "reconstruction_minimum", RECONSTRUCTION_MINIMUM[domain])
+        minimum = self.get(domain, "reconstruction_minimum", None)
+        return minimum if minimum is not None else RECONSTRUCTION_MINIMUM.get(domain)
 
     def flow(self, key: str) -> Any:
         """A ``[workflow]`` value, or its system default."""

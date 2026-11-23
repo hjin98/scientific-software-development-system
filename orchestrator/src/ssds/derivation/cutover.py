@@ -167,7 +167,7 @@ class CutoverConditions:
     subject: str
     record: str
     reconstruction: Any
-    minimum: str
+    minimum: str | None
     endpoints: tuple[str | None, str | None]
     equivalences: tuple[str, ...]
     acceptance: str | None
@@ -175,6 +175,14 @@ class CutoverConditions:
     release_required: bool
     releases: tuple[str, ...]
     conditions: tuple[bool, bool, bool, bool, bool, bool]
+
+    @property
+    def diagnostics(self) -> tuple[str, ...]:
+        """C-7BI-1 provisional fail-closed reason; no default is invented."""
+
+        if self.minimum is None:
+            return (f"ENACTMENT_CUTOVER: {self.subject}: condition 1 has no reconstruction minimum",)
+        return ()
 
     @property
     def missing(self) -> tuple[int, ...]:
@@ -257,7 +265,7 @@ def conditions(head: Any, frame: Any) -> tuple[CutoverConditions, ...]:
         out.append(CutoverConditions(
             subject, record["id"], status, minimum, (before, after), equivalences,
             proof.acceptance if proof is not None else None, promotion, required, releases,
-            (RECONSTRUCTION_STATUSES.index(status.status) >= RECONSTRUCTION_STATUSES.index(minimum),
+            (minimum is not None and RECONSTRUCTION_STATUSES.index(status.status) >= RECONSTRUCTION_STATUSES.index(minimum),
              unchanged or bool(equivalences), proof is not None and not proof.waiting_for,
              not required or bool(releases), acting, acting)))
     return tuple(out)
