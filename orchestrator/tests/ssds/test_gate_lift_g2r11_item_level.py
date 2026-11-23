@@ -180,3 +180,31 @@ class AdverseStopped(ItemLevelBuild):
     @unittest.expectedFailure
     def test_human_completing_route_awaits_manual_10_2(self):
         self.completing_route_owed(human=True)
+
+class HumanFallback(ItemLevelBuild):
+    def extra_policy(self):
+        policy = super().extra_policy()
+        names = f'humans = ["{self.human()}", "{self.second}"]'
+        return policy.replace(names, f'humans = ["{self.human()}"]')
+
+    def setUp(self):
+        super().setUp()
+        self.original_second = False
+
+    def test_only_eligible_human_is_the_revoked_judge(self):
+        """SD-245: actual signed history, one eligible human, same-judge fallback completes.
+        The fresh agent remains in eligible_judges, but the human-held brief selects a human.
+        """
+        old = self.answer_item(human=True)
+        self.revoke(old["id"])
+        (route,) = self.recovery()
+        w = self.w()
+        self.assertEqual(w.readiness(route).state, "READY")
+        self.assertEqual({h for h in w.eligible_judges(route) if h.startswith("human:")}, {old["actor"]})
+        self.assertEqual(select_judge(w, route).name, old["actor"])
+        fresh = with_id({**self.item_verdict(self.target), "provenance": {"attempt": 2, "harness": "g2r11-human-review"}})
+        self.human_at(fresh, second=self.original_second)
+        self.assertEqual(self.w().s.status1(old["id"]), "REVOKED", "the old record never regains force")
+        self.assertEqual(self.w().answer(self.o), old["id"], "answering stays monotone")
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+        self.assertFalse(self.recovery())
