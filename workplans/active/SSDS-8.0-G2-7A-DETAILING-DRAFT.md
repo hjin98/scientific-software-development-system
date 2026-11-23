@@ -3,8 +3,9 @@
 Governing SSDP **7.2.1**. **Proposed detailing, drafted by Codex Astra (GPT family), nothing built or accepted.**
 Baseline: `5ce7068e4623fc7f99b624c466c4c618d1b02d50`. Draft branch: `codex/7a-detailing` in `/tmp/codex-7a`.
 The author designation is the assigned designer role; this artifact is not independent Review. The Claude-family
-check of `61f6fac2` was **NO-PASS (B1-B3)**. This repair addresses B1-B3 and N1-N8;
-a cross-family recheck is still required. No independent Review is claimed by this authoring run.
+check of `61f6fac2` was **NO-PASS (B1-B3)**. This repair addresses B1-B3 and N1-N8; the Claude-family bounded
+recheck of `d4e8f74d` **PASSED** (RB1-RB3 closed, RN1-RN8 applied), and its wording note RN9 is applied at closeout
+(gate-lift plan revision 202). Records: `qualification/ssds80/7A-DETAILING-*`.
 
 Owner: gate-lift plan §4.11 **7a**, gaps **B9-G1, B9-G8**, under Phase G §3 step 7a and §4 group 7; SD-192.
 This document proposes a bounded D4 build, not amendments to the Manual, catalogue, register or either plan.
@@ -144,8 +145,11 @@ After closed-object validation and system activation, the shared form check used
 S-25's settled ordering: equal `from`/`to` objects -> `SCHEMA_RECORD`; otherwise an `UNCLASSIFIED` side ->
 `REF_MODE`; otherwise two `NATIVE` sides -> `SCHEMA_RECORD` (including different rulesets); otherwise this
 quiescence form requires `to.mode == NATIVE` and `from.mode` in `{LEGACY, UNGOVERNED}`, else `SCHEMA_RECORD`.
-Thus `UNCLASSIFIED -> NATIVE` and `LEGACY -> UNCLASSIFIED` reach `REF_MODE`, not a parser rejection. A
-non-native target carrying quiescence without an `UNCLASSIFIED` side is malformed, not rollback. Shape and
+Thus `UNCLASSIFIED -> NATIVE` and `LEGACY -> UNCLASSIFIED` reach `REF_MODE`, not a parser rejection. From a
+`LEGACY` or `UNGOVERNED` source, a non-native target carrying quiescence without an `UNCLASSIFIED` side is
+malformed, not rollback. From a `NATIVE` source the same form is rollback (`ENACTMENT_ROLLBACK` in the settled S-25
+model and register revision 10 row 1): 7a refuses it `SCHEMA_RECORD` as a staged refusal only, tagged for 7b-iii
+(the recheck of `d4e8f74d`, RN9). Shape and
 transition legality are separate checks at this one shared owner; `record_violations` must not narrow the closed
 mode union to the legal source/target pair and swallow `REF_MODE`. Adopt the selected
 S-25 model's delegated bound of **1..4096 characters** for `locator`, compared exactly, never normalized, opened,
@@ -467,7 +471,7 @@ of newly required behavior are diagnostics, never accepted expected outputs.
 | T4 | No admitted result (journal alone knows task); bogus frame; admitted frame; carrier result then valid record | Catalogue §19.5 and 362af9f N6: first three refuse `ENACTMENT_FRAME`, last may admit, no mode change; lifecycle not admitted via ordinary request |
 | T5 | S5 §19's four inputs; additional positive AUTHOR D1/D2/D3, negative AUTHOR D4, MIGRATE D1/D2/D3, wrong/missing subject in `affected`, subject only in `governing`, only in another item's `affected`, wrong-domain AUTHOR on empty write scope, carrier domain change, unaccepted/wrong item binding | S5 `cutover_record_after_carrier_integrated_refused`: `(True, False, False, False)`; Manual/catalogue §19.5 and 61cd09b N6(a,c): §19.5's authoring route and §13.2's one-domain rule plus R3's explicit `affected` binding: each missing/wrong-subject or authority-mismatch single fault gives `ENACTMENT_FRAME`, no append; correct-domain AUTHOR with resolved `affected` admits even with unchanged tree/empty write scope. Merely governing `s` never suffices. The fourth S5 case fails duplication, not AUTHOR-kind legality; isolate both |
 | T6 | Second record with changed bytes; record in clean rebase's frame of same enactment; different subject same carrier; already integrated carrier with no prior cutover; fenced/overtaken already integrated carrier | Catalogue §19.5: duplicate of `s` refused across frames; distinct named subject not duplicate; late record refused, admitted mode unchanged, no new `VIOLATION`. First-cutover publication trajectories are 7b fixtures only; ordinary carrier integration can exercise late-window refusal now |
-| T7 | Entire signed `from` differs (including legacy protocol); wrong native ruleset; native-to-native ruleset change (same or distinct token); non-native target with quiescence; reserved/part/external target; UNCLASSIFIED side | SD-228 source binding, GL 7a/GR29 and Manual §19.1: R3 refusals, no append/effect: unequal modes with UNCLASSIFIED side `REF_MODE`; NATIVE-to-NATIVE or non-native target with quiescence and no UNCLASSIFIED side `SCHEMA_RECORD`. A shape-valid wrong-system native token is not silently accepted |
+| T7 | Entire signed `from` differs (including legacy protocol); wrong native ruleset; native-to-native ruleset change (same or distinct token); non-native target with quiescence; reserved/part/external target; UNCLASSIFIED side | SD-228 source binding, GL 7a/GR29 and Manual §19.1: R3 refusals, no append/effect: unequal modes with UNCLASSIFIED side `REF_MODE`; NATIVE-to-NATIVE or non-native target with quiescence and no UNCLASSIFIED side `SCHEMA_RECORD` (from a `NATIVE` source, a staged refusal of the rollback form, tagged for 7b-iii: RN9). A shape-valid wrong-system native token is not silently accepted |
 | T8 | Valid record for unchanged-tree whole subject; another pending frame; unrelated unit membership move alongside it; missing acceptance | Catalogue §7.4/§19.5, M3: own frame exists, mode native for subject and parts, unrelated frame/admitted state stays source mode; unsupported unit move remains structurally refused. Missing acceptance leaves frame existing but preflight waiting |
 | T9 | Unchanged-tree D1/D2 carrier result with exact assessment before cutover, then cutover, then actual revising-review task/result after it; changed-revision AUTHOR control with complete counting slot; absent/incomplete/non-standing slot; new enactment identical bytes; D3/D4 | Catalogue §10.2 admission-time naming and §19.5: R6 table's exact runs; early result stays `r_old`, cannot count; REVIEW open and acceptance/gates waiting until later standing in-run result counts. Changed-revision result names X throughout and may count; LEGACY brief stays frozen Core, contract slot still required by §13.5. New enactment cannot borrow old run; D3/D4 no revising-review; earlier-run gate decisions ineligible. Repeat cold/warm to exclude retroactive naming |
 | T10 | D3/D4 control with qualified independent exact-triple prospective acceptance; wrong enactment/structure/basis/actor; clean rebase preserving all; whole legacy subject without promotion-only release/basis | Manual §7.6/§19.5: current qualifying witness only; same-enactment clean rebase can reuse, later iteration/changed structure/stale basis cannot. Whole-subject cutover has no promotion-only prerequisite. No admitted native tenure until 7b integration |
