@@ -72,6 +72,8 @@ class ItemLevelBuild(PendingPartBuild):
     def lost_adverse(self, human=False, part=None):
         r = self.answer_item(human=human, outcome="NO_PASS", part=part)
         self.assertEqual(self.w().discharge(self.o), "REFUSED")
+        named = self.w().items.all[0]._named_parts(r["id"])
+        self.assertEqual(bool(named), part is not None, "the named/no-part S-30 member premise itself")
         self.revoke(r["id"])
         w = self.w()
         self.assertEqual(w.answer(self.o), r["id"])
