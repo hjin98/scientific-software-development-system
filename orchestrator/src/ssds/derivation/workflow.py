@@ -1235,6 +1235,55 @@ class Workflow:
             cache[transformation] = Support(state) if state is not None else None
         return cache[transformation]
 
+    def cutover_workflow(self, transformation: str) -> "Workflow | None":
+        """The pending /4 cutover's real workflow, for explicit frame consumers (7a-R6).
+
+        This is a view, never an admitted-state obligation or a journal fact. In
+        particular a frame at a prefix before its cutover record supplies none.
+        """
+
+        from ssds.ledger.read import CUTOVER_RULESET
+        from .cutover import records
+
+        if self.s.frame is not None or self.s.h.ruleset(self.s.n)["system"] != CUTOVER_RULESET:
+            return None
+        enactment = self.s.enactment(transformation)
+        if enactment is None or enactment in self.s.integrated or not records(self.s, enactment):
+            return None
+        framed = self._frame_support(transformation)
+        return Workflow(framed) if framed is not None else None
+
+    def task_workflow(self, request: Any) -> "Workflow":
+        """Resolve a framed task at this prefix, independently of its local journal.
+
+        Only a task's bound records choose its declared frame. Normal Admission
+        still checks the envelope's obligation, role, contract and every record;
+        a task cannot borrow a record that has not yet been admitted.
+        """
+
+        binding = request.get("binding")
+        envelope = binding.get("envelope") if isinstance(binding, dict) else None
+        if not isinstance(envelope, dict):
+            return self
+        submitted = request.get("records")
+        declarations = {r["frame"]["transformation"] for r in submitted if isinstance(r, dict)
+                        and isinstance(r.get("frame"), dict)
+                        and isinstance(r["frame"].get("transformation"), str)
+                        and isinstance(r.get("binding"), dict)
+                        and r["binding"].get("task") == envelope.get("task_id")} if isinstance(submitted, list) else set()
+        if len(declarations) != 1:
+            return self
+        framed = self.cutover_workflow(next(iter(declarations)))
+        if framed is not None and any(o.id == envelope.get("obligation_id") for o in framed.obligations):
+            # R6: the revising task is issued after the lifecycle, not a guessed
+            # obligation issued earlier and relabeled once the record arrives.
+            issue = envelope.get("issued_at_position")
+            if type(issue) is int and 0 <= issue <= self.s.n:
+                issued = Workflow.historical(self.s.h, issue).cutover_workflow(next(iter(declarations)))
+                if issued is not None and any(o.id == envelope.get("obligation_id") for o in issued.obligations):
+                    return framed
+        return self
+
     def _last_change(self, unit: str) -> str | None:
         h = self.s.h
         for k in range(self.s.n, 0, -1):

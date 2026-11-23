@@ -154,7 +154,7 @@ def envelope_position(history: Any, record: Any, position: int) -> int | None:
     return None
 
 
-def issued_obligation(history: Any, obligation: Any, issued_at: int | None) -> Any:
+def issued_obligation(history: Any, obligation: Any, issued_at: int | None, frame: Any = None) -> Any:
     """The obligation a task was issued for, read at its verified envelope's issue position by historical view
     (``Conformance.issued_at``): what a result bound to an obligation no longer derived, or one outside the binding
     index, still owes (§14.1: conformance is a function of the contract at the task's basis). The one historical
@@ -166,6 +166,8 @@ def issued_obligation(history: Any, obligation: Any, issued_at: int | None) -> A
     from .workflow import Workflow
 
     there = Workflow.historical(history, issued_at)
+    if isinstance(frame, dict):
+        there = there.cutover_workflow(frame["transformation"]) or there
     return next((o for o in there.obligations if o.id == obligation), None)
 
 
@@ -397,7 +399,7 @@ class Conformance:
         obligation = (self.record.get("binding") or {}).get("obligation", "")
         bound = self.w.binding_index().get(obligation)
         if bound is None:
-            bound = issued_obligation(self.s.h, obligation, self.issued_at)
+            bound = issued_obligation(self.s.h, obligation, self.issued_at, self.record["frame"])
         return bound
 
     @cached_property

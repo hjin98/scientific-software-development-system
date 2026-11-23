@@ -1307,7 +1307,7 @@ class Admission:
             if not 0 <= position <= s.n or not self._base_accepted(s.h, request["base_commit"], position):
                 reasons.add("REF_BASE")
             if request["claims"]:
-                obligations = {o.id for o in Workflow(support).obligations}
+                obligations = {o.id for o in Workflow(support).task_workflow(request).obligations}
                 reasons.update("REF_OBLIGATION" for c in request["claims"] if c not in obligations)
         auth = None
         if isinstance(request, Mapping) and s is not None:  # step 3's authentication of the binding
@@ -1396,10 +1396,12 @@ class Admission:
                 position = request.get("base_position")
                 base = Workflow.historical(support.s.h, position) if "REF_BASE" not in reasons \
                     and isinstance(position, int) and 0 <= position <= s.n else None
+                if base is not None:
+                    base = base.task_workflow(request)
                 before = passing
                 currency = Currency(support, change)
                 signed_base = position if base is not None and auth.request_signed else None
-                legality = Legality(support, currency.locate, request_base_position=signed_base)
+                legality = Legality(support, currency.locate, request_base_position=signed_base, request=request)
                 legality.carried = frozenset(_task_of(r) for r in passing if r["kind"] == "TASK_RESULT") - {None}
                 legality.candidates = tuple(request.get("candidates") or ())
                 legality.defer_plan_change = one is not None  # R121: C8 is the integration's, the third step
