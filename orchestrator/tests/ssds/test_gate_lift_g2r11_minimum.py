@@ -83,7 +83,7 @@ class PartMinimum(ItemLevelBuild):
         issued = self.issue_for(self.w().items.all[0].parts[0].obligation)
         result, x = self.part_result(issued, {"records.md": "# Records\nPart.\n"})
         self.assertEqual(self.put(self.signed(issued, [result])).decision, "ACCEPT")
-        req, bad, _ = self.reviewer_request(x, self.verdict(x), slots=NONE_FOUND)
+        req, bad, _ = self.reviewer_request(x, self.verdict(x, basis=[]), slots=NONE_FOUND)
         self.assertEqual(dict(self.put(req).refused).get(bad["id"]), ("REVIEW_BASIS_MINIMUM",))
         req, good, _ = self.reviewer_request(x, self.part_verdict(x), slots=NONE_FOUND)
         self.assertEqual(self.put(req).decision, "ACCEPT")
@@ -95,7 +95,7 @@ class PartMinimum(ItemLevelBuild):
 class PrincipalMinimum(ContractLedger):
     def test_p4_refused_then_covering_review_integrates(self):
         _, x, cand, issued = self.pending_x()
-        req, bad, _ = self.reviewer_request(x, self.verdict(x, uncertainty={"obligation": self.o.id, "cause": CAUSE}))
+        req, bad, _ = self.reviewer_request(x, self.verdict(x, uncertainty={"obligation": self.o.id, "cause": CAUSE}, basis=[]))
         got = self.put(req)
         self.assertEqual(dict(got.refused).get(bad["id"]), ("REVIEW_BASIS_MINIMUM",), got)
         self.assertEqual(self.review(x, uncertainty={"obligation": self.o.id, "cause": CAUSE})[0].decision, "ACCEPT")

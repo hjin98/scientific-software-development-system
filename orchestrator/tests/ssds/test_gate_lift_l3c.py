@@ -245,8 +245,12 @@ class ItemResult(PlanLedger):
         reviewer = self.issue_for(review_o)
         cand = result["target"]["candidate"]
         rev = self.trees(cand) and self.derive().s.h.view(len(self.entries()) - 1).rev("plan.work.item")
+        from ._fixtures import view
+        from ssds.derivation.frames import transformation_of
+        candidate_view = view(self.trees(transformation_of(self.derive().s, x).candidate))
         verdict = self.bind(record("REVIEW", target={"transformation": x}, outcome="PASS", frame={"transformation": x},
-                                   basis=[content("plan.work.item", rev)]), reviewer)
+                                   # SD-244 row 3: preserve this test's result/member boundary with a covering PASS.
+                                   basis=[content("plan.work.item", rev), content("records", candidate_view.rev("records"))]), reviewer)
         own = self.bind(record("TASK_RESULT", target={"task": reviewer.envelope["task_id"]}, outcome="COMPLETE",
                                fields={"slots": {"claims": [{"claim": REF}], "findings": {"none": "NONE_FOUND"}}}),
                         reviewer)
