@@ -1,6 +1,6 @@
 # Phase G part 7b-iv: re-cutover and fenced carriers
 
-Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; not recorded**.
+Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; recorded at gate-lift plan revision 203 (Claude closeout review `qualification/ssds80/7B-DETAILING-CLOSEOUT-REVIEW-61E9BC4A-CLAUDE.md`)**.
 Drafted by Codex Astra (assigned GPT-family designer role); nothing built or accepted.
 The author designation is the assigned GPT-family designer role, not a runtime-model attestation or independent Review.
 Repair 1 of draft **`42c87e09edf3b5e004cbd8c7c6c69adbdc74316e`**, input blob

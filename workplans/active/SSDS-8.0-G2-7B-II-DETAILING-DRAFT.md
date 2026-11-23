@@ -1,6 +1,6 @@
 # Phase G part 7b-ii: a unit entering NATIVE
 
-Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; not recorded**.
+Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; recorded at gate-lift plan revision 203 (Claude closeout review `qualification/ssds80/7B-DETAILING-CLOSEOUT-REVIEW-61E9BC4A-CLAUDE.md`)**.
 Drafted by Codex Astra (assigned GPT-family designer role); nothing built or accepted.
 Original draft: `d3b78614df9bfa029894e8eae0b7f2736926ab58`, based on `11a08b9bb7cf9f0f36b8d9475dbec2d98c363948`.
 Reconciliation 1 was on `codex/7b-iii-detailing`, after merging repair `da36ccba`.

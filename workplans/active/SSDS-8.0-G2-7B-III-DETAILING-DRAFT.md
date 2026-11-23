@@ -1,6 +1,6 @@
 # Phase G part 7b-iii: version rollback
 
-Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; not recorded**.
+Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; recorded at gate-lift plan revision 203 (Claude closeout review `qualification/ssds80/7B-DETAILING-CLOSEOUT-REVIEW-61E9BC4A-CLAUDE.md`)**.
 Drafted by Codex Astra (assigned GPT-family designer role); nothing built or accepted.
 The author designation is the assigned designer role, not a runtime-model attestation or independent Review.
 Baseline: step-1 reconciliation commit `cd6eb0854179e64a4b8208db6d43eeecf0ab1ace`, on

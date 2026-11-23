@@ -1,6 +1,6 @@
 # Phase G part 7b-i: subject cutover at integration
 
-Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; not recorded**.
+Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; recorded at gate-lift plan revision 203 (Claude closeout review `qualification/ssds80/7B-DETAILING-CLOSEOUT-REVIEW-61E9BC4A-CLAUDE.md`)**.
 Drafted by Codex Astra (assigned GPT-family designer role); nothing built or accepted.
 Semantic/code baseline: `de7ed2e0e8070058e46ffd04331559920f3d4ad8`.
 Repair 1 starts from draft commit `11a08b9bb7cf9f0f36b8d9475dbec2d98c363948` (blob
