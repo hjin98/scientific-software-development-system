@@ -1,12 +1,25 @@
 # Phase G part 7b-i: subject cutover at integration
 
-Governing SSDP **7.2.1**. **Proposed detailing, drafted by Codex Astra (GPT family), nothing built or accepted.**
+Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; not recorded**.
+Drafted by Codex Astra (assigned GPT-family designer role); nothing built or accepted.
 Semantic/code baseline: `de7ed2e0e8070058e46ffd04331559920f3d4ad8`.
 Repair 1 starts from draft commit `11a08b9bb7cf9f0f36b8d9475dbec2d98c363948` (blob
 `7d3b6ca2`), on `codex/7b-i-repair` in `/tmp/codex-7b-i-r1`.
 The author designation is the assigned designer role, not independent Review or a runtime-model attestation.
-One bounded repair after the Claude-family NO-PASS check; its recheck remains owed. No production code, real ledger,
+Repair 1 followed the Claude-family NO-PASS check; its recheck passed with RN1, applied below. No production code, real ledger,
 network or push. This is the assigned GPT-family designer role, not independent Review.
+
+## Closeout
+
+Bounded closeout from `2d7d3e26868058b9a878004129727fab44c94e29` in `/tmp/codex-7b-close`, branch
+`codex/7b-closeout`. Applied RN1 from `recheck-da36ccba.md` to R4/T7: the integration owner supplies the token
+while X ends, the item takes a new iteration and no effect occurs. Applied N1-N3 from
+`recheck-7b-i-repair2-2d7d3e26.md`: Repair 2 qualifies the existing 7a freeze path without another predicate;
+T28 pins the source/destination findings and adds a clear-held-r0/frozen-candidate-r1 control. Rechecks
+resolve in source-repository `scratch-l9-2026-11-20/7b-detailing/`; PASS describes those input rechecks, not
+review of this closeout diff. Sibling references retain their historical bindings plus the bounded Closeout
+deltas in the four drafts at this same delivery commit. Claude-family review of this diff remains required
+before recording; owner questions, interims and unexecuted build obligations remain open.
 
 Owner: gate-lift plan (GL) §4.11 **7b-i**, gaps **B9-G9, B9-G12, B9-G19 (`ENACTMENT_CUTOVER`)**, with
 B9-G11's settled non-merit reading; Phase G plan (PG) step 7b and acceptance group 7; SD-192. B9-G5's policy
@@ -54,14 +67,14 @@ Each finding was checked against the owners cited in its repaired reading; none 
 | N6 | R8/L10 disclose permanent non-merit waits and lack of a new-iteration route from the wait alone |
 | N7 | R6/T11 require slice 1 to exercise the real `_carried` path on a mode-only cutover frame |
 
-These are author dispositions awaiting the same Claude-family recheck, not finding closure by the reviewer.
+These author dispositions were subsequently rechecked PASS in `recheck-da36ccba.md`; the Closeout section records its remaining note.
 
 ## Repair 2 — F-R1: signature freeze on subject cutover
 
 Bounded delta from 7b-i blob `a0cff120846632c0f8bbcf09c50e9b5bca35cce4` (Repair 1, recheck PASS,
 not accepted), authored on `codex/7b-iv-repair` in `/tmp/codex-7b-r3`. This section supplements R2/R8-R10
 and their slice acceptance; it changes no condition-5/6 record-currency rule in R7. Repair 1's recheck is
-historical evidence for that input; Repair 2 needs its own Claude-family check. Nothing is built here.
+historical evidence for that input; Repair 2 was rechecked PASS with N1-N3, applied in this closeout. Nothing is built here.
 
 | Finding | Disposition |
 |---|---|
@@ -78,14 +91,25 @@ does not unfreeze the held current r0 merely because their triples differ.
 Read the affected subject's **held current triple** at n, before the mode overlay. If its `status1` is
 `BLOCKED`, `PROVISIONAL` from an overridden unresolved blocking challenge, or `REVOKED`, the signature change
 is frozen. Use the existing challenge/status owner, not `valid(s)` or the candidate triple as a substitute.
-All existing source/destination structural freezes continue to apply. `structural._freeze` at `de7ed2e0`
-compares declarations and cannot by itself see a records-only mode change: the shared structural/frame query
-must include the proposed record-derived mode-signature delta, including an equal-tree integration.
+All existing source/destination structural freezes continue to apply. `structural._freeze` already compares
+`_shape`, including the candidate mode through `frame.mode_spec`, at `de7ed2e0`; that baseline lacked 7a's
+cutover mode overlay. At `34620741`, 7a's `mode_spec` and `tenure_starts` already expose the record-derived
+mode change to this shared owner. Qualify the existing path, including equal-tree integration; do not add a
+duplicate freeze predicate.
 
 **R198-style placement:** emit existing **FREEZE_SOURCE** for a subject's own held-signature change at the
 structural/integration boundary (integration `REASONS`, **non-merit** under existing F35); preserve
-FREEZE_DESTINATION where an actual destination gain independently requires it. Do not recode either as
-ENACTMENT_CUTOVER or add it to MERIT_CODES; do not invent a lifecycle EntryInvalid FREEZE_SOURCE solely for recording the
+FREEZE_DESTINATION under the existing prospective-triple rule for `tenure_starts`, including a whole-subject
+cutover with no gained units. For an otherwise qualified whole-subject cutover with both held and prospective
+triples frozen (including an unchanged triple), the exact structural code set is
+`{FREEZE_SOURCE, FREEZE_DESTINATION}`: two source details, “its signature, scope, regions or membership changes”
+and “the current part's triple is frozen”, plus destination “the prospective triple is frozen”. A frozen held
+r0 with clear prospective r1 has only `FREEZE_SOURCE` (both source details); a clear held r0 with frozen
+prospective r1 has only `FREEZE_DESTINATION`. These sets concern the isolated freeze findings, not an earlier
+latched-end refusal at the final request. Owner: `structural._freeze`'s inherited promotion/prospective-triple
+rule, extended to cutovers by 7a's `tenure_starts`; no reconciliation removing that rule is proposed. Do not
+recode either as ENACTMENT_CUTOVER or add it to MERIT_CODES; do not invent a lifecycle EntryInvalid
+FREEZE_SOURCE solely for recording the
 cutover decision. Rollback differs: its subject mode change happens at lifecycle admission, so repaired
 7b-iii-R3/R7 place FREEZE_SOURCE there. This is one freeze at each transition's actual effect boundary.
 
@@ -103,15 +127,17 @@ record-admission freeze is specified. Owners: `workplans/active/SSDS-8.0-G2-INTE
 record SD-165, and baseline `frames.py:no_frame`, `items.py:_end_at`, `admission/checks.py:on_merits`.
 
 **7a build impact.** F-R1 does not require a new admission-window condition in the 7a draft or a finding that
-`34620741` must reject a records-only decision solely for this freeze. Its shared frame owner is nevertheless
-an affected consumer: the later assembled 7b-i build must bind the reviewed 7a implementation, reconcile this
-predicate into that owner, and qualify prospective-frame refusal as well as integration before removing either
-7a-R8 guard. No 7a build was imported, executed or qualified here. If its real API cannot preserve that shared
+`34620741` must reject a records-only decision solely for this freeze. No 7a code change is required by this
+note: its shared frame/structural path already gives the freeze wait. The later assembled 7b-i build must bind
+the reviewed 7a implementation and qualify that existing path through real admitted challenges, not patched
+status; reconcile only at that owner if qualification exposes a defect, with no additional predicate. Qualify
+prospective-frame refusal and integration before removing either 7a-R8 guard. No 7a build was imported,
+executed or qualified by this closeout. If its real API cannot preserve that shared
 well-formedness contract, report the concrete upstream defect; do not implement an integration-only bypass.
 
 | ID | Required negative/control trajectory | Expected owner result |
 |---|---|---|
-| T28 | Otherwise qualified signed subject cutover r0→r1, with current r0 separately BLOCKED, overridden-but-open PROVISIONAL, or REVOKED; also equal-tree mode-only control and adverse record arriving after cutover decision; resolved-challenge same-carrier control, plus a fresh carrier after a latched end | Manual §1.6/§19.4, catalogue §7.4/§8.3 step 4(b): each frozen held triple refuses the signature change through FREEZE_SOURCE at the structural/integration owner, with no native mode, tenure, binding, run, publication or trial effect. A valid candidate r1 acceptance cannot bypass held r0. Assert frame nonexistence, no_frame=freeze, non-merit and SD-165 wait for BLOCKED/PROVISIONAL; resolution permits the same pending X. REVOKED/independent latched ends retain the actual pending token and require fresh work, never revival. |
+| T28 | Otherwise qualified signed subject cutover r0→r1, with current r0 separately BLOCKED, overridden-but-open PROVISIONAL, or REVOKED; also equal-tree mode-only control and adverse record arriving after cutover decision; resolved-challenge same-carrier control, plus a fresh carrier after a latched end; clear held r0 with separately BLOCKED or REVOKED candidate r1 | Manual §1.6/§19.4, catalogue §7.4/§8.3 step 4(b): each frozen held triple refuses the signature change through FREEZE_SOURCE at the structural/integration owner, with no native mode, tenure, binding, run, publication or trial effect. A valid candidate r1 acceptance cannot bypass held r0. Assert the exact structural code sets and details above, including FREEZE_DESTINATION when the prospective triple is frozen. Clear held r0 with frozen candidate r1 is FREEZE_DESTINATION-only and no_frame=freeze under the inherited prospective-triple rule, not condition 3's ENACTMENT_CUTOVER; preserve any actual earlier latched end. Assert frame nonexistence, no_frame=freeze, non-merit and SD-165 wait for BLOCKED/PROVISIONAL; resolution permits the same pending X. REVOKED/independent latched ends retain the actual pending token and require fresh work, never revival. |
 
 T28's frame/structural proof belongs to slice 1; real integration, every trial caller, historical replay and
 cold/warm checkpoint parity belong to slice 2 **before** either guard is removed. A manufactured accepted
@@ -266,8 +292,11 @@ require `(s,r,r)` self-equivalence. This waives neither condition 3, ordinary ac
 **Empty integration is a separate predicate.** `icommit_spec` selects it when `merged == head_tree`, not when
 `tree(C_X)==tree(B_X)`; then `Y=X`. If a changed carrier's own-unit change is already at the head, even identically,
 S-16 and catalogue §10.4's own-unit route end `X` at “3 own-unit move” and route the item to a new iteration
-(Manual §11.5 K3); Admission refuses on merits. Do not enact its cutover or use equal final/head trees as an
-exemption. Test that independent route in T7. An eligible unchanged carrier still reads conditions 1/3 at the
+(Manual §11.5 K3). Assert those outcomes and no mode/tenure/publication effect; take the exact refusal token
+from the existing L4 integration owner. S-16 says merit refusal, while R98's `pending_codes` may return non-merit
+`OBLIGATION_PREDICATE_UNMET` because derivation already ended X. Preserve and report that owner distinction;
+7b-i does not adjudicate it. Do not enact its cutover or use equal final/head trees as an exemption. Test that
+independent route in T7. An eligible unchanged carrier still reads conditions 1/3 at the
 held head/final frame. A clean rebase does not waive the same own-unit check.
 
 Otherwise require **one** admitted `EQUIVALENCE`, passing `EQUIVALENT`, whose target is exactly
@@ -572,7 +601,7 @@ positions (`p_c` for the lifecycle, `k` for integration), never pre-seeded bindi
 | T4 | Unqualified candidate proposal, superseded/blocked/revoked/lost status, multiple standing statuses; scope drift; allowed transported status | Existing L8j owner's status and counting IDs unchanged; condition reads that result. Minimum, not latest wins; scope mismatch cannot be equivalenced away. Manual §19.3; no new status calculator |
 | T5 | Changed subject revision with one subject MIGRATION; only per-part witnesses; wrong subject/class/direction/endpoints; two-hop path | Only the direct exact current subject MIGRATION satisfies condition 2; others wait `ENACTMENT_CUTOVER`. SD-232(a,b), register S-27; R4 |
 | T6 | Changed subject revision with stale/revoked/blocked/non-independent/vetoed/P equivalence; isolated AUTHOR meaning change; separately governed prior change then empty carrier | No qualifying `T` equivalence: wait; AUTHOR alone grants none. Empty later carrier meets condition 2 but retains all other requirements. SD-232(c,d), Manual §4.4/§5.5/§5.10; R4 |
-| T7 | Unchanged whole carrier; unchanged subject revision with an allowed unrelated-path change; disjoint rebase versus changed endpoint; changed own-unit candidate whose identical change is already at head (`merged == head_tree`, `C_X != B_X` trees) | Equal subject revisions: condition 2 true without self-equivalence, including the changed-unrelated-path case; ordinary carrier verifier minimum remains. Different final Y endpoints need their own exact witness. Already-at-head own-unit change: S-16 end “3 own-unit move”, item to new iteration, integration refused on merits and no mode/tenure effect, even though commit construction selects empty. SD-232 via item 141/S-27(d)/register W3; S-16, catalogue §10.4, Manual §11.5; R4 |
+| T7 | Unchanged whole carrier; unchanged subject revision with an allowed unrelated-path change; disjoint rebase versus changed endpoint; changed own-unit candidate whose identical change is already at head (`merged == head_tree`, `C_X != B_X` trees) | Equal subject revisions: condition 2 true without self-equivalence, including the changed-unrelated-path case; ordinary carrier verifier minimum remains. Different final Y endpoints need their own exact witness. Already-at-head own-unit change: S-16 end “3 own-unit move”, item to new iteration, no mode/tenure/publication effect even though commit construction selects empty; take the token from L4/R98, possibly non-merit OBLIGATION_PREDICATE_UNMET after derivation ends X, with no forced merit oracle. SD-232 via item 141/S-27(d)/register W3; S-16, catalogue §10.4, Manual §11.5; R4 |
 | T8 | Missing own prospective acceptance; old legacy import; admitted-frame/wrong-task acceptance; neighboring promotion lacks proof | Cutover missing proof: `ENACTMENT_CUTOVER`; unrelated promotion only: `ENACTMENT_MISSING`; both if both missing. No mode effect. Manual §7.6/§19.5(3); R5/R8 |
 | T9 | Independent qualified exact witness; wrong structure/basis/actor; clean rebase; stale context/output | Only own same-structure/current-basis witness counts; clean rebase may preserve it, incompatible structure or stale roles may not. Manual/catalogue §7.6; S5 later-iteration/structure cases |
 | T10 | Actual successful integration after intervening entries; fresh cold derivation of native ACC/tenure | Before `k`: admitted source mode and old tenure; at `k`: native, tenure `k`, `bind(j)=k`; previous imports not in native ACC. No binding at `p_c` or guessed `p_c+1`. Manual §7.6/§19.1, S5 same-enactment-once |

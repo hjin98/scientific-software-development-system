@@ -1,13 +1,28 @@
 # Phase G part 7b-iii: version rollback
 
-Governing SSDP **7.2.1**. **Proposed detailing, drafted by Codex Astra (GPT family), nothing built or accepted.**
+Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; not recorded**.
+Drafted by Codex Astra (assigned GPT-family designer role); nothing built or accepted.
 The author designation is the assigned designer role, not a runtime-model attestation or independent Review.
 Baseline: step-1 reconciliation commit `cd6eb0854179e64a4b8208db6d43eeecf0ab1ace`, on
 `codex/7b-iii-detailing` in `/tmp/codex-7b-iii`. This contains repaired **proposed** 7b-i (`da36ccba`) and
 reconciled **proposed** 7b-ii; neither is accepted by this run. Semantic/product-code baseline remains
 `de7ed2e0e8070058e46ffd04331559920f3d4ad8`. Repair 1 starts at `f4c9040533f298dc285583cb7c570b291deb0e96`
 in `/tmp/codex-7b-r2`, branch `codex/7b-ii-iii-repair`, after the Claude NO-PASS check of `f4c90405`.
-It consumes 7b-ii Repair 1 on this branch, bound below. Recheck and stakeholder acceptance remain owed.
+It consumes 7b-ii Repair 1 on this branch, bound below. Repair 1 was rechecked PASS with RN1-RN3; stakeholder acceptance remains owed.
+
+## Closeout
+
+Bounded closeout from `2d7d3e26868058b9a878004129727fab44c94e29` in `/tmp/codex-7b-close`, branch
+`codex/7b-closeout`. Applied RN1 and RN3 from `recheck-7b-iii-a7baebe9.md`: R3 limits the mixed-origin set to
+units whose effective subject at k-1 is s, T6 adds the still-nested-subject positive control, and R11
+discloses the no-record/ineligible-record native-exit asymmetry and its build obligation. RN2 is already
+closed as a document handoff: 7b-iv at input `2d7d3e26` binds repaired iii blob
+`5ce0ab73022af6b0b439285950fee7cd6895186b` and carries T15 into T26, both C1/C2 interims and the freeze; no
+new build qualification is implied. Rechecks resolve in source-repository
+`scratch-l9-2026-11-20/7b-detailing/`; PASS describes those input rechecks, not review of this closeout diff.
+Sibling references retain their historical bindings plus the bounded Closeout deltas in the four drafts at
+this same delivery commit. Claude-family review of this diff remains required before recording; owner
+questions, interims and unexecuted build obligations remain open.
 
 Owner: gate-lift plan (GL) §4.11 **7b-iii**, **B9-G14/B9-G15/B9-G19 (`ENACTMENT_ROLLBACK`)**, with
 B9-G11's non-merit reading; Phase G plan (PG) step 7b and group 7; SD-192; register revision-10 rows 1/3.
@@ -48,7 +63,7 @@ needs owner adjudication. None of these is evidence of a built 7b-iii product de
 
 ## Repair 1 — dispositions of the Claude check at f4c90405
 
-Author dispositions only; recheck remains owed. Findings were checked against their bound owners.
+Author dispositions subsequently rechecked PASS in `recheck-7b-iii-a7baebe9.md`. Findings were checked against their bound owners.
 
 - **B1:** R3/T6 apply R4 origin to covered retained content and refuse mixed-origin rollback provisionally on C1.
 - **B2:** C2 asks tenure versus continuous stay; R3/T5 keep an explicitly provisional refusal; C1 is non-vacuous under each option.
@@ -218,10 +233,12 @@ means provisional ENACTMENT_ROLLBACK, not permission to search arbitrarily far b
 consequence. The scope-change leg of T5 is owned by this interim pending C2, not an SD-228 positive conclusion.
 
 **Mixed-origin interim, independent of C2:** before any otherwise eligible subject rollback, apply R4's
-retained-history origin query to every retained unit whose content s covers at n=k-1, including s itself,
-covered descendants, and a former subject later demoted into it. Use actual resolved coverage, not only a
-current nearest-subject-origin shortcut. If any such unit's current continuous NATIVE stay began from
-UNGOVERNED, refuse lifecycle **ENACTMENT_ROLLBACK**, provisional on SC-L9T1-1/C-7b-iii-1. Missing history or
+retained-history origin query to every retained unit u whose effective subject at n=k-1 is s:
+`H.s.view.structure.subj(u) == s`, including s itself, its parts and former subjects demoted into it.
+Exclude nested effective subjects and their parts: they keep their own mode when s rolls back. Resolve this
+coverage set from the held effective structure (Manual §1.6), then query each included unit's own retained
+origin; the set selector is not a shortcut that substitutes s's origin for its parts' origins. If any such
+unit's current continuous NATIVE stay began from UNGOVERNED, refuse lifecycle **ENACTMENT_ROLLBACK**, provisional on SC-L9T1-1/C-7b-iii-1. Missing history or
 undecidable coverage cannot authorize rollback. This is the executable interim for deferral, not an accepted
 permanent blanket rule. It changes no ledger state and creates no origin flag. Even if the literal tenure test
 already refuses one trajectory, qualify this guard on a reachable otherwise-eligible history or retain the
@@ -361,7 +378,7 @@ reconciled 7b-ii-R8. The survey's older B9-G14 “missing record” wording is s
 | Bad closed object/type/keys/hash, equal modes, NATIVE-to-NATIVE, old `{subject,mode}` native spelling | Lifecycle SCHEMA_RECORD; reader integrity failure for malformed persisted data | No append/effect |
 | Unequal closed UNCLASSIFIED side | Lifecycle REF_MODE before geometry | No append |
 | Missing baseline (RN9 included), target UNGOVERNED, protocol mismatch | **Lifecycle EntryInvalid beginning ENACTMENT_ROLLBACK** | No append; lifecycle has no merit class |
-| Subject lacks tenure-start cutover, wrong pre-cutover protocol; unit or covered subject content ex-UNGOVERNED stay | Lifecycle ENACTMENT_ROLLBACK | No append; subject scope-change leg provisional on C2, origin legs provisional on C1/SC-L9T1-1 |
+| Subject lacks tenure-start cutover, wrong pre-cutover protocol; unit or subject content in R3's effective-subject coverage set with ex-UNGOVERNED stay | Lifecycle ENACTMENT_ROLLBACK | No append; subject scope-change leg provisional on C2, origin legs provisional on C1/SC-L9T1-1 |
 | Subject current triple has unresolved blocking challenge (overridden or not) or REVOKED | Lifecycle EntryInvalid FREEZE_SOURCE | No mode/tenure change; R3's proposed token placement, Manual signature freeze |
 | New native form on old system | Lifecycle SCHEMA_UNSUPPORTED / readback Undecidable before legacy fold | No old-system activation |
 | Bad signature/actor identity/observation | Existing outer lifecycle exception | No fabricated recorded AUTH verdict |
@@ -504,7 +521,12 @@ status; no deferred case disappears because rollback tests pass. L10 discloses i
 C2's provisional subject-tenure restriction versus unit-stay/native-genesis asymmetry, C1's mixed-origin interim, signature freeze and unit trust/loss controls, signed citation limits, no actual baseline
 recovery, no native-source release requirement, exact reason placement/reachability limits, permanent waits,
 fresh-acceptance gaps, stage fixture compatibility, shared policy-parser effects, SD-111, revision-11 row 2(b),
-and absence of real-ledger, G4 or project approval. T2/W1/W2/W3 remain later Manual wording work.
+and absence of real-ledger, G4 or project approval. In particular, native exit **with no record** gives
+STRUCT_MODE_MIXED (merit, X ends), while an existing recorded approval made ineligible by loss or compromise
+gives ENACTMENT_MISSING (non-merit, possibly a permanent wait). The build must distinguish absent from
+ineligible records at the real owner: baseline `move_approval_code` returns ENACTMENT_MISSING for both, so
+that token alone cannot establish the distinction. T14/T15 must qualify the two paths in the build.
+T2/W1/W2/W3 remain later Manual wording work.
 
 Reopen the earliest owner for an origin/tenure conflict, inability to admit the required fresh acceptance through
 its actual route, a need for new scope pause/fencing semantics, an unresolvable historic origin or new dependency
@@ -534,7 +556,7 @@ cannot substitute for its real Admission boundary.
 | T3 | Valid source-domain holder versus undesignated same-domain human, acceptance-only, legacy-owner-only, no designation, agent, bad signature; later holder change on replay; S/T domain contrast moot under SD-111 | SD-231/§3.5/R2: only designated authenticated source-domain human; AUTH_ACTOR for designation failure, outer signature failure unchanged; original admitted approval survives holder-list-only change |
 | T4 | Simple legacy-origin subject native cutover, ordinary byte edit, ADMITTED rollback; named transformation instead | §19.1/19.7/register row 1: qualified lifecycle k changes mode/tenure at k, no tree/ref/integrates change; no new conditions 1-6; wrong frame ENACTMENT_FRAME. Separate otherwise-valid blocking CHALLENGE, overridden unresolved blocking CHALLENGE and REVOKED controls each give lifecycle FREEZE_SOURCE/no mode or tenure change; resolved challenge control follows its true owner, not an emergency exemption |
 | T5 | Subject target differs from pre-cutover p; unintegrated cutover record; native genesis; new native tenure from scope change with no own subject cutover; wrong full from/ruleset | SD-228 owns wrong p/no enacted cutover/genesis refusals; **C2 interim R3** owns scope-change/no tenure-start-cutover ENACTMENT_ROLLBACK pending adjudication, not SD-228 alone. Signed-source mismatch REF_TARGET. Cover both incoming and outgoing membership changes and ordinary byte-edit T4 control; no unqualified G4/rollback claim |
-| T6 | Subject cut over from UNGOVERNED; legacy-origin native P covering ex-UNGOVERNED former subject A demoted into P; later unit import into P with changed tenure | Register row 1/SC-L9T1-1/C1 interim R3: ENACTMENT_ROLLBACK/no append. Construct nested A inside P's frozen declared scope after a released legacy carve-out to UNGOVERNED, then cut A over to NATIVE; P cuts from LEGACY; A demotes within NATIVE. Query real P signature/tenure: if unchanged, origin guard independently refuses; if changed, report C2 refusal and retain unmet isolated-guard coverage rather than claim it proved. Later unit import remains refused under C2, and would remain refused under C1 if C2 stay option adopted. No G4 claim |
+| T6 | Subject cut over from UNGOVERNED; still-nested-subject positive control; legacy-origin native P covering ex-UNGOVERNED former subject A demoted into P; later unit import into P with changed tenure | Register row 1/SC-L9T1-1/C1 interim R3: ex-UNGOVERNED effective-subject content gives ENACTMENT_ROLLBACK/no append; nested-subject positive control is excluded. Construct nested A inside P's frozen declared scope after a released legacy carve-out to UNGOVERNED, then cut A over to NATIVE; P cuts from LEGACY. Positive control before demotion: otherwise eligible P rolls back to LEGACY while ex-UNGOVERNED A remains a nested effective subject and stays NATIVE; A and its parts are outside P's effective-subject coverage set at k-1. On the separate demotion branch A demotes within NATIVE and enters that set. Query real P signature/tenure: if unchanged, origin guard independently refuses; if changed, report C2 refusal and retain unmet isolated-guard coverage rather than claim it proved. Later unit import remains refused under C2, and would remain refused under C1 if C2 stay option adopted. No G4 claim |
 | T7 | Pre-cutover legacy import, native witness, rollback with same legacy triple; fresh LEGACY_ACCEPTANCE later | §19.7/§7.6: old import/witness absent from new ACC; historical native bind unchanged; fresh qualifying import may cite the same actual pre-cutover acceptance evidence for an unchanged accepted scope/revision/protocol; old import itself never revives. Wrong scope/revision/evidence negative fails the real import owner. No assertion of disputed SC-G2 P |
 | T8 | Rollback with unrelated native subject; subsequent legacy record/ordinary commit and pending pre-rollback task | §19.1/19.7/R6: no global halt, unaffected native obligations preserved, rolled scope derives legacy semantics; pending work revalidated, no stale native governance or implicit re-cutover |
 | T9 | Native unit/root/composite into existing legacy T with p equal/different from prior origin; native-genesis unit; actual prior unit/subject-cutover histories | §19.1/SD-228/S-25(c): permitted origins can reach real integration; target equals T's LEGACY(p); no native-source LEGACY_RELEASE or native cutover condition 3 imposed |
@@ -589,8 +611,9 @@ the question to the histories that rule otherwise permits. Options:
    is demonstrated. This needs an owner amendment, not a D4 inference.
 3. Defer; keep the affected histories provisional and **refuse** via R3's origin guard.
 
-Until answered, option 3's executable interim applies: lifecycle ENACTMENT_ROLLBACK for any covered retained
-unit with ex-UNGOVERNED current native origin, and unavailable history grants no permission. This is a proposed
+Until answered, option 3's executable interim applies: lifecycle ENACTMENT_ROLLBACK for any retained unit in
+R3's effective-subject coverage set at k-1 with ex-UNGOVERNED current native origin; nested effective subjects
+and their parts are excluded. Unavailable history grants no permission. This is a proposed
 fail-closed producer contract authorized for detailing by the repair handoff, not stakeholder ratification of
 option 1. C2's refusal alone is never evidence that C1 is resolved.
 

@@ -1,12 +1,24 @@
 # Phase G part 7b-ii: a unit entering NATIVE
 
-Governing SSDP **7.2.1**. **Proposed detailing, drafted by Codex Astra (GPT family), nothing built or accepted.**
+Governing SSDP **7.2.1**. **proposed detailing; cross-family recheck PASS; closeout notes applied; not recorded**.
+Drafted by Codex Astra (assigned GPT-family designer role); nothing built or accepted.
 Original draft: `d3b78614df9bfa029894e8eae0b7f2736926ab58`, based on `11a08b9bb7cf9f0f36b8d9475dbec2d98c363948`.
 Reconciliation 1 was on `codex/7b-iii-detailing`, after merging repair `da36ccba`.
 Repair 1 starts from `f4c9040533f298dc285583cb7c570b291deb0e96` in `/tmp/codex-7b-r2`,
-on `codex/7b-ii-iii-repair`; the Claude check of `cd6eb085` was NO-PASS. Recheck remains owed.
+on `codex/7b-ii-iii-repair`; the Claude check of `cd6eb085` was NO-PASS; Repair 1 was rechecked PASS with RN1-RN2.
 The author designation is the assigned designer role, not a runtime-model attestation or independent Review.
-A Claude-family check is owed. No production code, real ledger, network or push is authorized by this draft.
+Claude-family review of the closeout diff remains owed. No production code, real ledger, network or push is authorized by this draft.
+
+## Closeout
+
+Bounded closeout from `2d7d3e26868058b9a878004129727fab44c94e29` in `/tmp/codex-7b-close`, branch
+`codex/7b-closeout`. Applied RN1-RN2 from `recheck-7b-ii-9df9de1c.md`: R2/T2 keep the old native-exit form at
+staged SCHEMA_RECORD until 7b-iii slice 1, and T16 asserts only ENACTMENT_MISSING when a legal entry lacks its
+record, even if destination acceptance is also missing. Rechecks resolve in source-repository
+`scratch-l9-2026-11-20/7b-detailing/`; PASS describes those input rechecks, not review of this closeout diff.
+Sibling references retain their historical bindings plus the bounded Closeout deltas in the four drafts at
+this same delivery commit. Claude-family review of this diff remains required before recording; owner
+questions, interims and unexecuted build obligations remain open.
 
 Owner: gate-lift plan (GL) §4.11 **7b-ii**, **B9-G13 / B-G6**, under Phase G (PG) step 7b and group 7,
 Manual §19.1/§19.5 as amended by A11 §4.6, and SD-192. This draft depends on the **proposed, unaccepted 7b-i**
@@ -83,7 +95,7 @@ These are author repairs, not reviewer closure. All findings were checked agains
 - **N7:** L9g mapping below T28 distinguishes #81 admission/no-record legs and #69's disclosed P1 departure.
 - **N8:** T28 adds destination, simultaneous cutover, same-native form and supplied-release negatives; R3 pins basis.
 - **N9:** R8/T15 settle REF_MODE for the shared native form only; non-native form retains L9b REF_TARGET.
-- **7b-iii N2 reconciliation:** R2/T2 split old unit shapes by direction; missing-baseline exits diagnose rollback.
+- **7b-iii N2 reconciliation:** R2/T2 split old unit shapes by direction; missing-baseline exits diagnose rollback only at 7b-iii slice 1 (closeout RN1), retaining staged SCHEMA_RECORD here.
 
 Repair evidence and exact commits/blobs are in source-repository scratch `CODEX-7B-II-III-REPAIR.md` and
 `repair-ii-iii-1/`. Earlier probe counts below remain historical; no built /4 behavior is claimed.
@@ -156,8 +168,9 @@ or an arbitrary path set; `from` is closed LEGACY(p) or UNGOVERNED, `to` is exac
 nested quiescence grammar, locator bounds and typed-run duplicate rules, including the valid empty list.
 Do not allow both `unit` and `subject`, extra source/destination IDs, a `release` field, or NATIVE-to-NATIVE.
 An old `{unit,from,to}` edge **into** NATIVE lacks quiescence: SCHEMA_RECORD. An edge **out of** NATIVE
-without baseline, including to UNGOVERNED, is the shared parser's ENACTMENT_ROLLBACK diagnostic (7a RN9,
-7b-iii-R1); it never appends. Valid baseline rollback remains staged closed until 7b-iii. Reject other malformed
+without baseline, including to UNGOVERNED, keeps 7a's staged SCHEMA_RECORD at 7b-ii's stage; it never appends.
+Its replacement by ENACTMENT_ROLLBACK belongs to **7b-iii slice 1**, per 7a RN9, 7b-iii-R1/R9 and GL's
+B9-G19 deferral. Valid baseline rollback remains staged closed until 7b-iii. Reject other malformed
 forms at schema validation before producers. As in 7a-R2, parse
 closed unequal UNCLASSIFIED-side mode objects sufficiently to emit the settled REF_MODE semantic refusal
 before geometry lookup; do not accidentally hide that refusal behind an overly narrow from-mode validator.
@@ -550,7 +563,7 @@ the cited semantic owners; proposed D4 prefix mappings are R8, never inferred fr
 | ID | Case / action | Expected value and independent owner |
 |---|---|---|
 | T1 | Valid LEGACY/UNGOVERNED unit-native form; empty/list run forms; duplicate typed run; extra/missing/wrong nested fields; unit+subject; missing quiescence | SD-228/7a-R2: valid shape recognized; malformed SCHEMA_RECORD/no append; exact strings, no normalization |
-| T2 | Native unit shape on /1-/2-/3; `/4` wrong native target token; old unit shapes into versus out of NATIVE; valid baseline rollback | SD-229/7a-R3/RN9/R2/R8: old systems SCHEMA_UNSUPPORTED before fold; wrong target token AUTH_VERSION; old shape into NATIVE SCHEMA_RECORD; native-source old shape to LEGACY/UNGOVERNED ENACTMENT_ROLLBACK (no baseline); valid baseline rollback stays staged closed until 7b-iii. Old non-native form unchanged |
+| T2 | Native unit shape on /1-/2-/3; `/4` wrong native target token; old unit shapes into versus out of NATIVE; valid baseline rollback | SD-229/7a-R3/RN9/R2/R8: old systems SCHEMA_UNSUPPORTED before fold; wrong target token AUTH_VERSION; old shape into NATIVE SCHEMA_RECORD; native-source old shape to LEGACY/UNGOVERNED without baseline retains staged SCHEMA_RECORD here, replaced by ENACTMENT_ROLLBACK only at 7b-iii slice 1 (7a RN9, iii-R1/R9, GL B9-G19); valid baseline rollback stays staged closed until 7b-iii. Old non-native form unchanged |
 | T3 | Journal-only carrier, missing result, ADMITTED frame, unaccepted/wrong-kind/wrong-authority/source-only affected item, latest-item substitution | §19.5/§13.2/7a-R3: ENACTMENT_FRAME; exact destination bound affected and authority admit |
 | T4 | Designated shared-domain holder versus undesignated human/acceptor/agent; absent designation; bad signature; duplicate root across rebase/changed list; two disjoint roots | SD-230/§3.5: only designated verified T-domain human; duplicate ENACTMENT_FRAME; distinct roots can admit; no effect yet |
 | T5 | Leaf, intact composite, subject demotion; replacement ID/subtree, moved descendant instead of maximal root, changed unit scope, unresolved/overlapping regions, SDG split or blocked S/T | §1.9/§19.1/R2: legal frame exists without acceptance; exact root geometry only; illegal moves retain structural refusal, never a global mode-mixing exemption |
@@ -564,7 +577,7 @@ the cited semantic owners; proposed D4 prefix mappings are R8, never inferred fr
 | T13 | Source remains subject versus S=u demoted; successful move and subsequent residual legacy import | §1.6/§19.1/§19.4: T tenure=k; surviving S tenure=k, old import excluded; demoted u tenure=None/ACC empty; no per-part row; fresh residual import tested through own owner, disputed SC-G2 P not asserted |
 | T14 | Missing T proof in carrier also containing unrelated promotion with missing proof | §7.6/R5/R8: ENACTMENT_CUTOVER and independent ENACTMENT_MISSING; no promotion premises grafted onto T |
 | T15 | Same-domain control versus another destination domain/kind change, even with legacy release and human signature; UNCLASSIFIED fields | §8.3/§19.1/SD-111: cross-domain stays structurally SCHEMA_UNSUPPORTED, no positive domain-release claim; S-25 unequal UNCLASSIFIED side REF_MODE |
-| T16 | No record on legal crossing; valid record missing one integration condition; retry identical/new request after proof | L8k/L9b §4/R8 (disclosed S-5/P1 departure): missing record ENACTMENT_MISSING non-merit; conditions 1/2/3 ENACTMENT_CUTOVER, release ENACTMENT_RELEASE. Each makes Dispatcher not due and no repeated submissions; explicit premature request no merit integrates/budget spend or ref/tree move. Late record/proof makes same carrier due and integrable; exact request replay stays its prior decision |
+| T16 | No record on legal crossing, including missing T acceptance at the same time; valid record missing one integration condition; retry identical/new request after proof | L8k/L9b §4/R8 (disclosed S-5/P1 departure): missing record exact reason set {ENACTMENT_MISSING}, non-merit, with no ENACTMENT_CUTOVER co-emitted from T's preflight even when its acceptance is missing; with eligible approval, conditions 1/2/3 ENACTMENT_CUTOVER, release ENACTMENT_RELEASE. Each makes Dispatcher not due and no repeated submissions; explicit premature request no merit integrates/budget spend or ref/tree move. Late record/proof makes same carrier due and integrable; exact request replay stays its prior decision |
 | T17 | Failed release/acceptance with co-submitted native-only passing judgment and independently admissible never-lost record; all integration callers | §8.3/R8/7b-i-R8: no trial enlargement/routing/tenure/run leak, effect-dependent passing judgment cannot be salvaged; never-lost record follows its own held-state checks |
 | T18 | Clean rebase with unchanged structural delta versus changed S tenure/mode, changed root extent/T identity or witness endpoints | §7.4/§7.6/R3-R5: exact clean proof reused only if still applicable; R7-eligible record with root/S/T/extent/source-tenure drift on legal geometry REF_TARGET (new native D4 attribution, merit ends X); lost/compromised approval ENACTMENT_MISSING; stale witness/release waits under its code; invalid source mode/geometry no frame. Check actual Workflow/budget outcomes, not just token membership |
 | T19 | Two competing carriers for u; first integrates; late record/second integration; second carrier has a record already | §19.5/group 7: first applies once; late lifecycle ENACTMENT_FRAME, no VIOLATION; source/geometry mismatch prevents second move and tenure restart |
