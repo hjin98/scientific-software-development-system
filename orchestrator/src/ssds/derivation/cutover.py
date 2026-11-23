@@ -1,0 +1,148 @@
+"""Fixture subject cutover facts and their pre-entry window (Manual §19.5; 7a-R2 to R4).
+
+Discovery is independent of frame existence, support currency and workflow discharge.
+The lifecycle attests a prospective transition; only 7b may enact it.
+"""
+
+from dataclasses import dataclass
+from collections.abc import Mapping
+from typing import Any
+
+from ssds.content import Item
+from ssds.ledger.read import CUTOVER_RULESET, is_subject_cutover
+from .frames import frame_at, transformation_of
+from .plans import resolve, tightens, units_in
+from .state import F, State
+
+
+@dataclass(frozen=True)
+class Carrier:
+    transformation: Any
+    enactment: str
+    result: Any
+
+
+def carrier(state: State, declaration: Any) -> Carrier | None:
+    """Resolve a declared original/rebase frame to its immutable first producing result."""
+
+    if not isinstance(declaration, dict) or set(declaration) != {"transformation"}:
+        return None
+    x = transformation_of(state, declaration["transformation"])
+    task = state.enactment(x.id) if x is not None else None
+    if task is None:
+        return None
+    original = x.rebases or x.id
+    for rid in state.of_kind("TASK_RESULT"):
+        fact = state.records[rid]
+        target = fact.record["target"]
+        if target.get("transformation") == original and target.get("task") == task:
+            return Carrier(x, task, fact)
+    return None
+
+
+def records(state: State, enactment: str, subject: str | None = None) -> tuple[Any, ...]:
+    """Admitted subject cutovers of an enactment, without any prospective-support premise."""
+
+    if state.h.ruleset(state.n)["system"] != CUTOVER_RULESET:
+        return ()
+    found = []
+    for rid in state.of_kind("MODE_TRANSITION"):
+        fact = state.records[rid]
+        r = fact.record
+        if fact.entry_kind != "LIFECYCLE" or not is_subject_cutover(r["fields"]):
+            continue
+        c = carrier(state, r["frame"])
+        if c is not None and c.enactment == enactment and (subject is None or r["fields"]["subject"] == subject):
+            found.append(fact)
+    return tuple(found)
+
+
+def form_problems(fields: Mapping[str, Any]) -> list[str]:
+    """SD-228/S-25's settled ordering after shape validation; rollback refusal is staged for 7b-iii."""
+
+    source, target = fields["from"], fields["to"]
+    if source == target:
+        return ["SCHEMA_RECORD: from and to must differ"]
+    if "UNCLASSIFIED" in (source["mode"], target["mode"]):
+        return ["REF_MODE: UNCLASSIFIED is classified through intake"]
+    if source["mode"] not in ("LEGACY", "UNGOVERNED") or target["mode"] != "NATIVE":
+        return ["SCHEMA_RECORD: only a non-native subject cutover has this form (rollback waits for 7b-iii)"]
+    return []
+
+
+def _accepted_item(state: State, c: Carrier) -> Item | None:
+    """The result's bound immutable item and the plan acceptance that covered it before submission."""
+
+    from .support import Support
+
+    named = (c.result.record.get("binding") or {}).get("item")
+    if not isinstance(named, dict) or set(named) != {"unit", "rev"}:
+        return None
+    prior = State(state.h, c.result.position - 1)
+    found = prior.plans.item_at(named["unit"], named["rev"])
+    if found is None or not isinstance(found[1].parsed, Item):
+        return None
+    view, part = found
+    support = Support(prior)
+    for rid in prior.of_kind("PLAN_ACCEPTANCE"):
+        acceptance = prior.record(rid)
+        if acceptance["outcome"] != "ACCEPTED" or support.current(rid) == F:
+            continue
+        for bound in acceptance["fields"]["items"]:
+            if bound["unit"] != named["unit"]:
+                continue
+            old = prior.plans.item_at(bound["unit"], bound["rev"])
+            if old is not None and isinstance(old[1].parsed, Item) and (
+                bound["rev"] == named["rev"] or tightens(old[1].parsed, prior.plans.prose(old[1], old[0]),
+                                                        part.parsed, prior.plans.prose(part, view), view)
+            ):
+                return part.parsed
+    return None
+
+
+def transition_problems(support: Any, record: Any) -> list[str]:
+    """R3's non-appending refusals, shared by lifecycle Admission and pre-entry replay."""
+
+    state = support.s
+    system = state.h.ruleset(state.n)["system"]
+    if system != CUTOVER_RULESET:
+        return ["SCHEMA_UNSUPPORTED: subject cutover requires the /4 fixture system"]
+    fields = record["fields"]
+    problems = form_problems(fields)
+    if problems:
+        return problems
+    subject = fields["subject"]
+    structure = state.view.structure
+    if subject not in structure.units or structure.subj(subject) != subject or structure.kind(subject) in (
+        "UNCLASSIFIED", "MANIFEST", "POLICY", "EXTERNAL"
+    ) or subject.startswith("ssds."):
+        return ["REF_TARGET: a cutover names an effective non-reserved subject"]
+    c = carrier(state, record["frame"])
+    if c is None:
+        return ["ENACTMENT_FRAME: a cutover needs an admitted producing result in a transformation frame"]
+    if c.enactment in state.integrated:
+        return ["ENACTMENT_FRAME: the carrier enactment already integrated"]
+    if records(state, c.enactment, subject):
+        return ["ENACTMENT_FRAME: a cutover of this subject is already admitted in this enactment"]
+    frame = frame_at(state.h, state.n, c.transformation, c.enactment)
+    new = frame.structure
+    if subject not in new.units or new.subj(subject) != subject or \
+            (structure.kind(subject), structure.domain(subject)) != (new.kind(subject), new.domain(subject)):
+        return ["ENACTMENT_FRAME: the carrier must preserve the subject's kind and domain"]
+    item = _accepted_item(state, c)
+    kind = structure.kind(subject)
+    if item is None or (item.kind, item.authority) != ("AUTHOR", kind) and kind in ("D1", "D2", "D3") \
+            or item is not None and kind not in ("D1", "D2", "D3") and item.kind != "MIGRATE":
+        return ["ENACTMENT_FRAME: the carrier needs its bound accepted item of the subject's authoring/migration kind"]
+    atoms, unresolved = resolve(state.view, item.affected)
+    if unresolved or subject not in units_in(state.view, atoms):
+        return ["ENACTMENT_FRAME: the bound accepted item's affected does not name the subject"]
+    if not frame.exists:
+        return ["ENACTMENT_FRAME: the carrier has no well-formed transformation frame"]
+    if record["actor"] not in state.policy.get(structure.domain(subject), "cutover_holders", ()):
+        return ["AUTH_ACTOR: the human is not a designated domain cutover holder"]
+    if dict(fields["from"]) != dict(state.h.mode(state.n, subject)):
+        return ["REF_TARGET: the signed source differs from the entire admitted mode"]
+    if fields["to"] != {"mode": "NATIVE", "ruleset": system}:
+        return ["AUTH_VERSION: the native target must pin the held fixture system"]
+    return []

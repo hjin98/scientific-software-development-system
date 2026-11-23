@@ -149,7 +149,11 @@ class History:
 
             before = Support(State(self, entry.position - 1))
             unit = "unit" in record["fields"]
-            if unit:
+            if is_subject_cutover(record["fields"]):
+                from .cutover import transition_problems as cutover_problems
+
+                problems = cutover_problems(before, record)
+            elif unit:
                 problems = transition_problems(before, record)
             else:
                 problems = subject_mode_problems(record["fields"], before.s) or subject_release_problems(before, record)
@@ -158,6 +162,24 @@ class History:
                 problem = f"unsupported {form} mode transition at position {entry.position}: {problems[0]}"
             elif not signed_mode_approval(self, entry):
                 problem = f"mode transition lacks its verifying human approval at position {entry.position}"
+        if problem is None and ruleset["system"] == CUTOVER_RULESET and body["entry_kind"] == "ADMISSION" \
+                and body["admission"]["decision"] == "ACCEPT" and body["admission"].get("integrates"):
+            from .cutover import records as cutover_records
+            from .state import State
+
+            before = State(self, entry.position - 1)
+            x = body["admission"]["integrates"]
+            enactment = before.enactment(x)
+            if enactment is None:
+                from .frames import integration_target
+
+                for original, (submitted, _) in self._submitted.items():
+                    target = integration_target(self, before.h.head(before.n), submitted)
+                    if target is not None and target.id == x:
+                        enactment = before.enactment(original)
+                        break
+            if enactment is not None and cutover_records(before, enactment):
+                problem = f"SCHEMA_UNSUPPORTED: premature cutover integration at position {entry.position} (7b-i)"
         if problem is not None:
             from .publication import Undecidable
 
@@ -190,7 +212,7 @@ class History:
             elif kind == "LIFECYCLE":
                 record = body["lifecycle"]
                 fields = record["fields"]
-                if record["kind"] == "MODE_TRANSITION" and "subject" in fields:
+                if record["kind"] == "MODE_TRANSITION" and "subject" in fields and "mode" in fields:
                     mode = dict(mode)
                     mode[fields["subject"]] = dict(fields["mode"])
                 elif record["kind"] == "LEDGER_LOSS":
@@ -761,14 +783,14 @@ def _entry_system_problem(entry, before: str, after: str) -> str | None:
         return problem
     lifecycle = entry.lifecycle
     if lifecycle and lifecycle["kind"] == "MODE_TRANSITION":
-        if is_subject_cutover(lifecycle["fields"]):
-            return f"subject cutover is unsupported at position {position}"  # enabled with its proof in slice 2
+        if is_subject_cutover(lifecycle["fields"]) and before != CUTOVER_RULESET:
+            return f"subject cutover is unsupported at position {position}"
         if before == CUTOVER_RULESET and "mode" in lifecycle["fields"] and \
                 lifecycle["fields"]["mode"]["mode"] == "NATIVE":
             return f"SCHEMA_RECORD: native subject transition needs the cutover form at position {position}"
         if "unit" in lifecycle["fields"] and before not in JOINT_FIXTURE_SYSTEMS:
             return f"unit mode transitions are unsupported at position {position}"
-        if "subject" in lifecycle["fields"] and before in JOINT_FIXTURE_SYSTEMS and lifecycle["frame"] != "ADMITTED":
+        if "mode" in lifecycle["fields"] and before in JOINT_FIXTURE_SYSTEMS and lifecycle["frame"] != "ADMITTED":
             return f"subject mode transitions require an admitted frame at position {position}"
     if before in JOINT_FIXTURE_SYSTEMS and any(record["kind"] == "MODE_TRANSITION" for record in entry.records):
         return f"mode transitions require a lifecycle entry at position {position}"

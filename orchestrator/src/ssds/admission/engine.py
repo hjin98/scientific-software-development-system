@@ -1037,10 +1037,13 @@ class Admission:
         elif kind == "MODE_TRANSITION":
             support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
             state = support.s
-            problems = record_violations(record)
-            if not problems and is_subject_cutover(record["fields"]):
-                problems = ["SCHEMA_UNSUPPORTED: subject cutover admission waits for its lifecycle proof"]
-            if not problems and "unit" in record["fields"]:
+            problems = [f"SCHEMA_RECORD: {p}" for p in record_violations(record)]
+            cutover = not problems and is_subject_cutover(record["fields"])
+            if cutover:
+                from ssds.derivation.cutover import transition_problems as cutover_problems
+
+                problems = cutover_problems(support, record)
+            elif not problems and "unit" in record["fields"]:
                 problems = transition_problems(support, record)
                 if not problems:
                     x = record["frame"]["transformation"]
@@ -1056,7 +1059,7 @@ class Admission:
                     problems = ["SCHEMA_RECORD: a native subject transition needs the cutover form"]
                 else:
                     problems = subject_mode_problems(record["fields"], state)
-            if not problems and "subject" in record["fields"] and state.h.ruleset(state.n)["system"] in JOINT_FIXTURE_SYSTEMS:
+            if not problems and not cutover and "subject" in record["fields"] and state.h.ruleset(state.n)["system"] in JOINT_FIXTURE_SYSTEMS:
                 if record["frame"] != "ADMITTED":
                     problems.append("a subject MODE_TRANSITION has frame ADMITTED")
                 problems.extend(subject_release_problems(support, record))
@@ -1386,6 +1389,10 @@ class Admission:
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
+                from ssds.derivation.cutover import records as cutover_records
+
+                if change is not None and change.enactment is not None and cutover_records(s, change.enactment):
+                    change = None  # R8: do not trial an integration whose staged refusal is already known
                 if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
                                            or reasons & {"REF_INTAKE", "REF_REVIEW"}
                                            or self._integration_merits & {"REF_TARGET", "STALE_RETAINED"}):
@@ -2477,6 +2484,11 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
         return {frame}
     y = frame.x
     x = y.rebases or y.id
+    from ssds.derivation.cutover import records as cutover_records
+
+    enactment = s.enactment(x)
+    if enactment is not None and cutover_records(s, enactment):
+        return {"SCHEMA_UNSUPPORTED"}  # 7a-R8; replaced with conditions and fold in 7b-i
     workflow = Workflow(support)
     result = s.record(workflow.submitting_result(x))
     envelope = binding.get("envelope") if isinstance(binding, Mapping) else None
