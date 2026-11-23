@@ -86,7 +86,7 @@ class Runs:
             admitted = s.h.view(s.n)
             here = s.view.structure.units.get(subject)
             before = admitted.structure.units.get(subject)
-            if here is not None and (before is None or s.view.rev(subject) != admitted.rev(subject)
+            if here is not None and (s.prospective_tenure(subject) or before is None or s.view.rev(subject) != admitted.rev(subject)
                                      or here.scope != before.scope
                                      or s.view.structure.kind(subject) != admitted.structure.kind(subject)):
                 return subject, f"enactment:{frame.enactment}"

@@ -38,7 +38,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds.content import RESIDUAL_SUFFIX, Structure, TreeView, static_errors, value_from_json
-from ssds.ledger.read import L8KN_RULESET
+from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS
 
 from .baseline import reserved_leaf_problems
 
@@ -179,7 +179,15 @@ class StructuralCheck:
         before, after = self.frame.head_view.structure, self.structure
         out = []
         _, covered = self.mode_moves
-        l8kn = self.h.ruleset(self.frame.n)["system"] == L8KN_RULESET
+        # Cover exactly units that stay in the named whole subject. A membership move
+        # into/out of it still needs its own supported route (7a-R5; 7b-ii is unbuilt).
+        covered = set(covered)
+        for subject, fact in self.frame.cutovers.items():
+            if dict(fact.record["fields"]["from"]) != dict(self.h.mode(self.frame.n, subject)):
+                out.append(Finding("STRUCT_MODE_MIXED", subject, "cutover source differs from the admitted mode"))
+            covered.update(uid for uid in before.units.keys() & after.units.keys()
+                           if before.subj(uid) == after.subj(uid) == subject)
+        l8kn = self.h.ruleset(self.frame.n)["system"] in JOINT_FIXTURE_SYSTEMS
         for uid, mode in self.frame.mode_assignments.items():
             if mode.mixed:
                 out.append(Finding("STRUCT_MODE_MIXED", uid, "its declared scope covers distinct governance modes"))
@@ -214,7 +222,8 @@ class StructuralCheck:
         A subject declared under a new name counts by its ``renamed_from`` lineage too (§1.11; review 23b487a B3).
         A newly declared subject is neither."""
 
-        return tenure_starts(self.frame.head_view.structure, self.structure, self.h.former_subjects(self.frame.n))
+        return tuple(sorted(set(tenure_starts(self.frame.head_view.structure, self.structure,
+                                             self.h.former_subjects(self.frame.n))) | set(self.frame.cutovers)))
 
     def source_subject(self, uid: str) -> str | None:
         """The held source subject of a promotion or restoration under the inheritance ruleset."""

@@ -22,8 +22,11 @@ READABLE_SCHEMAS = frozenset({1})
 SYSTEM_RULESET = "ssds-rules/1"
 L8I_RULESET = "ssds-rules/2"
 L8KN_RULESET = "ssds-rules/3"
+CUTOVER_RULESET = "ssds-rules/4"
+# The built /3 mechanisms inherited by the fixture-only cutover successor.
+JOINT_FIXTURE_SYSTEMS = frozenset({L8KN_RULESET, CUTOVER_RULESET})
 HUMAN_CARRIER_PREFIX = "human-carrier:sha256:"
-MODE_INHERITANCE_SYSTEMS = frozenset({L8I_RULESET, L8KN_RULESET})
+MODE_INHERITANCE_SYSTEMS = frozenset({L8I_RULESET, L8KN_RULESET, CUTOVER_RULESET})
 SUPPORTED_SYSTEMS = MODE_INHERITANCE_SYSTEMS | {SYSTEM_RULESET}
 
 # Every grammar below is matched whole, with fullmatch: `$` alone also matches before a final newline (review FR-A1).
@@ -137,6 +140,24 @@ def is_mode(v: Any) -> bool:
     ``UNGOVERNED`` or ``UNCLASSIFIED`` alone."""
 
     return is_governs(v) or shape({"mode": one_of("UNGOVERNED", "UNCLASSIFIED")})(v)
+
+
+def is_quiescence(v: Any) -> bool:
+    """SD-228; 7a-R2: exact typed run identities, never interpreted as paths or commands."""
+
+    member = shape({"run": shape({"kind": one_of("WORKPLAN", "BRANCH", "TASK"),
+                                  "locator": lambda x: isinstance(x, str) and 1 <= len(x) <= 4096}),
+                    "disposition": one_of("DRAINED", "PINNED", "MIGRATED")})
+    if not list_of(member)(v):
+        return False
+    identities = [(e["run"]["kind"], e["run"]["locator"]) for e in v]
+    return len(identities) == len(set(identities))
+
+
+def is_subject_cutover(fields: Mapping[str, Any]) -> bool:
+    """Recognize the new form after closed schema validation, separately from system/legality."""
+
+    return set(fields) == {"subject", "from", "to", "quiescence"}
 
 
 UNIT_REV = shape({"unit": is_unit, "rev": is_digest})
@@ -521,9 +542,9 @@ KINDS: dict[str, KindSpec] = {
                             "doctrine": shape({"version": is_token, "source": is_commit})},
                            ("system", "policy", "analyzers")),
     "SCHEMA_MIGRATION": _k("lifecycle", _LIFECYCLE_TARGET, None, {"to": is_int, "rules": is_json_object}, ("to", "rules")),
-    # R157: Phase G 6b's subject form ``{subject, mode}``, or the unit form ``{unit, from, to}`` (one form exactly)
+    # R157 plus 7a-R2: closed non-native forms and the subject cutover form (one form exactly)
     "MODE_TRANSITION": _k("lifecycle", _LIFECYCLE_TARGET, None,
-                          {"subject": is_unit, "mode": is_mode, "unit": is_unit, "from": is_mode, "to": is_mode}),
+                          {"subject": is_unit, "mode": is_mode, "unit": is_unit, "from": is_mode, "to": is_mode, "quiescence": is_quiescence}),
     "LEGACY_RELEASE": _k("lifecycle", _LIFECYCLE_TARGET, None, {"scope": _unique_nonempty(is_unit)}, ("scope",)),
     "KEY_LIFECYCLE": _k("lifecycle", _LIFECYCLE_TARGET, None,
                         {"action": one_of("REGISTER", "ROTATE", "RETIRE", "COMPROMISED"), "key": is_json_object,
@@ -805,13 +826,13 @@ def _status_problems(record: Mapping[str, Any]) -> list[str]:
 
 
 def _mode_transition_form_problems(fields: Mapping[str, Any]) -> list[str]:
-    """R157: exactly one of the two closed forms. The unit form's ``from`` and ``to`` differ, and neither is
+    """R157/7a-R2: exactly one closed form. The old unit form's ``from`` and ``to`` differ, and neither is
     ``NATIVE`` until L9's cutover (its quiescence list and resumed baseline belong there)."""
 
-    if set(fields) == {"subject", "mode"}:
+    if set(fields) == {"subject", "mode"} or is_subject_cutover(fields):
         return []
     if set(fields) != {"unit", "from", "to"}:
-        return ["a MODE_TRANSITION is {subject, mode} or {unit, from, to}, exactly one form"]
+        return ["a MODE_TRANSITION is {subject, mode}, {unit, from, to} or {subject, from, to, quiescence}, exactly one form"]
     problems = []
     if fields["from"] == fields["to"]:
         problems.append("a unit MODE_TRANSITION changes the mode: from and to differ")

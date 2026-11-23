@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
-from ssds.ledger.read import L8KN_RULESET
+from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS
 
 from .conformance import DISCREPANCY, FAILING
 from .library import HEURISTIC, TEMPLATES
@@ -1182,7 +1182,7 @@ class Reports:
         from .human_carrier import carrier_for_record
 
         state = self.s
-        while n > 0 and state.h.ruleset(n - 1)["system"] == L8KN_RULESET:
+        while n > 0 and state.h.ruleset(n - 1)["system"] in JOINT_FIXTURE_SYSTEMS:
             if any(carrier_for_record(state, r["id"]) is not None
                    for r in state.h.chain.entries[n].records if r["kind"] == "TASK_RESULT"):
                 return True

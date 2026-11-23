@@ -366,7 +366,10 @@ class Support:
             target = record["target"]
             if not self.passing(rid) or (target["subject"], target["scope_id"], target["rev"]) != (subject, scope_id, rev):
                 continue
-            if (tenure is None or s.position_of(rid) < tenure) and not self.binds_tenure(rid, subject, tenure):
+            if s.prospective_tenure(subject):
+                if not self._prospective_candidate(s, rid):
+                    continue
+            elif (tenure is None or s.position_of(rid) < tenure) and not self.binds_tenure(rid, subject, tenure):
                 continue
             if self.qualified(record, s.view.structure.domain(subject)):
                 out.append(rid)
@@ -434,6 +437,21 @@ class Support:
             return False
         return any(self.prospective_witnesses(framed, subject))
 
+    def _prospective_candidate(self, framed: State, rid: str) -> bool:
+        """The pure §7.6 identity/structure/first-enactment filter, before currency evaluation."""
+
+        s = self.s
+        enactment = framed.frame.enactment
+        if enactment is None or enactment in s.integrated:
+            return False
+        record = s.record(rid)
+        if record["frame"] == "ADMITTED":
+            return False
+        made_in = record["frame"]["transformation"]
+        x0 = transformation_of(s, made_in)
+        return (x0 is not None and s.enactment(made_in) == enactment
+                and frame_at(s.h, s.position_of(rid), x0, enactment).structure_delta == framed.frame.structure_delta)
+
     def prospective_witnesses(self, framed: State, subject: str) -> Iterator[str]:
         """Current prospective judgments for the exact triple and structure of this frame."""
 
@@ -448,11 +466,7 @@ class Support:
             record = s.record(rid)
             if record["frame"] == "ADMITTED" or record["outcome"] != "PASS" or record["target"] != triple:
                 continue
-            made_in = record["frame"]["transformation"]
-            x0 = transformation_of(s, made_in)
-            if x0 is None or s.enactment(made_in) != enactment:
-                continue
-            if frame_at(s.h, s.position_of(rid), x0, enactment).structure_delta != framed.frame.structure_delta:
+            if not self._prospective_candidate(framed, rid):
                 continue
             if support.current(rid) != 0:
                 yield rid

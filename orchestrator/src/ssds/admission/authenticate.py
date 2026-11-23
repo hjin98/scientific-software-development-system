@@ -58,7 +58,7 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import TrustRoots, Workflow
-from ssds.ledger.read import HUMAN_CARRIER_PREFIX, L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, is_token, verify_host, verify_sshsig
+from ssds.ledger.read import HUMAN_CARRIER_PREFIX, JOINT_FIXTURE_SYSTEMS, MODE_INHERITANCE_SYSTEMS, is_token, verify_host, verify_sshsig
 
 from .checks import secret_detected
 from .request import (ATTESTATION_FIELDS, ENVELOPE_FIELDS, ROUTES, attestation_message, binding_digest, binding_object,
@@ -298,7 +298,7 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
     if set(binding) == {"runner"}:
         return _runner(request, binding["runner"], records, roots)
     if set(binding) == {"dispatcher"}:
-        offers = ruleset_at is not None and ruleset_at(head)["system"] == L8KN_RULESET
+        offers = ruleset_at is not None and ruleset_at(head)["system"] in JOINT_FIXTURE_SYSTEMS
         return _dispatcher(request, binding["dispatcher"], records, roots, offers=offers)
     cosigned = set(binding) == TASK_BINDING | {"human"}
     if (set(binding) != TASK_BINDING and not cosigned) or not _envelope(binding["envelope"], head):
@@ -327,7 +327,7 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
     )
     if ruleset_at is not None:
         system = ruleset_at(envelope["issued_at_position"])["system"]
-        if system == L8KN_RULESET and envelope["task_id"].startswith(HUMAN_CARRIER_PREFIX):
+        if system in JOINT_FIXTURE_SYSTEMS and envelope["task_id"].startswith(HUMAN_CARRIER_PREFIX):
             return Authentication(False, frozenset({"AUTH_ENVELOPE"}))
         if not retained_only and system in MODE_INHERITANCE_SYSTEMS:
             governs, revision = envelope["governs"], envelope["contract_revision"]

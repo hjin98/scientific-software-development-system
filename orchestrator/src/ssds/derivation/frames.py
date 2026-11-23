@@ -15,7 +15,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds.content import Structure, Tree, TreeView, merge3, value_from_json, value_to_json, write_set
-from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS, submits
+from ssds.ledger.read import CUTOVER_RULESET, MODE_INHERITANCE_SYSTEMS, submits
 
 from .history import History, manifest_decl
 from .modes import InitialMode, initial_modes, write_modes
@@ -185,7 +185,29 @@ class Frame:
         before = TreeView(self.merged, self.head_view.structure, self.h.manifest_path)
         return initial_modes(before, self.view, self.h.modes(self.n), self.h.former_subjects(self.n))
 
+    @cached_property
+    def cutovers(self) -> dict[str, Any]:
+        """This enactment's admitted subject facts, without an existence or acceptance premise (7a-R4)."""
+
+        from .cutover import records
+
+        if self.h.ruleset(self.n)["system"] != CUTOVER_RULESET:
+            return {}
+        state = State(self.h, self.n)
+        if self.enactment is None or self.enactment in state.integrated:
+            return {}
+        return {fact.record["fields"]["subject"]: fact for fact in records(state, self.enactment)}
+
+    def starts_tenure(self, subject: str) -> bool:
+        """One classification for prospective acceptance, preflight and revision runs (7a-R5)."""
+
+        return subject in self.structural.tenure_starts
+
     def mode_spec(self, subject: str) -> Mapping[str, Any]:
+        # M3: a part inherits its subject's prospective mode; it has no independent mode.
+        owner = self.structure.subj(subject) if subject in self.structure.units else subject
+        if owner in self.cutovers:
+            return self.cutovers[owner].record["fields"]["to"]
         if subject in self.mode_assignments:
             return self.mode_assignments[subject].value or {}
         return self.h.mode(self.n, subject)
@@ -199,8 +221,11 @@ class Frame:
             return {}
         head = self.head_view
         modes = self.h.modes(self.n)
+        initial = {**self.mode_assignments, **{
+            subject: InitialMode(fact.record["fields"]["to"]) for subject, fact in self.cutovers.items()
+        }}
         return write_set(head, self.view, write_modes(head.structure, modes, complete=self.inherits_modes),
-                         write_modes(self.structure, modes, complete=self.inherits_modes, initial=self.mode_assignments))
+                         write_modes(self.structure, modes, complete=self.inherits_modes, initial=initial))
 
     @cached_property
     def reverted(self) -> tuple[str, ...]:

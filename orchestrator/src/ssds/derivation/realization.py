@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import UNCLASSIFIED, parse_term, recorded_identity
-from ssds.ledger.read import L8I_RULESET, L8KN_RULESET, SUPPORTED_SYSTEMS, SYSTEM_RULESET, is_commit
+from ssds.ledger.read import CUTOVER_RULESET, L8I_RULESET, L8KN_RULESET, SUPPORTED_SYSTEMS, SYSTEM_RULESET, is_commit
 
 INCOMPLETE_REASONS = frozenset({"FAILED_TO_START", "CRASHED", "TIME_BOUND", "MALFORMED_OUTPUT", "CANCELLED"})
 _BASIS = frozenset({"tree", "context", "units", "reads", "widened", "pins", "unpinnable", "attributes", "bounded_by"})
@@ -116,9 +116,14 @@ def context_system_available(recorded: str, evaluated: str | None, *, new_observ
 
     if evaluated is None:
         return recorded in SUPPORTED_SYSTEMS
+    if evaluated == CUTOVER_RULESET:
+        # New observations pin /4. Historical /1 and /3 contexts keep their inherited readers;
+        # /2 was not reusable on /3 and does not acquire a new equivalence here (7a-R1).
+        return recorded == CUTOVER_RULESET if new_observation else recorded in (
+            SYSTEM_RULESET, L8KN_RULESET, CUTOVER_RULESET)
     if new_observation:
         if evaluated == L8KN_RULESET:
-            return recorded in SUPPORTED_SYSTEMS
+            return recorded in (SYSTEM_RULESET, L8I_RULESET, L8KN_RULESET)
         if evaluated == SYSTEM_RULESET:
             return recorded == SYSTEM_RULESET
     return recorded in (SYSTEM_RULESET, L8KN_RULESET if evaluated == L8KN_RULESET else L8I_RULESET)

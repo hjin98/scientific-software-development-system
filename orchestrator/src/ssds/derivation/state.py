@@ -19,7 +19,7 @@ from typing import Any
 
 from ssds import analyzers
 from ssds.content import GOVERNED_KEY, ID_RE, Structure, TreeView, jcs, scope_identity
-from ssds.ledger.read import ACTOR_CLASSES, ACTOR_RE, PEM_TRIGGERS, is_token, submits
+from ssds.ledger.read import CUTOVER_RULESET, ACTOR_CLASSES, ACTOR_RE, PEM_TRIGGERS, is_token, submits
 
 from .history import History, RecordFact, manifest_decl
 from .s0 import StructureFacts, tenure_start
@@ -722,6 +722,12 @@ class State:
 
         owned = self.view.unclassified_owned
         return tuple(path for path in change.paths if path in owned)
+
+    def prospective_tenure(self, subject: str) -> bool:
+        """A /4 frame tenure has identity (subject, enactment), never a fabricated ledger position."""
+
+        return (self.frame is not None and self.h.ruleset(self.n)["system"] == CUTOVER_RULESET
+                and self.frame.starts_tenure(subject))
 
     def tenure(self, subject: str) -> int | None:
         """``τ(s)``: the first position of the current run with an unchanged governance signature."""

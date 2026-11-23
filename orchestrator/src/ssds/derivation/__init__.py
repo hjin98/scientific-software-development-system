@@ -54,6 +54,7 @@ from .support import Support
 from .enactment import Enactment, enactment_preflight
 from .human_carrier import HumanCarrier, carrier_for_record, carrier_pair, requests_human_carrier
 from .mode_moves import move_approval_code, subject_mode_problems, transition_problems
+from .cutover import records as cutover_records, transition_problems as cutover_problems
 from .legacy_release import eligible_releases, release_problems, subject_release_problems
 from .reconstruction import ReconstructionStatus, reconstruction_reference_code, reconstruction_status
 from .extension import integration_trial, trial
@@ -93,5 +94,5 @@ __all__ = [
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
     "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
-    "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
+    "cutover_records", "cutover_problems", "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
 ]

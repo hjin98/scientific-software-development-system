@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import SYSTEM_UNITS, TreeView
-from ssds.ledger.read import L8KN_RULESET, is_mode, lifecycle_message, verify_sshsig
+from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS, is_mode, lifecycle_message, verify_sshsig
 
 from .modes import mode_key
 from .state import T
@@ -31,7 +31,7 @@ class Move:
 def cross_mode_moves(frame: Any, effect: TreeView) -> tuple[dict[str, Move], set[str]]:
     """Return legal roots and the crossing units they cover, independently of ledger approvals."""
 
-    if frame.h.ruleset(frame.n)["system"] != L8KN_RULESET or not frame.structure_delta \
+    if frame.h.ruleset(frame.n)["system"] not in JOINT_FIXTURE_SYSTEMS or not frame.structure_delta \
             or frame.x.adopts or frame.enactment is None:
         return {}, set()
     held = TreeView(effect.tree, frame.head_view.structure, effect.manifest_path)
@@ -85,7 +85,7 @@ def cross_mode_moves(frame: Any, effect: TreeView) -> tuple[dict[str, Move], set
 def unexplained_mode_paths(frame: Any, effect: TreeView, covered: set[str]) -> tuple[str, ...]:
     """Retained bytes crossing governed modes need a covered membership change."""
 
-    if frame.h.ruleset(frame.n)["system"] != L8KN_RULESET or not frame.structure_delta:
+    if frame.h.ruleset(frame.n)["system"] not in JOINT_FIXTURE_SYSTEMS or not frame.structure_delta:
         return ()
     held = TreeView(effect.tree, frame.head_view.structure, effect.manifest_path)
     out = []
@@ -132,7 +132,7 @@ def transition_problems(support, record):
     from .legacy_release import move_release_applies
 
     state = support.s
-    if state.h.ruleset(state.n)["system"] != L8KN_RULESET:
+    if state.h.ruleset(state.n)["system"] not in JOINT_FIXTURE_SYSTEMS:
         return ["a unit MODE_TRANSITION is not admitted until its carrier path exists (L8k; NATIVE at L9)"]
     declaration = record["frame"]
     if not isinstance(declaration, dict) or set(declaration) != {"transformation"}:
@@ -177,7 +177,7 @@ def move_approval_code(support, final) -> str | None:
     """Distinguish a missing approval from an invalidated or ambiguous target."""
 
     state = support.s
-    if state.h.ruleset(state.n)["system"] != L8KN_RULESET or not final.exists:
+    if state.h.ruleset(state.n)["system"] not in JOINT_FIXTURE_SYSTEMS or not final.exists:
         return None
     moves = final.structural.mode_moves[0]
     x = final.x.rebases or final.x.id
