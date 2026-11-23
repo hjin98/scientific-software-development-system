@@ -17,6 +17,19 @@ class ItemMinimum(RevokedAloneBuild):
 
     def test_p3_and_human_coverless_pass_refused_then_completed(self):
         o = self.review_obligation(self.x)
+        reviewer = self.issue_for(o)
+        deficient = self.bind(record("REVIEW", target=o.target, frame={"transformation": self.x}, outcome="PASS"), reviewer)
+        own = self.bind(record("TASK_RESULT", target={"task": reviewer.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(NONE_FOUND)}), reviewer)
+        got = self.admit(self.signed(reviewer, [deficient, own]))
+        self.assertEqual(dict(got.refused).get(deficient["id"]), ("REVIEW_BASIS_MINIMUM",), got)
+        self.assertIsNone(self.workflow().answer(o), "SD-244: P3's independent bound answer was refused")
+        # Rejection retains no permissive task result. End that task in a separate signed
+        # records-only request, then the real serve pass frees the obligation for a new judge.
+        got = self.admit(self.signed(reviewer, [own]))
+        self.assertIn(own["id"], got.admitted, "the reviewer task ended without an admitted judgment (§10.3)")
+        finished = self.serve().run().finished
+        self.assertIn(reviewer.envelope["task_id"], [t["task_id"] for t in finished])
         bad = record("REVIEW", target={"transformation": self.x}, frame={"transformation": self.x},
                      outcome="PASS", actor=self.human())
         req = self.request([bad], base_position=len(self.entries()) - 1)

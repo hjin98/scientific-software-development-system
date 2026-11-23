@@ -89,8 +89,11 @@ class PendingPart(PendingPartBuild):
         r1 = self.review_pass(human=True)
         r2 = self.review_pass(human=True, supersedes=(r1["id"],))
         if blocked:
-            self.challenge(r1["id"])
+            challenge = self.challenge(r1["id"])
         self.revoke(r2["id"])
+        if blocked:
+            self.assertTrue([o for o in self.w().obligations if o.kind == "ADJUDICATE" and
+                             o.target == {"record": challenge["id"]}], "SD-241: predecessor challenge remains its own obligation")
         (route,) = self.revalidations_of_x()
         self.assertEqual(route.target, {"record": r2["id"]})
         self.complete(route)

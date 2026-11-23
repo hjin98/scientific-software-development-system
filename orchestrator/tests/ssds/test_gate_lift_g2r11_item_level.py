@@ -102,10 +102,13 @@ class Passing(ItemLevelBuild):
         r1 = self.answer_item(human=True)
         r2 = self.answer_item(human=True, supersedes=(r1["id"],))
         if blocked:
-            self.challenge(r1["id"])
+            challenge = self.challenge(r1["id"])
         self.revoke(r2["id"])
         self.assertTrue(self.w().s.superseded(r1["id"]))
         self.assertEqual(self.w().answer(self.o), r1["id"], "§10.3 answering stays monotone")
+        if blocked:
+            self.assertTrue([o for o in self.w().obligations if o.kind == "ADJUDICATE" and
+                             o.target == {"record": challenge["id"]}], "SD-241: predecessor challenge remains its own obligation")
         (route,) = self.recovery()
         self.assertEqual(route.target, {"record": r2["id"]}, "SD-242: live successor, never superseded answer")
         self.complete_item(route)
