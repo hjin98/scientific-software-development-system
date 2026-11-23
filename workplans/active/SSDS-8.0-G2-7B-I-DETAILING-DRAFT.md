@@ -1,9 +1,12 @@
 # Phase G part 7b-i: subject cutover at integration
 
 Governing SSDP **7.2.1**. **Proposed detailing, drafted by Codex Astra (GPT family), nothing built or accepted.**
-Baseline: `de7ed2e0e8070058e46ffd04331559920f3d4ad8`; branch `codex/7b-i-detailing` in `/tmp/codex-7b-i`.
+Semantic/code baseline: `de7ed2e0e8070058e46ffd04331559920f3d4ad8`.
+Repair 1 starts from draft commit `11a08b9bb7cf9f0f36b8d9475dbec2d98c363948` (blob
+`7d3b6ca2`), on `codex/7b-i-repair` in `/tmp/codex-7b-i-r1`.
 The author designation is the assigned designer role, not independent Review or a runtime-model attestation.
-One bounded draft; a Claude-family check remains owed. No production code, real ledger, network or push.
+One bounded repair after the Claude-family NO-PASS check; its recheck remains owed. No production code, real ledger,
+network or push. This is the assigned GPT-family designer role, not independent Review.
 
 Owner: gate-lift plan (GL) §4.11 **7b-i**, gaps **B9-G9, B9-G12, B9-G19 (`ENACTMENT_CUTOVER`)**, with
 B9-G11's settled non-merit reading; Phase G plan (PG) step 7b and acceptance group 7; SD-192. B9-G5's policy
@@ -29,10 +32,29 @@ Revision-11 row 2(b)'s adverse item-review route still waits for its Manual amen
 
 **Material detailing findings.** The real engine has a second boundary besides `integration_codes`: its request
 trial must not fold an unproved cutover (R8). The fold already recognizes an integration with equal commits by
-`integrates`; the new mode effect must use that membership, not a changed-tree test (R9). The S-27 design model
-has only revision maps and cannot discriminate an unchanged **whole carrier tree** from an unchanged subject in
-a changed carrier; SD-232(d)'s whole-tree exemption must be tested explicitly (R4). These are design obligations,
-not observed 7b-i production defects or grounds to alter an accepted owner.
+`integrates`; the new mode effect must use that membership, not a changed-tree test (R9). Repair 1 removes two
+draft defects: invented lifecycle currency controls (R7), and the whole-tree-only restriction on SD-232(d)'s
+unchanged-subject-revision exemption (R4). An empty integration branch also does not excuse an S-16 own-unit
+move. These are detailing obligations, not observed 7b-i production defects or changes to accepted owners.
+
+## Repair 1 — dispositions of the check at `11a08b9b`
+
+The check is `scratch-l9-2026-11-20/7b-detailing/check-11a08b9b.md` in the source repository.
+Each finding was checked against the owners cited in its repaired reading; none is rejected.
+
+| Finding | Disposition in this proposed repair |
+|---|---|
+| B1 | R2/R7/T15 use the admitted own-enactment record acting in an existing frame; remove lifecycle S2 currency, basis/standing, continuity and later-compromise conditions |
+| B2 | R4/T7 read (d) on the subject's unchanged revision through item 141's adopted S-27 recommendation, the register and settled case; remove the model-limit claim and self-equivalence requirement; no new question |
+| N1 | R4/T7 distinguish `merged == head_tree` from an unchanged carrier; S-16's identical own-unit head change ends the iteration |
+| N2 | Slice 2 owns all T16/T21 integration trajectories, T22 checkpoint/cold parity and T23 replay refusal before both guards are removed; slice 3 owns downstream presentation/fixture closure |
+| N3 | R3/R12 record shared parsing as a D4 choice and its compatibility cost; T24 adds historical old-system policy replay |
+| N4 | R2/T27 add separate same-request negatives for all four condition-1–4 evidence kinds |
+| N5 | R8/L10 disclose choosing only `ENACTMENT_CUTOVER` for a cutover's missing prospective acceptance |
+| N6 | R8/L10 disclose permanent non-merit waits and lack of a new-iteration route from the wait alone |
+| N7 | R6/T11 require slice 1 to exercise the real `_carried` path on a mode-only cutover frame |
+
+These are author dispositions awaiting the same Claude-family recheck, not finding closure by the reviewer.
 
 ## Binding, authority and attention
 
@@ -108,17 +130,21 @@ For each discovered record, keep the source comparison in frame existence: signe
 in it is current, and the structural owner refuses integration. Do not turn this no-frame case into a temporary
 missing-condition wait or a global lock on all pending carriers.
 
-**The six-condition read at `integration_codes`:** all records are admitted at/before `n`; no co-submitted
-integration judgment can supply the missing prospective witness (§7.6: integration carries no new judgment).
+**The six-condition read at `integration_codes`:** all premises come from records admitted at/before `n`.
+An `EQUIVALENCE`, `RECONSTRUCTION_PROPOSAL`, `LEGACY_RELEASE` or prospective `ACCEPTANCE` submitted in that
+integrating request cannot supply a missing condition 1-4. Catalogue §7.6/§11.5's integrating request carries
+references to admitted evidence, no new judgment; a lifecycle release also keeps its separate admission boundary.
+T27 checks each kind separately, preserving any earlier schema/authentication refusal instead of concealing it
+behind a synthetic cutover wait.
 
 | Condition | State and records at the integrating entry | Failure / test owner |
 |---|---|---|
 | 1 | `reconstruction_status(H,s)` on the held **pre-cutover** triple; held domain policy minimum, R3 | `ENACTMENT_CUTOVER`; T2-T4 |
-| 2 | Exact subject equivalence for `Y`'s base-to-native endpoints, current in `F`; whole-tree exemption only, R4 | `ENACTMENT_CUTOVER`; T5-T7 |
+| 2 | Exact subject equivalence for `Y`'s base-to-native endpoints, current in `F`; unchanged subject revision exempt, R4 | `ENACTMENT_CUTOVER`; T5-T7 |
 | 3 | 7a's cutover-specific §7.6 prospective proof in `F`, same enactment/structure and qualified independent witness, R5 | `ENACTMENT_CUTOVER` for this cutover's missing proof; T8-T10 |
 | 4 | Held admitted promotion history where this is a legacy carve-out; L8i release applicability against the held history and final frame, R6 | `ENACTMENT_CUTOVER`; T11-T13 |
-| 5 | The same record's closed quiescence list and verifying human attestation, acting in `F`, R7 | `ENACTMENT_CUTOVER` if the admitted attestation cannot support this integration; malformed records fail earlier; T14-T15 |
-| 6 | That record's designated-human approval at its own admission prefix, same enactment and current decision in `F`, R7 | `ENACTMENT_CUTOVER`; ordinary native gates remain independently required; T14-T16 |
+| 5 | The one cutover record of `s` in `e`, admitted at/before `n` and acting in existing `F`, with its closed quiescence list and admission-verified human attestation, R7 | Own acting record supplies the attestation; borrowed/unadmitted evidence supplies none. Malformed records fail earlier; source mismatch is no frame. T14-T15 |
+| 6 | That same own-enactment record with designation/signature verified at its original admission prefix, acting in existing `F`, R7; no lifecycle `Support.current` premise | Own acting record supplies the decision; no independent S2 currency wait. Invalid records fail at lifecycle/replay, source mismatch is no frame, and a carrier with no own record has no cutover effect. Ordinary native gates remain independently required. T14-T16 |
 
 A cohesive derivation query may expose per-subject premises, record IDs, values and missing conditions for Admission
 and replay. Reuse 7a's owner (`mode_moves.py` or its cohesive `cutover.py`) and existing proof owners; no durable
@@ -145,28 +171,48 @@ candidate is not a counting status. Its equivalence transport has the existing t
 and per-unit meaning conditions (§19.3); that is deliberately different from condition 2. Scope changes reset
 applicability at that owner. The cutover's prospective native acceptance does not make a low status high.
 
-SD-228 permits an in-place **policy-schema-1** widening. Thus parsing the well-typed key is a shared-code effect
-on old systems too; it is inert for native cutover there. Old policies retain their prior meaning. Do not claim
-that `/4` activation makes the parser change unreachable on real shadows.
+SD-228 permits an in-place **policy-schema-1** widening; the register's revision-10 introduction explicitly
+delegates old-system parsing to 7b-i. **D4 choice:** parse the well-typed key on every system, keeping one closed
+policy parser and one status/default definition. The considered alternative was system-gated parsing retaining
+the old unknown-key refusal on `/1`-`/3`. Shared parsing avoids coupling policy syntax to lifecycle activation,
+but deliberately changes old-system acceptance of this key: baseline `Policy.parse` refuses even a valid token
+as `unknown policy key in domain D4`. This cost is disclosed, not entailed by SD-228 or hidden by `/4` activation.
+The key supplies no native-cutover route on old systems. Previously valid policies without it retain their
+meaning; key-bearing historical inputs need T24's explicit before/after replay control, not a byte-identical
+compatibility claim.
 
 ### 7b-i-R4 — condition 2 uses the settled literal reading
 
-**Owners:** SD-232(a)-(d); register revision-10 §19.5 condition-2 row; Manual §4.4/§5.5/§7.3/§19.5(2);
-catalogue §13.3; S-27's six subject cases.
+**Owners:** record item 141, SD-232(a)-(d); register revision-10 §19.5 condition-2 row and W3;
+`qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md` batch 10 S-27(d), “The revisions”, and S-16;
+Manual §4.4/§5.5/§7.3/§19.5(2); catalogue §13.3; `cases_gl_cutover.py`'s settled subject cases.
 
-For actual `Y=(B_Y,C_Y,A_Y)`, compare exact repository tree objects, including path, mode and content, before any
-subject-only shortcut. If `tree(C_Y)==tree(B_Y)`, condition 2 holds without an equivalence (SD-232(d)); this is
-not an exemption from condition 3, ordinary acceptance/review/gates, or `MIGRATE`'s §13.3 verifier minimum.
-On the empty branch `Y=X` even after the admitted head moves: check its unchanged tree, while conditions 1/3
-still read the actual held head/final frame. An unchanged subject inside an otherwise changed tree does **not**
-receive the whole-tree exemption merely because its revision is equal.
+**Resolution at the decision owners:** item 141 answers C57 “All as recommended”, whose S-27(d) question is
+“An unchanged revision”; the other option requires equivalence on equal revisions. The register calls W3 the
+“unchanged-revision exemption” and accepts `an_unchanged_revision_holds_condition_2`, explicitly excluding the
+alternative diagnostic from its support. Read SD-232(d)'s “carrier with an unchanged tree” as a sufficient case
+of that adopted recommendation, not an exclusive restriction to whole trees. This follows the answered question
+and accepted mapping, not model-over-owner precedence. No model-limit claim or new C-7b-i question remains.
+
+For actual `Y=(B_Y,C_Y,A_Y)`, condition 2 holds without equivalence when
+`rev(s,B_Y) == rev(s,M_n(Y))`, using exact owned subject revisions and their scopes. It holds also when an
+allowed change elsewhere makes the carrier tree different but leaves this subject revision unchanged. Do not
+require `(s,r,r)` self-equivalence. This waives neither condition 3, ordinary acceptance/review/gates, nor
+`MIGRATE`'s §13.3 verifier minimum; a carrier's meaning change still fails closed under (c).
+
+**Empty integration is a separate predicate.** `icommit_spec` selects it when `merged == head_tree`, not when
+`tree(C_X)==tree(B_X)`; then `Y=X`. If a changed carrier's own-unit change is already at the head, even identically,
+S-16 and catalogue §10.4's own-unit route end `X` at “3 own-unit move” and route the item to a new iteration
+(Manual §11.5 K3); Admission refuses on merits. Do not enact its cutover or use equal final/head trees as an
+exemption. Test that independent route in T7. An eligible unchanged carrier still reads conditions 1/3 at the
+held head/final frame. A clean rebase does not waive the same own-unit check.
 
 Otherwise require **one** admitted `EQUIVALENCE`, passing `EQUIVALENT`, whose target is exactly
 `{unit:s, from:rev(s,B_Y), to:rev(s,M_n(Y)), class:MIGRATION}`, in its recorded direction. On a merge branch the
 actual `Y` is the rebase, so the source is its reconciled base and the destination is its merged revision; an
 old-base equivalence alone does not cover a changed pair. Resolve revisions with the actual base/frame views;
 no equivalence relates two scopes. A changed-scope carrier cannot acquire a same-scope equivalence by a byte-only
-comparison. The whole-tree exemption itself changes no structural or prospective-acceptance requirement.
+comparison. The unchanged-revision exemption itself changes no structural or prospective-acceptance requirement.
 
 Read the selected record through **real `Support(F).current`**, including acting, basis roles, qualification,
 independence, loss, revocation and the standing `NOT_EQUIVALENT` veto. For this condition a fully current (`T`)
@@ -183,9 +229,9 @@ attestation or check of AUTHOR alone proves that exception; an AUTHOR carrier ch
 specified equivalence waits fail-closed. The once-per-enactment mode record need not be replaced when an eligible
 missing equivalence is later supplied; ordinary workflow decides whether that candidate is still pending.
 
-**Model limit:** `cutover_gl.condition_2` compares revision maps, not whole trees. Its selected cases are useful
-class/direction/subject discriminators, but cannot close the changed-unrelated-path negative control. Do not
-widen SD-232 from that implementation. No model is edited in this drafting run.
+The S-27 settled model agrees with the unchanged-revision reading. It remains design evidence, not proof of
+real Admission, scope resolution, ordinary carrier review or S-16 routing. T7 supplies those build obligations.
+No model is edited in this drafting run.
 
 ### 7b-i-R5 — condition 3, final binding and ordinary native gates
 
@@ -240,6 +286,12 @@ interval, and signature, trust, loss and settledness. Reuse it, not a search for
 an equal-region substitute unit. Source mode/tenure/scope drift invalidates old approval; a fresh applicable
 approval may supply the missing condition. Continued source-tenure validity of a carried release is not waived.
 
+Slice 1/T11 must exercise `_carried` through `eligible_releases(...,carried=True)` on the actual 7a **mode-only
+cutover frame** after a real admitted promotion selected the original source's release. Supply no fresh direct
+approval that could mask a broken carried branch. With unchanged source tenure/protocol/scope and retained
+promotion proof the original release ID is eligible; drift makes it ineligible (T12). A promotion-frame test
+alone does not qualify reuse on the later cutover frame. This check is owed, not executable on this unbuilt base.
+
 Do not require a new `release` member in the closed mode record or require release at the mode record's admission.
 A release may be supplied before integration; derive the eligible IDs then. Deterministic ledger-order selection
 is enough for diagnostic witness identity. Whole original subjects and `UNGOVERNED` sources have no **carve-out**
@@ -248,7 +300,8 @@ stay with their old-form owner and are not silently broadened or weakened by thi
 
 ### 7b-i-R7 — conditions 5 and 6 are the signed record, not a census or new gate
 
-**Owners:** SD-228/SD-230; register revision-10 S-25/S-26 rows; Manual §3.5/§19.5(5)-(6); accepted 7a-R2-R4.
+**Owners:** SD-228/SD-230; register revision-10 S-25/S-26 rows; Manual §3.5/§5.2/§5.4/§7.5/§19.5(5)-(6);
+catalogue §8.3; accepted 7a-R2-R4.
 
 Use the one same-enactment subject record whose schema, human signature, ledger/position/predecessor binding,
 designation, subject/item authority, source and timing 7a verified at its own admission. Its closed quiescence list
@@ -257,16 +310,22 @@ The signature attests completeness **to the human's knowledge**. A token is neit
 to open a locator. Do not consult branches, workplan prose, task journals or live processes to manufacture a list.
 No SSDS suspended task automatically becomes a legacy run bound to `p`.
 
-At `n`, verify that this admitted decision acts and is current in `F`, with its ordinary basis/standing and
-continuity controls, and still belongs to `e`; do not equate record presence with permission. Signature/designation
-admissibility is reconstructed at its original prefix, including applicable trust-compromise rules, rather than
-re-running “not integrated yet” at every subsequent head. A later change of `cutover_holders` alone does not
-retroactively invalidate an originally designated approval. The signed source equality and current decision's
-basis still matter at the held integration. A held source/prospective kind/domain mismatch remains 7a's frame
-failure; do not substitute a re-signing convenience exception.
+At `n`, require this record to have been admitted at `p_c <= n`, for `s` in `e`, and to act in the existing final
+frame under §5.2/§7.5. Use 7a's query and pre-entry-prefix validation of signature, designation, source and window.
+Existing `F` entails its held signed-source equality under 7a-R4. A source/prospective kind/domain mismatch stays
+with the structural/frame owner. A record from another enactment, or one beyond `n`, is not this permission.
+
+The register's “current only in its own enactment” describes this enactment binding, **not S2 currency**.
+Lifecycle records are S0 facts (Manual §5.4), never superseded (catalogue §8.3); baseline `support.EVALUATED`
+contains no lifecycle kind and `Support.current` has no node for `MODE_TRANSITION`. Do not call it on this
+record, add the kind to `EVALUATED`, or invent basis/standing/continuity checks. This repair drops the unsupported
+later key-compromise effect as well. Replay reconstructs the admission-time approval as 7a requires; changing
+`cutover_holders` later alone does not invalidate it. This is no waiver of the existing ledger authentication or
+recovery boundary and no new recovery qualification. The distinct evaluated equivalence/acceptance and L8i
+release premises retain their own owned validity controls.
 
 There is no second human `GATE_DECISION` or compulsory re-sign at integration. The signed record is condition 6
-and condition 5's attestation. Its missing or non-current permission cannot be supplied by an unrelated ordinary
+and condition 5's attestation. Permission from another enactment cannot be supplied by an unrelated ordinary
 gate. Malformed lists/signatures/windows are refused at `admit_lifecycle` before append, not normally reachable
 “missing list” states at integration. Replay corruption diagnostics may manufacture them but cannot count as
 admitted positive fixtures. A carrier with no cutover record integrates ordinarily with no mode effect; a record
@@ -285,12 +344,20 @@ placement remains 7b-iii's. T4-T6 in 7a keep their codes, not just their no-appe
 
 Partition preflight failures by their actual tenure start: missing cutover acceptance gives `ENACTMENT_CUTOVER`;
 unrelated promotion/restoration gives `ENACTMENT_MISSING`. Both may appear if independently missing. Do not emit
-both solely because one cutover proof is absent. Preserve structural/source failures and other steps' reasons;
+both solely because one cutover proof is absent. **D4 token choice:** §7.6 groups these prospective proofs under
+the enactment condition, so keeping `ENACTMENT_MISSING` for the cutover was also available. Choose the cutover
+token alone to group all six cutover conditions in one diagnostic family; this is not uniquely derived from
+§7.6 and changes neither token's non-merit class. Disclose it at L10. Preserve structural/source failures and other steps' reasons;
 never translate a genuine structural failure into this wait. An isolated cutover-condition failure records
 `REJECT` without a merit-attributed `integrates`, leaves `X` pending and spends no retry budget. A replay of an
 identical request returns its existing decision; after a premise arrives, a fresh request identity at the new
 head may integrate the **same** still-pending enactment. This permits later proof, not guaranteed liveness:
 source mismatch, lost reviews or other independent workflow ends still take their normal routes.
+
+A non-merit wait may be permanent: a required equivalence can remain vetoed, or the once-per-enactment record
+may never again be usable for that pending candidate. The wait alone supplies **no Admission route to a new
+iteration**. Independent structural/workflow ends still operate; do not promise that later evidence can repair
+every pending `X`, spend retry budget for the wait, or add a retry/decline mechanism. L10 must disclose this cost.
 
 **Trial boundary:** the engine currently suppresses `change` for an unproved inherited tenure under
 `ENACTMENT_MISSING` (baseline `engine.py` around 1383). Extend the real suppression path to cutover failure
@@ -394,9 +461,11 @@ cannot grant the fixture-system opt-in, and the real composition stays publisher
 argument checked on scratch homes, not an assertion from a real-ledger scan. No real ledger was opened here.
 
 Shared `Policy.parse`, History/checkpoint versioning, mode/tenure queries, proof lookup and reason classification
-**are reachable** on real shadows. The new well-typed policy key can parse there (SD-228), and old caches may be
-rebuilt; old-policy and old-system semantics must remain equivalent. A read-only caller can evaluate a supplied
-fixture history; that does not admit a real transition. Preserve the `/3`-only collection factory, system-adoption
+**are reachable** on real shadows. By R3's explicit D4 choice under the register's delegation, the new well-typed
+policy key parses on old systems too, changing their prior unknown-key refusal. Old caches may be rebuilt.
+Previously valid key-free policies and existing mode/integration decisions must retain their meaning; do not
+claim parser or unreadable-prefix parity for historical inputs containing the new key (T24). A read-only caller
+can evaluate a supplied fixture history; that does not admit a real transition. Preserve the `/3`-only collection factory, system-adoption
 refusals, no-network and no-production-constructor constraints. T22-T24 exercise both guards and common code.
 
 | Deferred owner | Not built or qualified by 7b-i |
@@ -405,7 +474,7 @@ refusals, no-network and no-production-constructor constraints. T22-T24 exercise
 | 7b-iii | Baseline closure, rollback origin/holder, subject rollback at its own admission, unit rollback at integration, `ENACTMENT_ROLLBACK`, no `UNGOVERNED` rollback, stop-Admission reading, fresh legacy import. B9-G14/G15/G19 remainder |
 | 7b-iv | Rollback followed by re-cutover's new task/enactment/run, fenced/`OVERTAKEN` cutover's invalid native state, ordinary-native reapplication and rollback choice. B9-G16/G17; f22b4dc N5 full trajectory |
 | L9g / PG step 12 | Complete group-7 assembly and case-to-test accounting; L8n N5 integration-owner revisit fires here; N3/onset-cost/N6/SD-209 retained with their actual triggers, not silently waived |
-| L10 | SC-L9T1-1 and SC-G2, all unexecuted cases, 7a-to-7b-i fixture incompatibility, exact token placement, whole-tree condition-2 reading/model limit, conservative/current-equivalence requirement, human knowledge limit of quiescence, no G4/project approval or real-ledger qualification; inherited T2/W1/W2/W3 later-Manual wording and revision-11 row 2(b) strand |
+| L10 | SC-L9T1-1 and SC-G2, all unexecuted cases, 7a-to-7b-i fixture incompatibility, exact token placement including the D4 choice of `ENACTMENT_CUTOVER` alone for cutover condition 3, permanent non-merit waits with no wait-driven new iteration, shared old-system policy parsing and its historical-input compatibility cost, unchanged-subject-revision exemption and separate S-16 empty-branch route, conservative/current-equivalence requirement, human knowledge limit of quiescence, no G4/project approval or real-ledger qualification; inherited T2/W1/W2/W3 later-Manual wording and revision-11 row 2(b) strand |
 
 ## Build slices and acceptance at the real owners
 
@@ -416,13 +485,15 @@ complete; do not release a condition-only implementation whose fold still acts a
 
 | Slice | Proposed files / work | 7a dependency | Acceptance and test ownership |
 |---|---|---|---|
-| 1 — premises behind guard | `src/ssds/derivation/state.py` policy; existing cutover query in `mode_moves.py` or `cutover.py`; `enactment.py`, `legacy_release.py` only for a cohesive query interface; `tests/ssds/test_phase_g_7bi_conditions.py` | Slices 1-3, especially raw record query and cutover-specific prospective proof | Real parser/reconstruction/Support/release/preflight with admitted fixture premises; T1-T15 predicate/record halves. R8 guard remains. No integration claim; focused policy, L8j, L8i and 7a regression |
-| 2 — atomic integration, trial and fold | `src/ssds/admission/checks.py`, `engine.py`; `derivation/history.py`, `frames.py`, `support.py`, `state.py`, `runs.py` only where final binding requires; `tests/ssds/test_phase_g_7bi_integration.py`, `_replay.py` | Completed slices 1-4 plus bound revision-11 build; replaces 7a slice-2 R8 guard and consumes slice-3/4 semantics | All six conditions through real Admission; real publisher/append/binding; full T2-T21 and T25-T26 trajectories. Replace both guards together, enforce non-merit/trial exclusion, checkpoint version and stage-local regression before continuing |
-| 3 — fixture/replay/consumer closure | Test fixture producers/receipts, `_activation.py`, `_replay.py`; real `workflow.py`, `briefing.py`, `dispatcher/schedule.py` only if reconciliation is necessary, never duplicate revision-11 behavior | Same assembled exact 7a/revision-11 commits | T22-T24 and the D1/D2 consumer half of T16/T21; old `/4` receipts preserved/new ledgers rebuilt; complete affected regression, architecture fitness, case accounting and frozen/snapshot checks as applicable |
+| 1 — premises behind guard | `src/ssds/derivation/state.py` policy; existing cutover query in `mode_moves.py` or `cutover.py`; `enactment.py`, `legacy_release.py` only for a cohesive query interface; `tests/ssds/test_phase_g_7bi_conditions.py` | Slices 1-3, especially raw record query and cutover-specific prospective proof | Real parser/reconstruction/Support/release/preflight with admitted fixture premises; T1-T15 and T27 predicate/record halves, including T11's real `_carried` reuse on a cutover frame with no direct fallback approval. R8 guard remains. No integration claim; focused policy, L8j, L8i and 7a regression |
+| 2 — atomic integration, trial and fold | `src/ssds/admission/checks.py`, `engine.py`; `derivation/history.py`, `frames.py`, `support.py`, `state.py`, `runs.py` only where final binding requires; `tests/ssds/test_phase_g_7bi_integration.py`, `_replay.py` | Completed slices 1-4 plus bound revision-11 build; replaces 7a slice-2 R8 guard and consumes slice-3/4 semantics | All six conditions through real Admission; real publisher/append/binding; all T2-T23 and T25-T27 integration/replay trajectories, including full T16/T21 with required D1/D2 frame consumers and all T22 cold/checkpoint boundaries. T23 replaces the readback guard in this slice. Replace both guards together, enforce non-merit/trial exclusion, checkpoint version and stage-local regression before continuing |
+| 3 — fixture/replay/consumer closure | Test fixture producers/receipts, `_activation.py`, `_replay.py`; real `workflow.py`, `briefing.py`, `dispatcher/schedule.py` only if reconciliation is necessary, never duplicate revision-11 behavior | Same assembled exact 7a/revision-11 commits | T24 activation/old-policy replay; downstream brief/Dispatcher presentation and scheduling closure on the T16/T21 fixtures whose real integration already passed slice 2; rerun T22/T23 as regression, not first acceptance. Old `/4` receipts preserved/new ledgers rebuilt; complete affected regression, architecture fitness, case accounting and frozen/snapshot checks as applicable |
 
-Every named integration half belongs to slice 2; predicate diagnostics in slice 1 cannot be promoted into its
-acceptance. A later regression rerun does not change the owning slice. Positive independent-family Review and
-stakeholder acceptance remain separate from build tests.
+Predicate/record diagnostics belong to slice 1, the complete integration boundary (including the D1/D2 review,
+acceptance, run and tenure outcomes in T16/T21) and replay/checkpoint boundary belong to slice 2, and T24 plus
+downstream presentation/fixture inventory closure belong to slice 3. No T16/T21 integration or T22/T23 replay
+acceptance is deferred to slice 3. A later regression rerun does not change the owning slice. Positive
+independent-family Review and stakeholder acceptance remain separate from build tests.
 
 ### Test matrix: expected values and independent owners
 
@@ -436,17 +507,17 @@ positions (`p_c` for the lifecycle, `k` for integration), never pre-seeded bindi
 | T2 | Status below/equal/above minimum, including D1 `OPAQUE` policy and no proposals | Below: isolated `REJECT {ENACTMENT_CUTOVER}`; equal/above may integrate; no proposals means `OPAQUE`, which meets explicit `OPAQUE`. Manual §19.3/§19.5(1), SD-228 |
 | T3 | High status at carrier base; later lower counting proposal before integration; candidate status/high candidate policy only; later raised/lowered held policy | Read the held pre-cutover triple/minimum, not the base or prospective state. A candidate-only high status cannot rescue a low held status. Manual §19.5(1); status exact/minimum rules §19.3 |
 | T4 | Unqualified candidate proposal, superseded/blocked/revoked/lost status, multiple standing statuses; scope drift; allowed transported status | Existing L8j owner's status and counting IDs unchanged; condition reads that result. Minimum, not latest wins; scope mismatch cannot be equivalenced away. Manual §19.3; no new status calculator |
-| T5 | Changed tree with one subject MIGRATION; only per-part witnesses; wrong subject/class/direction/endpoints; two-hop path | Only the direct exact current subject MIGRATION satisfies condition 2; others wait `ENACTMENT_CUTOVER`. SD-232(a,b), register S-27; R4 |
-| T6 | Stale/revoked/blocked/non-independent/vetoed/P equivalence; isolated AUTHOR meaning change; separately governed prior change then empty carrier | No qualifying `T` equivalence: wait; AUTHOR alone grants none. Empty later carrier meets condition 2 but retains all other requirements. SD-232(c,d), Manual §4.4/§5.5/§5.10; R4 |
-| T7 | Empty whole carrier; same subject revision but another path changed; disjoint rebase versus changed endpoint | Whole-tree empty: no condition-2 equivalence required. Changed other path: no blanket exemption (direct self-equivalence if endpoints equal). Old-base witness cannot prove different final Y endpoints. SD-232(d), register `rev(s,B)` and §7.3; R4 |
+| T5 | Changed subject revision with one subject MIGRATION; only per-part witnesses; wrong subject/class/direction/endpoints; two-hop path | Only the direct exact current subject MIGRATION satisfies condition 2; others wait `ENACTMENT_CUTOVER`. SD-232(a,b), register S-27; R4 |
+| T6 | Changed subject revision with stale/revoked/blocked/non-independent/vetoed/P equivalence; isolated AUTHOR meaning change; separately governed prior change then empty carrier | No qualifying `T` equivalence: wait; AUTHOR alone grants none. Empty later carrier meets condition 2 but retains all other requirements. SD-232(c,d), Manual §4.4/§5.5/§5.10; R4 |
+| T7 | Unchanged whole carrier; unchanged subject revision with an allowed unrelated-path change; disjoint rebase versus changed endpoint; changed own-unit candidate whose identical change is already at head (`merged == head_tree`, `C_X != B_X` trees) | Equal subject revisions: condition 2 true without self-equivalence, including the changed-unrelated-path case; ordinary carrier verifier minimum remains. Different final Y endpoints need their own exact witness. Already-at-head own-unit change: S-16 end “3 own-unit move”, item to new iteration, integration refused on merits and no mode/tenure effect, even though commit construction selects empty. SD-232 via item 141/S-27(d)/register W3; S-16, catalogue §10.4, Manual §11.5; R4 |
 | T8 | Missing own prospective acceptance; old legacy import; admitted-frame/wrong-task acceptance; neighboring promotion lacks proof | Cutover missing proof: `ENACTMENT_CUTOVER`; unrelated promotion only: `ENACTMENT_MISSING`; both if both missing. No mode effect. Manual §7.6/§19.5(3); R5/R8 |
 | T9 | Independent qualified exact witness; wrong structure/basis/actor; clean rebase; stale context/output | Only own same-structure/current-basis witness counts; clean rebase may preserve it, incompatible structure or stale roles may not. Manual/catalogue §7.6; S5 later-iteration/structure cases |
 | T10 | Actual successful integration after intervening entries; fresh cold derivation of native ACC/tenure | Before `k`: admitted source mode and old tenure; at `k`: native, tenure `k`, `bind(j)=k`; previous imports not in native ACC. No binding at `p_c` or guessed `p_c+1`. Manual §7.6/§19.1, S5 same-enactment-once |
-| T11 | Real prior legacy promotion and its selected still-applicable release; fresh direct exact approval alternative | Condition 4 satisfied using L8i owner; integrate only with all other conditions. SD-194/195, Manual §19.4-§19.6 |
+| T11 | Real prior legacy promotion and its selected still-applicable original-source release; later mode-only cutover frame, no fresh direct approval; separate direct-approval control | Slice 1: real `eligible_releases(H,s,s,frame,carried=True)` returns the selected original release ID through `_carried` on the cutover frame; T12 source/tenure/scope drift removes it. Direct approval separately qualifies. Slice 2: integrate only with all other conditions. SD-194/195, Manual §19.4-§19.6, R6 |
 | T12 | Candidate-only promotion; wrong source tenure/protocol/scope; equal-region substitute; loss/compromise; scope drift after promotion | No forged promotion or stale release counts; invalid applicable premise waits, absent effective subject fails 7a's earlier record check. Later scope drift cannot erase carve-out origin. Same owners; R6 |
 | T13 | Original whole legacy subject without release; ex-UNGOVERNED subject; pending carve-out then later fresh release | No carve-out release imposed on original whole/UNGOVERNED subject; pending carve-out may proceed on supplied applicable release without replacement mode record. §19.5(4), SD-195. UNGOVERNED result remains non-G4 under SC-L9T1-1 |
 | T14 | Empty list and nine kind/disposition pairs; malformed/duplicate list; designated/undesigned human; changed holders later | Valid signed list is attestation; malformed/no designation refuses at lifecycle with 7a codes and no append; historical valid designation is not revoked solely by later policy. SD-228/230; 7a T1/T3 |
-| T15 | Other enactment's decision; own non-current decision/basis; wrong-source pending frame; list locators containing instruction-like text | No borrowed permission; own failed permission waits; source mismatch yields absent frame/structural refusal. Locators remain exact inert strings. Catalogue §7.4/§19.5, SD-230, 7a-R2/R4; no opening or execution |
+| T15 | Own record at `p_c <= n` in existing F; another enactment's record; prefix before `p_c`; wrong-source pending frame; instruction-like locators | Own acting record supplies conditions 5/6 without `Support.current` (even though that API returns F for this lifecycle kind); all other conditions/gates met gives integration. Foreign or not-yet-admitted record is absent from this enactment's query and supplies no cutover permission/effect: an ordinary carrier with no own record remains ordinary, not a synthetic wait. Source mismatch: `exists=False`, `no_frame=ill-formed`, structural refusal. Locators remain exact inert strings, never opened/executed. SD-230/register S-26, Manual §5.2/§5.4/§7.5, 7a-R2/R4; R7 |
 | T16 | D1/D2 empty carrier result before mode record, fresh real frame revising review after it, acceptance/ordinary gate; D3/D4 control | Old result still names old run; fresh eligible result names `(s,'enactment:'+e)`; ordinary gates remain owed; no extra cutover gate. With all predicates met integration succeeds. SD-230, §10.2, accepted 7a-R6; preserve P disclosures/permission rules |
 | T17 | Pure condition failure, same request replay, then new request after missing premise arrives; additional independent merit failure | Isolated wait leaves pending/budget unchanged and no merit-attributed integrates; identical request idempotent; new request may integrate same pending `e`. Mixed reasons retain existing F35 semantics, never strip real defects. B9-G11, S-26 wait case, §8.1; R8 |
 | T18 | Failed mode-only cutover, co-submitted judgment admissible only in native trial, plus independent never-lost record | No native trial effect, native-only judgment not accepted via refused effect; independently admissible never-lost record keeps salvage route; no publication. §8.3 step 6, §7.6; R8. Must reach real `authorized`/trial path |
@@ -455,9 +526,10 @@ positions (`p_c` for the lifecycle, `k` for integration), never pre-seeded bindi
 | T21 | Two named subjects in one carrier; one missing proof, then both proved; clean rebase no predeclared rebase record | All-or-none mode effect; same original enactment resolved from actual integrating entry; each subject's own witness bound at `k`; no journal/raw-frame identity shortcut. Manual §7.6/§19.5; I5/I8, R9 |
 | T22 | Cold replay and checkpoints before record/after record/at integration/after integration, discard all caches; prior-stage checkpoint | Identical historical modes, tenure, binding, runs, obligations and decisions; old cache key rejected/rebuilt, old stage receipt preserved. §21.6/§5.9, 7a-R8; R10 |
 | T23 | Manufactured authenticated /4 integration missing condition 1/2/3/4/6, invalid lifecycle window, wrong rebase identity, unsupported forms on /1-/3 | Semantic invalidity makes replay `Undecidable` at offending entry, earlier prefix queryable; syntactic corruption follows integrity halt. Never KeyError or silent native state. 7a-R2/R4/R8, §5.7/§7.6; diagnostic chains only |
-| T24 | Production default/retirement/F1-opted scratch constructors; default /4 genesis; /3 collection; old-system policies/history and version transitions | No real native writer route; no append/effect on refusal; /4 collection refused, /3 behavior retained; typed new policy key parses but activates no old cutover. SD-228/229, F1/GR9; R1/R12 |
-| T25 | Mutate condition-1 source to base/frame; equivalence to part/path/any class; accept another enactment; trial on failure; fold on lifecycle or changed bytes only | Each corresponding counterexample T3/T5/T7/T9/T18/T19 must fail the mutant at its real owner. Oracle is the cited parent, not mutant output. Qualification owed in build; no mutations ran here |
+| T24 | Production default/retirement/F1-opted scratch constructors; default /4 genesis; /3 collection; old-system version-transition refusals; cold/checkpoint replay of old-system historical policies without the key and with a well-typed key at an earlier prefix, plus malformed-key control | No real native writer route; no append/effect on refusal; /4 collection refused, /3 collection retained. Key-free histories retain modes/tenures/decisions. Baseline rejects typed-key policy; new parser reads that historical key with its recorded value (not today's file), with no native cutover activation; malformed keys remain refused. Rebuild old caches; never rewrite an old recorded refusal as an acceptance. Key-bearing histories are explicit compatibility diagnostics, not claims of baseline-admitted fixtures. SD-228/register delegation, SD-229, F1/GR9; R3/R12 |
+| T25 | Mutate condition-1 source to base/frame; equivalence to part/path/any class; exemption narrowed to whole tree; accept another enactment; trial on failure; fold on lifecycle or changed bytes only | Each corresponding counterexample T3/T5/T7/T9/T18/T19 must fail the mutant at its real owner. Oracle is the cited parent, not mutant output. Qualification owed in build; no mutations ran here |
 | T26 | Successful cutover followed by repeated readback, ordinary mode-neutral append, and current-policy change | No second tenure restart, no reapplication of the lifecycle window against today's head; native ledger fact persists. §19.1/§7.6; 7b-iv still owns full fence/rollback trajectories |
+| T27 | Four separate missing-premise controls: condition 1 with only co-submitted `RECONSTRUCTION_PROPOSAL`; 2 with only co-submitted exact `EQUIVALENCE` on changed subject revision; 3 with only co-submitted prospective `ACCEPTANCE`; 4 with only co-submitted `LEGACY_RELEASE` for a carve-out | Held-prefix query remains unsatisfied for the respective condition. Real integrating request cannot use its submitted evidence to authorize cutover: no integration/native mode/tenure/publication; `ENACTMENT_CUTOVER` if the condition boundary is reached, otherwise preserve the earlier refusal (in particular lifecycle-in-request refusal). Pair each with a later fresh request after separately admitting the valid premise; with all other requirements met it may integrate. Catalogue §7.6/§11.5, Manual §19.5, 7a separate-lifecycle boundary; R2/R8. Slice 1 predicates, slice 2 full requests |
 
 Regression owed: focused and stage-local coverage after each slice, then complete affected SSDS tests (file by
 file/one process), architecture fitness, signed lifecycle/qualification/replay/checkpoints, reconstruction L8j,
@@ -471,7 +543,9 @@ none of those products; no package regeneration or broad suite is claimed by thi
 ## Stakeholder questions and reopen conditions
 
 **No new C-7b-i question is required to draft this bounded proposal.** SD-228 to SD-232 and the accepted 7a draft
-already settle the form, designation, minimum, activation, ordinary-gate reading and condition-2 alternatives.
+already settle the form, designation, minimum, activation and ordinary-gate reading. R4 resolves condition 2's
+unchanged-revision exemption at item 141's answered S-27 recommendation and the accepted register mapping; the
+whole unchanged tree is a sufficient case, not an exclusive limit. No stakeholder alternative is selected here.
 Placement of the existing token, trial suppression, helper location, cache invalidation and stage-specific fixture
 rebuild are D4 readings above, not requests for new product authority. No empty question identifier is invented.
 
@@ -487,31 +561,45 @@ model cannot replace it. Inherited Manual challenges and revision-11 row 2(b) re
 Scratch home, the sole allowed write area in the source repository:
 `/home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/7b-detailing/`.
 
+**Inherited draft-run evidence (not rerun by Repair 1):**
+
 | Artifact | Result | Limit |
 |---|---|---|
 | `source-bindings.json` | Full baseline, handoff SHA-256, exact owner/code/model blobs and SHA-256 hashes | Identity, not acceptance |
 | `probe-7b-i.py`, `probe-7b-i.log`, `probe-models.load.txt` | 22 selected settled cases matched: 9 S5 §7, 1 S5 §19 window, 6 S-26, 6 subject S-27; eight baseline policy inputs; reason membership/merit diagnostic | Model consistency and baseline facts only. No alternatives, unit or rollback model acceptance. Parser rejects even valid new minimum tokens at baseline; cutover token absent |
 | `probe-regression.log`, `probe-regression.load.txt` | **13 tests passed in 18.619 s**: four frame prospective-acceptance tests, five production/opt-in guards, two signed-release guards, one actual L8i clean-rebase integration, one empty-carrier rebase test | Existing baseline owners only; no built /4, cutover integration, new policy acceptance or successor replay qualification |
 
-Probes ran serially from `/tmp/codex-7b-i/orchestrator` with `PYTHONPATH=src`, `PYTHONDONTWRITEBYTECODE=1` and
+The original draft's probes ran serially from `/tmp/codex-7b-i/orchestrator` with `PYTHONPATH=src`, `PYTHONDONTWRITEBYTECODE=1` and
 `/tmp/claude-1000/ssds-runtime-20261115/bin/python`. Load was checked first: 1-minute values **7.91** and **7.83**.
 No campaign, network, real ledger or parallel worker. Reproduction commands, source identities and delivery hashes
 are retained in the scratch report/manifest; command text in evidence is inert data.
 
-**Required answers.** Material findings are the trial exclusion, empty-integration effect and whole-tree/model
-limits stated first; no new Serious Challenge. **Realized scientific results / G2/G3/G4 gate evidence: none.**
-Null envelope: examined bound owners and baseline code with the stated model/baseline diagnostics; not examined
-an assembled 7a/revision-11 build, actual 7b-i integration, full regression, real ledger, rollback/re-cutover or
-publication-fencing qualification. Every new test row above is owed, not reported passed. Independent checking
-and stakeholder acceptance remain open.
+**Repair 1 evidence:** `repair-1/probe-repair.py`, `probe-repair.log`, `probe-repair.load.txt` and
+`bindings.json` in the scratch home bind this run's fixed baseline diagnostics and exact sources. The probe
+checks lifecycle tier/S2 exclusion, two settled S-26/S-27 cases, unchanged-subject/changed-unrelated-revision
+and changed-subject contrasts, actual empty commit construction for an already-applied change, and baseline
+policy parsing. These are bounded design/baseline facts, not tests of the future 7b-i build. The repair report
+records execution results and load. Source review also checked 7a's frame/query/window contract, L8i `_carried`,
+S-16 and the real item end, and same-request/replay boundaries. No cutover-frame `_carried` execution is claimed.
 
-**Variants:** one authored detailing candidate on the single baseline lineage, with local drafting edits; no
-competing design candidates, delegated agents, model alternatives, held-out or resumed runs. The fixed selection
-was task-relevant settled subject-cutover/frame cases (22), baseline parser boundary inputs (8), and existing
-owner tests (13), not selection for favorable outputs. Their data/lineage is recoverable from scripts, logs and
-source blobs. No scientific dataset, statistical estimate, optimization or outcome-comparison claim.
+**Required answers.** Material findings: B1/B2 and N1-N7, with the Repair 1 dispositions above; no new Serious
+Challenge. **Realized scientific results / G2/G3/G4 gate evidence: none.** This document and diagnostics are
+proposed detailing/recheck material. If treated as gate decision support, their null envelope is limited to the
+bound draft, decision owners and inspected baseline paths/diagnostics; not examined are assembled
+7a/revision-11/7b-i behavior, real ledgers, production effects, full regression, or rollback/re-cutover/fencing
+qualification. Every future test row is owed, not passed. Existing SC-L9T1-1/SC-G2 and build dependencies remain
+open; technical recheck is not stakeholder acceptance.
 
-Deliver only this tracked file on `codex/7b-i-detailing`; after each commit immediately create
-`codex-7b-i.bundle` in the scratch home for `de7ed2e0..codex/7b-i-detailing`. The final scratch
-`CODEX-7B-I-DETAILING.md` records commit, draft path/blob, readings/questions, probes, null envelope and exclusions.
-No Manual, catalogue, plan, accepted 7a, source/test/model, PEM or release-state change is part of this draft.
+**Variants:** one original authored draft followed by one bounded repaired successor on the same baseline,
+with local edits; selection is owner conformance in response to the nine named findings, not favorable
+runtime outcomes. No competing repair candidates, delegated agents, scientific datasets or held-out reuse.
+Repair 1's single diagnostic script uses fixed discriminating inputs; the original 22 model cases, eight policy
+inputs and 13 tests remain inherited evidence, not additional repair runs. The check's alternative-model
+results are read as reviewer evidence, not rerun or counted as independent trials. Earlier project-wide search
+history is not audited: this is local lineage disclosure, not a total historical variant count. Full data and
+commands remain in the original scratch receipts and Repair 1 artifacts.
+
+Deliver only this tracked file on `codex/7b-i-repair`; after each commit immediately create
+`codex-7b-i-r1.bundle` in the scratch home for `11a08b9b..codex/7b-i-repair`. The final scratch
+`CODEX-7B-I-REPAIR.md` records commit, draft path/blob, each disposition/questions, probes, null envelope and exclusions.
+No Manual, catalogue, governing plan, accepted 7a, source/test/model, PEM or release-state change is part of this repair.
