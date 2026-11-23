@@ -2,7 +2,7 @@
 5.2-5.3, 5.10 (f)/(h)(4), 10.3, 15.2-15.6, 16.8; the Stage S round's batch 8, SD-210 to SD-218).
 
 The one owner, for one derived state, of:
-- the activation predicate (R181): the state's ruleset system is exactly ``ssds-rules/3``;
+- the activation predicate (R181): the state's ruleset system is ``ssds-rules/3`` or its 7a successor ``/4``;
 - each derived ``HUMAN_ATTENTION``'s kind, read from its typed target (R182), and the three control families
   (``pem.unavailable``, a fence, ``LATE_PUBLICATION``), which keep their own rules (R30, R81-R84, SD-204);
 - S-19's table: the outcomes each kind allows and what each does (SD-210, SD-214: ``REDIRECT`` refused);
@@ -26,7 +26,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
-from ssds.ledger.read import L8KN_RULESET
+from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS
 
 # -- the kinds (R182) ---------------------------------------------------------------------------------------------
 
@@ -100,9 +100,9 @@ CONDITION_MATERIALITY = {NO_JUDGE: "MATERIAL", FE: "MATERIAL", BUDGET: "MATERIAL
 
 
 def active(state: Any) -> bool:
-    """R181's one predicate: the evaluated state's ruleset system is exactly ``ssds-rules/3``."""
+    """R181's one predicate: the evaluated state's ruleset system is /3 or /4 (7a-R1)."""
 
-    return state.h.ruleset(state.n)["system"] == L8KN_RULESET
+    return state.h.ruleset(state.n)["system"] in JOINT_FIXTURE_SYSTEMS
 
 
 def control_target(target: Any) -> bool:

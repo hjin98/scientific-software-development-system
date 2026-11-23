@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import Entry, Tree, TreeView, UNCOVERED
-from ssds.ledger.read import L8KN_RULESET, submits
+from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS, submits
 
 from .frames import frame_at, integrating_position, transformation_of
 from .offers import admitted_dispatcher_collection, admitted_human_offer_base, admitted_offer_position
@@ -255,7 +255,7 @@ def _compute(history: Any, n: int, original: str, x: Any, anchor: int) -> tuple[
 def judgment_bases(state: State, record: dict) -> tuple[OfferBasis, ...] | None:
     """The implicit context of a frame judgment whose carrier names offers. Reports and results are outside it."""
 
-    if record["kind"] not in CONTEXT_KINDS or state.h.ruleset(state.n)["system"] != L8KN_RULESET:
+    if record["kind"] not in CONTEXT_KINDS or state.h.ruleset(state.n)["system"] not in JOINT_FIXTURE_SYSTEMS:
         return ()
     declared = record["frame"]
     if not isinstance(declared, dict):
@@ -314,7 +314,7 @@ def offer_disclosure(state: State, transformation: str) -> list[dict[str, Any]] 
     """§16.5's named-offer context for a judgment of ``transformation`` admitted now (SD-206 (c)): per offer, what
     moved since its base, what the carrier left untaken, and where two named offers' contexts disagree."""
 
-    if state.h.ruleset(state.n)["system"] != L8KN_RULESET:
+    if state.h.ruleset(state.n)["system"] not in JOINT_FIXTURE_SYSTEMS:
         return None
     original = state.h.rebased(transformation, state.n) or transformation
     if submitting_offers(state, original) is None:

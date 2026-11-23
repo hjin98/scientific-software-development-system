@@ -38,7 +38,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds.content import RESIDUAL_SUFFIX, Structure, TreeView, static_errors, value_from_json
-from ssds.ledger.read import L8KN_RULESET
+from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS
 
 from .baseline import reserved_leaf_problems
 
@@ -179,7 +179,7 @@ class StructuralCheck:
         before, after = self.frame.head_view.structure, self.structure
         out = []
         _, covered = self.mode_moves
-        l8kn = self.h.ruleset(self.frame.n)["system"] == L8KN_RULESET
+        l8kn = self.h.ruleset(self.frame.n)["system"] in JOINT_FIXTURE_SYSTEMS
         for uid, mode in self.frame.mode_assignments.items():
             if mode.mixed:
                 out.append(Finding("STRUCT_MODE_MIXED", uid, "its declared scope covers distinct governance modes"))

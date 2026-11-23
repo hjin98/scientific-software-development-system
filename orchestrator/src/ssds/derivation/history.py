@@ -27,7 +27,7 @@ from ssds.content import (
     decl_to_json,
     value_from_json,
 )
-from ssds.ledger.read import L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, SCHEMA_VERSION, SUPPORTED_SYSTEMS, Chain, submits
+from ssds.ledger.read import CUTOVER_RULESET, is_subject_cutover, JOINT_FIXTURE_SYSTEMS, L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, SCHEMA_VERSION, SUPPORTED_SYSTEMS, Chain, submits
 
 from .modes import admitted_mode, initial_modes
 
@@ -141,7 +141,7 @@ class History:
         record = entry.lifecycle
         next_ruleset = _adopted(record["fields"]) if record and record["kind"] == "RULESET_ADOPTION" else ruleset
         problem = _entry_system_problem(entry, ruleset["system"], next_ruleset["system"])
-        if problem is None and record and record["kind"] == "MODE_TRANSITION" and ruleset["system"] == L8KN_RULESET:
+        if problem is None and record and record["kind"] == "MODE_TRANSITION" and ruleset["system"] in JOINT_FIXTURE_SYSTEMS:
             from .legacy_release import subject_release_problems
             from .mode_moves import signed_mode_approval, subject_mode_problems, transition_problems
             from .state import State
@@ -198,7 +198,7 @@ class History:
         self.objects.update(entry.objects)
         # A /3 lifecycle proof reads the partial fold. Recompute its record/integration indexes
         # after the remaining entries have been folded.
-        if ruleset["system"] == L8KN_RULESET:
+        if ruleset["system"] in JOINT_FIXTURE_SYSTEMS:
             for cache in ("_submitted", "declared_rebases", "_readback_fold", "_producing_results"):
                 self.__dict__.pop(cache, None)
         carried = list(body["records"]) + ([body["lifecycle"]] if body["lifecycle"] else [])
@@ -390,7 +390,7 @@ class History:
         return tuple(p for p in fold["out"].get((unit, rev), ()) if p[0] <= position)
 
     def _collected_authors(self, position: int, integration: Integration) -> dict[str, frozenset[str]]:
-        if position <= 0 or self.ruleset(position - 1)["system"] != L8KN_RULESET:
+        if position <= 0 or self.ruleset(position - 1)["system"] not in JOINT_FIXTURE_SYSTEMS:
             return {}
         from .offers import blobs_given, offered_content_check
         from .state import State
@@ -761,11 +761,16 @@ def _entry_system_problem(entry, before: str, after: str) -> str | None:
         return problem
     lifecycle = entry.lifecycle
     if lifecycle and lifecycle["kind"] == "MODE_TRANSITION":
-        if "unit" in lifecycle["fields"] and before != L8KN_RULESET:
+        if is_subject_cutover(lifecycle["fields"]):
+            return f"subject cutover is unsupported at position {position}"  # enabled with its proof in slice 2
+        if before == CUTOVER_RULESET and "mode" in lifecycle["fields"] and \
+                lifecycle["fields"]["mode"]["mode"] == "NATIVE":
+            return f"SCHEMA_RECORD: native subject transition needs the cutover form at position {position}"
+        if "unit" in lifecycle["fields"] and before not in JOINT_FIXTURE_SYSTEMS:
             return f"unit mode transitions are unsupported at position {position}"
-        if "subject" in lifecycle["fields"] and before == L8KN_RULESET and lifecycle["frame"] != "ADMITTED":
+        if "subject" in lifecycle["fields"] and before in JOINT_FIXTURE_SYSTEMS and lifecycle["frame"] != "ADMITTED":
             return f"subject mode transitions require an admitted frame at position {position}"
-    if before == L8KN_RULESET and any(record["kind"] == "MODE_TRANSITION" for record in entry.records):
+    if before in JOINT_FIXTURE_SYSTEMS and any(record["kind"] == "MODE_TRANSITION" for record in entry.records):
         return f"mode transitions require a lifecycle entry at position {position}"
     return None
 
@@ -773,8 +778,9 @@ def _entry_system_problem(entry, before: str, after: str) -> str | None:
 def _system_problem(before: str, after: str, position: int) -> str | None:
     if after not in SUPPORTED_SYSTEMS:
         return f"the system ruleset at position {position} is unsupported: {after}"
-    if before != after and L8KN_RULESET in (before, after):
-        return f"the system ruleset at position {position} cannot change to or from {L8KN_RULESET}"
+    if before != after and JOINT_FIXTURE_SYSTEMS.intersection((before, after)):
+        fixture = CUTOVER_RULESET if CUTOVER_RULESET in (before, after) else L8KN_RULESET
+        return f"the system ruleset at position {position} cannot change to or from {fixture}"
     return None
 
 

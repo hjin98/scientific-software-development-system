@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import jcs
-from ssds.ledger.read import HUMAN_CARRIER_PREFIX, L8KN_RULESET, submits, transformation_id
+from ssds.ledger.read import HUMAN_CARRIER_PREFIX, JOINT_FIXTURE_SYSTEMS, submits, transformation_id
 
 
 @dataclass(frozen=True)
@@ -44,7 +44,7 @@ def carrier_pair(workflow: Any, records: list[dict], candidate: str, actor: str)
     """
 
     state = workflow.s
-    if state.h.ruleset(state.n)["system"] != L8KN_RULESET:
+    if state.h.ruleset(state.n)["system"] not in JOINT_FIXTURE_SYSTEMS:
         return None
     results = [r for r in records if r["kind"] == "TASK_RESULT"]
     decisions = [r for r in records if r["kind"] == "COORDINATION_DECISION"]
@@ -94,7 +94,7 @@ def admitted_carrier(history: Any, position: int) -> HumanCarrier | None:
     including the internal one-request pretrial, cannot establish a pair here.
     """
 
-    if position <= 0 or history.ruleset(position - 1)["system"] != L8KN_RULESET:
+    if position <= 0 or history.ruleset(position - 1)["system"] not in JOINT_FIXTURE_SYSTEMS:
         return None
     entry = history.chain.entries[position]
     admission = entry.entry["admission"]

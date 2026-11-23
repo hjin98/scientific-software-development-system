@@ -47,7 +47,7 @@ from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, 
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
-from ssds.ledger.read import (L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
+from ssds.ledger.read import (CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_subject_cutover, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
                               submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
@@ -808,7 +808,7 @@ class Admission:
             admitted = [r for r in passing if never_lost(r) and salvageable(r)]
             refused += [(r["id"], ("SCHEMA_UNSUPPORTED",)) for r in passing if (
                 never_lost(r) and not salvageable(r) or r["kind"] == "INTAKE_OFFER"
-                and not (self.fixture_offers and support.s.h.ruleset(support.s.n)["system"] == L8KN_RULESET)
+                and not (self.fixture_offers and support.s.h.ruleset(support.s.n)["system"] in JOINT_FIXTURE_SYSTEMS)
             )]
             admitted, drops = self.cascade(admitted, chain)
             refused += drops
@@ -1038,6 +1038,8 @@ class Admission:
             support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
             state = support.s
             problems = record_violations(record)
+            if not problems and is_subject_cutover(record["fields"]):
+                problems = ["SCHEMA_UNSUPPORTED: subject cutover admission waits for its lifecycle proof"]
             if not problems and "unit" in record["fields"]:
                 problems = transition_problems(support, record)
                 if not problems:
@@ -1049,8 +1051,12 @@ class Admission:
                     if not pending and workflow.contract_pending(x) is None:
                         problems.append("ENACTMENT_FRAME: the unit transition's carrier is no longer pending")
             elif not problems:
-                problems = subject_mode_problems(record["fields"], state)
-            if not problems and "subject" in record["fields"] and state.h.ruleset(state.n)["system"] == L8KN_RULESET:
+                if state.h.ruleset(state.n)["system"] == CUTOVER_RULESET and \
+                        record["fields"].get("mode", {}).get("mode") == "NATIVE":
+                    problems = ["SCHEMA_RECORD: a native subject transition needs the cutover form"]
+                else:
+                    problems = subject_mode_problems(record["fields"], state)
+            if not problems and "subject" in record["fields"] and state.h.ruleset(state.n)["system"] in JOINT_FIXTURE_SYSTEMS:
                 if record["frame"] != "ADMITTED":
                     problems.append("a subject MODE_TRANSITION has frame ADMITTED")
                 problems.extend(subject_release_problems(support, record))
@@ -1138,7 +1144,7 @@ class Admission:
         else:
             support = None
         s = support.s if support is not None else None
-        offers = self.fixture_offers and s is not None and s.h.ruleset(s.n)["system"] == L8KN_RULESET
+        offers = self.fixture_offers and s is not None and s.h.ruleset(s.n)["system"] in JOINT_FIXTURE_SYSTEMS
         rules3 = s is not None and attention_active(s)  # R181's one predicate, supplied to step 1 (R185)
         if s is not None:
             known = set(s.records)
@@ -1316,7 +1322,7 @@ class Admission:
             covered = {rid for rid, _ in auth.refused}
             refused += list(auth.refused)
             passing = [r for r in passing if r["id"] not in covered]
-            if auth.ok and auth.request_signed and position != s.n and s.h.ruleset(s.n)["system"] == L8KN_RULESET \
+            if auth.ok and auth.request_signed and position != s.n and s.h.ruleset(s.n)["system"] in JOINT_FIXTURE_SYSTEMS \
                     and requests_human_carrier(passing):
                 reasons.add("REF_BASE")
             if auth.ok and type(position) is int and 0 <= position <= s.n and "REF_BASE" not in reasons:
@@ -1369,7 +1375,7 @@ class Admission:
                 if request.get("candidates") and one is None:  # an integrating request (§11.5): steps 3-4 on its
                     # frame (4c-iii); steps 1-8 run on Y in D_n[Y] at the reconciled head B_n (I6 (2)-(3); R96)
                     merit_context = {"integration_merits": self._integration_merits} \
-                        if s.h.ruleset(s.n)["system"] == L8KN_RULESET else {}
+                        if s.h.ruleset(s.n)["system"] in JOINT_FIXTURE_SYSTEMS else {}
                     reasons |= integration_codes(request["candidates"][0], support, request.get("binding"), head(),
                                                  **merit_context)
                     change = integration_frame(request["candidates"][0], support, head())

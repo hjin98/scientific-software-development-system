@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ssds.content import Entry, Tree
-from ssds.ledger.read import L8KN_RULESET, SCHEMA_VERSION, is_digest, submits, with_id
+from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS, SCHEMA_VERSION, is_digest, submits, with_id
 
 from .trust import trust_roots
 
@@ -22,7 +22,7 @@ COLLECTION_MEDIA = "application/ssds-task-collection+json"
 
 
 def collection_system(state) -> bool:
-    return state.h.ruleset(state.n)["system"] == L8KN_RULESET
+    return state.h.ruleset(state.n)["system"] in JOINT_FIXTURE_SYSTEMS
 
 
 def collection_tree(entries: Mapping[str, tuple[str, bytes]]) -> Tree:
@@ -227,7 +227,7 @@ def collected_task(state, result_id: str) -> CollectedTask | None:
     target = record["target"]
     cutoff = trust_roots(state.h.chain.entries[:state.n + 1]).compromised.get(envelope.get("issue_key_id"))
     if envelope.get("route") != "HARNESS" or type(issued) is not int or not 0 <= issued < fact.position \
-            or state.h.ruleset(issued)["system"] != L8KN_RULESET \
+            or state.h.ruleset(issued)["system"] not in JOINT_FIXTURE_SYSTEMS \
             or cutoff is not None and issued >= cutoff \
             or (binding.get("task"), binding.get("obligation"), target.get("task")) != (
                 envelope.get("task_id"), envelope.get("obligation_id"), envelope.get("task_id")):
