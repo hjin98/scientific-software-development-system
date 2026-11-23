@@ -130,7 +130,7 @@ dispositions, not independent finding closure. Later ii/iii changes require a se
 | N4 | L10 explicitly discloses that unguarded fixture derivation realises the ordinary reading for both SCs and B1; acceptance is blocked, product is not thereby quarantined. |
 | N5 | R2/T4/C3 distinguish an own pending carrier from a foreign witness; new owner question and explicit exclusion interim, with post-rollback control. |
 | N6 | T14 keeps actual unit realignment geometry as a blocking acceptance condition. |
-| F-R1 | Bounded 7b-i Repair 2 owns held-signature freeze in shared frame/integration; R3/T25 consume it. No new 7a record-window condition; shared frame reconciliation remains owed. |
+| F-R1 | Bounded 7b-i Repair 2 owns held-signature freeze in shared frame/integration; R3/T25 consume it. No new 7a record-window condition; shared frame reconciliation and SD-165 non-merit freeze-wait/revocation-end controls remain owed. |
 | ii/iii report remainder | R4/R8/R10 and T26/T27 carry identity-drift witness, form precedence, signer/domain limits, fresh-import/loss controls, Dispatcher waits, slice ownership, #69/P1 and #81 accounting. |
 
 ## Binding and scope
@@ -149,7 +149,7 @@ register = `workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md`; record =
 | PG | `b44f903e1906f1e354fd769ab62e1cf59e2ffcb1`; step 7b, §4 group 7, GR1/GR9/GR13 |
 | Record | `6494a6f875590ef368e0fbe8e8ab832a51e08260`; SD-192; item 141 SD-227–SD-232 |
 | Accepted 7a | `4f9311630f2839f0a07b8ae8f8bf4e6650194e70`; R3-R6/R8-R10, T4-T6/T10-T12/T15 |
-| Proposed repaired 7b-i | `956d3d0d900d3398cd26af2f3ff8797abfd6c0e9` at `6f7b163844cf644d8a4cefabf43837f5284e850c`; **Repair 2**, R1-R12; R2/R4-R10 for re-cutover, R9/R12 for fences |
+| Proposed repaired 7b-i | `961ed3620c03df49aa316951dd1bae546df60fa1` at `a750509087f4c414601fc8335bc9ce3ed47632d2`; **Repair 2**, R1-R12; R2/R4-R10 for re-cutover, R9/R12 for fences |
 | Proposed reconciled 7b-ii | `0d3be9c30ff9d67994b8c26e040ed4dcf5325126` at `9df9de1cf754564c8dd0dcc28a0d9cfcb13bd28c`; **Repair 1, R1-R12**, especially R2-R10 for retained membership, release, run and replay |
 | Proposed 7b-iii | `5ce0ab73022af6b0b439285950fee7cd6895186b` at `a7baebe98ba4b015eb950f69896ae1ad36b358a9`; **Repair 1, R1-R11 and C1/C2**, especially R3-R8/R11 for eligible rollback and its boundary |
 | Survey B | `6fac10e9903c7e32635dee5547d7383697a7404e`; B9-G16/G17, G20 hand-back |
@@ -252,9 +252,13 @@ For `X2`, use held prefix `n` and actual final integrating transformation `Y2` e
 Rollback neither supplies the six conditions nor clears adverse records, loss boundaries or ordinary gates.
 Apply **7b-i Repair 2's held-current-signature freeze** to re-cutover: current BLOCKED, overridden-open
 PROVISIONAL or REVOKED forbids the proposed mode change through the shared frame/structural owner and
-integration FREEZE_SOURCE, preserving earlier no-frame/pending refusals. A candidate acceptance on a different
-revision cannot clear the held triple. This is structural well-formedness, not condition 7 or a non-merit wait;
-after a historical end, resolution needs a fresh carrier. Unit source/destination freezes remain at ii's owner.
+integration FREEZE_SOURCE, preserving **SD-165 / integration design I1's freeze wait**: FREEZE_* is
+non-merit; BLOCKED/overridden-open PROVISIONAL with only freeze findings leaves X pending, frame nonexistent
+with no_frame=freeze, REVIEW/REVALIDATE waiting on ADJUDICATE. Resolution can release the same otherwise
+eligible X. REVOKED or an independent ill-formed/conflict end remains latched, with its actual pending refusal
+and fresh-work route. A candidate acceptance on a different revision cannot clear the held triple. This is
+structural well-formedness and the existing freeze wait, not condition 7/ENACTMENT_CUTOVER. Unit
+source/destination freezes remain at ii's owner under the same split.
 
 | Condition | Second cutover requirement / reuse limit |
 |---|---|
@@ -411,7 +415,7 @@ No new reason token is required for 7b-iv. The table is a delta map, not a repla
 | Legal unit crossing into NATIVE, no record or none eligible under ii-R7 | Integration `ENACTMENT_MISSING`, non-merit; no move; repaired ii-R8/L8k wait, with #69/P1 departure retained |
 | Unit crossing out of NATIVE with no record | Integration `STRUCT_MODE_MIXED`; GL/iii-R7, not a rollback wait |
 | Eligible unit approval, final root/endpoints/extent/source tenure/native stay differs on otherwise legal geometry | Integration `REF_TARGET`, repaired ii/iii explicit native D4 widening; merit/ends X, after approval eligibility; actual earlier frame/end refusal wins |
-| Subject re-cutover or rollback changes a frozen held signature | i Repair 2: shared structural/integration FREEZE_SOURCE (earlier no-frame/pending boundary retained); iii-R3: lifecycle EntryInvalid FREEZE_SOURCE; no mode/tenure effect |
+| Subject re-cutover or rollback changes a frozen held signature | i Repair 2: shared structural/integration FREEZE_SOURCE, non-merit with SD-165 freeze wait; REVOKED/independent ends retain the actual pending refusal; iii-R3: lifecycle EntryInvalid FREEZE_SOURCE; no mode/tenure effect |
 | Attempt NATIVE-to-NATIVE lifecycle 'recutover' | Lifecycle `SCHEMA_RECORD`; ordinary native reapplication needs no such record |
 | Rollback missing baseline/forbidden target or origin | Lifecycle `ENACTMENT_ROLLBACK` as 7b-iii; bad closed shape `SCHEMA_RECORD`; wrong source `REF_TARGET`; no append |
 | Human fence decision before settlement | Existing step-7 `NOT_SETTLED`; no effect/permission; publication timing may refuse earlier with `PublicationWaiting` |
@@ -514,7 +518,7 @@ unexecuted witness explicitly. L9g may begin accounting from the deliverable; it
 question, both interims); SC-7b-iv-1/C1 including B1's third exit and blocked T9/T10/T17/T24 legs;
 SC-7b-iv-2/C2 and D3/D4 freshness gaps; iv-C3/N5 with pending-witness interim; revision-11 row 2(b), later
 Manual T2/W1/W2/W3; real-ledger/G4/project-approval absence; baseline citation not recovery verification;
-no native-genesis subject rollback; unit quarantine/direct-rollback/realignment limits; F-R1 boundary and
+no native-genesis subject rollback; unit quarantine/direct-rollback/realignment limits; F-R1 boundary, SD-165 freeze-wait versus revocation-end split and its existing SD-120 disclosure,
 shared 7a-frame impact; stricter unit/subject record predicates; #69/P1 and #81 mapping, iii-T25 loss cases,
 T26's unexecuted composite witness; S-16/R98 token note; permanent waits and Dispatcher no-churn requirement;
 condition-3 token choice/shared parser cost; stage fixture rebuilds; publication/ABA residual; exact executed
@@ -580,7 +584,7 @@ by observing the currently permissive output.
 | T22 | Failed second cutover or unit rollback, trial-only judgment plus independent never-lost record; ordinary/principal paths | Manual §8.3, 7b-i-R8/ii-R8/iii-R7: no refused-effect trial leak into permission/currentness/membership; independently admissible salvage retained; same request replay no extra effect |
 | T23 | Preserve old stage receipts, rebuild signed /4 round-trip/fence fixtures; read retained ledger after disposable product refs/journals removed | 7a-R8 and R9: exact stage/genesis/head/commit linkage, no edited signed histories, real retained-tree replay; no package/real-ledger qualification from fixtures; complete test-to-owner hand-back with unexecuted rows explicit |
 | T24 | Changed-subject r0→r1 cutover, settled fence to unaccepted r0; separately keep-fence and reapply-pending; native acceptance of r0, D1/D2 assessment/gate counterparts | C1/B1: immediate F and retained tenure/run facts are settled; ordinary derivation/dispatch and eventual valid T without either named exit are **owner-blocked**. Record observations without choosing an oracle; this is the third-exit discriminator, not a positive build acceptance row |
-| T25 | Re-cutover changed-revision and equal-tree carriers: held BLOCKED, overridden-open PROVISIONAL, REVOKED, adverse record after decision; frozen rollback and fresh resolved controls | i Repair 2 T28 / iii-R3: shared frame/integration FREEZE_SOURCE for cutover, lifecycle FREEZE_SOURCE for subject rollback, no effects. Preserve real earlier no-frame/pending end and token; fresh eligible carrier after resolution, no resurrection, no candidate-r1 acceptance bypass of held r0; unit source/destination freezes retain their owners |
+| T25 | Re-cutover changed-revision and equal-tree carriers: held BLOCKED, overridden-open PROVISIONAL, REVOKED, adverse record after decision; frozen rollback, same-carrier challenge resolution and fresh-work controls after latched ends | i Repair 2 T28 / iii-R3: shared frame/integration FREEZE_SOURCE for cutover, lifecycle FREEZE_SOURCE for subject rollback, no effects. BLOCKED/PROVISIONAL with only freeze findings waits non-merit on ADJUDICATE and can progress with the same X after resolution; REVOKED/independent ends retain the actual pending token and need fresh work, no resurrection or candidate-r1 bypass of held r0; unit source/destination freezes retain their owners |
 | T26 | iii-T15 complete witness: pending unit rollback X, source S subject rollback → released 6b departure to UNGOVERNED → fresh cutover to same NATIVE token; loss/compromise-only controls | R8/iii-R7: construct actual lifecycle/task/record history; if X and approval remain applicable on legal geometry, changed source-tenure/stay -> REF_TARGET/merit/end/no move. If historical no-frame or other owner ends X earlier, report that exact boundary; no mocked pending state or isolated ENACTMENT_ROLLBACK wait claim. Loss/compromise-only ineligible approval -> ENACTMENT_MISSING/non-merit/no churn. Full witness remains owed and blocks composed closure |
 | T27 | iii-T25 loss cases in the round trip: retained native cutover then admitted loss boundary and rollback; cutover abandoned inside lost interval leaving retained legacy mode | §19.7/iii-R6/T25: mode-change tenure and loss independently exclude prior imports in first case; retained legacy mode in second still withholds pre-loss imports until requalified/attested. No old native witness/import revival, no live release-state lookup or actual baseline-recovery claim; cold/warm prefixes agree |
 
@@ -740,7 +744,7 @@ N1-N6 and F-R1 have the dispositions above; inherited iii-C1/C2, SC-L9T1-1, SC-G
 
 **Realized results / gate evidence, null envelope:** engineering design/diagnostic evidence only; no scientific
 results or G2/G3/G4 qualification. Examined: pinned owner clauses, review lineage, supplied checks, repaired
-siblings, baseline Support/Workflow/Structural/Admission predicates, one fixed probe and draft scope/presentation.
+siblings, baseline Support/Workflow/Structural/Admission predicates, one fixed probe and draft scope/presentation, plus SD-165/I1 and the existing freeze merit/wait/end owners.
 Unexamined: actual /4 compositions (all T1-T27 owed, owner-blocked legs marked), 7a build/revision-11 integration,
 real signed new freezes/pending-witness/identity-drift/loss controls, complete regression, real ledgers and recovery.
 Materiality is whether an omission changes mode/tenure, validity, permission, loss/trust, dispatch, budget or F1.
