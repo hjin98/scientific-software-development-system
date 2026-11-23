@@ -35,7 +35,18 @@ def enactment_preflight(head: Support, frame: Frame) -> tuple[Enactment, ...]:
     if framed is None or not frame.structural.tenure_starts:
         return ()
     after = Support(framed)
-    return tuple(_proof(head, after, frame, subject) for subject in sorted(frame.structural.tenure_starts))
+    return tuple((_cutover_proof if subject in frame.cutovers else _proof)(head, after, frame, subject)
+                 for subject in sorted(frame.structural.tenure_starts))
+
+
+def _cutover_proof(head: Support, after: Support, frame: Frame, subject: str) -> Enactment:
+    """Whole-subject §7.6 proof, without §19.4's promotion-only source/parent/release premises."""
+
+    triple = after.s.subject_triple(subject)
+    witness = next((rid for rid in head.prospective_witnesses(after.s, subject)
+                    if after.qualified(head.s.record(rid), after.s.view.structure.domain(subject))), None)
+    return Enactment(frame.x.id, *triple, subject, head.s.view.scope_id(subject), head.s.cur(subject),
+                     (), witness, None, () if witness is not None else ("prospective acceptance",))
 
 
 def _proof(head: Support, after: Support, frame: Frame, subject: str) -> Enactment:

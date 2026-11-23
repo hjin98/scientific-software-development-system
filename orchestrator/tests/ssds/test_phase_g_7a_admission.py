@@ -123,7 +123,6 @@ class Window(CutoverFixture):
         self.assertEqual(self.ref(), initial_ref)
         self.assertEqual(self.state().mode_spec("s1"), LEGACY)
         self.assertIsNone(self.last().entry["admission"]["integrates"])
-        self.assertEqual(self.last().entry["admission"].get("merit", []), [])
 
     def test_corrupt_pre_entry_proofs_and_premature_integration_withhold_replay(self):
         """T15; R3/R8: manufactured semantic corruption refuses cold/warm, before a mode fold."""
@@ -281,3 +280,89 @@ class CarrierKinds(CutoverFixture):
                         f.assert_refused("ENACTMENT_FRAME.*affected", f.cutover_record())
                 finally:
                     f.doCleanups()
+
+
+class BoundRevision(CutoverFixture):
+    def test_affected_comes_from_bound_item_not_a_newer_admitted_revision(self):
+        """T5; RB1/R3: a later plan-content amendment neither renames nor unnames the bound carrier item."""
+        from ._fixtures import commit
+        from .test_lint import item_block
+        for original, later, allowed in (("s1", "design", True), ("design", "s1", False)):
+            with self.subTest(original=original, later=later):
+                block = item_block(kind="AUTHOR", extra_item='authority = "D3"\n', write_scope='[]',
+                                   affected=f'["{original}"]', scientific="NOT_APPLIES", o1_verifier='"REVIEW"',
+                                   secondary="[]", dependencies="{}",
+                                   slots='["claims", "unverified_assumptions", "deviations", "o1_content"]')
+                cls = type("BoundRevisionFixture", (CutoverFixture,), {"BLOCK": block, "FOLLOWUPS": ()})
+                f = cls(methodName="runTest")
+                try:
+                    f.setUp(); f.prepare()
+                    bound = f.result["binding"]["item"]["rev"]
+                    path = f.product / "plans/work.md"
+                    path.write_text(path.read_text().replace(f'affected = ["{original}"]', f'affected = ["{later}"]'))
+                    f.admission.absorb(f.entries(), commit(f.product, "foreign plan content amendment"))
+                    self.assertNotEqual(f.state().cur("plan.work.item"), bound)
+                    if allowed:
+                        f.cutover()
+                    else:
+                        f.assert_refused("ENACTMENT_FRAME.*affected", f.cutover_record())
+                finally:
+                    f.doCleanups()
+
+
+class PrefixControls(CutoverFixture):
+    def test_malformed_incoming_objects_are_schema_record_without_append(self):
+        """T1/T7; R2/R3: signed malformed nested fields refuse SCHEMA_RECORD before semantic use."""
+        self.prepare()
+        for delta in ({"quiescence": None}, {"quiescence": [{"run": {"kind": "TASK", "locator": "x"}}]},
+                      {"from": {**LEGACY, "extra": "closed"}}):
+            self.assert_refused("SCHEMA_RECORD", self.cutover_record(**delta))
+
+    def test_policy_is_read_at_each_lifecycle_pre_entry_prefix(self):
+        """T3/T15; §19.5/§21.6: later designation does not rewrite a historical record's admissibility."""
+        import hashlib
+        from ._fixtures import lifecycle_body
+        self.prepare()
+        position = self.cutover()
+        self.prepare("concurrent", {"design.md": "# Design\n\nA second pending carrier.\n"})
+        candidate = self.cutover_record()
+        chain = read_chain(self.ledger, "demo")
+        prior = History(chain, self.trees)
+        policy = f'schema = 1\n[domains.D3]\ncutover_holders = ["{human_key_id(self.public_b)}"]\n'.encode()
+        digest = "sha256:" + hashlib.sha256(policy).hexdigest()
+        adoption = record("RULESET_ADOPTION", target=None, fields={**prior.ruleset(len(chain.entries)-1), "policy": digest})
+        p = len(chain.entries)
+        entry = replace(chain.entries[-1], position=p, entry=lifecycle_body(p, adoption, self.head()), objects={digest: policy})
+        diagnostic = Chain("demo", (*chain.entries, entry))
+        for cached in (None, prior.checkpoint(position)):
+            state = State(History(diagnostic, self.trees, cached))
+            self.assertEqual(transition_problems(Support(state), candidate)[0].split(":")[0], "AUTH_ACTOR")
+            designated = with_id({**candidate, "actor": human_key_id(self.public_b)})
+            self.assertEqual(transition_problems(Support(state), designated), [])
+            self.assertEqual(state.h.mode(position, "s1"), LEGACY)
+
+    def test_bound_item_and_acceptance_faults_refuse_at_the_shared_owner(self):
+        """T5/T15; §19.5: fabricated historic result bindings cannot acquire an accepted carrier item."""
+        self.prepare()
+        candidate = self.cutover_record()
+        chain = read_chain(self.ledger, "demo")
+        p = self.state().position_of(self.result["id"])
+        entry = chain.entries[p]
+        for fault in ("missing binding", "wrong revision", "other item", "no acceptance"):
+            recs = list(entry.records)
+            modified = deepcopy(self.result)
+            if fault == "missing binding":
+                modified["binding"]["item"] = None
+            elif fault == "wrong revision":
+                modified["binding"]["item"]["rev"] = "sha256:" + "f" * 64
+            elif fault == "other item":
+                modified["binding"]["item"] = {"unit": "plan.work.objective", "rev": self.state().cur("plan.work.objective")}
+            modified = with_id(modified)
+            recs = [modified if r["id"] == self.result["id"] else r for r in recs]
+            entries = list(chain.entries)
+            entries[p] = replace(entry, entry={**entry.entry, "records": recs})
+            if fault == "no acceptance":
+                for k, e in enumerate(entries):
+                    entries[k] = replace(e, entry={**e.entry, "records": [r for r in e.records if r["kind"] != "PLAN_ACCEPTANCE"]})
+            state = State(History(Chain("demo", tuple(entries)), self.trees))
+            self.assertTrue(transition_problems(Support(state), candidate)[0].startswith("ENACTMENT_FRAME"), fault)

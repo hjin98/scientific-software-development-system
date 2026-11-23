@@ -25,9 +25,16 @@ class Carrier:
 def carrier(state: State, declaration: Any) -> Carrier | None:
     """Resolve a declared original/rebase frame to its immutable first producing result."""
 
-    if not isinstance(declaration, dict) or set(declaration) != {"transformation"}:
+    if not isinstance(declaration, dict) or "transformation" not in declaration:
         return None
     x = transformation_of(state, declaration["transformation"])
+    if set(declaration) != {"transformation"} and (x is None or set(declaration) != {
+        "transformation", "base", "candidate", "adopts", "rebases"
+    } or (x.base, x.candidate, x.rebases, x.adopts) != (
+        declaration["base"], declaration["candidate"], declaration["rebases"],
+        tuple((tuple(a["key"]), a["value"]) for a in declaration["adopts"])
+    )):
+        return None
     task = state.enactment(x.id) if x is not None else None
     if task is None:
         return None
