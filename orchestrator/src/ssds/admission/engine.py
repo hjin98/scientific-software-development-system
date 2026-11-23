@@ -1799,6 +1799,7 @@ class Admission:
             refusals = dict(result.refused)
             for record in passing:
                 more = set().union(*(check.codes(record, last) for check in checks)) if checks else set()
+                more |= review_minimum_codes(record, last)
                 if not more and record["kind"] == "REVIEW" and record["outcome"] == "PASS":
                     more |= self.offer_review_codes(chain, record, last, expected)
                 if more:
@@ -1812,6 +1813,25 @@ class Admission:
             passing = [r for r in passing if r["id"] not in gone]
             last = None
         return passing, refused, True, alone, last
+
+
+def review_minimum_codes(record: Mapping[str, Any], support: Any) -> set[str]:
+    """SD-244 (G2 revision 11 row 3): a passing work review's minimum, in its admitting trial.
+    The same fixed-target W/containment readers serve discharge and the item predicate (SD-46,
+    Manual §5.10 (b)). Adverse and subject judgments are outside C; pre-C records remain readable.
+    """
+
+    if record["kind"] != "REVIEW" or record["outcome"] != "PASS":
+        return set()
+    target = record["target"]
+    w = Workflow(support)
+    if "transformation" in target:
+        covers = w.covers_outputs(record["id"], target["transformation"])
+    elif target.get("integrated") == "ITEM":
+        covers = w.covers_judged_content(record["id"])
+    else:
+        return set()
+    return set() if covers else {"REVIEW_BASIS_MINIMUM"}
 
 
 def _absorbs(record: Mapping[str, Any]) -> bool:

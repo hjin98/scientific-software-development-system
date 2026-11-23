@@ -154,6 +154,16 @@ def select_judge(workflow: Any, o: Any) -> Judge | None:
     route, whose independence is §5.10 (f)'s human rule; with none, nothing (readiness waits)."""
 
     eligible = workflow.eligible_judges(o)
+    # SD-245 (revision 11 row 1): prefer a new judge across every revoked review
+    # of X, falling back to the same eligible judge. Eligibility/readiness stay
+    # unchanged; post-revocation HUMAN choices below must still be humans.
+    revoked = {workflow.s.record(r)["actor"] for r in workflow.revoked_reviews(o)}
+    if revoked and o.holder == "HUMAN":
+        # SD-245's fallback must still answer this holder: Admission accepts no
+        # HUMAN envelope; an unbound answer needs an authenticated human
+        # (Manual §10.2/§10.3; authorize.authorize, ROLE_TEMPLATES).
+        eligible = tuple(e for e in eligible if e.startswith("human:"))
+    eligible = tuple(e for e in eligible if e not in revoked) or eligible
     if FRESH_REVIEWER in eligible:
         return Judge(FRESH_REVIEWER, "HARNESS")
     humans = sorted(e for e in eligible if e.startswith("human:"))

@@ -4,8 +4,8 @@ The oracle is explicit retained bytes and their producing integrations, not judg
 """
 from __future__ import annotations
 
-from ssds.derivation import Workflow, trial
 from ssds.derivation.frames import frame_of, transformation_of
+from ssds.derivation import Workflow, trial
 from ssds.dispatcher.requests import integration_request
 from ssds.ledger.read import read_chain
 from ._fixtures import admission_body, record
@@ -46,7 +46,7 @@ scope = [{ path = "notes/a.md" }]
         self.assertEqual(self.w().items.all[0].parts[0].discharge(), "OPEN")
         return self.derive().s.view.rev("records")
 
-    def redispatched(self, files, complete, contained=False):
+    def redispatched(self, files, complete, contained=False, pending_move=False):
         retained = self.reopened()
         issued = self.issue_for(self.w().items.all[0].parts[0].obligation)
         result, x = self.part_result(issued, files)
@@ -61,7 +61,31 @@ scope = [{ path = "notes/a.md" }]
         if complete:
             basis += [content(u, r) for u, r in sorted(expected) if not contained or u != "notes.a"]
         req, review, _ = self.reviewer_request(x, self.verdict(x, basis=basis), slots=NONE_FOUND)
-        self.assertEqual(self.put(req).decision, "ACCEPT", "F-W1 repairs discharge, not Admission order/minimum")
+        got = self.put(req)
+        if not complete:
+            # SD-244, revision 11 row 3: RN9 is now refused at Admission, retained W included.
+            self.assertEqual(dict(got.refused).get(review["id"]), ("REVIEW_BASIS_MINIMUM",), got)
+            self.assertNotIn(review["id"], self.state().records)
+            self.assertIsNone(self.w().answer(self.review_obligation(x)))
+            # SD-244/SD-46: restore F-W1's direct part-consumer check, removed
+            # when C started refusing this review. A pre-C partial-basis history
+            # must still read the full retained W, independently of Admission.
+            chain = read_chain(self.ledger, "demo")
+            entry = admission_body(len(chain.entries), self.head(), result["target"]["candidate"],
+                                   records=[review], integrates=x)
+            historical = Workflow(trial(chain, self.trees, entry, None, None, self.graph))
+            p = historical.items.all[0].parts[0]
+            self.assertEqual(historical.d.j.judged_content(review["id"]), expected)
+            self.assertFalse(historical.covers_outputs(review["id"], x))
+            self.assertEqual(p.predicate_terms["review"], 0, "SD-244: retained W at the part consumer")
+            self.assertEqual(p.discharge(), "OPEN")
+            req, _, _ = self.reviewer_request(x, self.verdict(x, basis=basis +
+                [content(u, r) for u, r in sorted(expected)]), slots=NONE_FOUND)
+            self.assertEqual(self.put(req).decision, "ACCEPT")
+            got = self.put(integration_request(issued, result["target"]["candidate"], len(self.entries()) - 1, self.head()))
+            self.assertEqual(got.decision, "ACCEPT", got)
+            return x, review["id"]
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
         w = self.w()
         self.assertEqual(w.s.view.rev("records"), retained, "the explicitly integrated retained bytes")
         self.assertEqual(w.d.j.judged_content(review["id"]), expected)
@@ -69,20 +93,15 @@ scope = [{ path = "notes/a.md" }]
         self.assertEqual(w.covers_outputs(review["id"], x), complete)
         self.assertEqual(w._qualifies(o, review["id"]), complete, "the REVIEW(X) consumer itself")
         self.assertEqual(w.discharge(o), "DISCHARGED" if complete else "OPEN")
+        if pending_move:
+            # SD-244, invariant (v): an admitted head cannot re-read coverage in its new frame.
+            self.foreign({"notes/a.md": "Moved container while X is pending.\n"})
+            self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+            self.assertTrue(self.w().covers_outputs(review["id"], x))
+            return x, review["id"]
         got = self.put(integration_request(issued, result["target"]["candidate"], len(self.entries()) - 1, self.head()))
         self.assertEqual(got.decision, "ACCEPT" if complete else "REJECT", got)
-        if complete:
-            self.assertEqual(self.w().items.all[0].parts[0].discharge(), "DISCHARGED")
-        else:
-            self.assertIn("OBLIGATION_PREDICATE_UNMET", got.reasons)
-            # Deliberately inadmissible integration trial; never publish it. The item consumer must
-            # independently enforce register §4.3 + Manual §10.4 even in this counterfactual history.
-            chain = read_chain(self.ledger, "demo")
-            entry = admission_body(len(chain.entries), self.head(), result["target"]["candidate"], integrates=x)
-            d = trial(chain, self.trees, entry, None, None, self.graph)
-            p = Workflow(d).items.all[0].parts[0]
-            self.assertEqual(p.predicate_terms["review"], 0, "the item review-term consumer itself")
-            self.assertEqual(p.discharge(), "OPEN")
+        self.assertEqual(self.w().items.all[0].parts[0].discharge(), "DISCHARGED")
         return x, review["id"]
 
     def test_empty_redispatch_missing_retained_content_cannot_discharge(self):
@@ -106,3 +125,6 @@ scope = [{ path = "notes/a.md" }]
         self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
         self.assertTrue(self.w().covers_outputs(review, x))
         self.assertEqual(self.w().items.all[0].parts[0].discharge(), "OPEN")
+
+    def test_pending_review_coverage_does_not_flip_at_a_later_admitted_head(self):
+        self.redispatched({}, True, contained=True, pending_move=True)

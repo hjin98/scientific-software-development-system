@@ -1048,7 +1048,9 @@ class RouteTwoBuild(Foreign):
         return self
 
     def reviewer(self, task, slots=None, basis=()):
-        bound = self.bind(self.verdict(self.x, basis=basis), task)
+        # SD-244, revision 11 row 3: this R27 continuation must pass the work minimum
+        # before testing uncertainty/citations; the task result still reads only its own citations.
+        bound = self.bind(self.verdict(self.x, basis=self.review_basis(self.x) + list(basis)), task)
         own = self.bind(record("TASK_RESULT", target={"task": task.envelope["task_id"]}, outcome="COMPLETE",
                                fields={"slots": dict(slots or self.SLOTS)}, basis=list(basis)), task)
         decision = self.admit(self.signed(task, [bound, own]))

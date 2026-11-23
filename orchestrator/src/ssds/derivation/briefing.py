@@ -176,6 +176,25 @@ class Briefing:
         for rid in standing:
             if kind is not None and j.reaches_target(rid, kind, o.target):
                 add(rid, "its reach includes the target asked")
+        # Revision 11 rows 1/2(a), SD-245: revocation is the reason this re-review is asked.
+        # Carry all revoked siblings' challenges too (P2), not just the REVALIDATE's own record.
+        revoked = set(w.revoked_reviews(o))
+        for c in s.of_kind("CHALLENGE"):
+            if s.record(c)["target"].get("record") in revoked:
+                add(c, "the challenge of a revoked review of this target")
+                for a in s.of_kind("ADJUDICATION"):
+                    if s.record(a)["target"].get("record") == c and s.record(a)["outcome"] == "UPHELD":
+                        add(a, "the upholding that revoked the earlier review")
+        if o.kind == "REVALIDATE" and o.target.get("record") in s.records:
+            r = o.target["record"]
+            record = s.record(r)
+            target = record["target"]
+            work_review = record["kind"] == "REVIEW" and ("transformation" in target or target.get("integrated") == "ITEM")
+            support = w._frame_support(target["transformation"]) if work_review and "transformation" in target else self.d
+            if work_review and support is not None:
+                moved = support.stale_entries(record, support.frame_of(r))
+                if moved:
+                    add(r, f"the revalidated review's moved read: {[record['basis'][k] for k in moved]!r}")
         asked = w.subject_of(o)
         if asked is not None and asked in s.view.structure.units:
             predecessors = set(queries.lineage(w, asked)) - {asked}

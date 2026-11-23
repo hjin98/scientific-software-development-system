@@ -1,24 +1,6 @@
-"""The ``REVIEW(X)`` family's open members (Codex Astra's review of ``c4b15bea``, B1; stakeholder decision SD-237):
-a revoked item review leaves ``REVIEW(X)`` answered, undischarged and with no route. Stopped, not repaired: SD-237
-sends the family ("``REVIEW(X)`` answered by a review that cannot discharge it", now with revocation) to Stage S,
-under the integration design's I4 owner, before any further additive repair.
-
-Owner of the expected value, never the code under test: Manual §10.3, "no stranded obligation". Each test asserts
-only that some route exists after the revocation (a ``REVALIDATE`` derived for one of ``X``'s reviews, ``REVIEW(X)``
-answerable again, or an end of ``X``); which route is right is Stage S's, so no test names one. Each is an
-``expectedFailure`` until Stage S decides and the repair lands; the premises are asserted before it.
-
-Two histories, through signed Admission on scratch ledgers (no real ledger, F1):
-- ``RevokedAlone``: L9e's ``Pass`` fixture; a covering independent ``PASS`` answers ``REVIEW(X)``, then a human's
-  ``CHALLENGE`` of it is ``UPHELD`` by an attested human ``ADJUDICATION``, so the review is ``REVOKED`` (§5.3).
-- ``RevokedBesideStale``: L9d slice 6's drift; ``R1`` drifts, ``REVALIDATE(R1)`` is derived, a qualifying ``R2``
-  bound to it discharges ``REVIEW(X)``; then ``R2`` is revoked the same way. ``_qualifies`` reads no status, so N3's
-  short-circuit counts ``R2`` as current and derives nothing for ``R1``.
-
-Another open member, not built here: an independent review that does not cover ``X``'s outputs (the same-family O1
-recheck's F1). Not examined: B1's part and partition variants, for the Stage S item (plan revision 190). The "review
-answerable" route is weak as a §10.3 oracle (a repair leaving ``REVIEW(X)`` waiting for ever would satisfy it); the
-repair's own tests must assert a route that can complete.
+"""Revision 11 row 1, SD-241/245: the lost passing REVIEW(X) family's completing routes.
+P1 and P2 keep their original answers, derive REVALIDATE(review), and complete through signed
+Admission on scratch ledgers. The adverse item-level leg remains stopped under SD-243.
 """
 
 from __future__ import annotations
@@ -52,6 +34,17 @@ class Revocation:
         attested = record("NON_AUTHORSHIP_ATTESTATION", target={"record": upheld["id"]}, outcome="NOT_AUTHOR",
                           actor=self.human())
         self.human_signed([upheld, attested])
+
+    def complete_review(self, route, x, basis, fields=None):
+        issued = self.issue_for(route)
+        verdict = self.bind(record("REVIEW", target={"transformation": x}, frame={"transformation": x},
+                                   outcome="PASS", basis=list(basis), fields=fields), issued)
+        from .test_gate_lift_l9c import NONE_FOUND
+        own = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(NONE_FOUND)}), issued)
+        got = self.admit(self.signed(issued, [verdict, own]))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        return verdict
 
     def routes(self, w, x: str, item) -> dict:
         """§10.3's routes out of a revoked review: what derivation offers after it."""
@@ -108,11 +101,27 @@ class RevokedAlone(RevokedAloneBuild):
         got = self.composed().admit(self.integrating_request())
         self.assertEqual((got.decision, got.reasons), ("REJECT", ("OBLIGATION_PREDICATE_UNMET",)), got)
 
-    @unittest.expectedFailure
     def test_a_route_remains(self) -> None:
         self.build_revoked_alone()
         w = self.workflow()
-        self.assert_not_stranded(self.routes(w, self.x, w.items.of(self.task.envelope["obligation_id"])))
+        (route,) = [o for o in w.obligations if o.kind == "REVALIDATE" and o.target == {"record": self.revoked}]
+        self.assertEqual(w.readiness(route).state, "READY")
+        carried = w.briefing.carried(route)
+        self.assertEqual({c["kind"] for c in carried}, {"CHALLENGE", "ADJUDICATION"})
+        self.complete_review(route, self.x, w.s.record(self.revoked)["basis"])
+        self.assertEqual(self.workflow().discharge(self.review_o), "DISCHARGED")
+        self.assertEqual(self.composed().admit(self.integrating_request()).decision, "ACCEPT")
+
+    def test_revoked_after_integration_takes_route_6(self):
+        # SD-40, S-30 control: no recovery for an integrated X, ordinary re-dispatch.
+        o = self.review()
+        rid = self.workflow().answer(o)
+        self.assertEqual(self.composed().admit(self.integrating_request()).decision, "ACCEPT")
+        self.revoke(rid)
+        w = self.workflow()
+        self.assertFalse([o for o in w.obligations if o.kind == "REVALIDATE"])
+        self.assertNotIn(o.id, {x.id for x in w.obligations})
+        self.assertEqual(w.items.all[0].route.route, "re-dispatch")
 
 
 class RevokedBesideStale(RevokedBesideStaleBuild):
@@ -123,14 +132,29 @@ class RevokedBesideStale(RevokedBesideStaleBuild):
         self.assertEqual(w.s.status1(self.r2), "REVOKED")
         self.assertTrue(w._qualifies(o, self.r2), "_qualifies reads no status")
         self.assertEqual(w.discharge(o), "OPEN")
-        self.assertEqual(self.revalidations(w, self.r1), [], "N3's short-circuit counts the revoked R2 as current")
+        # SD-241, revision 11 row 1: revoked R2 no longer suppresses stale R1.
+        self.assertEqual(len(self.revalidations(w, self.r1)), 1)
 
-    @unittest.expectedFailure
     def test_a_route_remains(self) -> None:
         self.build_revoked_beside_stale()
         w = self.w()
-        item = next(i for i in w.items.all if i.pending is not None and i.pending.transformation == self.x)
-        self.assert_not_stranded(self.routes(w, self.x, item))
+        routes = [o for o in w.obligations if o.kind == "REVALIDATE" and
+                  o.target["record"] in (self.r1["id"], self.r2)]
+        self.assertEqual({o.target["record"] for o in routes}, {self.r1["id"], self.r2})
+        chosen = next(o for o in routes if o.target == {"record": self.r1["id"]})
+        self.assertEqual({c["kind"] for c in w.briefing.carried(chosen)}, {"CHALLENGE", "ADJUDICATION"})
+        self.assertEqual(w.readiness(chosen).state, "READY", "SD-241: the completing route is dispatchable")
+        r3, got = self.review_request(chosen, self.x)
+        self.assertIn(r3["id"], got.admitted, got)
+        w = self.w()
+        self.assertEqual(w.discharge(self.review_obligation(self.x)), "DISCHARGED")
+        self.assertFalse([o for o in w.obligations if o.kind == "REVALIDATE" and
+                          o.target["record"] in (self.r1["id"], self.r2)], "the first qualifying re-review ends both")
+        issued = next(i for i in self.issued if i.envelope["task_id"] == self.drifted_result["binding"]["task"])
+        from ssds.dispatcher.requests import integration_request
+        got = self.admission.admit(integration_request(issued, self.drifted_result["target"]["candidate"],
+                                                       w.s.n, self.head()), self.head())
+        self.assertEqual(got.decision, "ACCEPT", got)
 
 
 if __name__ == "__main__":

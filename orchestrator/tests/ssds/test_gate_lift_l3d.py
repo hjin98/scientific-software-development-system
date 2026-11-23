@@ -67,7 +67,23 @@ class MemoryLedger(PlanLedger):
         (o,) = [o for o in self.w().obligations if o.kind == "REVIEW" and o.target.get("transformation") == x]
         return o
 
-    def verdict(self, x: str, outcome="PASS", uncertainty=None, basis=(), actor=None) -> dict:
+    def review_basis(self, x: str) -> list:
+        """SD-244, revision 11 row 3: an ordinary passing fixture carries the full work
+        minimum, so memory/conformance tests reach their own boundary. Explicit deficient
+        bases remain available. Expected units come from candidate and integrated history,
+        independently of the production coverage predicate (SD-46 / Manual §5.10(b)).
+        """
+        from ssds.derivation.frames import frame_of, transformation_of
+        from ._scenario import content, retained_output_units
+
+        s = self.derive().s
+        frame = frame_of(s, transformation_of(s, x))
+        units = set(frame.changed) | retained_output_units(s, x, frame.view)
+        return [content(u, frame.view.rev(u)) for u in sorted(units) if u in frame.structure.units]
+
+    def verdict(self, x: str, outcome="PASS", uncertainty=None, basis=None, actor=None) -> dict:
+        if basis is None:
+            basis = self.review_basis(x)  # SD-244; provide [] explicitly to test a deficient minimum
         fields = {"memory_uncertainty": uncertainty} if uncertainty is not None else {}
         rec = record("REVIEW", target={"transformation": x}, outcome=outcome, frame={"transformation": x},
                      fields=fields, basis=list(basis))
@@ -200,7 +216,7 @@ class RouteTwo(MemoryLedger):
         accept, d = self.decide(a.id)
         self.assertEqual(d.admitted, (accept["id"],), d)
         # the next result and each passing judgment cite the standing acceptance
-        req, bound, own = self.reviewer_request(self.x, self.verdict(self.x, basis=[standing(accept["id"])]),
+        req, bound, own = self.reviewer_request(self.x, self.verdict(self.x, basis=self.review_basis(self.x) + [standing(accept["id"])]),
                                                 slots=self.slots, result_basis=[standing(accept["id"])])
         decision = self.admit(req)
         self.assertEqual(set(decision.admitted), {bound["id"], own["id"]}, decision)
@@ -215,7 +231,7 @@ class RouteTwo(MemoryLedger):
     def test_a_judgments_citation_without_the_results_admits_nothing(self) -> None:  # R27: both cite
         self.first()
         accept, _ = self.decide(self.attention(self.review_o.id).id)
-        req, bound, _ = self.reviewer_request(self.x, self.verdict(self.x, basis=[standing(accept["id"])]),
+        req, bound, _ = self.reviewer_request(self.x, self.verdict(self.x, basis=self.review_basis(self.x) + [standing(accept["id"])]),
                                               slots=self.slots)
         self.assertEqual(dict(self.admit(req).refused).get(bound["id"]), ("CONFORMANCE_RESULT",))
 
@@ -227,7 +243,7 @@ class RouteTwo(MemoryLedger):
         self.assertEqual(d.admitted, (reject["id"],), "an answered attention may be answered again (R30)")
         for name, cited in (("a superseded acceptance", accept["id"]), ("a rejection", reject["id"])):
             with self.subTest(name):
-                req, bound, _ = self.reviewer_request(self.x, self.verdict(self.x, basis=[standing(cited)]),
+                req, bound, _ = self.reviewer_request(self.x, self.verdict(self.x, basis=self.review_basis(self.x) + [standing(cited)]),
                                                       slots=self.slots, result_basis=[standing(cited)])
                 self.assertEqual(dict(self.admit(req).refused).get(bound["id"]), ("CONFORMANCE_RESULT",))
 
