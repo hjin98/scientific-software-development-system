@@ -1,0 +1,82 @@
+"""Revision 11 row 3 (SD-244): C refuses the coverless passing work members.
+Signed Admission on scratch ledgers. No answer-side skip; pre-C records remain readable.
+"""
+from ssds.admission.checks import REASONS
+from ssds.derivation import Workflow, trial
+from ssds.ledger.read import read_chain
+from ._fixtures import admission_body, record
+from .test_gate_lift_l9_review_family import RevokedAloneBuild
+from .test_gate_lift_l9c import ItemLevelBuild, NONE_FOUND
+from .test_gate_lift_l8b import partition_spent
+from .test_gate_lift_l7f_contract import ContractLedger, CAUSE
+
+
+class ItemMinimum(RevokedAloneBuild):
+    def review_obligation(self, x):
+        return next(o for o in self.workflow().obligations if o.kind == "REVIEW" and o.target == {"transformation": x})
+
+    def test_p3_and_human_coverless_pass_refused_then_completed(self):
+        o = self.review_obligation(self.x)
+        bad = record("REVIEW", target={"transformation": self.x}, frame={"transformation": self.x},
+                     outcome="PASS", actor=self.human())
+        req = self.request([bad], base_position=len(self.entries()) - 1)
+        from ssds.admission.request import request_message
+        from ._fixtures import sshsig
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        got = self.admit(req)
+        self.assertEqual(dict(got.refused).get(bad["id"]), ("REVIEW_BASIS_MINIMUM",), got)
+        self.assertIn("REVIEW_BASIS_MINIMUM", REASONS)
+        self.assertIsNone(self.workflow().answer(o))
+        self.assertEqual(self.workflow().readiness(o).state, "READY")
+        self.review()
+        self.assertEqual(self.workflow().discharge(o), "DISCHARGED")
+        self.assertEqual(self.composed().admit(self.integrating_request()).decision, "ACCEPT")
+
+    def test_pre_c_coverless_pass_remains_answer_but_discharges_nothing(self):
+        # Explicit historical trial; C never retroactively filters already admitted fixture history (SD-244).
+        o = self.review_obligation(self.x)
+        reviewer = self.issue_for(o)
+        old = self.bind(record("REVIEW", target=o.target, frame={"transformation": self.x}, outcome="PASS"), reviewer)
+        chain = read_chain(self.ledger, "demo")
+        entry = admission_body(len(chain.entries), self.head(), self.head(), records=[old])
+        w = Workflow(trial(chain, self.trees, entry, None, None, self.graph))
+        self.assertEqual(w.answer(o), old["id"])
+        self.assertEqual(w.discharge(o), "OPEN")
+
+    def test_c_exempts_adverse_and_subject_judgments(self):
+        # SD-244 scope; §5.10(d) permits the coverless objection by existence.
+        state = self.workflow().s
+        target = dict(zip(("subject", "scope_id", "rev"), state.subject_triple("plan.work")))
+        for kind in ("REVIEW", "ACCEPTANCE"):
+            rec = record(kind, target=target, outcome="PASS", actor=self.human())
+            self.human_records([rec])
+            self.assertIn(rec["id"], self.workflow().s.records)
+        adverse = record("REVIEW", target={"transformation": self.x}, frame={"transformation": self.x},
+                         outcome="NO_PASS", actor=self.human())
+        self.human_records([adverse])
+        self.assertIn(adverse["id"], self.workflow().s.records)
+
+
+class PartMinimum(ItemLevelBuild):
+    def test_p6_refused_then_covering_review_integrates(self):
+        partition_spent(self)
+        issued = self.issue_for(self.w().items.all[0].parts[0].obligation)
+        result, x = self.part_result(issued, {"records.md": "# Records\nPart.\n"})
+        self.assertEqual(self.put(self.signed(issued, [result])).decision, "ACCEPT")
+        req, bad, _ = self.reviewer_request(x, self.verdict(x), slots=NONE_FOUND)
+        self.assertEqual(dict(self.put(req).refused).get(bad["id"]), ("REVIEW_BASIS_MINIMUM",))
+        req, good, _ = self.reviewer_request(x, self.part_verdict(x), slots=NONE_FOUND)
+        self.assertEqual(self.put(req).decision, "ACCEPT")
+        from ssds.dispatcher.requests import integration_request
+        self.assertEqual(self.put(integration_request(issued, result["target"]["candidate"],
+                                                     len(self.entries()) - 1, self.head())).decision, "ACCEPT")
+
+
+class PrincipalMinimum(ContractLedger):
+    def test_p4_refused_then_covering_review_integrates(self):
+        _, x, cand, issued = self.pending_x()
+        req, bad, _ = self.reviewer_request(x, self.verdict(x, uncertainty={"obligation": self.o.id, "cause": CAUSE}))
+        got = self.put(req)
+        self.assertEqual(dict(got.refused).get(bad["id"]), ("REVIEW_BASIS_MINIMUM",), got)
+        self.assertEqual(self.review(x, uncertainty={"obligation": self.o.id, "cause": CAUSE})[0].decision, "ACCEPT")
+        self.assertEqual(self.put(self.integrating(issued, cand)).decision, "ACCEPT")

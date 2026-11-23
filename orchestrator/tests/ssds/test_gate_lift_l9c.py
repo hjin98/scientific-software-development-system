@@ -287,26 +287,28 @@ class AtTheHead(ItemLevelBuild):
         self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), "absent: admitted")
 
     def test_the_minimum_is_needed_to_discharge(self) -> None:
-        """The register's §4.3 row (SD-46's REPLACE): a judgment about work carries "a ``content`` entry on every unit of
-        ``W`` for the target's type"; Manual §4.2: an actor "can add to the mechanical minimum, never remove from it".
-        A passing item-level review without an entry on ``records``, the unit part ``o1`` output, is admitted (Admission
-        does not check the minimum, as for ``REVIEW(X)``) but discharges nothing (the REVIEW(X) family survey, NF-1).
-        That it then answers ``REVIEW`` and strands it is the family's (SD-237, Stage S)."""
-
+        """SD-244, revision 11 row 3: C now refuses a passing coverless ITEM review.
+        The twin stays READY and a covering review completes through signed Admission.
+        """
         got, verdict, _ = self.by_reviewer(self.o, self.item_verdict(self.target, basis=[]))
+        self.assertEqual(dict(got.refused).get(verdict["id"]), ("REVIEW_BASIS_MINIMUM",), got)
+        self.assertNotIn(verdict["id"], self.state().records)
+        self.assertIsNone(self.w().answer(self.o))
+        self.assertEqual(self.w().readiness(self.o).state, "READY")
+        got, _, _ = self.by_reviewer(self.o, self.item_verdict(self.target))
         self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
-        w = self.w()
-        self.assertFalse(w.covers_judged_content(verdict["id"]))
-        self.assertEqual((w.discharge(self.o), w.items.all[0].discharge()), ("OPEN", "OPEN"))
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
 
     def test_an_answered_item_level_review_refuses_a_second(self) -> None:
-        """Manual §8.3 step 7: "An answered judgment obligation refuses a later passing judgment bound to it"; §10.3.
-        The first, coverless review answers without discharging, so the obligation stays derived; a second, covering
-        one bound to it is refused ``OBLIGATION_ANSWERED`` (the REVIEW(X) family survey, NF-2)."""
-
-        got, first, _ = self.by_reviewer(self.o, self.item_verdict(self.target, basis=[]))
+        """§8.3 step 7 remains unchanged. SD-244 refuses coverless passing answers,
+        so challenge a covering answer to keep the answered REVIEW derived (§10.3).
+        """
+        got, first, _ = self.by_reviewer(self.o, self.item_verdict(self.target))
         self.assertEqual(got.decision, "ACCEPT", got)
-        self.assertEqual(self.w().answer(self.o), first["id"], "the premise: answered, not discharged")
+        challenge = record("CHALLENGE", target={"record": first["id"]}, actor=self.human(),
+                           fields={"blocking": True, "serious": False, "inquiry": "CONFIRMATORY"})
+        self.assertEqual(self.human_put(challenge).decision, "ACCEPT")
+        self.assertEqual(self.w().answer(self.o), first["id"])
         second = with_id({**self.item_verdict(self.target), "provenance": {"attempt": 2}})
         got, verdict, _ = self.by_reviewer(self.o, second)
         self.assertIn("OBLIGATION_ANSWERED", dict(got.refused).get(verdict["id"], ()), got)
