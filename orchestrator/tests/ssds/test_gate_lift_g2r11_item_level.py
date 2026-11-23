@@ -24,6 +24,8 @@ class ItemLevelBuild(PendingPartBuild):
         self.key_lifecycle("REGISTER", {"role": "HUMAN", "id": self.second, "public_key": self.second_public})
         self.target = self.parts_integrated()
         self.o = self.item_review()
+        # SD-245 discriminator: without preference, ordinary sorting must choose the revoked judge.
+        self.original_second = self.second < self.human()
 
     def human_at(self, verdict, second=False):
         actor, key = (self.second, self.second_private) if second else (self.human(), self.private)
@@ -40,7 +42,7 @@ class ItemLevelBuild(PendingPartBuild):
             verdict = with_id({**verdict, "basis": verdict["basis"] + [content("extra.read", self.w().s.cur("extra.read"))]})
         verdict = with_id({**verdict, "supersedes": list(supersedes)})
         if human:
-            return self.human_at(verdict)
+            return self.human_at(verdict, second=self.original_second)
         findings = [{"finding": REF, "materiality": "ROUTINE", "units": ["records"],
                      **({"part": part} if part is not None else {})}]
         got, verdict, _ = self.by_reviewer(self.o, verdict, slots=NONE_FOUND if outcome == "PASS" else
@@ -57,10 +59,12 @@ class ItemLevelBuild(PendingPartBuild):
         eligible = w.eligible_judges(route)
         judge = select_judge(w, route)
         if route.holder == "HUMAN":
-            self.assertEqual(judge.name, self.second, "SD-245 prefers another authenticated human")
+            lost_actor = w.s.record(route.target["record"])["actor"]
+            other = self.human() if lost_actor == self.second else self.second
+            self.assertEqual(judge.name, other, "SD-245 prefers another authenticated human")
             # Human-held obligations are briefs, not issued agent tasks (§9/§10.3).
             # A human's signed unbound judgment on the exact target completes the term.
-            self.human_at(self.item_verdict(self.target), second=True)
+            self.human_at(self.item_verdict(self.target), second=(other == self.second))
         else:
             got, _, _ = self.by_reviewer(route, self.item_verdict(self.target))
             self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
