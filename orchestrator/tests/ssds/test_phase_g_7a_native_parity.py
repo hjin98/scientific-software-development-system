@@ -1,7 +1,8 @@
-"""N3: real signed /3 versus /4 promotion/restoration, without any cutover record.
+"""N3: /4 promotion/restoration owner properties, without any cutover record.
 
-The parity oracle is the follow-up's N3 and 7a-R1's inherited /3 mechanisms;
-Manual §7.6/§19.4 owns the independent prospective and binding premises.
+Catalogue §10.2 (SD-25) fixes the frame/named/admitted run identity. Manual
+§7.5, catalogue §7.4-§7.6 and 7a-R5 fix prospective ACC; §19.4 excludes an
+ended tenure's acceptance. Built /3 values are not an oracle for these rules.
 """
 
 from unittest import TestCase
@@ -15,7 +16,8 @@ from ._scenario import on_record
 
 
 class NativeParity(TestCase):
-    def trajectory(self, system, *, restore):
+    def trajectory(self, *, restore):
+        system = "ssds-rules/4"
         native = {"mode": "NATIVE", "ruleset": system}
         cls = type("NativeParityFixture", (carrier.SignedCarrier,), {
             "SYSTEM": system,
@@ -25,9 +27,7 @@ class NativeParity(TestCase):
         try:
             f.setUp()
             parent = f.acceptance("s1")
-            observations = {}
-
-            def accept_and_integrate(label, frame, former=None):
+            def accept_and_integrate(frame, former=None):
                 f.review()
                 state = f.state()
                 self.assertFalse(frame.cutovers)
@@ -44,26 +44,34 @@ class NativeParity(TestCase):
                 proof, = enactment_preflight(Support(state), f.frame())
                 self.assertEqual(proof.waiting_for, ())
                 self.assertEqual(proof.acceptance, accepted["id"])
-                # Normalize only fixture-specific IDs; retain the semantic differences.
-                observations[label] = {
-                    "run_is_carrier_enactment": framed.runs.rid("p") == (
-                        "p", "enactment:" + f.task.envelope["task_id"]),
-                    "prospective_acceptance_selected": support.acceptances("p") == [accepted["id"]],
-                    "accept_obligation_open": any(o.kind == "ACCEPT" and o.target.get("subject") == "p"
-                                                  for o in Workflow(support).obligations),
-                    "preflight_waiting_for": proof.waiting_for,
-                }
+                # §10.2: admission names the frame run, which integration must preserve.
+                frame_run = framed.runs.rid("p")
+                named_run = framed.runs.named(accepted["id"], "p")
+                self.assertEqual(frame_run, ("p", "enactment:" + f.task.envelope["task_id"]))
+                self.assertEqual(frame_run, named_run)
+                # Manual §7.5 and R5: the prospective witness already acts in this frame.
+                frame_acc = support.acceptances("p")
+                self.assertEqual(frame_acc, [accepted["id"]])
+                self.assertFalse(any(o.kind == "ACCEPT" and o.target.get("subject") == "p"
+                                     for o in Workflow(support).obligations))
+                if former is not None:
+                    self.assertNotIn(former["id"], frame_acc)
                 tenure = f.publish_change()
                 admitted = f.derive()
                 self.assertEqual(admitted.s.mode_spec("p"), native)
+                self.assertEqual(admitted.s.runs.rid("p"), frame_run)
+                self.assertEqual(admitted.s.runs.named(accepted["id"], "p"), named_run)
+                self.assertTrue(admitted.s.runs.in_run(accepted["id"], "p"))
                 self.assertEqual(admitted.acceptances("p"), [accepted["id"]])
+                self.assertEqual(admitted.acceptances("p"), frame_acc)
                 self.assertTrue(admitted.binds_tenure(accepted["id"], "p", tenure))
                 if former is not None:
+                    self.assertNotIn(former["id"], admitted.acceptances("p"))
                     self.assertFalse(admitted.binds_tenure(former["id"], "p", tenure))
                 return accepted, tenure
 
             frame, _ = f.prepare_change("item", carrier.NESTED, carrier.PROMOTED)
-            former, first = accept_and_integrate("promotion", frame)
+            former, first = accept_and_integrate(frame)
             if restore:
                 f.prepare_change("demote", carrier.PROMOTED, carrier.ABSENT)
                 f.review()
@@ -72,22 +80,16 @@ class NativeParity(TestCase):
                 self.assertEqual(f.derive().acceptances("p"), [])
                 frame, _ = f.prepare_change("restore", carrier.ABSENT, carrier.PROMOTED)
                 self.assertEqual(frame.restored, ("p",))
-                fresh, tenure = accept_and_integrate("restoration", frame, former)
+                fresh, tenure = accept_and_integrate(frame, former)
                 self.assertEqual(fresh["target"], former["target"])
                 self.assertGreater(tenure, first)
-            print(system, observations, flush=True)
-            return observations
         finally:
             f.doCleanups()
 
-    def test_promotion_preserves_three_system_behavior(self):
-        """N3; 7a-R1/R5, Manual §7.6/§19.4: /4's new branch must preserve ordinary /3 promotion."""
-        three = self.trajectory("ssds-rules/3", restore=False)
-        four = self.trajectory("ssds-rules/4", restore=False)
-        self.assertEqual(four, three)
+    def test_promotion_frame_run_and_acceptance_survive_integration(self):
+        """N3; catalogue §10.2/SD-25, §7.4-§7.6, Manual §7.5, R5: /4 frame rid/ACC equal integration's."""
+        self.trajectory(restore=False)
 
-    def test_restoration_preserves_three_system_behavior(self):
-        """N3; 7a-R1/R5, Manual §7.6/§19.4: a fresh restored tenure cannot borrow its predecessor."""
-        three = self.trajectory("ssds-rules/3", restore=True)
-        four = self.trajectory("ssds-rules/4", restore=True)
-        self.assertEqual(four["restoration"], three["restoration"])
+    def test_restoration_frame_uses_fresh_run_and_acceptance(self):
+        """N3; catalogue §10.2/§7.6/§19.4, Manual §7.5, R5: /4 frame/admitted rid/ACC agree, excluding old j."""
+        self.trajectory(restore=True)
