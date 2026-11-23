@@ -1,0 +1,172 @@
+"""Revision 11 row 2(a), SD-242/245: lost passing item-level answers, signed scratch Admission.
+SD-243 defers the three adverse members until the Manual §10.2 amendment. Their fail-closed
+premises are ordinary tests; only the unavailable completing route is expectedFailure.
+"""
+import unittest
+from ssds.admission.request import request_message
+from ssds.dispatcher import select_judge
+from ssds.ledger.read import human_key_id, with_id
+from ._fixtures import human_key, record, sshsig
+from ._scenario import content
+from .test_gate_lift_g2r11_routes import PendingPartBuild
+from .test_gate_lift_l9c import NONE_FOUND
+from .test_gate_lift_l3c import REF
+
+class ItemLevelBuild(PendingPartBuild):
+    def extra_policy(self):
+        self.second_private, self.second_public = human_key(self.root, "second")
+        self.second = human_key_id(self.second_public)
+        names = f'["{self.human()}", "{self.second}"]'
+        return super().extra_policy() + f'[domains.D4]\nhumans = {names}\n[domains.plan]\nhumans = {names}\n'
+
+    def setUp(self):
+        super().setUp()
+        self.key_lifecycle("REGISTER", {"role": "HUMAN", "id": self.second, "public_key": self.second_public})
+        self.target = self.parts_integrated()
+        self.o = self.item_review()
+
+    def human_at(self, verdict, second=False):
+        actor, key = (self.second, self.second_private) if second else (self.human(), self.private)
+        verdict = with_id({**verdict, "actor": actor, "actor_class": "HUMAN"})
+        req = self.request([verdict], base_position=len(self.entries()) - 1)
+        req["binding"] = {"human": {"actor": actor, "signature": sshsig(key, request_message(req))}}
+        got = self.put(req)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        return verdict
+
+    def answer_item(self, human=False, read=False, supersedes=(), outcome="PASS", part=None):
+        verdict = self.item_verdict(self.target, outcome)
+        if read:
+            verdict = with_id({**verdict, "basis": verdict["basis"] + [content("extra.read", self.w().s.cur("extra.read"))]})
+        verdict = with_id({**verdict, "supersedes": list(supersedes)})
+        if human:
+            return self.human_at(verdict)
+        findings = [{"finding": REF, "materiality": "ROUTINE", "units": ["records"],
+                     **({"part": part} if part is not None else {})}]
+        got, verdict, _ = self.by_reviewer(self.o, verdict, slots=NONE_FOUND if outcome == "PASS" else
+                                          {"claims": [{"claim": REF}], "findings": findings})
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        return verdict
+
+    def recovery(self):
+        return [o for o in self.w().obligations if o.kind == "REVALIDATE" and o.params.get("for") == self.o.id]
+
+    def complete_item(self, route):
+        w = self.w()
+        eligible = w.eligible_judges(route)
+        judge = select_judge(w, route)
+        if route.holder == "HUMAN":
+            self.assertEqual(judge.name, self.second, "SD-245 prefers another authenticated human")
+            # Human-held obligations are briefs, not issued agent tasks (§9/§10.3).
+            # A human's signed unbound judgment on the exact target completes the term.
+            self.human_at(self.item_verdict(self.target), second=True)
+        else:
+            got, _, _ = self.by_reviewer(route, self.item_verdict(self.target))
+            self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        self.assertEqual(w.eligible_judges(route), eligible, "SD-245 changes selection, not eligibility")
+        w = self.w()
+        self.assertEqual(w.discharge(self.o), "DISCHARGED")
+        self.assertEqual(w.items.all[0].discharge(), "DISCHARGED")
+        self.assertFalse(self.recovery())
+
+    def lost_adverse(self, human=False, part=None):
+        r = self.answer_item(human=human, outcome="NO_PASS", part=part)
+        self.assertEqual(self.w().discharge(self.o), "REFUSED")
+        self.revoke(r["id"])
+        w = self.w()
+        self.assertEqual(w.answer(self.o), r["id"])
+        self.assertEqual(w.discharge(self.o), "OPEN")
+        self.assertEqual(w.items.all[0].discharge(), "OPEN")
+        self.assertFalse(self.recovery())
+        self.assertFalse([o for o in w.obligations if o.kind == "REREVIEW"])
+        self.assertFalse([o for o in w.obligations if o.kind == "REVIEW" and w.readiness(o).state == "READY"])
+        return r
+
+class Passing(ItemLevelBuild):
+    def test_p7_revoked_agent_answer_completes(self):
+        r = self.answer_item()
+        self.revoke(r["id"])
+        (route,) = self.recovery()
+        self.assertEqual((route.target, route.holder), ({"record": r["id"]}, "REVIEWER"))
+        self.assertEqual({c["kind"] for c in self.w().briefing.carried(route)}, {"CHALLENGE", "ADJUDICATION"})
+        self.complete_item(route)
+
+    def test_humans_unbound_revoked_answer_is_human_held(self):
+        r = self.answer_item(human=True)
+        self.revoke(r["id"])
+        (route,) = self.recovery()
+        self.assertEqual((route.target, route.holder), ({"record": r["id"]}, "HUMAN"))
+        self.complete_item(route)
+
+    def superseded(self, blocked):
+        r1 = self.answer_item(human=True)
+        r2 = self.answer_item(human=True, supersedes=(r1["id"],))
+        if blocked:
+            self.challenge(r1["id"])
+        self.revoke(r2["id"])
+        self.assertTrue(self.w().s.superseded(r1["id"]))
+        self.assertEqual(self.w().answer(self.o), r1["id"], "§10.3 answering stays monotone")
+        (route,) = self.recovery()
+        self.assertEqual(route.target, {"record": r2["id"]}, "SD-242: live successor, never superseded answer")
+        self.complete_item(route)
+
+    def test_superseded_successor(self):
+        self.superseded(False)
+
+    def test_superseded_blocked_predecessor(self):
+        self.superseded(True)
+
+    def test_stale_with_no_part_outputs_moved(self):
+        r = self.answer_item(read=True)
+        outputs = [dict(p.outputs) for p in self.w().items.all[0].parts]
+        self.move_read()
+        self.assertEqual(outputs, [dict(p.outputs) for p in self.w().items.all[0].parts])
+        (route,) = self.recovery()
+        self.assertEqual(route.target, {"record": r["id"]})
+        self.assertIn("extra.read", str(self.w().briefing.carried(route)))
+        self.complete_item(route)
+
+    def test_open_challenge_alone_is_a_wait(self):
+        r = self.answer_item()
+        c = self.challenge(r["id"])
+        self.assertFalse(self.recovery())
+        self.assertTrue([o for o in self.w().obligations if o.kind == "ADJUDICATE" and o.target == {"record": c["id"]}])
+        self.assertEqual(self.w().items.all[0].discharge(), "OPEN")
+
+    def test_moved_part_keeps_the_13_7_wait(self):
+        r = self.answer_item()
+        self.revoke(r["id"])
+        self.foreign({"records.md": "# Records\nA later part output.\n"})
+        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+        self.assertFalse(self.recovery())
+        self.assertEqual(self.w().items.all[0].discharge(), "OPEN")
+
+class AdverseStopped(ItemLevelBuild):
+    def test_p8_fail_closed_premise(self):
+        self.lost_adverse()
+
+    def test_part_naming_fail_closed_premise(self):
+        self.lost_adverse(part=0)
+
+    def test_human_fail_closed_premise(self):
+        self.lost_adverse(human=True)
+
+    def completing_route_owed(self, **kwargs):
+        self.lost_adverse(**kwargs)
+        routes = [o for o in self.w().obligations if o.kind == "REREVIEW"]
+        self.assertEqual(len(routes), 1, "SD-243: awaits the Manual §10.2 amendment")
+        got, _, _ = self.by_reviewer(routes[0], self.item_verdict(self.target))
+        self.assertEqual(got.decision, "ACCEPT", got)
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+
+    @unittest.expectedFailure
+    def test_p8_completing_route_awaits_manual_10_2(self):
+        self.completing_route_owed()
+
+    @unittest.expectedFailure
+    def test_part_naming_completing_route_awaits_manual_10_2(self):
+        self.completing_route_owed(part=0)
+
+    @unittest.expectedFailure
+    def test_human_completing_route_awaits_manual_10_2(self):
+        self.completing_route_owed(human=True)

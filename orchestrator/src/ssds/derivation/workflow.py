@@ -768,6 +768,7 @@ class Workflow:
                 found.append(make("REVIEW", item.item_level_target, holder=REVIEWER, plan=item.plan))
         found += self.items.orphan_decisions
         found += self._revalidations(found)
+        found += self._item_level_revalidations(found)
         found += self._result_revalidations()
         found += self._review_revalidations()
         unique = {o.id: o for o in found}
@@ -1261,6 +1262,44 @@ class Workflow:
                 if self.d.current(x) == F and not self.s.superseded(x) and not self.d.j.vetoed(x):
                     holder = HUMAN if self.s.record(x)["actor_class"] == "HUMAN" else REVIEWER
                     out.append(make("REVALIDATE", {"record": x}, {"for": o.id}, holder=holder))
+        return out
+
+    def _item_level_revalidations(self, found: list[Obligation]) -> list[Obligation]:
+        """Revision 11 row 2(a), SD-242: a partitioned item's lost passing answer.
+        The live record is the answer or its unsuperseded successor, never the superseded
+        answer (catalogue §10.2 ends that REVALIDATE immediately). Open challenges alone
+        remain waits; vetoes retain route 4. SD-243's adverse leg is deliberately unbuilt.
+        """
+
+        out = []
+        for o in found:
+            if o.kind != "REVIEW" or o.target.get("integrated") != "ITEM" \
+                    or self.discharge(o) in (DISCHARGED, DISCHARGED_PROVISIONAL, REFUSED):
+                continue
+            item = self.item_of_target(o.target)
+            if item is None or any(self.s.cur(u) != rev for p in item.parts for u, rev in p.outputs.items()):
+                continue  # §13.7: wait for parts whose outputs moved, and their new integrated result
+            answer = self.answer(o)
+            if answer is None:
+                continue
+            live, pending, seen = [], [answer], set()
+            while pending:
+                r = pending.pop()
+                if r in seen:
+                    continue
+                seen.add(r)
+                successors = [x for x in self.s.supersessions.get(r, ()) if self.s.record(x)["target"] == o.target]
+                if successors:
+                    pending.extend(successors)
+                elif not self.s.superseded(r):
+                    live.append(r)
+            for r in live:
+                record = self.s.record(r)
+                if record["kind"] != "REVIEW" or record["outcome"] != "PASS" or self.d.j.nonind(r) or self.d.j.vetoed(r):
+                    continue
+                if self.s.status1(r) == "REVOKED" or self.d.judgment_lost(record, self.d.frame_of(r)):
+                    holder = HUMAN if record["actor_class"] == "HUMAN" else REVIEWER
+                    out.append(make("REVALIDATE", {"record": r}, {"for": o.id}, holder=holder, plan=item.plan))
         return out
 
     def _result_revalidations(self) -> list[Obligation]:
