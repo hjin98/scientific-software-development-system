@@ -83,19 +83,24 @@ compares declarations and cannot by itself see a records-only mode change: the s
 must include the proposed record-derived mode-signature delta, including an equal-tree integration.
 
 **R198-style placement:** emit existing **FREEZE_SOURCE** for a subject's own held-signature change at the
-structural/integration boundary (integration `REASONS`, ordinary merit classification); preserve
+structural/integration boundary (integration `REASONS`, **non-merit** under existing F35); preserve
 FREEZE_DESTINATION where an actual destination gain independently requires it. Do not recode either as
-ENACTMENT_CUTOVER/non-merit or invent a lifecycle EntryInvalid FREEZE_SOURCE solely for recording the
+ENACTMENT_CUTOVER or add it to MERIT_CODES; do not invent a lifecycle EntryInvalid FREEZE_SOURCE solely for recording the
 cutover decision. Rollback differs: its subject mode change happens at lifecycle admission, so repaired
 7b-iii-R3/R7 place FREEZE_SOURCE there. This is one freeze at each transition's actual effect boundary.
 
 Frame well-formedness and integration must consume the same predicate: no positive native prospective frame
-may be used to bypass the freeze. A historical no-frame event can already end X under §7.4/Items.candidate_end;
-then preserve its actual earlier refusal/pending outcome (R98), including OBLIGATION_PREDICATE_UNMET, rather
-than demanding an isolated FREEZE_SOURCE as the only final request code. Keep the structural finding
-inspectable, verify the real caller path, and never resurrect X after resolution. Use a fresh eligible carrier
-for the resolved-challenge positive control. Normal 7a frame/window checks may refuse an ill-formed carrier;
-no new independent record-admission freeze is specified.
+may bypass the freeze. Preserve **SD-165 / integration design I1's accepted freeze wait**, not catalogue
+§7.4's general new-iteration consequence: with only freeze findings, `Frame.no_frame == 'freeze'`; unresolved
+BLOCKED or overridden-open PROVISIONAL keeps X pending, with REVIEW/REVALIDATE waiting on ADJUDICATE and no
+retry-budget churn. Resolving that challenge can let the **same** otherwise eligible carrier progress.
+REVOKED instead gives I1's latched end `3a no frame (REVOKED)`; any independent ill-formed/conflict end also
+remains latched. Then preserve the actual earlier pending/refusal outcome (R98, possibly
+OBLIGATION_PREDICATE_UNMET), not an isolated FREEZE_SOURCE as the only final request code. Never revive an
+ended carrier; use a fresh one for that separate control. Keep the structural finding inspectable and qualify
+the real caller/wait path. Normal 7a frame/window checks retain their own outcomes; no new independent
+record-admission freeze is specified. Owners: `workplans/active/SSDS-8.0-G2-INTEGRATION-DESIGN.md` I1,
+record SD-165, and baseline `frames.py:no_frame`, `items.py:_end_at`, `admission/checks.py:on_merits`.
 
 **7a build impact.** F-R1 does not require a new admission-window condition in the 7a draft or a finding that
 `34620741` must reject a records-only decision solely for this freeze. Its shared frame owner is nevertheless
@@ -106,7 +111,7 @@ well-formedness contract, report the concrete upstream defect; do not implement 
 
 | ID | Required negative/control trajectory | Expected owner result |
 |---|---|---|
-| T28 | Otherwise qualified signed subject cutover r0→r1, with current r0 separately BLOCKED, overridden-but-open PROVISIONAL, or REVOKED; also equal-tree mode-only control and adverse record arriving after cutover decision; resolved-challenge fresh carrier control | Manual §1.6/§19.4, catalogue §7.4/§8.3 step 4(b): each frozen held triple refuses the signature change through FREEZE_SOURCE at the structural/integration owner, with no native mode, tenure, binding, run, publication or trial effect. A valid candidate r1 acceptance cannot bypass held r0. Assert frame nonexistence and any earlier historical end/token separately. Resolution permits only an otherwise eligible fresh carrier, never revival of an ended X. |
+| T28 | Otherwise qualified signed subject cutover r0→r1, with current r0 separately BLOCKED, overridden-but-open PROVISIONAL, or REVOKED; also equal-tree mode-only control and adverse record arriving after cutover decision; resolved-challenge same-carrier control, plus a fresh carrier after a latched end | Manual §1.6/§19.4, catalogue §7.4/§8.3 step 4(b): each frozen held triple refuses the signature change through FREEZE_SOURCE at the structural/integration owner, with no native mode, tenure, binding, run, publication or trial effect. A valid candidate r1 acceptance cannot bypass held r0. Assert frame nonexistence, no_frame=freeze, non-merit and SD-165 wait for BLOCKED/PROVISIONAL; resolution permits the same pending X. REVOKED/independent latched ends retain the actual pending token and require fresh work, never revival. |
 
 T28's frame/structural proof belongs to slice 1; real integration, every trial caller, historical replay and
 cold/warm checkpoint parity belong to slice 2 **before** either guard is removed. A manufactured accepted
