@@ -56,6 +56,9 @@ class ItemLevelBuild(PendingPartBuild):
     def complete_item(self, route):
         w = self.w()
         self.assertEqual(w.readiness(route).state, "READY", "SD-242: a usable reviewer/human recovery route")
+        # SD-245: preserve the original obligation's dispatch-policy context; the
+        # record's content domain and the obligation's policy domain are distinct owners.
+        self.assertEqual(w.domain_of(route), w.domain_of(self.o))
         eligible = w.eligible_judges(route)
         judge = select_judge(w, route)
         if route.holder == "HUMAN":
