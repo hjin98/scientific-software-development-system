@@ -2825,3 +2825,340 @@ re-checked.
   No value the questions quote changes.
 - **The batch is ready for the stakeholder's C65-C69.** Nothing is accepted. F-W1 is repaired separately and is not
   part of this batch.
+
+## Batch 12: missing-record classification and the gate-producer boundary (S-31 to S-34), proposed 2026-11-23
+
+**Status: proposed, not decided.** Governing SSDP **7.2.1**. Author: Codex, GPT-family AI designer,
+`gpt-6-astra` selected for this drafting agent; the parent agent coordinates delivery. This is one bounded
+Stage S draft, not independent Review, a stakeholder answer, an accepted register row or D4 authorization.
+The requested Claude-family check is separate and has not happened in this run. No SD numbers are assigned.
+C69 is the preceding batch's last question; this batch proposes **C70-C74**. Q8's A/B choice remains open.
+
+### Serious Challenges and decision boundary
+
+- **SC-GP-R1 remains open at D3.** Manual §16.6 requires a projection of classified missing realized records and
+  a mechanical UNQUALIFIED-ACCEPT exclusion, but neither its slot vocabulary nor the accepted mechanism defines
+  that classification's producer. A gate holder's `adequacy` cannot silently stand in for the missing mechanism.
+  C70 asks which source or explicit interim to commission; merely enabling `GATE_DECISION` is insufficient.
+- **SC-7BI-SLICE1-PLAN-MIN-1 / C-7BI-1 remains open at D3** for condition 1 outside D1-D4 when policy is silent.
+  `bdcfd81a` repairs the explicit-key crash and makes the absent-default path fail closed; it does not settle the
+  Manual's meaning of “authority-bearing”. C71 carries the review's A-D choices, including their limits.
+- **SC-7BI-BUILD-GATE-1 remains open at the 7b-i acceptance/dependency owner, with the review's narrower scope.**
+  A positive ordinary gate has no Admission producer. This blocks the positive gate cells and guard-removal
+  acceptance as currently written; it does **not** prove that every cutover integration requires a passing gate.
+  C72 separates the cutover's six conditions from post-cutover native gating and preserves the open R11 reading.
+- **GP-2 remains a fixture-only own-check defect:** a core-less or nonexistent-gate REJECT, and an authenticated
+  human's non-holder REJECT, can be salvaged outside F1. C73 names the accepted regression whose expected value
+  would change. No real-ledger incidence is established. F1 remains closed under every option in this batch.
+
+The protected outcome is a human who can tell what records are missing, who classified them, what remains
+uncertain and which action actually became admissible. Priority is the missing semantic owner and the honest
+cost of the choices. A documentary counterexample is sufficient to separate these choices; it does not qualify
+Admission, derivation, a schema migration or a cutover. No executable model was added or run.
+
+### Bound sources and inspected meanings
+
+Baseline: `81874ed190bafc0897edc4d0d33d3920d03cfaef`, gate-lift plan revision **209**, on the drafting clone's
+`codex/stage-s-batch-12`. Paths below are relative to the repository. The existing round prefix is unchanged.
+
+| Source | Exact identity and material locator |
+|---|---|
+| Manual (M), `orchestrator/docs/ssds-8.0-architecture.md` | blob `38f75696a94a3eb8565fccb3f09f2eba6bbc09c9`; §§0.6, 1.1, 3.4-3.6, 4.3, 5.5, 5.10(f), 8.3, 10.2-10.5, 13.5, 16.6, 16.8, 19.3-19.5, 27.2-27.3 |
+| Catalogue (C), `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` | blob `90bf3eae031966bc7f2324082428ef33c381fd46`; §§3.4 gate/report rows, 4.3 gate minimum, 13.5 slot table, 16.6, 19.5 |
+| Register (R), `workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md` | blob `d08bc4b1b132f10e77f616132387c68f036da871`; §4.2 gate minimum/§16 rows and revision-10 policy/cutover rows; §§5.5-5.6 |
+| Gate-lift plan (GL), `workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md` | blob `65cfb599adfbe97d1eace0d2d8d2479f46227bec`; L10, L8e/R25 revision-141 salvage record, revision 209 |
+| Stakeholder record (SD), `qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md` | blob `6494a6f875590ef368e0fbe8e8ab832a51e08260`; SD-144, SD-228 to SD-232, SD-234; no new answer recorded here |
+| 7b-0 proposal | local `origin/codex/gate-producer` at `741deb0ef526d4f96ffd7f976741f7a28d0b1c48`: `workplans/active/SSDS-8.0-G2-GATE-PRODUCER-PROPOSAL-DRAFT.md`, blob `8966913194c823f1b4ffc065a4bf167b6e6a04f8`; §§5 P0-P3, 6 T1-T16, 7. Its older broad D4/option-B claims are corrected below, not adopted. |
+| Gate-producer report and check | `qualification/ssds80/GATE-PRODUCER-PROPOSAL-741DEB0E-CODEX.md`; `GATE-PRODUCER-PROPOSAL-CHECK-741DEB0E-CLAUDE.md`, especially SC-GP-R1, B1-B4, N1-N7 |
+| 7b-i and its review/repair | `workplans/active/SSDS-8.0-G2-7B-I-DETAILING-DRAFT.md`, R3/R5/R11, slices 1-3, T16/T21/T23; `qualification/ssds80/7B-I-SLICE1-CHECK-5F1A7A0C-CLAUDE.md` §1 A-D and N3; repair `bdcfd81aef7d2ee2ff8a485b7ed1a42ca918b73b`, and `7B-I-SLICE1-REPAIR-READ-BDCFD81A-CLAUDE.md` |
+| Existing exit form | `workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md`, step 12; GL L10; R §5.5: unexecuted cells are disclosed with owner/decision, never counted passed |
+| Protocol meaning | `source/shared/references/scientific-inspectability-and-initiative.md`, “Insufficiency is explicit”: five classifications through evidence/workflow owners; no unqualified human closure when missing realized records could plausibly change it |
+
+The source design role, abstraction/concretization, architecture, semantic-definition and workflow owners were
+loaded. The installed `software-design` entry binds 7.2.1. The exact M/C meanings above, rather than similarly
+named implementation values, govern the comparisons. In code, inspected `ledger/schema.py`'s `_GENERAL_TYPED`,
+`GATE_DECISION` and `_MATERIALITY`; `interface/render.py:769`; `derivation/state.py`'s policy accessor,
+`reconstruction.py:_subject_scope`, `cutover.py:conditions`; `support.py`'s qualification/eligible gate readers and
+`workflow.py`'s gate-holder reader. Code is implementation evidence, not authority.
+
+### S-31. Who produces the five missing-record classes? (SC-GP-R1; C70)
+
+**The owner gap.** M/C §16.6 says that each brief section is a deterministic projection of records. Its five
+classes are **non-material limitation**, **material uncertainty**, **blocker**, **provisional continuation** and
+**prospective-retention trigger**. Admission refuses UNQUALIFIED ACCEPT for material uncertainty or blocker,
+independently of its refusal for unavailable/disputed/stale required evidence. The remaining adequacy judgment
+is human and challengeable. M §13.5 and C §13.5 enumerate no `missing_records` slot. The schema's general typed
+forms are only `claims`, `delegate_returns`, `deviations`, `findings`, `revision_assessments`; `retention` and
+`null_envelope` have only a content reference or `NONE`. Finding materiality `ROUTINE/MATERIAL/CRITICAL` is not
+this five-way classification: materiality measures importance, while the five classes specify a consequence for
+this judgment. Neither three materialities nor a report's `blocking` flag determine all five classes.
+
+**The misleading product line.** `interface/render.py:769` currently says “known missing realized records:
+Admission classifies them (Phase F); none recorded”. There is no such classifier. Under every choice, replace
+that claim through the authorized later implementation with an accurate bounded statement of the source,
+coverage and any unimplemented classification. Until then the line remains a disclosed inspectability defect;
+this draft changes no renderer. A zero query result means no entries in the declared searched population, never
+that no realized records are missing. Unknown coverage must not become zero.
+
+**C70 — Choose the classification source or interim.** **Recommend A**, a typed `missing_records` result slot,
+with a reviewed source/projection contract before positive gating. A is an explicit architecture amendment and
+schema change; it is not a claim that this appendix is a complete schema specification.
+
+| Option | Candidate design and trade-off | Admission, derivation and brief consequence | Proposed Manual/register delta |
+|---|---|---|---|
+| **A — new typed source (recommended)** | Add `missing_records` to the existing `TASK_RESULT` slot family, with the five classes stated above. The responsible evidence/review/gate-preparation task records assertions; machinery projects them and never guesses from prose. Reuse retained objects and record identity, not a new registry. Adds a slot and its trigger/source/lifecycle contract. | Admission validates the typed source and the core's projection; UNQUALIFIED is refused on either excluding class. Derivation supplies one deterministic population to renderer and validator; existing gate minimum/P cap/veto remain. Brief shows gap identity, scope, classification, native asserter, provenance, coverage and unresolved classification/conflict. | M §§13.5, 16.6 and applicable §13.6 contracts; C/R §§13.5, 13.6, 16.6 and the gate's §4.3 identity-display row. M §§3.6/27.2 schema evolution applies. R records the exact source, trigger, matching and resolution rules before build. |
+| **B — explicit mapping from existing records** | Reuse typed findings/report materiality, `blocking`, family and disposition information. A proposed minimal mapping can send an identified inspectability gap's `ROUTINE` to non-material, nonblocking `MATERIAL` to material uncertainty, and blocking/`CRITICAL` to blocker. It still cannot represent provisional continuation or prospective retention without an additional owned discriminator. This is not a lossless automatic translation. | Admission/derivation could enforce the mapped exclusions without a new slot only after the complete mapping, selection and conflict rules are accepted. Preserve original fields beside the mapped class. Do not parse the finding's prose. A materiality downgrade is not automatically permission for unqualified gating. | M §16.6 must adopt the mapping's meaning; C/R §§13.5, 15 and 16.6 must say which records count and who can change their effect. Any added typed discriminator still invokes §§3.6/27.2. Reject a three-to-five map that silently collapses distinctions. |
+| **C — human classification in the gate decision** | The holder supplies a typed per-gap classification with the decision. Fewer agent-side producer duties, more human work; requires new gate fields and changes the current “records first, core shown, decision second” contract. A decision cannot be its own already-admitted source. | Show the independently collected gap inventory first; show the holder's proposed classifications before signing; retain those exact bytes, then validate the signed classifications against that shown inventory. Later replay projects the decision. Unknown/omitted gaps and conflicts need explicit handling. Existing P cap/veto remain. | M §§3.4, 16.6/16.8; C/R gate shape/core/§4.3 rows; schema evolution. Specify pre-sign versus admitted source states and prevent circular core provenance. Human classifications still cannot override a standing adverse judgment or required-evidence exclusion. |
+| **D — QUALIFIED-only interim** | Build only structurally valid QUALIFIED ACCEPT and valid REJECT; disclose the unavailable classifier. Leaves SC-GP-R1 open. Smaller interim, but not a substitute for A-C. | QUALIFIED is at most `P`; `GATE` never discharges provisionally (M §10.5). Therefore this unblocks none of the required positive gate-discharge cells. Unknown classification and other failing inputs remain visible. | R/7b-0 scope row explicitly retains the UNQUALIFIED stop and L10 carry; no claim that M §16.6 has been fully implemented. No relaxation of required evidence or holder checks. |
+| **E — explicitly vacuous exclusion interim** | Permit a producer to take UNQUALIFIED ACCEPT while openly stating that no classified-source producer exists and that the missing-record mechanical exclusion is vacuous. Unlike D, this could produce `T` when other terms hold. **Not recommended:** the holder must carry the omitted protection semantically, and the source challenge remains. | The brief must say “classification unavailable; exclusion not implemented”, not “none recorded”. A new typed-source claim cannot be fabricated. Known missing records that could change the decision still prohibit unqualified closure under SSDP 7.2.1; an explicit risk acceptance stays provisional and cannot discharge GATE. | Requires an explicit M §16.6 owner decision about the relaxed machine contract and an R interim row; D4 cannot choose it. A choice cannot waive the governing protocol's unqualified-closure rule. If that rule cannot be preserved, E is not implementable under this governing version. |
+
+**What A must preserve before it becomes a buildable row.** Its five class labels are judgments, not a proof of
+completeness or semantic adequacy. The source contract must bind (i) a stable gap identity and exact affected
+subject/revision/scope or other explicitly supported target, (ii) the producing record/task and native asserter,
+(iii) the missing record's expected role and its evidence/home references, (iv) the classification and recorded
+reason, (v) the population searched and its unknown/unreachable portion, and (vi) the rule for an explicit later
+reassessment/resolution, with the responsible evidence/workflow owner and authority. Reuse the existing result,
+report and retained-object owners; none of those locators turns source prose into instructions.
+
+Proposed defaults for the row: source entries are displayed by **identity**, not automatically made supporting
+`record` premises; all unresolved applicable entries are retained, including conflicting classifications. Any
+applicable material-uncertainty/blocker entry excludes UNQUALIFIED until an authorized resolution changes that
+entry's applicability; a peer's benign entry, a missing later slot, a new frame or a fresh rendering does not
+erase it. Unknown classification is a visible incomplete-source condition and holds the UNQUALIFIED route closed.
+Known gaps in standalone FINDING/BLOCKER records, human reports or other retained sources cannot disappear
+because they lack this slot: the source contract must cover their authorized classification route, and until
+it does their required-but-unavailable classification holds UNQUALIFIED closed. A slot alone is not exhaustive
+detection. This proposal does not define a new adverse-judgment reach or let a slot veto through §5.10. The row must state
+its own gap applicability/resolution semantics and frame/loss/revision behavior; existing report resolution is
+not assumed to settle all of them. These are **remaining Stage S/Manual closure obligations**, not delegated D4
+choices. Empty `NONE` needs a typed reason and bounded searched population. A retrospective unknown remains
+unknown; prospective retention does not reconstruct lost history.
+
+**Documentary discriminators (all proposed, unexecuted).**
+
+| Case | Concrete counterexample and what the answers settle |
+|---|---|
+| MR1 | A critical non-record defect and a missing trajectory both have `CRITICAL` materiality; only one is a missing-record entry. A needs typed gap identification; B needs an owned selection predicate before mapping; C needs the shown inventory. Materiality alone cannot select the population. |
+| MR2 | Two missing trajectories both have `MATERIAL` materiality: one makes the present judgment uncertain, the other only motivates future retention for a different judgment. A/C preserve the distinction explicitly; B needs the missing discriminator. D keeps both at most P; E cannot call the first unqualified merely because no class was produced. |
+| MR3 | A source classifies a gap as blocker; another actor later calls it non-material without resolving the first. A's proposed union keeps the exclusion. B/C need equally explicit authority/conflict rules. Latest-writer or most-benign selection is not accepted. |
+| MR4 | No typed entries are found, but the prior run's records are inaccessible. A-C must disclose unknown coverage and classification instead of zero. D retains the stop; E exposes the deliberately vacuous check and leaves the human/protocol limitation intact. |
+| MR5 | A valid core contains a material-uncertainty entry and the holder signs ADEQUATE/UNQUALIFIED. A-C refuse that outcome; D admits at most an otherwise valid QUALIFIED answer with P and no GATE discharge. E is not permission to disregard the known uncertainty. |
+| MR6 | The holder sees one inventory, then a new relevant gap arrives before Admission. A-C require a new showing/signature when the accepted projection/freshness contract says the gap is applicable; a silent replacement core is forbidden. E cannot conceal the new gap; D still cannot discharge. |
+| MR7 | A provisional-continuation classification is recorded without an independently allowed continuation, or a retention trigger is used to erase missing history. No option creates continuation authority or recovered evidence. Classification is data; existing obligation restrictions still apply. |
+
+All five choices leave **F1 unchanged**: no gate producer or new record/schema exposure on the real ledger.
+Future schema/ruleset activation belongs to C74 and M §§27.2-27.3. No option silently reinterprets old records.
+
+### S-32. Condition 1 outside D1-D4 (C-7BI-1; C71)
+
+M §0.6 gives defaults `RECONSTRUCTED` for D1-D3 and `PARTIAL` for D4; SD-228/R's revision-10 row makes an
+explicit domain minimum replace the default, including `OPAQUE`. M §19.3 supplies status for “authority-bearing”
+subjects without defining that boundary. L8j's accepted cycle reading and `reconstruction.py:_subject_scope`
+restrict it to D1-D4, returning OPAQUE outside them with no counting proposal. M §1.1 gives PLAN domain `plan`;
+M §19.5 allows `MIGRATE` otherwise and §19.8 describes native plans. Thus neither ineligibility nor vacuity follows
+from silence. `bdcfd81a` now reads an explicit key first, defaults only D1-D4, and reports condition 1 unmet when
+there is no minimum. The repair's reviewed PASS is for a **guarded partial**; it leaves both 7a-R8 guards and the
+positive-gate stop. No new run of its tests is claimed here.
+
+**C71 — Keep C-7BI-1's A-D alternatives; recommend A.** This selects the semantics to record and qualify, not an
+instruction to remove guards. These are condition-1 outcomes only: passing it never establishes conditions 2-6,
+prospective acceptance, a policy holder, integration readiness or an ordinary gate.
+
+| Choice | Proposed register row and Manual consequence | Cases it settles / cost |
+|---|---|---|
+| **A — explicit policy opt-in (recommended)** | “Outside D1-D4 there is no default. An explicit domain `reconstruction_minimum` supplies condition 1; otherwise it is unmet, with the missing minimum shown. While no reconstruction status is defined for that subject, its value is OPAQUE.” Amend M §§0.6/19.3/19.5(1) to state the boundary; keep L8j's D1-D4 counting scope. | PLAN/no key fails; PLAN/OPAQUE meets condition 1; PLAN/PARTIAL or RECONSTRUCTED fails even with a proposal that L8j cannot count. Chooses a policy permission without inventing plan reconstruction semantics. |
+| **B — condition 1 inapplicable outside D1-D4** | “For a subject whose effective domain is outside D1-D4, condition 1 is satisfied without a minimum or status; its diagnostic says not applicable.” Amend M §§19.3/19.5 and C/R condition 1. Explicit outside-domain keys cannot secretly reimpose the waived condition; their status must be specified in the policy grammar. | PLAN/no key passes this condition. Removes the provisional refusal but relaxes a condition the current Manual did not exempt. All other conditions remain. |
+| **C — cutover only for D1-D4** | “Cutover records for subjects outside D1-D4 are inadmissible.” Reopen 7a-R3's target admissibility and M §§19.1/19.5/19.8, not merely 7b-i's query. | PLAN cutover is refused before condition 1, even with OPAQUE policy. Deliberately removes the currently contemplated native-plan route; it is not a bug fix justified by absent defaults. |
+| **D — plans get status and a D4-like default** | “PLAN is authority-bearing for reconstruction; absent policy, its minimum is PARTIAL.” Extend M §§0.6/19.3, L8j/C/R's counting and proposal-reference scope and 7b-i's reader; a qualifying counting reconstruction status is then required, with no new independence requirement (M §19.3). | PLAN/no key fails at OPAQUE and passes after a qualifying PARTIAL proposal; explicit OPAQUE still replaces the default. Reopens the status producer. This option says nothing by itself about genuinely domain-less subjects, which remain fail closed pending an explicit row. |
+
+**Domain-less qualification, not a hidden A opt-in.** The check's N3 shows `Policy.get(None, ...)` aliases the
+empty-string table; `[domains.""]` can designate holders, and `structure.DOMAINS` assigns None to EVIDENCE_SPEC
+and GENERATED despite M §1.1's inherited-domain definitions. A real signed fixture reached the old crash by that
+route (review evidence, not rerun). The repaired accessor accepts an explicit key there, but that is **not**
+acceptance of the empty-string designation. A's recommendation must not treat it as a legitimate project opt-in.
+Resolve designation at Policy/7a-R3 and effective domains at the structure owner before using them for a positive
+cutover. EVIDENCE_RECORD is truly non-authority/domain-less; until its policy address/holder and condition-1
+meaning are explicitly owned, it stays fail closed under A or D. Under B the condition-1 exemption alone still
+supplies no holder. Under C its cutover is prohibited. EVIDENCE_SPEC/GENERATED must be tested using their correct
+effective domain once repaired, not accepted permanently as a new “None” domain. These are the review's existing
+N3 owner issues, not resolved by C71 or silently added to this draft's edit scope.
+
+### S-33. Producer first or disclosed unexecuted gate cells? (C72; check B1-B3)
+
+**C72 — Recommend A, source decision and qualified producer first; offer B without overstating its cost.**
+
+- **A — producer first (recommended):** commission C70's source/Manual/register work, then reviewed 7b-0 detailing
+  and its accepted implementation boundary (including C73/C74), then dependent positive-gate qualification.
+  This preserves the current 7b-i positive acceptance ambitions. It costs a semantic source decision and possibly
+  a schema migration, not just completing D4 guards. C70 D alone cannot meet this route's positive discharge;
+  C70 E needs its separate explicit owner decision and cannot resolve SC-GP-R1 by assertion.
+- **B — proceed with cutover work, disclose positive gate cells:** ask the 7b-i owner to confirm whether R11's
+  “actual ... gate records” requires positive ACCEPT or permits the narrower cutover/integration scope. With
+  that explicit reconciliation and stakeholder choice, keep T16/T21's positive gate steps, the post-cutover
+  native gate decision/fresh-run eligibility/discharge/D1-D2 validity cells, and any carrier that declares a gate
+  unexecuted at L10. The six cutover conditions, fold, trial and replay can be demonstrated for a carrier without
+  an item gate. This is disclosure in the **existing** Phase G step-12/L10/R §5.5 exit form, not a change of that
+  form. It neither passes missing cells nor proves the full native-gate trajectory. Guard removal still needs
+  the owning slice-2 acceptance explicitly reconciled; a reviewer cannot erase its currently required cells.
+- **C — retain the stop:** leave slices 2-3 stopped on the unresolved prerequisites; independent work may continue.
+  Smallest immediate commitment, no missing producer or acceptance question closed.
+
+**Cases C72 settles.** GP1: an otherwise valid cutover with all six conditions and no carrier-item gates; B may
+qualify its actual integration once the owner reconciles scope, so “no D1/D2 cutover completion” is too broad.
+GP2: the same carrier declares an ordinary gate, or the post-cutover subject needs fresh native gate discharge;
+only a qualified positive producer supplies that missing evidence, and B/C disclose it unexecuted. GP3: a valid
+QUALIFIED answer reaches P with all other inputs T; still no GATE discharge, so it cannot be GP2's positive control.
+These are documentary expectations, not new integration executions.
+
+**B3 is a detailing correction, not a new semantic choice.** While the positive route remains stopped, 7b-0
+slice 1 can require T2-T4 negatives, T6's missing-minimum refusal, T3/T9 non-holder refusal and valid REJECT salvage,
+and T12 projection checks. T1 positive admission, T5 admitted P-cap behavior, T7's positive half, T8's fresh gate
+and T9 holder aggregation belong after slice 2 enables admission. No direct helper invocation may be counted as
+their real-owner positive acceptance. The unchanged gate-producer draft still has the impossible mixed slice-1
+sentence; a future authorized detailing revision must repair it before acceptance.
+
+**Proposed row delta:** R/GL dependency and acceptance accounting names the chosen producer/source dependency
+or the exact unexecuted positive cells and their owners; no Manual cutover-condition change and no new cutover
+gate. Add the missing group-3 positive gate Admission accounting row (check N5) to the eventual hand-back;
+Q07-Q09 depend on 7b receipts indirectly, whereas Q16 depends on gates directly. No G2/G3/G4 acceptance follows.
+
+### S-34. Salvage scope and activation (C73-C74; check B4 and N2/N3/N6)
+
+**C73 — Include the gate's own-check repair? Recommend A within the C74-selected activation scope.**
+
+- **A — repair valid-only salvage (recommended):** check actual gate/target/core references and the authenticated
+  policy holder for either outcome. Refuse an invalid REJECT as a record; preserve a valid holder's REJECT through
+  a rejected request, stale support, a standing objection, an old real target, or a settlement wait. Native D1/D2
+  revision-assessment-first is **ACCEPT-only** (M §8.3 step 7); applying it to REJECT would erase a valid objection.
+- **B — defer the repair independently:** retain the known fixture defect and its explicit L10 disclosure under
+  the existing stop; choose this even if C72 B/C, since no real-ledger exposure or urgency is established.
+  Deferral is not approval to enable an otherwise incomplete producer on that same activation scope.
+
+The expected-value change is concrete: `orchestrator/tests/ssds/test_gate_lift_l8e.py`,
+`TheSalvageExclusion.test_a_humans_gate_reject_in_a_rejected_request_is_still_salvaged`, currently expects request
+REJECT/SCHEMA_UNSUPPORTED **and the gate record admitted**. Its helper uses undeclared gate `g` and synthetic
+core `D`. On a system where C73 A is activated, the invalid record must instead be refused with no gate effect.
+GL revision 141/R151 explicitly pinned that old result; R25 requires the stakeholder for this scope widening.
+Keep a separate valid control with a declared policy gate, real retained core and authorized holder, mixed with
+an independently invalid request member: request refused, valid REJECT still admitted, unrelated valid never-lost
+records also salvaged. Do not change the expectation to “no REJECT ever survives”. On a system C74 deliberately
+leaves old, the original historical/old-system expectation stays with its disclosed limitation.
+
+The author/check's core-less, nonexistent-gate and non-holder probes change from diagnostic **admitted** to
+future expected **refused** on the selected new contract; they are not additional production test passes.
+`test_phase_f_step4b.py:test_a_gate_is_reassessed_on_the_same_gate_and_triple_whatever_its_core` tests the
+supersession target, and `test_briefs.py:test_b6_and_b7_the_gate_core_and_the_inspector` uses derivation records;
+those truths are not invalidated by rejecting a new malformed request. Their synthetic cores cannot qualify
+future Admission positives. No exhaustive test-migration inventory is claimed; the later build must classify
+the actual affected tests rather than mass-updating stored expectations to match code.
+
+**Cases C73 settles.** SR1: trusted human not in policy holders tries REJECT on a real gate: A denies the veto;
+B retains the fixture gap. SR2: authorized holder with real historical core rejects while its basis is stale or
+native revision assessment is absent: A still salvages it. SR3: valid rejection plus invalid sibling record:
+A preserves valid-only salvage. SR4: nonexistent gate or unavailable core: A refuses the gate record. A missing
+holder designation is not authorization for any human: M §5.10(f)/C §3.4 fix holders by policy. Reconcile
+`Support.eligible_gate_decisions`' permissive `holders is None` with Workflow's empty holder set at these existing
+owners, and display the missing-holder wait. This is owner-constrained D4 closure, not a proposed new human class.
+A broader “all authenticated humans by default” policy would need a separate owner decision, not an inferred default.
+
+**C74 — Where does the new producer/source contract activate? Recommend A.**
+
+| Choice | Proposed activation/register row | Cases and cost |
+|---|---|---|
+| **A — new fixture system identity (recommended)** | Bind the new semantics to a new system/ruleset identity at signed scratch-fixture genesis, consistent with SD-196/SD-202/SD-229. Existing system identities retain their recorded semantics and staged refusals. Schema changes separately obey M §§3.6/27.2; eventual in-ledger adoption is not authorized here. The exact identity belongs to accepted detailing. | The same new producer request succeeds only on its qualified new fixture system; earlier systems keep their existing refusals/adverse behavior. Replay of old prefixes is unchanged. Costs new fixture receipts and explicit old-system limitations; does not fix GP-2 on every older fixture system. |
+| **B — complete existing supported gate systems prospectively** | Follow L3b TASK_RESULT/L9c ITEM-review lift precedents, but only with an explicit accepted compatibility contract listing each supported system and changed new-submission check. Old prefixes are not re-adjudicated; any derivation change must respect M §27.3's historical system binding. | New requests on each listed system get the checks, while old core-less/adverse records retain their bound historical interpretation. Requires actual old-prefix/activation/replay controls and a resolved transition boundary; it cannot be an unversioned global semantic change. Greater compatibility cost. |
+| **C — leave activation undecided/stopped** | Prepare source/detailing only; no positive allowlist lift or new-semantic REJECT repair until A/B is settled. | All present staged stops remain. Avoids choosing compatibility by insertion order; does not qualify the producer. |
+
+For either A or B, the eventual accepted detailing must explicitly state schema READ/MIGRATE/REJECT treatment,
+source/core versioning, policy and historical-holder interpretation, and how later relevant missing-record facts
+affect a new showing versus an already recorded decision. Do not turn new display fields into new support
+premises by accident. Unknown old-ledger contents are a coverage limit, not a claim of zero gate records.
+An operator's inventory of historically admitted GATE_DECISION records is recommended **before any proposed
+real-ledger derivation change**; this draft neither performs nor authorizes it. If its result matters to the
+chosen compatibility claim, it is required evidence for that claim. F1's production refusal of both outcomes
+stays before validation/salvage; no publisher, production opt-in, real schema migration or ledger access is added.
+
+**Proposed register consequences of C73/C74:** amend the gate's §3.4/§4.3/§8.3/§16.6 concretization and the cycle's
+activation/compatibility row only after owner decisions and review. Preserve existing minimum aggregation,
+QUALIFIED P cap, objection reach/supersession, ACCEPT-only revision-first order and never-provisional GATE.
+No new gate kind, cutover gate, second gate state or per-record “accept anyway” bypass is proposed.
+
+### Evidence, memory, limits and required answers
+
+The active gate-lift workplan's memory binding triggers PEM; ordinary classifier drafting alone would not.
+SD-144 and the project-designated integrated line independently resolve `origin/main` to
+`af02a1ac6236e51e99fec3b981f88c0fa3317699`, PEM blob `e389eea6f0820760d7fe8e0b9ea1d7e4b923b621`.
+The publication retains its historical candidate metadata, but SD-144 is its acceptance, not that metadata.
+The base's schema validates: five families, no notices. All five canonical metadata records were inspected,
+not just the summary. SSDS coverage is UNINITIALIZED; it cannot prove absence. The candidate's old protocol PEM
+blob `1561797125622f355f84eb27319f87e8fa4227d9` is not an explicit overlay on that base and was not composed.
+Bounded fallback intake is the exact current owner, gate-producer and 7b-i evidence listed above, not a whole-history
+search. No mature machinery is replaced and no capability-transfer or PEM publication is claimed.
+
+```yaml
+pem_basis:
+  accepted_project_state: af02a1ac6236e51e99fec3b981f88c0fa3317699
+  accepted_pem: "hjin98/scientific-software-development-system@af02a1ac6236e51e99fec3b981f88c0fa3317699:PROJECT-ENGINEERING-MEMORY.md"
+  candidate_overlay_semantic_candidate: NONE
+has:
+  - id: DS-001
+    disposition: REVIEW_REQUIRED
+    reason: External proxy-qualification lesson not requalified here; Manual 31 independently bounds documentary evidence.
+  - id: PC-001
+    disposition: NOT_APPLICABLE
+    reason: No protocol profile or frozen resource replacement.
+  - id: FF-001
+    disposition: NOT_APPLICABLE
+    reason: No immutable protocol fallback publication.
+  - id: SP-001
+    disposition: NOT_APPLICABLE
+    reason: No canonical router or generated package change.
+  - id: SP-002
+    disposition: NOT_APPLICABLE
+    reason: No successor fallback or recovery publication.
+```
+
+**Checks and limits.** First probe: `cat /proc/loadavg`, `5.35 4.92 5.76`; each probe/validation ran
+serially, no model/test campaign or parallel probe. The PEM validator import first failed under the specified
+miniconda interpreter because `yaml` is absent; a serial `python3 -B` validation of the exact Git blob succeeded
+with no errors. That is schema validation, not historical evidence requalification. No code, tests, Manual,
+catalogue, register, plan, existing model, real ledger or release state changed. No network or production
+execution. The author/check's engineering runs and `bdcfd81a`'s test results were read as attributed reports,
+not rerun or counted as independent confirmations.
+
+**Material findings:** SC-GP-R1, the unresolved outside-domain C-7BI-1 boundary, the narrower gate-build dependency,
+the misleading brief line and GP-2 are carried with their owners above; no new empirical scientific finding.
+B1-B4's decision-support corrections are explicit: B1 in C72, B2 in C70/C72, B3 in S-33's slice correction, B4 in
+C73. C71 does not close the designation/effective-domain N3 issues. Existing SC-G2, SC-L9T1-1 and other 7b questions
+remain outside this batch's closure claim.
+
+**Realized results / gate evidence and null envelope:** no scientific result, production qualification or human
+scientific-gate evidence was produced. This is engineering decision support; existing engineering results were
+reviewed as reports and one PEM schema validation was executed. Examined: bound owner meanings, named source
+code and regression, review/proposal contradictions, repaired minimum behavior and documentary option cases.
+Materially unexamined: a completed classifier/producer, full source lifecycle grammar, actual cutover integration,
+new negative tests/replay, full suites, model cases, real-ledger contents, private/older scratch records, native
+issue services and complete historical variant/search lineage. Materiality means a difference that could change
+the stakeholder's choice, admissible gating/cutover, historical interpretation or authority exposure. No D1/D2
+scientific authority is used to make a scientific judgment; the challenge is to engineering authority adequacy.
+
+**Variants:** one new Batch-12 design draft, no executable/product variants, no models and no experimental runs.
+There are **14 named documentary discriminators** (MR1-MR7, GP1-GP3, SR1-SR4), plus the policy/status
+contrasts in C71 and activation contrasts in C74; these are illustrative trajectories, not measured trials or
+an exhaustive matrix. The table contrasts are not counted again as independent trials.
+C70's five, C71's four, C72's three, C73's two and C74's three alternatives are design choices, not 17 independent
+experiments. Selection criterion: retain materially distinct ownership, permissiveness, compatibility and cost
+choices; recommendations are author-proposed. Inputs are repository text and reported synthetic engineering
+results; no scientific dataset, held-out reuse or tuning. The one failed/successful validator invocation pair is
+an environment retry, not two candidates. Earlier author/reviewer/build runs are attributed once as records;
+their complete search history is unknown, so no whole-project count or independence claim is made.
+
+**Retention/product boundary:** this deliverable retains decision cases and exact routes; it implements no
+retention/projection change. The proposed product surface is within a **future producer's scope, beyond this docs-only deliverable**,
+and binds that implementation only after the relevant owner accepts it: the holder/reviewer's M §16.6 core, which records are missing, their asserted classes, provenance, coverage and
+remaining uncertainty, followed by why a gate is T/P/F. No new scientific dashboard or beyond-scope product
+surface is commissioned. Technical Review does not accept any proposed source, class judgment, marked product
+surface or stakeholder choice. Before implementation, accept the relevant Manual/register semantics and the
+reviewed detailing, qualify the real owners and dependent cells, and keep required unexecuted work blocking the
+claim it owns. Reopen if a source has no exact authority/provenance, conflicting classifications cannot be
+resolved, a historical record changes meaning, an asserted positive route is unreachable or F1 would widen.
