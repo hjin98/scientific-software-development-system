@@ -1875,6 +1875,64 @@ then they are built.
 
 No admitted record changes.
 
+**144. The 2026-11-23 batched questions answered, and the real-ledger checks run (2026-11-24).** While the stakeholder
+was away the author batched the open questions (`scratch-l9-2026-11-20/QUESTIONS-2026-11-23.md`, untracked). On return
+the stakeholder answered the integration question first ("Yes, integrate": the local working branch and
+`codex/l8-next` were fast-forwarded from `5ce7068e` to `81874ed1`, gate-lift plan revisions 202-209; nothing pushed),
+then asked:
+
+> Give me the list of decisions for me, and your recommendations for them.
+
+Claude answered in the session with one recommendation per decision (the questions file's Q1-Q9, with Stage S batch
+12's C70-C74 as corrected by its Claude cross-family check, `scratch-l9-2026-11-20/stage-s-gp-r1/check-ea09c95f.md`).
+The stakeholder replied:
+
+> Accept all. For Q2, run the commands in the terminal.
+
+The decisions:
+- **SD-248 (Q1, F-W2's N4):** option A. When a review's judged content `W` is empty, its record's domain (the owner
+  of its disagreements, Manual §5.10 (e)) is the obligation's domain, the plan's; the default `[domains.""]` table is
+  not used for it. A D4 repair is owed.
+- **SD-249 (Q2, SD-234 and the gate operator check):** run in the stakeholder's terminal at the stakeholder's
+  instruction, read-only, against the real shadow ledger `ssdp-shadow` (2 entries, readable through position 1):
+  admitted `REVIEW` records with an `integrated` target, **0**, so SD-234's option A stands as decided; admitted
+  `GATE_DECISION` records, **0**, so no change to gate admission or derivation can alter the real ledger's history.
+- **SD-250 (C-7b-iii-2):** whole-subject rollback eligibility reads the subject's **continuous `NATIVE` stay** since
+  its last enacted cutover, unbroken by leaving `NATIVE` or losing subject identity; acceptance still follows ordinary
+  Manual §1.6 tenures. The register's revision-10 row 1 is read accordingly (a register row and, if §19.7/G4 wording
+  needs it, the later Manual batch).
+- **SD-251 (C-7b-iii-1, SC-L9T1-1):** a subject may not roll back while it covers content whose native stay began
+  from UNGOVERNED (the bar, over the units whose effective subject is the rolling-back subject).
+- **SD-252 (C-7b-iv-1, SC-7b-iv-1):** after a cutover carrier is fenced or overtaken, invalidity follows ordinary
+  validity: native governance stays, validity is re-evaluated, and new duties follow lost subject output, a changed
+  run or quarantine. Accepted explicitly: for a changed subject, an ordinary native acceptance (and for D1/D2 the
+  revising review and gates) of the restored bytes is a third way out, without re-application or rollback. Manual
+  §19.5/§32.2's unconditional sentence is amended in the later Manual batch.
+- **SD-253 (C-7b-iv-2, SC-7b-iv-2):** ordinary native re-application uses ordinary admissibility: D1/D2 require fresh
+  run-bound records; a D3/D4 record on the exact restored triple in the same tenure may count if all its ordinary
+  terms still hold. Catalogue §19.5's "fresh acceptance and gate" wording is revised accordingly.
+- **SD-254 (C-7b-iv-3):** option 1. An acceptance used in a native frame of an earlier tenure is excluded from a later
+  cutover of the same carrier even without a bind; a new acceptance after the rollback is required, specified at the
+  prospective-witness owner. This adds a restriction catalogue §7.6 rule 4 does not state; recorded as such.
+- **SD-255 (C70, SC-GP-R1):** option A. The missing-record classification Manual §16.6 relies on comes from a typed
+  `missing_records` slot in task results. This commissions its design: a Stage S row with design-model cases and a
+  Manual §13.5/§16.6 amendment, reviewed before any build. Replacing the gate brief's misleading line ("Admission
+  classifies them") with an accurate "not implemented" statement is authorized now.
+- **SD-256 (C71, C-7BI-1):** option A. Outside D1-D4 (a `plan` domain, or a kind with no domain), cutover condition 1
+  is met only by an explicit `[domains.<D>] reconstruction_minimum`; there is no default. The fail-closed behaviour
+  built at `bdcfd81a` becomes the decided behaviour.
+- **SD-257 (C72, SC-7BI-BUILD-GATE-1):** option B. 7b-i's R11 is read as covering the cutover conditions and the
+  cutover integration only; 7b-i's slices 2-3 continue now, with the positive-gate cells disclosed unexecuted at L10
+  (as item 142 did for L9d's T9). SD-255's design and a gate-producer part (7b-0) run in parallel; if they land before
+  the G3 package the cells are run, otherwise G3 cannot be met on them (Manual §31.1).
+- **SD-258 (C73, GP-2):** option A. Under R25's permission, salvage of a `GATE_DECISION REJECT` admits only a valid
+  one (the gate exists, the decider is its holder, the retained core is present), keeping valid holder REJECTs with a
+  control; the regression pinned at revision 141 (R151) changes accordingly. Independent of SD-255 and SD-257.
+- **SD-259 (C74):** option A. The gate producer and the SD-258 repair take effect on `ssds-rules/4`: 7b-0 is part of
+  Phase G step 7b under SD-229; earlier systems are unchanged and the difference disclosed.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

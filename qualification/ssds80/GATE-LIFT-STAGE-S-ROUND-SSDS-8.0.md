@@ -2828,7 +2828,12 @@ re-checked.
 
 ## Batch 12: missing-record classification and the gate-producer boundary (S-31 to S-34), proposed 2026-11-23
 
-**Status: proposed, not decided.** Governing SSDP **7.2.1**. Author: Codex, GPT-family AI designer,
+**Status: decided 2026-11-24** (stakeholder record item 144, SD-255 to SD-259), on the options as the Claude
+cross-family check of `ea09c95f` corrected them (`scratch-l9-2026-11-20/stage-s-gp-r1/check-ea09c95f.md`, B1-B4: C72's
+consequences and Q8's reconciliation; C74 A is `ssds-rules/4` under SD-229, not a further `/5`; C71 B keeps SD-228's
+explicit key; C73 is R25's permission, the Manual already requiring valid-only salvage). Where the text below differs
+from those corrected options, the corrected options and the SDs govern. C70 A commissions a Stage S row with model
+cases (SD-255), not yet drafted. The original proposal text follows. Governing SSDP **7.2.1**. Author: Codex, GPT-family AI designer,
 `gpt-6-astra` selected for this drafting agent; the parent agent coordinates delivery. This is one bounded
 Stage S draft, not independent Review, a stakeholder answer, an accepted register row or D4 authorization.
 The requested Claude-family check is separate and has not happened in this run. No SD numbers are assigned.
