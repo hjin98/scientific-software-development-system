@@ -378,4 +378,3 @@ class CoSubmittedFrame(s1.GateFixture):
         self.assertEqual(dict(got.refused).get(reject['id']),('REF_TARGET',))
         self.assertIn([],observations)
         self.assertIn(['REF_TARGET'],observations)
-
