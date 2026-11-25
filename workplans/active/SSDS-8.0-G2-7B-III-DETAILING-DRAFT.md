@@ -1,6 +1,6 @@
 # Phase G part 7b-iii: version rollback
 
-Governing SSDP **7.2.1**. **proposed detailing; C-7b-iii-1/2 answered (stakeholder record item 144, SD-250 and SD-251) and the draft rebound to them and to gate-lift plan revision 211 (Claude-family designer, branch `claude/7b-rebind`); not yet re-reviewed.** Before the rebinding: cross-family recheck PASS; closeout notes applied; recorded at gate-lift plan revision 203 (Claude closeout review `qualification/ssds80/7B-DETAILING-CLOSEOUT-REVIEW-61E9BC4A-CLAUDE.md`).
+Governing SSDP **7.2.1**. **proposed detailing; C-7b-iii-1/2 answered (stakeholder record item 144, SD-250 and SD-251) and the draft rebound to them and to gate-lift plan revision 211 (Claude-family designer, branch `claude/7b-rebind`); Codex cross-family review NO-PASS on B1 (gate dependency), Repair 1 applied, recheck owed.** Before the rebinding: cross-family recheck PASS; closeout notes applied; recorded at gate-lift plan revision 203 (Claude closeout review `qualification/ssds80/7B-DETAILING-CLOSEOUT-REVIEW-61E9BC4A-CLAUDE.md`).
 See **Rebinding to record item 144** below for every change; the Closeout, Repair 1 and original-probe sections are historical and keep their wording.
 Drafted by Codex Astra (assigned GPT-family designer role); nothing built or accepted.
 The author designation is the assigned designer role, not a runtime-model attestation or independent Review.
@@ -53,11 +53,36 @@ No production code, tests, real ledger, network, push or acceptance action is au
 revision-11 rows 1, 2(a), 3 (revision 206), 7b-i slices 1-3 for D1-D4 at `687da9a3`, merged on `claude/round-211`
 (revision 211, not integrated): six conditions at integration, `ENACTMENT_CUTOVER` non-merit wait, the mode/tenure
 fold at the ACCEPT admission whose `integrates` names the carrier, cache `ssds-derivation/6`, 7a-R8's guards
-replaced. **Dependencies only, not consumed or judged here:** 7b-ii is being repaired (`codex/7b-ii-build`); 7b-0
-slice 1, the ordinary `GATE_DECISION` producer on `/4` (SD-259), is being built. Bind the completed, reviewed
-7b-ii build and, for gate-bound cells, 7b-0 before assembled qualification. Revision-11 row 2(b) still waits for
-its Manual amendment. Only detailing is delivered; all future test rows below are unexecuted. Required unexecuted
-tests block build acceptance, not completion of this proposed detailing.
+replaced. **Dependencies only, not consumed or judged here:** 7b-ii is being repaired (`codex/7b-ii-build`); the
+passing-gate chain below, 7b-0 slices 1-3 and Stage S batch 13. Bind the completed, reviewed 7b-ii build, and for
+gate-bound cells the completed chain, before assembled qualification. Revision-11 row 2(b) still waits for its
+Manual amendment. Only detailing is delivered; all future test rows below are unexecuted. Required unexecuted tests
+block build acceptance, not completion of this proposed detailing.
+
+**Passing-gate chain (Repair 1; the one owner of this dependency in this draft).** No passing `GATE_DECISION`
+of either qualification exists until **7b-0 slice 2**, the combined QUALIFIED and UNQUALIFIED producer
+(`workplans/active/SSDS-8.0-G2-7B0-DETAILING-DRAFT.md`, blob `36eabb8431a6fb9b779d4d02b59b3970c9f4f7a7` at
+`ae5a8e32`, §1 and §4; plan §9 revision 211). 7b-0 **slice 1**, now being built, is projection, retention, refusals
+and valid-only REJECT (SD-258/SD-259) and admits no ACCEPT of either qualification. Slice 2 needs, at exact
+assembled identities:
+- completed 7b-0 slice 1;
+- Stage S **batch 13** (S-35 to S-38, the typed `missing_records` slot SD-255 commissions;
+  `qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md` batch 13 and `STAGE-S-BATCH-13-*`; proposed,
+  repaired and rechecked PASS at `dd7be1bf`) **accepted**, which includes the stakeholder's answers to **C75 (Q11)**
+  and **C76 (Q12)**, both open;
+- its Manual §13.5/§16.6 amendment and schema treatment;
+- its source **built and qualified**;
+- 7b-0's single core contract, row adapters and exclusion-code binding.
+
+The chain carries **SC-GP-R1** (Manual §16.6 refuses an UNQUALIFIED ACCEPT on a missing record classified material
+uncertainty or blocker, and no accepted design produces that classification; SD-255 commissions the design, it does
+not close the challenge). A QUALIFIED ACCEPT has at most `P` support and cannot discharge GATE. 7b-0 **slice 3**
+(consumer hand-back, with bound 7b-i slices 2-3) supplies the consumer receipts these cells link to. **Gate-bound
+cells here:** the D1/D2 legs of T9, T17 and T18 (and any T22 consumer leg) whose ordinary route needs a passing gate;
+the build names each one. They stay **blocking and unexecuted** until that chain has run through their real route.
+A valid REJECT, a fabricated positive or a QUALIFIED/`P` substitute does not satisfy them. SD-257's 7b-i disclosure
+route is not extended here. Only the proper authority could grant a bounded continuation, and that would still not
+establish G3 (Manual §31.1). This draft decides none of SC-GP-R1, C75 or C76.
 
 **C-7b-iii-2 is decided by SD-250:** whole-subject rollback eligibility reads the subject's continuous NATIVE stay
 since its last enacted cutover, unbroken by leaving NATIVE or losing subject identity; acceptance still follows
@@ -74,7 +99,7 @@ evidence of a built 7b-iii product defect.
 
 Claude-family designer, branch `claude/7b-rebind` from `ae5a8e32` (plan revision 211); governing SSDP 7.2.1.
 Input blob `1d40833102eaed4e1e568394f5ed4d143a26f740`. Docs only; nothing built, run or accepted; **not yet
-re-reviewed** (a GPT-family cross-family check is owed before the build relies on it). Plan revision 210's §9
+re-reviewed** at first delivery (`46e42ffd`); the Codex cross-family review returned NO-PASS on B1, repaired below as R1; a recheck is owed. Plan revision 210's §9
 entry says the fail-closed interims for these cases are replaced by the decided readings when the builds start;
 this rebinding does that in advance so the build can start from it. Historical sections keep their wording.
 
@@ -99,11 +124,12 @@ this rebinding does that in advance so the build can start from it. Historical s
 | 17 | T10: refusal cites §19.1/SD-251 rather than "provisional SC-L9T1-1" | SD-251, SD-226 |
 | 18 | First-boundary negative list: SD-250 and SD-251 mutants added | SD-250, SD-251 |
 | 19 | Stakeholder questions section replaced by the decided answers | SD-250, SD-251 |
+| R1 | **Repair 1 (Codex review `scratch-l9-2026-11-20/7b-rebind/review-46e42ffd-codex.md`, NO-PASS on B1):** the passing gate is 7b-0 **slice 2**, not slice 1. Changes: new passing-gate-chain paragraph after the build prerequisites, naming 7b-0 slices 1-3, Stage S batch 13's acceptance, Manual amendment and built, qualified source, and SC-GP-R1, C75/Q11 and C76/Q12 as open dependency state; R9 dependency rows split by slice; slice-2 prerequisite; T9/T17/T18 gate-bound D1/D2 legs blocking and unexecuted; R11 L10 entry; no SD-257 extension. N3: no further change. RQ-1 notes the review's baseline-refusal finding. Rows 1-19 record the first delivery; where they say 7b-0 (slice 1), this row supersedes them | B1, N3; 7b-0 draft §1/§4; revision 211; SD-255 |
 
 **Readings for the reviewer (not new questions, not challenges):**
 - **RQ-1 (SD-250, "subject identity").** Read as s remaining an effective subject under its own identifier;
-  a kind or domain change is a §1.6 tenure change, not one of SD-250's two breaks. If a reachable history makes this
-  decision-sensitive, the build routes it to SD-250's register-row owner.
+  a kind or domain change is a §1.6 tenure change, not one of SD-250's two breaks. The Codex review found such a
+  change refused at baseline, so no route exists today; if an owner opens one, SD-250 is rebound first.
 - **RQ-2 (SD-250 with SD-251).** SD-251 bars only UNGOVERNED-origin content, so legacy-origin content imported into
   s from LEGACY(p') returns with all of s to s's LEGACY(p). This matches R4's unit rule (a unit may enter any legacy
   subject whatever its prior protocol) and is disclosed at L10 rather than refused.
@@ -152,7 +178,7 @@ register = `workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md`; record =
 | Proposed repaired 7b-i | `a0cff120846632c0f8bbcf09c50e9b5bca35cce4` at `da36ccba`; R2/R4-R12 |
 | Proposed 7b-ii Repair 1 | `0d3be9c30ff9d67994b8c26e040ed4dcf5325126` at `9df9de1cf754564c8dd0dcc28a0d9cfcb13bd28c`; R1-R12, Repair 1 and T1-T28 |
 | Survey B | `6fac10e9903c7e32635dee5547d7383697a7404e`; B9-G11/G14/G15/G19, with G16/G17 deferred |
-| **Rebinding:** record | `3e6d68728bd800ad6a35eb6af0564c6c9661252e` at `ae5a8e32`; item 144, **SD-250, SD-251** (SD-256/SD-257/SD-259 for the 7b-i/7b-0 dependencies) |
+| **Rebinding:** record | `3e6d68728bd800ad6a35eb6af0564c6c9661252e` at `ae5a8e32`; item 144, **SD-250, SD-251** (SD-255 to SD-259 for the 7b-i, 7b-0 and batch-13 dependencies) |
 | **Rebinding:** GL | `ebca2e60a33c66e1ecdbf1005f3eadfa08264985` at `ae5a8e32`; §9 revision 210 ("What binds") and revision 211 entries |
 | **Rebinding:** 7b-i S23 records | build `02d427ed`, review `c9b7f979` (N1-N9), PLAN-write check `00197c6a` (F1/F2), stop `4b6d32c9`; `qualification/ssds80/7B-I-S23-*` at `ae5a8e32` |
 
@@ -298,8 +324,10 @@ Search back only through the current stay, never arbitrarily far past a break.
 **D4 reading of "subject identity" (for the reviewer; RQ-1 in the Rebinding section):** s keeps subject identity
 while it remains an effective subject under its own identifier. A kind or domain change of s ends its §1.6 tenure
 but is not, by SD-250's two named breaks, a stay break. The signer stays the held source-domain holder at k-1 (R2).
-If the build finds such a change reachable inside a stay and the reading becomes decision-sensitive, it reports
-the trajectory to SD-250's register-row owner instead of choosing locally.
+The Codex review of `46e42ffd` reports, from code reading, that baseline `structural.py` refuses a retained-ID
+kind/domain change (SCHEMA_UNSUPPORTED) and `cutover.transition_problems` preserves kind/domain, so no such route is
+reachable today. If an owner later opens one and the reading becomes decision-sensitive, SD-250 is rebound at its
+register-row owner before dependent closure, instead of being chosen locally.
 
 **Mixed-origin bar (SD-251), independent of SD-250:** before any otherwise eligible subject rollback, apply R4's
 retained-history origin query to every retained unit u whose effective subject at n=k-1 is s:
@@ -548,7 +576,9 @@ at build start. 7b-ii and 7b-0 are dependencies only.
 | 7b-i slice 3, R10-R12 (built) | Stage receipts, shared policy-parser compatibility and F1; immutable ledger cutover origins; cache `ssds-derivation/6` |
 | 7b-ii slices 1/2, R2-R10 (**being repaired, `codex/7b-ii-build`**) | Real D1/D2 task/gates and Dispatcher waits before integration opens; unit geometry, exact approval identity and admitted unit cutovers for origin; extend only native-to-legacy edge, preserving native-entry conditions and trial/replay. Consume only its completed, reviewed build |
 | 7b-ii slice 3, R11/R12 (same) | Consumer presentation/journal comparison after semantic acceptance, currentness/legacy residual limits, activation and case accounting |
-| 7b-0 slice 1 (**being built**) | Ordinary `GATE_DECISION` producer on `/4` (SD-259) and valid-only REJECT salvage (SD-258). D1/D2 unit-rollback integrations whose ordinary route needs a passing gate, and T18's residual native acceptance where gate-bound, depend on it. SD-257's "disclosed unexecuted" route is bound to 7b-i; whether it extends to these 7b-iii cells is for the build handoff or the stakeholder, not this draft |
+| 7b-0 slice 1 (**being built**) | Projection, retention, refusals and valid-only REJECT salvage (SD-258/SD-259); **admits no ACCEPT**, so it supplies no passing gate. Rerun as affected regression only |
+| 7b-0 slice 2, after Stage S batch 13 is accepted (C75/C76 open) and its source built and qualified (SC-GP-R1) | The first passing `GATE_DECISION` producer (QUALIFIED and UNQUALIFIED together; QUALIFIED cannot discharge GATE). The gate-bound cells of the passing-gate chain paragraph depend on it and stay blocking and unexecuted until it runs; SD-257's route is not extended |
+| 7b-0 slice 3 | Consumer hand-back and receipts that the gate-bound cells link to |
 
 **Kinds outside D1-D4 (reconciliation with plan revision 211).** 7b-i keeps a PLAN cutover refused, **decision
 pending** (SC-7BI-S23-PLAN-WRITE-1, Q10), and stages every other non-D1-D4 cutover (`cutover.staged_integrations`,
@@ -613,7 +643,8 @@ status; no deferred case disappears because rollback tests pass. L10 discloses i
 open G4 part, SC-G2, SC-7BI-S23-PLAN-WRITE-1 with PLAN rollback "decision pending" and other non-D1-D4 kinds
 staged), SD-250's continuous-stay eligibility with its RQ-1 "subject identity" reading and register row 1's
 pending text, SD-251's bar with RQ-2's legacy-protocol consequence and its pending Manual/register wording, the
-7b-0-dependent gate cells, signature freeze and unit trust/loss controls, signed citation limits, no actual baseline
+gate-bound cells still blocked on the passing-gate chain (7b-0 slice 2 after Stage S batch 13's acceptance and
+built, qualified source; SC-GP-R1, C75/Q11 and C76/Q12 open; no SD-257 extension), signature freeze and unit trust/loss controls, signed citation limits, no actual baseline
 recovery, no native-source release requirement, exact reason placement/reachability limits, permanent waits,
 fresh-acceptance gaps, stage fixture compatibility, shared policy-parser effects, SD-111, revision-11 row 2(b),
 and absence of real-ledger, G4 or project approval. In particular, native exit **with no record** gives
@@ -638,7 +669,7 @@ builds. No stage opens a producer before its full applicable validation/replay b
 | Slice | Files / work | Dependencies | First complete acceptance |
 |---|---|---|---|
 | 1 — closed grammar and subject rollback | `src/ssds/ledger/schema.py`, `ledger/read.py`; `derivation/mode_moves.py` or upstream cohesive cutover owner, `history.py`, `state.py`; `admission/engine.py`; inspector's existing projection; `tests/ssds/test_phase_g_7biii_subject.py`, `_records.py`, `_replay.py` | Built 7a 1-4/revision-11 + 7b-i 1-3 (exact commits bound at start); 7b-ii complete and reviewed (being repaired on `codex/7b-ii-build`) as this task's assembly baseline. R1-R4 (SD-250 stay query, SD-251 bar)/R6/R8-R10 | T1-T2 shared grammar/subject lifecycle; T3 subject half; T4-T8 and T25; T19-T21 subject halves; T22 subject semantic routing and T23 subject/no-resolver half. The R4 derived-origin query, SD-250's stay query and SD-251's bar must be complete here, before any subject producer opens. Unit baseline syntax may parse, but explicit SCHEMA_UNSUPPORTED unit-admission/integration/readback guards keep that effect closed until slice 2; source modes do not leak into fold |
-| 2 — unit origin, window and atomic rollback | `derivation/mode_moves.py`, `structural.py`, `frames.py`, `history.py`; `support.py`, `runs.py` only for required binding reconciliation; `admission/engine.py`, `checks.py`, `dispatcher/requests.py`; `_unit.py`, `_integration.py`, `_replay.py` tests | Slice 1; complete 7b-ii 1-3 geometry/trial/fold, built 7b-i query/replay and 7a frame/consumer owners; 7b-0 for gate-bound D1/D2 cells (R9). R4-R8 | T1-T3 unit lifecycle halves, T9-T14/T16-T18 and T15 retained-approval/classification/replay controls (full recutover witness owed by 7b-iv, blocking composed closure), T19-T21 unit halves, T22 unit semantic routing and T23 unit/no-resolver half; remove both staged unit guards only with origin, exact approval, trial suppression, replay and checkpoints together. Full ordinary native consumer requirements run here, never deferred beyond first integration |
+| 2 — unit origin, window and atomic rollback | `derivation/mode_moves.py`, `structural.py`, `frames.py`, `history.py`; `support.py`, `runs.py` only for required binding reconciliation; `admission/engine.py`, `checks.py`, `dispatcher/requests.py`; `_unit.py`, `_integration.py`, `_replay.py` tests | Slice 1; complete 7b-ii 1-3 geometry/trial/fold, built 7b-i query/replay and 7a frame/consumer owners; the passing-gate chain (7b-0 slices 1-3 after batch 13) for gate-bound D1/D2 cells, which otherwise stay blocking and unexecuted. R4-R8 | T1-T3 unit lifecycle halves, T9-T14/T16-T18 and T15 retained-approval/classification/replay controls (full recutover witness owed by 7b-iv, blocking composed closure), T19-T21 unit halves, T22 unit semantic routing and T23 unit/no-resolver half; remove both staged unit guards only with origin, exact approval, trial suppression, replay and checkpoints together. Full ordinary native consumer requirements run here, never deferred beyond first integration |
 | 3 — fixture, presentation and compatibility accounting | Existing `interface/render.py`, `briefing.py`, `dispatcher/schedule.py`, `workflow.py` only where actual reconciliation is needed; `_compatibility.py` tests and receipt producers | Same exact assembled builds; no duplicated revision-11 routes | T22 downstream presentation/journal comparison, T23 citation display and T24 receipts; rerun T18-T23 semantic checks as affected regression, not first acceptance. Link immutable receipts and hand L9g/L10 the outstanding cases |
 
 Every negative is otherwise valid and single-fault where possible. Exact expected values below come from cited
@@ -655,7 +686,7 @@ cannot substitute for its real Admission boundary.
 | T6 | Subject cut over from UNGOVERNED; still-nested-subject positive control; legacy-origin native P covering ex-UNGOVERNED former subject A demoted into P; later unit cutover from UNGOVERNED into P; **legacy-origin unit cutover from LEGACY(p') into P**; **ex-UNGOVERNED content moved out of P's coverage set** by an ordinary native-to-native move before rollback | **SD-251** (bar), SD-250, register row 1, R3: ex-UNGOVERNED content in P's effective-subject coverage set at k-1 gives ENACTMENT_ROLLBACK/no append. Construct nested A inside P's frozen declared scope after a released legacy carve-out to UNGOVERNED, then cut A over to NATIVE; P cuts from LEGACY. Positive control before demotion: otherwise eligible P rolls back to LEGACY while ex-UNGOVERNED A remains a nested effective subject and stays NATIVE; A and its parts are outside P's coverage set at k-1. Demotion branch: A demotes within NATIVE and enters that set; **changed expected value:** P's stay is unbroken (SD-250), so the bar is the isolated refusal: assert ENACTMENT_ROLLBACK from the origin query with the stay query passing (was: report a C2 refusal if P's tenure changed and leave guard coverage unmet). Unit cutover from UNGOVERNED into P: **changed**: P otherwise eligible under SD-250, SD-251 refuses (was a C2 refusal). **New positives:** the legacy-origin import from LEGACY(p'), p' possibly != p, does not block; P rolls back whole to LEGACY(p) (RQ-2 consequence, disclosed); after the move-out, P's rollback is admitted ("while it covers") and the moved unit keeps NATIVE under its new subject. **New negative:** mutant reading only s's own origin, not each covered unit's, must fail the demotion branch. Subject cut over from UNGOVERNED: SD-228 refusal. No G4 claim (SC-L9T1-1 G4 part open) |
 | T7 | Pre-cutover legacy import, native witness, rollback with same legacy triple; fresh LEGACY_ACCEPTANCE later | §19.7/§7.6: old import/witness absent from new ACC; historical native bind unchanged; fresh qualifying import may cite the same actual pre-cutover acceptance evidence for an unchanged accepted scope/revision/protocol; old import itself never revives. Wrong scope/revision/evidence negative fails the real import owner. No assertion of disputed SC-G2 P |
 | T8 | Rollback with unrelated native subject; subsequent legacy record/ordinary commit and pending pre-rollback task | §19.1/19.7/R6: no global halt, unaffected native obligations preserved, rolled scope derives legacy semantics; pending work revalidated, no stale native governance or implicit re-cutover |
-| T9 | Native unit/root/composite into existing legacy T with p equal/different from prior origin; native-genesis unit; actual prior unit/subject-cutover histories | §19.1/SD-228/S-25(c): permitted origins can reach real integration; target equals T's LEGACY(p); no native-source LEGACY_RELEASE or native cutover condition 3 imposed |
+| T9 | Native unit/root/composite into existing legacy T with p equal/different from prior origin; native-genesis unit; actual prior unit/subject-cutover histories | §19.1/SD-228/S-25(c): permitted origins can reach real integration; target equals T's LEGACY(p); no native-source LEGACY_RELEASE or native cutover condition 3 imposed. **Gate-bound D1/D2 legs** (Repair 1): blocking and unexecuted until the passing-gate chain runs |
 | T10 | Own ex-UNGOVERNED unit entry, own subject cutover followed by demotion, inherited containing-subject entry; later native-to-native move/promotion; mixed-origin composite member | S-25(c)/§19.1 no-way-back: origin persists; lifecycle ENACTMENT_ROLLBACK for prohibited departure, including covered member (§19.1 for a unit; SD-251 for a covering subject); SC-L9T1-1's G4 part open, no G4 claim. Actual membership history, not seeded model list |
 | T11 | Native genesis proven versus missing historical tree/origin; earlier native stay versus current entry | S-25(c), §21.6/R4: genesis absence is decidable allowed unit origin, unavailable is not; last genuine current-stay entry decides. Multi-stay synthetic query diagnostic labelled, full re-cutover reserved 7b-iv |
 | T12 | Unit ADMITTED/bogus frame, journal-only result, ended/integrated carrier, duplicate across rebase, distinct roots | §7.5/19.1/R5: ENACTMENT_FRAME for each bad window, distinct disjoint roots can admit; no unit effect at lifecycle position; ordinary item authority retained |
@@ -663,8 +694,8 @@ cannot substitute for its real Admission boundary.
 | T14 | Legal native exit without record; append malformed rollback attempt then resubmit carrier | GL 7b-iii/B9-G11: missing approval STRUCT_MODE_MIXED with existing classification; failed lifecycle appended nothing and cannot supply approval; no movement |
 | T15 | Pending unit rollback X; source S rolls back, 6b to UNGOVERNED with release, recuts to same NATIVE token; separately loss/compromise of pending approval | R7 explicit choice: for still-pending X and otherwise eligible approval/legal geometry, changed stay -> REF_TARGET/merit/ended X/no move, not ENACTMENT_ROLLBACK. Complete composition/witness owned by 7b-iv; earlier pending/frame refusal must be reported if it prevents that isolation. Loss/compromise without identity drift -> ENACTMENT_MISSING/non-merit and Dispatcher waits under retained unit controls. Defensive ENACTMENT_ROLLBACK classification/replay checked, no natural isolated wait claimed |
 | T16 | Failure plus co-submitted effect-dependent legacy judgment and independent never-lost record; ordinary and principal/human callers | §8.3/R7: trial cannot remove native duties or admit effect-dependent record; independently admissible never-lost salvage retained. No legacy routing/membership/tenure leak |
-| T17 | Real successful unit integration, two roots with one bad approval, S survives versus S=u demoted | §19.1/§1.6/R5: all-or-none; at k S/T modes unchanged, scopes/tenures change; demoted u tenure None/ACC empty; root/descendants route T, no per-part state |
-| T18 | Unit residual native S/new legacy T acceptance; old exact T import with equal bytes; unrelated subject control | §19.1/19.4/19.7: changed scopes exclude old acceptances; actual ordinary native requirements honored, fresh post-integration T import required; pre-cutover evidence reusable only if it actually accepts the new enlarged exact triple, not merely old equal bytes; unrelated acceptance preserved; legacy gap not declared P |
+| T17 | Real successful unit integration, two roots with one bad approval, S survives versus S=u demoted | §19.1/§1.6/R5: all-or-none; at k S/T modes unchanged, scopes/tenures change; demoted u tenure None/ACC empty; root/descendants route T, no per-part state. **Gate-bound D1/D2 legs** (Repair 1): blocking and unexecuted until the passing-gate chain runs |
+| T18 | Unit residual native S/new legacy T acceptance; old exact T import with equal bytes; unrelated subject control | §19.1/19.4/19.7: changed scopes exclude old acceptances; actual ordinary native requirements honored, fresh post-integration T import required; pre-cutover evidence reusable only if it actually accepts the new enlarged exact triple, not merely old equal bytes; unrelated acceptance preserved; legacy gap not declared P. **Gate-bound D1/D2 legs** of the residual native acceptance (Repair 1): blocking and unexecuted until the passing-gate chain runs |
 | T19 | Cold/warm checkpoints immediately before/after record/integration/import; append after cached origin query; old cache key | §21.6/§7.6/R8: same historic/head mode, membership, tenure, ACC, bind/run/obligation/origin and codes; old key rebuild; no future or stale-origin permission |
 | T20 | Shape-valid manufactured histories with wrong source/origin/window/signature, premature unit integration, missing permission; malformed stored baseline | §19.1/§21.6/R8: semantic bad position Undecidable with prior prefix readable and no half state; malformed/authentication corruption follows reader integrity owner; no positive qualification from fabricated chain |
 | T21 | Scratch production constructors default and explicit opt-in+F1, ordinary-request smuggling, `/4` collection, old-system new form | F1/GR9/GR13/SD-229/R10: no native rollback append/effect, no production publisher; old-system activation refused before fold, collection stays /3; shared old valid behavior retained |
