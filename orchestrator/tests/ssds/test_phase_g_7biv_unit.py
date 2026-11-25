@@ -1,0 +1,87 @@
+"""7b-iv slice 1, T7: a retained unit's round trip S(legacy) -> T(native) -> L(legacy) -> native destination.
+
+Oracles: Manual §19.1/§19.4-§19.7, register revision-10 row 1; repaired 7b-ii-R2-R8 (unit geometry, approval
+eligibility before attribution, release against the exact legacy source tenure, ENACTMENT_MISSING / ENACTMENT_RELEASE
+non-merit waits) and 7b-iii-R4/R5 (native exit, origin from the current stay's genuine entry); 7b-iv-R4/R8. Every
+crossing has its own signed record and carrier enactment through real Admission, Git publication and History.
+"""
+from unittest import TestCase
+
+from ssds.admission.checks import on_merits
+from ._rollback_fixture import fixture
+from ._unit_rollback_fixture import Units
+from .test_phase_g_7a_schema import LEGACY, NATIVE
+
+
+class RoundTrip(Units):
+    FOLLOWUPS = ("concurrent", "cut", "demote", "restore", "again")
+
+    def first_stay(self):
+        """s2 cut over (7b-i); p enters s2 from LEGACY s1 with s1's release (7b-ii); p exits to LEGACY s4 (7b-iii)."""
+        self.s2_native()
+        self.first_release = None
+        self.proposal(subject="s1")
+        self.move("item", "s2")
+        self.cutover(self.unit_cutover_record(LEGACY))
+        self.first_witness = self.acceptance("s2", frame=self.frame())
+        self.first_release = self.release("p")
+        self.review()
+        k_in = self.integrate()
+        self.exit_carrier("concurrent", "s4")
+        self.cutover(self.unit_rollback_record())
+        self.review()
+        k_out = self.integrate()
+        return k_in, k_out
+
+    def second_entry(self, *, record=True, witness=True):
+        """p's second crossing into NATIVE s2, from its actual legacy source s4, on a new carrier ``again``."""
+        self.proposal(subject="s4")
+        self.move("again", "s2")
+        if record:
+            self.cutover(self.unit_cutover_record(LEGACY))
+        w = self.acceptance("s2", frame=self.frame()) if witness else None
+        self.review()
+        return w
+
+
+class UnitRoundTrip(TestCase):
+    def test_t7_second_entry_needs_l_release_and_its_own_t_acceptance(self):
+        """R4/ii-R5/ii-R8: the final cutover uses the actual legacy source L=s4. s1's first release cannot be
+        laundered into s4's tenure: ENACTMENT_RELEASE (non-merit), nothing moves. With s4's own release the entry
+        integrates; T's enlarged triple counts only the new carrier's acceptance; p's origin is the new entry."""
+        from ssds.derivation.rollback import origin
+        with fixture(RoundTrip) as f:
+            k_in, k_out = f.first_stay()
+            s = f.state()
+            self.assertEqual((s.view.structure.subj("u"), s.mode_spec("s4")), ("s4", LEGACY))
+            self.assertEqual(f.p_home, "s4")
+            w2 = f.second_entry()
+            ref, head = f.ref(), f.head()
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_RELEASE"}), got)
+            self.assertFalse(on_merits(set(got.reasons)))
+            self.assertEqual((f.ref(), f.head(), f.state().view.structure.subj("u")), (ref, head, "s4"))
+            f.release("p")
+            k2 = f.integrate()
+            d = f.derive()
+            self.assertEqual((d.s.view.structure.subj("u"), d.s.mode_spec("s2"), d.s.mode_spec("s4")),
+                             ("s2", NATIVE, LEGACY))
+            self.assertEqual(d.s.tenure("s2"), k2)
+            self.assertEqual(d.acceptances("s2"), [w2["id"]], "only the new carrier's own acceptance")
+            self.assertFalse(d.binds_tenure(f.first_witness["id"], "s2", k2))
+            o = origin(d.s, "p")
+            self.assertEqual((o.kind, o.entry, o.source), ("UNIT_CUTOVER", k2, LEGACY), "the new stay's genuine entry")
+            self.assertLess(k_in, k_out)
+            self.assertLess(k_out, k2)
+
+    def test_t7_legal_second_entry_without_a_record_waits_enactment_missing_only(self):
+        """R8/ii-R8 (#69/P1): a legal crossing into NATIVE with no record -> exactly {ENACTMENT_MISSING}, non-merit;
+        T's own missing acceptance gives no ENACTMENT_CUTOVER from T's preflight; nothing moves."""
+        with fixture(RoundTrip) as f:
+            f.first_stay()
+            f.second_entry(record=False, witness=False)
+            ref = f.ref()
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_MISSING"}), got)
+            self.assertFalse(on_merits(set(got.reasons)))
+            self.assertEqual((f.ref(), f.state().view.structure.subj("u")), (ref, "s4"))

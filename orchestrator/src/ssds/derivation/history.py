@@ -63,7 +63,9 @@ class RecordFact:
 # Version 10 validates and folds version rollback (7b-iii): the SD-250 stay and SD-251 origin queries.
 # Version 11 also validates a native unit exit's approval and final Y before its membership fold (7b-iii slice 2).
 # Version 12 binds a /4 prospective acceptance of a subject continuing in its mode (a residual S) by §7.6 alone.
-DERIVATION_VERSION = "ssds-derivation/12"
+# Version 13 excludes from a cutover an own acceptance used in a native frame of an earlier tenure (SD-254, 7b-iv);
+# on /4 an ACCEPT is answered only by an acceptance that counts for the (prospective) tenure, as ACC reads it.
+DERIVATION_VERSION = "ssds-derivation/13"
 
 
 class CheckpointInvalid(ValueError):
