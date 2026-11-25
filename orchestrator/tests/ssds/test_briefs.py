@@ -213,6 +213,10 @@ class GateAndDecisionBriefs(unittest.TestCase):
         brief = renderer(w).brief(gate)
         self.assertEqual([t for t, _ in brief.sections], GATE_SECTIONS, "§16.6: the evidence core first")
         self.assertIn("decision asked: GATE_DECISION", section(brief, "1. Evidence core"))
+        # SD-255 / item 144: a missing classifier cannot establish that no records are missing.
+        self.assertIn("known missing realized records: classification is not implemented", brief.text)
+        self.assertNotIn("Admission classifies them", brief.text)
+        self.assertNotIn("known missing realized records: classification is not implemented; none recorded", brief.text)
         self.assertEqual(section(brief, "3. D1/D2 revision assessments"), "not a D1/D2 revision")
         self.assertIn("adequacy and qualification", section(brief, "5. Allowed outcomes and required fields"))
 
