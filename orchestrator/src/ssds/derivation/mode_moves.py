@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import SYSTEM_UNITS, TreeView
-from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS, is_mode, lifecycle_message, verify_sshsig
+from ssds.ledger.read import CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_unit_cutover, is_mode, lifecycle_message, verify_sshsig
 
 from .modes import mode_key
 from .state import T
@@ -48,7 +48,10 @@ def cross_mode_moves(frame: Any, effect: TreeView) -> tuple[dict[str, Move], set
         if not source or not destination or source == destination or destination == uid:
             continue
         before, after = mode_key(frame.h.mode(frame.n, source)), mode_key(frame.mode_spec(destination))
-        if before == after or {before[0], after[0]} - OPERATIVE_MODES:
+        native = (frame.h.ruleset(frame.n)["system"] == CUTOVER_RULESET
+                  and before[0] in OPERATIVE_MODES and after[0] == "NATIVE"
+                  and dict(frame.h.mode(frame.n, destination)) == dict(frame.mode_spec(destination)))
+        if before == after or not native and {before[0], after[0]} - OPERATIVE_MODES:
             continue
         if old.kind(uid) != new.kind(uid) or old.domain(uid) != new.domain(uid) or old.kind(uid) == "EXTERNAL":
             continue
@@ -131,6 +134,10 @@ def transition_problems(support, record):
     from .frames import frame_at, transformation_of
     from .legacy_release import move_release_applies
 
+    if is_unit_cutover(record["fields"]):
+        from .unit_cutover import transition_problems as native_problems
+
+        return native_problems(support, record)
     state = support.s
     if state.h.ruleset(state.n)["system"] not in JOINT_FIXTURE_SYSTEMS:
         return ["a unit MODE_TRANSITION is not admitted until its carrier path exists (L8k; NATIVE at L9)"]

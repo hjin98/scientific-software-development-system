@@ -48,7 +48,7 @@ from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, 
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
-from ssds.ledger.read import (CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_subject_cutover, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
+from ssds.ledger.read import (CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_subject_cutover, is_unit_cutover, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
                               submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
@@ -1396,7 +1396,8 @@ class Admission:
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
-                if change is not None and staged_cutover_integrations(change):
+                from ssds.derivation.unit_cutover import staged_integrations as staged_units
+                if change is not None and (staged_cutover_integrations(change) or staged_units(change)):
                     change = None  # retain 7a-R8 outside the bounded D1-D4 build
                 if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
                                            or "ENACTMENT_CUTOVER" in reasons
@@ -2272,7 +2273,7 @@ def unread_target(record: Mapping[str, Any], *, offers: bool = False) -> bool:
     """Refuse unsupported forms before their step-2 readers run, preserving the R25 salvage path."""
 
     kind = record.get("kind")
-    if kind == "MODE_TRANSITION" and is_subject_cutover(record.get("fields", {})):
+    if kind == "MODE_TRANSITION" and (is_subject_cutover(record.get("fields", {})) or is_unit_cutover(record.get("fields", {}))):
         return True  # 7a-R3: the new lifecycle form never enters an ordinary request trial
     if kind not in _READ_TARGETS:
         return False
@@ -2516,7 +2517,8 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     frame = integration_frame(candidate, support, head)
     if isinstance(frame, str):
         return {frame}
-    if staged_cutover_integrations(frame):
+    from ssds.derivation.unit_cutover import staged_integrations as staged_units
+    if staged_cutover_integrations(frame) or staged_units(frame):
         return {"SCHEMA_UNSUPPORTED"}  # resume scope retains 7a-R8 for these forms
     y = frame.x
     x = y.rebases or y.id

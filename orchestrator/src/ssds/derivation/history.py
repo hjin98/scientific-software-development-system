@@ -27,7 +27,7 @@ from ssds.content import (
     decl_to_json,
     value_from_json,
 )
-from ssds.ledger.read import CUTOVER_RULESET, is_subject_cutover, JOINT_FIXTURE_SYSTEMS, L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, SCHEMA_VERSION, SUPPORTED_SYSTEMS, Chain, submits
+from ssds.ledger.read import CUTOVER_RULESET, is_subject_cutover, is_unit_cutover, JOINT_FIXTURE_SYSTEMS, L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, SCHEMA_VERSION, SUPPORTED_SYSTEMS, Chain, submits
 
 from .modes import admitted_mode, initial_modes
 
@@ -169,6 +169,9 @@ class History:
                 and body["admission"]["decision"] == "ACCEPT" and body["admission"].get("integrates"):
             from .cutover import integration_effect
 
+            from .unit_cutover import integration_effect as unit_effect
+
+            unit_effect(self, entry.position, body["admission"])
             cutover_modes = integration_effect(self, entry.position, body["admission"])
         if problem is not None:
             from .publication import Undecidable
@@ -780,7 +783,7 @@ def _entry_system_problem(entry, before: str, after: str) -> str | None:
         return problem
     lifecycle = entry.lifecycle
     if lifecycle and lifecycle["kind"] == "MODE_TRANSITION":
-        if is_subject_cutover(lifecycle["fields"]) and before != CUTOVER_RULESET:
+        if (is_subject_cutover(lifecycle["fields"]) or is_unit_cutover(lifecycle["fields"])) and before != CUTOVER_RULESET:
             return f"subject cutover is unsupported at position {position}"
         if before == CUTOVER_RULESET and "mode" in lifecycle["fields"] and \
                 lifecycle["fields"]["mode"]["mode"] == "NATIVE":
