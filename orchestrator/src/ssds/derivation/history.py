@@ -58,7 +58,8 @@ class RecordFact:
 # Version 5 validates and folds subject cutover at its integrating admission.
 # Version 6 also retains the resume's staged boundary for other subject kinds.
 # Version 7 validates native unit premises before membership folds and binds enlarged destinations.
-DERIVATION_VERSION = "ssds-derivation/7"
+# Version 8 also validates a native unit record's original pending-carrier window on replay.
+DERIVATION_VERSION = "ssds-derivation/8"
 
 
 class CheckpointInvalid(ValueError):

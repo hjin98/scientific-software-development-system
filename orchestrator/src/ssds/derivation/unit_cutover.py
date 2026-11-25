@@ -42,6 +42,17 @@ def transition_problems(support, record):
         return ["ENACTMENT_FRAME: a unit cutover needs a pending admitted producing result"]
     if records(state, c.enactment, fields["unit"]):
         return ["ENACTMENT_FRAME: this root already has a native decision in this enactment"]
+    # Reconstruct the window here, not only in the writer: authenticated replay
+    # must reject a later decision even when its frame remains structurally legal.
+    from .workflow import Workflow
+
+    workflow = Workflow(support)
+    original = c.transformation.rebases or c.transformation.id
+    items = workflow.items.all
+    pending = any(item.pending is not None and item.pending.transformation == original
+                  for item in (*items, *(part for item in items for part in item.parts)))
+    if not pending and workflow.contract_pending(original) is None:
+        return ["ENACTMENT_FRAME: the unit transition's carrier is no longer pending"]
     frame = frame_at(state.h, state.n, c.transformation, c.enactment)
     move = frame.structural.mode_moves[0].get(fields["unit"])
     if not frame.exists or move is None or move.after[0] != "NATIVE":

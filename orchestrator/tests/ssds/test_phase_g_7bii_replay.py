@@ -61,7 +61,7 @@ class Replay(TestCase):
                 self.assertEqual([snapshot(warm,n,j) for n in range(warm.last+1)],expected)
             self.assertEqual(h.view(k-1).structure.subj('u'),'s1')
             self.assertEqual(h.view(k).structure.subj('u'),'s2')
-            for version in ('ssds-derivation/5','ssds-derivation/6'):
+            for version in ('ssds-derivation/5','ssds-derivation/6','ssds-derivation/7'):
                 cache=json.loads(caches[1]);cache['key']['system']=version
                 with self.assertRaises(CheckpointInvalid):
                     history(f,json.dumps(cache).encode())
@@ -129,4 +129,30 @@ class Replay(TestCase):
             h=History(chain,f.trees,ancestry=f.graph,parents=f.admission.parents)
             self.assertEqual(h.view(last.position).structure.subj('u'),'s1')
             with self.assertRaisesRegex(Undecidable,'verifying human approval'):
+                State(h)
+
+    def test_t21_signed_late_approval_of_ended_carrier_is_undecidable(self):
+        from ssds.ledger.append import append_entry
+        from ssds.ledger.read import read_chain,with_id
+        from ._fixtures import lifecycle_body,sshsig,record
+        from ._scenario import attested,content
+        with fixture() as f:
+            f.prepare();frame=f.frame()
+            basis=[content(f.item,f.state().view.rev(f.item))]
+            basis.extend(content(u,frame.candidate_rev(u)) for u in sorted(frame.changed))
+            verdict=record('REVIEW',target={'transformation':f.x},outcome='NO_PASS',actor=f.human(),
+                           frame={'transformation':f.x},basis=basis)
+            self.assertIn(verdict['id'],f.by_human(*attested(verdict)).admitted)
+            self.assertIsNone(f.w().items.of(f.o.id).pending)
+            r=f.cutover_record()
+            f.assert_refused('ENACTMENT_FRAME',r)
+            last=f.last();sig=sshsig(f.private,f.admission.lifecycle_message(r))
+            forged=with_id({**r,'provenance':{'approval':{'actor':f.human(),'signature':sig}}})
+            body=lifecycle_body(last.position+1,forged,f.head())
+            body.update(prev=last.digest,host_key_id=f.admission.key.key_id,incarnation_id=f.admission.incarnation_id)
+            append_entry(f.ledger,body,f.admission.key,last.commit,referenced=[f.head()])
+            chain=read_chain(f.ledger,'demo');self.assertIsNone(chain.halt)
+            h=History(chain,f.trees,ancestry=f.graph,parents=f.admission.parents)
+            self.assertEqual(h.view(last.position).structure.subj('p'),'s1')
+            with self.assertRaisesRegex(Undecidable,'no longer pending'):
                 State(h)

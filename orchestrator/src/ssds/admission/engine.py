@@ -1044,11 +1044,9 @@ class Admission:
                 problems = cutover_problems(support, record)
             elif not problems and "unit" in record["fields"]:
                 problems = transition_problems(support, record)
-                if not problems:
+                if not problems and not is_unit_cutover(record["fields"]):
+                    # Native unit admission and replay share their window check.
                     x = record["frame"]["transformation"]
-                    if is_unit_cutover(record["fields"]):
-                        bound = transformation_of(state, x)
-                        x = bound.rebases or bound.id
                     workflow = Workflow(support)
                     items = workflow.items.all
                     pending = any(item.pending is not None and item.pending.transformation == x
