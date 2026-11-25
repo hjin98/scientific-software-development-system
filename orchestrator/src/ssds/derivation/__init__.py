@@ -10,6 +10,7 @@ and equals derivation from scratch; storing it is its caller's.
 """
 
 from . import queries
+from .gate_core import gate_preview, gate_preview_basis, PREVIEW_FORMAT
 from .queries import consulted, imported_status  # another ledger's consultation (Phase G plan §3.7 8d)
 from .queries import unconsulted_reason  # why a git pin names no triple (gate-lift plan R169)
 from .queries import newer_accepted  # the mapped subject's accepted current triple (gate-lift plan R175)

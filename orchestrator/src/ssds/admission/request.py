@@ -18,6 +18,7 @@ identical request is recognised and returns the recorded decision, appending not
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Mapping
 from typing import Any
 
@@ -227,7 +228,23 @@ def never_lost(record: Mapping[str, Any]) -> bool:
     return kind in RUNNER_OBSERVATIONS and str(record.get("actor", "")).startswith("machinery:")
 
 
+def preparation_problems(request: Any) -> list[str]:
+    """The existing bounds/secret/schema checks before retaining a new unsigned showing.
+
+    Admission still performs its own checks on the signed request. This preflight
+    supplies no authentication, authorization or gate judgment.
+    """
+    from .checks import request_problems, record_problems, too_deep, verified_objects
+    from ssds.ledger.read import record_violations
+
+    problems = set(request_problems(request) + [problem for record in request["records"]
+                   for problem in record_problems(record, record_violations)])
+    if any(too_deep(json.loads(data)) for data in verified_objects(request["objects"])[0].values()):
+        problems.add("SCHEMA_BOUND")
+    return sorted(problems)
+
+
 __all__ = ["ATTESTATION_FIELDS", "AdmissionHalted", "AppendRefused", "BoundaryRefused", "ENVELOPE_FIELDS",
            "EntryInvalid", "REPORT_KINDS", "REQUEST_FIELDS", "ROUTES", "RUNNER_OBSERVATIONS", "attestation_message",
            "binding_digest", "binding_object", "envelope_digest", "envelope_message", "expected_head", "never_lost",
-           "observe_only", "PublicationWaiting", "request_id", "request_message", "resubmitted", "shadow_boundary"]
+           "observe_only", "preparation_problems", "PublicationWaiting", "request_id", "request_message", "resubmitted", "shadow_boundary"]

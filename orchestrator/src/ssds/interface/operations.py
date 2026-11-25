@@ -29,6 +29,7 @@ from typing import Any, Protocol
 
 from ssds import derivation
 from ssds.ledger.qualification import HighWaterMark, Qualification, WitnessSpec, currentness, lineage_witnesses
+from ssds.core.api.v1 import canonical_json
 
 from .render import Doctrine, Renderer
 
@@ -36,6 +37,40 @@ from .render import Doctrine, Renderer
 class Refused(ValueError):
     """A request the Interface refuses before presenting anything: an unknown query class, arguments the query
     cannot take, a reference naming nothing, or content that cannot be read."""
+
+
+def prepare_gate_reject(presented: Any, record: dict) -> tuple[dict, dict[str, str]]:
+    """An unsigned /4 REJECT of the current derived gate, with its exact displayed data.
+
+    Prepare never signs or admits; both ACCEPT qualifications remain unbuilt.
+    Existing signed/historical objects pass unchanged through the submit path.
+    """
+    if record.get("outcome") != "REJECT":
+        raise Refused("both gate ACCEPT qualifications await the SD-255 source and slice 2")
+    w = presented.workflow
+    if w is None or presented.head["label"] != "QUALIFIED":
+        raise Refused("a gate showing requires a qualified rendering head")
+    if isinstance(record.get("frame"), dict):
+        named = record["frame"].get("transformation")
+        if not isinstance(named, str):
+            raise Refused("a gate frame must name a transformation")
+        state = derivation.frame_state(w.s.h, w.s.n, named, w.s)
+        if state is None:
+            raise Refused("the requested gate frame does not exist at the rendering head")
+        w = derivation.Workflow(derivation.Support(state))
+    target = record.get("target")
+    if not isinstance(target, dict):
+        raise Refused("a gate decision must name its gate and subject triple")
+    gate = next((o for o in w.of_kind("GATE") if o.target == {k: v for k, v in target.items() if k != "core"}), None)
+    if gate is None:
+        raise Refused("the requested gate and subject triple are not derived at the rendering head")
+    core = derivation.gate_preview(w, gate, presented.head)
+    data = canonical_json(core)
+    digest = "sha256:" + hashlib.sha256(data).hexdigest()
+    minimum = derivation.gate_preview_basis(core)
+    basis = list(record.get("basis") or [])
+    basis.extend(entry for entry in minimum if entry not in basis)
+    return {**record, "target": {**target, "core": digest}, "basis": basis}, {digest: data.decode("utf-8")}
 
 
 class LedgerAccess(Protocol):

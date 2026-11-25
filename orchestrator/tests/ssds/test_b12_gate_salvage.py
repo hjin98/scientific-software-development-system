@@ -121,7 +121,7 @@ class Rejects4(GateLedger):
         core = next(iter(objects))
         rec = self.reject(core=core)
         got = self.send(rec, objects=objects)
-        self.assertEqual(got.decision, "REJECT", got)  # producer remains gated, R151
+        self.assertEqual(got.decision, "ACCEPT", got)  # 7b0 slice 1: valid /4 REJECT's ordinary path is built.
         self.assertIn(rec["id"], got.admitted, "SD-258/SD-259: valid holder REJECT kept")
         s = self.admission_support().s
         self.assertIn(rec["id"], s.records)

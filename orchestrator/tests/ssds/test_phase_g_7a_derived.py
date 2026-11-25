@@ -158,7 +158,8 @@ class Changed(Cutover4DispatchFixture):
         # The inherited ordinary-gate producer is still staged out. This is
         # explicitly a post-authentication derivation diagnostic, not a seeded
         # discharge or a claim that Admission admitted this gate.
-        self.assertEqual(got.reasons, ("SCHEMA_UNSUPPORTED",))
+        self.assertEqual((got.decision, got.reasons), ("REJECT", ()))
+        self.assertEqual(dict(got.refused).get(gate["id"]), ("SCHEMA_UNSUPPORTED",))
         from dataclasses import replace
         from ssds.derivation.history import History
         from ssds.ledger.read import Chain, read_chain

@@ -47,12 +47,11 @@ def gate_record(f, assessment=None, *, workflow=None, obligation=None):
         obligation, = w.of_kind('GATE')
     g = obligation
     from .test_admission_requests import stored
-    from ssds.interface.render import Renderer
-    brief = Renderer(w, {}, lambda *_: None).gate(g)
-    # §16.6: retain the separable evidence core, not the whole task brief
-    # (whose embedded actor fingerprints are not plain-text object tokens).
-    text = dict(brief.sections)['1. Evidence core']
-    f.gate_objects = stored(text)
+    from ssds.derivation import gate_preview
+    # Slice 1 uses the same structured partial projection as the real prepare
+    # producer. Rendered section prose is not a canonical stored object.
+    # This supplies no positive Admission path or source-completeness claim.
+    f.gate_objects = stored(gate_preview(w, g, {}))
     digest, = f.gate_objects
     return record('GATE_DECISION', target={**g.target, 'core': digest},
                   outcome='ACCEPT', actor=f.human(), frame={'transformation': f.x},
@@ -116,7 +115,8 @@ class Consumers(TestCase):
                 admission = f.composed()
                 prior = (f.state().tenure('s1'), f.ref())
                 got = admit_gate(f, gate)
-                self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+                self.assertEqual((got.decision, got.reasons), ('REJECT', ()))
+                self.assertEqual(dict(got.refused).get(gate['id']), ('SCHEMA_UNSUPPORTED',))
                 self.assertNotIn(gate['id'], got.admitted)
                 self.assertIn('gates', f.due().unmet)
                 refused = admission.admit(f.integrating_request())
@@ -135,7 +135,8 @@ class Consumers(TestCase):
             for g in gates:
                 gate = gate_record(f, workflow=w, obligation=g)
                 got = admit_gate(f, gate)
-                self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+                self.assertEqual((got.decision, got.reasons), ('REJECT', ()))
+                self.assertEqual(dict(got.refused).get(gate['id']), ('SCHEMA_UNSUPPORTED',))
                 self.assertNotIn(gate['id'], got.admitted)
             refused = admission.admit(f.integrating_request())
             self.assertEqual(refused.decision, 'REJECT')
@@ -151,7 +152,8 @@ class Consumers(TestCase):
             gate = gate_record(f, r)
             got = admit_gate(f, gate)
             if gate['id'] not in got.admitted:
-                self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+                self.assertEqual((got.decision, got.reasons), ('REJECT', ()))
+                self.assertEqual(dict(got.refused).get(gate['id']), ('SCHEMA_UNSUPPORTED',))
             # Companion test pins today's refusal. This cell becomes an
             # unexpected success requiring removal of expectedFailure at 7b-0.
             self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
@@ -182,7 +184,8 @@ class Consumers(TestCase):
             gate = gate_record(f, r)
             got = admit_gate(f, gate)
             if gate['id'] not in got.admitted:
-                self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+                self.assertEqual((got.decision, got.reasons), ('REJECT', ()))
+                self.assertEqual(dict(got.refused).get(gate['id']), ('SCHEMA_UNSUPPORTED',))
             self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
             f.publish_change()
 
@@ -196,6 +199,7 @@ class Consumers(TestCase):
                 gate = gate_record(f, workflow=w, obligation=g)
                 got = admit_gate(f, gate)
                 if gate['id'] not in got.admitted:
-                    self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+                    self.assertEqual((got.decision, got.reasons), ('REJECT', ()))
+                    self.assertEqual(dict(got.refused).get(gate['id']), ('SCHEMA_UNSUPPORTED',))
                 self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
             f.publish_change()

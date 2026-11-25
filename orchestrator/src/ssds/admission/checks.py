@@ -390,11 +390,13 @@ def referenced_revisions(record: Mapping[str, Any]) -> set[tuple[str, str]]:
     return out
 
 
-def referenced_objects(record: Mapping[str, Any]) -> set[str]:
+def referenced_objects(record: Mapping[str, Any], *, gate_cores: bool = True) -> set[str]:
     """The ``LEDGER``-store object digests a record's refs name, and a realization's evaluated outcome, which the
     ledger stores beside it (§17.3; Phase F reading F97)."""
 
     out = {r["digest"] for r in record.get("refs") or [] if isinstance(r, Mapping) and r.get("store") == "LEDGER"}
+    if gate_cores and record.get("kind") == "GATE_DECISION" and is_digest((record.get("target") or {}).get("core")):
+        out.add(record["target"]["core"])
     fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
     if record.get("kind") == "REALIZATION" and is_digest(fields.get("evaluated")):
         out.add(fields["evaluated"])

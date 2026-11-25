@@ -767,6 +767,11 @@ class Renderer:
             "tensions found by the relying search:",
             *[f"- {_json(t)}" for t in (derivation.queries.tensions(self.w, subject) if subject else [])],
             "known missing realized records: classification is not implemented (SC-GP-R1; SD-255)"])
+        if self.s.h.ruleset(self.s.n)["system"] == "ssds-rules/4":
+            core = _json(derivation.gate_preview(self.w, o, self.head))
+            core += "\nknown missing realized records: classification is not implemented (SC-GP-R1; SD-255)"
+            if not self.w.eligible_judges(o):
+                core += "\nWAITING: no human gate holder designated by policy"
         rev = self.s.cur(subject) if subject in self.s.view.structure.units else None
         earlier = []
         for kind in ("GATE_DECISION", "ACCEPTANCE"):
