@@ -31,6 +31,7 @@ from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
 from ssds.derivation import unit_cutover_codes, staged_cutover_integrations, cutover_conditions, OfferIntegrationCheck, integration_offer_check, move_approval_code
+from ssds.derivation import unit_rollback_codes  # 7b-iii-R7: native unit exits wait non-merit
 from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
                              integration_target, integration_trial, passing, transformation_of)
 
@@ -150,9 +151,12 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
     cutover_missing = any(q.missing for q in cutover_conditions(workflow.d, frame))
     enactments = enactment_preflight(workflow.d, frame)
     move_code = move_approval_code(workflow.d, frame)
-    if staged_cutover_integrations(frame) or cutover_missing or any(proof.waiting_for for proof in enactments) or move_code == "ENACTMENT_MISSING" or native_codes & {"ENACTMENT_MISSING", "ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}:
+    exit_codes = unit_rollback_codes(workflow.d, frame)  # 7b-iii-R7
+    if staged_cutover_integrations(frame) or cutover_missing or any(proof.waiting_for for proof in enactments) or move_code == "ENACTMENT_MISSING" or native_codes & {"ENACTMENT_MISSING", "ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"} \
+            or exit_codes & {"ENACTMENT_MISSING", "ENACTMENT_ROLLBACK"}:
         unmet.add("enactment")
-    if claimed is not None and "enactment" not in unmet and move_code != "REF_TARGET" and "REF_TARGET" not in native_codes:
+    if claimed is not None and "enactment" not in unmet and move_code != "REF_TARGET" and "REF_TARGET" not in native_codes \
+            and not exit_codes & {"REF_TARGET", "STRUCT_MODE_MIXED"}:
         # Only evaluate a claimed predicate on an enactable Y. CONTRACT has no discharge predicate (R125).
         after = Workflow(integration_trial(workflow.d, frame, head))
         item = after.items.of(o)

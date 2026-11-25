@@ -1,0 +1,569 @@
+"""7b-iii slice 2, T9-T18: unit rollback - origin, record window, approval and atomic integration.
+
+Oracles: Manual §19.1 (a unit leaving NATIVE is a version rollback of that unit; it goes only to a LEGACY(p) subject
+by a human-gated record naming the baseline; a unit that entered NATIVE from UNGOVERNED has no way back), §1.6, §7.4-
+§7.6, §8.3, §19.4, §19.6 (no release is required leaving NATIVE), §19.7; SD-228, SD-231, S-25(c), SD-111; GL 7b-iii
+and B9-G11 (no record: STRUCT_MODE_MIXED); 7b-iii-R4/R5/R7 and repaired 7b-ii R2/R7/R8 (retained unit controls,
+eligibility before attribution, REF_TARGET widening). Signed fixtures through real Admission, Git publication and
+History; no ACC, mode, currentness or integration predicate is seeded.
+"""
+from contextlib import contextmanager
+from unittest import TestCase, expectedFailure
+
+from ssds.admission.engine import integration_codes, integration_frame
+from ssds.admission.request import EntryInvalid
+from ssds.derivation import Support
+from ._rollback_fixture import OTHER, UNGOVERNED, fixture
+from ._unit_rollback_fixture import Units
+from .test_phase_g_7a_schema import LEGACY, NATIVE
+
+
+def held_frame(f):
+    d = f.derive()
+    return d, integration_frame(f.cand, d)
+
+
+def units(**attrs):
+    return type("U", (Units,), attrs)
+
+
+class Origin(TestCase):
+    """T9-T11; §19.1/SD-228/S-25(c), R4: permitted origins reach real integration; prohibited ones refuse."""
+
+    def assert_lifecycle(self, f, code, rec):
+        before = len(f.entries())
+        with self.assertRaisesRegex(EntryInvalid, code):
+            f.cutover(rec)
+        self.assertEqual(len(f.entries()), before)
+
+    def test_t9_t17_native_genesis_unit_integrates_into_legacy(self):
+        """T9/T17; R4/R5, §19.1/§1.6: a proved native-genesis unit leaves s3 for LEGACY s4 at its carrier's
+        integration only; S/T modes unchanged; scopes and tenures change at k; u routes to s4; no per-part row; no
+        native-source release and no native cutover condition 3 on T; a fresh legacy import of T is needed."""
+        from ssds.derivation.rollback import approvals, origin
+        with fixture(units(HOME="s3")) as f:
+            self.assertEqual(origin(f.state(), "p").kind, "GENESIS")
+            old_t = f.acceptance("s4", legacy=True)
+            f.exit_carrier()
+            p_c = f.cutover(f.unit_rollback_record())
+            held = f.state()
+            self.assertEqual((held.view.structure.subj("u"), held.tenure("s3"), held.tenure("s4")), ("s3", 0, 0),
+                             "approval only: membership, modes, ACC and tenure stay held at p_c")
+            f.review()
+            a, = approvals(*held_frame(f))
+            self.assertEqual((a.code, a.source, a.destination), (None, "s3", "s4"))
+            k = f.integrate()
+            d = f.derive()
+            s = d.s
+            self.assertEqual((s.view.structure.subj("u"), s.view.structure.subj("p")), ("s4", "s4"))
+            self.assertEqual((s.mode_spec("s3"), s.mode_spec("s4")), (NATIVE, LEGACY))
+            self.assertEqual((s.tenure("s3"), s.tenure("s4")), (k, k))
+            self.assertNotIn("p", s.h.modes(k))
+            self.assertEqual(d.acceptances("s4"), [], "the old T import does not cover the enlarged scope")
+            self.assertLess(p_c, k)
+            fresh = f.acceptance("s4", legacy=True)
+            self.assertEqual(f.derive().acceptances("s4"), [fresh["id"]])
+            self.assertNotEqual(fresh["target"], old_t["target"])
+
+    def test_t9_t10_prior_unit_cutover_history_and_other_protocol(self):
+        """T9/T10; R4: p entered NATIVE by its own unit cutover from LEGACY(7.2.1); it may leave for LEGACY(other)
+        (a unit's prior protocol need not equal p's destination protocol)."""
+        from ssds.derivation.rollback import origin
+        with fixture(units(TARGET=OTHER)) as f:
+            f.s2_native()
+            k_in = f.unit_in()
+            o = origin(f.state(), "p")
+            self.assertEqual((o.kind, o.entry, o.source), ("UNIT_CUTOVER", k_in, LEGACY))
+            f.exit_carrier()
+            f.cutover(f.unit_rollback_record(target=OTHER))
+            f.review()
+            k = f.integrate()
+            s = f.state()
+            self.assertEqual((s.view.structure.subj("u"), s.mode_spec("s4"), s.mode_spec("s2")), ("s4", OTHER, NATIVE))
+            self.assertEqual(s.tenure("s2"), k)
+
+    def test_t10_ex_ungoverned_unit_and_native_move_keep_their_origin(self):
+        """T10; §19.1 no-way-back, S-25(c): the own UNGOVERNED entry persists through a later native-to-native move;
+        the lifecycle record refuses ENACTMENT_ROLLBACK (SC-L9T1-1's G4 part open; no G4 claim)."""
+        with fixture(units(SOURCE=UNGOVERNED)) as f:
+            f.s2_native()
+            k_in = f.unit_in()
+            f.exit_carrier()
+            self.assert_lifecycle(f, f"ENACTMENT_ROLLBACK: p began its current native stay from UNGOVERNED at {k_in}",
+                                  f.unit_rollback_record())
+            f.review()
+            got = f.composed().admit(f.integrating_request())
+            self.assertIn("STRUCT_MODE_MIXED", got.reasons, "the refused record cannot supply an approval")
+            self.assertEqual(f.state().view.structure.subj("u"), "s2")
+
+    def test_t10_containing_subject_entry_is_inherited(self):
+        """T10; R4: p's origin is its containing subject's cutover: legacy-origin allowed, UNGOVERNED refused."""
+        from ssds.derivation.rollback import origin
+        for genesis, allowed in ((LEGACY, True), (UNGOVERNED, False)):
+            with self.subTest(genesis=genesis), fixture(units(HOME="s2", S2=genesis)) as f:
+                k_cut = f.s2_native()
+                o = origin(f.state(), "u")
+                self.assertEqual((o.kind, o.entry, o.source), ("CONTAINING_CUTOVER", k_cut, genesis))
+                f.exit_carrier()
+                if allowed:
+                    f.cutover(f.unit_rollback_record())
+                    f.review()
+                    f.integrate()
+                    self.assertEqual(f.state().view.structure.subj("u"), "s4")
+                else:
+                    self.assert_lifecycle(f, "ENACTMENT_ROLLBACK: p began its current native stay from UNGOVERNED",
+                                          f.unit_rollback_record())
+
+
+class Window(TestCase):
+    """T12/T13; §7.5/§19.1, R5: the carrier window, one approval per exact root/enactment, ordinary authority kept."""
+
+    def assert_lifecycle(self, f, code, rec, private=None):
+        before = len(f.entries())
+        with self.assertRaisesRegex(EntryInvalid, code):
+            f.cutover(rec, private=private)
+        self.assertEqual(len(f.entries()), before)
+
+    def test_t12_bad_windows_and_signer(self):
+        from ssds.ledger.read import human_key_id
+        with fixture(units(HOME="s3")) as f:
+            self.assert_lifecycle(f, "ENACTMENT_FRAME", f.unit_rollback_record(declaration={"transformation": "sha256:" + "f" * 64}))
+            f.exit_carrier()
+            self.assert_lifecycle(f, "ENACTMENT_FRAME", f.unit_rollback_record(declaration="ADMITTED"))
+            self.assert_lifecycle(f, "ENACTMENT_FRAME", f.unit_rollback_record(declaration={"transformation": "sha256:" + "e" * 64}))
+            self.assert_lifecycle(f, "REF_TARGET", f.unit_rollback_record(unit="u"))  # not the maximal root
+            self.assert_lifecycle(f, "REF_TARGET", f.unit_rollback_record(target=OTHER))
+            self.assert_lifecycle(f, "REF_TARGET", f.unit_rollback_record(source={"mode": "NATIVE", "ruleset": "ssds-rules/3"}))
+            self.assert_lifecycle(f, "AUTH_ACTOR", f.unit_rollback_record(actor=human_key_id(f.public_b)), private=f.private_b)
+            self.assert_lifecycle(f, "ENACTMENT_ROLLBACK", f.unit_rollback_record(target=UNGOVERNED))
+            p_c = f.cutover(f.unit_rollback_record())
+            self.assertEqual(f.state().view.structure.subj("u"), "s3", "no unit effect at the lifecycle position")
+            self.assert_lifecycle(f, "ENACTMENT_FRAME", f.unit_rollback_record(recorded_at="2026-10-20T00:00:00Z"))
+            f.review()
+            f.integrate()
+            self.assert_lifecycle(f, "ENACTMENT_FRAME|REF_TARGET", f.unit_rollback_record(recorded_at="2026-10-21T00:00:00Z"))
+            p_c  # noqa: B018
+
+    def test_t14_no_record_is_struct_mode_mixed_and_nothing_moves(self):
+        """T14; GL 7b-iii/B9-G11: a legal native exit with no record keeps the existing structural classification
+        (merit, the carrier ends); a refused malformed attempt appends nothing and supplies no approval."""
+        from ssds.admission.checks import on_merits
+        with fixture(units(HOME="s3")) as f:
+            f.exit_carrier()
+            self.assert_lifecycle(f, "SCHEMA_RECORD", f.unit_rollback_record(baseline={"protocol": "7.2.1"}))
+            f.review()
+            self.assertEqual(integration_codes(f.cand, f.derive(), f.task.binding(f.integrating_request())) & {
+                "STRUCT_MODE_MIXED", "ENACTMENT_MISSING", "ENACTMENT_ROLLBACK"}, {"STRUCT_MODE_MIXED"})
+            a = f.composed()
+            ref, held = f.ref(), f.head()
+            got = a.admit(f.integrating_request())
+            self.assertEqual(got.decision, "REJECT")
+            self.assertIn("STRUCT_MODE_MIXED", got.reasons)
+            self.assertTrue(on_merits({"STRUCT_MODE_MIXED"}))
+            self.assertEqual((f.ref(), f.head(), f.state().view.structure.subj("u")), (ref, held, "s3"))
+            self.assertIsNone(f.last().entry["admission"]["integrates"])
+
+
+class Approval(TestCase):
+    """T13/T15/T16; R2/R5/R7 and repaired 7b-ii R7/R8: retained unit controls, eligibility before attribution."""
+
+    def test_t13_changed_destination_mode_is_ref_target_and_merit(self):
+        """T13; R5/R7: an eligible approval whose signed target no longer matches T's held mode gives REF_TARGET on
+        otherwise legal geometry (merit: the obsolete X ends); no retargeting."""
+        with fixture(units(HOME="s3")) as f:
+            f.exit_carrier()
+            f.cutover(f.unit_rollback_record())
+            f.review()
+            release = f.release("s4")
+            f.transition("s4", OTHER, release)
+            self.assertEqual(f.state().mode_spec("s4"), OTHER)
+            merits = set()
+            codes = integration_codes(f.cand, f.derive(), f.task.binding(f.integrating_request()),
+                                      integration_merits=merits)
+            self.assertIn("REF_TARGET", codes)
+            self.assertIn("REF_TARGET", merits)
+            a = f.composed()
+            ref = f.ref()
+            got = a.admit(f.integrating_request())
+            self.assertEqual(got.decision, "REJECT")
+            self.assertIn("REF_TARGET", got.reasons)
+            self.assertEqual((f.ref(), f.state().view.structure.subj("u")), (ref, "s3"))
+
+    def test_t13_clean_rebase_reuses_the_exact_approval(self):
+        """T13; §7.4/§7.6, R5: a real clean rebase preserving the exact move reuses the one approval of X."""
+        with fixture(units(HOME="s3")) as f:
+            f.exit_carrier(item="cut")
+            f.cutover(f.unit_rollback_record())
+            f.review()
+            saved = f.saved_carrier()
+            f.prepare_candidate("concurrent", {"design.md": "# Design\n\nUnrelated accepted change.\n"})
+            f.review()
+            f.publish_change()
+            f.restore_carrier(saved)
+            final = integration_frame(f.cand, f.derive())
+            self.assertEqual(final.x.rebases, f.x)
+            f.publish_change(integrates=final.x.id)
+            self.assertEqual(f.state().view.structure.subj("u"), "s4")
+
+    def test_t15_compromised_signer_makes_the_approval_ineligible_and_waits(self):
+        """T15; R2/R7, 7b-ii R7 (L8k _current_approval): compromise at or before the record leaves the exit without
+        an eligible approval: ENACTMENT_MISSING, non-merit, the Dispatcher waits, nothing moves; a later cutoff keeps
+        it."""
+        from ssds.admission.checks import on_merits
+        from ssds.derivation.rollback import approvals
+        for after in (False, True):
+            with self.subTest(after=after), fixture(units(HOME="s3")) as f:
+                f.exit_carrier()
+                p_c = f.cutover(f.unit_rollback_record())
+                f.review()
+                f.lifecycle("COMPROMISED", {"role": "HUMAN", "id": f.human(), "public_key": f.public},
+                            from_position=p_c + 1 if after else p_c)
+                a, = approvals(*held_frame(f))
+                if after:
+                    self.assertEqual(a.code, None)
+                    continue
+                self.assertEqual((a.code, len(a.records)), ("ENACTMENT_MISSING", 1))
+                self.assertFalse(on_merits({"ENACTMENT_MISSING"}))
+                self.assertIn("enactment", f.due().unmet)
+                a = f.composed()
+                ref = f.ref()
+                got = a.admit(f.integrating_request())
+                self.assertEqual(got.decision, "REJECT")
+                self.assertIn("ENACTMENT_MISSING", got.reasons)
+                self.assertEqual((f.ref(), f.state().view.structure.subj("u")), (ref, "s3"))
+                self.assertIsNotNone(f.w().items.of(f.o.id).pending, "a non-merit wait keeps X pending")
+
+    def test_t15_source_rollback_while_pending_is_ref_target(self):
+        """T15 bounded leg; R7's reachability choice: S itself rolls back while X waits; the eligible approval's
+        exit no longer exists: REF_TARGET (merit), not ENACTMENT_ROLLBACK. The full S-to-UNGOVERNED-to-recut witness
+        is 7b-iv's (blocking composed closure)."""
+        with fixture(units(HOME="s2")) as f:
+            f.s2_native()
+            f.exit_carrier()
+            f.cutover(f.unit_rollback_record())
+            f.review()
+            f.rollback(f.rollback_record(subject="s2"))
+            self.assertEqual(f.state().mode_spec("s2"), LEGACY)
+            codes = integration_codes(f.cand, f.derive(), f.task.binding(f.integrating_request()))
+            self.assertIn("REF_TARGET", codes)
+            self.assertNotIn("ENACTMENT_ROLLBACK", codes)
+
+    def test_t16_refused_exit_never_trials_and_salvages_no_effect_dependent_record(self):
+        """T16; §8.3/R7: a refused exit suppresses the trial (no legacy routing, membership or tenure leak) and
+        admits no effect-dependent record; an independent note follows its own held-state checks."""
+        from unittest.mock import patch
+        from .test_admission_requests import finding
+        from ._fixtures import record
+        from ._scenario import content
+        with fixture(units(HOME="s3")) as f:
+            frame = f.exit_carrier()
+            f.review()
+            enlarged = {"subject": "s4", "scope_id": frame.view.scope_id("s4"), "rev": frame.view.rev("s4")}
+            verdict = f.bind(record("LEGACY_ACCEPTANCE", target=enlarged, outcome="IMPORTED", actor=f.human(),
+                                    basis=[content("s4", enlarged["rev"])],
+                                    fields={"legacy": ["fixture:exact-scope-acceptance"]}), f.task)
+            note = f.bind(finding(units=("s3",), note="independent held note"), f.task)
+            req = f.integrating_request()
+            req["records"] = [verdict, note]
+            req["binding"] = f.task.binding(req)
+            a = f.composed()
+            trial = a.trial
+            seen = []
+
+            def observe(*args, **kwargs):
+                self.assertIsNone(kwargs.get("frame", args[3] if len(args) > 3 else None),
+                                  "an unapproved native exit reached Admission.trial")
+                d = trial(*args, **kwargs)
+                seen.append(d.s.view.structure.subj("u"))
+                return d
+            with patch.object(a, "trial", observe):
+                got = a.admit(req)
+            self.assertIn("STRUCT_MODE_MIXED", got.reasons)
+            self.assertNotIn(verdict["id"], got.admitted)
+            self.assertEqual(set(seen) | {"s3"}, {"s3"})
+            s = f.state()
+            self.assertEqual((s.view.structure.subj("u"), s.tenure("s4"), s.tenure("s3")), ("s3", 0, 0))
+            self.assertIn(note["id"], got.admitted, "the independent never-lost record keeps its held-state outcome")
+
+
+class Atomic(TestCase):
+    """T17/T18; §19.1/§1.6/§19.4/§19.7, R5: all-or-none at k; changed scopes exclude old acceptances."""
+
+    def test_t17_demoted_subject_root(self):
+        """S = u demoted into T: tenure(u) None, ACC(u) empty, u routes to T; T's tenure starts at k."""
+        with fixture(units(HOME="s1")) as f:
+            text = f.manifest()
+            s3 = '\n[[unit]]\nid = "s3"\nkind = "D3"\nrole = "composite"\nscope = [{ file = "other.txt" }]\n'
+            demoted = text.replace(s3, '\n[[unit]]\nid = "s3"\nrole = "composite"\npart_of = "s4"\n'
+                                       'subject = false\nscope = [{ file = "other.txt" }]\n').replace(
+                'scope = [{ file = "fourth.txt" }]', 'scope = [{ file = "fourth.txt" }, { file = "other.txt" }]')
+            self.assertNotEqual(demoted, text)
+            witness = f.acceptance("s3")
+            f.prepare_candidate("concurrent", {".ssds/manifest.toml": demoted})
+            f.cutover(f.unit_rollback_record(unit="s3"))
+            f.review()
+            k = f.publish_change()
+            d = f.derive()
+            self.assertEqual((d.s.view.structure.subj("s3"), d.s.tenure("s3"), d.acceptances("s3")), ("s4", None, []))
+            self.assertEqual((d.s.tenure("s4"), d.s.mode_spec("s4")), (k, LEGACY))
+            self.assertIn(witness["id"], d.s.records)
+
+    def test_t17_two_roots_all_or_none(self):
+        """Two roots in one carrier, one without its approval: nothing moves (merit, X ends); with both approved,
+        both move atomically at k."""
+        for both in (False, True):
+            with self.subTest(both=both), fixture(units(HOME="s3", Q="s3")) as f:
+                f.move("concurrent", "s4", q="s4")
+                f.acceptance("s3", frame=f.frame())
+                f.cutover(f.unit_rollback_record())
+                if both:
+                    f.cutover(f.unit_rollback_record(unit="q"))
+                f.review()
+                if not both:
+                    a = f.composed()
+                    ref = f.ref()
+                    got = a.admit(f.integrating_request())
+                    self.assertEqual(got.decision, "REJECT")
+                    self.assertIn("STRUCT_MODE_MIXED", got.reasons)
+                    s = f.state()
+                    self.assertEqual((f.ref(), s.view.structure.subj("u"), s.view.structure.subj("q")), (ref, "s3", "s3"))
+                    continue
+                k = f.integrate()
+                s = f.state()
+                self.assertEqual((s.view.structure.subj("u"), s.view.structure.subj("q")), ("s4", "s4"))
+                self.assertEqual((s.tenure("s3"), s.tenure("s4")), (k, k))
+
+    def test_t18_changed_scopes_exclude_old_acceptances_and_unrelated_stay(self):
+        """T18; §19.1/§19.4/§19.7: residual native S's ordinary acceptance binds k; old exact T import with equal T
+        bytes does not cover the enlarged triple; a fresh import citing the same evidence must accept the new exact
+        triple; an unrelated subject's acceptance is preserved; the legacy gap is not declared P (SC-G2)."""
+        with fixture(units(HOME="s3")) as f:
+            old_t = f.acceptance("s4", legacy=True)
+            unrelated = f.acceptance("s1", legacy=True)
+            prior = f.acceptance("s3")
+            f.exit_carrier()
+            f.cutover(f.unit_rollback_record())
+            f.review()
+            k = f.integrate()
+            d = f.derive()
+            self.assertEqual(d.acceptances("s3"), [], "§19.4: S's old acceptance does not cover its residual scope")
+            self.assertIn(prior["id"], d.s.records)
+            self.assertEqual(d.acceptances("s4"), [])
+            self.assertEqual(d.acceptances("s1"), [unrelated["id"]])
+            self.assertEqual(open(f.product / "fourth.txt").read(), "fourth subject\n", "T's own bytes are equal")
+            from ssds.ledger.read import with_id
+            stale = with_id({**{key: v for key, v in old_t.items() if key != "id"}, "recorded_at": "2026-10-22T00:00:00Z"})
+            f.by_human(stale)  # whatever the import owner decides, it accepts the old scope, not the enlarged one
+            self.assertEqual(f.derive().acceptances("s4"), [])
+            fresh = f.acceptance("s4", legacy=True)
+            self.assertNotEqual(fresh["target"], old_t["target"])
+            self.assertEqual(f.derive().acceptances("s4"), [fresh["id"]])
+            residual = f.acceptance("s3")  # residual native S: its own ordinary native acceptance of the new triple
+            self.assertEqual(f.derive().acceptances("s3"), [residual["id"]])
+            self.assertEqual(f.derive().s.tenure("s3"), k)
+
+
+class UnitReplay(TestCase):
+    """T19-T22 unit halves; §21.6/§7.6, R8/R10: validated on k-1 and exact Y before the fold; cold/warm parity."""
+
+    def trajectory(self, f):
+        f.exit_carrier()
+        p_c = f.cutover(f.unit_rollback_record())
+        f.review()
+        k = f.integrate()
+        fresh = f.acceptance("s4", legacy=True)
+        return p_c, k, fresh
+
+    def test_t19_cold_warm_parity_across_record_integration_and_import(self):
+        from ssds.derivation import State
+        from ssds.derivation.history import History
+        from ssds.derivation.rollback import origin
+        from ssds.ledger.read import read_chain
+        with fixture(units(HOME="s3")) as f:
+            p_c, k, fresh = self.trajectory(f)
+            chain = read_chain(f.ledger, "demo")
+            cold = History(chain, f.trees, ancestry=f.graph, parents=f.admission.parents)
+
+            def view(h):
+                out = []
+                for n in range(len(chain.entries)):
+                    s = State(h, n)
+                    st = s.view.structure
+                    out.append((n, st.subj("u"), st.subj("p"), dict(s.mode_spec("s3")), dict(s.mode_spec("s4")),
+                                s.tenure("s3"), s.tenure("s4"), getattr(origin(s, "p") if st.subj("p") == "s3" else None,
+                                                                        "kind", None)))
+                return out
+            expected = view(cold)
+            self.assertEqual(expected[k - 1][1:3], ("s3", "s3"))
+            self.assertEqual(expected[k][1:3], ("s4", "s4"))
+            for at in (p_c - 1, p_c, k - 1, k, len(chain.entries) - 1):
+                with self.subTest(checkpoint=at):
+                    warm = History(chain, f.trees, cold.checkpoint(at), ancestry=f.graph, parents=f.admission.parents)
+                    self.assertEqual(view(warm), expected)
+            fresh  # noqa: B018
+
+    def test_t20_manufactured_exit_without_approval_and_bad_record_are_undecidable(self):
+        """T20; R8: an integration that moves p out of NATIVE with its approval removed (renumbered, host-signed
+        chain below Admission), and a re-signed record whose modes differ from the exact exit, are Undecidable at
+        their own positions; the earlier prefix stays readable."""
+        from copy import deepcopy
+        from dataclasses import replace
+        from ssds.derivation import State
+        from ssds.derivation.history import History
+        from ssds.derivation.publication import Undecidable
+        from ssds.ledger.read import Chain, lifecycle_message, read_chain, with_id
+        from ._fixtures import sshsig
+        with fixture(units(HOME="s3")) as f:
+            p_c, k, _ = self.trajectory(f)
+            chain = read_chain(f.ledger, "demo")
+            kept = [e for e in chain.entries[:k + 1] if e.position != p_c]
+            renumbered = []
+            for n, e in enumerate(kept):
+                renumbered.append(replace(e, position=n, entry={**e.entry, "position": n}))
+            bad = Chain("demo", tuple(renumbered))
+            h = History(bad, f.trees)
+            self.assertEqual(h.undecided[0], k - 1)
+            self.assertRegex(h.undecided[1], "native unit exit.*STRUCT_MODE_MIXED")
+            self.assertEqual(State(h, k - 2).view.structure.subj("u"), "s3")
+            original = chain.entries[p_c]
+            r = deepcopy(original.lifecycle)
+            r["fields"]["to"] = {"mode": "LEGACY", "protocol": "other"}
+            r["fields"]["baseline"]["protocol"] = "other"
+            r = with_id({**r, "provenance": None})
+            sig = sshsig(f.private, lifecycle_message("demo", p_c, original.entry["prev"], r))
+            r = with_id({**r, "provenance": {"approval": {"actor": r["actor"], "signature": sig}}})
+            forged = Chain("demo", (*chain.entries[:p_c], replace(original, entry={**original.entry, "lifecycle": r})))
+            h = History(forged, f.trees)
+            self.assertEqual(h.undecided[0], p_c)
+            with self.assertRaises(Undecidable):
+                State(h, p_c)
+
+
+def gate_cell(f):
+    """The gate-bound route: exit approval, the residual native S's gate decision through today's producer."""
+    from .test_phase_g_7bi_consumers import admit_gate, gate_record
+    f.exit_carrier()
+    f.cutover(f.unit_rollback_record())
+    f.review()
+    gate = gate_record(f, f.result)  # standing on the revision assessment (§10.2)
+    return gate, admit_gate(f, gate)
+
+
+class GateBound(TestCase):
+    """Gate-bound D1/D2 legs of T9, T17 and T18: BLOCKING, not accepted. No passing GATE_DECISION of either
+    qualification exists until 7b-0 slice 2 after Stage S batch 13 (passing-gate chain; SC-GP-R1, C75/Q11, C76/Q12
+    open); SD-257's 7b-i disclosure route is not extended here. Each positive is an expectedFailure; the ordinary
+    companion pins today's refusal."""
+
+    def test_gate_companion_pins_todays_refusal(self):
+        """Today's GATE_DECISION producer refuses SCHEMA_UNSUPPORTED; the integration waits on gates; nothing moves."""
+        from ._unit_rollback_fixture import gated
+        for domain in ("D1", "D2"):
+            with self.subTest(domain=domain), fixture(gated(domain)) as f:
+                gate, got = gate_cell(f)
+                self.assertEqual(got.reasons, ("SCHEMA_UNSUPPORTED",))
+                self.assertNotIn(gate["id"], got.admitted)
+                self.assertIn("gates", f.due().unmet)
+                got = f.composed().admit(f.integrating_request())
+                self.assertEqual(got.decision, "REJECT")
+                self.assertEqual(f.state().view.structure.subj("u"), "s3")
+
+    def positive(self, domain):
+        from ._unit_rollback_fixture import gated
+        with fixture(gated(domain)) as f:
+            gate, got = gate_cell(f)
+            self.assertIn(gate["id"], got.admitted, "BLOCKING: the passing-gate chain has not run (7b-0 slice 2)")
+            k = f.integrate()
+            d = f.derive()
+            self.assertEqual(d.s.view.structure.subj("u"), "s4")
+            self.assertEqual(d.s.tenure("s3"), k)
+
+    @expectedFailure
+    def test_t9_t17_t18_d1_exit_through_a_passing_gate_blocking(self):
+        self.positive("D1")
+
+    @expectedFailure
+    def test_t9_t17_t18_d2_exit_through_a_passing_gate_blocking(self):
+        self.positive("D2")
+
+
+class OriginLimits(TestCase):
+    """T11; S-25(c), §21.6, R4: proved genesis versus an undecidable origin; the current stay's entry decides."""
+
+    def test_t11_returning_identity_is_undecidable_not_genesis(self):
+        """p and u removed and re-declared inside NATIVE: their earlier identity makes the origin undecidable, which
+        authorizes nothing (ENACTMENT_ROLLBACK); proved native genesis is the allowed control (T9)."""
+        from ssds.derivation.rollback import origin
+        from ._unit_rollback_fixture import layout
+        with fixture(units(HOME="s3")) as f:
+            text = f.manifest()
+            full = layout("s3")
+            absent = full[:full.index('\n[[unit]]\nid = "p"')]
+            f.prepare_candidate("cut", {".ssds/manifest.toml": text.replace(full, absent)})
+            f.review()
+            f.publish_change()
+            self.assertNotIn("p", f.state().view.structure.units)
+            f.prepare_candidate("demote", {".ssds/manifest.toml": f.manifest().replace(absent, full)})
+            f.review()
+            f.publish_change()
+            self.assertIsNone(origin(f.state(), "p"))
+            f.exit_carrier()
+            before = len(f.entries())
+            with self.assertRaisesRegex(EntryInvalid, "ENACTMENT_ROLLBACK: the native origin of p is undecidable"):
+                f.cutover(f.unit_rollback_record())
+            self.assertEqual(len(f.entries()), before)
+
+    def test_t11_the_current_stay_entry_decides(self):
+        """p enters NATIVE (from LEGACY s1), rolls back to s4, then enters again from s4: its origin is the later
+        entry, never the earlier stay (multi-stay query through real signed history; full re-cutover is 7b-iv's)."""
+        from ssds.derivation.rollback import origin
+        with fixture(units()) as f:
+            f.s2_native()
+            first = f.unit_in()
+            f.exit_carrier()
+            f.cutover(f.unit_rollback_record())
+            f.review()
+            f.integrate()
+            self.assertEqual(f.state().view.structure.subj("p"), "s4")
+            f.proposal(subject="s4")
+            f.move("demote", "s2")
+            f.cutover(f.unit_cutover_record(LEGACY))
+            f.acceptance("s2", frame=f.frame())
+            f.release("p")
+            f.review()
+            second = f.integrate()
+            o = origin(f.state(), "p")
+            self.assertEqual((o.entry, o.left, o.source), (second, "s4", LEGACY))
+            self.assertLess(first, second)
+
+
+class UnitPresentation(TestCase):
+    def test_t22_t23_routing_journals_and_citation(self):
+        """T22/T23 unit halves; §26.1, R1/R10: after the exit u routes to LEGACY s4; two journals change nothing;
+        the inspector shows the unit approval's exact signed citation, never "verified"."""
+        from ssds.derivation import Workflow
+        from ssds.dispatcher.journal import Journal
+        from ssds.interface.render import Renderer
+        from ._rollback_fixture import BASELINE
+        with fixture(units(HOME="s3")) as f:
+            f.exit_carrier()
+            p_c = f.cutover(f.unit_rollback_record())
+            f.review()
+            f.integrate()
+
+            def value():
+                s = f.state()
+                return (s.view.structure.subj("u"), dict(s.mode_spec(s.view.structure.subj("u"))), tuple(sorted(s.records)),
+                        tuple((o.id, o.kind) for o in Workflow(Support(s)).obligations))
+            expected = value()
+            self.assertEqual(expected[:2], ("s4", LEGACY))
+            Journal(f.home, "demo").intent("t-exit-probe", "not-an-owner", f.last().position, f.last().digest)
+            Journal(f.home, "other-fixture-journal").intent("unrelated", "x", 0, "sha256:" + "f" * 64)
+            self.assertEqual(value(), expected)
+            w = f.w()
+            renderer = Renderer(w, {}, lambda *_: None)
+            for o in w.obligations:
+                if w.subject_of(o) == "s4":
+                    self.assertEqual(renderer.governs(o)["mode"], "LEGACY")
+            citation, = renderer.inspector()["rollbacks"]
+            self.assertEqual((citation["unit"], citation["position"], citation["baseline"]), ("p", p_c, BASELINE))

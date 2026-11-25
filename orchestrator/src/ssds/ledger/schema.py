@@ -166,6 +166,75 @@ def is_unit_cutover(fields: Mapping[str, Any]) -> bool:
     return set(fields) == {"unit", "from", "to", "quiescence"}
 
 
+def is_baseline(v: Any) -> bool:
+    """SD-228/register revision-10 row 1, 7b-iii-R1: the signed resumed-process citation, closed and exact.
+
+    ``public_source`` is required even when it is the literal ``NONE``; ``recovery`` never is. Commits are the
+    40/64 lowercase hexadecimal grammar of :func:`is_commit`, with no coercion, normalization or lookup: a branch,
+    tag, ``latest``, abbreviated or uppercase hash, null or list refuses. Equal identities keep distinct meanings."""
+
+    return shape({"protocol": is_token, "public_source": lambda x: x == "NONE" or is_commit(x),
+                  "recovery": is_commit})(v)
+
+
+def is_subject_rollback(fields: Mapping[str, Any]) -> bool:
+    """The closed whole-subject rollback form (7b-iii-R1), recognized after schema validation."""
+
+    return set(fields) == {"subject", "from", "to", "baseline"}
+
+
+def is_unit_rollback(fields: Mapping[str, Any]) -> bool:
+    """The closed unit rollback form (7b-iii-R1); activation and geometry are separate."""
+
+    return set(fields) == {"unit", "from", "to", "baseline"}
+
+
+def is_rollback(fields: Mapping[str, Any]) -> bool:
+    return is_subject_rollback(fields) or is_unit_rollback(fields)
+
+
+def rollback_form_refusal(fields: Any) -> str | None:
+    """7b-iii-R1's shared shape-plus-semantic-refusal classifier, in S-25/7a's order, for a NATIVE-source envelope
+    or a form carrying ``baseline``; ``None`` leaves every other form to its own owner, and to a well-formed rollback.
+
+    Basic closed modes and exclusive subject/unit identity first (else ``None``: the schema reports it); equal modes
+    ``SCHEMA_RECORD``; an unequal ``UNCLASSIFIED`` side ``REF_MODE``; two ``NATIVE`` sides ``SCHEMA_RECORD``. From
+    ``NATIVE``: target ``UNGOVERNED`` or no baseline ``ENACTMENT_ROLLBACK``, whatever else the fields carry (the
+    declared D4 combined-fault order following the ``cutover_gl.record_form`` model, RN9 included); a present
+    baseline with an extra member or a malformed baseline ``SCHEMA_RECORD``; then a protocol other than the
+    target's ``ENACTMENT_ROLLBACK``. A non-native pair carrying a baseline acquires no form: ``SCHEMA_RECORD``.
+    These are refusal envelopes only: the set of persistable records does not grow (:func:`_mode_transition_form_problems`)."""
+
+    if not isinstance(fields, Mapping):
+        return None
+    identities = [key for key in ("subject", "unit") if key in fields]
+    if len(identities) != 1 or not is_unit(fields[identities[0]]) or not is_mode(fields.get("from")) \
+            or not is_mode(fields.get("to")):
+        return None
+    source, target = fields["from"], fields["to"]
+    if source["mode"] != "NATIVE" and "baseline" not in fields:
+        return None
+    if source == target:
+        return "SCHEMA_RECORD: from and to must differ"
+    if "UNCLASSIFIED" in (source["mode"], target["mode"]):
+        return "REF_MODE: UNCLASSIFIED is classified through intake"
+    if source["mode"] == target["mode"] == "NATIVE":
+        return "SCHEMA_RECORD: a NATIVE-to-NATIVE transition has no form"
+    if source["mode"] != "NATIVE":
+        return "SCHEMA_RECORD: only a rollback from NATIVE carries a baseline"
+    if target["mode"] == "UNGOVERNED":
+        return "ENACTMENT_ROLLBACK: no process resumes in an UNGOVERNED subject (Manual §19.1, SD-228)"
+    if "baseline" not in fields:
+        return "ENACTMENT_ROLLBACK: a rollback from NATIVE names the baseline its process resumes from (SD-228)"
+    if set(fields) != {identities[0], "from", "to", "baseline"}:
+        return "SCHEMA_RECORD: a rollback is exactly {subject|unit, from, to, baseline}"
+    if not is_baseline(fields["baseline"]):
+        return "SCHEMA_RECORD: the baseline is exactly {protocol, public_source, recovery}"
+    if fields["baseline"]["protocol"] != target["protocol"]:
+        return "ENACTMENT_ROLLBACK: the baseline's protocol is the target's (SD-228)"
+    return None
+
+
 UNIT_REV = shape({"unit": is_unit, "rev": is_digest})
 RECORD_REF = shape({"record": is_digest})
 RECORDS_REF = shape({"records": list_of(is_digest)})
@@ -550,7 +619,8 @@ KINDS: dict[str, KindSpec] = {
     "SCHEMA_MIGRATION": _k("lifecycle", _LIFECYCLE_TARGET, None, {"to": is_int, "rules": is_json_object}, ("to", "rules")),
     # R157 plus 7a-R2: closed non-native forms and the subject cutover form (one form exactly)
     "MODE_TRANSITION": _k("lifecycle", _LIFECYCLE_TARGET, None,
-                          {"subject": is_unit, "mode": is_mode, "unit": is_unit, "from": is_mode, "to": is_mode, "quiescence": is_quiescence}),
+                          {"subject": is_unit, "mode": is_mode, "unit": is_unit, "from": is_mode, "to": is_mode, "quiescence": is_quiescence,
+                           "baseline": is_baseline}),
     "LEGACY_RELEASE": _k("lifecycle", _LIFECYCLE_TARGET, None, {"scope": _unique_nonempty(is_unit)}, ("scope",)),
     "KEY_LIFECYCLE": _k("lifecycle", _LIFECYCLE_TARGET, None,
                         {"action": one_of("REGISTER", "ROTATE", "RETIRE", "COMPROMISED"), "key": is_json_object,
@@ -837,8 +907,15 @@ def _mode_transition_form_problems(fields: Mapping[str, Any]) -> list[str]:
 
     if set(fields) == {"subject", "mode"} or is_subject_cutover(fields) or is_unit_cutover(fields):
         return []
+    if is_rollback(fields):
+        # 7b-iii-R1: persistable only from NATIVE to LEGACY; refusal envelopes never become valid records
+        if not (isinstance(fields["from"], dict) and fields["from"].get("mode") == "NATIVE"
+                and isinstance(fields["to"], dict) and fields["to"].get("mode") == "LEGACY"):
+            return ["a rollback MODE_TRANSITION goes from NATIVE to LEGACY"]
+        return []
     if set(fields) != {"unit", "from", "to"}:
-        return ["a MODE_TRANSITION is {subject, mode}, {unit, from, to} or {subject, from, to, quiescence}, exactly one form"]
+        return ["a MODE_TRANSITION is {subject, mode}, {unit, from, to}, {subject|unit, from, to, quiescence} or "
+                "{subject|unit, from, to, baseline}, exactly one form"]
     problems = []
     if fields["from"] == fields["to"]:
         problems.append("a unit MODE_TRANSITION changes the mode: from and to differ")

@@ -125,14 +125,15 @@ class Window(CutoverFixture):
         self.assertEqual(self.state().of_kind("VIOLATION"), before.of_kind("VIOLATION"))
 
     def test_source_target_and_form_refusals(self):
-        """T7; SD-228/R3/RN9: full source, exact system, S-25 precedence and staged rollback refusal."""
+        """T7; SD-228/R3/RN9: full source, exact system, S-25 precedence; a quiescence-only native exit is a
+        missing-baseline rollback (7b-iii-R1/R7: ENACTMENT_ROLLBACK, replacing the staged SCHEMA_RECORD)."""
         self.prepare()
         for delta, code in (({"from": {"mode": "LEGACY", "protocol": "other"}}, "REF_TARGET"),
                             ({"to": {"mode": "NATIVE", "ruleset": "ssds-rules/3"}}, "AUTH_VERSION"),
                             ({"from": NATIVE}, "SCHEMA_RECORD"),
                             ({"from": NATIVE, "to": {"mode": "NATIVE", "ruleset": "other"}}, "SCHEMA_RECORD"),
                             ({"to": {"mode": "UNGOVERNED"}}, "SCHEMA_RECORD"),
-                            ({"from": NATIVE, "to": LEGACY}, "SCHEMA_RECORD"),
+                            ({"from": NATIVE, "to": LEGACY}, "ENACTMENT_ROLLBACK"),
                             ({"from": {"mode": "UNCLASSIFIED"}}, "REF_MODE"),
                             ({"to": {"mode": "UNCLASSIFIED"}}, "REF_MODE"),
                             ({"from": LEGACY, "to": LEGACY}, "SCHEMA_RECORD")):
