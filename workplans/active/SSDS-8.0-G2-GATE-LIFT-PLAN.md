@@ -7252,6 +7252,41 @@ mislabels honest work and can fire recurrence.
 
 ## 9. Review records
 
+**Revision 214 (2026-11-25): Phase G part 7b-iii (version rollback) built, a guarded partial.** On `claude/round-214`,
+above revision 213 (`6ab050c2`); not integrated. **Full SSDS suite on `29f8d9c1`: 240 modules, 0 failed** (the author's
+and the reviewer's runs). Records `qualification/ssds80/7B-III-BUILD-*`.
+- **The build** (Claude, `claude/7b-iii-build` at `cf56e0a6`, from revision 212): the closed signed-baseline grammar and
+  R1's classifier in the ledger parser; one new owner `derivation/rollback.py` shared by Admission and replay; subject
+  rollback taking effect at its own admission (k changes only mode and tenure), with the source-domain cutover holder's
+  signature (SD-231), the SD-250 stay query (not `tenure(s)`), the SD-251 mixed-origin bar over the effective-subject
+  coverage set, and the freeze checked on k-1; unit rollback approved at p_c and taking effect at integration (no record
+  `STRUCT_MODE_MIXED`; ineligible record `ENACTMENT_MISSING`, non-merit; drift `REF_TARGET`); `ENACTMENT_ROLLBACK`
+  outside the merit sets; to UNGOVERNED refused; old systems refuse the forms; inspector citation with no release
+  resolution (G4 not demonstrated). Origin follows retained unit identity (bytes re-declared under a new identity inside
+  NATIVE count as native-created; disclosed to L10).
+- **The Codex Sol review** (`7B-III-BUILD-REVIEW-CF56E0A6-CODEX.md`): NO-PASS. B1: `support.py:binds_tenure` applied
+  L8i's promotion-proof filter to every new-tenure binding, so a residual native subject's fresh frame acceptance was
+  dropped at integration (a real signed counterexample). B2: merged onto revision 213 the gate companion expected a
+  request-level reason, and the two D1/D2 passing-gate positives stay blocking. B3: T12/T13/T15/T16/T22 and T18's
+  oracle under-realized. No textual merge conflicts.
+- **The Claude repair** (`claude/7b-iii-repair`: merge `9e6e0091`, then `be43c141`, `96e89904`, `29f8d9c1`): on `/4` an
+  `ACCEPTANCE` of a held-NATIVE subject that keeps its full mode and starts no tenure skips that filter (§7.6 alone);
+  this also binds ordinary `/4` native re-declarations, deliberately (§7.6 has no rollback-only condition); `/1`-`/3`
+  unchanged; cache `/12`. The companion reads 7b-0 slice 1's per-record refusal; the positives' oracle now asserts the
+  residual acceptance set. Each B3 row has its own test (T13's endpoint-scope drift stops earlier at
+  `STRUCT_MERGE_CONFLICT`; T15's wait after a loss can be permanent, a disclosed liveness limit). A `/4` guard keeps an
+  unapproved exit out of the request trial on the human path. **The recheck** (`7B-III-BUILD-RECHECK-29F8D9C1-CODEX.md`):
+  B1-B3 repaired, no new blocker (stale and foreign frame acceptances still do not bind; both mutants killed; 20
+  retained receipts replay identically); **NO-PASS only for the two gate-bound D1/D2 cells**, which SD-257 covers for
+  7b-i, not 7b-iii. For the stakeholder (Q15: extend SD-257's route to 7b-iii).
+- **F-7BII-HUMAN-TRIAL-1 found** (by the repair; confirmed by the recheck on this revision and on `6ab050c2`): on `/4` a
+  human-signed integrating request for another actor's pending native unit-entry carrier makes `Admission.admit`
+  raise `Undecidable` from its trial instead of refusing `AUTH_ENVELOPE`. Nothing is appended. Owner 7b-ii-R8 (trial
+  suppression in `Admission.validate`); the 7b-i subject-cutover analogue is unexamined. Routed to a 7b-ii repair.
+- **Kept open:** newly declared subjects' frame acceptances still never bind on `/2`-`/4` (the binding owner's
+  question); PLAN stays refused (Q10); 7b-iv composes rollback with re-cutover.
+- **Next:** 7b-iv's build (Claude) from `29f8d9c1`, Codex review after; the F-7BII-HUMAN-TRIAL-1 repair.
+
 **Revision 213 (2026-11-25): Phase G part 7b-0's slice 1 built.** On `claude/round-213`, merged onto revision 212
 (`b2a48409`); not integrated. **Full SSDS suite on the merged tree: 235 modules, 0 failed.** Records
 `qualification/ssds80/7B0-SLICE1-*`.
