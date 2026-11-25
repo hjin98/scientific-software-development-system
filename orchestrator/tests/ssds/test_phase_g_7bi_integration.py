@@ -47,7 +47,11 @@ class Integration(TestCase):
         """SC-7BI-S23-PLAN-WRITE-1: owner reconciliation owed; positive PLAN integration is unqualified."""
         from ._cutover4_integration_fixture import integration_fixture, PlanCutover
         with integration_fixture(PlanCutover) as f:
-            got, _, _ = self.plan_attempt(f)
+            got, prior, ref = self.plan_attempt(f)
+            if got.decision != 'ACCEPT':
+                self.assertIn('AUTH_WRITE_SCOPE', got.reasons)
+                self.assertEqual((f.state().mode_spec('plan.work'), f.state().tenure('plan.work'), f.ref()),
+                                 (LEGACY, prior, ref))
             self.assertEqual(got.decision, 'ACCEPT')
             self.assertEqual(f.state().mode_spec('plan.work'), NATIVE)
 

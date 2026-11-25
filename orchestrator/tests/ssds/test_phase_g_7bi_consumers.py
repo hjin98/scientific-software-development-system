@@ -68,6 +68,25 @@ def admit_gate(f, gate):
     return f.admit(req)
 
 
+@contextmanager
+def two_subject_gate_fixture():
+    from ._cutover4_integration_fixture import integration_fixture, TwoSubjects
+    from ssds.derivation import Workflow
+    class Gated(TwoSubjects):
+        BLOCK = TwoSubjects.BLOCK.replace('kind = "AUTHOR"', 'kind = "AUTHOR"\ngates=["ordinary"]')
+        def extra_policy(self):
+            text = super().extra_policy()
+            return text.replace('\n\n[legacy_owners]', f'\ngates=["ordinary"]\ngate_holders=["{self.human()}"]\n\n[legacy_owners]')
+    with integration_fixture(Gated) as f:
+        f.proposal(); f.proposal(subject='s2'); f.prepare(); f.cutover()
+        f.cutover(f.cutover_record(subject='s2'))
+        f.acceptance('s1', frame=f.frame()); f.acceptance('s2', frame=f.frame()); f.review()
+        from ssds.derivation.frames import frame_state
+        state = f.state()
+        w = Workflow(Support(frame_state(state.h, state.n, f.x, state)))
+        yield f, w
+
+
 class Consumers(TestCase):
     def test_t16_d1_d2_real_dispatch_assessment_acceptance_and_integration(self):
         """R5/R11 as narrowed by SD-257: actual D1/D2 frame tasks, native run and first bound ACC at k."""
@@ -90,17 +109,39 @@ class Consumers(TestCase):
 
     def test_t16_gate_refusal_premise_and_wait(self):
         """SD-257/SC-7BI-BUILD-GATE-1: current producer refusal is explicit and ordinary gate remains owed."""
-        with native_fixture('D2', gates=True) as f:
-            _, r, _ = assessed(f)
-            gate = gate_record(f, r)
-            got = admit_gate(f, gate)
-            self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
-            self.assertNotIn(gate['id'], got.admitted)
-            self.assertIn('gates', f.due().unmet)
-            refused = f.composed().admit(f.integrating_request())
+        for domain in ('D1', 'D2'):
+            with self.subTest(domain=domain), native_fixture(domain, gates=True) as f:
+                _, r, _ = assessed(f)
+                gate = gate_record(f, r)
+                admission = f.composed()
+                prior = (f.state().tenure('s1'), f.ref())
+                got = admit_gate(f, gate)
+                self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+                self.assertNotIn(gate['id'], got.admitted)
+                self.assertIn('gates', f.due().unmet)
+                refused = admission.admit(f.integrating_request())
+                self.assertEqual(refused.decision, 'REJECT')
+                self.assertIn('OBLIGATION_PREDICATE_UNMET', refused.reasons)
+                self.assertEqual(f.state().mode_spec('s1'), LEGACY)
+                self.assertEqual((f.state().tenure('s1'), f.ref()), prior)
+
+    def test_t21_gate_refusal_premise_and_wait(self):
+        """SD-257: pin the two-subject deferred cell's actual refusal outside expectedFailure."""
+        with two_subject_gate_fixture() as (f, w):
+            gates = w.of_kind('GATE')
+            self.assertEqual(len(gates), 2)
+            admission = f.composed()
+            prior = ([f.state().tenure(s) for s in ('s1', 's2')], f.ref())
+            for g in gates:
+                gate = gate_record(f, workflow=w, obligation=g)
+                got = admit_gate(f, gate)
+                self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+                self.assertNotIn(gate['id'], got.admitted)
+            refused = admission.admit(f.integrating_request())
             self.assertEqual(refused.decision, 'REJECT')
             self.assertIn('OBLIGATION_PREDICATE_UNMET', refused.reasons)
-            self.assertEqual(f.state().mode_spec('s1'), LEGACY)
+            self.assertEqual([f.state().mode_spec(s) for s in ('s1', 's2')], [LEGACY, LEGACY])
+            self.assertEqual(([f.state().tenure(s) for s in ('s1', 's2')], f.ref()), prior)
 
     @expectedFailure
     def test_t16_positive_gate_disclosed_unexecuted_sd257(self):
@@ -140,26 +181,15 @@ class Consumers(TestCase):
             _, r, _ = assessed(f)
             gate = gate_record(f, r)
             got = admit_gate(f, gate)
+            if gate['id'] not in got.admitted:
+                self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
             self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
             f.publish_change()
 
     @expectedFailure
     def test_t21_positive_gate_disclosed_unexecuted_sd257(self):
         """SD-257/SC-7BI-BUILD-GATE-1: two-subject ordinary-gate cell has no passing producer today."""
-        from ._cutover4_integration_fixture import integration_fixture, TwoSubjects
-        from ssds.derivation import Workflow
-        class Gated(TwoSubjects):
-            BLOCK = TwoSubjects.BLOCK.replace('kind = "AUTHOR"', 'kind = "AUTHOR"\ngates=["ordinary"]')
-            def extra_policy(self):
-                text = super().extra_policy()
-                return text.replace('\n\n[legacy_owners]', f'\ngates=["ordinary"]\ngate_holders=["{self.human()}"]\n\n[legacy_owners]')
-        with integration_fixture(Gated) as f:
-            f.proposal(); f.proposal(subject='s2'); f.prepare(); f.cutover()
-            f.cutover(f.cutover_record(subject='s2'))
-            f.acceptance('s1', frame=f.frame()); f.acceptance('s2', frame=f.frame()); f.review()
-            from ssds.derivation.frames import frame_state
-            s = f.state()
-            w = Workflow(Support(frame_state(s.h, s.n, f.x, s)))
+        with two_subject_gate_fixture() as (f, w):
             gates = w.of_kind('GATE')
             self.assertEqual(len(gates), 2)
             for g in gates:
