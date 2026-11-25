@@ -316,3 +316,50 @@ scope=[{file="pkg/a.py"}]
                                     one_request=True,held=held)
             self.assertEqual(codes,{'ENACTMENT_MISSING'})
             self.assertEqual(f.state().view.structure.subj('p'),'s1')
+
+    def test_f_7bii_human_trial_1_human_request_never_trials_a_refused_entry(self):
+        """F-7BII-HUMAN-TRIAL-1; R8 ("trace all callers, including human/principal paths"), §8.3 steps 3-6, §11.5 (3):
+        a human-signed integrating request for another actor's pending native unit-entry carrier is refused
+        AUTH_ENVELOPE by its ordinary owner at each native wait (no record, conditions 1-3, release); the unproved
+        membership never reaches Admission.trial (before the repair the trial folded it and History raised
+        Undecidable out of admit). One REJECT entry, integrates null; the never-lost note is kept; nothing moves, no
+        iteration or budget is spent, X stays pending. Controls: the producing-bound request in the same state keeps
+        its effect-dependent wait, and a qualified entry does reach the trial, is refused identically, then integrates."""
+        from ssds.ledger.read import with_id
+        from .test_admission_requests import finding
+        waits = (('no record', lambda f: f.prepare(), {'ENACTMENT_MISSING'}),
+                 ('conditions 1-3', lambda f: (f.prepare(), f.cutover()), {'ENACTMENT_CUTOVER', 'ENACTMENT_RELEASE'}),
+                 ('release', lambda f: (f.proposal(), f.prepare(), f.cutover(), f.acceptance('s2', frame=f.frame())),
+                  {'ENACTMENT_RELEASE'}),
+                 ('qualified', lambda f: f.qualify(), set()))
+        for label, steps, wait in waits:
+            with self.subTest(label), fixture() as f:
+                steps(f); f.review()
+                self.assertNotEqual(f.result['actor'], f.human(), 'another actor produced the carrier')
+                a = f.composed()
+                item = f.w().items.of(f.o.id)
+                held = (item.pending.task, item.iterations, item.budget_spent, f.head(), f.ref(), f.state().tenure('s2'))
+                entries = len(f.entries())
+                note = with_id({**finding(units=('s1',), note='independent held note'), 'actor': f.human()})
+                got, frames = f.observed_human_refusal([note], a)
+                self.assertEqual((got.decision, got.reasons), ('REJECT', ('AUTH_ENVELOPE',)), label)
+                self.assertTrue(frames, 'the real authorized/trial path executed')
+                if wait:
+                    self.assertNotIn(True, frames, 'an unproved native entry reached Admission.trial')
+                else:
+                    self.assertIn(True, frames, 'a qualified entry is folded in the trial as before')
+                self.assertIn(note['id'], got.admitted)
+                self.assertEqual(len(f.entries()), entries + 1)
+                self.assertIsNone(f.last().entry['admission']['integrates'])
+                item = f.w().items.of(f.o.id)
+                self.assertEqual((item.pending.task, item.iterations, item.budget_spent, f.head(), f.ref(),
+                                  f.state().tenure('s2')), held)
+                self.assertEqual(f.state().view.structure.subj('p'), 's1')
+                if wait:
+                    own = a.admit(f.integrating_request())
+                    self.assertEqual((own.decision, set(own.reasons)), ('REJECT', wait), label)
+                    self.assertIsNone(f.last().entry['admission']['integrates'])
+                    self.assertEqual(f.state().view.structure.subj('p'), 's1')
+                else:
+                    k = f.publish_change()
+                    self.assertEqual((f.state().view.structure.subj('p'), f.state().tenure('s2')), ('s2', k))

@@ -49,6 +49,28 @@ class CutoverFixture(source.SignedCarrier):
         self.assertEqual(len(self.entries()), before)
         self.assertEqual((self.state().mode_spec("s1"), self.state().tenure("s1")), (mode, tenure))
 
+    def human_integrating_request(self, records=()):
+        """The integrating request signed by the holder, who did not produce the carrier: §11.5 (3) binds an
+        integration to its producing task, so its ordinary owner refuses this one AUTH_ENVELOPE."""
+        from ssds.admission.request import request_message
+        req = self.integrating_request()
+        req["records"] = list(records)
+        req["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(req))}}
+        return req
+
+    def observed_human_refusal(self, records=(), admission=None):
+        """Admit ``human_integrating_request`` through the real composed Admission, recording whether each
+        Admission.trial call was handed an integration frame; returns (decision, frames)."""
+        from unittest.mock import patch
+        admission = admission or self.composed()
+        trial, frames = admission.trial, []
+
+        def observe(*args, **kwargs):
+            frames.append(kwargs.get("frame", args[3] if len(args) > 3 else None) is not None)
+            return trial(*args, **kwargs)
+        with patch.object(admission, "trial", observe):
+            return admission.admit(self.human_integrating_request(records)), frames
+
     def saved_carrier(self):
         return self.item, self.o, self.task, self.result, self.x, self.cand
 

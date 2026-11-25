@@ -454,3 +454,49 @@ class Integration(TestCase):
             self.assertEqual(got.decision, 'REJECT')
             self.assertEqual(f.state().tenure('s1'), k)
             self.assertEqual(f.state().mode_spec('s1'), NATIVE)
+
+    def test_f_7bii_human_trial_1_human_request_never_trials_a_refused_subject_cutover(self):
+        """F-7BII-HUMAN-TRIAL-1, the 7b-i analogue; R8 ("trace all callers"), §8.3 steps 3-6, §11.5 (3): a human-signed
+        integrating request for another actor's pending subject-cutover carrier whose §19.5 conditions are unmet is
+        refused AUTH_ENVELOPE by its ordinary owner; the unproved cutover never reaches Admission.trial (before the
+        repair History raised Undecidable "unsupported cutover integration" out of admit). One REJECT entry,
+        integrates null, the never-lost note kept, s1 stays LEGACY with its tenure, nothing is spent. Controls: the
+        producing-bound request keeps its ENACTMENT_CUTOVER wait; a qualified cutover reaches the trial, is refused
+        identically, then integrates."""
+        from ssds.ledger.read import with_id
+        from .test_admission_requests import finding
+        cases = (('condition 1', lambda f: (f.prepare(), f.cutover(), f.acceptance('s1', frame=f.frame())), (1,)),
+                 ('condition 3', lambda f: (f.proposal(), f.prepare(), f.cutover()), (3,)),
+                 ('qualified', lambda f: f.qualify(), ()))
+        for label, steps, missing in cases:
+            with self.subTest(label), fixture() as f:
+                steps(f); f.review()
+                self.assertEqual(f.one().missing, missing)
+                self.assertNotEqual(f.result['actor'], f.human(), 'another actor produced the carrier')
+                a = f.composed()
+                item = f.w().items.of(f.o.id)
+                held = (item.pending.task, item.iterations, item.budget_spent, f.head(), f.ref(), f.state().tenure('s1'))
+                entries = len(f.entries())
+                note = with_id({**finding(units=('s1',), note='independent held note'), 'actor': f.human()})
+                got, frames = f.observed_human_refusal([note], a)
+                self.assertEqual((got.decision, got.reasons), ('REJECT', ('AUTH_ENVELOPE',)), label)
+                self.assertTrue(frames, 'the real authorized/trial path executed')
+                if missing:
+                    self.assertNotIn(True, frames, 'an unproved subject cutover reached Admission.trial')
+                else:
+                    self.assertIn(True, frames, 'a qualified cutover is folded in the trial as before')
+                self.assertIn(note['id'], got.admitted)
+                self.assertEqual(len(f.entries()), entries + 1)
+                self.assertIsNone(f.last().entry['admission']['integrates'])
+                item = f.w().items.of(f.o.id)
+                self.assertEqual((item.pending.task, item.iterations, item.budget_spent, f.head(), f.ref(),
+                                  f.state().tenure('s1')), held)
+                self.assertEqual(f.state().mode_spec('s1'), LEGACY)
+                if missing:
+                    own = a.admit(f.integrating_request())
+                    self.assertEqual((own.decision, set(own.reasons)), ('REJECT', {'ENACTMENT_CUTOVER'}), label)
+                    self.assertIsNone(f.last().entry['admission']['integrates'])
+                    self.assertEqual(f.state().mode_spec('s1'), LEGACY)
+                else:
+                    k = f.publish_change()
+                    self.assertEqual((f.state().mode_spec('s1'), f.state().tenure('s1')), (NATIVE, k))
