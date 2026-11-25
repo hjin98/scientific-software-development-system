@@ -56,6 +56,8 @@ from .human_carrier import HumanCarrier, carrier_for_record, carrier_pair, reque
 from .mode_moves import move_approval_code, subject_mode_problems, transition_problems
 from .cutover import conditions as cutover_conditions, records as cutover_records, transition_problems as cutover_problems
 from .cutover import staged_integrations as staged_cutover_integrations
+from .rollback import transition_problems as rollback_problems
+from .rollback import citations as rollback_citations  # R1: the inspector's signed-baseline citation projection
 from .unit_cutover import destinations as unit_cutover_destinations, integration_codes as unit_cutover_codes
 from .legacy_release import eligible_releases, release_problems, subject_release_problems
 from .reconstruction import ReconstructionStatus, reconstruction_reference_code, reconstruction_status
@@ -96,5 +98,5 @@ __all__ = [
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
     "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
-    "unit_cutover_destinations", "unit_cutover_codes", "cutover_conditions", "cutover_records", "cutover_problems", "staged_cutover_integrations", "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
+    "unit_cutover_destinations", "unit_cutover_codes", "cutover_conditions", "cutover_records", "cutover_problems", "staged_cutover_integrations", "rollback_problems", "rollback_citations", "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
 ]

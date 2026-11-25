@@ -44,12 +44,13 @@ from ssds.derivation import dispatcher_collection
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
 from ssds.derivation import unit_cutover_destinations, unit_cutover_codes, staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.derivation import FROZEN, triple_key
+from ssds.derivation import rollback_problems  # 7b-iii's shared lifecycle owner, Admission and replay
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
-from ssds.ledger.read import (CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_subject_cutover, is_unit_cutover, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
+from ssds.ledger.read import (CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
                               submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
@@ -1111,9 +1112,17 @@ class Admission:
         elif kind == "MODE_TRANSITION":
             support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
             state = support.s
-            problems = [f"SCHEMA_RECORD: {p}" for p in record_violations(record)]
-            cutover = not problems and is_subject_cutover(record["fields"])
-            if cutover:
+            # 7b-iii-R1: on /4 the shared classifier recognizes a refusal envelope before the schema, which never
+            # admits it; on /1-/3 a native rollback diagnostic is no feature, and the new form is unsupported
+            fixture = state.h.ruleset(state.n)["system"] == CUTOVER_RULESET
+            refusal = rollback_form_refusal(record.get("fields")) if fixture else None
+            problems = [refusal] if refusal is not None else \
+                [f"SCHEMA_RECORD: {p}" for p in record_violations(record)]
+            rollback = not problems and is_rollback(record["fields"])
+            cutover = rollback or not problems and is_subject_cutover(record["fields"])
+            if rollback:
+                problems = rollback_problems(support, record)
+            elif cutover:
                 problems = cutover_problems(support, record)
             elif not problems and "unit" in record["fields"]:
                 problems = transition_problems(support, record)
@@ -1127,9 +1136,11 @@ class Admission:
                     if not pending and workflow.contract_pending(x) is None:
                         problems.append("ENACTMENT_FRAME: the unit transition's carrier is no longer pending")
             elif not problems:
-                if state.h.ruleset(state.n)["system"] == CUTOVER_RULESET and \
-                        record["fields"].get("mode", {}).get("mode") == "NATIVE":
+                if fixture and record["fields"].get("mode", {}).get("mode") == "NATIVE":
                     problems = ["SCHEMA_RECORD: a native subject transition needs the cutover form"]
+                elif fixture and state.mode(record["fields"]["subject"]) == "NATIVE":
+                    # 7b-iii-R7: the old {subject, mode} native spelling stays refused; a rollback has its own form
+                    problems = ["SCHEMA_RECORD: a transition from NATIVE needs the rollback form"]
                 else:
                     problems = subject_mode_problems(record["fields"], state)
                     if not problems:
@@ -2349,8 +2360,9 @@ def unread_target(record: Mapping[str, Any], *, offers: bool = False) -> bool:
     """Refuse unsupported forms before their step-2 readers run, preserving the R25 salvage path."""
 
     kind = record.get("kind")
-    if kind == "MODE_TRANSITION" and (is_subject_cutover(record.get("fields", {})) or is_unit_cutover(record.get("fields", {}))):
-        return True  # 7a-R3: the new lifecycle form never enters an ordinary request trial
+    if kind == "MODE_TRANSITION" and (is_subject_cutover(record.get("fields", {})) or is_unit_cutover(record.get("fields", {}))
+                                      or is_rollback(record.get("fields", {}))):
+        return True  # 7a-R3, 7b-iii-R10: the new lifecycle forms never enter an ordinary request trial
     if kind not in _READ_TARGETS:
         return False
     shape = _shape(record.get("target"))

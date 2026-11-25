@@ -66,11 +66,14 @@ class ClosedObjects(TestCase):
         self.assertTrue(record_violations(transition(fields(unit="doc"))))
 
     def test_staged_unit_and_rollback_forms(self):
-        """T2; 7b-ii-R2 now opens native unit entry; rollback stays staged under RN9."""
+        """T2; 7b-ii-R2 opens native unit entry; 7b-iii-R1 (SD-228, register row 1) the closed baseline rollback
+        forms. RN9's missing-baseline envelopes stay unpersistable (a lifecycle ENACTMENT_ROLLBACK refusal)."""
         self.assertEqual(record_violations(transition({"unit": "doc", "from": LEGACY, "to": NATIVE, "quiescence": []})), [])
-        for value in ({"unit": "doc", "from": LEGACY, "to": NATIVE},
-                      {"subject": "doc", "from": NATIVE, "to": LEGACY,
-                       "baseline": {"protocol": "7.2.1", "public_source": "NONE", "recovery": "a" * 40}}):
+        baseline = {"protocol": "7.2.1", "public_source": "NONE", "recovery": "a" * 40}
+        for identity in ("subject", "unit"):
+            self.assertEqual(record_violations(transition({identity: "doc", "from": NATIVE, "to": LEGACY,
+                                                           "baseline": baseline})), [])
+        for value in ({"unit": "doc", "from": LEGACY, "to": NATIVE}, {"subject": "doc", "from": NATIVE, "to": LEGACY}):
             self.assertTrue(record_violations(transition(value)))
 
 

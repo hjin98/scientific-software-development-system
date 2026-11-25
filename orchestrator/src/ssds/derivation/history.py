@@ -27,7 +27,7 @@ from ssds.content import (
     decl_to_json,
     value_from_json,
 )
-from ssds.ledger.read import CUTOVER_RULESET, is_subject_cutover, is_unit_cutover, JOINT_FIXTURE_SYSTEMS, L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, SCHEMA_VERSION, SUPPORTED_SYSTEMS, Chain, submits
+from ssds.ledger.read import CUTOVER_RULESET, is_rollback, is_subject_cutover, is_subject_rollback, is_unit_cutover, JOINT_FIXTURE_SYSTEMS, L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, SCHEMA_VERSION, SUPPORTED_SYSTEMS, Chain, submits
 
 from .modes import admitted_mode, initial_modes
 
@@ -60,7 +60,8 @@ class RecordFact:
 # Version 7 validates native unit premises before membership folds and binds enlarged destinations.
 # Version 8 also validates a native unit record's original pending-carrier window on replay.
 # Version 9 rejects native deltas smuggled under an ordinary or targetless carrier.
-DERIVATION_VERSION = "ssds-derivation/9"
+# Version 10 validates and folds version rollback (7b-iii): the SD-250 stay and SD-251 origin queries.
+DERIVATION_VERSION = "ssds-derivation/10"
 
 
 class CheckpointInvalid(ValueError):
@@ -154,7 +155,11 @@ class History:
 
             before = Support(State(self, entry.position - 1))
             unit = "unit" in record["fields"]
-            if is_subject_cutover(record["fields"]):
+            if is_rollback(record["fields"]):
+                from .rollback import transition_problems as rollback_problems
+
+                problems = rollback_problems(before, record)  # 7b-iii-R8: validated on k-1, the writer's owner
+            elif is_subject_cutover(record["fields"]):
                 from .cutover import transition_problems as cutover_problems
 
                 problems = cutover_problems(before, record)
@@ -212,6 +217,11 @@ class History:
                 if record["kind"] == "MODE_TRANSITION" and "subject" in fields and "mode" in fields:
                     mode = dict(mode)
                     mode[fields["subject"]] = dict(fields["mode"])
+                elif record["kind"] == "MODE_TRANSITION" and is_subject_rollback(fields):
+                    # 7b-iii-R3: exactly once at its own lifecycle k, validated above on k-1; parts share it, and no
+                    # tree, structure, integration or publication changes (no baseline checkout)
+                    mode = dict(mode)
+                    mode[fields["subject"]] = dict(fields["to"])
                 elif record["kind"] == "LEDGER_LOSS":
                     self.boundaries.append(entry.position)
         if cutover_modes:
@@ -787,6 +797,9 @@ def _entry_system_problem(entry, before: str, after: str) -> str | None:
         return problem
     lifecycle = entry.lifecycle
     if lifecycle and lifecycle["kind"] == "MODE_TRANSITION":
+        if is_rollback(lifecycle["fields"]) and before != CUTOVER_RULESET:
+            # 7b-iii-R2: refused before any older fold reads ``fields['mode']``; never an old-system feature
+            return f"rollback is unsupported at position {position}"
         if (is_subject_cutover(lifecycle["fields"]) or is_unit_cutover(lifecycle["fields"])) and before != CUTOVER_RULESET:
             form = "unit" if is_unit_cutover(lifecycle["fields"]) else "subject"
             return f"{form} cutover is unsupported at position {position}"

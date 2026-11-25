@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ssds.content import Item
-from ssds.ledger.read import CUTOVER_RULESET, is_subject_cutover
+from ssds.ledger.read import CUTOVER_RULESET, is_subject_cutover, rollback_form_refusal
 from .frames import frame_at, transformation_of
 from .plans import resolve, tightens, units_in
 from .state import F, State
@@ -65,15 +65,19 @@ def records(state: State, enactment: str, subject: str | None = None) -> tuple[A
 
 
 def form_problems(fields: Mapping[str, Any]) -> list[str]:
-    """SD-228/S-25's settled ordering after shape validation; rollback refusal is staged for 7b-iii."""
+    """SD-228/S-25's settled ordering after shape validation; a NATIVE source is 7b-iii-R1's shared rollback
+    classifier's (RN9: a quiescence-only native exit is a missing-baseline rollback, ENACTMENT_ROLLBACK)."""
 
+    refusal = rollback_form_refusal(fields)
+    if refusal is not None:
+        return [refusal]
     source, target = fields["from"], fields["to"]
     if source == target:
         return ["SCHEMA_RECORD: from and to must differ"]
     if "UNCLASSIFIED" in (source["mode"], target["mode"]):
         return ["REF_MODE: UNCLASSIFIED is classified through intake"]
     if source["mode"] not in ("LEGACY", "UNGOVERNED") or target["mode"] != "NATIVE":
-        return ["SCHEMA_RECORD: only a non-native subject cutover has this form (rollback waits for 7b-iii)"]
+        return ["SCHEMA_RECORD: only a non-native subject cutover has this form"]
     return []
 
 

@@ -1112,6 +1112,9 @@ class Renderer:
         waits_for_enactment = self.w.briefing.pending_enactments()
         if waits_for_enactment:
             answer["enactment_waits"] = [asdict(proof) for proof in waits_for_enactment]
+        rollbacks = derivation.rollback_citations(self.s)
+        if rollbacks:  # 7b-iii-R1: a signed baseline is shown as a citation, never as verified
+            answer["rollbacks"] = list(rollbacks)
         return _inert(answer)  # SD-160
 
     def _r3_outcomes(self, h: Any) -> str:
