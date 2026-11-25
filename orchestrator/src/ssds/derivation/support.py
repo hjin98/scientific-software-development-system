@@ -14,7 +14,7 @@ from functools import cached_property, lru_cache
 from typing import Any
 
 from ssds.content import RESIDUAL_SUFFIX
-from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS
+from ssds.ledger.read import CUTOVER_RULESET, MODE_INHERITANCE_SYSTEMS
 
 from .assessment import Assessments
 from .frames import Frame, frame_at, frame_of, frame_state, role_sat, transformation_of
@@ -514,6 +514,8 @@ class Support:
         """``elig``: the passing gate decisions on the subject's current triple that may count for ``gate`` (§5.5)."""
 
         holders = self.s.policy.get(self.s.view.structure.domain(subject), "gate_holders", None)
+        if self.s.h.ruleset(self.s.n)["system"] == CUTOVER_RULESET and holders is None:
+            holders = ()  # S-34 / SD-259: no designated holder, no permission; preserve /1-/3.
         # For a NATIVE D1/D2 subject the gate obligation G derives carries its run rid_G(s) (§5.5 elig, §10.2):
         # a new run's gate decides afresh, so a decision of an earlier run is not eligible in it.
         by_run = self.s.mode(subject) == "NATIVE" and self.s.view.structure.kind(subject) in ("D1", "D2")

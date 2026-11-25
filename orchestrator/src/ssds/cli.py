@@ -324,20 +324,47 @@ class Composition:
         if actor not in trust_roots(entries).humans:
             raise Refused(f"{actor!r} is not a human key registered in force on ledger {self.access.ledger_id}")
         prepared = [_human_record(command, record, actor) for record in records]
+        objects: dict[str, str] = {}
+        if command == "decide" and entries and entries[-1].entry:
+            from ssds.ledger.read import CUTOVER_RULESET
+            from ssds.interface.operations import prepare_gate_reject
+
+            shown = None
+            for index, record in enumerate(prepared):
+                if record["kind"] != "GATE_DECISION":
+                    continue
+                shown = shown or self.session().presented
+                if shown.workflow is not None and shown.workflow.s.h.ruleset(shown.workflow.s.n)["system"] == CUTOVER_RULESET:
+                    if shown.workflow.s.n != len(entries) - 1:
+                        raise Refused("prepare the gate only at the current qualified prefix")
+                    prepared[index], retained = prepare_gate_reject(shown, record)
+                    prepared[index] = with_id(prepared[index])
+                    objects.update(retained)
         for delta in adopted:
             if not isinstance(delta, dict):
                 raise Refused("each adopted delta is a JSON object")
         request = {"binding": None, "claims": [], "base_position": len(entries) - 1,
                    "base_commit": expected_head(entries, self.trees, self.access.ancestry()), "candidates": [],
                    "adopted_deltas": list(adopted),
-                   "records": prepared, "objects": {}}
+                   "records": prepared, "objects": objects}
+        if objects:
+            from ssds.admission.request import preparation_problems
+
+            problems = preparation_problems(request)
+            if problems:
+                raise Refused("gate showing refused before retention: " + ", ".join(problems))
         rid = request_id(request)
         summary = _summary(self.access.ledger_id, rid, request, actor)
+        if objects:
+            summary += "\nGate showing (partial; classification UNIMPLEMENTED / SD-255):\n"
+            summary += "\n".join(f"{digest}\n{text}" for digest, text in sorted(objects.items())) + "\n"
         state = self.state()
         for name, data in (("request.json", json.dumps(request, indent=2, sort_keys=True).encode() + b"\n"),
                            ("summary.txt", summary.encode()),
                            ("request-message.txt", request_message(request))):
             state.create_private(self.request_parts(rid, name), data)  # identical bytes when prepared before
+        for digest, text in objects.items():
+            state.create_private(self.request_parts(rid, "gate-core-" + digest[7:] + ".json"), text.encode("utf-8"))
         return state.path(self.request_parts(rid, "request.json")).parent, summary
 
     def admit_prepared(self, directory: Path, name: str, rebind: bool = False, command: str | None = None) -> dict:

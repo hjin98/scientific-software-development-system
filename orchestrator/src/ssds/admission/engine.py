@@ -840,7 +840,6 @@ class Admission:
         reasons, refused, passing, auth, alone, salvage, integrating = self.validate(request, chain, entries,
                                                                                     observed=obs, support=support)
         decision = "REJECT" if reasons or blocking(refused, alone) else "ACCEPT"
-        salvage_cores: dict[str, bytes] = {}
         if decision == "ACCEPT":
             # step 9 first drops what names a record or transformation a later step dropped: an ordinary refusal,
             # so the request is rejected and its never-lost records salvaged (reading F40; review 2981f738 N1)
@@ -880,16 +879,11 @@ class Admission:
                 admitted = kept
             admitted, drops = self.cascade(admitted, chain)
             refused += drops
-            if check_gates:
-                # The core itself is retained even when target.core has no redundant LEDGER ref (§16.6).
-                salvage_cores = {r["target"]["core"]: good[r["target"]["core"]] for r in admitted
-                                 if r["kind"] == "GATE_DECISION" and r["outcome"] == "REJECT"
-                                 and r["target"]["core"] in good}
         else:
             admitted = []
         good = verified_objects(request.get("objects") if isinstance(request, Mapping) else None)[0]
-        objects = {d: good[d] for r in admitted for d in referenced_objects(r) if d in good}
-        objects.update(salvage_cores)
+        objects = {d: good[d] for r in admitted for d in referenced_objects(
+            r, gate_cores=support.s.h.ruleset(support.s.n)["system"] == CUTOVER_RULESET) if d in good}
         if admitted and auth is not None:
             objects.update(auth.objects)  # the binding, so derivation reads it from the ledger alone (§12.2)
         if auth is not None and auth.reissue is not None:
@@ -1261,6 +1255,12 @@ class Admission:
                 if not own:
                     own += realization_shape(record) + custody_problems(record) + reading_shape(record)  # step 1
                     # (F78, F102, F106)
+                if not own and record["kind"] == "GATE_DECISION" and record["outcome"] == "ACCEPT" \
+                        and s.h.ruleset(s.n)["system"] == CUTOVER_RULESET:
+                    # 7b0 slice 1 / N1r: system-known cross-field check, never a global schema change.
+                    own.append("SCHEMA_RECORD" if record["fields"]["qualification"] == "QUALIFIED"
+                               and not record["fields"].get("qualifying") else "SCHEMA_UNSUPPORTED")
+                    # Both positive paths wait for SD-255's accepted, built source (slice 2).
                 if not own and (unread_target(record, offers=offers) or guarded_member(record, offers=offers)):
                     # L8e's step-2 gates (gate-lift plan R150-R160): a target its kind's step-2 reader would index
                     # by another shape, and each new member until its consumer, refused per record, before every
@@ -1338,7 +1338,11 @@ class Admission:
                         own.append("REF_DELTA")  # not the key's current delta, or an adverse one stands (F21)
                     elif referenced_revisions(record) - revisions - (fixed[named] if named is not None else set()):
                         own.append("REF_REVISION")  # a frame record's revisions may also be its frame's
-                    if referenced_objects(record) - stored - set(good):
+                    # REJECT's three checks have one owner, including REF_TARGET precedence.
+                    # Explicit LEDGER refs keep their inherited checks even when they alias the core.
+                    required_objects = referenced_objects(record, gate_cores=(
+                        s.h.ruleset(s.n)["system"] == CUTOVER_RULESET and record["outcome"] != "REJECT"))
+                    if required_objects - stored - set(good):
                         own.append("REF_OBJECT")
                     own.extend(realization_references(record, s, known | {p["id"] for p in passing},
                                                       {**stored_objects, **good}))  # F97
@@ -1872,10 +1876,14 @@ class Admission:
                                       f"an accepted equivalent publication (§22.2; R100)")
             expected = observed
         good = verified_objects(request.get("objects"))[0]
+        gate_cores = any(r["kind"] == "GATE_DECISION" for r in passing) and \
+            self._history(chain).ruleset(head.position)["system"] == CUTOVER_RULESET
         last = None
         while passing:
             entry = self.admission_entry(head, expected, request_id(request), "ACCEPT", (), passing, (), expected)
-            objects = {d: good[d] for r in passing for d in referenced_objects(r) if d in good} | auth.objects
+            objects = {d: good[d] for r in passing for d in referenced_objects(
+                r, gate_cores=gate_cores)
+                       if d in good} | auth.objects
             present = {r["id"] for r in passing}
             pair = carrier if carrier is not None and {carrier.result, carrier.amendment} <= present else None
             last = self.trial(chain, entry, objects, change, carrier=pair) if pair is not None else \
@@ -1888,6 +1896,8 @@ class Admission:
             refusals = dict(result.refused)
             for record in passing:
                 more = set().union(*(check.codes(record, last) for check in checks)) if checks else set()
+                if checks and gate_cores and record["kind"] == "GATE_DECISION" and record["outcome"] == "REJECT":
+                    more |= gate_reject_salvage_codes(record, checks[0], last)
                 more |= review_minimum_codes(record, last)
                 if not more and record["kind"] == "REVIEW" and record["outcome"] == "PASS":
                     more |= self.offer_review_codes(chain, record, last, expected)
@@ -2106,6 +2116,8 @@ _ACCEPTED = {
 #: The real shadow ledger's boundary (F1, F120): exactly Phase F's accepted kinds, however Phase G grows
 #: ``_ACCEPTED`` below (Phase G plan reading GR13); widening it is the stakeholder's (plan §8).
 _BOUNDARY_KINDS = frozenset(_ACCEPTED)
+# 7b0 slice 1: recognition follows F1's frozen set; gated below selects /4 REJECT only.
+_ACCEPTED["GATE_DECISION"] = {"gate"}
 # Phase G step 2c: an advisory classification of an observed path set or a quarantined delta (plan §3.1 2c; SD-70)
 _ACCEPTED["INTAKE_CLASSIFICATION"] = {"paths", "delta"}
 # Phase G step 6d / L8j: an investigatory units proposal, or a proposal for an admitted subject's exact triple.
@@ -2240,7 +2252,8 @@ def _shape(target: Any) -> str | None:
                           ("completeness", {"scope", "classes", "membership"}), ("custody", {"runner"}),
                           ("content_ref", {"digest"}), ("paths", {"paths"}), ("task", {"task"}),
                           ("transformation", {"transformation"}), ("contract", {"obligation", "candidate"}),
-                          ("obligation", {"obligation"}), ("integrated", {"integrated"})):
+                          ("obligation", {"obligation"}), ("integrated", {"integrated"}),
+                          ("gate", {"gate", "subject", "core"})):
         if needed <= keys:
             return shape
     return None
@@ -2408,6 +2421,8 @@ def gated(request: Mapping[str, Any], records: list, support: Any, change: Any, 
     for every other candidate request claiming no item obligation."""
 
     if any(not isinstance(r, Mapping) or not supported_target(r, offers=offers)
+           or r.get("kind") == "GATE_DECISION" and (r.get("outcome") != "REJECT" or support is None
+               or support.s.h.ruleset(support.s.n)["system"] != CUTOVER_RULESET)
            or r.get("kind") == "TASK_RESULT" and not isinstance(r.get("binding"), Mapping)
            and (carrier is None or r.get("id") != carrier.result)
            for r in records):

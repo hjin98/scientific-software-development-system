@@ -24,7 +24,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds.content import Item, TreeView
-from ssds.ledger.read import submits
+from ssds.ledger.read import CUTOVER_RULESET, submits
 
 from .frames import in_enactment_frame
 from .judgment import RouteEligibility
@@ -1695,6 +1695,9 @@ class Workflow:
                 if waits is not None:
                     return Readiness(WAITING, tuple(waits)) if waits else Readiness(READY)
         waiting: list[str] = []
+        if o.kind == "GATE" and self.s.h.ruleset(self.s.n)["system"] == CUTOVER_RULESET \
+                and not self.eligible_judges(o):
+            waiting.append("no human gate holder designated by policy")
         if o.kind == "CONTRACT":
             candidate = self.contract_candidates.get(o.id)
             pending = candidate.pending if candidate is not None else None

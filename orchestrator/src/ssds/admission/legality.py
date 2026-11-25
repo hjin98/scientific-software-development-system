@@ -368,7 +368,8 @@ class Legality:
             codes.add("OBLIGATION_ANSWERED")  # answered there already (§10.3); a supersession step 3 authorized is not
         target = record["target"] if isinstance(record["target"], Mapping) else {}
         triple = target.get("subject") if record["kind"] == "GATE_DECISION" else target
-        if record["kind"] in ("ACCEPTANCE", "GATE_DECISION") and isinstance(triple, Mapping):
+        if (record["kind"] == "ACCEPTANCE" or record["kind"] == "GATE_DECISION"
+                and record["outcome"] == "ACCEPT") and isinstance(triple, Mapping):
             subject, rev = triple.get("subject"), triple.get("rev")
             if isinstance(subject, str) and subject in s.view.structure.units and s.mode(subject) == "NATIVE" \
                     and s.view.structure.kind(subject) in ("D1", "D2"):
