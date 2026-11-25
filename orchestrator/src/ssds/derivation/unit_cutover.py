@@ -245,11 +245,13 @@ def integration_effect(history, position, admission):
                 and history.rebased(integrating, state.n) != original:
             continue
         if y is None:
-            if records(state, state.enactment(original)):
+            if native_effect or records(state, state.enactment(original)):
                 raise Undecidable(f"native unit integration has no target at position {position}")
             return
         frame = integration_frame_at(history, state.n, y, state.enactment(original))
-        if not crosses_into_native(frame) and not records(state, frame.enactment):
+        # Recorded native deltas cannot borrow an ordinary carrier's early exit.
+        # Compare them with Y even when Y itself has no crossing or approval.
+        if not native_effect and not crosses_into_native(frame) and not records(state, frame.enactment):
             return
         expected, _ = integration_fields(frame, history.head(state.n))
         if frame.enactment in state.integrated or admission["base_commit"] != history.head(state.n) or any(

@@ -59,7 +59,8 @@ class RecordFact:
 # Version 6 also retains the resume's staged boundary for other subject kinds.
 # Version 7 validates native unit premises before membership folds and binds enlarged destinations.
 # Version 8 also validates a native unit record's original pending-carrier window on replay.
-DERIVATION_VERSION = "ssds-derivation/8"
+# Version 9 rejects native deltas smuggled under an ordinary or targetless carrier.
+DERIVATION_VERSION = "ssds-derivation/9"
 
 
 class CheckpointInvalid(ValueError):

@@ -155,6 +155,9 @@ scope=[{file="pkg/a.py"}]
             req=f.integrating_request();req['records']=[verdict,note];req['binding']=f.task.binding(req)
             a=f.composed();trial=a.trial;seen=[]
             def observe(*args,**kwargs):
+                # Assert at the trial boundary, before History's independent guard.
+                self.assertIsNone(kwargs.get('frame', args[3] if len(args)>3 else None),
+                                  'unproved native membership reached Admission.trial')
                 d=trial(*args,**kwargs);seen.append(d.s.view.structure.subj('u'));return d
             with patch.object(a,'trial',observe):
                 got=a.admit(req)
@@ -164,6 +167,27 @@ scope=[{file="pkg/a.py"}]
             self.assertNotIn(verdict['id'],got.admitted)
             self.assertIn(note['id'],got.admitted)
             self.assertEqual(f.state().view.structure.subj('u'),'s1')
+
+    def test_t16_exact_request_replay_keeps_original_wait(self):
+        with fixture() as f:
+            f.proposal(); f.prepare(); f.review()
+            req = f.integrating_request()
+            first = f.composed().admit(req)
+            self.assertEqual((first.decision, set(first.reasons)), ('REJECT', {'ENACTMENT_MISSING'}))
+            f.cutover(); f.acceptance('s2', frame=f.frame()); f.release('p')
+            self.assertEqual(f.one().conditions, (True,) * 6)
+            ref, n = f.ref(), f.last().position
+            item = f.w().items.of(f.o.id)
+            before = item.pending.task, item.iterations, item.budget_spent
+            again = f.composed().admit(req)
+            self.assertEqual((again.position, again.decision, again.reasons),
+                             (first.position, first.decision, first.reasons))
+            self.assertEqual((f.ref(), f.last().position), (ref, n))
+            item = f.w().items.of(f.o.id)
+            self.assertEqual((item.pending.task, item.iterations, item.budget_spent), before)
+            self.assertEqual(f.state().view.structure.subj('u'), 's1')
+            f.publish_change()
+            self.assertEqual(f.state().view.structure.subj('u'), 's2')
 
     def test_t18_clean_rebase_uses_final_y_and_original_enactment(self):
         from ssds.admission.engine import integration_frame
@@ -190,21 +214,75 @@ scope=[{file="pkg/a.py"}]
             self.assertEqual(f.one().codes,{'ENACTMENT_CUTOVER'})
 
     def test_t18_source_tenure_drift_preserves_earlier_l4_end(self):
+        from ssds.derivation.mode_moves import _effect
         with fixture() as f:
             f.qualify();f.review()
+            original=f.frame();tenure=f.state().tenure('s1')
             f.transition('s1',{'mode':'LEGACY','protocol':'other'},f.release('s1'))
             self.assertFalse(f.frame().exists)
             f.transition('s1',LEGACY,f.release('s1'))
             self.assertTrue(f.frame().exists)
+            final=f.frame();move=final.structural.mode_moves[0]['p']
+            self.assertEqual(move,original.structural.mode_moves[0]['p'])
+            self.assertEqual(_effect(original,move),_effect(final,move))
+            self.assertNotEqual(f.state().tenure('s1'),tenure)
             self.assertEqual(f.one().codes,{'REF_TARGET'})
             a=f.composed();ref=f.ref()
+            before=f.w().items.of(f.o.id)
+            budget=(before.iterations,before.budget_spent)
             got=a.admit(f.integrating_request())
             self.assertEqual(set(got.reasons),{'REF_TARGET','OBLIGATION_PREDICATE_UNMET'})
             self.assertIsNone(f.last().entry['admission']['integrates'])
             self.assertEqual(f.w().items.of(f.o.id).candidate_end[0],'3a no frame (ill-formed)')
             self.assertIsNone(f.w().items.of(f.o.id).pending)
+            after=f.w().items.of(f.o.id)
+            self.assertEqual((after.iterations,after.budget_spent),budget)
             self.assertEqual(f.ref(),ref)
             self.assertEqual(f.state().view.structure.subj('p'),'s1')
+
+    def test_t18_move_identity_and_endpoint_effect_have_independent_drift_legs(self):
+        from ssds.admission.engine import integration_frame
+        from ssds.derivation.mode_moves import _effect
+        from ssds.derivation.unit_cutover import integration_codes as native_codes
+        part='\n[[unit]]\nid="w"\npart_of="p"\nsubject=false\nscope=[{file="pkg/sub/w.py"}]\n'
+        class WithPart(NativeUnit):
+            INITIAL=NativeUnit.INITIAL+part
+            MOVED=NativeUnit.MOVED+part
+            EXTRA_FILES={**NativeUnit.EXTRA_FILES,'pkg/sub/w.py':'w = 1\n'}
+        for leg in ('members','endpoint'):
+            with self.subTest(leg=leg),fixture(WithPart) as f:
+                f.qualify();f.review();own=f.saved_carrier()
+                original=f.frame();tenure=f.state().tenure('s1')
+                manifest=(f.product/'.ssds/manifest.toml').read_text()
+                changed=(manifest.replace(part,'') if leg=='members' else
+                         manifest.replace('id = "s2"','id = "s2"\nrenamed_from = ["former.s2"]'))
+                f.prepare_candidate('concurrent',{'.ssds/manifest.toml':changed})
+                if leg=='endpoint':
+                    f.acceptance('s2',frame=f.frame())
+                f.review();f.publish_change();f.restore_carrier(own)
+                head=f.derive();final=integration_frame(f.cand,head)
+                self.assertTrue(final.exists)
+                self.assertEqual(final.x.rebases,f.x)
+                self.assertEqual(head.s.tenure('s1'),tenure)
+                move=final.structural.mode_moves[0]['p']
+                # Each leg leaves the other conjuncts true. Removing either
+                # identity or endpoint equality must lose REF_TARGET here.
+                self.assertEqual(move==original.structural.mode_moves[0]['p'],leg=='endpoint')
+                self.assertEqual(_effect(original,move)==_effect(final,move),leg=='members')
+                self.assertEqual(native_codes(head,final),{'REF_TARGET'})
+                item=f.w().items.of(f.o.id)
+                self.assertEqual(item.candidate_end[0],'3 own-unit move')
+                self.assertIsNone(item.pending)
+                before=(item.iterations,item.budget_spent,f.ref(),head.s.tenure('s2'))
+                got=f.composed().admit(f.integrating_request())
+                self.assertEqual((got.decision,set(got.reasons)),
+                                 ('REJECT',{'REF_TARGET','STALE_RETAINED','OBLIGATION_PREDICATE_UNMET'}))
+                item=f.w().items.of(f.o.id)
+                self.assertEqual((item.iterations,item.budget_spent,f.ref(),f.state().tenure('s2')),before)
+                self.assertEqual(item.candidate_end[0],'3 own-unit move')
+                self.assertIsNone(item.pending)
+                self.assertIsNone(f.last().entry['admission']['integrates'])
+                self.assertEqual(f.state().view.structure.subj('p'),'s1')
 
     def test_t23_d4_migrate_retains_normal_contract_floors(self):
         from .test_lint import item_block

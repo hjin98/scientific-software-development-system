@@ -42,8 +42,25 @@ scope=[{file="pkg/a.py"}]
             f.restore_carrier(first);k=f.publish_change()
             f.assert_refused('ENACTMENT_FRAME',f.cutover_record())
             f.restore_carrier(second)
+            from ssds.admission.engine import integration_frame
+            from ssds.derivation.mode_moves import _current_approval
+            from ssds.derivation.unit_cutover import integration_codes as native_codes, records
+            head=f.derive();final=integration_frame(f.cand,head)
+            self.assertTrue(final.exists)
+            self.assertFalse(final.structural.mode_moves[0])
+            fact,=records(head.s,final.enactment)
+            self.assertTrue(_current_approval(head,fact,final))
+            self.assertEqual(native_codes(head,final),{'REF_TARGET'})
+            item=f.w().items.of(f.o.id)
+            self.assertEqual(item.candidate_end[0],'3 own-unit move')
+            before=(item.iterations,item.budget_spent,f.ref())
             got=f.composed().admit(f.integrating_request())
-            self.assertEqual(got.decision,'REJECT')
+            self.assertEqual((got.decision,set(got.reasons)),
+                             ('REJECT',{'REF_TARGET','OBLIGATION_PREDICATE_UNMET'}))
+            item=f.w().items.of(f.o.id)
+            self.assertIsNone(item.pending)
+            self.assertEqual((item.iterations,item.budget_spent,f.ref()),before)
+            self.assertIsNone(f.last().entry['admission']['integrates'])
             self.assertEqual(f.state().tenure('s2'),k)
             self.assertEqual(f.state().view.structure.subj('u'),'s2')
 

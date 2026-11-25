@@ -34,10 +34,13 @@ class Geometry(TestCase):
             class Case(NativeUnit):
                 MOVED=moved
             with self.subTest(moved=moved),fixture(Case) as f:
-                with self.assertRaises(AssertionError):
+                code=('STRUCT_MODE_MIXED','STRUCT_MODE_MIXED','SCHEMA_UNSUPPORTED','STRUCT_MEMBERSHIP')[index]
+                with self.assertRaisesRegex(AssertionError,code):
                     f.prepare()
-                if index == 2:
-                    self.assertIn('SCHEMA_UNSUPPORTED',{finding.code for finding in f.frame().structural.findings})
+                frame=f.frame()
+                self.assertEqual(frame.no_frame,'ill-formed')
+                self.assertIn(code,{finding.code for finding in frame.structural.findings})
+                self.assertNotIn('p',frame.structural.mode_moves[0])
 
     def test_t28_existing_native_destination_only(self):
         class NonNative(NativeUnit):
@@ -52,5 +55,9 @@ class Geometry(TestCase):
         with fixture(NewDestination) as f:
             # The destination is introduced together with the import; it cannot
             # inherit a native genesis row absent from the effective subjects.
-            with self.assertRaises(AssertionError):
+            with self.assertRaisesRegex(AssertionError,'STRUCT_MODE_MIXED'):
                 f.prepare()
+            frame=f.frame()
+            self.assertEqual(frame.no_frame,'ill-formed')
+            self.assertIn('STRUCT_MODE_MIXED',{finding.code for finding in frame.structural.findings})
+            self.assertFalse(frame.structural.mode_moves[0])

@@ -18,6 +18,56 @@ def snapshot(h,n,witness):
 
 
 class Replay(TestCase):
+    def test_t21_ordinary_carrier_cannot_smuggle_native_deltas(self):
+        from ssds.admission.engine import integration_frame
+        from ssds.derivation.frames import integration_fields
+
+        for variant in ('control', 'forged', 'no_target'):
+            with self.subTest(variant=variant), fixture() as f:
+                f.proposal(); f.prepare()
+                native, _ = integration_fields(integration_frame(f.cand, f.derive()), f.head())
+                f.prepare_candidate('concurrent', {'design.md': '# Design\n\nOrdinary X2.\n'})
+                f.review()
+                ordinary = f.x
+                ordinary_fields, _ = integration_fields(integration_frame(f.cand, f.derive()), f.head())
+                if variant == 'no_target':
+                    f.prepare_candidate('cut', {'design.md': '# Design\n\nConflicting head.\n'})
+                    f.review(); f.publish_change()
+                    from ssds.derivation.frames import integration_target, transformation_of
+                    s = f.state()
+                    self.assertIsNone(integration_target(s.h, f.head(), transformation_of(s, ordinary)))
+                old = history(f)
+                overrides = {} if variant == 'control' else {
+                    'integrates': ordinary, 'adopted_deltas': native['adopted_deltas']}
+                if variant == 'no_target':
+                    from ssds.ledger.append import append_entry
+                    from ssds.ledger.read import read_chain
+                    from ._fixtures import admission_body
+                    last = f.last()
+                    body = admission_body(last.position + 1, f.head(), f.head(), integrates=ordinary)
+                    body.update(prev=last.digest, host_key_id=f.admission.key.key_id,
+                                incarnation_id=f.admission.incarnation_id)
+                    body['admission'].update(ordinary_fields)
+                    body['admission'].update(overrides)
+                    append_entry(f.ledger, body, f.admission.key, last.commit, referenced=[f.head()])
+                    chain = read_chain(f.ledger, 'demo')
+                    self.assertIsNone(chain.halt)
+                else:
+                    chain = append_diagnostic(f, **overrides)
+                for checkpoint in (None, old.checkpoint(old.last)):
+                    h = History(chain, f.trees, checkpoint, ancestry=f.graph, parents=f.admission.parents)
+                    self.assertEqual(h.view(old.last).structure.subj('p'), 's1')
+                    self.assertEqual(h.view(old.last).structure.subj('u'), 's1')
+                    if variant == 'control':
+                        self.assertEqual(State(h).view.structure.subj('u'), 's1')
+                        self.assertIsNone(h.undecided)
+                    else:
+                        code = 'has no target' if variant == 'no_target' else 'identity/effect differs'
+                        with self.assertRaisesRegex(Undecidable, code):
+                            State(h)
+                        self.assertEqual(h.undecided[0], old.last + 1)
+                        self.assertEqual(State(h, old.last).view.structure.subj('u'), 's1')
+
     def test_t21_each_missing_premise_stops_without_half_state(self):
         for missing,code in ((0,'ENACTMENT_MISSING'),(1,'ENACTMENT_CUTOVER'),(2,'ENACTMENT_CUTOVER'),
                              (3,'ENACTMENT_CUTOVER'),(4,'ENACTMENT_RELEASE')):
@@ -61,7 +111,7 @@ class Replay(TestCase):
                 self.assertEqual([snapshot(warm,n,j) for n in range(warm.last+1)],expected)
             self.assertEqual(h.view(k-1).structure.subj('u'),'s1')
             self.assertEqual(h.view(k).structure.subj('u'),'s2')
-            for version in ('ssds-derivation/5','ssds-derivation/6','ssds-derivation/7'):
+            for version in ('ssds-derivation/5','ssds-derivation/6','ssds-derivation/7','ssds-derivation/8'):
                 cache=json.loads(caches[1]);cache['key']['system']=version
                 with self.assertRaises(CheckpointInvalid):
                     history(f,json.dumps(cache).encode())
