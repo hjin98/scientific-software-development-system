@@ -3,7 +3,7 @@
 **PROPOSED, not accepted or build authority.** Governing SSDP 7.2.1; base
 `bc9b8dc7bd5294b85c206548ccb34e684025a326`. Codex, GPT-family AI designer, requested as
 `gpt-6-astra`; this runtime supplies no independent exact-model attestation. No independent
-Review is claimed. The planned Claude cross-family check and stakeholder batch decision remain owed.
+Review is claimed. The Claude check of `25546748` was NO-PASS. This Repair 1 awaits the same reviewer's recheck and the stakeholder batch decision.
 
 **SC-GP-R1 remains open.** SD-255 chose a typed result slot and commissioned this design;
 it did not settle the new population, relaxation or coverage rules below. C75 and C76 in
@@ -34,7 +34,10 @@ Retain the existing paragraph and vocabulary, adding `missing_records`. Append:
 > the typed obligation. Absent, null, empty, `NONE` and narrative-only values remain readable
 > as unanswered disclosures and are `INCOMPLETE` where required, following §8.3 step 7;
 > they are never synthesized into an empty inventory. Unknown field/enum/type remains a
-> schema refusal. Earlier schema records are not re-adjudicated.
+> schema refusal. Earlier schema records are not re-adjudicated. A required unanswered
+> slot makes the result non-clean: §8.3 step 7 refuses every passing judgment and principal
+> decision in the request. Under C75-A this reaches every task on the activated `/4`
+> schema, including reviewers, coordination, revalidation and 7b-i's parallel work.
 >
 > The five classes are `NON_MATERIAL_LIMITATION` (a missing record judged not capable of
 > changing the identified judgment), `MATERIAL_UNCERTAINTY` (the omission might change it,
@@ -57,7 +60,11 @@ Retain the existing paragraph and vocabulary, adding `missing_records`. Append:
 > or declare a gap inapplicable to a specified judgment. It has effect only with that task's
 > eligible independent passing `REVIEW`, at `T`, on the exact affected subject triple,
 > addressing the named assertions and disposition evidence. Its actor must also be
-> independent of the original gap asserter. Existing policy qualifications and R3 floors
+> independent of the original gap asserter by §5.10 (f): positively attested fresh, disjoint
+> agent lineage, or an authenticated non-author human (with a valid non-authorship
+> attestation where required). A different execution id alone is insufficient; unknown
+> authorship is not disjointness. Apply this relation both to the subject authors and the
+> assertion author; no failing-assessment owner exception is imported. Existing policy qualifications and R3 floors
 > apply; a principal, peer implementer, gate `adequacy`, acknowledgement or later empty
 > result cannot discharge the gap. This is a new, narrowly scoped disposition permission
 > for these assertions, not an extension of the four objection-ending routes in §5.10.
@@ -68,7 +75,8 @@ Retain the existing paragraph and vocabulary, adding `missing_records`. Append:
 > acting in the evaluated state. Loss of their permissive force restores the unresolved
 > assertion. Retained gap assertions remain disclosure inputs by admitted existence,
 > even if their source result loses currency or its frame never integrates; this conservative
-> §16.6 restriction is proposed explicitly and does not make `TASK_RESULT` never-lost or a
+> §16.6 restriction deliberately departs from ordinary support-tier currency in §8.3
+> step 6. It is proposed explicitly and does not make `TASK_RESULT` never-lost or a
 > §5.10 adverse judgment. Gaps in refused results have no such ledger effect: their
 > independent never-lost report is retained when valid, and requires classification later.
 >
@@ -76,19 +84,85 @@ Retain the existing paragraph and vocabulary, adding `missing_records`. Append:
 > A successor disposition must explicitly name the prior disposition(s) it replaces and
 > address the original gap for the same exact target; every named predecessor is strictly
 > earlier. Only effective successors suppress predecessors. Different targets never
-> replace each other. Conflicting tips keep the gap unresolved until a qualified review
-> explicitly reconciles all conflicting tips. No omitted root is cleared by a batch answer.
+> replace each other. Conflicting tips keep the gap unresolved until a qualified review (or, if selected,
+> C's eligible human answer) explicitly reconciles all conflicting tips. No omitted root is cleared by a batch answer.
 >
 > Ordinary review admission and answering rules still govern. A closed `REVIEW(s,r)`
 > is not made ready again by inserting a resolution slot. Use an actually issuable initial
 > review, authorized supersession or revalidation under its existing owner; a random fresh
 > task with the same target is not a route. If none exists, this design deliberately waits
 > rather than adding another `REREVIEW` variant. This limitation is part of C76-A's cost.
-> No eligible review route means visible waiting on the qualified independent reviewer;
+> A late BLOCKER or MATERIAL_UNCERTAINTY after an answered review, with no authorized
+> supersession/revalidation route, leaves that revision's GATE undischargeable: QUALIFIED
+> supports at most `P`, and GATE never discharges provisionally. Any result author, including
+> an implementer or principal, can raise the gap; only eligible review can relax it under A.
+> Relief then needs a new revision or an admissible route. No eligible review route means visible waiting on the qualified independent reviewer;
 > the principal uses the existing review/plan and human-attention routes to arrange one,
 > or seeks a scope/authority amendment. No automatic gate-preparation task kind, new
 > disagreement registry, policy language or silent bypass is introduced. Automatic
 > scheduling of a new review obligation is not claimed by this amendment.
+
+## C76-C alternative Manual §13.5 wording (only if selected)
+
+C supplements A with an existing human-attention route for disputed or stranded entries;
+it is not an unqualified owner exemption or a new gate type. Add the following to the
+Manual only if C is selected; otherwise A's review-only rule above governs:
+
+> An authenticated human whom policy authorizes as the domain's owner or stakeholder may
+> adjudicate named missing-record entries through an existing `HUMAN_ATTENTION` obligation
+> raised by a `HUMAN_QUESTION`. The question identifies the exact target and entries needing
+> resolution. A `HUMAN_DECISION` with outcome `ANSWER` on that obligation carries, through
+> its existing `content_ref`, the typed disposition content defined below. Acknowledgement,
+> generic prose, REDIRECT, a risk override or gate adequacy never clears a gap.
+>
+> The human must satisfy §5.10 (f)'s non-authorship relation against both the affected subject
+> and the original gap asserter. Its failing-assessment owner exception does not apply.
+> The ordinary authentication, policy, R3, currency, admissible-basis and acting-state
+> conditions of this human route still apply. No eligible human means visible waiting.
+> A policy-authorized human may use this route even when the review obligation was already
+> answered; that review is neither reopened nor silently superseded.
+>
+> The answer and typed content must be admitted in a **separate earlier request** than the
+> gate decision using them, and remain in force at the evaluated head. A gate holder cannot
+> relax a gap inside the same decision or submission. The same person may act earlier only
+> if independently eligible as owner/stakeholder; holding the gate alone confers no such
+> authority. Loss, revocation, unavailability or loss of currency withholds this permissive
+> force and exposes the unresolved assertion again. Historical answers remain inspectable.
+>
+> The typed actions, evidence, exact-target locality, replacement and conflict rules are
+> the same as A's resolutions. Every incompatible tip must be explicitly reconciled; an
+> owner label never wins by itself. No answer here ends a separate objection, repairs missing
+> required evidence, changes the gate holder's independence rules, or guarantees gate discharge.
+
+**Proposed catalogue content contract for C.** The existing HUMAN_DECISION `content_ref`
+points to a retained closed object:
+
+```text
+{kind: MISSING_RECORD_DISPOSITION, version: 1, target: Target,
+ resolutions: nonempty [Resolution]}
+```
+
+Each Resolution has the grammar in the following catalogue section, an id unique in this answer, and the same exact
+`target` as the object and the human question. The accepted question/answer binding must
+name the gap roots being adjudicated; it is not recovered from narrative text. Human
+resolutions are identified by `(HUMAN_DECISION id, local id)`; if C is selected, `replaces`
+becomes a tagged union of earlier task-result and human-answer resolution identities, still
+same-root/same-target. The associated question's retained typed content uses
+`{kind: MISSING_RECORD_QUESTION, version: 1, target: Target, gaps: nonempty unique [GapRef]}`;
+The question carries exactly one such object in its existing envelope `refs`; its closed
+kind tag selects the object, with duplicate/missing/unreadable question objects refusing
+relief. GapRef is the strictly earlier result/entry identity defined below. An answer may
+resolve only listed roots; unlisted roots keep their effects. Narrative explanations remain
+data. These are proposed retained-content contracts, not a new record kind or a change to
+ADJUDICATION's challenge target. The answer is read through existing `HUMAN_DECISION` /
+`HUMAN_ATTENTION` owners (§§10.2, 12.3–12.4, 16.8; catalogue §3.4), with this narrowly proposed
+additional disposition effect. `/4` detailing must bind and test the existing content-ref
+transport (SD-211) and typed question/answer join; this draft does not claim it already works.
+
+C costs another human decision, typed content handling and qualifications at real owners.
+It can relieve an answered-review strand if an eligible human exists; it is not a no-strand
+guarantee. Cases in this repair exercise the proposed effect and refusals, with human
+eligibility and exact content/attention bindings supplied as symbolic fixture facts.
 
 ## Proposed catalogue §13.5 text
 
@@ -144,7 +218,7 @@ sources; it cannot satisfy a nonempty mechanically derived gate population.
 `RECOVERED` must cite admitted availability/realization or other retained evidence that
 locates the recovered artifact; a URI or digest alone is not recovery. Admission checks
 reference shape, existence, authorization and target compatibility, not the scientific
-sufficiency of the recovered object. The qualified review judges that sufficiency.
+sufficiency of the recovered object. The qualified review (or eligible human under C, if selected) judges that sufficiency.
 `NOT_APPLICABLE` is target-local and requires its reason; it never deletes the historical
 gap. `RECLASSIFY` replaces the class for that target only and retains the original class
 and asserter in history. A new independent gap about the same artifact remains a distinct
@@ -175,33 +249,54 @@ existing typed facts, before reading classifications:
 2. Every admitted gap entry explicitly naming `T`, and its source result and resolutions,
    regardless of frame/currency. Include source records referenced by these entries.
 3. Earlier revisions of the same subject and declared identity lineage are a separate
-   carry population: retained gap roots and unclassified reports there require explicit
+   carry population: “earlier” is the admitted predecessor relation at `H`, not lexical
+   revision-id order or the mere existence of another revision. Follow directed declared
+   reidentification lineage only toward the new identity. Never carry a later revision's
+   gap backward solely because its subject identity matches. Retained gap roots and
+   unclassified reports there require explicit
    applicability screening, not silent transfer or deletion. No text-similarity search.
 4. Include reports and observations encountered above even without a `TASK_RESULT`:
    cancelled/failed tasks, human reports, imported evidence, runner output and historical
    records are not exempt from inventory because their producers lack slots. Include the
-   results of the gate-preparation/review tasks whose obligation targets `T`.
+   results of existing investigation/review/revalidation tasks whose obligation targets `T`.
 
 Take a set union and a visited-set closure, never an unbounded recursive path enumeration.
-Do not traverse reverse references to unrelated consumers. A bare gate decision and its
-core are displayed under §16.6's earlier-decision section but are excluded as classification
-coverage producers: a decision cannot attest that its own pre-decision core was complete.
+Do not traverse reverse references to unrelated consumers. Earlier `GATE_DECISION`s that
+meet the population rule **are in P(H,T)**, with their retained cores and explicit basis
+closure, and must be examined. They remain displayed in §16.6's earlier-decision section.
+They are excluded only as coverage **producers**: a decision cannot attest that its own
+pre-decision core was complete. The decision being prepared is not yet an admitted source.
+At finite head H, each reachable identity is visited once; enumeration is bounded by the
+admitted records, tasks, obligations and retained linked objects at H (O(V+E) traversal).
+The cone may nevertheless include extensive D1/D2 acceptance histories. No numerical cap
+silently truncates it; an unenumerated or unreadable remainder means unknown coverage.
 Mechanically include all deterministically linked records, not just successful/current
 results. Redaction/loss/unreadable sources are displayed as unavailable, with unknown
 coverage. Unrecorded or unlinked outside history remains a declared semantic search limit.
 
 For C75-A a **coverage witness** is a current, acting, conformant typed result at `T` with
 `coverage.state = COMPLETE`. The union of its `examined` refs must cover `P(H,T)`, apart
-from the witness results themselves; the typed entries in those witness results are read
-in full and cannot escape the inventory. Sources in the carry population additionally
+from records of each eligible witness's **whole authenticated request and task**, including
+its issued task identity, result and co-submitted subject-triple `REVIEW`. Membership comes
+from admitted request/task bindings, never an author-supplied exemption list. This exemption
+is only from recursive examination: all their gap entries and dispositions still enter the
+projection in full, their own conformance/independence checks still apply, and the exemption
+cannot make unavailable required evidence available. Unrelated records with the same target
+are not exempt. An ineligible witness exempts nothing. `examined` references must be admitted
+strictly before the witness request; the request exemption allows a reviewing witness to
+close coverage without a forbidden citation to its co-submitted review. Sources in the carry population additionally
 need a target-local disposition of their gap roots, or classification of unclassified
 source records, in that witness chain. Multiple witnesses may jointly cover the population;
 none may omit a live root by claiming a different search boundary. Completeness of the
 finite enumeration is mechanically checked; the truth of an author's declaration that
 it examined it is reviewable, not machine-proved.
 
-The responsible existing investigation/review or gate-preparation task examines these
-sources, adds explicit gap entries when needed, and records its examined ids. A raw report
+Admissible witness kinds are existing `INVESTIGATE`, subject-triple `REVIEW`, and
+`REVALIDATE` of such a task's result under the original contract, with an exact target-bound
+obligation and the checks above. `REVALIDATE` is not a free-standing new investigation.
+There is no `GATE_PREPARATION` kind. These tasks examine the sources, add explicit gap
+entries when needed, and record their examined ids. A witness need not itself have authority
+to relax a gap: C76 separately controls that effect. A raw report
 is never parsed into a five-class value. A human report can anchor a later typed entry;
 that entry preserves the report's native asserter separately from its classifier. The
 absence of a review task, a failed/cancelled task with no result, an old absent slot, an
@@ -225,7 +320,8 @@ In evidence-core item 1 replace the clause beginning “known missing realized r
 > Known missing realized records, projected from §13.5's typed inventory at this qualified
 > head: for each root, exact target and missing-record descriptor, class, native source
 > asserter and classifier, result/task/frame identities, rationale, current/proposed/conflicting
-> dispositions and their reviewers, continuation authority and applicability. Show separately
+> dispositions and their reviewers (or eligible human adjudicator under selected C),
+> continuation authority and applicability. Show separately
 > examined and unexamined source counts and identities, required-result coverage, carry
 > awaiting applicability, unavailable sources and historical resolutions. The selection rule
 > is catalogue §13.5's `P(H,T)`, without a success-only or current-result-only filter. Counts
@@ -276,7 +372,9 @@ can independently change what that older judgment supports.
 ## Consequential choices and acceptance boundary
 
 C75-A and C76-A are agent-recommended, unaccepted choices; SD-255 binds only the typed source
-and reviewed design-before-build direction. SD-259 binds `/4` activation. No inferred default
+and reviewed design-before-build direction. Placing this slot on `/4` is our reading of
+SD-259: that decision names the gate producer and SD-258 repair, and the slot is built
+inside 7b-0. It is not an independent literal slot-version decision. No inferred default
 replaces an owner decision. This is an SSDS D3 mechanism, with no new scientific formulation
 or numerical method and no changed project-science D1/D2 authority.
 
@@ -302,9 +400,22 @@ eligibility input like the model's. Any required automatic no-strand guarantee n
 own §10.2 decision before implementation; none is claimed here.
 Changes to §13.6 and catalogue §16.6 are consequences explicitly owned by the text above;
 no owner may remain with the old all-slots-narrative exception or old exclusion formula.
-Apply §3.6/§27.2 schema migration rules under SD-259's fixture `/4` system, not a new `/5`
-and not a reinterpretation of earlier systems. Exact wire schema number is 7b-0 detailing,
-not guessed here. F1 rejects TASK_RESULT and GATE_DECISION on the real ledger before salvage;
+**Proposed §27.2 declaration, owned by batch 13:** `TASK_RESULT.missing_records = READ`.
+The new reader preserves old admitted records and their bound system semantics. An old
+result with no slot reads as unanswered with unknown classification coverage; it is never
+retroactively `INCOMPLETE`, empty-complete, resubmitted or re-adjudicated. No `MIGRATE` is
+proposed: there is no data from which to reconstruct missing history and no replacement
+lineage is required. No schema-`REJECT` of old absent-slot records is proposed. For a **new**
+`/4` result, omission/NONE/narrative-only is a readable unanswered disclosure, `INCOMPLETE`
+under C75-A's result-only check, not a schema-`REJECT`. Malformed supplied typed shapes,
+unknown members/enums and unreadable schemas retain their ordinary schema refusals.
+All unchanged kinds/fields remain `READ` under their existing bound-system meaning.
+C's optional content contracts use existing content-reference fields; no additional record
+field migration is implied. Exact wire schema number/encoding is 7b-0 detailing, but its
+human-gated signed fixture `SCHEMA_MIGRATION` must state this per-field declaration and
+exercise old-absent, new-absent, new-empty and malformed controls. It is a named acceptance
+cell, not satisfied by selecting `/4` alone. Earlier `/1`–`/3` submissions and historical
+views retain their existing schema and rules; nothing activates this slot there. No `/5`. F1 rejects TASK_RESULT and GATE_DECISION on the real ledger before salvage;
 this work performs no migration and opens no producer. Existing SD-257 continuation and
 L10 unexecuted positive-gate disclosures remain independent of this draft.
 

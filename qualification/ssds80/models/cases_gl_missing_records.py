@@ -6,7 +6,7 @@ benchmarks or production mutants. No random selection, held-out data or real led
 from copy import deepcopy
 from dataclasses import replace
 from cases_s5_1 import S5Case
-from missing_records_gl import (Gap, Resolution, Gate, Witness, slot_shape, roots,
+from missing_records_gl import (Gap, Resolution, Gate, Witness, Source, slot_shape, roots,
                                 gate_view, covered, population, showing)
 
 CASES = []
@@ -145,9 +145,18 @@ case('conflict_no_latest_win', 'Incompatible tips leave original blocking root u
 case('explicit_reconciliation', 'Later effective successor explicitly replaces both conflict tips', 'ELIGIBLE',
      lambda r: gate_view(Gate(), (G,), (LOW, HIGH, replace(R, key='reconcile', position=4,
                                     replaces=(LOW.key, HIGH.key))), r)[0])
-case('lost_reconciliation_restores_gap', 'After loss/revocation, a non-current successor suppresses nothing', 'MISSING_RECORD',
-     lambda r: gate_view(Gate(), (G,), (HIGH, replace(R, key='reconcile', position=4, replaces=(HIGH.key,),
-                                                                  current=False)), r)[0])
+case('lost_reconciliation_restores_gap', 'Losing a reconciliation restores incompatible effective tips and the gap',
+     ((((G.key, 'RESOLVED', 'RECOVERED'),), False), (((G.key, 'BLOCKER', 'CONFLICT'),), True)),
+     lambda r: tuple(roots((G,), (LOW, HIGH, replace(R, key='reconcile', position=4,
+                  replaces=(LOW.key, HIGH.key), current=current)), T, r) for current in (True, False)),
+     'ineffective_suppresses')
+case('ineffective_successor_keeps_low', 'An ineffective successor cannot suppress an effective permissive predecessor',
+     'ELIGIBLE', lambda r: gate_view(Gate(), (G,), (LOW, replace(HIGH, replaces=(LOW.key,), current=False)), r)[0],
+     'ineffective_suppresses')
+for c in ('NON_MATERIAL_LIMITATION', 'PROVISIONAL_CONTINUATION', 'PROSPECTIVE_RETENTION_TRIGGER'):
+    case('conflict_on_' + c.lower(), 'Conflicting dispositions of non-excluding roots make coverage unknown',
+         'COVERAGE_UNKNOWN', lambda r, c=c: gate_view(Gate(), (replace(G, classification=c),),
+                                                  (LOW, R), r)[0], 'benign_conflict_ignored')
 case('replacement_cycle', 'Future/cyclic replacement edges never suppress valid tips', 'MISSING_RECORD',
      lambda r: gate_view(Gate(), (G,), (HIGH, replace(R, replaces=(HIGH.key,))), r)[0])
 case('cross_root_replacement', 'A successor cannot suppress a different gap', 'MISSING_RECORD',
@@ -203,3 +212,60 @@ case('loss_then_requalification', 'Loss removes permissive relief; new qualified
      ('ELIGIBLE', 'MISSING_RECORD', 'ELIGIBLE'),
      lambda r: tuple(gate_view(Gate(), (G,), (x,), r)[0] for x in
                      (R, replace(R, current=False), replace(R, key='requalified', position=5))))
+
+# Repair 1: request-aware coverage, earlier-only carry, and optional human adjudication.
+W_SOURCES = (Source('source', 1), Source('w', 10, 'w-request', 'w-task'),
+             Source('co-review', 10, 'w-request', 'w-task'),
+             Source('task', 2, 'issue-request', 'w-task'))
+W_REVIEW = Witness(examined=frozenset({'source'}), sources=W_SOURCES)
+W_GATE = replace(Gate(), required=frozenset(s.key for s in W_SOURCES), witnesses=(W_REVIEW,))
+case('review_request_witness', 'A review witness covers its population without citing its co-submitted REVIEW',
+     'ELIGIBLE', lambda r: gate_view(W_GATE, reading=r)[0], 'result_only_exemption')
+case('exempt_request_gap_visible', 'Request exemption does not exempt that request from the gap projection',
+     'MISSING_RECORD', lambda r: gate_view(W_GATE, (replace(G, key='w:g'),), reading=r)[0])
+case('unrelated_request_not_exempt', 'Exemption follows authenticated task/request membership, not target equality',
+     'COVERAGE_UNKNOWN', lambda r: gate_view(replace(W_GATE,
+             required=W_GATE.required | {'outside-review'}), reading=r)[0])
+for kind in ('INVESTIGATE', 'REVIEW', 'REVALIDATE'):
+    case('witness_kind_' + kind.lower(), 'Only named existing kinds act as witnesses', 'ELIGIBLE',
+         lambda r, k=kind: gate_view(replace(W_GATE, witnesses=(replace(W_REVIEW, kind=k),)), reading=r)[0])
+for kind in ('GATE_PREPARATION', 'COORDINATE'):
+    case('witness_kind_refused_' + kind.lower(), 'No invented kind or arbitrary result becomes a witness',
+         'COVERAGE_UNKNOWN', lambda r, k=kind: gate_view(replace(W_GATE,
+                 witnesses=(replace(W_REVIEW, kind=k),)), reading=r)[0])
+for pos in (10, 11):
+    case('examined_not_earlier_' + str(pos), 'Examined references must precede the witness request',
+         'COVERAGE_UNKNOWN', lambda r, p=pos: gate_view(replace(Gate(), witnesses=(replace(W_REVIEW,
+             sources=(Source('source', p),)),)), reading=r)[0])
+case('later_revision_not_carried_back', 'Earlier-revision carry never imports later gaps into an earlier target',
+     'ELIGIBLE', lambda r: gate_view(Gate(), (replace(G, target=T2),), reading=r)[0], 'backward_carry')
+case('revision_order_not_lexical', 'Opaque revision identity order is explicit lineage data',
+     'COVERAGE_UNKNOWN', lambda r: gate_view(replace(Gate(),
+             target=('s', 'scope', 'a'), lineage=((('s', 'scope', 'z'), ('s', 'scope', 'a')),),
+             witnesses=(Witness(target=('s', 'scope', 'a'), examined=frozenset({'source'})),)),
+             (replace(G, target=('s', 'scope', 'z')),), reading=r)[0])
+case('prior_gate_needs_examination', 'Earlier decisions in P are sources, never witnesses by themselves',
+     'COVERAGE_UNKNOWN', lambda r: gate_view(replace(Gate(), required=frozenset({'source', 'prior-gate'})), reading=r)[0])
+case('prior_gate_examined', 'Later witness can cover an earlier gate and retained core', 'ELIGIBLE',
+     lambda r: gate_view(replace(Gate(), required=frozenset({'source', 'prior-gate', 'prior-core'}),
+         witnesses=(Witness(examined=frozenset({'source', 'prior-gate', 'prior-core'})),)), reading=r)[0])
+HUMAN = replace(R, key='human:r', authority='HUMAN', option_c_enabled=True,
+                review_same_task=False, review_value='F')
+case('human_c_stranded_review', 'C uses a separate human ANSWER; an answered REVIEW need not reopen',
+     'ELIGIBLE', lambda r: gate_view(Gate(), (G,), (HUMAN,), r)[0])
+case('human_c_not_selected', 'A does not silently acquire C permission', 'MISSING_RECORD',
+     lambda r: gate_view(Gate(), (G,), (replace(HUMAN, option_c_enabled=False),), r)[0])
+for field in ('human_authenticated', 'owner_authorized', 'human_answer', 'exact_attention', 'typed_content',
+              'separate_gate_request', 'before_gate', 'current', 'acting', 'independent',
+              'independent_of_asserter', 'evidence_available'):
+    case('human_c_requires_' + field, 'C retains human, scope, independence, history and prior-separate-decision checks',
+         'MISSING_RECORD', lambda r, f=field: gate_view(Gate(), (G,), (replace(HUMAN, **{f:False}),), r)[0])
+case('human_c_wrong_target', 'Human relief stays on the exact target', 'MISSING_RECORD',
+     lambda r: gate_view(Gate(), (G,), (replace(HUMAN, target=T2),), r)[0])
+case('human_c_reconciles_conflict', 'C must explicitly replace every incompatible tip', 'ELIGIBLE',
+     lambda r: gate_view(Gate(), (G,), (LOW, HIGH, replace(HUMAN, position=4,
+                                          replaces=(LOW.key, HIGH.key))), r)[0])
+case('human_c_unreconciled_conflict', 'An owner label alone cannot erase competing dispositions', 'MISSING_RECORD',
+     lambda r: gate_view(Gate(), (G,), (HIGH, replace(HUMAN, position=4)), r)[0])
+case('human_c_separate_objection', 'C does not end a separate standing objection', 'VETO_NO_DISCHARGE',
+     lambda r: gate_view(replace(Gate(), adverse=True), (G,), (HUMAN,), r)[0])

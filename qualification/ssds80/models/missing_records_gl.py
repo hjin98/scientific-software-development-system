@@ -1,6 +1,6 @@
 """Proposed SD-255 design only, SSDP 7.2.1; no production imports or ledger access.
 
-Owner: PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md (C75-A/C76-A).
+Owner: PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md (C75-A/C76-A, optional C76-C).
 Symbols stand for already authenticated, admitted identities. Currentness, independence,
 frame action, reference qualification and recovered availability are fixture inputs,
 not implementations or qualifications of those real owners. P is an explicit finite
@@ -12,6 +12,9 @@ CLASSES = frozenset({'NON_MATERIAL_LIMITATION', 'MATERIAL_UNCERTAINTY', 'BLOCKER
                      'PROVISIONAL_CONTINUATION', 'PROSPECTIVE_RETENTION_TRIGGER'})
 EXCLUDING = frozenset({'MATERIAL_UNCERTAINTY', 'BLOCKER'})
 Target = tuple[str, str, str]
+# Explicit fixture predecessor facts, never lexical comparison of revision identities.
+REVISION_PREDECESSORS = ((('s', 'scope', 'r1'), ('s', 'scope', 'r2')),)
+WITNESS_KINDS = frozenset({'INVESTIGATE', 'REVIEW', 'REVALIDATE'})
 
 
 def nonempty(x):
@@ -127,6 +130,15 @@ class Resolution:
     review_same_task: bool = True
     route_available: bool = True
     review_kind: str = 'SUBJECT_TRIPLE'
+    authority: str = 'REVIEW'
+    option_c_enabled: bool = False
+    human_authenticated: bool = True
+    owner_authorized: bool = True
+    human_answer: bool = True
+    exact_attention: bool = True
+    typed_content: bool = True
+    separate_gate_request: bool = True
+    before_gate: bool = True
 
 
 def resolution_valid(r, gap, all_resolutions):
@@ -140,6 +152,16 @@ def resolution_valid(r, gap, all_resolutions):
 
 
 def effective(r, reading):
+    if r.authority == 'HUMAN':
+        # Proposed C only: existing HUMAN_ATTENTION / HUMAN_DECISION ANSWER route.
+        # Auth, target binding and currentness remain fixture facts, not qualifications.
+        return (r.option_c_enabled and r.human_authenticated and r.owner_authorized
+                and r.human_answer and r.exact_attention and r.typed_content
+                and r.separate_gate_request and r.before_gate and r.route_available
+                and r.current and r.acting and r.qualified and r.evidence_available
+                and r.independent and r.independent_of_asserter)
+    if r.authority != 'REVIEW':
+        return False
     if reading == 'self_relief':
         independent = True
     else:
@@ -151,26 +173,32 @@ def effective(r, reading):
             and r.evidence_available)
 
 
-def roots(gaps, resolutions, asked, reading='proposed', lineage=()):
+def roots(gaps, resolutions, asked, reading='proposed', lineage=REVISION_PREDECESSORS):
     """Return stable current disclosure rows and unresolved applicability/conflict bit."""
     rows, unknown = [], False
     # Same identity repeated is one root; same artifact under different identities is not.
     for g in sorted({g.key: g for g in gaps if g.admitted}.values(), key=lambda g: g.key):
         direct = g.target == asked
-        carry = g.target[0] == asked[0] or (g.target[0], asked[0]) in lineage
+        # lineage holds pre-resolved earlier-target pairs and directed reidentifications.
+        carry = (g.target, asked) in lineage or (g.target[0], asked[0]) in lineage
+        if reading == 'backward_carry':
+            carry = carry or g.target[0] == asked[0]
         if not direct and not carry:
             continue
         if reading == 'current_sources_only' and not (g.current and g.acting):
             continue
         rs = [r for r in resolutions if resolution_valid(r, g, resolutions)
               and (r.target == asked or reading == 'cross_target_relief') and effective(r, reading)]
-        removed = {k for r in rs for k in r.replaces}
+        suppressors = rs
+        if reading == 'ineffective_suppresses':
+            suppressors = [r for r in resolutions if resolution_valid(r, g, resolutions) and r.target == asked]
+        removed = {k for r in suppressors for k in r.replaces}
         tips = [r for r in rs if r.key not in removed]
         if reading == 'latest_wins' and tips:
             tips = [max(tips, key=lambda r: r.position)]
         values = {(r.action, r.classification) for r in tips}
         if len(values) > 1:
-            unknown = True
+            unknown = unknown or reading != 'benign_conflict_ignored' or g.classification in EXCLUDING
             rows.append((g.key, g.classification if direct else 'REVIEW_REQUIRED', 'CONFLICT'))
         elif tips:
             r = tips[0]
@@ -197,6 +225,14 @@ def population(initial, edges):
 
 
 @dataclass(frozen=True)
+class Source:
+    key: str
+    position: int
+    request: str = ''
+    task: str = ''
+
+
+@dataclass(frozen=True)
 class Witness:
     key: str = 'w'
     examined: frozenset[str] = frozenset()
@@ -205,16 +241,29 @@ class Witness:
     acting: bool = True
     conformant: bool = True
     target: Target = ('s', 'scope', 'r1')
+    kind: str = 'REVIEW'
+    request: str = 'w-request'
+    task: str = 'w-task'
+    position: int = 10
+    sources: tuple[Source, ...] | None = None
+    # None abbreviates already-qualified strictly-earlier examined references.
+    # Explicit Source fixtures exercise position and same-request/task membership.
 
 
 def covered(required, witnesses, asked, reading='proposed'):
     if reading == 'unknown_is_empty':
         return True
     eligible = [w for w in witnesses if w.state == 'COMPLETE' and w.current and w.acting
-                and w.conformant and w.target == asked]
+                and w.conformant and w.target == asked and w.kind in WITNESS_KINDS
+                and (w.sources is None or all(any(s.key == k and s.position < w.position
+                        and s.request != w.request for s in w.sources) for k in w.examined))]
     examined = set().union(*(w.examined for w in eligible))
-    # Only eligible witness results themselves are exempt; an ineligible result stays a source.
-    return bool(eligible) and set(required) - {w.key for w in eligible} <= examined
+    exempt = {w.key for w in eligible}
+    if reading != 'result_only_exemption':
+        exempt.update(s.key for w in eligible for s in (w.sources or ())
+                      if (w.request and s.request == w.request) or (w.task and s.task == w.task))
+    # Whole eligible request/task is exempt from examination, never from gap projection.
+    return bool(eligible) and set(required) - exempt <= examined
 
 
 @dataclass(frozen=True)
@@ -234,7 +283,7 @@ class Gate:
     system: str = '/4'
     required: frozenset[str] = frozenset({'source'})
     witnesses: tuple[Witness, ...] = (Witness(examined=frozenset({'source'})),)
-    lineage: tuple[tuple[str, str], ...] = ()
+    lineage: tuple = REVISION_PREDECESSORS
     unavailable_sources: frozenset[str] = frozenset()
     signed_projection: tuple | None = None
 

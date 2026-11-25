@@ -4,6 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
+  batch 13 (S-35 to S-38, C75-C76) proposed 2026-11-24; Claude check of 25546748 NO-PASS (B1-B5); Repair 1 proposed, awaiting the same reviewer's recheck and stakeholder answers;
   batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) decided 2026-11-22 by SD-241 to SD-246 (record item 143), its rows accepted as G2 workplan revision 11 on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check (G2-REV11-CHECK-F8C2F819-CODEX) and a same-family check (G2-REV11-CHECK-F8C2F819-CLAUDE) passed, rows 1, 2(a) and 3 binding and row 2(b) waiting for the Manual §10.2 amendment, 24 cases relabelled settled; proposed 2026-11-22, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its same-family check of revision 0 NO-PASS (B1-B4), revision 1 repaired, its bounded recheck NO-PASS (RB1), revision 2 repaired, its bounded recheck NO-PASS (RB2), revision 3 states the trade-off (C66 split: (a) B-i; (b) REREVIEW through the later Manual batch, a Manual question, interim a fail-closed strand), its same-family recheck PASS (RN6, RN7 applied at 2a7b6087), Codex GPT-family review of 2a7b6087 NO-PASS (B1-B4; F-W1 routed to a separate D4 repair), revision 4 repaired, its same-family recheck PASS (RN8, RN9), Codex bounded recheck NO-PASS (R1, a model blocker), revision 5 repaired, both families' bounded rechecks PASS at 0d5d7d93 (records at 7771d483), its questions C65-C69 answered by record item 143; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
@@ -3173,7 +3174,7 @@ resolved, a historical record changes meaning, an asserted positive route is unr
 
 ## Batch 13: typed missing-record inventory (S-35 to S-38), proposed 2026-11-24
 
-**PROPOSED; no stakeholder answers, accepted row, independent Review or D4 authorization.**
+**PROPOSED; Claude check of `25546748` NO-PASS; Repair 1 awaits recheck. No stakeholder answers, accepted row or D4 authorization.**
 Governing SSDP **7.2.1**, isolated base `bc9b8dc7bd5294b85c206548ccb34e684025a326`,
 branch `codex/stage-s-batch-13`. Author: Codex, GPT-family AI designer, requested as
 `gpt-6-astra`; the runtime offers no independent exact-model attestation. No subagents.
@@ -3230,12 +3231,15 @@ mapping, prose parser, new registry or global claim of completeness.
 
 | Option | Rule | Cost and consequence |
 |---|---|---|
-| **A (recommended)** | require the typed inventory on every new result; UNQUALIFIED ACCEPT additionally requires complete witnessed coverage of the finite gate population | no semantic trigger escape; old/missing results and external reports can be examined by later tasks; new mechanical unknown-coverage refusal and extra result burden, requiring explicit Manual acceptance |
-| **B** | require it only on tasks whose contract declares realized-result/gate-evidence work; show unknown coverage but keep the current two-class exclusion alone | smaller burden; missed triggers and zero typed entries can leave the mechanical exclusion vacuous, with the human carrying that disclosed uncertainty; requires a different Manual/register contract and models |
+| **A (recommended)** | require the typed inventory on every new result; UNQUALIFIED ACCEPT additionally requires complete witnessed coverage of the finite gate population | no trigger escape; an omitted/NONE/narrative-only slot is INCOMPLETE and §8.3 step 7 refuses **every passing judgment and principal decision in that request**, for **every task on `/4`**, including 7b-i; population query, witness enumeration and request/task exemption enlarge 7b-0's UNQUALIFIED (2U) work, increasing the risk that its positive cells remain unexecuted at G3 under SD-257 |
+| **B** | require it only on tasks producing/using realized results or preparing gate evidence, the existing catalogue §13.5 `null_envelope` trigger; show unknown coverage but keep the current two-class exclusion alone | smaller burden; a missed trigger can leave a gap undisclosed and the mechanical exclusion vacuous, with the human carrying that risk; requires a different Manual/register contract and models |
 
 A does not demand exhaustive discovery of unrecorded reality. Its finite enumeration is
 mechanical; honest substantive examination and adequacy still require review and a human.
-Old-schema results are not retroactively invalidated; a later witness can examine them.
+The basis cone can reach D1/D2 acceptance history. It is finite at H and follows no reverse
+consumer edges, but may be large; earlier gate decisions/cores in the cone must be examined
+and cannot themselves witness coverage. Old-schema results are not retroactively invalidated;
+a later witness can examine them.
 Neither option permits “unknown” to be rendered as zero or passes G3 without real-owner checks.
 
 ### S-36. Resolution, conflicts, frames and revisions (C76)
@@ -3244,16 +3248,22 @@ Neither option permits “unknown” to be rendered as zero or passes G3 without
 
 | Option | Rule | Cost and consequence |
 |---|---|---|
-| **A (recommended)** | later typed scoped disposition, backed by that review task's independent current `T` subject-triple REVIEW, independent also of the original gap asserter | prevents self-clearing, iteration laundering and latest-wins; requires an actually issuable review/supersession/revalidation and an eligible reviewer; an already answered target may wait; no gate-holder independence rule is changed |
+| **A (recommended)** | later typed scoped disposition, backed by that review task's independent current `T` subject-triple REVIEW, independent also of the original gap asserter by §5.10 (f)'s author/lineage relation | prevents self-clearing, iteration laundering and latest-wins; requires an actually issuable review/supersession/revalidation and an eligible reviewer; a late blocker after an answered review can leave **that revision's GATE undischargeable** until a new revision or admissible route exists: QUALIFIED is capped at P and GATE never discharges provisionally; no gate-holder independence rule changes |
 | **B** | allow a later task by the original classifier's lineage to correct its gap, with typed reasons/evidence and full history | cheaper corrections, but the producing lineage can remove its own exclusion; would need explicit acceptance and alternative tests; does not end any separate §5.10 objection |
+| **C (optional supplement to A)** | policy-authorized authenticated human owner/stakeholder adjudicates disputed or stranded roots through an existing HUMAN_ATTENTION / HUMAN_DECISION ANSWER, with typed content and §5.10 (f) non-authorship checks | separate earlier decision/request, never relief inside the same gate decision; can resolve an answered-review strand without reopening REVIEW, but needs an eligible human, extra human work and typed-content qualification; no no-strand guarantee |
 
 An entry is an assertion, not a new adverse judgment. Its conservative existence-based gate
-restriction, loss of permissive dispositions, explicit replacement graph and disagreement
+restriction **persists even after its result loses currency or its frame never integrates**,
+a departure from ordinary support-tier currency (§8.3 step 6). Loss of permissive dispositions,
+the explicit replacement graph and disagreement
 behavior are new proposed §13.5/§16.6 semantics. A resolution for a new revision cannot clear
 the old one; old/reidentified roots require applicability screening at the new target.
 Raw materiality reclassification, generic supersession, a new empty result, an unavailable
 recovery artifact or an owner acknowledgement never supplies the proposed resolution.
-A result-only typed proposal with no eligible passing review stays proposed. A slot does not
+Under A, a result-only typed proposal with no eligible passing review stays proposed.
+C's alternative Manual wording and symbolic cases are included in this repair; it is not
+enabled unless selected. A is the recommended default, with C offered as a separately
+selected escape if a qualified human route is preferred to waiting for a new revision. A slot does not
 reopen an answered REVIEW(s,r); unavailable ordinary review routes remain an explicit wait,
 not a promise that another fresh task can clear the gap. Source records
 remain retained; a later challenge/loss restores an ineffective disposition's gap. Other
@@ -3283,7 +3293,7 @@ decision or silently supply an extra supporting premise.
 | M/C §13.5; M §13.6 | typed shape, all-result trigger under A, absent vs empty, native provenance, source descriptors | signed result admission and result-only conformance for every role/outcome; malformed/absent/NONE/ref-only negatives; old schema controls |
 | M §5, §13.5; C §13.5 | scoped roots, eligible dispositions, finite source closure and witnesses | actual derivation and review/contract bindings; two independent assertions, conflicts/replacement, nonacting/stale/revoked/provisional/loss/revision/carry cases; no S2-to-S3 dependency |
 | M/C §16.6; gate §4.3 | exact exclusion, unknown coverage separately, retained-core projection | actual Renderer → retained core → signed decide → Admission; omitted/edited/stale/wrong-target core negatives, all five classes, required evidence, no circular witness |
-| M §§3.6/27.2; SD-259; F1 | `/4` only, old histories unchanged, no real-ledger reach | signed fixture activation/migration/replay; earlier-system refusals; actual production entry-boundary refusals for both gate outcomes and TASK_RESULT |
+| M §§3.6/27.2; SD-259; F1 | proposed `TASK_RESULT.missing_records = READ`, no MIGRATE, old absent = unanswered/unknown (never retroactively INCOMPLETE); new `/4` absent = INCOMPLETE, not schema-REJECT; unchanged fields READ; `/4` placement is a reading of SD-259 | human-gated signed fixture **SCHEMA_MIGRATION** declaring per-kind/field READ/MIGRATE/REJECT, activation/replay and old-absent/new-absent/new-empty/malformed controls; earlier-system refusals; actual production entry-boundary refusals for both gate outcomes and TASK_RESULT |
 
 These are **proposed row deltas**, not edits to the register. Sequence: models → cross-family
 check and C75/C76 → accepted Manual/catalogue text and reviewed register disposition →
@@ -3348,3 +3358,79 @@ No product code, Manual, catalogue, register, plan, ledger, source protocol or r
 is changed. Cross-family Review, stakeholder answers, applicability in actual ledgers,
 production qualification and G2/G3 closure remain owed. The author report supplies the
 required findings, null envelope and variant accounting; no independent check is invented.
+
+### Repair 1 — disposition of the Claude check of `25546748`
+
+All changes remain proposed. The same Claude reviewer must recheck; no finding is declared
+independently closed here. The earlier bound source blobs and PEM/HAS remain the scope basis;
+the separately supplied 7b-0 detailing at `844def0f7951fef79a53841d47d4c196022d47e8`,
+`workplans/active/SSDS-8.0-G2-7B0-DETAILING-DRAFT.md` §7b0-R1, is evidence of the schema
+hand-back, not new build authority. No new Serious Challenge; SC-GP-R1 remains open.
+
+| Finding | Disposition in this repair |
+|---|---|
+| B1 | Confirmed; exempt eligible witness's whole request/task from examination only; name INVESTIGATE, subject-triple REVIEW and their result REVALIDATE; co-review, unrelated request and visible-gap cases. |
+| B2 | Confirmed; ineffective-successor and three non-excluding-root conflict oracles discriminate; lost reconciliation tests before/after loss; explicit predecessor facts prevent backward carry; positional witness cases added; original reviewer mutants rerun, with equivalent controls reported honestly. |
+| B3 | Confirmed; C75 table states request-wide refusals, all `/4` tasks including 7b-i, enlarged 2U and SD-257 G3 exposure; B's null-envelope trigger and human risk stated. |
+| B4 | Confirmed; A's undischargeable revision stated; C has alternative Manual/content wording and proposed human-route positive/negative cases. |
+| B5 | Confirmed at 7b-0 §7b0-R1; batch 13 declares READ/no MIGRATE and old/new absent semantics, with a human-gated SCHEMA_MIGRATION acceptance cell. |
+| N1 | Preserve the bound-source identities, allowed paths, F1 and exact two-class predicate; repeat structural checks for Repair 1. |
+| N2 | Put admitted-existence gap persistence and its §8.3 step 6 departure before the stakeholder; slot-specific removal of NONE/narrative remains explicit. |
+| N3 | Bind independence from asserter to §5.10 (f), not execution-id difference. |
+| N4 | Earlier decisions/cores are sources in P, never coverage producers; finite forward closure may still reach large D1/D2 histories. |
+| N5 | Update front-matter status and remove the runner's stale “last two” count. |
+| N6 | Describe `/4` placement as a reading of SD-259 through 7b-0, not a literal slot decision. |
+| N7 | Preserve 7b-0's 2U stop and interim UNIMPLEMENTED projection; this is no re-review of all 7b-0 detailing. |
+
+### Stakeholder digest after Repair 1
+
+**C75: Must every task report missing records, and must coverage be complete before an
+unqualified ACCEPT?** SD-255 chose the typed slot; the trigger and unknown-coverage effect
+remain questions.
+
+- **A (recommended): every new `/4` task result supplies a typed inventory, including an
+  empty one.** UNQUALIFIED also needs current complete witnesses for the finite source
+  population. A reviewing witness exempts its own request/task from recursive examination,
+  while all their gaps remain visible. The population includes exact-target records,
+  required-evidence basis closure, earlier gate decisions/cores, and earlier-revision and
+  directed-lineage carry needing applicability screening. It may include long D1/D2 histories.
+  An omitted, NONE or narrative-only slot is INCOMPLETE, refusing every passing judgment and
+  principal decision in the request, across all `/4` tasks including 7b-i. This enlarges
+  7b-0's 2U work; if it is not qualified for G3, positive-gate cells remain unexecuted and
+  cannot satisfy G3 under SD-257. Unknown coverage permits at most QUALIFIED, subject to
+  every other check; QUALIFIED does not discharge GATE.
+- **B: only tasks triggered by the existing `null_envelope` duty supply it.** Unknown
+  coverage is displayed but adds no mechanical refusal beyond the exact two-class rule.
+  A missed trigger can leave the exclusion empty, with the human carrying the disclosed risk.
+- **Either way:** unknown is never zero. Old records are READ without re-adjudication; an old
+  absent slot is unanswered/unknown, not retroactively INCOMPLETE. No MIGRATE is proposed.
+  Earlier systems retain their own semantics; `/4` placement is a reading of SD-259's 7b-0
+  scope. F1 still excludes real-ledger results/gates. Until 2U is qualified, UNQUALIFIED stays
+  refused; QUALIFIED and valid REJECT depend on 7b-0's own qualified route, not this model.
+
+**C76: Who may lower or clear an entry excluding unqualified ACCEPT?** Any result author can
+raise one, including an implementer/principal. Retained entries keep their gate effect after
+source currency is lost or a frame never integrates: this explicitly proposed departure
+from §8.3 step 6 is part of the amendment being considered, not an existing support rule.
+
+- **A (recommended default): later independent passing subject-triple review**, with typed
+  recovery, inapplicability or reclassification evidence. Independence from subject authors
+  and the gap asserter means §5.10 (f)'s author/lineage relation. Conflicts remain unresolved.
+  A late blocker after an answered review, with no authorized supersession/revalidation,
+  can make that revision's GATE undischargeable until a new revision or admissible route:
+  QUALIFIED supports at most P, and GATE never discharges provisionally.
+- **B: the asserting task lineage may correct its own entry**, retaining typed reasons and
+  history; cheaper but permits self-removal of its exclusion. B remains an alternative
+  requiring its own accepted wording/models if selected.
+- **C (optional supplement to A): the policy-authorized owner/stakeholder adjudicates via
+  existing human attention and a separate earlier authenticated ANSWER.** Typed root/target
+  dispositions and §5.10 (f) non-authorship are required. The gate holder cannot do this
+  inside the same decision/request; a generic acknowledgement is insufficient. This can
+  resolve an answered-review strand where an eligible human exists, at a human-work and
+  qualification cost. Its Manual wording and proposed cases are included for this recheck.
+- **Either way:** none of these options changes gate-holder independence, reopens an answered
+  review, clears unrelated objections or grants a new continuation permission. Until an
+  accepted route is built, entries remain visible and nothing silently clears them.
+
+Recommendation: C75-A and C76-A, with C76-C separately available if the stakeholder wants an
+eligible human route for stranded entries. No choice or amendment acceptance is recorded here.
