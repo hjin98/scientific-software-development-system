@@ -23,13 +23,14 @@ from __future__ import annotations
 
 import os
 import secrets
+from itertools import chain as contexts_in_order
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import (Frame, History, HumanCarrier, State, Support, carrier_pair, Transformation, TreeSource, Undecidable, Workflow,
+from ssds.derivation import (Frame, History, HumanCarrier, NO_ACCEPT_KINDS, State, Support, carrier_pair, Transformation, TreeSource, Undecidable, Workflow,
                              adopted_elements_ok, adoption_codes, corrupt_from, reads_units, adoption_frame, derive,
                              fence_spec, fenced_by, frame_at, frame_state, icommit_spec, in_enactment_frame,
                              integration_fields, integration_frame_at, integration_target, outside_scope, passing,
@@ -114,6 +115,55 @@ UNREALIZED_STEPS: tuple[str, ...] = ()
 def salvageable(record: Mapping[str, Any]) -> bool:
     """Preserve L8e's exclusion for offers on all rejection paths."""
     return record.get("kind") != "INTAKE_OFFER"
+
+
+def gate_reject_salvage_codes(record: Mapping[str, Any], currency: Currency, trial: Any) -> set[str]:
+    """SD-258/SD-259, /4 salvage only: a real policy gate, its holder and its retained core.
+
+    Reference existence includes historical admitted states and known frames (§8.3 step 2). An adverse
+    judgment's own currency is irrelevant (§5.10 (d), §8.3 step 6): a late REJECT may name an old gate triple.
+    Holder authority is read at the rejecting head/in its current declared frame. This is not the ACCEPT
+    producer or its revision-assessments-first check (§8.3 step 7).
+    """
+    if record["kind"] != "GATE_DECISION" or record["outcome"] != "REJECT":
+        return set()
+    located = currency.locate(record, trial)
+    s = located[0].s if located is not None else currency.head.s
+    target = record["target"]
+    triple = target["subject"]
+    subject = triple["subject"]
+    key = tuple(triple[k] for k in ("subject", "scope_id", "rev"))
+
+    def historical():
+        head = currency.head.s
+        for position in range(head.n, -1, -1):
+            at = State(head.h, position)
+            yield at
+            if isinstance(record["frame"], Mapping):
+                named = record["frame"]["transformation"]
+                x = transformation_of(at, named)
+                if x is not None:
+                    frame = frame_at(head.h, position, x, at.enactment(named))
+                    if frame.exists:
+                        yield State(head.h, position, frame)
+
+    for context in contexts_in_order((s,), historical()):
+        structure = context.view.structure
+        if subject in structure.units and structure.subj(subject) == subject \
+                and structure.kind(subject) not in NO_ACCEPT_KINDS and context.mode(subject) == "NATIVE" \
+                and context.subject_triple(subject) == key:
+            domain = structure.domain(subject)
+            if target["gate"] in context.policy.get(domain, "gates"):
+                break
+    else:
+        return {"REF_TARGET"}
+    codes = set()
+    holders = s.policy.get(domain, "gate_holders", None)
+    if record["actor_class"] != "HUMAN" or holders is not None and record["actor"] not in holders:
+        codes.add("AUTH_ACTOR")
+    if target["core"] not in trial.s.h.objects:
+        codes.add("REF_OBJECT")
+    return codes
 
 
 def blocking(refused: Iterable[tuple[str, tuple[str, ...]]], alone: Iterable[tuple[str, tuple[str, ...]]]) -> list:
@@ -790,6 +840,7 @@ class Admission:
         reasons, refused, passing, auth, alone, salvage, integrating = self.validate(request, chain, entries,
                                                                                     observed=obs, support=support)
         decision = "REJECT" if reasons or blocking(refused, alone) else "ACCEPT"
+        salvage_cores: dict[str, bytes] = {}
         if decision == "ACCEPT":
             # step 9 first drops what names a record or transformation a later step dropped: an ordinary refusal,
             # so the request is rejected and its never-lost records salvaged (reading F40; review 2981f738 N1)
@@ -811,12 +862,34 @@ class Admission:
                 never_lost(r) and not salvageable(r) or r["kind"] == "INTAKE_OFFER"
                 and not (self.fixture_offers and support.s.h.ruleset(support.s.n)["system"] in JOINT_FIXTURE_SYSTEMS)
             )]
+            check_gates = support.s.h.ruleset(support.s.n)["system"] == CUTOVER_RULESET and any(
+                r["kind"] == "GATE_DECISION" and r["outcome"] == "REJECT" for r in admitted)
+            if check_gates:
+                # SD-258/SD-259: only /4 tightens REJECT salvage; earlier systems keep R151's behavior.
+                good = verified_objects(request.get("objects"))[0]
+                entry = self.admission_entry(entries[-1], obs, rid, "REJECT", reasons, admitted, refused, obs)
+                tried = self.trial(chain, entry, good | auth.objects)
+                currency = Currency(support)
+                kept = []
+                for record in admitted:
+                    codes = gate_reject_salvage_codes(record, currency, tried)
+                    if codes:
+                        refused.append((record["id"], tuple(sorted(codes))))
+                    else:
+                        kept.append(record)
+                admitted = kept
             admitted, drops = self.cascade(admitted, chain)
             refused += drops
+            if check_gates:
+                # The core itself is retained even when target.core has no redundant LEDGER ref (§16.6).
+                salvage_cores = {r["target"]["core"]: good[r["target"]["core"]] for r in admitted
+                                 if r["kind"] == "GATE_DECISION" and r["outcome"] == "REJECT"
+                                 and r["target"]["core"] in good}
         else:
             admitted = []
         good = verified_objects(request.get("objects") if isinstance(request, Mapping) else None)[0]
         objects = {d: good[d] for r in admitted for d in referenced_objects(r) if d in good}
+        objects.update(salvage_cores)
         if admitted and auth is not None:
             objects.update(auth.objects)  # the binding, so derivation reads it from the ledger alone (§12.2)
         if auth is not None and auth.reissue is not None:
