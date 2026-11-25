@@ -86,7 +86,9 @@ class Consumers(TestCase):
                 r,j,run=assessed(f)
                 gate=gate_record(f,r)
                 got=admit_gate(f,gate)
-                self.assertEqual(got.reasons,('SCHEMA_UNSUPPORTED',))
+                # 7b-0 slice 1 (G18): the gate stop is per record, not request-wide (merge reconciliation, plan revision 213).
+                self.assertEqual((got.decision,got.reasons),('REJECT',()))
+                self.assertEqual(dict(got.refused).get(gate['id']),('SCHEMA_UNSUPPORTED',))
                 self.assertNotIn(gate['id'],got.admitted)
                 self.assertIn('gates',f.due().unmet)
                 got=f.composed().admit(f.integrating_request())
