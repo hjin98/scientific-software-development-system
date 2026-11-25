@@ -205,3 +205,21 @@ scope=[{file="pkg/a.py"}]
             self.assertIsNone(f.w().items.of(f.o.id).pending)
             self.assertEqual(f.ref(),ref)
             self.assertEqual(f.state().view.structure.subj('p'),'s1')
+
+    def test_t23_d4_migrate_retains_normal_contract_floors(self):
+        from .test_lint import item_block
+        class D4(NativeUnit):
+            INITIAL=NativeUnit.INITIAL.replace('kind = "D3"','kind = "D4"')
+            MOVED=NativeUnit.MOVED.replace('kind = "D3"','kind = "D4"')
+            BLOCK=item_block(kind='MIGRATE',write_scope=NativeUnit.AUTHOR_SCOPE,affected='["s2"]',
+                             scientific='NOT_APPLIES',o1_verifier='"REVIEW"',dependencies='{}',
+                             slots='["claims","unverified_assumptions","deviations","o1_content"]')
+            def extra_policy(self):
+                return super().extra_policy().replace('[domains.D3]','[domains.D4]')
+        with fixture(D4) as f:
+            f.qualify();f.review()
+            self.assertTrue(f.w().conformance(f.result['id']).clean)
+            self.assertEqual(f.one().minimum,'PARTIAL')
+            k=f.publish_change()
+            self.assertEqual(f.state().tenure('s2'),k)
+            self.assertEqual(f.state().view.structure.subj('u'),'s2')
