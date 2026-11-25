@@ -30,7 +30,7 @@ import json
 from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
-from ssds.derivation import staged_cutover_integrations, cutover_conditions, OfferIntegrationCheck, integration_offer_check, move_approval_code
+from ssds.derivation import unit_cutover_codes, staged_cutover_integrations, cutover_conditions, OfferIntegrationCheck, integration_offer_check, move_approval_code
 from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
                              integration_target, integration_trial, passing, transformation_of)
 
@@ -146,9 +146,7 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
         if submitting is not None else None
     if offer_check is not None and offer_check.dispatcher_wait:
         unmet.add("intake")
-    from ssds.derivation.unit_cutover import integration_codes as unit_codes
-
-    native_codes = unit_codes(workflow.d, frame)
+    native_codes = unit_cutover_codes(workflow.d, frame)
     cutover_missing = any(q.missing for q in cutover_conditions(workflow.d, frame))
     enactments = enactment_preflight(workflow.d, frame)
     move_code = move_approval_code(workflow.d, frame)

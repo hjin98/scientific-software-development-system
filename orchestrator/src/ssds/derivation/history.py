@@ -786,7 +786,8 @@ def _entry_system_problem(entry, before: str, after: str) -> str | None:
     lifecycle = entry.lifecycle
     if lifecycle and lifecycle["kind"] == "MODE_TRANSITION":
         if (is_subject_cutover(lifecycle["fields"]) or is_unit_cutover(lifecycle["fields"])) and before != CUTOVER_RULESET:
-            return f"subject cutover is unsupported at position {position}"
+            form = "unit" if is_unit_cutover(lifecycle["fields"]) else "subject"
+            return f"{form} cutover is unsupported at position {position}"
         if before == CUTOVER_RULESET and "mode" in lifecycle["fields"] and \
                 lifecycle["fields"]["mode"]["mode"] == "NATIVE":
             return f"SCHEMA_RECORD: native subject transition needs the cutover form at position {position}"

@@ -41,7 +41,7 @@ from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
 from ssds.derivation import dispatcher_collection
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
-from ssds.derivation import staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
+from ssds.derivation import unit_cutover_destinations, unit_cutover_codes, staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.derivation import FROZEN, triple_key
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
@@ -1399,8 +1399,7 @@ class Admission:
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
-                from ssds.derivation.unit_cutover import destinations as native_destinations
-                native_wait = (change is not None and bool(native_destinations(change))
+                native_wait = (change is not None and bool(unit_cutover_destinations(change))
                                and bool(reasons & {"ENACTMENT_MISSING", "ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}))
                 if change is not None and staged_cutover_integrations(change):
                     change = None  # retain 7a-R8 outside the bounded D1-D4 build
@@ -2522,7 +2521,6 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     frame = integration_frame(candidate, support, head)
     if isinstance(frame, str):
         return {frame}
-    from ssds.derivation.unit_cutover import destinations as native_destinations, integration_codes as unit_codes
     if staged_cutover_integrations(frame):
         return {"SCHEMA_UNSUPPORTED"}  # resume scope retains 7a-R8 for these forms
     y = frame.x
@@ -2567,7 +2565,7 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     if s.h.ruleset(s.n)["system"] in MODE_INHERITANCE_SYSTEMS:
         # Cutover proofs have their own non-merit token; other tenure starts retain theirs.
         missing_enactment = any(proof.waiting_for for proof in enactment_preflight(support, frame)
-                                if proof.subject not in frame.cutovers and proof.subject not in native_destinations(frame))
+                                if proof.subject not in frame.cutovers and proof.subject not in unit_cutover_destinations(frame))
     else:
         missing_enactment = any(not support.prospectively_accepted(x, uid) for uid in frame.structural.tenure_starts)
     move_code = move_approval_code(support, frame)
@@ -2589,7 +2587,7 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
         if isinstance(premise_frame, Frame):
             if any(q.missing for q in cutover_conditions(premise_head, premise_frame)):
                 codes.add("ENACTMENT_CUTOVER")
-            native_codes = unit_codes(premise_head, premise_frame)
+            native_codes = unit_cutover_codes(premise_head, premise_frame)
             codes |= native_codes
             if "REF_TARGET" in native_codes and integration_merits is not None:
                 integration_merits.add("REF_TARGET")
