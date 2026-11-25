@@ -33,7 +33,7 @@ def observations(state, subjects=("s1", "p", "u", "plan.work")):
 
 class Replay(TestCase):
     def test_t19_cold_and_warm_checkpoints_agree_across_cutover_rollback_and_import(self):
-        """T19; §21.6/R8: cold and every checkpoint resumption agree at each position; old /9 keys are refused."""
+        """T19; §21.6/R8: cold and every checkpoint resumption agree at each position; old /9 to /11 keys are refused."""
         from ssds.derivation.rollback import native_stay
         with fixture() as f:
             k_cut = f.native()
@@ -42,7 +42,7 @@ class Replay(TestCase):
             chain = read_chain(f.ledger, "demo")
             cold = History(chain, f.trees, ancestry=f.graph, parents=f.admission.parents)
             expected = observations(State(cold))
-            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/11", "R8: beyond 7b-ii's /9 (and slice 1's /10)")
+            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/12", "R8: beyond 7b-ii's /9, slice 1's /10 and slice 2's /11")
             for at in (k_cut - 1, k_cut, k - 1, k, len(chain.entries) - 1):
                 with self.subTest(checkpoint=at):
                     warm = History(chain, f.trees, cold.checkpoint(at), ancestry=f.graph, parents=f.admission.parents)
@@ -51,7 +51,7 @@ class Replay(TestCase):
                     self.assertEqual(warm.mode(k - 1, "s1"), NATIVE)
                     self.assertEqual(native_stay(State(warm, k - 1), "s1").start, k_cut)
             import json
-            for old in ("ssds-derivation/9", "ssds-derivation/10"):
+            for old in ("ssds-derivation/9", "ssds-derivation/10", "ssds-derivation/11"):
                 stale = json.loads(cold.checkpoint(k))
                 stale["key"]["system"] = old
                 with self.assertRaises(CheckpointInvalid):

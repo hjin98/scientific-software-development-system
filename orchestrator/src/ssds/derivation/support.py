@@ -410,7 +410,14 @@ class Support:
                 continue
             if Support(frame).current(rid) == 0:
                 continue
-            if s.h.ruleset(k - 1)["system"] in MODE_INHERITANCE_SYSTEMS:
+            system = s.h.ruleset(k - 1)["system"]
+            if system in MODE_INHERITANCE_SYSTEMS and not (
+                    system == CUTOVER_RULESET and record["kind"] == "ACCEPTANCE" and native_continuation(frame.frame, subject)):
+                # L8i's promotion proof binds what promotes, restores or cuts over (§19.4, §19.5). On /4 a native
+                # ACCEPTANCE of a subject that stays NATIVE across k, its tenure restarting only because its scope or
+                # kind changed (a residual S after a unit leaves it), has no such proof to give: §7.6 alone binds it
+                # (7b-iii-R5; review of cf56e0a6, B1). Any other kind, a legacy import included, keeps the filter
+                # (7b-iii T18: T's import is fresh after k). /2 and /3 keep their frozen rule (7a-R1, SD-229).
                 from .enactment import enactment_preflight
 
                 earlier = Support(State(s.h, k - 1))
@@ -596,3 +603,19 @@ def _triple_of(target: dict[str, Any]) -> tuple[str, str, str] | None:
     if isinstance(target, dict) and {"subject", "scope_id", "rev"} <= set(target):
         return target["subject"], target["scope_id"], target["rev"]
     return None
+
+
+def native_continuation(frame: Frame, subject: str) -> bool:
+    """``subject`` is effective and NATIVE in ``frame``'s held structure and stays an effective subject in the same
+    full mode in its proposed one, and integrating it neither promotes, restores nor cuts it over, nor makes it a
+    native unit-cutover destination (``starts_tenure`` is false): its tenure restarts only because its scope or kind
+    changes. L8i's promotion proof has no premise for such a subject; §7.6's conditions alone decide whether its
+    prospective acceptance counts (7b-iii-R5: a residual native S's ordinary native acceptance)."""
+
+    from .modes import mode_key
+
+    held, proposed = frame.head_view.structure.units.get(subject), frame.structure.units.get(subject)
+    mode = frame.h.mode(frame.n, subject)
+    return (held is not None and held.subject and proposed is not None and proposed.subject
+            and mode.get("mode") == "NATIVE" and not frame.starts_tenure(subject)
+            and mode_key(frame.mode_spec(subject)) == mode_key(mode))

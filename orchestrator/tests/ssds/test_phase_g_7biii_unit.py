@@ -334,9 +334,11 @@ class Atomic(TestCase):
                 self.assertEqual((s.tenure("s3"), s.tenure("s4")), (k, k))
 
     def test_t18_changed_scopes_exclude_old_acceptances_and_unrelated_stay(self):
-        """T18; §19.1/§19.4/§19.7: residual native S's ordinary acceptance binds k; old exact T import with equal T
-        bytes does not cover the enlarged triple; a fresh import citing the same evidence must accept the new exact
-        triple; an unrelated subject's acceptance is preserved; the legacy gap is not declared P (SC-G2)."""
+        """T18; §19.1/§19.4/§19.7: S's old acceptance does not cover its residual scope and, with no frame witness
+        recorded, S has a gap until a later admitted acceptance of its new triple counts in tenure k (the frame
+        witness case is the next test); old exact T import with equal T bytes does not cover the enlarged triple; a
+        fresh import citing the same evidence must accept the new exact triple; an unrelated subject's acceptance is
+        preserved; the legacy gap is not declared P (SC-G2)."""
         with fixture(units(HOME="s3")) as f:
             old_t = f.acceptance("s4", legacy=True)
             unrelated = f.acceptance("s1", legacy=True)
@@ -361,6 +363,128 @@ class Atomic(TestCase):
             residual = f.acceptance("s3")  # residual native S: its own ordinary native acceptance of the new triple
             self.assertEqual(f.derive().acceptances("s3"), [residual["id"]])
             self.assertEqual(f.derive().s.tenure("s3"), k)
+
+    def test_t18_residual_frame_acceptance_binds_the_tenure_k_starts(self):
+        """T18, review of cf56e0a6 B1 (the reviewer's prospective_probe.py adopted): Manual §7.5/§7.6 and the G2
+        register's §7.6 ACCEPT (own enactment, same structure, basis at integration, first binding), 7b-iii-R5
+        (residual native S needs its own new-triple acceptance under ordinary native rules). A human acceptance of
+        S's new residual triple in the exit carrier's frame counts for the tenure k starts; S's old acceptance stays
+        out; a LEGACY_ACCEPTANCE of T's enlarged triple declared in the same frame is not bound (T's import is fresh
+        after k), and the fresh post-integration import counts. Nothing is seeded."""
+        from ssds.derivation import State
+        from ssds.derivation.frames import frame_at
+        from ssds.derivation.support import native_continuation
+        from ._fixtures import record
+        from ._scenario import content
+        with fixture(units(HOME="s3")) as f:
+            prior = f.acceptance("s3")
+            frame = f.exit_carrier()
+            j = f.acceptance("s3", frame=frame)
+            enlarged = {"subject": "s4", "scope_id": frame.view.scope_id("s4"), "rev": frame.view.rev("s4")}
+            framed_import = record("LEGACY_ACCEPTANCE", target=enlarged, outcome="IMPORTED", actor=f.human(),
+                                   basis=[content("s4", enlarged["rev"])], frame={"transformation": f.x},
+                                   fields={"legacy": ["fixture:exact-scope-acceptance"]})
+            self.assertIn(framed_import["id"], f.by_human(framed_import).admitted)
+            original = f.frame()
+            f.cutover(f.unit_rollback_record())
+            f.review()
+            final = f.frame()
+            self.assertEqual((original.x.id, original.enactment, original.structure_delta),
+                             (final.x.id, final.enactment, final.structure_delta))
+            self.assertTrue(native_continuation(final, "s3"))
+            self.assertFalse(native_continuation(final, "s4"), "LEGACY T is not a native continuation")
+            self.assertEqual(Support(f.state()).frame_support(f.x).current(j["id"]), 2)
+            self.assertEqual(f.derive().acceptances("s3"), [prior["id"]], "j does not act at the admitted head")
+            k = f.integrate()
+            d = f.derive()
+            s = d.s
+            self.assertEqual((s.view.structure.subj("u"), s.tenure("s3"), s.tenure("s4")), ("s4", k, k))
+            self.assertEqual(j["target"], dict(zip(("subject", "scope_id", "rev"), s.subject_triple("s3"))))
+            self.assertEqual(s.enactment(s.h.integrations[k].transformation), original.enactment)
+            self.assertEqual(frame_at(s.h, k - 1, final.x, final.enactment).structure_delta, original.structure_delta)
+            self.assertEqual([p for p in s.h.integrations if s.position_of(j["id"]) < p <= k], [k])
+            self.assertEqual(d.current(j["id"]), 2)
+            self.assertTrue(d.binds_tenure(j["id"], "s3", k))
+            self.assertEqual(d.acceptances("s3"), [j["id"]], "§7.6: j binds the tenure k starts")
+            self.assertEqual(Support(State(s.h, k - 1)).acceptances("s3"), [prior["id"]])
+            self.assertFalse(d.binds_tenure(framed_import["id"], "s4", k))
+            self.assertEqual(d.acceptances("s4"), [], "no pre-integration import covers the enlarged T")
+            fresh = f.acceptance("s4", legacy=True)
+            self.assertEqual(f.derive().acceptances("s4"), [fresh["id"]])
+            self.assertEqual(f.derive().acceptances("s3"), [j["id"]], "j counted once, for tenure k")
+
+
+class ResidualBindingScope(TestCase):
+    """B1's predicate (review of cf56e0a6), at the shared owner ``Support.binds_tenure``: on /4 only a native
+    ACCEPTANCE of a subject that stays NATIVE across k with its tenure restarting by scope/kind change (no promotion,
+    restoration, cutover or native unit-cutover destination: ``native_continuation``) skips L8i's promotion-proof
+    filter. Promotions still need their proof; /2 and /3 keep their frozen filter (7a-R1, SD-229)."""
+
+    def test_promotion_without_its_proof_still_does_not_bind_on_4(self):
+        """§19.4 (L8i proof): a /4 promotion's witness whose basis names the parent acceptance and release binds; a
+        second witness of the same triple without them does not. p is no native continuation."""
+        from ssds.derivation.support import native_continuation
+        from ._rollback_fixture import Nested
+        from ._scenario import on_record
+        from .test_gate_lift_l8i_integration import NESTED, PROMOTED
+        from ssds.ledger.read import CUTOVER_RULESET
+        with fixture(Nested) as f:
+            self.assertEqual(f.state().h.ruleset(f.state().n)["system"], CUTOVER_RULESET)
+            parent = f.acceptance("s1", legacy=True)
+            f.prepare_change("item", NESTED, PROMOTED)
+            release = f.release("p")
+            proved = f.acceptance("p", frame=f.frame(), basis=[*f.source_basis(parent), on_record(release, mode="identity")])
+            bare = f.acceptance("p", frame=f.frame())
+            self.assertFalse(native_continuation(f.frame(), "p"))
+            f.review()
+            k = f.publish_change()
+            d = f.derive()
+            self.assertEqual(d.s.tenure("p"), k)
+            self.assertTrue(d.binds_tenure(proved["id"], "p", k))
+            self.assertFalse(d.binds_tenure(bare["id"], "p", k), "a promotion witness without its proof does not bind")
+
+    def test_cutover_subjects_and_native_destinations_are_no_continuation(self):
+        """§19.5/7b-i/7b-ii: a whole-subject cutover subject and a native unit-cutover destination keep the
+        cutover proof route (``starts_tenure``); the destination's source is not a native continuation either."""
+        from ssds.derivation.support import native_continuation
+        with fixture(units()) as f:
+            f.prepare_candidate("cut", {"theory.md": "t\n"})
+            f.cutover(f.cutover_record(subject="s2", **{"from": f.S2}))
+            self.assertFalse(native_continuation(f.frame(), "s2"), "a whole-subject cutover")
+            f.proposal(subject="s2")
+            f.acceptance("s2", frame=f.frame())
+            f.review()
+            f.publish_change()
+            f.proposal(subject=f.p_home)
+            f.move("item", "s2")
+            f.cutover(f.unit_cutover_record(f.state().mode_spec(f.p_home)))
+            frame = f.frame()
+            self.assertTrue(frame.starts_tenure("s2"))
+            self.assertFalse(native_continuation(frame, "s2"), "a native unit-cutover destination")
+            self.assertFalse(native_continuation(frame, "s1"), "a LEGACY source")
+
+    def test_old_systems_keep_the_frozen_filter_and_4_binds(self):
+        """7a-R1/SD-229: the same continuing NATIVE subject re-declared over unchanged bytes (its tenure restarts by
+        scope id) with a frame acceptance of its new triple: /2 and /3 leave it unbound, as before; /4 binds it."""
+        from ssds.derivation.support import native_continuation
+        from ssds.ledger.read import CUTOVER_RULESET, L8KN_RULESET
+        from .test_gate_lift_l8i_integration import UNGOVERNED as NONE, SignedCarrier
+        old = '    scope = [{ prefix = "pkg/" }]\n    [[unit]]\n    id = "p"'
+        new = '    scope = [{ file = "pkg/a.py" }, { prefix = "pkg/sub/" }]\n    [[unit]]\n    id = "p"'
+        for system, binds in (("ssds-rules/2", False), (L8KN_RULESET, False), (CUTOVER_RULESET, True)):
+            native = {"mode": "NATIVE", "ruleset": system}
+            cls = type("Redeclared", (SignedCarrier,), {"SYSTEM": system,
+                                                        "MODES": {"*": NONE, "plan.work": native, "s1": native}})
+            with self.subTest(system=system), fixture(cls) as f:
+                f.prepare_change("item", old, new)
+                j = f.acceptance("s1", frame=f.frame())
+                self.assertTrue(native_continuation(f.frame(), "s1"))
+                f.review()
+                k = f.publish_change()
+                d = f.derive()
+                self.assertEqual(d.s.tenure("s1"), k)
+                self.assertEqual(d.binds_tenure(j["id"], "s1", k), binds)
+                self.assertEqual(d.acceptances("s1"), [j["id"]] if binds else [])
 
 
 class UnitReplay(TestCase):
