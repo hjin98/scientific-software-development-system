@@ -85,3 +85,35 @@ class UnitRoundTrip(TestCase):
             self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_MISSING"}), got)
             self.assertFalse(on_merits(set(got.reasons)))
             self.assertEqual((f.ref(), f.state().view.structure.subj("u")), (ref, "s4"))
+
+
+class NativeDestinationWitnesses(TestCase):
+    """N4 (Codex review's two-witness native unit-entry discriminator): a native unit-cutover destination starts a
+    tenure, so 7b-iii's ``native_continuation`` exemption does not apply and L8i's promotion proof binds only the
+    witness preflight selects (support.binds_tenure). This pins the built selected-witness binding; it is a
+    discriminator for the exemption's held-NATIVE and ``not starts_tenure`` guards, not a claim that D3 requires
+    exactly one witness to bind."""
+
+    def test_native_unit_destination_with_two_frame_acceptances_binds_the_selected_one(self):
+        from ._recutover_fixture import Recut
+        from ssds.derivation.support import native_continuation
+        with fixture(Units) as f:
+            f.s2_native()
+            source = f.state().mode_spec(f.p_home)
+            f.proposal(subject=f.p_home)
+            f.move("item", "s2")
+            f.cutover(f.unit_cutover_record(source))
+            first = f.acceptance("s2", frame=f.frame())
+            second = Recut.stamped_acceptance(f, "s2", "2026-11-07T00:00:00Z")
+            self.assertNotEqual(first["id"], second["id"])
+            self.assertEqual(first["target"], second["target"])
+            self.assertFalse(native_continuation(f.frame(), "s2"), "a native destination starts a tenure")
+            f.release("p")
+            f.review()
+            k = f.integrate()
+            d = f.derive()
+            self.assertEqual(d.s.tenure("s2"), k)
+            binds = (d.binds_tenure(first["id"], "s2", k), d.binds_tenure(second["id"], "s2", k))
+            self.assertEqual(sum(binds), 1, "only preflight's selected witness binds the destination's tenure")
+            self.assertEqual(d.acceptances("s2"), [(first, second)[binds.index(True)]["id"]])
+

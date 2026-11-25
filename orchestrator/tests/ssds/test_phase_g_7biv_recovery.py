@@ -111,6 +111,86 @@ class Reapplication(TestCase):
                 self.assertEqual(f.frame_workflow().d.valid("s1"), F, "no fresh run-bound records yet (SD-253)")
 
 
+    def test_t14_t15_d1_d2_old_run_pass_is_no_answer_and_the_task_is_dispatchable(self):
+        """N4 (Codex review's stronger run-filter oracle): §10.3/§13, SD-253: the old run's PASS on the restored triple
+        is not an answer to the new run's ACCEPT, so readiness is not ANSWERED and the acceptance task is not
+        suppressed; validity alone cannot see this (removing the D1/D2 run filter in ``_answers`` must fail here)."""
+        from .test_phase_g_7biv_fence import NativeD2
+        for domain in ("D1", "D2"):
+            with self.subTest(domain=domain), native_fixture(domain) as f:
+                old, (_, other, n, _, _, _, _) = NativeD2.fenced(NativeD2("run"), f)
+                settle_accept(f, other, n)
+                reapply(f, {"pkg/a.py": "a = 2\n"}, review=False)
+                w = f.frame_workflow()
+                o = next(o for o in w.obligations if o.kind == "ACCEPT" and w.subject_of(o) == "s1")
+                self.assertEqual(o.target["rev"], old["target"]["rev"], "the old run's PASS is on this exact triple")
+                self.assertTrue(w.s.acts(old["id"]))
+                self.assertNotEqual(w.s.runs.named(old["id"], "s1"), w.s.runs.rid("s1"), "another run")
+                self.assertNotIn(old["id"], w._answers(o))
+                self.assertIsNone(w.answer(o), "a prior-run PASS must not stop the new acceptance task")
+                self.assertNotEqual(w.readiness(o).state, "ANSWERED")
+
+
+class UnitReapplication(TestCase):
+    """T14 unit leg; §19.5/§22.2, R6/R7, SD-253, §5.10 (b) (a work review judges every unit the work changed, retained
+    output history included). Adopted from the Codex review's
+    ``test_unit_reapplication_with_retained_output_review_basis``; it replaces the build report's REVIEW_BASIS_MINIMUM
+    boundary claim, which came from an insufficient review basis, not from the recovery geometry."""
+
+    def test_t14_unit_reapplication_with_retained_output_review_basis(self):
+        """After a fenced native unit entry (u -> s2 kept, old manifest on the tree), an ordinary reapplication task
+        restores the moved manifest: its frame exists, starts no tenure and carries no cutover; a review whose basis
+        is the item plus the content of s1, s2 and ssds.manifest is admitted; integration ACCEPTs with no reasons;
+        u -> s2 stays, s2 keeps tenure n, the old acceptance counts again (SD-253) and s2 is ok and valid T."""
+        from ._fixtures import git
+        from ._rollback_fixture import fixture as rb_fixture
+        from ._scenario import attested, content, retained_output_units
+        from ._unit_rollback_fixture import Units
+        from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
+        with rb_fixture(Units) as f:
+            f.s2_native()
+            source = f.state().mode_spec(f.p_home)
+            f.proposal(subject=f.p_home)
+            f.move("item", "s2")
+            f.cutover(f.unit_cutover_record(source))
+            old = f.acceptance("s2", frame=f.frame())
+            f.release("p")
+            _, other, n, _, c, _, _ = f.fenced()
+            got = other.admit(f.decision_request(f.fence_attention(n), "ACCEPT"))
+            self.assertEqual(got.refused, ())
+            d = f.workflow().d
+            self.assertEqual((d.ok("s2"), d.valid("s2")), (False, F), "before recovery (T13)")
+            manifest = git(f.product, "show", f"{c}:.ssds/manifest.toml") + "\n"
+            transitions = len(f.state().of_kind("MODE_TRANSITION"))
+            f.task = f.issue_for(f.o)
+            f.result, f.x = f.submission(f.task, {".ssds/manifest.toml": manifest}, slots=AUTHOR_SLOTS)
+            got = f.admit(f.signed(f.task, [f.result]))
+            self.assertIn(f.result["id"], got.admitted, got)
+            f.cand = f.result["target"]["candidate"]
+            fr = f.frame()
+            self.assertTrue(fr.exists)
+            self.assertFalse(fr.cutovers, "no copied cutover (R7)")
+            self.assertFalse(fr.structural.tenure_starts, "no second crossing, no new tenure")
+            s = f.state()
+            units = set(fr.changed) | retained_output_units(s, f.x, fr.view)
+            units = sorted(u for u in units if u in fr.structure.units)
+            self.assertEqual(units, ["s1", "s2", "ssds.manifest"], "the work's judged units (§5.10 (b))")
+            basis = [content(f.item, s.view.rev(f.item))] + [content(u, fr.view.rev(u)) for u in units]
+            verdict = record("REVIEW", target={"transformation": f.x}, outcome="PASS", actor=f.human(),
+                             frame={"transformation": f.x}, basis=basis)
+            got = f.by_human(*attested(verdict))
+            self.assertIn(verdict["id"], got.admitted, got)
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)
+            w = f.workflow()
+            self.assertEqual(len(w.s.of_kind("MODE_TRANSITION")), transitions, "no MODE_TRANSITION copied")
+            self.assertEqual(w.s.view.structure.subj("u"), "s2")
+            self.assertEqual((w.s.mode_spec("s2"), w.s.tenure("s2")), (NATIVE, n))
+            self.assertTrue(w.d.ok("s2"))
+            self.assertIn(old["id"], w.d.acceptances("s2"))
+            self.assertEqual(w.d.valid("s2"), T)
+
+
 class RollbackAfterFence(TestCase):
     """T16; SD-250/SD-251, 7b-iii-R3/R7: an otherwise eligible subject rolls back after a settled fence."""
 
