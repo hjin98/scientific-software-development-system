@@ -55,7 +55,9 @@ class RecordFact:
 #: 3: a definite no leaves the head where it was on an ``ACCEPT`` too (the review of 741da124, K3), so a version-2
 #: checkpoint, whose fold may have moved it, is refused and rebuilt by replay. Version 4 folds inherited modes from
 #: the retained admitted effect tree when the entry's prior system is ssds-rules/2 (L8i, SD-191 and SD-196).
-DERIVATION_VERSION = "ssds-derivation/4"
+# Version 5 validates and folds subject cutover at its integrating admission.
+# Version 6 also retains the resume's staged boundary for other subject kinds.
+DERIVATION_VERSION = "ssds-derivation/6"
 
 
 class CheckpointInvalid(ValueError):
@@ -162,24 +164,12 @@ class History:
                 problem = f"unsupported {form} mode transition at position {entry.position}: {problems[0]}"
             elif not signed_mode_approval(self, entry):
                 problem = f"mode transition lacks its verifying human approval at position {entry.position}"
+        cutover_modes = {}
         if problem is None and ruleset["system"] == CUTOVER_RULESET and body["entry_kind"] == "ADMISSION" \
                 and body["admission"]["decision"] == "ACCEPT" and body["admission"].get("integrates"):
-            from .cutover import records as cutover_records
-            from .state import State
+            from .cutover import integration_effect
 
-            before = State(self, entry.position - 1)
-            x = body["admission"]["integrates"]
-            enactment = before.enactment(x)
-            if enactment is None:
-                from .frames import integration_target
-
-                for original, (submitted, _) in self._submitted.items():
-                    target = integration_target(self, before.h.head(before.n), submitted)
-                    if target is not None and target.id == x:
-                        enactment = before.enactment(original)
-                        break
-            if enactment is not None and cutover_records(before, enactment):
-                problem = f"SCHEMA_UNSUPPORTED: premature cutover integration at position {entry.position} (7b-i)"
+            cutover_modes = integration_effect(self, entry.position, body["admission"])
         if problem is not None:
             from .publication import Undecidable
 
@@ -217,6 +207,8 @@ class History:
                     mode[fields["subject"]] = dict(fields["mode"])
                 elif record["kind"] == "LEDGER_LOSS":
                     self.boundaries.append(entry.position)
+        if cutover_modes:
+            mode = {**mode, **cutover_modes}  # never mutate a historical mode table
         self.objects.update(entry.objects)
         # A /3 lifecycle proof reads the partial fold. Recompute its record/integration indexes
         # after the remaining entries have been folded.

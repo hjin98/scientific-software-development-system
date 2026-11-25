@@ -24,6 +24,7 @@ from .test_phase_g_7a_schema import LEGACY
 
 class Cutover4DispatchFixture(CutoverFixture):
     DOMAIN = "D2"
+    GATES = ()
     FOLLOWUPS = ()
     MODES = {**CutoverFixture.MODES, "plan.work": LEGACY}
 
@@ -33,7 +34,8 @@ class Cutover4DispatchFixture(CutoverFixture):
         slots = '["claims", "unverified_assumptions", "deviations", "o1_content"' + (
             ', "revision_assessments"' if self.DOMAIN in ("D1", "D2") else '') + ']'
         self.BLOCK = item_block(kind="AUTHOR" if authority else "MIGRATE",
-                                extra_item=f'authority = "{self.DOMAIN}"\n' if authority else '',
+                                extra_item=(f'authority = "{self.DOMAIN}"\n' if authority else '')
+                                           + ('gates = ["ordinary"]\n' if self.GATES else ''),
                                 write_scope='["s1"]', affected='["s1"]', scientific="NOT_APPLIES",
                                 o1_verifier='"REVIEW"', secondary="[]", dependencies="{}", slots=slots)
         super().setUp()

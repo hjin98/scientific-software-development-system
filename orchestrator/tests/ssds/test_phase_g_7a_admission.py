@@ -53,7 +53,7 @@ class Window(CutoverFixture):
         for checkpoint in (None, History(chain, self.trees).checkpoint(p - 1)):
             with self.subTest(checkpoint=checkpoint is not None):
                 history = History(bad, self.trees, checkpoint)
-                with self.assertRaisesRegex(Undecidable, "premature cutover integration"):
+                with self.assertRaisesRegex(Undecidable, "unsupported cutover integration"):
                     State(history, p)
 
     def test_record_admits_before_conditions_without_enacting_mode(self):
@@ -162,19 +162,20 @@ class Window(CutoverFixture):
         self.assertEqual(len(self.entries()), before + 1)
         self.cutover()
 
-    def test_integration_guard_is_non_merit_before_publisher(self):
-        """T12; R8 temporary guard, replaced in 7b-i: no integration, publication or merit retry."""
+    def test_cutover_conditions_are_non_merit_before_publisher(self):
+        """7b-i-R8 replaces T12's staged guard: ordinary review remains owed before the pure cutover wait."""
         self.prepare()
         self.cutover()
+        self.review()
         before = self.state()
         merits = set()
         self.assertEqual(integration_codes(self.cand, Support(before), self.task.binding(self.integrating_request()),
-                                           integration_merits=merits), {"SCHEMA_UNSUPPORTED"})
+                                           integration_merits=merits), {"ENACTMENT_CUTOVER"})
         self.assertEqual(merits, set())
         admission = self.composed()
         initial_ref = self.ref()
         got = admission.admit(self.integrating_request())
-        self.assertIn("SCHEMA_UNSUPPORTED", got.reasons, got)
+        self.assertIn("ENACTMENT_CUTOVER", got.reasons, got)
         self.assertEqual(self.ref(), initial_ref)
         self.assertEqual(self.state().mode_spec("s1"), LEGACY)
         self.assertIsNone(self.last().entry["admission"]["integrates"])
@@ -207,7 +208,7 @@ class Window(CutoverFixture):
         bad = Chain("demo", (*chain.entries, premature))
         for cached in (None, History(chain, self.trees).checkpoint(position)):
             h = History(bad, self.trees, cached)
-            with self.assertRaisesRegex(Undecidable, "premature cutover integration"):
+            with self.assertRaisesRegex(Undecidable, "unsupported cutover integration"):
                 State(h, position + 1)
 
     def test_production_opt_in_and_f1_guards(self):

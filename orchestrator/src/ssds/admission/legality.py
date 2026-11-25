@@ -84,7 +84,8 @@ class Legality:
                  request: Any = None) -> None:
         self.head = head
         self.request = request or {}
-        self.w = Workflow(head).task_workflow(self.request)
+        self.admitted_w = Workflow(head)
+        self.w = self.admitted_w.task_workflow(self.request)
         self._derived = {o.id for o in self.w.obligations}
         self.locate = locate  # step 6's frame locator: (support, frame) for a record, or None
         self.request_base_position = request_base_position
@@ -343,7 +344,7 @@ class Legality:
 
     def _workflow(self, support: Any) -> Any:
         if support is self.head:
-            return self.w
+            return self.admitted_w
         if id(support) not in self._workflows:
             self._workflows[id(support)] = Workflow(support)
         return self._workflows[id(support)]

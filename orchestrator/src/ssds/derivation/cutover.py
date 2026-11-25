@@ -1,7 +1,7 @@
 """Fixture subject cutover facts and their pre-entry window (Manual §19.5; 7a-R2 to R4).
 
 Discovery is independent of frame existence, support currency and workflow discharge.
-The lifecycle attests a prospective transition; only 7b may enact it.
+The lifecycle attests a prospective transition; the integrating admission enacts it.
 """
 
 from dataclasses import dataclass
@@ -159,7 +159,6 @@ def transition_problems(support: Any, record: Any) -> list[str]:
 class CutoverConditions:
     """Held-prefix premises for one admitted decision, numbered as Manual §19.5.
 
-    Diagnostic only until 7b-i slice 2 connects the query to integration/replay.
     A structural refusal remains structural, even though an absent frame cannot
     supply the acting-record premises (5/6).
     """
@@ -178,7 +177,7 @@ class CutoverConditions:
 
     @property
     def diagnostics(self) -> tuple[str, ...]:
-        """C-7BI-1 provisional fail-closed reason; no default is invented."""
+        """SD-256 fail-closed reason; no default is invented."""
 
         if self.minimum is None:
             return (f"ENACTMENT_CUTOVER: {self.subject}: condition 1 has no reconstruction minimum",)
@@ -269,3 +268,63 @@ def conditions(head: Any, frame: Any) -> tuple[CutoverConditions, ...]:
              unchanged or bool(equivalences), proof is not None and not proof.waiting_for,
              not required or bool(releases), acting, acting)))
     return tuple(out)
+
+
+def staged_integrations(frame: Any) -> tuple[str, ...]:
+    """Retain 7a-R8 for forms outside the resume handoff's D1-D4 build.
+
+    PLAN proceeds to its existing ordinary plan-write refusal, as the handoff
+    requires; this grants it no write authority. Other kinds remain staged,
+    even when SD-256's explicit minimum supplies condition 1.
+    """
+    return tuple(s for s in frame.cutovers if frame.structure.kind(s) not in ("D1", "D2", "D3", "D4", "PLAN"))
+
+
+def integration_effect(history: Any, position: int, admission: Any) -> dict[str, dict[str, str]]:
+    """R9: validate a cutover on k-1 and exact Y, before folding any effect at k.
+
+    This is shared derivation, independent of Admission and of future tenure
+    binding. Ordinary integrations and records-only entries add no cutover.
+    """
+    from .frames import integration_fields, integration_frame_at, integration_target
+    from .publication import Undecidable
+    from .support import Support
+
+    before = State(history, position - 1)
+    integrating = admission.get("integrates")
+    if not integrating:
+        return {}
+    selected = None
+    for original in history._submitted:
+        x = transformation_of(before, original)
+        enactment = before.enactment(original)
+        if enactment is None or not records(before, enactment):
+            continue
+        y = integration_target(history, history.head(before.n), x)
+        if integrating == original or y is not None and integrating == y.id \
+                or history.rebased(integrating, before.n) == original:
+            selected = (y, enactment)
+            break
+    if selected is None:
+        return {}
+    y, enactment = selected
+    problem = None
+    if y is None or enactment in before.integrated:
+        problem = "no pending integration target"
+    else:
+        frame = integration_frame_at(history, before.n, y, enactment)
+        expected, _ = integration_fields(frame, history.head(before.n))
+        if staged_integrations(frame):
+            problem = "SCHEMA_UNSUPPORTED: cutover form remains outside the D1-D4 build"
+        elif admission["base_commit"] != history.head(before.n) or any(
+                admission[key] != value for key, value in expected.items()):
+            problem = "integration identity/effect differs from final Y"
+        elif not frame.exists:
+            problem = "structural " + ",".join(sorted({f.code for f in frame.structural.findings}))
+        else:
+            failed = [(q.subject, q.missing) for q in conditions(Support(before), frame) if q.missing]
+            if failed:
+                problem = f"ENACTMENT_CUTOVER missing {failed}"
+    if problem is not None:
+        raise Undecidable(f"unsupported cutover integration at position {position}: {problem}")
+    return {subject: dict(fact.record["fields"]["to"]) for subject, fact in frame.cutovers.items()}
