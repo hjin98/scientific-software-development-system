@@ -25,7 +25,7 @@ from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS, TARGET_TYPES, submits
 
 from .frames import Frame, Transformation, frame_at, transformation_of
 from .outcomes import ADVERSE, PASSING, adverse, covers, passing
-from .context import derived_context, item_context
+from .context import _issue_position, derived_context, item_context
 from .reading import is_reading
 from .reading import read as read_reading
 from .state import UNKNOWN, State, target_key, triple_key
@@ -443,9 +443,37 @@ class Judgments:
     def domain_of(self, record: dict[str, Any]) -> str | None:
         """The domain whose policy owns the record's disagreements: of what it judged (§5.10 (e))."""
 
+        if record["kind"] == "REVIEW" and is_work(record) and record["id"] in self.s.records \
+                and not self.judged_content(record["id"]):
+            domain = self._empty_review_domain(record)
+            if domain is not None:
+                return domain  # SD-248: empty W inherits the obligation's plan domain, never [domains.""]
         structure = self.s.view.structure
         domains = {structure.domain(u) for u in self._policy_units(record) if u in structure.units}
         return domains.pop() if len(domains) == 1 else None
+
+    def _empty_review_domain(self, record: dict[str, Any]) -> str | None:
+        """SD-248: resolve the producing obligation, without adding any content to its empty W."""
+
+        from .workflow import Workflow
+
+        target = record["target"]
+        item = None
+        if "transformation" in target:
+            x = self.s.h.rebased(target["transformation"], self.s.n) or target["transformation"]
+            results = self._submitting(x)
+            if results:
+                result = self.s.record(results[0])
+                position = _issue_position(self.s, result, None)
+                if position is not None:
+                    w = Workflow.historical(self.s.h, position)
+                    item = w.items.of((result.get("binding") or {}).get("obligation"))
+        elif target.get("integrated") == "ITEM":
+            position = self._position_of_state(target["at"])
+            if position is not None:
+                w = Workflow.historical(self.s.h, position)
+                item = w.item_of_target(target)
+        return w.s.view.structure.domain(item.plan) if item is not None else None
 
     def _policy_units(self, record: dict[str, Any]) -> list[str]:
         target = record["target"]

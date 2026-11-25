@@ -133,8 +133,42 @@ class Underived(l7f.CaseB):
                          "Manual §5.10 (f): the producing session remains excluded")
 
 
+class EmptyReviewPolicy(EmptyPart):
+    """SD-248 / item 144: use distinct plan and default owners to discriminate F-W2 N4."""
+
+    def extra_policy(self):
+        return super().extra_policy() + (f'\n[domains.plan]\nowner = "{self.human()}"\n'
+                                        '[domains.""]\nowner = "human:SHA256:default"\n')
+
+    def test_empty_part_uses_plan_owner_and_nonempty_review_keeps_its_domain(self):
+        rid = self.empty_review()
+        w = self.w()
+        j = w.d.j
+        self.assertEqual(w.s.view.structure.domain(w.items.all[0].plan), "plan")
+        self.assertEqual(j.domain_of(w.s.record(rid)), "plan", "SD-248: the producing obligation's domain")
+        self.assertEqual(j.owner(w.s.record(rid)), self.human(), "SD-248: not the default owner")
+        sibling = next(r for r in w.s.of_kind("REVIEW")
+                       if w.s.record(r)["target"].get("transformation") == self.x0)
+        self.assertTrue(j.judged_content(sibling), "nonempty control")
+        self.assertIsNone(j.domain_of(w.s.record(sibling)),
+                          "Manual §5.10 (e): EVIDENCE_RECORD content has no D1-D4 or plan domain")
+        self.assertEqual(j.owner(w.s.record(sibling)), "human:SHA256:default")
+
+    def test_empty_item_review_uses_plan_owner(self):
+        partition_spent(self)
+        self.work_part(0, {})
+        self.work_part(1, {})
+        o = self.item_review()
+        got, review, _ = self.by_reviewer(o, self.item_verdict(o.target, basis=[]))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = self.w()
+        self.assertFalse(w.d.j.judged_content(review["id"]))
+        self.assertEqual(w.d.j.domain_of(review), w.domain_of(o), "SD-248: same domain as the obligation")
+        self.assertEqual(w.d.j.owner(review), self.human(), "SD-248: plan owner, not default")
+
+
 # Inherited tests keep their original modules and owners; these classes borrow fixture machinery only.
-for _class, _base in ((EmptyPart, l9c.ItemLevelBuild), (Underived, l7f.CaseB)):
+for _class, _base in ((EmptyPart, l9c.ItemLevelBuild), (Underived, l7f.CaseB), (EmptyReviewPolicy, EmptyPart)):
     for _name in dir(_base):
         if _name.startswith("test_") and _name not in _class.__dict__:
             setattr(_class, _name, None)
