@@ -1499,7 +1499,8 @@ class Admission:
                                            or reasons & {"ENACTMENT_ROLLBACK", "STRUCT_MODE_MIXED"}
                                            or self._integration_merits & {"REF_TARGET", "STALE_RETAINED"}):
                     change = None  # an unproved tenure start is never folded into the request trial
-                if change is not None and rollback_exits(change) and unit_rollback_codes(support, change):
+                if change is not None and s.h.ruleset(s.n)["system"] == CUTOVER_RULESET and rollback_exits(change) \
+                        and unit_rollback_codes(support, change):
                     # 7b-iii-R7/T16: an exit its owner does not approve never reaches the trial, whatever else
                     # refused the request first (a human-bound request for another's carrier returns AUTH_ENVELOPE
                     # before integration_codes reads the exit; review of cf56e0a6, B3)
