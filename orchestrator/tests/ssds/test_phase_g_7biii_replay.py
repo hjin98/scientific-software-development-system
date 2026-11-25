@@ -42,7 +42,7 @@ class Replay(TestCase):
             chain = read_chain(f.ledger, "demo")
             cold = History(chain, f.trees, ancestry=f.graph, parents=f.admission.parents)
             expected = observations(State(cold))
-            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/10", "R8: beyond 7b-ii's /9")
+            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/11", "R8: beyond 7b-ii's /9 (and slice 1's /10)")
             for at in (k_cut - 1, k_cut, k - 1, k, len(chain.entries) - 1):
                 with self.subTest(checkpoint=at):
                     warm = History(chain, f.trees, cold.checkpoint(at), ancestry=f.graph, parents=f.admission.parents)
@@ -51,10 +51,11 @@ class Replay(TestCase):
                     self.assertEqual(warm.mode(k - 1, "s1"), NATIVE)
                     self.assertEqual(native_stay(State(warm, k - 1), "s1").start, k_cut)
             import json
-            stale = json.loads(cold.checkpoint(k))
-            stale["key"]["system"] = "ssds-derivation/9"
-            with self.assertRaises(CheckpointInvalid):
-                History(chain, f.trees, json.dumps(stale).encode())
+            for old in ("ssds-derivation/9", "ssds-derivation/10"):
+                stale = json.loads(cold.checkpoint(k))
+                stale["key"]["system"] = old
+                with self.assertRaises(CheckpointInvalid):
+                    History(chain, f.trees, json.dumps(stale).encode())
             self.assertEqual(Support(State(cold)).acceptances("s1"), [fresh["id"]])
 
     def test_t19_append_after_a_cached_query_is_re_evaluated(self):

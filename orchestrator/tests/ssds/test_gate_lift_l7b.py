@@ -365,7 +365,7 @@ class EquivalentSuccessors(unittest.TestCase):
         m.sc.admit()
         h = history(m.sc, parents=m.parents)
         payload = json.loads(h.checkpoint(n))
-        self.assertEqual(payload["key"]["system"], "ssds-derivation/10")  # 7b-iii-R8: the rollback stay/origin fold invalidates earlier caches
+        self.assertEqual(payload["key"]["system"], "ssds-derivation/11")  # 7b-iii-R8: the rollback stay/origin and unit-exit folds invalidate earlier caches
         self.assertNotIn("rebases", json.dumps(payload["body"]))
         resumed = history(m.sc, parents=m.parents, checkpoint=h.checkpoint(n))
         self.assertEqual(resumed.rebases, h.rebases)

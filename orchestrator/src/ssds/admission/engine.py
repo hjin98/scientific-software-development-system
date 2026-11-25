@@ -45,6 +45,7 @@ from ssds.derivation import attention_active, content_ref_problems  # L8m's step
 from ssds.derivation import unit_cutover_destinations, unit_cutover_codes, staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.derivation import FROZEN, triple_key
 from ssds.derivation import rollback_problems  # 7b-iii's shared lifecycle owner, Admission and replay
+from ssds.derivation import rollback_exits, unit_rollback_codes  # 7b-iii-R5/R7: native unit exits at integration
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
@@ -1483,12 +1484,15 @@ class Admission:
                 change = change if isinstance(change, Frame) and change.exists else None
                 native_wait = (change is not None
                                and bool(reasons & {"ENACTMENT_MISSING", "ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"})
-                               and bool(unit_cutover_destinations(change)))
+                               and bool(unit_cutover_destinations(change))
+                               or change is not None and bool(reasons & {"ENACTMENT_MISSING", "ENACTMENT_ROLLBACK"})
+                               and bool(rollback_exits(change)))  # 7b-iii-R7: a refused exit is a non-merit wait
                 if change is not None and staged_cutover_integrations(change):
                     change = None  # retain 7a-R8 outside the bounded D1-D4 build
                 if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
                                            or reasons & {"ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}
                                            or reasons & {"REF_INTAKE", "REF_REVIEW"}
+                                           or reasons & {"ENACTMENT_ROLLBACK", "STRUCT_MODE_MIXED"}
                                            or self._integration_merits & {"REF_TARGET", "STALE_RETAINED"}):
                     change = None  # an unproved tenure start is never folded into the request trial
                 position = request.get("base_position")
@@ -2670,12 +2674,18 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
             # not have been materialized, and no held frame can establish it.
             if unit_cutover_destinations(frame):
                 codes.add("ENACTMENT_MISSING")
+            if rollback_exits(frame):
+                codes.add("STRUCT_MODE_MIXED")  # no held record can approve the exit (GL's no-record mapping)
         elif isinstance(premise_frame, Frame):
             if any(q.missing for q in cutover_conditions(premise_head, premise_frame)):
                 codes.add("ENACTMENT_CUTOVER")
             native_codes = unit_cutover_codes(premise_head, premise_frame)
             codes |= native_codes
             if "REF_TARGET" in native_codes and integration_merits is not None:
+                integration_merits.add("REF_TARGET")
+            exit_codes = unit_rollback_codes(premise_head, premise_frame)  # 7b-iii-R5/R7, before any trial
+            codes |= exit_codes
+            if "REF_TARGET" in exit_codes and integration_merits is not None:
                 integration_merits.add("REF_TARGET")
     framed = frame_state(s.h, s.n, y.id, s, transformation=y)  # D_n[Y] (R96)
     if plan is not None and framed is not None:

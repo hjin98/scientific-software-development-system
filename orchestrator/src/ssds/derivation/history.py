@@ -61,7 +61,8 @@ class RecordFact:
 # Version 8 also validates a native unit record's original pending-carrier window on replay.
 # Version 9 rejects native deltas smuggled under an ordinary or targetless carrier.
 # Version 10 validates and folds version rollback (7b-iii): the SD-250 stay and SD-251 origin queries.
-DERIVATION_VERSION = "ssds-derivation/10"
+# Version 11 also validates a native unit exit's approval and final Y before its membership fold (7b-iii slice 2).
+DERIVATION_VERSION = "ssds-derivation/11"
 
 
 class CheckpointInvalid(ValueError):
@@ -178,6 +179,9 @@ class History:
             from .unit_cutover import integration_effect as unit_effect
 
             unit_effect(self, entry.position, body["admission"])
+            from .rollback import integration_effect as exit_effect
+
+            exit_effect(self, entry.position, body["admission"])
             if body["admission"].get("integrates"):
                 from .cutover import integration_effect
 
