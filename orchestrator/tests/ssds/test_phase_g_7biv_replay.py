@@ -4,7 +4,7 @@ Oracles: Manual §5.7/§7.6/§19.1/§21.6 and 7b-iv-R9: a mode transition is app
 historical validation reads the original pre-entry prefix and exact final Y, never future binding or current
 policy; cold and warm queries agree at every event; a semantically invalid manufactured second integration is
 Undecidable at its own position with the earlier prefix readable; old derivation cache versions are rebuilt
-(SD-254 changes the prospective-witness owner, ``ssds-derivation/13``). Manufactured histories are host-signed
+(SD-254 changes the prospective-witness owner, ``ssds-derivation/13``; repair B1, ``/14``). Manufactured histories are host-signed
 diagnostics below Admission and never qualify a positive Admission.
 """
 import json
@@ -123,3 +123,59 @@ class Manufactured(TestCase):
             h = History(chain, f.trees, ancestry=f.graph, parents=f.admission.parents)
             with self.assertRaisesRegex(Undecidable, "ENACTMENT_CUTOVER"):
                 State(h, chain.readable_through)
+
+    def test_t19_a_witness_admitted_after_the_manufactured_integration_never_validates_it(self):
+        """T19 future-result leg; Manual §5.7/§7.6, 7b-iv-R9: replay validates k2 on k2-1 and the exact final Y only.
+        A manufactured k2 with no witness, followed by a host-signed entry carrying an otherwise well-formed own frame
+        acceptance (a future result relative to k2), stays Undecidable at k2 (ENACTMENT_CUTOVER) cold and warm; k2-1
+        stays readable LEGACY; nothing later binds k2 retroactively."""
+        from ssds.ledger.append import append_entry
+        from ._fixtures import admission_body, record
+        from ._scenario import attested, content
+        with fixture() as f:
+            f.first()
+            f.rollback()
+            f.carrier("again")
+            f.record_cutover()
+            f.review()
+            frame = f.frame()
+            triple = {"subject": "s1", "scope_id": frame.view.scope_id("s1"), "rev": frame.view.rev("s1")}
+            cache = history(f).checkpoint(f.last().position)
+            chain = append_diagnostic(f)
+            k = chain.readable_through
+            later = record("ACCEPTANCE", target=triple, outcome="PASS", actor=f.human(),
+                           basis=[content("s1", triple["rev"])], frame={"transformation": f.x})
+            last = chain.entries[-1]
+            body = admission_body(last.position + 1, f.head(), f.head(), records=list(attested(later)))
+            body.update(prev=last.digest, host_key_id=f.admission.key.key_id,
+                        incarnation_id=f.admission.incarnation_id)
+            append_entry(f.ledger, body, f.admission.key, last.commit, referenced=[f.head()])
+            chain = read_chain(f.ledger, "demo")
+            self.assertEqual(len(chain.entries), k + 2, "the future entry is on the chain")
+            for checkpoint in (None, cache):
+                h = History(chain, f.trees, checkpoint, ancestry=f.graph, parents=f.admission.parents)
+                self.assertEqual(State(h, k - 1).mode_spec("s1"), LEGACY)
+                with self.assertRaisesRegex(Undecidable, "ENACTMENT_CUTOVER"):
+                    State(h, k)
+                with self.assertRaises(Undecidable):
+                    State(h, k + 1)
+
+    def test_t19_impossible_second_unit_entry_without_its_record_is_undecidable(self):
+        """T19 impossible-unit leg; Manual §19.1/§21.6, 7b-ii-R8/iii-R8: in the unit round trip (T7), a manufactured
+        integration of p's second crossing into NATIVE s2 with no record (Admission refuses it ENACTMENT_MISSING)
+        is Undecidable at its own position; k-1 stays readable with u in LEGACY s4."""
+        from ._rollback_fixture import fixture as rb_fixture
+        from .test_phase_g_7biv_unit import RoundTrip
+        with rb_fixture(RoundTrip) as f:
+            f.first_stay()
+            f.second_entry(record=False, witness=False)
+            self.assertEqual(f.composed().admit(f.integrating_request()).reasons, ("ENACTMENT_MISSING",))
+            cache = history(f).checkpoint(f.last().position)
+            chain = append_diagnostic(f)
+            k = chain.readable_through
+            for checkpoint in (None, cache):
+                h = History(chain, f.trees, checkpoint, ancestry=f.graph, parents=f.admission.parents)
+                s = State(h, k - 1)
+                self.assertEqual((s.view.structure.subj("u"), s.mode_spec("s4")), ("s4", LEGACY))
+                with self.assertRaises(Undecidable):
+                    State(h, k)

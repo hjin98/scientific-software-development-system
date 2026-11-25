@@ -175,6 +175,52 @@ class Identity(TestCase):
             f.assert_refused("ENACTMENT_FRAME", f.cutover_record(declaration={"transformation": e1.x}))
 
 
+    def test_t2_task_relabel_on_the_same_transformation_is_no_new_enactment(self):
+        """T2 relabel control; catalogue §7.1/§7.6/§19.5, R2: id(X) names its base and candidate only, and X's enactment
+        is the task whose result first submitted it (State.enactment). After the rollback a new task of the same item
+        obligation re-submitting X1's exact base and candidate is refused per record OBLIGATION_DISCHARGED (its
+        obligation is discharged by X1's integration) with nothing admitted; X1's enactment stays e1, integrated once;
+        an integrating request bound to the relabelling task is refused (OBLIGATION_REENACTED among its codes, the
+        merit code of a fresh integration of an integrated enactment); mode and tenure stay kb's."""
+        from ssds.ledger.read import with_id
+        from ._fixtures import git, record
+        with fixture() as f:
+            f.proposal()
+            f.prepare()
+            f.record_cutover()
+            f.acceptance("s1", frame=f.frame())
+            f.review()
+            e1, x1, cand1, res1 = f.leg(None, None), f.x, f.cand, f.result
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)
+            k1 = got.position
+            git(f.product, "checkout", "-q", "--detach", f.ref())
+            kb = f.rollback()
+            t2 = f.issue_for(f.o)
+            self.assertNotEqual(t2.envelope["task_id"], e1.enactment)
+            target = res1["target"]
+            relabel = record("TASK_RESULT", target={"task": t2.envelope["task_id"], "candidate": cand1,
+                                                    "base": target["base"], "transformation": x1},
+                             outcome="COMPLETE", frame={"transformation": x1}, fields={"slots": dict(res1["fields"]["slots"])})
+            relabel = f.bind(with_id({**relabel, "governs": res1.get("governs")}), t2)
+            self.assertEqual(relabel["target"]["transformation"], x1, "the same transformation, a new task")
+            got = f.admit(f.signed(t2, [relabel]))
+            self.assertEqual((got.decision, got.admitted), ("REJECT", ()), got)
+            self.assertEqual(dict(got.refused)[relabel["id"]], ("OBLIGATION_DISCHARGED",))
+            s = f.state()
+            self.assertNotIn(relabel["id"], s.records)
+            self.assertEqual((s.enactment(x1), s.integrated), (e1.enactment, {e1.enactment: k1}))
+            entries = len(f.entries())
+            got = f.composed().admit(integration_request(t2, cand1, len(f.entries()) - 1, f.head()))
+            self.assertEqual(got.decision, "REJECT")
+            self.assertEqual(set(got.reasons),
+                             {"OBLIGATION_DISCHARGED", "OBLIGATION_PREDICATE_UNMET", "OBLIGATION_REENACTED"}, got)
+            s = f.state()
+            self.assertEqual((s.mode_spec("s1"), s.tenure("s1"), s.integrated), (LEGACY, kb, {e1.enactment: k1}))
+            self.assertLessEqual(len(f.entries()), entries + 1, "a refusal entry at most; no integration")
+            self.assertIsNone(f.last().entry.get("admission", {}).get("integrates"))
+
+
 class Loser(TestCase):
     """T3; R2, catalogue §7.4/§19.5, GL I1/R48/R98: the loser's first no-frame end latches across the rollback."""
 
@@ -402,6 +448,44 @@ class AdverseAnswer(TestCase):
             self.assertFalse(w.d.counts_for_tenure(e1.witness["id"], "s1"))
             self.assertNotIn(e1.witness["id"], w._answers(o), "the passing tenure filter stays")
             self.assertEqual(w._answers(o), [adverse["id"]])
+
+
+class OpenOwnerQuestion(TestCase):
+    """RQ-3 (7b-iv-R2 scope note; SD-254's predicate covers actual NATIVE mode only): PINNING today's behavior, NOT an
+    accepted value. The legacy-era own frame acceptance's eligibility at a later re-cutover is an open question for
+    the prospective-witness/SD-254 owner; if that owner decides an exclusion, this test's expected values change."""
+
+    def test_rq3_pins_todays_legacy_era_own_frame_witness_binding_k2_not_accepted(self):
+        """Pinning only (adopted from the Codex review's reachability probe): e2's own frame acceptance j0 is admitted
+        while s1 is LEGACY (before k1), is in no ACC of its legacy frame or of the native k1 frame and binds no k1;
+        e2 stays pending across k1 and kb; after its cutover record j0 is today's condition-3 witness and binds k2."""
+        with fixture() as f:
+            f.proposal()
+            f.carrier("again")
+            saved = f.saved_carrier()
+            j0 = f.acceptance("s1", frame=f.frame())
+            self.assertEqual(f.state().mode_spec("s1"), LEGACY)
+            self.assertNotIn(j0["id"], f.frame_support().acceptances("s1"))
+            f.review()
+            f.prepare()
+            f.record_cutover()
+            f.acceptance("s1", frame=f.frame())
+            f.review()
+            k1 = f.publish_change()
+            f.restore_carrier(saved)
+            self.assertNotIn(j0["id"], f.frame_support().acceptances("s1"))
+            kb = f.rollback()
+            f.restore_carrier(saved)
+            self.assertIsNotNone(f.w().items.of(f.o.id).pending)
+            self.assertIsNone(f.w().items.of(f.o.id).candidate_end)
+            f.record_cutover()
+            self.assertEqual(f.one().acceptance, j0["id"], "PINNED, not accepted (RQ-3 open)")
+            got = f.integrate()
+            self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), "PINNED, not accepted (RQ-3 open)")
+            d = f.derive()
+            self.assertFalse(d.binds_tenure(j0["id"], "s1", k1))
+            self.assertTrue(d.binds_tenure(j0["id"], "s1", d.s.tenure("s1")), "PINNED, not accepted (RQ-3 open)")
+            self.assertLess(kb, d.s.tenure("s1"))
 
 
 class Conditions(TestCase):

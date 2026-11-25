@@ -6,13 +6,14 @@ on the exact restored triple in the same tenure may count; the catalogue's "fres
 revised later, so SD-253 is this file's oracle); SD-250/SD-251; 7b-i Repair 2 and SD-165 (freeze wait); 7b-iii-R3/R6;
 7b-iv-R5-R8. Real signed Admission, Git publisher, History, Support/Workflow and Dispatcher; nothing seeded.
 """
-from unittest import TestCase
+from unittest import TestCase, expectedFailure
 
 from ssds.admission.checks import on_merits
 from ssds.derivation import F, T
+from ssds.dispatcher.requests import integration_request
 from ssds.ledger.read import transformation_id
 from ._fixtures import record
-from ._recutover_fixture import LEGACY, NATIVE, fixture, native_fixture
+from ._recutover_fixture import LEGACY, NATIVE, fixture, frame_workflow, native_fixture
 from .test_phase_g_7biv_fence import accept_kinds, changed_cutover
 from .test_gate_lift_l3c import ITEM_SLOTS  # noqa: F401  (slot vocabulary lineage)
 
@@ -61,6 +62,26 @@ class Reapplication(TestCase):
             self.assertEqual((d.acceptances("s1"), d.valid("s1")), ([j["id"]], T))
             self.assertNotEqual(k, n)
 
+    def test_t17_duplicate_discharge_of_the_fenced_carrier_after_reapplication(self):
+        """T17 duplicate-discharge leg (§8.3 step 7, legality.py; L9d-R9's composed reading): after the reapplication
+        integrates and discharges the item obligation, the fenced cutover carrier's integrating request is refused with
+        exactly {OBLIGATION_REENACTED, OBLIGATION_PREDICATE_UNMET, OBLIGATION_DISCHARGED}; no tenure or mode change."""
+        with fixture() as f:
+            changed_cutover(f)
+            first, other, n, b, c, k, fence = f.fenced()
+            settle_accept(f, other, n)
+            old_task, old_cand = f.task, f.cand
+            reapply(f, {"pkg/a.py": "a = 2\n"})
+            k2 = f.publish_after_fence()
+            entries = len(f.entries())
+            got = f.composed().admit(integration_request(old_task, old_cand, len(f.entries()) - 1, f.head()))
+            self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {
+                "OBLIGATION_REENACTED", "OBLIGATION_PREDICATE_UNMET", "OBLIGATION_DISCHARGED"}), got)
+            s = f.state()
+            self.assertEqual((s.mode_spec("s1"), s.tenure("s1")), (NATIVE, n))
+            self.assertEqual(s.integrated[f.task.envelope["task_id"]], k2)
+            self.assertLessEqual(len(f.entries()), entries + 1)
+
     def test_t14_fresh_d3_records_are_a_second_positive(self):
         with fixture() as f:
             j, n = self.fenced(f)
@@ -95,6 +116,87 @@ class Reapplication(TestCase):
             self.assertNotIn(a0["id"], d.acceptances("s1"), "r0's acceptance is another triple")
             self.assertEqual(a0["target"]["rev"], r0[2])
             fields, with_id  # noqa: B018
+
+    def broken_basis(self, f):
+        """The cutover's own acceptance j on r1 also cites the unchanged ``design`` unit's content; after the fence and
+        its ACCEPT, the reapplication restores the exact r1 but changes ``design``. Returns (j, n, workflow, ACCEPT)."""
+        from ._scenario import content
+        f.proposal()
+        f.prepare(files={"pkg/a.py": "a = 2\n"})
+        f.record_cutover()
+        f.equivalence()
+        frame = f.frame()
+        j = f.acceptance("s1", frame=frame, basis=[content("design", frame.view.rev("design"))])
+        first, other, n, b, c, k, fence = f.fenced()
+        self.assertTrue(f.workflow().d.binds_tenure(j["id"], "s1", n))
+        settle_accept(f, other, n)
+        reapply(f, {"pkg/a.py": "a = 2\n", "design.md": "# Design\n\nChanged by the reapplication.\n"})
+        f.publish_after_fence()
+        w = f.workflow()
+        o = next(o for o in w.obligations if o.kind == "ACCEPT" and w.subject_of(o) == "s1")
+        return j, n, w, o
+
+    def test_t15_broken_basis_record_on_the_exact_restored_triple_does_not_count(self):
+        """T15 broken-basis counterpart (SD-253: "if all its ordinary terms still hold"; §5.5 basis currency): j keeps
+        its tenure term (bound to n) but its basis no longer holds, so by its ordinary owner it is not current, s1
+        stays F and the ACCEPT on r1 is not discharged."""
+        with fixture() as f:
+            j, n, w, o = self.broken_basis(f)
+            d = w.d
+            self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1")), (NATIVE, n))
+            self.assertEqual(d.s.subject_triple("s1")[2], j["target"]["rev"], "the exact restored triple")
+            self.assertTrue(d.counts_for_tenure(j["id"], "s1"), "its tenure term holds (bound to n)")
+            self.assertEqual(d.current(j["id"]), F, "its basis entry on design no longer holds")
+            self.assertEqual(d.valid("s1"), F)
+            self.assertEqual(o.target, j["target"])
+            self.assertEqual(w.discharge(o), "OPEN", "a non-current passing answer discharges nothing")
+
+    @expectedFailure
+    def test_t15_broken_basis_answer_is_not_stranded_blocking(self):
+        """BLOCKING finding (repair report F-REVAL-1), pre-existing at the repaired-iii base 29f8d9c1 and reached in any
+        /4 cutover whose frame acceptance later loses its basis: Manual §10.3 (no stranded obligation; a passing
+        answer discharges, otherwise a non-current judgment needs a ready or waiting route) and §10.2 REVALIDATE. Today
+        j still answers the ACCEPT (ANSWERED, never dispatched again) while it is OPEN, and no REVALIDATE(j) is derived,
+        because ``Workflow._was_current`` reads j's currency in the admitted state at its position, where a frame
+        acceptance never counted. Owner decision owed (D4 at the REVALIDATE/answer owner); not repaired here."""
+        with fixture() as f:
+            j, n, w, o = self.broken_basis(f)
+            revalidate = [r for r in w.obligations if r.kind == "REVALIDATE" and r.target == {"record": j["id"]}]
+            self.assertTrue(revalidate or w.readiness(o).state != "ANSWERED", (w.readiness(o), revalidate))
+
+    def test_t15_t24_other_tenure_record_on_the_exact_returned_triple_does_not_count(self):
+        """T15/T24 other-tenure counterpart through a round trip (§1.6 acceptance belongs to a tenure; SD-252/SD-253):
+        r0 -> r1 cut over at k1 (j1 on r1, bound to k1), rollback kb, a changed re-cutover r1 -> r2 at n (j2 on r2),
+        fenced back to r1. j1 is on the exact returned triple but belongs to tenure k1: it is not in ACC, answers no
+        ACCEPT, s1 stays F in tenure n and the ACCEPT on r1 is owed."""
+        with fixture() as f:
+            j1 = changed_cutover(f)
+            f.review()
+            k1 = f.publish_change()
+            r1 = f.state().subject_triple("s1")
+            self.assertEqual(j1["target"]["rev"], r1[2])
+            kb = f.rollback()
+            f.carrier("again", {"pkg/a.py": "a = 3\n"})
+            f.proposal()
+            f.record_cutover()
+            f.equivalence()
+            j2 = f.acceptance("s1", frame=f.frame())
+            first, other, n, b, c, k, fence = f.fenced()
+            w = f.workflow()
+            d = w.d
+            self.assertEqual(d.s.subject_triple("s1"), r1, "the fence returned r1's bytes")
+            self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1")), (NATIVE, n))
+            self.assertLess(k1, kb)
+            self.assertLess(kb, n)
+            self.assertTrue(d.binds_tenure(j1["id"], "s1", k1))
+            self.assertFalse(d.binds_tenure(j1["id"], "s1", n))
+            self.assertTrue(w.s.acts(j1["id"]))
+            self.assertEqual((d.acceptances("s1"), d.valid("s1")), ([], F))
+            o = next(o for o in w.obligations if o.kind == "ACCEPT" and w.subject_of(o) == "s1")
+            self.assertEqual(o.target, j1["target"])
+            self.assertNotIn(j1["id"], w._answers(o), "a passing other-tenure record answers nothing (B1 control)")
+            self.assertNotEqual(w.readiness(o).state, "ANSWERED")
+            j2  # noqa: B018
 
     def test_t14_t15_d1_d2_old_run_acceptance_does_not_count_after_reapplication(self):
         """SD-253 D1/D2: the reapplication is a new enactment and a new run; the old run's j does not count; the
@@ -191,6 +293,49 @@ class UnitReapplication(TestCase):
             self.assertEqual(w.d.valid("s2"), T)
 
 
+    def test_t14_t16_unit_exit_after_the_recovered_fenced_entry(self):
+        """T16's unit actual structural route after a fence (R6/R7; iii-R4/R5): once the ordinary reapplication has
+        restored the moved manifest (no quarantine, u -> s2, tenure n), p's ordinary native exit from s2 to LEGACY s4
+        with its own approval record integrates through the real owners; u routes to s4, which stays LEGACY."""
+        from ._fixtures import git
+        from ._rollback_fixture import fixture as rb_fixture
+        from ._scenario import attested, content, retained_output_units
+        from ._recutover_fixture import Recut
+        from ._unit_rollback_fixture import Units
+        from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
+        with rb_fixture(Units) as f:
+            f.s2_native()
+            source = f.state().mode_spec(f.p_home)
+            f.proposal(subject=f.p_home)
+            f.move("item", "s2")
+            f.cutover(f.unit_cutover_record(source))
+            f.acceptance("s2", frame=f.frame())
+            f.release("p")
+            _, other, n, _, c, _, _ = f.fenced()
+            self.assertEqual(other.admit(f.decision_request(f.fence_attention(n), "ACCEPT")).refused, ())
+            manifest = git(f.product, "show", f"{c}:.ssds/manifest.toml") + "\n"
+            f.task = f.issue_for(f.o)
+            f.result, f.x = f.submission(f.task, {".ssds/manifest.toml": manifest}, slots=AUTHOR_SLOTS)
+            self.assertIn(f.result["id"], f.admit(f.signed(f.task, [f.result])).admitted)
+            f.cand = f.result["target"]["candidate"]
+            fr, s = f.frame(), f.state()
+            units = sorted(u for u in set(fr.changed) | retained_output_units(s, f.x, fr.view) if u in fr.structure.units)
+            basis = [content(f.item, s.view.rev(f.item))] + [content(u, fr.view.rev(u)) for u in units]
+            verdict = record("REVIEW", target={"transformation": f.x}, outcome="PASS", actor=f.human(),
+                             frame={"transformation": f.x}, basis=basis)
+            self.assertIn(verdict["id"], f.by_human(*attested(verdict)).admitted)
+            Recut.publish_after_fence(f)
+            self.assertTrue(f.workflow().d.ok("s2"))
+            f.p_home = "s2"
+            f.exit_carrier("concurrent", "s4")
+            f.cutover(f.unit_rollback_record())
+            f.review()
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)
+            s = f.state()
+            self.assertEqual((s.view.structure.subj("u"), s.mode_spec("s4"), s.mode_spec("s2")), ("s4", LEGACY, NATIVE))
+
+
 class RollbackAfterFence(TestCase):
     """T16; SD-250/SD-251, 7b-iii-R3/R7: an otherwise eligible subject rolls back after a settled fence."""
 
@@ -214,6 +359,30 @@ class RollbackAfterFence(TestCase):
             k2 = f.publish_after_fence()
             d = f.workflow().d
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1"), d.acceptances("s1")), (NATIVE, k2, [j2["id"]]))
+
+    def test_t16_identity_broken_stay_is_refused_after_a_settled_fence(self):
+        """T16 identity-broken refusal control composed with a settled fence (SD-250; iii-R3's Stay
+        ``test_t5_identity_loss_breaks_the_stay`` geometry): p's own stay, then demotion and restoration with no later
+        own cutover, the restoration's effect fenced and the fence kept. Admitted structure is fence-invariant (§1.6:
+        an absorption never changes it), so p is still a NATIVE subject without its own stay: the rollback is refused
+        ENACTMENT_ROLLBACK (gaining subject identity) and nothing is appended."""
+        from ._rollback_fixture import Nested
+        from .test_gate_lift_l8i_integration import NESTED, PROMOTED
+        with fixture(Nested) as f:
+            f.promote_legacy()
+            f.subject_cutover("cut", "p", LEGACY)
+            f.subject_cutover("concurrent", "s1", LEGACY)
+            parent = f.acceptance("s1")
+            f.demote()
+            f.prepare_change("restore", NESTED, PROMOTED)
+            f.acceptance("p", frame=f.frame(), basis=f.source_basis(parent))
+            first, other, n, b, c, k, fence = f.fenced()
+            got = other.admit(f.decision_request(f.fence_attention(n), "REJECT"))
+            self.assertEqual(got.refused, (), got)
+            self.assertEqual(f.route(), "COORDINATE:kept-fence")
+            s = f.state()
+            self.assertEqual((s.mode_spec("p"), s.view.structure.subj("p")), (NATIVE, "p"), "the admitted restoration")
+            f.refused("ENACTMENT_ROLLBACK.*gaining subject identity", f.rollback_record(subject="p"), subject="p")
 
     def test_t16_unsettled_observation_halts_the_rollback(self):
         """R7/R8: a rollback signed against an unreconciled observation meets the existing outer AdmissionHalted and
@@ -314,6 +483,79 @@ class Consumers(TestCase):
                 self.assertEqual(value(), expected, stage)
                 mode = "LEGACY" if stage == "rollback" else "NATIVE"
                 self.assertTrue(all(m == mode for m in routed().values()), (stage, routed()))
+
+
+    def dispatch(self, f, subject="s1", *, frame=None):
+        """The real Dispatcher chain at the qualified head: ``ready`` -> ``issuable`` -> ``brief_for`` -> ``issue``, for
+        ``subject``'s ACCEPT (None when none is ready). Returns (ready tasks, issued envelope or None)."""
+        from ssds.dispatcher import brief_for, issue
+        from ssds.dispatcher.journal import Journal
+        from ssds.dispatcher.schedule import issuable, ready
+        from ssds.interface.render import Renderer
+        from ssds.ledger.read import read_chain
+        chain = read_chain(f.ledger, "demo")
+        held = f.admission.qualification(chain)
+        self.assertTrue(held.current)
+        journal = Journal(f.home, "demo")
+        tasks = ready(chain, f.trees, held, f.graph, f.admission.parents, frame=frame)
+        allowed, _ = issuable(tasks, journal.open_tasks())
+        w = frame_workflow(f, frame) if frame is not None else f.w()
+        by_id = {o.id: o for o in w.obligations}
+        mine = [t for t in allowed if t.kind == "ACCEPT" and w.subject_of(by_id[t.obligation_id]) == subject]
+        if not mine:
+            return tasks, None, w
+        task, = mine
+        governs = Renderer(w, {}, lambda *_: None).governs(by_id[task.obligation_id])
+        text = brief_for(chain, f.trees, held, task, "HARNESS", lambda *_: None, f.graph, f.admission.parents,
+                         frame=frame)
+        self.assertTrue(text)
+        issued = issue(journal, f.issuer, task, held, governs=governs, route="HARNESS", brief=text)
+        self.assertEqual(issued.envelope["obligation_id"], task.obligation_id)
+        return tasks, issued, w
+
+    def test_t21_dispatcher_chain_around_the_round_trip(self):
+        """T21 consumer leg; Manual §26.1/§10.2/§10.3/§19.1, R10: after the rollback the real Dispatcher issues no
+        native ACCEPT for s1 (LEGACY); in the re-cutover's frame it issues the returned triple's ACCEPT governed
+        NATIVE with a brief (SD-254/R2: j1 answers nothing there); once the new carrier's own acceptance answers it
+        the frame offers no ACCEPT again (§10.3: an answered obligation is never dispatched again); after k2 none."""
+        with fixture() as f:
+            e1, k1 = f.first()
+            f.rollback()
+            _, issued, _ = self.dispatch(f)
+            self.assertIsNone(issued, "no native ACCEPT for the LEGACY subject")
+            f.carrier("again")
+            f.record_cutover()
+            f.review()
+            _, issued, w = self.dispatch(f, frame=f.x)
+            self.assertIsNotNone(issued, "the returned triple's ACCEPT is derived and dispatched in the frame")
+            self.assertEqual(issued.envelope["governs"]["mode"], "NATIVE")
+            o = next(o for o in w.obligations if o.id == issued.envelope["obligation_id"])
+            self.assertEqual(o.target, e1.witness["target"], "the exact triple j1 judged")
+            j2 = f.acceptance("s1", frame=f.frame())
+            _, again, w = self.dispatch(f, frame=f.x)
+            self.assertIsNone(again, "answered: never dispatched again")
+            self.assertEqual(w.answer(o), j2["id"])
+            k2 = f.publish_change()
+            _, after, _ = self.dispatch(f)
+            self.assertIsNone(after)
+            self.assertEqual((f.state().mode_spec("s1"), f.state().tenure("s1")), (NATIVE, k2))
+
+    def test_t21_t9_dispatcher_issues_the_returned_triples_accept_after_a_fence(self):
+        """T21/T9 consumer leg; SD-252 ("derived and dispatched"): after a fence returns r0 the real Dispatcher issues
+        the ACCEPT on r0, governed NATIVE (native governance stays), with a brief; a qualifying native acceptance of r0
+        answers it and validity becomes T (third exit), after which none is offered."""
+        from .test_phase_g_7biv_fence import Lost
+        with fixture() as f:
+            r0, j, n, k, other = Lost.fenced_changed(Lost("run"), f)
+            _, issued, w = self.dispatch(f)
+            self.assertIsNotNone(issued)
+            o = next(o for o in w.obligations if o.id == issued.envelope["obligation_id"])
+            self.assertEqual((o.target["rev"], issued.envelope["governs"]["mode"]), (r0[2], "NATIVE"))
+            a = f.acceptance("s1")
+            self.assertEqual(f.workflow().d.valid("s1"), T)
+            _, again, _ = self.dispatch(f)
+            self.assertIsNone(again)
+            a  # noqa: B018
 
 
 class Loss(TestCase):

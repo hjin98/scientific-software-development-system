@@ -87,6 +87,107 @@ class UnitRoundTrip(TestCase):
             self.assertEqual((f.ref(), f.state().view.structure.subj("u")), (ref, "s4"))
 
 
+def compromise(f, from_position):
+    """A ``KEY_LIFECYCLE`` COMPROMISED cutoff of the fixture's human key through the real lifecycle Admission at the
+    held head (``lifecycle``'s record and signature; the head, not the genesis baseline, after real integrations)."""
+    from ._fixtures import record, sshsig
+    rec = record("KEY_LIFECYCLE", target=None, actor=f.human(),
+                 fields={"action": "COMPROMISED", "key": {"role": "HUMAN", "id": f.human(), "public_key": f.public},
+                         "from_position": from_position})
+    return f.admission.admit_lifecycle(rec, sshsig(f.private, f.admission.lifecycle_message(rec)), f.head())
+
+
+class SecondRecordContinuity(TestCase):
+    """T7's loss/compromise legs around the second unit record (R4/R8, ii-R7 ``_current_approval``, ii-T26, §23.6):
+    approval eligibility (settled, base, cont, signer cutoff) precedes attribution. Here the second crossing's record
+    is the last admitted record before the cutoff/loss, so nothing else that crossing needs is affected by it."""
+
+    def entry_with_record_last(self, f):
+        f.first_stay()
+        f.proposal(subject="s4")
+        f.move("again", "s2")
+        w = f.acceptance("s2", frame=f.frame())
+        f.review()
+        f.release("p")
+        p_c = f.cutover(f.unit_cutover_record(LEGACY))
+        self.assertEqual(f.last().position, p_c)
+        return w, p_c
+
+    def test_t7_compromise_cutoff_at_the_second_record_waits_after_it_keeps_the_approval(self):
+        """A cutoff at p_c makes the second record ineligible: exactly {ENACTMENT_MISSING}, non-merit, the carrier stays
+        pending and nothing moves; a cutoff after p_c (a holder-only change after it) preserves the approval and the
+        crossing integrates with the new carrier's own acceptance."""
+        for after in (False, True):
+            with self.subTest(after=after), fixture(RoundTrip) as f:
+                w, p_c = self.entry_with_record_last(f)
+                compromise(f, p_c + 1 if after else p_c)
+                ref = f.ref()
+                got = f.composed().admit(f.integrating_request())
+                if not after:
+                    self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_MISSING"}), got)
+                    self.assertFalse(on_merits(set(got.reasons)))
+                    self.assertEqual((f.ref(), f.state().view.structure.subj("u")), (ref, "s4"))
+                    self.assertIsNotNone(f.w().items.of(f.o.id).pending, "a non-merit wait keeps the carrier")
+                    continue
+                self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)
+                d = f.derive()
+                self.assertEqual((d.s.view.structure.subj("u"), d.s.mode_spec("s2")), ("s2", NATIVE))
+                self.assertEqual(d.acceptances("s2"), [w["id"]])
+
+    def test_t7_loss_after_the_second_record_withholds_it_and_continuity_is_the_staged_boundary(self):
+        """An admitted loss after p_c withholds the record (and the other pre-loss records the crossing reads), so the
+        crossing waits ENACTMENT_MISSING among its unmet terms and nothing moves; the continuity attestation that
+        could cure a loss (never a compromise) is refused SCHEMA_UNSUPPORTED today (its producer is staged, as ii-T26
+        pins): the with-continuity leg's exact earlier boundary."""
+        from ._fixtures import record
+        from ._scenario import attested
+        from .test_phase_g_7biii_subject import LossBoundary
+        with fixture(RoundTrip) as f:
+            w, p_c = self.entry_with_record_last(f)
+            held = f.last()
+            f.by_human(record("FINDING", target={"units": ["s2"]}, actor=f.human(), outcome="REPORTED",
+                              fields={"note": "lost suffix"}))
+            LossBoundary.lose_suffix(self, f, held)
+            rec = f.state().records[next(r for r in f.state().of_kind("MODE_TRANSITION")
+                                         if f.state().position_of(r) == p_c)]
+            self.assertFalse(f.state().cont(rec.record["id"]), "no continuity across the admitted loss")
+            self.assertIn("enactment", f.due().unmet)
+            ref = f.ref()
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual(got.decision, "REJECT")
+            self.assertIn("ENACTMENT_MISSING", got.reasons, got)
+            self.assertNotIn("ENACTMENT_CUTOVER", got.reasons)
+            self.assertEqual((f.ref(), f.state().view.structure.subj("u")), (ref, "s4"))
+            loss_id, = f.state().of_kind("LEDGER_LOSS")
+            continuity = record("CONTINUITY_ATTESTATION", target={"loss": loss_id}, actor=f.human(),
+                                fields={"scope_form": "COMPLEMENT", "listed": [], "evidence": []})
+            got = f.by_human(*attested(continuity))
+            self.assertNotIn(continuity["id"], got.admitted)
+            self.assertEqual(got.refused[0][1], ("SCHEMA_UNSUPPORTED",))
+            w  # noqa: B018
+
+    def test_t7_loss_between_the_crossings_meets_the_carrier_item_boundary(self):
+        """A loss after the first stay and before the second crossing: the second record is refused ENACTMENT_FRAME at
+        lifecycle admission, because the new carrier's destination item rests on a plan acceptance that precedes the
+        loss without continuity (§23.6; T27's boundary); nothing is appended and u stays in s4."""
+        from ssds.admission.request import EntryInvalid
+        from ._fixtures import record
+        from .test_phase_g_7biii_subject import LossBoundary
+        with fixture(RoundTrip) as f:
+            f.first_stay()
+            held = f.last()
+            f.by_human(record("FINDING", target={"units": ["s2"]}, actor=f.human(), outcome="REPORTED",
+                              fields={"note": "lost suffix"}))
+            LossBoundary.lose_suffix(self, f, held)
+            f.proposal(subject="s4")
+            f.move("again", "s2")
+            before = len(f.entries())
+            with self.assertRaisesRegex(EntryInvalid, "ENACTMENT_FRAME: the carrier needs its bound accepted"):
+                f.cutover(f.unit_cutover_record(LEGACY))
+            self.assertEqual(len(f.entries()), before)
+            self.assertEqual(f.state().view.structure.subj("u"), "s4")
+
+
 class NativeDestinationWitnesses(TestCase):
     """N4 (Codex review's two-witness native unit-entry discriminator): a native unit-cutover destination starts a
     tenure, so 7b-iii's ``native_continuation`` exemption does not apply and L8i's promotion proof binds only the
@@ -116,4 +217,3 @@ class NativeDestinationWitnesses(TestCase):
             binds = (d.binds_tenure(first["id"], "s2", k), d.binds_tenure(second["id"], "s2", k))
             self.assertEqual(sum(binds), 1, "only preflight's selected witness binds the destination's tenure")
             self.assertEqual(d.acceptances("s2"), [(first, second)[binds.index(True)]["id"]])
-

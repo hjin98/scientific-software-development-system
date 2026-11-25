@@ -119,6 +119,65 @@ class Lost(TestCase):
             a  # noqa: B018
 
 
+class FenceDecisions(TestCase):
+    """T17's NOT_SETTLED and late-publication legs on a changed-subject cutover carrier (catalogue §22.2/§22.3, §31.4,
+    L6 I10/R78/R80/R81, L7e's FenceRoutes): the fence routes are L7e's owners, unchanged; these compose them with a
+    native cutover effect and add the mode/tenure observations SD-252 needs (native governance stays)."""
+
+    def test_t17_not_settled_exact_replay_stays_refused_then_a_fresh_decision_answers(self):
+        """A human decision before n is settled is refused NOT_SETTLED by the entry that fences and settles n; the
+        exact refused request replayed adds nothing and stays refused; a fresh later request answers (re-dispatch);
+        none of these changes s1's NATIVE mode or tenure n, and s1 stays F (SD-252: ordinary validity)."""
+        with fixture() as f:
+            changed_cutover(f)
+            first, n, b, c = f.integrated(paused=True)
+            other = f.incarnation()
+            attention = f.fence_attention(n)
+            with self.assertRaises(PublicationWaiting):
+                other.admit(f.decision_request(attention, "ACCEPT"))
+            f.now += WAIT
+            early = f.decision_request(attention, "ACCEPT")
+            refused = other.admit(early)
+            (k,) = f.fences()
+            self.assertEqual(dict(refused.refused), {early["records"][0]["id"]: ("NOT_SETTLED",)}, refused)
+            self.assertEqual(f.bodies()[k + 1]["obs"], f.assert_fence(k, n, b), "the refusing entry settles n")
+            self.assertEqual(f.route(), "human-decision:fence")
+            entries = len(f.entries())
+            again = other.admit(early)
+            self.assertEqual((again.decision, again.admitted), (refused.decision, ()), again)
+            self.assertEqual(len(f.entries()), entries, "an exact replay returns its recorded decision, no new entry")
+            self.assertEqual(f.route(), "human-decision:fence", "the replay answers nothing")
+            fresh = other.admit(f.decision_request(attention, "ACCEPT"))
+            self.assertEqual((fresh.refused, len(fresh.admitted)), ((), 1), fresh)
+            self.assertEqual(f.route(), "re-dispatch")
+            d = f.workflow().d
+            self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1"), d.valid("s1")), (NATIVE, n, F))
+
+    def test_t17_late_publication_after_the_fence_keeps_native_governance(self):
+        """C_n lands after the fence was admitted: the next entry observes it; n stays OVERTAKEN (the fence's obs
+        reconciled it first) and LATE_PUBLICATION's CRITICAL attention replaces the fence attention (one event, one
+        decision); s1 keeps NATIVE mode and tenure n (no implicit rollback, no second tenure)."""
+        from ssds.derivation.reports import Reports
+        with fixture() as f:
+            changed_cutover(f)
+            first, other, n, b, c, k, fence = f.fenced(paused_fence=True)
+            self.assertTrue(first.publisher.compare_and_swap(n, b, c), "n's paused publisher resumes: C_n lands")
+            third = f.incarnation()
+            third.admit(f.human_request())
+            body = f.bodies()[k + 1]
+            self.assertEqual((body["entry_kind"], body["obs"]), ("ABSORPTION", c))
+            self.assertEqual(f.classes()[n], OVERTAKEN)
+            w = f.workflow()
+            late = Reports(w).late_attention(n)
+            ids = {o.id for o in w.obligations}
+            self.assertIn(late.id, ids)
+            self.assertEqual(late.params, {"materiality": "CRITICAL"})
+            self.assertNotIn(f.fence_attention(n), ids)
+            s = w.s
+            self.assertEqual((s.mode_spec("s1"), s.tenure("s1")), (NATIVE, n))
+            self.assertIn(f.task.envelope["task_id"], s.integrated)
+
+
 class Overtaken(TestCase):
     """T10; §22.1/§22.2, R5: an unfenced foreign observation absorbs the effect; no implicit rollback."""
 
@@ -154,6 +213,36 @@ class Overtaken(TestCase):
                 else:
                     self.assertEqual(s.subject_triple("s1"), r0)
                     self.assertEqual(d.valid("s1"), F, "immediate missing-acceptance F on returned bytes")
+
+
+    def test_t10_missing_ancestry_classifies_unknown_and_never_rolls_back(self):
+        """T10 missing-evidence control; catalogue §22.1/§22.2, publication.py: classification reads "cannot say" as
+        UNKNOWN. On the same signed history whose foreign push the composition's graph classifies OVERTAKEN, a reader
+        whose ancestry cannot answer, and one with no ancestry reader, classify n UNKNOWN; neither changes the
+        admitted mode or tenure (no implicit rollback from missing evidence)."""
+        from ssds.derivation import State
+        from ssds.derivation.history import History
+        from ssds.derivation.publication import UNKNOWN, Publication
+        from ssds.ledger.read import read_chain
+        with fixture() as f:
+            changed_cutover(f)
+            f.review()
+            b = f.head()
+            pub = f.publisher()
+            admission = f.composed(pub)
+            pub.before_swap = lambda: f.set_ref(f.foreign_on(b))
+            got = f.submit(admission)
+            self.assertEqual(got.decision, "ACCEPT")
+            n = got.position
+            admission.admit(f.human_request())
+            self.assertEqual(f.classes()[n], OVERTAKEN, "the composition's own graph decides")
+            chain = read_chain(f.ledger, "demo")
+            for ancestry in (lambda a, b: None, None):
+                with self.subTest(ancestry="cannot say" if ancestry else "absent"):
+                    h = History(chain, f.trees, ancestry=ancestry, parents=f.admission.parents)
+                    self.assertEqual(Publication(h).classes[n], UNKNOWN)
+                    s = State(h)
+                    self.assertEqual((s.mode_spec("s1"), s.tenure("s1")), (NATIVE, n))
 
 
 class Unchanged(TestCase):
