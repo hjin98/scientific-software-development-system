@@ -168,7 +168,7 @@ def gated(domain):
             self.pending_p_home, self.pending_q = destination, self.q
             from ._scenario import on_record
             # the ordinary ACCEPT the residual D1/D2 S's gate follows, standing on the revision assessment (§10.2)
-            self.acceptance(source, frame=self.frame(), basis=[on_record(self.result["id"], mode="standing")])
+            self.residual = self.acceptance(source, frame=self.frame(), basis=[on_record(self.result["id"], mode="standing")])
             return self.frame()
 
     return Gated

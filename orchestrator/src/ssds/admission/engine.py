@@ -1499,6 +1499,11 @@ class Admission:
                                            or reasons & {"ENACTMENT_ROLLBACK", "STRUCT_MODE_MIXED"}
                                            or self._integration_merits & {"REF_TARGET", "STALE_RETAINED"}):
                     change = None  # an unproved tenure start is never folded into the request trial
+                if change is not None and rollback_exits(change) and unit_rollback_codes(support, change):
+                    # 7b-iii-R7/T16: an exit its owner does not approve never reaches the trial, whatever else
+                    # refused the request first (a human-bound request for another's carrier returns AUTH_ENVELOPE
+                    # before integration_codes reads the exit; review of cf56e0a6, B3)
+                    change = None
                 position = request.get("base_position")
                 base = Workflow.historical(support.s.h, position) if "REF_BASE" not in reasons \
                     and isinstance(position, int) and 0 <= position <= s.n else None
