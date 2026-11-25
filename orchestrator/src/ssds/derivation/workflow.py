@@ -1541,6 +1541,7 @@ class Workflow:
         subject = o.target.get("subject") if o.kind == "ACCEPT" else (
             o.target["subject"]["subject"] if o.kind == "GATE" else None)
         out = []
+        cutover_system = o.kind == "ACCEPT" and self.s.h.ruleset(self.s.n)["system"] == CUTOVER_RULESET
         for rid in self.s.of_kind(kind):
             # A review of X declares frame id(X) (§11.5): it answers REVIEW(X) in that frame, the obligation's state.
             in_frame = o.kind == "REVIEW" and "transformation" in o.target and \
@@ -1548,6 +1549,11 @@ class Workflow:
             if not (self.s.acts(rid) or in_frame) or not self._on_target(o, rid):
                 continue
             if subject and self._revised_kind(subject) and self.s.runs.named(rid, subject) != self.s.runs.rid(subject):
+                continue
+            if o.kind == "ACCEPT" and cutover_system and not self.d.counts_for_tenure(rid, subject):
+                # §1.6/§7.6 on /4: an acceptance that counts for no current (or prospective) tenure answers no ACCEPT,
+                # so one is owed again where a round trip returns an exact earlier triple (an earlier tenure's j, or
+                # SD-254's jpre in a re-cutover frame), as ACC and condition 3 read it (7b-iv-R2/R5/R9, SD-252)
                 continue
             out.append(rid)
         return out

@@ -359,21 +359,27 @@ class Support:
         if not candidates:
             return []
         scope_id, rev = s.view.scope_id(subject), s.cur(subject)
-        tenure = s.tenure(subject)
         out = []
         for rid in candidates:
             record = s.record(rid)
             target = record["target"]
             if not self.passing(rid) or (target["subject"], target["scope_id"], target["rev"]) != (subject, scope_id, rev):
                 continue
-            if s.prospective_tenure(subject):
-                if not self._prospective_candidate(s, rid):
-                    continue
-            elif (tenure is None or s.position_of(rid) < tenure) and not self.binds_tenure(rid, subject, tenure):
+            if not self.counts_for_tenure(rid, subject):
                 continue
             if self.qualified(record, s.view.structure.domain(subject)):
                 out.append(rid)
         return out
+
+    def counts_for_tenure(self, rid: str, subject: str) -> bool:
+        """``ACC``'s tenure term (§1.6, §7.6): in a /4 prospective frame tenure, the pure prospective filter (own
+        enactment, same structure, SD-254); otherwise admitted within the current tenure or bound to it."""
+
+        s = self.s
+        if s.prospective_tenure(subject):
+            return self._prospective_candidate(s, rid, subject)
+        tenure = s.tenure(subject)
+        return not ((tenure is None or s.position_of(rid) < tenure) and not self.binds_tenure(rid, subject, tenure))
 
     def binds_tenure(self, rid: str, subject: str, tenure: int | None) -> bool:
         """``bind(j) = τ(s)`` for a prospective acceptance made in a frame (§7.6).
@@ -444,8 +450,9 @@ class Support:
             return False
         return any(self.prospective_witnesses(framed, subject))
 
-    def _prospective_candidate(self, framed: State, rid: str) -> bool:
-        """The pure §7.6 identity/structure/first-enactment filter, before currency evaluation."""
+    def _prospective_candidate(self, framed: State, rid: str, subject: str) -> bool:
+        """The pure §7.6 identity/structure/first-enactment filter, before currency evaluation, and SD-254's
+        exclusion of an own acceptance used in a native frame of an earlier tenure from a cutover."""
 
         s = self.s
         enactment = framed.frame.enactment
@@ -457,7 +464,26 @@ class Support:
         made_in = record["frame"]["transformation"]
         x0 = transformation_of(s, made_in)
         return (x0 is not None and s.enactment(made_in) == enactment
-                and frame_at(s.h, s.position_of(rid), x0, enactment).structure_delta == framed.frame.structure_delta)
+                and frame_at(s.h, s.position_of(rid), x0, enactment).structure_delta == framed.frame.structure_delta
+                and not self.earlier_native_tenure(framed, rid, subject))
+
+    def earlier_native_tenure(self, framed: State, rid: str, subject: str) -> bool:
+        """SD-254 (C-7b-iv-3, 7b-iv-R2): for the cutover of ``subject`` that this frame's enactment carries, an own
+        acceptance admitted while the subject's actual mode was NATIVE, in a tenure earlier than its held tenure, is
+        not a condition-3 witness, even though its unintegrated enactment never bound it. Read on the prefix it was
+        admitted against (position - 1) and the held prefix; nothing is deleted or rebound, and its other frame uses
+        (a frame that does not cut ``subject`` over) are unchanged. This is a restriction catalogue §7.6 rule 4 does
+        not state (SD-254; L10). An earlier-tenure frame use in a non-native mode is outside the decided case (RQ-3).
+        Applied in the candidate filter, before any witness is selected, so a later eligible acceptance still wins."""
+
+        s = self.s
+        if subject not in framed.frame.cutovers:
+            return False
+        admitted = s.position_of(rid) - 1
+        if s.h.mode(admitted, subject).get("mode") != "NATIVE":
+            return False
+        then, held = State(s.h, admitted).tenure(subject), s.tenure(subject)
+        return then is not None and held is not None and then < held
 
     def prospective_witnesses(self, framed: State, subject: str) -> Iterator[str]:
         """Current prospective judgments for the exact triple and structure of this frame."""
@@ -473,7 +499,7 @@ class Support:
             record = s.record(rid)
             if record["frame"] == "ADMITTED" or record["outcome"] != "PASS" or record["target"] != triple:
                 continue
-            if not self._prospective_candidate(framed, rid):
+            if not self._prospective_candidate(framed, rid, subject):
                 continue
             if support.current(rid) != 0:
                 yield rid
