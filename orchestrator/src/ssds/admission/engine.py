@@ -2579,10 +2579,12 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
         # on that held prefix rather than exposing the request trial to the query.
         premise_frame = integration_frame(candidate, premise_head, head) if held is not None else frame
         if held is not None and not isinstance(premise_frame, Frame):
-            # A first one-request carrier is not yet in H, but its exact Y must
-            # still meet the held-prefix missing-record rule before any effect.
-            premise_frame = Frame(premise_head.s.h, premise_head.s.n, frame.x, frame.enactment)
-        if isinstance(premise_frame, Frame):
+            # No producing result in H means no admissible own unit decision.
+            # Inspect the already computed Y: its virtual rebase commit need
+            # not have been materialized, and no held frame can establish it.
+            if unit_cutover_destinations(frame):
+                codes.add("ENACTMENT_MISSING")
+        elif isinstance(premise_frame, Frame):
             if any(q.missing for q in cutover_conditions(premise_head, premise_frame)):
                 codes.add("ENACTMENT_CUTOVER")
             native_codes = unit_cutover_codes(premise_head, premise_frame)

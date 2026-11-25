@@ -223,3 +223,18 @@ scope=[{file="pkg/a.py"}]
             k=f.publish_change()
             self.assertEqual(f.state().tenure('s2'),k)
             self.assertEqual(f.state().view.structure.subj('u'),'s2')
+
+    def test_t17_first_request_cannot_supply_its_own_held_carrier(self):
+        # The actual records-only append is the same derivation boundary as a
+        # one-request pretrial: its producing result exists only after held n.
+        with fixture() as f:
+            f.prepare()
+            current=f.derive()
+            position=current.s.position_of(f.result['id'])
+            held=Support(State(current.s.h,position-1))
+            self.assertNotIn(f.x,held.s.submissions)
+            self.assertIn(f.x,current.s.submissions)
+            codes=integration_codes(f.cand,current,f.task.binding(f.integrating_request()),
+                                    one_request=True,held=held)
+            self.assertEqual(codes,{'ENACTMENT_MISSING'})
+            self.assertEqual(f.state().view.structure.subj('p'),'s1')
