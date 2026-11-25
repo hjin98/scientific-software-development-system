@@ -112,3 +112,21 @@ class Replay(TestCase):
             self.assertEqual(h.view(last.position).structure.subj('u'),'s1')
             with self.assertRaisesRegex(Undecidable,'lacks a held producing carrier'):
                 State(h)
+
+    def test_t21_forged_human_approval_stops_before_its_record(self):
+        from ssds.ledger.append import append_entry
+        from ssds.ledger.read import read_chain,with_id
+        from ._fixtures import lifecycle_body,sshsig
+        with fixture() as f:
+            f.prepare();last=f.last();r=f.cutover_record()
+            wrong=sshsig(f.private_b,f.admission.lifecycle_message(r))
+            forged=with_id({**r,'provenance':{'approval':{'actor':f.human(),'signature':wrong}}})
+            body=lifecycle_body(last.position+1,forged,f.head())
+            body.update(prev=last.digest,host_key_id=f.admission.key.key_id,incarnation_id=f.admission.incarnation_id)
+            append_entry(f.ledger,body,f.admission.key,last.commit,referenced=[f.head()])
+            chain=read_chain(f.ledger,'demo')
+            self.assertIsNone(chain.halt)
+            h=History(chain,f.trees,ancestry=f.graph,parents=f.admission.parents)
+            self.assertEqual(h.view(last.position).structure.subj('u'),'s1')
+            with self.assertRaisesRegex(Undecidable,'verifying human approval'):
+                State(h)
