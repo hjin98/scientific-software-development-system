@@ -159,7 +159,7 @@ def gate_reject_salvage_codes(record: Mapping[str, Any], currency: Currency, tri
         return {"REF_TARGET"}
     codes = set()
     holders = s.policy.get(domain, "gate_holders", None)
-    if record["actor_class"] != "HUMAN" or holders is not None and record["actor"] not in holders:
+    if record["actor_class"] != "HUMAN" or record["actor"] not in (holders or ()):
         codes.add("AUTH_ACTOR")
     if target["core"] not in trial.s.h.objects:
         codes.add("REF_OBJECT")

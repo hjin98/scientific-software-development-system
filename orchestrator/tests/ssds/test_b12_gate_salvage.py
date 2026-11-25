@@ -34,10 +34,13 @@ class GateLedger(Ledger):
                         partial(admit_genesis, fixture_ruleset=True)):
             super().setUp()
 
+    def holder_policy(self):
+        return f'gate_holders = ["{self.human()}"]\n'
+
     def spec(self, **overrides):
         self.private_b, self.public_b = human_key(self.root, "non-holder")
         (self.product / ".ssds/policy.toml").write_text(
-            f'schema = 1\n[domains.D3]\ngates = ["ordinary"]\ngate_holders = ["{self.human()}"]\n')
+            'schema = 1\n[domains.D3]\ngates = ["ordinary"]\n' + self.holder_policy())
         self.baseline = commit(self.product, "fixture gate policy")
         overrides["modes"] = {"guide": {"mode": "NATIVE", "ruleset": self.SYSTEM},
                               "*": {"mode": "UNGOVERNED"}}
@@ -149,6 +152,30 @@ class Rejects4(GateLedger):
             rec = with_id({**self.reject(adequacy="ADEQUATE"), "outcome": outcome})
             with self.assertRaises(BoundaryRefused):
                 self.f1().admit(self.human_request([rec]), self.baseline)
+
+
+class MissingHolders4(GateLedger):
+    def holder_policy(self):
+        return ""
+
+    def test_undesignated_authenticated_human_cannot_veto(self):
+        """SD-258 / S-34 C73 A, SR1: absent designation authorizes nobody on /4 (SD-259)."""
+        objects = stored({"fixture": "retained core"})
+        actor = human_key_id(self.public_b)
+        rec = self.reject(core=next(iter(objects)), actor=actor)
+        got = self.assert_dropped(rec, "AUTH_ACTOR", objects=objects, private=self.private_b, actor=actor)
+        from ssds.derivation import derive
+        w = Workflow(derive(self.admission.chain(), self.trees))
+        (gate,) = w.of_kind("GATE")
+        self.assertEqual(w.eligible_judges(gate), (), "SD-258 / SR1: policy designates no holder")
+        self.assertEqual(w.discharge(gate), "OPEN", "SD-258 / SR1: no unauthorized veto")
+        self.assertIsNone(w.answer(gate))
+        self.assertNotIn("AUTH_ENVELOPE", got.reasons, "authenticated human; holder check discriminates")
+
+
+class EmptyHolders4(MissingHolders4):
+    def holder_policy(self):
+        return "gate_holders = []\n"
 
 
 class Earlier1(GateLedger):
