@@ -54,7 +54,7 @@ class Reapplication(TestCase):
             transitions = len(f.state().of_kind("MODE_TRANSITION"))
             reapply(f, {"pkg/a.py": "a = 2\n"})
             k = f.publish_after_fence()
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1")), (NATIVE, n), "no new tenure from a new task")
             self.assertEqual(d.s.subject_triple("s1")[2], j["target"]["rev"], "the exact restored triple")
             self.assertEqual(len(d.s.of_kind("MODE_TRANSITION")), transitions, "no copied MODE_TRANSITION")
@@ -67,7 +67,7 @@ class Reapplication(TestCase):
             reapply(f, {"pkg/a.py": "a = 2\n"})
             fresh = f.stamped_acceptance("s1", "2026-11-04T00:00:00Z")
             f.publish_after_fence()
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual(d.valid("s1"), T)
             self.assertIn(fresh["id"], d.acceptances("s1"))
 
@@ -91,7 +91,7 @@ class Reapplication(TestCase):
             f.assert_refused("SCHEMA_RECORD", rec)
             f.review()
             f.publish_after_fence()
-            d = f.derive()
+            d = f.workflow().d
             self.assertNotIn(a0["id"], d.acceptances("s1"), "r0's acceptance is another triple")
             self.assertEqual(a0["target"]["rev"], r0[2])
             fields, with_id  # noqa: B018
@@ -108,7 +108,7 @@ class Reapplication(TestCase):
                 frame_kinds = {o.kind for o in f.frame_workflow().obligations if f.frame_workflow().subject_of(o) == "s1"}
                 self.assertIn("REVIEW_REVISION", frame_kinds, "D1/D2 need the new enactment's revising review")
                 self.assertIn("ACCEPT", frame_kinds, "the old-run j does not answer ACCEPT in the new run")
-                self.assertNotIn(j["id"], f.frame_support().acceptances("s1") if hasattr(f, "frame_support") else ())
+                self.assertEqual(f.frame_workflow().d.valid("s1"), F, "no fresh run-bound records yet (SD-253)")
 
 
 class RollbackAfterFence(TestCase):
@@ -124,15 +124,15 @@ class RollbackAfterFence(TestCase):
             kb = f.rollback()
             s = f.state()
             self.assertEqual((s.mode_spec("s1"), s.tenure("s1")), (LEGACY, kb), "legacy at b, not a Git checkout")
-            self.assertEqual(f.derive().acceptances("s1"), [])
+            self.assertEqual(f.workflow().d.acceptances("s1"), [])
             l1 = f.fresh_import(l0, "2026-11-05T00:00:00Z")
-            self.assertEqual(f.derive().acceptances("s1"), [l1["id"]])
+            self.assertEqual(f.workflow().d.acceptances("s1"), [l1["id"]])
             f.carrier("again")
             f.record_cutover()
             j2 = f.acceptance("s1", frame=f.frame())
             f.review()
             k2 = f.publish_after_fence()
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1"), d.acceptances("s1")), (NATIVE, k2, [j2["id"]]))
 
     def test_t16_unsettled_observation_halts_the_rollback(self):
@@ -254,7 +254,7 @@ class Loss(TestCase):
                               fields={"note": "lost suffix"}))
             LossBoundary.lose_suffix(None, f, held)
             kb = f.rollback()
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1"), d.acceptances("s1")), (LEGACY, kb, []))
             self.assertFalse(d.binds_tenure(e1.witness["id"], "s1", kb))
             f.carrier("again")
@@ -302,7 +302,7 @@ class CompleteWitness(TestCase):
             self.assertIsNotNone(item.pending, "X is still pending: no earlier end")
             self.assertTrue(f.frame().exists)
             merits = set()
-            self.assertEqual(integration_codes(f.cand, f.derive(), f.task.binding(f.integrating_request()),
+            self.assertEqual(integration_codes(f.cand, f.workflow().d, f.task.binding(f.integrating_request()),
                                                integration_merits=merits), {"REF_TARGET"})
             self.assertEqual(merits, {"REF_TARGET"}, "merit: the repaired ii/iii native D4 widening")
             got = f.composed().admit(f.integrating_request())

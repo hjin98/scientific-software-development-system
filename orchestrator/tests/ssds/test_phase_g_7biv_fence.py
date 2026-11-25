@@ -1,4 +1,7 @@
-"""7b-iv slice 2, T9-T12, T17 and T24: lost cutover effects, fences and native recovery.
+"""7b-iv slice 2, T9-T13, T17 and T24: lost cutover effects, fences and native recovery.
+
+Validity and obligations are read through the composition's own reader (``workflow()``: the ledger graph and the
+product's parent reader), which classifies publication; a reader without ancestry would not see OVERTAKEN.
 
 Oracles: Manual §1.6/§5.5/§7.6/§10.2, §19.1/§19.5, §22.1-§22.3 and catalogue §22.2-§22.3 (a fence is a real
 absorption; OVERTAKEN keeps the integration; settlement and the human fence decision), SD-252 (C-7b-iv-1: after a
@@ -51,7 +54,7 @@ class Lost(TestCase):
             self.assertIn(f.task.envelope["task_id"], s.integrated)
             self.assertEqual((s.mode_spec("s1"), s.tenure("s1")), (NATIVE, n), "§22.2: no implicit rollback")
             self.assertEqual(s.subject_triple("s1"), r0, "the fence restored r0's bytes")
-            d = f.derive()
+            d = f.workflow().d
             self.assertTrue(d.binds_tenure(j["id"], "s1", n), "bind(j) = n remains a ledger fact")
             self.assertNotEqual(j["target"]["rev"], r0[2], "j judged the lost r1")
             self.assertEqual((d.acceptances("s1"), d.valid("s1")), ([], F), "immediate missing-acceptance F")
@@ -66,7 +69,7 @@ class Lost(TestCase):
             self.assertEqual(got.refused, (), got)
             self.assertEqual(f.route(), "re-dispatch", "reapplication is pending")
             a = f.acceptance("s1")
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual((d.acceptances("s1"), d.valid("s1")), ([a["id"]], T))
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1")), (NATIVE, n), "same tenure, no rollback")
             self.assertNotIn(("ACCEPT", r0[2]), accept_kinds(f.workflow()))
@@ -79,12 +82,12 @@ class Lost(TestCase):
             got = other.admit(f.decision_request(f.fence_attention(n), "REJECT"))
             self.assertEqual(got.refused, (), got)
             self.assertEqual(f.route(), "COORDINATE:kept-fence")
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1"), d.valid("s1")), (NATIVE, n, F),
                              "keep-fence supplies no acceptance and no legacy governance")
             self.assertIn(("ACCEPT", r0[2]), accept_kinds(f.workflow()))
             a = f.acceptance("s1")
-            self.assertEqual((f.derive().acceptances("s1"), f.derive().valid("s1")), ([a["id"]], T))
+            self.assertEqual((f.workflow().d.acceptances("s1"), f.workflow().d.valid("s1")), ([a["id"]], T))
 
     def test_t24_negatives_leave_validity_f(self):
         """SD-252 negatives: acceptance of the lost r1 only (j) and the pre-cutover legacy import of r0 leave F; an
@@ -93,7 +96,7 @@ class Lost(TestCase):
             l0 = f.acceptance("s1", legacy=True)
             early = f.stamped_acceptance("s1", "2026-10-30T00:00:00Z", frame=False)
             r0, j, n, k, other = self.fenced_changed(f)
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual(early["target"]["rev"], r0[2], "the same triple as the returned bytes")
             self.assertEqual((d.acceptances("s1"), d.valid("s1")), ([], F))
             for rid in (l0["id"], early["id"], j["id"]):
@@ -108,7 +111,7 @@ class Lost(TestCase):
             r0, j, n, k, other = self.fenced_changed(f)
             integrations = dict(f.state().h.integrations)
             a = f.acceptance("s1")
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual(d.valid("s1"), T)
             self.assertEqual(dict(d.s.h.integrations), integrations, "no reapplication")
             self.assertFalse(d.s.of_kind("MODE_TRANSITION") and any(
@@ -144,7 +147,7 @@ class Overtaken(TestCase):
                 s = f.state()
                 self.assertEqual(f.classes()[n], PUBLISHED if contains else OVERTAKEN)
                 self.assertEqual((s.mode_spec("s1"), s.tenure("s1")), (NATIVE, n), "absorbed, never a rollback")
-                d = f.derive()
+                d = f.workflow().d
                 if contains:
                     self.assertNotEqual(s.subject_triple("s1"), r0)
                     self.assertEqual(d.valid("s1"), T, "the equivalent reachable publication keeps j")
@@ -165,7 +168,7 @@ class Unchanged(TestCase):
             f.acceptance("s3", frame=f.frame())
             v0 = f.state().subject_triple("s3")
             first, other, n, b, c, k, fence = f.fenced()
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1")), (NATIVE, n))
             self.assertTrue(d.binds_tenure(j["id"], "s1", n))
             self.assertEqual((d.acceptances("s1"), d.valid("s1")), ([j["id"]], T),
@@ -185,9 +188,9 @@ class Unchanged(TestCase):
             f.acceptance("s1", frame=f.frame())
             f.acceptance("s3", frame=f.frame())
             f.fenced()
-            self.assertEqual(f.derive().valid("s1"), T)
+            self.assertEqual(f.workflow().d.valid("s1"), T)
             establish(f, "REVOKED")
-            self.assertEqual(f.derive().valid("s1"), F)
+            self.assertEqual(f.workflow().d.valid("s1"), F)
 
 
 class WithV(Recut):
@@ -242,7 +245,7 @@ class NativeD2(TestCase):
                                     "the returned revision gets the fence-entry run, not the cutover's")
                 kinds = {o.kind for o in f.w().obligations if f.w().subject_of(o) == "s1"}
                 self.assertTrue({"ACCEPT", "REVIEW_REVISION"} <= kinds, kinds)
-                self.assertEqual(f.derive().valid("s1"), F)
+                self.assertEqual(f.workflow().d.valid("s1"), F)
 
 
 class GateBound(TestCase):
@@ -312,7 +315,7 @@ class EqualTree(TestCase):
             f.now += WAIT
             other.admit(f.human_request())
             self.assertEqual(f.fences(), [], "nothing to fence")
-            d = f.derive()
+            d = f.workflow().d
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1")), (NATIVE, n), "readback never retracts mode")
             self.assertTrue(d.binds_tenure(j["id"], "s1", n))
             self.assertEqual(d.valid("s1"), T)
@@ -341,6 +344,6 @@ class UnitFence(TestCase):
             from ._fixtures import git
             on_tree = git(f.product, "show", f"{fence}:.ssds/manifest.toml")
             self.assertIn('part_of = "s1"', on_tree, "the fence restored the old manifest naming s1")
-            d = f.derive()
+            d = f.workflow().d
             self.assertFalse(d.ok("s2"), "the governance-affecting mismatch fails ok at its owner")
             self.assertEqual(d.valid("s2"), F)
