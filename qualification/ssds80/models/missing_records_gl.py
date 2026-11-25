@@ -1,0 +1,277 @@
+"""Proposed SD-255 design only, SSDP 7.2.1; no production imports or ledger access.
+
+Owner: PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md (C75-A/C76-A).
+Symbols stand for already authenticated, admitted identities. Currentness, independence,
+frame action, reference qualification and recovered availability are fixture inputs,
+not implementations or qualifications of those real owners. P is an explicit finite
+source graph: the model checks closure/coverage, not production target discovery.
+"""
+from dataclasses import dataclass
+
+CLASSES = frozenset({'NON_MATERIAL_LIMITATION', 'MATERIAL_UNCERTAINTY', 'BLOCKER',
+                     'PROVISIONAL_CONTINUATION', 'PROSPECTIVE_RETENTION_TRIGGER'})
+EXCLUDING = frozenset({'MATERIAL_UNCERTAINTY', 'BLOCKER'})
+Target = tuple[str, str, str]
+
+
+def nonempty(x):
+    return isinstance(x, str) and bool(x)
+
+
+def unique_strings(x, nonempty_list=False):
+    return (isinstance(x, list) and all(nonempty(v) for v in x)
+            and len(set(x)) == len(x) and (bool(x) or not nonempty_list))
+
+
+def target(x):
+    return isinstance(x, tuple) and len(x) == 3 and all(nonempty(v) for v in x)
+
+
+def slot_shape(value):
+    """Symbolic closed form; empty/non-typed disclosures are unanswered, not schema-valid inventories."""
+    if value is None or value in ('', [], {}):
+        return 'UNANSWERED'
+    if isinstance(value, dict) and ('none' in value or 'ref' in value):
+        if set(value) == {'ref'} and nonempty(value['ref']):
+            return 'UNANSWERED'
+        if (set(value) <= {'none', 'because'} and value.get('none') in
+                ('NONE_FOUND', 'NONE_MADE', 'NOT_APPLICABLE')
+                and ('because' not in value or nonempty(value['because']))):
+            return 'UNANSWERED'
+        return 'SHAPE'
+    if not isinstance(value, dict) or set(value) != {'coverage', 'entries', 'resolutions'}:
+        return 'SHAPE'
+    c = value['coverage']
+    if not isinstance(c, dict) or set(c) != {'state', 'examined', 'unexamined', 'basis'}:
+        return 'SHAPE'
+    if (not isinstance(c['state'], str) or c['state'] not in {'COMPLETE', 'PARTIAL', 'UNKNOWN'} or not nonempty(c['basis'])
+            or not unique_strings(c['examined']) or not unique_strings(c['unexamined'])
+            or (c['state'] == 'COMPLETE') != (not c['unexamined'])):
+        return 'SHAPE'
+    if not isinstance(value['entries'], list) or not isinstance(value['resolutions'], list):
+        return 'SHAPE'
+    for group in ('entries', 'resolutions'):
+        ids = []
+        for e in value[group]:
+            if not isinstance(e, dict) or not nonempty(e.get('id')):
+                return 'SHAPE'
+            ids.append(e['id'])
+            if group == 'entries':
+                if set(e) != {'id', 'targets', 'missing', 'class', 'reason', 'continuation'}:
+                    return 'SHAPE'
+                ts = e['targets']
+                if (not isinstance(ts, list) or not ts or not all(target(t) for t in ts)
+                        or len(set(ts)) != len(ts) or not isinstance(e['class'], str) or e['class'] not in CLASSES
+                        or not nonempty(e['reason'])
+                        or (e['continuation'] is not None and not nonempty(e['continuation']))):
+                    return 'SHAPE'
+                m = e['missing']
+                if not isinstance(m, dict):
+                    return 'SHAPE'
+                if set(m) == {'record'}:
+                    if not nonempty(m['record']):
+                        return 'SHAPE'
+                elif set(m) == {'expected'}:
+                    a = m['expected']
+                    if (not isinstance(a, dict) or set(a) != {'anchor', 'locator', 'digest'}
+                            or not nonempty(a['anchor']) or not nonempty(a['locator'])
+                            or (a['digest'] is not None and not nonempty(a['digest']))):
+                        return 'SHAPE'
+                else:
+                    return 'SHAPE'
+            else:
+                keys = {'id', 'gap', 'target', 'action', 'evidence', 'reason', 'replaces'}
+                if e.get('action') == 'RECLASSIFY':
+                    keys.add('class')
+                if (set(e) != keys or not isinstance(e['action'], str) or e['action'] not in {'RECOVERED', 'NOT_APPLICABLE', 'RECLASSIFY'}
+                        or (e['action'] == 'RECLASSIFY' and (not isinstance(e['class'], str) or e['class'] not in CLASSES))
+                        or not nonempty(e['gap']) or not target(e['target'])
+                        or not unique_strings(e['evidence'], True) or not nonempty(e['reason'])
+                        or not unique_strings(e['replaces'])):
+                    return 'SHAPE'
+        if len(set(ids)) != len(ids):
+            return 'SHAPE'
+    return 'TYPED'
+
+
+@dataclass(frozen=True)
+class Gap:
+    key: str
+    target: Target
+    classification: str = 'BLOCKER'
+    position: int = 1
+    admitted: bool = True
+    current: bool = True
+    acting: bool = True
+    descriptor: str = 'expected-artifact'
+
+
+@dataclass(frozen=True)
+class Resolution:
+    key: str
+    gap: str
+    target: Target
+    action: str = 'RECOVERED'
+    classification: str = ''
+    position: int = 2
+    replaces: tuple[str, ...] = ()
+    admitted: bool = True
+    current: bool = True
+    acting: bool = True
+    independent: bool = True
+    independent_of_asserter: bool = True
+    qualified: bool = True
+    review_value: str = 'T'
+    review_target: Target | None = None  # None abbreviates its own target, not missing binding
+    evidence_available: bool = True
+    review_same_task: bool = True
+    route_available: bool = True
+    review_kind: str = 'SUBJECT_TRIPLE'
+
+
+def resolution_valid(r, gap, all_resolutions):
+    if (r.gap != gap.key or r.position <= gap.position or not r.admitted
+            or r.action not in {'RECOVERED', 'NOT_APPLICABLE', 'RECLASSIFY'}
+            or (r.action == 'RECLASSIFY' and r.classification not in CLASSES)):
+        return False
+    by_id = {v.key: v for v in all_resolutions}
+    return all(k in by_id and by_id[k].position < r.position and by_id[k].gap == r.gap
+               and by_id[k].target == r.target for k in r.replaces)
+
+
+def effective(r, reading):
+    if reading == 'self_relief':
+        independent = True
+    else:
+        independent = r.independent and r.independent_of_asserter
+    return (r.route_available and r.current and (r.acting or reading == 'foreign_frame') and independent
+            and r.qualified and (r.review_value == 'T' or reading == 'provisional_relief')
+            and r.review_same_task and r.review_kind == 'SUBJECT_TRIPLE'
+            and (r.review_target is None or r.review_target == r.target)
+            and r.evidence_available)
+
+
+def roots(gaps, resolutions, asked, reading='proposed', lineage=()):
+    """Return stable current disclosure rows and unresolved applicability/conflict bit."""
+    rows, unknown = [], False
+    # Same identity repeated is one root; same artifact under different identities is not.
+    for g in sorted({g.key: g for g in gaps if g.admitted}.values(), key=lambda g: g.key):
+        direct = g.target == asked
+        carry = g.target[0] == asked[0] or (g.target[0], asked[0]) in lineage
+        if not direct and not carry:
+            continue
+        if reading == 'current_sources_only' and not (g.current and g.acting):
+            continue
+        rs = [r for r in resolutions if resolution_valid(r, g, resolutions)
+              and (r.target == asked or reading == 'cross_target_relief') and effective(r, reading)]
+        removed = {k for r in rs for k in r.replaces}
+        tips = [r for r in rs if r.key not in removed]
+        if reading == 'latest_wins' and tips:
+            tips = [max(tips, key=lambda r: r.position)]
+        values = {(r.action, r.classification) for r in tips}
+        if len(values) > 1:
+            unknown = True
+            rows.append((g.key, g.classification if direct else 'REVIEW_REQUIRED', 'CONFLICT'))
+        elif tips:
+            r = tips[0]
+            value = r.classification if r.action == 'RECLASSIFY' else 'RESOLVED'
+            rows.append((g.key, value, r.action))
+        elif direct:
+            rows.append((g.key, g.classification, 'OPEN'))
+        else:
+            unknown = True
+            rows.append((g.key, 'REVIEW_REQUIRED', 'CARRY'))
+    return tuple(rows), unknown
+
+
+def population(initial, edges):
+    """Finite typed source graph, with identity dependencies included; cycles visit once."""
+    seen, todo = set(), list(initial)
+    while todo:
+        node = todo.pop()
+        if node in seen:
+            continue
+        seen.add(node)
+        todo.extend(edges.get(node, ()))
+    return frozenset(seen)
+
+
+@dataclass(frozen=True)
+class Witness:
+    key: str = 'w'
+    examined: frozenset[str] = frozenset()
+    state: str = 'COMPLETE'
+    current: bool = True
+    acting: bool = True
+    conformant: bool = True
+    target: Target = ('s', 'scope', 'r1')
+
+
+def covered(required, witnesses, asked, reading='proposed'):
+    if reading == 'unknown_is_empty':
+        return True
+    eligible = [w for w in witnesses if w.state == 'COMPLETE' and w.current and w.acting
+                and w.conformant and w.target == asked]
+    examined = set().union(*(w.examined for w in eligible))
+    # Only eligible witness results themselves are exempt; an ineligible result stays a source.
+    return bool(eligible) and set(required) - {w.key for w in eligible} <= examined
+
+
+@dataclass(frozen=True)
+class Gate:
+    target: Target = ('s', 'scope', 'r1')
+    outcome: str = 'ACCEPT'
+    qualification: str = 'UNQUALIFIED'
+    adequate: bool = True
+    required_evidence: str = 'T'
+    holder: bool = True
+    exists: bool = True
+    retained_core: bool = True
+    same_core: bool = True
+    revision_assessment: bool = True
+    adverse: bool = False
+    real_ledger: bool = False
+    system: str = '/4'
+    required: frozenset[str] = frozenset({'source'})
+    witnesses: tuple[Witness, ...] = (Witness(examined=frozenset({'source'})),)
+    lineage: tuple[tuple[str, str], ...] = ()
+    unavailable_sources: frozenset[str] = frozenset()
+    signed_projection: tuple | None = None
+
+
+def gate_view(gate, gaps=(), resolutions=(), reading='proposed'):
+    rows, unknown = roots(gaps, resolutions, gate.target, reading, gate.lineage)
+    coverage = covered(gate.required, gate.witnesses, gate.target, reading) and not unknown and not gate.unavailable_sources
+    projection = (gate.target, tuple(sorted(gate.required)), rows, coverage, gate.required_evidence)
+    if gate.real_ledger and reading != 'open_f1':
+        return 'F1', rows, coverage
+    if gate.system != '/4':
+        return 'EARLIER_SYSTEM_UNCHANGED', rows, coverage
+    if (not (gate.exists and gate.holder and gate.retained_core and gate.same_core)
+            or (gate.signed_projection is not None and gate.signed_projection != projection)):
+        return 'OWN_CHECK', rows, coverage
+    if gate.outcome == 'REJECT':
+        return 'VALID_REJECT', rows, coverage
+    if not gate.adequate:
+        return 'INADEQUATE', rows, coverage
+    if not gate.revision_assessment:
+        return 'REVISION_ASSESSMENT', rows, coverage
+    if gate.qualification == 'UNQUALIFIED':
+        excluding = CLASSES if reading == 'all_classes_exclude' else EXCLUDING
+        if gate.required_evidence != 'T' and reading != 'gap_overrides_evidence':
+            return 'REQUIRED_EVIDENCE', rows, coverage
+        if any(c in excluding for _, c, _ in rows):
+            return 'MISSING_RECORD', rows, coverage
+        if not coverage:
+            return 'COVERAGE_UNKNOWN', rows, coverage
+    if gate.adverse:
+        return 'VETO_NO_DISCHARGE', rows, coverage
+    if gate.qualification == 'QUALIFIED':
+        return ('DISCHARGED' if reading == 'qualified_discharges' else 'P_NO_DISCHARGE'), rows, coverage
+    return 'ELIGIBLE', rows, coverage  # not an assertion of product/gate adequacy
+
+
+def showing(gate, gaps=(), resolutions=()):
+    """Actual model projection retained for comparison, not a stand-in production core."""
+    _, rows, coverage = gate_view(gate, gaps, resolutions)
+    return (gate.target, tuple(sorted(gate.required)), rows, coverage, gate.required_evidence)

@@ -3167,3 +3167,184 @@ surface or stakeholder choice. Before implementation, accept the relevant Manual
 reviewed detailing, qualify the real owners and dependent cells, and keep required unexecuted work blocking the
 claim it owns. Reopen if a source has no exact authority/provenance, conflicting classifications cannot be
 resolved, a historical record changes meaning, an asserted positive route is unreachable or F1 would widen.
+
+
+<a id="batch-13"></a>
+
+## Batch 13: typed missing-record inventory (S-35 to S-38), proposed 2026-11-24
+
+**PROPOSED; no stakeholder answers, accepted row, independent Review or D4 authorization.**
+Governing SSDP **7.2.1**, isolated base `bc9b8dc7bd5294b85c206548ccb34e684025a326`,
+branch `codex/stage-s-batch-13`. Author: Codex, GPT-family AI designer, requested as
+`gpt-6-astra`; the runtime offers no independent exact-model attestation. No subagents.
+SD-255 commissions this batch; SD-257 allows 7b-i continuation independently; SD-258/259
+separately govern valid-only salvage and `/4`. Batch 12's historical undecided wording
+must not reopen item 144. S-29 stays reserved. C74 was the last question; C75–C76 follow.
+
+### Serious Challenge and decision boundary
+
+**SC-GP-R1 remains open until its owner amendment and reviewed register disposition.**
+The missing typed carrier is confirmed at the bound schema; the renderer still claims a
+classifier it lacks. SD-255 authorizes a separate interim renderer repair, but this draft
+has no production-code scope and makes none. The two material additions to decide are
+unknown-coverage exclusion (C75) and explicit gap-relaxation authority (C76). Neither is
+smuggled in as a D4 reading. No new Serious Challenge to scientific authority was found.
+
+Detailed proposed text and grammar live in
+[PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md](PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md).
+A12 is already reserved for SD-161's adoption-at-integration amendment; it is not reused.
+
+### Bound sources
+
+All blobs below are at the base above; code is observed implementation, not semantic authority.
+
+| Input | Path | Blob | Locator |
+|---|---|---|---|
+| Manual | `orchestrator/docs/ssds-8.0-architecture.md` | `38f75696a94a3eb8565fccb3f09f2eba6bbc09c9` | §§3.4–3.6, 5, 8.3, 10.5, 12.3–12.4, 13.5–13.6, 16.6, 31.1 |
+| Catalogue | `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` | `90bf3eae031966bc7f2324082428ef33c381fd46` | §§3.4, 13.5–13.6, 16.6 |
+| Register | `workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md` | `d08bc4b1b132f10e77f616132387c68f036da871` | §§5.1, 5.6 |
+| Gate-lift plan | `workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md` | `abcbd400414cec13b34f6b45bf4e2eba28b70ac0` | revision 210; SD-255–259; A12/C13(a), P1/SD-144 |
+| Stakeholder record | `qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md` | `3e6d68728bd800ad6a35eb6af0564c6c9661252e` | item 144, SD-255–259 |
+| Schema | `orchestrator/src/ssds/ledger/schema.py` | `d4ccd72ada1f4def59b0608f0e997ccb275a7284` | GENERAL_SLOTS, _GENERAL_TYPED, slot_value_ok, TASK_RESULT |
+| Renderer | `orchestrator/src/ssds/interface/render.py` | `9e74d745118dd6f58d979eed3bce52cf11951abd` | Renderer.gate, fixed missing-record line |
+
+Read batch 12 S-31 and its cross-family check `STAGE-S-BATCH-12-CHECK-EA09C95F-CLAUDE.md`
+(N3: model before row), `GATE-PRODUCER-PROPOSAL-741DEB0E-CODEX.md` and
+`GATE-PRODUCER-PROPOSAL-CHECK-741DEB0E-CLAUDE.md` (SC-GP-R1, B1–B4, N6), as evidence.
+Their older broad stop claims are superseded for this decision by SD-257; their authored
+probe results are not rerun or counted as independent evidence here. The 7.2.1 design entry,
+source abstraction/concretization, architecture, definition, workflow/testing and PEM
+owners govern this design; scientific inspectability's “Insufficiency is explicit” fixes
+the five meanings, not a hidden classification producer.
+
+### S-35. One typed source and a bounded population (SD-255; C75)
+
+**Proposed reading/detail:** every entry has a stable result-local identity, exact subject
+triple, existing-record or anchored expected-artifact descriptor, class and reason; authorship
+comes from the result binding. Never manufacture the identity of a never-retained record.
+The amendment owns the full grammar, finite population `P(H,T)`, coverage witness and class
+meanings. A typed empty inventory is bounded to its examined sources. No findings-materiality
+mapping, prose parser, new registry or global claim of completeness.
+
+**C75 — Population and unknown coverage. Recommend A.**
+
+| Option | Rule | Cost and consequence |
+|---|---|---|
+| **A (recommended)** | require the typed inventory on every new result; UNQUALIFIED ACCEPT additionally requires complete witnessed coverage of the finite gate population | no semantic trigger escape; old/missing results and external reports can be examined by later tasks; new mechanical unknown-coverage refusal and extra result burden, requiring explicit Manual acceptance |
+| **B** | require it only on tasks whose contract declares realized-result/gate-evidence work; show unknown coverage but keep the current two-class exclusion alone | smaller burden; missed triggers and zero typed entries can leave the mechanical exclusion vacuous, with the human carrying that disclosed uncertainty; requires a different Manual/register contract and models |
+
+A does not demand exhaustive discovery of unrecorded reality. Its finite enumeration is
+mechanical; honest substantive examination and adequacy still require review and a human.
+Old-schema results are not retroactively invalidated; a later witness can examine them.
+Neither option permits “unknown” to be rendered as zero or passes G3 without real-owner checks.
+
+### S-36. Resolution, conflicts, frames and revisions (C76)
+
+**C76 — Who may reduce a gap's effect? Recommend A.**
+
+| Option | Rule | Cost and consequence |
+|---|---|---|
+| **A (recommended)** | later typed scoped disposition, backed by that review task's independent current `T` subject-triple REVIEW, independent also of the original gap asserter | prevents self-clearing, iteration laundering and latest-wins; requires an actually issuable review/supersession/revalidation and an eligible reviewer; an already answered target may wait; no gate-holder independence rule is changed |
+| **B** | allow a later task by the original classifier's lineage to correct its gap, with typed reasons/evidence and full history | cheaper corrections, but the producing lineage can remove its own exclusion; would need explicit acceptance and alternative tests; does not end any separate §5.10 objection |
+
+An entry is an assertion, not a new adverse judgment. Its conservative existence-based gate
+restriction, loss of permissive dispositions, explicit replacement graph and disagreement
+behavior are new proposed §13.5/§16.6 semantics. A resolution for a new revision cannot clear
+the old one; old/reidentified roots require applicability screening at the new target.
+Raw materiality reclassification, generic supersession, a new empty result, an unavailable
+recovery artifact or an owner acknowledgement never supplies the proposed resolution.
+A result-only typed proposal with no eligible passing review stays proposed. A slot does not
+reopen an answered REVIEW(s,r); unavailable ordinary review routes remain an explicit wait,
+not a promise that another fresh task can clear the gap. Source records
+remain retained; a later challenge/loss restores an ineffective disposition's gap. Other
+judgment vetoes and failing assessments keep their own owners and ending routes.
+
+### S-37. Projection and the exact gate predicate
+
+Use the amendment's single population/projection for renderer and Admission. The two-class
+term is exactly ACCEPT + UNQUALIFIED + any effective MATERIAL_UNCERTAINTY/BLOCKER root;
+C75-A's unknown-coverage refusal is a separate term. NON_MATERIAL_LIMITATION,
+PROVISIONAL_CONTINUATION and PROSPECTIVE_RETENTION_TRIGGER do not by themselves satisfy
+that term. They confer no validity or override authority. Required unavailable/disputed/stale
+evidence, INADEQUATE, standing adverse judgments, holder minima, NATIVE D1/D2 assessments
+and QUALIFIED's P cap remain independent. GATE never discharges provisionally. REJECT keeps
+its own gate/holder/core checks and is not subjected to the ACCEPT-only exclusion.
+
+The core exposes known gaps, unknown coverage, native asserter versus classifier, scoped
+resolution evidence, conflicts and waiting route. Same-artifact assertions stay separate;
+repeated references to one root are deduplicated. The exact shown core is retained, with a
+new showing/signature after any material change. Later information does not rewrite an old
+decision or silently supply an extra supporting premise.
+
+### S-38. Proposed register rows and 7b-0 hand-back
+
+| Owner row to settle later | Proposed behavior | Real-owner acceptance owed after build |
+|---|---|---|
+| M/C §13.5; M §13.6 | typed shape, all-result trigger under A, absent vs empty, native provenance, source descriptors | signed result admission and result-only conformance for every role/outcome; malformed/absent/NONE/ref-only negatives; old schema controls |
+| M §5, §13.5; C §13.5 | scoped roots, eligible dispositions, finite source closure and witnesses | actual derivation and review/contract bindings; two independent assertions, conflicts/replacement, nonacting/stale/revoked/provisional/loss/revision/carry cases; no S2-to-S3 dependency |
+| M/C §16.6; gate §4.3 | exact exclusion, unknown coverage separately, retained-core projection | actual Renderer → retained core → signed decide → Admission; omitted/edited/stale/wrong-target core negatives, all five classes, required evidence, no circular witness |
+| M §§3.6/27.2; SD-259; F1 | `/4` only, old histories unchanged, no real-ledger reach | signed fixture activation/migration/replay; earlier-system refusals; actual production entry-boundary refusals for both gate outcomes and TASK_RESULT |
+
+These are **proposed row deltas**, not edits to the register. Sequence: models → cross-family
+check and C75/C76 → accepted Manual/catalogue text and reviewed register disposition →
+reviewed 7b-0 detailing → authorized fixture build/qualification. 7b-0 retains the producer
+proposal's holder/core/basis/minimum/P-cap/veto and ACCEPT-only revision-first work, SD-258's
+valid-REJECT salvage control and `/4` activation. Its positive cases execute only after the
+producer is enabled; refusal/projection tests can precede that. F1 remains before validation
+and salvage. No `/5`, production opt-in, actual schema migration or real-ledger inventory.
+G2/G3 and L10 reporting follow SD-257: positive-gate cells unexecuted until the qualified
+producer exists; a model pass is not their execution.
+
+### Model cases and evidence limits
+
+`models/missing_records_gl.py` is the bounded semantic model; literal expected outcomes are
+in `models/cases_gl_missing_records.py`, all under the **proposed** reading. Registration in
+`models/run_models.py` adds only this case module. They cover shapes, five classes, unknown
+coverage and omissions, outside-result sources, duplicates, permitted/invalid resolutions,
+revision/frame/loss/conflicts, exact exclusion, retained-core drift and F1. Named wrong
+readings test omission-to-zero, live-results-only, author/self relief, latest-wins, cross-target
+relief, provisionals, and the gate's independent guards. The model does not import production
+code or validate real credentials, reference reach, schema migration, review authority or
+semantic completeness. Its primitive current/independent/acting inputs are explicit fixtures.
+No production oracle may be generated by executing this model; expectations come from the
+accepted row after stakeholder disposition. Exact case counts/run results are in the completed
+author report, alongside commit and bundle identities.
+
+### Memory and scope
+
+P1/SD-144 independently binds the project-designated main publication at
+`af02a1ac6236e51e99fec3b981f88c0fa3317699`, PEM blob
+`e389eea6f0820760d7fe8e0b9ea1d7e4b923b621`; `origin/main` resolves there in this clone.
+The exact publication validates as schema 1, five families, no notices, with no errors.
+All five canonical metadata blocks were inspected. Its SSDS coverage is UNINITIALIZED;
+that cannot prove no relevant history. The branch's old protocol PEM is not a validated
+same-branch overlay and is not composed. Bounded fallback is the bound owner and batch-12 /
+gate-producer evidence above. No mature mechanism is replaced or memory updated.
+
+```yaml
+pem_basis:
+  accepted_project_state: af02a1ac6236e51e99fec3b981f88c0fa3317699
+  accepted_pem: "hjin98/scientific-software-development-system@af02a1ac6236e51e99fec3b981f88c0fa3317699:PROJECT-ENGINEERING-MEMORY.md"
+  candidate_overlay_semantic_candidate: NONE
+has:
+  - id: DS-001
+    disposition: REVIEW_REQUIRED
+    reason: External proxy-proof lesson not requalified; Manual 31 independently limits these models.
+  - id: PC-001
+    disposition: NOT_APPLICABLE
+    reason: No frozen protocol resource or profile replacement.
+  - id: FF-001
+    disposition: NOT_APPLICABLE
+    reason: No immutable fallback publication.
+  - id: SP-001
+    disposition: NOT_APPLICABLE
+    reason: No source routing or generated package change.
+  - id: SP-002
+    disposition: NOT_APPLICABLE
+    reason: No successor fallback or recovery publication.
+```
+
+No product code, Manual, catalogue, register, plan, ledger, source protocol or release state
+is changed. Cross-family Review, stakeholder answers, applicability in actual ledgers,
+production qualification and G2/G3 closure remain owed. The author report supplies the
+required findings, null envelope and variant accounting; no independent check is invented.
