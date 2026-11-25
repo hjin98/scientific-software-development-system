@@ -160,6 +160,12 @@ def is_subject_cutover(fields: Mapping[str, Any]) -> bool:
     return set(fields) == {"subject", "from", "to", "quiescence"}
 
 
+def is_unit_cutover(fields: Mapping[str, Any]) -> bool:
+    """The closed native-entry unit form; activation and geometry are separate."""
+
+    return set(fields) == {"unit", "from", "to", "quiescence"}
+
+
 UNIT_REV = shape({"unit": is_unit, "rev": is_digest})
 RECORD_REF = shape({"record": is_digest})
 RECORDS_REF = shape({"records": list_of(is_digest)})
@@ -829,7 +835,7 @@ def _mode_transition_form_problems(fields: Mapping[str, Any]) -> list[str]:
     """R157/7a-R2: exactly one closed form. The old unit form's ``from`` and ``to`` differ, and neither is
     ``NATIVE`` until L9's cutover (its quiescence list and resumed baseline belong there)."""
 
-    if set(fields) == {"subject", "mode"} or is_subject_cutover(fields):
+    if set(fields) == {"subject", "mode"} or is_subject_cutover(fields) or is_unit_cutover(fields):
         return []
     if set(fields) != {"unit", "from", "to"}:
         return ["a MODE_TRANSITION is {subject, mode}, {unit, from, to} or {subject, from, to, quiescence}, exactly one form"]

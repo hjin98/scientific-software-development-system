@@ -42,14 +42,14 @@ from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
 from ssds.derivation import dispatcher_collection
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
-from ssds.derivation import staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
+from ssds.derivation import unit_cutover_destinations, unit_cutover_codes, staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.derivation import FROZEN, triple_key
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Qualification, WitnessModel,
                                        checkpoint_body, checkpoint_message, currentness, host_keys, lineage_witnesses,
                                        qualify, segment_witnesses, segments)
-from ssds.ledger.read import (CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_subject_cutover, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
+from ssds.ledger.read import (CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_subject_cutover, is_unit_cutover, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
                               submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
@@ -1117,7 +1117,8 @@ class Admission:
                 problems = cutover_problems(support, record)
             elif not problems and "unit" in record["fields"]:
                 problems = transition_problems(support, record)
-                if not problems:
+                if not problems and not is_unit_cutover(record["fields"]):
+                    # Native unit admission and replay share their window check.
                     x = record["frame"]["transformation"]
                     workflow = Workflow(support)
                     items = workflow.items.all
@@ -1469,10 +1470,13 @@ class Admission:
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
+                native_wait = (change is not None
+                               and bool(reasons & {"ENACTMENT_MISSING", "ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"})
+                               and bool(unit_cutover_destinations(change)))
                 if change is not None and staged_cutover_integrations(change):
                     change = None  # retain 7a-R8 outside the bounded D1-D4 build
                 if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
-                                           or "ENACTMENT_CUTOVER" in reasons
+                                           or reasons & {"ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}
                                            or reasons & {"REF_INTAKE", "REF_REVIEW"}
                                            or self._integration_merits & {"REF_TARGET", "STALE_RETAINED"}):
                     change = None  # an unproved tenure start is never folded into the request trial
@@ -1496,7 +1500,7 @@ class Admission:
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
                     target_refused = bool(self._integration_merits & {"REF_TARGET", "STALE_RETAINED"})
                     # A terminal carrier refusal has no integration on which to decide a discharge claim.
-                    cutover_wait = "ENACTMENT_CUTOVER" in reasons
+                    cutover_wait = bool(reasons & {"ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}) or native_wait
                     after = None if target_refused or cutover_wait else last
                     # A suppressed integration has no post-integration discharge
                     # predicate to test. The other claim/legality checks still run.
@@ -2345,7 +2349,7 @@ def unread_target(record: Mapping[str, Any], *, offers: bool = False) -> bool:
     """Refuse unsupported forms before their step-2 readers run, preserving the R25 salvage path."""
 
     kind = record.get("kind")
-    if kind == "MODE_TRANSITION" and is_subject_cutover(record.get("fields", {})):
+    if kind == "MODE_TRANSITION" and (is_subject_cutover(record.get("fields", {})) or is_unit_cutover(record.get("fields", {}))):
         return True  # 7a-R3: the new lifecycle form never enters an ordinary request trial
     if kind not in _READ_TARGETS:
         return False
@@ -2633,7 +2637,7 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     if s.h.ruleset(s.n)["system"] in MODE_INHERITANCE_SYSTEMS:
         # Cutover proofs have their own non-merit token; other tenure starts retain theirs.
         missing_enactment = any(proof.waiting_for for proof in enactment_preflight(support, frame)
-                                if proof.subject not in frame.cutovers)
+                                if proof.subject not in frame.cutovers and proof.subject not in unit_cutover_destinations(frame))
     else:
         missing_enactment = any(not support.prospectively_accepted(x, uid) for uid in frame.structural.tenure_starts)
     move_code = move_approval_code(support, frame)
@@ -2648,8 +2652,19 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
         # An atomic request cannot contribute its own conditions 1-4. Rebuild Y
         # on that held prefix rather than exposing the request trial to the query.
         premise_frame = integration_frame(candidate, premise_head, head) if held is not None else frame
-        if isinstance(premise_frame, Frame) and any(q.missing for q in cutover_conditions(premise_head, premise_frame)):
-            codes.add("ENACTMENT_CUTOVER")
+        if held is not None and not isinstance(premise_frame, Frame):
+            # No producing result in H means no admissible own unit decision.
+            # Inspect the already computed Y: its virtual rebase commit need
+            # not have been materialized, and no held frame can establish it.
+            if unit_cutover_destinations(frame):
+                codes.add("ENACTMENT_MISSING")
+        elif isinstance(premise_frame, Frame):
+            if any(q.missing for q in cutover_conditions(premise_head, premise_frame)):
+                codes.add("ENACTMENT_CUTOVER")
+            native_codes = unit_cutover_codes(premise_head, premise_frame)
+            codes |= native_codes
+            if "REF_TARGET" in native_codes and integration_merits is not None:
+                integration_merits.add("REF_TARGET")
     framed = frame_state(s.h, s.n, y.id, s, transformation=y)  # D_n[Y] (R96)
     if plan is not None and framed is not None:
         after = framed.plans.plans.get(plan)

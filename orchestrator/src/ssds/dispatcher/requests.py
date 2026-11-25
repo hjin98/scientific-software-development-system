@@ -30,7 +30,7 @@ import json
 from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
-from ssds.derivation import staged_cutover_integrations, cutover_conditions, OfferIntegrationCheck, integration_offer_check, move_approval_code
+from ssds.derivation import unit_cutover_codes, staged_cutover_integrations, cutover_conditions, OfferIntegrationCheck, integration_offer_check, move_approval_code
 from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
                              integration_target, integration_trial, passing, transformation_of)
 
@@ -146,12 +146,13 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
         if submitting is not None else None
     if offer_check is not None and offer_check.dispatcher_wait:
         unmet.add("intake")
+    native_codes = unit_cutover_codes(workflow.d, frame)
     cutover_missing = any(q.missing for q in cutover_conditions(workflow.d, frame))
     enactments = enactment_preflight(workflow.d, frame)
     move_code = move_approval_code(workflow.d, frame)
-    if staged_cutover_integrations(frame) or cutover_missing or any(proof.waiting_for for proof in enactments) or move_code == "ENACTMENT_MISSING":
+    if staged_cutover_integrations(frame) or cutover_missing or any(proof.waiting_for for proof in enactments) or move_code == "ENACTMENT_MISSING" or native_codes & {"ENACTMENT_MISSING", "ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}:
         unmet.add("enactment")
-    if claimed is not None and "enactment" not in unmet and move_code != "REF_TARGET":
+    if claimed is not None and "enactment" not in unmet and move_code != "REF_TARGET" and "REF_TARGET" not in native_codes:
         # Only evaluate a claimed predicate on an enactable Y. CONTRACT has no discharge predicate (R125).
         after = Workflow(integration_trial(workflow.d, frame, head))
         item = after.items.of(o)

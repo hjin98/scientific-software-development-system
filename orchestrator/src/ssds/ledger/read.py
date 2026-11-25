@@ -35,6 +35,7 @@ from .schema import (
     CUTOVER_RULESET,
     JOINT_FIXTURE_SYSTEMS,
     is_subject_cutover,
+    is_unit_cutover,
     MODE_INHERITANCE_SYSTEMS,
     LIFECYCLE_TIER,
     MEMORY_NONE_REASON,

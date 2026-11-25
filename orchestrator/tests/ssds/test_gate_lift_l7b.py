@@ -365,7 +365,7 @@ class EquivalentSuccessors(unittest.TestCase):
         m.sc.admit()
         h = history(m.sc, parents=m.parents)
         payload = json.loads(h.checkpoint(n))
-        self.assertEqual(payload["key"]["system"], "ssds-derivation/6")  # 7b-i-R10: changed cutover fold invalidates /4 and /5
+        self.assertEqual(payload["key"]["system"], "ssds-derivation/9")  # 7b-ii-R10: repaired native effect validation invalidates earlier caches
         self.assertNotIn("rebases", json.dumps(payload["body"]))
         resumed = history(m.sc, parents=m.parents, checkpoint=h.checkpoint(n))
         self.assertEqual(resumed.rebases, h.rebases)

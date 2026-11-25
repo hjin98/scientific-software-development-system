@@ -1238,8 +1238,9 @@ class Workflow:
     def cutover_workflow(self, transformation: str) -> "Workflow | None":
         """The pending /4 cutover's real workflow, for explicit frame consumers (7a-R6).
 
-        This is a view, never an admitted-state obligation or a journal fact. In
-        particular a frame at a prefix before its cutover record supplies none.
+        This is a view, never an admitted-state obligation or a journal fact.
+        Subject mode-only cutovers need their admitted record; a native unit
+        destination's structural proposal supplies its frame before approval.
         """
 
         from ssds.ledger.read import CUTOVER_RULESET
@@ -1248,9 +1249,13 @@ class Workflow:
         if self.s.frame is not None or self.s.h.ruleset(self.s.n)["system"] != CUTOVER_RULESET:
             return None
         enactment = self.s.enactment(transformation)
-        if enactment is None or enactment in self.s.integrated or not records(self.s, enactment):
+        if enactment is None or enactment in self.s.integrated:
             return None
         framed = self._frame_support(transformation)
+        from .unit_cutover import destinations
+
+        if not records(self.s, enactment) and (framed is None or not destinations(framed.s.frame)):
+            return None
         return Workflow(framed) if framed is not None else None
 
     def task_workflow(self, request: Any) -> "Workflow":

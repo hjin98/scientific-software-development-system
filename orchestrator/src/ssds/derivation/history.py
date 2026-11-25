@@ -27,7 +27,7 @@ from ssds.content import (
     decl_to_json,
     value_from_json,
 )
-from ssds.ledger.read import CUTOVER_RULESET, is_subject_cutover, JOINT_FIXTURE_SYSTEMS, L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, SCHEMA_VERSION, SUPPORTED_SYSTEMS, Chain, submits
+from ssds.ledger.read import CUTOVER_RULESET, is_subject_cutover, is_unit_cutover, JOINT_FIXTURE_SYSTEMS, L8KN_RULESET, MODE_INHERITANCE_SYSTEMS, SCHEMA_VERSION, SUPPORTED_SYSTEMS, Chain, submits
 
 from .modes import admitted_mode, initial_modes
 
@@ -57,7 +57,10 @@ class RecordFact:
 #: the retained admitted effect tree when the entry's prior system is ssds-rules/2 (L8i, SD-191 and SD-196).
 # Version 5 validates and folds subject cutover at its integrating admission.
 # Version 6 also retains the resume's staged boundary for other subject kinds.
-DERIVATION_VERSION = "ssds-derivation/6"
+# Version 7 validates native unit premises before membership folds and binds enlarged destinations.
+# Version 8 also validates a native unit record's original pending-carrier window on replay.
+# Version 9 rejects native deltas smuggled under an ordinary or targetless carrier.
+DERIVATION_VERSION = "ssds-derivation/9"
 
 
 class CheckpointInvalid(ValueError):
@@ -166,10 +169,14 @@ class History:
                 problem = f"mode transition lacks its verifying human approval at position {entry.position}"
         cutover_modes = {}
         if problem is None and ruleset["system"] == CUTOVER_RULESET and body["entry_kind"] == "ADMISSION" \
-                and body["admission"]["decision"] == "ACCEPT" and body["admission"].get("integrates"):
-            from .cutover import integration_effect
+                and body["admission"]["decision"] == "ACCEPT":
+            from .unit_cutover import integration_effect as unit_effect
 
-            cutover_modes = integration_effect(self, entry.position, body["admission"])
+            unit_effect(self, entry.position, body["admission"])
+            if body["admission"].get("integrates"):
+                from .cutover import integration_effect
+
+                cutover_modes = integration_effect(self, entry.position, body["admission"])
         if problem is not None:
             from .publication import Undecidable
 
@@ -780,8 +787,9 @@ def _entry_system_problem(entry, before: str, after: str) -> str | None:
         return problem
     lifecycle = entry.lifecycle
     if lifecycle and lifecycle["kind"] == "MODE_TRANSITION":
-        if is_subject_cutover(lifecycle["fields"]) and before != CUTOVER_RULESET:
-            return f"subject cutover is unsupported at position {position}"
+        if (is_subject_cutover(lifecycle["fields"]) or is_unit_cutover(lifecycle["fields"])) and before != CUTOVER_RULESET:
+            form = "unit" if is_unit_cutover(lifecycle["fields"]) else "subject"
+            return f"{form} cutover is unsupported at position {position}"
         if before == CUTOVER_RULESET and "mode" in lifecycle["fields"] and \
                 lifecycle["fields"]["mode"]["mode"] == "NATIVE":
             return f"SCHEMA_RECORD: native subject transition needs the cutover form at position {position}"

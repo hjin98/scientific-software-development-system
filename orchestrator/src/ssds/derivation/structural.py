@@ -180,13 +180,21 @@ class StructuralCheck:
         out = []
         _, covered = self.mode_moves
         # Cover exactly units that stay in the named whole subject. A membership move
-        # into/out of it still needs its own supported route (7a-R5; 7b-ii is unbuilt).
+        # into/out of it still needs its own legal unit geometry (7a-R5; 7b-ii-R2).
         covered = set(covered)
         for subject, fact in self.frame.cutovers.items():
             if dict(fact.record["fields"]["from"]) != dict(self.h.mode(self.frame.n, subject)):
                 out.append(Finding("STRUCT_MODE_MIXED", subject, "cutover source differs from the admitted mode"))
             covered.update(uid for uid in before.units.keys() & after.units.keys()
                            if before.subj(uid) == after.subj(uid) == subject)
+        from .unit_cutover import records as unit_records
+        from .state import State
+
+        for fact in unit_records(self.s, self.frame.enactment):
+            prior = State(self.h, fact.position - 1)
+            source = prior.view.structure.subj(fact.record["fields"]["unit"])
+            if source is not None and dict(fact.record["fields"]["from"]) != dict(self.h.mode(self.frame.n, source)):
+                out.append(Finding("STRUCT_MODE_MIXED", source, "unit cutover source differs from admitted mode"))
         l8kn = self.h.ruleset(self.frame.n)["system"] in JOINT_FIXTURE_SYSTEMS
         for uid, mode in self.frame.mode_assignments.items():
             if mode.mixed:
@@ -223,7 +231,8 @@ class StructuralCheck:
         A newly declared subject is neither."""
 
         return tuple(sorted(set(tenure_starts(self.frame.head_view.structure, self.structure,
-                                             self.h.former_subjects(self.frame.n))) | set(self.frame.cutovers)))
+                                             self.h.former_subjects(self.frame.n))) | set(self.frame.cutovers)
+                            | {m.destination for m in self.mode_moves[0].values() if m.after[0] == "NATIVE"}))
 
     def source_subject(self, uid: str) -> str | None:
         """The held source subject of a promotion or restoration under the inheritance ruleset."""
