@@ -355,6 +355,7 @@ class EngineWiring(unittest.TestCase):
         frame.exists = exists
         frame.entry_deltas.return_value = []
         frame.enactment = None
+        frame.cutovers = {}  # no enactment has no own cutover facts (7a-R4)
         frame.write_set = {}  # F42 reads the write set (gate-lift plan §4.7, R66)
         return frame
 
