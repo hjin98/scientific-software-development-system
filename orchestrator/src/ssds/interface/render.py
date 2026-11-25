@@ -766,7 +766,7 @@ class Renderer:
             "open challenges, quarantine, loss and provisional states:", self._open_states(work),
             "tensions found by the relying search:",
             *[f"- {_json(t)}" for t in (derivation.queries.tensions(self.w, subject) if subject else [])],
-            "known missing realized records: Admission classifies them (Phase F); none recorded"])
+            "known missing realized records: classification is not implemented (SC-GP-R1; SD-255)"])
         rev = self.s.cur(subject) if subject in self.s.view.structure.units else None
         earlier = []
         for kind in ("GATE_DECISION", "ACCEPTANCE"):

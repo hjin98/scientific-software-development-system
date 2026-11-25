@@ -6,9 +6,10 @@ The underived principal control also uses signed Admission. No real ledger, netw
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 import unittest
 
-from ssds.derivation import Workflow
+from ssds.derivation import Workflow, derive
 from ssds.derivation.context import derived_context, producing_context
 from ssds.derivation.state import UNKNOWN
 from ssds.derivation.workflow import make
@@ -17,7 +18,7 @@ from ssds.ledger.read import transformation_id, with_id
 
 from . import test_gate_lift_l7f as l7f
 from . import test_gate_lift_l9c as l9c
-from ._fixtures import admission_body, record, structure_of, tree
+from ._fixtures import admission_body, chain_of, record, structure_of, tree
 from ._scenario import agent, fresh, judgment, retained_output_units, structure_deltas
 from .test_gate_lift_l8b import partition_spent
 from .test_judgment import History, key
@@ -133,8 +134,95 @@ class Underived(l7f.CaseB):
                          "Manual §5.10 (f): the producing session remains excluded")
 
 
+class EmptyReviewPolicy(EmptyPart):
+    """SD-248 / item 144: use distinct plan and default owners to discriminate F-W2 N4."""
+
+    def extra_policy(self):
+        return super().extra_policy() + (f'\n[domains.plan]\nowner = "{self.human()}"\n'
+                                        '[domains.""]\nowner = "human:SHA256:default"\n')
+
+    def test_empty_part_uses_plan_owner_and_nonempty_review_keeps_its_domain(self):
+        rid = self.empty_review()
+        w = self.w()
+        j = w.d.j
+        self.assertEqual(w.s.view.structure.domain(w.items.all[0].plan), "plan")
+        self.assertEqual(j.domain_of(w.s.record(rid)), "plan", "SD-248: the producing obligation's domain")
+        self.assertEqual(j.owner(w.s.record(rid)), self.human(), "SD-248: not the default owner")
+        sibling = next(r for r in w.s.of_kind("REVIEW")
+                       if w.s.record(r)["target"].get("transformation") == self.x0)
+        self.assertTrue(j.judged_content(sibling), "nonempty control")
+        self.assertIsNone(j.domain_of(w.s.record(sibling)),
+                          "Manual §5.10 (e): EVIDENCE_RECORD content has no D1-D4 or plan domain")
+        self.assertEqual(j.owner(w.s.record(sibling)), "human:SHA256:default")
+
+    def test_empty_item_review_uses_plan_owner(self):
+        partition_spent(self)
+        self.work_part(0, {})
+        self.work_part(1, {})
+        o = self.item_review()
+        got, review, _ = self.by_reviewer(o, self.item_verdict(o.target, basis=[]))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        w = self.w()
+        self.assertFalse(w.d.j.judged_content(review["id"]))
+        self.assertEqual(w.d.j.domain_of(review), w.domain_of(o), "SD-248: same domain as the obligation")
+        self.assertEqual(w.d.j.owner(review), self.human(), "SD-248: plan owner, not default")
+
+    def changed_plan_domain_workflow(self):
+        """Derivation-only kind migration: today's Admission cannot release an old domain (F16).
+
+        Extend the signed fixture history below the derivation owner, without mocking historical
+        resolution. This qualifies Judgments on that history, not Admission of a kind migration.
+        """
+        w = self.w()
+        manifest = self.text(".ssds/manifest.toml")
+        old = 'id = "plan.work"\nkind = "PLAN"'
+        self.assertEqual(manifest.count(old), 1)
+        moved = self.candidate_on(self.head(), {
+            ".ssds/manifest.toml": manifest.replace(old, 'id = "plan.work"\nkind = "D3"')})
+        before, after = w.s.view.structure, structure_of(self.trees(moved))
+        n = w.s.n + 1
+        body = admission_body(n, self.head(), moved, deltas=structure_deltas(before, after),
+                              integrates=transformation_id(self.head(), moved))
+        entry = replace(chain_of("demo", [body]).entries[0], position=n, digest="sha256:" + "ef" * 32)
+        # Keep every original digest/object: target.at and stored task envelopes name them.
+        chain = replace(w.s.h.chain, entries=(*w.s.h.chain.entries, entry))
+        changed = Workflow(derive(chain, self.trees))
+        self.assertEqual(changed.s.view.structure.domain("plan.work"), "D3")
+        return changed
+
+    def test_empty_part_domain_uses_issue_position_after_plan_domain_changes(self):
+        """SD-248 / Manual §5.10(e): producing obligation at issue, not the changed head (N1)."""
+        rid = self.empty_review()
+        position = self.issued1.envelope["issued_at_position"]
+        w = self.changed_plan_domain_workflow()
+        historical = Workflow.historical(w.s.h, position)
+        self.assertLess(position, w.s.n)
+        self.assertEqual(historical.s.view.structure.domain("plan.work"), "plan")
+        self.assertFalse(w.d.j.judged_content(rid), "SD-248: W stays empty")
+        self.assertEqual(w.d.j.domain_of(w.s.record(rid)), "plan", "SD-248: issue-position plan domain")
+        self.assertEqual(w.d.j.owner(w.s.record(rid)), self.human(), "SD-248: historical plan policy domain")
+
+    def test_empty_item_domain_uses_target_at_after_plan_domain_changes(self):
+        """SD-248 / Manual §5.10(e): integrated ITEM at target.at, not the changed head (N1)."""
+        partition_spent(self)
+        self.work_part(0, {})
+        self.work_part(1, {})
+        o = self.item_review()
+        got, review, _ = self.by_reviewer(o, self.item_verdict(o.target, basis=[]))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        at = review["target"]["at"]
+        w = self.changed_plan_domain_workflow()
+        position = w.d.j._position_of_state(at)
+        self.assertIsNotNone(position)
+        self.assertLess(position, w.s.n)
+        self.assertEqual(Workflow.historical(w.s.h, position).s.view.structure.domain("plan.work"), "plan")
+        self.assertFalse(w.d.j.judged_content(review["id"]), "SD-248: W stays empty")
+        self.assertEqual(w.d.j.domain_of(review), "plan", "SD-248: target.at plan domain")
+        self.assertEqual(w.d.j.owner(review), self.human(), "SD-248: historical plan policy domain")
+
+
 # Inherited tests keep their original modules and owners; these classes borrow fixture machinery only.
-for _class, _base in ((EmptyPart, l9c.ItemLevelBuild), (Underived, l7f.CaseB)):
+for _class, _base in ((EmptyPart, l9c.ItemLevelBuild), (Underived, l7f.CaseB), (EmptyReviewPolicy, EmptyPart)):
     for _name in dir(_base):
         if _name.startswith("test_") and _name not in _class.__dict__:
             setattr(_class, _name, None)
