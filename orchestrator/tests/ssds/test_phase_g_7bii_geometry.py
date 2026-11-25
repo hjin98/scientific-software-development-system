@@ -30,12 +30,14 @@ class Geometry(TestCase):
                  NativeUnit.MOVED.replace('scope = [{ prefix = "pkg/sub/" }]','scope = [{ file = "pkg/sub/u.py" }]'),
                  NativeUnit.MOVED.replace('id = "s2"\nkind = "D3"','id = "s2"\nkind = "D2"'),
                  NativeUnit.MOVED.replace('part_of = "s2"','part_of = "missing"'))
-        for moved in invalid:
+        for index,moved in enumerate(invalid):
             class Case(NativeUnit):
                 MOVED=moved
             with self.subTest(moved=moved),fixture(Case) as f:
                 with self.assertRaises(AssertionError):
                     f.prepare()
+                if index == 2:
+                    self.assertIn('SCHEMA_UNSUPPORTED',{finding.code for finding in f.frame().structural.findings})
 
     def test_t28_existing_native_destination_only(self):
         class NonNative(NativeUnit):

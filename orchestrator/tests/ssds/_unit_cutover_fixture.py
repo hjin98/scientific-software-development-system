@@ -29,7 +29,9 @@ class NativeUnit(Cutover4IntegrationFixture):
 
     def query(self):
         from ssds.derivation.unit_cutover import conditions
-        return conditions(self.derive(), self.frame())
+        from ssds.admission.engine import integration_frame
+        head=self.derive()
+        return conditions(head, integration_frame(self.cand, head))
 
     def qualify(self):
         self.proposal(); self.prepare(); self.cutover()

@@ -1,4 +1,4 @@
-"""Geometry of the joint fixture's non-NATIVE unit transitions, before approvals."""
+"""Geometry and retained approvals of the joint fixture's unit transitions."""
 
 from __future__ import annotations
 
@@ -193,13 +193,13 @@ def move_approval_code(support, final) -> str | None:
         record = fact.record
         fields = record["fields"]
         unit = fields.get("unit")
-        if unit is None or record["frame"] != {"transformation": x}:
+        if unit is None or is_unit_cutover(fields) or record["frame"] != {"transformation": x}:
             continue
         move = moves.get(unit)
         if (move is None or (mode_key(fields["from"]), mode_key(fields["to"])) != (move.before, move.after)) \
                 and _current_approval(support, fact, final):
             return "REF_TARGET"  # the held modes invalidated the signed crossing
-    counts = [_matching_approvals(support, final, move) for move in moves.values()]
+    counts = [_matching_approvals(support, final, move) for move in moves.values() if move.after[0] != "NATIVE"]
     if any(count > 1 for count in counts):
         return "REF_TARGET"
     return "ENACTMENT_MISSING" if 0 in counts else None
@@ -216,7 +216,7 @@ def _matching_approvals(support, final, move):
     for rid in state.of_kind("MODE_TRANSITION"):
         fact = state.records[rid]
         record = fact.record
-        if record["fields"].get("unit") != move.unit or record["frame"] != {"transformation": x} \
+        if is_unit_cutover(record["fields"]) or record["fields"].get("unit") != move.unit or record["frame"] != {"transformation": x} \
                 or not _current_approval(support, fact, final):
             continue
         prior = State(state.h, fact.position - 1)

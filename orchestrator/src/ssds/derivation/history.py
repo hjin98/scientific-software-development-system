@@ -57,7 +57,8 @@ class RecordFact:
 #: the retained admitted effect tree when the entry's prior system is ssds-rules/2 (L8i, SD-191 and SD-196).
 # Version 5 validates and folds subject cutover at its integrating admission.
 # Version 6 also retains the resume's staged boundary for other subject kinds.
-DERIVATION_VERSION = "ssds-derivation/6"
+# Version 7 validates native unit premises before membership folds and binds enlarged destinations.
+DERIVATION_VERSION = "ssds-derivation/7"
 
 
 class CheckpointInvalid(ValueError):
@@ -166,13 +167,14 @@ class History:
                 problem = f"mode transition lacks its verifying human approval at position {entry.position}"
         cutover_modes = {}
         if problem is None and ruleset["system"] == CUTOVER_RULESET and body["entry_kind"] == "ADMISSION" \
-                and body["admission"]["decision"] == "ACCEPT" and body["admission"].get("integrates"):
-            from .cutover import integration_effect
-
+                and body["admission"]["decision"] == "ACCEPT":
             from .unit_cutover import integration_effect as unit_effect
 
             unit_effect(self, entry.position, body["admission"])
-            cutover_modes = integration_effect(self, entry.position, body["admission"])
+            if body["admission"].get("integrates"):
+                from .cutover import integration_effect
+
+                cutover_modes = integration_effect(self, entry.position, body["admission"])
         if problem is not None:
             from .publication import Undecidable
 

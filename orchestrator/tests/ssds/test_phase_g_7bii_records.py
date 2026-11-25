@@ -46,14 +46,14 @@ class NativeRecords(TestCase):
             self.assertEqual(f.frame().structure.subj('u'),'s2')
             f.cutover()
 
-    def test_t5_inspectable_composite_and_staged_guard(self):
+    def test_t5_inspectable_composite_and_integration_premises(self):
         from ssds.admission.engine import integration_codes
         with fixture() as f:
             frame=f.prepare()
             self.assertTrue(frame.exists,frame.structural.findings)
             self.assertEqual(frame.structural.mode_moves[0]['p'].members,('p','u'))
             f.cutover(); f.review()
-            self.assertEqual(integration_codes(f.cand,f.derive(),f.task.binding(f.integrating_request())),{'SCHEMA_UNSUPPORTED'})
+            self.assertEqual(integration_codes(f.cand,f.derive(),f.task.binding(f.integrating_request())),{'ENACTMENT_CUTOVER','ENACTMENT_RELEASE'})
             got=f.composed().admit(f.integrating_request())
             self.assertEqual(got.decision,'REJECT')
             self.assertEqual(f.state().view.structure.subj('u'),'s1')
