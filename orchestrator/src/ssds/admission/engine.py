@@ -1397,8 +1397,9 @@ class Admission:
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
-                native_wait = (change is not None and bool(unit_cutover_destinations(change))
-                               and bool(reasons & {"ENACTMENT_MISSING", "ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}))
+                native_wait = (change is not None
+                               and bool(reasons & {"ENACTMENT_MISSING", "ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"})
+                               and bool(unit_cutover_destinations(change)))
                 if change is not None and staged_cutover_integrations(change):
                     change = None  # retain 7a-R8 outside the bounded D1-D4 build
                 if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
