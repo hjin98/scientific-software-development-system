@@ -1550,10 +1550,15 @@ class Workflow:
                 continue
             if subject and self._revised_kind(subject) and self.s.runs.named(rid, subject) != self.s.runs.rid(subject):
                 continue
-            if o.kind == "ACCEPT" and cutover_system and not self.d.counts_for_tenure(rid, subject):
-                # §1.6/§7.6 on /4: an acceptance that counts for no current (or prospective) tenure answers no ACCEPT,
-                # so one is owed again where a round trip returns an exact earlier triple (an earlier tenure's j, or
-                # SD-254's jpre in a re-cutover frame), as ACC and condition 3 read it (7b-iv-R2/R5/R9, SD-252)
+            if o.kind == "ACCEPT" and cutover_system and self.d.passing(rid) \
+                    and not self.d.counts_for_tenure(rid, subject):
+                # §1.6/§7.6 on /4: acceptance belongs to a tenure, so a passing acceptance that counts for no current
+                # (or prospective) tenure answers no ACCEPT, and one is owed again where a round trip returns an exact
+                # earlier triple (an earlier tenure's j, or SD-254's jpre in a re-cutover frame), as ACC and condition
+                # 3 read it (7b-iv-R2/R5/R9, SD-252). An adverse acceptance has no tenure term: its objection reaches
+                # the same triple in any frame or tenure and survives tenure changes (§1.6, §5.10 (c)), so while it
+                # acts it still answers (§10.3), and whether it closes the obligation REFUSED is discharge's standing
+                # reading (stands_adverse, §5.10 (d,g), §10.4), not this filter (7b-iv repair B1)
                 continue
             out.append(rid)
         return out

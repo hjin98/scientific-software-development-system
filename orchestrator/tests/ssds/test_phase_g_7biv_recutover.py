@@ -338,6 +338,72 @@ class Witness(TestCase):
             self.assertTrue(fs.earlier_native_tenure(fs.s, jpre["id"], "s1"))
 
 
+class AdverseAnswer(TestCase):
+    """Repair B1; Manual §1.6 (acceptance belongs to a tenure; objections survive tenure changes), §5.10 (c) (an
+    adverse ACCEPTANCE reaches the same triple in any frame or tenure), §5.10 (d,g)/§10.4 (REFUSED while it stands),
+    §10.3 (an adverse answer closes the obligation, never dispatched again); SD-252's frame-consumer coherence is about
+    passing answers only. Adopted from the Codex review's ``test_adverse_acceptance_across_tenure``."""
+
+    def test_adverse_acceptance_across_tenure(self):
+        """An authenticated human's ACCEPTANCE FAIL on k1's exact triple, subject rollback kb, a new pending carrier on
+        the same bytes with its cutover record and review: in that re-cutover's prospective native frame the adverse
+        judgment still acts and stands, so it stays an answer, ACCEPT is REFUSED and ANSWERED (not dispatched), and
+        no passing witness exists for condition 3."""
+        from ._fixtures import record
+        with fixture() as f:
+            _, k1 = f.first()
+            triple = dict(zip(("subject", "scope_id", "rev"), f.state().subject_triple("s1")))
+            adverse = record("ACCEPTANCE", target=triple, outcome="FAIL", actor=f.human())
+            got = f.by_human(adverse)
+            self.assertIn(adverse["id"], got.admitted, got)
+            w1 = f.workflow()
+            o1 = next(o for o in w1.obligations if o.kind == "ACCEPT" and o.target == triple)
+            self.assertEqual(w1.discharge(o1), "REFUSED", "in k1's own tenure")
+            kb = f.rollback()
+            f.carrier("again")
+            f.record_cutover()
+            f.review()
+            w = frame_workflow(f)
+            self.assertTrue(w.s.prospective_tenure("s1"), "a prospective native frame")
+            o = next(o for o in w.obligations if o.kind == "ACCEPT" and o.target == triple)
+            self.assertTrue(w.s.acts(adverse["id"]))
+            self.assertTrue(w.d.j.stands_adverse(adverse["id"]))
+            self.assertFalse(w.d.counts_for_tenure(adverse["id"], "s1"), "no tenure would count it as an acceptance")
+            self.assertEqual(w._answers(o), [adverse["id"]], "row 1: the eligible adverse answer is retained")
+            self.assertEqual(w.answer(o), adverse["id"])
+            self.assertEqual(w.discharge(o), "REFUSED", "row 2")
+            self.assertEqual(w.readiness(o).state, "ANSWERED", "row 3: never dispatched again (§10.3)")
+            self.assertNotIn(("ACCEPT", "s1"), {(t.kind, (t.target or {}).get("subject")) for t in ready_in_frame(f)
+                                                if t.kind == "ACCEPT"}, "and the Dispatcher issues no ACCEPT for it")
+            q = f.one()
+            self.assertEqual(q.conditions, (True, True, False, True, True, True), "row 4: no passing witness")
+            self.assertEqual((q.missing, q.acceptance), ((3,), None))
+            self.assertEqual(f.integrate().reasons, ("ENACTMENT_CUTOVER",), "not a gate-dependent case")
+            s = f.state()
+            self.assertEqual((s.mode_spec("s1"), s.tenure("s1")), (LEGACY, kb))
+
+    def test_passing_answers_keep_the_tenure_filter_beside_a_standing_adverse_one(self):
+        """The repair keeps the passing exclusion: in the same frame, k1's own j1 (an earlier tenure) is no answer,
+        while the adverse answer on the same triple is; an excluded passing answer never discharges around it."""
+        from ._fixtures import record
+        with fixture() as f:
+            e1, _ = f.first()
+            triple = dict(zip(("subject", "scope_id", "rev"), f.state().subject_triple("s1")))
+            adverse = record("ACCEPTANCE", target=triple, outcome="FAIL", actor=f.human())
+            self.assertIn(adverse["id"], f.by_human(adverse).admitted)
+            f.rollback()
+            f.carrier("again")
+            f.record_cutover()
+            f.review()
+            w = frame_workflow(f)
+            o = next(o for o in w.obligations if o.kind == "ACCEPT" and o.target == triple)
+            self.assertEqual(e1.witness["target"], triple)
+            self.assertTrue(w.s.acts(e1.witness["id"]))
+            self.assertFalse(w.d.counts_for_tenure(e1.witness["id"], "s1"))
+            self.assertNotIn(e1.witness["id"], w._answers(o), "the passing tenure filter stays")
+            self.assertEqual(w._answers(o), [adverse["id"]])
+
+
 class Conditions(TestCase):
     """T5; SD-228/SD-232, 7b-i-R2-R4/R8: the six conditions are read again on the held prefix and final Y2."""
 

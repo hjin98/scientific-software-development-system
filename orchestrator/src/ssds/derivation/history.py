@@ -65,7 +65,9 @@ class RecordFact:
 # Version 12 binds a /4 prospective acceptance of a subject continuing in its mode (a residual S) by §7.6 alone.
 # Version 13 excludes from a cutover an own acceptance used in a native frame of an earlier tenure (SD-254, 7b-iv);
 # on /4 an ACCEPT is answered only by an acceptance that counts for the (prospective) tenure, as ACC reads it.
-DERIVATION_VERSION = "ssds-derivation/13"
+# Version 14 confines that /4 answer filter to passing acceptances: a standing adverse acceptance still answers an ACCEPT
+# on its exact triple across tenures (Manual §1.6, §5.10 (c), §10.3; 7b-iv repair B1).
+DERIVATION_VERSION = "ssds-derivation/14"
 
 
 class CheckpointInvalid(ValueError):

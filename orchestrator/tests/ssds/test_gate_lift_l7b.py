@@ -365,7 +365,7 @@ class EquivalentSuccessors(unittest.TestCase):
         m.sc.admit()
         h = history(m.sc, parents=m.parents)
         payload = json.loads(h.checkpoint(n))
-        self.assertEqual(payload["key"]["system"], "ssds-derivation/13")  # 7b-iii-R8/R5 and 7b-iv-R9 (SD-254): rollback folds, residual binding and the witness exclusion
+        self.assertEqual(payload["key"]["system"], "ssds-derivation/14")  # 7b-iii-R8/R5 and 7b-iv-R9 (SD-254, repair B1): rollback folds, residual binding, the witness exclusion, adverse answers
         self.assertNotIn("rebases", json.dumps(payload["body"]))
         resumed = history(m.sc, parents=m.parents, checkpoint=h.checkpoint(n))
         self.assertEqual(resumed.rebases, h.rebases)

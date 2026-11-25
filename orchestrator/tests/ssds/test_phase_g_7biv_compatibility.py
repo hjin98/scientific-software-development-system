@@ -102,7 +102,8 @@ class PriorStage(TestCase):
                 return [(n, dict(State(h, n).mode_spec("s1")), State(h, n).tenure("s1")) for n in range(h.last + 1)]
             expected = view(cold)
             self.assertEqual(expected[k2][1:], (NATIVE, k2))
-            for old in ("ssds-derivation/8", "ssds-derivation/10", "ssds-derivation/11", "ssds-derivation/12"):
+            for old in ("ssds-derivation/8", "ssds-derivation/10", "ssds-derivation/11", "ssds-derivation/12",
+                        "ssds-derivation/13"):
                 stale = json.loads(cold.checkpoint(k2))
                 stale["key"]["system"] = old
                 with self.assertRaises(CheckpointInvalid):

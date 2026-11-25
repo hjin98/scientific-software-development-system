@@ -76,8 +76,8 @@ class Replay(TestCase):
                 self.assertEqual(json.loads(cache)["key"]["system"], DERIVATION_VERSION)
                 warm = history(f, cache)
                 self.assertEqual([snapshot(warm, n, witnesses) for n in range(warm.last + 1)], expected)
-            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/13")
-            for version in ("ssds-derivation/11", "ssds-derivation/12"):
+            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/14")  # /14: repair B1 (adverse ACCEPT answers)
+            for version in ("ssds-derivation/11", "ssds-derivation/12", "ssds-derivation/13"):
                 old = json.loads(caches[2])
                 old["key"]["system"] = version
                 with self.assertRaisesRegex(CheckpointInvalid, "key does not recompute"):
