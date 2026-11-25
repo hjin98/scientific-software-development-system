@@ -60,6 +60,24 @@ ITEM_ROUTE_OUTCOMES = frozenset({"AMEND", "PARTITION", "DECLINE", "CHALLENGE", "
 RECORD_DECISION_ANSWERS = frozenset({"AMEND", "PARTITION"})
 
 
+def _integrated_changes(history: Any, position: int) -> set[str]:
+    """§1.2/§10.4: /4 mode-only work retains its subject terms and outputs.
+
+    Read the existing effect-keyed owner on the two admitted states. Older
+    systems keep their recorded revision-based interpretation.
+    """
+    from ssds.content import write_set
+    from ssds.ledger.read import CUTOVER_RULESET
+    from .modes import write_modes
+
+    before, after = history.view(position - 1), history.view(position)
+    if history.ruleset(position - 1)['system'] == CUTOVER_RULESET:
+        return set(write_set(before, after,
+                             write_modes(before.structure, history.modes(position - 1), complete=True),
+                             write_modes(after.structure, history.modes(position), complete=True)))
+    return {u for u in after.structure.units if u not in before.structure.units or before.rev(u) != after.rev(u)}
+
+
 #: The decisions recurrence detection creates beside the item-route chains (S-10 items 2 and 9; SD-133 (a); SD-150):
 #: ``recurrence.discrepancy`` (signal 1's discrepancy part), ``recurrence.revert`` (signal 2), ``recurrence.template``
 #: (3) and ``recurrence.family`` (4), each a ``COORDINATE`` whose target names its signal under ``recurrence``. Signal
@@ -638,9 +656,7 @@ class ItemObligation(PendingReading):
         h = self.s.h
         changed: set[str] = set()
         for e in self.integrated:
-            before, after = h.view(e.integrated - 1), h.view(e.integrated)
-            changed |= {u for u in after.structure.units
-                        if u not in before.structure.units or before.rev(u) != after.rev(u)}
+            changed.update(_integrated_changes(h, e.integrated))
         latest = self.latest_integrated
         if latest is None:
             return {}
@@ -709,8 +725,7 @@ class ItemObligation(PendingReading):
             position = self.s.integrated.get(task) if x and self.s.enactment(x) == task else None
             if position is None:
                 continue
-            before, after = h.view(position - 1), h.view(position)
-            changed |= {u for u in after.structure.units if u not in before.structure.units or before.rev(u) != after.rev(u)}
+            changed.update(_integrated_changes(h, position))
         structure = self.s.view.structure
         return frozenset(s for s in (structure.subj(u) for u in changed if u in structure.units) if s)
 

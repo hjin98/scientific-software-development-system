@@ -1,0 +1,171 @@
+"""7b-i slice 2 consumer qualification; SD-257 excludes the unimplemented positive gate producer."""
+from contextlib import contextmanager
+from unittest import TestCase, expectedFailure
+from ssds.derivation import Support
+from ssds.derivation.cutover import conditions
+from ssds.ledger.read import with_id
+from ._cutover4_dispatch_fixture import Cutover4DispatchFixture
+from ._fixtures import record
+from ._scenario import on_record
+from .test_phase_g_7a_schema import LEGACY, NATIVE
+
+
+@contextmanager
+def native_fixture(domain, gates=False):
+    class Signed(Cutover4DispatchFixture):
+        DOMAIN = domain
+        GATES = ('ordinary',) if gates else ()
+        # §0.6 policy instance: no ordinary gates for integration-only control;
+        # the separate positive-gate cells retain the inherited ordinary gate.
+        def extra_policy(self):
+            text = super().extra_policy() + 'reconstruction_minimum = "OPAQUE"\n'
+            return text if gates else text.replace('gates = ["ordinary"]', 'gates = []')
+    f = Signed('runTest')
+    try:
+        f.setUp()
+        yield f
+    finally:
+        f.doCleanups()
+
+
+def assessed(f):
+    f.prepare_assessed()
+    old = f.frame_workflow().s.runs.named(f.result['id'], 's1')
+    f.cutover()
+    task, issued, text = f.dispatch()
+    r = f.revising_result(issued)
+    got = f.admit(f.signed(issued, [r]))
+    f.assertIn(r['id'], got.admitted)
+    accepted = f.acceptance('s1', frame=f.frame(), basis=[on_record(r['id'], mode='standing')])
+    f.review()
+    return old, r, accepted
+
+
+def gate_record(f, assessment=None, *, workflow=None, obligation=None):
+    w = workflow or f.frame_workflow()
+    if obligation is None:
+        obligation, = w.of_kind('GATE')
+    g = obligation
+    from .test_admission_requests import stored
+    from ssds.interface.render import Renderer
+    brief = Renderer(w, {}, lambda *_: None).gate(g)
+    # §16.6: retain the separable evidence core, not the whole task brief
+    # (whose embedded actor fingerprints are not plain-text object tokens).
+    text = dict(brief.sections)['1. Evidence core']
+    f.gate_objects = stored(text)
+    digest, = f.gate_objects
+    return record('GATE_DECISION', target={**g.target, 'core': digest},
+                  outcome='ACCEPT', actor=f.human(), frame={'transformation': f.x},
+                  basis=[on_record(assessment['id'], mode='standing')] if assessment is not None else [],
+                  fields={'adequacy': 'ADEQUATE', 'qualification': 'UNQUALIFIED'})
+
+
+def admit_gate(f, gate):
+    from ssds.admission.request import request_message
+    from ._fixtures import sshsig
+    req = f.request([gate], base_position=f.last().position, objects=f.gate_objects)
+    req['binding'] = {'human': {'actor': f.human(), 'signature': sshsig(f.private, request_message(req))}}
+    return f.admit(req)
+
+
+class Consumers(TestCase):
+    def test_t16_d1_d2_real_dispatch_assessment_acceptance_and_integration(self):
+        """R5/R11 as narrowed by SD-257: actual D1/D2 frame tasks, native run and first bound ACC at k."""
+        for domain in ('D1', 'D2'):
+            with self.subTest(domain=domain), native_fixture(domain) as f:
+                old, r, j = assessed(f)
+                held = Support(f.state())
+                from ssds.admission.engine import integration_frame
+                q, = conditions(held, integration_frame(f.cand, held))
+                self.assertEqual(q.missing, ())
+                run = f.frame_workflow().s.runs.rid('s1')
+                self.assertNotEqual(old, run)
+                k = f.publish_change()
+                d = f.derive()
+                self.assertEqual(d.s.mode_spec('s1'), NATIVE)
+                self.assertEqual(d.s.runs.rid('s1'), run)
+                self.assertEqual(d.s.runs.named(r['id'], 's1'), run)
+                self.assertTrue(d.binds_tenure(j['id'], 's1', k))
+                self.assertEqual(d.acceptances('s1'), [j['id']])
+
+    def test_t16_gate_refusal_premise_and_wait(self):
+        """SD-257/SC-7BI-BUILD-GATE-1: current producer refusal is explicit and ordinary gate remains owed."""
+        with native_fixture('D2', gates=True) as f:
+            _, r, _ = assessed(f)
+            gate = gate_record(f, r)
+            got = admit_gate(f, gate)
+            self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+            self.assertNotIn(gate['id'], got.admitted)
+            self.assertIn('gates', f.due().unmet)
+            refused = f.composed().admit(f.integrating_request())
+            self.assertEqual(refused.decision, 'REJECT')
+            self.assertIn('OBLIGATION_PREDICATE_UNMET', refused.reasons)
+            self.assertEqual(f.state().mode_spec('s1'), LEGACY)
+
+    @expectedFailure
+    def test_t16_positive_gate_disclosed_unexecuted_sd257(self):
+        """SD-257; SC-7BI-BUILD-GATE-1: positive real Admission gate cell owed to 7b-0, not a passing proxy."""
+        with native_fixture('D2', gates=True) as f:
+            _, r, _ = assessed(f)
+            gate = gate_record(f, r)
+            got = admit_gate(f, gate)
+            if gate['id'] not in got.admitted:
+                self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+            # Companion test pins today's refusal. This cell becomes an
+            # unexpected success requiring removal of expectedFailure at 7b-0.
+            self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
+            f.publish_change()
+
+    def test_frame_request_keeps_admitted_judgments_at_held_workflow(self):
+        """7a slice4 N1/review8230421 N1, §7.5: request context cannot change ADMITTED judgment context."""
+        from ssds.admission.currency import Currency
+        from ssds.admission.legality import Legality
+        with native_fixture('D2') as f:
+            f.prepare_assessed(); f.cutover()
+            _, issued, _ = f.dispatch()
+            r = f.revising_result(issued)
+            request = f.signed(issued, [r])
+            head = Support(f.state())
+            legality = Legality(head, Currency(head).locate, request=request)
+            self.assertIsNotNone(legality.w.s.frame)
+            self.assertIsNone(legality._workflow(head).s.frame)
+            self.assertIs(legality._workflow(head).d, head)
+            got = f.admit(request)
+            self.assertIn(r['id'], got.admitted)
+
+    @expectedFailure
+    def test_t16_d1_positive_gate_disclosed_unexecuted_sd257(self):
+        """SD-257/SC-7BI-BUILD-GATE-1: D1 positive gate through real Admission remains owed."""
+        with native_fixture('D1', gates=True) as f:
+            _, r, _ = assessed(f)
+            gate = gate_record(f, r)
+            got = admit_gate(f, gate)
+            self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
+            f.publish_change()
+
+    @expectedFailure
+    def test_t21_positive_gate_disclosed_unexecuted_sd257(self):
+        """SD-257/SC-7BI-BUILD-GATE-1: two-subject ordinary-gate cell has no passing producer today."""
+        from ._cutover4_integration_fixture import integration_fixture, TwoSubjects
+        from ssds.derivation import Workflow
+        class Gated(TwoSubjects):
+            BLOCK = TwoSubjects.BLOCK.replace('kind = "AUTHOR"', 'kind = "AUTHOR"\ngates=["ordinary"]')
+            def extra_policy(self):
+                text = super().extra_policy()
+                return text.replace('\n\n[legacy_owners]', f'\ngates=["ordinary"]\ngate_holders=["{self.human()}"]\n\n[legacy_owners]')
+        with integration_fixture(Gated) as f:
+            f.proposal(); f.proposal(subject='s2'); f.prepare(); f.cutover()
+            f.cutover(f.cutover_record(subject='s2'))
+            f.acceptance('s1', frame=f.frame()); f.acceptance('s2', frame=f.frame()); f.review()
+            from ssds.derivation.frames import frame_state
+            s = f.state()
+            w = Workflow(Support(frame_state(s.h, s.n, f.x, s)))
+            gates = w.of_kind('GATE')
+            self.assertEqual(len(gates), 2)
+            for g in gates:
+                gate = gate_record(f, workflow=w, obligation=g)
+                got = admit_gate(f, gate)
+                if gate['id'] not in got.admitted:
+                    self.assertEqual(got.reasons, ('SCHEMA_UNSUPPORTED',))
+                self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
+            f.publish_change()

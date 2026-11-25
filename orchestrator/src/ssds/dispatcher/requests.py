@@ -30,7 +30,7 @@ import json
 from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
-from ssds.derivation import OfferIntegrationCheck, integration_offer_check, move_approval_code
+from ssds.derivation import cutover_conditions, OfferIntegrationCheck, integration_offer_check, move_approval_code
 from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
                              integration_target, integration_trial, passing, transformation_of)
 
@@ -146,9 +146,10 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
         if submitting is not None else None
     if offer_check is not None and offer_check.dispatcher_wait:
         unmet.add("intake")
+    cutover_missing = any(q.missing for q in cutover_conditions(workflow.d, frame))
     enactments = enactment_preflight(workflow.d, frame)
     move_code = move_approval_code(workflow.d, frame)
-    if any(proof.waiting_for for proof in enactments) or move_code == "ENACTMENT_MISSING":
+    if cutover_missing or any(proof.waiting_for for proof in enactments) or move_code == "ENACTMENT_MISSING":
         unmet.add("enactment")
     if claimed is not None and "enactment" not in unmet and move_code != "REF_TARGET":
         # Only evaluate a claimed predicate on an enactable Y. CONTRACT has no discharge predicate (R125).

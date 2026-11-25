@@ -171,8 +171,8 @@ class WitnessControls(CutoverFixture):
         self.assertIsNotNone(item.pending)
         self.assertEqual(item.pending.transformation, self.x)
 
-    def test_clean_rebase_preserves_exact_witness_at_preflight_and_staged_guard(self):
-        """T10/T12; §7.6: same enactment/structure/current basis reuses proof, still no 7b integration."""
+    def test_clean_rebase_preserves_exact_witness_at_preflight_and_cutover_wait(self):
+        """T10/T12; §7.6/7b-i-R8: exact rebase proof remains usable; other cutover conditions still wait."""
         from ssds.admission.engine import integration_codes, integration_frame
         self.prepare(files={"pkg/a.py": "a = 2\n"})
         self.cutover()
@@ -186,9 +186,10 @@ class WitnessControls(CutoverFixture):
         self.assertEqual(final.x.rebases, self.x)
         proof, = enactment_preflight(Support(self.state()), final)
         self.assertEqual((proof.acceptance, proof.waiting_for), (accepted["id"], ()))
+        self.review()
         merits = set()
         self.assertEqual(integration_codes(self.cand, Support(self.state()), self.task.binding(self.integrating_request()),
-                                          integration_merits=merits), {"SCHEMA_UNSUPPORTED"})
+                                          integration_merits=merits), {"ENACTMENT_CUTOVER"})
         self.assertEqual(merits, set())
         from ssds.derivation.icommit import icommit_spec
         from ssds.dispatcher.effects import IntegrationCommitWriter
@@ -212,7 +213,7 @@ class WitnessControls(CutoverFixture):
         bad = Chain("demo", (*chain.entries, replace(chain.entries[-1], position=p, entry=body)))
         for cached in (None, History(chain, self.trees).checkpoint(p - 1)):
             history = History(bad, self.trees, cached)
-            with self.assertRaisesRegex(Undecidable, "premature cutover integration"):
+            with self.assertRaisesRegex(Undecidable, "unsupported cutover integration"):
                 State(history, p)
 
     def test_same_triple_in_other_enactment_cannot_supply_this_prospective_tenure(self):
