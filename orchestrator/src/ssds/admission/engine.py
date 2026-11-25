@@ -41,7 +41,7 @@ from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
 from ssds.derivation import dispatcher_collection
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
-from ssds.derivation import cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
+from ssds.derivation import staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.derivation import FROZEN, triple_key
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
@@ -1396,6 +1396,8 @@ class Admission:
                 elif adopting:
                     change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
                 change = change if isinstance(change, Frame) and change.exists else None
+                if change is not None and staged_cutover_integrations(change):
+                    change = None  # retain 7a-R8 outside the bounded D1-D4 build
                 if change is not None and (("ENACTMENT_MISSING" in reasons and change.inherits_modes)
                                            or "ENACTMENT_CUTOVER" in reasons
                                            or reasons & {"REF_INTAKE", "REF_REVIEW"}
@@ -2514,6 +2516,8 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     frame = integration_frame(candidate, support, head)
     if isinstance(frame, str):
         return {frame}
+    if staged_cutover_integrations(frame):
+        return {"SCHEMA_UNSUPPORTED"}  # resume scope retains 7a-R8 for these forms
     y = frame.x
     x = y.rebases or y.id
     workflow = Workflow(support)

@@ -56,7 +56,8 @@ class RecordFact:
 #: checkpoint, whose fold may have moved it, is refused and rebuilt by replay. Version 4 folds inherited modes from
 #: the retained admitted effect tree when the entry's prior system is ssds-rules/2 (L8i, SD-191 and SD-196).
 # Version 5 validates and folds subject cutover at its integrating admission.
-DERIVATION_VERSION = "ssds-derivation/5"
+# Version 6 also retains the resume's staged boundary for other subject kinds.
+DERIVATION_VERSION = "ssds-derivation/6"
 
 
 class CheckpointInvalid(ValueError):

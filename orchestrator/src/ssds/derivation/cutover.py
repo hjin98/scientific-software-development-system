@@ -270,6 +270,16 @@ def conditions(head: Any, frame: Any) -> tuple[CutoverConditions, ...]:
     return tuple(out)
 
 
+def staged_integrations(frame: Any) -> tuple[str, ...]:
+    """Retain 7a-R8 for forms outside the resume handoff's D1-D4 build.
+
+    PLAN proceeds to its existing ordinary plan-write refusal, as the handoff
+    requires; this grants it no write authority. Other kinds remain staged,
+    even when SD-256's explicit minimum supplies condition 1.
+    """
+    return tuple(s for s in frame.cutovers if frame.structure.kind(s) not in ("D1", "D2", "D3", "D4", "PLAN"))
+
+
 def integration_effect(history: Any, position: int, admission: Any) -> dict[str, dict[str, str]]:
     """R9: validate a cutover on k-1 and exact Y, before folding any effect at k.
 
@@ -304,7 +314,9 @@ def integration_effect(history: Any, position: int, admission: Any) -> dict[str,
     else:
         frame = integration_frame_at(history, before.n, y, enactment)
         expected, _ = integration_fields(frame, history.head(before.n))
-        if admission["base_commit"] != history.head(before.n) or any(
+        if staged_integrations(frame):
+            problem = "SCHEMA_UNSUPPORTED: cutover form remains outside the D1-D4 build"
+        elif admission["base_commit"] != history.head(before.n) or any(
                 admission[key] != value for key, value in expected.items()):
             problem = "integration identity/effect differs from final Y"
         elif not frame.exists:

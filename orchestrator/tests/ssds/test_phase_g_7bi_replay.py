@@ -118,9 +118,10 @@ class Replay(TestCase):
             self.assertEqual(h.mode(k - 1, 's1'), LEGACY)
             self.assertEqual(h.mode(k, 's1'), NATIVE)
             self.assertEqual(State(h).tenure('s1'), k)
-            old = json.loads(caches[1]); old['key']['system'] = 'ssds-derivation/4'
-            with self.assertRaisesRegex(CheckpointInvalid, 'key does not recompute'):
-                history(f, json.dumps(old).encode())
+            for version in ('ssds-derivation/4', 'ssds-derivation/5'):
+                old = json.loads(caches[1]); old['key']['system'] = version
+                with self.assertRaisesRegex(CheckpointInvalid, 'key does not recompute'):
+                    history(f, json.dumps(old).encode())
 
     def test_t23_authenticated_missing_premise_stops_at_k_and_keeps_prefix(self):
         """R9/T23: schema-valid host-signed corruption is Undecidable, never a synthetic REJECT/native mode."""
