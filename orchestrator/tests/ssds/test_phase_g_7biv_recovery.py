@@ -6,13 +6,14 @@ on the exact restored triple in the same tenure may count; the catalogue's "fres
 revised later, so SD-253 is this file's oracle); SD-250/SD-251; 7b-i Repair 2 and SD-165 (freeze wait); 7b-iii-R3/R6;
 7b-iv-R5-R8. Real signed Admission, Git publisher, History, Support/Workflow and Dispatcher; nothing seeded.
 """
-from unittest import TestCase, expectedFailure
+from unittest import TestCase
 
 from ssds.admission.checks import on_merits
 from ssds.derivation import F, T
 from ssds.dispatcher.requests import integration_request
 from ssds.ledger.read import transformation_id
 from ._fixtures import record
+from ._scenario import content
 from ._recutover_fixture import LEGACY, NATIVE, fixture, frame_workflow, native_fixture
 from .test_phase_g_7biv_fence import accept_kinds, changed_cutover
 from .test_gate_lift_l3c import ITEM_SLOTS  # noqa: F401  (slot vocabulary lineage)
@@ -35,6 +36,27 @@ def reapply(f, files, *, review=True):
     f.cand = f.result["target"]["candidate"]
     if review:
         f.review()
+
+
+def assert_revalidation_routes(test, f, w, o, j, *, frame=None):
+    """F-REVAL-1's route at its real owners: ``j`` still answers ``o`` (ANSWERED, never dispatched again), ``o`` is
+    OPEN, exactly one ``REVALIDATE(j)`` for ``o`` is derived, held by j's human author (the HUMAN holder, an eligible
+    judge, §5.10 (d) route 1) and READY; the real Dispatcher's ``ready`` (agent roles only) offers neither."""
+    from ssds.dispatcher.schedule import ready
+    from ssds.ledger.read import read_chain
+    test.assertEqual(o.target, j["target"])
+    test.assertEqual(w.d.current(j["id"]), F)
+    test.assertTrue(w.s.acts(j["id"]))
+    test.assertEqual((w.answer(o), w.readiness(o).state, w.discharge(o)), (j["id"], "ANSWERED", "OPEN"))
+    revalidate = [r for r in w.obligations if r.kind == "REVALIDATE" and r.target == {"record": j["id"]}]
+    test.assertEqual([(r.params, r.holder) for r in revalidate], [({"for": o.id}, "HUMAN")], revalidate)
+    r, = revalidate
+    test.assertEqual(w.readiness(r).state, "READY", w.readiness(r))
+    test.assertIn(j["actor"], w.eligible_judges(r))
+    chain = read_chain(f.ledger, "demo")
+    tasks = ready(chain, f.trees, f.admission.qualification(chain), f.graph, f.admission.parents, frame=frame)
+    test.assertFalse({o.id, r.id} & {t.obligation_id for t in tasks}, "answered ACCEPT; human-held REVALIDATE")
+    return r
 
 
 class Reapplication(TestCase):
@@ -151,18 +173,17 @@ class Reapplication(TestCase):
             self.assertEqual(o.target, j["target"])
             self.assertEqual(w.discharge(o), "OPEN", "a non-current passing answer discharges nothing")
 
-    @expectedFailure
-    def test_t15_broken_basis_answer_is_not_stranded_blocking(self):
-        """BLOCKING finding (repair report F-REVAL-1), pre-existing at the repaired-iii base 29f8d9c1 and reached in any
-        /4 cutover whose frame acceptance later loses its basis: Manual §10.3 (no stranded obligation; a passing
-        answer discharges, otherwise a non-current judgment needs a ready or waiting route) and §10.2 REVALIDATE. Today
-        j still answers the ACCEPT (ANSWERED, never dispatched again) while it is OPEN, and no REVALIDATE(j) is derived,
-        because ``Workflow._was_current`` reads j's currency in the admitted state at its position, where a frame
-        acceptance never counted. Owner decision owed (D4 at the REVALIDATE/answer owner); not repaired here."""
+    def test_t15_broken_basis_answer_derives_revalidate_and_is_not_stranded(self):
+        """F-REVAL-1 (was this file's blocking cell): Manual §10.3 (no stranded obligation: a non-current judgment a
+        current obligation depends on needs a ready or waiting route) and §10.2 ``REVALIDATE``; catalogue §10.2's trigger
+        and R15 (a judgment obligation is never re-dispatched; acceptances keep their REVALIDATE). j still answers the
+        ACCEPT on the exact restored r1 (ANSWERED, never dispatched again) and discharge stays OPEN, and REVALIDATE(j)
+        for that ACCEPT is derived, held by j's human author, ready. j was current when admitted, in its own frame (the
+        role Admission step 6 checked), so the /4 reading of ``Workflow._was_current`` counts it as once current."""
         with fixture() as f:
             j, n, w, o = self.broken_basis(f)
-            revalidate = [r for r in w.obligations if r.kind == "REVALIDATE" and r.target == {"record": j["id"]}]
-            self.assertTrue(revalidate or w.readiness(o).state != "ANSWERED", (w.readiness(o), revalidate))
+            assert_revalidation_routes(self, f, w, o, j)
+
 
     def test_t15_t24_other_tenure_record_on_the_exact_returned_triple_does_not_count(self):
         """T15/T24 other-tenure counterpart through a round trip (§1.6 acceptance belongs to a tenure; SD-252/SD-253):
@@ -635,3 +656,105 @@ class CompleteWitness(TestCase):
 
 
 transformation_id, F  # noqa: B018
+
+
+class FrameAnswerRevalidation(TestCase):
+    """F-REVAL-1 beyond the reapplication: on /4 a frame acceptance answering an ACCEPT, of an ordinary native change
+    or in its own pending cutover frame, that later loses currency derives REVALIDATE (Manual §10.2, §10.3, §8.3 step 6;
+    catalogue §7.3, §10.2); the admitted-acceptance control is unchanged; /2 keeps its frozen reading (pinned)."""
+
+    def ordinary_change(self, f, *, framed):
+        """After a cutover (tenure n), an ordinary native change of s1 accepted by j, in its frame (``framed``) or
+        admitted after it integrates, j also citing ``design``; then another item changes ``design``."""
+        f.proposal()
+        f.prepare(files={"pkg/a.py": "a = 2\n"})
+        f.record_cutover()
+        f.equivalence()
+        f.acceptance("s1", frame=f.frame())
+        f.review()
+        n = f.publish_change()
+        f.prepare_candidate("concurrent", {"pkg/a.py": "a = 3\n"})
+        if framed:
+            frame = f.frame()
+            j = f.acceptance("s1", frame=frame, basis=[content("design", frame.view.rev("design"))])
+            f.review()
+            f.publish_change()
+        else:
+            f.review()
+            f.publish_change()
+            j = f.acceptance("s1", basis=[content("design", f.state().view.rev("design"))])
+        w = f.workflow()
+        self.assertEqual((w.s.mode_spec("s1"), w.s.tenure("s1"), w.d.valid("s1")), (NATIVE, n, T))
+        self.assertEqual(w.d.acceptances("s1"), [j["id"]])
+        f.prepare_candidate("cut", {"design.md": "# Design\n\nChanged by a later item.\n"})
+        f.review()
+        f.publish_change()
+        w = f.workflow()
+        self.assertEqual(w.d.valid("s1"), F)
+        o, = [o for o in w.obligations if o.kind == "ACCEPT" and w.subject_of(o) == "s1"]
+        return j, w, o
+
+    def test_ordinary_native_change_frame_acceptance_derives_revalidate(self):
+        """Not a cutover: the change keeps tenure n, so j counts by its admission inside the tenure (no binding); it
+        was current in its own frame when admitted and acts once its enactment integrates."""
+        with fixture() as f:
+            j, w, o = self.ordinary_change(f, framed=True)
+            self.assertNotEqual(j["frame"], "ADMITTED")
+            assert_revalidation_routes(self, f, w, o, j)
+
+    def test_admitted_acceptance_control_is_unchanged(self):
+        """Control: the same history with j admitted (no frame) derives the same REVALIDATE route by the admitted-state
+        reading, which F-REVAL-1 does not change (it passes on the pre-repair tree too)."""
+        with fixture() as f:
+            j, w, o = self.ordinary_change(f, framed=False)
+            self.assertEqual(j["frame"], "ADMITTED")
+            assert_revalidation_routes(self, f, w, o, j)
+
+    def test_pending_cutover_frame_acceptance_derives_revalidate_in_its_frame(self):
+        """In the pending cutover's own frame (the Dispatcher's explicit frame workflow, 7a-R6): the prospective j loses
+        its ``design`` basis when another item changes ``design`` on the admitted line; in the frame j still answers the
+        ACCEPT, which is OPEN, and REVALIDATE(j) is derived there; the admitted state derives no ACCEPT or REVALIDATE."""
+        with fixture() as f:
+            f.proposal()
+            f.prepare(files={"pkg/a.py": "a = 2\n"})
+            f.record_cutover()
+            f.equivalence()
+            frame, x = f.frame(), f.x
+            j = f.acceptance("s1", frame=frame, basis=[content("design", frame.view.rev("design"))])
+            self.assertEqual(frame_workflow(f, x).d.current(j["id"]), T)
+            f.prepare_candidate("concurrent", {"design.md": "# Design\n\nChanged on the admitted line.\n"})
+            f.review()
+            f.publish_change()
+            w = frame_workflow(f, x)
+            o, = [o for o in w.obligations if o.kind == "ACCEPT" and w.subject_of(o) == "s1"]
+            assert_revalidation_routes(self, f, w, o, j, frame=x)
+            admitted = f.workflow()
+            self.assertFalse([r for r in admitted.obligations if r.target == {"record": j["id"]}])
+            self.assertEqual(admitted.s.mode_spec("s1"), LEGACY)
+
+    def test_slash2_frame_acceptance_keeps_the_frozen_reading_pinned_not_accepted(self):
+        """PINNED, not accepted: /2's frozen rule reads a frame record's currency in the admitted state at its position,
+        where it never acts, so an ordinary native change's frame acceptance that later loses currency still answers
+        the ACCEPT (ANSWERED, OPEN) with no REVALIDATE. F-REVAL-1's /4 reading must not change /1-/3 (reported to the
+        owner as a pre-existing stranding on the frozen systems)."""
+        from .test_gate_lift_l8i_integration import SignedCarrier
+        f = SignedCarrier("run")
+        try:
+            f.setUp()
+            f.prepare_candidate("item", {"pkg/a.py": "a = 2\n"})
+            frame = f.frame()
+            j = f.acceptance("s1", frame=frame, basis=[content("design", frame.view.rev("design"))])
+            f.review()
+            f.publish_change()
+            self.assertEqual(f.workflow().d.valid("s1"), T)
+            f.prepare_candidate("demote", {"design.md": "# Design\n\nChanged by a later item.\n"})
+            f.review()
+            f.publish_change()
+            w = f.workflow()
+            self.assertEqual(w.s.h.ruleset(w.s.n)["system"], "ssds-rules/2")
+            o, = [o for o in w.obligations if o.kind == "ACCEPT" and w.subject_of(o) == "s1"]
+            self.assertEqual((w.d.current(j["id"]), w.answer(o), w.readiness(o).state, w.discharge(o)),
+                             (F, j["id"], "ANSWERED", "OPEN"))
+            self.assertEqual([r for r in w.obligations if r.kind == "REVALIDATE"], [])
+        finally:
+            f.doCleanups()

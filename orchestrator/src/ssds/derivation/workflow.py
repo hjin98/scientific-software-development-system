@@ -1498,13 +1498,36 @@ class Workflow:
             and self.s.record(o.target["record"])["kind"] == "TASK_RESULT"
 
     def _was_current(self, rid: str) -> bool:
+        """Whether ``rid`` was current when admitted (§10.2 "no longer current"): read in the state it was admitted
+        in, at its own position.
+
+        On /4 a frame record that did not act in the admitted state at its position (its enactment was not yet
+        integrated there) is read in its own frame there, the role Admission step 6 checked it in (§8.3 step 6,
+        catalogue §7.3). So a frame acceptance that answers an ACCEPT, in the admitted state once its enactment
+        integrates or in its own pending frame, and later loses currency is routed by ``REVALIDATE`` instead of
+        stranding the answered obligation (Manual §10.3 "in every state", §10.2; F-REVAL-1). Every other record keeps
+        the admitted-state reading, and /1 to /3 keep it for every record (their frozen rule, under which such a frame
+        record is never read as once current: a stranding reported to the owner, not changed here)."""
+
+        from .frames import frame_state
         from .state import State
         from .support import Support
 
+        cache = self.__dict__.setdefault("_was_current_cache", {})
+        if rid in cache:
+            return cache[rid]
         position = self.s.position_of(rid)
+        frame = self.s.record(rid)["frame"]
         if position == self.s.n and self.s.frame is None:
-            return self.d.current(rid) > F
-        return Support(State(self.s.h, position)).current(rid) > F
+            admitted, value = self.s, self.d.current(rid)
+        else:
+            admitted = State(self.s.h, position)
+            value = Support(admitted).current(rid)
+        if frame != "ADMITTED" and not admitted.acts(rid) and self.s.h.ruleset(self.s.n)["system"] == CUTOVER_RULESET:
+            framed = frame_state(self.s.h, position, frame["transformation"], admitted)
+            value = Support(framed).current(rid) if framed is not None else F
+        cache[rid] = value > F
+        return cache[rid]
 
     # -- answers (§10.3) ------------------------------------------------------------------------
 

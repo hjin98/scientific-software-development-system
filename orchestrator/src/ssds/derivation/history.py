@@ -67,7 +67,9 @@ class RecordFact:
 # on /4 an ACCEPT is answered only by an acceptance that counts for the (prospective) tenure, as ACC reads it.
 # Version 14 confines that /4 answer filter to passing acceptances: a standing adverse acceptance still answers an ACCEPT
 # on its exact triple across tenures (Manual §1.6, §5.10 (c), §10.3; 7b-iv repair B1).
-DERIVATION_VERSION = "ssds-derivation/14"
+# Version 15 reads, on /4, a frame record's "was current when admitted" in its own frame at its position, so a frame
+# acceptance answering an ACCEPT that later loses currency derives REVALIDATE (Manual §10.2, §10.3; F-REVAL-1).
+DERIVATION_VERSION = "ssds-derivation/15"
 
 
 class CheckpointInvalid(ValueError):
