@@ -192,8 +192,9 @@ class Reapplication(TestCase):
             self.assertFalse(d.binds_tenure(j1["id"], "s1", n))
             self.assertTrue(w.s.acts(j1["id"]))
             self.assertEqual((d.acceptances("s1"), d.valid("s1")), ([], F))
-            o = next(o for o in w.obligations if o.kind == "ACCEPT" and w.subject_of(o) == "s1")
-            self.assertEqual(o.target, j1["target"])
+            owed = [o for o in w.obligations if o.kind == "ACCEPT" and w.subject_of(o) == "s1"]
+            self.assertEqual([o.target for o in owed], [j1["target"]], "the ACCEPT on r1 is owed")
+            o, = owed
             self.assertNotIn(j1["id"], w._answers(o), "a passing other-tenure record answers nothing (B1 control)")
             self.assertNotEqual(w.readiness(o).state, "ANSWERED")
             j2  # noqa: B018

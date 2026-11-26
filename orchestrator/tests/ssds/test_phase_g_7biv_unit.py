@@ -208,7 +208,7 @@ class NativeDestinationWitnesses(TestCase):
             second = Recut.stamped_acceptance(f, "s2", "2026-11-07T00:00:00Z")
             self.assertNotEqual(first["id"], second["id"])
             self.assertEqual(first["target"], second["target"])
-            self.assertFalse(native_continuation(f.frame(), "s2"), "a native destination starts a tenure")
+            frame = f.frame()
             f.release("p")
             f.review()
             k = f.integrate()
@@ -217,3 +217,4 @@ class NativeDestinationWitnesses(TestCase):
             binds = (d.binds_tenure(first["id"], "s2", k), d.binds_tenure(second["id"], "s2", k))
             self.assertEqual(sum(binds), 1, "only preflight's selected witness binds the destination's tenure")
             self.assertEqual(d.acceptances("s2"), [(first, second)[binds.index(True)]["id"]])
+            self.assertFalse(native_continuation(frame, "s2"), "a native destination starts a tenure")
