@@ -370,9 +370,11 @@ class Approval(TestCase):
             ref = f.ref()
             with patch.object(a, "trial", observe):
                 got = a.admit(req)
-            self.assertEqual(got.decision, "REJECT")
-            self.assertIn("AUTH_ENVELOPE", got.reasons)
-            self.assertEqual(set(frames), {None}, "an unapproved native exit reached Admission.trial")
+            # the ordinary owner's refusal alone: a suppressed integration has no discharge predicate to test
+            # (F-7BII-HUMAN-TRIAL-1)
+            self.assertEqual((got.decision, got.reasons), ("REJECT", ("AUTH_ENVELOPE",)))
+            # with no record to authorize and no discharge to test, no trial need run at all
+            self.assertEqual([x for x in frames if x is not None], [], "an unapproved native exit reached Admission.trial")
             s = f.state()
             self.assertEqual((f.ref(), s.view.structure.subj("u"), s.tenure("s3"), s.tenure("s4")), (ref, "s3", 0, 0))
 

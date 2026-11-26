@@ -1499,11 +1499,13 @@ class Admission:
                                            or reasons & {"ENACTMENT_ROLLBACK", "STRUCT_MODE_MIXED"}
                                            or self._integration_merits & {"REF_TARGET", "STALE_RETAINED"}):
                     change = None  # an unproved tenure start is never folded into the request trial
-                if change is not None and s.h.ruleset(s.n)["system"] == CUTOVER_RULESET and rollback_exits(change) \
-                        and unit_rollback_codes(support, change):
-                    # 7b-iii-R7/T16: an exit its owner does not approve never reaches the trial, whatever else
-                    # refused the request first (a human-bound request for another's carrier returns AUTH_ENVELOPE
-                    # before integration_codes reads the exit; review of cf56e0a6, B3)
+                refused_effect = change is not None and s.h.ruleset(s.n)["system"] == CUTOVER_RULESET \
+                    and refused_native_effect(support, change)
+                if refused_effect:
+                    # 7b-i-R8, 7b-ii-R8, 7b-iii-R7/T16: a native effect its owner refuses never reaches the trial,
+                    # whatever else refused the request first (a human-bound request for another's carrier returns
+                    # AUTH_ENVELOPE before integration_codes reads the effect; review of cf56e0a6, B3;
+                    # F-7BII-HUMAN-TRIAL-1)
                     change = None
                 position = request.get("base_position")
                 base = Workflow.historical(support.s.h, position) if "REF_BASE" not in reasons \
@@ -1525,7 +1527,9 @@ class Admission:
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
                     target_refused = bool(self._integration_merits & {"REF_TARGET", "STALE_RETAINED"})
                     # A terminal carrier refusal has no integration on which to decide a discharge claim.
-                    cutover_wait = bool(reasons & {"ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}) or native_wait
+                    # A native effect refused on any path is likewise a suppressed integration (F-7BII-HUMAN-TRIAL-1).
+                    cutover_wait = bool(reasons & {"ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}) or native_wait \
+                        or refused_effect
                     after = None if target_refused or cutover_wait else last
                     # A suppressed integration has no post-integration discharge
                     # predicate to test. The other claim/legality checks still run.
@@ -2606,6 +2610,18 @@ def review_codes(x: str, support: Any, workflow: Any, *, offers: Any = None) -> 
     ):
         return {"REF_REVIEW"}
     return set()
+
+
+def refused_native_effect(head: Any, frame: Any) -> bool:
+    """Whether ``History._fold`` would refuse ``frame``'s native carrier effect on the held prefix ``head``: the
+    predicates its /4 fold owners read before folding an integration (``cutover``'s, ``unit_cutover``'s and
+    ``rollback``'s ``integration_effect``; Manual §19.5, 7b-i-R9, 7b-ii-R9, 7b-iii-R8), on the same prefix and exact
+    final ``Y``. A whole-subject cutover with a missing condition, a native unit entry with any code, or a native exit
+    its approvals do not carry. The request trial never folds such a frame (7b-i-R8, 7b-ii-R8, 7b-iii-R7)."""
+
+    return (any(q.missing for q in cutover_conditions(head, frame))
+            or bool(unit_cutover_codes(head, frame))
+            or bool(rollback_exits(frame)) and bool(unit_rollback_codes(head, frame)))
 
 
 def integration_codes(candidate: str, support: Any, binding: Any, head: str | None = None,
