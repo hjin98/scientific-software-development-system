@@ -83,6 +83,8 @@ class ForeignChanges(unittest.TestCase):
         sc = Scenario(DOC, FILES)
         sc.admit()
         self.assertEqual(view(sc).s.foreign_changes, ())
+        # PG12-Q Q12 row 2b-13c (S-24 ``records_only_admission_is_not_intake``; SD-221): and no INTAKE at all
+        self.assertEqual(intake(view(sc)), [])
 
     def test_a_position_sees_only_the_changes_through_it(self) -> None:
         sc = Scenario(DOC, FILES)
@@ -200,6 +202,9 @@ class DeltaKeying(unittest.TestCase):
         deltas = [o.about for o in c.obligations if o.kind == "INTAKE" and o.about[0] == "delta"]
         self.assertTrue(deltas)
         self.assertEqual({d[1] for d in deltas}, {""})
+        # PG12-Q Q12 row 2b-11: an unparsed observed declaration quarantines every key of the admitted Σ
+        # (catalogue §1.6; ``S0.quarantine``), read at position 0, not from the quarantine under test
+        self.assertEqual({tuple(d[2:]) for d in deltas}, set(sc.derive(0).s.view.structure.decl))
 
 
 if __name__ == "__main__":

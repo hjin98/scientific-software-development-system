@@ -86,12 +86,35 @@ class Forms(unittest.TestCase):
             "a checkpoint not a digest": ("FORK", {"ledger": D, "checkpoints": ["x"]}),
             "a head not a digest": ("NOT_ACCEPTED", {**READ, "head": "main"}),  # 8b's check, survivor (a)
         }
+        # PG12-Q Q15-15 (L9g.2 account table Q11-Q15 §A4): each mutation's own message from
+        # ``ssds.ledger.schema._consultation_problems`` / ``record_violations``, so an earlier member cannot stand in
+        head_and_of = "a consultation of a qualified head names it, and an ACCEPTED one the triple read"
+        repository = "a consultation of a qualified head names the repository it read (L8g)"
+        unqualified = "only a consultation of a qualified head names a head or a triple read"
+        message = {
+            "ACCEPTED without of": head_and_of, "ACCEPTED without head": head_and_of,
+            "NOT_ACCEPTED without head": head_and_of,
+            "ACCEPTED without repository": repository, "NOT_ACCEPTED without repository": repository,
+            "NOT_ACCEPTED naming a triple, without repository": repository,
+            "FORK with a head": unqualified, "RETIRED with of": unqualified, "UNQUALIFIED with a head": unqualified,
+            "without ledger": "missing kind fields ['ledger']",
+            "without checkpoints": "missing kind fields ['checkpoints']",
+            "an extra member": "unknown kind fields ['state']",
+            "a ledger id, not a digest": "kind field ledger outside its grammar",
+            "an open of": "kind field of outside its grammar",
+            "a checkpoint not a digest": "kind field checkpoints outside its grammar",
+            "a head not a digest": "kind field head outside its grammar",
+        }
+        self.assertEqual(set(message), set(bad))
         for name, (outcome, fields) in bad.items():
             with self.subTest(name):
                 self.assertTrue(record_violations(consultation(outcome, fields)), name)
+                self.assertIn(message[name], record_violations(consultation(outcome, fields)))
         # L8g (R170): a NOT_ACCEPTED naming no triple carries its one reason
         self.assertTrue(record_violations(consultation("NOT_ACCEPTED", READ, reason=[])),
                         "NOT_ACCEPTED without of and without a reason")
+        self.assertIn("a NOT_ACCEPTED naming no triple carries its one reason (L8g)",  # PG12-Q Q15-15
+                      record_violations(consultation("NOT_ACCEPTED", READ, reason=[])))
         self.assertIn("a consultation carries no basis", record_violations(consultation(
             "ACCEPTED", FORMS["ACCEPTED"], [{"mode": "validity", "target": {"unit": "lib", "rev": D}, "class": "EXACT"}])))
 
@@ -100,12 +123,14 @@ class Forms(unittest.TestCase):
             rec = with_id(record(kind, target={"external": "some-body"}, outcome="IMPORTED" if "ACC" in kind[9:]
                                  else "FORK", fields={} if "ACC" in kind[9:] else {"ledger": D, "checkpoints": []}))
             self.assertTrue(record_violations(rec), kind)
+            self.assertIn(f"target outside the {kind} target types ['triple']", record_violations(rec))  # Q15-16
 
     def test_an_import_has_no_fields(self) -> None:
         """8b's check, survivor (b): row 8b's "no fields"."""
 
         rec = with_id(record("EXTERNAL_ACCEPTANCE", target=TRIPLE, outcome="IMPORTED", fields={"legacy": ["x"]}))
         self.assertTrue(record_violations(rec))
+        self.assertIn("unknown kind fields ['legacy']", record_violations(rec))  # PG12-Q Q15-17
 
     def test_an_import_carries_no_execution_basis(self) -> None:
         execution = {"mode": "execution", "target": {}, "class": "CONSUMER:REALIZATION"}

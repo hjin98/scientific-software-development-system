@@ -39,6 +39,7 @@ def disposition(paths: list) -> dict:
 
 class Grammar(unittest.TestCase):
     def test_each_form(self) -> None:
+        self.assertEqual(PATH_BYTES, 4096, "PG 2a's limit, transcribed (PG12-Q Q12 row 2a-1)")
         for path in ACCEPTED:
             with self.subTest(accepted=path[:40]):
                 self.assertTrue(is_path(path))
@@ -77,6 +78,9 @@ class AtAdmission(RequestFixture):
                 refused = dict(self.admit(self.request([rec])).refused)
                 self.assertIn(rec["id"], refused)  # refused for another reason today (SCHEMA_UNSUPPORTED, REF_DELTA)
                 self.assertNotIn("SCHEMA_RECORD", refused[rec["id"]])
+                # PG12-Q Q12 row 2a-4: by step 2's order both end at the target check (an absent path; a delta
+                # that never began), ``engine.classification_target_exists`` / the ``delta_began`` branch
+                self.assertEqual(refused[rec["id"]], ("REF_TARGET",))
 
 
 class AtRead(test_ledger.LedgerFixture):

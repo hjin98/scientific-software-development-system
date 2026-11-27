@@ -108,6 +108,10 @@ class ADeltaAtAdmission(RequestFixture):
         s = derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees).s
         current = s.current_delta(("guide", "kind"))
         self.assertIsNotNone(current, "the absorbed change quarantined guide's kind")
+        # PG12-Q Q12 row 2c-7: the real delta, by value: the absorption that began its run and the observed value (F21)
+        absorption = next(e.digest for e in read_chain(self.home.ledger_repository("demo"), "demo").entries
+                          if e.entry["entry_kind"] == "ABSORPTION")
+        self.assertEqual(current, (absorption, "D2"))
         rec = classification({"absorption": current[0], "key": ["guide", "kind"]}, self.human())
         decision = admission.admit(self.human_request([rec], observed), observed)
         self.assertIn(rec["id"], decision.admitted, (decision.reasons, decision.refused))

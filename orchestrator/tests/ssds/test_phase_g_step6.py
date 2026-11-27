@@ -60,6 +60,8 @@ class TheModeObject(unittest.TestCase):
             with self.subTest(name):
                 self.assertTrue(any("mode" in p for p in record_violations(transition(mode))),
                                 record_violations(transition(mode)))
+                # PG12-Q Q15-02 (L9g.2 account table Q11-Q15 §A1): the exact GR28 message, not any "mode" text
+                self.assertIn("kind field mode outside its grammar", record_violations(transition(mode)))
 
     def test_a_reconstruction_proposal_carries_no_execution_basis(self) -> None:
         execution = {"mode": "execution", "target": {}, "class": "CONSUMER:REALIZATION"}
@@ -89,6 +91,8 @@ class AtRead(test_ledger.LedgerFixture):
                 chain = verify_chain("demo", [raws[0], self.resigned(raws[1], self.body(raws, transition(mode)))])
                 self.assertEqual((chain.halt, chain.readable_through), ((1, 0) if halts else (None, 1)),
                                  chain.halt_reasons)
+                if halts:  # PG12-Q Q15-04: the halt names the GR28 refusal itself
+                    self.assertIn("record: kind field mode outside its grammar", chain.halt_reasons)
 
 
 class Guard(object):

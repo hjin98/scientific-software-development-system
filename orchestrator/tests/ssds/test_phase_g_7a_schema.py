@@ -21,6 +21,11 @@ def transition(value):
     return record("MODE_TRANSITION", target=None, fields=value)
 
 
+#: ``ssds.ledger.schema._mode_transition_form_problems``' form message (PG12-Q Q15-09/Q15-10 pin it literally)
+ONE_FORM = ("a MODE_TRANSITION is {subject, mode}, {unit, from, to}, {subject|unit, from, to, quiescence} or "
+            "{subject|unit, from, to, baseline}, exactly one form")
+
+
 class ClosedObjects(TestCase):
     def test_modes_are_shapes_not_transition_permissions(self):
         """T1; GR28 and 7a-R2: all closed sides reach the separate semantic check."""
@@ -44,6 +49,10 @@ class ClosedObjects(TestCase):
         for length, valid in ((0, False), (1, True), (4096, True), (4097, False)):
             self.assertEqual(not record_violations(transition(fields(quiescence=[run("TASK", "x" * length)]))), valid)
         self.assertTrue(record_violations(transition(fields(quiescence=[run("TASK", "a"), run("TASK", "a", "DRAINED")]))))
+        # PG12-Q Q15-08 (L9g.2 account table Q11-Q15 §A2): each refusal is the quiescence grammar's, alone
+        for value in ([run("TASK", "")], [run("TASK", "x" * 4097)], [run("TASK", "a"), run("TASK", "a", "DRAINED")]):
+            self.assertEqual(record_violations(transition(fields(quiescence=value))),
+                             ["kind field quiescence outside its grammar"])
         self.assertEqual(record_violations(transition(fields(quiescence=[run("TASK", "a"), run("BRANCH", "a")]))), [])
         self.assertEqual(record_violations(transition(fields(quiescence=[run("TASK", "a"), run("TASK", "./a")]))), [])
 
@@ -57,13 +66,20 @@ class ClosedObjects(TestCase):
         for value in invalid:
             with self.subTest(value=value):
                 self.assertTrue(record_violations(transition(fields(quiescence=value))))
+                # PG12-Q Q15-09: the quiescence grammar refuses it, not an earlier member
+                self.assertIn("kind field quiescence outside its grammar",
+                              record_violations(transition(fields(quiescence=value))))
         for key in fields():
             value = fields(); del value[key]
             self.assertTrue(record_violations(transition(value)))
+            self.assertIn(ONE_FORM, record_violations(transition(value)))  # PG12-Q Q15-09
         for side in ("from", "to"):
             for malformed in ({"mode": "LEGACY"}, {**LEGACY, "note": "x"}, "LEGACY", None):
                 self.assertTrue(record_violations(transition(fields(**{side: malformed}))))
+                self.assertIn(f"kind field {side} outside its grammar",  # PG12-Q Q15-09
+                              record_violations(transition(fields(**{side: malformed}))))
         self.assertTrue(record_violations(transition(fields(unit="doc"))))
+        self.assertIn(ONE_FORM, record_violations(transition(fields(unit="doc"))))  # PG12-Q Q15-09
 
     def test_staged_unit_and_rollback_forms(self):
         """T2; 7b-ii-R2 opens native unit entry; 7b-iii-R1 (SD-228, register row 1) the closed baseline rollback
@@ -75,6 +91,10 @@ class ClosedObjects(TestCase):
                                                            "baseline": baseline})), [])
         for value in ({"unit": "doc", "from": LEGACY, "to": NATIVE}, {"subject": "doc", "from": NATIVE, "to": LEGACY}):
             self.assertTrue(record_violations(transition(value)))
+        # PG12-Q Q15-10: the staged unit entry waits for the cutover; the baseline-less subject rollback has no form
+        self.assertIn("a unit MODE_TRANSITION to or from NATIVE waits for the cutover (L9)",
+                      record_violations(transition({"unit": "doc", "from": LEGACY, "to": NATIVE})))
+        self.assertIn(ONE_FORM, record_violations(transition({"subject": "doc", "from": NATIVE, "to": LEGACY})))
 
 
 class AuthenticatedObjects(ledger.LedgerFixture):

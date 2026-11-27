@@ -98,6 +98,7 @@ class ContentClass(unittest.TestCase):
     def test_the_bound(self) -> None:
         """GR20: a large file is classed from its prefix; nothing past the bound is seen."""
 
+        self.assertEqual(BOUND, 64 * 1024, "GR20's B = 64 KiB, transcribed (PG12-Q Q12 row 3-3)")
         self.assertEqual(content_class("big.txt", blob(b"a" * (BOUND * 2))), "TEXT")
         self.assertEqual(content_class("big.txt", blob(b"a" * BOUND + b"\0")), "TEXT", "a NUL past the bound")
         self.assertEqual(content_class("big.txt", blob(b"a" * (BOUND + 10) + b"\x7fELF")), "TEXT")

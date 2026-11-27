@@ -134,8 +134,11 @@ class AtAdmission(RequestFixture):
             with self.subTest(paths=paths):
                 on_absorb = self.disposition("ABSORB", fields={"paths": paths})
                 self.assertIn("a QUARANTINE names paths, and no other disposition does", record_violations(on_absorb))
+                # PG12-Q Q12 row 4a-3: refused at the real Admission's step 1 too
+                self.assertIn("SCHEMA_RECORD", dict(self.submit([on_absorb]).refused)[on_absorb["id"]])
         empty = self.disposition("QUARANTINE", fields={"paths": []})
         self.assertIn("a QUARANTINE names paths, and no other disposition does", record_violations(empty))
+        self.assertIn("SCHEMA_RECORD", dict(self.submit([empty]).refused)[empty["id"]])  # PG12-Q Q12 row 4a-3
         on_reject = self.disposition("REJECT", fields={"paths": ["guide.md"]})
         self.assertIn("a QUARANTINE names paths, and no other disposition does", record_violations(on_reject))
         self.assertIn("SCHEMA_RECORD", dict(self.submit([on_reject]).refused)[on_reject["id"]])
@@ -146,6 +149,10 @@ class AtAdmission(RequestFixture):
         """GR24: for ``(guide, kind)``, the files ``guide``'s scope terms resolve to, ``guide.md``, on either side;
         the manifest is not among them. Admitted, it takes effect on the subject that owns those bytes."""
 
+        # PG12-Q Q12 row 4b-10: ``guide`` is already not ok through its own kind delta (aff(Q)), so only
+        # ``quarantines`` discriminates the QUARANTINE's effect below
+        d0 = derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees)
+        self.assertEqual((d0.quarantines("guide"), d0.ok("guide")), ((), False))
         outside = self.disposition("QUARANTINE", fields={"paths": ["guide.md", ".ssds/manifest.toml"]})
         self.assertEqual(dict(self.submit([outside]).refused).get(outside["id"]), ("REF_TARGET",))
         named = self.disposition("QUARANTINE", fields={"paths": ["guide.md"]})
