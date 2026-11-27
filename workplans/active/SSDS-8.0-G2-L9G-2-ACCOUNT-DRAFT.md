@@ -184,7 +184,7 @@ a publisher), **PRED** (a derivation predicate over a ledger whose entries passe
 | Family | Expansion | Status summary |
 |---|---|---|
 | S5 §6 `differing_pin_goes_to_owner` | §5.11 (Q11) | Two prior receipts (DERIV and SIGNED inputs), both oracle-weak alone; routing consequence unasserted |
-| §18 intake, dispositions, classifier, offers | §5.12 (Q12) | Per-case table; 12 OWED, 22 LIMITED; S-1/S-2/S-3/S-4 legs bound at gate-lift L8c/L8f/L8l; blocked only where genuinely unbuilt (2b-13, GR15/F16 ABSORB, step 5's advisory computation) |
+| §18 intake, dispositions, classifier, offers | §5.12 (Q12) | Per-case table; 14 OWED, 22 LIMITED; S-1/S-2/S-3/S-4 legs bound at gate-lift L8c/L8f/L8l; S-24's integration-uncovered-paths case is a settled negative (SD-221), its production pin owed at L10; unexecuted only where an owner holds it (GR15/F16 ABSORB, step 5's advisory computation) |
 | §19 non-native mode, import/release, refinement/locks, freeze | §5.13 (Q13) | Broad receipts; F-GR29 nine negatives **RECEIPT**; SC-G2 and SD-111 unexecuted; weak 6b refusals |
 | §20 pins, imports, consultations | §5.14 (Q14) | Broad receipts; two missing Admission refusals; non-git, external reads, SC-G2 unexecuted |
 | Phase-F carries | §5.15 (Q15) | Receipts for D-C7-OBJECTS, paths, INTAKE identity, STRUCT_MODE_MIXED; source-mode code unasserted; `neutral_auto` untested |
@@ -421,8 +421,8 @@ strengthening is the proposed subtests below (per-case rows: [`Q11-Q15-PIN-AND-P
 Owner: PG §3.1-§3.5 tables and §9 build records; Manual §18.1-§18.5; catalogue §18.4. Boundary per row.
 
 **Per-case detail (Repair 1, B1):** [`Q12-SECTION18.md`](SSDS-8.0-G2-L9G-2-ACCOUNT-TABLES/Q12-SECTION18.md), one row per existing method and per proposed
-subtest (by status cell after Repair 2: 92 RECEIPT, 12 of them bound at gate-lift L8c/L8f/L8l, 22 LIMITED each with
-its exact strengthening, 12 OWED, 1 BLOCKED, 1 mapped to Q10). It names every method of `ForeignChanges`, `WhatIsNoForeignChange`, `DeltaKeying`, the five 2d and the four
+subtest (by status cell after Repair 3: 133 rows; 95 RECEIPT, 12 of them bound at gate-lift L8c/L8f/L8l, 22 LIMITED
+each with its exact strengthening, 14 OWED, 1 SETTLED NEGATIVE, 0 BLOCKED, 1 mapped to Q10). It names every method of `ForeignChanges`, `WhatIsNoForeignChange`, `DeltaKeying`, the five 2d and the four
 classifier classes, and gives build-ready rows for the observe-only boundary
 (`test_gate_lift_l9g_group7::Section18Boundary::test_f1_intake_kinds_on_every_route`, after `test_phase_f_step10b::Boundary::test_a_candidate_on_every_route`:
 three routes, three `boundary.jsonl` lines per case, one subtest per intake kind and non-ABSORB outcome), the four
@@ -436,16 +436,22 @@ per-outcome effect (`test_gate_lift_l9g_group7::Dispositions::test_section18_rec
 non-discriminating. **Repair 2 (recheck R1):** three rows were held blocked on owner decisions that are recorded
 and built: the foreign-change disposition and its `INTAKE` step (SD-115/SD-116, gate-lift L8f), the realignment
 chain (SD-113, gate-lift L8c) and step 5's offer intake (SD-124, gate-lift L8l). They are now bound at those
-owners' exact receipts (rows 4c-6, 4c-7..4c-7i, 5a-4). 2b-13 (an integration's uncovered paths as an intake
-object) stays BLOCKED: the code still reads `ABSORPTION` entries only (`derivation/state.py`), and its owner should
-confirm whether SD-70/SD-105 still hold it. The summary below is an index; the table is the build detail.
+owners' exact receipts (rows 4c-6, 4c-7..4c-7i, 5a-4). **Repair 3 (Codex recheck R-B1):** 2b-13 is not a
+blocked positive: **SD-221** (record item 136, replacing SD-190) and G2 revision 9's **S-24** settle that an
+`ADMISSION` entry is never an intake object, whatever paths its change gives `ssds.unclassified`; no `INTAKE` is
+settled behaviour and A-G25 closes with no part built. Rows 2b-13..2b-13e map S-24's four model cases
+(`cases_gl_intake.py`): the integration negative is OWED as proposed
+`test_gate_lift_l9g_group7::Section18Derived::test_s24_an_integrations_uncovered_paths_are_not_intake` (DERIV, with
+an absorbed-content contrast), the records-only and fence cases map to existing receipts (2b-5, 2b-7), the absorbed
+case to 2b-2, and S-24's production pin stays owed at L10. The covered-path negative 2b-5s is kept distinct and
+proves nothing about uncovered paths. The summary below is an index; the table is the build detail.
 
 | Part / subcase | Locator(s) | Oracle and boundary | Disposition |
 |---|---|---|---|
 | 2a `paths` grammar, 9 accepted and 17 refused forms | `test_phase_g_step2a::Grammar::test_each_form`, `…::Grammar::test_both_sites_use_it` | literal true/false per form; HELPER | Receipt (4,096 limit imported, not literal) |
 | 2a `SCHEMA_RECORD` at admission; accepted path not schema-refused | `test_phase_g_step2a::AtAdmission::test_a_path_outside_the_grammar_is_a_schema_refusal`, `…::test_an_accepted_path_is_not_a_schema_refusal` | assertIn; unbound request at real Admission | Receipt; the second is negative-only (weak) |
 | 2a read halt | `test_phase_g_step2a::AtRead::test_a_path_outside_the_grammar_halts`, `…::test_an_accepted_path_reads` | `(1, 0)` with reason text | Receipt (4 forms) |
-| 2b INTAKE per foreign change, uncovered flagged, removal, ADMISSION is no change, position scoping, fence/ungoverned/mode-only, delta keying | `test_phase_g_step2b::ForeignChanges::*` (6), `test_phase_g_step2b::WhatIsNoForeignChange::*` (3), `test_phase_g_step2b::DeltaKeying::*` (2), `test_s3::IntakeAndExplanation::test_each_quarantined_delta_has_an_intake_obligation` | literal keys; DERIV | Prior receipts. **UNEXECUTED**: an integration's uncovered paths as an intake object (SD-70/SD-105) |
+| 2b INTAKE per foreign change, uncovered flagged, removal, ADMISSION is no change, position scoping, fence/ungoverned/mode-only, delta keying | `test_phase_g_step2b::ForeignChanges::*` (6), `test_phase_g_step2b::WhatIsNoForeignChange::*` (3), `test_phase_g_step2b::DeltaKeying::*` (2), `test_s3::IntakeAndExplanation::test_each_quarantined_delta_has_an_intake_obligation` | literal keys; DERIV | Prior receipts. Prior receipts. **Settled negative** (Repair 3): an integration's uncovered paths are not an intake object (SD-221, S-24); rows 2b-13..2b-13e, production pin owed at L10 |
 | 2c human classification admitted; absent targets `REF_TARGET`; enacts nothing; no execution basis; real delta; role and machinery refusals | `test_phase_g_step2c::ByAHuman::*` (4), `…::ADeltaAtAdmission::test_the_current_delta_is_admitted`, `…::ByAnotherRole::test_a_role_whose_template_lacks_the_kind`, `…::ByMachinery::test_machinery_is_refused` | exact codes; SIGNED | Receipt. Weak: the real delta checked only as not-None; GR15's disposition half and read halt untested |
 | 2c F1 for intake kinds | `test_phase_g_step2c::TheBoundary::test_a_classification_is_refused_there`, `…::test_dispositions_beyond_sd69_are_refused_there` | substrings; HELPER `shadow_boundary` | **OWED**: through the observe-only composition with `boundary.jsonl` (as `test_phase_f_step10b::Boundary::test_a_candidate_on_every_route` does for candidates) |
 | 2c delta existence (A1/A3, unparsed manifest, run back to Σ, ADMISSION digest) | `test_phase_g_step2c::DeltaExistence::*` (4) | HELPER `delta_began` | **OWED**: each classification through Admission with exact `REF_TARGET` |
@@ -489,7 +495,7 @@ and 4; L8j/SD-200's envelope-only base; the transition-signer designation (Manua
 | A 6a mode object | `test_phase_g_step6::TheModeObject::*` (3), `test_phase_g_step6::AtRead::test_an_open_mode_halts_and_a_closed_one_reads` | Oracle weak (`"mode" in p`, not `SCHEMA_RECORD`); **OWED**: an open `mode` refused at signed `admit_lifecycle` |
 | B 6b guard and transitions | `test_phase_g_step6::TheGuard::*` (5), `test_phase_g_step6::ModeTransition::*` (4) | **Weak**: `test_phase_g_step6::ModeTransition::test_the_refusals` asserts bare `EntryInvalid`; **OWED**: a reason token per refusal and the `ssds.policy` case; EXTERNAL/POLICY/UNCLASSIFIED-source only on a stub (`test_phase_g_step6::UnmovedKinds::*`); recovery kinds not shown still admitted |
 | C 6c refinement, locks, parts | `test_phase_g_step6::RefinementAndLockOne::*`, `…::ModesOnly::*`, `…::Demotion::*`, `…::PartReliance::*`, `test_phase_f_step6c::Targets::test_a_legacy_import_meets_the_acceptance_rules` | Part reliance DERIV only |
-| D 6d reconstruction proposals, Case D | `test_phase_g_step6::ReconstructionProposals::*`, `…::AnInvestigatorsProposal::*`, `…::CaseD::*` | F1 check is a bare `shadow_boundary` string (L8j composes one) |
+| D 6d reconstruction proposals, Case D | `test_phase_g_step6::ReconstructionProposals::*`, `…::AnInvestigatorsProposal::*`, `…::CaseD::*` | F1 check is a bare `shadow_boundary` string. L8j composes F1 only for the triple status proposal; its units-form proposal is admitted with no F1, so 6d's units-form F1 receipt stays **LIMITED** until Q13 row D-1 is built (Q13 Note 2) |
 | E SC-G2, Q-G7/SD-111 | — | **UNEXECUTED**: SC-G2 P reliance (SD-125), not even today's F pinned for a native consumer; §19.5 and GR6 twins; kind/domain change only DERIV (`test_phase_f_step4c::StructuralOwner::test_well_formedness_codes`) |
 | F L8i | `test_gate_lift_l8i_integration::*`, `test_gate_lift_l8i_modes::*`, `test_gate_lift_l8i_release::*`, `test_gate_lift_l8i_mixed::*`, `test_gate_lift_l8i_enactment::*`, `test_gate_lift_l8i_execution::*` | **OWED**: missing-review control; LEGACY-source uncovered/mixed-source return; end-to-end length-changing release reuse; currentness/independence only in Phase F helpers; promotion freeze DERIV and BLOCKED only |
 | G L8j | `test_gate_lift_l8j::SignedReconstruction::*`, `test_gate_lift_l8j_bindings::*`, `test_gate_lift_l8j_revisions::*` | **OWED**: peer-over-owner supersession; non-authorship exemption; cyclic walk; signed designation removal |
@@ -641,8 +647,17 @@ Evidence: `scratch-l9-2026-11-20/l9g-account/evidence/` (the first draft) and
 
 | Finding | Repair | Changed rows |
 |---|---|---|
-| **R1** rows blocked on recorded, built decisions | Q12 4c-7 bound at gate-lift L8f (35 methods by class, rows 4c-7a..4c-7i); 5a-4 routed by scope to L8l with the exact L8l receipts per built part, and what stays unbuilt named; the sweep found two more: 4c-6 (SD-113 realignment, built at L8c) and Q14 14.137's `/3` attention ANSWER (built at L8m, `NewerExternal3`). 2b-13 stays BLOCKED (unbuilt) | §4.2 §18 row; §5.10; §5.12 lead and three summary rows; §5.14 L8h row; Q12 4c-6, 4c-7*, 5a-4, blocked list, notes 3-5; Q14 14.137 and its blocked list |
+| **R1** rows blocked on recorded, built decisions | Q12 4c-7 bound at gate-lift L8f (35 methods by class, rows 4c-7a..4c-7i); 5a-4 routed by scope to L8l with the exact L8l receipts per built part, and what stays unbuilt named; the sweep found two more: 4c-6 (SD-113 realignment, built at L8c) and Q14 14.137's `/3` attention ANSWER (built at L8m, `NewerExternal3`). 2b-13 was then kept BLOCKED in error (corrected in Repair 3) | §4.2 §18 row; §5.10; §5.12 lead and three summary rows; §5.14 L8h row; Q12 4c-6, 4c-7*, 5a-4, blocked list, notes 3-5; Q14 14.137 and its blocked list |
 | **C1** Q07 E4 and fallback | E4 via `f.prepare("item", …)` (`AUTHOR_SLOTS`); `structure_delta` equality premise; fallback narrowed to real-Admission refusals; the `reapply` helpers named and why they supply no receipt | §5.7; table §A |
 | **C2** lifecycle re-decision pinning | §C step 4 pins `held_head` and `commit` as L9d's `Replaying` does | table §C |
 | **C3** hand-back routing | AB6 items (a)-(e) with owners | §1 AB6 |
 | Optional | RP-61a/c (c) adds the D4/D3-AUTHOR and D3/D2-AUTHOR ledgers; RP-19 L2's ordinary D4 MIGRATE integration marked a hypothesis | table §D |
+
+### Repair 3 (Codex cross-family recheck of `bb0dff31`: R-B1, N-R1, N-R2)
+
+| Finding | Repair | Changed rows |
+|---|---|---|
+| **R-B1** S-24 kept as a blocked positive | 2b-13 bound to SD-221 / G2 S-24 / gate-lift C39 as a settled negative; the positive-mechanism blocker removed; S-24's four model cases mapped (2b-13a OWED proposed with its contrast, 2b-13b/c/d to existing receipts); S-24's production pin owed at L10 (2b-13e), not claimed run; 2b-5s kept distinct | Q12 2b-5s, 2b-13..2b-13e, blocked list, note 4, counts; §4.2 §18 row; §5.12 lead and 2b row; §8 Repair 2 R1 row |
+| **Sweep** | Every BLOCKED/UNEXECUTED row of this file and the six tables was listed with the ids it cites (SD, GR, Q-G, SC, F, A12, L10, SQ); each id was searched in the stakeholder record and the G2, gate-lift and Phase G plans for a later replacing, superseding or deciding entry. Only S-24 (SD-221) superseded a row. Still held at their owners: A12 (SD-161), SD-111, Q-G3 (SD-143, deferred), SC-G2/SD-125, SD-82/SD-129, GR35/GR37 at L10, SD-70's adopted-A frame (A12), SQ10-SQ19 (open questions). SD-200 states a rule without a code (Q13 G row), which is an undetermined expected value, not a block | as above |
+| **N-R1** 5a-4 boundaries | Each cited L8l test given its exact boundary (SIGNED, COMPOSED, HELPER or DERIV) | Q12 5a-4 |
+| **N-R2** duplicate route and the L8j F1 claim | Q15-05 routed to Q13 A-2's `Section19ModeObject::test_open_mode_refused_at_admit_lifecycle` (no duplicate method); §5.13 block D now says the L8j units form has no F1 | Q15-05; §5.13 block D |
