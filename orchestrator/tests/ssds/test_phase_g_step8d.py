@@ -157,6 +157,7 @@ class Reading(Consultation):
         from ssds.admission.engine import Admission
 
         self.producer.accept()
+        pinned = self.producer_triple()  # PG12-Q Q14 14.64: the pinned triple, captured before the newer revision
         (self.producer.product / "guide.md").write_text("# Guide\n\n## Introduction\n\nHello again.\n")
         newer = commit(self.producer.product, "a newer guide")
         Admission(self.producer.home, "demo", self.producer.trees, product=self.producer.product).absorb(
@@ -166,6 +167,9 @@ class Reading(Consultation):
         rec = self.last()
         self.assertEqual(rec["outcome"], "ACCEPTED")
         self.assertNotEqual(rec["fields"]["of"], self.producer_triple(), "the pinned, older triple")
+        # PG12-Q Q14 14.64 (SD-128; L8h R175): equal to the pinned triple, and ``newer`` names the producer's newer one
+        self.assertEqual(rec["fields"]["of"], pinned)
+        self.assertEqual(rec["fields"]["newer"], self.producer_triple())
 
 
 class Mapping(Consultation):

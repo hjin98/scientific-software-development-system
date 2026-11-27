@@ -171,7 +171,11 @@ class Supersession(External):
         self.assertEqual(self.dispatch(partial), (False, ("AUTH_SUPERSEDES",)), "one of two")
         guide = self.consultation("FORK", target=self.triple("guide"))  # refused itself, so stand in by id
         other = self.consultation("FORK", supersedes=[a, b["id"], guide["id"]], n=3)
-        self.assertEqual(self.dispatch(other)[0], False, "a record outside the triple's standing set")
+        got = self.dispatch(other)
+        self.assertEqual(got[0], False, "a record outside the triple's standing set")
+        # PG12-Q Q14 14.52: ``guide`` was never admitted, so step 2 refuses the dangling ``supersedes`` id before the
+        # mandatory check runs; the discriminating outside-set cases are group 7's Section20 (14.53, 14.54)
+        self.assertEqual(got, (False, ("REF_RECORD",)))
         full = self.consultation("FORK", supersedes=[a, b["id"]], n=4)
         self.assertEqual(self.dispatch(full), (True, ()))
 
@@ -186,8 +190,9 @@ class Supersession(External):
 
     def test_a_later_accepted_consultation_restores_nothing_by_itself(self) -> None:
         c, i = self.imported()
-        self.dispatch(self.consultation("NOT_ACCEPTED", supersedes=[c]))
-        self.dispatch(self.consultation(n=6))
+        # PG12-Q Q14 14.57: both set-up dispatches admitted (a refused fresh ACCEPTED would also leave F)
+        self.assertEqual(self.dispatch(self.consultation("NOT_ACCEPTED", supersedes=[c])), (True, ()))
+        self.assertEqual(self.dispatch(self.consultation(n=6)), (True, ()))
         self.assertEqual(self.state().valid("model"), F, "a fresh import is needed (GR38)")
 
 
@@ -204,6 +209,8 @@ class Consumer(External):
         refused = attested(acceptance)
         decision = self.as_human(*refused)
         self.assertNotIn(acceptance["id"], decision.admitted, "STALE_BASIS: model not yet valid")
+        # PG12-Q Q14 14.44 (L9g.2 account table Q14 §3): the refusal's code itself (admission/currency.py)
+        self.assertIn("STALE_BASIS", dict(decision.refused).get(acceptance["id"], ()), decision)
         c, _ = self.imported()
         acceptance = with_id({**acceptance, "reason": ["again"]})
         decision = self.as_human(*attested(acceptance))
@@ -423,7 +430,11 @@ class Floors(External):
 
         frame = {"transformation": "sha256:" + "9" * 64}
         for rec in (with_id({**self.consultation(n=11), "frame": frame}),):
-            self.assertFalse(self.dispatch(rec)[0])
+            got = self.dispatch(rec)
+            self.assertFalse(got[0])
+            # PG12-Q Q14 14.60: refused by frame existence at step 2 (``REF_TRANSFORMATION``); the explicit
+            # ADMITTED-frame rule for both EXTERNAL_* kinds is BLOCKED at the gate lift (8c-ii check N1)
+            self.assertEqual(got, (False, ("REF_TRANSFORMATION",)))
 
 
 if __name__ == "__main__":

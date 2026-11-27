@@ -37,7 +37,7 @@ from ssds.admission.request import EntryInvalid, request_id, request_message
 from ssds.content import Entry, merge_text
 from ssds.content.structure import decl_to_json
 from ssds.content.git import read_tree
-from ssds.derivation import F, Support, Workflow, cutover, derive, icommit_spec, queries, transformation_of
+from ssds.derivation import F, Support, T, Workflow, cutover, derive, icommit_spec, queries, transformation_of
 from ssds.derivation.frames import frame_at, frame_of
 from ssds.derivation.s3 import Consequences
 from ssds.derivation.workflow import INVESTIGATOR
@@ -1360,6 +1360,378 @@ class Classifier(unittest.TestCase):
                     read_tree(f.product, f.baseline)
                 self.assertEqual(len(recorded), 1)
                 self.assertEqual(Path(recorded[0][0]).name, "git")
+
+
+
+def f9f_ii_iii_fixture():
+    from . import test_phase_f_step9f_ii_iii
+
+    return test_phase_f_step9f_ii_iii.Fixture
+
+
+# -- slice 2b: Q14 (Manual §20 pins, imports, consultations) ------------------------------------------------------
+
+#: Q14 14.13's member changes (table Q14 §1): (form index in ``step8a.FORMS``, member, changed value)
+PIN_MEMBER_CHANGES = (
+    ("git.git", 0, "git", "https://example.org/lab/other.git"), ("git.commit", 0, "commit", "c" * 40),
+    ("git.path", 0, "path", "src/other.py"), ("package.package", 1, "package", "pypi:scipy"),
+    ("package.version", 1, "version", "1.26.5"), ("package.digest", 1, "digest", "sha256:" + "c" * 64),
+    ("dataset.dataset", 2, "dataset", "sha256:" + "c" * 64),
+    ("dataset.locator", 2, "locator", "https://doi.org/10.5281/zenodo.2"), ("doi.doi", 3, "doi", "10.1000/xyz124"),
+    ("doi.variant", 3, "variant", "3rd edition"), ("doi.locator", 3, "locator", "table 4"))
+PIN_FORM_NAMES = ("git", "package", "dataset", "doi")
+CMIP6 = "data/CMIP6_tas_Amon_GFDL-ESM4_r1i1p1f1_gn.nc"
+
+
+class Section20(unittest.TestCase):
+    """Q14 (account §5.14; table Q14-SECTION20): the owed §20 cases at their real owners. Fixtures: 8a's content
+    views; fresh ``GenesisFixture`` homes for the genesis scan; ``test_phase_g_step8c_ii.External`` (``ext``) for
+    imports and supersession, each through ``holder()`` (it has tests of its own)."""
+
+    # -- 8a: pin identity and the genesis secret scan ----------------------------------------------------------
+
+    def test_8a_pin_identity_per_member_and_form(self):
+        """14.13 (plan 8a: "changed when any pin member changes; scope_id changes with the pin"; GR35; Manual
+        §20.1): every member of every form, and every pair of forms, changes ``content``, ``rev`` and ``scope_id``
+        of ``model`` (``ssds.content.view``) and its derived subject triple; member order and tree bytes do not."""
+
+        from . import test_phase_g_step8a as step8a
+
+        def identity(pin, files=step8a.FILES):
+            v = step8a.view(tree(files, step8a.MANIFEST + step8a.external(pin)))
+            return v.content("model"), v.rev("model"), v.scope_id("model")
+
+        def triple(pin):
+            return Scenario(step8a.MANIFEST + step8a.external(pin), step8a.FILES).derive().s.subject_triple("model")
+
+        for case, form, member, value in PIN_MEMBER_CHANGES:
+            with self.subTest(case=case):
+                base = step8a.FORMS[form]
+                changed = {**base, member: value}
+                (c0, r0, s0), (c1, r1, s1) = identity(base), identity(changed)
+                self.assertNotEqual(c1, c0)
+                self.assertNotEqual(r1, r0)
+                self.assertNotEqual(s1, s0)
+                t0, t1 = triple(base), triple(changed)
+                self.assertNotEqual(t1[1], t0[1], "scope_id")
+                self.assertNotEqual(t1[2], t0[2], "rev")
+        for i in range(4):
+            for j in range(i + 1, 4):
+                with self.subTest(case=f"form.{PIN_FORM_NAMES[i]}->{PIN_FORM_NAMES[j]}"):
+                    a, b = identity(step8a.FORMS[i]), identity(step8a.FORMS[j])
+                    self.assertTrue(all(x != y for x, y in zip(a, b)), (a, b))
+        for form, pin in zip(PIN_FORM_NAMES, step8a.FORMS):
+            with self.subTest(case=f"control.member_order.{form}"):
+                self.assertEqual(identity(dict(reversed(list(pin.items())))), identity(pin))
+            with self.subTest(case=f"control.tree_change.{form}"):
+                changed_files = {k: v + "changed\n" for k, v in step8a.FILES.items()}
+                self.assertEqual(identity(pin, changed_files), identity(pin))
+
+    def test_8a_genesis_secret_pin_refused_end_to_end(self):
+        """14.16 (Manual §25.4; GR35, B3/R-B3): a pin carrying a credential passes ``prepare_genesis`` and is refused
+        by the real ``admit_genesis`` (``genesis_violations``), publishing nothing; a clean pin and a tree-only
+        high-entropy path are admitted."""
+
+        from ssds.admission.genesis import GenesisRefused
+        from ssds.ledger.qualification import FileWitness
+
+        from . import test_admission_genesis as genesis_fixture
+        from . import test_phase_g_step8a as step8a
+
+        leaked = step8a.Secrets.LEAKED
+        for case, extra in (("leaked", step8a.external(leaked, "lib")), ("clean", step8a.external(step8a.FORMS[2], "lib")),
+                            ("tree_only", f'\n[[unit]]\nid = "data"\nkind = "D4"\nscope = [{{ path = "{CMIP6}" }}]\n')):
+            with self.subTest(case=case), holder(GenesisFixture) as f:
+                (f.product / ".ssds" / "manifest.toml").write_text(genesis_fixture.MANIFEST + extra)
+                if case == "tree_only":
+                    (f.product / "data").mkdir()
+                    (f.product / CMIP6).write_text("netcdf\n")
+                f.baseline = commit(f.product, case)
+                prepared = prepare_genesis(f.spec(), f.home, f.trees)
+                self.assertTrue(prepared.valid, prepared.problems)
+                signature = sshsig(f.private, prepared.message)
+                if case == "leaked":
+                    with self.assertRaises(GenesisRefused) as caught:
+                        admit_genesis(f.home, "demo", signature)
+                    self.assertIn("SECRET_DETECTED in a pin", caught.exception.problems)
+                    self.assertFalse(f.home.ledger_repository("demo").exists())
+                    self.assertEqual(FileWitness(f.home.witness_root).read("demo"), [])
+                else:
+                    self.assertEqual(admit_genesis(f.home, "demo", signature).qualification, "QUALIFIED")
+
+    # -- 8c-ii: imports, actors and the mandatory supersession --------------------------------------------------
+
+    def test_8c_ii_import_citing_unusable_consultation_refused(self):
+        """14.31-14.33 (8c-ii row: "a NOT_ACCEPTED one", "a superseded one"; GR36, GR38): an import citing either is
+        refused ``REF_RECORD`` by ``authorize._external_codes``; a fresh ``ACCEPTED`` after the adverse one supports a
+        fresh import."""
+
+        with self.subTest(case="not_accepted"), holder(step8c_ii.External) as f:
+            na = f.consultation("NOT_ACCEPTED")
+            self.assertEqual(f.dispatch(na), (True, ()), "a fresh triple: naming none is the mandatory set")
+            i = f.importing(na["id"])
+            self.assertEqual(f.admitted(f.as_human(i), i["id"]), (False, ("REF_RECORD",)))
+            self.assertEqual(f.state().acceptances("model"), [])
+        with self.subTest(case="superseded"), holder(step8c_ii.External) as f:
+            c = f.consultation()
+            self.assertEqual(f.dispatch(c), (True, ()))
+            na = f.consultation("NOT_ACCEPTED", supersedes=[c["id"]], n=12)
+            self.assertEqual(f.dispatch(na), (True, ()))
+            i = f.importing(c["id"])
+            admitted, codes = f.admitted(f.as_human(i), i["id"])
+            # the governed claim: refused, ``REF_RECORD`` (``_external_codes``: ``trial.base(c)`` is F once superseded).
+            # The table's literal ``("REF_RECORD",)`` alone differs: ``STALE_BASIS`` joins it (finding cell
+            # Section20Findings::test_14_32_superseded_import_is_refused_ref_record_alone)
+            self.assertFalse(admitted)
+            self.assertIn("REF_RECORD", codes)
+            self.assertEqual(f.state().valid("model"), F)
+            with self.subTest(case="fresh_control"):
+                fresh = f.consultation(n=13)
+                self.assertEqual(f.dispatch(fresh), (True, ()))
+                j = f.importing(fresh["id"], n=1)
+                self.assertEqual(f.admitted(f.as_human(j), j["id"]), (True, ()))
+                self.assertEqual(f.state().valid("model"), T)
+
+    def test_8c_ii_non_human_import_refused_at_admission(self):
+        """14.35-14.37 (GR36 N4, GR39): a machinery import under the Dispatcher's or a runner's binding is refused
+        ``AUTH_ACTOR`` (``authenticate._dispatcher``/``_runner``); an agent's under a task envelope
+        ``("AUTH_ACTOR", "AUTH_ROLE_KIND")`` (``HUMAN_FLOOR``; no role template holds ``EXTERNAL_ACCEPTANCE``)."""
+
+        from . import test_phase_f_step9a as f9a
+
+        with self.subTest(case="dispatcher_binding"), holder(step8c_ii.External) as f:
+            c, _ = f.imported()
+            rec = f.importing(c, actor=f"machinery:dispatcher@{f.issuer.key_id}", actor_class="MACHINERY", n=4)
+            self.assertEqual(f.dispatch(rec), (False, ("AUTH_ACTOR",)))
+        with self.subTest(case="runner_binding"), holder(step8c_ii.External) as f:
+            c, _ = f.imported()
+            runner = f9a.RunnerKey()
+            f.lifecycle("REGISTER", runner.trust_root())
+            rec = f.importing(c, actor=f"machinery:runner@{runner.key_id}", actor_class="MACHINERY", n=5)
+            decision = f.admission.admit(runner.sign(f.request([rec], base_position=len(f.entries()) - 1)), f.baseline)
+            self.assertNotIn(rec["id"], decision.admitted)
+            self.assertEqual(dict(decision.refused).get(rec["id"]), ("AUTH_ACTOR",), decision)
+        with self.subTest(case="agent_envelope"), holder(step8c_ii.External) as f:
+            from .test_phase_g_step6 import AnInvestigatorsProposal
+
+            c, _ = f.imported()
+            issued = f.issue()
+            rec = f.bind(f.importing(c, n=6), issued)
+            # the task's ending request carries its one TASK_RESULT (catalogue §8.3 step 7's R9; C11, SD-159), so the
+            # import's own refusal is read alone; without it ``OBLIGATION_RESULT_MISSING`` joins (pinned below)
+            result = AnInvestigatorsProposal.own_result(f, issued)
+            decision = f.admission.admit(RequestFixture.signed(f, issued, [rec, result]), f.baseline)
+            self.assertNotIn(rec["id"], decision.admitted)
+            self.assertEqual(dict(decision.refused).get(rec["id"]), ("AUTH_ACTOR", "AUTH_ROLE_KIND"), decision)
+            with self.subTest(case="agent_envelope/no_task_result"):
+                lone = f.bind(f.importing(c, n=7), issued)
+                decision = f.admission.admit(RequestFixture.signed(f, issued, [lone]), f.baseline)
+                self.assertEqual(dict(decision.refused).get(lone["id"]),
+                                 ("AUTH_ACTOR", "AUTH_ROLE_KIND", "OBLIGATION_RESULT_MISSING"), decision)
+
+    def test_8c_ii_outside_standing_set_refused_with_code(self):
+        """14.53-14.54 (GR38 "and only those"; catalogue §8.3 step 3): an adverse consultation naming an existing
+        record outside the triple's standing set is refused ``AUTH_SUPERSEDES``. In ``superseded_consultation`` only
+        the mandatory check (``_external_codes``) can refuse it: ``_supersession_authorized(late, a)`` holds (both
+        consultations of one target, ``late`` adverse) while ``named=[a, full] != standing=[full]``."""
+
+        with self.subTest(case="superseded_consultation"), holder(step8c_ii.External) as f:
+            a, _ = f.imported()
+            b = f.consultation(n=2)
+            self.assertEqual(f.dispatch(b), (True, ()))
+            full = f.consultation("FORK", supersedes=[a, b["id"]], n=4)
+            self.assertEqual(f.dispatch(full), (True, ()), "standing is now [full]")
+            late = f.consultation("NOT_ACCEPTED", supersedes=[a, full["id"]], n=5)
+            self.assertEqual(f.dispatch(late), (False, ("AUTH_SUPERSEDES",)))
+            with self.subTest(case="control_exact_standing"):
+                self.assertEqual(f.dispatch(f.consultation("NOT_ACCEPTED", supersedes=[full["id"]], n=6)), (True, ()))
+        with self.subTest(case="non_consultation_record"), holder(step8c_ii.External) as f:
+            a, i = f.imported()
+            b = f.consultation(n=2)
+            self.assertEqual(f.dispatch(b), (True, ()))
+            other = f.consultation("FORK", supersedes=[a, b["id"], i], n=7)
+            self.assertEqual(f.dispatch(other), (False, ("AUTH_SUPERSEDES",)))
+
+
+    # -- 8a / GR35: the Dispatcher lists a REALIZE reaching EXTERNAL, then refuses it at run ----------------------
+
+    def test_8a_dispatcher_lists_then_refuses_external_read(self):
+        """14.24 (GR35: "the Dispatcher lists such a REALIZE as runnable and refuses it at run, before any attempt is
+        journaled"): ``Executor.runs`` lists it unheld; ``Executor.run`` raises before ``journal.attempt``, the sandbox
+        never runs and nothing is admitted. The refusal is a bare ``ValueError`` whose message also covers other
+        causes (table note 8), so the control without the relation keeps the case discriminating."""
+
+        from . import test_phase_f_step9f_ii_iii as f9f
+
+        for case, relation in (("exec_dependency", True), ("control_no_relation", False)):
+            with self.subTest(case=case), holder(ExternalReadRuns, RELATION=relation) as f:
+                ex = f.executor(f9f.GOOD)
+                (item,) = [r for r in ex.runs(f.derive()) if r.obligation.kind == "REALIZE"]
+                self.assertIsNone(item.held, "listed runnable")
+                before = len(f.entries())
+                if relation:
+                    with self.assertRaisesRegex(ValueError, "would read an EXTERNAL unit"):
+                        ex.run(f.derive(), item)
+                    self.assertEqual(ex.journal.attempts(item.obligation.id), [])
+                    self.assertEqual(ex.journal.open_executions(), [])
+                    self.assertFalse(hasattr(f.fake, "bound"), "the sandbox never executed")
+                    self.assertEqual(f.fake.calls, 0)
+                    self.assertEqual(len(f.entries()), before, "no REALIZATION admitted")
+                else:
+                    decision = ex.run(f.derive(), item)
+                    self.assertEqual((decision.reasons, decision.refused), ((), ()), decision)
+                    self.assertEqual(len(decision.admitted), 1)
+
+    # -- 8d: real FORK and RETIRED producer chains, and no high-water mark ----------------------------------------
+
+    def test_8d_real_fork_and_retired_chains(self):
+        """14.76-14.77 (GR40; 8d row: "forked … producer chains (Phase F's fixtures) give FORK"; Manual §20.3: "a
+        retired head is never imported"): ``consult`` over a real forked TEAM chain and a real retired lineage, the
+        real ``currentness`` deciding, gives ``FORK`` / ``RETIRED`` superseding the standing ACCEPTED consultation,
+        names no head, triple, repository or newer revision, and leaves the producer untouched."""
+
+        from ssds.dispatcher.consult import consult
+        from ssds.ledger.qualification import FileWitness
+
+        from . import test_admission_genesis as genesis_fixture
+        from . import test_phase_f_step7b as f7b
+        from . import test_phase_f_step7c as f7c
+        from . import test_phase_g_step8a as step8a
+        from . import test_phase_g_step8d as step8d
+
+        absent = {"head", "of", "repository", "newer"}
+        with self.subTest(case="fork"), holder(f7c.TeamLedger) as producer:
+            pin = {"git": step8d.PRODUCER_GIT, "commit": producer.baseline, "path": "guide.md"}
+            with holder(step8c_ii.External, MANIFEST=genesis_fixture.MANIFEST + step8a.external(pin)) as f:
+                c = f.consultation()
+                self.assertEqual(f.dispatch(c), (True, ()))
+                one = producer.append(producer.genesis, 1, "1")
+                producer.checkpoint(one, "w0")
+                producer.rewind_to_genesis()
+                producer.append(producer.genesis, 1, "2")
+                self.assertEqual(producer.team().qualification(producer.team().chain()).state, "FORK", "precondition")
+                before = (step8d.snapshot(producer.root / "ssds-home"), step8d.snapshot(producer.repository))
+                roots = producer.roots
+                decision = consult(
+                    f.state(), f.issuer, lambda signed: f.admission.admit(signed, f.baseline), "model",
+                    expected=producer.genesis.digest, read_chain=lambda: read_chain(producer.repository, "team"),
+                    read_reports=lambda ch: ({w: FileWitness(r).read("team") for w, r in roots.items()},
+                                             {w: FileWitness(r).statement("team") for w, r in roots.items()}),
+                    trees=producer.trees, recorded_at="2026-11-03T00:00:00Z",
+                    governs={"mode": "LEGACY", "protocol": "7.2.1"})
+                self.assertEqual((decision.reasons, decision.refused), ((), ()), decision)
+                rec = step8d.Consultation.last(f)
+                self.assertEqual(rec["outcome"], "FORK")
+                self.assertEqual(rec["supersedes"], [c["id"]])
+                self.assertEqual(absent & set(rec["fields"]), set())
+                self.assertEqual(rec["fields"]["ledger"], producer.genesis.digest)
+                self.assertEqual((step8d.snapshot(producer.root / "ssds-home"), step8d.snapshot(producer.repository)),
+                                 before, "the producer's home and repository untouched")
+        with self.subTest(case="retired"), holder(step8d.Consultation) as f:
+            producer = f.producer
+            producer.accept()
+            f.run_consult()
+            c = f.last()
+            self.assertEqual(c["outcome"], "ACCEPTED", "the standing consultation")
+            rec = record("LINEAGE_RETIREMENT", target=None, actor=producer.human(), fields={"successor": f7b.SUCCESSOR})
+            producer.admission.admit_lifecycle(rec, sshsig(producer.private, producer.admission.lifecycle_message(rec)),
+                                               None)
+            self.assertEqual(producer.admission.qualification(producer.admission.chain()).state, "RETIRED",
+                             "precondition")
+            before = step8d.snapshot(producer.root)
+            decision = f.run_consult()
+            self.assertEqual((decision.reasons, decision.refused), ((), ()), decision)
+            got = f.last()
+            self.assertEqual(got["outcome"], "RETIRED")
+            self.assertEqual(got["supersedes"], [c["id"]])
+            self.assertEqual(absent & set(got["fields"]), set())
+            self.assertEqual(step8d.snapshot(producer.root), before, "the producer's home and repository untouched")
+            i = f.importing(c["id"])
+            admitted, codes = f.admitted(f.as_human(i), i["id"])
+            self.assertFalse(admitted)
+            self.assertIn("REF_RECORD", codes)
+
+    def test_8d_no_high_water_mark_written(self):
+        """14.78 (8d row: "no high-water mark written"; GR40: "no high-water mark of another ledger is kept"):
+        ``consult`` qualifies the producer's head with ``currentness(chain, reports, statements, None,
+        authoritative=True)``, or not at all when the chain is unreadable; the producer's home and its high-water
+        mark are unchanged, and the consumer's own mark moves only with its own append."""
+
+        import dataclasses
+
+        from ssds.ledger.qualification import currentness
+        from ssds.ledger.read import ChainRejected
+
+        from . import test_phase_g_step8d as step8d
+
+        def unreadable():
+            raise ChainRejected("position 3: invalid signature")
+
+        for case in ("accepted", "rollback", "unreadable"):
+            with self.subTest(case=case), holder(step8d.Consultation) as f:
+                producer = f.producer
+                kwargs = {}
+                if case in ("accepted", "rollback"):
+                    producer.accept()
+                if case == "rollback":
+                    f.run_consult()
+                    producer.accept(reason=["second"])
+                    full = f.access.chain()
+                    kwargs["read_chain"] = lambda full=full: dataclasses.replace(full, entries=full.entries[:-1])
+                if case == "unreadable":
+                    kwargs["read_chain"] = unreadable
+                before = (step8d.snapshot(producer.home.root), producer.home.high_water("demo").get())
+                with mock.patch("ssds.dispatcher.consult.currentness", wraps=currentness) as spy:
+                    decision = f.run_consult(**kwargs)
+                self.assertEqual((decision.reasons, decision.refused), ((), ()), decision)
+                self.assertEqual(f.last()["outcome"],
+                                 {"accepted": "ACCEPTED", "rollback": "ROLLBACK", "unreadable": "UNQUALIFIED"}[case])
+                if case == "unreadable":
+                    self.assertEqual(spy.call_count, 0)
+                else:
+                    self.assertIsNone(spy.call_args.args[3])
+                    self.assertEqual(spy.call_args.kwargs, {"authoritative": True})
+                self.assertEqual((step8d.snapshot(producer.home.root), producer.home.high_water("demo").get()), before)
+                self.assertEqual(f.home.high_water("demo").get().entry_digest, f.entries()[-1].digest)
+
+
+
+class Section20Findings(unittest.TestCase):
+    """Q14 cells where real Admission differs from the table's literal value. Each is a labeled finding, held as an
+    ``expectedFailure`` with the observed value, and returned to its owner; the governed claim is asserted, passing,
+    in ``Section20``."""
+
+    @unittest.expectedFailure
+    def test_14_32_superseded_import_is_refused_ref_record_alone(self):
+        """FINDING F-Q14-32 (owner: the L9g.2Q detail owner for row 14.32, with ``admission/currency.py``). The table
+        expects ``as_human(i) -> (False, ("REF_RECORD",))`` for an import citing a superseded consultation. Observed:
+        ``(False, ("REF_RECORD", "STALE_BASIS"))``: the import's ``on_record`` basis entry names a record that is no
+        longer current, so the currency check refuses it too. ``REF_RECORD`` (``_external_codes``) holds."""
+
+        with holder(step8c_ii.External) as f:
+            c = f.consultation()
+            self.assertEqual(f.dispatch(c), (True, ()))
+            self.assertEqual(f.dispatch(f.consultation("NOT_ACCEPTED", supersedes=[c["id"]], n=12)), (True, ()))
+            i = f.importing(c["id"])
+            self.assertEqual(f.admitted(f.as_human(i), i["id"]), (False, ("REF_RECORD",)))
+
+class ExternalReadRuns(f9f_ii_iii_fixture()):
+    """14.24's fixture (table Q14 §2): ``test_phase_f_step9f_ii_iii.Fixture`` (``AdmittedRuns``, ``/1``, runner class
+    ``ci``) with ``test_phase_f_step9d_iii.MANIFEST`` plus ``lib``, an ``EXTERNAL`` unit with a package pin, and a spec
+    that declares ``EXECUTION_DEPENDS_ON lib`` when ``RELATION``. No tests of its own (used through ``holder()``)."""
+
+    RELATION = True
+    failed = f9d.AdmittedRuns.fail
+    fail = unittest.TestCase.fail
+
+    def setUp(self) -> None:
+        from . import test_phase_g_step8a as step8a
+
+        lib = f'[[unit]]\nid = "lib"\nkind = "EXTERNAL"\nscope = [{step8a.toml(step8a.FORMS[1])}]\n'
+        spec = ("# ssds:rel EVIDENCES code\n# ssds:rel EXECUTION_DEPENDS_ON lib\ndef check():\n    return 1\n"
+                if self.RELATION else f9d.SPEC)
+        with mock.patch.object(f9d, "MANIFEST", f9d.MANIFEST + lib), mock.patch.object(f9d, "SPEC", spec):
+            super().setUp()
 
 
 if __name__ == "__main__":
