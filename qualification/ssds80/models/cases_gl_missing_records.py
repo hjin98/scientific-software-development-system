@@ -10,7 +10,7 @@ from copy import deepcopy
 from dataclasses import replace
 from cases_s5_1 import S5Case
 from missing_records_gl import (Gap, Resolution, Gate, Witness, Source, slot_shape, roots,
-                                gate_view, covered, population, showing, result_status)
+                                gate_view, covered, population, showing, result_status, request_outcome)
 
 CASES = []
 
@@ -284,3 +284,13 @@ for label, value, triggered, expected in [
          *(('c75_b_trigger_only',) if expected == 'INCOMPLETE' and not triggered else ()))
 case('result_old_absent', 'SD-261: an old absent slot is unanswered/unknown, never retroactively INCOMPLETE',
      'READ_AS_RECORDED', lambda r: result_status(None, system='/3', reading=r), 'retroactive_incomplete')
+
+# Review C2-B1 discriminator: catalogue 13.5's general NONE/narrative alternative does not satisfy this slot.
+for label, value in [('narrative_ref', {'ref': 'retained-report'}), ('none_reason', {'none': 'NONE_FOUND'})]:
+    case('request_review_' + label, 'A14 catalogue 13.5 exception: a /4 review return answering missing_records '
+         'only by ' + label + ' is INCOMPLETE and its co-submitted passing REVIEW is refused',
+         ('INCOMPLETE', (('REVIEW_PASS', 'REFUSED'),)),
+         lambda r, v=value: request_outcome(v, reading=r), 'all_slots_narrative')
+case('request_review_empty_typed', 'Control: the typed empty inventory leaves the passing REVIEW unrefused by this check',
+     ('CONFORMANT', (('REVIEW_PASS', 'NOT_REFUSED_BY_THIS_CHECK'),)),
+     lambda r: request_outcome(EMPTY, reading=r))

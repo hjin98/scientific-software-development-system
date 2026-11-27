@@ -5,9 +5,11 @@
 requested as `gpt-6-astra`; this runtime supplies no independent exact-model attestation. The Claude check of
 `25546748` was NO-PASS, and the same reviewer's recheck of `dd7be1bf` passed. This file is that text in its
 **decided form**: brought to exactly SD-261 (C75 option A) and SD-262 (C76 option A with option C), stakeholder record
-item 145, by Claude (Opus 5.5, an Anthropic-family AI) on branch `claude/b13-decided`. It adds no rule. No independent
-Review of the decided form is claimed. Still owed, before 7b-0's slice 2 is detailed against it: a cross-family
-(Codex) review of this decided form, then the stakeholder's acceptance as A14 ([Decided form](#decided-form)).
+item 145, by Claude (Opus 5.5, an Anthropic-family AI) on branch `claude/b13-decided`. It adds no rule. The
+cross-family (Codex) review of `e483526d` was NO-PASS on one blocker, C2-B1 (catalogue §13.5's general slot
+alternative left unreconciled); the same Claude author repaired it on this branch (the C2-B1 row of the
+[Decided form](#decided-form) table). Still owed, before 7b-0's slice 2 is detailed against it: a recheck of that
+repair, then the stakeholder's acceptance as A14.
 
 **SC-GP-R1 remains open** until this amendment is accepted and its register disposition is reviewed. SD-255 chose a
 typed result slot and commissioned this design. SD-261 and SD-262 then settled the population, coverage and relaxation
@@ -175,7 +177,20 @@ eligibility and exact content/attention bindings supplied as symbolic fixture fa
 
 ## Proposed catalogue §13.5 text
 
-Add the row and the following closed semantic form. Concrete digest/target encodings reuse
+In the section's opening paragraph, retain its three sentences ("The delegation request is the work contract; ...
+Each slot holds a typed value, or `NONE` with an enumerated reason, or a content reference to a narrative home. An
+empty required slot without a typed reason is `INCOMPLETE` (§14.4).") and append to that paragraph:
+
+> **Exception (SD-261; proposed A14).** On a new `TASK_RESULT` on the activated `ssds-rules/4` schema,
+> `missing_records` holds only the typed inventory defined below. Neither general alternative above satisfies it,
+> and neither does a typed `NONE` reason: absent, null, an untyped empty value, a general `NONE` reason and a
+> narrative-only reference are readable unanswered disclosures, `INCOMPLETE` under the result-only check (§14.4,
+> §8.3 step 7), which refuses every passing judgment and principal decision in the request. They are never
+> synthesized into an empty inventory. Unknown field/enum/type remains a schema refusal. Results on earlier schemas,
+> where this slot is not activated, keep their recorded reading and are not re-adjudicated (§27.2). Every other
+> slot keeps the alternatives above.
+
+Then add the row and the following closed semantic form. Concrete digest/target encodings reuse
 existing schema primitives; the model uses symbolic ids, not production encodings.
 
 | Slot | Content | Triggered by |
@@ -496,6 +511,7 @@ Base: this file at `dd7be1bf` (blob `1d025200ddf2cebeda7abcd4406f3216d1d15f82`).
 | Manual §13.5, third paragraph; §27.2 declaration | "empty" becomes "an untyped empty value" (wording only, distinct from the typed empty inventory SD-261 admits); the §27.2 paragraph states that the unanswered-versus-schema-refusal boundary is fixed today only by the model's `slot_shape` and is owed to 7b-0 detailing | SD-261 (no rule added) |
 | Companion texts | Manual §13.6's appended sentence and catalogue §16.6's same-text replacements drafted, proposed ([companion texts](#companion-texts)); the placement of the exact missing-class term in catalogue §16.6 is proposed for the review | SD-261, SD-262 |
 | Catalogue content contract | "for C" becomes "for the human route"; "if C is selected, `replaces` becomes a tagged union" stated as the rule; C's cost note kept | SD-262 (option C) |
+| Catalogue §13.5 opening paragraph (review C2-B1) | the exception appended to the paragraph: on a new `/4` result `missing_records` holds only the typed inventory; the general `NONE`/narrative alternatives and a typed `NONE` reason do not satisfy it (unanswered, `INCOMPLETE`, every passing judgment and principal decision in the request refused); earlier-schema results keep their recorded reading; other slots keep the alternatives. Composition checked across every text this draft changes: the only other all-slots alternative is Manual §13.5's opening sentence, already excepted by the appended Manual text; Manual §§13.6, 16.6 and catalogue §16.6 carry none | SD-261 (no rule added) |
 | Catalogue §13.5 row, grammar and rules | trigger cites SD-261; `replaces: unique [ResolutionRef]` with the two-identity tagged union; the `HUMAN_DECISION` supplies human-route provenance; sufficiency judged by review or human; S3 joins human resolutions to their answer | SD-261; SD-262 (option C) |
 | Coverage witness and witness kinds | "For C75-A" and "C76 separately controls" replaced by the SDs | SD-261; SD-262 |
 | Manual §16.6 item 1 | "eligible human adjudicator under selected C" becomes human-route adjudicators | SD-262 |
@@ -522,7 +538,14 @@ Run from `qualification/ssds80/models` with the runner's S5 rule restricted to t
 /tmp/claude-1000/ssds-runtime-20261115/bin/python -B -c "import cases_gl_missing_records as m; C=m.CASES; bad=[(c.name,r) for c in C for r,f in c.compute.items() if (f()!=c.expected)!=(r in c.refutes)]+[(c.name,r) for c in C for r in c.refutes if r not in c.compute]; R=sorted({r for c in C for r in c.refutes}); print(len(C),'cases,',sum(len(c.compute) for c in C),'evaluations,',len(R),'wrong readings:',' '.join(R)); print('failures',bad); print('OK' if not bad else 'FAILED')"
 ```
 
-Result: 137 cases (Repair 1 had 131), 177 evaluations, 18 wrong readings (Repair 1 had 15), no failures, `OK`. Every
+The C2-B1 repair adds `request_outcome` (only the §8.3 step 7 refusal of a request's passing judgments, nothing else
+of admission), the wrong reading `all_slots_narrative` (catalogue §13.5's general alternatives left applying to this
+slot) and three `request_review_*` cases: the review's discriminator (a new `/4` review return with
+`missing_records = {ref: ...}` and a co-submitted passing REVIEW is `INCOMPLETE`, the passing judgment refused), its
+`NONE`-reason sibling, and the typed-empty control, whose REVIEW this check does not refuse.
+
+Result: 140 cases (Repair 1 had 131; the decided form before C2-B1 had 137), 182 evaluations, 19 wrong readings
+(Repair 1 had 15) and 42 case/reading refutation pairs, no failures, `OK`. Every
 case is still under the `proposed` reading, because A14 is not accepted. The full `run_models.py` was not run. As
 before, this is a bounded thought experiment, not a production oracle or a qualification of a real owner.
 
@@ -540,5 +563,6 @@ before, this is a bounded thought experiment, not a production oracle or a quali
    question/answer join (SD-211) are 7b-0 detailing, as is the boundary between an unanswered value and a malformed
    typed shape (see the §27.2 paragraph). Any automatic no-strand guarantee needs its own §10.2 decision.
 
-**Review requested:** a cross-family (Codex) review of this decided form against SD-261, SD-262 and the Repair 1
-text, then the stakeholder's acceptance as A14, before 7b-0's slice 2 is detailed against it.
+**Review requested:** a recheck of the C2-B1 repair (the catalogue §13.5 exception, its composition check and the
+`request_review_*` cases) against SD-261 and the Codex review of `e483526d`, then the stakeholder's acceptance as A14,
+before 7b-0's slice 2 is detailed against it.
