@@ -733,10 +733,11 @@ class FrameAnswerRevalidation(TestCase):
             self.assertEqual(admitted.s.mode_spec("s1"), LEGACY)
 
     def test_slash2_frame_acceptance_keeps_the_frozen_reading_pinned_not_accepted(self):
-        """PINNED, not accepted: /2's frozen rule reads a frame record's currency in the admitted state at its position,
-        where it never acts, so an ordinary native change's frame acceptance that later loses currency still answers
-        the ACCEPT (ANSWERED, OPEN) with no REVALIDATE. F-REVAL-1's /4 reading must not change /1-/3 (reported to the
-        owner as a pre-existing stranding on the frozen systems)."""
+        """Decided known limitation (SD-267, stakeholder record item 145; the method name predates it): /2's frozen
+        rule reads a frame record's currency in the admitted state at its position, where it never acts, so an
+        ordinary native change's frame acceptance that later loses currency still answers the ACCEPT (ANSWERED, OPEN)
+        with no REVALIDATE. /1-/3 stay frozen (7a-R1, SD-229); the stranding is disclosed at L10 and cutover to /4,
+        where F-REVAL-1 is repaired, is the remedy. F-REVAL-1's /4 reading must not change /1-/3."""
         from .test_gate_lift_l8i_integration import SignedCarrier
         f = SignedCarrier("run")
         try:
