@@ -4,7 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 13 (S-35 to S-38, C75-C76) proposed 2026-11-24; Claude check of 25546748 NO-PASS (B1-B5); Repair 1 (dd7be1bf) rechecked PASS; decided 2026-11-27 by SD-261 (C75 A) and SD-262 (C76 A with C) (record item 145); its amendment text is owed in the decided form, then cross-family review and acceptance;
+  batch 13 (S-35 to S-38, C75-C76) proposed 2026-11-24; Claude check of 25546748 NO-PASS (B1-B5); Repair 1 (dd7be1bf) rechecked PASS; decided 2026-11-27 by SD-261 (C75 A) and SD-262 (C76 A with C) (record item 145); its amendment text brought to that decided form as proposed amendment A14 (branch claude/b13-decided), awaiting the cross-family (Codex) review and the stakeholder's acceptance;
   batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) decided 2026-11-22 by SD-241 to SD-246 (record item 143), its rows accepted as G2 workplan revision 11 on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check (G2-REV11-CHECK-F8C2F819-CODEX) and a same-family check (G2-REV11-CHECK-F8C2F819-CLAUDE) passed, rows 1, 2(a) and 3 binding and row 2(b) waiting for the Manual §10.2 amendment, 24 cases relabelled settled; proposed 2026-11-22, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its same-family check of revision 0 NO-PASS (B1-B4), revision 1 repaired, its bounded recheck NO-PASS (RB1), revision 2 repaired, its bounded recheck NO-PASS (RB2), revision 3 states the trade-off (C66 split: (a) B-i; (b) REREVIEW through the later Manual batch, a Manual question, interim a fail-closed strand), its same-family recheck PASS (RN6, RN7 applied at 2a7b6087), Codex GPT-family review of 2a7b6087 NO-PASS (B1-B4; F-W1 routed to a separate D4 repair), revision 4 repaired, its same-family recheck PASS (RN8, RN9), Codex bounded recheck NO-PASS (R1, a model blocker), revision 5 repaired, both families' bounded rechecks PASS at 0d5d7d93 (records at 7771d483), its questions C65-C69 answered by record item 143; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
@@ -3178,7 +3178,11 @@ resolved, a historical record changes meaning, an asserted positive route is unr
 (SD-262), on the options as Repair 1 (`dd7be1bf`, rechecked PASS by the same Claude reviewer) states them. The
 amendment text ([PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md](PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md)) is not yet
 accepted: it is brought to exactly SD-261/SD-262, reviewed cross-family and presented for acceptance before 7b-0's
-slice 2 is detailed. No accepted register row or D4 authorization yet. The proposal text follows.
+slice 2 is detailed. No accepted register row or D4 authorization yet. *Decided form:* the draft now states SD-261
+and SD-262 as proposed amendment **A14**, listing each changed passage in its "Decided form" section. S-38's
+proposed deltas and the model below follow it, with the options not chosen kept only as wrong readings. That
+decided form awaits the cross-family (Codex) review and acceptance. The proposal text follows; its options tables
+and digest are kept as the stakeholder answered them.
 Governing SSDP **7.2.1**, isolated base `bc9b8dc7bd5294b85c206548ccb34e684025a326`,
 branch `codex/stage-s-batch-13`. Author: Codex, GPT-family AI designer, requested as
 `gpt-6-astra`; the runtime offers no independent exact-model attestation. No subagents.
@@ -3294,12 +3298,12 @@ decision or silently supply an extra supporting premise.
 
 | Owner row to settle later | Proposed behavior | Real-owner acceptance owed after build |
 |---|---|---|
-| M/C §13.5; M §13.6 | typed shape, all-result trigger under A, absent vs empty, native provenance, source descriptors | signed result admission and result-only conformance for every role/outcome; malformed/absent/NONE/ref-only negatives; old schema controls |
-| M §5, §13.5; C §13.5 | scoped roots, eligible dispositions, finite source closure and witnesses | actual derivation and review/contract bindings; two independent assertions, conflicts/replacement, nonacting/stale/revoked/provisional/loss/revision/carry cases; no S2-to-S3 dependency |
+| M/C §13.5; M §13.6 | typed shape, all-result trigger (SD-261), absent vs empty, native provenance, source descriptors | signed result admission and result-only conformance for every role/outcome; malformed/absent/NONE/ref-only negatives; old schema controls |
+| M §5, §13.5; C §13.5 | scoped roots, eligible dispositions by the review route and the human route (SD-262), finite source closure and witnesses | actual derivation and review/contract bindings; the human route's HUMAN_QUESTION / HUMAN_ATTENTION / HUMAN_DECISION ANSWER content-ref transport (SD-211), typed question/answer join, separate earlier request and non-authorship of subject and asserter; two independent assertions, conflicts/replacement, nonacting/stale/revoked/provisional/loss/revision/carry cases; no S2-to-S3 dependency |
 | M/C §16.6; gate §4.3 | exact exclusion, unknown coverage separately, retained-core projection | actual Renderer → retained core → signed decide → Admission; omitted/edited/stale/wrong-target core negatives, all five classes, required evidence, no circular witness |
-| M §§3.6/27.2; SD-259; F1 | proposed `TASK_RESULT.missing_records = READ`, no MIGRATE, old absent = unanswered/unknown (never retroactively INCOMPLETE); new `/4` absent = INCOMPLETE, not schema-REJECT; unchanged fields READ; `/4` placement is a reading of SD-259 | human-gated signed fixture **SCHEMA_MIGRATION** declaring per-kind/field READ/MIGRATE/REJECT, activation/replay and old-absent/new-absent/new-empty/malformed controls; earlier-system refusals; actual production entry-boundary refusals for both gate outcomes and TASK_RESULT |
+| M §§3.6/27.2; SD-259; F1 | proposed `TASK_RESULT.missing_records = READ`, no MIGRATE, old absent = unanswered/unknown (never retroactively INCOMPLETE); new `/4` absent = INCOMPLETE, not schema-REJECT; unchanged fields READ; `/4` named by SD-261, its build inside 7b-0 a reading of SD-259 | human-gated signed fixture **SCHEMA_MIGRATION** declaring per-kind/field READ/MIGRATE/REJECT, activation/replay and old-absent/new-absent/new-empty/malformed controls; earlier-system refusals; actual production entry-boundary refusals for both gate outcomes and TASK_RESULT |
 
-These are **proposed row deltas**, not edits to the register. Sequence: models → cross-family
+These are **proposed row deltas**, not edits to the register, in the decided form (SD-261, SD-262). Sequence: models → cross-family
 check and C75/C76 → accepted Manual/catalogue text and reviewed register disposition →
 reviewed 7b-0 detailing → authorized fixture build/qualification. 7b-0 retains the producer
 proposal's holder/core/basis/minimum/P-cap/veto and ACCEPT-only revision-first work, SD-258's
@@ -3322,7 +3326,10 @@ code or validate real credentials, reference reach, schema migration, review aut
 semantic completeness. Its primitive current/independent/acting inputs are explicit fixtures.
 No production oracle may be generated by executing this model; expectations come from the
 accepted row after stakeholder disposition. Exact case counts/run results are in the completed
-author report, alongside commit and bundle identities.
+author report, alongside commit and bundle identities. *Decided form:* the C-selection toggle is gone. C75 B
+(`c75_b_trigger_only`), C76 B (`self_relief`) and C76 A without C (`review_only_a`) survive only as refuted wrong
+readings. The run is recorded in the draft's "Decided form" section: 137 cases, no failures; after the C2-B1 repair
+(the catalogue §13.5 exception and its `all_slots_narrative` wrong reading), 140 cases, no failures.
 
 ### Memory and scope
 

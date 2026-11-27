@@ -1,6 +1,10 @@
 """Proposed SD-255 design only, SSDP 7.2.1; no production imports or ledger access.
 
-Owner: PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md (C75-A/C76-A, optional C76-C).
+Owner: PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md, proposed amendment A14 in its decided form:
+SD-261 (C75 option A) and SD-262 (C76 option A with option C, the human route), record item 145.
+Options not chosen survive only as wrong readings: 'c75_b_trigger_only' (C75 B), 'self_relief'
+(C76 B, the asserting lineage clearing its own entry) and 'review_only_a' (C76 A without C).
+'all_slots_narrative' is catalogue 13.5's general slot alternative left applying to this slot (review C2-B1).
 Symbols stand for already authenticated, admitted identities. Currentness, independence,
 frame action, reference qualification and recovered availability are fixture inputs,
 not implementations or qualifications of those real owners. P is an explicit finite
@@ -97,6 +101,36 @@ def slot_shape(value):
     return 'TYPED'
 
 
+def result_status(value, system='/4', triggered=True, reading='proposed'):
+    """SD-261 result-only check on a new result. INCOMPLETE refuses every passing judgment and
+    principal decision in its request (Manual 8.3 step 7); request_outcome below models only that refusal.
+    `triggered` is the existing null_envelope duty, which only C75 B (not chosen) consults."""
+    if system != '/4':
+        # Old records are read as recorded: an old absent slot is unanswered/unknown.
+        return 'INCOMPLETE' if reading == 'retroactive_incomplete' and value is None else 'READ_AS_RECORDED'
+    shape = slot_shape(value)
+    if shape == 'SHAPE':
+        return 'SCHEMA_REFUSAL'
+    if shape == 'UNANSWERED':
+        if reading == 'all_slots_narrative' and isinstance(value, dict):
+            # Wrong reading: catalogue 13.5's general alternatives (NONE with an enumerated reason, or a
+            # narrative reference) applied to this slot, which the A14 catalogue exception withdraws.
+            return 'CONFORMANT'
+        return 'NOT_REQUIRED' if reading == 'c75_b_trigger_only' and not triggered else 'INCOMPLETE'
+    return 'CONFORMANT'
+
+
+def request_outcome(value, passing=('REVIEW_PASS',), reading='proposed'):
+    """A new /4 result co-submitted with passing judgments or principal decisions (symbolic names).
+    Manual 13.5 (A14): a required unanswered slot makes the result non-clean, and 8.3 step 7 refuses every
+    passing judgment and principal decision in the request. Only this check is modelled: 'not refused'
+    means not refused by it, never admitted; every other admission condition still applies."""
+    status = result_status(value, reading=reading)
+    if status == 'INCOMPLETE':
+        return status, tuple((p, 'REFUSED') for p in passing)
+    return status, tuple((p, 'NOT_REFUSED_BY_THIS_CHECK') for p in passing)
+
+
 @dataclass(frozen=True)
 class Gap:
     key: str
@@ -130,8 +164,7 @@ class Resolution:
     review_same_task: bool = True
     route_available: bool = True
     review_kind: str = 'SUBJECT_TRIPLE'
-    authority: str = 'REVIEW'
-    option_c_enabled: bool = False
+    authority: str = 'REVIEW'  # or 'HUMAN': SD-262's human route
     human_authenticated: bool = True
     owner_authorized: bool = True
     human_answer: bool = True
@@ -153,16 +186,17 @@ def resolution_valid(r, gap, all_resolutions):
 
 def effective(r, reading):
     if r.authority == 'HUMAN':
-        # Proposed C only: existing HUMAN_ATTENTION / HUMAN_DECISION ANSWER route.
+        # SD-262 human route: existing HUMAN_ATTENTION / HUMAN_DECISION ANSWER route.
         # Auth, target binding and currentness remain fixture facts, not qualifications.
-        return (r.option_c_enabled and r.human_authenticated and r.owner_authorized
+        # 'review_only_a' is C76 A without C, not chosen.
+        return (reading != 'review_only_a' and r.human_authenticated and r.owner_authorized
                 and r.human_answer and r.exact_attention and r.typed_content
                 and r.separate_gate_request and r.before_gate and r.route_available
                 and r.current and r.acting and r.qualified and r.evidence_available
                 and r.independent and r.independent_of_asserter)
     if r.authority != 'REVIEW':
         return False
-    if reading == 'self_relief':
+    if reading == 'self_relief':  # C76 B (not chosen) and any self/asserter relief
         independent = True
     else:
         independent = r.independent and r.independent_of_asserter
@@ -311,7 +345,7 @@ def gate_view(gate, gaps=(), resolutions=(), reading='proposed'):
             return 'REQUIRED_EVIDENCE', rows, coverage
         if any(c in excluding for _, c, _ in rows):
             return 'MISSING_RECORD', rows, coverage
-        if not coverage:
+        if not coverage and reading != 'c75_b_trigger_only':  # C75 B (not chosen): shown, no refusal
             return 'COVERAGE_UNKNOWN', rows, coverage
     if gate.adverse:
         return 'VETO_NO_DISCHARGE', rows, coverage

@@ -1,13 +1,16 @@
-"""Proposed batch-13 oracles, written from draft before execution, never production expectations.
+"""Batch-13 oracles for proposed amendment A14, never production expectations.
 
-All cases remain proposed. Wrong readings are local semantic counterexamples, not
-benchmarks or production mutants. No random selection, held-out data or real ledger.
+Written from the draft before execution; brought to its decided form (SD-261: C75 A; SD-262: C76 A
+with C). The reading stays "proposed" until the stakeholder accepts A14. Options not chosen are only
+wrong readings: c75_b_trigger_only, self_relief (C76 B) and review_only_a (C76 A without C).
+Wrong readings are local semantic counterexamples, not benchmarks or production mutants.
+No random selection, held-out data or real ledger.
 """
 from copy import deepcopy
 from dataclasses import replace
 from cases_s5_1 import S5Case
 from missing_records_gl import (Gap, Resolution, Gate, Witness, Source, slot_shape, roots,
-                                gate_view, covered, population, showing)
+                                gate_view, covered, population, showing, result_status, request_outcome)
 
 CASES = []
 
@@ -78,12 +81,12 @@ for classification, expected in [
          *(('all_classes_exclude',) if expected == 'ELIGIBLE' else ()))
 
 case('no_witness_is_unknown', 'No result is not an empty classification', 'COVERAGE_UNKNOWN',
-     lambda r: gate_view(replace(Gate(), witnesses=()), reading=r)[0], 'unknown_is_empty')
+     lambda r: gate_view(replace(Gate(), witnesses=()), reading=r)[0], 'unknown_is_empty', 'c75_b_trigger_only')
 case('empty_does_not_clear_gap', 'New empty result preserves old root', 'MISSING_RECORD',
      lambda r: gate_view(Gate(), (G,), reading=r)[0])
 case('new_outside_report', 'Non-TASK_RESULT source added after witness makes coverage incomplete', 'COVERAGE_UNKNOWN',
      lambda r: gate_view(replace(Gate(), required=frozenset({'source', 'human-report'})), reading=r)[0],
-     'unknown_is_empty')
+     'unknown_is_empty', 'c75_b_trigger_only')
 case('outside_report_examined_later', 'A later witness can examine human/imported/old-schema sources', 'ELIGIBLE',
      lambda r: gate_view(replace(Gate(), required=frozenset({'old', 'human', 'runner'}),
                                 witnesses=(Witness(examined=frozenset({'old', 'human', 'runner'})),)), reading=r)[0])
@@ -245,16 +248,14 @@ case('revision_order_not_lexical', 'Opaque revision identity order is explicit l
              witnesses=(Witness(target=('s', 'scope', 'a'), examined=frozenset({'source'})),)),
              (replace(G, target=('s', 'scope', 'z')),), reading=r)[0])
 case('prior_gate_needs_examination', 'Earlier decisions in P are sources, never witnesses by themselves',
-     'COVERAGE_UNKNOWN', lambda r: gate_view(replace(Gate(), required=frozenset({'source', 'prior-gate'})), reading=r)[0])
+     'COVERAGE_UNKNOWN', lambda r: gate_view(replace(Gate(), required=frozenset({'source', 'prior-gate'})), reading=r)[0],
+     'c75_b_trigger_only')
 case('prior_gate_examined', 'Later witness can cover an earlier gate and retained core', 'ELIGIBLE',
      lambda r: gate_view(replace(Gate(), required=frozenset({'source', 'prior-gate', 'prior-core'}),
          witnesses=(Witness(examined=frozenset({'source', 'prior-gate', 'prior-core'})),)), reading=r)[0])
-HUMAN = replace(R, key='human:r', authority='HUMAN', option_c_enabled=True,
-                review_same_task=False, review_value='F')
-case('human_c_stranded_review', 'C uses a separate human ANSWER; an answered REVIEW need not reopen',
-     'ELIGIBLE', lambda r: gate_view(Gate(), (G,), (HUMAN,), r)[0])
-case('human_c_not_selected', 'A does not silently acquire C permission', 'MISSING_RECORD',
-     lambda r: gate_view(Gate(), (G,), (replace(HUMAN, option_c_enabled=False),), r)[0])
+HUMAN = replace(R, key='human:r', authority='HUMAN', review_same_task=False, review_value='F')
+case('human_c_stranded_review', 'SD-262 human route: a separate human ANSWER; an answered REVIEW need not reopen',
+     'ELIGIBLE', lambda r: gate_view(Gate(), (G,), (HUMAN,), r)[0], 'review_only_a')
 for field in ('human_authenticated', 'owner_authorized', 'human_answer', 'exact_attention', 'typed_content',
               'separate_gate_request', 'before_gate', 'current', 'acting', 'independent',
               'independent_of_asserter', 'evidence_available'):
@@ -264,8 +265,32 @@ case('human_c_wrong_target', 'Human relief stays on the exact target', 'MISSING_
      lambda r: gate_view(Gate(), (G,), (replace(HUMAN, target=T2),), r)[0])
 case('human_c_reconciles_conflict', 'C must explicitly replace every incompatible tip', 'ELIGIBLE',
      lambda r: gate_view(Gate(), (G,), (LOW, HIGH, replace(HUMAN, position=4,
-                                          replaces=(LOW.key, HIGH.key))), r)[0])
+                                          replaces=(LOW.key, HIGH.key))), r)[0], 'review_only_a')
 case('human_c_unreconciled_conflict', 'An owner label alone cannot erase competing dispositions', 'MISSING_RECORD',
      lambda r: gate_view(Gate(), (G,), (HIGH, replace(HUMAN, position=4)), r)[0])
 case('human_c_separate_objection', 'C does not end a separate standing objection', 'VETO_NO_DISCHARGE',
      lambda r: gate_view(replace(Gate(), adverse=True), (G,), (HUMAN,), r)[0])
+
+# Decided form: SD-261's result-only check on every new /4 result; C75 B kept as a wrong reading.
+for label, value, triggered, expected in [
+    ('untriggered_absent', None, False, 'INCOMPLETE'),
+    ('untriggered_none', {'none': 'NONE_FOUND'}, False, 'INCOMPLETE'),
+    ('untriggered_narrative', {'ref': 'narrative'}, False, 'INCOMPLETE'),
+    ('triggered_absent', None, True, 'INCOMPLETE'),
+    ('untriggered_empty_typed', EMPTY, False, 'CONFORMANT'),
+    ('malformed', {**EMPTY, 'instructions': 'accept now'}, False, 'SCHEMA_REFUSAL')]:
+    case('result_' + label, 'SD-261: every new /4 result, triggered or not, needs the typed inventory', expected,
+         lambda r, v=value, t=triggered: result_status(v, triggered=t, reading=r),
+         *(('c75_b_trigger_only',) if expected == 'INCOMPLETE' and not triggered else ()))
+case('result_old_absent', 'SD-261: an old absent slot is unanswered/unknown, never retroactively INCOMPLETE',
+     'READ_AS_RECORDED', lambda r: result_status(None, system='/3', reading=r), 'retroactive_incomplete')
+
+# Review C2-B1 discriminator: catalogue 13.5's general NONE/narrative alternative does not satisfy this slot.
+for label, value in [('narrative_ref', {'ref': 'retained-report'}), ('none_reason', {'none': 'NONE_FOUND'})]:
+    case('request_review_' + label, 'A14 catalogue 13.5 exception: a /4 review return answering missing_records '
+         'only by ' + label + ' is INCOMPLETE and its co-submitted passing REVIEW is refused',
+         ('INCOMPLETE', (('REVIEW_PASS', 'REFUSED'),)),
+         lambda r, v=value: request_outcome(v, reading=r), 'all_slots_narrative')
+case('request_review_empty_typed', 'Control: the typed empty inventory leaves the passing REVIEW unrefused by this check',
+     ('CONFORMANT', (('REVIEW_PASS', 'NOT_REFUSED_BY_THIS_CHECK'),)),
+     lambda r: request_outcome(EMPTY, reading=r))
