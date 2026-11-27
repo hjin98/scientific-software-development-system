@@ -3559,6 +3559,218 @@ def rp_f03(t):
         t.assertEqual(dict(cold[k][2]).get(e1), k)
 
 
+def unit_fixture(source=None):
+    """F-NU (``_unit_cutover_fixture.py::fixture(NativeUnit)``: unit ``p`` LEGACY ``s1`` -> NATIVE ``s2``); with
+    ``source`` UNGOVERNED, F-NU-U (the ``Ungoverned`` construction of
+    ``test_phase_g_7bii_boundaries::Boundaries::test_t28_optional_legacy_basis_and_ungoverned_empty_basis``)."""
+
+    from ._unit_cutover_fixture import NativeUnit, fixture as unit
+
+    if source is None:
+        return unit()
+    return unit(type("Ungoverned", (NativeUnit,), {"MODES": {**NativeUnit.MODES, "s1": source}}))
+
+
+def unit_refusals(t, f, run, *attempts):
+    """Refused unit-cutover attempts ``(name, pattern, call)``: no append, ``u`` stays in ``s1``."""
+
+    for name, pattern, call in attempts:
+        run.refused(name, pattern, call)
+        t.assertEqual(f.state().view.structure.subj("u"), "s1")
+
+
+def rp_71_2(t, source):
+    """RP-71.2-U / RP-71.2-L, #71 element 2: a unit cutover into NATIVE in an ``ADMITTED`` or foreign frame is refused
+    ``ENACTMENT_FRAME``; the transformation-frame record is admitted and the carrier integrates, with the release
+    for a LEGACY source and with none (and no ``LEGACY_RELEASE`` in the ledger) for an UNGOVERNED one."""
+
+    from .test_gate_lift_l8i_integration import UNGOVERNED
+
+    ungoverned = source == "U"
+    with built(t, unit_fixture(UNGOVERNED if ungoverned else None)) as run:
+        f = run.f
+        f.proposal()
+        run.mark("E1")
+        f.prepare()
+        run.mark("E2")
+        unit_refusals(t, f, run,
+                      ("A1", "ENACTMENT_FRAME", lambda: f.cutover(f.cutover_record(declaration="ADMITTED"))),
+                      ("A2", "ENACTMENT_FRAME",
+                       lambda: f.cutover(f.cutover_record(declaration={"transformation": "sha256:" + "f" * 64}))))
+        f.cutover()
+        run.mark("E3")
+        j = f.acceptance("s2", frame=f.frame())
+        run.mark("E4")
+        f.review()
+        run.mark("E5")
+        if not ungoverned:
+            f.release("p")
+            run.mark("R")
+        t.assertEqual(f.one().missing, ())
+        k = f.publish_change()
+        t.assertEqual(run.mark("E6"), k)
+        s = f.state()
+        t.assertEqual(s.view.structure.subj("u"), "s2")
+        t.assertEqual(bool(s.of_kind("LEGACY_RELEASE")), not ungoverned)
+        cold = run.replay(subjects=("s1", "s2"), witnesses=(j["id"],), items=(f.o.id,), refused=2)
+        t.assertEqual((membership(cold, k - 1)["u"], membership(cold, k)["u"]), ("s1", "s2"))
+        t.assertEqual(mode_tenure(cold, k, 1), (NATIVE, k))
+
+
+def rp_76(t):
+    """RP-76, #76: LEGACY -> NATIVE needs the release; membership asserted at every position (the element T20/T22
+    omit): ``u`` is in ``s1`` through ``k - 1`` and in ``s2`` from ``k``."""
+
+    from ssds.admission.checks import on_merits
+
+    with built(t, unit_fixture()) as run:
+        f = run.f
+        f.proposal()
+        run.mark("E1")
+        f.prepare()
+        run.mark("E2")
+        f.cutover()
+        run.mark("E3")
+        j = f.acceptance("s2", frame=f.frame())
+        run.mark("E4")
+        f.review()
+        run.mark("E5")
+        got = integrate_attempt(run, "E6")
+        t.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_RELEASE"}))
+        t.assertFalse(on_merits(got.reasons))
+        t.assertIsNotNone(f.w().items.of(f.o.id).pending, "X pending")
+        f.release("p")
+        run.mark("E7")
+        k = f.publish_change()
+        t.assertEqual(run.mark("E8"), k)
+        cold = run.replay(subjects=("s1", "s2"), witnesses=(j["id"],), items=(f.o.id,), refused=0)
+        t.assertEqual([membership(cold, n)["u"] for n in range(len(cold))],
+                      ["s1"] * k + ["s2"] * (len(cold) - k), "membership per position")
+
+
+def rp_81_conditions(t):
+    """RP-81.1-3, #81 conditions 1-3: each isolated missing condition refuses ``{ENACTMENT_CUTOVER}``; its relief lets
+    the same carrier publish (``test_phase_g_7bii_integration::Integration::
+    test_t6_t7_t9_independent_conditions_and_same_carrier_relief``'s sequence)."""
+
+    for missing in (1, 2, 3):
+        with t.subTest(condition=missing), built(t, unit_fixture()) as run:
+            f = run.f
+            if missing != 1:
+                f.proposal()
+                run.mark("E0")
+            f.prepare(files={"pkg/sub/u.py": "u = 2\n"} if missing == 2 else None)
+            run.mark("E1")
+            task = f.task.envelope["task_id"]
+            f.cutover()
+            f.release("p")
+            run.mark("E2")
+            if missing != 3:
+                f.acceptance("s2", frame=f.frame())
+            f.review()
+            run.mark("E3")
+            t.assertEqual(f.one().missing, (missing,))
+            got = integrate_attempt(run, "E4")
+            t.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_CUTOVER"}))
+            t.assertIsNotNone(f.w().items.of(f.o.id).pending)
+            if missing == 1:
+                f.proposal()
+            elif missing == 2:
+                a, b = f.one().endpoints
+                f.equivalence(target={"unit": "p", "from": a, "to": b, "class": "MIGRATION"})
+            else:
+                f.acceptance("s2", frame=f.frame())
+            run.mark("E5")
+            t.assertEqual(f.one().missing, ())
+            k = f.publish_change()
+            t.assertEqual(run.mark("E6"), k)
+            t.assertEqual(f.state().integrated.get(task), k, "relief: the same carrier publishes")
+            run.replay(subjects=("s1", "s2"), items=(f.o.id,), refused=0)
+
+
+def rp_81_q(t):
+    """RP-81.q, #81 quiescence (SD-230): a missing list, a duplicate run and a lowercase kind are each refused
+    ``SCHEMA_RECORD``; the well-formed record is admitted and stored inert."""
+
+    with built(t, unit_fixture()) as run:
+        f = run.f
+        f.prepare()
+        run.mark("E1")
+        good = f.cutover_record()
+        unit_refusals(t, f, run, *[
+            (name, "SCHEMA_RECORD", lambda fields=fields: f.cutover(with_id({**good, "fields": fields})))
+            for name, fields in (
+                ("missing", {k: v for k, v in good["fields"].items() if k != "quiescence"}),
+                ("duplicate", {**good["fields"], "quiescence": [{"run": {"kind": "TASK", "locator": "x"},
+                                                                 "disposition": "PINNED"}] * 2}),
+                ("lowercase", {**good["fields"], "quiescence": [{"run": {"kind": "task", "locator": "x"},
+                                                                 "disposition": "PINNED"}]}))])
+        runs = [{"run": {"kind": k, "locator": " $(inert)/../same "}, "disposition": "PINNED"}
+                for k in ("TASK", "BRANCH", "WORKPLAN")]
+        k = f.cutover(f.cutover_record(quiescence=runs))
+        t.assertEqual(run.mark("E2"), k)
+        from ssds.derivation.unit_cutover import records as unit_records
+
+        fact, = unit_records(f.state(), f.task.envelope["task_id"])
+        t.assertEqual((fact.position, fact.record["fields"]["quiescence"]), (k, runs))
+        t.assertEqual(f.state().view.structure.subj("p"), "s1", "stored inert")
+        cold = run.replay(subjects=("s1", "s2"), refused=3)
+        t.assertEqual(membership(cold, k), membership(cold, k - 1))
+
+
+def rp_81_s(t):
+    """RP-81.s, #81 unauthorized signer: a registered non-holder (``AUTH_ACTOR``) and a forged signature (the
+    "verifying" approval refusal) append nothing; the holder's record is admitted. The manufactured-chain negative
+    ``test_phase_g_7bii_replay::Replay::test_t21_forged_human_approval_stops_before_its_record`` stays the
+    derivation half."""
+
+    with built(t, unit_fixture()) as run:
+        f = run.f
+        f.prepare()
+        run.mark("E1")
+        human_b = human_key_id(f.public_b)
+        r = f.cutover_record()
+        unit_refusals(t, f, run,
+                      ("A1", "AUTH_ACTOR", lambda: f.cutover(f.cutover_record(actor=human_b), private=f.private_b)),
+                      ("A2", "verifying approval", lambda: f.admission.admit_lifecycle(r, "not-a-signature",
+                                                                                       f.head())))
+        f.cutover()
+        run.mark("E2")
+        run.replay(subjects=("s1", "s2"), refused=2)
+
+
+def rp_81_d(t):
+    """RP-81.d, #81 missing decision: no record and the T acceptance also missing; the integration attempt is refused
+    exactly ``{ENACTMENT_MISSING}`` (no ``ENACTMENT_CUTOVER``: ii RN2), not on merits, and the integration frame is
+    never trialled (``test_phase_g_7bii_integration::Integration::test_t11_t13_t16_late_release_same_pending_carrier``'s
+    first leg)."""
+
+    from ssds.admission.checks import on_merits
+
+    with built(t, unit_fixture()) as run:
+        f = run.f
+        f.acceptance("s1", legacy=True)
+        f.proposal()
+        f.prepare()
+        f.review()
+        run.mark("E1")
+        admission = f.composed()
+        trial, frames = admission.trial, []
+
+        def observe(*args, **kwargs):
+            frames.append(kwargs.get("frame", args[3] if len(args) > 3 else None) is not None)
+            return trial(*args, **kwargs)
+        held = f.head()
+        with mock.patch.object(admission, "trial", observe):
+            got = admission.admit(f.integrating_request())
+        run.mark("E2")
+        t.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_MISSING"}))
+        t.assertFalse(on_merits(got.reasons))
+        t.assertFalse(any(frames), "no trial of the integration frame")
+        t.assertEqual((f.head(), f.state().view.structure.subj("u")), (held, "s1"))
+        run.replay(subjects=("s1", "s2"), items=(f.o.id,), refused=0)
+
+
 #: the 26 RP trajectories of table §D, in its order (each a builder below taking the test case)
 TRAJECTORIES = {
     "RP-19": rp_19,
@@ -3567,6 +3779,13 @@ TRAJECTORIES = {
     "RP-61b": rp_61b,
     "RP-61a/c": rp_61a_c,
     "RP-f03": rp_f03,
+    "RP-71.2-U": lambda t: rp_71_2(t, "U"),
+    "RP-71.2-L": lambda t: rp_71_2(t, "L"),
+    "RP-76": rp_76,
+    "RP-81.1-3": rp_81_conditions,
+    "RP-81.q": rp_81_q,
+    "RP-81.s": rp_81_s,
+    "RP-81.d": rp_81_d,
     "RP-62": rp_62,
     "RP-63.1": rp_63_1,
     "RP-63.2": rp_63_2,
