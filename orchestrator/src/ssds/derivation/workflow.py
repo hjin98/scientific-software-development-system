@@ -1090,20 +1090,46 @@ class Workflow:
 
     def covers_outputs(self, review: str, transformation: str) -> bool:
         """A transformation review covers all of ``W`` (register §4.3, SD-46; Manual §5.10 (b)), including
-        retained work. Containment (I2) reads the same fixed base frame that defines ``W`` of ``id(X)``;
-        currentness and support for a later integration are separate tests."""
+        retained work; currentness and support for a later integration are separate tests.
 
+        On ``ssds-rules/4``, the system in force where the review is admitted, coverage is read in the state the
+        review is admitted in (SD-268 (c); SD-244's wording, to which G2 revision 11 row 3's "in ``X``'s fixed base
+        frame" yields): ``W`` read in ``D_p[X]`` at the review's own position ``p``, by content and containment under
+        that frame's one structure (``Judgments.same_work_content``, SD-268 (a)), its pieces covered there (I2).
+        Admission's minimum (the trial's ``p``) and every discharge consumer (the admitted ``p``) read the same
+        position, so no later head, nor a later ruleset adoption, flips a review's coverage. ``ssds-rules/1`` to
+        ``/3`` keep the built reading, frozen (7a-R1, SD-229): containment in the fixed base frame that defines ``W``
+        of ``id(X)``."""
+
+        from ssds.ledger.read import CUTOVER_RULESET
         from .frames import frame_at, transformation_of
 
         transformation = self.s.h.rebased(transformation, self.s.n) or transformation
         x = transformation_of(self.s, transformation)
         if x is None:
             return False
+        admitted = self.s.position_of(review) if review in self.s.records else self.s.n
+        if self.s.h.ruleset(admitted)["system"] == CUTOVER_RULESET:
+            return self._covers_where_admitted(review, transformation, x, admitted)
         position = self.d.j._base_position(x)
         if position is None:
             return False
         frame = frame_at(self.s.h, position, x, self.s.enactment(transformation))
         return frame.merged is not None and self._covers_judged_content(review, frame.view)
+
+    def _covers_where_admitted(self, review: str, transformation: str, x: Any, admitted: int) -> bool:
+        """``/4``: a content entry on every piece of ``W`` exactly, or ``W`` read in ``D_admitted[X]``, where the
+        state there gives ``X``'s work the content ``W`` judged, with every piece of it covered there (I2)."""
+
+        from .frames import frame_at
+
+        if self._covers_judged_content(review, None):
+            return True
+        if not self.d.j.same_work_content(transformation, admitted):
+            return False
+        frame = frame_at(self.s.h, admitted, x, self.s.enactment(transformation))
+        there = self.d.j._transformation_work(transformation, admitted)[0]
+        return frame.merged is not None and self._covers_judged_content(review, frame.view, there)
 
     def covers_judged_content(self, review: str) -> bool:
         """An integrated-result review covers every piece of ``W`` at its target's fixed state (register §4.3,
@@ -1115,13 +1141,14 @@ class Workflow:
         view = State(self.s.h, position).view if position is not None else None
         return self._covers_judged_content(review, view)
 
-    def _covers_judged_content(self, review: str, view: TreeView | None) -> bool:
-        """One coverage test for work: every ``(unit, rev)`` in the judged-content owner's ``W`` has a content
-        entry, or a content entry on a unit containing it at that unit's revision in the target's state (I2).
-        Empty ``W`` is covered vacuously."""
+    def _covers_judged_content(self, review: str, view: TreeView | None,
+                               judged: frozenset[tuple[str, str]] | None = None) -> bool:
+        """One coverage test for work: every ``(unit, rev)`` in the judged-content owner's ``W`` (or ``judged``, ``W``
+        as the state ``view`` reads it, on ``/4``) has a content entry, or a content entry on a unit containing it at
+        that unit's revision in the target's state (I2). Empty ``W`` is covered vacuously."""
 
         record = self.s.record(review)
-        judged = self.d.j.judged_content(review)
+        judged = self.d.j.judged_content(review) if judged is None else judged
         entries = {(e["target"].get("unit"), e["target"].get("rev")) for e in record["basis"]
                    if e["mode"] == "content" and isinstance(e.get("target"), dict)}
         if judged <= entries:

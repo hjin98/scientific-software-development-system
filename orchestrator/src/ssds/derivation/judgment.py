@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any
 
-from ssds.content import GOVERNED_KEY, UNCLASSIFIED
-from ssds.ledger.read import MODE_INHERITANCE_SYSTEMS, TARGET_TYPES, submits
+from ssds.content import GOVERNED_KEY, RESIDUAL_SUFFIX, UNCLASSIFIED
+from ssds.ledger.read import CUTOVER_RULESET, MODE_INHERITANCE_SYSTEMS, TARGET_TYPES, submits
 
 from .frames import Frame, Transformation, frame_at, transformation_of
 from .outcomes import ADVERSE, PASSING, adverse, covers, passing
@@ -156,6 +156,44 @@ def _undeclared_kept(before: Any, after: Any, unit: str, entries: Any | None) ->
 
 def _undeclared(before: Any, after: Any) -> list[str]:
     return sorted(u for u in before.structure.units if u not in after.structure.units)
+
+
+def _judged_bytes(view: Any, units: Any) -> tuple[tuple[Any, ...], frozenset[tuple[str, Any, Any]]]:
+    """The bytes a set of units covers in ``view`` (one tree under one structure): the coalesced union of their
+    regions, and, for each unit with no region there (one the work deleted), its id with its kind and domain. Content
+    identity is the tree's bytes (Manual §1.5), so a union is compared, never the units' names (R14)."""
+
+    present, absent = [], set()
+    for unit in sorted(units):
+        if unit in view.structure.units and view.regions.get(unit):
+            present.append(unit)
+        else:
+            known = unit in view.structure.units
+            absent.add((unit, view.structure.kind(unit) if known else None,
+                        view.structure.domain(unit) if known else None))
+    return tuple(view.region_union(tuple(present)) or ()) if present else (), frozenset(absent)
+
+
+def _owner_kinds(view: Any, region: tuple[Any, ...]) -> tuple[tuple[str, int, int, Any, Any], ...]:
+    """Each byte of ``region`` in ``view`` with the kind and domain of its innermost owner (a residual part read as its
+    composite; an uncovered byte has neither), adjacent runs of one path, kind and domain coalesced."""
+
+    out: list[tuple[str, int, int, Any, Any]] = []
+    for span in region:
+        for segment in view.ownership.get(span.path, ()):
+            start, end = max(span.start, segment.start), min(span.end, segment.end)
+            if not (start < end or span.start == span.end == segment.start == segment.end):
+                continue
+            owner = segment.owner[:-len(RESIDUAL_SUFFIX)] if segment.owner.endswith(RESIDUAL_SUFFIX) \
+                else segment.owner
+            known = owner in view.structure.units
+            kind = view.structure.kind(owner) if known else None
+            domain = view.structure.domain(owner) if known else None
+            if out and out[-1][0] == span.path and out[-1][2] == start and out[-1][3:] == (kind, domain):
+                out[-1] = (span.path, out[-1][1], end, kind, domain)
+            else:
+                out.append((span.path, start, end, kind, domain))
+    return tuple(out)
 
 
 class Judgments:
@@ -815,12 +853,68 @@ class Judgments:
         return self._work(rid)[1]
 
     def supports_integration(self, rid: str, head: int) -> bool:
-        """A judgment of ``X`` supports an integration at ``head`` only for the content it judged (§5.10 (b))."""
+        """A judgment of ``X`` supports an integration at ``head`` only for the content it judged (§5.10 (b)).
+
+        On ``ssds-rules/4``, the system in force at ``head``, that is content and containment under one structure
+        (SD-268 (a)): ``same_work_content``, the one check Admission's review term and the Dispatcher's
+        ``integration_due`` read. ``ssds-rules/1`` to ``/3`` keep the built comparison, frozen (7a-R1, SD-229): the
+        ``(unit, rev)`` pairs of ``W`` of ``id(X)`` under its base frame's structure, equal to those recomputed over
+        ``M_head(X)`` under the head frame's, so there a head structural change that relabels ``X``'s work without
+        moving its bytes leaves no review able to support ``X`` (SC-F-REBASE-REVIEW-1, unchanged on those systems)."""
 
         target = self.s.record(rid)["target"]
         if "transformation" not in target:
             return False
+        if self.s.h.ruleset(head)["system"] == CUTOVER_RULESET:
+            return self.same_work_content(target["transformation"], head)
         return self._transformation_work(target["transformation"], head)[0] == self.judged_content(rid)
+
+    def same_work_content(self, transformation: str, position: int) -> bool:
+        """Whether the state at ``position`` gives ``X``'s work, in its scope, the content ``W`` of ``id(X)`` judged
+        (Manual §5.10 (b): "where the content the integrated state gives the same work in the same scope differs
+        from ``W`` ... the judgment does not support that integration"), compared as content and containment under
+        one structure (SD-268 (a); Manual §1.5, R14, register RR-2, the integration design I2). ``W`` stays fixed by
+        ``id(X)`` (L4b): a rebase ``X'`` is read as ``X``. With ``F`` the structure of ``D_position[X]``:
+
+        1. **content**: every unit of ``W`` recomputed over ``M_position(X)`` has, under ``F``, the same revision in
+           ``tree(C)``, the tree its judges saw, as in ``M_position(X)`` (I2's ``rev_F``: its bytes and semantic
+           declarations, read under one structure, so a term's spelling or a unit's name is never compared);
+        2. **containment**: the bytes ``W`` of ``id(X)`` covers in ``tree(C)`` under its base frame's structure are
+           exactly the bytes the recomputed ``W`` covers in ``tree(C)`` under ``F``, a unit with no region compared by
+           id (``_judged_bytes``);
+        3. **the guard**: every one of those bytes has an innermost owner of the same kind and domain under both
+           structures (``_owner_kinds``), so a head change moving ``X``'s bytes into a unit of another domain or kind
+           counts as changed, never carrying the old review across (SD-268 (a)).
+
+        So a byte-preserving refinement, a term-only rescope, or a new unit the head declares over bytes ``X``
+        created changes nothing here (I2's bullets), while the integrated state giving the work other bytes (an own
+        unit moved, a later enactment of the same work) does. ``False`` where either frame has no merge."""
+
+        cache = self.__dict__.setdefault("_same_work_content_cache", {})
+        key = (transformation, position)
+        if key not in cache:
+            cache[key] = self._same_work_content(transformation, position)
+        return cache[key]
+
+    def _same_work_content(self, transformation: str, position: int) -> bool:
+        s = self.s
+        transformation = s.h.rebased(transformation, s.n) or transformation
+        x = transformation_of(s, transformation)
+        base = self._base_position(x) if x is not None else None
+        if x is None or base is None:
+            return False
+        enactment = s.enactment(transformation)
+        fixed, there = frame_at(s.h, base, x, enactment), frame_at(s.h, position, x, enactment)
+        if fixed.merged is None or there.merged is None:
+            return False
+        judged = self._transformation_work(transformation, None)[0]
+        now = self._transformation_work(transformation, position)[0]
+        candidate = there.candidate_view  # tree(C) under F
+        if any(rev != candidate.rev(unit) for unit, rev in now):
+            return False
+        before = _judged_bytes(fixed.view, {unit for unit, _ in judged})  # M_base(X) = tree(C), under its base frame
+        after = _judged_bytes(candidate, {unit for unit, _ in now})
+        return before == after and _owner_kinds(fixed.view, before[0]) == _owner_kinds(candidate, after[0])
 
     def _submitting(self, transformation: str) -> list[str]:
         """The results that submit ``X`` (§7.1, ``submits``), in ledger order: a result naming ``id(X)`` without
