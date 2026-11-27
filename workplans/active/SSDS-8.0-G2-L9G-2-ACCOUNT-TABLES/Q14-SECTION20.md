@@ -1,4 +1,4 @@
-<!-- Supporting table of workplans/active/SSDS-8.0-G2-L9G-2-ACCOUNT-DRAFT.md (repair of the cross-family check of dfbe28a9, B1). Governing SSDP 7.2.1. Proposed detail; nothing built or executed. Drafted by a delegated read-only Claude-family analysis at tree b1c522a5, then normalized and spot-checked by the author; its locators were checked mechanically against the loaded test ids. Repair 2 edited row 14.137 and the blocked list. A locator in module test_gate_lift_l9g_group7 is proposed; `…[k]` means the proposed method named earlier in the same block, subtest k. -->
+<!-- Supporting table of workplans/active/SSDS-8.0-G2-L9G-2-ACCOUNT-DRAFT.md (repair of the cross-family check of dfbe28a9, B1). Governing SSDP 7.2.1. Proposed detail; nothing built or executed. Drafted by a delegated read-only Claude-family analysis at tree b1c522a5, then normalized and spot-checked by the author; its locators were checked mechanically against the loaded test ids. Repair 2 edited row 14.137 and the blocked list; Repair 4 moved the settled AMEND case out of it. A locator in module test_gate_lift_l9g_group7 is proposed; `…[k]` means the proposed method named earlier in the same block, subtest k. -->
 
 # Q14 — Manual §20 per-case receipt map (repair of account draft §5.14)
 
@@ -212,12 +212,15 @@ Fixture key: `sc` = `scenario()` (Scenario, `/1`, all NATIVE; `a.MANIFEST` + `mo
 
 - **External reads** (a run that reads an EXTERNAL unit): refusal only (14.18-14.22); not built, GR35 and plan §3.7 last paragraph; no later owner named in Phase G (to L10).
 - **Explicit ADMITTED-frame rule for both `EXTERNAL_*` kinds** (8c-ii check N1): today refused only by frame existence (`REF_TRANSFORMATION`, under SD-70); the rule "goes with the gate lift". The gate-lift row that holds it was not found in this section's owners: returns to the Phase G 8c-ii owner to name it.
-- **Human `NEWER_EXTERNAL` AMEND, positive case**: SD-238 (L9d Q1, option (a)) and the L9g detailing draft (D30) say the positive set is empty under SD-189. AMEND belongs to the principal with a plan; a human may only DECLINE or ESCALATE. Disclosed, not passed. The refusal controls are RECEIPT (14.143, 14.153). The draft labels this "UNEXECUTED (L8n)"; reconcile the label with SD-238.
 - (Repair 2) Attention ANSWER after ESCALATE is no longer blocked: built on `/3` at L8m (`NewerExternal3`); `/1` keeps the refusal (14.137).
 - **RECONSULT stranded under F1**: on an F1-composed ledger with a git-pinned EXTERNAL, RECONSULT can stay owed while F1 refuses every answer (gate-lift plan N2 disclosure). Recorded at L10 beside R148; no production no-stranded-obligation claim.
 - **Consultations of non-git pins** (package, dataset, DOI): not built (GR37, R169). Only the refusals are receipts (14.41, 14.112, 14.117, 14.124).
 - **Reliance without an import** (SC-G2): stays `F` until SC-G2's amendment (SD-125).
 - **F1 lift for the `EXTERNAL_*` kinds and the S-6 repository-to-ledger identity**: the stakeholder's (GR37, L8g, A11 decision 10).
+
+## Settled dispositions (not blocked)
+
+- **Human `NEWER_EXTERNAL` AMEND, positive case** (moved out of the blocked list in Repair 4, N4): **settled empty** by SD-238 (L9d Q1, option (a)) and L9g detailing D30 under SD-189. `AMEND` belongs to the principal with a plan; a human may only `DECLINE` or `ESCALATE`. There is no positive case to build or pass; the refusal controls are RECEIPT (14.143, 14.153). The Account's §5.14 states this label correction.
 
 ## Notes for the author
 

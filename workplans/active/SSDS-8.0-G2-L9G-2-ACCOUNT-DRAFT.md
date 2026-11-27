@@ -184,7 +184,7 @@ a publisher), **PRED** (a derivation predicate over a ledger whose entries passe
 | Family | Expansion | Status summary |
 |---|---|---|
 | S5 §6 `differing_pin_goes_to_owner` | §5.11 (Q11) | Two prior receipts (DERIV and SIGNED inputs), both oracle-weak alone; routing consequence unasserted |
-| §18 intake, dispositions, classifier, offers | §5.12 (Q12) | Per-case table; 14 OWED, 22 LIMITED; S-1/S-2/S-3/S-4 legs bound at gate-lift L8c/L8f/L8l; S-24's integration-uncovered-paths case is a settled negative (SD-221), its production pin owed at L10; unexecuted only where an owner holds it (GR15/F16 ABSORB, step 5's advisory computation) |
+| §18 intake, dispositions, classifier, offers | §5.12 (Q12) | Per-case table; 14 OWED, 24 LIMITED; S-1/S-2/S-3/S-4 legs bound at gate-lift L8c/L8f/L8l; S-24's integration-uncovered-paths case is a settled negative (SD-221), its production pin owed at L10; unexecuted only where an owner holds it (GR15/F16 ABSORB, step 5's advisory computation) |
 | §19 non-native mode, import/release, refinement/locks, freeze | §5.13 (Q13) | Broad receipts; F-GR29 nine negatives **RECEIPT**; SC-G2 and SD-111 unexecuted; weak 6b refusals |
 | §20 pins, imports, consultations | §5.14 (Q14) | Broad receipts; two missing Admission refusals; non-git, external reads, SC-G2 unexecuted |
 | Phase-F carries | §5.15 (Q15) | Receipts for D-C7-OBJECTS, paths, INTAKE identity, STRUCT_MODE_MIXED; source-mode code unasserted; `neutral_auto` untested |
@@ -421,7 +421,7 @@ strengthening is the proposed subtests below (per-case rows: [`Q11-Q15-PIN-AND-P
 Owner: PG §3.1-§3.5 tables and §9 build records; Manual §18.1-§18.5; catalogue §18.4. Boundary per row.
 
 **Per-case detail (Repair 1, B1):** [`Q12-SECTION18.md`](SSDS-8.0-G2-L9G-2-ACCOUNT-TABLES/Q12-SECTION18.md), one row per existing method and per proposed
-subtest (by status cell after Repair 3: 133 rows; 95 RECEIPT, 12 of them bound at gate-lift L8c/L8f/L8l, 22 LIMITED
+subtest (by status cell after Repair 4: 133 rows; 93 RECEIPT, 12 of them bound at gate-lift L8c/L8f/L8l, 24 LIMITED
 each with its exact strengthening, 14 OWED, 1 SETTLED NEGATIVE, 0 BLOCKED, 1 mapped to Q10). It names every method of `ForeignChanges`, `WhatIsNoForeignChange`, `DeltaKeying`, the five 2d and the four
 classifier classes, and gives build-ready rows for the observe-only boundary
 (`test_gate_lift_l9g_group7::Section18Boundary::test_f1_intake_kinds_on_every_route`, after `test_phase_f_step10b::Boundary::test_a_candidate_on_every_route`:
@@ -442,7 +442,8 @@ blocked positive: **SD-221** (record item 136, replacing SD-190) and G2 revision
 settled behaviour and A-G25 closes with no part built. Rows 2b-13..2b-13e map S-24's four model cases
 (`cases_gl_intake.py`): the integration negative is OWED as proposed
 `test_gate_lift_l9g_group7::Section18Derived::test_s24_an_integrations_uncovered_paths_are_not_intake` (DERIV, with
-an absorbed-content contrast), the records-only and fence cases map to existing receipts (2b-5, 2b-7), the absorbed
+an absorbed-content contrast), the records-only and fence cases map to existing receipts (2b-5, 2b-7), both LIMITED with
+strengthenings (Repair 4: `intake == []`; a fence subtest with an uncovered path), the absorbed
 case to 2b-2, and S-24's production pin stays owed at L10. The covered-path negative 2b-5s is kept distinct and
 proves nothing about uncovered paths. The summary below is an index; the table is the build detail.
 
@@ -451,7 +452,7 @@ proves nothing about uncovered paths. The summary below is an index; the table i
 | 2a `paths` grammar, 9 accepted and 17 refused forms | `test_phase_g_step2a::Grammar::test_each_form`, `…::Grammar::test_both_sites_use_it` | literal true/false per form; HELPER | Receipt (4,096 limit imported, not literal) |
 | 2a `SCHEMA_RECORD` at admission; accepted path not schema-refused | `test_phase_g_step2a::AtAdmission::test_a_path_outside_the_grammar_is_a_schema_refusal`, `…::test_an_accepted_path_is_not_a_schema_refusal` | assertIn; unbound request at real Admission | Receipt; the second is negative-only (weak) |
 | 2a read halt | `test_phase_g_step2a::AtRead::test_a_path_outside_the_grammar_halts`, `…::test_an_accepted_path_reads` | `(1, 0)` with reason text | Receipt (4 forms) |
-| 2b INTAKE per foreign change, uncovered flagged, removal, ADMISSION is no change, position scoping, fence/ungoverned/mode-only, delta keying | `test_phase_g_step2b::ForeignChanges::*` (6), `test_phase_g_step2b::WhatIsNoForeignChange::*` (3), `test_phase_g_step2b::DeltaKeying::*` (2), `test_s3::IntakeAndExplanation::test_each_quarantined_delta_has_an_intake_obligation` | literal keys; DERIV | Prior receipts. Prior receipts. **Settled negative** (Repair 3): an integration's uncovered paths are not an intake object (SD-221, S-24); rows 2b-13..2b-13e, production pin owed at L10 |
+| 2b INTAKE per foreign change, uncovered flagged, removal, ADMISSION is no change, position scoping, fence/ungoverned/mode-only, delta keying | `test_phase_g_step2b::ForeignChanges::*` (6), `test_phase_g_step2b::WhatIsNoForeignChange::*` (3), `test_phase_g_step2b::DeltaKeying::*` (2), `test_s3::IntakeAndExplanation::test_each_quarantined_delta_has_an_intake_obligation` | literal keys; DERIV | Prior receipts. **Settled negative** (Repair 3): an integration's uncovered paths are not an intake object (SD-221, S-24); rows 2b-13..2b-13e, production pin owed at L10 |
 | 2c human classification admitted; absent targets `REF_TARGET`; enacts nothing; no execution basis; real delta; role and machinery refusals | `test_phase_g_step2c::ByAHuman::*` (4), `…::ADeltaAtAdmission::test_the_current_delta_is_admitted`, `…::ByAnotherRole::test_a_role_whose_template_lacks_the_kind`, `…::ByMachinery::test_machinery_is_refused` | exact codes; SIGNED | Receipt. Weak: the real delta checked only as not-None; GR15's disposition half and read halt untested |
 | 2c F1 for intake kinds | `test_phase_g_step2c::TheBoundary::test_a_classification_is_refused_there`, `…::test_dispositions_beyond_sd69_are_refused_there` | substrings; HELPER `shadow_boundary` | **OWED**: through the observe-only composition with `boundary.jsonl` (as `test_phase_f_step10b::Boundary::test_a_candidate_on_every_route` does for candidates) |
 | 2c delta existence (A1/A3, unparsed manifest, run back to Σ, ADMISSION digest) | `test_phase_g_step2c::DeltaExistence::*` (4) | HELPER `delta_began` | **OWED**: each classification through Admission with exact `REF_TARGET` |
@@ -661,3 +662,14 @@ Evidence: `scratch-l9-2026-11-20/l9g-account/evidence/` (the first draft) and
 | **Sweep** | Every BLOCKED/UNEXECUTED row of this file and the six tables was listed with the ids it cites (SD, GR, Q-G, SC, F, A12, L10, SQ); each id was searched in the stakeholder record and the G2, gate-lift and Phase G plans for a later replacing, superseding or deciding entry. Only S-24 (SD-221) superseded a row. Still held at their owners: A12 (SD-161), SD-111, Q-G3 (SD-143, deferred), SC-G2/SD-125, SD-82/SD-129, GR35/GR37 at L10, SD-70's adopted-A frame (A12), SQ10-SQ19 (open questions). SD-200 states a rule without a code (Q13 G row), which is an undetermined expected value, not a block | as above |
 | **N-R1** 5a-4 boundaries | Each cited L8l test given its exact boundary (SIGNED, COMPOSED, HELPER or DERIV) | Q12 5a-4 |
 | **N-R2** duplicate route and the L8j F1 claim | Q15-05 routed to Q13 A-2's `Section19ModeObject::test_open_mode_refused_at_admit_lifecycle` (no duplicate method); §5.13 block D now says the L8j units form has no F1 | Q15-05; §5.13 block D |
+
+### Repair 4 (fresh same-family recheck of `4040d015`: PASS, notes N1-N6)
+
+| Note | Repair | Changed rows |
+|---|---|---|
+| N1 | 2b-13c LIMITED: add `intake == []`; 2b-13d LIMITED: 2b-7 changes only covered `impl.md`, so a fence subtest with an uncovered path is added to the proposed 2b-13a method | Q12 2b-13c, 2b-13d, counts; §4.2; §5.12 lead |
+| N2 | Duplicated "Prior receipts." removed | §5.12 2b row |
+| N3 | Q15-02 cites Q13 A-2's `Section19ModeObject::test_open_mode_refused_at_admit_lifecycle` | Q15-02 |
+| N4 | The human `NEWER_EXTERNAL` AMEND positive case moved out of Q14's blocked list to a "Settled dispositions" entry (empty under SD-238/SD-189) | Q14 lists |
+| N5 | 5a-4's boundary text moved to the boundary column; `SignedOffer`/`NamedOffer` stated to run only with `fixture_offers=True` on a joint fixture ruleset | Q12 5a-4 |
+| N6 | Q13 A-2 gains a closed-`LEGACY` admitted control subtest, citing the existing receipt `test_phase_g_step6::ModeTransition::test_it_acts_at_its_admission_and_ends_the_tenure` | Q13 A-2 |
