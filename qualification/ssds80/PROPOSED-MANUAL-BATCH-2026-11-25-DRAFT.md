@@ -1,8 +1,10 @@
 # Proposed Manual amendment A13 — the later Manual amendment batch (2026-11-25)
 
 **ACCEPTED 2026-11-27 (SD-263, stakeholder record item 145), both optional texts (Q3, Q4) included, after the Codex
-recheck of `b2dbaeda` passed it (`A13-RECHECK-B2DBAEDA-CODEX.md`); application to the Manual, catalogue and register
-per §6 is owed. The text below is the accepted proposal as reviewed; it is not itself build authority.** Originally:
+recheck of `b2dbaeda` passed it (`A13-RECHECK-B2DBAEDA-CODEX.md`). APPLIED 2026-11-27: word for word to the Manual
+and the catalogue, with the §6 lifecycle lines, at `e6dcdf29`; the §5 register rows as G2 workplan revision 12
+(proposed, for its bounded cross-family check) at `6e8b0736`. The text below is the accepted proposal as reviewed; it
+is not itself build authority.** Originally:
 **PROPOSED, not accepted, and not build authority.** Governing SSDP 7.2.1. Base `900983277191415e72bb504d02a9dabe5e6992c6`
 (gate-lift plan revision 211 with the rebound 7b-iii/7b-iv drafts), branch `claude/manual-batch`. Drafted by a
 Claude-family (Anthropic) designer at the session's request; AI-asserted, no independent Review claimed. It needs a
