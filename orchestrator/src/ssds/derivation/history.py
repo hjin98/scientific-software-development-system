@@ -69,7 +69,9 @@ class RecordFact:
 # on its exact triple across tenures (Manual §1.6, §5.10 (c), §10.3; 7b-iv repair B1).
 # Version 15 reads, on /4, a frame record's "was current when admitted" in its own frame at its position, so a frame
 # acceptance answering an ACCEPT that later loses currency derives REVALIDATE (Manual §10.2, §10.3; F-REVAL-1).
-DERIVATION_VERSION = "ssds-derivation/15"
+# Version 16 compares, on /4, an ordinary integration's recorded deltas with its held carrier's final Y and stops the
+# fold (Undecidable) where they differ (SD-264, F-7BII-R1-ORDINARY-DELTA); /1 to /3 only report it (carrier_deltas).
+DERIVATION_VERSION = "ssds-derivation/16"
 
 
 class CheckpointInvalid(ValueError):

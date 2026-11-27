@@ -1120,6 +1120,9 @@ class Renderer:
         rollbacks = derivation.rollback_citations(self.s)
         if rollbacks:  # 7b-iii-R1: a signed baseline is shown as a citation, never as verified
             answer["rollbacks"] = list(rollbacks)
+        mismatches = [m.as_dict() for m in derivation.delta_mismatches(self.s.h) if m.position <= self.s.n]
+        if mismatches:  # SD-264: /1-/3 report-only; what is derived is unchanged (disclosed at L10)
+            answer["replay_mismatches"] = mismatches
         return _inert(answer)  # SD-160
 
     def _r3_outcomes(self, h: Any) -> str:

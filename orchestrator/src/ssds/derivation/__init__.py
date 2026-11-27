@@ -59,6 +59,7 @@ from .cutover import conditions as cutover_conditions, records as cutover_record
 from .cutover import staged_integrations as staged_cutover_integrations
 from .rollback import transition_problems as rollback_problems
 from .rollback import citations as rollback_citations  # R1: the inspector's signed-baseline citation projection
+from .carrier_deltas import mismatches as delta_mismatches  # SD-264: /1-/3 report-only replay diagnostic
 from .rollback import exits as rollback_exits, integration_codes as unit_rollback_codes  # R5/R7 at integration
 from .unit_cutover import destinations as unit_cutover_destinations, integration_codes as unit_cutover_codes
 from .legacy_release import eligible_releases, release_problems, subject_release_problems
@@ -100,5 +101,5 @@ __all__ = [
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
     "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
-    "unit_cutover_destinations", "unit_cutover_codes", "cutover_conditions", "cutover_records", "cutover_problems", "staged_cutover_integrations", "rollback_problems", "rollback_citations", "rollback_exits", "unit_rollback_codes", "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
+    "unit_cutover_destinations", "unit_cutover_codes", "cutover_conditions", "cutover_records", "cutover_problems", "staged_cutover_integrations", "rollback_problems", "rollback_citations", "delta_mismatches", "rollback_exits", "unit_rollback_codes", "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
 ]
