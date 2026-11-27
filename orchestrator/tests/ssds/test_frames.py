@@ -28,12 +28,16 @@ class Merge(unittest.TestCase):
     """cases_s5_7.py merge cases."""
 
     def test_one_side_change(self) -> None:
+        # PG12-Q Q01 step A: the whole merged tree, every path with its entry mode and bytes, and no conflict
         merged, conflict = merge3(t(B), t(B), t({**B, "a.py": "x\nY\n"}), M)
-        self.assertEqual((merged["a.py"].data, conflict), (b"x\nY\n", None))
+        self.assertEqual((merged, conflict), (t({"a.py": Entry("100644", b"x\nY\n"), "bin": Entry("100644", b"\x001"),
+                                                 "m.toml": Entry("100644", b"k=1\n")}), None))
 
     def test_disjoint_lines_merge(self) -> None:
+        # PG12-Q Q02 step A: the whole merged tree, the unchanged entries and their modes included, and no conflict
         merged, conflict = merge3(t(B), t({**B, "a.py": "X\ny\n"}), t({**B, "a.py": "x\nY\n"}), M)
-        self.assertEqual((merged["a.py"].data, conflict), (b"X\nY\n", None))
+        self.assertEqual((merged, conflict), (t({"a.py": Entry("100644", b"X\nY\n"), "bin": Entry("100644", b"\x001"),
+                                                 "m.toml": Entry("100644", b"k=1\n")}), None))
 
     def test_overlapping_hunk_conflict(self) -> None:
         merged, conflict = merge3(t(B), t({**B, "a.py": "x\nY1\n"}), t({**B, "a.py": "x\nY2\n"}), M)
@@ -41,8 +45,10 @@ class Merge(unittest.TestCase):
         self.assertIsNotNone(conflict)
 
     def test_binary_both_sides_conflict(self) -> None:
-        merged, _ = merge3(t(B), t({**B, "bin": Entry("100644", b"\x002")}), t({**B, "bin": Entry("100644", b"\x003")}), M)
+        # PG12-Q Q04 step A: no merged tree and a conflict
+        merged, conflict = merge3(t(B), t({**B, "bin": Entry("100644", b"\x002")}), t({**B, "bin": Entry("100644", b"\x003")}), M)
         self.assertIsNone(merged)
+        self.assertIsNotNone(conflict)
 
     def test_declaration_key_conflict(self) -> None:
         def m(*terms: str) -> bytes:
