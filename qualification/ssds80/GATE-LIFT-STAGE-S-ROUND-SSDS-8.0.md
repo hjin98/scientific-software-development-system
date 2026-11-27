@@ -3446,7 +3446,10 @@ eligible human route for stranded entries. No choice or amendment acceptance is 
 ## Batch 14: a plan's mode-only cutover (S-39 to S-41), proposed 2026-11-27
 
 **Status: PROPOSED.** Commissioned by SD-260 (record item 145, Q10, SC-7BI-S23-PLAN-WRITE-1, option A). Nothing here
-is accepted: a cross-family (Codex) check follows, then the stakeholder's answer to C77. No accepted register row,
+is accepted. The cross-family (Codex) review of `d475e946` was NO-PASS on one blocker, C3-B1 (N8/T36 prescribed a
+refusal for a fenced re-application whose actual write set can be empty); the same Claude author repaired it on this
+branch (N8, P6, T36, the N8 trace and cases, and the placement note's limits). A recheck of that repair is owed, then
+the stakeholder's answer to C77. No accepted register row,
 Manual or catalogue text, or D4 authorization. Governing SSDP **7.2.1**. Author: Claude (Anthropic, Claude-family AI
 designer, Opus 5.5), a subagent working from its own clone on `claude/b14-plan-cutover`, base `claude/round-218` at
 `537548603cebb897564b3c24d30dfec1d3d0ced5` (gate-lift plan revision 218). No subagents. S-38 and C76 were the last
@@ -3486,6 +3489,7 @@ All at the base above. Code is observed implementation, not semantic authority.
 | 7a / 7b-i / 7b-ii detailing | `workplans/active/SSDS-8.0-G2-7A-…`, `…-7B-I-…`, `…-7B-II-DETAILING-DRAFT.md` | `1042964a…`, `1f1a5bb8…`, `7abe0071…` | 7a-R3; 7b-i-R2 to R9; 7b-ii-R3, R8 |
 | Stop and check | `qualification/ssds80/7B-I-S23-STOP-PLAN-WRITE-BC9B8DC7-CODEX.md`, `7B-I-S23-PLAN-WRITE-CHECK-CLAUDE.md` | `4b6d32c9…`, `00197c6a…` | the challenge; the check's F1, F2, F3 and four interim corrections |
 | Code read | `admission/engine.py` (`integration_codes`), `derivation/cutover.py`, `unit_cutover.py`, `enactment.py` (`_cutover_proof`), `support.py` (`prospective_witnesses`, `qualified`), `workflow.py` (`NO_ACCEPT_KINDS`, `_subject_obligations`, `_plan_obligations`, `covered`) | `68363eaf…`, `ccd370f9…`, `3b00e737…`, `b2164f67…`, `a3b868f6…`, `43e4ab81…` | as named |
+| Code read for C3-B1 (N8 trace) | `derivation/frames.py` (`Frame.write_set`, `cutovers`, `mode_assignments`), `derivation/writescope.py` (`outside_scope`) | `f24a8897…`, `45e99f30…` | write-set owner only |
 | Tests read | `orchestrator/tests/ssds/test_phase_g_7bi_integration.py`, `test_phase_g_7bii_plan_pending.py`, `_cutover4_integration_fixture.py` | `6a8a2ad7…`, `3c496912…`, `f7b5144c…` | the PLAN premise and `expectedFailure` cells |
 
 ### S-39. The exception: which writes, which step, which negatives (SD-260)
@@ -3545,13 +3549,21 @@ All at the base above. Code is observed implementation, not semantic authority.
 | N5 | **a second plan** `b`: written by content, declaration or membership, or with a mode effect but no acting record of its own | same |
 | N6 | **a non-cutover carrier**: no record, or only another subject's record (a D4 record excuses no plan unit) | same (today's behaviour) |
 | N7 | a record that is not acting: of another enactment, refused at admission (non-holder `AUTH_ACTOR`, wrong source `REF_TARGET`, a principal's or other non-`MIGRATE` carrier `ENACTMENT_FRAME`), or of an already integrated enactment | same |
-| N8 | **fenced:** after `e1`'s integration is fenced (SD-252), `e1`'s record acts nowhere. A re-application enactment `e2` has no record (the plan is already `NATIVE`, so a new record is refused at its source mode) and gets no exception | same |
+| N8 | **fenced:** after `e1`'s integration is fenced (SD-252), `e1`'s record acts nowhere and gives no later enactment authority. A re-application enactment `e2` has no record of its own (the plan is already `NATIVE`, so a new record is refused at its source mode) and gets no exception. What is refused is an **actual** prohibited plan write by `e2`: a content, declaration or membership change to a plan unit (for example the Objective's bytes, a `renamed_from` key, an added part). The absent exception alone is not a write: an unchanged-tree `e2` has no plan unit in `W` and no refusal (control P6). A plainly synthetic guard, a fresh mode effect supplied beside `e1`'s old record (unrealizable after the fence), is refused because that record acts for no later enactment | same, for the actual write |
 | N9 | **overtaken:** another carrier cut `s` over first, so this carrier has no frame (§7.4, C §19.5) | the existing frame owner's refusal, unchanged |
 | N10 | **every earlier ruleset** (`ssds-rules/1`, `/2`, `/3`): no subject-cutover record is admissible (`SCHEMA_UNSUPPORTED`), so `E = ∅`. The predicate is also keyed on `/4` | `AUTH_WRITE_SCOPE`, unchanged |
 | N11 | an exempt write set with a condition missing (condition 3 included) | `ENACTMENT_CUTOVER` only, no effect |
 | N12 | D1-D4 subjects: a mode-only D3 carrier with an empty scope | `AUTH_WRITE_SCOPE`, unchanged (§1.2) |
 | N13 | other non-D1-D4 kinds (`EVIDENCE_SPEC`, `GENERATED`, `EVIDENCE_RECORD`) | stay staged (`SCHEMA_UNSUPPORTED`), not extended |
 | N14 | an unnamed evidence specification beside an exempt plan cutover | `AUTH_WRITE_SCOPE` |
+
+**N8 trace (production write-set owner, read only).** `Frame.write_set` (`derivation/frames.py:216`) compares the
+two trees, each side with the admitted modes, adding prospective modes only from `mode_assignments` (empty without a
+structure delta, line 182) and the frame's `cutovers` (line 189). `cutovers` holds only the current enactment's
+admitted records (`cutover.records`, `derivation/cutover.py:50`, keyed on the enactment) and is empty once that
+enactment has integrated. `outside_scope` (`derivation/writescope.py:98`) checks only units in that set. So after the
+fence SD-252 keeps `NATIVE` on both sides, and `e1`'s record cannot add a mode effect to `e2`'s set: N8 is refused
+only through a write `e2` actually makes.
 
 **Positives:**
 
@@ -3562,6 +3574,7 @@ All at the base above. Code is observed implementation, not semantic authority.
 | P3 | a clean rebase `Y` of `X` (the record acts through `e`) |
 | P4 | two plans, each under its own acting record, all-or-none (T21's pattern; a proposed reading of "authorized by the carrier's own admitted cutover record" per subject) |
 | P5 | in-scope ordinary D4 writes beside the plan's mode effect |
+| P6 | **control for N8, scope terms only:** after `e1`'s integration is fenced, a re-application `e2` carrying the unchanged tree, with `e1`'s old record still admitted or with none: `NATIVE` persists, `W` has no plan unit, so neither `AUTH_WRITE_SCOPE` nor `CONFORMANCE_FAILED`, and no new mode effect comes from the old record. This is **not** evidence that the whole re-application integrates: review, the candidate lifecycle and every other admission condition still apply |
 
 R118's principal route is unchanged: a principal writes its own plan with no record.
 
@@ -3571,9 +3584,15 @@ R118's principal route is unchanged: a principal writes its own plan with no rec
 - **Disclosed limitation.** On `/4` fixtures built before the repair, a plan cutover integration was recorded as
   REJECT. That recorded decision stays as recorded and is never re-adjudicated. A harness that re-decides recorded
   requests (PG12-Q's pattern) would decide such a request differently.
+- **What the disclosure does not prove.** That an old REJECT stays recorded does not show complete replay
+  equivalence. The shared scope predicate can change historical candidate-end and conformance derivation over
+  retained `/4` history, and C77 option B would change the qualification of earlier undesignated acceptances.
 - The only retained history of this kind known here is Codex's diagnostic bundle (`plan-scope-fixture/`, built on the
-  attempted overlay, labelled non-qualifying).
-- **Reopen** to a `/5` question if the check finds a retained `/4` history whose admitted meaning would change.
+  attempted overlay, labelled non-qualifying). Its original diagnostic receipt is the widened, lint-illegal
+  `plan.work` scope variant on the stopped overlay: it is neither positive qualification nor a blanket witness for
+  the empty-scope history.
+- T40 (replay and checkpoint parity) stays effective, and no `/5` choice or unchanged-history proof is supplied here.
+  **Reopen** to a `/5` question if the check finds a retained `/4` history whose admitted meaning would change.
 
 ### S-40. Condition 3 for a plan (F1; C77)
 
@@ -3686,7 +3705,7 @@ asserts the exact code set and that mode, tenure, product ref and `integrates` a
 | T31-T33 | N1-N3 at the real owners: Objective bytes, `renamed_from`, a semantic declaration, a scope term, an added or removed part, and a moved-in unit |
 | T34 | N5 second plan, and P4 two records all-or-none with one condition missing |
 | T35 | N6 and N7: no record; a D4 record only; a refused record (`AUTH_ACTOR`, `REF_TARGET`, `ENACTMENT_FRAME`); another enactment's record |
-| T36 | N8 fenced re-application and N9 overtaken |
+| T36 | N8 fenced re-application: `e2`'s Objective content, `renamed_from` declaration and added-part membership writes, each with exactly `{AUTH_WRITE_SCOPE, CONFORMANCE_FAILED}`, `e1`'s record admitted and not acting; the P6 control, an unchanged-tree `e2` with no plan unit in `W`, neither code and no new mode transition (no claim that `e2` integrates); and N9 overtaken |
 | T37 | N10: `/1`-`/3` record refusal and unchanged integration refusal; replay unchanged |
 | T38 | N11 `ENACTMENT_CUTOVER` as the only code with the exception applied (T17's non-merit pattern) |
 | T39 | N12/N13 retained: the existing D3 empty-scope and nested-plan tests unchanged; other kinds stay staged |
@@ -3710,12 +3729,20 @@ record at its own admission and needs no write exception; whether its label shou
 
 ### Model cases and evidence limits
 
-- **Model:** `models/plan_cutover_gl.py`, one file holding the model, its wrong readings and 59 literal cases. All
+- **Model:** `models/plan_cutover_gl.py`, one file holding the model, its wrong readings and 64 literal cases. All
   are proposed; the C77 cases are named per option.
 - **Registration:** `run_models.py`'s `S5_MODULES` gains `plan_cutover_gl`.
 - **Wrong readings refuted:** `literal` (today's owners), `drop_mode`, `any_plan_unit`, `record_anywhere`,
-  `all_systems`, `by_transformation`, and `built` (F1b). 36 refutations are named; every one is reproduced as a
-  failure.
+  `all_systems`, `by_transformation`, `built` (F1b) and `fence_refuses` (N8's absent exception read as a scope
+  failure with no write; review C3-B1). There are 40 named case/reading refutation pairs over these eight
+  wrong-reading names, each reproduced as a failure (before the C3-B1 repair: 36 pairs over seven names, which the
+  author's report had called "36 wrong readings"). The repository's S5 rule judges only the `proposed` value and
+  the named refutations; unnamed readings are not judged.
+- **N8 cases (C3-B1 repair):** `n_fenced_reapplication_content`, `_declaration` and `_membership` (actual writes by
+  `e2`, refused); `n_fenced_old_record_guard` (the synthetic fresh-mode-effect input, labelled unrealizable, refused;
+  refutes `record_anywhere` and `by_transformation`); `p_fenced_unchanged_tree_old_record` and `_no_record` (empty
+  write set, no scope code, no mode effect; model terms only). They replace `n_fenced_reapplication`, whose input
+  supplied the forbidden mode effect it needed to establish.
 - **What the model does not cover:** it imports no production code. Frame existence, lifecycle windows, conditions
   1, 2 and 4-6, signatures, replay and publication are explicit inputs, not checked. Its expectations are this
   draft's reading, so a shared misreading would agree on both sides; the cross-family check exists to catch that.

@@ -8,6 +8,7 @@ from the write-scope checks (Admission step 3 and the conformance BOUNDARY/candi
 the same predicate); that the write set itself keeps the mode effect; the negatives SD-260 names
 (content, declaration, membership, a second plan, a non-cutover carrier, a fenced or overtaken
 carrier, earlier rulesets); condition 3 for a plan under each C77 option; F2's membership refusal.
+For the fenced case it refuses an actual write, never the absent exception alone ('fence_refuses').
 
 What it cannot: real Admission order, signatures, lifecycle windows (7a-R3), frame existence,
 conditions 1, 2, 4-6 (taken as explicit inputs), replay, publication, or any product consumer.
@@ -61,6 +62,7 @@ class Req:
     evidence_specs: frozenset = frozenset()
     missing: frozenset = frozenset()     # cutover conditions 1-6 missing, from 7b-i's query
     agent_protected: bool = False
+    reapplication: bool = False  # a re-application enactment after an earlier enactment's integration was fenced
 
 
 def w(unit, subject=None, kind="PLAN", *effects):
@@ -130,6 +132,9 @@ def decide(req: Req, reading: str = "proposed"):
     codes = set()
     if scope_violations(req, reading):
         codes |= {"AUTH_WRITE_SCOPE", "CONFORMANCE_FAILED"}
+    if reading == "fence_refuses" and req.reapplication and not acting:
+        # Wrong reading (review C3-B1): the absent exception treated as a write-scope failure, with no write.
+        codes |= {"AUTH_WRITE_SCOPE", "CONFORMANCE_FAILED"}
     if req.agent_protected:
         codes.add("AUTH_PROTECTED")
     if acting and req.missing:
@@ -181,7 +186,8 @@ def condition3(c: C3, option: str):
 # ---- cases ---------------------------------------------------------------------------------------------
 
 CASES: list = []
-WRONG = ("literal", "drop_mode", "any_plan_unit", "record_anywhere", "all_systems", "by_transformation")
+WRONG = ("literal", "drop_mode", "any_plan_unit", "record_anywhere", "all_systems", "by_transformation",
+         "fence_refuses")
 
 
 def case(name, why, expected, fn, *refutes):
@@ -245,8 +251,25 @@ case("n_record_other_enactment", "another enactment's pending record does not ac
      "record_anywhere")
 case("n_record_not_admitted", "a refused record (non-holder, wrong source, principal carrier) authorizes nothing",
      REF, lambda r: decide(Req(PLAN_UNITS, (replace(REC, admitted=False),)), r))
-case("n_fenced_reapplication", "after a fenced integration of e1 its record acts nowhere; re-application e2 has none",
-     REF, lambda r: decide(Req(PLAN_UNITS, (REC,), enactment="e2"), r), "record_anywhere")
+# N8, fenced re-application (review C3-B1): "e1's old record provides no authority" is kept apart from "an actual
+# prohibited plan write is refused". Traced owner: Frame.write_set (derivation/frames.py) compares both trees with
+# the admitted modes plus only this enactment's acting cutovers (cutover.records is keyed on the enactment and is
+# empty once it integrated); outside_scope (derivation/writescope.py) checks only units in that set. After e1's
+# integration is fenced, SD-252 keeps plan.work NATIVE, so an unchanged-tree e2 has no mode effect: its set is empty.
+FENCED = dict(records=(REC,), enactment="e2", reapplication=True)   # e1's old, non-acting record supplied
+for eff in ("content", "declaration", "membership"):
+    case(f"n_fenced_reapplication_{eff}", f"N8: re-application e2 makes a {eff} write to plan.work.objective; "
+         "e1's old record excuses nothing and the actual write is refused",
+         REF, lambda r, eff=eff: decide(Req((w("plan.work.objective", "plan.work", "PLAN", eff),), **FENCED), r))
+case("n_fenced_old_record_guard", "N8 guard, SYNTHETIC: a fresh mode effect is unrealizable for e2 after the fence; "
+     "even supplied one, e1's old record acts for no later enactment",
+     REF, lambda r: decide(Req(PLAN_UNITS, **FENCED), r), "record_anywhere", "by_transformation")
+case("p_fenced_unchanged_tree_old_record", "N8 control: unchanged tree, NATIVE kept, empty write set; no scope "
+     "refusal and no mode effect from e1's record (model terms only, not evidence that a whole e2 integrates)",
+     ("ACCEPT", (), ()), lambda r: decide(Req((), **FENCED), r), "record_anywhere", "fence_refuses")
+case("p_fenced_unchanged_tree_no_record", "N8 control without any record: no write, no scope refusal (model terms "
+     "only, not evidence that a whole e2 integrates)",
+     ("ACCEPT", (), ()), lambda r: decide(Req((), enactment="e2", reapplication=True), r), "fence_refuses")
 case("n_integrated_enactment", "a record of an already integrated enactment authorizes no later write",
      REF, lambda r: decide(plan_req(enactment_integrated=True), r), "record_anywhere")
 case("n_overtaken", "another carrier cut plan.work over first: this carrier has no frame (§7.4)",
