@@ -589,13 +589,18 @@ class DifferingPin(f9d.AdmittedRuns):
     Scenario receipt ``test_phase_f_step9c_ii_iv::Rerun::test_never_when_it_differed_or_the_closure_is_unbounded``
     (Q11-08: with ``R`` and ``H`` present RERUN is empty with or without ``D``, so it would not discriminate here)."""
 
+    #: ``AdmittedRuns.fail`` records a FAIL assessment and shadows ``TestCase.fail``, so an assertion failure would
+    #: surface as a TypeError; here the assessment helper is ``failed`` and ``fail`` is unittest's again
+    failed = f9d.AdmittedRuns.fail
+    fail = unittest.TestCase.fail
+
     def adjudications(self, d, failing: dict) -> list:
         return [(o.params, o.holder) for o in Workflow(d).of_kind("ADJUDICATE_DISAGREEMENT")
                 if o.target == {"record": failing["id"]}]
 
     def test_differing_pin_receipt_applicability(self):
         t0 = self.tree("T0")
-        failing = self.fail(self.realize(t0, f9d.BAD))
+        failing = self.failed(self.realize(t0, f9d.BAD))
         reproduction = self.realize(t0, f9d.BAD)
         differing = self.realize(t0, f9d.GOOD, pins=("p2",))
         t1 = self.tree("T1", **{"a.py": "v = 2\n"})
@@ -616,7 +621,7 @@ class DifferingPin(f9d.AdmittedRuns):
         adjudication for the failure."""
 
         t0 = self.tree("T0")
-        failing = self.fail(self.realize(t0, f9d.BAD))
+        failing = self.failed(self.realize(t0, f9d.BAD))
         self.realize(t0, f9d.BAD)
         t1 = self.tree("T1", **{"a.py": "v = 2\n"})
         self.realize(t1, f9d.GOOD)
