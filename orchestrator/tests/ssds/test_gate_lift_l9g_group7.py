@@ -3110,7 +3110,7 @@ class Run:
                 t.assertEqual(self.redecide_lifecycle(a, ledger), expected, "the re-decided lifecycle attempt")
         # (§C.3, §C.5, §C.6) derivation replay
         cold, last = self.projections(chain, None, subjects, witnesses, items)
-        points = sorted(set(self.prefixes.values()) | {last})
+        points = sorted(set(self.prefixes.values()) | {a.position for a in self.lifecycles.attempts} | {last})
         for p in points:
             with t.subTest(checkpoint=p):
                 l9d.discard_caches()
@@ -3771,6 +3771,628 @@ def rp_81_d(t):
         run.replay(subjects=("s1", "s2"), items=(f.o.id,), refused=0)
 
 
+def unit_rollback_fixture():
+    """F-UR: ``_rollback_fixture.py::fixture(units(HOME="s3"))`` as ``test_phase_g_7biii_unit::UnitReplay`` uses it
+    (the native-genesis unit ``p`` with ``u`` in NATIVE ``s3``, exiting to LEGACY ``s4``)."""
+
+    from ._rollback_fixture import fixture as rollback
+    from .test_phase_g_7biii_unit import units
+
+    return rollback(units(HOME="s3"))
+
+
+def subj_pu(cold, n) -> tuple:
+    m = membership(cold, n)
+    return (m["u"], m["p"])
+
+
+def rp_unit_exit(t, *, no_baseline):
+    """RP-72 (``no_baseline`` False), #72 element 1: a NATIVE -> LEGACY unit rollback in an ``ADMITTED`` frame, a
+    foreign transformation and a target of UNGOVERNED are refused (``ENACTMENT_FRAME``, ``ENACTMENT_FRAME``,
+    ``ENACTMENT_ROLLBACK``); the eligible exit integrates and moves ``u``/``p`` from ``s3`` to ``s4`` at ``k``.
+    RP-79a (``no_baseline`` True), #79's exit legs: the same plus a record without a baseline (``{"unit": "p", "from":
+    NATIVE, "to": LEGACY}``, as ``test_phase_g_7biii_records::Envelopes::
+    test_t2_each_envelope_refuses_at_lifecycle_admission``) refused ``ENACTMENT_ROLLBACK``. D1/D2 exits stay BLOCKED
+    (SQ15/AB2)."""
+
+    from ._rollback_fixture import UNGOVERNED as UNGOVERNED_TARGET
+
+    with built(t, unit_rollback_fixture()) as run:
+        f = run.f
+        f.exit_carrier()
+        run.mark("E1")
+        attempts = [("A1", "ENACTMENT_FRAME", lambda: f.cutover(f.unit_rollback_record(declaration="ADMITTED"))),
+                    ("A2", "ENACTMENT_FRAME", lambda: f.cutover(f.unit_rollback_record(
+                        declaration={"transformation": "sha256:" + "e" * 64}))),
+                    ("A3", "ENACTMENT_ROLLBACK", lambda: f.cutover(f.unit_rollback_record(target=UNGOVERNED_TARGET)))]
+        if no_baseline:
+            attempts.append(("A4", "ENACTMENT_ROLLBACK", lambda: f.cutover(with_id({
+                **f.unit_rollback_record(), "fields": {"unit": "p", "from": NATIVE, "to": LEGACY}}))))
+        for name, pattern, call in attempts:
+            run.refused(name, pattern, call)
+            t.assertEqual(f.state().view.structure.subj("u"), "s3")
+        f.cutover(f.unit_rollback_record())
+        run.mark("E2")
+        t.assertEqual(f.state().view.structure.subj("u"), "s3", "no unit effect at the lifecycle position")
+        f.review()
+        run.mark("E3")
+        k = f.integrate()
+        t.assertEqual(run.mark("E4"), k)
+        cold = run.replay(subjects=("s3", "s4"), items=(f.o.id,), refused=len(attempts))
+        t.assertEqual((subj_pu(cold, k - 1), subj_pu(cold, k)), (("s3", "s3"), ("s4", "s4")))
+
+
+def rp_79b(t):
+    """RP-79b, #79 no unit record (``test_phase_g_7biii_unit::Window::
+    test_t14_no_record_is_struct_mode_mixed_and_nothing_moves``'s sequence): a refused malformed attempt supplies no
+    approval; the legal native exit with no record is refused with ``STRUCT_MODE_MIXED`` (a merit code) and nothing
+    moves. Observed decision reasons: ``(OBLIGATION_PREDICATE_UNMET, STRUCT_MODE_MIXED)``, so ``on_merits`` of the
+    decision is False; the table's "on_merits True" read of the decision is held as finding F-RP79B in
+    ``ReplayFindings``."""
+
+    from ssds.admission.checks import on_merits
+    from ssds.admission.engine import integration_codes
+
+    with built(t, unit_rollback_fixture()) as run:
+        f = run.f
+        f.exit_carrier()
+        run.mark("E1")
+        run.refused("A1", "SCHEMA_RECORD", lambda: f.cutover(f.unit_rollback_record(baseline={"protocol": "7.2.1"})))
+        f.review()
+        run.mark("E2")
+        t.assertEqual(integration_codes(f.cand, f.derive(), f.task.binding(f.integrating_request())) & {
+            "STRUCT_MODE_MIXED", "ENACTMENT_MISSING", "ENACTMENT_ROLLBACK"}, {"STRUCT_MODE_MIXED"})
+        admission = f.composed()  # creates the integration ref at the head
+        ref, held = f.ref(), f.head()
+        got = admission.admit(f.integrating_request())
+        run.mark("E3")
+        t.assertEqual(got.decision, "REJECT")
+        t.assertIn("STRUCT_MODE_MIXED", got.reasons)
+        t.assertTrue(on_merits({"STRUCT_MODE_MIXED"}), "the structural code is a merit code (as t14 asserts)")
+        t.assertEqual((f.ref(), f.head(), f.state().view.structure.subj("u")), (ref, held, "s3"))
+        t.assertIsNone(f.last().entry["admission"]["integrates"])
+        cold = run.replay(subjects=("s3", "s4"), items=(f.o.id,), refused=1)
+        t.assertEqual(subj_pu(cold, run.prefixes["E3"]), ("s3", "s3"))
+
+
+def rp_79c(t):
+    """RP-79c, #79 an ineligible recorded approval (``test_phase_g_7biii_unit::Approval::
+    test_t15_compromised_signer_makes_the_approval_ineligible_and_waits``, compromise at the record): the
+    ``KEY_LIFECYCLE`` compromise is a lifecycle input; the integration is refused ``ENACTMENT_MISSING`` alone, not on
+    merits, and X stays pending."""
+
+    from ssds.admission.checks import on_merits
+
+    with built(t, unit_rollback_fixture()) as run:
+        f = run.f
+        f.exit_carrier()
+        run.mark("E1")
+        p_c = f.cutover(f.unit_rollback_record())
+        run.mark("E2")
+        f.review()
+        run.mark("E3")
+        f.lifecycle("COMPROMISED", {"role": "HUMAN", "id": f.human(), "public_key": f.public}, from_position=p_c)
+        run.mark("E4")
+        admission = f.composed()  # creates the integration ref at the head
+        ref = f.ref()
+        got = admission.admit(f.integrating_request())
+        run.mark("E5")
+        t.assertEqual((got.decision, got.reasons), ("REJECT", ("ENACTMENT_MISSING",)))
+        t.assertFalse(on_merits(got.reasons))
+        t.assertEqual((f.ref(), f.state().view.structure.subj("u")), (ref, "s3"))
+        t.assertIsNotNone(f.w().items.of(f.o.id).pending, "a non-merit wait keeps X pending")
+        run.replay(subjects=("s3", "s4"), items=(f.o.id,), refused=0)
+
+
+def rp_79d(t):
+    """RP-79d, #79 the composed return (``test_phase_g_7biv_unit.RoundTrip``): the unit's first stay (in, out), its
+    second entry from its actual legacy source ``s4`` refused ``ENACTMENT_RELEASE`` until ``s4``'s release, then it
+    integrates; only the new carrier's acceptance counts."""
+
+    from ._rollback_fixture import fixture as rollback
+    from . import test_phase_g_7biv_unit as g7biv_unit
+
+    with built(t, rollback(g7biv_unit.RoundTrip)) as run:
+        f = run.f
+        k_in, k_out = f.first_stay()
+        run.mark("E1")
+        run.prefixes["k_in"], run.prefixes["k_out"] = k_in, k_out
+        w2 = f.second_entry()
+        run.mark("E2")
+        got = integrate_attempt(run, "E3")
+        t.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_RELEASE"}))
+        f.release("p")
+        run.mark("E4")
+        k2 = f.integrate()
+        t.assertEqual(run.mark("E5"), k2)
+        d = f.derive()
+        t.assertEqual((d.s.view.structure.subj("u"), dict(d.s.mode_spec("s2")), dict(d.s.mode_spec("s4"))),
+                      ("s2", NATIVE, LEGACY))
+        t.assertEqual(d.s.tenure("s2"), k2)
+        t.assertEqual(d.acceptances("s2"), [w2["id"]])
+        t.assertFalse(d.binds_tenure(f.first_witness["id"], "s2", k2))
+        t.assertLess(k_in, k_out)
+        t.assertLess(k_out, k2)
+        cold = run.replay(subjects=("s2", "s4"), witnesses=(f.first_witness["id"], w2["id"]), items=(f.o.id,),
+                          refused=0)
+        t.assertEqual(membership(cold, k2)["u"], "s2")
+        t.assertEqual(mode_tenure(cold, k2), (NATIVE, k2))
+        t.assertEqual(cold[k2][0][0][4], (w2["id"],))
+        t.assertEqual(cold[k2][0][0][5], (False, True))
+
+
+def rp_f22(t):
+    """RP-f22, f22b4dc N5 (F-RT): the sequence of ``test_phase_g_7biv_replay::Replay::
+    test_t18_cold_and_warm_agree_around_every_round_trip_event`` with the two refused attempts of
+    ``test_phase_g_7biv_recutover::Identity::test_t2_fresh_old_enactment_request_exact_replay_and_re_signed_record``
+    after ``kb`` (e1's fresh integrating request: REJECT ``OBLIGATION_REENACTED``; e1's re-signed record:
+    ``ENACTMENT_FRAME``). T18's derivation parity is bound, not duplicated; this row adds re-decision and membership.
+    BLOCKED legs: the RQ-3 LEGACY-era own witness (SQ17, pinned only) and a D1/D2 second cutover (SQ16/AB2)."""
+
+    from ._recutover_fixture import fixture as recut
+    from ssds.dispatcher.requests import integration_request
+
+    with built(t, recut()) as run:
+        f = run.f
+        l0 = f.acceptance("s1", legacy=True)
+        run.mark("l0")
+        f.proposal()
+        f.prepare()
+        e1, cand1 = f.leg(None, None), f.cand
+        f.record_cutover()
+        run.mark("c1")
+        j1 = f.acceptance("s1", frame=f.frame())
+        run.mark("j1")
+        f.review()
+        k1 = f.publish_change()
+        t.assertEqual(run.mark("k1"), k1)
+        f.carrier("again")
+        jpre = f.acceptance("s1", frame=f.frame())
+        run.mark("jpre")
+        f.review()
+        kb = f.rollback()
+        t.assertEqual(run.mark("kb"), kb)
+        fresh = f.composed().admit(integration_request(e1.task, cand1, len(f.entries()) - 1, f.head()))
+        run.mark("fresh-e1")
+        t.assertEqual(fresh.decision, "REJECT")
+        t.assertIn("OBLIGATION_REENACTED", fresh.reasons, fresh)
+        run.refused("re-signed-e1", "ENACTMENT_FRAME",
+                    lambda: f.cutover(f.cutover_record(declaration={"transformation": e1.x})))
+        l1 = f.fresh_import(l0, "2026-11-01T00:00:00Z")
+        run.mark("l1")
+        f.record_cutover()
+        run.mark("c2")
+        wait = f.integrate()
+        run.mark("wait")
+        t.assertEqual(wait.reasons, ("ENACTMENT_CUTOVER",))
+        jpost = f.stamped_acceptance("s1", "2026-11-02T00:00:00Z")
+        run.mark("jpost")
+        k2 = f.publish_change()
+        t.assertEqual(run.mark("k2"), k2)
+        witnesses = (l0["id"], j1["id"], jpre["id"], l1["id"], jpost["id"])
+        cold = run.replay(witnesses=witnesses, refused=1)
+        t.assertEqual((mode_tenure(cold, k1), mode_tenure(cold, kb), mode_tenure(cold, k2)),
+                      ((NATIVE, k1), (LEGACY, kb), (NATIVE, k2)))
+        t.assertEqual(cold[k2][0][0][4], (jpost["id"],))
+        t.assertEqual(cold[k2][0][0][5], (False, False, False, False, True))
+
+
+def rp_362(t):
+    """RP-362, 362af9f N6 (group-7 B), F-GATE (``test_phase_g_7bi_consumers.native_fixture("D2", gates=True)`` and its
+    ``assessed`` steps): the ``GATE`` obligation is present and equal from scratch, from every named checkpoint and on
+    another home whose Dispatcher journal is empty, contradictory or unreadable (the variants of
+    ``test_phase_g_7a_replay::Replay::test_journals_cannot_change_obligations_runs_or_reference_verdicts``).
+    BLOCKED: the positive gate decision (AB2). UNEXECUTED at the Dispatcher owner (7a slice 4 N3): the reissued
+    cutover task; asserted here only that the real path (``ssds.dispatcher.requests.reissues``) issues none."""
+
+    import shutil
+
+    from ssds.dispatcher.journal import Journal
+    from ssds.dispatcher.requests import reissues
+    from .test_phase_g_7bi_consumers import assessed, native_fixture
+
+    with built(t, native_fixture("D2", gates=True)) as run:
+        f = run.f
+        assessed(f)
+        run.mark("E6")
+
+        def gate(w):
+            o, = w.of_kind("GATE")
+            r = w.readiness(o)
+            return (o.id, o.kind, o.target_json, o.holder, r.state, r.waiting_on)
+
+        def obligations(w):
+            return (gate(w), g7a_replay.normalized(w))
+
+        here = obligations(f.frame_workflow())
+        t.assertEqual(here[0][1], "GATE")
+        host = f.root / "other-host"
+        shutil.copytree(f.home.root, host)
+        other = replace(f.admission, home=type(f.home)(host))
+        journal = Journal(other.home, "demo")
+        journal.path.unlink()
+        issued = f.issued[-1]
+        for state in ("empty", "contradictory", "unavailable"):
+            with t.subTest(journal=state):
+                if journal.path.exists():
+                    journal.path.unlink()
+                if state == "contradictory":
+                    journal.intent(issued.envelope["task_id"], "contradictory-obligation", 0, "sha256:" + "a" * 64)
+                    journal.finished(issued.envelope["task_id"])
+                    journal.intent("journal-only-task", "journal-only-obligation", 0, "sha256:" + "b" * 64)
+                    journal.handed("journal-only-task")
+                elif state == "unavailable":
+                    journal.path.mkdir(mode=0o700)
+                try:
+                    h = History(other.chain(), f.trees, ancestry=f.graph, parents=other.parents)
+                    t.assertEqual(obligations(f.frame_workflow(h)), here)
+                finally:
+                    if state == "unavailable":
+                        journal.path.rmdir()
+        chain = read_chain(f.ledger, "demo")
+        held = f.admission.qualification(chain)
+        t.assertEqual(reissues(chain, f.trees, held, f.graph, f.admission.parents), [],
+                      "the real path issues no reissued cutover task: that leg stays UNEXECUTED")
+        cold = run.replay(items=(f.o.id,), refused=0)
+        t.assertEqual(len(cold), chain.readable_through + 1)
+        for p in sorted(set(run.prefixes.values()) | {chain.readable_through}):
+            with t.subTest(gate_checkpoint=p):
+                l9d.discard_caches()
+                saved = run.history(chain).checkpoint(p)
+                l9d.discard_caches()
+                t.assertEqual(obligations(f.frame_workflow(run.history(chain, saved))), here)
+
+
+def rp_73(t):
+    """RP-73, #73 SD-111 negative (F-GEO: the ``MOVED`` index-2 ledger of ``test_phase_g_7bii_geometry::Geometry::
+    test_t5_replacements_extent_and_domain_cannot_impersonate_root``, ``s2``'s kind D3 -> D2): the frame is
+    ill-formed with ``SCHEMA_UNSUPPORTED`` and ``p`` is not moved; modes and membership unchanged across E1. The
+    positive move stays BLOCKED (SD-111). Observed: E1's ``ADMISSION`` is ACCEPT with the result admitted (the
+    ``SCHEMA_UNSUPPORTED`` is the frame's finding, which ``prepare``'s frame assertion reports); the table's "E1
+    REJECT with ``SCHEMA_UNSUPPORTED``" is held as finding F-RP73 in ``ReplayFindings``."""
+
+    from ._unit_cutover_fixture import NativeUnit, fixture as unit
+
+    moved = NativeUnit.MOVED.replace('id = "s2"\nkind = "D3"', 'id = "s2"\nkind = "D2"')
+    with built(t, unit(type("Case", (NativeUnit,), {"MOVED": moved}))) as run:
+        f = run.f
+        p0 = run.mark("E0")
+        with t.assertRaisesRegex(AssertionError, "SCHEMA_UNSUPPORTED"):
+            f.prepare()
+        p1 = run.mark("E1")
+        frame = f.frame()
+        t.assertEqual(frame.no_frame, "ill-formed")
+        t.assertIn("SCHEMA_UNSUPPORTED", {x.code for x in frame.structural.findings})
+        t.assertNotIn("p", frame.structural.mode_moves[0])
+        cold = run.replay(subjects=("s1", "s2"), refused=0)
+        t.assertEqual(p1, p0 + 1, "E1 is one ADMISSION entry")
+        t.assertEqual(cold[p1][:2], cold[p0][:2], "modes, tenure and membership unchanged across E1")
+
+
+def rp_71_1_72_2(t):
+    """RP-71.1/72.2, #71 element 1 / #72 element 2 on ``/3`` (the L -> L' form): the ``test_gate_lift_l9b::L8kTokens``
+    fixture's own ``test_a_wrong_frame_is_enactment_frame`` (two refusals) and ``test_an_ended_carrier_is_enactment_frame``
+    (one) run as builders, each on its own ledger; every refused attempt re-decided identical. The U -> L pair stays
+    UNEXECUTED (Addendum §2: no ``/3`` U-source fixture)."""
+
+    from . import test_gate_lift_l9b as l9b
+
+    for name, refused in (("test_a_wrong_frame_is_enactment_frame", 2), ("test_an_ended_carrier_is_enactment_frame", 1)):
+        with t.subTest(case=name), built(t, holder(l9b.L8kTokens)) as run:
+            getattr(run.f, name)()
+            run.mark("end")
+            for a in run.lifecycles.attempts:
+                if a.outcome[0] == "REFUSED":
+                    t.assertRegex(a.outcome[1], r"^the lifecycle record cannot be admitted: \[['\"]ENACTMENT_FRAME:")
+            run.replay(subjects=("s1", "s2"), refused=refused)
+
+
+#: ``Q16-A10-CASE24.md``'s per-builder rows, transcribed: (i, generated test, slice module, class, method,
+#: kwargs, builder label, A10 §7 case(s))
+A10_CASE24 = (
+    (0, 'test_00_slice4_1_no_occasion_issued',
+     'test_gate_lift_l9d_pem_foreign', 'NoOccasionBuild', 'build_occasion',
+     {}, '#1 no occasion, issued', '#1'),
+    (1, 'test_01_slice4_1_migration_issued',
+     'test_gate_lift_l9d_pem_foreign', 'MigrationBuild', 'build_occasion',
+     {}, '#1 migration, issued', '#1'),
+    (2, 'test_02_slice4_1_optimization_issued',
+     'test_gate_lift_l9d_pem_foreign', 'OptimizationBuild', 'build_occasion',
+     {}, '#1 optimization, issued', '#1'),
+    (3, 'test_03_slice4_1_mature_tag_issued',
+     'test_gate_lift_l9d_pem_foreign', 'MatureTagBuild', 'build_occasion',
+     {}, '#1 mature tag, issued', '#1'),
+    (4, 'test_04_slice4_1_no_occasion_missing',
+     'test_gate_lift_l9d_pem_foreign', 'NoOccasionBuild', 'build_missing',
+     {}, '#1 no occasion, missing', '#1'),
+    (5, 'test_05_slice4_1_no_occasion_once',
+     'test_gate_lift_l9d_pem_foreign', 'NoOccasionBuild', 'build_once',
+     {}, '#1 no occasion, once', '#1'),
+    (6, 'test_06_slice4_1_no_occasion_twice',
+     'test_gate_lift_l9d_pem_foreign', 'NoOccasionBuild', 'build_twice',
+     {}, '#1 no occasion, twice', '#1'),
+    (7, 'test_07_slice4_1_migration_missing',
+     'test_gate_lift_l9d_pem_foreign', 'MigrationBuild', 'build_missing',
+     {}, '#1 migration, missing', '#1'),
+    (8, 'test_08_slice4_1_migration_once',
+     'test_gate_lift_l9d_pem_foreign', 'MigrationBuild', 'build_once',
+     {}, '#1 migration, once', '#1'),
+    (9, 'test_09_slice4_1_migration_twice',
+     'test_gate_lift_l9d_pem_foreign', 'MigrationBuild', 'build_twice',
+     {}, '#1 migration, twice', '#1'),
+    (10, 'test_10_slice4_1_optimization_missing',
+     'test_gate_lift_l9d_pem_foreign', 'OptimizationBuild', 'build_missing',
+     {}, '#1 optimization, missing', '#1'),
+    (11, 'test_11_slice4_1_optimization_once',
+     'test_gate_lift_l9d_pem_foreign', 'OptimizationBuild', 'build_once',
+     {}, '#1 optimization, once', '#1'),
+    (12, 'test_12_slice4_1_optimization_twice',
+     'test_gate_lift_l9d_pem_foreign', 'OptimizationBuild', 'build_twice',
+     {}, '#1 optimization, twice', '#1'),
+    (13, 'test_13_slice4_1_mature_tag_missing',
+     'test_gate_lift_l9d_pem_foreign', 'MatureTagBuild', 'build_missing',
+     {}, '#1 mature tag, missing', '#1'),
+    (14, 'test_14_slice4_1_mature_tag_once',
+     'test_gate_lift_l9d_pem_foreign', 'MatureTagBuild', 'build_once',
+     {}, '#1 mature tag, once', '#1'),
+    (15, 'test_15_slice4_1_mature_tag_twice',
+     'test_gate_lift_l9d_pem_foreign', 'MatureTagBuild', 'build_twice',
+     {}, '#1 mature tag, twice', '#1'),
+    (16, 'test_16_slice4_2_all_false',
+     'test_gate_lift_l9d_pem_foreign', 'MigrationBuild', 'build_all_false',
+     {}, '#2 all false', '#2'),
+    (17, 'test_17_slice4_1_recurrence',
+     'test_gate_lift_l9d_pem_foreign', 'RecurrenceBuild', 'build_answers',
+     {}, '#1 recurrence', '#1'),
+    (18, 'test_18_slice4_2_without_has',
+     'test_gate_lift_l9d_pem_foreign', 'BindBuild', 'build_without_has',
+     {}, '#2 without HAS', '#2'),
+    (19, 'test_19_slice4_2_with_has',
+     'test_gate_lift_l9d_pem_foreign', 'BindBuild', 'build_with_has',
+     {}, '#2 with HAS', '#2'),
+    (20, 'test_20_slice4_t15_empty_project_state',
+     'test_gate_lift_l9d_pem_foreign', 'BindBuild', 'build_empty_project_state',
+     {}, 'T15 empty project state', 'register/repair'),
+    (21, 'test_21_slice4_3_missing_disposition',
+     'test_gate_lift_l9d_pem_foreign', 'CoverageBuild', 'build_missing_disposition',
+     {}, '#3 missing disposition', '#3'),
+    (22, 'test_22_slice4_3_all_dispositioned',
+     'test_gate_lift_l9d_pem_foreign', 'CoverageBuild', 'build_all_dispositioned',
+     {}, '#3 all dispositioned', '#3'),
+    (23, 'test_23_slice4_3_recomputed',
+     'test_gate_lift_l9d_pem_foreign', 'CoverageBuild', 'build_recomputed',
+     {}, '#3 recomputed', '#3'),
+    (24, 'test_24_slice4_4_revert_missing',
+     'test_gate_lift_l9d_pem_foreign', 'RevertBuild', 'build_revert_missing',
+     {}, '#4 revert, missing', '#4'),
+    (25, 'test_25_slice4_4_revert_integrated',
+     'test_gate_lift_l9d_pem_foreign', 'RevertBuild', 'build_revert_integrated',
+     {}, '#4 revert, integrated', '#4'),
+    (26, 'test_26_slice4_4_partial_integrated',
+     'test_gate_lift_l9d_pem_foreign', 'RevertBuild', 'build_partial_integrated',
+     {}, '#4 partial, integrated', '#4'),
+    (27, 'test_27_slice4_9_readable',
+     'test_gate_lift_l9d_pem_foreign', 'NineReadableBuild', 'build_nine',
+     {}, '#9 readable', '#9'),
+    (28, 'test_28_slice4_9_owed_slot_readable',
+     'test_gate_lift_l9d_pem_foreign', 'RecurrenceBuild', 'build_unavailable_answer',
+     {}, '#9 owed slot, readable', '#9'),
+    (29, 'test_29_slice4_9_owed_slot_unreadable',
+     'test_gate_lift_l9d_pem_foreign', 'RecurrenceBuild', 'build_unavailable_answer',
+     {'published': False}, '#9 owed slot, unreadable', '#9'),
+    (30, 'test_30_slice4_9_owed_slot_missing',
+     'test_gate_lift_l9d_pem_foreign', 'RecurrenceBuild', 'build_no_answer',
+     {}, '#9 owed slot missing', '#9'),
+    (31, 'test_31_slice4_9_unreadable_integrated',
+     'test_gate_lift_l9d_pem_foreign', 'NineUnreadableBuild', 'build_no_slot_integrated',
+     {}, '#9 unreadable, integrated', '#9'),
+    (32, 'test_32_slice4_17_accepted',
+     'test_gate_lift_l9d_pem_foreign', 'SeventeenBuild', 'build_seventeen_accepted',
+     {}, '#17 accepted', '#17'),
+    (33, 'test_33_slice4_17_rejected',
+     'test_gate_lift_l9d_pem_foreign', 'SeventeenBuild', 'build_seventeen_rejected',
+     {}, '#17 rejected', '#17'),
+    (34, 'test_34_slice4_21_plan_acceptance_accepted',
+     'test_gate_lift_l9d_pem_foreign', 'PlanAcceptanceBuild', 'build_accepted',
+     {}, '#21 plan acceptance, accepted', '#21'),
+    (35, 'test_35_slice4_21_plan_acceptance_rejected',
+     'test_gate_lift_l9d_pem_foreign', 'PlanAcceptanceBuild', 'build_rejected',
+     {}, '#21 plan acceptance, rejected', '#21'),
+    (36, 'test_36_slice4_21_plan_acceptance_control',
+     'test_gate_lift_l9d_pem_foreign', 'PlanAcceptanceBuild', 'build_control',
+     {}, '#21 plan acceptance, control', '#21'),
+    (37, 'test_37_slice4_21_subject_accepted',
+     'test_gate_lift_l9d_pem_foreign', 'SubjectBuild', 'build_accepted',
+     {}, '#21 subject, accepted', '#21'),
+    (38, 'test_38_slice4_21_subject_rejected',
+     'test_gate_lift_l9d_pem_foreign', 'SubjectBuild', 'build_rejected',
+     {}, '#21 subject, rejected', '#21'),
+    (39, 'test_39_slice4_21_subject_control',
+     'test_gate_lift_l9d_pem_foreign', 'SubjectBuild', 'build_control',
+     {}, '#21 subject, control', '#21'),
+    (40, 'test_40_slice4_a10_r1_unreadable_then_readable',
+     'test_gate_lift_l9d_pem_foreign', 'TransitionBuild', 'build_unreadable_then_readable',
+     {}, 'A10-R1 unreadable then readable', 'register/repair'),
+    (41, 'test_41_slice4_a10_r1_readable_then_unreadable',
+     'test_gate_lift_l9d_pem_foreign', 'TransitionBuild', 'build_readable_then_unreadable',
+     {}, 'A10-R1 readable then unreadable', 'register/repair'),
+    (42, 'test_42_slice4_a10_r1_route_2_accepted',
+     'test_gate_lift_l9d_pem_foreign', 'RouteTwoBuild', 'build_accepted',
+     {}, 'A10-R1 route 2, accepted', 'register/repair'),
+    (43, 'test_43_slice4_a10_r1_route_2_rejected',
+     'test_gate_lift_l9d_pem_foreign', 'RouteTwoBuild', 'build_rejected',
+     {}, 'A10-R1 route 2, rejected', 'register/repair'),
+    (44, 'test_44_slice4_a10_r1_route_2_recovered',
+     'test_gate_lift_l9d_pem_foreign', 'RouteTwoBuild', 'build_recovered',
+     {}, 'A10-R1 route 2, recovered', 'register/repair'),
+    (45, 'test_45_slice4_a10_r1_route_2_cause_change',
+     'test_gate_lift_l9d_pem_foreign', 'RouteTwoBuild', 'build_cause_change',
+     {}, 'A10-R1 route 2, cause change', 'register/repair'),
+    (46, 'test_46_slice4_a10_r3_and_c7',
+     'test_gate_lift_l9d_pem_foreign', 'C7Build', 'build_c7',
+     {}, 'A10-R3 and C7', 'register/repair'),
+    (47, 'test_47_slice4_12_update_proposed',
+     'test_gate_lift_l9d_pem_foreign', 'CloseoutBuild', 'build_closeout',
+     {}, '#12 update proposed', '#12'),
+    (48, 'test_48_slice4_12_not_material',
+     'test_gate_lift_l9d_pem_foreign', 'NotMaterialBuild', 'build_closeout',
+     {}, '#12 not material', '#12'),
+    (49, 'test_49_slice4_12_migration_alone',
+     'test_gate_lift_l9d_pem_foreign', 'MigrationAloneBuild', 'build_migration_alone',
+     {}, '#12 migration alone', '#12'),
+    (50, 'test_50_slice4_18_terms',
+     'test_gate_lift_l9d_pem_foreign', 'AmendBuild', 'build_terms',
+     {}, '#18 terms', '#18'),
+    (51, 'test_51_slice4_18_bind',
+     'test_gate_lift_l9d_pem_foreign', 'AmendBuild', 'build_bind',
+     {}, '#18 bind', '#18'),
+    (52, 'test_52_slice4_18_intent',
+     'test_gate_lift_l9d_pem_foreign', 'AmendBuild', 'build_intent',
+     {}, '#18 intent', '#18'),
+    (53, 'test_53_slice4_13_lessons',
+     'test_gate_lift_l9d_pem_foreign', 'LessonBuild', 'build_lessons',
+     {}, '#13 lessons', '#13'),
+    (54, 'test_54_slice4_13_request_set_f_readable',
+     'test_gate_lift_l9d_pem_foreign', 'RequestSet', 'build_requests',
+     {}, '#13 request set F, readable', '#13'),
+    (55, 'test_55_slice4_13_request_set_f_unreadable',
+     'test_gate_lift_l9d_pem_foreign', 'UnreadableRequestSet', 'build_requests',
+     {}, '#13 request set F, unreadable', '#13'),
+    (56, 'test_56_slice4_13_request_set_l_readable',
+     'test_gate_lift_l9d_pem_foreign', 'LocalRequestSet', 'build_requests',
+     {}, '#13 request set L, readable', '#13'),
+    (57, 'test_57_slice4_13_request_set_l_unreadable',
+     'test_gate_lift_l9d_pem_foreign', 'UnreadableLocalRequestSet', 'build_requests',
+     {}, '#13 request set L, unreadable', '#13'),
+    (58, 'test_58_slice5_6_owner_change',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_owner_change',
+     {}, '#6 owner change', '#6'),
+    (59, 'test_59_slice5_7_19_unparseable_interval',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_unparseable_interval',
+     {}, '#7/#19 unparseable interval', '#7, #19'),
+    (60, 'test_60_slice5_20_reverse_impact',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_reverse_impact',
+     {}, '#20 reverse impact', '#20'),
+    (61, 'test_61_slice5_23_two_changes',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_two_changes',
+     {}, '#23 two changes', '#23'),
+    (62, 'test_62_slice5_22_late_import',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_late_import',
+     {}, '#22 late import', '#22'),
+    (63, 'test_63_slice5_8_main_s_root',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_root',
+     {'which': 'main'}, "#8 main's root", '#8'),
+    (64, 'test_64_slice5_8_this_branch_s_root',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_root',
+     {'which': 'branch'}, "#8 this branch's root", '#8'),
+    (65, 'test_65_slice5_8_both_roots_on_f',
+     'test_gate_lift_l9d_pem_local', 'HarnessFBuild', 'build_roots_on_f',
+     {}, '#8 both roots on F', '#8'),
+    (66, 'test_66_slice5_10_cap',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_cap',
+     {}, '#10 cap', '#10'),
+    (67, 'test_67_slice5_11_retired_in_overlay',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_retired_overlay',
+     {}, '#11 retired in overlay', '#11'),
+    (68, 'test_68_slice5_15_candidate_only_owner_bytes',
+     'test_gate_lift_l9d_pem_local', 'LocalBuild', 'build_candidate_only',
+     {}, '#15 candidate-only owner bytes', '#15'),
+    (69, 'test_69_slice5_15_unpublished',
+     'test_gate_lift_l9d_pem_local', 'UnpublishedBuild', 'build_unpublished',
+     {}, '#15 unpublished', '#15'),
+    (70, 'test_70_slice5_t6_route_classes',
+     'test_gate_lift_l9d_pem_local', 'RouteClassesBuild', 'build_route_classes',
+     {}, 'T6 route classes', 'register/repair'),
+    (71, 'test_71_slice6_5_16_integration_then_change',
+     'test_gate_lift_l9d_memory_integration', 'IntegrationBuild', 'build_integration_then_change',
+     {}, '#5/#16 integration then change', '#5, #16'),
+    (72, 'test_72_slice6_16_stale_candidate_a10_r1',
+     'test_gate_lift_l9d_memory_integration', 'IntegrationBuild', 'build_stale_candidate',
+     {}, '#16 stale candidate, A10-R1', '#16'),
+    (73, 'test_73_slice6_16_records_only',
+     'test_gate_lift_l9d_memory_integration', 'IntegrationBuild', 'build_records_only',
+     {}, '#16 records-only', '#16'),
+    (74, 'test_74_slice6_16_records_only_control',
+     'test_gate_lift_l9d_memory_integration', 'IntegrationBuild', 'build_records_only',
+     {'before_admission': False}, '#16 records-only control', '#16'),
+    (75, 'test_75_slice6_n3_non_qualifying_alone',
+     'test_gate_lift_l9d_memory_integration', 'DriftBuild', 'build_non_qualifying_alone',
+     {}, 'N3 non-qualifying alone', 'register/repair'),
+    (76, 'test_76_slice6_n3_repaired_route',
+     'test_gate_lift_l9d_memory_integration', 'DriftBuild', 'build_repaired_route',
+     {}, 'N3 repaired route', 'register/repair'),
+    (77, 'test_77_slice6_n3_principal_a_lost_review_beside_a_non_qualifying_one',
+     'test_gate_lift_l9d_memory_integration', 'PrincipalBuild', 'build_principal_lost',
+     {}, 'N3 principal: a lost review beside a non-qualifying one', 'register/repair'),
+    (78, 'test_78_slice6_n3_principal_a_qualifying_current_review',
+     'test_gate_lift_l9d_memory_integration', 'PrincipalBuild', 'build_principal_qualifying',
+     {}, 'N3 principal: a qualifying current review', 'register/repair'),
+    (79, 'test_79_slice6_n3_principal_a_non_qualifying_review_alone',
+     'test_gate_lift_l9d_memory_integration', 'PrincipalBuild', 'build_principal_alone',
+     {}, 'N3 principal: a non-qualifying review alone', 'register/repair'),
+    (80, 'test_80_slice6_check_5_mixed_diagnostic',
+     'test_gate_lift_l9d_memory_integration', 'IntegrationBuild', 'build_mixed',
+     {}, 'check 5 mixed (diagnostic)', 'register/repair'),
+    (81, 'test_81_slice6_n2_sibling_diagnostic',
+     'test_gate_lift_l9d_memory_integration', 'DriftBuild', 'build_template_four',
+     {}, 'N2 sibling (diagnostic)', 'register/repair'),
+)
+#: its by-case index (case 14 is a review discriminator, no builder)
+A10_BY_CASE = {
+    '#1': (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17),
+    '#2': (16, 18, 19),
+    '#3': (21, 22, 23),
+    '#4': (24, 25, 26),
+    '#5': (71,),
+    '#6': (58,),
+    '#7': (59,),
+    '#8': (63, 64, 65),
+    '#9': (27, 28, 29, 30, 31),
+    '#10': (66,),
+    '#11': (67,),
+    '#12': (47, 48, 49),
+    '#13': (53, 54, 55, 56, 57),
+    '#15': (68, 69),
+    '#16': (71, 72, 73, 74),
+    '#17': (32, 33),
+    '#18': (50, 51, 52),
+    '#19': (59,),
+    '#20': (60,),
+    '#21': (34, 35, 36, 37, 38, 39),
+    '#22': (62,),
+    '#23': (61,),
+    'register/repair': (20, 40, 41, 42, 43, 44, 45, 46, 70, 75, 76, 77, 78, 79, 80, 81),
+}
+
+
+def a10_case24(t):
+    """A10 §7 case 24 (``Q16-A10-CASE24.md``): L9d's harness is the bound detailed owner, not duplicated here. Its
+    ``REPLAYED`` equals the table's 82 builders by exact generated name, slice module, class, method, kwargs and
+    label, count and order, so a builder added or removed later fails this receipt rather than silently changing
+    coverage; every mechanical case 1-13 and 15-23 has at least one builder and case 14 (a review discriminator) none.
+    Limit (the table's): the case-to-builder index is by label; each builder's element completeness stays with L9d
+    slices 4-6's checked qualification. The coverage checks bound with it run in ``test_gate_lift_l9d_replay``
+    (``TheReplayCoversEveryBuilder``) and in each slice's ``TheBuildersCarryNoTest``."""
+
+    t.assertEqual((len(A10_CASE24), len(l9d.REPLAYED)), (82, 82))
+    t.assertEqual([r[0] for r in A10_CASE24], list(range(82)))
+    t.assertEqual(sorted(n for n in dir(l9d.WholeLedgerReplay) if n.startswith("test_")),
+                  sorted(r[1] for r in A10_CASE24), "the generated WholeLedgerReplay tests, exactly")
+    for row, (slice_, label, cls, method, kwargs) in zip(A10_CASE24, l9d.REPLAYED):
+        with t.subTest(builder=row[0]):
+            t.assertEqual((cls.__module__.rsplit(".", 1)[-1], cls.__name__, method, kwargs, label), row[2:7])
+            t.assertEqual(row[1], f"test_{row[0]:02d}_slice{slice_}_{l9d._slug(label)}")
+            t.assertTrue(callable(getattr(l9d.WholeLedgerReplay, row[1])))
+    index: dict[str, list[int]] = {}
+    for row in A10_CASE24:
+        for case in row[7].split(", "):
+            index.setdefault(case, []).append(row[0])
+    t.assertEqual({k: tuple(v) for k, v in index.items()}, A10_BY_CASE, "the by-case index")
+    t.assertEqual([c for c in (f"#{n}" for n in (*range(1, 14), *range(15, 24))) if not index.get(c)], [],
+                  "every mechanical case 1-13, 15-23 has a builder")
+    t.assertNotIn("#14", index)
+
+
 #: the 26 RP trajectories of table §D, in its order (each a builder below taking the test case)
 TRAJECTORIES = {
     "RP-19": rp_19,
@@ -3779,17 +4401,26 @@ TRAJECTORIES = {
     "RP-61b": rp_61b,
     "RP-61a/c": rp_61a_c,
     "RP-f03": rp_f03,
-    "RP-71.2-U": lambda t: rp_71_2(t, "U"),
-    "RP-71.2-L": lambda t: rp_71_2(t, "L"),
-    "RP-76": rp_76,
-    "RP-81.1-3": rp_81_conditions,
-    "RP-81.q": rp_81_q,
-    "RP-81.s": rp_81_s,
-    "RP-81.d": rp_81_d,
+    "RP-f22": rp_f22,
+    "RP-362": rp_362,
     "RP-62": rp_62,
     "RP-63.1": rp_63_1,
     "RP-63.2": rp_63_2,
     "RP-63.3": rp_63_3,
+    "RP-71.2-U": lambda t: rp_71_2(t, "U"),
+    "RP-71.2-L": lambda t: rp_71_2(t, "L"),
+    "RP-72": lambda t: rp_unit_exit(t, no_baseline=False),
+    "RP-71.1/72.2": rp_71_1_72_2,
+    "RP-73": rp_73,
+    "RP-76": rp_76,
+    "RP-79a": lambda t: rp_unit_exit(t, no_baseline=True),
+    "RP-79b": rp_79b,
+    "RP-79c": rp_79c,
+    "RP-79d": rp_79d,
+    "RP-81.1-3": rp_81_conditions,
+    "RP-81.q": rp_81_q,
+    "RP-81.s": rp_81_s,
+    "RP-81.d": rp_81_d,
 }
 
 
@@ -3799,6 +4430,9 @@ class Replay(unittest.TestCase):
     maxDiff = None
 
     def test_group7_and_a10_replay_receipts(self):
+        self.assertEqual(len(TRAJECTORIES), 26, "table §D's 26 rows")
+        with self.subTest(trajectory="A10-24"):
+            a10_case24(self)
         for name, trajectory in TRAJECTORIES.items():
             with self.subTest(trajectory=name):
                 trajectory(self)
@@ -3831,6 +4465,46 @@ class ReplayFindings(unittest.TestCase):
             f.restore_carrier(second)
             got = f.composed().admit(f.integrating_request())
             self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"OBLIGATION_PREDICATE_UNMET"}))
+
+
+    @unittest.expectedFailure
+    def test_rp_79b_no_record_exit_refusal_is_on_merits(self):
+        """F-RP79B (table §D RP-79b; owner the L9g.2Q detail owner for the literal, with 7b-iii and
+        ``admission/checks.py``): the table expects the integration of a legal native unit exit with no record to be
+        REJECT with ``on_merits`` True. Observed: reasons ``(OBLIGATION_PREDICATE_UNMET, STRUCT_MODE_MIXED)``;
+        ``on_merits`` of the decision is False (``OBLIGATION_PREDICATE_UNMET`` is no merit code), while
+        ``STRUCT_MODE_MIXED`` alone is a merit code, which is what the bound receipt
+        ``test_phase_g_7biii_unit::Window::test_t14_no_record_is_struct_mode_mixed_and_nothing_moves`` asserts.
+        ``Replay`` row RP-79b asserts the code, the merit reading of the code and that nothing moves."""
+
+        from ssds.admission.checks import on_merits
+
+        with unit_rollback_fixture() as f:
+            f.exit_carrier()
+            f.review()
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual(got.decision, "REJECT")
+            self.assertTrue(on_merits(got.reasons), got)
+
+
+    @unittest.expectedFailure
+    def test_rp_73_domain_change_submission_is_rejected_schema_unsupported(self):
+        """F-RP73 (table §D RP-73; owner the L9g.2Q detail owner for the literal): the table expects E1, the result
+        submission whose ``MOVED`` changes ``s2``'s kind D3 -> D2, to be REJECT with ``SCHEMA_UNSUPPORTED``.
+        Observed: E1 is ACCEPT (reasons ``[]``, the result admitted); ``SCHEMA_UNSUPPORTED`` is a finding of the
+        ill-formed frame (``p`` and ``s2``: "a kind or domain change needs the old owner's release (Q-F6 (ii))"), as
+        the bound receipt ``test_phase_g_7bii_geometry::Geometry::
+        test_t5_replacements_extent_and_domain_cannot_impersonate_root`` asserts. ``Replay`` row RP-73 asserts the
+        frame findings, that ``p`` is not moved and that modes and membership are unchanged."""
+
+        from ._unit_cutover_fixture import NativeUnit, fixture as unit
+
+        moved = NativeUnit.MOVED.replace('id = "s2"\nkind = "D3"', 'id = "s2"\nkind = "D2"')
+        with unit(type("Case", (NativeUnit,), {"MOVED": moved})) as f:
+            with self.assertRaises(AssertionError):
+                f.prepare()
+            decided = f.last().entry["admission"]
+            self.assertEqual((decided["decision"], "SCHEMA_UNSUPPORTED" in decided["reasons"]), ("REJECT", True))
 
 
 if __name__ == "__main__":
