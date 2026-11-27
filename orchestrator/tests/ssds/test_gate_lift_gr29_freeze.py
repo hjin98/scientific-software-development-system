@@ -9,7 +9,8 @@ from contextlib import contextmanager
 import unittest
 
 from ssds.admission.request import EntryInvalid
-from ssds.derivation import State
+from ssds.derivation import State, Support
+from ssds.derivation.s3 import Consequences
 from ssds.derivation.history import History
 from ssds.derivation.state import triple_key
 from ssds.ledger.read import read_chain, with_id
@@ -22,6 +23,8 @@ from .test_gate_lift_l8i_integration import LEGACY, NESTED, UNGOVERNED
 
 DIRECTIONS = ((LEGACY, UNGOVERNED), (UNGOVERNED, LEGACY), (LEGACY, fixture.OTHER_LEGACY))
 FROZEN_STATUSES = ("BLOCKED", "PROVISIONAL", "REVOKED")  # catalogue §8.3 step 4(b), not runtime FROZEN
+#: PG12-Q Q13 I-1: the exact refusal (``admission/engine.py:admit_lifecycle``'s freeze line)
+FROZEN_MESSAGE = 'the lifecycle record cannot be admitted: ["FREEZE_SOURCE: the subject\'s current triple is frozen"]'
 
 
 @contextmanager
@@ -74,8 +77,11 @@ class SubjectFreeze(unittest.TestCase):
                     establish(f, desired)
                     release = f.release("s1") if source["mode"] == "LEGACY" else None
                     before = snapshot(f)  # §19.6: a release itself enacts nothing and does not unfreeze
-                    with self.assertRaisesRegex(EntryInvalid, "FREEZE_SOURCE:"):
+                    with self.assertRaisesRegex(EntryInvalid, "FREEZE_SOURCE:") as caught:
                         f.transition("s1", target, release)
+                    # PG12-Q Q13 I-1 (R198/L9b form): the token leads the one reason (the JOINT block runs only when
+                    # no problem precedes it)
+                    self.assertEqual(str(caught.exception), FROZEN_MESSAGE)
                     self.assertEqual(snapshot(f), before, "§19.4: no append, mode/tenure/triple/head/ref change")
                     self.assertEqual(f.state().status1(triple_key(*before[3])), desired, "§5.3: freeze still holds")
 
@@ -165,10 +171,15 @@ class SubjectFreeze(unittest.TestCase):
                     chain = read_chain(f.ledger, "demo")
                     self.assertIsNone(chain.halt, "historical fixture must authenticate through real Ledger Store")
                     cold = History(chain, f.trees, ancestry=f.admission.ancestry, parents=f.admission.parents)
+                    # PG12-Q Q13 I-8 (F-GR29 replay constraint; §1.6): the whole derived state, not per projection
+                    whole = Consequences(Support(State(cold, appended.position))).snapshot()
                     for checkpoint in (None, prior, cold.checkpoint(appended.position)):
                         history = History(chain, f.trees, checkpoint,
                                           ancestry=f.admission.ancestry, parents=f.admission.parents)
                         state = State(history, appended.position)
+                        if checkpoint is not None:
+                            self.assertEqual(Consequences(Support(state)).snapshot(), whole,
+                                             "whole-state equality from a checkpoint and cold")
                         self.assertEqual(dict(state.mode_spec("s1")), target, "F-GR29: preserve recorded mode")
                         self.assertEqual(state.tenure("s1"), appended.position, "§1.6 recorded new tenure")
                         self.assertEqual(state.status1(triple_key(*held.subject_triple("s1"))), desired,

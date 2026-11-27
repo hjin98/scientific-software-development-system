@@ -62,6 +62,8 @@ class TheModeObject(unittest.TestCase):
                                 record_violations(transition(mode)))
                 # PG12-Q Q15-02 (L9g.2 account table Q11-Q15 §A1): the exact GR28 message, not any "mode" text
                 self.assertIn("kind field mode outside its grammar", record_violations(transition(mode)))
+                # PG12-Q Q13 A-1: exactly that one violation (the ACCEPTED control shows a clean base)
+                self.assertEqual(record_violations(transition(mode)), ["kind field mode outside its grammar"])
 
     def test_a_reconstruction_proposal_carries_no_execution_basis(self) -> None:
         execution = {"mode": "execution", "target": {}, "class": "CONSUMER:REALIZATION"}
@@ -137,6 +139,10 @@ class TheGuard(Guard, _requests()):
         spec = importlib.util.spec_from_file_location("retire_shadow_6b", scripts / "retire_shadow.py")
         retire = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(retire)
+        from unittest import mock
+
+        from ssds.admission.engine import Admission
+
         before = len(self.entries())
         for name, admission in (
                 ("retire_shadow.py", retire.admission(self.home, "demo", self.product)),
@@ -145,6 +151,19 @@ class TheGuard(Guard, _requests()):
             with self.subTest(name):
                 with self.assertRaisesRegex(EntryInvalid, "not admitted through this path"):
                     self.transition(admission, "code", LEGACY)
+                # PG12-Q Q13 B-18 (§3.6 6b row: "no state read"; GR9): the guard refuses before the head, the chain
+                # or any derivation is read. The approval is signed first (signing reads the chain's head message)
+                from ._fixtures import sshsig
+
+                rec = record("MODE_TRANSITION", target=None, actor=self.human(),
+                             fields={"subject": "code", "mode": LEGACY})
+                signature = sshsig(self.private, admission.lifecycle_message(rec))
+                with mock.patch.object(Admission, "held_head", side_effect=AssertionError) as held, \
+                        mock.patch.object(Admission, "chain", side_effect=AssertionError) as chain, \
+                        mock.patch("ssds.admission.engine.derive", side_effect=AssertionError) as derived:
+                    with self.assertRaisesRegex(EntryInvalid, "not admitted through this path"):
+                        admission.admit_lifecycle(rec, signature, self.baseline)
+                self.assertEqual((held.called, chain.called, derived.called), (False, False, False))
         self.assertEqual(len(self.entries()), before, "nothing appended")
 
     def test_no_production_code_passes_the_opt_in(self) -> None:
@@ -154,6 +173,14 @@ class TheGuard(Guard, _requests()):
         users = sorted(str(p.relative_to(root)) for p in [*(root / "src").rglob("*.py"), *(root / "scripts").rglob("*.py")]
                        if "lifecycle_kinds" in p.read_text(encoding="utf-8"))
         self.assertEqual(users, ["src/ssds/admission/engine.py"], "only its definition and its reader")
+        # PG12-Q Q13 B-19 (GR9): no call anywhere passes the opt-in as a keyword (engine.py only declares the field)
+        import ast
+
+        passed = [(str(p.relative_to(root)), node.lineno)
+                  for p in [*(root / "src").rglob("*.py"), *(root / "scripts").rglob("*.py")]
+                  for node in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+                  if isinstance(node, ast.keyword) and node.arg == "lifecycle_kinds"]
+        self.assertEqual(passed, [])
 
     def test_the_opt_in_passes_the_installed_entry_policy_first(self) -> None:
         from ssds.admission.request import BoundaryRefused, shadow_boundary
@@ -174,6 +201,19 @@ class TheGuard(Guard, _requests()):
             with self.subTest(name):  # the policy runs first: before the head, the signature or any state is read
                 with self.assertRaises(BoundaryRefused):
                     bounded.admit_lifecycle(rec, signature, obs)
+        with self.subTest("literal_observe_only"):
+            # PG12-Q Q13 B-20 (GR9: "F1 where the observe-only composition is in force"): the opt-in under the literal
+            # production composition, not a wrapping policy
+            import dataclasses
+
+            from ssds.admission.request import observe_only
+
+            that = dataclasses.replace(observe_only(self.home.root, "demo", self.trees, self.product, None,
+                                                    shadow_boundary), lifecycle_kinds=frozenset({"MODE_TRANSITION"}))
+            before = len(self.entries())
+            with self.assertRaisesRegex(BoundaryRefused, "later phase"):
+                self.transition(that, "code", LEGACY)
+            self.assertEqual(len(self.entries()), before)
 
     def test_an_opted_kind_is_admitted_at_the_expected_head_only(self) -> None:
         from ssds.admission.engine import AdmissionHalted
@@ -656,6 +696,19 @@ class ReconstructionProposals(_requests()):
         from ssds.admission.engine import shadow_boundary
 
         self.assertIn("later phase", shadow_boundary(self.request([self.proposal(["guide"])])))
+        # PG12-Q Q13 D-1 (GR13; §3.6 6d row "F1 unchanged"): the units-form proposal through a composed Admission
+        import dataclasses
+
+        from ssds.admission.request import BoundaryRefused
+
+        request = self.human_request([self.proposal(["guide"])])
+        bounded = dataclasses.replace(self.admission, entry_policy=shadow_boundary)
+        before = len(self.entries())
+        with self.assertRaisesRegex(BoundaryRefused, "later phase"):
+            bounded.admit(request, self.baseline)
+        self.assertEqual(len(self.entries()), before)
+        decision = self.admission.admit(request, self.baseline)
+        self.assertIn(request["records"][0]["id"], decision.admitted, decision)
 
 
 def _investigators():

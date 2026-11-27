@@ -61,7 +61,7 @@ from . import test_phase_g_step8c_ii as step8c_ii
 from ._cutover_fixture import CutoverFixture
 from . import test_phase_f_step4c as structure_fixture
 from ._fixtures import absorption_body, chain_of, commit, git, human_key, manifest, record, sshsig, tree
-from ._scenario import HUMAN_B, Scenario, attested, content, judgment
+from ._scenario import HUMAN_B, Scenario, attested, content, judgment, on_record
 from .test_admission_genesis import GenesisFixture
 from .test_admission_requests import RequestFixture, finding
 from .test_gate_lift_l7d import INTEGRATION_REF
@@ -1369,6 +1369,1206 @@ def f9f_ii_iii_fixture():
     return test_phase_f_step9f_ii_iii.Fixture
 
 
+# -- slice 2b: Q13 (Manual §19 modes, transitions, refinement, reconstruction, L8i/L8j/L8k, F-GR29) -----------------
+
+LEGACY_721 = {"mode": "LEGACY", "protocol": "7.2.1"}
+UNGOVERNED_MODE = {"mode": "UNGOVERNED"}
+NATIVE_1 = {"mode": "NATIVE", "ruleset": "ssds-rules/1"}
+#: the ``admit_lifecycle`` signature gate's refusal (B-9, B-10): a bare message, not a problem list
+SIGNATURE_GATE = r"^a lifecycle record needs its named human's verifying approval for this ledger, position and head$"
+
+
+def step6():
+    from . import test_phase_g_step6
+
+    return test_phase_g_step6
+
+
+def lifecycle_refusal(*problems: str) -> str:
+    """The regex of ``admit_lifecycle``'s ``EntryInvalid`` (``the lifecycle record cannot be admitted: [<repr>...]``,
+    table Q13 "Literal rule"), anchored at the end."""
+
+    import re
+
+    return re.escape("[" + ", ".join(repr(p) for p in problems) + "]") + "$"
+
+
+class GenesisModes(step6().Guard, RequestFixture):
+    """B-14/B-15's fixture (table Q13 §B): ``RequestFixture``'s product on the plain genesis ``MANIFEST`` with fixture
+    genesis ``MODES`` (``SHADOW_MODES`` widened to the four modes, as ``test_phase_g_step8c_ii.UnclassifiedExternal``
+    does on its pinned manifest). No tests of its own (used through ``holder()``)."""
+
+    MODES = {"guide": NATIVE_1, "*": UNGOVERNED_MODE}
+
+    def setUp(self) -> None:
+        GenesisFixture.setUp(self)
+        with mock.patch("ssds.admission.genesis.SHADOW_MODES", ("LEGACY", "UNGOVERNED", "NATIVE", "UNCLASSIFIED")):
+            self.prepared = prepare_genesis(self.spec(modes=self.MODES), self.home, self.trees)
+            if self.prepared.valid:
+                admit_genesis(self.home, "demo", sshsig(self.private, self.prepared.message))
+        if self.prepared.valid:
+            self.admission = Admission(self.home, "demo", self.trees)
+            self.issuer = self.register_issue_key()
+
+    def derive(self):
+        return derive(read_chain(self.home.ledger_repository("demo"), "demo"), self.trees)
+
+
+def signed_human(f, records, **overrides) -> dict:
+    """A request of ``records`` at ``f``'s head, bound by its human's signature (step 6's ``Adopting.signed``)."""
+
+    req = f.request(list(records), base_position=len(f.entries()) - 1, **overrides)
+    req["binding"] = {"human": {"actor": f.human(), "signature": sshsig(f.private, request_message(req))}}
+    return req
+
+
+class Section19ModeObject(unittest.TestCase):
+    """Q13 block A (table Q13 §A; GR28, plan §10 D1, catalogue §4.1): the closed mode object and a reconstruction
+    proposal's basis, refused at the signed writers."""
+
+    def test_open_mode_refused_at_admit_lifecycle(self):
+        """A-2: an open ``mode`` is refused by ``Admission.admit_lifecycle``'s MODE_TRANSITION branch with
+        ``SCHEMA_RECORD``; the closed ``LEGACY`` form on the same fixture is admitted and ends the tenure
+        (``test_phase_g_step6::ModeTransition::test_it_acts_at_its_admission_and_ends_the_tenure``'s oracle)."""
+
+        message = r"cannot be admitted: \['SCHEMA_RECORD: kind field mode outside its grammar'\]$"
+        for case, mode in (("extra_member", {**LEGACY_721, "note": "x"}), ("legacy_without_protocol", {"mode": "LEGACY"}),
+                           ("not_an_object", "LEGACY")):
+            with self.subTest(case=case), holder(step6().ModeTransition) as f:
+                before = len(f.entries())
+                with self.assertRaisesRegex(EntryInvalid, message):
+                    f.transition(f.opted(), "code", mode)
+                self.assertEqual(len(f.entries()), before)
+                self.assertEqual(f.derive().s.mode("code"), "UNGOVERNED")
+        with self.subTest(case="closed_legacy"), holder(step6().ModeTransition) as f:
+            position = f.transition(f.opted(), "code", LEGACY_721)
+            s = f.derive().s
+            self.assertEqual((s.h.mode(position - 1, "code")["mode"], s.mode("code")), ("UNGOVERNED", "LEGACY"))
+            self.assertEqual(s.tenure("code"), position)
+
+    def test_reconstruction_execution_basis_refused_at_admit(self):
+        """A-3 (catalogue §4.1; GR15's closure; plan §3.6 6a): a ``RECONSTRUCTION_PROPOSAL`` with an ``execution``
+        basis is refused ``SCHEMA_RECORD`` by ``admission.checks.record_problems`` through ``Admission.admit``."""
+
+        with self.subTest(case="execution_basis"), holder(step6().ReconstructionProposals) as f:
+            rec = with_id({**record("RECONSTRUCTION_PROPOSAL", target={"units": ["guide.intro"]}, outcome="PROPOSED",
+                                    basis=[{"mode": "execution", "target": {}, "class": "CONSUMER:REALIZATION"}]),
+                           "actor": f.human()})
+            decision = f.admission.admit(f.human_request([rec]), f.baseline)
+            self.assertNotIn(rec["id"], decision.admitted)
+            self.assertIn("SCHEMA_RECORD", dict(decision.refused).get(rec["id"], ()), decision)
+
+
+class Section19Transitions(unittest.TestCase):
+    """Q13 block B (table Q13 §B; GR29, Manual §3.5, the §3.6 6b row): each GR29 refusal at the signed lifecycle
+    writer names its exact production reason (``mode_moves.subject_mode_problems`` or the ``admit_lifecycle``
+    signature gate). No catalogue token is allocated to these refusals (table "Key finding for block B"), so the
+    oracle is the exact message; a token allocation belongs first to the catalogue §8.4 / R160-R198 owner."""
+
+    def test_each_gr29_refusal_names_its_reason(self):
+        """B-1..B-11, replacing ``test_phase_g_step6::ModeTransition::test_the_refusals``' bare ``EntryInvalid``
+        (kept); B-11 is the plan row's ``ssds.policy`` case, absent from today's."""
+
+        from_native = lifecycle_refusal("a transition to or from NATIVE is a cutover or a rollback (step 7)")
+        with holder(step6().ModeTransition) as f:
+            _, stranger = human_key(f.root, "stranger")
+            cases = (
+                ("a_part", "guide.intro", LEGACY_721, {},
+                 lifecycle_refusal("'guide.intro' is not an effective subject at the held head (a part has no mode)")),
+                ("an_absent_unit", "nowhere", LEGACY_721, {},
+                 lifecycle_refusal("'nowhere' is not an effective subject at the held head (a part has no mode)")),
+                ("the_reserved_leaf", "ssds.unclassified", LEGACY_721, {},
+                 lifecycle_refusal("a UNCLASSIFIED subject's mode is not changed by a MODE_TRANSITION")),
+                ("the_manifest", "ssds.manifest", LEGACY_721, {},
+                 lifecycle_refusal("a MANIFEST subject's mode is not changed by a MODE_TRANSITION")),
+                ("the_same_mode", "code", UNGOVERNED_MODE, {}, lifecycle_refusal("code is already in that mode")),
+                ("from_native", "guide", LEGACY_721, {}, from_native),
+                ("to_native", "code", NATIVE_1, {}, from_native),
+                ("to_unclassified", "code", {"mode": "UNCLASSIFIED"}, {},
+                 lifecycle_refusal("UNCLASSIFIED has no derived meaning for a subject yet")),
+                ("an_agent", "code", LEGACY_721, {"actor": "agent:x", "actor_class": "AGENT"}, SIGNATURE_GATE),
+                ("an_unregistered_human", "code", LEGACY_721,
+                 {"actor": human_key_id(stranger), "private": f.root / "stranger"}, SIGNATURE_GATE),
+                ("the_policy_unit", "ssds.policy", LEGACY_721, {},
+                 lifecycle_refusal("a POLICY subject's mode is not changed by a MODE_TRANSITION")),
+            )
+            admission = f.opted()
+            for case, subject, mode, extra, expected in cases:
+                with self.subTest(case=case):
+                    before = (len(f.entries()), dict(f.derive().s.h.modes(f.derive().s.n)))
+                    with self.assertRaisesRegex(EntryInvalid, expected):
+                        f.transition(admission, subject, mode, **extra)
+                    self.assertEqual((len(f.entries()), dict(f.derive().s.h.modes(f.derive().s.n))), before)
+
+    def test_unmoved_kinds_on_signed_ledgers(self):
+        """B-12..B-15 (GR29; §20.1-§20.2; GR2): the ``UnmovedKinds`` stub rows on real signed ledgers: an EXTERNAL
+        subject and the POLICY kind keep their modes, an UNCLASSIFIED source is refused, and a current mode outside
+        GR28's forms fails closed."""
+
+        with self.subTest(case="external"), holder(type("_ExternalGuard", (step6().Guard, step8c_ii.External), {})) as f:
+            before = len(f.entries())
+            with self.assertRaisesRegex(EntryInvalid,
+                                        lifecycle_refusal("a EXTERNAL subject's mode is not changed by a MODE_TRANSITION")):
+                f.transition(f.opted(), "model", LEGACY_721)
+            self.assertEqual(len(f.entries()), before)
+            self.assertEqual(f.state().s.mode("model"), "UNGOVERNED")
+        with self.subTest(case="policy"), holder(step6().ModeTransition) as f:
+            before = len(f.entries())
+            with self.assertRaisesRegex(EntryInvalid,
+                                        lifecycle_refusal("a POLICY subject's mode is not changed by a MODE_TRANSITION")):
+                f.transition(f.opted(), "ssds.policy", LEGACY_721)
+            self.assertEqual(len(f.entries()), before)
+        modes = {"unclassified_source": {"mode": "UNCLASSIFIED"},
+                 "open_source_mode": {"mode": "LEGACY", "ruleset": "ssds-rules/1"}}
+        for case, (target, expected) in {
+                "unclassified_source": (LEGACY_721, lifecycle_refusal("UNCLASSIFIED has no derived meaning for a subject yet")),
+                "open_source_mode": ({"mode": "LEGACY", "protocol": "8"}, lifecycle_refusal(
+                    "code's current mode {'mode': 'LEGACY', 'ruleset': 'ssds-rules/1'} is outside the closed mode forms"))
+        }.items():
+            with self.subTest(case=case), holder(GenesisModes, MODES={"guide": NATIVE_1, "code": modes[case],
+                                                                         "*": UNGOVERNED_MODE}) as f:
+                if case == "open_source_mode":
+                    # the table's precondition fails: fixture genesis refuses the open form, so that refusal is the
+                    # receipt and the ``UnmovedKinds`` stub row (B-16) stays LIMITED (table B-15, Note 7)
+                    self.assertFalse(f.prepared.valid)
+                    self.assertEqual(f.prepared.problems, ("LEGACY mode of code names no protocol p",))
+                    self.assertFalse(f.home.ledger_repository("demo").exists())
+                    continue
+                self.assertTrue(f.prepared.valid, f.prepared.problems)
+                before = len(f.entries())
+                with self.assertRaisesRegex(EntryInvalid, expected):
+                    f.transition(f.opted(), "code", target)
+                self.assertEqual(len(f.entries()), before)
+
+
+class Section19Guard(unittest.TestCase):
+    """Q13 B-17 (the §3.6 6b row: "a ``KEY_LIFECYCLE`` and the recovery kinds still admitted as before"; GR9;
+    catalogue §22.1): the MODE_TRANSITION opt-in keeps Phase F's lifecycle kinds."""
+
+    def test_opt_in_keeps_phase_f_kinds(self):
+        from . import test_phase_f_step7a as f7a
+
+        for case in ("key_lifecycle", "lineage_retirement"):
+            with self.subTest(case=case), holder(f7a.Retirement) as f:
+                admission = Admission(f.home, "demo", f.trees, lifecycle_kinds=frozenset({"MODE_TRANSITION"}))
+                f.admission = admission
+                if case == "key_lifecycle":
+                    self.assertGreater(f.lifecycle("REGISTER", f.issuer_at("opted").trust_root()), 0)
+                else:
+                    before = f.entries()
+                    position = f.retire(admission=admission)
+                    self.assertEqual(position, len(before))
+                    last = f.entries()[-1].entry
+                    self.assertEqual((last["obs"], last["lifecycle"]["kind"]), (None, "LINEAGE_RETIREMENT"))
+                    self.assertEqual(f.state(), "RETIRED")
+
+
+class Section19Refinement(unittest.TestCase):
+    """Q13 C-1 (Manual §19.3: "every validity reliance on a part routes to the subject"): after a byte-preserving
+    refinement adopted at Admission, a signed acceptance's ``validity`` entry on the new part depends on the
+    subject's validity (``Support.static_deps``)."""
+
+    def test_validity_on_refined_part_routes_to_subject(self):
+        from ._scenario import validity
+
+        with self.subTest(case="refined_part"), holder(step6().RefinementAndLockOne) as f:
+            from .test_admission_genesis import MANIFEST as GENESIS_MANIFEST
+
+            f.accept("guide")
+            obs = f.foreign(GENESIS_MANIFEST + step6().REFINED_PART, "a part declared")
+            decision = f.adopt(obs)
+            self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()), decision)
+            s = f.chain_state().s
+            code, scope, rev = s.subject_triple("code")
+            z = with_id({**record("ACCEPTANCE", target={"subject": code, "scope_id": scope, "rev": rev}, outcome="PASS",
+                                  basis=[content("code", rev), validity("guide.usage", s.view.rev("guide.usage"))]),
+                         "actor": f.human()})
+            got = f.real.admit(f.signed(attested(z), base_commit=obs), obs)
+            self.assertIn(z["id"], got.admitted, got)
+            deps = f.chain_state().static_deps(("current", z["id"]))
+            self.assertIn(("valid", "guide"), deps)
+            self.assertNotIn(("valid", "guide.usage"), deps)
+
+
+class Section19Proposals(unittest.TestCase):
+    """Q13 D-2/D-3 (Manual §19.9 Case D; GR30): reconstruction proposals on a signed ledger."""
+
+    def test_case_d_on_signed_ledger(self):
+        """D-2: a production edit observed through Admission makes non-current exactly the proposal whose basis
+        named the edited unit (``Support.current``)."""
+
+        with self.subTest(case="code_edit"), holder(step6().ReconstructionProposals) as f:
+            s = derive(read_chain(f.home.ledger_repository("demo"), "demo"), f.trees).s
+            p_code = with_id({**record("RECONSTRUCTION_PROPOSAL", target={"units": ["code"]}, outcome="PROPOSED",
+                                       basis=[content("code", s.view.rev("code"))]), "actor": f.human()})
+            p_guide = with_id({**record("RECONSTRUCTION_PROPOSAL", target={"units": ["guide"]}, outcome="PROPOSED",
+                                        basis=[content("guide", s.view.rev("guide"))]), "actor": f.human()})
+            got = f.admission.admit(f.human_request([p_code, p_guide]), f.baseline)
+            self.assertEqual(sorted(got.admitted), sorted([p_code["id"], p_guide["id"]]), got)
+            d = derive(read_chain(f.home.ledger_repository("demo"), "demo"), f.trees)
+            self.assertEqual((d.current(p_code["id"]), d.current(p_guide["id"])), (T, T))
+            (f.product / "src" / "tool.py").write_text("import os\nimport sys\n")
+            obs = commit(f.product, "a production edit")
+            real = Admission(f.home, "demo", f.trees, product=f.product)
+            note = with_id({**finding(note="edit"), "actor": f.human()})  # the Adopting.foreign pattern
+            observed = real.admit(signed_human(f, [note], base_commit=obs), obs)
+            self.assertIn(note["id"], observed.admitted, observed)
+            d = derive(read_chain(f.home.ledger_repository("demo"), "demo"), f.trees)
+            self.assertNotEqual(d.s.view.rev("code"), s.view.rev("code"), "the edit was absorbed")
+            self.assertEqual((d.current(p_code["id"]), d.current(p_guide["id"])), (F, T))
+
+    def test_reserved_leaf_targets_disclosed(self):
+        """D-3 (GR30, disclosed): a reserved leaf is admitted as a proposal's target (no status is derived for it:
+        ``reconstruction_status`` excludes reserved units, L8j). A characterization of GR30's disclosure."""
+
+        for leaf in ("ssds.unclassified", "ssds.manifest", "ssds.policy"):
+            with self.subTest(case=leaf), holder(step6().ReconstructionProposals) as f:
+                rec = f.proposal([leaf])
+                decision = f.admission.admit(f.human_request([rec]), f.baseline)
+                self.assertIn(rec["id"], decision.admitted, decision)
+
+
+class Section19Exclusions(unittest.TestCase):
+    """Q13 block E (SC-G2/SD-125; SD-111). E-1, E-4 and E-6 stay BLOCKED at their owners (no test)."""
+
+    def test_sc_g2_today_pins_f(self):
+        """E-2, characterization only: catalogue §5.5's F today for a NATIVE consumer resting on a LEGACY subject
+        without an import. Manual §19.2's P waits on SC-G2 / SD-125 (a Manual amendment at Phase G exit); this pins
+        today's F, not P."""
+
+        from ._scenario import validity
+
+        with self.subTest(case="native_consumer_no_import"), holder(step6().ModeTransition) as f:
+            f.transition(f.opted(), "code", LEGACY_721)
+            d = f.derive()
+            g, scope, rev = d.s.subject_triple("guide")
+            acc = with_id({**record("ACCEPTANCE", target={"subject": g, "scope_id": scope, "rev": rev}, outcome="PASS",
+                                    basis=[content("guide", rev), validity("code", d.s.view.rev("code"))]),
+                           "actor": f.human()})
+            got = f.admission.admit(signed_human(f, attested(acc)), f.baseline)
+            d = f.derive()
+            self.assertEqual(d.valid("code"), F)
+            # today's F surfaces at the writer: the acceptance is refused ``STALE_BASIS`` (``admission/currency.py``),
+            # so it has no derived currency; the table's "admitted, ``current == F``" is held as the finding cell
+            # Section19Findings::test_e_2_native_consumer_is_admitted_and_non_current
+            self.assertEqual(dict(got.refused).get(acc["id"]), ("STALE_BASIS",), got)
+            self.assertNotIn(acc["id"], d.s.records)
+
+
+
+def gr29():
+    from . import test_gate_lift_gr29_freeze
+
+    return test_gate_lift_gr29_freeze
+
+
+def l8j():
+    from . import test_gate_lift_l8j
+
+    return test_gate_lift_l8j
+
+
+class Section19L8j(unittest.TestCase):
+    """Q13 block G (table Q13 §G; Manual §3.4, §19.3; catalogue §5.10(a); A11; the L8j draft)."""
+
+    def test_supersession_by_author_only(self):
+        """G-1 (§19.3: "only the status proposal's own author supersedes it", ``admission.authorize``): a peer's
+        proposal superseding the owner's is refused ``AUTH_SUPERSEDES`` and the owner's keeps counting."""
+
+        from ssds.derivation import reconstruction_status
+
+        for case, owners in (("peer_over_owner", "RECONSTRUCTED"), ("peer_over_owner_low", "OPAQUE")):
+            with self.subTest(case=case), holder(l8j().SignedReconstruction) as f:
+                high = f.proposal(owners)
+                f.assert_admitted(f.submit(high), high)
+                over = f.proposal("PARTIAL", actor=f.peer, supersedes=(high["id"],))
+                result = f.submit(over, actor=f.peer, key=f.peer_key)
+                self.assertEqual(dict(result.refused).get(over["id"]), ("AUTH_SUPERSEDES",), result)
+                status = reconstruction_status(f.chain_state(), "guide")
+                self.assertIn(high["id"], status.counting, status)
+                self.assertNotIn(over["id"], f.chain_state().s.records)
+
+    def test_status_proposal_carries_no_independence_requirement(self):
+        """G-2 (catalogue §5.10(a) REQUIREMENT; A11; L8j draft "Cover non-authorship independence exemption"): a
+        status proposal admitted with no ``NON_AUTHORSHIP_ATTESTATION`` has no independence requirement and counts;
+        an ACCEPTANCE by the same human carries one."""
+
+        with holder(l8j().SignedReconstruction) as f:
+            high = f.proposal("RECONSTRUCTED")
+            f.assert_admitted(f.submit(high), high)
+            d = f.chain_state()
+            with self.subTest(case="proposal"):
+                self.assertIs(d.j.requirement(d.s.record(high["id"])), False)
+                self.assertIs(d.j.nonind(high["id"]), False)
+                self.assertEqual(f.status().counting, (high["id"],))
+            with self.subTest(case="acceptance_contrast"):
+                g, scope, rev = d.s.subject_triple("guide")
+                acceptance = record("ACCEPTANCE", target={"subject": g, "scope_id": scope, "rev": rev},
+                                    outcome="PASS", basis=[content("guide", rev)], actor=f.human())
+                self.assertIs(d.j.requirement(acceptance), True)
+
+    def test_cyclic_walk_terminates(self):
+        """G-3 (L8j draft item 3: "terminate cyclic walks"; A11), at ``reconstruction_status`` (DERIV, the family's
+        boundary): a part cycle with no bridge returns ``OPAQUE``; adding the bridge reconstructs."""
+
+        from ssds.derivation import ReconstructionStatus, reconstruction_status
+
+        from . import test_gate_lift_l8j_revisions as rv
+
+        for case in ("cycle_only", "cycle_then_bridge"):
+            with self.subTest(case=case):
+                sc = Scenario(step6().PARTS, step6().PARTS_FILES)
+                first = rv.revisions(sc)
+                rec = rv.proposal(sc)
+                middle = rv.change(sc, "second")
+                last = rv.change(sc, "third")
+                rv.edge(sc, rv.SUBJECT, first[rv.SUBJECT], last[rv.SUBJECT])
+                rv.edge(sc, rv.PART, first[rv.PART], middle[rv.PART])
+                rv.edge(sc, rv.PART, middle[rv.PART], first[rv.PART], "REPRESENTATION")
+                if case == "cycle_only":
+                    self.assertEqual(reconstruction_status(sc.derive(), rv.SUBJECT), ReconstructionStatus("OPAQUE"))
+                else:
+                    rv.edge(sc, rv.PART, middle[rv.PART], last[rv.PART])
+                    self.assertEqual(reconstruction_status(sc.derive(), rv.SUBJECT),
+                                     ReconstructionStatus("RECONSTRUCTED", (rec["id"],)))
+
+    def test_designation_removal_signed(self):
+        """G-4 (L8j draft: "a configured human whose designation is removed"; §27.1): on the signed ledger, a policy
+        adoption removing the peer's D3 acceptor designation changes counting at the new head and leaves the prefix.
+        The adoption is appended below Admission (``test_gate_lift_l8c.adopt_policy``'s pattern: Admission admits no
+        ``RULESET_ADOPTION``); the consumer, ``reconstruction_status``, is real."""
+
+        import hashlib
+
+        from ssds.derivation import ReconstructionStatus, reconstruction_status
+        from ssds.ledger.append import HostKey, append_entry, write_checkpoint
+        from ssds.ledger.qualification import FileWitness
+
+        from ._fixtures import entry
+
+        with self.subTest(case="peer_removed"), holder(l8j().SignedReconstruction) as f:
+            low = f.proposal("PARTIAL", actor=f.peer)
+            f.assert_admitted(f.submit(low, actor=f.peer, key=f.peer_key), low)
+            high = f.proposal("RECONSTRUCTED")
+            f.assert_admitted(f.submit(high), high)
+            before = f.chain_state().s.n
+            prefix = f.status()
+            self.assertEqual(prefix.status, "PARTIAL", prefix)
+            self.assertEqual(set(prefix.counting), {high["id"], low["id"]}, prefix)
+            policy = (f.product / ".ssds" / "policy.toml").read_text()
+            data = policy.replace(f'acceptors = ["{f.human()}", "{f.peer}"]', f'acceptors = ["{f.human()}"]').encode()
+            self.assertNotEqual(data, policy.encode(), "the designation is removed")
+            digest = "sha256:" + hashlib.sha256(data).hexdigest()
+            s = f.chain_state().s
+            old = s.h.ruleset(s.n)
+            rec = record("RULESET_ADOPTION", target=None, actor=f.human(),
+                         fields={"system": old["system"], "policy": digest, "analyzers": ["ssds.analyzer.python/1"]})
+            last = f.entries()[-1]
+            key = HostKey.from_private_bytes((f.home.root / "keys" / "admission" / "demo.ed25519").read_bytes())
+            made = append_entry(f.home.ledger_repository("demo"),
+                                entry("demo", last.position + 1, last.digest, key, lifecycle=rec, obs=s.h.head(s.n)),
+                                key, last.commit, objects={digest: data})
+            write_checkpoint(FileWitness(f.home.witness_root), made.checkpoint)
+            self.assertEqual(f.status(), ReconstructionStatus("RECONSTRUCTED", (high["id"],), (low["id"],)))
+            chain = read_chain(f.home.ledger_repository("demo"), "demo")
+            self.assertEqual(reconstruction_status(derive(chain, f.trees, before), "guide"), prefix, "the prefix")
+
+
+class Section19Freeze(unittest.TestCase):
+    """Q13 block I (table Q13 §I; Manual §5.3, §19.4; catalogue §8.3 4(b); F-GR29 review N4): the whole-subject
+    freeze's controls in every direction, before ``/3`` and on ``/2``."""
+
+    def test_resolved_challenge_every_direction(self):
+        """I-2 (§5.3; §19.4): a withdrawn or DISMISSED challenge leaves the subject CLEAR in all three directions."""
+
+        from ssds.derivation.state import triple_key
+
+        g = gr29()
+        for source, target in g.DIRECTIONS:
+            for resolution in ("WITHDRAWAL", "DISMISSED"):
+                with self.subTest(case=f"{source['mode']}->{target}x{resolution}"), g.signed_fixture(source) as f:
+                    ch = g.establish(f, "BLOCKED")
+                    verdict = (record("WITHDRAWAL", target={"record": ch["id"]}, actor=f.human())
+                               if resolution == "WITHDRAWAL" else g.adjudication(ch["id"], "DISMISSED", actor=f.human()))
+                    got = f.by_human(*attested(verdict))
+                    self.assertIn(verdict["id"], got.admitted, got)
+                    self.assertEqual(f.state().status1(triple_key(*f.state().subject_triple("s1"))), "CLEAR")
+                    release = f.release("s1") if source["mode"] == "LEGACY" else None
+                    position = f.transition("s1", target, release)
+                    self.assertEqual(dict(f.state().mode_spec("s1")), target)
+                    self.assertEqual(f.state().tenure("s1"), position)
+
+    def test_sibling_every_direction(self):
+        """I-3 (§8.3 4(b)): a frozen sibling leaves s1 free in all three directions, under each frozen status."""
+
+        from ssds.derivation.state import triple_key
+
+        g = gr29()
+        for source, target in g.DIRECTIONS:
+            for status in g.FROZEN_STATUSES:
+                with self.subTest(case=f"{source['mode']}->{target}x{status}"), g.signed_fixture(source) as f:
+                    g.establish(f, status, "design")
+                    design_tenure = f.state().tenure("design")
+                    release = f.release("s1") if source["mode"] == "LEGACY" else None
+                    position = f.transition("s1", target, release)
+                    after = f.state()
+                    self.assertEqual(dict(after.mode_spec("s1")), target)
+                    self.assertEqual(after.tenure("s1"), position)
+                    self.assertEqual(after.status1(triple_key(*after.subject_triple("design"))), status)
+                    self.assertEqual(after.tenure("design"), design_tenure)
+
+    def test_pre3_every_frozen_status(self):
+        """I-4 (``/1``) and I-5 (``ssds-rules/2``) (§19.4; catalogue §8.3 4(b), overrides included; "on every system",
+        ``engine.py``): each frozen status refuses each direction with the exact ``FREEZE_SOURCE`` reason, with no
+        append and the mode and tenure unchanged."""
+
+        from ssds.derivation.state import triple_key
+
+        from . import test_gate_lift_gr29_freeze_pre3 as pre3
+        from .test_gate_lift_l8k_subject_transition import OTHER_LEGACY
+
+        directions = (("U->L", None, LEGACY_721), ("L->U", LEGACY_721, UNGOVERNED_MODE), ("L->L'", LEGACY_721, OTHER_LEGACY))
+        for status in gr29().FROZEN_STATUSES:
+            for name, start, target in directions:
+                with self.subTest(case=f"ssds-rules/1x{status}x{name}"), holder(pre3.Pre3Freeze) as f:
+                    if start is not None:
+                        f.transition(f.opted(), "code", start)
+                    ch, decision = f.block("code")
+                    self.assertIn(ch, decision.admitted, decision)
+                    if status == "PROVISIONAL":
+                        override = record("RISK_OVERRIDE", target={"record": ch}, actor=f.human(),
+                                          fields={"continuation": {"subjects": ["code"], "items": [], "kinds": []}})
+                        got = f.admission.admit(signed_human(f, [override]), f.baseline)
+                        self.assertIn(override["id"], got.admitted, got)
+                    elif status == "REVOKED":
+                        verdict = gr29().adjudication(ch, "UPHELD", actor=f.human())
+                        got = f.admission.admit(signed_human(f, attested(verdict)), f.baseline)
+                        self.assertIn(verdict["id"], got.admitted, got)
+                    s = f.derive().s
+                    self.assertEqual(s.status1(triple_key(*s.subject_triple("code"))), status)
+                    before = (len(f.entries()), s.mode_spec("code"), s.tenure("code"))
+                    with self.assertRaises(EntryInvalid) as caught:
+                        f.transition(f.opted(), "code", target)
+                    self.assertEqual(str(caught.exception), gr29().FROZEN_MESSAGE)
+                    s = f.derive().s
+                    self.assertEqual((len(f.entries()), s.mode_spec("code"), s.tenure("code")), before)
+        for status in gr29().FROZEN_STATUSES:
+            for source, target in gr29().DIRECTIONS:
+                with self.subTest(case=f"ssds-rules/2x{status}x{source['mode']}->{target}"), \
+                        holder(Subject2, MODES={**Subject2.MODES, "s1": source}) as f:
+                    f.set_ref()
+                    gr29().establish(f, status)
+                    before = gr29().snapshot(f)
+                    with self.assertRaises(EntryInvalid) as caught:
+                        f.transition("s1", target)
+                    self.assertEqual(str(caught.exception), gr29().FROZEN_MESSAGE)
+                    self.assertEqual(gr29().snapshot(f), before)
+
+    def test_n4_controls(self):
+        """I-6/I-7 (catalogue §5.3, §8.3 4(b) "its current revision"; F-GR29 review N4): an open non-blocking
+        challenge does not freeze, nor does a challenge of a superseded revision."""
+
+        from ssds.derivation.state import triple_key
+
+        from ._scenario import challenge
+
+        g = gr29()
+        with self.subTest(case="non_blocking"), g.signed_fixture() as f:
+            triple = dict(zip(("subject", "scope_id", "rev"), f.state().subject_triple("s1")))
+            ch = challenge(triple, blocking=False, actor=f.human())
+            got = f.by_human(ch)
+            self.assertIn(ch["id"], got.admitted, got)
+            self.assertEqual(f.state().status1(triple_key(*f.state().subject_triple("s1"))), "CLEAR")
+            position = f.transition("s1", UNGOVERNED_MODE, f.release("s1"))
+            self.assertEqual(f.state().tenure("s1"), position)
+        with self.subTest(case="superseded_revision"), g.signed_fixture() as f:
+            g.establish(f, "BLOCKED")
+            t0 = f.state().subject_triple("s1")
+            f.prepare_candidate("demote", {"pkg/a.py": "a = 2\n"})
+            f.review()
+            f.publish_change()
+            t1 = f.state().subject_triple("s1")
+            self.assertNotEqual(t1, t0)
+            self.assertEqual(f.state().status1(triple_key(*t0)), "BLOCKED")
+            self.assertEqual(f.state().status1(triple_key(*t1)), "CLEAR")
+            position = f.transition("s1", UNGOVERNED_MODE, f.release("s1"))
+            self.assertEqual(f.state().tenure("s1"), position)
+
+
+class Subject2(l8k_subject.WholeSubjectTransition):
+    """I-5's fixture: ``WholeSubjectTransition`` on ``ssds-rules/2`` (no release is needed there:
+    ``subject_release_problems`` runs only on ``JOINT_FIXTURE_SYSTEMS``). Its inherited test is disabled."""
+
+    SYSTEM = "ssds-rules/2"
+    MODES = {"*": UNGOVERNED_MODE, "s1": LEGACY_721, "plan.work": {"mode": "NATIVE", "ruleset": "ssds-rules/2"}}
+    test_direct_proof_changes_protocol_and_leaves_only_with_fresh_approval = None
+    test_release_can_be_carried_through_actual_signed_promotion = None
+
+
+
+def prepare_unchecked(f, item, files):
+    """``SignedCarrier.prepare_candidate``'s first five lines without its ``assertTrue(frame.exists)`` (table Q13 §H
+    "Fixtures for H"): the submitted result is admitted, and the frame is returned whether or not it exists."""
+
+    f.item = f"plan.work.{item}"
+    f.o = next(i.obligation for i in f.w().items.all if i.unit == f.item)
+    f.task = f.issue_for(f.o)
+    f.result, f.x = f.submission(f.task, files, slots=l8i.AUTHOR_SLOTS)
+    got = f.admit(f.signed(f.task, [f.result]))
+    f.assertIn(f.result["id"], got.admitted, got)
+    f.cand = f.result["target"]["candidate"]
+    return f.frame()
+
+
+def manifest_with(f, before, after) -> dict:
+    manifest = (f.product / ".ssds/manifest.toml").read_text()
+    f.assertIn(before, manifest)
+    return {".ssds/manifest.toml": manifest.replace(before, after)}
+
+
+def unit_findings(frame) -> set:
+    return {(x.code, x.unit) for x in frame.structural.findings}
+
+
+KIND_CHANGE = "a kind or domain change needs the old owner's release (Q-F6 (ii))"
+PEER = '\n[[unit]]\nid = "peer"\npart_of = "s1"\nsubject = false\nscope = [{ file = "pkg/peer.py" }]\n'
+DOC_PARTS = """
+[[unit]]
+id = "doc"
+kind = "D3"
+role = "composite"
+scope = [{ file = "doc.md" }]
+
+[[unit]]
+id = "doc.intro"
+part_of = "doc"
+subject = false
+scope = [{ file = "doc.md", heading = ["Introduction"] }]
+"""
+DOC_TEXT = "# Doc\n\n## Introduction\n\nHello.\n\n## Usage\n\nRun it.\n"
+
+
+class SdgCarrier(l8i.SignedCarrier):
+    """F-3's fixture: ``SignedCarrier`` with a held SDG ``u``/``peer`` in ``pkg/a.py`` (``test_gate_lift_l8i_modes::
+    PromotionIntegrity::test_removing_held_sdg_does_not_allow_split``'s files)."""
+
+    EXTRA_FILES = {**l8i.structure_fixture.NESTED_FILES, "pkg/a.py": "# ssds:sdg held u peer\n",
+                   "pkg/peer.py": "peer = 1\n"}
+    INITIAL = l8i.NESTED + PEER
+
+
+class LegacyNonUnique(l8i.NonUniqueRestoration, l8i.LegacyReleaseCarrier):
+    """F-6's fixture: ``NonUniqueRestoration`` with a LEGACY(p) former subject (L8i item 5)."""
+
+    MODES = {"*": LEGACY_721, "plan.work": l8i.NATIVE, "p": LEGACY_721}
+    test_return_with_uncovered_bytes_refuses_through_admission = None
+    test_return_with_two_sources_of_same_mode_refuses_through_admission = None
+
+
+class DocRelease(l8i.LegacyReleaseCarrier):
+    """F-7's fixture: a LEGACY(7.2.1) D3 composite ``doc`` with a part ``doc.intro`` (heading ``Introduction``) on the
+    signed ``/2`` carrier, with an ``edit`` follow-up item."""
+
+    INITIAL = DOC_PARTS
+    EXTRA_FILES = {**l8i.structure_fixture.NESTED_FILES, "doc.md": DOC_TEXT}
+    FOLLOWUPS = ("edit",)
+    MODES = {"*": UNGOVERNED_MODE, "plan.work": l8i.NATIVE, "doc": LEGACY_721}
+    AUTHOR_SCOPE = '["ssds.manifest","doc","design"]'
+    BLOCK = l8i.author_block("work", scope=AUTHOR_SCOPE)
+
+
+class Section19L8i(unittest.TestCase):
+    """Q13 block F (table Q13 §F; L8i items 1-3 and 5; Manual §7.6; catalogue §5.10; SD-191, SD-195) and E-5's
+    kind change, on the signed ``/2`` carrier with the Dispatcher, Admission and Publisher."""
+
+    def test_kind_change_fails_closed_signed(self):
+        """E-5 (SD-111; Q-F6(ii); F16): a kind change (same id, or a rename to another kind) is the structural owner's
+        ``SCHEMA_UNSUPPORTED`` on the submitted carrier; there is no frame, and the Dispatcher waits on it."""
+
+        for case in ("same_id_kind", "rename_other_kind"):
+            with self.subTest(case=case), holder(l8i.SignedCarrier) as f:
+                if case == "same_id_kind":
+                    changed, unit, detail = l8i.NESTED.replace('id = "s1"\n    kind = "D3"', 'id = "s1"\n    kind = "D2"'), \
+                        "s1", KIND_CHANGE
+                else:
+                    changed = l8i.NESTED.replace('id = "s1"\n    kind = "D3"',
+                                                 'id = "s1b"\n    renamed_from = ["s1"]\n    kind = "D2"').replace(
+                        'part_of = "s1"', 'part_of = "s1b"')
+                    unit, detail = "s1b", "renamed from s1 with another kind or domain"
+                self.assertNotEqual(changed, l8i.NESTED)
+                frame = prepare_unchecked(f, "item", manifest_with(f, l8i.NESTED, changed))
+                found = {(x.code, x.unit): x.detail for x in frame.structural.findings}
+                self.assertEqual(found.get(("SCHEMA_UNSUPPORTED", unit)), detail, frame.structural.findings)
+                self.assertIs(frame.exists, False)
+                self.assertIn("frame", f.due().unmet)
+
+    def test_release_promotion_missing_review(self):
+        """F-1 (L8i item 3: "missing-release and missing-review controls"): with the release and the frame judgment
+        but no review, the Dispatcher waits on review alone and Admission refuses on the predicate, not on the
+        enactment; with the review, the same carrier publishes."""
+
+        with self.subTest(case="no_review"), holder(l8i.LegacyRestoration) as f:
+            f.set_ref()
+            parent = f.acceptance("s1", legacy=True)
+            frame, _ = f.prepare_change("item", l8i.NESTED, l8i.PROMOTED)
+            released = f.release("p")
+            f.acceptance("p", frame=frame, basis=[*f.source_basis(parent), on_record(released, mode="identity")])
+            due = f.due()
+            self.assertIn("review", due.unmet, due)
+            self.assertNotIn("enactment", due.unmet, due)
+            before = (f.head(), f.ref())
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual(got.decision, "REJECT", got)
+            self.assertIn("OBLIGATION_PREDICATE_UNMET", got.reasons)
+            self.assertNotIn("ENACTMENT_MISSING", got.reasons)
+            self.assertEqual((f.head(), f.ref()), before)
+            with self.subTest(case="control_reviewed"):
+                f.review()
+                f.publish_change()
+                f.assert_held_mode("p", LEGACY_721)
+
+    def test_prospective_judgment_currentness_independence(self):
+        """F-2 (L8i item 1; Manual §7.6; catalogue §5.10) on signed ``/2``: a failing or non-independent prospective
+        judgment leaves the enactment missing; an independent one publishes."""
+
+        for case in ("failing", "unattested", "independent"):
+            with self.subTest(case=case), holder(l8i.NativeRestoration) as f:
+                parent = f.acceptance("s1")
+                frame, _ = f.prepare_change("item", l8i.NESTED, l8i.PROMOTED)
+                f.review()
+                triple = {"subject": "p", "scope_id": frame.view.scope_id("p"), "rev": frame.view.rev("p")}
+                if case == "independent":
+                    f.acceptance("p", frame=frame, basis=f.source_basis(parent))
+                    f.publish_change()
+                    f.assert_held_mode("p", l8i.NATIVE)
+                    continue
+                v = record("ACCEPTANCE", target=triple, outcome="FAIL" if case == "failing" else "PASS",
+                           actor=f.human(), basis=[content("p", triple["rev"]), *f.source_basis(parent)],
+                           frame={"transformation": f.x})
+                got = f.by_human(*attested(v)) if case == "failing" else f.by_human(v)
+                self.assertIn(v["id"], got.admitted, got)
+                if case == "unattested":
+                    self.assertIs(f.derive().j.nonind(v["id"]), True, "precondition: it discriminates")
+                self.assertEqual(f.due().enactments[0].waiting_for, ("prospective acceptance",))
+                f.assert_enactment_missing()
+
+    def test_sdg_split_refused_signed(self):
+        """F-3 (L8i item 1, "SDG integrity"): removing a held SDG does not let a promotion split it; the structural
+        owner's ``STRUCT_SDG_MALFORMED`` on the submitted carrier, with no frame."""
+
+        with self.subTest(case="held_sdg"), holder(SdgCarrier) as f:
+            files = {**manifest_with(f, SdgCarrier.INITIAL, l8i.PROMOTED + PEER), "pkg/a.py": "a = 1\n"}
+            frame = prepare_unchecked(f, "item", files)
+            self.assertIn("STRUCT_SDG_MALFORMED", {x.code for x in frame.structural.findings})
+            self.assertIs(frame.exists, False)
+            self.assertIn("frame", f.due().unmet)
+
+    def test_promotion_source_freeze(self):
+        """F-4 (L8i item 1; §19.4; catalogue §8.3 4(b)): a promotion whose source subject becomes frozen after its
+        prospective acceptance is refused ``FREEZE_SOURCE`` at the frame and at signed integration; Σ unchanged.
+        F-5 (the destination triple) stays BLOCKED at the L8i item 1 owner (reachability through Admission)."""
+
+        for status in gr29().FROZEN_STATUSES:
+            with self.subTest(case=status), holder(l8i.NativeRestoration) as f:
+                f.set_ref()
+                parent = f.acceptance("s1")
+                frame, _ = f.prepare_change("item", l8i.NESTED, l8i.PROMOTED)
+                f.review()
+                f.acceptance("p", frame=frame, basis=f.source_basis(parent))
+                gr29().establish(f, status, "s1")
+                self.assertIn(("FREEZE_SOURCE", "s1"), unit_findings(f.frame()))
+                before = (f.head(), f.ref())
+                got = f.composed().admit(f.integrating_request())
+                self.assertEqual(got.decision, "REJECT", got)
+                self.assertIn("FREEZE_SOURCE", got.reasons)
+                self.assertEqual((f.head(), f.ref()), before)
+                self.assertEqual(f.state().view.structure.subj("p"), "s1")
+
+    def test_legacy_source_return_not_unique(self):
+        """F-6 (L8i item 5: "For a LEGACY(p) source ... uncovered ... and a separate mixed-source returned scope
+        refusal"; Manual §7.6): a LEGACY former subject returning over uncovered bytes, two LEGACY sources, or a
+        LEGACY and an UNGOVERNED source has no unique source and is refused."""
+
+        from ssds.content import TreeView
+
+        for case, uncovered, right in (("uncovered", True, None), ("two_legacy_sources", False, None),
+                                       ("mixed_legacy_ungoverned", False, UNGOVERNED_MODE)):
+            modes = {**LegacyNonUnique.MODES, **({"right": right} if right else {})}
+            with self.subTest(case=case), holder(LegacyNonUnique, MODES=modes) as f:
+                former = f.acceptance("p", legacy=True)
+                initial = f.INITIAL
+                left = l8i.coverage_unit("left", "coverage/left/a.md", "coverage/left/b.md")
+                right_unit = l8i.coverage_unit("right", "coverage/right/b.md") if uncovered else l8i.coverage_unit(
+                    "right", "coverage/right/a.md", "coverage/right/b.md")
+                manifest = (f.product / ".ssds/manifest.toml").read_text()
+                removed = manifest.replace(initial, left + right_unit)
+                if uncovered:
+                    removed = removed.replace("schema = 1\n", 'schema = 1\n[governed]\nignore = ["coverage/right/a.md"]\n', 1)
+                f.prepare_candidate("item", {".ssds/manifest.toml": removed})
+                f.review()
+                f.publish_change()
+                state = f.state()
+                self.assertNotIn("p", state.view.structure.units)
+                if right:
+                    self.assertNotEqual(state.mode_spec("left"), state.mode_spec("right"), "mixed sources")
+                frame, _ = f.prepare_candidate("restore", {".ssds/manifest.toml": manifest})
+                self.assertEqual(frame.restored, ("p",))
+                self.assertIsNone(frame.structural.source_subject("p"))
+                self.assertEqual(frame.mode_spec("p"), {})
+                f.review()
+                f.acceptance("p", frame=frame, basis=[on_record(former["id"], mode="identity")])
+                self.assertEqual(f.due().unmet, ("enactment",))
+                self.assertEqual(f.due().enactments[0].waiting_for, ("source",))
+                refused = f.assert_enactment_missing()
+                self.assertEqual(set(refused.reasons), {"ENACTMENT_MISSING", "OBLIGATION_PREDICATE_UNMET"})
+                self.assertNotIn("p", f.state().view.structure.units)
+
+    def test_release_reused_after_length_changing_edits(self):
+        """F-7 (L8i item 3: "authored manifest-only promotion and two length-changing edits ... refresh the exact
+        parent import ... assert separately that the release remains applicable"; SD-195)."""
+
+        from ssds.derivation import legacy_release
+
+        edits = {"edit_above": DOC_TEXT.replace("# Doc\n\n", "# Doc\n\nA preface.\nOf two lines.\n\n"),
+                 "edit_inside": DOC_TEXT.replace("Hello.\n", "Hello.\nAnd more.\nAnd more again.\n")}
+        for case, text in edits.items():
+            with self.subTest(case=case), holder(DocRelease) as f:
+                f.acceptance("doc", legacy=True)
+                r = f.release("doc.intro")
+                f.prepare_candidate("edit", {"doc.md": text})
+                f.review()
+                f.publish_change()
+                parent = f.acceptance("doc", legacy=True)  # the exact parent import refreshed
+                promoted = DOC_PARTS.replace('part_of = "doc"\nsubject = false', 'part_of = "doc"\nsubject = true\nkind = "D3"')
+                f.prepare_change("item", DOC_PARTS, promoted)
+                d = f.derive()  # the frame must be read on the same history as the support (``_applies``)
+                frame = frame_of(d.s, transformation_of(d.s, f.x))
+                self.assertTrue(legacy_release.applicable(d, r, "doc.intro", "doc", frame),
+                                "the release remains applicable after the edit")
+                f.review()
+                f.acceptance("doc.intro", frame=frame, basis=[on_record(parent["id"]),
+                                                              content("doc", parent["target"]["rev"]),
+                                                              on_record(r, mode="identity")])
+                self.assertTrue(f.due().due, f.due())
+                f.publish_change()
+                f.assert_held_mode("doc.intro", LEGACY_721)
+                self.assertEqual(f.derive().acceptances("doc.intro"), [])
+
+    def test_ungoverned_same_triple_restoration(self):
+        """F-8 (L8i item 2; SD-191): the UNGOVERNED restoration of ``test_gate_lift_l8i_integration::
+        UngovernedRestoration`` with a standing-part demotion (``NESTED``) instead of absence."""
+
+        with self.subTest(case="standing_part"), holder(l8i.UngovernedRestoration) as f:
+            frame, _ = f.prepare_change("item", l8i.NESTED, l8i.PROMOTED)
+            f.assert_source_and_mode(frame, UNGOVERNED_MODE)
+            f.review()
+            former = f.acceptance("p", frame=frame)
+            first_tenure = f.publish_change()
+            f.prepare_change("demote", l8i.PROMOTED, l8i.NESTED)
+            f.review()
+            f.publish_change()
+            self.assertEqual(f.state().view.structure.subj("p"), "s1")
+            frame, _ = f.prepare_change("restore", l8i.NESTED, l8i.PROMOTED)
+            self.assertEqual(frame.restored, ("p",))
+            f.assert_source_and_mode(frame, UNGOVERNED_MODE)
+            f.review()
+            f.assert_enactment_missing()
+            fresh = f.acceptance("p", frame=frame, basis=[on_record(former["id"], mode="identity")])
+            self.assertEqual(fresh["target"], former["target"])
+            restored_tenure = f.publish_change()
+            self.assertGreater(restored_tenure, first_tenure)
+            f.assert_held_mode("p", UNGOVERNED_MODE)
+            self.assertEqual(f.derive().acceptances("p"), [])
+
+
+
+def l8k_unit():
+    from . import test_gate_lift_l8k_unit_transition
+
+    return test_gate_lift_l8k_unit_transition
+
+
+U_PART = 'id = "u"\n    part_of = "p"\n    subject = false'
+U_NESTED_SUBJECT = 'id = "u"\n    part_of = "p"\n    kind = "D3"'
+Q_PART = '\n[[unit]]\nid = "q"\npart_of = "s1"\nsubject = false\nscope = [{ file = "pkg/q.py" }]\n'
+S3_D4 = '\n[[unit]]\nid = "s3"\nkind = "D4"\nscope = [{ file = "theory2.md" }]\n'
+
+
+def release_scope(f, scope) -> str:
+    """``LegacyReleaseCarrier.release`` for an explicit ``scope`` list (H-3's joint release)."""
+
+    rel = record("LEGACY_RELEASE", target=None, actor=f.human(), fields={"scope": list(scope)})
+    rel = with_id({**rel, "recorded_at": f"2026-01-01T00:00:{f.last().position:02d}Z"})
+    position = f.admission.admit_lifecycle(rel, sshsig(f.private, f.admission.lifecycle_message(rel)), f.head())
+    return f.entries()[position].entry["lifecycle"]["id"]
+
+
+def unit_move_class(name, **attributes):
+    """A ``SignedUnitMove`` fixture variant whose inherited test is disabled (never collected as one)."""
+
+    base = l8k_unit().SignedUnitMove
+    return type(name, (base,), {"test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier":
+                                None, **attributes})
+
+
+class TwoOwners(l8k_subject.WholeSubjectTransition):
+    """H-9's ``_TwoOwners`` fixture (shared activation, "Whole-subject transition proof"; SD-201; SD-194): human A
+    owns 7.2.1 and human B owns 7.1.0, so the new protocol's owner is told apart from the old one's."""
+
+    test_direct_proof_changes_protocol_and_leaves_only_with_fresh_approval = None
+    test_release_can_be_carried_through_actual_signed_promotion = None
+
+    def owner_b(self):
+        if not hasattr(self, "private_b"):
+            self.private_b, self.public_b = human_key(self.root, "owner-b")
+        return human_key_id(self.public_b)
+
+    def extra_policy(self):
+        return (l8i.SignedCarrier.extra_policy(self)
+                + f'\n[legacy_owners]\n"7.2.1" = "{self.human()}"\n"7.1.0" = "{self.owner_b()}"\n')
+
+    def spec(self, **overrides):
+        self.owner_b()
+        return super().spec(human_keys=(self.public, self.public_b), **overrides)
+
+    def release_by(self, actor, private, subject):
+        rel = record("LEGACY_RELEASE", target=None, actor=actor, fields={"scope": [subject]})
+        rel = with_id({**rel, "recorded_at": f"2026-01-01T00:00:{self.last().position:02d}Z"})
+        position = self.admission.admit_lifecycle(rel, sshsig(private, self.admission.lifecycle_message(rel)),
+                                                  self.head())
+        return self.entries()[position].entry["lifecycle"]["id"]
+
+    def transition_by(self, actor, private, subject, mode, release):
+        rec = record("MODE_TRANSITION", target=None, actor=actor, basis=[on_record(release, mode="identity")],
+                     fields={"subject": subject, "mode": mode})
+        rec = with_id({**rec, "recorded_at": f"2026-01-01T00:00:{self.last().position:02d}Z"})
+        return self.admission.admit_lifecycle(rec, sshsig(private, self.admission.lifecycle_message(rec)), self.head())
+
+
+class Nested3(step6().NestedGenesis):
+    """H-8's ``_Nested3``: step 6's nested-subject genesis on ``/3`` (``L8KN_RULESET``, fixture ruleset), with
+    ``guide`` LEGACY(7.2.1) and its nested subject ``guide.intro`` LEGACY(7.1.0)."""
+
+    def setUp(self) -> None:
+        from ssds.ledger.read import L8KN_RULESET
+
+        from .test_admission_genesis import MANIFEST as GENESIS_MANIFEST
+
+        GenesisFixture.setUp(self)
+        (self.product / ".ssds" / "manifest.toml").write_text(GENESIS_MANIFEST.replace(*step6().NESTED_SUBJECT_MARK))
+        self.baseline = commit(self.product, "a nested subject")
+        modes = {"guide": LEGACY_721, "guide.intro": {"mode": "LEGACY", "protocol": "7.1.0"}, "*": UNGOVERNED_MODE}
+        prepared = prepare_genesis(self.spec(system=L8KN_RULESET, modes=modes), self.home, self.trees)
+        self.assertTrue(prepared.valid, prepared.problems)
+        admit_genesis(self.home, "demo", sshsig(self.private, prepared.message), fixture_ruleset=True)
+        self.admission = Admission(self.home, "demo", self.trees)
+        self.real = Admission(self.home, "demo", self.trees, product=self.product)
+
+
+class Section19L8k(unittest.TestCase):
+    """Q13 block H (table Q13 §H; the L8k draft; ``SSDS-8.0-G2-L8K-L8N-SHARED-ACTIVATION.md``; SD-111, SD-194,
+    SD-201, SD-202; GR9, GR13, GR29; §19.4) on the signed ``/3`` unit-move and whole-subject carriers."""
+
+    def test_nested_governed_subject_blocks_release(self):
+        """H-1/H-2 (L8k para 3: "An independently governed nested subject blocks an exact whole-parent or composite
+        release that crosses its bytes"; SD-194, SD-201): with ``u`` a LEGACY subject nested in ``p``, a release of
+        ``p`` (composite) or of ``s1`` (whole parent) is refused at ``legacy_release.release_problems``; with no
+        release the whole-subject exit is refused and ``s1`` keeps its mode."""
+
+        regex = "the release names fully resolved ordinary units of one effective legacy source"
+        unit = l8k_unit()
+        composite = unit_move_class("NestedComposite", INITIAL=unit.INITIAL.replace(U_PART, U_NESTED_SUBJECT),
+                                    MODES={**unit.SignedUnitMove.MODES, "u": LEGACY_721})
+        with self.subTest(case="composite"), holder(composite) as f:
+            self.assertNotEqual(f.INITIAL, unit.INITIAL)
+            before = tuple(e.digest for e in f.entries())
+            with self.assertRaisesRegex(EntryInvalid, regex):
+                f.release("p")
+            self.assertEqual(tuple(e.digest for e in f.entries()), before)
+        whole = type("NestedWhole", (l8k_subject.WholeSubjectTransition,), {
+            "test_direct_proof_changes_protocol_and_leaves_only_with_fresh_approval": None,
+            "test_release_can_be_carried_through_actual_signed_promotion": None,
+            "INITIAL": l8i.NESTED.replace(U_PART, U_NESTED_SUBJECT),
+            "MODES": {**l8k_subject.WholeSubjectTransition.MODES, "u": LEGACY_721}})
+        with self.subTest(case="whole_parent"), holder(whole) as f:
+            before = tuple(e.digest for e in f.entries())
+            with self.assertRaisesRegex(EntryInvalid, regex):
+                f.release("s1")
+            self.assertEqual(tuple(e.digest for e in f.entries()), before)
+            with self.assertRaisesRegex(EntryInvalid, lifecycle_refusal(
+                    "a whole-subject legacy exit names one LEGACY_RELEASE by record identity").replace("$", "")):
+                f.transition("s1", UNGOVERNED_MODE)
+            self.assertEqual(dict(f.state().mode_spec("s1")), LEGACY_721)
+
+    def test_multi_root_needs_one_approval_per_root(self):
+        """H-3 (L8k draft bullet 5: "Multi-root transfer needs one exact approval per root"; SD-202)."""
+
+        unit = l8k_unit()
+        moved = (unit.MOVED + Q_PART.replace('part_of = "s1"', 'part_of = "s2"')).replace(
+            'scope = [{ file = "theory.md" }, { prefix = "pkg/sub/" }]',
+            'scope = [{ file = "theory.md" }, { prefix = "pkg/sub/" }, { file = "pkg/q.py" }]')
+        two = unit_move_class("TwoRoots", INITIAL=unit.INITIAL + Q_PART,
+                              EXTRA_FILES={**unit.SignedUnitMove.EXTRA_FILES, "pkg/q.py": "q = 1\n"})
+        for case in ("one_of_two", "both", "joint_release"):
+            with self.subTest(case=case), holder(two) as f:
+                frame, _ = f.prepare_change("item", f.INITIAL, moved)
+                self.assertEqual(set(frame.structural.mode_moves[0]), {"p", "q"})
+                f.review()
+                if case == "joint_release":
+                    joint = release_scope(f, ["p", "q"])
+                    with self.assertRaisesRegex(EntryInvalid, lifecycle_refusal(
+                            "ENACTMENT_RELEASE: the selected release does not authorize the exact moved unit")):
+                        f.transition("p", joint)
+                    continue
+                rp, rq = f.release("p"), f.release("q")
+                f.transition("p", rp)
+                if case == "one_of_two":
+                    self.assertIn("enactment", f.due().unmet)
+                    f.assert_enactment_missing()
+                else:
+                    f.transition("q", rq)
+                    self.assertTrue(f.due().due, f.due())
+                    f.publish_change()
+                    self.assertEqual(f.state().view.structure.subj("q"), "s2")
+
+    def test_domain_change_is_schema_unsupported(self):
+        """H-4 (SD-111; L8k bullet 3: "Domain changes retain SCHEMA_UNSUPPORTED under SD-111"; C36), negative only
+        (the positive route is E-6's, BLOCKED)."""
+
+        unit = l8k_unit()
+        with self.subTest(case="whole_move"), holder(unit_move_class("DomainMove")) as f:
+            moved = unit.MOVED.replace('id = "s2"\nkind = "D3"', 'id = "s2"\nkind = "D4"')
+            self.assertNotEqual(moved, unit.MOVED)
+            frame = prepare_unchecked(f, "item", manifest_with(f, unit.INITIAL, moved))
+            found = {(x.code, x.unit): x.detail for x in frame.structural.findings}
+            self.assertLessEqual({("SCHEMA_UNSUPPORTED", "p"), ("SCHEMA_UNSUPPORTED", "u")}, set(found),
+                                 frame.structural.findings)
+            self.assertEqual(found[("SCHEMA_UNSUPPORTED", "p")], KIND_CHANGE)
+            self.assertNotIn("p", frame.structural.mode_moves[0])
+            self.assertIs(frame.exists, False)
+            self.assertIn("frame", f.due().unmet)
+        # descendant_only: p (D3) moves to s2 and its descendant u is reparented to the D4 subject s3. A second file
+        # ``pkg/sub/v.py`` stays with p, so p, s2 and s3 can be declared without overlapping (the table's literal
+        # construction, with p's prefix kept, overlaps s3 at ``pkg/sub/u.py``: STRUCT_SIBLING_OVERLAP)
+        scope = '["ssds.manifest","s1","s2","s3","design"]'
+        three = unit_move_class("DescendantDomain", INITIAL=unit.INITIAL + S3_D4, AUTHOR_SCOPE=scope,
+                                BLOCK=l8i.author_block("work", scope=scope),
+                                EXTRA_FILES={**unit.SignedUnitMove.EXTRA_FILES, "theory2.md": "t2\n",
+                                             "pkg/sub/v.py": "v = 1\n"})
+        with self.subTest(case="descendant_only"), holder(three) as f:
+            moved = (unit.MOVED.replace('scope = [{ file = "theory.md" }, { prefix = "pkg/sub/" }]',
+                                        'scope = [{ file = "theory.md" }, { file = "pkg/sub/v.py" }]')
+                     .replace('scope = [{ prefix = "pkg/sub/" }]', 'scope = [{ file = "pkg/sub/v.py" }]')
+                     .replace('id = "u"\n    part_of = "p"', 'id = "u"\n    part_of = "s3"')
+                     + S3_D4.replace('scope = [{ file = "theory2.md" }]',
+                                     'scope = [{ file = "theory2.md" }, { file = "pkg/sub/u.py" }]'))
+            self.assertIn('part_of = "s3"', moved)
+            frame = prepare_unchecked(f, "item", manifest_with(f, f.INITIAL, moved))
+            self.assertIn(("SCHEMA_UNSUPPORTED", "u"), unit_findings(frame), frame.structural.findings)
+            self.assertIs(frame.exists, False)
+            self.assertIn("frame", f.due().unmet)
+
+    def test_native_endpoints_refused_at_admit_lifecycle(self):
+        """H-5 (L8k bullet 1: "Refuse UNCLASSIFIED and NATIVE edges at their existing boundaries"; GR29) at the
+        signed ``/3`` lifecycle writer (today DERIV replay only)."""
+
+        from ssds.ledger.read import L8KN_RULESET
+
+        native = {"mode": "NATIVE", "ruleset": L8KN_RULESET}
+        subject_refusal = lifecycle_refusal("a transition to or from NATIVE is a cutover or a rollback (step 7)")
+        for case in ("subject_to_native", "subject_from_native"):
+            with self.subTest(case=case), holder(type("Endpoints", (l8k_subject.WholeSubjectTransition,), {
+                    "test_direct_proof_changes_protocol_and_leaves_only_with_fresh_approval": None,
+                    "test_release_can_be_carried_through_actual_signed_promotion": None})) as f:
+                released = f.release("s1") if case == "subject_to_native" else None
+                before = (tuple(e.digest for e in f.entries()), dict(f.state().h.modes(f.state().n)))
+                with self.assertRaisesRegex(EntryInvalid, subject_refusal):
+                    if case == "subject_to_native":
+                        f.transition("s1", native, released)
+                    else:
+                        f.transition("plan.work", UNGOVERNED_MODE)
+                self.assertEqual((tuple(e.digest for e in f.entries()), dict(f.state().h.modes(f.state().n))), before)
+        with self.subTest(case="unit_to_native"), holder(unit_move_class("UnitNative")) as f:
+            f.prepare_change("item", l8k_unit().INITIAL, l8k_unit().MOVED)
+            f.review()
+            rp = f.release("p")
+            before = (tuple(e.digest for e in f.entries()), dict(f.state().h.modes(f.state().n)))
+            with self.assertRaisesRegex(EntryInvalid, lifecycle_refusal(
+                    "SCHEMA_RECORD: a unit MODE_TRANSITION to or from NATIVE waits for the cutover (L9)")):
+                f.transition("p", rp, modes=(LEGACY_721, native))
+            self.assertEqual((tuple(e.digest for e in f.entries()), dict(f.state().h.modes(f.state().n))), before)
+
+    def test_f1_refuses_unit_form(self):
+        """H-6 (L8k "After build ... F1 refusal"; GR9; GR13): the unit form under ``shadow_boundary``."""
+
+        with self.subTest(case="unit_record"), holder(unit_move_class("UnitF1")) as f:
+            f.prepare_change("item", l8k_unit().INITIAL, l8k_unit().MOVED)
+            f.review()
+            bounded = replace(f.admission, entry_policy=shadow_boundary)
+            rec = with_id(record("MODE_TRANSITION", target=None, actor=f.human(), frame={"transformation": f.x},
+                                 fields={"unit": "p", "from": LEGACY_721, "to": l8k_unit().DESTINATION_MODE}))
+            before = tuple(e.digest for e in f.entries())
+            with self.assertRaisesRegex(BoundaryRefused, "later phase"):
+                bounded.admit_lifecycle(rec, "unchecked", f.head())
+            self.assertEqual(tuple(e.digest for e in f.entries()), before)
+
+    def test_unit_move_freeze(self):
+        """H-7 (§19.4; catalogue §8.3 4(b); L8k: "Preserve non-carrier structural refusals"): a frozen source or
+        destination refuses the move at the frame and at signed integration; before approval, the approval itself
+        is refused (the frame does not exist, so ``transition_problems`` finds no legal crossing; table Note 5)."""
+
+        for status in gr29().FROZEN_STATUSES:
+            for side, subject, code in (("source", "s1", "FREEZE_SOURCE"), ("destination", "s2", "FREEZE_DESTINATION")):
+                for when in ("before_approval", "after_approval"):
+                    with self.subTest(case=f"{status}x{side}x{when}"), holder(unit_move_class("UnitFreeze")) as f:
+                        f.set_ref()
+                        f.prepare_change("item", l8k_unit().INITIAL, l8k_unit().MOVED)
+                        f.review()
+                        if when == "after_approval":
+                            f.transition("p", f.release("p"))
+                        gr29().establish(f, status, subject)
+                        found = {(x.code, x.unit): x.detail for x in f.frame().structural.findings}
+                        self.assertIn((code, subject), found, f.frame().structural.findings)
+                        if side == "destination":
+                            self.assertIn("gains ['p', 'u']", found[(code, subject)])
+                        if when == "before_approval":
+                            released = f.release("p")
+                            with self.assertRaisesRegex(EntryInvalid, lifecycle_refusal(
+                                    "the carrier does not have a legal crossing for this root")):
+                                f.transition("p", released)
+                        before = (f.head(), f.ref())
+                        got = f.composed().admit(f.integrating_request())
+                        self.assertEqual(got.decision, "REJECT", got)
+                        self.assertIn(code, got.reasons)
+                        self.assertEqual((f.head(), f.ref()), before)
+                        self.assertEqual(f.state().view.structure.subj("u"), "s1")
+
+    def test_records_only_cross_mode_adoption_on_3(self):
+        """H-8 (shared activation: "Keep STRUCT_MODE_MIXED for inadmissible geometry, including records-only
+        adoption"; L8k bullet 1; SD-161/A12): demoting a LEGACY(7.1.0) nested subject into LEGACY(7.2.1) ``guide`` by
+        records-only adoption is refused ``STRUCT_MODE_MIXED`` alone on ``/3``; Σ unchanged."""
+
+        from .test_admission_genesis import MANIFEST as GENESIS_MANIFEST
+
+        with self.subTest(case="demotion_7_1_into_7_2_1"), holder(Nested3) as f:
+            decision = f.adopt(f.foreign(GENESIS_MANIFEST, "demote across protocols"))
+            self.assertEqual((decision.decision, decision.reasons), ("REJECT", ("STRUCT_MODE_MIXED",)), decision)
+            self.assertEqual(f.chain_state().s.view.structure.subj("guide.intro"), "guide.intro")
+
+    def test_new_protocol_owner_discriminated(self):
+        """H-9 (shared activation: "The next transition out of the newly entered legacy protocol requires an approval
+        issued by that protocol's designated owner after entry"; SD-201; SD-194). (6) is a characterization of GR29's
+        reading from silence ("no designation is required here"; Manual clarification batch)."""
+
+        from .test_gate_lift_l8k_subject_transition import OTHER_LEGACY
+
+        not_owner = "the approving human is not the designated owner for the exact legacy protocol"
+        stale = "does not approve the held subject's exact legacy protocol, tenure and scope"
+        with holder(TwoOwners) as f:
+            a, b = f.human(), f.owner_b()
+            with self.subTest(case="old_owner_release_refused_before_switch"):
+                before = len(f.entries())
+                with self.assertRaisesRegex(EntryInvalid, not_owner):
+                    f.release_by(b, f.private_b, "s1")
+                self.assertEqual(len(f.entries()), before)
+            with self.subTest(case="switch"):
+                r_a = f.release_by(a, f.private, "s1")
+                f.transition("s1", OTHER_LEGACY, r_a)
+                self.assertEqual(dict(f.state().mode_spec("s1")), OTHER_LEGACY)
+            with self.subTest(case="old_owner_refused_after_entry"):
+                before = len(f.entries())
+                with self.assertRaisesRegex(EntryInvalid, not_owner):
+                    f.release_by(a, f.private, "s1")
+                self.assertEqual(len(f.entries()), before)
+            with self.subTest(case="pre_entry_release_stale"):
+                with self.assertRaisesRegex(EntryInvalid, stale):
+                    f.transition("s1", UNGOVERNED_MODE, r_a)
+            with self.subTest(case="new_owner_release_exits"):
+                r_b = f.release_by(b, f.private_b, "s1")
+                position = f.transition("s1", UNGOVERNED_MODE, r_b)
+                self.assertEqual((dict(f.state().mode_spec("s1")), f.state().tenure("s1")), (UNGOVERNED_MODE, position))
+        with self.subTest(case="transition_signer_any_human"), holder(TwoOwners) as f:
+            r_a = f.release_by(f.human(), f.private, "s1")
+            position = f.transition_by(f.owner_b(), f.private_b, "s1", UNGOVERNED_MODE, r_a)
+            self.assertEqual((dict(f.state().mode_spec("s1")), f.state().tenure("s1")), (UNGOVERNED_MODE, position))
+
+    def test_cross_carrier_approval_does_not_count(self):
+        """H-11 (L8k: "stale/cross-carrier approvals"): an approval naming a real other pending carrier with no
+        crossing is refused, and the original carrier's enactment stays missing."""
+
+        rebased = type("CrossCarrier", (l8k_unit().SignedRebasedMove,), {
+            "test_unrelated_integration_preserves_the_approved_exact_move": None,
+            "test_changed_moved_span_cannot_use_the_pre_rebase_approval": None})
+        with self.subTest(case="other_pending_carrier"), holder(rebased) as f:
+            f.prepare_change("item", l8k_unit().INITIAL, l8k_unit().MOVED)
+            f.review()
+            x1 = f.item, f.o, f.task, f.result, f.x, f.cand
+            f.prepare_candidate("concurrent", {"design.md": "# Design\n\nConcurrent edit.\n"})
+            x2 = f.x
+            released = f.release("p")
+            before = tuple(e.digest for e in f.entries())
+            with self.assertRaisesRegex(EntryInvalid, lifecycle_refusal(
+                    "the carrier does not have a legal crossing for this root")):
+                f.transition("p", released, transformation=x2)
+            self.assertEqual(tuple(e.digest for e in f.entries()), before)
+            f.item, f.o, f.task, f.result, f.x, f.cand = x1
+            self.assertIn("enactment", f.due().unmet)
+
+
+
+class Section19Findings(unittest.TestCase):
+    """Q13 cells where real Admission or the Dispatcher differs from the table's literal value: labeled findings,
+    each an ``expectedFailure`` holding the table's value, with the observed value and its owner in the docstring.
+    The governed claim of each row is asserted, passing, in its ``Section19*`` test."""
+
+    @unittest.expectedFailure
+    def test_e_2_native_consumer_is_admitted_and_non_current(self):
+        """FINDING F-Q13-E2 (owner: the L9g.2Q detail owner for row E-2; what P would be stays SC-G2/SD-125's). The
+        table expects the NATIVE consumer's acceptance (basis ``validity(code)``, ``code`` LEGACY with no import) to
+        be admitted with ``d.current(acc) == F``. Observed: Admission refuses it ``STALE_BASIS``
+        (``admission/currency.py``), so it never enters the ledger and has no currency; ``valid(code) == F`` holds."""
+
+        from ._scenario import validity
+
+        with holder(step6().ModeTransition) as f:
+            f.transition(f.opted(), "code", LEGACY_721)
+            d = f.derive()
+            g, scope, rev = d.s.subject_triple("guide")
+            acc = with_id({**record("ACCEPTANCE", target={"subject": g, "scope_id": scope, "rev": rev}, outcome="PASS",
+                                    basis=[content("guide", rev), validity("code", d.s.view.rev("code"))]),
+                           "actor": f.human()})
+            got = f.admission.admit(signed_human(f, attested(acc)), f.baseline)
+            self.assertIn(acc["id"], got.admitted, got)
+            self.assertEqual(f.derive().current(acc["id"]), F)
+
+    @unittest.expectedFailure
+    def test_no_frame_carriers_wait_on_the_frame_alone(self):
+        """FINDING F-Q13-NOFRAME (owner: the L9g.2Q detail owner for rows E-5, F-3, H-4 and H-12, with
+        ``dispatcher.requests.integration_due`` and the integration design I6 (3a)). The table expects
+        ``due().unmet == ("frame",)`` for a submitted carrier with no frame. Observed, in all four rows:
+        ``("pending", "frame")``: the carrier ended at its admission for want of a frame, so it is no item's pending
+        candidate either (``Items.pending`` is None). The structural findings and ``frame.exists is False`` hold."""
+
+        unit = l8k_unit()
+        with self.subTest(row="E-5"), holder(l8i.SignedCarrier) as f:
+            changed = l8i.NESTED.replace('id = "s1"\n    kind = "D3"', 'id = "s1"\n    kind = "D2"')
+            prepare_unchecked(f, "item", manifest_with(f, l8i.NESTED, changed))
+            self.assertEqual(f.due().unmet, ("frame",))
+        with self.subTest(row="F-3"), holder(SdgCarrier) as f:
+            prepare_unchecked(f, "item", {**manifest_with(f, SdgCarrier.INITIAL, l8i.PROMOTED + PEER),
+                                          "pkg/a.py": "a = 1\n"})
+            self.assertEqual(f.due().unmet, ("frame",))
+        with self.subTest(row="H-4"), holder(unit_move_class("DomainMove")) as f:
+            moved = unit.MOVED.replace('id = "s2"\nkind = "D3"', 'id = "s2"\nkind = "D4"')
+            prepare_unchecked(f, "item", manifest_with(f, unit.INITIAL, moved))
+            self.assertEqual(f.due().unmet, ("frame",))
+        with self.subTest(row="H-12"), holder(unit_move_class("Replacement")) as f:
+            renamed = unit.MOVED.replace('id = "p"', 'id = "replacement"').replace('part_of = "p"',
+                                                                                  'part_of = "replacement"')
+            prepare_unchecked(f, "item", manifest_with(f, unit.INITIAL, renamed))
+            self.assertEqual(f.due().unmet, ("frame",))
+
+
 # -- slice 2b: Q14 (Manual §20 pins, imports, consultations) ------------------------------------------------------
 
 #: Q14 14.13's member changes (table Q14 §1): (form index in ``step8a.FORMS``, member, changed value)
@@ -1649,7 +2849,7 @@ class Section20(unittest.TestCase):
             i = f.importing(c["id"])
             admitted, codes = f.admitted(f.as_human(i), i["id"])
             self.assertFalse(admitted)
-            self.assertIn("REF_RECORD", codes)
+            self.assertIn("REF_RECORD", codes)  # with ``STALE_BASIS`` beside it, as in F-Q14-32
 
     def test_8d_no_high_water_mark_written(self):
         """14.78 (8d row: "no high-water mark written"; GR40: "no high-water mark of another ledger is kept"):

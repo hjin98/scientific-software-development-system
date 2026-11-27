@@ -129,11 +129,27 @@ class SignedRebasedMove(SignedUnitMove):
 class UnsignedMoveGeometry(SignedUnitMove):
     test_composite_waits_for_release_and_transition_then_integrates_the_same_carrier = None
 
+    def assert_no_retained_move_identity(self):
+        """PG12-Q Q13 H-12 (L8k: the identity of the mover; shared activation): the submitted carrier's finding
+        itself (``StructuralOwner._release_and_modes``), no frame, and the Dispatcher waiting on the frame alone."""
+
+        frame = self.frame()
+        found = [f for f in frame.structural.findings if (f.code, f.unit) == ("STRUCT_MODE_MIXED", "ssds.manifest")]
+        self.assertEqual(len(found), 1, frame.structural.findings)
+        self.assertTrue(found[0].detail.startswith("cross-mode bytes at "), found[0].detail)
+        self.assertTrue(found[0].detail.endswith(" lack a retained move identity"), found[0].detail)
+        self.assertIs(frame.exists, False)
+        # the table's literal ``due().unmet == ("frame",)`` differs: the carrier with no frame is no item's pending
+        # candidate either, so ``("pending", "frame")`` (finding cell
+        # test_gate_lift_l9g_group7::Section19Findings::test_no_frame_carriers_wait_on_the_frame_alone)
+        self.assertIn("frame", self.due().unmet)
+
     def test_replacement_unit_cannot_bypass_exact_legacy_move_identity(self):
         renamed = MOVED.replace('id = "p"', 'id = "replacement"').replace('part_of = "p"', 'part_of = "replacement"')
         current = (self.product / ".ssds/manifest.toml").read_text()
         with self.assertRaisesRegex(AssertionError, "lack a retained move identity"):
             self.prepare_candidate("item", {".ssds/manifest.toml": current.replace(INITIAL, renamed)})
+        self.assert_no_retained_move_identity()
 
 
 class UnsignedMoveIntoLegacy(UnsignedMoveGeometry):
@@ -146,6 +162,7 @@ class UnsignedMoveIntoLegacy(UnsignedMoveGeometry):
         current = (self.product / ".ssds/manifest.toml").read_text()
         with self.assertRaisesRegex(AssertionError, "lack a retained move identity"):
             self.prepare_candidate("item", {".ssds/manifest.toml": current.replace(INITIAL, renamed)})
+        self.assert_no_retained_move_identity()
 
 
 class EndedCarrier(SignedUnitMove):
@@ -254,5 +271,29 @@ class RecurringMoveEffect(UngovernedSourceMove):
 
         final = integration_frame(self.cand, self.workflow().d)
         self.assertTrue(self.due().due, self.due())
+        # PG12-Q Q13 H-10: exactly one applicable approval matches (more than one would be REF_TARGET)
+        from ssds.derivation.mode_moves import move_approval_code
+
+        self.assertIsNone(move_approval_code(self.workflow().d, final))
         self.publish_change(integrates=final.x.id)
         self.assertEqual(self.state().view.structure.subj("u"), "s2")
+
+    def test_second_only_approval_does_not_enact_the_restored_effect(self):
+        """PG12-Q Q13 H-10 ``second_only`` (L8k: "Re-validate original carrier effect"): with no approval of the
+        first effect, an approval signed after the concurrent change (on the changed effect) does not enact the
+        carrier once the first effect is restored."""
+
+        self.prepare_change("item", INITIAL, MOVED)
+        self.review()
+        modes = (UNGOVERNED, DESTINATION_MODE)
+        original = self.item, self.o, self.task, self.result, self.x, self.cand
+        source = (self.product / "pkg/sub/u.py").read_text()
+        for item, content_ in (("concurrent", "u = 222222\n"), ("restore", source)):
+            self.prepare_candidate(item, {"pkg/sub/u.py": content_})
+            self.review()
+            self.publish_change()
+            self.item, self.o, self.task, self.result, self.x, self.cand = original
+            if item == "concurrent":
+                self.transition("p", modes=modes)
+        self.assertIn("enactment", self.due().unmet)
+        self.assert_enactment_missing()

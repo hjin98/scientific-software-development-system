@@ -45,10 +45,15 @@ class Pre3Freeze(Guard, _requests()):
         status = s.status1(triple_key(*s.subject_triple("code")))
         self.assertEqual(status, "BLOCKED")
         before = len(self.entries())
-        with self.assertRaisesRegex(EntryInvalid, "FREEZE_SOURCE:"):
+        tenure = self.derive().s.tenure("code")
+        with self.assertRaisesRegex(EntryInvalid, "FREEZE_SOURCE:") as caught:
             self.transition(self.opted(), "code", LEGACY)
         self.assertEqual(len(self.entries()), before)
         self.assertEqual(self.derive().s.mode("code"), "UNGOVERNED")
+        # PG12-Q Q13 B-21: tenure unchanged on refusal, and the token leads the one reason (I-1's form)
+        self.assertEqual(self.derive().s.tenure("code"), tenure)
+        self.assertEqual(str(caught.exception), "the lifecycle record cannot be admitted: "
+                                                "[\"FREEZE_SOURCE: the subject's current triple is frozen\"]")
 
     def test_clear_admitted(self) -> None:
         position = self.transition(self.opted(), "code", LEGACY)
