@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import unittest
 from contextlib import contextmanager
+from dataclasses import replace
 from unittest import mock
 
 from ssds.admission.engine import Admission, integration_frame
@@ -33,13 +34,23 @@ from ssds.admission.genesis import admit_genesis, prepare_genesis
 from ssds.admission.request import EntryInvalid, request_message
 from ssds.content import Entry, merge_text
 from ssds.content.git import read_tree
-from ssds.derivation import Support, Workflow, cutover, derive, icommit_spec, transformation_of
+from ssds.derivation import F, Support, Workflow, cutover, derive, icommit_spec, transformation_of
 from ssds.derivation.frames import frame_at, frame_of
 from ssds.derivation.s3 import Consequences
 from ssds.derivation.workflow import INVESTIGATOR
-from ssds.ledger.read import read_chain, transformation_id, with_id
+from ssds.derivation.state import Policy
+from ssds.ledger.read import read_chain, record_violations, transformation_id, verify_chain, with_id
 
+from . import test_assessment as assessment
 from . import test_gate_lift_l8i_integration as l8i
+from . import test_gate_lift_l8k_subject_transition as l8k_subject
+from . import test_ledger
+from . import test_phase_f_step9d_iii as f9d
+from . import test_phase_g_step2a as step2a
+from . import test_phase_g_step4 as step4
+from . import test_phase_g_step8b as step8b
+from . import test_phase_g_step8c_ii as step8c_ii
+from ._cutover_fixture import CutoverFixture
 from . import test_phase_f_step4c as structure_fixture
 from ._fixtures import commit, git, manifest, record, sshsig
 from ._scenario import attested, content
@@ -551,6 +562,243 @@ class StructuralOnly(unittest.TestCase):
             for subject in s0.affected_subjects:
                 self.assertFalse(support.ok(subject))
             self.assertEqual(after, prior, "the revision unchanged; routing still by the admitted structure")
+
+
+
+# -- slice 2a: Q11 (S5 §6 differing_pin_goes_to_owner) ------------------------------------------------------------------
+
+
+class DifferingPin(f9d.AdmittedRuns):
+    """Q11 (account §5.11; table Q11-Q15 §D rows Q11-04..Q11-07): what "goes to owner" is at the real owners, on
+    9d-iii's signed ``AdmittedRuns`` ledger. Expected values: ``cases_s5_6.py`` ``differing_pin_goes_to_owner``
+    (``False``: c1 holds, c2 fails because the differing run ``D`` is linked on⁻ to the failing content) and
+    ``genuine_fix_is_stale`` (``True``), Manual §6.6-§6.7. ``Assessments.explain`` says which branch decided;
+    ``Assessments.adverse`` keeps the unstale failure counting; ``Workflow`` derives the reviewer-held
+    ``ADJUDICATE_DISAGREEMENT`` for it. Whether that reviewer adjudication is §6.7/§6.9's "owner" is the assessment
+    owner's mapping (table note 4); the ``differed`` and ``still_adverse`` legs hold either way. No-RERUN stays at its
+    Scenario receipt ``test_phase_f_step9c_ii_iv::Rerun::test_never_when_it_differed_or_the_closure_is_unbounded``
+    (Q11-08: with ``R`` and ``H`` present RERUN is empty with or without ``D``, so it would not discriminate here)."""
+
+    def adjudications(self, d, failing: dict) -> list:
+        return [(o.params, o.holder) for o in Workflow(d).of_kind("ADJUDICATE_DISAGREEMENT")
+                if o.target == {"record": failing["id"]}]
+
+    def test_differing_pin_receipt_applicability(self):
+        t0 = self.tree("T0")
+        failing = self.fail(self.realize(t0, f9d.BAD))
+        reproduction = self.realize(t0, f9d.BAD)
+        differing = self.realize(t0, f9d.GOOD, pins=("p2",))
+        t1 = self.tree("T1", **{"a.py": "v = 2\n"})
+        self.realize(t1, f9d.GOOD)
+        self.assertFalse(self.stale(failing, "T1"), "cases_s5_6 differing_pin_goes_to_owner: False")
+        d = self.derive()
+        with self.subTest(case="differed"):
+            e = d.a.explain(failing["id"], d.base)
+            self.assertIn(reproduction["id"], e["reproduced"], "c1 holds: the failure was reproduced")
+            self.assertEqual(e["differed"], [differing["id"]], "c2 fails on D alone (H is not on⁻ T0)")
+        with self.subTest(case="still_adverse"):
+            self.assertEqual(d.a.adverse("code", f9d.OBL, d.base), [failing["id"]], "never dropped (§6.6-§6.7)")
+        with self.subTest(case="adjudication"):
+            self.assertEqual(self.adjudications(d, failing), [({"obligation": f9d.OBL}, "REVIEWER")])
+
+    def test_genuine_fix_control(self):
+        """Q11-07: the same reads on ``genuine_fix_is_stale`` (no ``D``): nothing differed, nothing adverse, no
+        adjudication for the failure."""
+
+        t0 = self.tree("T0")
+        failing = self.fail(self.realize(t0, f9d.BAD))
+        self.realize(t0, f9d.BAD)
+        t1 = self.tree("T1", **{"a.py": "v = 2\n"})
+        self.realize(t1, f9d.GOOD)
+        self.assertTrue(self.stale(failing, "T1"), "cases_s5_6 genuine_fix_is_stale: True")
+        d = self.derive()
+        self.assertEqual(d.a.explain(failing["id"], d.base)["differed"], [])
+        self.assertEqual(d.a.adverse("code", f9d.OBL, d.base), [])
+        self.assertEqual(self.adjudications(d, failing), [])
+
+
+class DifferingPinScenario(unittest.TestCase):
+    """Q11-01's strengthening (table §D): the Q11-04..Q11-07 reads on ``test_assessment.Runs``' Scenario inputs, so
+    ``test_assessment::Staleness::test_differing_pin_goes_to_owner``'s bare ``False`` is tied to the differed branch."""
+
+    def reads(self, r, failing: dict):
+        d = r.sc.derive()
+        return (d.a.explain(failing["id"], d.base), d.a.adverse("code", assessment.OBL, d.base),
+                [(o.params, o.holder) for o in Workflow(d).of_kind("ADJUDICATE_DISAGREEMENT")
+                 if o.target == {"record": failing["id"]}])
+
+    def test_differing_pin_receipt_applicability(self):
+        r = assessment.Runs()
+        t0, t1 = r.tree("T0"), r.tree("T1", **{"a.py": "v = 2\n"})
+        failing = r.fail(r.run(t0, assessment.BAD))
+        reproduction = r.run(t0, assessment.BAD)
+        differing = r.run(t0, assessment.GOOD, pins=("p2",))
+        r.run(t1, assessment.GOOD)
+        self.assertFalse(r.stale(failing, "T1"))
+        e, adverse, adjudications = self.reads(r, failing)
+        self.assertIn(reproduction["id"], e["reproduced"])
+        self.assertEqual(e["differed"], [differing["id"]])
+        self.assertEqual(adverse, [failing["id"]])
+        self.assertEqual(adjudications, [({"obligation": assessment.OBL}, "REVIEWER")])
+
+    def test_genuine_fix_control(self):
+        r = assessment.Runs()
+        t0, t1 = r.tree("T0"), r.tree("T1", **{"a.py": "v = 2\n"})
+        failing = r.fail(r.run(t0, assessment.BAD))
+        r.run(t0, assessment.BAD)
+        r.run(t1, assessment.GOOD)
+        self.assertTrue(r.stale(failing, "T1"))
+        e, adverse, adjudications = self.reads(r, failing)
+        self.assertEqual((e["differed"], adverse, adjudications), ([], [], []))
+
+
+
+# -- slice 2a: shared holders --------------------------------------------------------------------------------------
+
+
+@contextmanager
+def holder(cls, **attributes):
+    """A fresh fixture instance of ``cls`` (its own ``setUp`` and cleanups) that the loader never collects: a test
+    case class with tests of its own is used as a fixture only this way (Q12 table, "Do not subclass ...")."""
+
+    h = type(cls.__name__, (cls,), dict(attributes))("runTest")
+    try:
+        h.setUp()
+        yield h
+    finally:
+        h.doCleanups()
+
+
+def read_with(records) -> object:
+    """``verify_chain`` over a fixture ledger whose position 1 is an ``ADMISSION`` entry carrying ``records``, re-signed
+    by the host key (``test_phase_g_step2a::AtRead``'s helpers, used without its tests)."""
+
+    with holder(test_ledger.LedgerFixture) as h:
+        raws = test_ledger.ChainVerification.raws(h)
+        body = step2a.AtRead.body(h, raws, list(records))
+        return verify_chain("demo", [raws[0], test_ledger.ChainVerification.resigned(h, raws[1], body)])
+
+
+# -- slice 2a: Q15 (Phase-F carries) -------------------------------------------------------------------------------
+
+SOURCE_MODE = ("STRUCT_MODE_MIXED", "s1", "cutover source differs from the admitted mode")
+EXEC = {"mode": "execution", "target": {}, "class": "EXACT"}
+
+
+class SourceModeCarrier(CutoverFixture):
+    """Q15-45's fixture: ``test_phase_g_7a_frames::Prospective``'s ``CutoverFixture`` with its ``legacy_owners``
+    policy and the release and whole-subject transition producers it borrows."""
+
+    def extra_policy(self):
+        return super().extra_policy() + f'\n[legacy_owners]\n"7.2.1" = "{self.human()}"\n'
+
+    release = l8i.LegacyReleaseCarrier.release
+    transition = l8k_subject.WholeSubjectTransition.transition
+
+    def changed_source(self):
+        self.prepare()
+        self.cutover()
+        self.acceptance("s1", frame=self.frame())
+        self.admission = replace(self.admission, lifecycle_kinds={"MODE_TRANSITION", "LEGACY_RELEASE"})
+        released = self.release("s1")
+        self.transition("s1", {"mode": "LEGACY", "protocol": "other"}, released)
+
+
+def findings(frame) -> set:
+    return {(f.code, f.unit, f.detail) for f in frame.structural.findings}
+
+
+class Section15(unittest.TestCase):
+    """Q15 (account §5.15; table Q11-Q15 §B-§C): the Phase-F carries owed at their real owners."""
+
+    def test_cutover_source_mode_finding(self):
+        """Q15-43..Q15-48; catalogue §7.4: a cutover whose ``from`` differs from the admitted mode is the structural
+        owner's literal finding (``ssds.derivation.structural.StructuralCheck._release_and_modes``), asserted at
+        ``Frame.structural.findings``; Q15-43/44's receipts checked only ``no_frame == "ill-formed"``."""
+
+        with self.subTest(case="prospective"), holder(SourceModeCarrier) as f:
+            f.changed_source()
+            frame = f.frame()
+            self.assertIn(SOURCE_MODE, findings(frame))
+            self.assertEqual(frame.no_frame, "ill-formed")
+            with self.subTest(case="integration_codes"):
+                # Q15-48 (optional): the producing task's integrating request at the composed Admission
+                before = (len(f.entries()), f.head())
+                got = f.composed().admit(f.integrating_request())
+                self.assertEqual(got.decision, "REJECT", got)
+                self.assertIn("STRUCT_MODE_MIXED", got.reasons, got)
+                self.assertEqual((len(f.entries()), f.head()), (before[0] + 1, before[1]), "a REJECT entry only")
+        with self.subTest(case="conditions"), fixture() as f:
+            f.prepare(); f.cutover()
+            released = f.release("s1")
+            f.transition("s1", {"mode": "LEGACY", "protocol": "other"}, released)
+            self.assertIn(SOURCE_MODE, findings(f.frame()))
+            self.assertEqual(f.frame().no_frame, "ill-formed")
+        with self.subTest(case="matching_source"), holder(CutoverFixture) as f:
+            f.prepare(); f.cutover()
+            frame = f.frame()
+            self.assertNotIn(SOURCE_MODE, findings(frame))
+            self.assertEqual(frame.structural.findings, ())
+            self.assertTrue(frame.exists)
+
+    def test_external_acceptance_triple_is_closed(self):
+        """Q15-49..Q15-52 (D-C7-OBJECTS step 8; PG §3.7 8b; Manual §20.2): the import's triple target is closed; at
+        Admission the violation is ``SCHEMA_RECORD`` (``admission/checks.py::record_problems``, step 1)."""
+
+        message = "target outside the EXTERNAL_ACCEPTANCE target types ['triple']"
+        triple = step8b.TRIPLE
+        for case, target in (("extra_member", {**triple, "note": "x"}),
+                             ("missing_rev", {k: v for k, v in triple.items() if k != "rev"}),
+                             ("rev_not_digest", {**triple, "rev": "main"})):
+            with self.subTest(case=case):
+                self.assertIn(message, record_violations(with_id({**step8b.imported(), "target": target})))
+        with self.subTest(case="closed"):
+            self.assertEqual(record_violations(step8b.imported()), [])
+        with self.subTest(case="at_admission"), holder(step8c_ii.External) as f:
+            c = f.consultation()
+            self.assertEqual(f.dispatch(c), (True, ()))
+            valid = f.state().valid("model")
+            self.assertEqual(valid, F)
+            i = with_id({**f.importing(c["id"]), "target": {**f.triple(), "note": "x"}})
+            self.assertEqual(f.admitted(f.as_human(i), i["id"]), (False, ("SCHEMA_RECORD",)))
+            self.assertEqual(f.state().valid("model"), valid, "unchanged")
+
+    def test_neutral_auto_off_and_machinery_absorb_refused(self):
+        """Q15-53..Q15-55 (PG §6: ``intake.neutral_auto`` stays off and unbuilt through G2, SD-106; a machinery
+        ``ABSORB`` is refused). "Off" is the closed policy schema; the refusal token is ``admission/authenticate.py``'s
+        (PG §6 names none). Q15-56's human control is ``test_phase_g_step4::AtAdmission::
+        test_the_authors_attested_reassessment_passes_step_three``."""
+
+        with self.subTest(case="policy_refuses_intake_table"):
+            with self.assertRaisesRegex(ValueError, "policy schema 1 has only schema"):
+                Policy.parse(b"schema = 1\n[intake]\nneutral_auto = true\n")
+            self.assertFalse(hasattr(Policy.parse(b"schema = 1\n"), "neutral_auto"))
+        for case in ("dispatcher_absorb", "machinery_actor_under_human_binding"):
+            with self.subTest(case=case), holder(step4.AtAdmission) as h:
+                rec = with_id({**record("INTAKE_DISPOSITION", target=h.target, outcome="ABSORB"),
+                               "actor": f"machinery:dispatcher@{h.issuer.key_id}", "actor_class": "MACHINERY"})
+                adopted = [{**h.target, "value": "D2"}]
+                if case == "dispatcher_absorb":
+                    req = h.request([rec], base_position=len(h.entries()) - 1, base_commit=h.observed,
+                                    adopted_deltas=adopted)
+                    decision = h.real.admit(h.issuer.sign(req), h.observed)
+                else:
+                    decision = h.submit([rec], adopted=adopted)
+                self.assertEqual(dict(decision.refused).get(rec["id"]), ("AUTH_ACTOR",), decision)
+                self.assertNotIn(rec["id"], decision.admitted)
+
+    def test_intake_execution_basis_halts_reading(self):
+        """Q15-57..Q15-60 (GR15; F125): an intake record with an execution basis halts authenticated reading at its
+        position (``verify_chain``), as Q15-57's admission half refuses it."""
+
+        for case, make in (("classification", step2a.classification), ("disposition", step2a.disposition)):
+            with self.subTest(case=case):
+                chain = read_with([with_id({**make(["guide.md"]), "basis": [EXEC]})])
+                self.assertEqual((chain.halt, chain.readable_through), (1, 0), chain.halt_reasons)
+                self.assertIn("record: an intake record carries no execution basis", chain.halt_reasons)
+        with self.subTest(case="no_basis"):
+            chain = read_with([with_id(step2a.classification(["guide.md"])), with_id(step2a.disposition(["guide.md"]))])
+            self.assertIsNone(chain.halt, chain.halt_reasons)
 
 
 if __name__ == "__main__":
