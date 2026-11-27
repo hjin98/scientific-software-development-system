@@ -72,7 +72,10 @@ class RecordFact:
 # Version 16 compares, on /4, a transformation review's judged content with what the integrated state gives the same
 # work by content and containment under one structure, and reads its coverage in the state it is admitted in
 # (Manual §1.5, §5.10 (b); SD-268 (a), (c); SC-F-REBASE-REVIEW-1).
-DERIVATION_VERSION = "ssds-derivation/16"
+# Version 17 adds, on /4, the comparison of an ordinary integration's recorded deltas with its held carrier's
+# final Y, stopping the fold (Undecidable) where they differ (SD-264, F-7BII-R1-ORDINARY-DELTA); /1 to /3 only report
+# it (carrier_deltas). /16 named each of SD-268 and SD-264 on its own branch; the merge of both is /17.
+DERIVATION_VERSION = "ssds-derivation/17"
 
 
 class CheckpointInvalid(ValueError):

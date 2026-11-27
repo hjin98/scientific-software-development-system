@@ -205,7 +205,8 @@ def crosses_into_native(frame):
 
 def integration_effect(history, position, admission):
     """Validate k-1/Y before History folds membership, including missing records."""
-    from .frames import integration_target, integration_frame_at, transformation_of, integration_fields
+    from .carrier_deltas import carrier_deltas, held_carrier
+    from .frames import integration_frame_at, integration_fields
     from .state import State
     from .support import Support
     from .publication import Undecidable
@@ -236,22 +237,23 @@ def integration_effect(history, position, admission):
         if native_effect:
             raise Undecidable(f"native unit effect without its integrating carrier at position {position}")
         return
-    for original in history._submitted:
-        x = transformation_of(state, original)
-        if x is None:
-            continue
-        y = integration_target(history, history.head(state.n), x)
-        if integrating not in (original, y.id if y is not None else None) \
-                and history.rebased(integrating, state.n) != original:
-            continue
+    carrier = held_carrier(history, state, integrating)
+    if carrier is not None:
+        original, y = carrier
         if y is None:
             if native_effect or records(state, state.enactment(original)):
                 raise Undecidable(f"native unit integration has no target at position {position}")
+            if admission["adopted_deltas"]:  # SD-264: Y would carry no membership change
+                raise Undecidable(f"ordinary integration deltas differ from its carrier's at position {position}: "
+                                  "no integration target")
             return
         frame = integration_frame_at(history, state.n, y, state.enactment(original))
         # Recorded native deltas cannot borrow an ordinary carrier's early exit.
         # Compare them with Y even when Y itself has no crossing or approval.
         if not native_effect and not crosses_into_native(frame) and not records(state, frame.enactment):
+            # SD-264 (F-7BII-R1-ORDINARY-DELTA): strict on /4, the outcome a mismatch against final Y has here
+            if admission["adopted_deltas"] != carrier_deltas(frame, history.head(state.n)):
+                raise Undecidable(f"ordinary integration deltas differ from final Y at position {position}")
             return
         expected, _ = integration_fields(frame, history.head(state.n))
         if frame.enactment in state.integrated or admission["base_commit"] != history.head(state.n) or any(
