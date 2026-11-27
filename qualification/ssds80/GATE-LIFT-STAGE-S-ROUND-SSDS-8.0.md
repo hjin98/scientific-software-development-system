@@ -4,6 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
+  batch 14 (S-39 to S-41, C77: a plan's mode-only cutover, SD-260, with F1 and F2) proposed 2026-11-27 (Claude draft on claude/b14-plan-cutover), cross-family (Codex) check and the stakeholder's C77 answer owed;
   batch 13 (S-35 to S-38, C75-C76) proposed 2026-11-24; Claude check of 25546748 NO-PASS (B1-B5); Repair 1 (dd7be1bf) rechecked PASS; decided 2026-11-27 by SD-261 (C75 A) and SD-262 (C76 A with C) (record item 145); its amendment text is owed in the decided form, then cross-family review and acceptance;
   batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) decided 2026-11-22 by SD-241 to SD-246 (record item 143), its rows accepted as G2 workplan revision 11 on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check (G2-REV11-CHECK-F8C2F819-CODEX) and a same-family check (G2-REV11-CHECK-F8C2F819-CLAUDE) passed, rows 1, 2(a) and 3 binding and row 2(b) waiting for the Manual §10.2 amendment, 24 cases relabelled settled; proposed 2026-11-22, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its same-family check of revision 0 NO-PASS (B1-B4), revision 1 repaired, its bounded recheck NO-PASS (RB1), revision 2 repaired, its bounded recheck NO-PASS (RB2), revision 3 states the trade-off (C66 split: (a) B-i; (b) REREVIEW through the later Manual batch, a Manual question, interim a fail-closed strand), its same-family recheck PASS (RN6, RN7 applied at 2a7b6087), Codex GPT-family review of 2a7b6087 NO-PASS (B1-B4; F-W1 routed to a separate D4 repair), revision 4 repaired, its same-family recheck PASS (RN8, RN9), Codex bounded recheck NO-PASS (R1, a model blocker), revision 5 repaired, both families' bounded rechecks PASS at 0d5d7d93 (records at 7771d483), its questions C65-C69 answered by record item 143; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
@@ -3438,3 +3439,347 @@ from §8.3 step 6 is part of the amendment being considered, not an existing sup
 
 Recommendation: C75-A and C76-A, with C76-C separately available if the stakeholder wants an
 eligible human route for stranded entries. No choice or amendment acceptance is recorded here.
+
+
+<a id="batch-14"></a>
+
+## Batch 14: a plan's mode-only cutover (S-39 to S-41), proposed 2026-11-27
+
+**Status: PROPOSED.** Commissioned by SD-260 (record item 145, Q10, SC-7BI-S23-PLAN-WRITE-1, option A). Nothing here
+is accepted: a cross-family (Codex) check follows, then the stakeholder's answer to C77. No accepted register row,
+Manual or catalogue text, or D4 authorization. Governing SSDP **7.2.1**. Author: Claude (Anthropic, Claude-family AI
+designer, Opus 5.5), a subagent working from its own clone on `claude/b14-plan-cutover`, base `claude/round-218` at
+`537548603cebb897564b3c24d30dfec1d3d0ced5` (gate-lift plan revision 218). No subagents. S-38 and C76 were the last
+row and question; this batch uses **S-39 to S-41** and **C77**.
+
+### Serious Challenge and decision boundary
+
+**No new SERIOUS CHALLENGE.** SC-7BI-S23-PLAN-WRITE-1 stays open until this batch's rows are accepted and built
+(SD-260: "until that row is accepted and built, a plan's cutover stays refused, as disclosed").
+
+- **SD-260 decides:** the exception's existence and its boundary (mode only, authorized by the carrier's own
+  admitted cutover record; every content, declaration or membership change to a plan unit stays refused).
+- **S-39 decides nothing new:** it states exactly which writes that is, which step authorizes them, and the
+  negatives.
+- **S-40 asks C77 (F1):** who supplies condition 3 for a plan. SD-260 requires this to be settled but does not choose.
+- **S-41 (F2) is settled by SD-260's membership clause.** It is stated as a reading for the check to try to falsify.
+  No question is asked.
+
+Two facts from this batch's probes bind the repair; neither is a challenge to accepted authority:
+
+- **F1b.** With no `[domains.plan] acceptors` key, `Support.qualified` qualifies any `ACCEPTANCE` for a plan.
+  Condition 3 was met by an undesignated human's hand-placed acceptance.
+- **F-CE.** The carrier's candidate ends `5 out of scope` at the cutover record's own admission (position 5), before
+  integration. A repair confined to `integration_codes` would leave a carrier that can never integrate.
+
+### Bound sources
+
+All at the base above. Code is observed implementation, not semantic authority.
+
+| Input | Path | Blob | Locator |
+|---|---|---|---|
+| Manual (M) | `orchestrator/docs/ssds-8.0-architecture.md` | `38f75696a94a3eb8565fccb3f09f2eba6bbc09c9` | §§1.1, 1.2, 1.6, 8.3 step 3, 11.2, 12.3, 13.2, 14.3, 19.1, 19.5, 19.8, 25.3 |
+| Catalogue (C) | `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` | `90bf3eae031966bc7f2324082428ef33c381fd46` | §§1.2 write set, 8.3 step 3, 13.2, 19.5 |
+| Register (R) | `workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md` | `d08bc4b1b132f10e77f616132387c68f036da871` | revision-10 cutover rows (S-25 to S-28) |
+| Gate-lift plan (GL) | `workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md` | `3bac64c20506e175a965d989d6f0c3342473ec8e` | §4.11 7b-i/7b-ii rows; revisions 211 and 218 |
+| Stakeholder record (SD) | `qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md` | `888255f79f7615ae3d236e3b9ad794656788eb7f` | SD-228 to SD-232, SD-252, SD-254, SD-256 to SD-260, SD-265, SD-266 |
+| 7a / 7b-i / 7b-ii detailing | `workplans/active/SSDS-8.0-G2-7A-…`, `…-7B-I-…`, `…-7B-II-DETAILING-DRAFT.md` | `1042964a…`, `1f1a5bb8…`, `7abe0071…` | 7a-R3; 7b-i-R2 to R9; 7b-ii-R3, R8 |
+| Stop and check | `qualification/ssds80/7B-I-S23-STOP-PLAN-WRITE-BC9B8DC7-CODEX.md`, `7B-I-S23-PLAN-WRITE-CHECK-CLAUDE.md` | `4b6d32c9…`, `00197c6a…` | the challenge; the check's F1, F2, F3 and four interim corrections |
+| Code read | `admission/engine.py` (`integration_codes`), `derivation/cutover.py`, `unit_cutover.py`, `enactment.py` (`_cutover_proof`), `support.py` (`prospective_witnesses`, `qualified`), `workflow.py` (`NO_ACCEPT_KINDS`, `_subject_obligations`, `_plan_obligations`, `covered`) | `68363eaf…`, `ccd370f9…`, `3b00e737…`, `b2164f67…`, `a3b868f6…`, `43e4ab81…` | as named |
+| Tests read | `orchestrator/tests/ssds/test_phase_g_7bi_integration.py`, `test_phase_g_7bii_plan_pending.py`, `_cutover4_integration_fixture.py` | `6a8a2ad7…`, `3c496912…`, `f7b5144c…` | the PLAN premise and `expectedFailure` cells |
+
+### S-39. The exception: which writes, which step, which negatives (SD-260)
+
+**Definitions (proposed reading).**
+- Let `Y` be the carrier's integrated transformation (the original `X` or its clean rebase) and `e` its enactment.
+  Let `W(Y)` be the effect-keyed write set at the head where the check runs (M/C §1.2), **unchanged**.
+- An entry `u ∈ W(Y)` is **cutover-authorized**, `u ∈ E(Y)`, iff all of these hold:
+  1. the system is `ssds-rules/4`;
+  2. `subj(u) = s` in both structures, and `s` has kind `PLAN`;
+  3. `s` has an admitted subject-cutover `MODE_TRANSITION` (7a-R3) that **acts in `Y`'s frame**: it is
+     `frame.cutovers[s]`, of enactment `e`, `e` not yet integrated, and its target is `NATIVE`;
+  4. `u`'s **only** difference in `W` is the governance mode (M §19.1) that record enacts. Its own content, Git
+     entry type and file mode, declaration keys, semantic declarations, resolved regions and membership are all
+     equal, as are its role, scope identity and kind/domain.
+- `u` ranges over `s` and every one of `s`'s own parts, the residual part included (M §1.4; parts share mode, M3).
+  A nested subject inside `s` keeps its own mode and is not in `W` through `s` (7b-i's nested-plan test).
+
+**What it authorizes.**
+- Every write-scope check treats `u ∈ E(Y)` as authorized by the record, not by the contract. It is neither outside
+  the bound write scope nor a "plan unit" write (M §12.3, M/C §13.2, `integration_codes`'s `PLAN` term).
+- `W` itself still contains `u`. So do every trigger keyed on a changed unit's kind or domain, tenure, the gate core
+  and step 8. §1.2's "one set" stays literally true. A reading that drops the mode from `W` is a D4 bypass the model
+  refutes.
+- Lint is unchanged: the contract's write scope still names no plan unit. The widened-scope diagnostic stays
+  lint-illegal.
+- The domain rule is unaffected, since `PLAN` is not D1-D3. `AUTH_PROTECTED` (M §25.3) is unaffected.
+- On reading §25.3's "unit governance state": the mode is enacted by the human's record at integration, not written
+  by the agent. This is the reading 7b-i already uses for D1-D4.
+
+**Where, and who owns it.**
+- **Step:** the integrating admission's **step 3 (authorization)**, the clause "the effect-keyed write set lies within
+  the contract's write scope" (M §8.3 step 3; C §8.3 step 3). It is evaluated on the held prefix and the final `Y`,
+  as 7b-i-R2's cutover query is.
+- **Authorizing fact:** the cutover record admitted at its own lifecycle admission by 7a-R3's owner. That owner
+  checks the `/4` system, the designated `[domains.plan] cutover_holders` human (SD-230), a `MIGRATE` item whose
+  `affected` names `s`, the window, once per enactment, and the exact source mode.
+- **One shared derivation predicate** answers the question, at the write-scope owner (for example
+  `derivation/writescope.py`). Every reader of the same check over that frame consumes it:
+  - Admission's `integration_codes`;
+  - conformance's `BOUNDARY` template (M §14.3), which today produces `CONFORMANCE_FAILED`;
+  - the pending candidate's end (`5 out of scope`, F-CE);
+  - the Dispatcher's integration precheck.
+- No reader keeps a second copy. The authorization **takes effect** only at the integration that enacts the
+  transition. Earlier evaluations read it so that the carrier is not ended or reported nonconforming before then.
+- **What it does not waive:** conditions 1-6 (`ENACTMENT_CUTOVER`, a non-merit wait), review, step 7 (legality and
+  claimed discharge), step 8, `AUTH_PROTECTED`, or any refusal of the record itself.
+
+**Negatives (each refused, with no change to mode, tenure or product ref):**
+
+| # | Case | Expected |
+|---|---|---|
+| N1 | content change to any plan unit of `s` (Objective, item or residual bytes), with or without the cutover | `AUTH_WRITE_SCOPE` (+ `CONFORMANCE_FAILED`) |
+| N2 | declaration change: a declaration key (`renamed_from`, `part_of`, scope term), a semantic declaration, or a region change | same |
+| N3 | membership change: adding or removing a part, or moving a unit in or out (includes F2) | same |
+| N4 | role, scope identity or kind/domain change of `s` | same (7a-R3 also refuses a kind/domain change, `ENACTMENT_FRAME`) |
+| N5 | **a second plan** `b`: written by content, declaration or membership, or with a mode effect but no acting record of its own | same |
+| N6 | **a non-cutover carrier**: no record, or only another subject's record (a D4 record excuses no plan unit) | same (today's behaviour) |
+| N7 | a record that is not acting: of another enactment, refused at admission (non-holder `AUTH_ACTOR`, wrong source `REF_TARGET`, a principal's or other non-`MIGRATE` carrier `ENACTMENT_FRAME`), or of an already integrated enactment | same |
+| N8 | **fenced:** after `e1`'s integration is fenced (SD-252), `e1`'s record acts nowhere. A re-application enactment `e2` has no record (the plan is already `NATIVE`, so a new record is refused at its source mode) and gets no exception | same |
+| N9 | **overtaken:** another carrier cut `s` over first, so this carrier has no frame (§7.4, C §19.5) | the existing frame owner's refusal, unchanged |
+| N10 | **every earlier ruleset** (`ssds-rules/1`, `/2`, `/3`): no subject-cutover record is admissible (`SCHEMA_UNSUPPORTED`), so `E = ∅`. The predicate is also keyed on `/4` | `AUTH_WRITE_SCOPE`, unchanged |
+| N11 | an exempt write set with a condition missing (condition 3 included) | `ENACTMENT_CUTOVER` only, no effect |
+| N12 | D1-D4 subjects: a mode-only D3 carrier with an empty scope | `AUTH_WRITE_SCOPE`, unchanged (§1.2) |
+| N13 | other non-D1-D4 kinds (`EVIDENCE_SPEC`, `GENERATED`, `EVIDENCE_RECORD`) | stay staged (`SCHEMA_UNSUPPORTED`), not extended |
+| N14 | an unnamed evidence specification beside an exempt plan cutover | `AUTH_WRITE_SCOPE` |
+
+**Positives:**
+
+| # | Case |
+|---|---|
+| P1 | the conforming empty-scope, unchanged-tree `MIGRATE` carrier naming `s` (the stopped probe's form) integrates: `plan.work` and its parts are `NATIVE` with tenure at `k`, the candidate is not ended, and conformance is clean |
+| P2 | the carrier item lives in another plan, such as the standing plan; that plan is not written |
+| P3 | a clean rebase `Y` of `X` (the record acts through `e`) |
+| P4 | two plans, each under its own acting record, all-or-none (T21's pattern; a proposed reading of "authorized by the carrier's own admitted cutover record" per subject) |
+| P5 | in-scope ordinary D4 writes beside the plan's mode effect |
+
+R118's principal route is unchanged: a principal writes its own plan with no record.
+
+**Placement: `ssds-rules/4`, under SD-229 (proposed reading, as SD-259 placed 7b-0).**
+- The exception is a Phase G step 7b repair of 7b-i on the `/4` fixture system. Earlier systems have no subject
+  cutover and are unchanged. F1 is not widened, and no real ledger can hold a `/4` cutover.
+- **Disclosed limitation.** On `/4` fixtures built before the repair, a plan cutover integration was recorded as
+  REJECT. That recorded decision stays as recorded and is never re-adjudicated. A harness that re-decides recorded
+  requests (PG12-Q's pattern) would decide such a request differently.
+- The only retained history of this kind known here is Codex's diagnostic bundle (`plan-scope-fixture/`, built on the
+  attempted overlay, labelled non-qualifying).
+- **Reopen** to a `/5` question if the check finds a retained `/4` history whose admitted meaning would change.
+
+### S-40. Condition 3 for a plan (F1; C77)
+
+**Reproduced** (probe 1 below): in the carrying frame of `plan.work`, after its record, the derived obligations are
+`COORDINATE` and `MIGRATE` only. No `ACCEPT(plan.work)` and no `PLAN_ACCEPT` is derived (`NO_ACCEPT_KINDS`; the
+existing plan acceptance still covers every item). Condition 3 waits on `prospective acceptance`. A hand-placed human
+`ACCEPTANCE` on the triple meets it, with or without `[domains.plan] acceptors` (F1b).
+
+Facts the options rest on:
+- Plan-acceptance coverage (`Workflow.covered`) is not tenure-bound. After a mode-only cutover the plan's revisions
+  are unchanged, so its items stay issuable. Nothing in a native plan's ordinary derivation reads `ACCEPTANCE`.
+- `PLAN_ACCEPTANCE` targets are validated at the head only (`plan_acceptance_target_ok`). It has no frame form today.
+
+**C77 — What meets condition 3 for a plan, and who produces it? Recommend B.**
+
+| Option | Rule | Cost and consequence |
+|---|---|---|
+| **A** | the plan's own acceptance kind: a prospective `PLAN_ACCEPTANCE` (ACCEPTED) declaring frame `id(X)`, naming the plan's whole target at the frame's revisions, independent of the plan's contract-author (principal) lineage and of the carrier's (§11.2, §5.10 (f)). `PLAN_ACCEPT(s)` is derived in that frame; an `ACCEPTANCE` on the triple does not count | most faithful to §11.2's owner; R2, so agents can be dispatched. Needs a new frame form of `PLAN_ACCEPTANCE` (target check, Admission, frame derivation), the enactment proof reading it, and SD-254/SD-266 analogues. The largest repair |
+| **B (recommended)** | catalogue §19.5 literally: `ACCEPT(s)` is derived for a `PLAN` subject **only in its own cutover frame**. It is answered by a prospective `ACCEPTANCE` on the exact triple by an actor in an **explicit** `[domains.plan] acceptors` list (a human, or `class:AGENT` if named). An absent list designates no one, so condition 3 waits with that reason (SD-256's opt-in and SD-258's "absent list authorizes no one"). §5.10 (f) independence, SD-254 and SD-266 apply unchanged | reuses 7b-i's built reader. `NO_ACCEPT_KINDS` keeps meaning "a native plan owes no `ACCEPT`". Small: a frame-scoped derivation exception plus `qualified`'s plan-domain absent-list rule (closes F1b). Cost: a one-off acceptance that nothing else reads after cutover. Holder class: HUMAN when the list names no agent class, else REVIEWER (proposed default) |
+| **C** | no derivation: condition 3 is met only by a hand-placed prospective `ACCEPTANCE` by a designated **human** in `[domains.plan] acceptors`; the integration diagnostic shows the wait | cheapest. Departs from C §19.5's "derived there like any frame obligation" for plans (needs a line). Nothing is dispatched, so an agent designation could never act |
+| **D** | condition 3 for a plan reads its current plan-acceptance coverage at the integrating head (every item covered, current Objective named); no new record | no new record. Relaxes M §19.5(3)'s "prospective acceptance ... in the carrying frame". Coverage is not tenure-bound, so SD-254 has no effect on a re-cutover. Needs a Manual departure |
+
+Under every option, F1b must be closed with or before the S-39 repair. Otherwise building the exception would let
+condition 3 be met by an acceptor no policy designates. Today the plan-write refusal masks this, so there is no exposure.
+
+### S-41. A unit entering a native plan (F2): settled by SD-260
+
+**Reproduced** (probe 2 below). On the 7b-ii `NativePlan` fixture, unit `p` moves from LEGACY plan `s1` to NATIVE
+plan `s2`:
+- the frame's write set is `p`, `s1`, `s2`, `u` (all `PLAN`) and `ssds.manifest`;
+- the carrier ends `5 out of scope` at its own result (position 4);
+- the unit record is refused (`ENACTMENT_FRAME: … no longer pending`);
+- integration refuses `AUTH_WRITE_SCOPE`, `CONFORMANCE_FAILED`, `ENACTMENT_MISSING` and `OBLIGATION_PREDICATE_UNMET`.
+
+7b-ii-R3 makes the source and destination share a kind on legal geometry, so a unit can enter a native plan only
+from a legacy plan. That move changes both plans' membership.
+
+**Reading (proposed):**
+- SD-260's clause "every … membership change to a plan unit stays refused" covers this for every carrier. S-39's
+  predicate never excuses a membership effect, so no further rule is needed.
+- A native plan therefore grows only through its principal's ordinary changes (R118); a legacy plan reaches native
+  governance only through S-39's whole-plan cutover.
+- 7b-ii's disclosure changes from "decision pending" to "refused by SD-260". Its `expectedFailure` cell becomes an
+  ordinary refusal test, keeping the premise test.
+- **Reopen** only if the stakeholder wants native plans to receive moved units. That would be a new decision
+  reversing part of SD-260, not proposed here.
+
+A diagnostic mirror (a unit leaving a LEGACY plan for a NATIVE D4 subject) is refused earlier, as an ill-formed frame
+(`3a no frame`, `STRUCT_MODE_MIXED`, `SCHEMA_UNSUPPORTED`), since a cross-kind move has no agent item route
+(C §13.2). It is reported as geometry evidence only.
+
+### Proposed Manual and catalogue text (PROPOSED; for the later Manual batch, not applied)
+
+- **M §1.2, new paragraph after "Write set":**
+
+  > **A plan's own cutover mode [proposed; SD-260].** At the integration of a cutover carrier (§19.5) whose frame
+  > holds an acting cutover record of a `PLAN` subject `s`, a unit of `s` whose only difference is the governance
+  > mode that record enacts stays in the write set. Every write-scope check treats it as authorized by that record
+  > rather than by the contract's write scope: it is neither outside that scope nor a plan-unit write (§12.3,
+  > §13.2). Any other difference of a unit of `s`, every unit of another plan, and every carrier without such a
+  > record keep every write-scope check.
+
+- **M §13.2, in the write-scope clause:**
+
+  > … free of protected surfaces, plan units and unnamed evidence specifications (a plan's own mode at its cutover
+  > is authorized by its record, not by any scope, §1.2); …
+
+- **C §1.2 mirror (Write set, appended):**
+
+  > **Plan cutover mode effect [proposed; SD-260].** `E(Y)` is the set of write-set units `u` such that the system is
+  > `ssds-rules/4`; `subj(u) = s` in both structures, of kind `PLAN`; `s`'s subject-cutover `MODE_TRANSITION` acts
+  > in `Y`'s frame for `Y`'s unintegrated enactment, with target `NATIVE`; and `u` differs only in the governance
+  > mode (§19.1) that record enacts. Its owned content, Git entry type and file mode, declaration keys, semantic
+  > declarations, regions and membership are equal, as are its role, scope identity and kind/domain. `E(Y)` is
+  > excused from the write-scope containment and plan-unit terms of every write-scope check (§8.3 step 3, §13.2,
+  > §14.3 `BOUNDARY`, the candidate's out-of-scope end, the Dispatcher's precheck), through one shared predicate.
+  > It stays in the write set for every other reader.
+
+- **C §8.3 step 3:**
+
+  > … plan units, contracts and verification rules lie outside every role's scope except as §12.3 assigns them **or
+  > as a plan's acting cutover record authorizes its own units' mode (§1.2)**; …
+
+- **C §13.2 bullet:**
+
+  > the write scope … contains no protected surface, no plan unit (a plan's own cutover mode needs none, §1.2) and …
+
+- **C §19.5, condition 3 (text per C77):**
+  - A: "for a `PLAN` subject, its owner's acceptance is a prospective `PLAN_ACCEPTANCE` of its whole target in the
+    carrying frame, and `PLAN_ACCEPT(s)` is derived there";
+  - B: "for a `PLAN` subject `ACCEPT(s)` is derived only in its cutover frame, its acceptors being only those
+    `[domains.plan] acceptors` names (none if absent)";
+  - C: "for a `PLAN` subject no `ACCEPT(s)` is derived; a designated human's prospective acceptance meets
+    condition 3";
+  - D: "for a `PLAN` subject condition 3 reads its current plan acceptance".
+
+- **M and C §19.5, unit cutover (S-41):**
+
+  > A unit's cutover into a `NATIVE` `PLAN` subject changes that plan's membership and is refused (SD-260).
+
+### Proposed 7b-i repair (7b-i-R13) and acceptance rows (PROPOSED; build after acceptance)
+
+Real signed `/4` fixtures, real Admission, Dispatcher, publisher and replay, as 7b-i-R11 requires. Each negative
+asserts the exact code set and that mode, tenure, product ref and `integrates` are unchanged.
+
+| Row | Acceptance at the real owner |
+|---|---|
+| T29 | P1 positive. Replaces `test_positive_plan_integration_disclosed_unexecuted`, so the `expectedFailure` is removed. `W` still lists `plan.work`, `plan.work.item` and `plan.work.objective`; `NATIVE` and tenure are at `k`, with binding at the actual entry |
+| T30 | F-CE: after the record at `k₀`, the candidate end is `None`, conformance is clean and the integration is due; mutant "exception at `integration_codes` only" is killed |
+| T31-T33 | N1-N3 at the real owners: Objective bytes, `renamed_from`, a semantic declaration, a scope term, an added or removed part, and a moved-in unit |
+| T34 | N5 second plan, and P4 two records all-or-none with one condition missing |
+| T35 | N6 and N7: no record; a D4 record only; a refused record (`AUTH_ACTOR`, `REF_TARGET`, `ENACTMENT_FRAME`); another enactment's record |
+| T36 | N8 fenced re-application and N9 overtaken |
+| T37 | N10: `/1`-`/3` record refusal and unchanged integration refusal; replay unchanged |
+| T38 | N11 `ENACTMENT_CUTOVER` as the only code with the exception applied (T17's non-merit pattern) |
+| T39 | N12/N13 retained: the existing D3 empty-scope and nested-plan tests unchanged; other kinds stay staged |
+| T40 | replay and checkpoint: cold and every-prefix parity across the plan cutover integration; `integration_effect` validates; a pre-repair recorded REJECT stays recorded |
+| T41 | mutants: drop the mode from `W`; exempt every plan unit; ignore acting or enactment; ignore the system; match by transformation id. Each must be killed |
+| T42 | C77's chosen option (for B: `ACCEPT(plan)` derived only in the frame after the record; an absent list waits; an undesignated human does not count; SD-254 exclusion; no `ACCEPT(plan)` in native state) |
+| T43 | F2: `test_plan_entry_positive_decision_pending` becomes an ordinary SD-260 refusal test; its premise test is kept |
+
+No gate-bound cells: a plan owes no subject gate, since `_subject_obligations` skips `NO_ACCEPT_KINDS` before gates.
+If an accepted policy ever gives plans gates, SD-257/SD-265's disclosure applies.
+
+Proposed register and GL deltas, recorded here, not applied:
+- **G2 register:** a row for S-39's predicate and owners; a row for C77's condition 3; and S-41's decided refusal.
+- **GL §4.11:** 7b-i changes from "PLAN cutover deferred" to "7b-i-R13 after batch 14"; 7b-ii changes from "pending"
+  to "refused (SD-260)".
+- **L10:** "PLAN cutover: built" or "decision pending" per state; Codex's bundle is disclosed as non-qualifying.
+
+Out of scope, for its owner: 7b-iii's PLAN rollback cell is labelled "pending". A whole-plan rollback is a lifecycle
+record at its own admission and needs no write exception; whether its label should change after S-39 belongs to
+7b-iii.
+
+### Model cases and evidence limits
+
+- **Model:** `models/plan_cutover_gl.py`, one file holding the model, its wrong readings and 59 literal cases. All
+  are proposed; the C77 cases are named per option.
+- **Registration:** `run_models.py`'s `S5_MODULES` gains `plan_cutover_gl`.
+- **Wrong readings refuted:** `literal` (today's owners), `drop_mode`, `any_plan_unit`, `record_anywhere`,
+  `all_systems`, `by_transformation`, and `built` (F1b). 36 refutations are named; every one is reproduced as a
+  failure.
+- **What the model does not cover:** it imports no production code. Frame existence, lifecycle windows, conditions
+  1, 2 and 4-6, signatures, replay and publication are explicit inputs, not checked. Its expectations are this
+  draft's reading, so a shared misreading would agree on both sides; the cross-family check exists to catch that.
+  No production oracle may be generated by running it.
+
+### Probes (read-only, synthetic signed `/4` scratch fixtures)
+
+| Probe | Result |
+|---|---|
+| Probe 1: `probe_f1.py` (existing `PlanCutover`, plus a variant without `acceptors`) | **SC reproduced at this base.** `W = {plan.work, plan.work.item, plan.work.objective}`; integration codes are `{AUTH_WRITE_SCOPE, CONFORMANCE_FAILED}`; Admission is REJECT with those codes plus `OBLIGATION_PREDICATE_UNMET`; mode, tenure and ref are unchanged; the candidate ends `5 out of scope` at position 5. **F1:** the frame obligations are `COORDINATE` and `MIGRATE` only; condition 3 is `False` (waiting on `prospective acceptance`) until the hand-placed human acceptance, then all six are `True` in both variants (F1b) |
+| Probe 2: `probe_f2.py` (existing `NativePlan`, plus a cross-kind mirror) | as S-41 states |
+
+### Memory, scope and required answers
+
+PEM is triggered by the gate-lift workplan's memory binding. `origin/main` in this clone resolves to
+`af02a1ac6236e51e99fec3b981f88c0fa3317699`, PEM blob `e389eea6f0820760d7fe8e0b9ea1d7e4b923b621`, the same
+identities batch 13 validated (schema 1, five families, no notices). That validation is reused by identity, not
+rerun. SSDS coverage is UNINITIALIZED, which cannot prove absence. The branch's PEM blob `15617971…` is not a
+validated overlay and is not composed. No mature mechanism is replaced; no memory is updated.
+
+```yaml
+pem_basis:
+  accepted_project_state: af02a1ac6236e51e99fec3b981f88c0fa3317699
+  accepted_pem: "hjin98/scientific-software-development-system@af02a1ac6236e51e99fec3b981f88c0fa3317699:PROJECT-ENGINEERING-MEMORY.md"
+  candidate_overlay_semantic_candidate: NONE
+has:
+  - id: DS-001
+    disposition: REVIEW_REQUIRED
+    reason: Proxy-proof lesson not requalified; Manual 31 bounds these models as design evidence only.
+  - id: PC-001
+    disposition: NOT_APPLICABLE
+    reason: No frozen protocol resource or profile replacement.
+  - id: FF-001
+    disposition: NOT_APPLICABLE
+    reason: No immutable fallback publication.
+  - id: SP-001
+    disposition: NOT_APPLICABLE
+    reason: No source routing or generated package change.
+  - id: SP-002
+    disposition: NOT_APPLICABLE
+    reason: No successor fallback or recovery publication.
+```
+
+No product code, test, Manual, catalogue, register, plan, ledger, protocol source or release state is changed.
+Inspectability:
+- Within the repair's deliverable, proposed: the integration diagnostic names each excused unit and the authorizing
+  record's id.
+- Beyond the deliverable: none.
+- No scientific result is involved.
+
+### Stakeholder digest
+
+**C77: For a plan's cutover, what counts as "the owner's prospective acceptance" (condition 3)?** SD-260 made the
+exception. This is the one remaining choice it left open.
+
+- **B (recommended):** the plan gets an `ACCEPT` obligation only inside its own cutover frame. A person or agent named
+  in `[domains.plan] acceptors` answers it; with no one named, the cutover waits. This also closes today's gap, where
+  any human's acceptance counts. Small repair, reusing what 7b-i built.
+- **A:** use the plan's own kind of acceptance (`PLAN_ACCEPTANCE`), given fresh in the cutover frame. Most faithful,
+  but a new record form; the largest repair.
+- **C:** nothing is derived; only a designated human's hand-placed acceptance counts. Cheapest; no agent route.
+- **D:** the plan's existing plan acceptance is enough. No new record, but it relaxes condition 3's "prospective, in
+  the frame" wording and lets an acceptance outlive a rollback.
+
+**No question for F2:** under SD-260 a native plan never receives a moved unit, because that is a membership change.
+7b-ii's cell becomes a decided refusal. **Placement:** `ssds-rules/4` under SD-229, with the pre-repair REJECT
+limitation disclosed.
