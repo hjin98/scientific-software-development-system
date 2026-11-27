@@ -451,9 +451,10 @@ class AdverseAnswer(TestCase):
 
 
 class OpenOwnerQuestion(TestCase):
-    """RQ-3 (7b-iv-R2 scope note; SD-254's predicate covers actual NATIVE mode only): PINNING today's behavior, NOT an
-    accepted value. The legacy-era own frame acceptance's eligibility at a later re-cutover is an open question for
-    the prospective-witness/SD-254 owner; if that owner decides an exclusion, this test's expected values change."""
+    """RQ-3 (7b-iv-R2 scope note; SD-254's predicate covers actual NATIVE mode only), decided by SD-266 (stakeholder
+    record item 145; the class and method names predate it): today's behaviour is the accepted value. A carrier's own
+    frame acceptance admitted while its subject was LEGACY, never counted for an intervening native tenure, may bind
+    that carrier's later native tenure; SD-254 excludes only acceptances used in an earlier native tenure."""
 
     def test_rq3_pins_todays_legacy_era_own_frame_witness_binding_k2_not_accepted(self):
         """Pinning only (adopted from the Codex review's reachability probe): e2's own frame acceptance j0 is admitted
@@ -479,12 +480,12 @@ class OpenOwnerQuestion(TestCase):
             self.assertIsNotNone(f.w().items.of(f.o.id).pending)
             self.assertIsNone(f.w().items.of(f.o.id).candidate_end)
             f.record_cutover()
-            self.assertEqual(f.one().acceptance, j0["id"], "PINNED, not accepted (RQ-3 open)")
+            self.assertEqual(f.one().acceptance, j0["id"], "RQ-3 decided: allowed (SD-266)")
             got = f.integrate()
-            self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), "PINNED, not accepted (RQ-3 open)")
+            self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), "RQ-3 decided: allowed (SD-266)")
             d = f.derive()
             self.assertFalse(d.binds_tenure(j0["id"], "s1", k1))
-            self.assertTrue(d.binds_tenure(j0["id"], "s1", d.s.tenure("s1")), "PINNED, not accepted (RQ-3 open)")
+            self.assertTrue(d.binds_tenure(j0["id"], "s1", d.s.tenure("s1")), "RQ-3 decided: allowed (SD-266)")
             self.assertLess(kb, d.s.tenure("s1"))
 
 
