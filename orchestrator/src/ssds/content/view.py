@@ -336,6 +336,20 @@ class TreeView:
             return ABSENT
         return _merge(tuple(span for region in regions if region is not None for span in region))
 
+    def owned_pieces(self, region: Region) -> tuple[tuple[int, str, str, bytes], ...]:
+        """Each ownership segment meeting ``region``, in tree order, clipped to it, as ``(span index, path, owner,
+        bytes)``, the bytes in the §1.5 representation (classified anchor lines removed), so two trees holding the same
+        content give the same pieces whatever their offsets. A byteless file's coverage is one empty piece."""
+
+        out = []
+        for index, span in enumerate(region):
+            data = self.tree[span.path].data if span.path in self.tree else b""
+            for segment in self.ownership.get(span.path, ()):
+                start, end = max(span.start, segment.start), min(span.end, segment.end)
+                if start < end or span.start == span.end == segment.start == segment.end:
+                    out.append((index, span.path, segment.owner, normalized(span.path, data, start, end)))
+        return tuple(out)
+
     def region_owners(self, uid: str) -> frozenset[str]:
         """Owners of segments intersecting the effective region, including ownership of a byteless file."""
 

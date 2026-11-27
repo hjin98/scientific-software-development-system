@@ -158,42 +158,50 @@ def _undeclared(before: Any, after: Any) -> list[str]:
     return sorted(u for u in before.structure.units if u not in after.structure.units)
 
 
-def _judged_bytes(view: Any, units: Any) -> tuple[tuple[Any, ...], frozenset[tuple[str, Any, Any]]]:
-    """The bytes a set of units covers in ``view`` (one tree under one structure): the coalesced union of their
-    regions, and, for each unit with no region there (one the work deleted), its id with its kind and domain. Content
-    identity is the tree's bytes (Manual §1.5), so a union is compared, never the units' names (R14)."""
+def _split(view: Any, units: Any) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The units with a region in ``view``, and those without one (a unit the work deleted, or one whose terms
+    resolve to nothing there)."""
 
-    present, absent = [], set()
-    for unit in sorted(units):
-        if unit in view.structure.units and view.regions.get(unit):
-            present.append(unit)
+    present = tuple(u for u in sorted(units) if u in view.structure.units and view.regions.get(u))
+    return present, tuple(u for u in sorted(units) if u not in present)
+
+
+def _region(view: Any, units: tuple[str, ...]) -> tuple[Any, ...]:
+    """The coalesced union of ``units``' regions in ``view`` (each has one there), empty for no unit."""
+
+    return tuple(view.region_union(units) or ()) if units else ()
+
+
+def _owner_runs(view: Any, region: tuple[Any, ...]) -> tuple[tuple[int, str, Any, Any, bytes], ...]:
+    """The content of ``region`` in ``view`` as runs of one innermost owner's kind and domain (a residual part read as
+    its composite; an uncovered byte has neither), each with its bytes in the §1.5 representation
+    (``TreeView.owned_pieces``). Pieces that normalize to nothing (anchor lines) are dropped and adjacent runs of one
+    kind and domain coalesced, so the runs compare across trees by content, not by offset: the same bytes read under
+    one structure in two trees give the same runs exactly when every byte keeps its owner's kind and domain."""
+
+    out: list[tuple[int, str, Any, Any, bytes]] = []
+    first: dict[int, tuple[int, str, Any, Any, bytes]] = {}
+    for index, path, owner, data in view.owned_pieces(region):
+        unit = owner[:-len(RESIDUAL_SUFFIX)] if owner.endswith(RESIDUAL_SUFFIX) else owner
+        known = unit in view.structure.units
+        kind = view.structure.kind(unit) if known else None
+        domain = view.structure.domain(unit) if known else None
+        first.setdefault(index, (index, path, kind, domain, b""))
+        if not data:
+            continue
+        if out and out[-1][:4] == (index, path, kind, domain):
+            out[-1] = (index, path, kind, domain, out[-1][4] + data)
         else:
-            known = unit in view.structure.units
-            absent.add((unit, view.structure.kind(unit) if known else None,
-                        view.structure.domain(unit) if known else None))
-    return tuple(view.region_union(tuple(present)) or ()) if present else (), frozenset(absent)
+            out.append((index, path, kind, domain, data))
+    # a span with no bytes at all (a byteless file's coverage) keeps its owner as one empty run
+    covered = {run[0] for run in out}
+    return tuple(sorted(out + [run for index, run in first.items() if index not in covered], key=lambda r: r[0]))
 
 
-def _owner_kinds(view: Any, region: tuple[Any, ...]) -> tuple[tuple[str, int, int, Any, Any], ...]:
-    """Each byte of ``region`` in ``view`` with the kind and domain of its innermost owner (a residual part read as its
-    composite; an uncovered byte has neither), adjacent runs of one path, kind and domain coalesced."""
-
-    out: list[tuple[str, int, int, Any, Any]] = []
-    for span in region:
-        for segment in view.ownership.get(span.path, ()):
-            start, end = max(span.start, segment.start), min(span.end, segment.end)
-            if not (start < end or span.start == span.end == segment.start == segment.end):
-                continue
-            owner = segment.owner[:-len(RESIDUAL_SUFFIX)] if segment.owner.endswith(RESIDUAL_SUFFIX) \
-                else segment.owner
-            known = owner in view.structure.units
-            kind = view.structure.kind(owner) if known else None
-            domain = view.structure.domain(owner) if known else None
-            if out and out[-1][0] == span.path and out[-1][2] == start and out[-1][3:] == (kind, domain):
-                out[-1] = (span.path, out[-1][1], end, kind, domain)
-            else:
-                out.append((span.path, start, end, kind, domain))
-    return tuple(out)
+def _kinds(view: Any, units: tuple[str, ...]) -> tuple[tuple[Any, Any], ...]:
+    found = [(view.structure.kind(u), view.structure.domain(u)) if u in view.structure.units else (None, None)
+             for u in units]
+    return tuple(sorted(found, key=repr))
 
 
 class Judgments:
@@ -880,11 +888,17 @@ class Judgments:
            ``tree(C)``, the tree its judges saw, as in ``M_position(X)`` (I2's ``rev_F``: its bytes and semantic
            declarations, read under one structure, so a term's spelling or a unit's name is never compared);
         2. **containment**: the bytes ``W`` of ``id(X)`` covers in ``tree(C)`` under its base frame's structure are
-           exactly the bytes the recomputed ``W`` covers in ``tree(C)`` under ``F``, a unit with no region compared by
-           id (``_judged_bytes``);
-        3. **the guard**: every one of those bytes has an innermost owner of the same kind and domain under both
-           structures (``_owner_kinds``), so a head change moving ``X``'s bytes into a unit of another domain or kind
-           counts as changed, never carrying the old review across (SD-268 (a)).
+           exactly the bytes the recomputed ``W`` covers in ``tree(C)`` under ``F``;
+        3. **the guard**: every one of those bytes has an innermost owner of the same kind and domain in ``tree(C)``
+           under both structures and in ``M_position(X)`` under ``F``, the state being integrated, its bytes mapped
+           between the trees by content (``_owner_runs``). So a head change moving ``X``'s bytes into a unit of another
+           domain or kind counts as changed, never carrying the old review across (SD-268 (a)), whether the new
+           owner's terms resolve in ``tree(C)`` or only in the integrated state (an anchor the head adds). The reach is
+           every byte of ``W``, a composite's bytes the work did not write included (the reading taken; check N1);
+        4. content the work **deleted** (a unit of ``W`` with no region in ``tree(C)``) is read where its bytes are,
+           ``tree(B)``, under both structures, by the same containment and guard, never by the units' ids; so a
+           new label of the same kind over deleted bytes is no change, and a move of them into a unit of another kind
+           is one.
 
         So a byte-preserving refinement, a term-only rescope, or a new unit the head declares over bytes ``X``
         created changes nothing here (I2's bullets), while the integrated state giving the work other bytes (an own
@@ -907,14 +921,33 @@ class Judgments:
         fixed, there = frame_at(s.h, base, x, enactment), frame_at(s.h, position, x, enactment)
         if fixed.merged is None or there.merged is None:
             return False
-        judged = self._transformation_work(transformation, None)[0]
-        now = self._transformation_work(transformation, position)[0]
-        candidate = there.candidate_view  # tree(C) under F
-        if any(rev != candidate.rev(unit) for unit, rev in now):
+        judged = {unit for unit, _ in self._transformation_work(transformation, None)[0]}
+        pieces = self._transformation_work(transformation, position)[0]
+        candidate, integrated = there.candidate_view, there.view  # tree(C) under F; M_position(X) under F
+        # 1. content: tree(C) and M_position(X) give every unit of W the same revision under F
+        if any(rev != candidate.rev(unit) for unit, rev in pieces):
             return False
-        before = _judged_bytes(fixed.view, {unit for unit, _ in judged})  # M_base(X) = tree(C), under its base frame
-        after = _judged_bytes(candidate, {unit for unit, _ in now})
-        return before == after and _owner_kinds(fixed.view, before[0]) == _owner_kinds(candidate, after[0])
+        now = {unit for unit, _ in pieces}
+        # M_base(X) is tree(C), read under its base frame's structure
+        kept_before, gone_before = _split(fixed.view, judged)
+        kept_now, gone_now = _split(candidate, now)
+        before = _region(fixed.view, kept_before)
+        # 2. containment, on the tree the judges saw: the same bytes, whatever units hold them
+        if before != _region(candidate, kept_now):
+            return False
+        # 3. the guard: each judged byte's innermost owner keeps its kind and domain, under F in tree(C) and in the
+        # integrated state itself (bytes mapped by content, so an owner whose terms resolve only there is read)
+        runs = _owner_runs(fixed.view, before)
+        if runs != _owner_runs(candidate, before) or runs != _owner_runs(integrated, _region(integrated, kept_now)):
+            return False
+        # content the work deleted (no region in tree(C)): read where its bytes are, tree(B), under each structure,
+        # with the same containment and guard; a unit with a region in neither tree is compared by kind and domain
+        old_before, never_before = _split(fixed.base_view, gone_before)
+        old_now, never_now = _split(there.base_view, gone_now)
+        deleted = _region(fixed.base_view, old_before)
+        return deleted == _region(there.base_view, old_now) \
+            and _owner_runs(fixed.base_view, deleted) == _owner_runs(there.base_view, deleted) \
+            and _kinds(fixed.base_view, never_before) == _kinds(there.base_view, never_now)
 
     def _submitting(self, transformation: str) -> list[str]:
         """The results that submit ``X`` (§7.1, ``submits``), in ledger order: a result naming ``id(X)`` without

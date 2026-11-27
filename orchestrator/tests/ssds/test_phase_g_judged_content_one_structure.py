@@ -11,7 +11,9 @@ On ``ssds-rules/4`` a head structural change that relabels ``X``'s work without 
 review supporting ``X`` (or a renewed review admissible and supporting), so ``X`` integrates: a split adding a part
 (V1), a term-only rescope (V2), a new unit declared over bytes ``X`` created (V3), and a rename (V4, the label-only
 member). The guard: a head change moving ``X``'s bytes into a unit of another kind (and so domain) is a support
-failure, never carrying the old review across. ``ssds-rules/1`` to ``/3`` are frozen (7a-R1, SD-229; precedent
+failure, never carrying the old review across, whether the new owner's terms resolve in ``tree(C)`` (a file term)
+or only in the integrated state (an anchor the head adds: check B1 of ``d60c87da``), over every byte of ``W`` (the
+reach taken, check N1), and for content the work deleted, read in ``tree(B)`` (check N2). ``ssds-rules/1`` to ``/3`` are frozen (7a-R1, SD-229; precedent
 F-REVAL-1 and SD-259): there the same split leaves ``X`` unsupported, pinned as built.
 
 Not covered here: SD-268 (b)'s I1 end "judged content moved" (a design amendment, not built), so on ``/4`` a candidate
@@ -21,7 +23,7 @@ whose content really moved still waits at the Dispatcher until Admission refuses
 from contextlib import contextmanager
 from unittest import TestCase
 
-from ._fixtures import record
+from ._fixtures import commit, git, record
 from ._scenario import attested, content
 from .test_gate_lift_l8i_integration import SignedCarrier, author_block
 from .test_phase_g_7a_schema import LEGACY, NATIVE
@@ -29,7 +31,7 @@ from .test_phase_g_7bi_conditions import Premises
 
 #: The work scope also names the units the head declares, so the head's new unit stays inside ``X``'s write scope
 #: (I1 end 5 is out of scope for these members).
-SCOPE = '["ssds.manifest","s1","design","p","pa","nu","u2","k2"]'
+SCOPE = '["ssds.manifest","s1","design","p","pa","nu","u2","k2","q"]'
 U = '    scope = [{ file = "pkg/sub/u.py" }]\n'
 SPLIT = (U, U + '    [[unit]]\n    id = "pa"\n    part_of = "s1"\n    subject = false\n    scope = [{ file = "pkg/a.py" }]\n')
 RESCOPE = ('scope = [{ prefix = "pkg/" }]', 'scope = [{ prefix = "pkg/" }, { file = "pkg/a.py" }]')
@@ -45,11 +47,29 @@ def carve(kind):
 
 
 @contextmanager
-def signed(source):
+def signed(source, followups=Premises.FOLLOWUPS):
     class Signed(Premises):
+        FOLLOWUPS = followups
         AUTHOR_SCOPE = SCOPE
         BLOCK = author_block("work", scope=SCOPE)
         MODES = {**Premises.MODES, "s1": source}
+
+        def candidate(self, files):
+            """A candidate commit; a path mapped to ``None`` is deleted (the work deleting a unit's bytes)."""
+
+            if all(text is not None for text in files.values()):
+                return super().candidate(files)
+            self.branches += 1
+            git(self.product, "checkout", "-q", "-b", f"work-{self.branches}")
+            for path, text in files.items():
+                if text is None:
+                    (self.product / path).unlink()
+                else:
+                    (self.product / path).parent.mkdir(parents=True, exist_ok=True)
+                    (self.product / path).write_text(text)
+            cand = commit(self.product, f"candidate {self.branches}")
+            git(self.product, "checkout", "-q", "-")
+            return cand
     f = Signed("runTest")
     try:
         f.setUp()
@@ -58,8 +78,8 @@ def signed(source):
         f.doCleanups()
 
 
-class OneStructure(TestCase):
-    """``ssds-rules/4``: the repaired support check and coverage, at Admission and the Dispatcher's gate."""
+class Members:
+    """The shared history steps and readings of the ``/4`` members."""
 
     def carrier(self, f, files, cutover=True):
         """``X`` writes ``files`` in ``s1``; it is accepted and reviewed in its frame (a cutover of ``s1`` from LEGACY,
@@ -107,6 +127,11 @@ class OneStructure(TestCase):
         integrated, d = f.last().entry["admission"]["integrates"], f.derive()
         self.assertEqual(d.s.h.rebased(integrated, d.s.n) or integrated, f.x, "X, or its rebase X' at the head (I5)")
         self.assertIsNone(f.w().items.of(f.o.id).pending)
+
+
+
+class OneStructure(Members, TestCase):
+    """``ssds-rules/4``: the repaired support check and coverage, at Admission and the Dispatcher's gate."""
 
     def test_v1_split_adding_a_part_keeps_the_review(self):
         with signed(LEGACY) as f:
@@ -167,6 +192,20 @@ class OneStructure(TestCase):
             self.assertIn("s1", f.frame().own_unit_moved)
             self.assertFalse(any(self.supported(f)), "Manual §5.10 (b): the content differs from W")
 
+    def test_semantic_declaration_moved_is_a_support_failure(self):
+        """Content check 1 alone: the head adds a semantic declaration on ``s1`` (its revision hashes its content and
+        its semantic declarations, Manual §1.5), moving no byte of ``W``; no review supports ``X``. Here I1's end 3 also
+        ends ``X`` (an own-unit move under I2's ``rev_F``)."""
+
+        with signed(NATIVE) as f:
+            self.carrier(f, {"pkg/a.py": "a = 2\n"}, cutover=False)
+            saved = f.saved_carrier()
+            before, after = RESCOPE[0], RESCOPE[0] + '\n    [unit.semantic]\n    defines = ["s1.thing"]'
+            f.prepare_change("concurrent", before, after)
+            f.acceptance("s1", frame=f.frame()); f.review(); f.publish_change(); f.restore_carrier(saved)
+            self.assertIn("s1", f.frame().own_unit_moved)
+            self.assertFalse(any(self.supported(f)), "Manual §5.10 (b): what the integrated state gives differs")
+
     def test_guard_control_same_kind_carve_keeps_the_review(self):
         with signed(NATIVE) as f:
             self.carrier(f, {"pkg/a.py": "a = 2\n"}, cutover=False)
@@ -174,6 +213,105 @@ class OneStructure(TestCase):
             self.relabelled(f)
             self.assertTrue(all(self.supported(f)))
             self.integrates(f)
+
+
+#: The checker's probe P1 (check of d60c87da, B1): ``pkg/a.py`` made multi-line by an earlier change, ``X`` edits its
+#: middle line, and the head wraps the file in anchor lines and declares an anchor-scoped unit over it. The anchors
+#: are normalized out of every revision (Manual §1.5), so no revision moves; the new owner's term resolves only where
+#: the anchors are, in ``T_n`` and so in ``M_n(X)``, never in ``tree(C)``.
+PRE = "x = 0\n\n\n\na = 1\n\n\n\ny = 0\n"
+MINE = "x = 0\n\n\n\na = 2\n\n\n\ny = 0\n"
+ANCHORED = "# ssds:begin k2\nx = 0\n\n\n\na = 1\n\n\n\ny = 0\n# ssds:end k2\n"
+
+
+def nested(kind, term):
+    return (U, U + f'    [[unit]]\n    id = "k2"\n    part_of = "s1"\n    subject = true\n    kind = "{kind}"\n'
+                   f'    scope = [{term}]\n')
+
+
+class IntegratedStateAndDeletion(Members, TestCase):
+    """The guard read in the state being integrated (check B1), its reach (N1), and content the work deleted (N2)."""
+
+    def anchored(self, kind):
+        with signed(NATIVE, ("concurrent", "cut", "pre")) as f:
+            f.prepare_candidate("pre", {"pkg/a.py": PRE}); f.acceptance("s1", frame=f.frame()); f.review()
+            f.publish_change()
+            self.carrier(f, {"pkg/a.py": MINE}, cutover=False)
+            saved = f.saved_carrier()
+            manifest = (f.product / ".ssds/manifest.toml").read_text()
+            before, after = nested(kind, '{ file = "pkg/a.py", anchor = "k2" }')
+            f.prepare_candidate("concurrent", {".ssds/manifest.toml": manifest.replace(before, after),
+                                               "pkg/a.py": ANCHORED})
+            f.review(); f.publish_change(); f.restore_carrier(saved)
+            frame = f.frame()
+            self.assertEqual(frame.own_unit_moved, frozenset(), "the anchors move no revision (§1.5)")
+            line = frame.view.tree["pkg/a.py"].data.index(b"a = 2")
+            owner = frame.view.owner_of_line("pkg/a.py", line)
+            self.assertEqual((owner, frame.structure.kind(owner)), ("k2", kind), "X's line, in M_n(X), is k2's")
+            d = f.derive()
+            self.assertEqual(d.j._transformation_work(f.x, None)[0], d.j._transformation_work(f.x, d.s.n)[0],
+                             "the labels alone cannot see it")
+            yield f
+
+    def test_guard_reads_the_integrated_state_anchor_carve_of_another_kind(self):
+        for f in self.anchored("EVIDENCE_RECORD"):
+            self.assertFalse(any(self.supported(f)), "SD-268 (a): X's bytes are an EVIDENCE_RECORD unit's there")
+            self.assertIn("review", f.due().unmet)
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual((got.decision, got.reasons), ("REJECT", ("STALE_RETAINED",)), got)
+
+    def test_guard_anchor_control_same_kind_integrates(self):
+        for f in self.anchored("D3"):
+            self.assertTrue(all(self.supported(f)))
+            self.integrates(f)
+
+    def test_guard_reach_covers_composite_bytes_x_did_not_write(self):
+        """Check N1, the reading taken (for the owner to confirm): the guard reads every byte of ``W``, so a carve of
+        another kind over a file of composite ``s1`` that ``X`` never touched is a support failure too."""
+
+        with signed(NATIVE, ("concurrent", "cut", "pre")) as f:
+            f.prepare_candidate("pre", {"pkg/b.py": "b = 1\n"}); f.acceptance("s1", frame=f.frame()); f.review()
+            f.publish_change()
+            self.carrier(f, {"pkg/a.py": "a = 2\n"}, cutover=False)
+            self.head_change(f, nested("EVIDENCE_RECORD", '{ file = "pkg/b.py" }'))
+            self.assertFalse(any(self.supported(f)))
+
+    def deleting(self, kind):
+        """An earlier change declares a composite part ``q`` of ``s1`` (``pkg/q/``) holding one file. ``X`` deletes
+        that file, leaving ``q`` with no region in ``tree(C)``, and does not touch the manifest (a manifest change on
+        both sides is an own-unit move, I2). The head then carves the deleted bytes into a nested subject ``k2`` of
+        ``kind``."""
+
+        with signed(NATIVE, ("concurrent", "cut", "pre")) as f:
+            manifest = (f.product / ".ssds/manifest.toml").read_text()
+            q = '    [[unit]]\n    id = "q"\n    part_of = "s1"\n    role = "composite"\n    subject = false\n' \
+                '    scope = [{ prefix = "pkg/q/" }]\n'
+            f.prepare_candidate("pre", {".ssds/manifest.toml": manifest.replace(U, U + q), "pkg/q/w.py": "w = 1\n"})
+            f.acceptance("s1", frame=f.frame()); f.review(); f.publish_change()
+            self.carrier(f, {"pkg/q/w.py": None}, cutover=False)
+            d = f.derive()
+            self.assertIn("q", {unit for unit, _ in d.j._transformation_work(f.x, None)[0]})
+            self.assertFalse(f.frame().candidate_view.regions.get("q"), "q has no region in tree(C)")
+            first = '    [[unit]]\n    id = "s1"\n'
+            self.head_change(f, (first, f'    [[unit]]\n    id = "k2"\n    part_of = "q"\n    subject = true\n'
+                                        f'    kind = "{kind}"\n    scope = [{{ file = "pkg/q/w.py" }}]\n' + first))
+            frame = f.frame()
+            self.assertTrue(frame.exists, frame.structural.findings)
+            self.assertEqual(frame.own_unit_moved, frozenset())
+            yield f
+
+    def test_deleted_bytes_moved_into_a_unit_of_another_kind_are_changed(self):
+        """Check N2: content the work deleted is read where its bytes are, ``tree(B)``, under both structures."""
+
+        for f in self.deleting("EVIDENCE_RECORD"):
+            self.assertFalse(any(self.supported(f)))
+
+    def test_deleted_bytes_carved_into_a_unit_of_the_same_kind_keep_the_review(self):
+        """The control: the deleted bytes' new owner ``k2`` is a new label of the same kind, and labels are not what
+        was judged (R14), so the review still supports ``X``."""
+
+        for f in self.deleting("D3"):
+            self.assertTrue(all(self.supported(f)))
 
 
 class FrozenSystems(TestCase):
