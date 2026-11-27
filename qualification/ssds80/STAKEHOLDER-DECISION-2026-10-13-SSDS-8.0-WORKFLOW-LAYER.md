@@ -1933,6 +1933,81 @@ The decisions:
 
 No admitted record changes.
 
+**145. The 2026-11-25 to 2026-11-27 batched questions answered (2026-11-27).** While the stakeholder was away the
+author batched the open questions (`scratch-l9-2026-11-20/QUESTIONS-2026-11-23.md`, untracked, Q7b and Q10-Q21). On
+return the stakeholder answered the integration question first ("Yes, integrate": the local working branch and
+`codex/l8-next` were fast-forwarded from `bc9b8dc7` to `2b4b6206`, gate-lift plan revisions 211-217; nothing pushed),
+then asked:
+
+> Give me recommendation to the questions.
+
+Claude answered in the session with one recommendation per question (Q10: option A, with the check's F1 and F2 folded
+into the same Stage S row, C named as the cheaper alternative if native plans are not needed before G4). The
+stakeholder replied:
+
+> I accept your recommendations. Proceed.
+
+The decisions:
+- **SD-260 (Q10, SC-7BI-S23-PLAN-WRITE-1):** option A. At a `PLAN` subject's cutover integration, that plan's own
+  units may change **mode only**, authorized by the carrier's own admitted cutover record; every content, declaration
+  or membership change to a plan unit stays refused (`AUTH_WRITE_SCOPE`). This commissions a Stage S row with
+  design-model cases, then a Manual §1.2/§13.2 line and a 7b-i repair with negative tests. The same row must also
+  settle the check's F1 (no `ACCEPT(s)` is ever derived for a plan's cutover frame, `PLAN` being in `NO_ACCEPT_KINDS`,
+  so cutover condition 3 has no producer for plans) and F2 (7b-ii's unit cutovers into a native plan meeting the same
+  refusal) (`7B-I-S23-PLAN-WRITE-CHECK-CLAUDE.md`). Until that row is accepted and built, a plan's cutover stays
+  refused, as disclosed.
+- **SD-261 (C75, Stage S batch 13):** option A. Every new `ssds-rules/4` task result carries the typed
+  `missing_records` inventory, an empty one included; an omitted, `NONE` or narrative-only slot is INCOMPLETE and
+  refuses every passing judgment and principal decision in its request. An unqualified ACCEPT also needs current
+  complete coverage witnesses over the finite source population batch 13 S-35 states (a reviewing witness exempts its
+  own request and task from recursive examination, its gaps staying visible); unknown coverage permits at most
+  QUALIFIED, which never discharges a gate. Unknown is never shown as zero; old records are read as they are (an old
+  absent slot is unanswered/unknown, never retroactively INCOMPLETE); no MIGRATE; earlier systems and F1 unchanged.
+- **SD-262 (C76, Stage S batch 13):** option A with option C. An entry excluding unqualified ACCEPT is lowered or
+  cleared only by a later independent passing review of that exact subject triple, independent (Manual §5.10 (f)) of
+  the subject's authors and of the entry's asserter, with typed recovery, inapplicability or reclassification
+  evidence; and, in addition, by the policy-authorized owner or the stakeholder through the existing human question
+  route with a separate earlier authenticated `ANSWER`, typed root/target dispositions and §5.10 (f) non-authorship of
+  both the subject and the entry (the gate holder cannot do this inside the same decision or request). The retained
+  entry's departure from §8.3 step 6 currency is accepted as part of the amendment. Batch 13's amendment text
+  (`PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md`) is to be brought to exactly SD-261 and SD-262, then reviewed
+  cross-family and presented for acceptance before 7b-0's slice 2 is detailed against it.
+- **SD-263 (Q13):** amendment **A13** (`qualification/ssds80/PROPOSED-MANUAL-BATCH-2026-11-25-DRAFT.md` at
+  `b2dbaeda`; Codex review of `5087e1e4` NO-PASS, Repair 1, Codex recheck of `b2dbaeda` PASS) is **accepted**,
+  including both optional texts: the Manual §7.6 clause (its Q3) and SD-233's `BLOCKER` wording (A13.10, its Q4). It
+  is applied to the Manual, the catalogue and, through the next G2 workplan revision, the register rows of its §5, as
+  its §6 lifecycle lines state. The number stays A13 (A12 reserved). It decides nothing beyond the decisions it quotes.
+- **SD-264 (Q14, F-7BII-R1-ORDINARY-DELTA):** on `ssds-rules/1` to `/3`, replay gains a **report-only** diagnostic
+  listing a host-signed integration entry whose membership changes differ from its carrier's, without changing what
+  is derived; on `ssds-rules/4` and later systems the comparison is **strict** (the Manual §21.6 replay owner). Old
+  systems stay as recorded; the difference is disclosed at L10.
+- **SD-265 (Q15, Q16, Q19):** SD-257's route is extended to 7b-ii, 7b-iii and 7b-iv. Each is recorded as built with its
+  gate-bound cells (7b-ii's two D1/D2 T23 cells, 7b-iii's two, 7b-iv's four) disclosed, unexecuted and blocking
+  (`expectedFailure`) until the passing-gate chain (batch 13 accepted, then 7b-0 slice 2) lands; on the same G3
+  terms as SD-257. 7b-iv's two boundary-probe cells (T8's placeholder core, the third-exit positive) must be finished,
+  not only run green, when slice 2 lands.
+- **SD-266 (Q17, RQ-3):** allowed (today's behaviour). A carrier's own frame acceptance admitted while its subject was
+  `LEGACY`, never counted for an intervening native tenure, may bind that carrier's later native tenure; SD-254's
+  exclusion covers only acceptances used in an earlier native tenure.
+- **SD-267 (Q18, F-REVAL-1 on old systems):** `ssds-rules/1` to `/3` stay frozen (7a-R1, SD-229). Their stranded
+  answered-but-open obligation is a **known, accepted limitation** of those systems, disclosed at L10, with cutover
+  to `/4` as the remedy; the pinned `/2` test is relabelled from "not accepted" to this decision.
+- **SD-268 (Q20, SC-F-REBASE-REVIEW-1):** option (D).
+  - (a) The support check (`Judgments.supports_integration`) and the review minimum's coverage helper compare
+    **content and containment under one structure**, as Manual §1.5, §5.10 (b), R14, RR-2, I2 and row 3 already state;
+    a D4 repair. Guard: a head change that moves `X`'s bytes into a unit of another domain or kind counts as changed
+    (a support failure), never carrying the old review across.
+  - (b) The integration design gains an I1 end, **"judged content moved"**: it fires when the repaired support check
+    still fails, sending the item to its next iteration as Manual §5.10 (b), §8.3 step 7 and catalogue §10.4 state;
+    I6's list of bounded waits is amended to match. A design amendment, written and checked before it is built.
+  - (c) G2 revision 11 row 3's coverage is read **"in the state the review is admitted in"** (SD-244's own wording);
+    its helper sentence's "in `X`'s fixed base frame" yields to it.
+- **SD-269 (Q21):** a Git of version 2.36 or newer may be installed from conda-forge into a scratch prefix outside the
+  repository (done in the stakeholder's terminal: Git 2.56.1 at `/tmp/claude-1000/git-env`), placed first on `PATH`
+  for the L9g-R8 shadow-boundary window only. The sensor is not changed; system Git is untouched.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
