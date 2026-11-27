@@ -1,0 +1,212 @@
+"""SD-268 (a): a transformation review's judged content compared by content and containment under one structure.
+
+Stakeholder record item 145, SD-268 option (D), after SC-F-REBASE-REVIEW-1 and its check (UPHELD NARROWER, variants
+V1-V4). Oracles: Manual §1.5 (the Git tree entry is "the one representation ... for every comparison of owned
+content"), §5.10 (b) (a judgment supports an integration only where the content the integrated state gives the same
+work in the same scope equals ``W``), R14 ("never the name under which it was judged"), register RR-2, the
+integration design I2 ("One structure, the frame's"; a byte-preserving refinement and a new unit the head declares
+are no move; "a re-review can answer"), and SD-268 (c) (coverage "in the state the review is admitted in").
+
+On ``ssds-rules/4`` a head structural change that relabels ``X``'s work without moving its bytes leaves the old
+review supporting ``X`` (or a renewed review admissible and supporting), so ``X`` integrates: a split adding a part
+(V1), a term-only rescope (V2), a new unit declared over bytes ``X`` created (V3), and a rename (V4, the label-only
+member). The guard: a head change moving ``X``'s bytes into a unit of another kind (and so domain) is a support
+failure, never carrying the old review across. ``ssds-rules/1`` to ``/3`` are frozen (7a-R1, SD-229; precedent
+F-REVAL-1 and SD-259): there the same split leaves ``X`` unsupported, pinned as built.
+
+Not covered here: SD-268 (b)'s I1 end "judged content moved" (a design amendment, not built), so on ``/4`` a candidate
+whose content really moved still waits at the Dispatcher until Admission refuses its integration on merit.
+"""
+
+from contextlib import contextmanager
+from unittest import TestCase
+
+from ._fixtures import record
+from ._scenario import attested, content
+from .test_gate_lift_l8i_integration import SignedCarrier, author_block
+from .test_phase_g_7a_schema import LEGACY, NATIVE
+from .test_phase_g_7bi_conditions import Premises
+
+#: The work scope also names the units the head declares, so the head's new unit stays inside ``X``'s write scope
+#: (I1 end 5 is out of scope for these members).
+SCOPE = '["ssds.manifest","s1","design","p","pa","nu","u2","k2"]'
+U = '    scope = [{ file = "pkg/sub/u.py" }]\n'
+SPLIT = (U, U + '    [[unit]]\n    id = "pa"\n    part_of = "s1"\n    subject = false\n    scope = [{ file = "pkg/a.py" }]\n')
+RESCOPE = ('scope = [{ prefix = "pkg/" }]', 'scope = [{ prefix = "pkg/" }, { file = "pkg/a.py" }]')
+NEW_UNIT = (U, U + '    [[unit]]\n    id = "nu"\n    part_of = "s1"\n    subject = false\n    scope = [{ prefix = "pkg/new/" }]\n')
+RENAME = ('    id = "u"\n    part_of = "p"\n', '    id = "u2"\n    part_of = "p"\n    renamed_from = ["u"]\n')
+
+
+def carve(kind):
+    """A nested subject of ``kind`` carved over ``pkg/a.py``, the bytes ``X`` writes inside ``s1`` (kind D3)."""
+
+    return (U, U + f'    [[unit]]\n    id = "k2"\n    part_of = "s1"\n    subject = true\n    kind = "{kind}"\n'
+               '    scope = [{ file = "pkg/a.py" }]\n')
+
+
+@contextmanager
+def signed(source):
+    class Signed(Premises):
+        AUTHOR_SCOPE = SCOPE
+        BLOCK = author_block("work", scope=SCOPE)
+        MODES = {**Premises.MODES, "s1": source}
+    f = Signed("runTest")
+    try:
+        f.setUp()
+        yield f
+    finally:
+        f.doCleanups()
+
+
+class OneStructure(TestCase):
+    """``ssds-rules/4``: the repaired support check and coverage, at Admission and the Dispatcher's gate."""
+
+    def carrier(self, f, files, cutover=True):
+        """``X`` writes ``files`` in ``s1``; it is accepted and reviewed in its frame (a cutover of ``s1`` from LEGACY,
+        the challenge's history, or an ordinary change of a NATIVE ``s1``)."""
+
+        if cutover:
+            f.proposal(); f.prepare(files=files); f.cutover(); f.equivalence()
+        else:
+            f.prepare(files=files)
+        f.acceptance("s1", frame=f.frame()); f.review()
+
+    def head_change(self, f, change):
+        """An ordinary admitted change of the manifest moves the head under ``X``, which stays pending."""
+
+        saved = f.saved_carrier()
+        f.prepare_change("concurrent", *change); f.review(); f.publish_change(); f.restore_carrier(saved)
+
+    def renewed_review(self, f):
+        d, frame = f.derive(), f.frame()
+        basis = [content(f.item, d.s.view.rev(f.item))] + [content(u, frame.candidate_rev(u)) for u in sorted(frame.changed)]
+        v = record("REVIEW", target={"transformation": f.x}, outcome="PASS", actor=f.human(),
+                   frame={"transformation": f.x}, basis=basis)
+        got = f.by_human(*attested(v))
+        self.assertIn(v["id"], got.admitted, ("SD-268 (c): coverage is read in the state the review is admitted in",
+                                              dict(got.refused).get(v["id"]), got.reasons))
+
+    def relabelled(self, f):
+        """``W`` of ``id(X)`` and ``W`` over ``M_n(X)`` differ as labels: the member discriminates the repair."""
+
+        d = f.derive()
+        fixed, now = d.j._transformation_work(f.x, None)[0], d.j._transformation_work(f.x, d.s.n)[0]
+        self.assertNotEqual(fixed, now)
+        self.assertEqual(f.frame().own_unit_moved, frozenset(), "I2: no own unit moved")
+        return d
+
+    def supported(self, f):
+        d = f.derive()
+        reviews = [r for r in d.s.of_kind("REVIEW") if d.s.record(r)["target"] == {"transformation": f.x}]
+        return [d.j.supports_integration(r, d.s.n) for r in reviews]
+
+    def integrates(self, f):
+        self.assertEqual(f.due().unmet, (), "the Dispatcher's integration_due reads the same support check")
+        got = f.composed().admit(f.integrating_request())
+        self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)
+        integrated, d = f.last().entry["admission"]["integrates"], f.derive()
+        self.assertEqual(d.s.h.rebased(integrated, d.s.n) or integrated, f.x, "X, or its rebase X' at the head (I5)")
+        self.assertIsNone(f.w().items.of(f.o.id).pending)
+
+    def test_v1_split_adding_a_part_keeps_the_review(self):
+        with signed(LEGACY) as f:
+            self.carrier(f, {"pkg/a.py": "a = 2\n"})
+            self.head_change(f, SPLIT)
+            self.relabelled(f)
+            self.assertTrue(all(self.supported(f)), "I2 bullet 1: a byte-preserving refinement changes no judged content")
+            self.integrates(f)
+
+    def test_v2_term_only_rescope_integrates_after_a_renewed_review(self):
+        with signed(LEGACY) as f:
+            self.carrier(f, {"pkg/a.py": "a = 2\n"})
+            self.head_change(f, RESCOPE)
+            self.relabelled(f)
+            self.assertTrue(all(self.supported(f)))
+            self.assertIn("review", f.due().unmet, "the old review's s1 entry is stale; REVALIDATE routes it (I4)")
+            f.proposal(); f.equivalence(); f.acceptance("s1", frame=f.frame())
+            self.renewed_review(f)
+            self.integrates(f)
+
+    def test_v3_new_unit_over_bytes_x_created(self):
+        with signed(LEGACY) as f:
+            self.carrier(f, {"pkg/new/n.py": "n = 1\n"})
+            self.head_change(f, NEW_UNIT)
+            self.relabelled(f)
+            self.assertTrue(all(self.supported(f)), "I2 bullet 2: a new unit the head declares is no move")
+            self.integrates(f)
+
+    def test_v4_rename_is_label_only(self):
+        with signed(LEGACY) as f:
+            self.carrier(f, {"pkg/sub/u.py": "u = 2\n"})
+            self.head_change(f, RENAME)
+            self.relabelled(f)
+            self.assertTrue(all(self.supported(f)), "R14: what is compared is never the name under which it was judged")
+            self.assertIn("review", f.due().unmet, "the old review names u, which the head renamed")
+            self.renewed_review(f)
+            self.integrates(f)
+
+    def test_guard_bytes_moved_into_a_unit_of_another_kind_are_changed(self):
+        with signed(NATIVE) as f:
+            self.carrier(f, {"pkg/a.py": "a = 2\n"}, cutover=False)
+            self.head_change(f, carve("EVIDENCE_RECORD"))
+            self.relabelled(f)
+            self.assertFalse(any(self.supported(f)), "SD-268 (a) guard: never carrying the old review across")
+            self.assertIn("review", f.due().unmet, "the Dispatcher does not submit")
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual((got.decision, got.reasons), ("REJECT", ("STALE_RETAINED",)), got)
+
+    def test_content_moved_is_a_support_failure(self):
+        """The integrated state gives the work other bytes (the head edits ``pkg/sub/u.py`` inside ``s1``, a unit of
+        ``Δ_F(X)``): no review supports ``X``. Here I1's end 3 also ends ``X`` (I2's own-unit move)."""
+
+        with signed(NATIVE) as f:
+            self.carrier(f, {"pkg/a.py": "a = 2\n"}, cutover=False)
+            saved = f.saved_carrier()
+            f.prepare_candidate("concurrent", {"pkg/sub/u.py": "u = 9\n"})
+            f.acceptance("s1", frame=f.frame()); f.review(); f.publish_change(); f.restore_carrier(saved)
+            self.assertIn("s1", f.frame().own_unit_moved)
+            self.assertFalse(any(self.supported(f)), "Manual §5.10 (b): the content differs from W")
+
+    def test_guard_control_same_kind_carve_keeps_the_review(self):
+        with signed(NATIVE) as f:
+            self.carrier(f, {"pkg/a.py": "a = 2\n"}, cutover=False)
+            self.head_change(f, carve("D3"))
+            self.relabelled(f)
+            self.assertTrue(all(self.supported(f)))
+            self.integrates(f)
+
+
+class FrozenSystems(TestCase):
+    """``ssds-rules/1`` to ``/3`` are frozen (7a-R1, SD-229; SD-268 decides ``/4``): the same split leaves ``X``
+    unsupported there, as built (SC-F-REBASE-REVIEW-1's strand, unchanged on those systems and not accepted by
+    any decision); ``/4`` on the same fixture is the paired control."""
+
+    def split(self, system):
+        class Pin(SignedCarrier):
+            SYSTEM = system
+            FOLLOWUPS = ("concurrent",)
+        f = Pin("runTest")
+        self.addCleanup(f.doCleanups)
+        f.setUp()
+        f.prepare_candidate("item", {"pkg/a.py": "a = 2\n"}); f.acceptance("s1", frame=f.frame()); f.review()
+        saved = (f.item, f.o, f.task, f.result, f.x, f.cand)
+        f.prepare_change("concurrent", *SPLIT); f.review(); f.publish_change()
+        f.item, f.o, f.task, f.result, f.x, f.cand = saved
+        d = f.derive()
+        support = [d.j.supports_integration(r, d.s.n) for r in d.s.of_kind("REVIEW")
+                   if d.s.record(r)["target"] == {"transformation": f.x}]
+        return support, f.due().unmet, f.composed().admit(f.integrating_request())
+
+    def test_frozen_systems_keep_the_label_comparison(self):
+        for system in ("ssds-rules/1", "ssds-rules/2", "ssds-rules/3"):
+            with self.subTest(system=system):
+                support, unmet, got = self.split(system)
+                self.assertEqual(support, [False], "frozen: (unit, rev) labels under two structures")
+                self.assertIn("review", unmet)
+                self.assertEqual((got.decision, got.reasons), ("REJECT", ("STALE_RETAINED",)), got)
+
+    def test_cutover_ruleset_control(self):
+        support, unmet, got = self.split("ssds-rules/4")
+        self.assertEqual(support, [True])
+        self.assertEqual(unmet, ())
+        self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)

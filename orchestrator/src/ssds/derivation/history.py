@@ -69,7 +69,10 @@ class RecordFact:
 # on its exact triple across tenures (Manual §1.6, §5.10 (c), §10.3; 7b-iv repair B1).
 # Version 15 reads, on /4, a frame record's "was current when admitted" in its own frame at its position, so a frame
 # acceptance answering an ACCEPT that later loses currency derives REVALIDATE (Manual §10.2, §10.3; F-REVAL-1).
-DERIVATION_VERSION = "ssds-derivation/15"
+# Version 16 compares, on /4, a transformation review's judged content with what the integrated state gives the same
+# work by content and containment under one structure, and reads its coverage in the state it is admitted in
+# (Manual §1.5, §5.10 (b); SD-268 (a), (c); SC-F-REBASE-REVIEW-1).
+DERIVATION_VERSION = "ssds-derivation/16"
 
 
 class CheckpointInvalid(ValueError):
