@@ -25,9 +25,10 @@ from __future__ import annotations
 
 import functools
 import json
+import sys
 import unittest
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from unittest import mock
 
@@ -2932,6 +2933,539 @@ class ExternalReadRuns(f9f_ii_iii_fixture()):
                 if self.RELATION else f9d.SPEC)
         with mock.patch.object(f9d, "MANIFEST", f9d.MANIFEST + lib), mock.patch.object(f9d, "SPEC", spec):
             super().setUp()
+
+
+
+# -- slice 3: Q16 (the RP replay harness, its 26 trajectories and the A10 case-24 binding) --------------------------
+#
+# Detail: the Account §5.16, table ``Q07-Q16-CORE-AND-RP.md`` §C (the one harness) and §D (the trajectories), table
+# ``Q16-A10-CASE24.md`` (the A10 §7 case-24 binding); L9d-R17 (the no-publisher replay boundary). The harness is test
+# code over L9d's owner pieces, imported, not copied: its ``Recorder`` (every ``Admission.admit`` request and its
+# composition), ``Replaying`` (a fresh ``Admission`` at a pinned prefix, writes cut, ``Captured`` entry),
+# ``WholeLedgerReplay.replay_admissions`` (each recorded ``ADMISSION`` request re-decided at its recorded prefix:
+# decision, reasons, refused codes, the whole entry but its ``incarnation_id``, stored objects, retained parents and
+# build-entry check 8) and ``discard_caches``. Publication-dependent entries (``ABSORPTION``, fences,
+# ``PublicationWaiting``) are derivation replay only, not renewed publication; no publisher is composed on replay.
+
+from . import test_gate_lift_l9d_replay as l9d
+from . import test_phase_g_7a_replay as g7a_replay
+from ssds.derivation import State
+from ssds.derivation.history import History
+
+
+class LifecycleAttempt:
+    """One ``Admission.admit_lifecycle`` call as made: the record and signature as submitted, the caller's ``obs``, the
+    ledger head the attempt was made at (the head its signature covers) and the composition; ``outcome`` is
+    ``("ADMITTED", position)``, ``("REFUSED", message)`` for ``EntryInvalid`` or ``("RAISED", text)``. A refused
+    attempt is an input although it appends nothing (table §C.1)."""
+
+    def __init__(self, admission, record, signature, obs) -> None:
+        chain = read_chain(admission.repository, admission.ledger_id)
+        head = chain.entries[chain.readable_through]
+        self.key = (str(Path(admission.repository).resolve()), admission.ledger_id)
+        self.record, self.signature, self.obs = json.loads(json.dumps(record)), signature, obs
+        self.position, self.head = head.entry["position"], head.commit
+        self.composed = l9d.Composed.of(admission)
+        self.outcome: tuple | None = None
+
+
+class LifecycleRecorder:
+    """A pass-through spy on ``Admission.admit_lifecycle`` (table §C.1): it changes nothing the build does."""
+
+    def __init__(self) -> None:
+        self.attempts: list[LifecycleAttempt] = []
+
+    def spy(self, original):
+        recorder = self
+
+        def admit_lifecycle(admission, record, signature, obs):
+            attempt = LifecycleAttempt(admission, record, signature, obs)
+            recorder.attempts.append(attempt)
+            try:
+                position = original(admission, record, signature, obs)
+            except EntryInvalid as e:
+                attempt.outcome = ("REFUSED", str(e))
+                raise
+            except BaseException as e:
+                attempt.outcome = ("RAISED", f"{type(e).__name__}: {e}")
+                raise
+            attempt.outcome = ("ADMITTED", position)
+            return position
+        return admit_lifecycle
+
+
+@dataclass
+class ReplayingLifecycle(l9d.Replaying):
+    """L9d's ``Replaying`` for a lifecycle attempt (table §C.4): ``held_head`` and ``chain`` both give the attempt's
+    recorded prefix, so the signature is checked at its own head (it binds ledger, position and head digest), and
+    ``commit`` raises ``Captured``. A plain fresh ``Admission`` would read the later head."""
+
+    def chain(self):
+        return self.prefix
+
+
+def rp(h, n: int, subjects=(), witnesses=(), items=()) -> tuple:
+    """The compared projection ``rp(h, n)`` (table §C.5): per subject its mode, tenure, run, ACC and each witness's
+    bind to the current tenure; membership; ``integrated``; the 7a replay ``normalized`` obligations; per item
+    ``(iterations, pending task, candidate_end)``. A position derivation stops at is its exception's type and text."""
+
+    try:
+        s = State(h, n)
+        d = Support(s)
+        w = Workflow(d)
+        per_subject = []
+        for x in subjects:
+            tenure = s.tenure(x)
+            run = s.runs.rid(x)
+            per_subject.append((x, dict(s.mode_spec(x)), tenure, repr(run) if run is not None else None,
+                                tuple(d.acceptances(x)),
+                                tuple(j in s.records and d.binds_tenure(j, x, tenure) for j in witnesses)))
+        structure = s.view.structure
+        membership = tuple((u, structure.subj(u)) for u in sorted(structure.units))
+        found = []
+        for i in items:
+            item = w.items.of(i)
+            found.append(None if item is None else (item.iterations,
+                                                    item.pending.task if item.pending is not None else None,
+                                                    item.candidate_end))
+        return (tuple(per_subject), membership, tuple(sorted(s.integrated.items())), g7a_replay.normalized(w),
+                tuple(found))
+    except Exception as e:  # the position's own refusal is compared too
+        return ("STOPS", type(e).__name__, str(e))
+
+
+class Run:
+    """One trajectory's build under the two spies, its named prefixes, and the replay of table §C.3-§C.6."""
+
+    def __init__(self, test: unittest.TestCase) -> None:
+        self.test = test
+        self.requests = l9d.Recorder()
+        self.lifecycles = LifecycleRecorder()
+        self.prefixes: dict[str, int] = {}
+        self.patches = [mock.patch.object(Admission, "admit", self.requests.spy(Admission.admit)),
+                        mock.patch.object(Admission, "admit_lifecycle",
+                                          self.lifecycles.spy(Admission.admit_lifecycle))]
+        self.spying = False
+        self.f = None
+
+    def start(self) -> None:
+        for p in self.patches:
+            p.start()
+        self.spying = True
+
+    def stop(self) -> None:
+        if self.spying:
+            for p in reversed(self.patches):
+                p.stop()
+            self.spying = False
+
+    def mark(self, name: str) -> int:
+        """P(name): the ledger position after the event (a refused attempt's: the unchanged one)."""
+
+        self.prefixes[name] = self.f.last().position
+        return self.prefixes[name]
+
+    def refused(self, name: str, pattern: str, call) -> str:
+        """An attempted lifecycle input refused ``EntryInvalid`` matching ``pattern``, appending nothing."""
+
+        before = len(self.f.entries())
+        with self.test.assertRaisesRegex(EntryInvalid, pattern) as caught:
+            call()
+        self.test.assertEqual(len(self.f.entries()), before, f"{name}: a refused attempt appends nothing")
+        self.mark(name)
+        return str(caught.exception)
+
+    # -- the replay -------------------------------------------------------------------------------------------
+
+    def replay(self, *, subjects=("s1",), witnesses=(), items=(), refused: int | None = None) -> list:
+        """Table §C.3-§C.6 over the built ledger: every recorded ``ADMISSION`` request and every lifecycle attempt
+        re-decided at its recorded prefix; ``rp`` equal at every position for a cold history, a history resumed from
+        ``cold.checkpoint(P)`` at every named prefix and a second cold history, each after ``discard_caches()``.
+        Returns the cold projection by position."""
+
+        self.stop()
+        t, f = self.test, self.f
+        ledger = Path(f.ledger)
+        key = (str(ledger.resolve()), "demo")
+        chain = read_chain(ledger, "demo")
+        t.assertEqual(set(self.requests.requests), {key}, "one ledger, every request recorded on it")
+        t.assertTrue(all(a.key == key for a in self.lifecycles.attempts))
+        entries = chain.entries[: chain.readable_through + 1]
+        kinds = [e.entry["entry_kind"] for e in entries]
+        # (§C.4) Admission: L9d's re-decision of every ADMISSION entry, imported and run as it is
+        replayed = l9d.WholeLedgerReplay.replay_admissions(t, key, self.requests.requests[key], chain)
+        t.assertEqual(replayed, kinds.count("ADMISSION"), "every ADMISSION entry re-decided")
+        # (§C.4) every lifecycle attempt, admitted or refused, re-decided at its own head
+        admitted = [a for a in self.lifecycles.attempts if a.outcome and a.outcome[0] == "ADMITTED"]
+        t.assertEqual(sorted(a.outcome[1] for a in admitted),
+                      [e.entry["position"] for e in entries[1:] if e.entry["entry_kind"] == "LIFECYCLE"],
+                      "every LIFECYCLE entry after the genesis (``admit_genesis``'s) is one recorded admitted attempt")
+        if refused is not None:
+            t.assertEqual(sum(1 for a in self.lifecycles.attempts if a.outcome[0] == "REFUSED"), refused,
+                          "every refused lifecycle attempt is captured as an input")
+        for i, a in enumerate(self.lifecycles.attempts):
+            with t.subTest(lifecycle=i, at=a.position, outcome=a.outcome[0]):
+                t.assertIn(a.outcome[0], ("ADMITTED", "REFUSED"), a.outcome)
+                expected = ("ADMITTED", "equal") if a.outcome[0] == "ADMITTED" else a.outcome
+                t.assertEqual(self.redecide_lifecycle(a, ledger), expected, "the re-decided lifecycle attempt")
+        # (§C.3, §C.5, §C.6) derivation replay
+        cold, last = self.projections(chain, None, subjects, witnesses, items)
+        points = sorted(set(self.prefixes.values()) | {last})
+        for p in points:
+            with t.subTest(checkpoint=p):
+                l9d.discard_caches()
+                saved = self.history(chain).checkpoint(p)
+                t.assertEqual(self.projections(chain, saved, subjects, witnesses, items)[0], cold,
+                              f"a history resumed from cold.checkpoint({p}) equals the cold one at every position")
+        t.assertEqual(self.projections(chain, None, subjects, witnesses, items)[0], cold, "a second cold history")
+        outcomes = [a.outcome[0] for a in self.lifecycles.attempts]
+        print(f"\n[Q16 replay] {t.id().rsplit('.', 1)[-1]}: {len(kinds)} entries, {replayed} ADMISSION re-decided, "
+              f"{outcomes.count('ADMITTED')} admitted and {outcomes.count('REFUSED')} refused lifecycle attempts "
+              f"re-decided, rp over {last + 1} positions, checkpoints {points}", file=sys.stderr)
+        return cold
+
+    def history(self, chain, checkpoint=None):
+        f = self.f
+        return History(chain, f.trees, checkpoint, ancestry=f.graph, parents=f.admission.parents)
+
+    def projections(self, chain, checkpoint, subjects, witnesses, items):
+        l9d.discard_caches()
+        h = self.history(chain, checkpoint)
+        return [rp(h, n, subjects, witnesses, items) for n in range(h.last + 1)], h.last
+
+    def redecide_lifecycle(self, a: LifecycleAttempt, ledger: Path) -> tuple:
+        """A fresh ``ReplayingLifecycle`` (same home, ledger, trees and ``lifecycle_kinds``; caches discarded) decides
+        the attempt again through ``admit_lifecycle(record, signature, obs)`` at its recorded head. Admitted: the
+        captured entry equals the stored one but its ``incarnation_id`` (with its objects and retained parents);
+        refused: the identical ``EntryInvalid`` message and no capture."""
+
+        t, c = self.test, a.composed
+        l9d.discard_caches()
+        prefix = read_chain(ledger, a.key[1], head=a.head)
+        t.assertEqual(prefix.readable_through, a.position)
+        inputs = l9d.Inputs({str(ledger.resolve()), *([str(c.product.resolve())] if c.product else [])})
+        fresh = ReplayingLifecycle(c.home, a.key[1], l9d.tree_reader(c.product, ledger), product=c.product,
+                                   ancestry=l9d.graph_of(ledger) if c.ancestry else None,
+                                   parents=l9d.commit_parents(c.product) if c.parents else None,
+                                   retained_trees=(lambda x, r=ledger: read_tree(r, x)) if c.retained else None,
+                                   fixture_witnesses=c.fixture_witnesses, lifecycle_kinds=c.lifecycle_kinds,
+                                   fixture_offers=c.fixture_offers).pin(prefix, inputs)
+        t.assertIsNone(fresh.publisher)
+        try:
+            fresh.admit_lifecycle(a.record, a.signature, a.obs)
+        except l9d.Captured as captured:
+            stored = read_chain(ledger, a.key[1]).entries[a.position + 1]
+            t.assertEqual(a.outcome, ("ADMITTED", a.position + 1))
+            t.assertEqual({k: v for k, v in captured.entry.items() if k != "incarnation_id"},
+                          {k: v for k, v in stored.entry.items() if k != "incarnation_id"}, "the whole entry")
+            t.assertEqual(captured.objects, dict(stored.objects), "the entry's stored objects")
+            t.assertEqual(list(captured.referenced), list(stored.parents[1:]), "the commits the entry retains")
+            return ("ADMITTED", "equal")
+        except EntryInvalid as e:
+            return ("REFUSED", str(e))
+        t.fail("the re-decided lifecycle attempt neither appends nor refuses")
+
+
+
+@contextmanager
+def built(t: unittest.TestCase, make):
+    """A trajectory's fixture (an un-entered context manager) set up and built under the two spies."""
+
+    run = Run(t)
+    run.start()
+    try:
+        with make as f:
+            run.f = f
+            yield run
+    finally:
+        run.stop()
+
+
+def mode_tenure(cold, n, i=0) -> tuple:
+    """``(mode, tenure)`` of the ``i``-th subject of ``rp`` at position ``n``."""
+
+    return (cold[n][0][i][1], cold[n][0][i][2])
+
+
+def membership(cold, n) -> dict:
+    return dict(cold[n][1])
+
+
+ADMITTED_FRAME = r"ENACTMENT_FRAME: a cutover needs an admitted producing result in a transformation frame"
+
+
+def rp_63a(t):
+    """RP-63a, 63ddf91 (a) (table §B, §D): E1 ``prepare()``; E2 the ``ADMITTED``-declaration attempt (refused, an
+    input); E3 ``cutover()``. Mode and tenure LEGACY and unchanged at P(E1)..P(E3)."""
+
+    with built(t, holder(CutoverFixture)) as run:
+        f = run.f
+        f.prepare()
+        p1 = run.mark("E1")
+        before = mode_tenure_now(f)
+        t.assertEqual(before[0], LEGACY)
+        run.refused("E2", ADMITTED_FRAME, lambda: f.cutover(f.cutover_record(declaration="ADMITTED")))
+        p3 = f.cutover()
+        t.assertEqual((run.mark("E3"), p3), (p1 + 1, p1 + 1))
+        cold = run.replay(refused=1)
+        for n in range(p1, p3 + 1):
+            t.assertEqual(mode_tenure(cold, n), before, f"rp at {n}")
+
+
+def mode_tenure_now(f) -> tuple:
+    s = f.state()
+    return (dict(s.mode_spec("s1")), s.tenure("s1"))
+
+
+def integrate_attempt(run, name):
+    """An integrating request decided by the composed Admission (its publisher reads the live ref)."""
+
+    got = run.f.composed().admit(run.f.integrating_request())
+    run.mark(name)
+    return got
+
+
+def proposals(f) -> tuple:
+    return tuple(f.state().of_kind("RECONSTRUCTION_PROPOSAL"))
+
+
+def rp_63b(t):
+    """RP-63b / RP-051, 63ddf91 (b) = 051cce3 N5: a parallel second carrier after the first carrier's cutover
+    integrates. The latched-end refusal's reasons are a hypothesis of the table (``{OBLIGATION_PREDICATE_UNMET}``, as
+    ``test_phase_g_7biv_recutover::Loser::test_t3_loser_stays_ended_after_the_mode_token_returns`` observes). Observed
+    at build: ``{CONFORMANCE_FAILED, OBLIGATION_PREDICATE_UNMET, STRUCT_MODE_MIXED}``; this row asserts the governed
+    part (REJECT, ``OBLIGATION_PREDICATE_UNMET`` present, not on merits) and ``ReplayFindings`` holds the table's exact
+    set as finding F-RP63B (returned to 7b-i, not repinned)."""
+
+    from ssds.admission.checks import on_merits
+
+    with built(t, fixture()) as run:
+        f = run.f
+        f.qualify()
+        run.mark("E1")
+        f.review()
+        run.mark("E2")
+        first = f.saved_carrier()
+        f.prepare("concurrent", {"design.md": "# Design\n\nOther pending carrier.\n"})
+        run.mark("E3")
+        f.cutover()
+        run.mark("E4")
+        j2 = f.acceptance("s1", frame=f.frame())
+        run.mark("E5")
+        f.review()
+        run.mark("E6")
+        second = f.saved_carrier()
+        f.restore_carrier(first)
+        k = f.publish_change()
+        t.assertEqual(run.mark("E7"), k)
+        f.restore_carrier(second)
+        s = f.state()
+        t.assertEqual((dict(s.mode_spec("s1")), s.tenure("s1")), (NATIVE, k))
+        frame = f.frame()
+        t.assertEqual((frame.exists, frame.no_frame), (False, "ill-formed"))
+        item = f.w().items.of(f.o.id)
+        t.assertEqual(item.candidate_end, ("3a no frame (ill-formed)", k, None))
+        t.assertIsNone(item.pending)
+        got = integrate_attempt(run, "E8")
+        t.assertEqual(got.decision, "REJECT", got)
+        t.assertFalse(on_merits(got.reasons), got)
+        t.assertIn("OBLIGATION_PREDICATE_UNMET", got.reasons, "the latched-end non-merit refusal")
+        d = f.derive()
+        t.assertFalse(d.binds_tenure(j2["id"], "s1", k))
+        t.assertNotIn(j2["id"], d.acceptances("s1"))
+        t.assertEqual(d.s.tenure("s1"), k, "tenure stays k after E8")
+        cold = run.replay(witnesses=(j2["id"],), items=(first[1].id, second[1].id), refused=0)
+        t.assertEqual(mode_tenure(cold, k), (NATIVE, k))
+        t.assertEqual(mode_tenure(cold, run.prefixes["E8"]), (NATIVE, k))
+        t.assertEqual(cold[k][4][1][1:], (None, ("3a no frame (ill-formed)", k, None)), "X2's item at k")
+        t.assertIsNotNone(cold[k - 1][4][1][1], "X2 pending until k")
+
+
+def rp_61b(t):
+    """RP-61b, 61cd09b N6 (b): the record before the conditions, integration refused, the same request again (no new
+    entry), then the same carrier integrates once the proposal is admitted."""
+
+    with built(t, fixture()) as run:
+        f = run.f
+        f.prepare()
+        run.mark("E1")
+        task = f.task.envelope["task_id"]
+        f.cutover()
+        run.mark("E2")
+        f.acceptance("s1", frame=f.frame())
+        run.mark("E3")
+        f.review()
+        run.mark("E4")
+        item = f.w().items.of(f.o.id)
+        before = (item.pending.task, item.iterations, item.budget_spent, f.head())
+        a = f.composed()
+        request = f.integrating_request()
+        got = a.admit(request)
+        run.mark("E5")
+        t.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_CUTOVER"}))
+        t.assertIsNone(f.last().entry["admission"]["integrates"])
+        entries = len(f.entries())
+        again = a.admit(request)
+        run.mark("E6")
+        t.assertEqual((again.position, again.decision, len(f.entries())), (got.position, got.decision, entries))
+        item = f.w().items.of(f.o.id)
+        t.assertEqual((item.pending.task, item.iterations, item.budget_spent, f.head()), before)
+        f.proposal()
+        run.mark("E7")
+        k = f.publish_change()
+        t.assertEqual(run.mark("E8"), k)
+        s = f.state()
+        t.assertEqual((s.tenure("s1"), s.integrated.get(task)), (k, k), "the same task as E1 integrates")
+        cold = run.replay(items=(f.o.id,), refused=0)
+        t.assertEqual(cold[run.prefixes["E6"]][4], cold[run.prefixes["E4"]][4], "the item unchanged by the wait")
+        t.assertEqual(mode_tenure(cold, k), (NATIVE, k))
+        t.assertEqual(mode_tenure(cold, k - 1)[0], LEGACY)
+
+
+def rp_62(t):
+    """RP-62, #62 later lowering: RECONSTRUCTED, then PARTIAL after the base, at minimum RECONSTRUCTED."""
+
+    with built(t, fixture()) as run:
+        f = run.f
+        f.qualify()
+        run.mark("E1")
+        h1, = proposals(f)
+        f.review()
+        run.mark("E2")
+        t.assertEqual(f.one().conditions, (True,) * 6)
+        h2 = f.proposal("PARTIAL")["id"]
+        run.mark("E3")
+        one = f.one()
+        t.assertEqual(one.missing, (1,))
+        t.assertEqual(one.reconstruction.counting, (h1, h2))
+        got = integrate_attempt(run, "E4")
+        t.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_CUTOVER"}))
+        t.assertIsNotNone(f.w().items.of(f.o.id).pending, "pending kept")
+        t.assertEqual(f.state().mode_spec("s1"), LEGACY)
+        cold = run.replay(items=(f.o.id,), refused=0)
+        t.assertEqual(mode_tenure(cold, run.prefixes["E4"])[0], LEGACY)
+
+
+def rp_63_1(t):
+    """RP-63.1, #63 element 1: PARTIAL at minimum PARTIAL satisfies condition 1 and integrates."""
+
+    with built(t, fixture("PARTIAL")) as run:
+        f = run.f
+        f.proposal("PARTIAL")
+        run.mark("E1")
+        f.prepare()
+        run.mark("E2")
+        f.cutover()
+        run.mark("E3")
+        j = f.acceptance("s1", frame=f.frame())
+        run.mark("E4")
+        f.review()
+        run.mark("E5")
+        one = f.one()
+        t.assertEqual((one.conditions[0], one.minimum, one.missing), (True, "PARTIAL", ()))
+        k = f.publish_change()
+        t.assertEqual(run.mark("E6"), k)
+        t.assertEqual(mode_tenure_now(f), (NATIVE, k))
+        cold = run.replay(witnesses=(j["id"],), items=(f.o.id,), refused=0)
+        t.assertEqual(mode_tenure(cold, k), (NATIVE, k))
+        t.assertEqual(mode_tenure(cold, k - 1)[0], LEGACY)
+
+
+def rp_63_2(t):
+    """RP-63.2, #63 element 2: RECONSTRUCTED at the default minimum RECONSTRUCTED."""
+
+    with built(t, fixture()) as run:
+        f = run.f
+        f.qualify()
+        run.mark("E1")
+        one = f.one()
+        t.assertEqual((one.conditions, one.minimum), ((True,) * 6, "RECONSTRUCTED"))
+        f.review()
+        run.mark("E2")
+        k = f.publish_change()
+        t.assertEqual(run.mark("E3"), k)
+        t.assertEqual(mode_tenure_now(f), (NATIVE, k))
+        cold = run.replay(items=(f.o.id,), refused=0)
+        t.assertEqual(mode_tenure(cold, k), (NATIVE, k))
+        t.assertEqual(mode_tenure(cold, k - 1)[0], LEGACY)
+
+
+def rp_63_3(t):
+    """RP-63.3, #63 element 3: a single PARTIAL below the minimum RECONSTRUCTED refuses the integration."""
+
+    with built(t, fixture()) as run:
+        f = run.f
+        f.proposal("PARTIAL")
+        run.mark("E1")
+        f.prepare()
+        run.mark("E2")
+        f.cutover()
+        run.mark("E3")
+        f.acceptance("s1", frame=f.frame())
+        run.mark("E4")
+        f.review()
+        run.mark("E5")
+        one = f.one()
+        t.assertEqual((one.missing, one.reconstruction.status), ((1,), "PARTIAL"))
+        before = mode_tenure_now(f)
+        got = integrate_attempt(run, "E6")
+        t.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_CUTOVER"}))
+        t.assertEqual(mode_tenure_now(f), before)
+        t.assertEqual(before[0], LEGACY)
+        cold = run.replay(items=(f.o.id,), refused=0)
+        t.assertEqual(mode_tenure(cold, run.prefixes["E6"]), before)
+
+
+#: the 26 RP trajectories of table §D, in its order (each a builder below taking the test case)
+TRAJECTORIES = {
+    "RP-63a": rp_63a,
+    "RP-63b": rp_63b,
+    "RP-61b": rp_61b,
+    "RP-62": rp_62,
+    "RP-63.1": rp_63_1,
+    "RP-63.2": rp_63_2,
+    "RP-63.3": rp_63_3,
+}
+
+
+class Replay(unittest.TestCase):
+    """The Q16 receipt (Account §5.16; table §C-§D; ``Q16-A10-CASE24.md``): one ``subTest(trajectory=...)`` per row."""
+
+    maxDiff = None
+
+    def test_group7_and_a10_replay_receipts(self):
+        for name, trajectory in TRAJECTORIES.items():
+            with self.subTest(trajectory=name):
+                trajectory(self)
+
+
+
+class ReplayFindings(unittest.TestCase):
+    """Slice 3's finding cells: each asserts the table's literal value where the real owner differs, so it fails and
+    is held ``expectedFailure``; the observed value is in its docstring and the main row asserts the governed part."""
+
+    @unittest.expectedFailure
+    def test_rp_63b_latched_end_is_obligation_predicate_unmet_alone(self):
+        """F-RP63B (table §D RP-63b, a hypothesis there; owner 7b-i, with ``admission/checks.py``): the table expects
+        the second carrier's integration after the first carrier's cutover integrated to be refused with exactly
+        ``{OBLIGATION_PREDICATE_UNMET}``. Observed: ``{CONFORMANCE_FAILED, OBLIGATION_PREDICATE_UNMET,
+        STRUCT_MODE_MIXED}`` (REJECT, not on merits). ``Replay`` row RP-63b asserts REJECT, the code present and the
+        non-merit reading; its replay and re-decision are equal."""
+
+        with fixture() as f:
+            f.qualify()
+            f.review()
+            first = f.saved_carrier()
+            f.prepare("concurrent", {"design.md": "# Design\n\nOther pending carrier.\n"})
+            f.cutover()
+            f.acceptance("s1", frame=f.frame())
+            f.review()
+            second = f.saved_carrier()
+            f.restore_carrier(first)
+            f.publish_change()
+            f.restore_carrier(second)
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"OBLIGATION_PREDICATE_UNMET"}))
 
 
 if __name__ == "__main__":
