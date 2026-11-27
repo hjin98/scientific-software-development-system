@@ -3416,11 +3416,157 @@ def rp_63_3(t):
         t.assertEqual(mode_tenure(cold, run.prefixes["E6"]), before)
 
 
+import re as _re
+
+ALREADY_INTEGRATED = _re.escape("ENACTMENT_FRAME: the carrier enactment already integrated")
+WRONG_KIND = _re.escape("ENACTMENT_FRAME: the carrier needs its bound accepted item of the subject's "
+                        "authoring/migration kind")
+ALREADY_ADMITTED = _re.escape("ENACTMENT_FRAME: a cutover of this subject is already admitted in this enactment")
+
+
+def kind_fixture(kind, authority, item_kind):
+    """F-KIND(kind, authority, item_kind): the per-ledger ``BoundKindFixture`` of
+    ``test_phase_g_7a_admission::CarrierKinds::test_correct_authoring_kind_is_required_even_with_empty_writes``."""
+
+    from .test_lint import item_block
+
+    slots = '["claims", "unverified_assumptions", "deviations", "o1_content"' + (
+        ', "revision_assessments"' if authority in ("D1", "D2") else '') + ']'
+    block = item_block(kind=item_kind, extra_item=f'authority = "{authority}"\n' if authority else '',
+                       write_scope='[]', affected='["s1"]', scientific="NOT_APPLIES", o1_verifier='"REVIEW"',
+                       secondary="[]", dependencies="{}", slots=slots)
+    cls = type("BoundKindFixture", (CutoverFixture,), {
+        "INITIAL": l8i.NESTED.replace('kind = "D3"', f'kind = "{kind}"'), "BLOCK": block, "FOLLOWUPS": (),
+        "extra_policy": lambda f: f'[domains.{kind}]\ncutover_holders = ["{f.human()}"]\n'})
+    return holder(cls)
+
+
+def prepare_kind(f, authority):
+    values = dict(l8i.AUTHOR_SLOTS)
+    if authority in ("D1", "D2"):
+        values["revision_assessments"] = {"none": "NONE_MADE"}
+    f.prepare_candidate("item", {"pkg/a.py": "a = 1\n"}, values)
+
+
+def no_effect(t, f, run, name, pattern, call):
+    """A refused cutover attempt: no append, ``VIOLATION``, mode and tenure unchanged."""
+
+    s = f.state()
+    before = (s.of_kind("VIOLATION"), dict(s.mode_spec("s1")), s.tenure("s1"))
+    message = run.refused(name, pattern, call)
+    s = f.state()
+    t.assertEqual((s.of_kind("VIOLATION"), dict(s.mode_spec("s1")), s.tenure("s1")), before)
+    return message
+
+
+def rp_19(t):
+    """RP-19, §19 ``cutover_record_after_carrier_integrated_refused`` (model ``cases_s5_14_25.py``; catalogue §19.5),
+    four inputs on four ledgers, (True, False, False, False). L2's premise (a D4 ``MIGRATE`` carrier with no cutover
+    integrates as an ordinary integration) is the table's hypothesis: observed admissible here (``publish_change``
+    asserts ACCEPT)."""
+
+    with t.subTest(ledger="L1"), built(t, kind_fixture("D4", None, "MIGRATE")) as run:
+        f = run.f
+        prepare_kind(f, None)
+        p1 = run.mark("E1")
+        t.assertEqual(f.cutover(), p1 + 1)
+        run.mark("E2")
+        run.replay(refused=0)
+    with t.subTest(ledger="L2"), built(t, kind_fixture("D4", None, "MIGRATE")) as run:
+        f = run.f
+        prepare_kind(f, None)
+        run.mark("E1")
+        f.review()
+        run.mark("E2")
+        k = f.publish_change()
+        t.assertEqual(run.mark("E3"), k)
+        no_effect(t, f, run, "E4", ALREADY_INTEGRATED, lambda: f.cutover(f.cutover_record()))
+        t.assertEqual(dict(f.state().mode_spec("s1")), LEGACY)
+        cold = run.replay(refused=1)
+        t.assertEqual(mode_tenure(cold, run.prefixes["E4"])[0], LEGACY)
+    with t.subTest(ledger="L3"), built(t, kind_fixture("D2", None, "MIGRATE")) as run:
+        f = run.f
+        prepare_kind(f, None)
+        run.mark("E1")
+        no_effect(t, f, run, "E2", WRONG_KIND, lambda: f.cutover(f.cutover_record()))
+        run.replay(refused=1)
+    with t.subTest(ledger="L4"), built(t, kind_fixture("D2", "D2", "AUTHOR")) as run:
+        f = run.f
+        prepare_kind(f, "D2")
+        run.mark("E1")
+        f.cutover()
+        run.mark("E2")
+        no_effect(t, f, run, "E3", ALREADY_ADMITTED, lambda: f.cutover(f.cutover_record(quiescence=[
+            {"run": {"kind": "BRANCH", "locator": "another"}, "disposition": "PINNED"}])))
+        run.replay(refused=1)
+
+
+def rp_61a_c(t):
+    """RP-61a/c, 61cd09b N6 (a) the designated human and (c) the kinds. (c)'s other two ledgers are RP-19's L1
+    (admitted) and L3 (refused), not rebuilt here; the two added ledgers refuse the other direction."""
+
+    with t.subTest(case="a"), built(t, holder(CutoverFixture)) as run:
+        f = run.f
+        f.prepare()
+        run.mark("E1")
+        agent = with_id({**f.cutover_record(), "actor": "agent:untrusted/1", "actor_class": "AGENT"})
+        no_effect(t, f, run, "A1", "verifying approval", lambda: f.cutover(agent))
+        human_b = human_key_id(f.public_b)
+        no_effect(t, f, run, "A2", "AUTH_ACTOR", lambda: f.cutover(f.cutover_record(actor=human_b),
+                                                                    private=f.private_b))
+        f.cutover()
+        run.mark("E2")
+        run.replay(refused=2)
+    for kind, authority in (("D4", "D3"), ("D3", "D2")):
+        with t.subTest(case="c", kind=kind, authority=authority), built(t, kind_fixture(kind, authority,
+                                                                                         "AUTHOR")) as run:
+            f = run.f
+            prepare_kind(f, authority)
+            run.mark("E1")
+            no_effect(t, f, run, "E2", WRONG_KIND, lambda: f.cutover(f.cutover_record()))
+            run.replay(refused=1)
+
+
+def rp_f03(t):
+    """RP-f03, f03b15e N5: a late record after the carrier integrated is refused with no mode effect; the further
+    iteration's cutover needs and gets a new enactment."""
+
+    with built(t, holder(CutoverFixture)) as run:
+        f = run.f
+        f.prepare(files={"pkg/a.py": "a = 2\n"})
+        run.mark("E1")
+        e1, o1 = f.task.envelope["task_id"], f.o.id
+        f.review()
+        run.mark("E2")
+        k = f.publish_change()
+        t.assertEqual(run.mark("E3"), k)
+        violations = f.state().of_kind("VIOLATION")
+        no_effect(t, f, run, "E4", ALREADY_INTEGRATED, lambda: f.cutover(f.cutover_record()))
+        s = f.state()
+        t.assertEqual(dict(s.mode_spec("s1")), LEGACY)
+        t.assertEqual(s.of_kind("VIOLATION"), violations)
+        t.assertIsNone(f.w().items.of(o1).pending)
+        t.assertEqual(s.integrated[e1], k)
+        t.assertEqual(cutover.records(s, e1, "s1"), ())
+        f.prepare("concurrent", {"pkg/a.py": "a = 2\n", "design.md": "# Design\n\nNext iteration.\n"})
+        p5 = run.mark("E5")
+        t.assertNotEqual(f.task.envelope["task_id"], e1)
+        t.assertEqual(f.cutover(), p5 + 1)
+        run.mark("E6")
+        t.assertEqual(len(cutover.records(f.state(), f.task.envelope["task_id"], "s1")), 1)
+        cold = run.replay(items=(o1, f.o.id), refused=1)
+        t.assertEqual(mode_tenure(cold, run.prefixes["E4"])[0], LEGACY)
+        t.assertEqual(dict(cold[k][2]).get(e1), k)
+
+
 #: the 26 RP trajectories of table §D, in its order (each a builder below taking the test case)
 TRAJECTORIES = {
+    "RP-19": rp_19,
     "RP-63a": rp_63a,
     "RP-63b": rp_63b,
     "RP-61b": rp_61b,
+    "RP-61a/c": rp_61a_c,
+    "RP-f03": rp_f03,
     "RP-62": rp_62,
     "RP-63.1": rp_63_1,
     "RP-63.2": rp_63_2,
