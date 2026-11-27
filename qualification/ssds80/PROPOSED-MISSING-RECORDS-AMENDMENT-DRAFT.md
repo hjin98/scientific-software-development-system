@@ -38,7 +38,7 @@ Retain the existing paragraph and vocabulary, adding `missing_records`. Append:
 > or a task admitting that it prepared gate evidence. It creates no second result for a task.
 >
 > For this slot the general §13.5 narrative-reference and `NONE` alternatives do not satisfy
-> the typed obligation. Absent, null, empty, `NONE` and narrative-only values remain readable
+> the typed obligation. Absent, null, an untyped empty value, `NONE` and narrative-only values remain readable
 > as unanswered disclosures and are `INCOMPLETE` where required, following §8.3 step 7;
 > they are never synthesized into an empty inventory. Unknown field/enum/type remains a
 > schema refusal. Earlier schema records are not re-adjudicated. A required unanswered
@@ -383,6 +383,33 @@ retain their historical core and meaning; later gaps affect a new decision, neve
 admission history or automatically revoke an older judgment. Existing support/veto rules
 can independently change what that older judgment supports.
 
+<a id="companion-texts"></a>
+
+## Proposed companion texts (Manual §13.6, catalogue §16.6)
+
+**PROPOSED, not accepted.** These are the companion texts that the Manual §13.5 text ("This requirement also augments
+each §13.6 system contract") and the Manual §16.6 text above own as consequences. They are drafted so that the
+cross-family review and a later verbatim application see every text. They add no rule beyond SD-261 and SD-262.
+
+**Manual §13.6.** Append to the paragraph:
+
+> On the activated `ssds-rules/4` schema, each of these contracts also requires the typed `missing_records` slot
+> (§13.5) on every new `TASK_RESULT`, an empty inventory included, whatever the outcome or `scientific` flag. Its
+> general narrative-reference and `NONE` alternatives do not satisfy it: an omitted, `NONE` or narrative-only slot is
+> `INCOMPLETE` and refuses every passing judgment and principal decision in its request (§8.3 step 7). Contracts on
+> earlier schemas are unchanged, and their records are read as recorded. *[Proposed amendment A14, SD-261.]*
+
+**Catalogue §16.6.** Its text is identical to Manual §16.6 today, and it takes the same text:
+- In evidence-core item 1, the clause beginning "known missing realized records" (to the end of its parenthesized
+  class list) is replaced by the item-1 text proposed for Manual §16.6 above, word for word.
+- In Rules, the first two sentences are replaced by the Rules text proposed for Manual §16.6 above, word for word,
+  after the `Rules:` label. The sentence on a `NATIVE` D1/D2 revision without a counting revision-assessment record,
+  and the inspector-entry sentence, are retained.
+- After Rules, append the paragraph beginning "Let `classes(H,T)` be the effective classes", the exact missing-class
+  term block and the paragraph beginning "Unknown coverage is a separate term", word for word as above. The Manual
+  §16.6 section above states these without a placement instruction, so their placement in catalogue §16.6 is
+  proposed here. Whether the Manual also carries them is for the review.
+
 ## Consequential choices and acceptance boundary
 
 C75 and C76 are stakeholder decisions: SD-261 chose C75 option A and SD-262 chose C76 option A with
@@ -407,7 +434,8 @@ record is recreated, destroyed or made publicly accessible by this draft; privat
 content remains behind existing access/redaction controls, with limits displayed.
 
 Before build: obtain the cross-family review of this decided form; accept and apply
-this Manual amendment as A14 with its companion catalogue §16.6 / §13.6 routes; settle and Review
+this Manual amendment as A14 with its companion texts for Manual §13.6 and catalogue §16.6
+([proposed below](#companion-texts)); settle and Review
 register rows under §5.6; freeze 7b-0's actual schema, reason codes, policy-qualified review
 and human routes, population query, retained-core form, witness enumeration and real-owner cases.
 The builder must demonstrate an admitted end-to-end resolution, including an already
@@ -426,6 +454,11 @@ lineage is required. No schema-`REJECT` of old absent-slot records is proposed. 
 `/4` result, omission/NONE/narrative-only is a readable unanswered disclosure, `INCOMPLETE`
 under SD-261's result-only check, not a schema-`REJECT`. Malformed supplied typed shapes,
 unknown members/enums and unreadable schemas retain their ordinary schema refusals.
+The boundary between an unanswered value (`INCOMPLETE`) and a malformed typed shape (a schema refusal) is fixed today
+only by the design model's `slot_shape`. It reads as unanswered: absent or null; an untyped empty value (`''`, `[]`
+or `{}`); a bare narrative reference; or a general `NONE` reason. Every other value that is not the exact typed form
+is a schema refusal, including a partly filled typed inventory. No text above states this boundary, so 7b-0
+detailing must state it in the `/4` wire schema.
 All unchanged kinds/fields remain `READ` under their existing bound-system meaning.
 The human route's content contracts use existing content-reference fields; no additional record
 field migration is implied. Exact wire schema number/encoding is 7b-0 detailing, but its
@@ -459,6 +492,9 @@ Base: this file at `dd7be1bf` (blob `1d025200ddf2cebeda7abcd4406f3216d1d15f82`).
 | Manual §13.5, conflicts | "or, if selected, C's eligible human answer" becomes the human route | SD-262 (option C) |
 | Manual §13.5, waiting paragraph | "C76-A's cost" and "only eligible review under A" restated with the human route as the supplement for an answered-review strand | SD-262 (A with C) |
 | Manual §13.5, human route | the former "C76-C alternative wording (only if selected)" section becomes part of §13.5. Its rule is unchanged; only these wordings changed: "In addition to the review route", "defined in catalogue §13.5" and "the review route's resolutions", and its "not an unqualified owner exemption" sentence moved in | SD-262 (option C) |
+| Former C76-C preamble | its "C supplements A with an existing human-attention route for disputed or stranded entries" is dropped, with the rest of the preamble. "For disputed or stranded entries" is not carried into §13.5: the operative rule already had no such restriction, and SD-262 states none, so nothing widens | SD-262 (option C) |
+| Manual §13.5, third paragraph; §27.2 declaration | "empty" becomes "an untyped empty value" (wording only, distinct from the typed empty inventory SD-261 admits); the §27.2 paragraph states that the unanswered-versus-schema-refusal boundary is fixed today only by the model's `slot_shape` and is owed to 7b-0 detailing | SD-261 (no rule added) |
+| Companion texts | Manual §13.6's appended sentence and catalogue §16.6's same-text replacements drafted, proposed ([companion texts](#companion-texts)); the placement of the exact missing-class term in catalogue §16.6 is proposed for the review | SD-261, SD-262 |
 | Catalogue content contract | "for C" becomes "for the human route"; "if C is selected, `replaces` becomes a tagged union" stated as the rule; C's cost note kept | SD-262 (option C) |
 | Catalogue §13.5 row, grammar and rules | trigger cites SD-261; `replaces: unique [ResolutionRef]` with the two-identity tagged union; the `HUMAN_DECISION` supplies human-route provenance; sufficiency judged by review or human; S3 joins human resolutions to their answer | SD-261; SD-262 (option C) |
 | Coverage witness and witness kinds | "For C75-A" and "C76 separately controls" replaced by the SDs | SD-261; SD-262 |
@@ -495,11 +531,14 @@ before, this is a bounded thought experiment, not a production oracle or a quali
    chose, says "policy-authorized authenticated human owner/stakeholder", and the text keeps that wording: policy
    authorizes both. Whether the stakeholder needs no separate policy authorization is for the review or the
    stakeholder to say.
-2. **Exact companion texts.** The verbatim companion texts for §13.6 and catalogue §16.6 are owned by the text above
-   as consequences but are not drafted here. The register rows of S-38 are proposed deltas, to be settled and
-   Reviewed under §5.6.
+2. **Companion texts, now drafted.** The verbatim companion texts for Manual §13.6 and catalogue §16.6 are drafted,
+   proposed, in [companion texts](#companion-texts). Left to the review: whether
+   the Manual also carries the exact missing-class term, and whether catalogue §13.6's table needs a mirror of the
+   Manual §13.6 sentence, given that the catalogue §13.5 row's trigger already names every new `/4` result. The
+   register rows of S-38 are proposed deltas, to be settled and Reviewed under §5.6.
 3. **Detailing and later decisions.** The exact `/4` wire schema, the reason codes and the content-ref transport and
-   question/answer join (SD-211) are 7b-0 detailing. Any automatic no-strand guarantee needs its own §10.2 decision.
+   question/answer join (SD-211) are 7b-0 detailing, as is the boundary between an unanswered value and a malformed
+   typed shape (see the §27.2 paragraph). Any automatic no-strand guarantee needs its own §10.2 decision.
 
 **Review requested:** a cross-family (Codex) review of this decided form against SD-261, SD-262 and the Repair 1
 text, then the stakeholder's acceptance as A14, before 7b-0's slice 2 is detailed against it.
