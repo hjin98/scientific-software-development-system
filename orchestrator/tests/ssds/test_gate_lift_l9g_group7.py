@@ -35,11 +35,13 @@ from unittest import mock
 from ssds.admission.engine import Admission, BoundaryRefused, integration_frame, shadow_boundary
 from ssds.admission.genesis import admit_genesis, prepare_genesis
 from ssds.admission.request import EntryInvalid, request_id, request_message
-from ssds.content import Entry, merge_text
+from ssds.content import Entry, Term, merge_text
 from ssds.content.structure import decl_to_json
 from ssds.content.git import read_tree
 from ssds.derivation import F, Support, T, Workflow, cutover, derive, icommit_spec, queries, transformation_of
-from ssds.derivation.frames import frame_at, frame_of
+from ssds.derivation.frames import Transformation, frame_at, frame_of, frame_state
+from ssds.derivation.support import native_continuation
+from ssds.dispatcher.effects import IntegrationCommitWriter
 from ssds.derivation.s3 import Consequences
 from ssds.derivation.workflow import INVESTIGATOR
 from ssds.derivation.state import Policy
@@ -364,7 +366,9 @@ class Prospective(unittest.TestCase):
         its_original_enactment``; an own acceptance in the rebased frame is the in-test positive control.
 
         Observed mechanism (stated, not an owner's expected value): the refusal is reached through j's target triple
-        (s1's ``scope_id`` and ``rev`` under S2); Y's declaration delta equals X's."""
+        (s1's ``scope_id`` and ``rev`` under S2); Y's declaration delta equals X's. The structure clause alone is
+        discriminated by ``test_structure_clause_older_head_rebase_at_admission`` and
+        ``test_structure_clause_native_continuation_binds_once`` below."""
 
         before, after = 'scope = [{ prefix = "pkg/" }]', 'scope = [{ prefix = "pkg/" }, { file = "pkg/a.py" }]'
         with fixture() as f:
@@ -400,6 +404,133 @@ class Prospective(unittest.TestCase):
             j2 = f.acceptance("s1", frame=f.frame())
             self.assertEqual(f.one().missing, ())
             k = f.publish_change(integrates=final.x.id)
+            d = f.derive()
+            self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1")), (NATIVE, k))
+            self.assertTrue(d.binds_tenure(j2["id"], "s1", k))
+            self.assertFalse(d.binds_tenure(j["id"], "s1", k))
+            self.assertEqual(d.acceptances("s1"), [j2["id"]])
+
+    def test_structure_clause_older_head_rebase_at_admission(self):
+        """Q09's structure clause alone (check B2 of d4dc9c8f, F-Q09-MECHANISM); cases_s5_7.py
+        structure_changed_does_not_count (False); Manual §7.6 ("with the same structure"; Rebase: "a structural record
+        also needs unchanged proposed structure"); catalogue §7.6 condition 2, ``Δ_Σ(X) = Δ_Σ(X_0)``.
+
+        History, every step through the real owners: an ordinary admitted change Z moves ``design``'s scope from
+        ``path`` to ``file`` (head ``H0`` to ``H1``); the carrier X (base ``H1``) restores ``path`` and writes
+        ``design.md``, so ``Δ_Σ(X) = {(design, scope)}``. The Dispatcher's rerun writer writes ``icommit(X, H0)``, the
+        merge-branch rebase ``X'`` onto the older admitted head ``H0`` (catalogue §8.3 step 2: ``B'`` an admitted head),
+        and j, an ACCEPTANCE of s1, declares frame ``X'``. ``H0`` already holds ``path``, so ``Δ_Σ(X') = {}``. The head
+        never moves the manifest after X's result (no I1 end 3), Admission integrates ``Y = X`` (unmoved), and j names
+        the very triple ``Y`` integrates, in X's own enactment, current in ``D_n[X]``: only the structure differs.
+
+        Positive controls: j is a witness in its own frame ``D_n[X']``; X's own j2 in frame X makes condition 3 hold,
+        integrates and binds, while j never binds."""
+
+        manifest = ".ssds/manifest.toml"
+        path, file = 'scope = [{ path = "design.md" }]', 'scope = [{ file = "design.md" }]'
+        with fixture() as f:
+            h0 = f.head()
+            f.prepare_change("concurrent", path, file)  # Z: an ordinary admitted declaration change, not on s1
+            f.review()
+            f.publish_change()
+            h1 = f.head()
+            f.proposal()
+            m1 = f.state().h.tree(f.state().n)[manifest].data.decode()
+            f.prepare(files={"design.md": "# Design\n\nThe carrier's own change.\n",
+                             manifest: m1.replace(file, path) + "# the carrier's note\n"})
+            f.cutover()
+            s = f.state()
+            x = transformation_of(s, f.x)
+            spec = icommit_spec(x, h0, f.trees, manifest, "demo")
+            y = transformation_id(h0, spec.commit)
+            written = IntegrationCommitWriter(f.product, governed_product=f.governed).write(spec, y)
+            xp = Transformation(y, h0, spec.commit, (), f.x)
+            rebased = frame_at(s.h, s.n, xp, s.enactment(f.x))
+            triple = {"subject": "s1", "scope_id": rebased.view.scope_id("s1"), "rev": rebased.view.rev("s1")}
+            j = record("ACCEPTANCE", target=triple, outcome="PASS", actor=f.human(), basis=[content("s1", triple["rev"])],
+                       frame={"transformation": y, "base": h0, "candidate": spec.commit, "adopts": [], "rebases": f.x})
+            got = f.by_human(*attested(j))
+            self.assertIn(j["id"], got.admitted, got)
+            f.review()
+            s = f.state()
+            final = integration_frame(f.cand, Support(s))
+            with self.subTest(step="premise"):
+                self.assertEqual((x.base, spec.branch, written), (h1, "merge", spec.commit))
+                self.assertEqual((s.h.rebased(y, s.n), s.enactment(y)), (f.x, s.enactment(f.x)), "X's own enactment")
+                self.assertIsNotNone(f.w().items.of(f.o.id).pending, "no I1 end: the head never moved the manifest")
+                self.assertEqual((final.x.id, final.x.rebases), (f.x, None), "Y = X on the unmoved branch")
+                self.assertEqual(j["target"], {"subject": "s1", "scope_id": final.view.scope_id("s1"),
+                                               "rev": final.view.rev("s1")}, "j names the triple Y integrates")
+                made_in = frame_at(s.h, s.position_of(j["id"]), transformation_of(s, y), s.enactment(y))
+                self.assertEqual(made_in.structure_delta, {})
+                self.assertEqual(final.structure_delta,
+                                 {("design", "scope"): (Term(kind="path", file="design.md", arg=None),)})
+                self.assertNotEqual(Support(frame_state(s.h, s.n, f.x, s)).current(j["id"]), 0, "j's basis holds")
+                self.assertEqual(list(Support(s).prospective_witnesses(frame_state(s.h, s.n, y, s), "s1")), [j["id"]],
+                                 "j is a witness under its own structure")
+            with self.subTest(step="structure_only"):
+                self.assertEqual((f.one().missing, f.one().acceptance), ((3,), None))
+                self.assertFalse(Support(s).prospectively_accepted(f.x, "s1"))
+                prior = s.tenure("s1")
+                ref = f.ref()
+                got = f.composed().admit(f.integrating_request())
+                self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"ENACTMENT_CUTOVER"}), got)
+                self.assertIsNone(f.last().entry["admission"]["integrates"])
+                d = f.derive()
+                self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1"), f.ref()), (LEGACY, prior, ref))
+                self.assertEqual(d.acceptances("s1"), [])
+            with self.subTest(step="own_acceptance"):
+                j2 = f.acceptance("s1", frame=f.frame())
+                self.assertEqual(f.one().missing, ())
+                k = f.publish_change()
+                d = f.derive()
+                self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1")), (NATIVE, k))
+                self.assertTrue(d.binds_tenure(j2["id"], "s1", k))
+                self.assertFalse(d.binds_tenure(j["id"], "s1", k))
+                self.assertEqual(d.acceptances("s1"), [j2["id"]])
+
+    def test_structure_clause_native_continuation_binds_once(self):
+        """``binds_tenure``'s structure clause alone (check B2 of d4dc9c8f): on ``/4`` a NATIVE s1 whose tenure restarts
+        only because X changes its scope is no promotion, restoration or cutover (``native_continuation``), so no
+        enactment proof filters its acceptances and catalogue §7.6 conditions 1-4 alone decide ``bind(j)`` (7b-iii-R5).
+        Oracle: Manual §7.6, catalogue §7.6 condition 2; cases_s5_7.py structure_changed_does_not_count (False).
+
+        The same older-head rebase as the test above: Z moves ``design``'s scope to ``file``; X restores ``path`` and
+        widens s1's scope, so ``Δ_Σ(X) = {(s1, scope), (design, scope)}`` and ``Δ_Σ(X'_{H0}) = {(s1, scope)}``. j in
+        frame ``X'`` and the control j2 in frame X name one triple; the integration of ``Y = X`` binds j2 and not j."""
+
+        manifest = ".ssds/manifest.toml"
+        path, file = 'scope = [{ path = "design.md" }]', 'scope = [{ file = "design.md" }]'
+        narrow, wide = 'scope = [{ prefix = "pkg/" }]', 'scope = [{ prefix = "pkg/" }, { file = "pkg/a.py" }]'
+        with fixture(source=NATIVE) as f:
+            h0 = f.head()
+            f.prepare_change("concurrent", path, file)
+            f.review()
+            f.publish_change()
+            m1 = f.state().h.tree(f.state().n)[manifest].data.decode()
+            f.prepare(files={manifest: m1.replace(file, path).replace(narrow, wide)})
+            s = f.state()
+            spec = icommit_spec(transformation_of(s, f.x), h0, f.trees, manifest, "demo")
+            y = transformation_id(h0, spec.commit)
+            IntegrationCommitWriter(f.product, governed_product=f.governed).write(spec, y)
+            rebased = frame_at(s.h, s.n, Transformation(y, h0, spec.commit, (), f.x), s.enactment(f.x))
+            triple = {"subject": "s1", "scope_id": rebased.view.scope_id("s1"), "rev": rebased.view.rev("s1")}
+            j = record("ACCEPTANCE", target=triple, outcome="PASS", actor=f.human(), basis=[content("s1", triple["rev"])],
+                       frame={"transformation": y, "base": h0, "candidate": spec.commit, "adopts": [], "rebases": f.x})
+            got = f.by_human(*attested(j))
+            self.assertIn(j["id"], got.admitted, got)
+            j2 = f.acceptance("s1", frame=f.frame())
+            f.review()
+            s = f.state()
+            with self.subTest(step="premise"):
+                self.assertEqual(j["target"], j2["target"], "one triple")
+                self.assertNotEqual(triple["scope_id"], s.view.scope_id("s1"), "s1's tenure restarts at integration")
+                self.assertEqual(s.mode_spec("s1"), NATIVE)
+                self.assertTrue(native_continuation(f.frame(), "s1"))
+                self.assertEqual(set(rebased.structure_delta), {("s1", "scope")})
+                self.assertEqual(set(f.frame().structure_delta), {("s1", "scope"), ("design", "scope")})
+                self.assertNotEqual(Support(frame_state(s.h, s.n, f.x, s)).current(j["id"]), 0, "j's basis holds")
+            k = f.publish_change()
             d = f.derive()
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1")), (NATIVE, k))
             self.assertTrue(d.binds_tenure(j2["id"], "s1", k))
