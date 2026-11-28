@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: accepted for detailing at revision 10; revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; not built; revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: accepted for detailing at revision 10; revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -1520,9 +1520,10 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
   assessment). Bounded by I7's role rule.
 - **The `role_sat` defect** (I2) is confirmed by the check's probe. It touches no real ledger (F1 refuses every
   candidate there) and is repaired at L4.
-- **End 9 until it is built** (revision 17). On `ssds-rules/4`, with part (a) as repaired after its check (B1),
-  Admission refuses `STALE_RETAINED` for an integration whose judged content moved. So on the members probed, no
-  such candidate integrates with its old review. But it is not ended either:
+- **End 9 until it was built** (revision 17): **retired on `ssds-rules/4`**, where end 9 is built (`76c09c8b`), and
+  **standing on `/1` to `/3`** (below). Before that build, on `ssds-rules/4`, with part (a) as repaired after its check
+  (B1), Admission refused `STALE_RETAINED` for an integration whose judged content moved. So on the members probed, no
+  such candidate integrated with its old review. But it was not ended either:
   - **No attempt is made.** In the Dispatcher-driven flow `integration_due` shows `review` unmet, so no integrating
     request is submitted and no merit refusal (end 2) ever occurs. The wait is unbounded in practice.
   - **How it can end:** only by an integrating request submitted by hand (refused on merit, end 2), by another latch
@@ -1544,7 +1545,11 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
       into an anchor-scoped unit of another kind, so such a candidate **does** integrate there. That is by reading
       (the labels are equal), not executed; the check's B1 probe P1 executed it on `/4` before part (a)'s repair.
 
-    Both are frozen behaviour, disclosed, not repaired.
+    Both are frozen behaviour, disclosed, not repaired: the residual stands on those systems.
+  - **On `/4`, retired by the build:** a candidate ends at end 9 at the first admitted head where the support check
+    fails, so the item takes its next iteration, `REVIEW(X)` and every `REVALIDATE` about `X` stop, and an integrating
+    request racing the end is refused `OBLIGATION_PREDICATE_UNMET`
+    (`orchestrator/tests/ssds/test_phase_g_judged_content_moved.py`). No adverse judgment is needed to end it.
 - **End 9's reach** (I1, the reading taken): any concurrent carve of another kind anywhere inside a composite `X`
   changed ends `X`, though `X` did not write those bytes. That is a re-iteration per such carve while `X` is
   pending. Disclosed at L10 unless the owner narrows the reading to the bytes `X` wrote.
@@ -1826,7 +1831,9 @@ second human answer.
 - **What is decided and what is proposed:** SD-268 (b) decides only the end and I6's amendment. The end's number,
   its precedence among simultaneous ends, and the L10 disclosure of the frozen systems' strand are marked as
   proposals.
-- **Status:** written and checked (the checks below), not built (SD-268 (b): "written and checked before it is built").
+- **Status:** written and checked (the checks below) before it was built (SD-268 (b): "written and checked before it
+  is built"). End 9 is built on `ssds-rules/4` at `76c09c8b`, cache `ssds-derivation/18` at `55f67eaa` (branch
+  `claude/end9`), with its reach as SD-274 decides it (stakeholder record item 146: every byte of `W`).
 - **Its first check** (Claude, independent, on `d60c87da`) was **NO-PASS** on two blockers:
   - B1, part (a): the guard read ownership only in `tree(C)`, never in `M_n(X)`, so an anchor-scoped carve of
     another kind integrated. Repaired in part (a): the guard reads `M_n(X)` too, mapping bytes by content, and
