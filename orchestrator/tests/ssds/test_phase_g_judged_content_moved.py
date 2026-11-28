@@ -13,14 +13,29 @@ The support check is SD-268 (a)'s ``Judgments.same_work_content`` (its own modul
 integration attempted, and an integrating request racing the end is refused ``OBLIGATION_PREDICATE_UNMET`` (I6 (3)).
 ``ssds-rules/1`` to ``/3`` are frozen (7a-R1, SD-229): no end 9, so the design's §10 residual stands there.
 
-Not covered here: a ``CONTRACT`` candidate's end 9 (``ContractCandidate`` inherits ``PendingReading._end_at``; the
-design's proposal, for the owner to confirm) and the retained same-prose enactment member (the challenge check's F5).
+The design revision 18 (after the build check of ``500994d0``): end 9 is read last at each head, after ends 3a, 3, 5,
+8 and 4, so a same-head tie records the other end (pinned here at the owner, with the tie forced); under a live freeze
+it is not read; and a pending ``CONTRACT`` candidate (I12's proposal, inherited) ends at end 9 when a one-request
+``CONTRACT`` integration of another item of its plan carves plan bytes it wrote into a unit of another kind, on a
+``/4`` port of L7f's ``ContractLedger`` (real ``Admission`` and ``Publisher``).
+
+Not covered here: the retained same-prose enactment member (the challenge check's F5), owed by the design revision 18
+until a reachable history for it is named.
 """
 
-from unittest import TestCase
+from dataclasses import replace
+from functools import partial
+from unittest import TestCase, mock
 
+from ssds.admission.genesis import admit_genesis
 from ssds.derivation import Workflow, derive
-from ssds.ledger.read import read_chain
+from ssds.derivation.items import ContractCandidate, PendingReading
+from ssds.derivation.state import triple_key
+from ssds.dispatcher.requests import integration_due
+from ssds.ledger.read import read_chain, with_id
+from . import test_admission_requests as requests
+from . import test_gate_lift_l7f_contract as l7f  # its TestCase classes stay out of this namespace
+from ._scenario import adjudication, attested, challenge
 from .test_gate_lift_l8i_integration import SignedCarrier, author_block
 from .test_phase_g_7a_schema import LEGACY, NATIVE
 from . import test_phase_g_judged_content_one_structure as one  # its TestCase classes stay out of this namespace
@@ -353,3 +368,250 @@ class FrozenSystems(TestCase):
         self.assertEqual(support, [False])
         self.assertIn("pending", unmet)
         self.assertEqual(item.candidate_end, (END9, k, None))
+
+
+class Precedence(Ends, TestCase):
+    """The design revision 18: end 9 is read last at each head. Where end 8 or end 4 holds at the carve's head, that end
+    is recorded, with its route (a keyed end 4's ``COORDINATE``), never end 9. The tie is forced at its owner (no
+    natural same-head tie of these ends is built): the carve is real, so end 9's condition holds at the same head."""
+
+    def carved(self, f):
+        self.carrier(f, {"pkg/a.py": "a = 2\n"}, cutover=False)
+        k = self.manifest_change(f, "concurrent", *carve("EVIDENCE_RECORD"))
+        self.assertFalse(f.derive().j.same_work_content(f.x, k), "end 9's condition holds at the same head")
+        return k
+
+    def test_a_keyed_end_4_at_the_carve_head_is_recorded_with_its_route(self):
+        with signed(NATIVE) as f:
+            k = self.carved(f)
+            d = f.derive()
+            (rid,) = [r for r in d.s.of_kind("REVIEW") if d.s.record(r)["target"] == {"transformation": f.x}]
+            real = PendingReading._iteration_end
+
+            def tie(reading, latest, at):
+                return ("4 adverse prospective acceptance", at, rid) if at == k else real(reading, latest, at)
+
+            with mock.patch.object(PendingReading, "_iteration_end", tie):
+                _, item = self.reading(f)
+                self.assertEqual(item.candidate_end, ("4 adverse prospective acceptance", k, rid))
+                self.assertEqual(item.route.route, f"COORDINATE:acceptance:{rid}", "R39's keyed route is kept")
+
+    def test_end_8_at_the_carve_head_is_recorded(self):
+        from ssds.derivation import trust
+
+        with signed(NATIVE) as f:
+            k = self.carved(f)
+            real = trust.trust_roots
+
+            def retired_at_k(entries):
+                roots = real(entries)
+                return replace(roots, retired={**roots.retired, "tie-key": ("", frozenset())}) \
+                    if len(entries) > k else roots
+
+            with mock.patch.object(PendingReading, "_issue_key", lambda reading, result: ("tie-key", None)), \
+                    mock.patch.object(trust, "trust_roots", retired_at_k):
+                _, item = self.reading(f)
+                self.assertEqual(item.candidate_end, ("8 unbindable", k, None))
+
+
+#: a part of ``h`` over its heading section ``H1``: ``X`` declares it, so ``Δ_Σ(X)`` changes ``h``'s membership
+H1_PART = ('    [[unit]]\n    id = "h1"\n    part_of = "h"\n    subject = false\n'
+           '    scope = [{ file = "docs/h.md", heading = ["H1"] }]\n')
+
+
+class FreezeAndCarve(Ends, TestCase):
+    """C19's freeze wait with a carve under it (the build check's N2): ``X`` writes ``pkg/a.py`` and declares a part of
+    ``h``; a blocking challenge on ``h`` freezes ``X``'s frame (``FREEZE_*``); the head then carves ``pkg/a.py`` into a
+    unit of another kind. Under the live freeze ``D_k[X]`` does not exist, so no end 9 is read, although the support
+    check fails there. When the freeze lifts, the end at that head is read: here end 3 (the head and ``X`` both
+    changed the manifest, an own-unit move I1 does not read under a freeze), recorded before end 9, whose condition
+    also holds there."""
+
+    def test_no_end_9_under_a_live_freeze(self):
+        with signed(NATIVE, units=HC, files={"docs/h.md": SECTIONS}, modes={"h": NATIVE}) as f:
+            manifest = (f.product / ".ssds/manifest.toml").read_text()
+            self.assertIn(HC, manifest)
+            f.prepare(files={"pkg/a.py": "a = 2\n", ".ssds/manifest.toml": manifest.replace(HC, HC + H1_PART)})
+            f.acceptance("s1", frame=f.frame()); f.acceptance("h", frame=f.frame()); f.review()
+            self.pending_before(f)
+            c = challenge(dict(zip(("subject", "scope_id", "rev"), f.state().subject_triple("h"))), actor=f.human())
+            self.assertIn(c["id"], f.by_human(c).admitted)
+            k = self.manifest_change(f, "concurrent", *carve("EVIDENCE_RECORD"))
+            frame = f.frame()
+            self.assertEqual(frame.no_frame, "freeze", frame.structural.findings)
+            self.assertFalse(f.derive().j.same_work_content(f.x, k), "the member discriminates: the check fails at k")
+            for at in (None, k - 1, k):
+                with self.subTest(checkpoint=at):
+                    _, item = self.reading(f, at)
+                    self.assertIsNone(item.candidate_end, "a freeze waits (C19): no end 9 is read")
+                    self.assertIsNotNone(item.pending)
+                    self.assertEqual(item.state_waits(),
+                                     ("ADJUDICATE(c): a challenge freezes the candidate's structure (SD-165)",))
+            lift = adjudication(c["id"], "DISMISSED", actor=f.human())
+            self.assertIn(lift["id"], f.by_human(*attested(lift)).admitted)
+            n = f.last().position
+            self.assertEqual(f.state().status1(triple_key(*f.state().subject_triple("h"))), "CLEAR")
+            self.assertFalse(f.derive().j.same_work_content(f.x, n), "end 9's condition holds at the lift too")
+            _, item = self.reading(f)
+            self.assertEqual(item.candidate_end, ("3 own-unit move", n, None), "end 3 is read before end 9")
+            self.assertIsNone(item.pending)
+
+
+# -- a CONTRACT candidate (I12; the design revision 18's expected end) -------------------------------------------------
+
+FOUR = "ssds-rules/4"
+#: a second item of the plan, also without a contract, so its CONTRACT task is the principal's writer of plan structure
+SECOND = ("\n## Item two\n\nA second item.\n\n### o1\n\nThe convergence evidence passes.\n\n### o2\n\n"
+          "The change is reviewed.\n\n```ssds-item\n" + l7f.NOCONTRACT.replace('item = "work"', 'item = "two"') + "```\n")
+TWO = ('[[unit]]\nid = "plan.work.two"\npart_of = "plan.work"\nsubject = false\n'
+       'scope = [{ file = "plans/work.md", heading = ["Item two"] }]\n')
+#: plan bytes the composite ``plan.work`` owns itself (no part), padded so the head's declaration and X's edit merge
+NOTES = "\n## Notes\n\nn0\n\n\n\nnotes\n\n\n\nn9\n"
+
+
+class ContractLedger4(l7f.ContractLedger):
+    """L7f's ``ContractLedger`` on a fixture genesis of ``ssds-rules/4`` (as ``test_sd264_ordinary_deltas`` ports L7f's
+    principal), with a second contract-less item and a ``Notes`` section ``plan.work`` owns: ``X``, the first item's
+    ``CONTRACT`` candidate, writes its contract and the notes and stays pending (case C's route-1 uncertainty, R124);
+    the second item's ``CONTRACT`` task, a clean one-request integration (I12), declares the head's carve."""
+
+    PLAN = l7f.ContractLedger.PLAN + SECOND + NOTES
+    EXTRA_UNITS = l7f.ContractLedger.EXTRA_UNITS + TWO
+    MODES = {**l7f.ContractLedger.MODES, "*": {"mode": "NATIVE", "ruleset": FOUR}}
+    reviewed = l7f.Ends.reviewed
+
+    def race(self, issued, cand, x):
+        """An integrating request racing the end: refused at step 7 (I6 (3)), ``X`` not integrated."""
+
+        got = self.put(self.integrating(issued, cand), set_ref=False)
+        self.assertEqual(got.decision, "REJECT", got)
+        self.assertIn("OBLIGATION_PREDICATE_UNMET", got.reasons)
+        h = self.state().h
+        self.assertNotIn(x, [h.integrations[n].transformation for n in h.integrations])
+
+    def spec(self, **overrides):
+        return super().spec(**{"system": FOUR, **overrides})
+
+    def setUp(self):
+        with mock.patch("tests.ssds.test_gate_lift_l3c.admit_genesis", partial(admit_genesis, fixture_ruleset=True)):
+            super().setUp()
+        self.assertEqual(self.state().h.ruleset(0)["system"], FOUR)
+
+    def accept_plan(self):
+        s = self.derive().s
+        acceptance = self.plan_acceptance(items=[{"unit": u, "rev": s.view.rev(u)}
+                                                 for u in ("plan.work.item", "plan.work.two")])
+        got = self.by_human(acceptance)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        return acceptance
+
+    def contract(self, unit="plan.work.item"):
+        (o,) = [o for o in self.wf().obligations if o.kind == "CONTRACT" and o.target["item"] == unit]
+        return o
+
+    def issue_for(self, obligation, contract=None, route="HARNESS"):
+        self.branches += 1
+        return self.issuer.issue(task_id=f"t-{self.branches}-{obligation.kind}", obligation_id=obligation.id,
+                                 role=obligation.holder,
+                                 contract_revision=contract or self.w().contract_revision(obligation),
+                                 governs={"mode": "NATIVE", "ruleset": FOUR}, route=route,
+                                 issued_at_position=len(self.entries()) - 1)
+
+    def bind(self, rec, issued, keep_id=False, keep_actor=False):
+        return requests.RequestFixture.bind(self, with_id({**rec, "governs": issued.envelope["governs"]}), issued,
+                                            keep_id, keep_actor)
+
+    def contracted_item(self, notes=None):
+        """The first item's contract added (``PLAIN``), and, with ``notes``, the plan's own notes line rewritten."""
+
+        text = self.text("plans/work.md")
+        self.assertEqual(text.count(l7f.NOCONTRACT), 1)
+        text = text.replace(l7f.NOCONTRACT, l7f.PLAIN)
+        return {"plans/work.md": text.replace("\nnotes\n", f"\n{notes}\n") if notes else text}
+
+    def carve(self, kind):
+        """The second item's one-request ``CONTRACT`` integration declaring ``k2``, a nested part of ``plan.work`` over
+        its ``Notes`` section: a subject of ``kind``, or (``None``) a part of the plan's own kind."""
+
+        declared = f'subject = true\nkind = "{kind}"\n' if kind else "subject = false\n"
+        manifest = self.text(".ssds/manifest.toml") + f'[[unit]]\nid = "k2"\npart_of = "plan.work"\n{declared}' \
+            'scope = [{ file = "plans/work.md", heading = ["Notes"] }]\n'
+        req, _, _, y, _, _ = self.principal(self.contract("plan.work.two"), files={".ssds/manifest.toml": manifest},
+                                            slots=l7f.CLAIMS, decision=None)
+        got = self.put(req)
+        self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+        self.assertEqual(self.section()["integrates"], y, "a one-request principal integration is unchanged (I12)")
+        w = self.wf()
+        self.assertFalse([o for o in w.obligations if o.kind == "REVIEW" and o.target == {"transformation": y}],
+                         "no REVIEW precedes or follows it (R120)")
+        self.assertIn("k2", w.s.view.structure.units)
+        return got.position
+
+    def pending_reviewed(self):
+        result, x, cand, issued = self.reviewed(files=self.contracted_item("notes, mine"))
+        w = self.wf()
+        self.assertIsNotNone(self.candidate_reading().pending)
+        self.assertTrue([o for o in w.obligations if o.kind == "REVIEW" and o.target == {"transformation": x}])
+        d = w.d
+        self.assertIn("plan.work", {u for u, _ in d.j._transformation_work(x, None)[0]}, "the composite is in W")
+        return result, x, cand, issued
+
+
+class ContractMember(ContractLedger4):
+    """The build check's B1: a pending ``CONTRACT`` ``X`` whose plan bytes the head carves into a unit of another kind
+    (the design revision 18's expected end)."""
+
+    def test_the_carve_ends_x_at_end_9(self):
+        """No end of the candidate's own holds at the carve's head (its result's and review's basis revisions are
+        kept), so end 9 is recorded; ``REVIEW(X)`` stops, the racing request is refused, ``CONTRACT`` is ``READY``
+        and its next task's one-request integration is admitted."""
+
+        result, x, cand, issued = self.pending_reviewed()
+        k = self.carve("EVIDENCE_RECORD")
+        w = self.wf()
+        reading = w.contract_candidates[self.o.id]
+        self.assertFalse(w.d.j.same_work_content(x, k), "SD-268 (a): X's notes bytes are k2's, another kind")
+        self.assertEqual(reading.candidate_end, (END9, k, None))
+        latest = reading.enactments[-1]
+        self.assertIsNone(reading._iteration_end(latest, k), "no end 4 of its own at that head (I12, R124)")
+        self.assertIsNone(reading.pending)
+        self.assertFalse([o for o in w.obligations if o.kind == "REVIEW" and o.target == {"transformation": x}],
+                         "catalogue §10.4; I4's 'after X ends'")
+        self.assertIn("pending", integration_due(w, x).unmet)
+        self.race(issued, cand, x)
+        self.assertEqual(self.candidate_reading().candidate_end, (END9, k, None), "a non-merit refusal changes no end")
+        self.assertEqual(self.wf().readiness(self.o).state, "READY", "R124: READY again")
+        self.assertIn(self.o.id, self.ready(), "dispatchable again")
+        req, _, _, y, _, _ = self.principal(self.o, files=self.contracted_item(), slots=l7f.CLAIMS, decision=None)
+        got = self.put(req)
+        self.assertEqual((got.decision, got.reasons, got.refused), ("ACCEPT", (), ()), got)
+        self.assertEqual(self.section()["integrates"], y, "the next task's one-request integration (SD-179)")
+
+    def test_a_same_kind_part_does_not_end_x(self):
+        """The control: ``k2`` a part of ``plan.work``'s own kind relabels ``X``'s bytes only, so the support check
+        holds, ``X`` stays pending and its reviewed integration is admitted (R125)."""
+
+        result, x, cand, issued = self.pending_reviewed()
+        k = self.carve(None)
+        w = self.wf()
+        self.assertTrue(w.d.j.same_work_content(x, k))
+        self.assertIsNone(w.contract_candidates[self.o.id].candidate_end)
+        self.assertEqual(integration_due(w, x).unmet, ())
+        got = self.put(self.integrating(issued, cand))
+        self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)
+
+    def test_its_own_end_4_at_the_carve_head_is_recorded(self):
+        """The design revision 18: where the candidate's own end 4 holds at the carve's head, that end is recorded,
+        not end 9 (forced at its owner, ``ContractCandidate._extra_end``)."""
+
+        result, x, cand, issued = self.pending_reviewed()
+        _, review = self.last_review
+        k = self.carve("EVIDENCE_RECORD")
+        real = ContractCandidate._extra_end
+        lost = "4 review lost (no REVALIDATE for a principal, §10.3)"
+
+        def tie(reading, w, latest, result, at):
+            return (lost, at, review["id"]) if at == k else real(reading, w, latest, result, at)
+
+        with mock.patch.object(ContractCandidate, "_extra_end", tie):
+            self.assertEqual(self.candidate_reading().candidate_end, (lost, k, review["id"]))
