@@ -7255,8 +7255,8 @@ mislabels honest work and can fire recurrence.
 **Revision 220 (2026-11-28): the Q22-Q27 answers recorded (record item 146, SD-270 to SD-275); the accepted
 documents applied; revisions 218 and 219 integrated.** On `claude/round-220`, above the integrated `7209d753`; not
 integrated. Document-only (no code, tests or models changed). Commits: `3f9fb46d` (item 146), `038ec5d7` (A14),
-`c7df9502` (A13 erratum and STATUS line), `baf346b3` (batch 14 decided and its text applied), `4902d2b5` (G2 workplan
-revision 13, proposed), and this record.
+`c7df9502` (A13 erratum and STATUS line), `baf346b3` (batch 14 decided and its text applied), `4902d2b5` and `6a65c62e`
+(G2 workplan revision 13, proposed), and this record.
 - **Integration of revisions 218 and 219.** On the stakeholder's "Yes, integrate" (Q7c, 2026-11-28), the local
   working branch and `codex/l8-next` were fast-forwarded from `2b4b6206` to `7209d753`. Nothing is pushed.
 - **Item 146** ("Accept all six"): SD-270 (Q22) prunes the 27 stale worktree registrations for the boundary window
