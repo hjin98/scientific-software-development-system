@@ -78,7 +78,11 @@ class RecordFact:
 # Version 18 ends, on /4, a pending candidate whose judged content moved (I1 end 9, "judged content moved": the support
 # check fails at an admitted head), so its item takes the next iteration (SD-268 (b), SD-274; the integration design
 # revision 17).
-DERIVATION_VERSION = "ssds-derivation/18"
+# Version 18 reads, on /4, a plan's own cutover mode through the one shared write-scope predicate (candidate ends,
+# conformance), derives a plan's ACCEPT in its own cutover frame, and qualifies no plan ACCEPTANCE without an explicit
+# [domains.plan] acceptors list (SD-260, SD-273; batch 14 S-39/S-40; 7b-i-R13).
+# Version 19 is versions 18 merged: I1 end 9 (SD-274) and 7b-i-R13 (SD-273), each /18 on its own branch.
+DERIVATION_VERSION = "ssds-derivation/19"
 
 
 class CheckpointInvalid(ValueError):

@@ -65,7 +65,7 @@ from .unit_cutover import destinations as unit_cutover_destinations, integration
 from .legacy_release import eligible_releases, release_problems, subject_release_problems
 from .reconstruction import ReconstructionStatus, reconstruction_reference_code, reconstruction_status
 from .extension import integration_trial, trial
-from .writescope import outside_scope, protected_touched
+from .writescope import cutover_authorized, outside_scope, protected_touched
 from .workflow import AGENT_ROLES, NO_ACCEPT_KINDS, READY, Workflow, principal_system
 
 
@@ -95,7 +95,7 @@ __all__ = [
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
     "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "principal_system", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "unconsulted_reason", "repositories_at", "repository_lists", "forbidden_repositories", "policy_at", "baseline_structure", "consequences", "trust_roots",
     "derive", "trial", "check_basis", "params_key", "record_params", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
-    "Frame", "Transformation", "frame_at", "integration_trial", "frame_destination", "integration_fields", "integration_frame_at", "integration_target", "frame_submission", "frame_state", "transformation_of", "outside_scope", "protected_touched",
+    "Frame", "Transformation", "frame_at", "integration_trial", "frame_destination", "integration_fields", "integration_frame_at", "integration_target", "frame_submission", "frame_state", "transformation_of", "cutover_authorized", "outside_scope", "protected_touched",
     "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "derived_context", "producing_context", "spending_answers",
     "FROZEN", "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "NO_ACCEPT_KINDS", "READY", "UNKNOWN", "context_system_available", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",

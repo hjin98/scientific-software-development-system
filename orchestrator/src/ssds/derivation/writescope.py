@@ -21,8 +21,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from ssds.content import UNCLASSIFIED, TreeView
+from ssds.content import UNCLASSIFIED, TreeView, write_set
+from ssds.ledger.read import CUTOVER_RULESET
 
+from .modes import InitialMode, write_modes
 from .plans import contained, intersects, protected_surfaces, resolve
 
 Atom = tuple[Any, ...]
@@ -95,15 +97,59 @@ def plan_declarations(frame: Any, plan: str) -> bool:
                for k in changed)
 
 
+def cutover_authorized(frame: Any) -> frozenset[str]:
+    """``E(Y)``, a plan's own cutover mode (SD-260; Stage S batch 14 S-39, SD-273; 7b-i-R13): the write-set units
+    ``u`` such that the system is ``ssds-rules/4``; ``subj(u) = s`` in both structures, ``s`` a ``PLAN`` subject in
+    both; ``s``'s subject-cutover ``MODE_TRANSITION`` acts in this frame (``frame.cutovers``: admitted, of the frame's
+    own enactment, which has not integrated) with target ``NATIVE``; and ``u`` differs only in the governance mode
+    that record enacts: with that record's mode effect withheld, ``u`` leaves the write set, so its owned content,
+    Git entry modes, declaration keys, semantic declarations, regions, membership, role, scope identity and kind are
+    all equal.
+
+    The one shared predicate (F-CE): every write-scope check of the frame excuses ``E(Y)`` from the contract's write
+    scope and from the plan-unit term (``outside_scope``, hence conformance's ``BOUNDARY`` template, the pending
+    candidate's ``5 out of scope`` end and the Dispatcher's precheck; Admission's ``integration_codes``). ``E(Y)``
+    stays in ``frame.write_set`` for every other reader (§1.2's one set). Earlier systems, D1-D4 and every other kind
+    are unchanged."""
+
+    if frame is None or frame.merged is None or frame.h.ruleset(frame.n)["system"] != CUTOVER_RULESET:
+        return frozenset()
+    head, merged = frame.head_view.structure, frame.structure
+
+    def plan_subject(s: str) -> bool:
+        return all(s in st.units and st.subj(s) == s and st.kind(s) == "PLAN" for st in (head, merged))
+
+    acting = {s: fact for s, fact in frame.cutovers.items()
+              if (fact.record["fields"].get("to") or {}).get("mode") == "NATIVE" and plan_subject(s)}
+    if not acting:
+        return frozenset()
+    written = frame.write_set
+    candidates = {u for u in written if u in head.units and u in merged.units
+                  and head.subj(u) == merged.subj(u) and merged.subj(u) in acting}
+    if not candidates:
+        return frozenset()
+    # The same write set, with only these records' mode effects withheld: what remains differs in more than the mode.
+    modes = frame.h.modes(frame.n)
+    initial = {**frame.mode_assignments, **{s: InitialMode(f.record["fields"]["to"])
+                                            for s, f in frame.cutovers.items() if s not in acting}}
+    withheld = write_set(frame.head_view, frame.view,
+                         write_modes(head, modes, complete=frame.inherits_modes),
+                         write_modes(merged, modes, complete=frame.inherits_modes, initial=initial))
+    return frozenset(u for u in candidates if u not in withheld)
+
+
 def outside_scope(frame: Any, entries: Any, plan: str | None = None) -> list[str]:
     """Units in the frame's write set whose bytes lie outside the write scope ``entries``. With ``plan``, the
     write scope is a principal's system contract, the plan's units (catalogue §13.6; gate-lift plan R118): the
     manifest lies within it when every declaration key the change makes or changes is one of the plan's parts'
-    (``plan_declarations``)."""
+    (``plan_declarations``). A unit a plan's own acting cutover record authorizes (``cutover_authorized``) is
+    authorized by that record, not by the scope (SD-260)."""
 
     if frame is None or frame.merged is None:
         return []
-    out = [u for u in sorted(frame.write_set) if not _within(frame.head_view, frame.view, u, entries)]
+    authorized = cutover_authorized(frame)
+    out = [u for u in sorted(frame.write_set)
+           if u not in authorized and not _within(frame.head_view, frame.view, u, entries)]
     if plan is not None and MANIFEST_UNIT in out and plan_declarations(frame, plan):
         out.remove(MANIFEST_UNIT)
     return out
@@ -165,5 +211,5 @@ def protected_touched(frame: Any, policy: Any, policy_path: str | None) -> list[
     return found
 
 
-__all__ = ["MANIFEST_UNIT", "outside_scope", "owners", "plan_declarations", "protected_touched", "scope_on",
+__all__ = ["MANIFEST_UNIT", "cutover_authorized", "outside_scope", "owners", "plan_declarations", "protected_touched", "scope_on",
            "uncovered_outside"]
