@@ -4,7 +4,8 @@ Oracles: Manual §5.7/§7.6/§19.1/§21.6 and 7b-iv-R9: a mode transition is app
 historical validation reads the original pre-entry prefix and exact final Y, never future binding or current
 policy; cold and warm queries agree at every event; a semantically invalid manufactured second integration is
 Undecidable at its own position with the earlier prefix readable; old derivation cache versions are rebuilt
-(SD-254 changes the prospective-witness owner, ``ssds-derivation/13``; repair B1, ``/14``; F-REVAL-1, ``/15``; SD-268, ``/16``).
+(SD-254 changes the prospective-witness owner, ``ssds-derivation/13``; repair B1, ``/14``; F-REVAL-1, ``/15``; SD-268
+and SD-264 each ``/16`` on their own branches, merged as ``/17``).
 Manufactured histories are host-signed diagnostics below Admission and never qualify a positive Admission.
 """
 import json

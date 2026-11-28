@@ -12,6 +12,7 @@ entries come from the real composed Admission (``publish_change``).
 - matching entries are unchanged on every system.
 """
 import json
+from contextlib import contextmanager
 from unittest import TestCase
 
 from ssds.admission.engine import integration_frame
@@ -39,11 +40,12 @@ def ungoverned(system):
 
 
 def derived(h):
-    """The derived projection: the complete S0 fold (the checkpoint body) and S3 at the head."""
+    """The derived projection: the complete S0 fold (the checkpoint body) and S3 at the head (every declared unit's
+    subject, every obligation's readiness and discharge)."""
     body = json.loads(h.checkpoint(h.last))["body"]
     s = State(h)
     w = Workflow(Support(s))
-    return body, (tuple((u, s.view.structure.subj(u), dict(s.mode_spec(u))) for u in ("s1", "s2", "p", "u")),
+    return body, (tuple((u, s.view.structure.subj(u)) for u in sorted(s.view.structure.units)),
                   tuple((o.id, w.readiness(o).state, w.discharge(o)) for o in w.obligations))
 
 
@@ -124,7 +126,7 @@ class OldSystemsReport(TestCase):
             expected = derived(History(chain, f.trees, ancestry=f.graph, parents=f.admission.parents))
             found = delta_mismatches(h)
             self.assertEqual([(m.position, m.reason, m.expected) for m in found],
-                             [(h.last, "the carrier has no integration target at k-1", ())])
+                             [(h.last, "the carrier has no integration target", ())])
             self.assertEqual(derived(h), expected)
             self.assertIsNone(h.undecided)
 
@@ -189,3 +191,283 @@ class MatchingUnchanged(TestCase):
                     self.assertEqual(State(h).view.structure.subj("u"), "s2")
                     self.assertEqual(delta_mismatches(h), ())
                     self.assertNotIn("replay_mismatches", inspector(h))
+
+
+# -- B2: the dropped-delta direction and merge-branch resolution (integrates = id(X')) -----------------------------
+
+
+def merge_carrier(f):
+    """The p/u move X, then a concurrent design change published first: X now integrates on the merge branch, as
+    ``X'_{B_n}`` (``integrates = id(X')``)."""
+    f.prepare(); f.review(); saved = f.saved_carrier()
+    f.prepare_candidate("concurrent", {"design.md": "# Design\n\nConcurrent head.\n"})
+    f.review(); f.publish_change(); f.restore_carrier(saved)
+    fields, overlay = integration_fields(integration_frame(f.cand, f.derive()), f.head())
+    f.assertNotEqual(fields["integrates"], f.x)  # the merge branch
+    f.assertTrue(fields["adopted_deltas"])
+    f.assertIsNotNone(overlay)
+    return fields, overlay
+
+
+class MergeBranch(TestCase):
+    def test_genuine_merge_branch_integration_folds(self):
+        for system in ("ssds-rules/1", "ssds-rules/4"):
+            with self.subTest(system=system), fixture(ungoverned(system)) as f:
+                fields, _ = merge_carrier(f)
+                got = f.submit(f.composed())
+                self.assertEqual(got.decision, "ACCEPT", got)
+                section = f.last().entry["admission"]
+                self.assertEqual((section["integrates"], section["adopted_deltas"]),
+                                 (fields["integrates"], fields["adopted_deltas"]))
+                prior = history(f)
+                for checkpoint in (None, prior.checkpoint(prior.last - 1)):
+                    h = history(f, checkpoint)
+                    self.assertIsNone(h.undecided)
+                    self.assertEqual(State(h).view.structure.subj("u"), "s2")
+                    self.assertEqual(delta_mismatches(h), ())
+                    self.assertNotIn("replay_mismatches", inspector(h))
+
+    def test_dropped_deltas_on_the_merge_branch(self):
+        for system in ("ssds-rules/1", "ssds-rules/4"):
+            with self.subTest(system=system), fixture(ungoverned(system)) as f:
+                fields, (merged, tree) = merge_carrier(f)
+                trees = lambda c: tree if c == merged else f.trees(c)  # noqa: E731  C' is never written here
+                old = history(f)
+                chain = append_diagnostic(f, adopted_deltas=[])
+                self.assertEqual(chain.entries[-1].entry["admission"]["integrates"], fields["integrates"])
+                k = old.last + 1
+                for checkpoint in (None, old.checkpoint(old.last)):
+                    h = History(chain, trees, checkpoint, ancestry=f.graph, parents=f.admission.parents)
+                    if system == "ssds-rules/4":
+                        with self.assertRaisesRegex(Undecidable, "ordinary integration deltas differ from final Y"):
+                            State(h)
+                        self.assertEqual(h.undecided[0], k)
+                        continue
+                    expected = derived(History(chain, trees, checkpoint, ancestry=f.graph,
+                                               parents=f.admission.parents))
+                    found = delta_mismatches(h)
+                    self.assertEqual([(m.position, m.reason, m.recorded, list(m.expected)) for m in found],
+                                     [(k, "differs from the carrier's final Y", (), fields["adopted_deltas"])])
+                    self.assertEqual(derived(h), expected)
+                    self.assertEqual(State(h).view.structure.subj("u"), "s1")  # the recorded (dropped) fold
+
+
+# -- B1: carriers submitted in the same entry (R120's one-request path, L8n's human carrier) ------------------------
+
+
+def forging_commit(drop):
+    """``Admission.commit`` with the integrating ACCEPT's ``adopted_deltas`` replaced: the entry is host-signed by
+    Admission's own key but its deltas are not Admission's (a replay negative only, never a valid Admission)."""
+    from ssds.admission.engine import Admission
+    real = Admission.commit
+    seen = {}
+
+    def commit(adm, entry, head, **kw):
+        section = entry.get("admission") or {}
+        if section.get("decision") == "ACCEPT" and section.get("integrates"):
+            seen["genuine"] = list(section["adopted_deltas"])
+            section["adopted_deltas"] = drop(section["adopted_deltas"])
+        return real(adm, entry, head, **kw)
+    return commit, seen
+
+
+def admitted_with_forgery(f, put, drop):
+    from unittest import mock
+    from ssds.admission.engine import Admission
+    commit, seen = forging_commit(drop)
+    with mock.patch.object(Admission, "commit", commit):
+        try:
+            put()
+        except Exception:  # a /4 reader of the forged head may stop; the chain is what replay reads
+            pass
+    return read_chain(f.ledger, "demo"), seen.get("genuine")
+
+
+def integration_position(chain, carrier):
+    (k,) = [e.position for e in chain.entries if e.entry["entry_kind"] == "ADMISSION"
+            and e.entry["admission"]["decision"] == "ACCEPT" and e.entry["admission"]["integrates"] == carrier]
+    return k
+
+
+def principal_class(system):
+    from functools import partial
+    from unittest import mock
+    from ssds.admission.genesis import admit_genesis
+    from ssds.ledger.read import with_id
+    from . import test_admission_requests as requests
+    from . import test_gate_lift_l7f as l7f
+
+    if system == "ssds-rules/1":
+        return type("Principal1", (l7f.Principal,), {"add_item": l7f.AmendRefusals.add_item, "runTest": lambda self: None})
+
+    class Ported(l7f.Principal):
+        """L7f's principal on a fixture genesis of ``system``, as l9d's ``_WithPlan3`` ports it to /3."""
+        MODES = {**l7f.Principal.MODES, "*": {"mode": "NATIVE", "ruleset": system}}
+        add_item = l7f.AmendRefusals.add_item
+
+        def runTest(self):
+            pass
+
+        def spec(self, **overrides):
+            return super().spec(**{"system": system, **overrides})
+
+        def setUp(self):
+            with mock.patch("tests.ssds.test_gate_lift_l3c.admit_genesis", partial(admit_genesis, fixture_ruleset=True)):
+                super().setUp()
+            self.assertEqual(self.state().h.ruleset(0)["system"], system)
+
+        def issue_for(self, obligation, contract=None, route="HARNESS"):
+            self.branches += 1
+            return self.issuer.issue(task_id=f"t-{self.branches}-{obligation.kind}", obligation_id=obligation.id,
+                                     role=obligation.holder,
+                                     contract_revision=contract or self.w().contract_revision(obligation),
+                                     governs={"mode": "NATIVE", "ruleset": system}, route=route,
+                                     issued_at_position=len(self.entries()) - 1)
+
+        def bind(self, rec, issued, keep_id=False, keep_actor=False):
+            return requests.RequestFixture.bind(self, with_id({**rec, "governs": issued.envelope["governs"]}), issued,
+                                                keep_id, keep_actor)
+    return Ported
+
+
+def human_class(system):
+    from functools import partial
+    from unittest import mock
+    from ssds.admission.genesis import admit_genesis
+    from . import test_gate_lift_l8n_human_carrier as l8n
+
+    class Ported(l8n.HumanCarrierFixture):
+        """L8n's direct human carrier on a fixture genesis of ``system``."""
+        MODES = {"*": {"mode": "NATIVE", "ruleset": system}}
+
+        def runTest(self):
+            pass
+
+        def spec(self, **overrides):
+            return super(l8n.HumanCarrierFixture, self).spec(system=system, **overrides)
+
+        def setUp(self):
+            with mock.patch("tests.ssds.test_gate_lift_l3c.admit_genesis", partial(admit_genesis, fixture_ruleset=True)):
+                super(l8n.HumanCarrierFixture, self).setUp()
+            self.assertEqual(self.state().h.ruleset(0)["system"], system)
+
+        def issue_for(self, obligation, contract=None, route="HARNESS"):
+            self.branches += 1
+            return self.issuer.issue(task_id=f"t-{self.branches}-{obligation.kind}", obligation_id=obligation.id,
+                                     role=obligation.holder,
+                                     contract_revision=contract or self.w().contract_revision(obligation),
+                                     governs={"mode": "NATIVE", "ruleset": system}, route=route,
+                                     issued_at_position=len(self.entries()) - 1)
+    return Ported
+
+
+@contextmanager
+def running(cls):
+    f = cls("runTest")
+    try:
+        f.setUp()
+        yield f
+    finally:
+        f.doCleanups()
+
+
+def fold_of(f, chain, checkpoint=None):
+    from ssds.content.git import commit_parents
+    return History(chain, f.trees, checkpoint, ancestry=f.graph, parents=commit_parents(f.product))
+
+
+class SameEntryCarrier(TestCase):
+    def check(self, f, chain, carrier, genuine, forged, unit, system):
+        k = integration_position(chain, carrier)
+        recorded = chain.entries[k].entry["admission"]["adopted_deltas"]
+        self.assertTrue(genuine, "the genuine integration changes the structure")
+        self.assertEqual(recorded, [] if forged else genuine)
+        prior = fold_of(f, chain)
+        for checkpoint in (None, prior.checkpoint(k - 1)):
+            h = fold_of(f, chain, checkpoint)
+            if forged and system == "ssds-rules/4":
+                with self.assertRaisesRegex(Undecidable, "differ from final Y .*carrier submitted in the same entry"):
+                    State(h)
+                self.assertEqual(h.undecided[0], k)
+                self.assertNotIn(unit, State(h, k - 1).view.structure.units)
+                continue
+            expected = derived(fold_of(f, chain, checkpoint))
+            found = delta_mismatches(h)
+            self.assertIsNone(h.undecided)
+            self.assertEqual(derived(h), expected)
+            if not forged:
+                self.assertEqual(found, ())
+                self.assertIn(unit, State(h).view.structure.units)
+                self.assertNotIn("replay_mismatches", inspector(h))
+                continue
+            self.assertEqual([(m.position, m.system, m.carrier, m.reason, m.recorded, list(m.expected)) for m in found],
+                             [(k, system, carrier, "differs from the carrier's final Y (carrier submitted in the same entry)",
+                               (), genuine)])
+            self.assertNotIn(unit, State(h).view.structure.units)  # the recorded (dropped) fold, as recorded
+            self.assertEqual(inspector(h)["replay_mismatches"], [found[0].as_dict()])
+
+    def test_one_request_integration(self):
+        for system in ("ssds-rules/1", "ssds-rules/4"):
+            for forged in (False, True):
+                with self.subTest(system=system, forged=forged), running(principal_class(system)) as f:
+                    o = f.coordinate()
+                    req, result, amend, x, cand, issued = f.principal(o, files=f.add_item("plan.work.two", "plan.work"))
+                    chain, genuine = admitted_with_forgery(f, lambda: f.put(req), (lambda d: []) if forged else list)
+                    self.assertEqual(chain.entries[integration_position(chain, x)].entry["records"][0]["id"],
+                                     result["id"], "the carrier's submitting result is in the integrating entry")
+                    self.check(f, chain, x, genuine, forged, "plan.work.two", system)
+
+    def test_human_carrier_integration(self):
+        for system in ("ssds-rules/3", "ssds-rules/4"):
+            for forged in (False, True):
+                with self.subTest(system=system, forged=forged), running(human_class(system)) as f:
+                    from .test_gate_lift_l7f import AmendRefusals
+                    held, _ = f.escalated()
+                    base = f.head()
+                    candidate = f.candidate_on(base, AmendRefusals.add_item(f, "plan.work.two", "plan.work"))
+                    request, result, amend = human_request(f, held, base, candidate)
+                    chain, genuine = admitted_with_forgery(f, lambda: f.put(request), (lambda d: []) if forged else list)
+                    x = result["target"]["transformation"]
+                    self.check(f, chain, x, genuine, forged, "plan.work.two", system)
+
+
+    def test_injected_delta_on_four(self):
+        """A same-entry forgery that adds a delta (recorded longer than ``Y``'s) is ``Undecidable`` on ``/4``, cold and
+        warm: the comparison is the full list, not only the dropped direction (recheck R1)."""
+        system = "ssds-rules/4"
+        with running(principal_class(system)) as f:
+            o = f.coordinate()
+            req, result, amend, x, cand, issued = f.principal(o, files=f.add_item("plan.work.two", "plan.work"))
+            chain, genuine = admitted_with_forgery(f, lambda: f.put(req), lambda d: list(d) + [d[-1]])
+            k = integration_position(chain, x)
+            self.assertTrue(genuine)
+            self.assertEqual(chain.entries[k].entry["admission"]["adopted_deltas"], genuine + [genuine[-1]])
+            prior = fold_of(f, chain)
+            for checkpoint in (None, prior.checkpoint(k - 1)):
+                h = fold_of(f, chain, checkpoint)
+                with self.assertRaisesRegex(Undecidable, "differ from final Y .*carrier submitted in the same entry"):
+                    State(h)
+                self.assertEqual(h.undecided[0], k)
+
+def human_request(f, held, base, candidate):
+    """L8n's direct human carrier request (``HumanCarrierFixture.human_carrier``) for an explicit candidate."""
+    import hashlib
+    from ssds.admission.request import request_message
+    from ssds.core.api.v1 import canonical_json
+    from ssds.ledger.read import HUMAN_CARRIER_PREFIX, transformation_id
+    from ._fixtures import record, sshsig
+    from .test_gate_lift_l7f import CLAIMS
+    head = f.entries()[-1]
+    transformation = transformation_id(base, candidate)
+    actor = f.human()
+    amend = record("COORDINATION_DECISION", target={"records": [held.id]}, outcome="AMEND", actor=actor,
+                   fields={"tasks": []})
+    task_basis = [head.entry["ledger_id"], actor, held.id, amend["id"], transformation, head.digest]
+    task = HUMAN_CARRIER_PREFIX + hashlib.sha256(canonical_json(task_basis)).hexdigest()
+    result = record("TASK_RESULT", target={"task": task, "base": base, "candidate": candidate,
+                                           "transformation": transformation},
+                    outcome="COMPLETE", actor=actor, fields={"slots": dict(CLAIMS)},
+                    frame={"transformation": transformation})
+    request = f.request([result, amend], base_position=head.position, candidates=[candidate])
+    request["binding"] = {"human": {"actor": actor, "signature": sshsig(f.private, request_message(request))}}
+    return request, result, amend

@@ -205,7 +205,7 @@ def crosses_into_native(frame):
 
 def integration_effect(history, position, admission):
     """Validate k-1/Y before History folds membership, including missing records."""
-    from .carrier_deltas import carrier_deltas, held_carrier
+    from .carrier_deltas import carrier_deltas, expected_deltas, held_carrier, same_entry_carrier
     from .frames import integration_frame_at, integration_fields
     from .state import State
     from .support import Support
@@ -269,3 +269,9 @@ def integration_effect(history, position, admission):
 
     if native_effect:
         raise Undecidable(f"native unit effect lacks a held producing carrier at position {position}")
+    # SD-264: a carrier the entry itself submits (R120's one-request path, a direct human's carrier), its frame read
+    # in the entry's pre-trial as Admission built it; strict on /4 as for a held carrier
+    same = same_entry_carrier(history, position, integrating)
+    if same is not None and admission["adopted_deltas"] != expected_deltas(same, history.head(state.n)):
+        raise Undecidable(f"ordinary integration deltas differ from final Y at position {position}: "
+                          "carrier submitted in the same entry")
