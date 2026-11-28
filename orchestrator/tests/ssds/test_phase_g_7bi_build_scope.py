@@ -1,4 +1,5 @@
-"""Resume scope: other non-D1-D4 forms keep 7a-R8; PLAN keeps ordinary scope refusal.
+"""Resume scope: other non-D1-D4 forms keep 7a-R8; PLAN keeps the ordinary scope refusal for every write except its
+own cutover mode (SD-260; 7b-i-R13, ``test_phase_g_7bi_plan_cutover``).
 
 This is a staged build boundary, not a new architectural eligibility rule or
 an interpretation of SD-256 as write authority.

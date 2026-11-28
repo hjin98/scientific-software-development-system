@@ -25,7 +25,8 @@ class TwoSubjects(Cutover4IntegrationFixture):
 
 
 class PlanCutover(Cutover4IntegrationFixture):
-    """SC-7BI-S23-PLAN-WRITE-1 diagnostic; never an authorized PLAN writer."""
+    """The empty-scope, unchanged-tree MIGRATE carrier naming plan.work (SD-260's mode-only cutover, 7b-i-R13 P1);
+    its record authorizes only the plan units' mode, never a plan write."""
     FOLLOWUPS = ()
     MODES = {**Premises.MODES, 'plan.work': LEGACY}
     BLOCK = item_block(kind='MIGRATE', write_scope='[]', affected='["plan.work"]', scientific='NOT_APPLIES',

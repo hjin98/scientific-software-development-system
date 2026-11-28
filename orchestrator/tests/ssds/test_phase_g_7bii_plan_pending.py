@@ -1,5 +1,6 @@
-"""Inherited SC-7BI-S23-PLAN-WRITE-1/F2: PLAN unit-entry decision pending, always refused."""
-from unittest import TestCase,expectedFailure
+"""F2, decided by SD-260 (batch 14 S-41, T43): a unit entering a NATIVE plan changes that plan's membership and is
+refused for every carrier; a native plan grows only through its principal's ordinary changes (R118)."""
+from unittest import TestCase
 from ssds.admission.request import EntryInvalid
 from ssds.admission.engine import integration_codes
 from ._unit_cutover_fixture import NativeUnit,fixture
@@ -44,10 +45,28 @@ class PlanPending(TestCase):
             self.assertIn('CONFORMANCE_FAILED',codes)
             self.assertEqual(f.state().view.structure.subj('p'),'s1')
 
-    @expectedFailure
-    def test_plan_entry_positive_decision_pending(self):
+    def test_t43_plan_entry_is_refused_by_sd260(self):
+        """T43 (S-41): the ordinary refusal. The unit record is refused (no longer pending), the shared S-39 predicate
+        excuses no unit of either plan, and the integration is refused with the scope codes; p stays in s1, both
+        plans' modes and the product ref are unchanged, and nothing integrates."""
+        from ssds.derivation.writescope import cutover_authorized
         with fixture(NativePlan) as f:
-            f.prepare();f.cutover()
-            f.acceptance('s2',frame=f.frame());f.release('p');f.review()
-            f.publish_change()
-            self.assertEqual(f.state().view.structure.subj('p'),'s2')
+            f.prepare()
+            frame=f.frame()
+            self.assertEqual(set(frame.write_set),{'p','s1','s2','u','ssds.manifest'})
+            self.assertEqual(cutover_authorized(frame),frozenset())
+            with self.assertRaisesRegex(EntryInvalid,'ENACTMENT_FRAME'):
+                f.cutover()
+            self.assertEqual(integration_codes(f.cand,f.derive(),f.task.binding(f.integrating_request())),
+                             {'AUTH_WRITE_SCOPE','CONFORMANCE_FAILED','ENACTMENT_MISSING','OBLIGATION_PREDICATE_UNMET'})
+            prior=(f.state().mode_spec('s1'),f.state().mode_spec('s2'),f.state().tenure('s2'))
+            a=f.composed();ref=f.ref()
+            got=a.admit(f.integrating_request())
+            self.assertEqual(got.decision,'REJECT')
+            # S-41's probe set: the scope codes, the missing unit decision and the trial's claimed-discharge refusal
+            refusal={'AUTH_WRITE_SCOPE','CONFORMANCE_FAILED','ENACTMENT_MISSING','OBLIGATION_PREDICATE_UNMET'}
+            self.assertEqual(set(got.reasons),refusal,got)
+            self.assertEqual((f.state().mode_spec('s1'),f.state().mode_spec('s2'),f.state().tenure('s2')),prior)
+            self.assertEqual(f.ref(),ref)
+            self.assertIsNone(f.last().entry['admission']['integrates'])
+            self.assertEqual(f.state().view.structure.subj('p'),'s1')

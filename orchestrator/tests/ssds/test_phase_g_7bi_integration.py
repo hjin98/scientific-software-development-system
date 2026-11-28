@@ -1,5 +1,5 @@
 """7b-i slice 2, Manual §19.5/§7.6: actual signed Admission and publication."""
-from unittest import TestCase, expectedFailure
+from unittest import TestCase
 
 from ssds.admission.engine import integration_codes
 from ssds.derivation import Support
@@ -17,43 +17,52 @@ class Integration(TestCase):
             k = f.publish_change()
             self.assertEqual((f.state().mode_spec('s1'), f.state().tenure('s1')), (NATIVE, k))
 
-    def plan_attempt(self, f):
-        f.prepare(); f.cutover(f.cutover_record(subject='plan.work'))
-        f.acceptance('plan.work', frame=f.frame()); f.review()
-        self.assertEqual(f.one().conditions, (True,) * 6)
-        prior = f.state().tenure('plan.work')
-        a = f.composed(); ref = f.ref()
-        got = a.admit(f.integrating_request())
-        return got, prior, ref
-
-    def test_plan_write_refusal_premise(self):
-        """Resume scope/SC-7BI-S23-PLAN-WRITE-1: six conditions grant no PLAN write authority (§13.2)."""
+    def test_t29_plan_mode_only_cutover_integrates(self):
+        """T29 (batch 14 S-39 P1; SD-260, SD-273): the empty-scope, unchanged-tree MIGRATE carrier naming plan.work
+        integrates. W still lists the plan's units (§1.2's one set); the shared predicate excuses exactly them; the
+        candidate is not ended and conformance is clean; NATIVE and tenure bind at the actual entry k (I8/R100).
+        Replaces the disclosed ``expectedFailure`` and the plan-write refusal premise of SC-7BI-S23-PLAN-WRITE-1."""
         from ._cutover4_integration_fixture import integration_fixture, PlanCutover
+        from ssds.derivation.writescope import cutover_authorized
+        units = {'plan.work', 'plan.work.item', 'plan.work.objective'}
         with integration_fixture(PlanCutover) as f:
-            got, prior, ref = self.plan_attempt(f)
-            self.assertEqual(integration_codes(f.cand, Support(f.state()), f.task.binding(f.integrating_request())),
-                             {'AUTH_WRITE_SCOPE', 'CONFORMANCE_FAILED'})
-            # §10.4 also refuses the claimed discharge on this nonconforming
-            # mode-only output in the request trial; the ordinary scope refusal remains.
-            self.assertEqual((got.decision, set(got.reasons)),
-                             ('REJECT', {'AUTH_WRITE_SCOPE', 'CONFORMANCE_FAILED', 'OBLIGATION_PREDICATE_UNMET'}))
-            self.assertEqual(set(f.frame().write_set), {'plan.work', 'plan.work.item', 'plan.work.objective'})
-            self.assertEqual((f.state().mode_spec('plan.work'), f.state().tenure('plan.work'), f.ref()),
-                             (LEGACY, prior, ref))
-            self.assertIsNone(f.last().entry['admission']['integrates'])
+            f.prepare(); f.cutover(f.cutover_record(subject='plan.work'))
+            frame = f.frame()
+            self.assertEqual((set(frame.write_set), cutover_authorized(frame)), (units, units))
+            j = f.acceptance('plan.work', frame=frame); f.review()
+            self.assertEqual(f.one().conditions, (True,) * 6)
+            self.assertIsNone(f.w().items.of(f.o.id).candidate_end)
+            self.assertTrue(f.w().conformance(f.result['id']).clean)
+            self.assertEqual(integration_codes(f.cand, Support(f.state()), f.task.binding(f.integrating_request())), set())
+            self.assertTrue(f.due().due, f.due())
+            k = f.publish_change()
+            d = f.derive()
+            # M3: a part has no mode of its own; each part's governing subject is plan.work, now NATIVE
+            self.assertEqual({d.s.view.structure.subj(u) for u in units}, {'plan.work'})
+            self.assertEqual(d.s.mode_spec('plan.work'), NATIVE)
+            self.assertEqual((d.s.tenure('plan.work'), d.s.h.mode(k - 1, 'plan.work')), (k, LEGACY))
+            self.assertTrue(d.binds_tenure(j['id'], 'plan.work', k))
 
-    @expectedFailure
-    def test_positive_plan_integration_disclosed_unexecuted(self):
-        """SC-7BI-S23-PLAN-WRITE-1: owner reconciliation owed; positive PLAN integration is unqualified."""
+    def test_t30_f_ce_candidate_conformance_and_due_read_the_one_predicate(self):
+        """T30 (F-CE): at the record's own admission k0 the candidate is not ended ``5 out of scope`` (it was, before
+        the repair, at k0), conformance's BOUNDARY reads the same predicate and is clean, and the Dispatcher's
+        precheck reports the integration due once acceptance and review are in. Killed by the mutant that applies
+        the exception at ``integration_codes`` only."""
         from ._cutover4_integration_fixture import integration_fixture, PlanCutover
+        from ssds.derivation.writescope import outside_scope
         with integration_fixture(PlanCutover) as f:
-            got, prior, ref = self.plan_attempt(f)
-            if got.decision != 'ACCEPT':
-                self.assertIn('AUTH_WRITE_SCOPE', got.reasons)
-                self.assertEqual((f.state().mode_spec('plan.work'), f.state().tenure('plan.work'), f.ref()),
-                                 (LEGACY, prior, ref))
-            self.assertEqual(got.decision, 'ACCEPT')
-            self.assertEqual(f.state().mode_spec('plan.work'), NATIVE)
+            f.prepare()
+            k0 = f.cutover(f.cutover_record(subject='plan.work'))
+            self.assertEqual(f.last().position, k0)
+            frame = f.frame()
+            self.assertTrue(frame.write_set)
+            self.assertEqual(outside_scope(frame, ()), [])
+            self.assertIsNone(f.w().items.of(f.o.id).candidate_end)
+            self.assertTrue(f.w().conformance(f.result['id']).clean)
+            self.assertNotIn('conformance', f.due().unmet)
+            f.acceptance('plan.work', frame=frame); f.review()
+            self.assertIsNone(f.w().items.of(f.o.id).candidate_end)
+            self.assertEqual(f.due().unmet, ())
 
     def test_mode_only_d3_needs_subject_write_scope(self):
         """§1.2/§13.2: unchanged bytes do not authorize an unnamed signature write."""
