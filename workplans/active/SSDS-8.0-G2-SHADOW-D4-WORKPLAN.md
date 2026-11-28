@@ -594,7 +594,7 @@ and the stakeholder record's items 145 and 146.
 - **Effect on older rows.**
   - The §1.2 write-set row (**ACCEPT**) reads catalogue §1.2 as amended at `baf346b3`: `W` is unchanged and still
     contains every cutover-authorized unit; row 1 governs the excuse.
-  - The §8.3 step 3 independence row and the §8.3 validation-order row (**ACCEPT**) read step 3's clause as amended;
+  - The §8.3 validation-order row (**ACCEPT**) reads step 3's write-scope clause as amended;
     the §13.2 row (**ACCEPT**) reads its write-scope bullet as amended; lint is unchanged (the contract's write scope
     still names no plan unit). The §14 row (**ACCEPT**) reads `BOUNDARY` through row 1's predicate.
   - The §19 row (**ACCEPT**) and revision 10's S-25 to S-27 rows read catalogue §19.5's condition 3 with row 2's `PLAN`
