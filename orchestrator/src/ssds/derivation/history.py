@@ -75,7 +75,10 @@ class RecordFact:
 # Version 17 adds, on /4, the comparison of an ordinary integration's recorded deltas with its held carrier's
 # final Y, stopping the fold (Undecidable) where they differ (SD-264, F-7BII-R1-ORDINARY-DELTA); /1 to /3 only report
 # it (carrier_deltas). /16 named each of SD-268 and SD-264 on its own branch; the merge of both is /17.
-DERIVATION_VERSION = "ssds-derivation/17"
+# Version 18 ends, on /4, a pending candidate whose judged content moved (I1 end 9, "judged content moved": the support
+# check fails at an admitted head), so its item takes the next iteration (SD-268 (b), SD-274; the integration design
+# revision 17).
+DERIVATION_VERSION = "ssds-derivation/18"
 
 
 class CheckpointInvalid(ValueError):

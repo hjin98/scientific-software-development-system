@@ -5,7 +5,7 @@ historical validation reads the original pre-entry prefix and exact final Y, nev
 policy; cold and warm queries agree at every event; a semantically invalid manufactured second integration is
 Undecidable at its own position with the earlier prefix readable; old derivation cache versions are rebuilt
 (SD-254 changes the prospective-witness owner, ``ssds-derivation/13``; repair B1, ``/14``; F-REVAL-1, ``/15``; SD-268
-and SD-264 each ``/16`` on their own branches, merged as ``/17``).
+and SD-264 each ``/16`` on their own branches, merged as ``/17``; I1 end 9, ``/18``).
 Manufactured histories are host-signed diagnostics below Admission and never qualify a positive Admission.
 """
 import json
@@ -77,8 +77,8 @@ class Replay(TestCase):
                 self.assertEqual(json.loads(cache)["key"]["system"], DERIVATION_VERSION)
                 warm = history(f, cache)
                 self.assertEqual([snapshot(warm, n, witnesses) for n in range(warm.last + 1)], expected)
-            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/17")  # /14: repair B1; /15: F-REVAL-1 (frame-record REVALIDATE); /16: SD-268 or SD-264 alone; /17: both
-            for version in ("ssds-derivation/11", "ssds-derivation/12", "ssds-derivation/13", "ssds-derivation/14", "ssds-derivation/15", "ssds-derivation/16"):
+            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/18")  # /14: repair B1; /15: F-REVAL-1 (frame-record REVALIDATE); /16: SD-268 or SD-264 alone; /17: both; /18: I1 end 9 (SD-268 (b))
+            for version in ("ssds-derivation/11", "ssds-derivation/12", "ssds-derivation/13", "ssds-derivation/14", "ssds-derivation/15", "ssds-derivation/16", "ssds-derivation/17"):
                 old = json.loads(caches[2])
                 old["key"]["system"] = version
                 with self.assertRaisesRegex(CheckpointInvalid, "key does not recompute"):
