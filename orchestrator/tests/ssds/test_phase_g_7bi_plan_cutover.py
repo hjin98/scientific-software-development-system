@@ -565,6 +565,18 @@ class ConditionThree(TestCase):
             f.review(); f.publish_change()
             self.assertEqual(self.plan_accepts(f.w()), [], "a native plan owes no ACCEPT")
 
+    def test_t42_native_plan_owes_no_accept_anywhere_but_its_cutover_frame(self):
+        """A plan NATIVE since genesis, never accepted by an ACCEPTANCE: neither the admitted state nor another
+        subject's cutover frame derives ACCEPT(plan.work) (an ACCEPT derived there would stay open, unlike the
+        integrated case, where the bound acceptance would discharge it)."""
+        from .test_phase_g_7bi_conditions import fixture
+        with fixture() as f:
+            self.assertEqual(f.state().mode_spec("plan.work")["mode"], "NATIVE")
+            self.assertEqual(self.plan_accepts(f.w()), [])
+            f.proposal(); f.prepare(); f.cutover()  # s1's (D3) cutover frame
+            self.assertEqual(self.plan_accepts(self.frame_workflow(f)), [])
+            self.assertEqual(self.plan_accepts(f.w()), [])
+
     def test_t42_absent_list_waits_and_designates_no_one(self):
         """F1b closed: with no ``[domains.plan] acceptors`` key, the human's acceptance is refused (AUTH_ACTOR),
         condition 3 waits with its reason, ACCEPT(plan) stays open and integration is ENACTMENT_CUTOVER only."""
