@@ -569,8 +569,14 @@ before, this is a bounded thought experiment, not a production oracle or a quali
    the Manual also carries the exact missing-class term, and whether catalogue §13.6's table needs a mirror of the
    Manual §13.6 sentence, given that the catalogue §13.5 row's trigger already names every new `/4` result. The
    register rows of S-38 are proposed deltas, to be settled and Reviewed under §5.6. *As applied (SD-272), following
-   the Codex review of `e483526d`, which found neither duplication needed: the exact missing-class term is in
-   catalogue §16.6 only, and catalogue §13.6 has no mirror.*
+   the Codex review of `e483526d`, which found neither needs duplicating provided the normative prose stays
+   equivalent: the exact missing-class term is in
+   catalogue §16.6 only, and catalogue §13.6 has no mirror. Also as applied (independent check of `a49431af`, N3): the instruction sentence
+   "Concrete digest/target encodings reuse existing schema primitives; the model uses symbolic ids, not production
+   encodings" is a drafting note and is not applied (its first half is carried by "using existing target
+   primitives"); the content contract's "`ResolutionRef` below" reads "above" after its move; `GapRef` is still
+   not defined by that name, and the applied text keeps its "proposed" and "this draft" wording verbatim, both
+   owed to 7b-0 detailing or a later erratum, with no change of meaning.*
 3. **Detailing and later decisions.** The exact `/4` wire schema, the reason codes and the content-ref transport and
    question/answer join (SD-211) are 7b-0 detailing, as is the boundary between an unanswered value and a malformed
    typed shape (see the §27.2 paragraph). Any automatic no-strand guarantee needs its own §10.2 decision.

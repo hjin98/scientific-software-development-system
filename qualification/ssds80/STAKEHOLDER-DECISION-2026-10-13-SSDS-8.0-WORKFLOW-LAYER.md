@@ -2037,10 +2037,10 @@ The decisions:
 - **SD-273 (Q25, C77, Stage S batch 14):** option **B**. An `ACCEPT` obligation is derived for a plan only inside its
   own cutover frame, answerable only by someone named in an explicit `[domains.plan] acceptors` list; with no one
   named the cutover waits (this closes F1b). Batch 14's rows S-39 to S-41 are accepted with this answer, the exception
-  held in one shared predicate (F-CE). The 7b-i repair R13 (tests T29-T43) is built on `ssds-rules/4`.
+  held in one shared predicate (F-CE). The 7b-i repair R13 (tests T29-T43) may then be built on `ssds-rules/4`.
 - **SD-274 (Q26):** option **A**. SD-268 (a)'s guard reads "`X`'s bytes" as **every byte of W**, including bytes of a
-  shared composite section that `X` never wrote; end 9 ("judged content moved") is built under that reach, with the
-  P2a reach test. The cost (some sound work refused and, once end 9 is built, ended) is accepted; the narrower reading
+  shared composite section that `X` never wrote; end 9 ("judged content moved") may then be built under that reach
+  (integration design revision 17 owes the P2a reach test with it). The cost (some sound work refused and, once end 9 is built, ended) is accepted; the narrower reading
   B remains a possible later decision.
 - **SD-275 (Q27):** option **A**. A forged `adopted_deltas` on `/4` stays `Undecidable` (owner-determined) without an
   integrity obligation, as built; the asymmetry with a forged readback field (§5.7 corruption, CRITICAL integrity
