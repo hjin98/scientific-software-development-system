@@ -32,7 +32,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-from ssds.ledger.schema import L8I_RULESET, L8KN_RULESET, SYSTEM_RULESET
+from ssds.ledger.read import L8I_RULESET, L8KN_RULESET, SYSTEM_RULESET
 
 #: the systems on which the comparison is report-only (SD-264); ``ssds-rules/4`` compares strictly in its fold
 REPORT_ONLY_SYSTEMS = frozenset({SYSTEM_RULESET, L8I_RULESET, L8KN_RULESET})
