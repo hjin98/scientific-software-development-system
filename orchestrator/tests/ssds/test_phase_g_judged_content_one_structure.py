@@ -16,8 +16,9 @@ or only in the integrated state (an anchor the head adds: check B1 of ``d60c87da
 reach taken, check N1), and for content the work deleted, read in ``tree(B)`` (check N2). ``ssds-rules/1`` to ``/3`` are frozen (7a-R1, SD-229; precedent
 F-REVAL-1 and SD-259): there the same split leaves ``X`` unsupported, pinned as built.
 
-Not covered here: SD-268 (b)'s I1 end "judged content moved" (a design amendment, not built), so on ``/4`` a candidate
-whose content really moved still waits at the Dispatcher until Admission refuses its integration on merit.
+SD-268 (b)'s I1 end 9, "judged content moved", is built on ``/4`` and tested in ``test_phase_g_judged_content_moved``:
+a candidate whose support check fails is ended in derivation, so an integrating request racing the end is refused
+``OBLIGATION_PREDICATE_UNMET`` (I6 (3)) beside the merit code ``STALE_RETAINED`` here.
 """
 
 from contextlib import contextmanager
@@ -180,7 +181,8 @@ class OneStructure(Members, TestCase):
             self.assertFalse(any(self.supported(f)), "SD-268 (a) guard: never carrying the old review across")
             self.assertIn("review", f.due().unmet, "the Dispatcher does not submit")
             got = f.composed().admit(f.integrating_request())
-            self.assertEqual((got.decision, got.reasons), ("REJECT", ("STALE_RETAINED",)), got)
+            self.assertEqual((got.decision, got.reasons), ("REJECT", ("OBLIGATION_PREDICATE_UNMET", "STALE_RETAINED")),
+                             got)  # X ended at I1 end 9 (SD-268 (b)), so step 7's pending check refuses too
 
     def test_content_moved_is_a_support_failure(self):
         """The integrated state gives the work other bytes (the head edits ``pkg/sub/u.py`` inside ``s1``, a unit of
@@ -260,7 +262,8 @@ class IntegratedStateAndDeletion(Members, TestCase):
             self.assertFalse(any(self.supported(f)), "SD-268 (a): X's bytes are an EVIDENCE_RECORD unit's there")
             self.assertIn("review", f.due().unmet)
             got = f.composed().admit(f.integrating_request())
-            self.assertEqual((got.decision, got.reasons), ("REJECT", ("STALE_RETAINED",)), got)
+            self.assertEqual((got.decision, got.reasons), ("REJECT", ("OBLIGATION_PREDICATE_UNMET", "STALE_RETAINED")),
+                             got)  # X ended at I1 end 9 (SD-268 (b))
 
     def test_guard_anchor_control_same_kind_integrates(self):
         for f in self.anchored("D3"):

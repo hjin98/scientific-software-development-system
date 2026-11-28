@@ -167,7 +167,7 @@ class StrictOnFour(TestCase):
                 self.assertEqual(h.undecided[0], h.last)
 
     def test_version_bump_refuses_earlier_checkpoints(self):
-        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/17")  # /16 on its own branch; /17 with SD-268 merged
+        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/18")  # /16 on its own branch; /17 with SD-268 merged; /18 I1 end 9
         with fixture(ungoverned(self.SYSTEM)) as f:
             f.prepare()
             h = history(f)
