@@ -88,7 +88,8 @@ AMENDMENT A13: ACCEPTED (SD-263, 2026-11-27), Repair 1, after the different-fami
           (SD-232); a subject with no cutover has no version rollback (§32.2) (SD-228); a `BLOCKER`'s
           blocking flag is inert (§15.1) (SD-233). It decides nothing beyond the decisions it quotes.
           Its catalogue rows and sentences (proposal §3) are applied with it and bind through G2
-          workplan revision 12 (§5 of the proposal), proposed for its bounded cross-family check.
+          workplan revision 12 (§5 of the proposal), accepted on blob 720efe58 at 548acac5 (gate-lift
+          plan revision 219).
 AMENDMENT A14: ACCEPTED (SD-272, 2026-11-28), in its decided form, after the Claude check, the different-family
           review of e483526d (NO-PASS, C2-B1) and its bounded recheck
           qualification/ssds80/DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md passed it at f59e644a: every new
