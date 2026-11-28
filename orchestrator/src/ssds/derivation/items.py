@@ -265,7 +265,8 @@ class PendingReading:
     def candidate_end(self) -> tuple[str, int, str | None] | None:
         """``(end, position, record)``: the first of I1's latched ends of the latest candidate, scanning the admitted
         positions from its result's admission on where something it reads changed, or ``None`` while it is pending.
-        Ends 3, 3a, 4, 5 and 8 latch (the design I1; R48): a revert or a later relief revives nothing. End 7 is inert
+        Ends 3, 3a, 4, 5, 8 and, on ``ssds-rules/4``, 9 latch (the design I1; R48; revision 17): a revert or a later
+        relief revives nothing. End 7 is inert
         until A12: an adopting result is admissible (R32), but adopting integrations are refused (I11). End 6 is the
         obligation itself no longer derived."""
 
@@ -330,7 +331,30 @@ class PendingReading:
                 # the envelope's issue (catalogue §25.2; authenticate.py's boundary, check K4): no integrating request
                 # bound to it can authenticate (§8.3 step 3, §11.5 (3); the design I1 end 8)
                 return ("8 unbindable", k, None)
-        return self._iteration_end(latest, k)
+        found = self._iteration_end(latest, k)
+        if found is None and reason is None and self._judged_content_moved(latest.transformation, k):
+            return ("9 judged content moved", k, None)
+        return found
+
+    def _judged_content_moved(self, transformation: str, k: int) -> bool:
+        """I1's end 9 at position ``k`` (the integration design revision 17; SD-268 (b), stakeholder record item 145):
+        on ``ssds-rules/4``, the system in force at ``k``, ``D_k[X]`` exists and the support check fails there, so no
+        passing review of ``X`` can support an integration of it (Manual §5.10 (b), §8.3 step 7) and the next iteration
+        follows (catalogue §10.4). The check has one owner, ``Judgments.same_work_content`` (SD-268 (a)), the function
+        the support check and the review minimum's coverage read on ``/4``; it depends only on ``id(X)`` and the history
+        up to ``k``. Its reach is every byte of ``W``, a shared composite's bytes ``X`` never wrote included (SD-274).
+        ``ssds-rules/1`` to ``/3`` are frozen (7a-R1, SD-229): no end 9 there.
+
+        It is read last at ``k``, after ends 3, 3a, 5, 8 and 4 (and a ``CONTRACT`` candidate's added ends): the number
+        is a label only, and where another end holds at the same head that end is recorded, so end 9 names only a move
+        no other end does (the design's proposal, read to cover every end). A latch, as end 3: ``candidate_end`` stops
+        at the first position, so a later head that satisfies the check again revives nothing."""
+
+        from ssds.ledger.read import CUTOVER_RULESET
+
+        if self.s.h.ruleset(k)["system"] != CUTOVER_RULESET:
+            return False
+        return not self.d.j.same_work_content(transformation, k)
 
     def _issue_key(self, result: str) -> tuple[str, int | None] | None:
         """The producing envelope's ``(issue_key_id, issued_at_position)``, read from the stored binding object."""
