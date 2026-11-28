@@ -19,8 +19,12 @@ it is not read; and a pending ``CONTRACT`` candidate (I12's proposal, inherited)
 ``CONTRACT`` integration of another item of its plan carves plan bytes it wrote into a unit of another kind, on a
 ``/4`` port of L7f's ``ContractLedger`` (real ``Admission`` and ``Publisher``).
 
-Not covered here: the retained same-prose enactment member (the challenge check's F5), owed by the design revision 18
-until a reachable history for it is named.
+The retained same-prose enactment member (the challenge check's F5; the design revision 18's case (a), after the bounded
+recheck's probe): a second plan's item with ``X``'s item id, prose and fixed fields shares its work key (Manual §13.4),
+so its enactment is ``X``'s work too (§5.10 (b): "in any part, plan or partition"). Its integration after ``X``'s base
+ends ``X`` at end 9, or at end 3 where it writes inside ``Δ(X)``.
+
+Not covered here: the F5 member's case (b), the whole item's candidate across a ``PARTITION`` (owed, unestablished).
 """
 
 from dataclasses import replace
@@ -36,7 +40,9 @@ from ssds.ledger.read import read_chain, with_id
 from . import test_admission_requests as requests
 from . import test_gate_lift_l7f_contract as l7f  # its TestCase classes stay out of this namespace
 from ._scenario import adjudication, attested, challenge
-from .test_gate_lift_l8i_integration import SignedCarrier, author_block
+from .test_gate_lift_l8i_integration import AUTHOR_SLOTS, SignedCarrier, author_block
+from .test_gate_lift_l9c import copy_units
+from .test_lint import plan_text
 from .test_phase_g_7a_schema import LEGACY, NATIVE
 from . import test_phase_g_judged_content_one_structure as one  # its TestCase classes stay out of this namespace
 from .test_phase_g_judged_content_one_structure import (
@@ -412,6 +418,67 @@ class Precedence(Ends, TestCase):
                     mock.patch.object(trust, "trust_roots", retired_at_k):
                 _, item = self.reading(f)
                 self.assertEqual(item.candidate_end, ("8 unbindable", k, None))
+
+
+class SameKeyEnactment(Ends, TestCase):
+    """The F5 member, case (a) (the design revision 18): ``plan.aaa``, accepted while ``X`` is pending, holds an item
+    with ``plan.work.item``'s item id, prose and fixed fields (one work key, Manual §13.4; the copy's plan file needs
+    one trailing newline for equal prose), and the same write scope. Its enactment ``Y``, reviewed and integrated
+    after ``X``'s base, is part of ``X``'s work (§5.10 (b)), so the recomputed ``W`` over ``M_k(X)`` gains what ``Y``
+    changed, which ``tree(C)`` does not give."""
+
+    def integrated_copy(self, files):
+        with signed(NATIVE, units=copy_units("aaa"), files={"plans/aaa.md": plan_text(author_block("work", scope=SCOPE))
+                                                            + "\n"}, modes={"plan.aaa": NATIVE}) as f:
+            self.carrier(f, {"pkg/a.py": "a = 2\n"}, cutover=False)
+            self.pending_before(f)
+            s = f.derive().s
+            acceptance = f.plan_acceptance(units=("plan.aaa",), objective={"unit": "plan.aaa.objective",
+                                                                           "rev": s.view.rev("plan.aaa.objective")},
+                                           items=[{"unit": "plan.aaa.item", "rev": s.view.rev("plan.aaa.item")}])
+            self.assertIn(acceptance["id"], f.by_human(acceptance).admitted)
+            keys = {item.unit: item.key for item in f.w().items.all}
+            self.assertEqual(keys["plan.aaa.item"], keys["plan.work.item"], "one work key (§13.4)")
+            self.assert_not_ended(f)
+            before = f.last().position
+            saved = f.saved_carrier()
+            f.item = "plan.aaa.item"
+            f.o = next(item.obligation for item in f.w().items.all if item.unit == f.item)
+            f.task = f.issue_for(f.o)
+            f.result, f.x = f.submission(f.task, files, slots=AUTHOR_SLOTS)
+            self.assertIn(f.result["id"], f.admit(f.signed(f.task, [f.result])).admitted)
+            f.cand = f.result["target"]["candidate"]
+            if "s1" in f.frame().changed:
+                f.acceptance("s1", frame=f.frame())
+            f.review()
+            got = f.submit(f.composed())
+            self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)
+            k, y = f.last().position, f.x
+            self.assertEqual(f.last().entry["admission"]["integrates"], y)
+            f.restore_carrier(saved)
+            yield f, k, before
+
+    def test_a_same_key_integration_outside_delta_x_ends_x_at_end_9(self):
+        """``Y`` writes ``design.md``: inside ``X``'s scope, outside ``Δ(X)``. Cold, and warm from checkpoints before
+        ``Y``'s integration (before the copy plan's acceptance, and at ``k - 1``) and at it."""
+
+        for f, k, before in self.integrated_copy({"design.md": "# Design\nby the copy\n"}):
+            d = f.derive()
+            self.assertEqual({u for u, _ in d.j._transformation_work(f.x, None)[0]}, {"s1"})
+            self.assertEqual({u for u, _ in d.j._transformation_work(f.x, d.s.n)[0]}, {"design", "s1"},
+                             "Y's change is X's work (§5.10 (b))")
+            self.assertEqual(f.frame().own_unit_moved, frozenset())
+            self.assert_ended(f, k)
+            _, item = self.reading(f, before)
+            self.assertEqual(item.candidate_end, (END9, k, None))
+
+    def test_a_same_key_integration_inside_delta_x_is_end_3(self):
+        """The control: ``Y`` writes ``pkg/sub/u.py`` inside ``s1``, a unit of ``Δ(X)``: end 3, read before end 9."""
+
+        for f, k, _ in self.integrated_copy({"pkg/sub/u.py": "u = 7\n"}):
+            self.assertFalse(f.derive().j.same_work_content(f.x, k), "end 9's condition holds at the same head")
+            _, item = self.reading(f)
+            self.assertEqual(item.candidate_end, ("3 own-unit move", k, None))
 
 
 #: a part of ``h`` over its heading section ``H1``: ``X`` declares it, so ``Δ_Σ(X)`` changes ``h``'s membership
