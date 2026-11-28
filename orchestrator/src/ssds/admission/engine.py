@@ -41,6 +41,7 @@ from ssds.derivation import expected_head as fold_expected_head  # the fold's on
 from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
 from ssds.derivation import dispatcher_collection
+from ssds.derivation import cutover_authorized  # SD-260/S-39: the one shared plan-cutover scope predicate
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
 from ssds.derivation import unit_cutover_destinations, unit_cutover_codes, staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.derivation import FROZEN, triple_key
@@ -2680,7 +2681,8 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     else:
         kinds = {u: frame.structure.kind(u) if u in frame.structure.units else frame.head_view.structure.kind(u)
                  for u in frame.write_set}
-        if plan is None and any(k == "PLAN" for k in kinds.values()) or any(
+        authorized = cutover_authorized(frame)  # SD-260: a plan's own cutover mode is its record's, not a plan write
+        if plan is None and any(k == "PLAN" and u not in authorized for u, k in kinds.items()) or any(
                 k == "EVIDENCE_SPEC" and u not in contract.evidence_specs for u, k in kinds.items()):
             codes.add("AUTH_WRITE_SCOPE")  # plan units (but a principal's) and unnamed verification rules (§12.3)
     agent_made = result["actor_class"] == "AGENT" or any(
