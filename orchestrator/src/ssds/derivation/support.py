@@ -513,6 +513,9 @@ class Support:
         if kind == "LEGACY_ACCEPTANCE":
             return True
         acceptors = self.s.policy.get(domain, "acceptors", None)
+        if kind == "ACCEPTANCE" and domain == "plan" and acceptors is None \
+                and self.s.h.ruleset(self.s.n)["system"] == CUTOVER_RULESET:
+            return False  # SD-273 (C77 B; closes F1b): an absent [domains.plan] acceptors list designates no one
         if acceptors is None or kind != "ACCEPTANCE":
             return True
         return record["actor"] in acceptors or f"class:{record['actor_class']}" in acceptors

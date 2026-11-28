@@ -860,6 +860,8 @@ class Workflow:
             if not self._native(subject):
                 continue  # LEGACY(p) and UNGOVERNED subjects owe no SSDS acceptance (§19.2)
             if self.s.view.structure.kind(subject) in NO_ACCEPT_KINDS:
+                if self._plan_cutover_frame(subject):
+                    out += self._plan_cutover_accept(subject)
                 continue  # a plan is accepted by PLAN_ACCEPTANCE (§11.2); system units are no work (reading E23)
             triple, params = self._triple(subject), self._run_params(subject)
             domain = self.s.view.structure.domain(subject)
@@ -877,6 +879,29 @@ class Workflow:
             if (not accepted or needs_gate) and self._revised_kind(subject) and not self.counting(subject):
                 out.append(make(REVISING_REVIEW, {"subject": subject, "rev": triple["rev"]}, params, holder=REVIEWER))
         return out
+
+    def _plan_cutover_frame(self, subject: str) -> bool:
+        """SD-273 (C77 option B; Stage S batch 14 S-40): ``subject`` is a ``PLAN`` subject whose own subject-cutover
+        record acts in this state's frame (``frame.cutovers``: admitted, of the frame's unintegrated enactment, on
+        ``ssds-rules/4`` only). Only there does a plan owe an ``ACCEPT``: a native plan still owes none."""
+
+        frame = self.s.frame
+        return frame is not None and self.s.view.structure.kind(subject) == "PLAN" and subject in frame.cutovers
+
+    def _plan_cutover_accept(self, subject: str) -> list[Obligation]:
+        """The plan's ``ACCEPT`` in its own cutover frame (§19.5 condition 3, catalogue §19.5 "derived there like any
+        frame obligation"). It is answered only by an actor ``[domains.plan] acceptors`` names (``Support.qualified``;
+        an absent list names no one, so it stays open and the cutover waits). Holder: ``HUMAN`` unless the list names
+        a non-human class (batch 14's proposed default, accepted with SD-273). No gate or revision review is derived:
+        a plan owes no subject gate."""
+
+        accept = make("ACCEPT", self._triple(subject), {}, holder=self._plan_acceptor_holder())
+        return [] if self.discharge(accept) in (DISCHARGED, DISCHARGED_PROVISIONAL) else [accept]
+
+    def _plan_acceptor_holder(self) -> str:
+        acceptors = self.s.policy.get("plan", "acceptors", None) or ()
+        agents = any(str(a).startswith("class:") and str(a) != "class:HUMAN" for a in acceptors)
+        return REVIEWER if agents else HUMAN
 
     def _challenge_obligations(self) -> list[Obligation]:
         out = []

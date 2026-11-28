@@ -178,14 +178,20 @@ class CutoverConditions:
     release_required: bool
     releases: tuple[str, ...]
     conditions: tuple[bool, bool, bool, bool, bool, bool]
+    #: SD-273 (C77 B): a PLAN subject whose policy has no ``[domains.plan] acceptors`` list, so no one is designated
+    undesignated: bool = False
 
     @property
     def diagnostics(self) -> tuple[str, ...]:
-        """SD-256 fail-closed reason; no default is invented."""
+        """SD-256 fail-closed reason; no default is invented. SD-273: an absent plan acceptors list waits condition 3."""
 
+        out = []
         if self.minimum is None:
-            return (f"ENACTMENT_CUTOVER: {self.subject}: condition 1 has no reconstruction minimum",)
-        return ()
+            out.append(f"ENACTMENT_CUTOVER: {self.subject}: condition 1 has no reconstruction minimum")
+        if self.undesignated and not self.conditions[2]:
+            out.append(f"ENACTMENT_CUTOVER: {self.subject}: condition 3 has no designated plan acceptor "
+                       "([domains.plan] acceptors is absent)")
+        return tuple(out)
 
     @property
     def missing(self) -> tuple[int, ...]:
@@ -270,16 +276,18 @@ def conditions(head: Any, frame: Any) -> tuple[CutoverConditions, ...]:
             proof.acceptance if proof is not None else None, promotion, required, releases,
             (minimum is not None and RECONSTRUCTION_STATUSES.index(status.status) >= RECONSTRUCTION_STATUSES.index(minimum),
              unchanged or bool(equivalences), proof is not None and not proof.waiting_for,
-             not required or bool(releases), acting, acting)))
+             not required or bool(releases), acting, acting),
+            state.view.structure.kind(subject) == "PLAN" and state.policy.get("plan", "acceptors", None) is None))
     return tuple(out)
 
 
 def staged_integrations(frame: Any) -> tuple[str, ...]:
     """Retain 7a-R8 for forms outside the resume handoff's D1-D4 build.
 
-    PLAN proceeds to its existing ordinary plan-write refusal, as the handoff
-    requires; this grants it no write authority. Other kinds remain staged,
-    even when SD-256's explicit minimum supplies condition 1.
+    PLAN proceeds: its own units' mode is authorized by its acting record through
+    the shared write-scope predicate (``writescope.cutover_authorized``; SD-260,
+    7b-i-R13), and every other plan write keeps the ordinary refusal. Other kinds
+    remain staged, even when SD-256's explicit minimum supplies condition 1.
     """
     return tuple(s for s in frame.cutovers if frame.structure.kind(s) not in ("D1", "D2", "D3", "D4", "PLAN"))
 
