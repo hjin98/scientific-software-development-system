@@ -891,9 +891,10 @@ class Workflow:
     def _plan_cutover_accept(self, subject: str) -> list[Obligation]:
         """The plan's ``ACCEPT`` in its own cutover frame (§19.5 condition 3, catalogue §19.5 "derived there like any
         frame obligation"). It is answered only by an actor ``[domains.plan] acceptors`` names (``Support.qualified``;
-        an absent list names no one, so it stays open and the cutover waits). Holder: ``HUMAN`` unless the list names
-        a non-human class (batch 14's proposed default, accepted with SD-273). No gate or revision review is derived:
-        a plan owes no subject gate."""
+        an absent list names no one, so it stays open and the cutover waits). Holder: batch 14 S-40's proposed
+        default, ``HUMAN`` unless the list names a non-human class, else ``REVIEWER``; SD-273 names no holder class,
+        and the default is pending G2 revision 13's checks. No gate or revision review is derived: a plan owes no
+        subject gate."""
 
         accept = make("ACCEPT", self._triple(subject), {}, holder=self._plan_acceptor_holder())
         return [] if self.discharge(accept) in (DISCHARGED, DISCHARGED_PROVISIONAL) else [accept]

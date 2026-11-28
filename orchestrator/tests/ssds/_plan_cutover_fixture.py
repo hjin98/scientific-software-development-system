@@ -151,6 +151,11 @@ class NoAcceptors(PlanCut):
         return super().extra_policy().replace(f'acceptors=["{self.human()}"]\n', '', 1)
 
 
+class EarlierNoAcceptors(NoAcceptors):
+    """N10 with F1b's policy: an earlier system (``SYSTEM`` set per subclass) and no plan acceptors key."""
+    SYSTEM = "ssds-rules/3"
+
+
 class AgentAcceptors(PlanCut):
     """SD-273: an explicit list naming the agent class."""
 

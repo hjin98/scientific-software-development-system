@@ -20,7 +20,7 @@ from ssds.derivation.cutover import integration_effect, records
 from ssds.derivation.frames import frame_state
 from ssds.derivation.writescope import cutover_authorized, outside_scope
 from ssds.ledger.read import human_key_id
-from ._plan_cutover_fixture import (D4Beside, Earlier, MANIFEST, NoAcceptors, OtherAcceptor, AgentAcceptors,
+from ._plan_cutover_fixture import (D4Beside, Earlier, EarlierNoAcceptors, MANIFEST, NoAcceptors, OtherAcceptor, AgentAcceptors,
                                     Overtaken, PLAN_FILE, PLAN_UNITS, PlanCut, Rebased, TwoPlans, plan_fixture)
 from .test_phase_g_7a_schema import LEGACY, NATIVE
 from .test_phase_g_7bi_replay import history
@@ -425,6 +425,22 @@ class EarlierSystems(TestCase):
                     self.assertEqual((replay.mode_spec("plan.work"), replay.tenure("plan.work")), (LEGACY, 0))
                     self.assertFalse(replay.h.integrations)
 
+    def test_t37_n10_absent_plan_acceptors_still_qualify_on_earlier_systems(self):
+        """SD-229 (frozen /1-/3): SD-273's absent-list rule is a /4 rule. With no ``[domains.plan] acceptors`` key, a
+        plan-domain ACCEPTANCE still qualifies at the real owner (``Support.qualified``) on /1, /2 and /3, as it did
+        before the repair; the same record on /4 does not (F1b closed there only)."""
+        from ._fixtures import record
+        from ._scenario import content
+        for system in ("ssds-rules/1", "ssds-rules/2", "ssds-rules/3", "ssds-rules/4"):
+            with self.subTest(system=system), plan_fixture(type("E", (EarlierNoAcceptors,), {"SYSTEM": system})) as f:
+                s = f.state()
+                self.assertEqual(s.h.ruleset(s.n)["system"], system)
+                self.assertIsNone(s.policy.get("plan", "acceptors", None))
+                _, scope, rev = s.subject_triple("plan.work")
+                rec = record("ACCEPTANCE", target={"subject": "plan.work", "scope_id": scope, "rev": rev},
+                             outcome="PASS", actor=f.human(), basis=[content("plan.work", rev)], frame="ADMITTED")
+                self.assertEqual(Support(s).qualified(rec, "plan"), system != "ssds-rules/4")
+
     def test_t37_n10_predicate_keyed_on_4_synthetic(self):
         """SYNTHETIC GUARD: a real ``/4`` frame whose record acts (its cutovers read and cached), then read as if the
         history's system were ``/3``: the predicate itself answers empty."""
@@ -602,6 +618,8 @@ class ConditionThree(TestCase):
             self.assertEqual(len(self.plan_accepts(self.frame_workflow(f))), 1)
 
     def test_t42_agent_class_named_gives_a_reviewer_holder(self):
+        """S-40's proposed holder default (not named by SD-273; pending G2 revision 13's checks): REVIEWER when the
+        list names a non-human class."""
         with plan_fixture(AgentAcceptors) as f:
             f.prepare(); f.cutover(f.cutover_record(subject="plan.work"))
             accept, = self.plan_accepts(self.frame_workflow(f))
