@@ -8,8 +8,9 @@ owner of that comparison on replay:
 - on ``ssds-rules/4`` the comparison is **strict**: the fold calls ``unit_cutover.integration_effect``, which raises
   ``Undecidable`` at a mismatching ordinary integration, the outcome the 7b-ii replay owner gives a manufactured
   semantic violation (7b-ii-R9, T21) and the 7b-iii owner an entry whose identity or effect differs from final ``Y``.
-  The strict check is gated on that system exactly (``CUTOVER_RULESET``), as the fold's other ``/4`` owners are; a
-  later system needs its own decision;
+  SD-264 makes the comparison strict on ``/4`` "and later systems". No later system exists yet (``/4`` is the last
+  supported system), and the check is gated on ``CUTOVER_RULESET`` as the fold's other ``/4`` owners are, so a later
+  system must carry it forward when it is introduced;
 - on ``ssds-rules/1`` to ``/3`` the fold applies the recorded deltas as before (old systems stay as recorded, 7a-R1,
   SD-229): :func:`mismatches` is a **report-only** diagnostic, read after the fold, that lists each mismatching entry
   and changes nothing derived. Its readers are the inspector view and the replay report; it is disclosed at L10.

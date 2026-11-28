@@ -431,6 +431,24 @@ class SameEntryCarrier(TestCase):
                     self.check(f, chain, x, genuine, forged, "plan.work.two", system)
 
 
+    def test_injected_delta_on_four(self):
+        """A same-entry forgery that adds a delta (recorded longer than ``Y``'s) is ``Undecidable`` on ``/4``, cold and
+        warm: the comparison is the full list, not only the dropped direction (recheck R1)."""
+        system = "ssds-rules/4"
+        with running(principal_class(system)) as f:
+            o = f.coordinate()
+            req, result, amend, x, cand, issued = f.principal(o, files=f.add_item("plan.work.two", "plan.work"))
+            chain, genuine = admitted_with_forgery(f, lambda: f.put(req), lambda d: list(d) + [d[-1]])
+            k = integration_position(chain, x)
+            self.assertTrue(genuine)
+            self.assertEqual(chain.entries[k].entry["admission"]["adopted_deltas"], genuine + [genuine[-1]])
+            prior = fold_of(f, chain)
+            for checkpoint in (None, prior.checkpoint(k - 1)):
+                h = fold_of(f, chain, checkpoint)
+                with self.assertRaisesRegex(Undecidable, "differ from final Y .*carrier submitted in the same entry"):
+                    State(h)
+                self.assertEqual(h.undecided[0], k)
+
 def human_request(f, held, base, candidate):
     """L8n's direct human carrier request (``HumanCarrierFixture.human_carrier``) for an explicit candidate."""
     import hashlib
