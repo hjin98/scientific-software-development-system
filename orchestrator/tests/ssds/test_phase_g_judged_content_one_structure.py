@@ -31,7 +31,7 @@ from .test_phase_g_7bi_conditions import Premises
 
 #: The work scope also names the units the head declares, so the head's new unit stays inside ``X``'s write scope
 #: (I1 end 5 is out of scope for these members).
-SCOPE = '["ssds.manifest","s1","design","p","pa","nu","u2","k2","q"]'
+SCOPE = '["ssds.manifest","s1","design","p","pa","nu","u2","k2","q","h","g"]'
 U = '    scope = [{ file = "pkg/sub/u.py" }]\n'
 SPLIT = (U, U + '    [[unit]]\n    id = "pa"\n    part_of = "s1"\n    subject = false\n    scope = [{ file = "pkg/a.py" }]\n')
 RESCOPE = ('scope = [{ prefix = "pkg/" }]', 'scope = [{ prefix = "pkg/" }, { file = "pkg/a.py" }]')
@@ -47,12 +47,14 @@ def carve(kind):
 
 
 @contextmanager
-def signed(source, followups=Premises.FOLLOWUPS):
+def signed(source, followups=Premises.FOLLOWUPS, units="", files=None, modes=None):
     class Signed(Premises):
         FOLLOWUPS = followups
         AUTHOR_SCOPE = SCOPE
         BLOCK = author_block("work", scope=SCOPE)
-        MODES = {**Premises.MODES, "s1": source}
+        INITIAL = Premises.INITIAL + units
+        EXTRA_FILES = {**Premises.EXTRA_FILES, **(files or {})}
+        MODES = {**Premises.MODES, "s1": source, **(modes or {})}
 
         def candidate(self, files):
             """A candidate commit; a path mapped to ``None`` is deleted (the work deleting a unit's bytes)."""
@@ -312,6 +314,55 @@ class IntegratedStateAndDeletion(Members, TestCase):
 
         for f in self.deleting("D3"):
             self.assertTrue(all(self.supported(f)))
+
+
+#: Check B3 of ``08f9ab98``: a NATIVE D3 subject ``h`` scoped to two heading sections of one file, which ``X`` edits.
+#: The head adds (or removes) a section ``W`` of another unit ``g`` between them, bytes outside ``W(X)``: the judged
+#: region is one span in one tree and two in the other, while every judged byte, revision and owner kind is equal.
+H = ('''    [[unit]]
+    id = "h"
+    kind = "D3"
+    scope = [{ file = "docs/h.md", heading = ["H1"] }, { file = "docs/h.md", heading = ["H2"] }]
+''')
+G = H.replace('id = "h"', 'id = "g"').replace(
+    'scope = [{ file = "docs/h.md", heading = ["H1"] }, { file = "docs/h.md", heading = ["H2"] }]',
+    'scope = [{ file = "docs/h.md", heading = ["W"] }]')
+SECTIONS = "# H1\n\none\n\nbuf\n# H2\n\nbuf\n\ntwo\n\ntail\n"
+SECTIONS_MINE = "# H1\n\nmine one\n\nbuf\n# H2\n\nbuf\n\nmine two\n\ntail\n"
+WITH_W = "# H1\n\none\n\nbuf\n# W\n\nother\n# H2\n\nbuf\n\ntwo\n\ntail\n"
+WITH_W_MINE = "# H1\n\nmine one\n\nbuf\n# W\n\nother\n# H2\n\nbuf\n\nmine two\n\ntail\n"
+
+
+class SpanCoalescing(Members, TestCase):
+    """Check B3: the guard does not depend on how a judged region's spans coalesce in each tree."""
+
+    def sections(self, units, base, mine, head_units, head_text):
+        modes = {"h": NATIVE, **({"g": NATIVE} if 'id = "g"' in units else {})}
+        with signed(NATIVE, units=units, files={"docs/h.md": base}, modes=modes) as f:
+            f.prepare(files={"docs/h.md": mine}); f.acceptance("h", frame=f.frame()); f.review()
+            saved = f.saved_carrier()
+            manifest = (f.product / ".ssds/manifest.toml").read_text()
+            self.assertIn(units, manifest)
+            f.prepare_candidate("concurrent", {".ssds/manifest.toml": manifest.replace(units, head_units),
+                                               "docs/h.md": head_text})
+            f.review(); f.publish_change(); f.restore_carrier(saved)
+            frame, d = f.frame(), f.derive()
+            self.assertEqual(frame.own_unit_moved, frozenset())
+            self.assertEqual(d.j._transformation_work(f.x, None)[0], d.j._transformation_work(f.x, d.s.n)[0])
+            self.assertEqual(frame.candidate_view.rev("h"), frame.view.rev("h"))
+            self.assertNotEqual(len(frame.candidate_view.region_union(("h",))), len(frame.view.region_union(("h",))),
+                                "the member discriminates: the judged region coalesces differently in each tree")
+            yield f
+
+    def test_head_inserts_a_section_between_two_judged_sections(self):
+        for f in self.sections(H, SECTIONS, SECTIONS_MINE, H + G, WITH_W):
+            self.assertTrue(all(self.supported(f)), "SD-268 (a): no judged byte, revision or owner kind moved")
+            self.integrates(f)
+
+    def test_head_removes_a_section_between_two_judged_sections(self):
+        for f in self.sections(H + G, WITH_W, WITH_W_MINE, H, SECTIONS):
+            self.assertTrue(all(self.supported(f)))
+            self.integrates(f)
 
 
 class FrozenSystems(TestCase):

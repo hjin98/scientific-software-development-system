@@ -172,30 +172,34 @@ def _region(view: Any, units: tuple[str, ...]) -> tuple[Any, ...]:
     return tuple(view.region_union(units) or ()) if units else ()
 
 
-def _owner_runs(view: Any, region: tuple[Any, ...]) -> tuple[tuple[int, str, Any, Any, bytes], ...]:
-    """The content of ``region`` in ``view`` as runs of one innermost owner's kind and domain (a residual part read as
-    its composite; an uncovered byte has neither), each with its bytes in the §1.5 representation
-    (``TreeView.owned_pieces``). Pieces that normalize to nothing (anchor lines) are dropped and adjacent runs of one
-    kind and domain coalesced, so the runs compare across trees by content, not by offset: the same bytes read under
-    one structure in two trees give the same runs exactly when every byte keeps its owner's kind and domain."""
+def _owner_runs(view: Any, region: tuple[Any, ...]) -> tuple[tuple[str, Any, Any, bytes], ...]:
+    """The content of ``region`` in ``view``, per path in tree order, as runs of one innermost owner's kind and domain
+    (a residual part read as its composite; an uncovered byte has neither), each with its bytes in the §1.5
+    representation (``TreeView.owned_pieces``).
 
-    out: list[tuple[int, str, Any, Any, bytes]] = []
-    first: dict[int, tuple[int, str, Any, Any, bytes]] = {}
-    for index, path, owner, data in view.owned_pieces(region):
+    Pieces that normalize to nothing (anchor lines) are dropped, and adjacent runs of one path, kind and domain are
+    coalesced, across the region's span boundaries too. So the runs do not depend on how a region's spans coalesce,
+    which differs between trees when the head adds or removes bytes outside the region between two of its spans
+    (check B3 of ``08f9ab98``). Two trees giving the region's bytes in the same order give the same runs exactly when
+    every byte keeps its owner's kind and domain. Offsets are not compared here; containment compares them on one
+    tree. A path with no bytes at all (a byteless file's coverage) keeps its owner as one empty run."""
+
+    out: list[tuple[str, Any, Any, bytes]] = []
+    first: dict[str, tuple[str, Any, Any, bytes]] = {}
+    for _, path, owner, data in view.owned_pieces(region):
         unit = owner[:-len(RESIDUAL_SUFFIX)] if owner.endswith(RESIDUAL_SUFFIX) else owner
         known = unit in view.structure.units
         kind = view.structure.kind(unit) if known else None
         domain = view.structure.domain(unit) if known else None
-        first.setdefault(index, (index, path, kind, domain, b""))
+        first.setdefault(path, (path, kind, domain, b""))
         if not data:
             continue
-        if out and out[-1][:4] == (index, path, kind, domain):
-            out[-1] = (index, path, kind, domain, out[-1][4] + data)
+        if out and out[-1][:3] == (path, kind, domain):
+            out[-1] = (path, kind, domain, out[-1][3] + data)
         else:
-            out.append((index, path, kind, domain, data))
-    # a span with no bytes at all (a byteless file's coverage) keeps its owner as one empty run
+            out.append((path, kind, domain, data))
     covered = {run[0] for run in out}
-    return tuple(sorted(out + [run for index, run in first.items() if index not in covered], key=lambda r: r[0]))
+    return tuple(sorted(out + [run for path, run in first.items() if path not in covered], key=lambda r: r[0]))
 
 
 def _kinds(view: Any, units: tuple[str, ...]) -> tuple[tuple[Any, Any], ...]:
