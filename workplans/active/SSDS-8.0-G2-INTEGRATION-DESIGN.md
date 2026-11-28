@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: accepted for detailing at revision 10; revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its recheck PASS on this text, B3 of part (a) repaired; not built; revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: accepted for detailing at revision 10; revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; not built; revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -257,6 +257,9 @@ re-dispatch") and §11.5 (3).
   - the head inserting, or removing, a section of another unit between two judged heading sections of one subject
     does not end `X` (part (a)'s `SpanCoalescing` members; the recheck's B3): the judged region coalesces differently
     in the two trees while no judged byte, revision or owner kind moves;
+  - the head moving one judged section after another, whether both are terms of one unit or sections of two units of
+    `W`, does not end `X` (part (a)'s `Reorder` members; the second recheck's B4): every judged term's content is
+    unchanged and only where the judged bytes sit in the file differs;
   - the own-unit-move member records end 3, not 9;
   - the retained same-prose enactment member (the check's F5, not yet probed) is a case;
   - a pending `CONTRACT` candidate whose plan bytes the head carves into a unit of another kind ends at end 9 (the
@@ -694,8 +697,9 @@ answerable by a derived route, or matched by a derivation latch that ends `X` on
     admitted head from `x`'s admission on. At the first head where it fails, I1's end 9 latches and ends `X`
     (revision 17; SD-268 (b)), even if a later head would satisfy the check again;
   - **on `ssds-rules/1` to `/3`** (frozen, 7a-R1, SD-229) there is no end 9. A candidate whose labels the head
-    changed without moving its bytes waits with no bound (SC-F-REBASE-REVIEW-1). This is the one exception to this
-    list on those systems, disclosed in §10;
+    changed, whether or not its bytes moved into a unit of another kind, waits with no bound unless another end
+    (end 5, say) ends it (SC-F-REBASE-REVIEW-1). This is the one exception to this list on those systems, disclosed
+    in §10;
 - a freeze has the challenge's `ADJUDICATE(c)`;
 - a missing enactment acceptance has its prospective acceptance, and an adverse one is I1's end 4 (re-check N-d);
 - an adoption condition that can still hold has the human's `ABSORB` (A12) waiting to be answered, and one that can
@@ -1532,7 +1536,10 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
     review of the same bytes in the next iteration until relieved; an `ACCEPTANCE` `FAIL` stays on its subject triple
     (the challenge check's F8).
   - **On `/1` to `/3`**, frozen (7a-R1, SD-229):
-    - the same unbounded wait applies to a candidate the head only relabelled (SC-F-REBASE-REVIEW-1);
+    - the same unbounded wait applies to a candidate whose labels the head changed, whether or not its bytes moved
+      into a unit of another kind, unless another end (end 5, say) ends it (SC-F-REBASE-REVIEW-1). Executed on `/2`
+      for a file-scoped carve of `X`'s bytes into a nested `EVIDENCE_RECORD` subject (the second recheck's
+      `FrozenCarve`): support false, `integration_due` shows `review`, the candidate stays pending, and no end fires;
     - the label comparison carries the old review across a head change that keeps every label but moves `X`'s bytes
       into an anchor-scoped unit of another kind, so such a candidate **does** integrate there. That is by reading
       (the labels are equal), not executed; the check's B1 probe P1 executed it on `/4` before part (a)'s repair.
@@ -1834,7 +1841,18 @@ second human answer.
   - B3's member and its reverse in end 9's tests;
   - I6's review bullet scoped to `/4`, with the frozen systems' unbounded wait named (the recheck's N4 residue).
 
-  N1's reach is unchanged: it remains the reading taken, for the owner to confirm. Not yet re-checked.
+  N1's reach is unchanged: it remains the reading taken, for the owner to confirm.
+- **Its second recheck** (Claude, independent, on `028ac28a`) passed this text and was NO-PASS on part (a) for B4: the
+  path-keyed runs compared where judged bytes sit in a file, so a head that reorders judged sections refused unmoved
+  work.
+  - **Part (a)'s repair:** across trees the guard now reads each judged byte where its content identity puts it,
+    per term of the unit in term order (Manual §1.5), so neither coalescing nor file position is compared.
+  - **This text gains:**
+    - B4's members in end 9's tests;
+    - note R-b1: the frozen systems' unbounded wait covers any change of labels, whether or not the bytes moved into
+      a unit of another kind (executed on `/2`).
+
+  N1's reach is unchanged. Not yet re-checked.
 
 **Revision 16 (gate-lift plan revision 110, L7f's detailing).**
 - **Lint:** I12's "a lint error refuses" is corrected to catalogue §11.3: "A plan that fails is admitted as content

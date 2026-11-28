@@ -31,7 +31,7 @@ from .test_phase_g_7bi_conditions import Premises
 
 #: The work scope also names the units the head declares, so the head's new unit stays inside ``X``'s write scope
 #: (I1 end 5 is out of scope for these members).
-SCOPE = '["ssds.manifest","s1","design","p","pa","nu","u2","k2","q","h","g"]'
+SCOPE = '["ssds.manifest","s1","design","p","pa","nu","u2","k2","q","h","g","h1","h2"]'
 U = '    scope = [{ file = "pkg/sub/u.py" }]\n'
 SPLIT = (U, U + '    [[unit]]\n    id = "pa"\n    part_of = "s1"\n    subject = false\n    scope = [{ file = "pkg/a.py" }]\n')
 RESCOPE = ('scope = [{ prefix = "pkg/" }]', 'scope = [{ prefix = "pkg/" }, { file = "pkg/a.py" }]')
@@ -361,6 +361,58 @@ class SpanCoalescing(Members, TestCase):
 
     def test_head_removes_a_section_between_two_judged_sections(self):
         for f in self.sections(H + G, WITH_W, WITH_W_MINE, H, SECTIONS):
+            self.assertTrue(all(self.supported(f)))
+            self.integrates(f)
+
+
+#: Check B4 of ``028ac28a``: the head moves a judged section after another (a clean merge, since ``X`` edits only
+#: the other). Each term's content, and so every revision, is unchanged (Manual §1.5: ``cid`` is per term, in term
+#: order); only where the judged bytes sit in the file differs.
+MINE_H2 = "# H1\n\none\n\nbuf\n# H2\n\nbuf\n\nmine two\n\ntail\n"
+REORDERED = "# H2\n\nbuf\n\ntwo\n\ntail\n# H1\n\none\n\nbuf\n"
+H1U = '''    [[unit]]
+    id = "h1"
+    kind = "D3"
+    scope = [{ file = "docs/h.md", heading = ["H1"] }]
+'''
+H2U = H1U.replace('id = "h1"', 'id = "h2"').replace('heading = ["H1"]', 'heading = ["H2"]')
+
+
+class Reorder(Members, TestCase):
+    """Check B4: the guard does not depend on where judged bytes sit in the file."""
+
+    def reordered(self, units, modes, own, accept):
+        with signed(NATIVE, units=units, files={"docs/h.md": SECTIONS}, modes=modes) as f:
+            manifest = (f.product / ".ssds/manifest.toml").read_text()
+            f.prepare(files={"docs/h.md": MINE_H2, **own(manifest)})
+            for subject in accept:
+                f.acceptance(subject, frame=f.frame())
+            f.review()
+            saved = f.saved_carrier()
+            f.prepare_candidate("concurrent", {"docs/h.md": REORDERED}); f.review(); f.publish_change()
+            f.restore_carrier(saved)
+            frame, d = f.frame(), f.derive()
+            self.assertEqual(frame.own_unit_moved, frozenset())
+            self.assertEqual(d.j._transformation_work(f.x, None)[0], d.j._transformation_work(f.x, d.s.n)[0])
+            self.assertTrue(frame.view.tree["docs/h.md"].data.startswith(b"# H2"), "the merge reorders the sections")
+            yield f, d
+
+    def test_head_reorders_two_judged_sections_of_one_unit(self):
+        for f, _ in self.reordered(H, {"h": NATIVE}, lambda manifest: {}, ("h",)):
+            self.assertTrue(all(self.supported(f)), "SD-268 (a): no judged byte, revision or owner kind moved")
+            self.integrates(f)
+
+    def test_head_reorders_sections_of_two_judged_units(self):
+        """Both ``h1`` and ``h2`` are in ``W``: ``X`` edits ``h2``'s section and adds a semantic declaration to ``h1``
+        (no line of the moved section changes, so the merge is clean)."""
+
+        def own(manifest):
+            self.assertIn(H1U, manifest)
+            declared = H1U + '    [unit.semantic]\n    defines = ["h1.thing"]\n'
+            return {".ssds/manifest.toml": manifest.replace(H1U, declared)}
+
+        for f, d in self.reordered(H1U + H2U, {"h1": NATIVE, "h2": NATIVE}, own, ("h1", "h2")):
+            self.assertLessEqual({"h1", "h2"}, {unit for unit, _ in d.j._transformation_work(f.x, None)[0]})
             self.assertTrue(all(self.supported(f)))
             self.integrates(f)
 
