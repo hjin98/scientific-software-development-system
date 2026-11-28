@@ -8,8 +8,9 @@ requested as `gpt-6-astra`; this runtime supplies no independent exact-model att
 item 145, by Claude (Opus 5.5, an Anthropic-family AI) on branch `claude/b13-decided`. It adds no rule. The
 cross-family (Codex) review of `e483526d` was NO-PASS on one blocker, C2-B1 (catalogue §13.5's general slot
 alternative left unreconciled); the same Claude author repaired it on this branch (the C2-B1 row of the
-[Decided form](#decided-form) table). Still owed, before 7b-0's slice 2 is detailed against it: a recheck of that
-repair, then the stakeholder's acceptance as A14.
+[Decided form](#decided-form) table) at `f59e644a`, and the Codex recheck passed it
+([DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md](DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md)). Still owed, before 7b-0's
+slice 2 is detailed against it: the stakeholder's acceptance as A14.
 
 **SC-GP-R1 remains open** until this amendment is accepted and its register disposition is reviewed. SD-255 chose a
 typed result slot and commissioned this design. SD-261 and SD-262 then settled the population, coverage and relaxation
@@ -563,6 +564,7 @@ before, this is a bounded thought experiment, not a production oracle or a quali
    question/answer join (SD-211) are 7b-0 detailing, as is the boundary between an unanswered value and a malformed
    typed shape (see the §27.2 paragraph). Any automatic no-strand guarantee needs its own §10.2 decision.
 
-**Review requested:** a recheck of the C2-B1 repair (the catalogue §13.5 exception, its composition check and the
-`request_review_*` cases) against SD-261 and the Codex review of `e483526d`, then the stakeholder's acceptance as A14,
-before 7b-0's slice 2 is detailed against it.
+**Review:** the Codex recheck of the C2-B1 repair (the catalogue §13.5 exception, its composition check and the
+`request_review_*` cases) against SD-261 and the Codex review of `e483526d` passed at `f59e644a`
+([DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md](DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md)). Still owed: the
+stakeholder's acceptance as A14, before 7b-0's slice 2 is detailed against it.

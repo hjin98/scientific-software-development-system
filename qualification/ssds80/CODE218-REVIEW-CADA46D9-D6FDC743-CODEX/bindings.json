@@ -1,0 +1,110 @@
+[
+  {
+    "commit": "537548603cebb897564b3c24d30dfec1d3d0ced5",
+    "path": "qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md",
+    "git_blob": "888255f79f7615ae3d236e3b9ad794656788eb7f",
+    "sha256": "992da57e6c8123a8dcfaf8b64dc1632a046b567fca99d73423315b3c7d18c4e8"
+  },
+  {
+    "commit": "537548603cebb897564b3c24d30dfec1d3d0ced5",
+    "path": "orchestrator/docs/ssds-8.0-architecture.md",
+    "git_blob": "38f75696a94a3eb8565fccb3f09f2eba6bbc09c9",
+    "sha256": "6136ae5f19398a79ab8d086341d1c320ef4038858a411a6b1a92710eb90b1f27"
+  },
+  {
+    "commit": "537548603cebb897564b3c24d30dfec1d3d0ced5",
+    "path": "orchestrator/docs/ssds-8.0-mechanism-catalogue.md",
+    "git_blob": "90bf3eae031966bc7f2324082428ef33c381fd46",
+    "sha256": "2812cc3eca0beebac53b51497f9e0a3782cb75b952c56222c192c59760992708"
+  },
+  {
+    "commit": "537548603cebb897564b3c24d30dfec1d3d0ced5",
+    "path": "workplans/active/SSDS-8.0-G2-INTEGRATION-DESIGN.md",
+    "git_blob": "c05e3980c0594c2bc6d04a3e600d8f661c1c8582",
+    "sha256": "f37f42cb4636597d8f533cc52db090f442c74aca6fff921610e298285a8c99ff"
+  },
+  {
+    "commit": "537548603cebb897564b3c24d30dfec1d3d0ced5",
+    "path": "workplans/active/SSDS-8.0-G2-7B-II-DETAILING-DRAFT.md",
+    "git_blob": "7abe00713eb5b61e0ca93d5752b9c8c48b6c297b",
+    "sha256": "8643065dfcdf6d0c80cdab6c2c933d06f3d1f0dfddc18be45f6143e840e9ac77"
+  },
+  {
+    "commit": "537548603cebb897564b3c24d30dfec1d3d0ced5",
+    "path": "workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md",
+    "git_blob": "3bac64c20506e175a965d989d6f0c3342473ec8e",
+    "sha256": "6e5d2307ea132a703948c6594990889cb7d0ba041239d33a3bfae5e47ea17abb"
+  },
+  {
+    "commit": "cada46d96efcf1368c8d7d1617e7d452453603be",
+    "path": "qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md",
+    "git_blob": "888255f79f7615ae3d236e3b9ad794656788eb7f",
+    "sha256": "992da57e6c8123a8dcfaf8b64dc1632a046b567fca99d73423315b3c7d18c4e8"
+  },
+  {
+    "commit": "cada46d96efcf1368c8d7d1617e7d452453603be",
+    "path": "orchestrator/docs/ssds-8.0-architecture.md",
+    "git_blob": "38f75696a94a3eb8565fccb3f09f2eba6bbc09c9",
+    "sha256": "6136ae5f19398a79ab8d086341d1c320ef4038858a411a6b1a92710eb90b1f27"
+  },
+  {
+    "commit": "cada46d96efcf1368c8d7d1617e7d452453603be",
+    "path": "orchestrator/docs/ssds-8.0-mechanism-catalogue.md",
+    "git_blob": "90bf3eae031966bc7f2324082428ef33c381fd46",
+    "sha256": "2812cc3eca0beebac53b51497f9e0a3782cb75b952c56222c192c59760992708"
+  },
+  {
+    "commit": "cada46d96efcf1368c8d7d1617e7d452453603be",
+    "path": "workplans/active/SSDS-8.0-G2-INTEGRATION-DESIGN.md",
+    "git_blob": "c05e3980c0594c2bc6d04a3e600d8f661c1c8582",
+    "sha256": "f37f42cb4636597d8f533cc52db090f442c74aca6fff921610e298285a8c99ff"
+  },
+  {
+    "commit": "cada46d96efcf1368c8d7d1617e7d452453603be",
+    "path": "workplans/active/SSDS-8.0-G2-7B-II-DETAILING-DRAFT.md",
+    "git_blob": "7abe00713eb5b61e0ca93d5752b9c8c48b6c297b",
+    "sha256": "8643065dfcdf6d0c80cdab6c2c933d06f3d1f0dfddc18be45f6143e840e9ac77"
+  },
+  {
+    "commit": "cada46d96efcf1368c8d7d1617e7d452453603be",
+    "path": "workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md",
+    "git_blob": "3bac64c20506e175a965d989d6f0c3342473ec8e",
+    "sha256": "6e5d2307ea132a703948c6594990889cb7d0ba041239d33a3bfae5e47ea17abb"
+  },
+  {
+    "commit": "d6fdc743fcfec53c9a9d7569ea6940f5f275416b",
+    "path": "qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md",
+    "git_blob": "888255f79f7615ae3d236e3b9ad794656788eb7f",
+    "sha256": "992da57e6c8123a8dcfaf8b64dc1632a046b567fca99d73423315b3c7d18c4e8"
+  },
+  {
+    "commit": "d6fdc743fcfec53c9a9d7569ea6940f5f275416b",
+    "path": "orchestrator/docs/ssds-8.0-architecture.md",
+    "git_blob": "38f75696a94a3eb8565fccb3f09f2eba6bbc09c9",
+    "sha256": "6136ae5f19398a79ab8d086341d1c320ef4038858a411a6b1a92710eb90b1f27"
+  },
+  {
+    "commit": "d6fdc743fcfec53c9a9d7569ea6940f5f275416b",
+    "path": "orchestrator/docs/ssds-8.0-mechanism-catalogue.md",
+    "git_blob": "90bf3eae031966bc7f2324082428ef33c381fd46",
+    "sha256": "2812cc3eca0beebac53b51497f9e0a3782cb75b952c56222c192c59760992708"
+  },
+  {
+    "commit": "d6fdc743fcfec53c9a9d7569ea6940f5f275416b",
+    "path": "workplans/active/SSDS-8.0-G2-INTEGRATION-DESIGN.md",
+    "git_blob": "0d9292d9056225050191f75e5a0d76cae1e347b9",
+    "sha256": "d4a2edf1b3b117e9f3182c64c6946e49a2b771537efe9ca67549b4916f8f3d2b"
+  },
+  {
+    "commit": "d6fdc743fcfec53c9a9d7569ea6940f5f275416b",
+    "path": "workplans/active/SSDS-8.0-G2-7B-II-DETAILING-DRAFT.md",
+    "git_blob": "7abe00713eb5b61e0ca93d5752b9c8c48b6c297b",
+    "sha256": "8643065dfcdf6d0c80cdab6c2c933d06f3d1f0dfddc18be45f6143e840e9ac77"
+  },
+  {
+    "commit": "d6fdc743fcfec53c9a9d7569ea6940f5f275416b",
+    "path": "workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md",
+    "git_blob": "3bac64c20506e175a965d989d6f0c3342473ec8e",
+    "sha256": "6e5d2307ea132a703948c6594990889cb7d0ba041239d33a3bfae5e47ea17abb"
+  }
+]

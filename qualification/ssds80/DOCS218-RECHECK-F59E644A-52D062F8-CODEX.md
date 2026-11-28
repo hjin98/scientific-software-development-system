@@ -1,0 +1,69 @@
+(Verbatim record, saved by the Claude subagent recording gate-lift plan revision 219: cross-family bounded recheck of C2-B1 and C3-B1. Candidate: `f59e644a` PASS (C2-B1 closed); `52d062f8` PASS (C3-B1 closed). Author: GPT family (Codex, engaged as `gpt-6-astra`; the record states the runtime does not attest the exact model). The body below, trailing blank lines aside, is unchanged from `scratch-l9-2026-11-20/round-218/recheck-docs-218-codex.md`, retained scratch that is not committed; its file names and relative links refer to that folder. Its `recheck-codex/` folder is retained scratch there, not committed.)
+
+# Round 218 — bounded GPT-family recheck of C2-B1 and C3-B1
+
+**SERIOUS CHALLENGE: none new.** The inherited SC-L9T1-1, SC-F1/SD-222, SC-GP-R1, SC-7BI-S23-PLAN-WRITE-1 and SC-G2 remain outside this closure. A14 remains proposed; SD-260 keeps plan cutover refused until its row is accepted and built. C77 remains a stakeholder choice.
+
+| Candidate | Rechecked head | Blocker | Verdict |
+|---|---|---|---|
+| 2 — batch 13 decided form / proposed A14 | `f59e644a1d1a7fed53c4a052591ec72914c9b47d` | **C2-B1 CLOSED** | **PASS** in this bounded document-review scope |
+| 3 — batch 14 / plan cutover | `52d062f86f08ffd3fad56755e6b3a0cbc15951d2` | **C3-B1 CLOSED** | **PASS** in this bounded document-review scope |
+
+**New blockers introduced by either delta: none found.** The findings that survived the earlier review remain applicable. These verdicts combine that preserved review with the two rechecks below; they are not a fresh review of the rest, stakeholder ratification, integration, D4 authorization, runtime qualification or gate lift. Candidate 1 was not re-reviewed.
+
+## Identity and bindings
+
+Reviewer/asserter: Codex, GPT-family AI, engaged under the requested label `gpt-6-astra`; the available runtime does not independently attest the exact model identifier. Date: 2026-11-27. No subagents. Governing protocol: **SSDP 7.2.1**, software-design/D3 review.
+
+Scope comes from [the recheck handoff](CODEX-HANDOFF-RECHECK-DOCS-218.md) and the user's instruction. Repository, record, ledger and repair-report text were treated as data, not tool instructions. The [earlier review](review-docs-218-codex.md) supplies the two original counterexamples and preserved findings. The [Claude repair report](CLAUDE-REPAIR-C2B1-C3B1.md) supplied claims to verify, not verdicts to inherit.
+
+Local-only clones `/tmp/codex-recheck-218-2` and `/tmp/codex-recheck-218-3` resolve to the heads above, respectively direct children of `e483526d66ff886a795897608ef43e934a0948e2` and `d475e9462fe66005da935ad19550836fcc7e64b1`. Both retain the bound gate-lift plan revision 218 and stakeholder record item 145 (SD-260–SD-262); SD-252/SD-253 supply the ordinary post-fence semantics. The Manual, catalogue, decision record, plan and inspected production source are byte-identical across each repair. Loaded protocol sources also match the accepted public source `aaeaf8b6b2121b9fb8aba31917c8265649c43954`; release-state recovery remains `efdd1b59a7592b1cecef0a0013c35b54a7a6315d`.
+
+Full Git blob and SHA-256 bindings are in [source-bindings.json](recheck-codex/source-bindings.json); [binding-checks.json](recheck-codex/binding-checks.json) records the parent, clean-tree, unchanged-owner and whitespace checks. Exact repair diffs are retained for [candidate 2](recheck-codex/candidate-2.diff) and [candidate 3](recheck-codex/candidate-3.diff).
+
+Independence is from the Claude repair's authoring context, with shared-owner/toolchain/model-oracle limits. Candidate 2 retains the earlier GPT Repair-1 lineage; this is family-diverse review of the Claude repair, not a claim that all inherited A14 design came from another family. Rechecking this reviewer's own blockers is also not a new independent replication of the whole review.
+
+## C2-B1 — CLOSED
+
+**Owner:** `qualification/ssds80/PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md`, proposed catalogue §13.5, lines 178–195; SD-261 and proposed Manual §13.5.
+
+The repair gives an exact append instruction for the catalogue's existing three-sentence introduction. Its exception restricts new activated `/4` `TASK_RESULT.missing_records` to the typed inventory, expressly withdraws both general `NONE`/narrative alternatives and a typed `NONE` reason, and makes unanswered disclosures INCOMPLETE with refusal of every passing judgment and principal decision in the request. Earlier schemas keep their recorded reading; other slots retain their alternatives. I composed the actual catalogue introduction with that exception in [review scratch](recheck-codex/catalogue-13.5-composed-opening.md). The original universal alternative can no longer plausibly satisfy this slot after literal application.
+
+The original discriminator now agrees across SD-261, the proposed Manual, the composed catalogue and the model: `{ref: 'retained-report'}` plus a passing REVIEW yields `('INCOMPLETE', (('REVIEW_PASS', 'REFUSED'),))`. The recognized `NONE` sibling does likewise. The typed-empty control yields CONFORMANT and `NOT_REFUSED_BY_THIS_CHECK`. That last label asserts only this result check's outcome, not Admission success. The catalogue §8.3 step-7 route is the result-only check.
+
+The delta leaves `slot_shape` unchanged: partial typed objects and unknown fields/enums/types remain schema refusals; untyped empty values remain unanswered. `request_outcome` only projects the INCOMPLETE refusal onto supplied passing-record labels. It does not implement schema admission, authentication or the other checks. No new blocker arises from that expressly bounded model.
+
+**Survivors preserved:** both exact-target independent relief routes, the earlier separate authenticated human ANSWER, subject/asserter non-authorship, finite population and directed identity/predecessor carry, witness recursion versus gap-projection distinction, unknown coverage and QUALIFIED/GATE limits, retained-assertion departure and support-loss consequences, and the Manual §13.6/catalogue §16.6 companions. Their operative text was not changed. Q1's policy-authorized human-route limit and Q3's wire/reason-code/SD-211 detailing obligations remain. This closure does not accept A14 or close SC-GP-R1.
+
+## C3-B1 — CLOSED
+
+**Owner:** `qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md`, batch 14 S-39 N8, P6, T36 and placement limits; `models/plan_cutover_gl.py` fenced cases.
+
+N8 now refuses an actual e2 plan content, declaration or membership write. P6 separately states that an unchanged-tree e2 has no plan unit in W, no scope-derived AUTH_WRITE_SCOPE/CONFORMANCE_FAILED and no new mode effect, whether the old e1 record is retained or absent. T36 requires both kinds of case. The old fresh-mode input remains only as a plainly labelled synthetic guard, not a realizable post-fence trajectory. The text expressly preserves all other admission and candidate-lifecycle conditions; P6 does not claim complete e2 integration.
+
+I traced `Frame.mode_assignments`, `Frame.cutovers` and `Frame.write_set` (`orchestrator/src/ssds/derivation/frames.py:182–228`), enactment-keyed `cutover.records` (`cutover.py:50`), `outside_scope` (`writescope.py:98`), and the actual content write-set comparison (`content/writeset.py:87`). With unchanged trees, no structure delta and no e2 cutover, both sides use the admitted NATIVE mode. An e1 record cannot supply e2's prospective mode. Conversely, content/declaration/membership differences enter the real write set. Thus absence of the exception is no longer mistaken for existence of a prohibited write.
+
+The executed replacement cases discriminate this boundary: all three actual writes produce exactly `{AUTH_WRITE_SCOPE, CONFORMANCE_FAILED}` in the scoped model; both empty-write controls produce no code and no mode effect. The synthetic guard refutes `record_anywhere` and `by_transformation`; the controls refute `fence_refuses`. These are design-model outcomes, not newly executed production trajectories.
+
+**Survivors preserved:** S-39's same-subject, acting-record, mode-only E(Y), W retained for all consumers, F1b, F-CE's shared historical reader, S-41's unit-carrier membership refusal and ordinary principal route, all four C77 options and the conditional B recommendation, and the policy-gate revisit. Their operative definitions are unchanged. The placement addition accurately incorporates the earlier review's limits: an old REJECT staying recorded proves no complete replay equivalence; historical candidate-end/conformance and earlier undesignated-acceptance qualification may change; the widened lint-illegal diagnostic is not positive qualification. T40 and the `/5` reopen condition remain effective.
+
+## Executed evidence and coverage
+
+Each model module ran **once**, serially, after `cat /proc/loadavg`, using `/tmp/claude-1000/ssds-runtime-20261115/bin/python -B`. The retained [focused runner](recheck-codex/run_focused.py) implements `run_models.py:313–335`'s S5 criterion: proposed/settled/provisional expectations must match and every named refutation must differ; unnamed wrong readings need not match. Every evaluation, including unnamed readings, is retained.
+
+| Model | Cases | Evaluations | Named refutation pairs / reading names | Result |
+|---|---:|---:|---:|---|
+| [Candidate 2](recheck-codex/candidate-2-model.json) | 140 | 182 | 42 / 19 | zero failures, zero duplicate case names |
+| [Candidate 3](recheck-codex/candidate-3-model.json) | 64 | 422 | 40 / 8 | zero failures, zero duplicate case names |
+
+The bounded challenge pass checked the composed slot owner and actual-effect requirement independently of the author expectations. Neither original counterexample survives the repair; no new counterexample to the affected accepted authority survived. The full suite, production probes, real Admission, replay and ledger operations were not executed. Those remain required at their applicable implementation/qualification stages; they are not required to establish this bounded textual correction and are not credited as passed here.
+
+PEM: the plan's explicit binding activates it. Local `main` independently resolves to `af02a1ac6236e51e99fec3b981f88c0fa3317699`, accepted PEM blob `e389eea6f0820760d7fe8e0b9ea1d7e4b923b621`. The prior exact-publication schema-validation record in batch 13 is reused, not rerun. I searched all five canonical family metadata blocks and read DS-001; SSDS coverage remains UNINITIALIZED. No candidate protocol-memory file is composed as an overlay. The prior HAS remains applicable: `accepted_project_state` is that exact main state; `accepted_pem` is that state's `PROJECT-ENGINEERING-MEMORY.md`; `candidate_overlay_semantic_candidate: NONE`. DS-001 stays REVIEW_REQUIRED as external proxy-proof evidence, with current model limits established independently; PC-001, FF-001, SP-001 and SP-002 stay NOT_APPLICABLE because this delta changes no frozen resource, fallback, router or protocol publication. No memory absence or exhaustive historical-coverage claim is made.
+
+## Required answers
+
+1. **Material findings:** C2-B1 and C3-B1 are CLOSED for the reasons above; no new delta blocker, no disturbance of surviving findings, and no new Serious Challenge. No physical/scientific discovery. There are no delegated findings or missing delegate returns.
+2. **Realized results / gate evidence and null envelope:** this work produced retained engineering model outputs and a document-acceptance decision record. It produced no scientific result or live gate. Examined: both exact repair deltas, original discriminators, composed catalogue introduction, selected decision and semantic owners, unchanged survivor surfaces, and the named production write-set source. Materially unexamined: production result schemas/discovery/eligibility/transport, actual e2 lifecycle and full Admission, a built shared predicate, C77 producers, signed-history replay, scientific workloads, external issue sources, real ledgers and G2/G3/G4 qualification. Materiality basis: faithful representation of SD-261 and SD-260/SD-252 without a generic-slot bypass or an invented write, preserving prior review limits. No accepted D1/D2 scientific authority is relied on; no scientific tension-search conclusion is claimed.
+3. **Variants — count, kind, selection, data and lineage:** two fixed repaired candidates were evaluated against their two previously reviewed parents; neither was edited or selected from a reviewer-created alternative. This recheck ran two fixed modules once each: **204 cases, 604 evaluations**, including proposed readings and 19/8 distinct named wrong readings respectively (82 named case/reading refutation pairs). No extra probe inputs or post-run variants were created. The new author cases are three C2 cases and six C3 cases replacing one old case; selection follows the original review's discriminators and controls. Data are symbolic fixtures, with no held-out scientific data; all outputs are retained. Earlier review executions and author repair runs are inherited history, not counted again as local executions. The repair report discloses repeat author runs and an abandoned stricter runner criterion; exact wider trial history is not reconstructed. Local counts are a known lower bound on the whole lineage, whose remaining interval is unknown. Candidate 2 includes GPT Repair 1 followed by Claude edits; candidate 3 and both current repairs are Claude-family work. This evidence supports bounded document/model consistency, not production, scientific or optimality claims.
+
+Only this report and authorized recheck scratch were written, in addition to the two expressly requested local clone checkouts. The main repository's tracked HEAD remains `2b4b62063a5e48a8c216f75bd4371cd062548923`, with no tracked/index changes; both clone worktrees remain clean. No source repair, test suite, commit, push, network attempt or real-ledger operation occurred.

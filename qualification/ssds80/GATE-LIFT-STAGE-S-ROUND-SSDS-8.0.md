@@ -3182,7 +3182,9 @@ accepted: it is brought to exactly SD-261/SD-262, reviewed cross-family and pres
 slice 2 is detailed. No accepted register row or D4 authorization yet. *Decided form:* the draft now states SD-261
 and SD-262 as proposed amendment **A14**, listing each changed passage in its "Decided form" section. S-38's
 proposed deltas and the model below follow it, with the options not chosen kept only as wrong readings. That
-decided form awaits the cross-family (Codex) review and acceptance. The proposal text follows; its options tables
+decided form was reviewed cross-family: Codex NO-PASS on C2-B1 at `e483526d`, repaired at `f59e644a`, Codex recheck
+PASS ([DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md](DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md)); the stakeholder's
+acceptance as A14 is owed. The proposal text follows; its options tables
 and digest are kept as the stakeholder answered them.
 Governing SSDP **7.2.1**, isolated base `bc9b8dc7bd5294b85c206548ccb34e684025a326`,
 branch `codex/stage-s-batch-13`. Author: Codex, GPT-family AI designer, requested as
@@ -3455,8 +3457,9 @@ eligible human route for stranded entries. No choice or amendment acceptance is 
 **Status: PROPOSED.** Commissioned by SD-260 (record item 145, Q10, SC-7BI-S23-PLAN-WRITE-1, option A). Nothing here
 is accepted. The cross-family (Codex) review of `d475e946` was NO-PASS on one blocker, C3-B1 (N8/T36 prescribed a
 refusal for a fenced re-application whose actual write set can be empty); the same Claude author repaired it on this
-branch (N8, P6, T36, the N8 trace and cases, and the placement note's limits). A recheck of that repair is owed, then
-the stakeholder's answer to C77. No accepted register row,
+branch (N8, P6, T36, the N8 trace and cases, and the placement note's limits) at `52d062f8`, and the Codex recheck
+passed it ([DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md](DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md)). The
+stakeholder's answer to C77 is owed. No accepted register row,
 Manual or catalogue text, or D4 authorization. Governing SSDP **7.2.1**. Author: Claude (Anthropic, Claude-family AI
 designer, Opus 5.5), a subagent working from its own clone on `claude/b14-plan-cutover`, base `claude/round-218` at
 `537548603cebb897564b3c24d30dfec1d3d0ced5` (gate-lift plan revision 218). No subagents. S-38 and C76 were the last

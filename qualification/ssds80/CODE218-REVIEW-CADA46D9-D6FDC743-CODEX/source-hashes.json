@@ -1,0 +1,27 @@
+[
+  {
+    "candidate": "cada46d9",
+    "path": "orchestrator/src/ssds/derivation/carrier_deltas.py",
+    "sha256": "7d6a22b725d7a3a8fe3556a487388a9ef68e18adc9a9b6bd4485ecac17f5b126"
+  },
+  {
+    "candidate": "cada46d9",
+    "path": "orchestrator/src/ssds/derivation/unit_cutover.py",
+    "sha256": "fadfc9392f749713626b78309acb9d5e0dddd7409675e7fcc737b1cef0beb2c6"
+  },
+  {
+    "candidate": "d6fdc743",
+    "path": "orchestrator/src/ssds/derivation/judgment.py",
+    "sha256": "2fd2171a2290c46fa984bc7e1507224c2c24558dbe5a987f8c7e3d536b3b7728"
+  },
+  {
+    "candidate": "d6fdc743",
+    "path": "orchestrator/src/ssds/derivation/workflow.py",
+    "sha256": "5f37a27009b9fdf74de90e06b313bb120e48bb74d3c497fe77ddca2d762fe0d8"
+  },
+  {
+    "candidate": "d6fdc743",
+    "path": "orchestrator/src/ssds/content/view.py",
+    "sha256": "96d8ef59b72fb7c5bc1112cf0b7d3ce221b623b26194c539e8ef38c5c83d1c96"
+  }
+]

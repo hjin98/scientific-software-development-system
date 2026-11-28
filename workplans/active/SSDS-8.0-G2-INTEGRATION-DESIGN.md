@@ -1826,7 +1826,7 @@ second human answer.
 - **What is decided and what is proposed:** SD-268 (b) decides only the end and I6's amendment. The end's number,
   its precedence among simultaneous ends, and the L10 disclosure of the frozen systems' strand are marked as
   proposals.
-- **Status:** written, not yet checked or built (SD-268 (b): "written and checked before it is built").
+- **Status:** written and checked (the checks below), not built (SD-268 (b): "written and checked before it is built").
 - **Its first check** (Claude, independent, on `d60c87da`) was **NO-PASS** on two blockers:
   - B1, part (a): the guard read ownership only in `tree(C)`, never in `M_n(X)`, so an anchor-scoped carve of
     another kind integrated. Repaired in part (a): the guard reads `M_n(X)` too, mapping bytes by content, and
@@ -1852,7 +1852,12 @@ second human answer.
     - note R-b1: the frozen systems' unbounded wait covers any change of labels, whether or not the bytes moved into
       a unit of another kind (executed on `/2`).
 
-  N1's reach is unchanged. Not yet re-checked.
+  N1's reach is unchanged.
+- **Its third recheck** (Claude, independent, on `d6fdc743`) passed this text and part (a): B4 closed, B3 still closed
+  both ways. Its one note: no module test pins the cross-tree reach over composite bytes `X` did not write (its probe
+  P2a), owed with end 9. **The Codex Sol code Review** of `d6fdc743` passed part (a) and this text, with end 9 not
+  built and N1's reach left to the owner. Records: `qualification/ssds80/SC-F-REBASE-REVIEW-1-REPAIR-RECHECK3-D6FDC743-CLAUDE.md`,
+  `qualification/ssds80/CODE218-REVIEW-CADA46D9-D6FDC743-CODEX.md` (gate-lift plan revision 219).
 
 **Revision 16 (gate-lift plan revision 110, L7f's detailing).**
 - **Lint:** I12's "a lint error refuses" is corrected to catalogue §11.3: "A plan that fails is admitted as content
