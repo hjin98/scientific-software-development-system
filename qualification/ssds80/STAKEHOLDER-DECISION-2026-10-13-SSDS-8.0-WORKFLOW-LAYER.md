@@ -2008,6 +2008,46 @@ The decisions:
 
 No admitted record changes.
 
+**146. The 2026-11-27 batched questions Q22-Q27 answered (2026-11-28).** The author batched the open questions Q22-Q27
+(`scratch-l9-2026-11-20/QUESTIONS-2026-11-23.md`, untracked), each with a recommendation. Earlier the same day the
+stakeholder answered the integration question (Q7c, revisions 218 and 219) with "Yes, integrate": the local working
+branch and `codex/l8-next` were fast-forwarded from `2b4b6206` to `7209d753`; nothing pushed. On Q22-Q27 the
+stakeholder asked:
+
+> Give me the recommendation to this
+
+Claude answered in the session with one recommendation and its reason per question. The stakeholder replied:
+
+> Accept all six
+
+The decisions:
+- **SD-270 (Q22):** the 27 stale worktree registrations `/tmp/claude-1000/wt-l5*`, `wt-l6*` and `wt-l7*` (their
+  folders gone; every HEAD reachable from a local branch, checked before) are pruned so the L9g-R8 shadow-boundary
+  window can run. Done in the stakeholder's terminal on 2026-11-28 (`git worktree prune --expire=now -v`: the 27
+  removed, exit 0; the live `.claude/worktrees/*` registrations untouched); the window was then rerun (its result is
+  recorded in gate-lift plan revision 220, not here).
+- **SD-271 (Q23):** an A13 erratum. The closing sentence of catalogue §7.6 rule 5 (A13 as applied) is narrowed by a
+  recorded one-sentence erratum citing SD-266: whether an earlier-`LEGACY` frame acceptance is excluded is decided
+  (allowed, SD-266); the earlier-`UNGOVERNED` case stays as written. No behaviour change.
+- **SD-272 (Q24):** amendment **A14** (`qualification/ssds80/PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md` as at
+  `f59e644a`; Claude check PASS; Codex Astra review NO-PASS on C2-B1, repaired, Codex recheck PASS) is **accepted**,
+  with the conservative reading of the human route: "the policy-authorized owner or the stakeholder" means policy
+  authorizes both; acting without a policy entry would be a separate decision. It is applied as its lifecycle lines
+  state (Manual §13.6, catalogue §16.6, the catalogue §13.5 exception). 7b-0's slice 2 is detailed against it.
+- **SD-273 (Q25, C77, Stage S batch 14):** option **B**. An `ACCEPT` obligation is derived for a plan only inside its
+  own cutover frame, answerable only by someone named in an explicit `[domains.plan] acceptors` list; with no one
+  named the cutover waits (this closes F1b). Batch 14's rows S-39 to S-41 are accepted with this answer, the exception
+  held in one shared predicate (F-CE). The 7b-i repair R13 (tests T29-T43) is built on `ssds-rules/4`.
+- **SD-274 (Q26):** option **A**. SD-268 (a)'s guard reads "`X`'s bytes" as **every byte of W**, including bytes of a
+  shared composite section that `X` never wrote; end 9 ("judged content moved") is built under that reach, with the
+  P2a reach test. The cost (some sound work refused and, once end 9 is built, ended) is accepted; the narrower reading
+  B remains a possible later decision.
+- **SD-275 (Q27):** option **A**. A forged `adopted_deltas` on `/4` stays `Undecidable` (owner-determined) without an
+  integrity obligation, as built; the asymmetry with a forged readback field (§5.7 corruption, CRITICAL integrity
+  obligation) is recorded as an L10 disclosure and a trust-owner item for L9g/L10.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
