@@ -75,7 +75,10 @@ class RecordFact:
 # Version 17 adds, on /4, the comparison of an ordinary integration's recorded deltas with its held carrier's
 # final Y, stopping the fold (Undecidable) where they differ (SD-264, F-7BII-R1-ORDINARY-DELTA); /1 to /3 only report
 # it (carrier_deltas). /16 named each of SD-268 and SD-264 on its own branch; the merge of both is /17.
-DERIVATION_VERSION = "ssds-derivation/17"
+# Version 18 reads, on /4, a plan's own cutover mode through the one shared write-scope predicate (candidate ends,
+# conformance), derives a plan's ACCEPT in its own cutover frame, and qualifies no plan ACCEPTANCE without an explicit
+# [domains.plan] acceptors list (SD-260, SD-273; batch 14 S-39/S-40; 7b-i-R13).
+DERIVATION_VERSION = "ssds-derivation/18"
 
 
 class CheckpointInvalid(ValueError):
