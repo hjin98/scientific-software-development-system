@@ -178,11 +178,9 @@ def _owner_runs(view: Any, region: tuple[Any, ...]) -> tuple[tuple[str, Any, Any
     representation (``TreeView.owned_pieces``).
 
     Pieces that normalize to nothing (anchor lines) are dropped, and adjacent runs of one path, kind and domain are
-    coalesced, across the region's span boundaries too. So the runs do not depend on how a region's spans coalesce,
-    which differs between trees when the head adds or removes bytes outside the region between two of its spans
-    (check B3 of ``08f9ab98``). Two trees giving the region's bytes in the same order give the same runs exactly when
-    every byte keeps its owner's kind and domain. Offsets are not compared here; containment compares them on one
-    tree. A path with no bytes at all (a byteless file's coverage) keeps its owner as one empty run."""
+    coalesced, across the region's span boundaries too. A path with no bytes at all (a byteless file's coverage) keeps
+    its owner as one empty run. Its callers fix what a byte is: one region on one tree (offsets), or one term's
+    resolution, whose bytes are in that term's content order (``_term_runs``)."""
 
     out: list[tuple[str, Any, Any, bytes]] = []
     first: dict[str, tuple[str, Any, Any, bytes]] = {}
@@ -200,6 +198,28 @@ def _owner_runs(view: Any, region: tuple[Any, ...]) -> tuple[tuple[str, Any, Any
             out.append((path, kind, domain, data))
     covered = {run[0] for run in out}
     return tuple(sorted(out + [run for path, run in first.items() if path not in covered], key=lambda r: r[0]))
+
+
+def _term_runs(view: Any, units: tuple[str, ...]) -> tuple[tuple[str, int | None, Any], ...]:
+    """The owner runs of each judged unit's content, keyed as its content identity is (Manual §1.5): per term of the
+    unit, in its declared term order, over that term's resolution (``TreeView.term_resolutions``, the regions its
+    ``cid`` hashes). ``ssds.unclassified``, whose identity is the bytes it owns per path (``TreeView.content``), keeps
+    that one reading.
+
+    Read in two trees under one structure, after check 1 has found every unit's revision equal, each term's content is
+    the same bytes in the same order in both. So equal runs say exactly that every byte at each position of each
+    judged term's content keeps its innermost owner's kind and domain. Where the term or the bytes sit in the file is
+    no part of it: a head that reorders judged sections, or adds or removes other bytes between them, changes nothing
+    here (checks B3 of ``08f9ab98`` and B4 of ``028ac28a``)."""
+
+    out: list[tuple[str, int | None, Any]] = []
+    for unit in sorted(units):
+        if unit == UNCLASSIFIED:
+            out.append((unit, None, _owner_runs(view, tuple(view.regions.get(unit) or ()))))
+            continue
+        for index, region in enumerate(view.term_resolutions.get(unit, ())):
+            out.append((unit, index, _owner_runs(view, tuple(region or ()))))
+    return tuple(out)
 
 
 def _kinds(view: Any, units: tuple[str, ...]) -> tuple[tuple[Any, Any], ...]:
@@ -894,11 +914,13 @@ class Judgments:
         2. **containment**: the bytes ``W`` of ``id(X)`` covers in ``tree(C)`` under its base frame's structure are
            exactly the bytes the recomputed ``W`` covers in ``tree(C)`` under ``F``;
         3. **the guard**: every one of those bytes has an innermost owner of the same kind and domain in ``tree(C)``
-           under both structures and in ``M_position(X)`` under ``F``, the state being integrated, its bytes mapped
-           between the trees by content (``_owner_runs``). So a head change moving ``X``'s bytes into a unit of another
-           domain or kind counts as changed, never carrying the old review across (SD-268 (a)), whether the new
-           owner's terms resolve in ``tree(C)`` or only in the integrated state (an anchor the head adds). The reach is
-           every byte of ``W``, a composite's bytes the work did not write included (the reading taken; check N1);
+           under both structures (a byte is its offset there, one tree) and in ``M_position(X)`` under ``F``, the
+           state being integrated, where a byte is its place in the content of the judged term holding it, in the
+           unit's term order, as its content identity is (``_term_runs``; Manual §1.5). So a head change moving
+           ``X``'s bytes into a unit of another domain or kind counts as changed, never carrying the old review
+           across (SD-268 (a)), whether the new owner's terms resolve in ``tree(C)`` or only in the integrated state
+           (an anchor the head adds). The reach is every byte of ``W``, a composite's bytes the work did not write
+           included (the reading taken; check N1);
         4. content the work **deleted** (a unit of ``W`` with no region in ``tree(C)``) is read where its bytes are,
            ``tree(B)``, under both structures, by the same containment and guard, never by the units' ids; so a
            new label of the same kind over deleted bytes is no change, and a move of them into a unit of another kind
@@ -939,10 +961,12 @@ class Judgments:
         # 2. containment, on the tree the judges saw: the same bytes, whatever units hold them
         if before != _region(candidate, kept_now):
             return False
-        # 3. the guard: each judged byte's innermost owner keeps its kind and domain, under F in tree(C) and in the
-        # integrated state itself (bytes mapped by content, so an owner whose terms resolve only there is read)
-        runs = _owner_runs(fixed.view, before)
-        if runs != _owner_runs(candidate, before) or runs != _owner_runs(integrated, _region(integrated, kept_now)):
+        # 3. the guard: each judged byte's innermost owner keeps its kind and domain. On tree(C), under its base frame's
+        # structure and under F, a byte is its offset (one tree). From tree(C) to the integrated state M_position(X),
+        # both under F, a byte is its place in a judged term's content (_term_runs), so an owner whose terms resolve
+        # only there is read, and where judged bytes sit in the file is not compared
+        if _owner_runs(fixed.view, before) != _owner_runs(candidate, before) \
+                or _term_runs(candidate, kept_now) != _term_runs(integrated, kept_now):
             return False
         # content the work deleted (no region in tree(C)): read where its bytes are, tree(B), under each structure,
         # with the same containment and guard; a unit with a region in neither tree is compared by kind and domain
