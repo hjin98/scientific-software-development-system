@@ -4,8 +4,8 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
-  batch 14 (S-39 to S-41, C77: a plan's mode-only cutover, SD-260, with F1 and F2) proposed 2026-11-27 (Claude draft on claude/b14-plan-cutover); Codex Astra review NO-PASS (C3-B1), repaired at 52d062f8, Codex recheck PASS; the stakeholder's C77 answer and acceptance of the rows owed;
-  batch 13 (S-35 to S-38, C75-C76) proposed 2026-11-24; Claude check of 25546748 NO-PASS (B1-B5); Repair 1 (dd7be1bf) rechecked PASS; decided 2026-11-27 by SD-261 (C75 A) and SD-262 (C76 A with C) (record item 145); its amendment text brought to that decided form as proposed amendment A14 (branch claude/b13-decided): Claude check PASS, Codex Astra review NO-PASS (C2-B1), repaired at f59e644a, Codex recheck PASS; the stakeholder's acceptance of A14 owed;
+  batch 14 (S-39 to S-41, C77: a plan's mode-only cutover, SD-260, with F1 and F2) proposed 2026-11-27 (Claude draft on claude/b14-plan-cutover); Codex Astra review NO-PASS (C3-B1), repaired at 52d062f8, Codex recheck PASS; decided 2026-11-28 by SD-273 (C77 B; record item 146), rows S-39 to S-41 accepted, its Manual and catalogue text applied (gate-lift plan revision 220), its register rows proposed as G2 workplan revision 13, 7b-i-R13 built on its own branch;
+  batch 13 (S-35 to S-38, C75-C76) proposed 2026-11-24; Claude check of 25546748 NO-PASS (B1-B5); Repair 1 (dd7be1bf) rechecked PASS; decided 2026-11-27 by SD-261 (C75 A) and SD-262 (C76 A with C) (record item 145); its amendment text brought to that decided form as proposed amendment A14 (branch claude/b13-decided): Claude check PASS, Codex Astra review NO-PASS (C2-B1), repaired at f59e644a, Codex recheck PASS; A14 accepted 2026-11-28 by SD-272 (record item 146) and applied to the Manual and catalogue (gate-lift plan revision 220), S-38's register rows owed;
   batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) decided 2026-11-22 by SD-241 to SD-246 (record item 143), its rows accepted as G2 workplan revision 11 on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check (G2-REV11-CHECK-F8C2F819-CODEX) and a same-family check (G2-REV11-CHECK-F8C2F819-CLAUDE) passed, rows 1, 2(a) and 3 binding and row 2(b) waiting for the Manual §10.2 amendment, 24 cases relabelled settled; proposed 2026-11-22, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its same-family check of revision 0 NO-PASS (B1-B4), revision 1 repaired, its bounded recheck NO-PASS (RB1), revision 2 repaired, its bounded recheck NO-PASS (RB2), revision 3 states the trade-off (C66 split: (a) B-i; (b) REREVIEW through the later Manual batch, a Manual question, interim a fail-closed strand), its same-family recheck PASS (RN6, RN7 applied at 2a7b6087), Codex GPT-family review of 2a7b6087 NO-PASS (B1-B4; F-W1 routed to a separate D4 repair), revision 4 repaired, its same-family recheck PASS (RN8, RN9), Codex bounded recheck NO-PASS (R1, a model blocker), revision 5 repaired, both families' bounded rechecks PASS at 0d5d7d93 (records at 7771d483), its questions C65-C69 answered by record item 143; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
@@ -3177,14 +3177,15 @@ resolved, a historical record changes meaning, an asserted positive route is unr
 
 **Status: decided 2026-11-27** (stakeholder record item 145): C75 option A (SD-261) and C76 option A with option C
 (SD-262), on the options as Repair 1 (`dd7be1bf`, rechecked PASS by the same Claude reviewer) states them. The
-amendment text ([PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md](PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md)) is not yet
-accepted: it is brought to exactly SD-261/SD-262, reviewed cross-family and presented for acceptance before 7b-0's
-slice 2 is detailed. No accepted register row or D4 authorization yet. *Decided form:* the draft now states SD-261
+amendment text ([PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md](PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md)) was to be
+brought to exactly SD-261/SD-262, reviewed cross-family and presented for acceptance before 7b-0's slice 2 is
+detailed; all three are done (below). No accepted register row or D4 authorization yet. *Decided form:* the draft now states SD-261
 and SD-262 as proposed amendment **A14**, listing each changed passage in its "Decided form" section. S-38's
 proposed deltas and the model below follow it, with the options not chosen kept only as wrong readings. That
 decided form was reviewed cross-family: Codex NO-PASS on C2-B1 at `e483526d`, repaired at `f59e644a`, Codex recheck
-PASS ([DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md](DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md)); the stakeholder's
-acceptance as A14 is owed. The proposal text follows; its options tables
+PASS ([DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md](DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md)); the stakeholder
+accepted it as A14 on 2026-11-28 (SD-272, record item 146), and it is applied to the Manual and catalogue (gate-lift
+plan revision 220); S-38's register rows stay owed. The proposal text follows; its options tables
 and digest are kept as the stakeholder answered them.
 Governing SSDP **7.2.1**, isolated base `bc9b8dc7bd5294b85c206548ccb34e684025a326`,
 branch `codex/stage-s-batch-13`. Author: Codex, GPT-family AI designer, requested as
@@ -3452,15 +3453,32 @@ eligible human route for stranded entries. No choice or amendment acceptance is 
 
 <a id="batch-14"></a>
 
-## Batch 14: a plan's mode-only cutover (S-39 to S-41), proposed 2026-11-27
+## Batch 14: a plan's mode-only cutover (S-39 to S-41), proposed 2026-11-27, decided 2026-11-28
 
-**Status: PROPOSED.** Commissioned by SD-260 (record item 145, Q10, SC-7BI-S23-PLAN-WRITE-1, option A). Nothing here
-is accepted. The cross-family (Codex) review of `d475e946` was NO-PASS on one blocker, C3-B1 (N8/T36 prescribed a
+**Decided 2026-11-28** (stakeholder record item 146): the recommendation was taken.
+- **SD-273 (C77):** option **B**. An `ACCEPT` obligation is derived for a plan only inside its own cutover frame,
+  answerable only by someone named in an explicit `[domains.plan] acceptors` list; with no one named the cutover waits
+  (closing F1b).
+- **Rows S-39 to S-41 accepted** with that answer, the exception held in one shared predicate (F-CE); S-41 (F2) stands
+  as SD-260's refusal.
+- **Applied** (gate-lift plan revision 220): the Manual §1.2, §13.2 and §19.5 lines and the catalogue §1.2, §8.3 step 3,
+  §13.2 and §19.5 mirrors below, with condition 3's option B wording and the unit-cutover refusal; options A, C and D's
+  wordings are not applied. The `[proposed; SD-260]` tags read `[SD-260, SD-273]`; the bold marking the inserted
+  §8.3 step 3 words is not carried.
+- **Register:** the proposed deltas below are drafted as G2 workplan revision 13, **proposed**, for its own checks; not
+  accepted here.
+- **7b-i-R13** (T29-T43, option B's T42) is built on `ssds-rules/4` on its own branch, as stated below.
+
+The model's cases (`models/plan_cutover_gl.py`) keep their `proposed` labels until the register rows are accepted. The
+text below is unchanged except its status paragraph.
+
+**Status: proposed 2026-11-27; decided 2026-11-28 (above).** Commissioned by SD-260 (record item 145, Q10,
+SC-7BI-S23-PLAN-WRITE-1, option A). The cross-family (Codex) review of `d475e946` was NO-PASS on one blocker, C3-B1 (N8/T36 prescribed a
 refusal for a fenced re-application whose actual write set can be empty); the same Claude author repaired it on this
 branch (N8, P6, T36, the N8 trace and cases, and the placement note's limits) at `52d062f8`, and the Codex recheck
-passed it ([DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md](DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md)). The
-stakeholder's answer to C77 is owed. No accepted register row,
-Manual or catalogue text, or D4 authorization. Governing SSDP **7.2.1**. Author: Claude (Anthropic, Claude-family AI
+passed it ([DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md](DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md)). Until the
+decision above, the stakeholder's answer to C77 was owed, and there was no accepted register row, Manual or catalogue
+text, or D4 authorization. Governing SSDP **7.2.1**. Author: Claude (Anthropic, Claude-family AI
 designer, Opus 5.5), a subagent working from its own clone on `claude/b14-plan-cutover`, base `claude/round-218` at
 `537548603cebb897564b3c24d30dfec1d3d0ced5` (gate-lift plan revision 218). No subagents. S-38 and C76 were the last
 row and question; this batch uses **S-39 to S-41** and **C77**.

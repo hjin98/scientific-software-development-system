@@ -29,6 +29,7 @@ amendment_a10: accepted (SD-63, SD-64, SD-65, SD-66; stakeholder decision record
 amendment_a11: accepted (SD-134, SD-135, SD-138; stakeholder decision record items 94-96) after the bounded different-family re-Review of 20b4830b passed it; offered-candidate intake, reconstruction status, units crossing modes, repository identities, the memory foreign predicate, and the loss-boundary precedence of §16.11 (e); resolves SERIOUS CHALLENGE GB2 of the gate-lift P2 Review of cc7117f5
 amendment_a13: accepted (SD-263; stakeholder decision record item 145) after the bounded different-family recheck of b2dbaeda passed it; `REREVIEW` (§10.2, catalogue §10.2), post-fence validity (§19.5, §32.2), the pre-cutover baseline per subject (§0.4 B3, §19.7, §29.7), cutover condition 2 (§19.5), the no-cutover disclosure (§32.2), §10.3's next step, §7.6, §15.1
 amendment_a14: accepted (SD-255, SD-261, SD-262, SD-272; stakeholder decision record items 144-146) after the bounded different-family recheck of f59e644a passed it; the typed `missing_records` inventory, its review and human routes (§13.5), the system contracts (§13.6), the gate core's missing-record projection and exclusion (§16.6)
+stage_s_batch_14: accepted (SD-260, SD-273; stakeholder decision record items 145-146) after the bounded different-family recheck of 52d062f8 passed the batch; a plan's own cutover mode authorized by its acting cutover record (§1.2, §13.2), a unit's cutover into a NATIVE plan refused (§19.5); applied verbatim with no amendment number, its `[proposed; SD-260]` tag read as `[SD-260, SD-273]`
 d4: shadow-only (G2, SD-55); no SSDS authority over any subject before G4
 active_serious_challenge: none
 ---
@@ -102,6 +103,15 @@ AMENDMENT A14: ACCEPTED (SD-272, 2026-11-28), in its decided form, after the Cla
           decides nothing beyond the decisions it quotes. Its catalogue text (§13.5's exception, row, grammar,
           gate population, witnesses and human-route content contract; §16.6) is applied with it and binds through
           the G2 register rows Stage S batch 13's S-38 proposes, owed under the register's §5.6.
+STAGE S BATCH 14 TEXT: ACCEPTED (SD-273, 2026-11-28) with C77 option B, after the different-family review
+          of d475e946 (NO-PASS, C3-B1) and its bounded recheck
+          qualification/ssds80/DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md passed the batch at 52d062f8: at a
+          plan's cutover integration, a unit of the plan whose only difference is the mode its acting cutover
+          record enacts stays in the write set and is authorized by that record, not by the contract's write
+          scope (§1.2, §13.2) (SD-260); a unit's cutover into a `NATIVE` `PLAN` subject is refused (§19.5)
+          (SD-260). SD-260 commissioned these lines. Their catalogue mirrors (§1.2, §8.3 step 3, §13.2, §19.5,
+          with condition 3's option B wording) are applied with them and bind through G2 workplan revision 13,
+          proposed. It decides nothing beyond SD-260 and SD-273.
 GOVERNING PROTOCOL: SSDP 7.2.1 (release identities owned by PROTOCOL-RELEASE-STATE.yaml)
 TARGET: SSDS 8.0.0
 BOUND TO: SSDS 8.0 workplan design revision 24 (revision 23's Phase B semantic candidate
@@ -295,6 +305,8 @@ A subject's kind and domain are declared on the subject and its parts inherit th
 **[D3 decision]** Structural declarations live only in one repository-owned **unit manifest**, parsed by a data-only parser that never instantiates objects or executes content (T2). A manifest that does not parse is, for every declaration key, a quarantined delta against admitted structure (§1.6). Semantic declarations of a unit (its relations, defined objects, simultaneous-definition groups and joint invariants, §1.7) are part of that unit's revision; every other declaration is structural.
 
 **Write set [D3 decision; SD-14].** A request's write set is keyed on **effect**, not on changed bytes or keys: it contains every effective unit, in either structure, whose owned content, declarations, resolved regions, membership or governance signature differs between the current observed tree and the request's merged tree, computed at the head where each check runs, so changes admitted concurrently never enter it and an effect that arises only when a change meets them does. Every write-scope check, the domain rule (§13.2) and every trigger keyed on a changed unit's kind or domain read this one set.
+
+**A plan's own cutover mode [SD-260, SD-273].** At the integration of a cutover carrier (§19.5) whose frame holds an acting cutover record of a `PLAN` subject `s`, a unit of `s` whose only difference is the governance mode that record enacts stays in the write set. Every write-scope check treats it as authorized by that record rather than by the contract's write scope: it is neither outside that scope nor a plan-unit write (§12.3, §13.2). Any other difference of a unit of `s`, every unit of another plan, and every carrier without such a record keep every write-scope check.
 
 **Inline anchors.** An anchor only delimits a leaf span inside a file a manifest scope term names. It never declares role, membership, kind, domain or scope. Immutable or version-pinned artifacts are never rewritten to acquire anchors.
 
@@ -842,7 +854,7 @@ A **work contract** is part of its item, authored by the plan's principal, revis
 
 #### 13.2 Lint
 
-Lint is mechanical, runs on every plan-unit change with the plan invariants, and establishes form only: fields typed and resolvable; **ref locality [D3 decision]** (every prose reference resolves only inside the item's own part and the plan's Objective, so all prose an item relies on is in its revision or its plan acceptance); the write scope within the item's affected units and free of protected surfaces, plan units and unnamed evidence specifications; **domain rule [D3 decision]** (an `IMPLEMENT`, `REPAIR`, `MIGRATE` or `DOCUMENT` item's write scope and effect-keyed write set contain no D1-D3 unit, so an agent changes what a D1-D3 unit owns only through an `AUTHOR` item of that one declared domain; a structural change across domains has no agent item route and is a human change or an R2 intake adoption); one primary verifier per obligation, each a `HARD` template or a named specification and runner class; the triggered slots required; minimum coverage held; a budget within the cap. Whether the contract captures the item is judged in plan acceptance by an execution other than its author: a strong verifier over a weak contract proves only what the contract asked.
+Lint is mechanical, runs on every plan-unit change with the plan invariants, and establishes form only: fields typed and resolvable; **ref locality [D3 decision]** (every prose reference resolves only inside the item's own part and the plan's Objective, so all prose an item relies on is in its revision or its plan acceptance); the write scope within the item's affected units and free of protected surfaces, plan units and unnamed evidence specifications (a plan's own mode at its cutover is authorized by its record, not by any scope, §1.2); **domain rule [D3 decision]** (an `IMPLEMENT`, `REPAIR`, `MIGRATE` or `DOCUMENT` item's write scope and effect-keyed write set contain no D1-D3 unit, so an agent changes what a D1-D3 unit owns only through an `AUTHOR` item of that one declared domain; a structural change across domains has no agent item route and is a human change or an R2 intake adoption); one primary verifier per obligation, each a `HARD` template or a named specification and runner class; the triggered slots required; minimum coverage held; a budget within the cap. Whether the contract captures the item is judged in plan acceptance by an execution other than its author: a strong verifier over a weak contract proves only what the contract asked.
 
 #### 13.3 Minimum verifier coverage per item kind [D3 decision; policy may raise]
 
@@ -1318,6 +1330,8 @@ A **cutover** of a subject from `LEGACY(p)` or `UNGOVERNED` to `NATIVE` requires
 6. the cutover decision.
 
 The unit's `MODE_TRANSITION` is recorded and admitted as a subject's cutover record is, and the carrier is an item naming `T`. *[Amendment A11, SD-134.]*
+
+A unit's cutover into a `NATIVE` `PLAN` subject changes that plan's membership and is refused (SD-260).
 
 #### 19.6 Carve-out release
 
