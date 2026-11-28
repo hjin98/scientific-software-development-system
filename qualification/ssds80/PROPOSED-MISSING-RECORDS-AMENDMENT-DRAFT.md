@@ -1,5 +1,13 @@
 # Proposed amendment A14 — missing realized records (SD-255, SD-261, SD-262; Stage S batch 13)
 
+**ACCEPTED 2026-11-28 (SD-272, stakeholder record item 146), in its decided form as at `f59e644a` (blob `66e27444`),
+after the Claude check and the Codex recheck of `f59e644a` passed it, with the conservative reading of the human
+route: "the policy-authorized owner or the stakeholder" means policy authorizes both, and acting without a policy
+entry would be a separate decision (item 1 of "Not settled" below). APPLIED 2026-11-28 (gate-lift plan revision 220):
+word for word to the Manual (§13.5, §13.6, §16.6) and the catalogue (the §13.5 exception, row, grammar, rules, gate
+population, witnesses and human-route content contract; §16.6), with the Manual's lifecycle lines. Its register rows
+(S-38's proposed deltas) are owed under the G2 register's §5.6. The text below is the accepted proposal as reviewed;
+it is not itself build authority.** Originally:
 **PROPOSED, not accepted or build authority.** Governing SSDP 7.2.1; base
 `bc9b8dc7bd5294b85c206548ccb34e684025a326`. Repair 1 (`dd7be1bf`) was written by Codex, a GPT-family AI designer,
 requested as `gpt-6-astra`; this runtime supplies no independent exact-model attestation. The Claude check of
@@ -554,12 +562,15 @@ before, this is a bounded thought experiment, not a production oracle or a quali
 1. **Who the "stakeholder" is on the human route.** SD-262 says "the policy-authorized owner or the stakeholder". Repair 1, whose option SD-262
    chose, says "policy-authorized authenticated human owner/stakeholder", and the text keeps that wording: policy
    authorizes both. Whether the stakeholder needs no separate policy authorization is for the review or the
-   stakeholder to say.
+   stakeholder to say. *Settled by SD-272 (record item 146): policy authorizes both; acting without a policy entry
+   would be a separate decision.*
 2. **Companion texts, now drafted.** The verbatim companion texts for Manual §13.6 and catalogue §16.6 are drafted,
    proposed, in [companion texts](#companion-texts). Left to the review: whether
    the Manual also carries the exact missing-class term, and whether catalogue §13.6's table needs a mirror of the
    Manual §13.6 sentence, given that the catalogue §13.5 row's trigger already names every new `/4` result. The
-   register rows of S-38 are proposed deltas, to be settled and Reviewed under §5.6.
+   register rows of S-38 are proposed deltas, to be settled and Reviewed under §5.6. *As applied (SD-272), following
+   the Codex review of `e483526d`, which found neither duplication needed: the exact missing-class term is in
+   catalogue §16.6 only, and catalogue §13.6 has no mirror.*
 3. **Detailing and later decisions.** The exact `/4` wire schema, the reason codes and the content-ref transport and
    question/answer join (SD-211) are 7b-0 detailing, as is the boundary between an unanswered value and a malformed
    typed shape (see the §27.2 paragraph). Any automatic no-strand guarantee needs its own §10.2 decision.
