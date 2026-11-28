@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: accepted for detailing at revision 10; revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: accepted for detailing at revision 10; revision 18: end 9's place among the ends stated (read last at each head), the expected end of its `CONTRACT` member, the F5 member kept owed with what its record leaves open, and the reach cited to SD-274 (after the end 9 build check, NO-PASS B1 and B2, notes N1, N2 and N4); revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -166,7 +166,7 @@ that has not ended (catalogue §10.4's definition, "neither integrated nor refus
    `supports_integration` reads on `ssds-rules/4`). The guard counts a head change that moves `X`'s bytes into a unit
    of another domain or kind as a change. It reads each judged byte's owner in `tree(C)` and in the state being
    integrated, `M_k(X)`, so an owner whose terms resolve only at the head (an anchor the head adds) is seen.
-   **Reach** (the reading taken, for the owner to confirm; check N1): the guard reads every byte of `W`, not only
+   **Reach** (SD-274, stakeholder record item 146: option A; check N1): the guard reads every byte of `W`, not only
    the bytes `X` wrote. So where `W` holds a composite that `X` changed (a subject with a prefix scope, say), any
    concurrent carve of another kind anywhere inside it ends `X`. Its churn is disclosed (§10). No passing review of
    `X` can then support an integration of it: Manual
@@ -224,12 +224,27 @@ re-dispatch") and §11.5 (3).
     they keep the built label comparison, and with it SC-F-REBASE-REVIEW-1's unbounded wait, which this revision
     does not change. How that is disclosed at L10 is not decided here. **Proposal:** disclose it with F-REVAL-1's
     (SD-267).
-  - **Proposal** (beyond SD-268 (b)): the number 9 is a label only. Where end 3, 3a or 5 holds at the same head,
-    that end is recorded, so end 9 names only a move the earlier ends do not.
+  - **Precedence** (revision 18; a proposal, since SD-268 (b) decides no order; the build check's N1): the number 9 is
+    a label only. At each admitted head `k`, end 9 is read **last**: after end 3a (a freeze that can no longer lift
+    included), end 3, end 5, end 8 and end 4, a `CONTRACT` candidate's added ends (I12, read as end 4) included. Where
+    any of them holds at `k`, that end is recorded and end 9 is not, so end 9 names only a move no other end names.
+    The reasons:
+    - End 4's routes key decisions: an adverse prospective acceptance's `COORDINATE(plan)` (R39), a spent revalidation
+      budget's (I3). End 9 keys none: it takes the ordinary next iteration. Read before end 4, end 9 would pre-empt
+      those routes on a same-head tie. The build check's probe P5 forced such a tie: with end 9 first it recorded
+      `9 judged content moved` and route `re-dispatch`, in place of `4 adverse prospective acceptance` and
+      `COORDINATE:acceptance:<rid>`. The iteration count is the same either way.
+    - Against end 8 only the label differs: both take the next iteration, so one rule covers both.
+    - Revision 17's "after ends 3 and 5" and "end 9 names only a move the earlier ends do not" already read this way.
+      This revision states it for every end.
+  - **Under a freeze** end 9 is not read: `D_k[X]` does not exist there (the definition's "`D_k[X]` exists"; C19's
+    wait), even where the support check would fail. Once the freeze lifts, end 9 fires at the first head where the
+    check fails, unless another end holds at that head first.
 
-**Build owed for end 9** (revision 17; it is not authorized by this revision). A later build follows it:
-- **Where:** `PendingReading._end_at` (`derivation/items.py`), at a head where `frame.no_frame is None`, after ends 3
-  and 5 (the proposal above). When the system in force at `k` is `ssds-rules/4` and
+**The build of end 9** (revision 17 stated it as owed; built on `ssds-rules/4` at `76c09c8b` under SD-274; revision
+18 corrects its order and its tests, marked below):
+- **Where:** `PendingReading._end_at` (`derivation/items.py`), at a head where `frame.no_frame is None`, last among
+  the ends (the precedence above). When the system in force at `k` is `ssds-rules/4` and
   `not Judgments.same_work_content(X, k)`, the end returns `("9 judged content moved", k, None)`. The check has one
   owner: the function part (a) built, which the support check and the review minimum's coverage already read on
   `/4`. It depends only on `id(X)` and the history up to `k`, so the current state's judgments read it at `k`.
@@ -238,6 +253,14 @@ re-dispatch") and §11.5 (3).
   is intended. The candidate's later integration is not on the one-request path, so it reads `review_codes` and
   with it the same support check. Without end 9 it keeps the same strand. This adds end 9 to the ends I12 reads
   (revision 16: "I1's ends 2-6 and 8"). The one-request path is untouched, since no `REVIEW(X)` precedes it (R120).
+  - **The expected end** (revision 18; the build check's B1). In the built member the head carve is a one-request
+    `CONTRACT` integration of another item of the same plan (a principal's write scope is its plan's units, §12.3,
+    R118). It declares a nested subject of another kind over plan bytes the pending `X` wrote. On `/4` that carve
+    records **end 9**. The candidate's own end 4 ("result stale", "review lost", "state `INCOMPLETE`") does not hold
+    at that head, because the carve keeps every revision that the result's and the review's basis entries name.
+    Where a `CONTRACT` candidate's end 4 does hold at the same head, that end 4 is recorded and end 9 is not (the
+    precedence above). In both cases `X` ends at the carve's position and `CONTRACT` is `READY` again.
+  - I12's adoption of end 9 stays a proposal, for I12's owner to confirm; it is built as inherited.
 - **No new Admission or Dispatcher code:**
   - step 7's pending-candidate check already refuses an ended candidate's request `OBLIGATION_PREDICATE_UNMET` (I6
     (3));
@@ -261,11 +284,37 @@ re-dispatch") and §11.5 (3).
     `W`, does not end `X` (part (a)'s `Reorder` members; the second recheck's B4): every judged term's content is
     unchanged and only where the judged bytes sit in the file differs;
   - the own-unit-move member records end 3, not 9;
-  - the retained same-prose enactment member (the check's F5, not yet probed) is a case;
-  - a pending `CONTRACT` candidate whose plan bytes the head carves into a unit of another kind ends at end 9 (the
-    proposal above), and a one-request principal integration is unchanged;
+  - the retained same-prose enactment member (the check's F5): **owed, not specified** (revision 18; below);
+  - (revision 18) a pending `CONTRACT` candidate whose plan bytes the head carves into a unit of another kind ends at
+    end 9 where no end of its own holds at that head (none does on the built member), and at that end 4 where one
+    does (a tie forced at its owner); `CONTRACT` is then `READY`, a racing integrating request is refused, and a
+    one-request principal integration is unchanged: it integrates in its own entry, with no pending reading, both as
+    the carve and as the next `CONTRACT` task after the end;
+  - (revision 18) the precedence: a same-head tie with a keyed end 4 records end 4 and its route, and a tie with
+    end 8 records end 8 (each forced at its owner);
+  - (revision 18) a freeze and a carve: while a live freeze holds, `X` stays pending with no end although the
+    support check fails at the carve's head; the end is read only once the freeze lifts;
   - `/1` to `/3` are pinned with no end 9.
-- **Mutants:** the end dropped; the end not latched (read at the head only); the end read on `/1` to `/3`.
+- **Mutants:** the end dropped; the end not latched (read at the head only); the end read on `/1` to `/3`; (revision
+  18) the end read before ends 8 and 4 (the build check's `ma`); the end read under a freeze (its `mb`).
+- **The retained same-prose enactment member** (the challenge check's F5; revision 18, the build check's B2): **owed,
+  not specified.**
+  - **What F5's record determines** (a code reading; nothing was executed): `W` over `M_k(X)` reads the
+    integrations of `X`'s work key through `k` (`Judgments._work_changes`). So an integration of the same key (the
+    same prose and fixed fields, SD-52) admitted after `X`'s base adds to the recomputed `W` a unit, or a revision,
+    that `tree(C)` does not give. Content check 1 fails at that head, and end 9 fires there unless an earlier end
+    holds (end 3 where that integration changed a unit of `Δ(X)`).
+  - **What it leaves open:** a reachable history giving such an integration while `X` is pending.
+    - It is not `X`'s own obligation: only its latest iteration's candidate is pending, and an integrated enactment
+      refuses a re-enactment (end 1).
+    - By reading, it is not a sibling part of a partition. The parts share the key, but their write scopes are
+      pairwise disjoint (§13.7) and `W` is filtered by `X`'s own share's scope, so a sibling's change leaves `W`
+      unchanged.
+    - It may be another obligation whose item has `X`'s item id, prose and fixed fields (the key names neither the
+      plan nor the unit) and a write scope overlapping `X`'s; or the whole item's candidate across a `PARTITION`.
+      Neither is shown admissible, and which end the whole item's candidate meets at a partition is not stated.
+  - **Owed:** this design's owner, or the next check, names the history, with inputs, head sequence and expected
+    end. If none is reachable, the member is dropped with that reason.
 - **Models:** the lifecycle model owed at detailing (§7) gains the end.
 
 **Replaces:** `Items.pending` (`derivation/items.py:452-466`). It requires clean conformance, so it ends a sound
@@ -1552,7 +1601,8 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
     (`orchestrator/tests/ssds/test_phase_g_judged_content_moved.py`). No adverse judgment is needed to end it.
 - **End 9's reach** (I1, the reading taken): any concurrent carve of another kind anywhere inside a composite `X`
   changed ends `X`, though `X` did not write those bytes. That is a re-iteration per such carve while `X` is
-  pending. Disclosed at L10 unless the owner narrows the reading to the bytes `X` wrote.
+  pending. Disclosed at L10. SD-274 (stakeholder record item 146) decided this reach (option A) and accepted its
+  cost; the narrower reading B, the bytes `X` wrote, remains a possible later decision.
 - **A12's two alignments** (I11) are owed by the A12 session. Until A12 is accepted, adopting integrations stay
   refused.
 - **Key retirement** (I1 end 8) ends every pending candidate bound to the retired key's envelopes. A re-issue path
@@ -1815,6 +1865,20 @@ I12's references point to (ii) and (iii).
 case A's route-2 condition: an `AMEND` whose result states an uncertainty and whose request does not cite a standing
 acceptance in both the result and the decision, whether or not one stands. An already-standing acceptance needs no
 second human answer.
+
+**Revision 18 (2026-11-28; after the end 9 build check, Claude, independent, on `500994d0`: NO-PASS on B1 and B2,
+with notes N1, N2 and N4).** A bounded amendment of I1 and §10; no other mechanism changes.
+- **N1, precedence:** end 9 is read last at each head, after ends 3a, 3, 5, 8 and 4 (a `CONTRACT` candidate's added
+  ends included), with the reason stated in I1. The check's probe P5 showed the order matters: read earlier, end 9
+  pre-empts end 4's decision-keyed routes. It remains a proposal: SD-268 (b) decides no order. Under a freeze end 9
+  is not read (N2). Tests pin both.
+- **B1, the `CONTRACT` member:** its expected end is stated from the member as built on `/4`. The carve records end 9,
+  since no end 4 of the candidate's own holds there. Where one does hold, that end 4 is recorded. Revision 17's test
+  line is corrected to match. I12's adoption of end 9 stays a proposal for its owner.
+- **B2, the F5 member:** specified as far as F5's record determines it (the mechanism and the expected end). It stays
+  owed, because the record names no reachable history giving a same-key integration while `X` is pending (I1).
+- **N4:** I1's reach and §10's disclosure cite SD-274 (option A decided; B possible later). The build heading now says
+  the end is built.
 
 **Revision 17 (2026-11-27; SD-268 (b), stakeholder record item 145, after SC-F-REBASE-REVIEW-1 and its check).**
 - **I1 gains end 9, "judged content moved".** It is a latch, like ends 3, 3a, 5, 7 and 8: read before the Dispatcher
