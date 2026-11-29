@@ -8,11 +8,14 @@ The ``built`` reading reproduces what the survey's probes and the batch's drafti
 (``scratch-l9-2026-11-20/stage-s-review-x/probes/``, through signed Admission on scratch ledgers); it is refuted
 wherever it strands, by Manual and catalogue §10.3 ("no stranded obligation").
 
-Labels since G2 workplan revision 11 bound (accepted on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check
-and a same-family check passed; SD-241 to SD-246): the 24 cases whose expected value is a chosen branch are
-``settled``, and 12 keep ``proposed``: the four whose value is row 2 (b)'s ``REREVIEW`` (deferred to the later Manual
-§10.2 amendment), seven diagnostics that also pin unselected alternatives, and the post-amendment aggregate; a settled
-companion pins the interim's three disclosed strands. Before that: ``settled`` is decided by owner text, and its
+Labels since G2 workplan revision 12 bound (accepted on blob 720efe58 at 548acac5; A13 supplies row 2 (b)'s Manual
+§10.2 amendment, SD-263): the four cases whose value is row 2 (b)'s ``REREVIEW`` (P8, the part-naming and human adverse
+members, ``c66b_table``) and the post-amendment aggregate are ``settled`` too (``REVISION_12``), and seven diagnostics
+that also pin unselected alternatives keep ``proposed``. The two interim companions are kept ``settled`` as history
+(the code realizes the interim until row 2 (b) is built): one pins the interim's three disclosed strands, the other
+that every other settled case holds under the interim. Revision 11 (accepted on blob 2aed7f93 at f8c2f819 after the
+bounded GPT-family check and a same-family check passed; SD-241 to SD-246) had made the 24 cases whose expected value
+is a chosen branch ``settled`` and kept those five ``proposed``. Before that: ``settled`` is decided by owner text, and its
 computing reading is the recommended design, so the case shows
 that design keeps the invariant (``built`` is computed beside it); ``proposed`` is the expected value of the batch's
 recommended branch (revision 3: C + B; at item level C66 (a) B-i for a lost passing answer and C66 (b) B-ii's
@@ -124,18 +127,27 @@ def strands(design: str) -> list:
 
 
 def _fail_under_interim() -> list:
-    """The settled cases whose settled reading misses when the recommended design is replaced by the interim."""
+    """The settled cases, other than G2 workplan revision 12's relabels, whose settled reading misses when the
+    recommended design is replaced by the interim."""
     import review_x_gl
     saved = review_x_gl.DESIGNS["proposed"]
     review_x_gl.DESIGNS["proposed"] = review_x_gl.DESIGNS["interim"]
     try:
-        return sorted(c.name for c in CASES if "settled" in c.compute and c.name not in _SELF
+        return sorted(c.name for c in CASES if "settled" in c.compute and c.name not in _SELF | REVISION_12
                       and c.compute["settled"]() != c.expected)
     finally:
         review_x_gl.DESIGNS["proposed"] = saved
 
 
 _SELF = {"every_relabelled_case_holds_under_the_binding_interim"}
+#: G2 workplan revision 12's relabels (accepted on blob 720efe58; A13 supplies row 2 (b)'s Manual §10.2 amendment,
+#: SD-263): the four cases whose value is row 2 (b)'s REREVIEW and the post-amendment aggregate. They compute on that
+#: leg, which the interim lacks by construction, so revision 11's companion below keeps its population as history
+REVISION_12 = {"p8_a_revoked_item_level_nopass_naming_no_part_takes_rereview_after_the_amendment",
+               "a_revoked_humans_unbound_item_level_nopass_takes_rereview_after_the_amendment",
+               "a_revoked_item_level_nopass_naming_a_part_takes_rereview_after_the_amendment",
+               "c66b_table",
+               "the_recommended_design_strands_no_member_and_no_component_closes_them"}
 
 
 def unclosed(design: str) -> dict:
@@ -200,7 +212,7 @@ CASES = [
            "P8: the objection gone, route 4's COORDINATE is gone; REVALIDATE cannot take a lost adverse answer. C66 (b), "
            "revision 3: REREVIEW after the Manual §10.2 amendment (recommended) discharges; the interim leaves a "
            "fail-closed strand; COORDINATE(plan) now reaches a decision that completes only by re-executing the item",
-           ("REREVIEW", "DISCHARGED"), readings(P8, "interim", "Bi_coord", "coord", "D_route", "Bii0"),
+           ("REREVIEW", "DISCHARGED"), readings(P8, "interim", "Bi_coord", "coord", "D_route", "Bii0", label="settled"),
            {"built": NO_STRAND}),
     S5Case("a_revoked_humans_unbound_item_level_pass_takes_revalidate",
            "the check's B1 member (probe_check_human_il.py at b81769b0): a human's unbound covering item-level PASS "
@@ -213,7 +225,7 @@ CASES = [
                                                     "authenticated human')"}),
     S5Case("a_revoked_humans_unbound_item_level_nopass_takes_rereview_after_the_amendment",
            "the check's B1, adverse variant (inferred, not probed): as P8; revision 0's re-keyed REVIEW strands",
-           ("REREVIEW", "DISCHARGED"), readings(HUMAN_IL_ADVERSE, "interim", "Bi_coord", "coord", "Bii0"),
+           ("REREVIEW", "DISCHARGED"), readings(HUMAN_IL_ADVERSE, "interim", "Bi_coord", "coord", "Bii0", label="settled"),
            {"built": NO_STRAND, "Bii0": NO_STRAND}),
     S5Case("the_item_level_coverless_twin_is_refused_and_stays_ready",
            "the item-level twin of F1 (b81769b0's fail-closed NF-1 repair: a coverless item-level PASS is admitted, "
@@ -232,7 +244,7 @@ CASES = [
     S5Case("a_revoked_item_level_nopass_naming_a_part_takes_rereview_after_the_amendment",
            "inferred, not built: once revoked, the named part's predicate holds again and nothing re-derives the "
            "item-level review; as P8", ("REREVIEW", "DISCHARGED"),
-           readings(P8_PART, "interim", "Bi_coord", "coord"), {"built": NO_STRAND}),
+           readings(P8_PART, "interim", "Bi_coord", "coord", label="settled"), {"built": NO_STRAND}),
     S5Case("a_coverless_record_admitted_before_c_stays_a_disclosed_residual",
            "revision 1 (C alone, the check's N6): a coverless PASS admitted before C existed would stay on the ledger "
            "and strand. None exists: fixture ledgers are rebuilt per test run, their fixtures carry the minimum since "
@@ -332,7 +344,7 @@ CASES = [
            "§10.3's expectation (no member strands), met by the recommended design once C66 (b)'s amendment is "
            "accepted; A2, B, C and D alone, revision 0's B-ii and the built rules do not meet it",
            [],
-           {"proposed": lambda: strands("proposed"),
+           {"settled": lambda: strands("proposed"),
             "built": lambda: strands("built"),
             "Bii0": lambda: strands("Bii0"),
             "components": lambda: sorted({m for d in ("A2", "B", "C", "D") for m in strands(d)})},
@@ -342,14 +354,17 @@ CASES = [
     S5Case("the_binding_interim_design_strands_exactly_the_disclosed_adverse_members",
            "G2 workplan revision 11's acceptance (the same-family check's A1, Codex's N1): until the later Manual §10.2 "
            "amendment the binding design is the interim (row 2 (b) deferred, SD-243), under which exactly the three "
-           "disclosed lost adverse item-level members strand, fail-closed; every other member closes. The "
-           "post-amendment aggregate stays proposed",
+           "disclosed lost adverse item-level members strand, fail-closed; every other member closes. Kept settled "
+           "as that history at revision 12 (the code realizes the interim until row 2 (b) is built); the "
+           "post-amendment aggregate is settled since revision 12",
            ["P8", "P8_part", "human_il_adverse"],
            {"settled": lambda: strands("interim"), "post_amendment": lambda: strands("proposed")}),
     S5Case("every_relabelled_case_holds_under_the_binding_interim",
            "G2 workplan revision 11's acceptance: the settled cases compute on the recommended design, which "
-           "includes row 2 (b)'s REREVIEW; with that leg removed (the interim, the design that binds), every one of "
-           "them still meets its expected value, as Codex's check of f8c2f819 found for the 24 relabelled cases",
+           "includes row 2 (b)'s REREVIEW; with that leg removed (the interim, the design that bound then and that "
+           "the code still realizes until row 2 (b) is built), every one of them still meets its expected value, as "
+           "Codex's check of f8c2f819 found for the 24 relabelled cases. Kept as that history at revision 12: its "
+           "population excludes revision 12's five relabels (REVISION_12), which compute on the REREVIEW leg",
            [],
            {"settled": lambda: _fail_under_interim()}),
     S5Case("unclosed_members_table",
@@ -543,7 +558,7 @@ CASES = [
             "Bii0": {"P8": ("REKEYED", "DISCHARGED"), "P8_part": ("REKEYED", "DISCHARGED"),
                      "human_il_adverse": ("none", "stranded")},
             "interim_item": {m: "OPEN" for m in ADVERSE_IL}},
-           {"proposed": lambda: {**{d: {m: outcome(MEMBERS[m], d) for m in ADVERSE_IL}
+           {"settled": lambda: {**{d: {m: outcome(MEMBERS[m], d) for m in ADVERSE_IL}
                                     for d in ("proposed", "interim", "Bi_coord", "coord", "Bii0")},
                                  "interim_item": {m: evaluate(MEMBERS[m], "interim")[0] for m in ADVERSE_IL}}}),
     S5Case("c67_table",
