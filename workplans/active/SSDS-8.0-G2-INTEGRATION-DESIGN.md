@@ -3,6 +3,8 @@ kind: ssds-shadow-design
 design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
+proposed_revision: 19
+proposal_lifecycle: F5 case (b) only; proposed, not accepted; binds only after the cross-family check and the stakeholder's acceptance; no D4 authorization
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
 status: accepted for detailing at revision 10; revision 18: end 9's place among the ends stated (read last at each head), the expected end of its `CONTRACT` member, the F5 member specified (a same-key item of a second plan; its bounded recheck) with its partition case kept owed, the reach cited to SD-274, a same-key churn disclosed in §10, and the lifecycle model's end 9 restored as an obligation and met (after the end 9 build check, NO-PASS B1 and B2, notes N1, N2 and N4, its bounded recheck, B2 still open, and the cross-family review of `26e9ed8c`, B1); checked: the second recheck PASS at `864f3e01` (B2 closed for this build, F5 case (b) owed), the model check PASS at `f37f7d8b`, and the Codex recheck PASS at `e16de9ea` (B1 closed), its precedence, the `CONTRACT` inheritance and the end-3 freeze exception then accepted by SD-278 (stakeholder record item 147; gate-lift plan revision 222), I1's end 3 now stating the exception; merged in round 220 with cache `ssds-derivation/19` (gate-lift plan revision 221); revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
@@ -13,6 +15,12 @@ d4: not authorized by this document; L4 to L7 are detailed and built from it onl
 ---
 
 # SSDS 8.0 G2 integration design (gate-lift steps L4 to L7)
+
+**Revision 19 — proposed (F5 case (b) only).** The bounded construction below establishes the whole candidate
+across a `PARTITION`: no end at the partition's own admitted position; end 9 at a part's integration outside
+`Δ(X)`, or end 3 inside it. The item keeps its partition route. This draft binds only after a cross-family check
+and the stakeholder's acceptance; neither the probe nor this draft accepts it. The earlier lifecycle history
+below remains the baseline. No production code, repository tests, Manual, catalogue or other plan is changed.
 
 ```text
 STATUS:      ACCEPTED FOR DETAILING, revision 9 (I7's step-8 selector to catalogue §8.3 step 8's wording); revision 8 (I7's step-8 population, SD-172, record item 111); revision 7 (C18-C24 as SD-164 to SD-170, record item 109). Drafted from the two read-only surveys and the four failed checks of
@@ -334,20 +342,66 @@ re-dispatch") and §11.5 (3).
     integrates at `k`. `W` of `id(X)` is `{s1}`; over `M_k(X)` it is `{design, s1}`.
     - **Expected end:** `("9 judged content moved", k, None)`. `X` takes its next iteration, and `REVIEW(X)` stops.
     - **Where `Y` writes inside `Δ(X)`** (`pkg/sub/u.py` in `s1`): end 3 at `k`, which is read before end 9.
-  - **Case (b), the whole item's candidate across a `PARTITION`: owed, unestablished.** A `PARTITION` answering a
-    record-keyed decision that is open while `X` is pending looks possible by reading (`Items` records partitions,
-    and the `pending-candidate` route carries open findings). If so, a part's integration, inside the whole item's
-    scope, would end `X` the same way. It has not been constructed, and which end, if any, the partition itself
-    gives the whole item's candidate is not stated. Sibling parts do not reach each other: their write scopes are
-    pairwise disjoint (§13.7), and a part's `W` is filtered by its own share's scope. The owner, or the next check,
-    builds case (b) or states why it cannot arise.
+  - **Case (b), the whole item's candidate across a `PARTITION` (revision 19, proposed): constructed on
+    `ssds-rules/4` through real Admission and derivation.** The fixture uses the same whole-item work key
+    throughout (Manual §13.4), two disjoint part scopes, and no change of item prose, fixed fields, contract,
+    structure or plan acceptance at the partition. Its sequence is:
+    1. The whole item's enactment `Z` writes `pkg/a.py` in `s1`, is accepted and reviewed in its frame, and
+       integrates. A second authenticated fixture human then admits a `NO_PASS` review of `Z` in `Z`'s frame.
+       It states no findings, which the out-of-scope rule routes conservatively to a record-keyed finding
+       decision (catalogue §13.7; `ItemObligation.out_of_scope`). The earlier passing reviewer is neither this
+       adverse author nor its policy owner, so that pass does not relieve the objection (Manual §5.10 (e)).
+    2. The whole item's next candidate `X` changes `pkg/a.py` again, is accepted and reviewed in its frame,
+       and remains pending. Its changed content is outside the old objection's content reach (§5.10 (b)-(c));
+       the decision about `Z` remains open beside `pending-candidate`. Both `W` of `id(X)` and the work over the
+       current merged tree contain `s1` only.
+    3. A signed principal's `PARTITION`, with its complete result, answers that open decision. Its parts assign
+       `o1` to scope `{design}` and `o2` to scope `{s1}`, with no order edges. Admission accepts both records.
+       At that admitted position `p`, **no end of `X` holds**: `candidate_end = None`, `X` is still pending,
+       the whole obligation and `REVIEW(X)` remain derived, and the content-support check still passes.
+       The route is now `partitioned:<decision>`. This is not end 6: §13.7 splits execution, never the item;
+       the whole obligation and work key survive. The records-only partition adds no integrated work to `W`
+       and moves no Git head, so it supplies neither end 3 nor end 9. Integration of `X` is nevertheless not
+       due: the whole item's composite discharge predicate needs its parts and item-level review (§13.7).
+       An attempted integration at this point is refused at Admission step 7 with
+       `OBLIGATION_PREDICATE_UNMET` alone and leaves `X` pending. A refusal of that predicate is not itself a
+       merit end (I6).
+    4. The first part's enactment `Y` writes `design.md`, is reviewed, and integrates at `k`. This is inside
+       the whole scope but outside `Δ(X)`. By §5.10 (b), the part's integrated enactment belongs to the same
+       work; `W` of `id(X)` stays `{s1}`, while over `M_k(X)` it is `{design, s1}`. No earlier end holds at `k`,
+       so **`("9 judged content moved", k, None)`** is recorded. `X` is no longer pending and `REVIEW(X)`
+       stops. In the control, the second part instead writes `pkg/sub/u.py` inside `s1`: the merge is clean,
+       but `s1` is an own-unit move, so **`("3 own-unit move", k, None)`** is recorded, although the
+       content-support check also fails. This is SD-278's accepted order: end 9 is read last, not first.
+       Both part integrations are accepted without refusal codes. A racing whole-`X` integration after either
+       is refused with `OBLIGATION_PREDICATE_UNMET` and `STALE_RETAINED`; it does not replace the latched end.
+    - **Intended reading, proposed for acceptance:** no end merely for partitioning, and the two integration
+      ends above, follow §13.7's unchanged item and scope, §13.4's work identity, §5.10 (b)'s fixed judged
+      content and integration-support rule, and I1's accepted precedence. Ending the old whole candidate
+      does **not** cancel the partition or dispatch another whole-item task: in these members the route
+      remains `partitioned:<decision>`, the integrated part is discharged, and the other part still needs
+      work. I1's ordinary next-iteration consequence does not bypass §13.7's parts and item-level review.
+      Sibling parts' disjoint scopes still filter their own `W`; this construction concerns the whole scope.
+      No new end, precedence rule or product mechanism is proposed, and no Serious Challenge is found.
+    - **Evidence and limits:** pinned source `9dbe0e2f` (gate-lift plan revision 224), signed scratch fixtures;
+      `scratch-l9-2026-11-20/7b0-slice2/CODEX-F5B.md` and `f5b-probe/` in that folder retain the construction,
+      failed fixture attempts, exact identities, refusal codes and scripts. Runs 07 and 08 check both heads
+      cold and from checkpoints before/at the partition and before/at the part integration. These are
+      construction evidence, not repository regression or gate acceptance; the concurrently built slice 2a's
+      result-slot enforcement is outside this pinned build and this probe's qualification. Full part completion, item-level
+      review, re-partitioning and frozen `/1`-`/3` behavior are not exercised here; existing requirements remain.
+      The realized record is the fixture's requests, admitted/refused records, positions, content sets, end
+      labels and routes, for the cross-family reviewer and stakeholder to check this reading. Inspectability
+      for this draft is **answered through the scratch report only**; no product retention/projection change
+      or additional product surface is requested. Cross-family review and stakeholder acceptance remain owed.
 
 **Replaces:** `Items.pending` (`derivation/items.py:452-466`). It requires clean conformance, so it ends a sound
 candidate on any state-dependent `INCOMPLETE`; that is detailing N4.
 
 **Closes:** detailing check B1 (the second gap), N3 and N4; batch 7 check B4; design check B1, B2 (with I11), N4, N7
 and N14; with SD-268 (a), SC-F-REBASE-REVIEW-1's unbounded wait on `ssds-rules/4`, and its check's F1 (revision 17)
-and F5 (revision 18: the member's case (a), built; its case (b) owed).
+and F5 (revision 18: case (a), built; revision 19 proposes case (b)'s reading from its scratch construction,
+with cross-family review and stakeholder acceptance still owed).
 
 ### I2. The own-unit move
 
