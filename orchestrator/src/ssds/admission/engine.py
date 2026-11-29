@@ -30,6 +30,8 @@ from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
+from ssds.ledger.evolution import (active_schema, schema_after, migration_problems as schema_migration_problems,
+                                   record_version_code, entry_record_problems, refused_before_activation)
 from ssds.derivation import (Frame, History, HumanCarrier, NO_ACCEPT_KINDS, State, Support, carrier_pair, Transformation, TreeSource, Undecidable, Workflow,
                              adopted_elements_ok, adoption_codes, corrupt_from, reads_units, adoption_frame, derive,
                              fence_spec, fenced_by, frame_at, frame_state, icommit_spec, in_enactment_frame,
@@ -378,7 +380,7 @@ class Admission:
                                   f"§22.3 fences it, never a plain absorption (R101)")
         self._retain([obs])
         head = entries[-1]
-        entry = {"ledger_id": self.ledger_id, "position": head.entry["position"] + 1, "schema": 1, "prev": head.digest,
+        entry = {"ledger_id": self.ledger_id, "position": head.entry["position"] + 1, "schema": active_schema(entries), "prev": head.digest,
                  "entry_kind": "ABSORPTION", "host_key_id": self.key.key_id, "incarnation_id": self.incarnation_id,
                  "obs": obs, "absorption": {"fence": None}, "admission": None, "lifecycle": None, "records": []}
         problems = entry_violations(entry)
@@ -603,7 +605,7 @@ class Admission:
         except (PublicationFailed, PublishRefused) as why:
             raise AdmissionHalted(f"the fence commit could not be written (§22.4; R101): {why}") from None
         referenced = self._retain([fence])
-        entry = {"ledger_id": self.ledger_id, "position": k, "schema": 1, "prev": head.digest,
+        entry = {"ledger_id": self.ledger_id, "position": k, "schema": active_schema(entries), "prev": head.digest,
                  "entry_kind": "ABSORPTION", "host_key_id": self.key.key_id, "incarnation_id": self.incarnation_id,
                  "obs": pending.base, "absorption": {"fence": {"base": pending.base, "fence_commit": fence}},
                  "admission": None, "lifecycle": None, "records": []}
@@ -945,7 +947,8 @@ class Admission:
         if decision == "ACCEPT":
             offered = [r["target"][key] for r in admitted if r["kind"] == "INTAKE_OFFER" for key in ("base", "commit")]
             referenced = list(dict.fromkeys([*referenced, *self._retain(offered)]))
-        problems = entry_violations(entry) + [p for r in admitted for p in record_violations(r)]
+        problems = entry_violations(entry) + [p for r in admitted for p in
+                    entry_record_problems(r, active_schema(entries), entries)]
         if problems:  # nothing that would break the chain is ever appended
             raise EntryInvalid(f"the entry for {rid} would not verify: {problems}")
         if self.publisher is not None and self._observe() != obs:
@@ -980,7 +983,7 @@ class Admission:
 
         kept = set(retained)
 
-        return {"ledger_id": self.ledger_id, "position": head.entry["position"] + 1, "schema": 1, "prev": head.digest,
+        return {"ledger_id": self.ledger_id, "position": head.entry["position"] + 1, "schema": schema_after(head), "prev": head.digest,
                 "entry_kind": "ADMISSION", "host_key_id": self.key.key_id, "incarnation_id": self.incarnation_id,
                 "obs": obs, "absorption": None, "lifecycle": None, "records": list(admitted),
                 "admission": {"request_id": rid, "decision": decision, "reasons": sorted(reasons),
@@ -1093,7 +1096,10 @@ class Admission:
                                "and head")
         objects = None
         dual = kind == "WITNESS_SET_REDESIGNATION"  # admitted under both sets where the old is reachable (F61)
-        if kind == "LEDGER_LOSS":
+        if kind == "SCHEMA_MIGRATION":
+            problems = schema_migration_problems(record, active_schema(entries),
+                                                  history.ruleset(head.position)['system'])
+        elif kind == "LEDGER_LOSS":
             expected, report = self.loss_evidence(chain)
             problems = record_violations(record) + loss_problems(record.get("fields"), expected)
             objects = {expected["report"]: report}  # the qualification report, stored with the entry (F55)
@@ -1179,8 +1185,11 @@ class Admission:
             problems.append("this lifecycle record is already admitted")  # Review e6ac009 B5
         if problems:
             raise EntryInvalid(f"the lifecycle record cannot be admitted: {problems}")
+        code = record_version_code(record, active_schema(entries))
+        if code is not None:
+            raise EntryInvalid(code + ': lifecycle record schema differs from its reader')
         signed = with_id({**record, "provenance": {"approval": {"actor": actor, "signature": signature}}})
-        entry = {"ledger_id": self.ledger_id, "position": position, "schema": 1, "prev": head.digest,
+        entry = {"ledger_id": self.ledger_id, "position": position, "schema": active_schema(entries), "prev": head.digest,
                  "entry_kind": "LIFECYCLE", "host_key_id": self.key.key_id, "incarnation_id": self.incarnation_id,
                  "obs": obs, "admission": None, "absorption": None, "lifecycle": signed, "records": []}
         problems = entry_violations(entry) + record_violations(signed)
@@ -1262,8 +1271,22 @@ class Admission:
             fixed = self._fixed_transformations(s, records)
             rebase_codes = self._rebase_frames(s, records, fixed)
             submitted = [x for x in (transformation_of(s, t) for t in s.submissions) if x is not None]
+            schema = active_schema(entries)
+            old_reissues = None
             for record in records:
-                own = record_problems(record, record_violations)
+                exception = False
+                if schema == 2 and isinstance(record, dict) and record.get('schema') == 1 \
+                        and record.get('kind') != 'TASK_RESULT' and never_lost(record):
+                    # R2N1/R2N2: explicit kind/never-lost and original refusal <= m.
+                    if old_reissues is None:
+                        position = request.get('base_position')
+                        old_reissues = retained(s.h, position, stored_objects) if type(position) is int \
+                            and 0 <= position <= s.n else {}
+                    citation = (record.get('provenance') or {}).get('reissue_of')
+                    exception = isinstance(citation, str) and citation in old_reissues \
+                        and refused_before_activation(entries, citation)
+                version_code = record_version_code(record, schema, reissue=exception)
+                own = [version_code] if version_code else record_problems(record, record_violations)
                 if not own:  # step 1's human-decision content rules, given the /3 activation (R185)
                     own += content_ref_problems(record, rules3)
                 if not own:
@@ -1282,6 +1305,9 @@ class Admission:
                     own.append("SCHEMA_UNSUPPORTED")
                 if not own:
                     rid = record["id"]
+                    if schema == 2 and record['kind'] == 'TASK_RESULT':
+                        from ssds.derivation.missing_records import reference_codes
+                        own += sorted(reference_codes(Workflow(support), record))
                     if rid in known or any(p["id"] == rid for p in passing):
                         own.append("REF_DUPLICATE")
                     if referenced_records(record) - known - {p["id"] for p in passing}:
@@ -1995,7 +2021,7 @@ _HEAD_KINDS = frozenset({"KEY_LIFECYCLE", "REDACTION_NOTICE"})
 #: §3.6 6b; S-6's identity kinds since L8g, gate-lift plan R167): fixture ledgers only, through
 #: ``Admission.lifecycle_kinds``. No production composition passes it, so on a real ledger they stay refused before F1
 #: is reached; appending ``REPOSITORY_IDENTITY`` to ``ssdp-shadow-3`` stays A11 decision 10, the stakeholder's own.
-OPT_IN_LIFECYCLE = frozenset({"MODE_TRANSITION", "LEGACY_RELEASE"}) | IDENTITY_KINDS
+OPT_IN_LIFECYCLE = frozenset({"MODE_TRANSITION", "LEGACY_RELEASE", "SCHEMA_MIGRATION"}) | IDENTITY_KINDS
 #: The step of Phase F that supplies each recovery kind's content check; until then it is refused.
 _UNBUILT: dict[str, str] = {}
 

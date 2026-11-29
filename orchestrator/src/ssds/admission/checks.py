@@ -369,6 +369,13 @@ def target_references(record: Mapping[str, Any]) -> tuple[set[str], set[tuple[st
     triple = target.get("subject") if isinstance(target.get("subject"), Mapping) else target
     if all(isinstance(triple.get(k), str) for k in ("subject", "scope_id", "rev")):
         triples.add((triple["subject"], triple["scope_id"], triple["rev"]))
+    if record.get('kind') == 'TASK_RESULT' and record.get('schema') == 2:
+        from ssds.ledger.schema import missing_inventory
+        inventory = (fields.get('slots') or {}).get('missing_records')
+        if missing_inventory(inventory):
+            targets = [t for entry in inventory['entries'] for t in entry['targets']]
+            targets += [resolution['target'] for resolution in inventory['resolutions']]
+            triples.update((t['subject'], t['scope_id'], t['rev']) for t in targets)
     for key in ("spec", "objective"):
         named = target.get(key)
         if isinstance(named, Mapping) and isinstance(named.get("unit"), str) and isinstance(named.get("rev"), str):
@@ -399,6 +406,18 @@ def referenced_objects(record: Mapping[str, Any], *, gate_cores: bool = True) ->
     if gate_cores and record.get("kind") == "GATE_DECISION" and is_digest((record.get("target") or {}).get("core")):
         out.add(record["target"]["core"])
     fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
+    if record.get('kind') == 'TASK_RESULT' and record.get('schema') == 2:
+        def content_refs(value):
+            if isinstance(value, dict):
+                if value.get('store') == 'LEDGER' and is_digest(value.get('digest')):
+                    yield value['digest']
+                else:
+                    for item in value.values():
+                        yield from content_refs(item)
+            elif isinstance(value, list):
+                for item in value:
+                    yield from content_refs(item)
+        out.update(content_refs((fields.get('slots') or {}).get('missing_records')))
     if record.get("kind") == "REALIZATION" and is_digest(fields.get("evaluated")):
         out.add(fields["evaluated"])
     for item in fields.get("observations") or [] if record.get("kind") == "EVIDENCE_ASSESSMENT" else []:

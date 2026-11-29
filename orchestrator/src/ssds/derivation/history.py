@@ -82,7 +82,8 @@ class RecordFact:
 # conformance), derives a plan's ACCEPT in its own cutover frame, and qualifies no plan ACCEPTANCE without an explicit
 # [domains.plan] acceptors list (SD-260, SD-273; batch 14 S-39/S-40; 7b-i-R13).
 # Version 19 is versions 18 merged: I1 end 9 (SD-274) and 7b-i-R13 (SD-273), each /18 on its own branch.
-DERIVATION_VERSION = "ssds-derivation/19"
+# Version 20 binds schema-2 READ activation and the every-result typed source duty.
+DERIVATION_VERSION = "ssds-derivation/20"
 
 
 class CheckpointInvalid(ValueError):
@@ -298,8 +299,12 @@ class History:
         """``(ledger position, entry digest, ruleset including its analyzer set, schema, system version)``."""
 
         return {"ledger": self.ledger_id, "position": position, "entry": self.chain.entries[position].digest,
-                "ruleset": dict(_ruleset_at(self.chain, position)), "schema": SCHEMA_VERSION,
+                "ruleset": dict(_ruleset_at(self.chain, position)), "schema": self.schema(position),
                 "system": DERIVATION_VERSION}
+
+    def schema(self, position: int) -> int:
+        from ssds.ledger.evolution import active_schema
+        return active_schema(self.chain.entries, position)
 
     def checkpoint(self, position: int) -> bytes:
         """The complete S0 fold through ``position``, keyed; it carries no currentness."""

@@ -104,6 +104,8 @@ SLOT_DUTIES = {
     "o1_content": "o1_content: the authority content the revision states, or " + GENERAL_NONE,
     "revision_assessments": ("revision_assessments: the predecessor identity and the revision-scoped tension "
                              "assessments, with asserters, proposed until accepted"),
+    "missing_records": ("missing_records: typed {coverage, entries, resolutions} inventory on every schema-2 result; "
+                        "an empty typed inventory is allowed; NONE and narrative references leave this unanswered"),
     "audit_conclusion": "audit_conclusion: HEALTHY, WATCH or ACTION REQUIRED, with per-finding scope and expected improvement",
     # the memory slots (§16.11 (c), (g), (h); S-10 item 7): their NONE takes PEM_UNAVAILABLE only (SD-145)
     "pem_activation": ("pem_activation: one answer per fired assessment occasion, whether it activates memory, with a "

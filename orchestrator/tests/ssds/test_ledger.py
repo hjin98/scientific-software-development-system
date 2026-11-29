@@ -285,7 +285,9 @@ class ChainVerification(LedgerFixture):
     def test_an_unreadable_schema_version_is_not_corruption(self) -> None:
         raws = self.raws()
         body = json.loads(raws[1].files["entry.json"])
-        chain = verify_chain("demo", [raws[0], self.resigned(raws[1], {**body, "schema": 2})])
+        # Schema 2 now has a reader; its unactivated use is an integrity error.
+        # This cell still tests an actually unknown reader version.
+        chain = verify_chain("demo", [raws[0], self.resigned(raws[1], {**body, "schema": 3})])
         self.assertEqual((chain.halt, chain.unreadable, chain.readable_through), (None, 1, 0))
 
     def test_the_git_commit_chain_must_agree_with_prev(self) -> None:

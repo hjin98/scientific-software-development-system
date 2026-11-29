@@ -70,6 +70,7 @@ from .schema import (
     with_id,
 )
 from .signatures import entry_message, human_key_id, verify_host, verify_sshsig  # noqa: F401 - authentication API
+from .evolution import active_schema, entry_record_problems, migration_problems
 
 LEDGER_REF_PREFIX = "refs/ssds/ledger/"
 _OBJECT_PATH = re.compile(r"^objects/([0-9a-f]{64})\.json$")
@@ -245,6 +246,9 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
         if problems == ["UNREADABLE_SCHEMA"]:
             unreadable = position
             continue
+        schema = active_schema(accepted[:-1])
+        if entry.get('schema') != schema:
+            problems.append('entry schema differs from the in-force reader')
         if canonical_json(entry) != entry_json:
             problems.append("entry.json is not canonical")
         if entry.get("ledger_id") != ledger_id or entry.get("position") != position:
@@ -259,7 +263,13 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
         if isinstance(entry.get("lifecycle"), dict):
             records.append(entry["lifecycle"])
         for record in records:
-            problems.extend(f"record: {p}" for p in record_violations(record))
+            problems.extend(f"record: {p}" for p in entry_record_problems(record, schema, accepted[:-1]))
+        life = item.lifecycle
+        if life is not None and life.get('kind') == 'SCHEMA_MIGRATION':
+            system = next((e.lifecycle['fields']['system'] if e.lifecycle['kind'] == 'RULESET_ADOPTION'
+                           else e.lifecycle['ruleset']['system'] for e in reversed(accepted[:-1])
+                           if e.lifecycle and e.lifecycle['kind'] in ('GENESIS', 'RULESET_ADOPTION')), None)
+            problems.extend(migration_problems(life, schema, system))
         if problems:
             halt, halt_reasons = position, tuple(problems)
     return Chain(ledger_id, tuple(accepted), halt, halt_reasons, unreadable)

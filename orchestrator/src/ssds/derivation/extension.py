@@ -83,7 +83,7 @@ def integration_trial(support: Support, frame: Any, base: str | None = None) -> 
     prefix = h.chain.entries[: s.n + 1]
     last = prefix[-1]
     base = h.head(s.n) if base is None else base
-    entry = {"ledger_id": h.chain.ledger_id, "position": s.n + 1, "schema": 1, "prev": last.digest,
+    entry = {"ledger_id": h.chain.ledger_id, "position": s.n + 1, "schema": h.schema(s.n), "prev": last.digest,
              "entry_kind": "ADMISSION", "host_key_id": last.entry["host_key_id"],
              "incarnation_id": last.entry["incarnation_id"], "obs": base, "absorption": None, "lifecycle": None,
              "records": [], "admission": {"request_id": "trial:integration", "decision": "ACCEPT", "reasons": [],

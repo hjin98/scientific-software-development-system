@@ -186,7 +186,7 @@ class CheckExecutor(Executor):
             report = self._keep(json.dumps({"seed": item.seed, "report": output["report"]},
                                            sort_keys=True, allow_nan=False).encode())
             latest = self._latest()
-            record = _with_id({"kind": "CHECK_EXECUTION", "schema": 1,
+            record = _with_id({"kind": "CHECK_EXECUTION", "schema": latest.h.schema(latest.n),
                 "ruleset": dict(latest.h.ruleset(latest.n)), "actor": f"machinery:runner@{key.key_id}",
                 "actor_class": "MACHINERY", "frame": item.frame,
                 "target": {"candidate": item.tree, "obligation": item.obligation}, "basis": basis,

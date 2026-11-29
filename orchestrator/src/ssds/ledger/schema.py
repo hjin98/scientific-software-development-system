@@ -18,7 +18,7 @@ from typing import Any
 from ssds.core.api.v1 import canonical_json
 
 SCHEMA_VERSION = 1
-READABLE_SCHEMAS = frozenset({1})
+READABLE_SCHEMAS = frozenset({1, 2})
 SYSTEM_RULESET = "ssds-rules/1"
 L8I_RULESET = "ssds-rules/2"
 L8KN_RULESET = "ssds-rules/3"
@@ -470,6 +470,67 @@ def is_slots(v: Any) -> bool:
     return isinstance(v, dict) and all(isinstance(k, str) and slot_value_ok(k, x) for k, x in v.items())
 
 
+MISSING_CLASSES = frozenset({"NON_MATERIAL_LIMITATION", "MATERIAL_UNCERTAINTY", "BLOCKER",
+                             "PROVISIONAL_CONTINUATION", "PROSPECTIVE_RETENTION_TRIGGER"})
+
+
+def source_ref(v: Any) -> bool:
+    return any(shape({tag: check})(v) for tag, check in
+               (("record", is_digest), ("task", is_token), ("obligation", is_token)))
+
+
+def gap_ref(v: Any) -> bool:
+    return shape({"result": is_digest, "entry": is_token})(v)
+
+
+def resolution_ref(v: Any) -> bool:
+    return any(shape({tag: is_digest, "resolution": is_token})(v) for tag in ("result", "answer"))
+
+
+def _unique_typed(v: Any, check: Check, *, nonempty: bool = False) -> bool:
+    return isinstance(v, list) and (bool(v) or not nonempty) and all(check(x) for x in v) \
+        and len({canonical_json(x) for x in v}) == len(v)
+
+
+def missing_gap(v: Any) -> bool:
+    missing = lambda x: shape({"record": is_digest})(x) or shape({"expected": shape(
+        {"anchor": source_ref, "locator": CONTENT_REF, "digest": optional(is_digest)})})(x)
+    return shape({"id": is_token, "targets": lambda x: _unique_typed(x, TRIPLE, nonempty=True),
+                  "missing": missing, "class": one_of(*MISSING_CLASSES), "reason": CONTENT_REF,
+                  "continuation": optional(is_digest)})(v)
+
+
+def missing_resolution(v: Any) -> bool:
+    if not shape({"id": is_token, "gap": gap_ref, "target": TRIPLE,
+                  "action": one_of("RECOVERED", "NOT_APPLICABLE", "RECLASSIFY"),
+                  "evidence": lambda x: _unique_typed(x, is_digest, nonempty=True), "reason": CONTENT_REF,
+                  "replaces": lambda x: _unique_typed(x, resolution_ref)},
+                 {"class": one_of(*MISSING_CLASSES)})(v):
+        return False
+    return ("class" in v) == (v["action"] == "RECLASSIFY")
+
+
+def missing_inventory(v: Any) -> bool:
+    coverage = shape({"state": one_of("COMPLETE", "PARTIAL", "UNKNOWN"),
+                      "examined": lambda x: _unique_typed(x, source_ref),
+                      "unexamined": lambda x: _unique_typed(x, CONTENT_REF), "basis": CONTENT_REF})
+    if not shape({"coverage": coverage, "entries": list_of(missing_gap),
+                  "resolutions": list_of(missing_resolution)})(v):
+        return False
+    if (v["coverage"]["state"] == "COMPLETE") != (not v["coverage"]["unexamined"]):
+        return False
+    return all(len({x["id"] for x in v[key]}) == len(v[key]) for key in ("entries", "resolutions"))
+
+
+def missing_records_value_ok(v: Any) -> bool:
+    """A14's unanswered/typed boundary; NONE and narrative never answer this duty."""
+    if v in (None, "", [], {}):
+        return True
+    if isinstance(v, dict) and ("none" in v or "ref" in v):
+        return slot_value_ok("claims", v)
+    return missing_inventory(v)
+
+
 def is_memory_uncertainty(v: Any) -> bool:
     """SD-146: ``{obligation, cause}``, the obligation in the binding's obligation grammar (a token)."""
 
@@ -794,6 +855,10 @@ def record_violations(record: Any) -> list[str]:
     if unknown:
         problems.append(f"unknown fields {sorted(unknown)}")
     for name, check in _ENVELOPE_REQUIRED.items():
+        if name == "schema":
+            if type(record.get(name)) is not int or record[name] not in READABLE_SCHEMAS:
+                problems.append("field schema outside its grammar")
+            continue
         if name in record and not check(record[name]):
             problems.append(f"field {name} outside its grammar")
     if problems:
@@ -818,6 +883,10 @@ def record_violations(record: Any) -> list[str]:
     if spec.required - set(fields):
         problems.append(f"missing kind fields {sorted(spec.required - set(fields))}")
     for name, check in spec.fields.items():
+        if record["kind"] == "TASK_RESULT" and name == "slots" and record["schema"] == 2:
+            check = lambda v: isinstance(v, dict) and all(
+                missing_records_value_ok(x) if k == "missing_records" else slot_value_ok(k, x)
+                for k, x in v.items())
         if name in fields and not check(fields[name]):
             problems.append(f"kind field {name} outside its grammar")
     if not all(_basis_entry_ok(e) for e in record["basis"]):
@@ -975,6 +1044,8 @@ def entry_violations(entry: Any) -> list[str]:
     if set(entry) != required:
         problems.append(f"entry fields must be exactly {sorted(required)}")
         return problems
+    if type(entry["schema"]) is not int:
+        return ['entry schema is an integer']
     if entry["schema"] not in READABLE_SCHEMAS:
         problems.append("UNREADABLE_SCHEMA")
         return problems

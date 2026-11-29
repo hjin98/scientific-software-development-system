@@ -111,7 +111,7 @@ def consultation(local: Any, subject: str, issuer_key: str, *, expected: str,
     target = dict(zip(("subject", "scope_id", "rev"), s.subject_triple(subject)))
     standing = sorted(c for c in s.of_kind("EXTERNAL_CONSULTATION") if s.record(c)["target"] == target
                       and s.acts(c) and not s.superseded(c))
-    return _with_id({"kind": "EXTERNAL_CONSULTATION", "schema": 1, "ruleset": dict(s.h.ruleset(s.n)),
+    return _with_id({"kind": "EXTERNAL_CONSULTATION", "schema": s.h.schema(s.n), "ruleset": dict(s.h.ruleset(s.n)),
                      "actor": f"machinery:dispatcher@{issuer_key}", "actor_class": "MACHINERY", "frame": "ADMITTED",
                      "target": target, "basis": [], "outcome": outcome, "reason": reason,
                      "supersedes": standing if outcome in ADVERSE else [], "binding": None, "governs": dict(governs),
