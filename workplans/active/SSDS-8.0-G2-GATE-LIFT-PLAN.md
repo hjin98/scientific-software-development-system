@@ -7317,11 +7317,19 @@ folder. Handoffs, logs, probes and launch scripts stay retained scratch in `scra
   `files: 251, failed: 0`, no `FAIL` lines; it covers `5514f4ef`'s tests and production code, not the later test and
   model commits. The reviewers' and authors' own runs are in their
   records.
+- **Boundary window 3 (B1 of PG12-Q step 2, L9g-R8; SD-269, SD-270), run after this revision's first commit.**
+  2026-11-28 18:57-19:52 CST in the stakeholder's terminal, with no agent running: `pg12q-boundary-window-3.sh` (window
+  2's harness corrected: the fresh clone of `claude/pg12q-build` is made before the snapshot, with `--no-hardlinks`);
+  sensor Git 2.56.1, system Git 2.34.1. Snapshot exit 0; full suite of `74185f2a` `files: 247, failed: 0`; compare
+  **unchanged**, exit 0. So the L9g-R8 shadow-boundary record for PG12-Q step 2 is executed; the Claude check's B1 and
+  Codex's blocked leg on `74185f2a` (`PG12Q-REVIEW-74185F2A-CODEX.md`) are owed a recheck against it. Evidence,
+  retained scratch: `scratch-l9-2026-11-20/l9g-account/pg12q-evidence/suite-3-window/` (`before.json` sha256
+  `e7f0647af7932f44…`, `compare.txt` `df6cdb918d18ad08…`, `full-suite.txt` `96bcbf87c7becc11…`).
 - **Still open:** Q28 (A15); Q29 (F1b's `/4` reach); the end-9 design-owner points above; F5 case (b); 7b-iii's
   rollback label; L10 disclosures owed for SD-264, SD-267, the SD-268 residual on `/1`-`/3`, SD-275, F1b's `/4` reach
   and the same-key churn; revision 12's case relabels (`scratch-l9-2026-11-20/round-218/run_models_relabelled.txt`);
-  A14's S-38 register rows, so SC-GP-R1 stays open; boundary window 3, so the L9g-R8 boundary record stays
-  unexecuted; Codex's note that the earlier docs check's catalogue byte-identity observation predates `d6af2586`'s
+  A14's S-38 register rows, so SC-GP-R1 stays open; the recheck of PG12-Q's B1 legs against window 3's record
+  (below); Codex's note that the earlier docs check's catalogue byte-identity observation predates `d6af2586`'s
   `ResolutionRef` correction (that check's N5 needs that bounded refresh). Integration of revisions 220 and 221 into
   the local working branch awaits the stakeholder.
 
