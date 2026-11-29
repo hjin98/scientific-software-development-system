@@ -2081,6 +2081,40 @@ The decisions:
 With SD-276 and SD-277, G2 workplan revision 13 (checked by both families on blob `12bda925`) is accepted and its
 rows bind, as Claude said it would record. No admitted record changes.
 
+**148. The 2026-11-29 questions Q31 and Q32 answered (2026-11-29).** Earlier the same day the stakeholder answered
+the integration question (Q7e, revision 222) with "Yes, integrate": the local working branch and `codex/l8-next` were
+fast-forwarded from `28c5055c` to `e5383ffe`; nothing pushed. The author then batched Q31 and Q32
+(`scratch-l9-2026-11-20/QUESTIONS-2026-11-23.md`, untracked), each with a recommendation (Q31 option A; Q32 accept),
+and asked in the session:
+
+> Accept my recommendations for Q31 (option A) and Q32 (accept revision 14)?
+
+The stakeholder replied:
+
+> Accept both.
+
+The decisions:
+- **SD-279 (Q32):** G2 workplan revision 14 is **accepted** on the rows as checked: the same-family check passed on
+  blob `49eaee39` at `f42bbdfe` after B1 (`qualification/ssds80/G2-REV14-RECHECK-F42BBDFE-CLAUDE.md`), and the
+  bounded GPT-family check passed on blob `accca754` at `6bc12f2d`
+  (`qualification/ssds80/ROUND223-REVIEW-6BC12F2D-CODEX.md`, composition notes 1-4 not blocking); later commits
+  change only its lifecycle lines. Stage S batch 13's S-38 rows
+  (the typed `missing_records` shape and its every-new-`/4`-result trigger; the scoped roots, review and human
+  clearance routes, gate population and coverage witnesses; §16.6's exclusion, the separate unknown-coverage refusal
+  and the retained-core projection; `TASK_RESULT.missing_records = READ` on `/4`) bind, with the 14 listed
+  reconciliations to A14 as applied, and `PEM_UNAVAILABLE` a schema refusal outside the slot's form. They are built in
+  Phase G part 7b-0 slice 2 (SD-259), not yet. SC-GP-R1 stays open until the source is built and qualified. The
+  batch-13 model cases may now be relabelled to the accepted rows.
+- **SD-280 (Q31, C-7b0s2-1):** option **A**. A domain may designate, beside its owner, the stakeholders who may clear
+  a missing-record entry through an optional `[domains.<D>] missing_record_stakeholders` list of exact human ids,
+  empty by default. An empty or absent list fails closed: only the owner route and the review route clear entries.
+  Gate holders are not admitted through it (A14). On `ssds-rules/1` to `/3` the key is refused or inert, as 7b-0
+  slice 2's detailing states. As a new policy key it goes through Stage S and the G2 register before it binds; until
+  then A07's distinct-stakeholder leg stays unbuilt, and the owner route, the review route and the rest of slice 2 do
+  not wait on it.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
