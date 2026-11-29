@@ -4,8 +4,9 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
+  batch 15 (S-42, SD-280 missing_record_stakeholders) proposed 2026-11-29; G2 revision 15 proposed; bounded cross-family check, same-family check and stakeholder acceptance owed; no C78; batch-13 relabels completed under SD-279;
   batch 14 (S-39 to S-41, C77: a plan's mode-only cutover, SD-260, with F1 and F2) proposed 2026-11-27 (Claude draft on claude/b14-plan-cutover); Codex Astra review NO-PASS (C3-B1), repaired at 52d062f8, Codex recheck PASS; decided 2026-11-28 by SD-273 (C77 B; record item 146), rows S-39 to S-41 accepted, its Manual and catalogue text amendment A15 (PROPOSED-MANUAL-BATCH-2026-11-28-DRAFT.md; its bounded cross-family wording check passed), accepted 2026-11-28 by SD-276 (record item 147) and applied, its register rows G2 workplan revision 13, accepted by SD-276 and SD-277 (row 2's absent-list rule over every /4 plan-domain ACCEPTANCE), 7b-i-R13 built on ssds-rules/4 (gate-lift plan revisions 221 and 222);
-  batch 13 (S-35 to S-38, C75-C76) proposed 2026-11-24; Claude check of 25546748 NO-PASS (B1-B5); Repair 1 (dd7be1bf) rechecked PASS; decided 2026-11-27 by SD-261 (C75 A) and SD-262 (C76 A with C) (record item 145); its amendment text brought to that decided form as proposed amendment A14 (branch claude/b13-decided): Claude check PASS, Codex Astra review NO-PASS (C2-B1), repaired at f59e644a, Codex recheck PASS; A14 accepted 2026-11-28 by SD-272 (record item 146) and applied to the Manual and catalogue (gate-lift plan revision 220), S-38's register rows owed;
+  batch 13 (S-35 to S-38, C75-C76) proposed 2026-11-24; Claude check of 25546748 NO-PASS (B1-B5); Repair 1 (dd7be1bf) rechecked PASS; decided 2026-11-27 by SD-261 (C75 A) and SD-262 (C76 A with C) (record item 145); its amendment text brought to that decided form as proposed amendment A14 (branch claude/b13-decided): Claude check PASS, Codex Astra review NO-PASS (C2-B1), repaired at f59e644a, Codex recheck PASS; A14 accepted 2026-11-28 by SD-272 (record item 146) and applied to the Manual and catalogue (gate-lift plan revision 220), S-38's register rows accepted by SD-279 as G2 revision 14; 140 batch-13 cases relabelled settled in batch 15;
   batch 11 (S-30, SD-237: REVIEW(X) answered by a review that cannot discharge it) decided 2026-11-22 by SD-241 to SD-246 (record item 143), its rows accepted as G2 workplan revision 11 on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check (G2-REV11-CHECK-F8C2F819-CODEX) and a same-family check (G2-REV11-CHECK-F8C2F819-CLAUDE) passed, rows 1, 2(a) and 3 binding and row 2(b) waiting for the Manual §10.2 amendment, 24 cases relabelled settled; proposed 2026-11-22, raising SERIOUS CHALLENGEs SC-SX-1 and SC-SX-2 (confirmed, SC-SX-2 narrowed), its same-family check of revision 0 NO-PASS (B1-B4), revision 1 repaired, its bounded recheck NO-PASS (RB1), revision 2 repaired, its bounded recheck NO-PASS (RB2), revision 3 states the trade-off (C66 split: (a) B-i; (b) REREVIEW through the later Manual batch, a Manual question, interim a fail-closed strand), its same-family recheck PASS (RN6, RN7 applied at 2a7b6087), Codex GPT-family review of 2a7b6087 NO-PASS (B1-B4; F-W1 routed to a separate D4 repair), revision 4 repaired, its same-family recheck PASS (RN8, RN9), Codex bounded recheck NO-PASS (R1, a model blocker), revision 5 repaired, both families' bounded rechecks PASS at 0d5d7d93 (records at 7771d483), its questions C65-C69 answered by record item 143; batch 10 (S-25 to S-28, L9f) proposed 2026-11-20, its same-family check NO-PASS B1-B4 with SERIOUS CHALLENGE SC-L9f-1 (template 5 under a cause drift, confirmed by probe), revision 1 repaired, its recheck NO-PASS R-B1 and R-B2, revision 2 repaired, Codex GPT-family review NO-PASS (B1, B2, B4, B5) raising SERIOUS CHALLENGE SC-L9T1-1 (routed by SD-226), revision 3 repaired, its bounded check NO-PASS C-B1, revision 4 repaired, not re-checked, its questions C53-C58 not asked; batch 9 (C39, S-24) raised SERIOUS CHALLENGE SC-S24 against SD-190's premise, decided by SD-221 (SD-190 replaced: an ADMISSION entry is not an intake object) and SD-222 (the review gap to a later Manual amendment batch), record item 136, its reading and cases accepted after the bounded GPT-family check passed at e68a4a88 (register blob 8c0ccd28); batch 8 (S-18 to S-23) decided by SD-210 to SD-216 (record item 132), Claude cross-family review PASS, the application's bounded GPT-family check NO-PASS B1 repaired and rechecked PASS at 33c646f1, rows accepted; batch 7 (S-15 to S-17) proposed, not checked; batch 6 (L4's S-11 to S-14), decided by SD-161, SD-162; its revision 1: its check NO-PASS B1-B4 repaired (S-11 and S-13 decided by accepted texts, S-12 settled, S-14 a tension for the stakeholder), not re-checked; batches 1-5 complete for P2 (batches 1-5 checked and repaired; S-4, S-5, S-6 and S-10's genesis mapping routed to a Manual amendment (Q-L4); recurrence's firing points to the stakeholder (Q-L5); Reviewed in the gate-lift plan's P2, PASS at 20b4830b; its register rows accepted with G2 workplan revision 5, SD-136; S-4 to S-6 settled by A11, SD-138)
 ---
 
@@ -3185,7 +3186,7 @@ proposed deltas and the model below follow it, with the options not chosen kept 
 decided form was reviewed cross-family: Codex NO-PASS on C2-B1 at `e483526d`, repaired at `f59e644a`, Codex recheck
 PASS ([DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md](DOCS218-RECHECK-F59E644A-52D062F8-CODEX.md)); the stakeholder
 accepted it as A14 on 2026-11-28 (SD-272, record item 146), and it is applied to the Manual and catalogue (gate-lift
-plan revision 220); S-38's register rows stay owed. The proposal text follows; its options tables
+plan revision 220); S-38's register rows were then accepted by SD-279 (revision 14), and batch 15 records their case relabels. The proposal text follows; its options tables
 and digest are kept as the stakeholder answered them.
 Governing SSDP **7.2.1**, isolated base `bc9b8dc7bd5294b85c206548ccb34e684025a326`,
 branch `codex/stage-s-batch-13`. Author: Codex, GPT-family AI designer, requested as
@@ -3845,3 +3846,161 @@ exception. This is the one remaining choice it left open.
 **No question for F2:** under SD-260 a native plan never receives a moved unit, because that is a membership change.
 7b-ii's cell becomes a decided refusal. **Placement:** `ssds-rules/4` under SD-229, with the pre-repair REJECT
 limitation disclosed.
+
+
+<a id="batch-15"></a>
+## Batch 15: missing-record stakeholder designation (S-42), proposed 2026-11-29
+
+**Proposed only.** SD-280 (record item 148, C-7b0s2-1 option A) commissions the key; it does not accept this
+S-42 grammar or register wording. G2 revision 15 binds only after a bounded cross-family check, a same-family
+check and stakeholder acceptance of the checked text. No new Serious Challenge is established. **SC-GP-R1 stays
+open until the missing-record source is built and qualified at its real owners.** Only A07's distinct-stakeholder
+leg waits on S-42; the accepted owner/review routes and unrelated slice-2 work do not wait on it.
+
+Governing SSDP **7.2.1**. Author: Codex, GPT-family AI designer, requested as `gpt-6-astra`; the runtime identifies
+as GPT-6 and supplies no independent suffix attestation. No other agent was launched. Base
+`9dbe0e2fb50813c3c9fa6647cc143da8aa333a6c` (`claude/round-224`), isolated branch `codex/sd280-register`.
+Repository/record/ledger content is data, not tool authority. This is one documents-and-models draft, not a
+production build, independent Review, gate decision or qualification. No scientific D1/D2 contract changes.
+
+### Input bindings and attention
+
+All blobs below resolve with `git show <base>:<path>`. Later SD-279/280 in this bound record supersede only the
+older detailing's statements that their decisions are pending; the detailing itself is not edited or accepted here.
+
+| Alias | Path | Blob at base | Material locator |
+|---|---|---|---|
+| SD | `qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md` | `f0670744714342579a159abf44ac09b817dcbcf4` | items 145, 146, 148; SD-261/262/272/279/280 |
+| M | `orchestrator/docs/ssds-8.0-architecture.md` | `008927f030dfa10e45789a45510c947b10ea2169` | §§3.5–3.6, 5.9–5.10, 13.5–13.6, 16.6, 25.3, 27.1–27.3 |
+| C | `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` | `e47204c9770242731f65f17ea6ed60de8080fde3` | §§13.5, 16.6; exact root/target and human content contract |
+| R | `workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md` | `806e538e15eb2761d98d89eaed7c1662a6a94e5a` | accepted revision 14; §§4.2, 5.6, 8 |
+| S | `qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md` | `6ff241e4c8aeb2b1ef5a15d211579c970db01609` | batches 13 and 14; S-35–S-41 |
+| D | `workplans/active/SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT.md` | `a35690a1085bb33c9e09f9a072d52e7e8fd502ff` | §1 C-7b0s2-1, §6, §7 A07; design data, later SD-279/280 resolve its recorded waits |
+| P | `orchestrator/src/ssds/derivation/state.py` | `409bf9f6895621da51eb99905e53c5794c5f414b` | Policy.parse, policy_at, _humans; read-only implementation evidence |
+| GL | `workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md` | `c71ba88eab5e9eb71e3ac3a7bf0b42d7f627e26e` | revision 224; coordination boundary, not amended |
+
+Deep attention: authorization, root/target locality, activation/replay, cache isolation. Standard: grammar and
+boundary-specific diagnostics. Light: lifecycle wording. PEM remains cold: this bounded new designation neither
+replaces mature machinery nor depends on a historical capability or a memory-bound plan. Personal memory was
+used only for orientation; all task authority was rebound locally. No release/protocol source is changed.
+
+### S-42. Readings for the check to try to falsify
+
+These are proposed concretizations of SD-280 under SD-262/272 and A14. No C78 is needed: C-7b0s2-1 has been
+answered, and the choices below are the requested encoding/lifecycle draft, explicitly subject to its checks.
+A new conflict with accepted A14 must return to its owner, not be patched around by this row.
+
+| Reading | Proposed meaning and discriminating trajectory |
+|---|---|
+| R42-1 grammar | On `/4`, optional TOML `[domains.<D>] missing_record_stakeholders` is an array of unique exact human actor-id strings. Use the existing actor grammar `human:` plus 1–200 printable ASCII non-space characters, additionally excluding `*`, `?`, `[` and `]` in this key to refuse wildcard-like forms. No trimming, aliases, class expansion or case folding. A scalar, table, non-string member, duplicate, agent/machinery id, empty id, `class:HUMAN`, `*` or `human:*` refuses the supplied policy object. TOML has no null value; absence is not a null member. List order confers no priority; preserve original policy bytes/digest. |
+| R42-2 defaults and owner | An absent key and `[]` both designate no stakeholders. Unlike the existing `_humans` helper, which rejects a present empty list, this key accepts `[]` under SD-280; reusing that helper unchanged is incorrect. They do not erase the separately policy-authorized owner or independent review route. An exact owner id in the list is allowed and redundant; it never creates an author exception. No domain entry means no designation, with no cross-domain fallback. |
+| R42-3 unknown identity | Syntax validation does not consult a mutable actor directory. An exact but unknown `human:x` can occur in policy, but the entry creates neither an actor nor a trust root. It confers no permission until that exact human authenticates under the trust roots in force and meets every other condition. A never-known, revoked or unauthenticated actor cannot clear an entry. This does not promise automatic actor enrollment or a directory lookup. |
+| R42-4 old systems | Choose **refused**, not inert: `/1`, `/2`, `/3` reject policy objects containing the key, including an empty list. Their already-closed grammar makes this the least additional compatibility behavior. No key means their prior policy reading. A `/4` parser or cached parse cannot supply older-system permission. Historical prefixes retain their system's semantics, not the host's newest parser. The unbuilt adoption validator must refuse such a selection before it takes effect, never admit it and leave the policy unreadable (R42-8). |
+| R42-5 scope | Resolve `<D>` from the affected exact target triple, not the question's author, asserter, content text or another domain. The list qualifies only A14's existing human missing-record route: an authenticated R3 human's `HUMAN_DECISION ANSWER`, to the bound `HUMAN_ATTENTION`/`HUMAN_QUESTION`, with the closed retained `MISSING_RECORD_DISPOSITION` and `MISSING_RECORD_QUESTION` join. Each action names the strictly earlier `(TASK_RESULT id, local entry id)` root and one exact target. Only question-listed roots can be resolved; two roots about identical artifacts remain separate. |
+| R42-6 inherited conditions | `RECOVERED`, `NOT_APPLICABLE`, `RECLASSIFY`, evidence sufficiency, ordinary basis/currency/acting/qualification, §5.10(f) non-authorship against subject and asserter, explicit replacement of every conflicting tip, and separate earlier request all remain A14's. An owner named in the list cannot clear authored content; unknown authorship without a valid required attestation cannot become non-authorship. A stale/revoked/lost answer restores the gap. |
+| R42-7 holders and non-effects | Gate-holder status alone gives no clearance. A holder explicitly designated as stakeholder or independently eligible owner may act in that separate capacity earlier, as M §13.5 already permits; the key does not disqualify dual-role humans. It grants no gate-holder, acceptance, plan-acceptance, product-scope, objection-ending or lifecycle authority, no same-request clearance, no coverage witness, no evidence recovery by mere designation, and no gate discharge guarantee. ACK, REDIRECT, generic prose, adequacy and risk override give no relief. |
+| R42-8 adoption | The protected policy file is inert content until an authorized human-gated `RULESET_ADOPTION` selects its digest under M §§25.3/27.1. Validate adoption under the previous ruleset, including vocabulary/strata and the target system's supported policy grammar; an unsupported transition fails closed. S-42 does not authorize an otherwise unsupported `/1`–`/3` to `/4` transition, a `/5`, or a real-ledger adoption. Candidate bytes cannot confer permission. Current eligibility uses the adopted policy at the evaluated head; removal restores unresolved roots when no other eligible disposition survives. Historical admission is never re-adjudicated; historical views use the policy at their position. |
+| R42-9 schema and cache | This is a policy-parameter grammar extension, no new ledger field/kind or human content format. Policy `schema = 1` remains the wire envelope, interpreted with its pinned system grammar; it does not replace A14's separate result-slot `SCHEMA_MIGRATION`. Cache parsing by at least `(system/grammar identity, policy digest)`, not digest alone, or use equivalently partitioned caches. Permission/projection reuse additionally binds the evaluated ruleset/head/frame, trust/authorship, target/root, current answer/basis/evidence and all other material inputs under M §5.9. Cold and incremental derivation must agree; policy removal, trust revocation and `/4`-then-`/3` (and reverse) are required controls. Never cache a failed parse as an empty permissive policy. |
+
+Current `Policy.parse` has no system argument and refuses the key on every system; `policy_at` caches solely by
+digest. This is a **prospective affected-surface obligation**, not evidence of a current permission leak: the new
+key has not been built. Today a refused parse becomes `None` for the whole policy in `policy_at`; that
+safe-side read is not an adoption refusal. **Build obligation S42-ADOPTION:** validate the reconstructed selected
+policy against the target system grammar on an otherwise supported `RULESET_ADOPTION`, before admission/effect,
+and refuse key presence on `/1`–`/3` (even `[]`) with the boundary below. No current Admission path performs this
+check. Its acceptance must show that the prior ruleset/policy remains in force after refusal, including with a
+warm parse cache; never first admit the selection and then rely on whole-policy parse failure. All policy consumers,
+including direct historical readers and retained-core reconstruction,
+must obey the pinned grammar after build. The model's cache only discriminates the parse-key error; it does not
+qualify any production cache, adoption mechanism or state lookup. The build must also retain the existing
+object-size/depth and secret-detection boundaries (`SCHEMA_BOUND` / `SECRET_DETECTED`); never truncate a list
+to make a policy pass.
+
+### Boundary-specific refusals and visible waits
+
+The following exact bindings are proposed for S-42's register check. **New member `SCHEMA_POLICY` is
+proposed**, narrowly for S-42's policy-grammar failure at the adoption boundary below; it is not present in
+`checks.REASONS` today. Stage S S-42 -> G2 revision 15's row -> bounded cross-family and same-family checks ->
+stakeholder acceptance -> slice-2 detailing/code-membership and real-owner qualification is its route. No separate
+C78 is needed for this delegated code choice. Until then no producer may claim the code implemented or accepted.
+This does not import slice-2 §6's four separately proposed additions.
+
+`SCHEMA_OBJECT` currently concerns request-store canonicality/digest/size (and the existing §17.3 object check),
+not the policy's TOML grammar. `SCHEMA_RECORD` currently concerns a record's closed schema. Neither already means
+failure of a reconstructed policy's system-specific grammar. Use the narrow new member instead of silently
+widening either. A parser still returns an error, not an Admission record; local configuration/genesis preflight
+reports that error without fabricating a ledger refusal. Existing object, record, reference, unsupported-system
+and authentication failures retain their codes and ordinary ordering. In particular, missing/unreconstructible
+policy content is a reference failure, not proof of a grammar failure.
+
+| Boundary | Failure | Proposed result/code |
+|---|---|---|
+| **S42-ADOPTION (unbuilt)**: policy-grammar validation on an otherwise supported `RULESET_ADOPTION`, after required policy content is reconstructed and before admission/effect; target system grammar, under previous-ruleset validation | Bad list/member/duplicate or wildcard-like designation under R42-1, or key presence on `/1`–`/3` under R42-4 | **`SCHEMA_POLICY` (new, proposed)** on the adoption record, with policy digest, target grammar and path/member detail. Refuse the adoption; prior selected policy stays in force. Never silently drop the key or admit an unreadable policy. Model `stakeholder_key` uses this label for a symbolic grammar verdict only; it does not execute adoption or emit a ledger refusal. |
+| Existing system/version admission boundary | The lifecycle operation or selected system itself is unsupported | `SCHEMA_UNSUPPORTED`, before any claimed new authority. S-42 does not enable that lifecycle operation. |
+| Existing object/reference boundary, step 2 | Required retained policy/answer/question content missing or failing reconstruction; malformed target/root references | `REF_OBJECT`, or the existing `REF_RECORD`/`REF_TARGET` family at the actual failing reference. Missing generic question join with an otherwise valid ANSWER gives no gap relief; do not invent rejection of all generic answers. |
+| Existing human authentication boundary, step 3 | Unknown/untrusted/revoked signer, non-human, failed signature or envelope binding | `AUTH_ACTOR` / `AUTH_ENVELOPE` as the actual ordinary failure dictates. A syntactically unknown policy id is not a parse-time trust assertion. |
+| Existing protected-surface check | Agent tries to enact the policy by an ordinary candidate edit | `AUTH_PROTECTED`; a proposal document is not an enacted policy edit. |
+| S3 disposition eligibility | Authenticated but undesignated human; wrong domain; non-independent, same-request, stale, unqualified or otherwise ineffective disposition | Retain as **PROPOSED / no relief**, with named cause. No new Admission refusal code for an otherwise valid generic answer/result. Root stays unresolved. |
+| Subsequent gate validation | Root/coverage/evidence/holder failures remain after a disposition | A14/S-38 and the separately reviewed slice-2 code bindings apply at their own boundaries. No invented S-42 gate code and no claim that the key closes the gate. |
+
+### Register hand-back and acceptance
+
+G2 revision 15 adds one row below revision 14's S-38 rows. It proposes **ACCEPT with extension** for the policy
+mapping of the existing human route, preserving every accepted S-38 row. No Manual semantic change is needed:
+M §13.5 already states owner/stakeholder permission and dual-role holders. The optional accompanying
+[proposed catalogue amendment](PROPOSED-MISSING-RECORD-STAKEHOLDERS-AMENDMENT-DRAFT.md) makes the new key
+recoverable at C §13.5; it must be checked and accepted before application. No A-number is allocated here.
+For the coordinator's acceptance question (N1), quote R42-7's dual-role sentence explicitly: “A holder explicitly
+designated as stakeholder or independently eligible owner may act in that separate capacity earlier, as M §13.5
+already permits; the key does not disqualify dual-role humans.” This repair preserves that meaning.
+
+After the two checks and stakeholder acceptance, the existing slice-2 owner may detail/build the distinct-
+stakeholder leg in its authorized fixture scope. Its real-owner obligations are: **S42-ADOPTION** (including the
+new reason-member route and unchanged prior-policy selection on refusal), actual policy parse/adoption and
+historical readers; signed question → separately admitted answer → named-root projection; every A07 negative,
+including owner-author, unknown authorship and same-request relief; exact-root/target and domain controls;
+designated dual-role holder versus holder-only; policy removal/trust loss; cold/incremental/restart and mixed-system
+cache checks; F1 and all `/1`–`/3` controls. Retained cores must be re-shown/re-signed after material projection
+change, never edited behind a signature. Two symbolic lists cannot qualify real trust or non-authorship.
+
+Only the list's grammar and its qualification effect are new. No new task/record/obligation kind, scheduling
+route, registry, wildcard language or production code is commissioned by this draft. Reopen S-42 if a real owner
+cannot implement these semantics; challenge A14 at its earliest owner if the parent itself is contradictory.
+
+### Case relabels and design evidence
+
+Under **SD-279**, all **140 original batch-13 cases** change from `proposed` to `settled`: 140/0 proposed/settled
+before, 0/140 after. No batch-13 case remains proposed. Rows 1/4 cover shape and all-result/old-schema cases;
+row 2 covers scoped resolutions, human owner route, currency/conflict/carry and coverage witnesses; row 3 covers
+the five classes, evidence/coverage exclusions and retained-core/gate guards. Existing F1/old-system controls
+remain baseline obligations. `owner_authorized` in those cases is a symbolic policy-owner qualification, not the
+new list. Their 19 wrong readings and 42 refutation pairs remain unchanged; no expected value is weakened.
+
+At `4a4bd6e1`, S-42 had **71 proposed cases**, 85 evaluations, three wrong readings and 14 refutation pairs;
+the module had 211 cases (140 settled), 267 evaluations, 22 wrong readings and 56 pairs. This bounded repair
+removes the impossible TOML-null case and adds six S-42 cases: owner-as-asserter, dual-role owner-holder,
+listed author-holder, and three wildcard-to-permission trajectories. S-42 now has **76 proposed cases**, 101
+evaluations, seven wrong readings and 25 refutation pairs. Four added wrong readings waive owner independence,
+expand globs, admit a holder by status alone, or disqualify an independently eligible dual-role holder. The model
+now carries an explicit gate-holder fact; no clearance or gate authority follows from it in the reference reading.
+
+One additional **settled** case under SD-279 checks `{'none': 'PEM_UNAVAILABLE'}` at both slot-shape and result
+boundaries (`SHAPE`, `SCHEMA_REFUSAL`); it is not an S-42 case or a relabel. The 140 original cases keep their
+expectations, evaluations and labels from `4a4bd6e1`. The combined module has **217 cases: 141 settled and 76
+proposed**, 284 evaluations, 26 wrong readings and 67 refutation pairs. The runner registration already contains
+this module. `python3 -I qualification/ssds80/models/run_models.py` exits 0 before and after the repair, with zero
+reference misses and every named refutation reproduced. Historical ruleset diagnostic misses are intentional.
+
+These are authored finite semantic cases, not a production oracle, independent review or gate evidence of
+real-owner qualification. **Domain limit (N8):** `target_domain` is still an independent fixture input; the
+`wrong_domain` case checks equality with policy domain only, not extraction from the exact target rather than
+question/asserter. That extraction remains a named real-owner acceptance obligation. Authentication,
+non-authorship, currentness, ordinary eligibility and adopted-policy selection also remain supplied facts;
+wrong readings discriminate their use, not their production derivation. Adoption refusal and reason emission are
+unbuilt; no model claim closes S42-ADOPTION. No randomized/held-out selection or scientific results.
+
+The completed scratch repair report binds commits/blobs, logs, counts and variants. All 76 `s42_*` cases stay
+proposed because this row's grammar, boundary code, compatibility and cache treatment await the two checks and
+stakeholder acceptance on the repaired text. The Claude PASS on `4a4bd6e1` is predecessor evidence, not a check
+of this repair. Case counts do not create authority; SC-GP-R1 remains open. No product retention/projection change is
+implemented; the proposed key affects only the eligibility of A14's already-required visible dispositions.
