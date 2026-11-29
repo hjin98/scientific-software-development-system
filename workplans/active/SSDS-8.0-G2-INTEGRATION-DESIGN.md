@@ -1926,6 +1926,9 @@ and kept B2 open, the F5 member being reachable).** A bounded amendment of I1 an
   the lift, are accepted as stated, with no behaviour change; I1's end 3 now states the freeze exception, and the
   live text above reads "accepted" where it read "proposal". Still open: F5 case (b) and the model's
   own-unit-revert-under-freeze event.
+- **Model event added** (`claude/cleanup-223`, `fc0926be` and `eac60ba1`; no design change): the lifecycle model
+  holds the own-unit revert under a freeze (`own_unit_reverted`, refuted reading `sees_reverted_move`), and end 9's
+  precedence case is settled. I1's end 3 and the models bullet above now say so. F5 case (b) stays open.
 
 **Revision 17 (2026-11-27; SD-268 (b), stakeholder record item 145, after SC-F-REBASE-REVIEW-1 and its check).**
 - **I1 gains end 9, "judged content moved".** It is a latch, like ends 3, 3a, 5, 7 and 8: read before the Dispatcher
