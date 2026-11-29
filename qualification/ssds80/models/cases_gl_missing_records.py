@@ -311,7 +311,7 @@ BATCH13_COUNT = len(CASES)
 
 def s42(name, why, expected, fn, *refutes):
     CASES.append(S5Case('s42_' + name, why, expected,
-                       {r: lambda r=r: fn(r) for r in ('proposed', *refutes)},
+                       {r: lambda r=r: fn(r) for r in ('settled', *refutes)},
                        {r: why for r in refutes}))
 
 
