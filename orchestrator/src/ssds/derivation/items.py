@@ -347,8 +347,9 @@ class PendingReading:
 
         It is read last at ``k``, after ends 3, 3a, 5, 8 and 4 (and a ``CONTRACT`` candidate's added ends): the number
         is a label only, and where another end holds at the same head that end is recorded, so end 9 names only a move
-        no other end does (the design's proposal, read to cover every end). A latch, as end 3: ``candidate_end`` stops
-        at the first position, so a later head that satisfies the check again revives nothing."""
+        no other end does (the precedence integration design revision 18 states, accepted by SD-278, stakeholder
+        record item 147). A latch, as end 3: ``candidate_end`` stops at the first position, so a later head that
+        satisfies the check again revives nothing."""
 
         from ssds.ledger.read import CUTOVER_RULESET
 
