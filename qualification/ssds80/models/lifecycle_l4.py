@@ -34,9 +34,9 @@ Readings:
 * ``end9_state`` (refuted, design I1 end 9 "a latch, as end 3"): a later head restoring the judged content revives ``X``.
 * ``end9_under_freeze`` (refuted, design I1 end 9 "``D_k[X]`` exists", C19; the end 9 build check's mutant ``mb``):
   end 9 is read under a live freeze.
-* ``end9_before_8`` (refuted against the proposed precedence, design revision 18; the build check's mutant ``ma``):
+* ``end9_before_8`` (refuted against the precedence of design revision 18, accepted by SD-278; the build check's mutant ``ma``):
   end 9 is read after ends 3, 3a and 5 but before 8 and 4.
-* ``end9_first`` (refuted against the proposed precedence): end 9 is read before every end read with a frame.
+* ``end9_first`` (refuted against that precedence): end 9 is read before every end read with a frame.
 * ``sees_reverted_move`` (refuted, design I1 end 3, revision 18, accepted by SD-278: "Since I2's predicate compares
   that head with ``tree(B)``, a move reverted before the lift is not seen"): an own-unit move admitted under a live
   freeze and reverted before the lift is still read at the lift, as end 3.
@@ -45,7 +45,7 @@ End 9 (design revision 18; SD-268 (b)): ``support_fails`` is an admitted head at
 without an own-unit move (the support check, SD-268 (a), fails: a carve of ``X``'s bytes into a unit of another kind,
 a same-key integration in its scope). It ends ``X`` with the ordinary next iteration, a latch; under a live freeze it
 is not read, and at the lift the ends are read at that head in order. ``tie_<end>`` is one admitted head at which
-another end's condition and end 9's both hold; the proposed precedence (end 9 read last, after 3a, 3, 5, 8 and 4)
+another end's condition and end 9's both hold; the precedence (accepted, SD-278: end 9 read last, after 3a, 3, 5, 8 and 4)
 records the other end. An own-unit move under a live freeze is held and read at the lift, as built
 (``PendingReading._end_at`` reads end 3 only where a frame exists), and as I1's end 3 states it (revision 18, accepted
 by SD-278): end 3 is read at the first head after the lift where ``D_n[X]`` exists, before end 9. Since I2's predicate
@@ -87,7 +87,7 @@ class State:
 
 
 END9 = "9 judged content moved"
-#: the order in which the ends read with a frame are read at one admitted head (design revision 18, proposed), by reading
+#: the order in which the ends read with a frame are read at one admitted head (design revision 18, accepted by SD-278), by reading
 ORDERS = {"end9_before_8": ("3", "5", "9", "8", "4"), "end9_first": ("9", "3", "5", "8", "4")}
 SETTLED_ORDER = ("3", "5", "8", "4", "9")
 #: tie_<event>: the other end at the same head as a support failure (its label, and whether it coordinates)

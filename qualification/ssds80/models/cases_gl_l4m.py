@@ -264,11 +264,11 @@ CASES = [
            {"sees_reverted_move": "design I1 end 3 ('a move reverted before the lift is not seen'), revision 18; "
                                   "SD-278 (3)"}),
     S5Case("end_9_is_read_last_at_a_head",
-           "design revision 18's precedence (a proposal: SD-268 (b) decides no order): where end 3, 5, 8 or 4 holds at "
+           "design revision 18's precedence (accepted, SD-278; SD-268 (b) decided no order): where end 3, 5, 8 or 4 holds at "
            "the same head as end 9's condition, that end is recorded, with its route (R39's COORDINATE kept)",
            (("3 own-unit move", "ITERATE"), ("5 out of scope", "ITERATE"), ("8 unbindable", "ITERATE"),
             ("4 adverse prospective acceptance", "COORDINATE"), ("4 adverse review", "ITERATE")),
-           {"proposed": lambda: tuple((_end([e]), _route([e])) for e in TIES),
+           {"settled": lambda: tuple((_end([e]), _route([e])) for e in TIES),
             "end9_before_8": lambda: tuple((_end([e], "end9_before_8"), _route([e], "end9_before_8")) for e in TIES),
             "end9_first": lambda: tuple((_end([e], "end9_first"), _route([e], "end9_first")) for e in TIES)},
            {"end9_before_8": "design revision 18 (end 4's decision-keyed routes); the build check's mutant ma",

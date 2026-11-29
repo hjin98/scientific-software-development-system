@@ -138,7 +138,8 @@ that has not ended (catalogue §10.4's definition, "neither integrated nor refus
    Under a live freeze (end 3a's `FREEZE_*` wait) `D_n[X]` does not exist and end 3 is not read. An own-unit move
    admitted under it is read at the first head after the lift where `D_n[X]` exists, as end 3 there, before end 9
    (SD-278, stakeholder record item 147). Since I2's predicate compares that head with `tree(B)`, a move reverted
-   before the lift is not seen; the lifecycle model has no such event (owed).
+   before the lift is not seen; the lifecycle model holds that event (`own_unit_reverted`, with the refuted
+   reading `sees_reverted_move`).
 3a. **No frame** (revision 1; check B1): at some admitted head from `x`'s admission on, `D_n[X]` does not exist with
    some structural finding other than `FREEZE_*` (so a freeze together with another finding is this end): the merge
    conflicts (anchor lines, ungoverned paths and every other both-sides change
@@ -318,7 +319,8 @@ re-dispatch") and §11.5 (3).
     freeze (the build check's `mb`); read before ends 8 and 4 (its `ma`); read first.
   - **As built, and stated in end 3's text (SD-278):** the model holds an own-unit move made under a live freeze and
     reads it at the lift, as `PendingReading._end_at` does (it reads end 3 only where a frame exists). I1's end 3 now
-    states that exception; the model's lack of an own-unit-revert-under-freeze event stays owed.
+    states that exception, and the model holds the own-unit revert under a freeze (`own_unit_reverted`; the
+    refuted reading `sees_reverted_move`).
 - **The retained same-prose enactment member** (the challenge check's F5; revision 18, after the build check's B2 and
   its bounded recheck, which built case (a)). Manual §5.10 (b): the work of a transformation is "every integrated
   enactment for an item revision with the same prose and fixed fields (§13.4), in any part, plan or partition,
