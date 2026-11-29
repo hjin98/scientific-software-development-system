@@ -1,0 +1,167 @@
+CANDIDATE e16de9eac90767c74af69a9551d4cd9b560adef0
+RUN_MODELS begin
+11 item cases, 12 objection cases
+candidate61: 16 miss(es)
+    empty_redispatch: excludes ['D'], expected ['A', 'D'] (u1 is kept by an empty re-dispatch)
+    partial_redispatch: excludes ['C', 'D'], expected ['A', 'C', 'D'] (u1 is kept beside the new v1)
+    all_empty: excludes [], expected ['A', 'D'] (every part re-dispatched empty)
+    kept_part_repartition: excludes ['D'], expected ['A', 'D'] (a discharged part kept by a re-partition)
+    replaced_part: excludes ['A'], expected ['A', 'D'] (b integrated, was replaced by b1, which kept w9)
+    copy_empty: excludes ['D'], expected ['A', 'D'] (a copy under the same prose and fixed fields keeps u1)
+    foreign_then_drift: excludes ['D'], expected ['D', 'G'] (the drift re-dispatch keeps the foreign u3, which the review judges)
+    author_owner_transformation_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_subject_triple_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_item_level_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_joint_invariant_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_high_consequence_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_conformance: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_plan_acceptance: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    unknown_lineage_owner_agent: its stated liftability invariant is false in this lawful state (an unknown-lineage agent never counts as independent)
+    human_adverse_author: routes ['1:reassessment', '2:owner-supersession', '3:relief-by-author', '3:relief-by-owner', '4:upheld-challenge'], expected ['1:reassessment', '3:relief-by-author'] (a human adverse author outside the authors may reassess or relieve; the author owner still may not)
+sd46_first: 11 miss(es)
+    replaced_part: excludes ['A'], expected ['A', 'D'] (b integrated, was replaced by b1, which kept w9)
+    copy_empty: excludes ['D'], expected ['A', 'D'] (a copy under the same prose and fixed fields keeps u1)
+    author_owner_transformation_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_subject_triple_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_item_level_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_joint_invariant_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_high_consequence_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_conformance: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_plan_acceptance: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    unknown_lineage_owner_agent: its stated liftability invariant is false in this lawful state (an unknown-lineage agent never counts as independent)
+    human_adverse_author: routes ['1:reassessment', '2:owner-supersession', '3:relief-by-author', '3:relief-by-owner', '4:upheld-challenge'], expected ['1:reassessment', '3:relief-by-author'] (a human adverse author outside the authors may reassess or relieve; the author owner still may not)
+candidate62: 9 miss(es)
+    author_owner_transformation_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_subject_triple_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_item_level_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_joint_invariant_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_high_consequence_review: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_conformance: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_plan_acceptance: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected []; waiting False, expected True (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    unknown_lineage_owner_agent: its stated liftability invariant is false in this lawful state (an unknown-lineage agent never counts as independent)
+    human_adverse_author: routes ['1:reassessment', '2:owner-supersession', '3:relief-by-author', '3:relief-by-owner', '4:upheld-challenge'], expected ['1:reassessment', '3:relief-by-author'] (a human adverse author outside the authors may reassess or relieve; the author owner still may not)
+candidate63: 8 miss(es)
+    author_owner_transformation_review: its stated liftability invariant is false in this lawful state (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_subject_triple_review: its stated liftability invariant is false in this lawful state (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_item_level_review: its stated liftability invariant is false in this lawful state (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_joint_invariant_review: its stated liftability invariant is false in this lawful state (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_high_consequence_review: its stated liftability invariant is false in this lawful state (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_conformance: its stated liftability invariant is false in this lawful state (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    author_owner_plan_acceptance: its stated liftability invariant is false in this lawful state (the only policy owner and adjudicator authored the judged content: no route is independent, so the objection waits on a missing judge (A5; §5.10 (f), (h)(4)))
+    unknown_lineage_owner_agent: its stated liftability invariant is false in this lawful state (an unknown-lineage agent never counts as independent)
+manual: 0 miss(es)
+S2: 7 transformation, 3 binding, 5 target, 7 route cases
+S2 catalogue: 11 miss(es)
+    same_key_other_scope_before_issue: excludes ['A', 'F'], expected ['A'] (x is outside the task's scope: F judged nothing here (no over-exclusion))
+    same_key_other_scope_after_issue: supports integration False, expected True (a same-key integration outside the scope leaves W unchanged, so the review still supports the integration (STALE_RETAINED was stricter than the Manual))
+    different_scope_refused: second admitted True, expected False (one transformation identity, two scopes: W would be ambiguous, so the second is refused)
+    different_key_refused: second admitted True, expected False (one transformation identity, two work keys: refused)
+    joint_invariant_does_not_answer: answered True, expected False (a joint-invariant review of change X judges an integrated result, not X)
+    high_consequence_does_not_answer: answered True, expected False (a high-consequence review of change X judges the marked surface's result)
+    relief_stays_on_its_target: relieves True, expected False (relief exempts only its exact target: a pass on the invariant's result does not relieve a veto on X's own review)
+    abandoned_review_frame: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected ['3:relief-by-owner', '4:upheld-challenge'] (X was abandoned: a supersession of its NO_PASS declares X's frame and never acts in Z's; O may still relieve Z's review and adjudicate a challenge)
+    reached_larger_judged_set: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected ['2:owner-supersession', '4:upheld-challenge'] (O is independent of the objection's content but authored part of the reached review's: O may supersede the objection, not relieve that target)
+    relief_basis_moved: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected ['2:owner-supersession', '4:upheld-challenge'] (relief is admitted only while the relieved acceptance's basis holds)
+    author_owner_waits: routes ['2:owner-supersession', '3:relief-by-owner', '4:upheld-challenge'], expected [] (the only owner and adjudicator authored the content (f044820 B1 state))
+S2 manual: 0 miss(es)
+Q1 abandoned_frame_owner_partly_authored_reached: routes []; (h)(4) with (f) as at dddfedf: FALSE; with amendment A1 (per route and state): holds
+S3: 31 routing cases
+S3 lifecycle properties (settled): 14508 answer chains (length <= 4); 0 violation(s)
+S3 lifecycle properties (revision2): 5468 violation(s), properties ['P3', 'P6', 'P7']
+S3 catalogue: 27 miss(es)
+    rejected_candidate_not_pending: route pending-candidate:adverse, expected re-dispatch (the latest iteration's candidate was rejected: it is not pending, so the item's drift re-dispatches instead of following a dead candidate's routes forever)
+    incomplete_candidate_not_pending: route pending-candidate:incomplete, expected re-dispatch (an INCOMPLETE or PARTIAL result is closed by its own iteration route)
+    budget_answered_condition_holds: route none, expected COORDINATE:budget-spent; open decisions [], expected [('budget-spent', 'r2', None)]; stranded (no route, no open decision) (the principal answered the spent-budget decision on r1 with an amendment that kept the budget spent (r2): the condition still holds on r2, so a new decision is owed)
+    budget_open: open decisions [('budget-spent',)], expected [('budget-spent', 'r1', None)] (a spent budget goes to the principal)
+    budget_amend_elsewhere_waits: route none, expected awaiting-amendment:d1; stranded (no route, no open decision) (the principal answered with an AMEND of another item: until it integrates the item waits, visibly, for it; no re-dispatch above budget)
+    budget_amend_elsewhere_integrated: route none, expected COORDINATE:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd1')]; stranded (no route, no open decision) (the amendment integrated and the budget is still spent at r1: a new decision naming d1)
+    budget_partitioned_after_answer: route none, expected partitioned:d1; stranded (no route, no open decision) (a PARTITION answer hands the item's route to its parts)
+    budget_escalate_answers_nothing: route none, expected COORDINATE:budget-spent; open decisions [], expected [('budget-spent', 'r1', None)]; stranded (no route, no open decision) (ESCALATE does not answer an item route: the first decision stays open)
+    budget_recurrence: route none, expected human-attention:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd3')]; stranded (no route, no open decision) (the condition persisted through three answers that left the item unchanged: the next decision of the same chain, keyed on d3, is held for human attention (catalogue §15.7))
+    recurrence_human_amend_waits: route none, expected awaiting-amendment:d4; stranded (no route, no open decision) (the human answered the held decision with an AMEND elsewhere: wait for it to integrate)
+    recurrence_human_amend_integrated: route none, expected human-attention:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd4')]; stranded (no route, no open decision) (still spent after the human's integrated AMEND: the next held decision names d4; the answered decision (keyed on d3) is never open again)
+    recurrence_principal_answer_does_not_count: route none, expected human-attention:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd3')]; stranded (no route, no open decision) (a principal's answer to a decision held for human attention does not answer it)
+    recurrence_human_partition: route none, expected partitioned:d4; stranded (no route, no open decision) (a human PARTITION hands the route to the parts)
+    recurrence_human_challenge_waits: route none, expected awaiting-challenge:d4; stranded (no route, no open decision) (a CHALLENGE (convergence duty) waits for its adjudication)
+    recurrence_human_escalate_answers_nothing: route none, expected human-attention:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd3')]; stranded (no route, no open decision) (ESCALATE answers nothing, even from the human)
+    kept_fence_recurrence_human_decline_resumes: route none, expected re-dispatch; stranded (no route, no open decision) (the human's kept-fence DECLINE resumes the item's route)
+    item_level_recurrence_human_amend_integrated: route none, expected human-attention:item-level-no-part; open decisions [], expected [('item-level-no-part', 'r1', 'd4')]; stranded (no route, no open decision) (the item-level chain continues the same way)
+    kept_fence_decline_resumes: route none, expected re-dispatch; stranded (no route, no open decision) (a kept-fence DECLINE resumes the item's own route (catalogue §15.5))
+    kept_fence_decline_then_budget: route none, expected COORDINATE:budget-spent; open decisions [], expected [('budget-spent', 'r1', None)]; stranded (no route, no open decision) (the resumed route meets the spent budget: resuming bypasses neither budget nor fence)
+    kept_fence_amend_elsewhere_integrated: route none, expected COORDINATE:kept-fence; open decisions [], expected [('kept-fence', 'r1', 'd1')]; stranded (no route, no open decision) (the fence is still kept after an amendment elsewhere: a new decision naming d1)
+    item_level_no_part: route none, expected COORDINATE:item-level-no-part; open decisions [], expected [('item-level-no-part', 'r1', None)]; stranded (no route, no open decision) (every part is discharged, but the item-level review is adverse and names no part: the partitioned item's own (composite) obligation carries the decision)
+    item_level_amend_elsewhere_waits: route none, expected awaiting-amendment:d1; stranded (no route, no open decision) (an AMEND elsewhere leaves the item-level review adverse: wait for the change)
+    item_level_amend_elsewhere_integrated: route none, expected COORDINATE:item-level-no-part; open decisions [], expected [('item-level-no-part', 'r1', 'd1')]; stranded (no route, no open decision) (the adverse item-level review still stands after the amendment: a new decision)
+    oos_on_earlier_enactment: open decisions [], expected [('finding', 'rv1')]; an out-of-scope finding reaches no decision (an out-of-scope NO-PASS on an earlier integrated enactment still reaches the principal as a routed finding; the item's own route continues)
+    oos_latest_masked_by_pending: open decisions [], expected [('finding', 'rv2')]; an out-of-scope finding reaches no decision (a pending candidate keeps its routes and the latest enactment's out-of-scope finding is still routed (no masking))
+    oos_latest: open decisions [('out-of-scope-adverse',)], expected [('finding', 'rv3')] (route 4: the latest enactment's out-of-scope objection)
+    oos_latest_answered: route COORDINATE:out-of-scope-adverse, expected re-dispatch; open decisions [('out-of-scope-adverse',)], expected [] (an answered finding decision lets the item's route continue)
+S3 revision1: 17 miss(es)
+    budget_amend_elsewhere_waits: route none, expected awaiting-amendment:d1; stranded (no route, no open decision) (the principal answered with an AMEND of another item: until it integrates the item waits, visibly, for it; no re-dispatch above budget)
+    budget_amend_elsewhere_integrated: route none, expected COORDINATE:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd1')]; stranded (no route, no open decision) (the amendment integrated and the budget is still spent at r1: a new decision naming d1)
+    budget_partitioned_after_answer: route none, expected partitioned:d1; stranded (no route, no open decision) (a PARTITION answer hands the item's route to its parts)
+    budget_recurrence: route none, expected human-attention:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd3')]; stranded (no route, no open decision) (the condition persisted through three answers that left the item unchanged: the next decision of the same chain, keyed on d3, is held for human attention (catalogue §15.7))
+    recurrence_human_amend_waits: route none, expected awaiting-amendment:d4; stranded (no route, no open decision) (the human answered the held decision with an AMEND elsewhere: wait for it to integrate)
+    recurrence_human_amend_integrated: route none, expected human-attention:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd4')]; stranded (no route, no open decision) (still spent after the human's integrated AMEND: the next held decision names d4; the answered decision (keyed on d3) is never open again)
+    recurrence_principal_answer_does_not_count: route none, expected human-attention:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd3')]; stranded (no route, no open decision) (a principal's answer to a decision held for human attention does not answer it)
+    recurrence_human_partition: route none, expected partitioned:d4; stranded (no route, no open decision) (a human PARTITION hands the route to the parts)
+    recurrence_human_challenge_waits: route none, expected awaiting-challenge:d4; stranded (no route, no open decision) (a CHALLENGE (convergence duty) waits for its adjudication)
+    recurrence_human_escalate_answers_nothing: route none, expected human-attention:budget-spent; open decisions [], expected [('budget-spent', 'r1', 'd3')]; stranded (no route, no open decision) (ESCALATE answers nothing, even from the human)
+    kept_fence_recurrence_human_decline_resumes: route none, expected re-dispatch; stranded (no route, no open decision) (the human's kept-fence DECLINE resumes the item's route)
+    item_level_recurrence_human_amend_integrated: route none, expected human-attention:item-level-no-part; open decisions [], expected [('item-level-no-part', 'r1', 'd4')]; stranded (no route, no open decision) (the item-level chain continues the same way)
+    kept_fence_decline_resumes: route none, expected re-dispatch; stranded (no route, no open decision) (a kept-fence DECLINE resumes the item's own route (catalogue §15.5))
+    kept_fence_decline_then_budget: route none, expected COORDINATE:budget-spent; open decisions [], expected [('budget-spent', 'r1', None)]; stranded (no route, no open decision) (the resumed route meets the spent budget: resuming bypasses neither budget nor fence)
+    kept_fence_amend_elsewhere_integrated: route none, expected COORDINATE:kept-fence; open decisions [], expected [('kept-fence', 'r1', 'd1')]; stranded (no route, no open decision) (the fence is still kept after an amendment elsewhere: a new decision naming d1)
+    item_level_amend_elsewhere_waits: route none, expected awaiting-amendment:d1; stranded (no route, no open decision) (an AMEND elsewhere leaves the item-level review adverse: wait for the change)
+    item_level_amend_elsewhere_integrated: route none, expected COORDINATE:item-level-no-part; open decisions [], expected [('item-level-no-part', 'r1', 'd1')]; stranded (no route, no open decision) (the adverse item-level review still stands after the amendment: a new decision)
+S3 revision2: 6 miss(es)
+    budget_recurrence: route human-attention:recurrence:budget-spent, expected human-attention:budget-spent; open decisions [('recurrence', 'budget-spent', 'r1')], expected [('budget-spent', 'r1', 'd3')] (the condition persisted through three answers that left the item unchanged: the next decision of the same chain, keyed on d3, is held for human attention (catalogue §15.7))
+    recurrence_human_amend_integrated: route human-attention:recurrence:budget-spent, expected human-attention:budget-spent; open decisions [('recurrence', 'budget-spent', 'r1')], expected [('budget-spent', 'r1', 'd4')] (still spent after the human's integrated AMEND: the next held decision names d4; the answered decision (keyed on d3) is never open again)
+    recurrence_principal_answer_does_not_count: route human-attention:recurrence:budget-spent, expected human-attention:budget-spent; open decisions [('recurrence', 'budget-spent', 'r1')], expected [('budget-spent', 'r1', 'd3')] (a principal's answer to a decision held for human attention does not answer it)
+    recurrence_human_challenge_waits: route awaiting-amendment:d4, expected awaiting-challenge:d4 (a CHALLENGE (convergence duty) waits for its adjudication)
+    recurrence_human_escalate_answers_nothing: route human-attention:recurrence:budget-spent, expected human-attention:budget-spent; open decisions [('recurrence', 'budget-spent', 'r1')], expected [('budget-spent', 'r1', 'd3')] (ESCALATE answers nothing, even from the human)
+    item_level_recurrence_human_amend_integrated: route human-attention:recurrence:item-level-no-part, expected human-attention:item-level-no-part; open decisions [('recurrence', 'item-level-no-part', 'r1')], expected [('item-level-no-part', 'r1', 'd4')] (the item-level chain continues the same way)
+S3 settled: 0 miss(es)
+S3 identity catalogue: 1 miss(es) ['loosening_keeps_and_waits']
+S3 identity settled: 0 miss(es) []
+S5 cases_s5_1: 10 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_s5_2_4: 13 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_s5_6: 7 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_s5_7: 9 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_s5_8_13: 16 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_s5_14_25: 8 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_intake: 49 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_offer_mode: 21 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_external: 16 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_adoption_result: 14 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_pem: 103 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_a11_model: 101 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_l1: 6 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_l4: 11 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_l4b: 9 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_l4m: 48 cases (1 proposed, 0 provisional, the rest settled); misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_l6: 18 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_l7: 4 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_attention: 191 cases; misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_cutover: 48 cases (1 proposed, 2 provisional, the rest settled); misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_review_x: 56 cases (12 proposed, 0 provisional, the rest settled); misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 cases_gl_missing_records: 140 cases (140 proposed, 0 provisional, the rest settled); misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+S5 plan_cutover_gl: 64 cases (64 proposed, 0 provisional, the rest settled); misses (settled, proposed, provisional) 0; refuted readings not reproduced 0
+OK
+RUN_MODELS exit 0
+LEGACY_CASES 43 outputs 63 identical
+PROBE restore_before_lift ({'REVIEW(X)': ('READY', 'REVIEWER'), 'INTEGRATE(X)': ('WAITING', 'gated (bounded at L7)')}, 'WAITING pending-candidate', None)
+PROBE restore_after_lift_latches ({}, 'ITERATE', '9 judged content moved')
+PROBE end9_over_stale_result ({}, 'ITERATE', '9 judged content moved')
+PROBE own_move_held ({'ADJUDICATE(c)': ('READY', 'OWNER'), 'REVIEW(X)': ('WAITING', 'ADJUDICATE(c)'), 'INTEGRATE(X)': ('WAITING', 'ADJUDICATE(c)')}, 'WAITING pending-candidate', None)
+PROBE own_move_lift ({}, 'ITERATE', '3 own-unit move')
+PROBE own_move_revoke ({}, 'ITERATE', '3a no frame (REVOKED)')
+PROBE restored_support_still_own_move ({}, 'ITERATE', '3 own-unit move')
+PROBE end9_spent_budget COORDINATE
+REFUTED no_end9 ['no_reachable_state_strands_an_obligation', 'a_support_failure_ends_X_at_end_9_into_the_next_iteration']
+REFUTED end9_state ['end_9_is_a_latch']
+REFUTED end9_under_freeze ['end_9_is_not_read_under_a_freeze_and_is_read_at_its_lift']
+REFUTED end9_before_8 ['end_9_is_read_last_at_a_head']
+REFUTED end9_first ['end_9_is_read_last_at_a_head']
+KNOWN_SEMANTIC_DELTA freeze-own_unit baseline= ({}, 'ITERATE', '3 own-unit move') candidate= ({'ADJUDICATE(c)': ('READY', 'OWNER'), 'REVIEW(X)': ('WAITING', 'ADJUDICATE(c)'), 'INTEGRATE(X)': ('WAITING', 'ADJUDICATE(c)')}, 'WAITING pending-candidate', None)
+RECHECK_JOB OK

@@ -1,0 +1,164 @@
+FFFF...................................FF
+======================================================================
+FAIL: test_t29_plan_mode_only_cutover_integrates (tests.ssds.test_phase_g_7bi_integration.Integration.test_t29_plan_mode_only_cutover_integrates)
+T29 (batch 14 S-39 P1; SD-260, SD-273): the empty-scope, unchanged-tree MIGRATE carrier naming plan.work
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bi_integration.py", line 28, in test_t29_plan_mode_only_cutover_integrates
+    with integration_fixture(PlanCutover) as f:
+         ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_cutover4_integration_fixture.py", line 59, in integration_fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/round-220/review-codex/fixture-tmp/tmps2f5i9z9/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+======================================================================
+FAIL: test_t30_f_ce_candidate_conformance_and_due_read_the_one_predicate (tests.ssds.test_phase_g_7bi_integration.Integration.test_t30_f_ce_candidate_conformance_and_due_read_the_one_predicate)
+T30 (F-CE): at the record's own admission k0 the candidate is not ended ``5 out of scope`` (it was, before
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bi_integration.py", line 53, in test_t30_f_ce_candidate_conformance_and_due_read_the_one_predicate
+    with integration_fixture(PlanCutover) as f:
+         ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_cutover4_integration_fixture.py", line 59, in integration_fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/round-220/review-codex/fixture-tmp/tmpzbcj2yc7/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+======================================================================
+FAIL: test_plan_refusal_premise_is_pinned_outside_expected_failure (tests.ssds.test_phase_g_7bii_plan_pending.PlanPending.test_plan_refusal_premise_is_pinned_outside_expected_failure)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bii_plan_pending.py", line 35, in test_plan_refusal_premise_is_pinned_outside_expected_failure
+    with fixture(NativePlan) as f:
+         ~~~~~~~^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_unit_cutover_fixture.py", line 48, in fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/round-220/review-codex/fixture-tmp/tmpaymvf7jm/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+======================================================================
+FAIL: test_t43_plan_entry_is_refused_by_sd260 (tests.ssds.test_phase_g_7bii_plan_pending.PlanPending.test_t43_plan_entry_is_refused_by_sd260)
+T43 (S-41): the ordinary refusal. The unit record is refused (no longer pending), the shared S-39 predicate
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bii_plan_pending.py", line 53, in test_t43_plan_entry_is_refused_by_sd260
+    with fixture(NativePlan) as f:
+         ~~~~~~~^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_unit_cutover_fixture.py", line 48, in fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/round-220/review-codex/fixture-tmp/tmprekq1gao/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+======================================================================
+FAIL: test_end9_retains_iteration_count_until_next_result (probe_review.ReviewProbe.test_end9_retains_iteration_count_until_next_result)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/round-220/review-codex/probe_review.py", line 26, in test_end9_retains_iteration_count_until_next_result
+    with ends.signed(ends.NATIVE) as f:
+         ~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_judged_content_one_structure.py", line 78, in signed
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/round-220/review-codex/fixture-tmp/tmp7gtewxds/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+======================================================================
+FAIL: test_git_entry_mode_is_not_excused_by_plan_cutover (probe_review.ReviewProbe.test_git_entry_mode_is_not_excused_by_plan_cutover)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/round-220/review-codex/probe_review.py", line 41, in test_git_entry_mode_is_not_excused_by_plan_cutover
+    with pf.plan_fixture(ExecutablePlan) as f:
+         ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_plan_cutover_fixture.py", line 177, in plan_fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-220/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/round-220/review-codex/fixture-tmp/tmpesf6w2by/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+----------------------------------------------------------------------
+Ran 41 tests in 5.933s
+
+FAILED (failures=6)

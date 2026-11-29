@@ -1,0 +1,16 @@
+A15 old anchor 1: 1 occurrence(s) at c7df9502
+A15 old anchor 5: 1 occurrence(s) at c7df9502
+A15 old anchor 7: 1 occurrence(s) at c7df9502
+A15 old anchor 9: 1 occurrence(s) at c7df9502
+A15 new clause 0: exact normalized batch14 substring = True
+A15 new clause 2: exact normalized batch14 substring = True
+A15 new clause 3: exact normalized batch14 substring = True
+A15 new clause 4: exact normalized batch14 substring = True
+A15 new clause 6: exact normalized batch14 substring = True
+A15 new clause 8: exact normalized batch14 substring = True
+A15 new clause 10: exact normalized batch14 substring = False
+Traceback (most recent call last):
+  File "/home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/round-220/review-codex/check_docs.py", line 36, in <module>
+    assert text in batch
+           ^^^^^^^^^^^^^
+AssertionError
