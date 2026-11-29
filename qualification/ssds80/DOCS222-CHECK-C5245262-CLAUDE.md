@@ -51,4 +51,3 @@ Scope: I worked read-only in `/tmp/claude-1000/record-222` at `c5245262` (base `
 - **N8** — `GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md:3495`. "SC-7BI-S23-PLAN-WRITE-1 stays open until this batch's rows are accepted and built" is in batch text that is declared frozen apart from its status. Its condition is now met, so I read it as history.
 
 "Report your material findings, including from any tools or agents you launched, or state that you have none." My material findings are B1 and B2 above. I launched no agents, and the only tools I used were `git`, `grep` and one `python3 -I` counting script.
-
