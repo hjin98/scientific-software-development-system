@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 proposed_revision: 19
-proposal_lifecycle: F5 case (b) only; accepted (SD-282, record item 149) after the Claude check and recheck at 0d706e50, with C-F5B-1 answered option A (end 10, execution partitioned); option A folded through with end-10 build detail; this detailing awaits the Claude recheck; build and qualification remain owed
+proposal_lifecycle: F5 case (b) only; accepted (SD-282, record item 149) after the Claude check and recheck at 0d706e50, with C-F5B-1 answered option A (end 10, execution partitioned); option A folded through with end-10 build detail; Claude check at 51487850 NO-PASS B1, bounded repair awaits recheck; build and qualification remain owed
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
 status: accepted for detailing at revision 10; revision 18: end 9's place among the ends stated (read last at each head), the expected end of its `CONTRACT` member, the F5 member specified (a same-key item of a second plan; its bounded recheck) with its partition case kept owed, the reach cited to SD-274, a same-key churn disclosed in §10, and the lifecycle model's end 9 restored as an obligation and met (after the end 9 build check, NO-PASS B1 and B2, notes N1, N2 and N4, its bounded recheck, B2 still open, and the cross-family review of `26e9ed8c`, B1); checked: the second recheck PASS at `864f3e01` (B2 closed for this build, F5 case (b) owed), the model check PASS at `f37f7d8b`, and the Codex recheck PASS at `e16de9ea` (B1 closed), its precedence, the `CONTRACT` inheritance and the end-3 freeze exception then accepted by SD-278 (stakeholder record item 147; gate-lift plan revision 222), I1's end 3 now stating the exception; merged in round 220 with cache `ssds-derivation/19` (gate-lift plan revision 221); revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
@@ -17,15 +17,17 @@ d4: not authorized by this document; L4 to L7 are detailed and built from it onl
 # SSDS 8.0 G2 integration design (gate-lift steps L4 to L7)
 
 **Revision 19 — accepted (SD-282, stakeholder record item 149; C-F5B-1 option A).** On `ssds-rules/4`, an
-admitted effective whole-item `PARTITION` ends the whole item's pending candidate at its admitted position `p`:
-end 10, **execution partitioned**, an irreversible latch keying no decision. Required parts, retained work,
+admitted effective whole-item `PARTITION` ends the whole item's pending candidate at the partition's position:
+end 10, **execution partitioned**, an irreversible latch keying no decision. For a whole candidate admitted later
+while that partition is in force, the coordinator's reading of SD-282 latches at the candidate's own admission,
+on the earlier partition record (I1); this is a reading, not a new stakeholder decision. Required parts, retained work,
 objections and item-level review keep their routes; no further whole-item task is dispatched while execution
 remains partitioned. A later R1 invalidation can reopen the decision (SD-175), but cannot revive this candidate.
 I1 details the end and its build obligations; I4/I6 and §10 carry its consequences. Revision 18's accepted
 precedence, `CONTRACT` inheritance and end-3 freeze exception are unchanged. The earlier scratch construction
 establishes the **as-built** pending-work window, not end 10: that window remains until the end is built and
-qualified. This fold-through awaits the Claude recheck; repository tests, mutants and model cases remain owed
-to the separately authorized F5(b) build. Nothing in this detailing grants D4, gate or production acceptance.
+qualified. The bounded repair after the Claude check at `51487850` (NO-PASS B1) awaits recheck; repository tests,
+mutants and model cases remain owed to the separately authorized F5(b) build. Nothing in this detailing grants D4, gate or production acceptance.
 
 ```text
 STATUS:      ACCEPTED FOR DETAILING, revision 9 (I7's step-8 selector to catalogue §8.3 step 8's wording); revision 8 (I7's step-8 population, SD-172, record item 111); revision 7 (C18-C24 as SD-164 to SD-170, record item 109). Drafted from the two read-only surveys and the four failed checks of
@@ -192,8 +194,10 @@ that has not ended (catalogue §10.4's definition, "neither integrated nor refus
    §8.3 step 7 says that such an integration "is refused as a new iteration". So the next iteration follows (catalogue
    §10.4). A latch, as end 3.
 10. **Execution partitioned** (revision 19; SD-282, stakeholder record item 149): an admitted, counted, lint-valid
-    whole-item `PARTITION` takes over the execution of the item whose whole candidate `X` is pending. End at that
-    ledger position `p`, recording `("10 execution partitioned", p, partition_record_id)`. This is the admitted
+    whole-item `PARTITION` governs execution while a whole candidate `X` is present and has not already ended.
+    End at the first such ledger position `p`, recording `("10 execution partitioned", p, partition_record_id)`:
+    the partition's admission if `X` was already pending, or `x`'s own admission if a valid whole-item partition
+    is already in force (the coordinator's reading of SD-282, detailed below). The record is the admitted
     `COORDINATION_DECISION` record with outcome `PARTITION`, not the decision obligation it answers, its task's
     result, a Git head or a part integration. No content move, review or frame is required. The whole obligation
     survives; the end keys no decision and gives no whole-item re-dispatch. Its per-position order, historical
@@ -207,8 +211,9 @@ N14). Never-lost records and their independently owed routes remain subject to t
 
 **Partition window: decided, build owed (SD-282).** The as-built case (b) below leaves `X` pending after a
 partition makes its integration permanently inadmissible under the unchanged contract. I1's latch purpose does
-not justify that window. Accepted end 10 closes it at `p` once built and qualified, including under a live freeze;
-the as-built behavior is retained below as evidence, not as an accepted exception or an open choice.
+not justify that window. End 10 closes it at `p` once built and qualified, including under a live freeze; for a
+late whole result, `p` is its own admission under the coordinator's reading below. The as-built behavior is
+retained below as evidence, not as an accepted exception or an open choice.
 
 **A freeze waits** (C19). A blocking challenge on a subject whose structure `Δ_Σ(X)` changes makes `D_n[X]`
 not exist (§7.4 lists "source and destination challenge freezes" among the well-formedness checks). But the freeze
@@ -280,18 +285,33 @@ not a change to the content-support predicate, item identity, partition lint or 
 
 - **Event and owner.** Extend the existing `PendingReading.candidate_end`/`_end_at` derivation owner
   (`derivation/items.py`) through the whole-item holder, with no independent consumer-side partition filter.
-  For each admitted position `k` from `x`'s admission onward, resolve that same whole obligation in the historical
-  state at `k`. Read its counted, lint-valid partitions there, through `ItemObligation.partitions` and the
-  counting/lint owners it uses (`Items.counts_for`, `_valid_partition`, `Items.partition_spec`). A whole-item
-  partition has `replaces is None`; a part's re-partition is not a new whole-item event. The qualifying record
-  was admitted at `k` and replaces that whole execution. `p` is the first such position while `X` has not ended;
-  if more than one qualifies in one entry, use the existing `(position, record id)` partition ordering's first
-  record. `Partition.decision` is the partition **record id**, despite its field name. Preserve it in the end
-  tuple for provenance only: it is not a new coordination key. Rejected, uncounted, lint-invalid or another
-  item's partitions do not end `X`. Do not infer the event by parsing prose or by a Git-head change.
-- **Historical, not current validity.** Read validity and the ruleset in force at `p`, never the latest
-  contract or latest active partition. The candidate scan must include records-only admitted positions. Once
-  recorded, `("10 execution partitioned", p, record id)` survives re-partition, R1 invalidation, part progress and completion. Do not
+  Let `a` be `x`'s admission position. At each admitted position `k >= a`, resolve that same whole obligation
+  in the historical state at `k`. Read its counted, lint-valid partitions there, through
+  `ItemObligation.partitions` and the counting/lint owners it uses (`Items.counts_for`, `_valid_partition`,
+  `Items.partition_spec`). A whole-item partition has `replaces is None`; a part's re-partition is not a
+  whole-item partition. Read only `/4` states and partitions admitted under `/4` (Reach below). A qualifying
+  partition's own admission position `q` may precede `k`: require `q <= k`, not `q == k` or `q >= a`.
+  `p` is the first such `k` at which `X` has not already ended and no earlier same-position end wins.
+  Thus for an already-pending `X`, `p` is the partition's admission; for a result admitted with a valid
+  whole-item partition already in force, `p = a`, even when `q < a`. The latter is **the coordinator's reading
+  of SD-282**, recorded in the repair handoff after Claude's `51487850` B1 and reported there as being conveyed
+  to the stakeholder; it is not a new decision or acceptance by this detailing. It ends every whole candidate
+  that the valid partition leaves unable to integrate, without inventing a pre-admission candidate lifetime
+  or changing Admission to refuse the late result.
+  If multiple whole-item partitions qualify at `p`, choose the first by `(partition admission position,
+  partition record id)`, ascending; in one entry this selects the lexicographically smallest record id.
+  This pins `ItemObligation._discover`'s existing `sorted(found, key=lambda p: (p.position, p.decision))`
+  at `a80a8577`; owned case 3 below must qualify the tie through that real owner, not container order.
+  `Partition.decision` is the partition **record id**, despite its field name. Preserve it in the end tuple
+  for provenance only: it is not a new coordination key, task result or latest part-split id. Rejected,
+  uncounted, lint-invalid, already-invalidated or another item's partitions do not qualify at `k`.
+  Do not infer the event by parsing prose or by a Git-head change.
+- **Historical, not current validity.** Read partition validity in the state at `p`, including when `p = a > q`,
+  not merely at `q` and never under the latest contract or latest active partition. A partition invalidated
+  before `a` cannot end a newly arriving candidate solely because it was once valid; one valid at `a` does end
+  it, even if invalidated later. Preserve both ruleset bounds in Event and owner. The candidate scan must include
+  records-only admitted positions. Once recorded, `("10 execution partitioned", p, record id)` survives
+  re-partition, R1 invalidation, part progress and completion. Do not
   rediscover the origin solely through today's `partition` property: that can be absent after R1, or name a
   newer part's split. The historical read must not depend recursively on this candidate's `pending`, `route` or
   `candidate_end`; preserve one latch owner. This detail adds no new persisted ledger record.
@@ -349,8 +369,13 @@ not a change to the content-support predicate, item identity, partition lint or 
      gone. Later completion takes the composite to discharge without reviving or relabeling `X`.
   3. **Order/freeze:** partition under a live freeze ends at `p`; lifting it, with or without a reverted own-unit
      move, cannot revive `X`. Same-position ties with earlier ends keep their labels/record keys; a tie with end
-     9 selects 10. Retain revision 18's no-partition freeze/own-unit-revert and `CONTRACT` controls. Forced ties
-     may isolate the end owner, but cannot substitute for real Admission of the records-only partition.
+     9 selects 10, including at a late result's admission. Retain revision 18's no-partition
+     freeze/own-unit-revert and `CONTRACT` controls. Add two counted, lint-valid whole partitions admitted in
+     one entry: expected end record is `min(record_ids)` at the common qualifying position, regardless of
+     their supplied order; assert real `_discover` returns ascending `(position, decision)` and the latch
+     selects the first whole partition, not the last/active split or a part's split. Reversing discovery input
+     must not change the tuple. A forced tie may isolate the end owner, but cannot substitute for exercising
+     real partition discovery or for real Admission of the records-only partition.
   4. **Consumers, positive before/absent after:** before `p`, actually derive an unanswered READY `REVIEW(X)`;
      in a companion reviewed trajectory stale the result and review by an admitted context move and derive
      result `REVALIDATE` READY and review `REVALIDATE` WAITING on it. At `p` those pending-only obligations are
@@ -369,12 +394,28 @@ not a change to the content-support predicate, item identity, partition lint or 
      every required part and item-level review discharge the whole, a further whole claim is refused
      `OBLIGATION_DISCHARGED` (with any independently applicable codes); completion is an owed test, not a
      previously executed probe. Neither refusals nor late passing returns reopen pending work.
+     **Late whole result (B1):** issue a whole task before a valid partition is admitted at `q`, then admit its
+     result `X2` at `a > q` through real signed Admission. With no competing end, expect `ACCEPT` and empty
+     reasons/refusals, the result retained, and `candidate_end == ("10 execution partitioned", a, partition_record_id)`;
+     `pending is None`, no pending-only `REVIEW(X2)` or revalidation/frame/check selection, `integration_due`
+     has `pending` unmet, and the composite route/parts survive. Neither refusing the result nor reporting
+     end position `q` passes this case. Include the realistic in-flight path: integrate `Z`, admit a separate
+     change that makes whole-item drift re-dispatch eligible, issue its whole task while that route is READY,
+     then admit the human's out-of-scope never-lost `NO_PASS(Z)`, the principal's partition, and finally the
+     task's result. Pin the actual pre-objection route/readiness and issued envelope; issuing only while
+     `COORDINATE:finding` holds (the checker's B1 fixture) does not qualify Dispatcher eligibility. Keep the
+     result otherwise viable so end 3/9 cannot mask end 10. After a later R1 invalidation or part integration,
+     keep the same complete end tuple. Conversely a partition invalidated before `a` must not cause end 10;
+     other ends and eligibility remain governed by their existing rules.
   6. **History/cache and compatibility:** cold and warm derivations agree before/at `p`, before/at both part
      integrations, and before/after re-partition and R1 invalidation. Assert the whole tuple, pending state,
      routes and consumer populations, including a replay whose current split no longer names the original
-     record. Verify old-cache rejection and fresh-checkpoint parity. Pin `/1`–`/3` without end 10, preserving
-     their as-built partition window and existing content/end behavior, not applying `/4` expectations to them.
+     record. Include cold/warm reads before/at the late result's `a` and after later invalidation; there is no
+     end for that candidate before its admission. Verify old-cache rejection and fresh-checkpoint parity.
+     Pin `/1`–`/3` without end 10, preserving their as-built partition window and existing content/end behavior, not applying `/4` expectations to them.
 - **Mutants owed to that build:** remove end 10; sample only Git-head moves; gate 10 on a frame (miss the freeze);
+  read only partitions admitted at or after the candidate result (B1); backdate a late candidate's end to `q`;
+  count a partition invalidated before `a`; choose the last/reverse-ordered same-entry partition (N2);
   read current rather than historical partition validity; replace its origin with a later partition's record;
   use A′ (revive after invalidation); apply it to parts/`CONTRACT` or `/1`–`/3`; put 10 before keyed end 4 or after
   9; dispatch a new whole iteration; retain pending-only frame/check selection or suppress legitimate part/head
@@ -383,8 +424,9 @@ not a change to the content-support predicate, item identity, partition lint or 
 - **Model owed to that build:** extend `qualification/ssds80/models/lifecycle_l4.py` and `cases_gl_l4m.py`, run
   through `run_models.py`, and independently recheck. Add an explicit partition event with position/record
   provenance and whole-versus-part execution state: `support_fails` cannot represent `p` because support still
-  holds there. Cases cover 10 at `p`, no whole pending work/dispatch, retained part and item-review routes,
-  no-progress parts, later inside/outside part integrations, re-partition, R1 invalidation without revival,
+  holds there. Cases cover 10 at `p`, a result arriving after `q` and ending at its own admission `a` on that
+  partition's record, the pre-`a` invalidation negative control, no whole pending work/dispatch, retained part
+  and item-review routes, no-progress parts, later inside/outside part integrations, re-partition, R1 invalidation without revival,
   same-position precedence, freeze/lift and frozen systems. Retain existing end-9 and own-unit-revert cases.
   Keep a separate whole-integration-admissibility oracle (from the composite predicate and step 7), never
   infer admissibility from a READY review with an admissible answer. Model the as-built no-end window as a
@@ -586,7 +628,8 @@ candidate on any state-dependent `INCOMPLETE`; that is detailing N4.
 **Closes:** detailing check B1 (the second gap), N3 and N4; batch 7 check B4; design check B1, B2 (with I11), N4, N7
 and N14; with SD-268 (a), SC-F-REBASE-REVIEW-1's unbounded wait on `ssds-rules/4`, and its check's F1 (revision 17)
 and F5 **case (a)** (revision 18, built). F5 **case (b)'s lifecycle choice is closed by SD-282**: revision 19
-accepts A and details end 10. Its as-built construction is established; this fold-through's Claude recheck and
+accepts A and details end 10. Its as-built construction is established; the repair after the Claude check's B1
+at `51487850` adds the late-result latch under the coordinator's reading. The Claude recheck and
 the separately authorized build's cache, tests, mutants, model cases and independent qualification remain owed.
 Scratch construction and design acceptance do not retire the runtime window or close build qualification.
 
@@ -1004,7 +1047,7 @@ reason judges the candidate itself:
 
 These **wait**, leaving `X` pending:
 - `CONFORMANCE_INCOMPLETE` and `OBLIGATION_PREDICATE_UNMET`, unless an independent I1 end has already latched
-  (in particular end 10 at the partition: the non-merit refusal cannot revive `X`);
+  (in particular end 10 at I1's first coexistence position `p`: the non-merit refusal cannot revive `X`);
 - I7's `OBLIGATION_EVIDENCE_UNRERUN`;
 - `FREEZE_*` (I1's freeze wait, C19) and `ENACTMENT_MISSING`;
 - under A12, the adoption condition's refusals.
@@ -1015,8 +1058,8 @@ answerable by a derived route, or matched by a derivation latch that ends `X` on
 - a wait on a review has its `REVALIDATE` or `REVIEW(X)`:
   - **on `ssds-rules/4`**, only while `X` is pending under all I1 ends. A support failure at an eligible head
     ends `X` at end 9 (SD-268 (b)), read last under SD-278; a whole-item partition instead ends it at end 10
-    at `p` (SD-282), even with support still true or a live freeze. Neither a later restored support check nor
-    partition invalidation revives the candidate. End 10's pending-only work stops through the consumers in I1;
+    at I1's `p` (SD-282 and the coordinator's late-result reading), even with support still true or a live
+    freeze. Neither a later restored support check nor partition invalidation revives the candidate. End 10's pending-only work stops through the consumers in I1;
   - **on `ssds-rules/1` to `/3`** (frozen, 7a-R1, SD-229) there is no end 9. A candidate whose labels the head
     changed, whether or not its bytes moved into a unit of another kind, waits with no bound unless another end
     (end 5, say) ends it (SC-F-REBASE-REVIEW-1). They also have no end 10 and retain the as-built partition
@@ -1717,6 +1760,8 @@ below retain the choice and cost history. They are not open implementation optio
 - **(A) End the whole item's pending candidate at `p` — accepted.** End 10, **execution partitioned**, is an
   irreversible `/4` latch keying no decision. I1's end-10 contract is the detailed owner: original position and
   partition record, existing ends before it and end 9 last, no frame prerequisite, no later relabeling or revival.
+  For a candidate admitted while a valid whole-item partition is already in force, I1 records the coordinator's
+  reading of SD-282: latch at the candidate's admission on that earlier partition record, not a new decision.
   It stops pending-only review, revalidation, frame evidence, checks and dispatch while preserving §13.7's
   partition route, required parts, retained work, objections and item-level review. An R1 invalidation may
   reopen the decision under SD-175/C27(a), but subsequent whole work needs a fresh candidate.
@@ -1760,7 +1805,7 @@ legitimate work. The earlier GPT-family recommendation is now the stakeholder's 
 question. No new design question is raised here. Frozen `/1`–`/3` are unchanged. The positive frame-evidence and
 check-run routes remain **unexecuted blocking build tests** (N5); the prior probe and Claude recheck covered an
 empty frame-evidence population and source reading only. This fold-through, including the N1-N5 dispositions,
-awaits the Claude recheck; end 10 is not built or qualified by it.
+has been repaired after the Claude check at `51487850` (B1) and awaits recheck; end 10 is not built or qualified by it.
 
 ## 7. Build parts, in order
 
@@ -1942,7 +1987,8 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
   is built and qualified**, not an accepted permanent exception. The L10 owner discloses it with the usual
   currency/provider/budget/scheduling conditions and the earlier probe's limits: positive frame-evidence and
   check-run routes were source reading only, still blocking build tests in I1. After qualification, record the
-  window's closure at `p` on `/4` and the narrowed case-(b) churn. Frozen `/1`–`/3` retain their as-built window;
+  window's closure at I1's `p` on `/4`, including at a late result's own admission under the coordinator's
+  reading, and the narrowed case-(b) churn. Frozen `/1`–`/3` retain their as-built window;
   no retrospective fix or unmeasured time bound is claimed. Neither this detailing nor a passing scratch probe
   retires the residual.
 - **A12's two alignments** (I11) are owed by the A12 session. Until A12 is accepted, adopting integrations stay
@@ -2001,6 +2047,26 @@ cache, repository tests and their docstring, mutants and explicit partition mode
 rule. §6 retains A/B as decision history, rejects suspension-and-revival A′, cites SD-175 beside C27(a), states
 Manual/catalogue cost as "if any" (none identified), and keeps positive frame/check routes blocking. §10 retains
 the as-built disclosure until build qualification and records the accepted way it closes.
+
+**Repair after the Claude check at `51487850` (NO-PASS B1; no Serious Challenge).** B1: I1 now reads a valid
+whole-item partition already in force at a late result's admission and latches there on that partition record.
+This is the coordinator's reading of SD-282, not a new stakeholder decision; the repair changes no Admission
+refusal rule. I1 owns the signed late-result and realistic drift-in-flight qualification, historical controls,
+model coverage and the after-result-only scan mutant. N2: I1 pins the existing `_discover` ordering and owns
+the same-entry tie test and wrong-order mutant. These details await the Claude recheck; they are not a build.
+
+**Older accepted sentences reworded by the fold-through (check N1):**
+
+- I1's N14 sentence formerly said "nothing is admitted for a candidate derivation has ended". It now requires
+  that no ended candidate **integrates**, while never-lost records keep their own admission rules. The old
+  blanket admission claim would conflict with in-flight returns and catalogue §10.4's never-lost adverse
+  judgments; end 10 removes pending work, not record admissibility. This lists and explains the narrowing;
+  it does not claim to have retrospectively tested the old N14 sentence for ends 3–9.
+- I6's `/4` bound formerly equated pending with "that is, while the support check (SD-268 (a)) has held at every
+  admitted head from `x`'s admission on". The replacement says "only while `X` is pending under all I1 ends",
+  then states the eligible-head end-9 and end-10 rules separately. The support check is read only where
+  a frame exists (with the accepted freeze exception), and partitioning can end `X` while support still holds.
+  Removing the imprecise "that is" makes neither that check nor its restoration sufficient for pending status.
 
 Revision 18's accepted precedence, `CONTRACT` inheritance and end-3 freeze exception are unchanged. Its entries
 below saying "owed and unestablished" or "open" describe that historical state: construction and lifecycle
