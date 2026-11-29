@@ -2048,6 +2048,39 @@ The decisions:
 
 No admitted record changes.
 
+**147. The 2026-11-28 batched questions Q28-Q30 answered (2026-11-28).** The author batched the open questions
+Q28-Q30 (`scratch-l9-2026-11-20/QUESTIONS-2026-11-23.md`, untracked), each with a recommendation. Earlier the same day
+the stakeholder answered the integration question (Q7d, revisions 220 and 221) with "Yes, integrate": the local
+working branch and `codex/l8-next` were fast-forwarded from `7209d753` to `28c5055c`; nothing pushed. On Q28-Q30 the
+stakeholder asked:
+
+> Give me your recommendation to the questions.
+
+Claude answered in the session with one recommendation and its reason per question (Q28 yes, Q29 option A, Q30 yes
+to all three points), and said that on a yes it would record the answers, apply A15 and mark G2 workplan revision 13
+accepted. The stakeholder replied:
+
+> Accept all three
+
+The decisions:
+- **SD-276 (Q28):** amendment **A15** (`qualification/ssds80/PROPOSED-MANUAL-BATCH-2026-11-28-DRAFT.md` as at
+  `28c5055c`; its bounded cross-family wording check passed, Codex, "A15 wording", `ROUND220-REVIEW-26E9ED8C-CODEX.md`)
+  is **accepted**: Stage S batch 14's Manual §1.2, §13.2 and §19.5 lines and their catalogue mirrors (§1.2, §8.3
+  step 3, §13.2, §19.5 with condition 3 in option B's wording). It is applied as its lifecycle lines state. It decides
+  nothing beyond SD-260 and SD-273.
+- **SD-277 (Q29):** option **A**. On `ssds-rules/4`, with no `[domains.plan] acceptors` list, no one is designated for
+  any plan-domain `ACCEPTANCE`, in a cutover frame or not; each is refused `AUTH_ACTOR` at Admission (as 7b-i-R13
+  builds it), so a native plan becomes valid by acceptance only once the project names acceptors. `ssds-rules/1` to
+  `/3` are unchanged. It is disclosed at L10 and stated in G2 workplan revision 13's row 2.
+- **SD-278 (Q30):** integration design revision 18's three points are accepted as stated, with no behaviour change:
+  (1) end 9 is read last at each head, after ends 3a, 3, 5, 8 and 4; (2) a principal's `CONTRACT` candidate inherits
+  end 9 (I12); (3) an own-unit move admitted while a freeze is live is not read under it and is read at the lift
+  (end 3 there, before end 9), which I1's end-3 text is to state. F5 case (b) stays a tracked open item, not decided
+  here.
+
+With SD-276 and SD-277, G2 workplan revision 13 (checked by both families on blob `12bda925`) is accepted and its
+rows bind, as Claude said it would record. No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
