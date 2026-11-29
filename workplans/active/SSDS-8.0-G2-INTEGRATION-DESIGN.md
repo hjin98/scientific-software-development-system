@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: accepted for detailing at revision 10; revision 18: end 9's place among the ends stated (read last at each head), the expected end of its `CONTRACT` member, the F5 member specified (a same-key item of a second plan; its bounded recheck) with its partition case kept owed, the reach cited to SD-274, a same-key churn disclosed in §10, and the lifecycle model's end 9 restored as an obligation and met (after the end 9 build check, NO-PASS B1 and B2, notes N1, N2 and N4, its bounded recheck, B2 still open, and the cross-family review of `26e9ed8c`, B1); checked: the second recheck PASS at `864f3e01` (B2 closed for this build, F5 case (b) owed), the model check PASS at `f37f7d8b`, and the Codex recheck PASS at `e16de9ea` (B1 closed), with its precedence, the `CONTRACT` inheritance and the end-3 freeze exception still proposals or open points for this design's owner; merged in round 220 with cache `ssds-derivation/19` (gate-lift plan revision 221); revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: accepted for detailing at revision 10; revision 18: end 9's place among the ends stated (read last at each head), the expected end of its `CONTRACT` member, the F5 member specified (a same-key item of a second plan; its bounded recheck) with its partition case kept owed, the reach cited to SD-274, a same-key churn disclosed in §10, and the lifecycle model's end 9 restored as an obligation and met (after the end 9 build check, NO-PASS B1 and B2, notes N1, N2 and N4, its bounded recheck, B2 still open, and the cross-family review of `26e9ed8c`, B1); checked: the second recheck PASS at `864f3e01` (B2 closed for this build, F5 case (b) owed), the model check PASS at `f37f7d8b`, and the Codex recheck PASS at `e16de9ea` (B1 closed), its precedence, the `CONTRACT` inheritance and the end-3 freeze exception then accepted by SD-278 (stakeholder record item 147; gate-lift plan revision 222), I1's end 3 now stating the exception; merged in round 220 with cache `ssds-derivation/19` (gate-lift plan revision 221); revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
@@ -135,6 +135,10 @@ that has not ended (catalogue §10.4's definition, "neither integrated nor refus
 1. **Integration:** an admitted integration of `X`'s enactment (`OBLIGATION_REENACTED` thereafter, SD-26).
 2. **Merit refusal:** an integrating request refused on merit codes only (F35, kept as built; I6 lists the codes).
 3. **Own-unit move** (I2): at some admitted head from `x`'s admission on, the head changed a unit of `Δ(X)`.
+   Under a live freeze (end 3a's `FREEZE_*` wait) `D_n[X]` does not exist and end 3 is not read. An own-unit move
+   admitted under it is read at the first head after the lift where `D_n[X]` exists, as end 3 there, before end 9
+   (SD-278, stakeholder record item 147). Since I2's predicate compares that head with `tree(B)`, a move reverted
+   before the lift is not seen; the lifecycle model has no such event (owed).
 3a. **No frame** (revision 1; check B1): at some admitted head from `x`'s admission on, `D_n[X]` does not exist with
    some structural finding other than `FREEZE_*` (so a freeze together with another finding is this end): the merge
    conflicts (anchor lines, ungoverned paths and every other both-sides change
@@ -224,7 +228,8 @@ re-dispatch") and §11.5 (3).
     they keep the built label comparison, and with it SC-F-REBASE-REVIEW-1's unbounded wait, which this revision
     does not change. How that is disclosed at L10 is not decided here. **Proposal:** disclose it with F-REVAL-1's
     (SD-267).
-  - **Precedence** (revision 18; a proposal, since SD-268 (b) decides no order; the build check's N1): the number 9 is
+  - **Precedence** (revision 18; accepted by SD-278, stakeholder record item 147, since SD-268 (b) decides no order;
+    the build check's N1): the number 9 is
     a label only. At each admitted head `k`, end 9 is read **last**: after end 3a (a freeze that can no longer lift
     included), end 3, end 5, end 8 and end 4, a `CONTRACT` candidate's added ends (I12, read as end 4) included. Where
     any of them holds at `k`, that end is recorded and end 9 is not, so end 9 names only a move no other end names.
@@ -250,7 +255,8 @@ re-dispatch") and §11.5 (3).
   owner: the function part (a) built, which the support check and the review minimum's coverage already read on
   `/4`. It depends only on `id(X)` and the history up to `k`, so the current state's judgments read it at `k`.
 - **`CONTRACT` candidates** (I12): `ContractCandidate` inherits `PendingReading._end_at`, so end 9 built there also
-  ends a principal's pending `CONTRACT` candidate. **Proposal** (for the owner to confirm, beyond SD-268 (b)): that
+  ends a principal's pending `CONTRACT` candidate. **Accepted** (SD-278, stakeholder record item 147, beyond SD-268
+  (b)): that
   is intended. The candidate's later integration is not on the one-request path, so it reads `review_codes` and
   with it the same support check. Without end 9 it keeps the same strand. This adds end 9 to the ends I12 reads
   (revision 16: "I1's ends 2-6 and 8"). The one-request path is untouched, since no `REVIEW(X)` precedes it (R120).
@@ -261,7 +267,7 @@ re-dispatch") and §11.5 (3).
     at that head, because the carve keeps every revision that the result's and the review's basis entries name.
     Where a `CONTRACT` candidate's end 4 does hold at the same head, that end 4 is recorded and end 9 is not (the
     precedence above). In both cases `X` ends at the carve's position and `CONTRACT` is `READY` again.
-  - I12's adoption of end 9 stays a proposal, for I12's owner to confirm; it is built as inherited.
+  - I12's adoption of end 9 is accepted (SD-278); it is built as inherited.
 - **No new Admission or Dispatcher code:**
   - step 7's pending-candidate check already refuses an ended candidate's request `OBLIGATION_PREDICATE_UNMET` (I6
     (3));
@@ -306,12 +312,13 @@ re-dispatch") and §11.5 (3).
     and one head at which end 3's, 5's, 8's or 4's condition holds together with end 9's.
   - **What it checks:** end 9 with its route (the next iteration, no `REVIEW(X)`); the latch; the freeze (not read
     under it; at the lift end 9, or end 3 where an own unit also moved, and end 3a where the freeze cannot lift);
-    the proposed precedence; and no stranded state to depth 8 with the new events.
+    the precedence (proposed when the model was written, accepted by SD-278); and no stranded state to depth 8 with
+    the new events.
   - **Wrong readings reproduced:** end 9 absent (it strands, SC-F-REBASE-REVIEW-1); end 9 a state; read under a
     freeze (the build check's `mb`); read before ends 8 and 4 (its `ma`); read first.
-  - **As built, not stated in end 3's text:** the model holds an own-unit move made under a live freeze and reads it
-    at the lift, as `PendingReading._end_at` does (it reads end 3 only where a frame exists). I1's end 3 does not state
-    that exception; it is for this design's owner.
+  - **As built, and stated in end 3's text (SD-278):** the model holds an own-unit move made under a live freeze and
+    reads it at the lift, as `PendingReading._end_at` does (it reads end 3 only where a frame exists). I1's end 3 now
+    states that exception; the model's lack of an own-unit-revert-under-freeze event stays owed.
 - **The retained same-prose enactment member** (the challenge check's F5; revision 18, after the build check's B2 and
   its bounded recheck, which built case (a)). Manual §5.10 (b): the work of a transformation is "every integrated
   enactment for an item revision with the same prose and fixed fields (§13.4), in any part, plan or partition,
@@ -1912,6 +1919,11 @@ and kept B2 open, the F5 member being reachable).** A bounded amendment of I1 an
   for this design's owner: the precedence and I12's `CONTRACT` inheritance (proposals); F5 case (b); end 3 not read
   under a live freeze, which I1's end-3 text does not state; and the model's lack of an own-unit-revert-under-freeze
   event.
+- **Settled** (SD-278, stakeholder record item 147, "Accept all three"; gate-lift plan revision 222): the precedence
+  (end 9 read last at each head), I12's `CONTRACT` inheritance of end 9, and end 3 not read under a live freeze but at
+  the lift, are accepted as stated, with no behaviour change; I1's end 3 now states the freeze exception, and the
+  live text above reads "accepted" where it read "proposal". Still open: F5 case (b) and the model's
+  own-unit-revert-under-freeze event.
 
 **Revision 17 (2026-11-27; SD-268 (b), stakeholder record item 145, after SC-F-REBASE-REVIEW-1 and its check).**
 - **I1 gains end 9, "judged content moved".** It is a latch, like ends 3, 3a, 5, 7 and 8: read before the Dispatcher
