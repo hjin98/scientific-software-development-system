@@ -664,9 +664,11 @@ and the stakeholder record's items 144 to 146.
      re-adjudicated (catalogue §13.5's exception).
   2. Row 1, "absent vs empty": the applied text separates the **typed** empty inventory, which is valid and says
      only that no gap was identified in the declared examined population, from an **untyped** empty value (the
-     decided form's wording). Absent, null, an untyped empty value, a general `NONE` reason, a typed `NONE` reason
-     and a narrative-only reference are all unanswered disclosures, `INCOMPLETE`, and never synthesized into an
-     empty inventory.
+     decided form's wording). Absent, null, an untyped empty value, a general `NONE` reason and a narrative-only
+     reference are unanswered disclosures, `INCOMPLETE`, and never synthesized into an empty inventory. A14 also says
+     a typed `NONE` reason does not satisfy the slot, but it does not list one as unanswered: `PEM_UNAVAILABLE`, the
+     memory slots' only reason, is not part of this slot's form, and the design model's `slot_shape` reads it as a
+     schema refusal. 7b-0's detailing states that boundary in the `/4` wire schema, as the decided form asks.
   3. Row 1, "M/C §13.5": the catalogue §13.5 exception added at C2-B1's repair also binds. Neither general §13.5
      alternative satisfies this slot, and every other slot keeps them.
   4. Row 1, "M §13.6": Manual §13.6 gains the A14 sentence. Catalogue §13.6 gains no mirror, because the catalogue
@@ -716,8 +718,10 @@ and the stakeholder record's items 144 to 146.
     The decided form records these as leftovers with no change of meaning, owed to 7b-0 detailing or a later
     erratum. Row 2 carries the text as applied and settles neither.
   - The human route stands on the `HUMAN_QUESTION`, `HUMAN_ATTENTION` and `HUMAN_DECISION` `ANSWER` path (the
-    S-18/S-19 and S-22 rows, SD-211). Whether that path is built at the real owners is for 7b-0's detailing to
-    establish. This revision does not verify it.
+    S-18/S-19 and S-22 rows, SD-211). Its general part is built (L8m, gate-lift plan revision 173) and active on
+    `/3` and `/4`: a `HUMAN_DECISION` `ANSWER` carries a `content_ref`, which Admission checks at step 1. Its
+    missing-record parts are not built: the typed question/answer join, the policy authorization and the
+    non-authorship checks (`derivation/gate_core.py` shows `missing_records` as `UNIMPLEMENTED`). They are 7b-0's.
   - Reach: every `/4` `TASK_RESULT` admitted after activation, 7b-i's parallel work included, needs the typed slot, or
     the request's passing judgments are refused. The build must carry the existing `/4` tests' results to the slot or
     keep their histories before the activating position. That cost is batch 13's B3, not new.
@@ -729,7 +733,8 @@ and the stakeholder record's items 144 to 146.
   - The §13.3, §13.5, §13.6 row (**ACCEPT**, data) reads catalogue §13.5 and §13.6 as A14 amends them. Rows 1, 2 and
     4 govern `missing_records`, and every other slot keeps the general alternatives.
   - The S-10 block's §13.5 slots row (the memory slots and `PEM_UNAVAILABLE`) is unchanged. `missing_records` takes
-    no general `NONE` reason, `PEM_UNAVAILABLE` included.
+    no `NONE` reason: a general one is an unanswered disclosure (row 1), and `PEM_UNAVAILABLE` is not part of its
+    form (a schema refusal in the model's `slot_shape`).
   - The §16 row (**ACCEPT**) reads §16.6 item 1's missing-record clause and the Rules' first two sentences as row 3.
     The rest stands, "§16.6 lists every standing adverse judgment in reach" included.
   - The §4.3 per-kind row (SD-35) is unchanged (reconciliation 12).
@@ -1050,7 +1055,7 @@ population and witnesses; §16.6's exclusion and projection; and the schema trea
 A14 as applied, and the block lists each reconciliation. The rows bind only on the text a bounded GPT-family check of
 this application passes, with a same-family check, and the stakeholder accepts; none of that is done. Flagged for the
 check: row 4's declaration having no applied Manual text; the content contract's leftover wording; the human route's
-dependence on the built `ANSWER` path; the reach over existing `/4` work; the reading of S-38's "gate §4.3"; and the
+missing-record parts, unbuilt beside the built general `ANSWER` path; the reach over existing `/4` work; the reading of S-38's "gate §4.3"; and the
 rows' disposition forms. No model case is relabelled until acceptance. The build belongs to Phase G part 7b-0 under
 SD-259, and its slicing is for 7b-0's detailing, not this revision. SC-GP-R1 stays open.
 
