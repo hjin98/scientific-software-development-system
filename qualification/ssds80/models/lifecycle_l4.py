@@ -37,6 +37,9 @@ Readings:
 * ``end9_before_8`` (refuted against the proposed precedence, design revision 18; the build check's mutant ``ma``):
   end 9 is read after ends 3, 3a and 5 but before 8 and 4.
 * ``end9_first`` (refuted against the proposed precedence): end 9 is read before every end read with a frame.
+* ``sees_reverted_move`` (refuted, design I1 end 3, revision 18, accepted by SD-278: "Since I2's predicate compares
+  that head with ``tree(B)``, a move reverted before the lift is not seen"): an own-unit move admitted under a live
+  freeze and reverted before the lift is still read at the lift, as end 3.
 
 End 9 (design revision 18; SD-268 (b)): ``support_fails`` is an admitted head at which the judged content moved
 without an own-unit move (the support check, SD-268 (a), fails: a carve of ``X``'s bytes into a unit of another kind,
@@ -44,7 +47,10 @@ a same-key integration in its scope). It ends ``X`` with the ordinary next itera
 is not read, and at the lift the ends are read at that head in order. ``tie_<end>`` is one admitted head at which
 another end's condition and end 9's both hold; the proposed precedence (end 9 read last, after 3a, 3, 5, 8 and 4)
 records the other end. An own-unit move under a live freeze is held and read at the lift, as built
-(``PendingReading._end_at`` reads end 3 only where a frame exists); I1's end 3 text does not state that exception.
+(``PendingReading._end_at`` reads end 3 only where a frame exists), and as I1's end 3 states it (revision 18, accepted
+by SD-278): end 3 is read at the first head after the lift where ``D_n[X]`` exists, before end 9. Since I2's predicate
+compares that head with ``tree(B)``, a move reverted before the lift (``own_unit_reverted``) is not seen: the lift
+reads no end 3, and end 9 still fires there where the support check fails.
 
 What it can discriminate: whether the derivation rules leave a pending candidate, a ready obligation or a non-current
 judgment without a route, and whether each end fires at its event with its route. What it cannot: unit structure,
@@ -76,7 +82,8 @@ class State:
     iterations: int = 1              # admitted results bound to o; x is the first
     relieved: bool = False           # an adverse review was relieved after the end
     support: bool = True             # SD-268 (a)'s support check holds at the head (I1 end 9 reads its failure)
-    own_moved: bool = False          # an own-unit move at a head with no frame (a live freeze), read at the lift
+    own_moved: bool = False          # an own unit differs from tree(B) at a head with no frame (a live freeze): I2's
+                                     # predicate, read at the lift
 
 
 END9 = "9 judged content moved"
@@ -240,6 +247,12 @@ def apply(s: State, event: str, reading: str = "settled") -> State | None:
         if s.frame == "freeze":
             return None if s.own_moved else replace(s, own_moved=True)  # held: no frame is read under a freeze
         return _end(s, "3 own-unit move")
+    if event == "own_unit_reverted":           # a later head under the same freeze restores the own unit to tree(B)
+        if s.frame != "freeze" or not s.own_moved:
+            return None
+        if reading == "sees_reverted_move":
+            return s                           # the move stays recorded, so the lift reads end 3
+        return replace(s, own_moved=False)     # I2 compares the lift's head with tree(B): the reverted move is not seen
     if event == "support_fails":               # I1 end 9's event: the judged content moved, no own unit did
         if not s.support:
             return None
@@ -343,7 +356,7 @@ EVENTS = ("unrelated", "context", "context_review_only", "has_stale", "own_unit"
           "tighten_out_of_scope", "loosen", "plan_accept", "r2", "prerequisite_invalid", "prerequisite_restored",
           "evidence_missing", "reattest_clean", "reattest_unclean", "reattest_content_change", "investigator_stale",
           "review_pass", "review_adverse", "adverse_acceptance", "key_retired", "integrate_attempt",
-          "adverse_relieved", "support_fails", "support_restored", *TIES)
+          "adverse_relieved", "support_fails", "support_restored", "own_unit_reverted", *TIES)
 
 
 def reachable(depth: int = 8, reading: str = "settled") -> set[State]:

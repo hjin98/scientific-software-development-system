@@ -245,6 +245,24 @@ CASES = [
                                                "end9_under_freeze"),
                                           _end(["freeze", "support_fails", "revoke"], "end9_under_freeze"))},
            {"end9_under_freeze": "design I1 end 9 ('D_k[X] exists'); C19; the build check's mutant mb"}),
+    S5Case("an_own_unit_move_reverted_under_a_freeze_is_not_seen_at_its_lift",
+           "design I1 end 3 (revision 18, accepted by SD-278): an own-unit move admitted under a live freeze is read at "
+           "the first head after the lift where D_n[X] exists, as end 3 there, before end 9; since I2's predicate "
+           "compares that head with tree(B), a move reverted before the lift is not seen: X stays pending with its "
+           "review ready, and where the support check also failed under the freeze the lift reads end 9",
+           ((None, ("READY", "REVIEWER")), END9, "3 own-unit move"),
+           {"settled": lambda: ((_end(["freeze", "own_unit", "own_unit_reverted", "unfreeze"]),
+                                 _obs(["freeze", "own_unit", "own_unit_reverted", "unfreeze"])["REVIEW(X)"]),
+                                _end(["freeze", "own_unit", "own_unit_reverted", "support_fails", "unfreeze"]),
+                                _end(["freeze", "own_unit", "own_unit_reverted", "own_unit", "unfreeze"])),
+            "sees_reverted_move": lambda: (
+                (_end(["freeze", "own_unit", "own_unit_reverted", "unfreeze"], "sees_reverted_move"),
+                 (_obs(["freeze", "own_unit", "own_unit_reverted", "unfreeze"], "sees_reverted_move") or {}).get(
+                     "REVIEW(X)")),
+                _end(["freeze", "own_unit", "own_unit_reverted", "support_fails", "unfreeze"], "sees_reverted_move"),
+                _end(["freeze", "own_unit", "own_unit_reverted", "own_unit", "unfreeze"], "sees_reverted_move"))},
+           {"sees_reverted_move": "design I1 end 3 ('a move reverted before the lift is not seen'), revision 18; "
+                                  "SD-278 (3)"}),
     S5Case("end_9_is_read_last_at_a_head",
            "design revision 18's precedence (a proposal: SD-268 (b) decides no order): where end 3, 5, 8 or 4 holds at "
            "the same head as end 9's condition, that end is recorded, with its route (R39's COORDINATE kept)",
@@ -257,9 +275,10 @@ CASES = [
             "end9_first": "design revisions 17 and 18 (after ends 3 and 5)"}),
     S5Case("no_reachable_state_strands_with_the_end_9_events_under_the_wrong_readings_of_its_place",
            f"catalogue §10.3 over every event sequence to depth {DEPTH}: reading end 9 under a freeze, or earlier at a "
-           f"head, strands nothing (those readings are refuted by the cases above, not by a strand)", (True, True, True),
+           f"head, or seeing an own-unit move reverted under a freeze, strands nothing (those readings are refuted by the "
+           f"cases above, not by a strand)", (True, True, True, True),
            {"settled": lambda: (not strands(DEPTH, "end9_under_freeze"), not strands(DEPTH, "end9_before_8"),
-                                not strands(DEPTH, "end9_first"))}),
+                                not strands(DEPTH, "end9_first"), not strands(DEPTH, "sees_reverted_move"))}),
     # ---------------------------------------------------------------- model 4: branches, readback, guard, acting
     S5Case("two_empty_candidates_at_a_moved_head_integrate_distinctly",
            "catalogue §10.4 (C_n = B_n), §5.2, SD-26; design I5's empty branch; Review V1", True,
