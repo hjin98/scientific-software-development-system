@@ -1,6 +1,8 @@
-"""Proposed SD-255 design only, SSDP 7.2.1; no production imports or ledger access.
+"""SD-279 settled batch 13; SD-280/S-42 proposed batch 15 design, SSDP 7.2.1.
+No production imports or ledger access.
 
-Owner: PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md, proposed amendment A14 in its decided form:
+Owners: G2 revision 14 S-38 and A14 as applied (SD-272/279); S-42 is a proposed extension.
+A14 decided-form provenance: PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md:
 SD-261 (C75 option A) and SD-262 (C76 option A with option C, the human route), record item 145.
 Options not chosen survive only as wrong readings: 'c75_b_trigger_only' (C75 B), 'self_relief'
 (C76 B, the asserting lineage clearing its own entry) and 'review_only_a' (C76 A without C).
@@ -11,6 +13,7 @@ not implementations or qualifications of those real owners. P is an explicit fin
 source graph: the model checks closure/coverage, not production target discovery.
 """
 from dataclasses import dataclass
+import re
 
 CLASSES = frozenset({'NON_MATERIAL_LIMITATION', 'MATERIAL_UNCERTAINTY', 'BLOCKER',
                      'PROVISIONAL_CONTINUATION', 'PROSPECTIVE_RETENTION_TRIGGER'})
@@ -19,6 +22,57 @@ Target = tuple[str, str, str]
 # Explicit fixture predecessor facts, never lexical comparison of revision identities.
 REVISION_PREDECESSORS = ((('s', 'scope', 'r1'), ('s', 'scope', 'r2')),)
 WITNESS_KINDS = frozenset({'INVESTIGATE', 'REVIEW', 'REVALIDATE'})
+
+
+@dataclass(frozen=True)
+class ClearancePolicy:
+    """S-42 fixture policy already selected at the evaluated head, not an adoption implementation.
+
+    human identities/authorship/ordinary eligibility remain supplied facts. The parser checks
+    syntax only: a well-formed unknown id cannot authenticate or confer relief.
+    present=False distinguishes an absent key from an explicitly malformed null.
+    """
+    domain: str = 'D3'
+    owner: str = 'human:owner'
+    present: bool = False
+    members: object = None
+    system: str = '/4'
+
+
+def stakeholder_key(policy, reading='proposed'):
+    if not policy.present:
+        return 'PARSED', ()
+    if policy.system != '/4' and reading != 'stakeholder_old_system':
+        return 'SCHEMA_OBJECT', ()
+    values = policy.members
+    if (not isinstance(values, list)
+            or not all(isinstance(v, str) and re.fullmatch(r'human:[\x21-\x7e]{1,200}', v)
+                       and not any(c in v for c in '*?[]') for v in values)
+            or len(set(values)) != len(values)):
+        return 'SCHEMA_OBJECT', ()
+    return 'PARSED', tuple(sorted(values))
+
+
+def clearance_permission(policy, actor, domain, authenticated_humans, reading='proposed'):
+    """Only policy qualification for the existing human route, never a gate/record admission."""
+    status, members = stakeholder_key(policy, reading)
+    if status != 'PARSED' or (policy.system != '/4' and reading != 'stakeholder_old_system'):
+        return False
+    if domain != policy.domain or actor not in authenticated_humans:
+        return False
+    return actor == policy.owner or actor in members or reading == 'stakeholder_trusted_default'
+
+
+def cached_stakeholder_key(cache, policy_digest, policy, reading='proposed'):
+    """Grammar cache discriminator only; not a production cache or policy digest calculator.
+
+    A digest denotes identical wire bytes in the fixtures. Effective permission is never
+    cached here: trust, selected policy/head and independent route facts are evaluated anew.
+    """
+    key = (policy_digest,) if reading == 'stakeholder_digest_only' else (policy.system, 'S-42', policy_digest)
+    if key not in cache:
+        cache[key] = stakeholder_key(policy)
+    return cache[key]
 
 
 def nonempty(x):
@@ -172,6 +226,10 @@ class Resolution:
     typed_content: bool = True
     separate_gate_request: bool = True
     before_gate: bool = True
+    stakeholder_policy: ClearancePolicy | None = None
+    human_actor: str = 'human:owner'
+    target_domain: str = 'D3'
+    authenticated_humans: frozenset[str] = frozenset({'human:owner', 'human:stakeholder', 'human:holder'})
 
 
 def resolution_valid(r, gap, all_resolutions):
@@ -189,7 +247,10 @@ def effective(r, reading):
         # SD-262 human route: existing HUMAN_ATTENTION / HUMAN_DECISION ANSWER route.
         # Auth, target binding and currentness remain fixture facts, not qualifications.
         # 'review_only_a' is C76 A without C, not chosen.
-        return (reading != 'review_only_a' and r.human_authenticated and r.owner_authorized
+        permitted = (r.owner_authorized if r.stakeholder_policy is None else
+                     clearance_permission(r.stakeholder_policy, r.human_actor, r.target_domain,
+                                          r.authenticated_humans, reading))
+        return (reading != 'review_only_a' and r.human_authenticated and permitted
                 and r.human_answer and r.exact_attention and r.typed_content
                 and r.separate_gate_request and r.before_gate and r.route_available
                 and r.current and r.acting and r.qualified and r.evidence_available

@@ -1,7 +1,9 @@
-"""Batch-13 oracles for proposed amendment A14, never production expectations.
+"""Batch-13 settled oracles (SD-279); batch-15 S-42 proposed oracles, never production expectations.
 
 Written from the draft before execution; brought to its decided form (SD-261: C75 A; SD-262: C76 A
-with C). The reading stays "proposed" until the stakeholder accepts A14. Options not chosen are only
+with C). SD-272 accepts A14; SD-279 accepts revision 14's rows. All 140 original cases are now
+settled; their symbolic owner permission grants no distinct-stakeholder permission. S-42 stays
+proposed until its own checks and stakeholder acceptance. Options not chosen are only
 wrong readings: c75_b_trigger_only, self_relief (C76 B) and review_only_a (C76 A without C).
 Wrong readings are local semantic counterexamples, not benchmarks or production mutants.
 No random selection, held-out data or real ledger.
@@ -10,14 +12,15 @@ from copy import deepcopy
 from dataclasses import replace
 from cases_s5_1 import S5Case
 from missing_records_gl import (Gap, Resolution, Gate, Witness, Source, slot_shape, roots,
-                                gate_view, covered, population, showing, result_status, request_outcome)
+                                gate_view, covered, population, showing, result_status, request_outcome,
+                                ClearancePolicy, stakeholder_key, clearance_permission, cached_stakeholder_key)
 
 CASES = []
 
 
 def case(name, why, expected, fn, *refutes):
     CASES.append(S5Case('mr_' + name, why, expected,
-                        {r: lambda r=r: fn(r) for r in ('proposed', *refutes)},
+                        {r: lambda r=r: fn(r) for r in ('settled', *refutes)},
                         {r: why for r in refutes}))
 
 
@@ -294,3 +297,120 @@ for label, value in [('narrative_ref', {'ref': 'retained-report'}), ('none_reaso
 case('request_review_empty_typed', 'Control: the typed empty inventory leaves the passing REVIEW unrefused by this check',
      ('CONFORMANT', (('REVIEW_PASS', 'NOT_REFUSED_BY_THIS_CHECK'),)),
      lambda r: request_outcome(EMPTY, reading=r))
+
+
+# Batch 15, S-42: explicitly proposed even though the neighboring batch-13 cases are settled.
+BATCH13_COUNT = len(CASES)
+
+
+def s42(name, why, expected, fn, *refutes):
+    CASES.append(S5Case('s42_' + name, why, expected,
+                       {r: lambda r=r: fn(r) for r in ('proposed', *refutes)},
+                       {r: why for r in refutes}))
+
+
+P = ClearancePolicy(present=True, members=['human:stakeholder'])
+SH = replace(HUMAN, stakeholder_policy=P, human_actor='human:stakeholder', owner_authorized=False)
+for label, value, expected in [
+    ('exact', ['human:stakeholder'], ('PARSED', ('human:stakeholder',))),
+    ('empty', [], ('PARSED', ())),
+    ('owner_in_list', ['human:owner'], ('PARSED', ('human:owner',))),
+    ('unknown_id', ['human:unknown'], ('PARSED', ('human:unknown',))),
+    ('duplicate', ['human:stakeholder', 'human:stakeholder'], ('SCHEMA_OBJECT', ())),
+    ('null', None, ('SCHEMA_OBJECT', ())),
+    ('scalar', 'human:stakeholder', ('SCHEMA_OBJECT', ())),
+    ('mapping', {'human:stakeholder': True}, ('SCHEMA_OBJECT', ())),
+    ('non_string', [7], ('SCHEMA_OBJECT', ())),
+    ('empty_id', [''], ('SCHEMA_OBJECT', ())),
+    ('empty_human', ['human:'], ('SCHEMA_OBJECT', ())),
+    ('bare_star', ['*'], ('SCHEMA_OBJECT', ())),
+    ('class_human', ['class:HUMAN'], ('SCHEMA_OBJECT', ())),
+    ('human_star', ['human:*'], ('SCHEMA_OBJECT', ())),
+    ('human_glob', ['human:a?'], ('SCHEMA_OBJECT', ())),
+    ('human_bracket', ['human:[ab]'], ('SCHEMA_OBJECT', ())),
+    ('agent', ['agent:x'], ('SCHEMA_OBJECT', ())),
+    ('machinery', ['machinery:x'], ('SCHEMA_OBJECT', ())),
+    ('whitespace', [' human:x'], ('SCHEMA_OBJECT', ())),
+    ('overlong', ['human:' + 'x' * 201], ('SCHEMA_OBJECT', ())),
+]:
+    s42('grammar_' + label, 'S-42 grammar is a unique list of exact human ids, not a class expression',
+        expected, lambda r, v=value: stakeholder_key(replace(P, members=v), r))
+s42('absent_grammar', 'Absent is a valid empty designation; explicit null is malformed', ('PARSED', ()),
+    lambda r: stakeholder_key(ClearancePolicy(), r))
+s42('positive', 'Distinct stakeholder clears only via all existing human-route conditions', 'ELIGIBLE',
+    lambda r: gate_view(Gate(), (G,), (SH,), r)[0])
+for label, policy in [('empty', replace(P, members=[])), ('absent', ClearancePolicy())]:
+    s42(label + '_stakeholder_wait', 'No implicit trusted-human default', 'MISSING_RECORD',
+        lambda r, p=policy: gate_view(Gate(), (G,), (replace(SH, stakeholder_policy=p),), r)[0],
+        'stakeholder_trusted_default')
+    s42(label + '_owner', 'The explicit policy owner remains separately qualified', 'ELIGIBLE',
+        lambda r, p=policy: gate_view(Gate(), (G,),
+            (replace(SH, stakeholder_policy=p, human_actor='human:owner'),), r)[0])
+    s42(label + '_review', 'Empty stakeholder designation cannot disable the independent review route', 'ELIGIBLE',
+        lambda r, p=policy: gate_view(Gate(), (G,), (replace(R, stakeholder_policy=p),), r)[0])
+s42('owner_listed', 'Naming the owner is harmless redundancy, not a second route or exception', 'ELIGIBLE',
+    lambda r: gate_view(Gate(), (G,), (replace(SH, human_actor='human:owner',
+        stakeholder_policy=replace(P, members=['human:owner'])),), r)[0])
+s42('owner_listed_author', 'An owner in the list still cannot clear authored content', 'MISSING_RECORD',
+    lambda r: gate_view(Gate(), (G,), (replace(SH, human_actor='human:owner', independent=False,
+        stakeholder_policy=replace(P, members=['human:owner'])),), r)[0])
+s42('holder_only', 'Gate-holder status alone is no missing-record permission', 'MISSING_RECORD',
+    lambda r: gate_view(Gate(), (G,), (replace(SH, human_actor='human:holder'),), r)[0],
+    'stakeholder_trusted_default')
+s42('holder_listed', 'A holder explicitly designated as stakeholder can act earlier in that independent capacity',
+    'ELIGIBLE', lambda r: gate_view(Gate(), (G,), (replace(SH, human_actor='human:holder',
+        stakeholder_policy=replace(P, members=['human:holder'])),), r)[0])
+for field in ('separate_gate_request', 'before_gate', 'independent', 'independent_of_asserter',
+              'human_authenticated', 'human_answer', 'exact_attention', 'typed_content', 'qualified',
+              'current', 'acting', 'evidence_available', 'route_available', 'admitted'):
+    s42('requires_' + field, 'Designation never overrides an A14 eligibility condition', 'MISSING_RECORD',
+        lambda r, f=field: gate_view(Gate(), (G,), (replace(SH, **{f: False}),), r)[0])
+s42('unknown_cannot_authenticate', 'A syntactic id not authenticated under the bound trust roots grants nothing',
+    'MISSING_RECORD', lambda r: gate_view(Gate(), (G,), (replace(SH, human_actor='human:unknown',
+        stakeholder_policy=replace(P, members=['human:unknown'])),), r)[0])
+s42('wrong_domain', 'Designation is taken from the affected target domain, not the question or asserter domain',
+    'MISSING_RECORD', lambda r: gate_view(Gate(), (G,), (replace(SH, target_domain='D2'),), r)[0])
+s42('wrong_root', 'No clearance by artifact equality or omitted root', 'MISSING_RECORD',
+    lambda r: gate_view(Gate(), (G,), (replace(SH, gap='another:g'),), r)[0])
+s42('wrong_target', 'A different subject triple receives no relief', 'MISSING_RECORD',
+    lambda r: gate_view(Gate(), (G,), (replace(SH, target=T2),), r)[0])
+s42('two_roots', 'One named root cannot clear another assertion of the same artifact', 'MISSING_RECORD',
+    lambda r: gate_view(Gate(), (G, replace(G, key='other:g')), (SH,), r)[0])
+s42('not_gate_holder', 'Designation does not authorize GATE_DECISION', 'OWN_CHECK',
+    lambda r: gate_view(replace(Gate(), holder=False), (G,), (SH,), r)[0])
+s42('required_evidence', 'Clearance cannot make unavailable required evidence available', 'REQUIRED_EVIDENCE',
+    lambda r: gate_view(replace(Gate(), required_evidence='UNAVAILABLE'), (G,), (SH,), r)[0])
+s42('standing_objection', 'Gap permission is not a fifth objection-ending route', 'VETO_NO_DISCHARGE',
+    lambda r: gate_view(replace(Gate(), adverse=True), (G,), (SH,), r)[0])
+s42('coverage', 'An ANSWER is not a coverage witness', 'COVERAGE_UNKNOWN',
+    lambda r: gate_view(replace(Gate(), witnesses=()), (G,), (SH,), r)[0])
+for system in ('/1', '/2', '/3'):
+    for label, p in [('nonempty', P), ('empty', replace(P, members=[]))]:
+        s42('old_' + system[1:] + '_' + label, 'Presence is refused on old systems, including empty lists',
+            ('SCHEMA_OBJECT', ()), lambda r, p=p, s=system: stakeholder_key(replace(p, system=s), r),
+            'stakeholder_old_system')
+    s42('old_' + system[1:] + '_absent', 'Old policy without the key keeps its previous parse', ('PARSED', ()),
+        lambda r, s=system: stakeholder_key(replace(ClearancePolicy(), system=s), r))
+    s42('old_' + system[1:] + '_no_permission', 'Even a known listed human gains no old-system clearance', False,
+        lambda r, s=system: clearance_permission(replace(P, system=s), SH.human_actor, 'D3',
+            SH.authenticated_humans, r), 'stakeholder_old_system')
+
+
+def cache_sequence(first, second, reading):
+    cache = {}
+    return tuple(cached_stakeholder_key(cache, 'identical-policy-bytes', replace(P, system=s), reading)[0]
+                 for s in (first, second))
+
+
+for first, second, expected in [('/4', '/3', ('PARSED', 'SCHEMA_OBJECT')),
+                                ('/3', '/4', ('SCHEMA_OBJECT', 'PARSED'))]:
+    s42('cache_' + first[1:] + '_then_' + second[1:], 'System identity prevents digest-only parse cache leakage',
+        expected, lambda r, a=first, b=second: cache_sequence(a, b, r), 'stakeholder_digest_only')
+s42('policy_removal_restores_gap', 'Current adopted policy removal revokes relief, never edits the historical answer',
+    ('ELIGIBLE', 'MISSING_RECORD', 'ELIGIBLE'),
+    lambda r: tuple(gate_view(Gate(), (G,), (replace(SH, stakeholder_policy=p),), r)[0]
+                    for p in (P, ClearancePolicy(), P)))
+s42('trust_removal_restores_gap', 'Same policy bytes with changed authenticated trust facts require fresh eligibility',
+    ('ELIGIBLE', 'MISSING_RECORD'),
+    lambda r: tuple(gate_view(Gate(), (G,), (replace(SH, authenticated_humans=h),), r)[0]
+                    for h in (SH.authenticated_humans, frozenset({'human:owner'}))))
