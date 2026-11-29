@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 proposed_revision: 19
-proposal_lifecycle: F5 case (b) only; accepted (SD-282, record item 149) after the Claude check and recheck at 0d706e50, with C-F5B-1 answered option A (end 10, execution partitioned); its text's fold-through of A is owed; built later
+proposal_lifecycle: F5 case (b) only; accepted (SD-282, record item 149) after the Claude check and recheck at 0d706e50, with C-F5B-1 answered option A (end 10, execution partitioned); option A folded through with end-10 build detail; this detailing awaits the Claude recheck; build and qualification remain owed
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
 status: accepted for detailing at revision 10; revision 18: end 9's place among the ends stated (read last at each head), the expected end of its `CONTRACT` member, the F5 member specified (a same-key item of a second plan; its bounded recheck) with its partition case kept owed, the reach cited to SD-274, a same-key churn disclosed in §10, and the lifecycle model's end 9 restored as an obligation and met (after the end 9 build check, NO-PASS B1 and B2, notes N1, N2 and N4, its bounded recheck, B2 still open, and the cross-family review of `26e9ed8c`, B1); checked: the second recheck PASS at `864f3e01` (B2 closed for this build, F5 case (b) owed), the model check PASS at `f37f7d8b`, and the Codex recheck PASS at `e16de9ea` (B1 closed), its precedence, the `CONTRACT` inheritance and the end-3 freeze exception then accepted by SD-278 (stakeholder record item 147; gate-lift plan revision 222), I1's end 3 now stating the exception; merged in round 220 with cache `ssds-derivation/19` (gate-lift plan revision 221); revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
@@ -16,17 +16,16 @@ d4: not authorized by this document; L4 to L7 are detailed and built from it onl
 
 # SSDS 8.0 G2 integration design (gate-lift steps L4 to L7)
 
-**Revision 19 — accepted (SD-282, record item 149; F5 case (b) only; repaired after the Claude check of `3f609ecb`, B1/B2; C-F5B-1 answered option A: a new end 10, "execution partitioned", ends the whole candidate at `p`; the text below still states the choice as open, and its fold-through is owed).** The
-construction establishes the **as-built** whole candidate across a `PARTITION`: no end at its admitted position
-`p`, although no integration of that candidate can become admissible under the unchanged partitioned contract.
-Its pending window can persist
-indefinitely; work on its review, revalidation, frame evidence and checks remains possible under their usual
-conditions. A part's integration ends it at end 9 outside `Δ(X)`, or end 3 inside it. **C-F5B-1 (§6) is open:**
-end the whole candidate at `p` (recommended), or expressly retain and disclose that window. The item keeps its
-partition route under either option. This draft binds only after a cross-family check and the stakeholder's
-acceptance; no option is selected and no D4 work is authorized here. Revision 18 remains the accepted baseline;
-its precedence, `CONTRACT` inheritance and freeze exception are unchanged. Repository tests and the model case
-remain owed to the post-acceptance build owner (I1), not satisfied by scratch evidence.
+**Revision 19 — accepted (SD-282, stakeholder record item 149; C-F5B-1 option A).** On `ssds-rules/4`, an
+admitted effective whole-item `PARTITION` ends the whole item's pending candidate at its admitted position `p`:
+end 10, **execution partitioned**, an irreversible latch keying no decision. Required parts, retained work,
+objections and item-level review keep their routes; no further whole-item task is dispatched while execution
+remains partitioned. A later R1 invalidation can reopen the decision (SD-175), but cannot revive this candidate.
+I1 details the end and its build obligations; I4/I6 and §10 carry its consequences. Revision 18's accepted
+precedence, `CONTRACT` inheritance and end-3 freeze exception are unchanged. The earlier scratch construction
+establishes the **as-built** pending-work window, not end 10: that window remains until the end is built and
+qualified. This fold-through awaits the Claude recheck; repository tests, mutants and model cases remain owed
+to the separately authorized F5(b) build. Nothing in this detailing grants D4, gate or production acceptance.
 
 ```text
 STATUS:      ACCEPTED FOR DETAILING, revision 9 (I7's step-8 selector to catalogue §8.3 step 8's wording); revision 8 (I7's step-8 population, SD-172, record item 111); revision 7 (C18-C24 as SD-164 to SD-170, record item 109). Drafted from the two read-only surveys and the four failed checks of
@@ -192,21 +191,31 @@ that has not ended (catalogue §10.4's definition, "neither integrated nor refus
    §5.10 (b) says that "the judgment does not support that integration, and the item takes a new iteration", and
    §8.3 step 7 says that such an integration "is refused as a new iteration". So the next iteration follows (catalogue
    §10.4). A latch, as end 3.
+10. **Execution partitioned** (revision 19; SD-282, stakeholder record item 149): an admitted, counted, lint-valid
+    whole-item `PARTITION` takes over the execution of the item whose whole candidate `X` is pending. End at that
+    ledger position `p`, recording `("10 execution partitioned", p, partition_record_id)`. This is the admitted
+    `COORDINATION_DECISION` record with outcome `PARTITION`, not the decision obligation it answers, its task's
+    result, a Git head or a part integration. No content move, review or frame is required. The whole obligation
+    survives; the end keys no decision and gives no whole-item re-dispatch. Its per-position order, historical
+    latch and consumers are detailed below. This end applies only on `ssds-rules/4`.
 
-Ends 3, 3a, 5, 7, 8 and 9 are derivation's latches. Each is the merit refusal the integration would meet, read before
-the Dispatcher submits, so that no candidate waits on an integration Admission must refuse (§10.3). Admission reads
-the same latches at step 7 (I6), so an integrating request that races one is refused, and nothing is admitted for a
-candidate derivation has ended (check N14).
+Ends 3, 3a, 5, 7, 8 and 9 are derivation's latches for merit refusals the integration would meet. End 10 adds
+an execution-ending event, not a new F35 merit code. Each is read before the Dispatcher submits, so that no
+candidate waits on an integration Admission must refuse (§10.3). Admission reads the same pending state at
+step 7 (I6), so an integrating request that races an end is refused and no ended candidate integrates (check
+N14). Never-lost records and their independently owed routes remain subject to their own admission rules.
 
-**Open exception in the as-built behavior (revision 19 proposal):** case (b) below leaves a whole candidate
-pending after a partition makes its integration permanently inadmissible under the unchanged contract. The purpose just stated does not
-justify that window; C-F5B-1 (§6) asks the stakeholder whether to close it or accept an explicit exception.
+**Partition window: decided, build owed (SD-282).** The as-built case (b) below leaves `X` pending after a
+partition makes its integration permanently inadmissible under the unchanged contract. I1's latch purpose does
+not justify that window. Accepted end 10 closes it at `p` once built and qualified, including under a live freeze;
+the as-built behavior is retained below as evidence, not as an accepted exception or an open choice.
 
 **A freeze waits** (C19). A blocking challenge on a subject whose structure `Δ_Σ(X)` changes makes `D_n[X]`
 not exist (§7.4 lists "source and destination challenge freezes" among the well-formedness checks). But the freeze
 is the head's state, and it lifts when the challenge is resolved: a new iteration changing the same structure would
-meet the same freeze. So, as F35 reads `FREEZE_*` for Admission, `X` stays pending. `REVIEW(X)` and every
-`REVALIDATE` about `X` are shown waiting on the challenge's `ADJUDICATE(c)`, and none is dispatched. Once the freeze
+meet the same freeze. So, as F35 reads `FREEZE_*` for Admission, the freeze alone leaves `X` pending; an
+independent end 10 still ends it. While it remains pending, `REVIEW(X)` and every `REVALIDATE` about `X` are
+shown waiting on the challenge's `ADJUDICATE(c)`, and none is dispatched. Once the freeze
 can no longer lift, because the subject's current revision is `REVOKED`, end 3a applies. This departs from
 §7.4's "§11 routes a new iteration" for a freeze only. It goes to C19 with its alternative (end 3a covering freezes
 too) and to the SD-120 batch.
@@ -266,6 +275,127 @@ re-dispatch") and §11.5 (3).
     wait), even where the support check would fail. Once the freeze lifts, end 9 fires at the first head where the
     check fails, unless another end holds at that head first.
 
+**End 10: historical latch and build contract (revision 19; SD-282).** This is a bounded extension of I1,
+not a change to the content-support predicate, item identity, partition lint or composite routing.
+
+- **Event and owner.** Extend the existing `PendingReading.candidate_end`/`_end_at` derivation owner
+  (`derivation/items.py`) through the whole-item holder, with no independent consumer-side partition filter.
+  For each admitted position `k` from `x`'s admission onward, resolve that same whole obligation in the historical
+  state at `k`. Read its counted, lint-valid partitions there, through `ItemObligation.partitions` and the
+  counting/lint owners it uses (`Items.counts_for`, `_valid_partition`, `Items.partition_spec`). A whole-item
+  partition has `replaces is None`; a part's re-partition is not a new whole-item event. The qualifying record
+  was admitted at `k` and replaces that whole execution. `p` is the first such position while `X` has not ended;
+  if more than one qualifies in one entry, use the existing `(position, record id)` partition ordering's first
+  record. `Partition.decision` is the partition **record id**, despite its field name. Preserve it in the end
+  tuple for provenance only: it is not a new coordination key. Rejected, uncounted, lint-invalid or another
+  item's partitions do not end `X`. Do not infer the event by parsing prose or by a Git-head change.
+- **Historical, not current validity.** Read validity and the ruleset in force at `p`, never the latest
+  contract or latest active partition. The candidate scan must include records-only admitted positions. Once
+  recorded, `("10 execution partitioned", p, record id)` survives re-partition, R1 invalidation, part progress and completion. Do not
+  rediscover the origin solely through today's `partition` property: that can be absent after R1, or name a
+  newer part's split. The historical read must not depend recursively on this candidate's `pending`, `route` or
+  `candidate_end`; preserve one latch owner. This detail adds no new persisted ledger record.
+- **Order and freeze.** Preserve any end at an earlier position. At one position keep the existing order:
+  end 3a, end 3 when its frame exists, end 5 when its frame exists, end 8, end 4 (including I12's added ends),
+  **then end 10, then end 9**. Thus existing same-position ends retain their labels and decision routes, and
+  SD-278's end 9 remains last. A live `FREEZE_*` wait alone is not an end; end 10 is read even while it holds,
+  because partition admission needs no candidate frame. End 3a still wins for a non-liftable freeze or another
+  no-frame cause at that same position. A part integration at a later `k` cannot replace end 10 with end 3 or 9.
+  Without a partition, revision 18's end-3/end-9 freeze and precedence behavior is unchanged. End 7 remains
+  inert until A12; its activation and ordering stay with that owner.
+- **Reach.** Only the whole item's candidate ends this way. Do not apply it to its surviving parts or to a
+  principal's `CONTRACT` candidate merely because those share `PendingReading`. Superseded parts retain §13.7's
+  existing required/not-required rule; I12's accepted inheritance of end 9 is unchanged. No end 10 on frozen
+  `/1`–`/3` (7a-R1, SD-229); do not reinterpret their earlier partitions as `/4` events. This introduces no
+  ruleset-adoption mechanism or retrospective migration.
+- **Consumers.** `pending(X)` becomes absent at `p`. I4 stops pending-only `REVIEW(X)` and the result/review
+  `REVALIDATE` routes. `Workflow._frame_evidence` stops selecting routes for `X`,
+  `frame_evidence_population(X)` is `None` (not an empty live population), and `CheckExecutor.runs` selects no
+  check run for `X`. `integration_due` fails its `pending` condition, so the Dispatcher submits no integration
+  and issues no pending-only task for `X`. Candidate work already in flight is not erased; its later returns
+  meet ordinary Admission rules, including never-lost salvage. End 10 grants no new admission permission.
+  The existing step-7 pending check refuses a racing whole-`X` integration `OBLIGATION_PREDICATE_UNMET` while
+  the whole remains open; other applicable refusal codes still accumulate. F35's merit list is unchanged.
+- **Continuing work.** The whole obligation, work key, plan acceptance and scope survive. At the fixture's `p`
+  the route is `partitioned:<partition_record_id>`; later it follows §13.7's composite route, including required
+  parts, item-level review and eventual discharge, not a permanently frozen route string. Retained integrated
+  work, discharged parts that later drift, objections and their independently owed decisions survive. A
+  standing adverse answer keeps `REVIEW(X)` as `REFUSED` under R47, including a never-lost late answer; stopping
+  pending work does not discard that record or its finding routes. Evidence/check work independently required
+  at the admitted head, for parts or for other candidates continues under its own conditions. No extra whole
+  iteration is charged by partition admission. If an R1 invalidates the partition, SD-175/C27(a) reopens the
+  principal's decision and retains discharged parts; it does not revive `X`. Subsequent whole work under the
+  amended contract needs a fresh candidate.
+- **Cache.** The build bumps `DERIVATION_VERSION` (`derivation/history.py`) and its literal expectations to the
+  next unused identity after the merged baseline (`ssds-derivation/19` at this detailing's `a80a8577`). Reserve
+  no fixed successor while slice 2a is concurrent. Old cache identities must not reuse a pre-end-10 pending
+  reading; qualify the existing cache rejection/rebuild path. No schema/ruleset version bump is implied.
+- **Owned regression expectations.** The separately authorized F5(b) build owner adds signed-fixture tests in
+  `orchestrator/tests/ssds/test_phase_g_judged_content_moved.py`, with expected values written from SD-282 and
+  this I1 contract, not copied from the implementation's output. Correct its "owed, unestablished" docstring:
+  construction and lifecycle acceptance are established; only tests actually added and passing are
+  regression-covered. The model and production-consumer qualifications remain distinct. Required cases:
+  1. **At `p`:** support still true, Git head unchanged, whole obligation still derived;
+     `candidate_end == ("10 execution partitioned", p, partition_record_id)`, `pending is None`, route exactly
+     `partitioned:<partition_record_id>`, unchanged required parts and iteration count. Exercise an unreviewed
+     `X` and a reviewed `X`, with no attempted integration needed to latch. Negative controls: invalid/refused
+     and unrelated partitions, a part re-partition, and an unaffected `CONTRACT` candidate.
+  2. **Later heads:** outside-`Δ(X)` and inside-`Δ(X)` part integrations both leave the same complete end tuple;
+     the separate case (a) controls still end at 9 and 3 respectively. Re-partition and an R1 invalidation before
+     any part integration must preserve `p` and its record id, even with `partition is None` after invalidation;
+     exercise retained discharged parts as well. Require the invalidation to leave `X` otherwise viable (no
+     competing end 5), so the no-revival assertion actually distinguishes the latch from suspension. The
+     decision reopens under SD-175; no old-`X` pending work returns. An R2 replacement keeps the old obligation
+     gone. Later completion takes the composite to discharge without reviving or relabeling `X`.
+  3. **Order/freeze:** partition under a live freeze ends at `p`; lifting it, with or without a reverted own-unit
+     move, cannot revive `X`. Same-position ties with earlier ends keep their labels/record keys; a tie with end
+     9 selects 10. Retain revision 18's no-partition freeze/own-unit-revert and `CONTRACT` controls. Forced ties
+     may isolate the end owner, but cannot substitute for real Admission of the records-only partition.
+  4. **Consumers, positive before/absent after:** before `p`, actually derive an unanswered READY `REVIEW(X)`;
+     in a companion reviewed trajectory stale the result and review by an admitted context move and derive
+     result `REVALIDATE` READY and review `REVALIDATE` WAITING on it. At `p` those pending-only obligations are
+     absent. Construct a non-empty frame-evidence population and a selectable evidence route through
+     `Workflow._frame_evidence`, and a missing runner-read check selected by `CheckExecutor.runs` with its
+     provider/key/budget conditions satisfied. After `p`, population is `None` and neither consumer selects
+     `X`; a previously selected check is no longer runnable on the new support. Include positive part/other
+     candidate or admitted-head controls so blanket evidence/check suppression fails. Pin `integration_due`
+     with `pending` unmet and no whole-item issue/submit in the Dispatcher, while required part work remains
+     eligible. Keep a standing adverse review as `REFUSED` and its still-owed finding route, including a late
+     never-lost answer. **The positive frame-evidence and check-run routes are blocking build tests:** the
+     earlier empty population and code reading do not cover them, nor does a model stand in for them.
+  5. **Admission races:** in the unchanged construction, the whole integration at `p` is rejected with
+     `{OBLIGATION_PREDICATE_UNMET}`; after either part integration the set is
+     `{OBLIGATION_PREDICATE_UNMET, STALE_RETAINED}`. Use real Admission with no pending predicate mocked. Once
+     every required part and item-level review discharge the whole, a further whole claim is refused
+     `OBLIGATION_DISCHARGED` (with any independently applicable codes); completion is an owed test, not a
+     previously executed probe. Neither refusals nor late passing returns reopen pending work.
+  6. **History/cache and compatibility:** cold and warm derivations agree before/at `p`, before/at both part
+     integrations, and before/after re-partition and R1 invalidation. Assert the whole tuple, pending state,
+     routes and consumer populations, including a replay whose current split no longer names the original
+     record. Verify old-cache rejection and fresh-checkpoint parity. Pin `/1`–`/3` without end 10, preserving
+     their as-built partition window and existing content/end behavior, not applying `/4` expectations to them.
+- **Mutants owed to that build:** remove end 10; sample only Git-head moves; gate 10 on a frame (miss the freeze);
+  read current rather than historical partition validity; replace its origin with a later partition's record;
+  use A′ (revive after invalidation); apply it to parts/`CONTRACT` or `/1`–`/3`; put 10 before keyed end 4 or after
+  9; dispatch a new whole iteration; retain pending-only frame/check selection or suppress legitimate part/head
+  work and never-lost adverse routes. Each must fail an owned expectation above; record the mutation and the
+  discriminating assertion. Existing end-9 mutants remain owed/covered on their own terms.
+- **Model owed to that build:** extend `qualification/ssds80/models/lifecycle_l4.py` and `cases_gl_l4m.py`, run
+  through `run_models.py`, and independently recheck. Add an explicit partition event with position/record
+  provenance and whole-versus-part execution state: `support_fails` cannot represent `p` because support still
+  holds there. Cases cover 10 at `p`, no whole pending work/dispatch, retained part and item-review routes,
+  no-progress parts, later inside/outside part integrations, re-partition, R1 invalidation without revival,
+  same-position precedence, freeze/lift and frozen systems. Retain existing end-9 and own-unit-revert cases.
+  Keep a separate whole-integration-admissibility oracle (from the composite predicate and step 7), never
+  infer admissibility from a READY review with an admissible answer. Model the as-built no-end window as a
+  refuted reading for `/4`, with a repeatable no-part-progress trajectory; a generic no-strand result must not
+  hide it. Refute drop/state/current-partition/wrong-route/wrong-order/freeze suppression readings. Bound and
+  report enumeration coverage; the model remains design evidence and does not exercise real consumers.
+
+**Build closure remains owed.** The coordinator assigns the F5(b) build and L10 roles (recheck N4). This
+one-file detailing implements none of the above tests, mutants, cache or model changes. The build must be
+separately authorized, completed and independently checked; until then §10 keeps the as-built disclosure.
+
 **The build of end 9** (revision 17 stated it as owed; built on `ssds-rules/4` at `76c09c8b` under SD-274; revision
 18 corrects its order and its tests, marked below):
 - **Where:** `PendingReading._end_at` (`derivation/items.py`), at a head where `frame.no_frame is None`, last among
@@ -312,22 +442,9 @@ re-dispatch") and §11.5 (3).
   - the own-unit-move member records end 3, not 9;
   - (revision 18) the retained same-prose enactment member (the challenge check's F5), case (a) below: end 9 at
     `Y`'s integration, cold and warm from a checkpoint before it; and end 3 where `Y` writes inside `Δ(X)`;
-  - **(revision 19, owed) Case (b), owned by the F5(b) build after C-F5B-1's cross-family check and stakeholder
-    acceptance, under either option:** add signed `/4` real-Admission/derivation regression in
-    `orchestrator/tests/ssds/test_phase_g_judged_content_moved.py`; its build owner also corrects that module's
-    "owed, unestablished" docstring, distinguishing constructed, accepted and regression-covered status.
-    Test the partition at `p`, whole-`X` integration refused `OBLIGATION_PREDICATE_UNMET`, and unchanged
-    `partitioned:<PARTITION-record-id>` route with the required parts/item-level review. Under **A**, assert the
-    new partition latch at `p`, no pending `X` work, and that later inside/outside-`Δ(X)` part integrations cannot
-    relabel its already latched end; end 9/end 3 remain case (a)'s controls, not expected ends of this ended `X`.
-    Also check A's explicit no-revival policy when a later R1 invalidates the partition; its subsequent route
-    follows that amended contract, not the now-invalid partition.
-    Under **B**, assert no end at `p`, the review/revalidation window (including a part that never integrates),
-    then end 9 at the outside part integration and end 3 at the inside one. Under both, assert racing whole
-    integration refusals at `p` and after the part integration (the latter also `STALE_RETAINED` in these members),
-    plus cold/checkpoint agreement before/at `p` and before/at the part integration. Exercise conditional frame
-    evidence and check-run selection as well as review/result revalidation at their real consumers; an empty
-    evidence population does not cover those positive routes. These checks block build closure until executed.
+  - **Case (b), revision 19 (SD-282):** the accepted expected end is 10 at `p`, not 9 or 3 at the later
+    part integration. The end-10 build contract above owns its repository tests, positive consumer routes,
+    docstring correction, cold/checkpoint and frozen-system expectations; all remain owed.
   - (revision 18) a pending `CONTRACT` candidate whose plan bytes the head carves into a unit of another kind ends at
     end 9 where no end of its own holds at that head (none does on the built member), and at that end 4 where one
     does (a tie forced at its owner); `CONTRACT` is then `READY`, a racing integrating request is refused, and a
@@ -341,11 +458,8 @@ re-dispatch") and §11.5 (3).
 - **Mutants:** the end dropped; the end not latched (read at the head only); the end read on `/1` to `/3`; (revision
   18) the end read before ends 8 and 4 (the build check's `ma`); the end read under a freeze (its `mb`); `W`'s
   same-key integrations restricted to `X`'s own plan (the F5 member).
-  - **Case (b), owed to the same post-acceptance build owner:** under A, drop the partition latch, forget its
-    original event when a later partition supersedes it, or dispatch a whole-item iteration instead of keeping the
-    partition route. Under B, wrongly end `X` at `p`, omit a part's same-key integrated work from the whole's `W`,
-    or read end 9 before end 3. The selected option's regression must discriminate these wrong readings; no
-    mutant has been executed for case (b) by this draft.
+  - **Case (b), revision 19:** end 10's mutants are owned in its build contract above; no case-(b) mutant
+    has been executed by this detailing.
 - **Models:** the lifecycle model owed at detailing (§7) gains the end. (Revision 18: met by
   `qualification/ssds80/models/lifecycle_l4.py` with its cases in `cases_gl_l4m.py`, run by `run_models.py`.)
   - **Events:** a support failure at an admitted head without an own-unit move; a later head restoring the content;
@@ -360,17 +474,8 @@ re-dispatch") and §11.5 (3).
     reads it at the lift, as `PendingReading._end_at` does (it reads end 3 only where a frame exists). I1's end 3 now
     states that exception, and the model holds the own-unit revert under a freeze (`own_unit_reverted`; the
     refuted reading `sees_reverted_move`).
-  - **Case (b), owed to the F5(b) post-acceptance build owner under either option:** extend `lifecycle_l4.py`
-    and `cases_gl_l4m.py` with an explicit partition event and whole-versus-part route state. The existing
-    `support_fails` event cannot represent `p`, where support still holds but whole integration is impossible;
-    the current model explicitly excludes partitions. Under A, check the new irreversible latch at `p`, no
-    whole review/revalidation work, partition routing, and no relabeling at a later part integration. Under B,
-    retain the pending whole, show its integration inadmissible and its conditional work routes still available,
-    then the outside end-9/inside end-3 successors, or an indefinitely repeatable no-part-progress window.
-    Keep the integration-admissibility oracle separate from derivation: a READY review with an admissible answer
-    is not proof that `X` can integrate. Preserve the window as an explicit residual, not a generic "no stranded
-    state" success. Run the cases and option-specific wrong readings through `run_models.py`; independently
-    recheck them. Model evidence does not replace the real-owner tests above. None is implemented here.
+  - **Case (b), revision 19:** the explicit partition event, separate integration-admissibility oracle,
+    cases and refuted readings are owned in end 10's build contract above. They remain unimplemented here.
 - **The retained same-prose enactment member** (the challenge check's F5; revision 18, after the build check's B2 and
   its bounded recheck, which built case (a)). Manual §5.10 (b): the work of a transformation is "every integrated
   enactment for an item revision with the same prose and fixed fields (§13.4), in any part, plan or partition,
@@ -384,8 +489,11 @@ re-dispatch") and §11.5 (3).
     integrates at `k`. `W` of `id(X)` is `{s1}`; over `M_k(X)` it is `{design, s1}`.
     - **Expected end:** `("9 judged content moved", k, None)`. `X` takes its next iteration, and `REVIEW(X)` stops.
     - **Where `Y` writes inside `Δ(X)`** (`pkg/sub/u.py` in `s1`): end 3 at `k`, which is read before end 9.
-  - **Case (b), the whole item's candidate across a `PARTITION` (revision 19, proposed): constructed on
-    `ssds-rules/4` through real Admission and derivation.** The fixture uses the same whole-item work key
+  - **Case (b), the whole item's candidate across a `PARTITION` (revision 19): as-built construction on
+    `ssds-rules/4` through real Admission and derivation, before end 10.** The construction below explains the
+    defect SD-282 resolves; its no-end and later end-9/end-3 observations are historical behavior, not the
+    accepted build expectations. End 10 instead records `("10 execution partitioned", p, partition_record_id)`
+    at step 3 and preserves it through step 4. The fixture uses the same whole-item work key
     throughout (Manual §13.4), two disjoint part scopes, and no change of item prose, fixed fields, contract,
     structure or plan acceptance at the partition. Its sequence is:
     1. The whole item's enactment `Z` writes `pkg/a.py` in `s1`, is accepted and reviewed in its frame, and
@@ -417,7 +525,8 @@ re-dispatch") and §11.5 (3).
        `OBLIGATION_PREDICATE_UNMET` alone and leaves `X` pending. A refusal of that predicate is not itself a
        merit end (I6).
        **Scope of "permanent":** this is not a theorem over arbitrary later contract amendments. Gate-lift
-       plan §4.7 C27(a) and `Items.partition_spec`/`ItemObligation.partition` allow an R1 tightening to invalidate
+       plan §4.7 C27(a) (accepted by **SD-175**, stakeholder record item 111) and
+       `Items.partition_spec`/`ItemObligation.partition` allow an R1 tightening to invalidate
        a split and reopen its decision. Recovery of this `X` after such an amendment has not been constructed;
        neither possibility nor impossibility is established here. Ordinary part progress, re-partitioning and
        completion under the unchanged contract do not make whole-`X` integration due.
@@ -444,11 +553,11 @@ re-dispatch") and §11.5 (3).
       I1's no-futile-integration purpose, end 9's no-futile-review/revalidation rationale, catalogue §10.4's
       "only while what it judged can still be current", and §13.7's dead superseded-part analogue all bear on
       whether this window is acceptable. Preserved item/work identity explains the absence of content ends;
-      it does not decide the lifecycle policy. C-F5B-1 (§6) asks that genuinely new question. SD-278 left case
-      (b) open, so this draft's unsupported intended reading is repaired without challenging a settled answer.
+      it does not decide the lifecycle policy. SD-278 left case (b) open; SD-282 now answers C-F5B-1 (§6) with
+      end 10. This window is the pre-build behavior, not an intended exception.
     - **Part-integration reading (N1):** while `X` remains pending, the two ends at `k` follow §5.10 (b),
-      §13.4 and SD-278's order. Under C-F5B-1 option A, `X` would already have ended at `p`, so neither is its
-      later end. Ending the old whole candidate
+      §13.4 and SD-278's order. Under accepted C-F5B-1 option A (SD-282), `X` ends at `p` once end 10 is built,
+      so neither is its later end. Ending the old whole candidate
       does **not** cancel the partition or dispatch another whole-item task: in these members the route
       remains `partitioned:<PARTITION-record-id>`, the integrated part is discharged, and the other part still needs
       work. I1's ordinary next-iteration consequence does not bypass §13.7's parts and item-level review.
@@ -467,16 +576,19 @@ re-dispatch") and §11.5 (3).
       The realized record is the fixture's requests, admitted/refused records, positions, content sets, end
       labels and routes, for the cross-family reviewer and stakeholder to check this reading. Inspectability
       for this draft is **answered through the scratch report only**; no product retention/projection change
-      or additional product surface is requested. Cross-family review and stakeholder acceptance remain owed.
+      or additional product surface is requested. The Claude recheck at `0d706e50` passed the repaired design;
+      SD-282 accepted it with option A. That recheck and acceptance do not execute end 10's build obligations;
+      this fold-through still needs the Claude recheck.
 
 **Replaces:** `Items.pending` (`derivation/items.py:452-466`). It requires clean conformance, so it ends a sound
 candidate on any state-dependent `INCOMPLETE`; that is detailing N4.
 
 **Closes:** detailing check B1 (the second gap), N3 and N4; batch 7 check B4; design check B1, B2 (with I11), N4, N7
 and N14; with SD-268 (a), SC-F-REBASE-REVIEW-1's unbounded wait on `ssds-rules/4`, and its check's F1 (revision 17)
-and F5 **case (a)** (revision 18, built). F5 **case (b) remains open**: revision 19 establishes its as-built
-construction, with C-F5B-1, the cross-family recheck, stakeholder acceptance, and the owned tests/mutants/model
-case still owed. Scratch construction closes neither the lifecycle decision nor build qualification.
+and F5 **case (a)** (revision 18, built). F5 **case (b)'s lifecycle choice is closed by SD-282**: revision 19
+accepts A and details end 10. Its as-built construction is established; this fold-through's Claude recheck and
+the separately authorized build's cache, tests, mutants, model cases and independent qualification remain owed.
+Scratch construction and design acceptance do not retire the runtime window or close build qualification.
 
 ### I2. The own-unit move
 
@@ -641,7 +753,11 @@ task. C11 (SD-159) makes a second result of one task impossible. This is recorde
 - **Once `x2` is admitted,** the review, still naming `x`, is non-current, so `REVALIDATE(review)` is derived, held by a
   reviewer. Its answer names `x2`. That is "the task result's first" (§10.4).
 - **A context move that stales only the review** derives its `REVALIDATE` directly.
-- **After `X` ends** (I1), none of these is derived.
+- **After `X` ends** (I1), none of these pending-only revalidations is derived. End 10 (SD-282) also stops
+  pending-only `REVIEW(X)` at the partition position, including under a live freeze. A standing adverse answer
+  still keeps `REVIEW(X)` derived as `REFUSED` (catalogue §10.4, R47), and never-lost late adverse answers and
+  their independently owed routes survive. The parts' and item-level review routes are not reviews of this
+  ended whole candidate; they continue as §13.7 requires.
 - **After integration,** none is derived either (SD-40).
 
 `REVIEW(X)` itself is answered once (§10.3). A revalidated review is a separate obligation, and its answer is the
@@ -887,7 +1003,8 @@ reason judges the candidate itself:
 - `REGRESSION`.
 
 These **wait**, leaving `X` pending:
-- `CONFORMANCE_INCOMPLETE` and `OBLIGATION_PREDICATE_UNMET`;
+- `CONFORMANCE_INCOMPLETE` and `OBLIGATION_PREDICATE_UNMET`, unless an independent I1 end has already latched
+  (in particular end 10 at the partition: the non-merit refusal cannot revive `X`);
 - I7's `OBLIGATION_EVIDENCE_UNRERUN`;
 - `FREEZE_*` (I1's freeze wait, C19) and `ENACTMENT_MISSING`;
 - under A12, the adoption condition's refusals.
@@ -896,13 +1013,14 @@ These **wait**, leaving `X` pending:
 answerable by a derived route, or matched by a derivation latch that ends `X` once it can no longer be answered:
 - a wait on evidence has `REALIZE`, `RERUN`, `READING` or `ASSESS` derived;
 - a wait on a review has its `REVALIDATE` or `REVIEW(X)`:
-  - **on `ssds-rules/4`**, while `X` is pending, that is, while the support check (SD-268 (a)) has held at every
-    admitted head from `x`'s admission on. At the first head where it fails, I1's end 9 latches and ends `X`
-    (revision 17; SD-268 (b)), even if a later head would satisfy the check again;
+  - **on `ssds-rules/4`**, only while `X` is pending under all I1 ends. A support failure at an eligible head
+    ends `X` at end 9 (SD-268 (b)), read last under SD-278; a whole-item partition instead ends it at end 10
+    at `p` (SD-282), even with support still true or a live freeze. Neither a later restored support check nor
+    partition invalidation revives the candidate. End 10's pending-only work stops through the consumers in I1;
   - **on `ssds-rules/1` to `/3`** (frozen, 7a-R1, SD-229) there is no end 9. A candidate whose labels the head
     changed, whether or not its bytes moved into a unit of another kind, waits with no bound unless another end
-    (end 5, say) ends it (SC-F-REBASE-REVIEW-1). This is the one exception to this list on those systems, disclosed
-    in §10;
+    (end 5, say) ends it (SC-F-REBASE-REVIEW-1). They also have no end 10 and retain the as-built partition
+    window. These frozen-system exceptions are disclosed in §10;
 - a freeze has the challenge's `ADJUDICATE(c)`;
 - a missing enactment acceptance has its prospective acceptance, and an adverse one is I1's end 4 (re-check N-d);
 - an adoption condition that can still hold has the human's `ABSORB` (A12) waiting to be answered, and one that can
@@ -1340,6 +1458,7 @@ SD-177 and SD-178's "re-submit ... as a new request"; §12.3, §13.1, §13.4, §
 | SD-70 ("a frame derives none") | lifted for frames of pending candidates at L5 | I7 |
 | SD-161 (A12) | composed; A12 needs two alignments (R38; the refused integration) | I11 |
 | Manual §5.10 (b) and §8.3 step 7 (judged content that no longer matches: a new iteration); catalogue §10.4 (an integration refused for stale retained units is a new iteration; `REVIEW(X)` derived only while what it judged can still be current) | realized by end 9 (revision 17, SD-268 (b)), read through SD-268 (a)'s support check on `ssds-rules/4`; `/1` to `/3` frozen | I1, I6 |
+| SD-282; catalogue §10.4 (pending routes and never-lost judgments); Manual/catalogue §13.7 (partitioned execution) | accepted end 10, build owed on `/4`; preserves composite routing and objections; Manual/catalogue edits, if any: none identified (§6) | I1, I4, I6 |
 
 ## 6. Confirmations owed to the stakeholder
 
@@ -1591,57 +1710,57 @@ detailing. Until this is decided, the plan's uncovered items wait, named and fai
 
 Recommended: (a).
 
-**C-F5B-1 — the whole candidate after a partition (revision 19; answered option A by SD-282, record item 149).** At `p` the as-built
-case (b) in I1 keeps `X` pending although no integration of it can become admissible under the unchanged contract.
-Its content support still
-holds, so end 9 cannot name the cause. SD-278 explicitly left this case open. The stakeholder is asked to choose:
+**C-F5B-1 — the whole candidate after a partition (revision 19; answered A by SD-282, record item 149).**
+The Claude recheck at `0d706e50` passed the repaired proposal; SD-282 accepted it and option A. The alternatives
+below retain the choice and cost history. They are not open implementation options.
 
-- **(A) End the whole item's pending candidate at the partition's admitted position `p` (recommended).**
-  Propose a distinct I1 **end 10, "execution partitioned"**, an irreversible derivation latch on `/4` for a
-  pending whole-item candidate when an admitted, effective `PARTITION` replaces its execution with parts.
-  It keys no new decision. Preserve any earlier end; at `p` this records-only cause does not require a frame,
-  a support failure or a review. It is separate from end 6 (the whole obligation survives) and end 9 (no judged
-  content moved). In the ensuing design amendment, specify its placement without changing accepted ends'
-  relative order or end 9's last position, and qualify its behavior under a live freeze. The proposed rule ends
-  at `p` even then: unlike a freeze, ordinary progress of the partition cannot make `X` integrable.
-  At `p` the route stays `partitioned:<PARTITION-record-id>`; there is no fresh whole-item dispatch or automatic
-  consumption of a new iteration. Required parts, retained work, objections and item-level review remain.
-  Pending-only review/revalidation, frame evidence and check selection for `X` stop; never-lost adverse records
-  and their independently owed routes are retained. Later part integrations cannot replace this latched end
-  with end 9/end 3, nor can re-partitioning revive it. This is intentionally irreversible even if a later R1
-  invalidates the partition (I1's scope caveat): any subsequent whole-item work needs a fresh candidate.
+- **(A) End the whole item's pending candidate at `p` — accepted.** End 10, **execution partitioned**, is an
+  irreversible `/4` latch keying no decision. I1's end-10 contract is the detailed owner: original position and
+  partition record, existing ends before it and end 9 last, no frame prerequisite, no later relabeling or revival.
+  It stops pending-only review, revalidation, frame evidence, checks and dispatch while preserving §13.7's
+  partition route, required parts, retained work, objections and item-level review. An R1 invalidation may
+  reopen the decision under SD-175/C27(a), but subsequent whole work needs a fresh candidate.
 
-  **What follows acceptance of this option:** the D3 design owner writes and checks the latch amendment in
-  I1/I4/I6 and reconciles the affected §10.4/§13.7 lifecycle text with the Manual/catalogue owners through their
-  acceptance process; this proposal does not itself edit or accept those owners. Then the separately authorized
-  F5(b) build owner implements the end at the real pending/Admission consumers, updates derived-cache identity
-  when needed, and completes the case (b) repository test, docstring correction, mutants and explicit partition
-  model event/cases owned in I1. Verify stopped pending-only consumers, cold/warm history, no revival and no
-  whole-route escape; preserve existing end-9, freeze and `CONTRACT` behavior. §10's same-key churn disclosure
-  narrows for this whole candidate: it ends at `p`, not again at each part integration. Recheck before closure.
-- **(B) Keep no end at `p` and expressly accept the window.** No new latch or end number; the as-built behavior
-  becomes intended only after acceptance. I1 and §10 must state the exception to the no-futile-work rationale:
-  `X` can stay pending indefinitely although non-integrable under the unchanged contract, with conditional review, revalidation,
-  frame-evidence and check work still available. The D3 owner must reconcile that exception with catalogue
-  §10.4 at its real owner, not infer approval from preserved item identity. A review can be admissible/current
-  without ever enabling integration of `X`. The L10 owner must disclose the window and resource cost, including
-  a part that never integrates, alongside same-key churn; neither a finite probe nor a generic model liveness
-  check establishes a time bound. No consumer suppression or automatic timeout is implied by B.
+  **Cost and next work:** a new lifecycle end, cache identity, real-consumer regression, mutants, model event
+  and independent check, all owned in I1. The coordinator assigns the F5(b) build and L10 roles (N4); this
+  detailing does not perform or authorize their work. The lost reuse case is the narrow case described under
+  B, explicitly given up by SD-282. §10 discloses the old window until build qualification and its retirement
+  afterward; scratch construction and design acceptance alone do not retire it.
 
-  **What follows acceptance of this option:** the F5(b) build owner adds the real-owner case (b) regression,
-  docstring correction and B-specific mutants from I1 even though no production behavior change is expected.
-  The same owner extends the lifecycle model with the partition event, whole integration unavailable under
-  that contract, conditional pending work, the no-progress window and part-integration successors. The D3 and
-  L10 owners reconcile their disclosures; the model must not conceal this residual in a blanket no-strand
-  claim. Recheck those artifacts before closure.
+  **Manual/catalogue reconciliation, if any (N2):** none is identified as owed by this detailing. End 10 is a
+  design-only early latch, as ends 7 and 8 are; catalogue §10.4's pending routes and never-lost exception remain,
+  and Manual/catalogue §13.7 already separate execution from item identity, require parts and item-level
+  review, and reject a superseded part's in-flight integration. SD-282 supplies the whole-candidate end;
+  neither preserved item identity nor these analogues alone supplied that policy. I1/I4/I6 now state it without
+  changing those owners' routes or judgment semantics. If build or recheck exposes an actual incompatible
+  text, return it to its D3 owner and reconcile **if any** change is needed through that owner's acceptance
+  process; do not invent a required amendment or silently edit the Manual/catalogue. Accepted text shown
+  contradictory or unrealizable requires a Serious Challenge at that earliest owner.
+- **(B) Keep no end at `p` and expressly accept the window — not selected.** This would preserve the as-built
+  whole candidate although its integration is permanently unavailable under the unchanged partitioned
+  contract, with conditional review/revalidation/frame-evidence/check work and potentially unbounded cost if
+  parts do not progress. It would need an explicit exception to I1's purpose and reconciliation at catalogue
+  §10.4, plus L10 disclosure; no timeout or consumer suppression followed from B. Its positive regression,
+  docstring correction, mutants and model would have had to show both the no-progress window and later
+  outside-`Δ(X)` end 9/inside-`Δ(X)` end 3, with integration admissibility separate from review readiness.
 
-**Recommendation: A.** It stops spending work on a candidate whose integration the partition makes unavailable and
-matches I1's purpose for early latches, while preserving the partition's legitimate work. Its cost is a new
-accepted lifecycle rule, build and qualification, and forgoes reuse of `X` if an eventual amendment could restore
-it; B avoids that rule but accepts potentially unbounded futile candidate work while the partition holds.
-This recommendation is the GPT-family designer's proposal, not a stakeholder decision. The
-Claude recheck and stakeholder choice remain open; if the chosen amendment cannot reconcile the applicable
-owners, raise a Serious Challenge there rather than build around them. Neither option changes frozen `/1`–`/3`.
+  **The narrow reuse benefit (N3):** gate-lift plan §4.7 C27(a), accepted by **SD-175** (record item 111),
+  permits an R1 tightening to invalidate a partition and reopen its decision. B might then reuse `X` only if
+  invalidation precedes any work-changing part integration (otherwise end 9 or 3 already latches), and no other
+  end such as 5 intervenes. Even then the principal must re-decide and that `X` competes with the new decision.
+  This recovery was not constructed; no possibility/impossibility proof is claimed. SD-282 gives up that reuse.
+- **(A′) Suspend while partitioned, revive on invalidation — rejected (N1).** This would be a state rather than
+  I1's latch. Reviving `X` after the principal's new decision is in flight can leave two live candidates, the
+  same reason I1's end-3 "Reads" rejects revival after a revert. It would also need coordinated suspension and
+  revival across every pending consumer. A's irreversible end avoids those obligations and matches SD-282's
+  explicit surrender of B's reuse case; A′ is not an admissible build of A.
+
+**Decision rationale:** A stops work that cannot make `X` integrable under the partition while keeping the parts'
+legitimate work. The earlier GPT-family recommendation is now the stakeholder's recorded selection, not an open
+question. No new design question is raised here. Frozen `/1`–`/3` are unchanged. The positive frame-evidence and
+check-run routes remain **unexecuted blocking build tests** (N5); the prior probe and Claude recheck covered an
+empty frame-evidence population and source reading only. This fold-through, including the N1-N5 dispositions,
+awaits the Claude recheck; end 10 is not built or qualified by it.
 
 ## 7. Build parts, in order
 
@@ -1814,16 +1933,18 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
   scope after `X`'s base ends a pending `X`: end 3 where it changes a unit of `Δ(X)`, else end 9. That is a
   re-iteration per such integration while `X` is pending. It follows the Manual's definition of the work, and it is
   disclosed at L10. For F5 case (b), ending the whole candidate keeps the partition route, not a new whole-item
-  task. If C-F5B-1 A is accepted and built, that candidate already ends at `p`, so the later part integrations
-  do not end it again; the general rule still applies to candidates that remain pending.
-- **Whole-candidate partition window** (revision 19 proposal, C-F5B-1 in §6): as built on `/4`, the partition
-  leaves `X` pending unable to integrate under the unchanged contract (I1 states the R1-invalidation limit).
-  Until another end (the part integration in I1's members),
-  its review/revalidation and conditional frame-evidence/check work remain available; without such an event
-  the window has no bound. The F5(b) D3 owner must resolve C-F5B-1. Under B this is an expressly accepted
-  residual the L10 owner must disclose, with the normal readiness/provider/budget conditions and the probe's
-  coverage limits. Under A, L10 discloses it until the accepted latch is built and qualified, then records its
-  retirement on `/4` and the narrowed case-(b) churn. Neither this draft nor a passing scratch probe retires it.
+  task. Under accepted SD-282, once end 10 is built and qualified that candidate ends at `p`, so later part
+  integrations do not end it again; the general rule still applies to candidates that remain pending.
+- **Whole-candidate partition window** (revision 19; C-F5B-1 **decided A**, SD-282): at the detailing baseline
+  `a80a8577`, `/4` still leaves `X` pending but unable to integrate under the unchanged contract (I1 states the
+  R1-invalidation limit). Until another end, its review/revalidation and conditional frame-evidence/check work
+  remain available; without such an event the window has no bound. This is an **as-built residual until end 10
+  is built and qualified**, not an accepted permanent exception. The L10 owner discloses it with the usual
+  currency/provider/budget/scheduling conditions and the earlier probe's limits: positive frame-evidence and
+  check-run routes were source reading only, still blocking build tests in I1. After qualification, record the
+  window's closure at `p` on `/4` and the narrowed case-(b) churn. Frozen `/1`–`/3` retain their as-built window;
+  no retrospective fix or unmeasured time bound is claimed. Neither this detailing nor a passing scratch probe
+  retires the residual.
 - **A12's two alignments** (I11) are owed by the A12 session. Until A12 is accepted, adopting integrations stay
   refused.
 - **Key retirement** (I1 end 8) ends every pending candidate bound to the retired key's envelopes. A re-issue path
@@ -1871,15 +1992,21 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 
 ## 11. Revisions
 
-**Revision 19 (accepted by SD-282, C-F5B-1 option A; bounded repair after Claude's NO-PASS on `3f609ecb`, B1/B2; recheck PASS).** I1 establishes F5 case
-(b)'s as-built construction and permanent whole-integration refusal, including the pending work window; §6 asks
-C-F5B-1 rather than calling no-end intended. I1 assigns the selected option's repository tests, docstring
-correction, mutants and partition model event to the post-acceptance F5(b) build owner; §10 carries the L10
-disclosure. The revision-18 entries below saying "owed and unestablished" describe that historical state:
-construction is now established by scratch evidence, but lifecycle acceptance and repository qualification
-remain owed. Revision 18's accepted precedence, `CONTRACT` inheritance and freeze exception remain unchanged.
-The repaired draft still needs the cross-family recheck and stakeholder acceptance; no option or build is
-authorized by recording this revision.
+**Revision 19 (accepted by SD-282, C-F5B-1 option A; bounded repair after Claude's NO-PASS on `3f609ecb`, B1/B2;
+recheck PASS at `0d706e50`).** I1 establishes F5 case (b)'s as-built construction and its whole-integration
+refusal/window. SD-282 closes the lifecycle choice: end 10 at the partition position, an irreversible `/4` latch
+keying no decision; partition work and objections remain. This fold-through details the original record, order
+before end 9 with earlier ends preserved, freeze behavior, stopped/continuing consumers, historical replay,
+cache, repository tests and their docstring, mutants and explicit partition model event. I4/I6 carry the same
+rule. §6 retains A/B as decision history, rejects suspension-and-revival A′, cites SD-175 beside C27(a), states
+Manual/catalogue cost as "if any" (none identified), and keeps positive frame/check routes blocking. §10 retains
+the as-built disclosure until build qualification and records the accepted way it closes.
+
+Revision 18's accepted precedence, `CONTRACT` inheritance and end-3 freeze exception are unchanged. Its entries
+below saying "owed and unestablished" or "open" describe that historical state: construction and lifecycle
+acceptance are now established, but this fold-through awaits the Claude recheck, and repository regression,
+mutants, cache and model qualification remain owed to the separately authorized F5(b) build. No new acceptance,
+D4 authorization or runtime/gate qualification is conferred by recording this revision.
 
 **Revision 10 (gate-lift plan revision 80, L6's detailing; survey A1).** I10's table offered `DECLINE` on the late
 revert's `COORDINATE(plan)`. The human's `REJECT` there is an R3 decision on a §15.4 `CRITICAL` floor, catalogue
