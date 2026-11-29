@@ -23,11 +23,14 @@ witness and revalidation paragraphs:
 > independently eligible as owner or designated stakeholder can act only through the earlier separate human
 > route, under all its existing conditions. The list grants no gate or other judgment authority. `/1`–`/3`
 > refuse policy objects containing this key. The checked and accepted G2 register S-42 row owns the exact
-> grammar, policy-adoption, cache and boundary-specific refusal treatment; it has no force while proposed.
+> grammar, policy-adoption, cache and boundary-specific refusal treatment.
 
 ## Application and closure
 
-Apply only after the checks and stakeholder acceptance of this wording and S-42. Add the ordinary catalogue
+This draft and the proposed S-42 row have no force while proposed. Apply only after the checks and stakeholder
+acceptance of this wording and S-42. The acceptance decides whether to allocate an amendment number; none is
+chosen here. S-42 separately proposes `SCHEMA_POLICY` through Stage S and G2 revision 15; its code membership
+and adoption-time validator remain unbuilt and require that same acceptance route. Add the ordinary catalogue
 lifecycle note at application time, never claim application from this draft's existence. Preserve A14's exact
 root/target, non-authorship, evidence, conflict, currency and typed question/answer contract. This is an encoding
 of already accepted permission, not an expansion of the eligible capacities or of the gate-holder privilege.

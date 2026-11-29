@@ -13,6 +13,7 @@ not implementations or qualifications of those real owners. P is an explicit fin
 source graph: the model checks closure/coverage, not production target discovery.
 """
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 import re
 
 CLASSES = frozenset({'NON_MATERIAL_LIMITATION', 'MATERIAL_UNCERTAINTY', 'BLOCKER',
@@ -30,7 +31,7 @@ class ClearancePolicy:
 
     human identities/authorship/ordinary eligibility remain supplied facts. The parser checks
     syntax only: a well-formed unknown id cannot authenticate or confer relief.
-    present=False distinguishes an absent key from an explicitly malformed null.
+    present=False represents an absent key; TOML has no null value.
     """
     domain: str = 'D3'
     owner: str = 'human:owner'
@@ -40,27 +41,36 @@ class ClearancePolicy:
 
 
 def stakeholder_key(policy, reading='proposed'):
+    """Symbolic grammar verdict mapped to S-42's proposed adoption refusal, not Admission.
+
+    A real parser returns an error; the unbuilt adoption validator must emit SCHEMA_POLICY.
+    """
     if not policy.present:
         return 'PARSED', ()
     if policy.system != '/4' and reading != 'stakeholder_old_system':
-        return 'SCHEMA_OBJECT', ()
+        return 'SCHEMA_POLICY', ()
     values = policy.members
     if (not isinstance(values, list)
             or not all(isinstance(v, str) and re.fullmatch(r'human:[\x21-\x7e]{1,200}', v)
-                       and not any(c in v for c in '*?[]') for v in values)
+                       and (reading == 'stakeholder_glob_expansion'
+                            or not any(c in v for c in '*?[]')) for v in values)
             or len(set(values)) != len(values)):
-        return 'SCHEMA_OBJECT', ()
+        return 'SCHEMA_POLICY', ()
     return 'PARSED', tuple(sorted(values))
 
 
-def clearance_permission(policy, actor, domain, authenticated_humans, reading='proposed'):
+def clearance_permission(policy, actor, domain, authenticated_humans, reading='proposed', *, gate_holder=False):
     """Only policy qualification for the existing human route, never a gate/record admission."""
     status, members = stakeholder_key(policy, reading)
     if status != 'PARSED' or (policy.system != '/4' and reading != 'stakeholder_old_system'):
         return False
     if domain != policy.domain or actor not in authenticated_humans:
         return False
-    return actor == policy.owner or actor in members or reading == 'stakeholder_trusted_default'
+    if reading == 'stakeholder_holder_bars' and gate_holder:
+        return False
+    return (actor == policy.owner or actor in members or reading == 'stakeholder_trusted_default'
+            or (reading == 'stakeholder_holder_admits' and gate_holder)
+            or (reading == 'stakeholder_glob_expansion' and any(fnmatchcase(actor, m) for m in members)))
 
 
 def cached_stakeholder_key(cache, policy_digest, policy, reading='proposed'):
@@ -228,6 +238,7 @@ class Resolution:
     before_gate: bool = True
     stakeholder_policy: ClearancePolicy | None = None
     human_actor: str = 'human:owner'
+    gate_holder: bool = False  # independent fixture capacity; confers no clearance permission
     target_domain: str = 'D3'
     authenticated_humans: frozenset[str] = frozenset({'human:owner', 'human:stakeholder', 'human:holder'})
 
@@ -249,12 +260,14 @@ def effective(r, reading):
         # 'review_only_a' is C76 A without C, not chosen.
         permitted = (r.owner_authorized if r.stakeholder_policy is None else
                      clearance_permission(r.stakeholder_policy, r.human_actor, r.target_domain,
-                                          r.authenticated_humans, reading))
+                                          r.authenticated_humans, reading, gate_holder=r.gate_holder))
+        owner_exception = (reading == 'stakeholder_owner_exception' and r.stakeholder_policy is not None
+                           and r.human_actor == r.stakeholder_policy.owner)
         return (reading != 'review_only_a' and r.human_authenticated and permitted
                 and r.human_answer and r.exact_attention and r.typed_content
                 and r.separate_gate_request and r.before_gate and r.route_available
                 and r.current and r.acting and r.qualified and r.evidence_available
-                and r.independent and r.independent_of_asserter)
+                and (owner_exception or (r.independent and r.independent_of_asserter)))
     if r.authority != 'REVIEW':
         return False
     if reading == 'self_relief':  # C76 B (not chosen) and any self/asserter relief
