@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 proposed_revision: 19
-proposal_lifecycle: F5 case (b) only; proposed, not accepted; binds only after the cross-family check and the stakeholder's acceptance; no D4 authorization
+proposal_lifecycle: F5 case (b) only; accepted (SD-282, record item 149) after the Claude check and recheck at 0d706e50, with C-F5B-1 answered option A (end 10, execution partitioned); its text's fold-through of A is owed; built later
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
 status: accepted for detailing at revision 10; revision 18: end 9's place among the ends stated (read last at each head), the expected end of its `CONTRACT` member, the F5 member specified (a same-key item of a second plan; its bounded recheck) with its partition case kept owed, the reach cited to SD-274, a same-key churn disclosed in §10, and the lifecycle model's end 9 restored as an obligation and met (after the end 9 build check, NO-PASS B1 and B2, notes N1, N2 and N4, its bounded recheck, B2 still open, and the cross-family review of `26e9ed8c`, B1); checked: the second recheck PASS at `864f3e01` (B2 closed for this build, F5 case (b) owed), the model check PASS at `f37f7d8b`, and the Codex recheck PASS at `e16de9ea` (B1 closed), its precedence, the `CONTRACT` inheritance and the end-3 freeze exception then accepted by SD-278 (stakeholder record item 147; gate-lift plan revision 222), I1's end 3 now stating the exception; merged in round 220 with cache `ssds-derivation/19` (gate-lift plan revision 221); revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
 created_date: 2026-11-06
@@ -16,7 +16,7 @@ d4: not authorized by this document; L4 to L7 are detailed and built from it onl
 
 # SSDS 8.0 G2 integration design (gate-lift steps L4 to L7)
 
-**Revision 19 — proposed (F5 case (b) only; repaired after the Claude check of `3f609ecb`, B1/B2).** The
+**Revision 19 — accepted (SD-282, record item 149; F5 case (b) only; repaired after the Claude check of `3f609ecb`, B1/B2; C-F5B-1 answered option A: a new end 10, "execution partitioned", ends the whole candidate at `p`; the text below still states the choice as open, and its fold-through is owed).** The
 construction establishes the **as-built** whole candidate across a `PARTITION`: no end at its admitted position
 `p`, although no integration of that candidate can become admissible under the unchanged partitioned contract.
 Its pending window can persist
@@ -1591,7 +1591,7 @@ detailing. Until this is decided, the plan's uncovered items wait, named and fai
 
 Recommended: (a).
 
-**C-F5B-1 — the whole candidate after a partition (revision 19, proposed; unanswered).** At `p` the as-built
+**C-F5B-1 — the whole candidate after a partition (revision 19; answered option A by SD-282, record item 149).** At `p` the as-built
 case (b) in I1 keeps `X` pending although no integration of it can become admissible under the unchanged contract.
 Its content support still
 holds, so end 9 cannot name the cause. SD-278 explicitly left this case open. The stakeholder is asked to choose:
@@ -1871,7 +1871,7 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
 
 ## 11. Revisions
 
-**Revision 19 (proposed; bounded repair after Claude's NO-PASS on `3f609ecb`, B1/B2).** I1 establishes F5 case
+**Revision 19 (accepted by SD-282, C-F5B-1 option A; bounded repair after Claude's NO-PASS on `3f609ecb`, B1/B2; recheck PASS).** I1 establishes F5 case
 (b)'s as-built construction and permanent whole-integration refusal, including the pending work window; §6 asks
 C-F5B-1 rather than calling no-end intended. I1 assigns the selected option's repository tests, docstring
 correction, mutants and partition model event to the post-acceptance F5(b) build owner; §10 carries the L10

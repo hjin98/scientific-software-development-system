@@ -2115,6 +2115,46 @@ The decisions:
 
 No admitted record changes.
 
+**149. The 2026-11-29 questions Q33-Q35 answered (2026-11-29).** The author batched Q33-Q35
+(`scratch-l9-2026-11-20/QUESTIONS-2026-11-23.md`, untracked), each with a recommendation (Q33 accept G2 workplan
+revision 15 and the catalogue insertion; Q34 option A; Q35 option A), and asked in the session:
+
+> Accept my recommendations for Q33-Q35 (accept rev 15; C-F5B-1 option A; dispose the old PG12-Q legs)?
+
+The stakeholder replied:
+
+> Accept all three
+
+The decisions:
+- **SD-281 (Q33):** G2 workplan revision 15 is **accepted** on the text checked at `6c8ed5de` (`codex/sd280-register`):
+  Stage S batch 15's S-42 and its register row, the concrete form of SD-280. On `ssds-rules/4` the optional
+  `[domains.<D>] missing_record_stakeholders` list holds unique exact human ids; absent or empty designates nobody;
+  no wildcard or glob forms; unknown ids grant nothing; the owner listed gains no exception to non-authorship;
+  gate-holder status alone clears nothing, while "A holder explicitly designated as stakeholder or independently
+  eligible owner may act in that separate capacity earlier, as M §13.5 already permits; the key does not disqualify
+  dual-role humans" (R42-7, accepted knowingly); `/1`-`/3` refuse the key, even empty, refusing the adoption and
+  keeping the prior policy; the proposed refusal code `SCHEMA_POLICY`. Its checks: Claude check PASS on `4a4bd6e1`
+  (notes N1-N9), Codex repair `6c8ed5de`, Claude recheck PASS, and an independent Codex check PASS
+  (`CODEX-REV15-CHECK.md`). The catalogue §13.5 insertion (`PROPOSED-MISSING-RECORD-STAKEHOLDERS-AMENDMENT-DRAFT.md`)
+  is accepted as **amendment A16** and applied; no Manual text changes. Not built: the adoption-time validator needs
+  a ruleset-adoption owner that is not built yet, and `SCHEMA_POLICY` must be placed in a closed schema-version
+  reason vocabulary (Manual §3.6, §27.2; catalogue §8.4) when it is built.
+- **SD-282 (Q34, C-F5B-1):** option **A**. On `ssds-rules/4`, an admitted `PARTITION` of an item ends the whole
+  item's pending candidate at the partition's position, as a new I1 end 10, "execution partitioned", a latch that
+  keys no decision. The partition route, the required parts, retained work, objections and the item-level review
+  are kept, and no further whole-item task is dispatched. Integration design revision 19 (`codex/f5b` at
+  `0d706e50`; Claude check NO-PASS on `3f609ecb`, repaired, recheck PASS) is accepted with this answer; its text is to
+  state A as decided. The narrow case B kept (a later contract tightening that invalidates the partition before any
+  part integrates) is given up. Built later with its cache bump, tests, mutants and model event.
+- **SD-283 (Q35):** option **A**. PG12-Q step 2's R8 shadow-boundary legs that no window covered (the builders' and
+  reviewers' clones for slices 1-3, the Claude check at `d4dc9c8f` and the Codex review at `74185f2a`) and window 3's
+  own clone command, run before its snapshot, are disposed as a disclosed known limitation, to be stated at L10. The
+  disposition rests on boundary window 3's clean reproduction of `74185f2a` (snapshot exit 0, 247 modules, 0 failed,
+  compare unchanged, hashes matching gate-lift plan revision 222). Future work of this kind runs a window per clone.
+  It does not touch PG12-Q's B2/Q09 or G-4 legs.
+
+No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

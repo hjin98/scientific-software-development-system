@@ -1,8 +1,9 @@
 # Proposed catalogue wording: missing-record stakeholder designation
 
-Governing SSDP 7.2.1. **Proposed, unapplied, unaccepted.** SD-280 selected the optional key; this wording and
-G2 revision 15's S-42 row still require the bounded cross-family check, same-family check and stakeholder
-acceptance. No amendment number is allocated. Base `9dbe0e2fb50813c3c9fa6647cc143da8aa333a6c`.
+Governing SSDP 7.2.1. **Accepted as amendment A16 (SD-281, record item 149) and applied to catalogue §13.5.** SD-280
+selected the optional key; this wording and G2 revision 15's S-42 row passed the bounded cross-family check (Claude,
+recheck PASS at `6c8ed5de`) and an independent GPT-family check (Codex, PASS), and the stakeholder accepted them. The
+text below is kept as drafted; the applied paragraph adds only "Amendment A16, SD-281" to its heading. Base `9dbe0e2fb50813c3c9fa6647cc143da8aa333a6c`.
 Author: Codex, GPT-family AI designer. This document grants no authority and edits no canonical owner.
 
 No Manual change is proposed. Manual §13.5 already distinguishes policy-authorized owner/stakeholder clearance
