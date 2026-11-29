@@ -13,10 +13,10 @@ activation: ssds-rules/4; signed scratch fixtures only
 ## 1. Disposition and build boundary
 
 **Draft delivered, no implementation or acceptance.** Build the missing-records source as **slice 2a inside
-7b-0**, then freeze the source-complete core and build the **combined QUALIFIED and UNQUALIFIED producer in
-2b**. These are dependency stages of slice 2, not two independently authorized positive producers. Both
-ACCEPT routes stay stopped until 2a is built and qualified. Slice 3 owns the consumer hand-back. A separate
-part would duplicate the source/format/producer integration boundary without removing any dependency.
+7b-0**, then verify the frozen source-complete core against the built readers and build the **combined
+QUALIFIED and UNQUALIFIED producer in 2b**. These are dependency stages of slice 2, not two independently
+authorized positive producers. Both ACCEPT routes stay stopped until 2a is built and qualified. Slice 3 owns
+the consumer hand-back. A separate part would duplicate the source/format/producer integration boundary without removing any dependency.
 
 No new Serious Challenge to accepted A14 is established. SC-GP-R1's source gap has an accepted design,
 not an implemented source or a qualified producer. Its implementation/qualification closure remains owed.
@@ -32,15 +32,20 @@ No class wildcard, implicit trusted-human default or owner exception to non-auth
 owner must decide this encoding and its ruleset-adoption treatment before the distinct-stakeholder leg is
 built. Naming a stakeholder as the existing domain owner already exercises the owner leg, but cannot
 qualify the distinct-stakeholder permission. This draft neither inserts the key nor grants it force.
-This is a new concretization question, not a request to reconsider SD-262 or SD-272.
+This is a new concretization question, not a request to reconsider SD-262 or SD-272. It blocks only the
+distinct-stakeholder leg and A07's stakeholder subcell. Until decided, that leg is disclosed as waiting;
+the domain-owner leg and review route can proceed and satisfy their A07/clearance obligations. The empty-list
+default remains a proposal, not an adopted policy. Any eventual encoding must leave `/1`–`/3` refusing the new
+key under their closed grammar, or explicitly treating it as inert with no permission or changed behavior;
+old-system controls must prove that boundary. No unresolved policy choice blocks unrelated 2a work.
 
 Remaining prerequisites, all blocking their dependent build/closure:
 
 | Dependency | Owner and required receipt |
 |---|---|
-| Register import | Claude's parallel G2 workplan revision 14: S-38 rows, §5.6 check and stakeholder acceptance. It is outside this base; do not presume its contents, commit or acceptance. Bind the accepted blob before build. |
+| Register import | Claude's parallel G2 workplan revision 14: S-38 rows, §5.6 check and stakeholder acceptance. Proposed `995bad68` was read locally for this repair (§2); it is outside this base and is not accepted authority. Bind the accepted blob before build. |
 | Detailed schema, policy and code dispositions | Register/Stage S owners: review §3's schema-2 transition, C-7b0s2-1 and §6's proposed code members against S-38/F6. Exact code members are delegated, but new ones still owe the named Stage S/register route. No use of a convenient existing code with a different meaning. |
-| This detailing | Independent Claude-family check and stakeholder acceptance, including exact adapters, schema and reason-code table. Author review is not independent Review. |
+| This detailing | Independent Claude-family recheck and stakeholder acceptance, including exact adapters, schema and reason-code table. That acceptance freezes the applicable contract before build, subject to the separately owned register/code dispositions; author review is not independent Review. |
 | Source qualification | 2a: signed migration/result/clearance/coverage trajectories at real owners; not the 140 symbolic cases. |
 | Positive producer qualification | 2b: both qualifications, source-complete core, minimum, §16.6 exclusion, salvage and compatibility. |
 | Consumer closure | Slice 3: exact histories and individual receipts in §8; an available producer alone earns none. |
@@ -54,8 +59,18 @@ PEM or release state is changed. No network, real ledger, push, actual migration
 
 ## 2. Immutable readings and scope
 
-All repository paths resolve at `e5383ffef79f5aeda88c26be7d14cc63ad9c42ee`; `git show <base>:<path>`
-is the retrieval route. These are task input bindings, not new accepted-current declarations.
+Repair input: Claude check `check-158ca661-claude.md` in the task scratch folder, NO-PASS B1/B2 plus N1–N9.
+The original draft is commit `158ca661f1f33a26f0351b217728c5d8bf74c587`, blob
+`130d7eaf` (full identity in the repair report). Findings were checked against the owners below, not imported
+as authority. The repair report binds the new commit/blob and dispositions; this remains an author draft.
+Outside-base dependency inspected read-only in the original local repository: proposed G2 revision 14 at
+`995bad68`, `workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md`, blob
+`accca754955d3e37323d8b27899c24508dfedf1d`; its reconciliation 2 and effect-on-older-rows text agree with
+§3.1's explicit `PEM_UNAVAILABLE` refusal. Neither the proposed revision nor its acceptance is imported.
+
+Except that separately bound dependency, owner paths below resolve at
+`e5383ffef79f5aeda88c26be7d14cc63ad9c42ee`; `git show <base>:<path>` is the retrieval route. These are task
+input bindings, not new accepted-current declarations.
 
 | Alias | Owner/path, blob and locators |
 |---|---|
@@ -103,17 +118,47 @@ schema or arbitrary policy. This transition selects READ only, with `reading` to
 `missing-records-read/1` and `schema-discriminator/2` for their respective fixed reader contracts. No duplicate,
 overlapping contradictory or unrecognized declaration is accepted. The declaration must be complete over the
 actual old/new schema diff, including the schema discriminator.
-Old unanswered history is neither reconstructed nor retroactively INCOMPLETE. The entry effect selects
-schema 2 for subsequent new records/entries; the transition itself is schema 1. A duplicate, wrong-head,
-wrong-ledger, unauthenticated, unsupported transition or mismatching declaration cannot activate it.
-A late new schema-1 request after activation cannot evade the slot duty; exact replay of an already admitted
-request returns its old receipt without appending/re-adjudicating it. An old reader stops current assertion
-at the first unreadable entry, preserving historical views, without calling this corruption.
+Old unanswered history is neither reconstructed nor retroactively INCOMPLETE. Let the activating lifecycle
+entry have position m: that entry and any record envelopes in it carry integer `schema: 1` and are checked
+under schema 1. Only its successful effect activates schema 2 for positions after m. Every newly admitted
+record envelope and newly constructed entry after m must carry integer `schema: 2`, regardless of kind;
+select the reader from the ledger's in-force schema at that position, not the submitter's chosen version.
+A new post-activation request containing a record with `schema: 1` gets step-1 `SCHEMA_UNSUPPORTED` for that
+record, including TASK_RESULT (whether absent-slot or typed) and REALIZATION. It is not read under schema-1
+rules, converted in place, or salvaged as schema 1. Apply ordinary request/refusal and independent-record
+salvage rules; a rejected request does not roll back the activation. Unsupported integer versions use the
+same code; a missing or malformed discriminator is `SCHEMA_RECORD`. A pre-activation schema-2 record is
+likewise unsupported. Entries generated for post-activation refusals also use 2.
 
-This is **new work**, not an already available lifecycle helper. Base `ledger/schema.py` only reads schema 1;
-Admission constructs entries with literal `schema: 1`, and `History.checkpoint_key` also uses the schema constant.
-2a must route these through the in-force schema and historical per-record reader, plus lifecycle authentication,
-retention, replay, checkpoint and input validation. Do not merely put a synthetic migration in the test ledger.
+A duplicate, wrong-head, wrong-ledger, unauthenticated, unsupported transition or mismatching declaration
+cannot activate it. Exact replay of an already admitted request returns its old receipt without appending
+or re-adjudicating it; a merely old signed request never admitted is a new submission under the current
+schema. Historical entries and records keep their original discriminator, bytes, IDs, receipts and bound
+reading, using the per-position reader; do not reinterpret them as schema 2. An old reader stops current
+assertion at the first unreadable entry, preserving historical views, without calling this corruption.
+
+This is **new work**, not an already available lifecycle helper. Base `ledger/schema.py:20,657,978` has
+`SCHEMA_VERSION = 1`, the record-envelope equality check and entry readable-schema check. The bounded scan
+of `orchestrator/src` finds the following literal/constant schema-1 producers (locators at the bound base):
+
+| Producer | Schema-1 construction and 2a obligation |
+|---|---|
+| Admission | `admission/engine.py:381,606,983,1183`: lifecycle/admission entry constructors, including refusal paths; use the schema effective for the new entry, preserving the activating entry's old schema. |
+| Genesis | `admission/genesis.py:333,428`: GENESIS record and position-0 lifecycle entry; preserve initial schema 1 for these 1→2 fixtures. Never globally bump genesis or rewrite old bytes to 2. |
+| Dispatcher realization/availability | `dispatcher/realize.py:337,373`: REALIZATION and AVAILABILITY; select in-force schema before record ID creation and signing. |
+| Dispatcher checks | `dispatcher/checks.py:189`: CHECK_EXECUTION; same selection. |
+| Dispatcher consultation | `dispatcher/consult.py:114`: EXTERNAL_CONSULTATION; same selection. |
+| Collection offer | `derivation/offers.py:36` via `SCHEMA_VERSION`: INTAKE_OFFER; same selection without rewriting the referenced old result. |
+| Trial integration | `derivation/extension.py:86`: speculative next-position entry; use the same in-force selector as actual Admission, including a migrated prefix. No trial-only schema bypass. |
+| Checkpoint context | `derivation/history.py:301` via `SCHEMA_VERSION`: checkpoint key, not a ledger record; bind the named prefix's in-force schema, retaining the historical prefix's value. |
+
+`ledger/read.py` re-exports the constant; it is not another producer. Policy `schema = 1`, Core profile/event/
+result/config versions and PEM schema constants are different grammars and are not ledger versions. Fixture
+and external request record builders, including TASK_RESULT and gate preparation, must also use the active
+ledger schema before hashing/signing; a historical fixture stays at its actual version. 2a routes producers
+and validators through one in-force schema owner and historical per-position reading, with lifecycle
+authentication, retention, replay, checkpoint and input validation. Do not merely put a synthetic migration
+in the test ledger or globally change the constant while leaving producers on 1.
 Before this boundary is qualified, keep both gate ACCEPTs stopped. `/1`–`/3` new requests and historical
 semantics remain unchanged. No production lifecycle allowlist or F1 widening follows from fixture support.
 
@@ -142,6 +187,7 @@ existing access controls; unavailable cited source content is visibly unavailabl
 | Exact general `{none: NONE_FOUND\|NONE_MADE\|NOT_APPLICABLE, because?: ContentRef}` or `{ref: ContentRef}` | Readable UNANSWERED; INCOMPLETE, even if narrative says complete |
 | Full typed inventory, empty `entries` and `resolutions` | Structurally valid; slot answered. Its declared coverage is not mechanically presumed complete for a gate. |
 | Full inventory with PARTIAL/UNKNOWN coverage | Structurally valid and answered; a source disclosure, not a conformance defect solely for being honest about uncertainty |
+| `{none: PEM_UNAVAILABLE}` (with or without `because`) | SCHEMA_RECORD: this is not a general NONE reason for this slot and never an unanswered-value exemption. Other slots retain their own grammar. |
 | Partial inventory, unknown member/enum/type, malformed wrapper/ref, duplicate IDs or invalid required list | SCHEMA_RECORD; no coercion to unanswered or an empty inventory |
 
 Every role/outcome owes this duty, including records-only, blocked/partial/inconclusive, reviewer, principal,
@@ -245,8 +291,14 @@ answers remain inspectable. No disposition ends a separate objection or repairs 
 
 ## 4. Single retained `ssds-gate-core/1` and adapters
 
-This is the proposed **single source-complete /1 contract** for review/freeze with 2a, before 2b enables
-ACCEPT. No preview `/1`, `/2` successor, conversion of old signed bytes or permanent preview reader.
+This is the proposed **single source-complete /1 contract**. Independent check and stakeholder acceptance
+of this detailing, together with the applicable register/code dispositions, freeze the actual schema, reason
+codes, policy-qualified review and available human routes, population query, retained-core form/adapters,
+witness enumeration and real-owner cases **before 2a build**, as A14's “Before build” requires. The undecided
+C-7b0s2-1 leg remains a disclosed wait, not a prerequisite for freezing the owner/review routes. Stage 2a.3
+verifies built readers/adapters against this freeze; any member/meaning change returns to detailing review
+and acceptance before dependent build continues. No preview `/1`, `/2` successor, conversion of old signed
+bytes or permanent preview reader.
 ACCEPT explicitly refuses **`ssds-gate-preview/pre-source`**, even with valid retained bytes, a real holder
 and a hand-signed request. A valid REJECT can still name that retained historical object; format/reconstruction
 is not an additional REJECT admission condition. Display the actual marker in current and earlier-decision
@@ -283,8 +335,17 @@ complete **record selection**, not scientific completeness; mandatory recorded r
 Provenance is `{source_record, source_slot, source_entry, asserter}` with null slot/entry for whole records.
 Use the exact base reader shapes via explicit row adapters, with literal examples/negative cases owned by
 those readers; do not serialize `__dict__` or accept arbitrary keys because a helper currently returns them.
-The full core-contract review must verify these adapters before the format is frozen; an unavailable mandatory
-field or incompatible reader shape blocks that freeze, rather than being patched with plausible prose.
+The pre-build core-contract review must verify these adapters against the bound source shapes before the
+format is frozen; an unavailable mandatory field or incompatible reader shape blocks that freeze. Stage
+2a.3 verifies the assembled adapters against it, and a mismatch blocks that exit rather than silently
+changing the contract.
+
+The `disclosures` selector `selected-records-and-reachable-citations/1` retains the base `_record_refs`
+(`gate_core.py:179–192`) scan of `sha256:` strings in selected records and recursively reached citations
+(excluding dictionary `id` values). This is conservative disclosure selection, not P(H,T)'s semantic-edge
+rule. The `missing-records/1` population uses §3.2's typed edges and does not promote arbitrary digest-like
+narrative strings to semantic dependencies, sources or coverage witnesses. A04 pairs the selectors: a
+reachable digest-like citation may add a disclosure row while leaving P(H,T) unchanged.
 
 `missing_records` is a closed object with these members (a D4 projection, not a second inventory schema):
 
@@ -296,6 +357,28 @@ field or incompatible reader shape blocks that freeze, rather than being patched
 - `witnesses`: rows `{result: Digest, task: Token, eligible: Bool, examined: [SourceRef], exempt: [SourceRef], reasons: [Token]}`; exemptions computed from admitted bindings, never accepted from the submitted slot;
 - `coverage`: `{state: COMPLETE|PARTIAL|UNKNOWN, examined: [SourceRef], unexamined: [SourceRef], unavailable: [SourceRef], required_results: [Digest], unanswered_results: [Digest], conflicts: [GapRef], search_limits: [ContentRef]}`;
 - `carry`: rows `{source: SourceRef, predecessor: Target, target: Target, disposition: ResolutionRef|null, screened: Bool}`.
+
+Root projection is total over the effective tips left by §3.3's replacement rules. “Originally direct”
+means the root names T in its assertion; `applicability: DIRECT` also includes carry screened as applicable
+at T. Carry provenance remains in `assertion`/`carry` after screening. Compatible tips have the same action
+and (for RECLASSIFY) class; retain all their identities.
+
+| Effective tip(s) at T | `state` | `applicability` | `effective_class` and exclusion/coverage meaning |
+|---|---|---|---|
+| None; direct root | OPEN | DIRECT | Original `assertion.class`; unresolved and applicable. |
+| None; carry-only root | CARRY | CARRY | null; unscreened applicability, so unknown coverage, never presumed benign or resolved. Original class stays in `assertion`. |
+| RECLASSIFY (one or compatible tips) | OPEN | DIRECT | The new class, including for a carried root now screened at T. This action changes class, not unresolved status. |
+| RECOVERED (one or compatible tips) | RESOLVED | DIRECT | null; recovered at T, including an eligible target-local carried disposition. |
+| NOT_APPLICABLE (one or compatible tips) | RESOLVED | NOT_APPLICABLE | null; no class effect at T, history retained. For carry this clears only that root's applicability wait, not other coverage/evidence obligations. |
+| Incompatible effective tips, including RECLASSIFY versus RECOVERED | CONFLICT | DIRECT if originally direct, otherwise CARRY | Original `assertion.class`; no tip wins. Retain the original excluding class; other unresolved conflicts make coverage unknown. Carry conflict is still unscreened and coverage unknown. |
+
+For §16.6, read `effective_class` of OPEN/DIRECT rows and retain the original excluding class of CONFLICT
+rows; do not restrict the test to original assertions, omit conflicts, or treat every “resolution” as
+RESOLVED. Thus an upward RECLASSIFY to BLOCKER excludes U; a downward one can remove only the class term.
+RESOLVED/NOT_APPLICABLE and unscreened CARRY do not invent class values; unresolved carry still independently
+refuses U through coverage. Loss of a disposition's effect recomputes this table from the surviving tips.
+`tips` and `history` preserve the full route/evidence identities; a disposition at a new T never clears
+the root at its old target.
 
 For `dispositions` and `witnesses`, proposed closed explanation tags are: `SOURCE_NOT_CURRENT`,
 `NOT_ACTING`, `NONCONFORMANT`, `COVERAGE_NOT_COMPLETE`, `WRONG_TARGET`, `WRONG_TASK`, `WRONG_KIND`,
@@ -377,7 +460,7 @@ schema-1 refusals. Preserve step ordering, record-versus-request reporting and r
 
 | Failure / scope | Boundary and code; discriminator |
 |---|---|
-| Unsupported ledger/system/core version; preview supplied to ACCEPT | Step 1 SCHEMA_UNSUPPORTED; marker refused even after the general positive stop is lifted. REJECT has no new format test. |
+| Unsupported ledger/system/core version; record discriminator differs from the in-force schema; preview supplied to ACCEPT | Step 1 SCHEMA_UNSUPPORTED; post-activation schema-1 records, including TASK_RESULT and REALIZATION, cannot select old admission rules or be salvaged. Historical reads/replay keep §3.1's exception. Preview marker refused even after the general positive stop is lifted. REJECT has no new core-format test. |
 | Malformed typed inventory, wrappers, target/source/ref shape; gate adequacy/qualification; Q missing/empty qualifying | Step 1 SCHEMA_RECORD (core/retained typed object shape SCHEMA_OBJECT); unanswered slot takes the separate row below. ACCEPT+INADEQUATE stays SCHEMA_RECORD, as `record_violations` already specifies. |
 | Bounds or secret detection | Step 1 SCHEMA_BOUND / SECRET_DETECTED at existing byte/depth/secret boundaries; never trim and sign. |
 | Unknown record/source/root/resolution/evidence; future/self/cross-root replacement; incompatible target | Step 2 REF_RECORD for absent/non-earlier record or invalid local entry; REF_TARGET for wrong root/target or incompatible replacement; REF_EXECUTION / REF_OBLIGATION for unknown task/obligation identity as applicable. Exact typed targets use REF_REVISION / REF_TRANSFORMATION where that is the failing reference. |
@@ -393,7 +476,7 @@ schema-1 refusals. Preserve step ordering, record-versus-request reporting and r
 | Unanswered missing_records in a new schema-2 /4 TASK_RESULT | Step 7 result-only HARD conformance INCOMPLETE; `outcome_consistent`/result-only legality refuses each passing judgment/principal decision with CONFORMANCE_RESULT. Integration's separate conformance gate uses its existing CONFORMANCE_INCOMPLETE/CONFORMANCE_RESULT route as applicable; it is not a schema error or a missing-class exclusion. |
 | Native D1/D2 ACCEPT without already-admitted counting revision assessment | Step 7 OBLIGATION_REVIEW_OPEN; all counting results/minima and frame/run binding remain required. |
 | U required evidence unavailable, disputed or stale at the checked state | Step 7 **OBLIGATION_GATE_EVIDENCE***; separate from missing-class and coverage terms. An already-declared failed basis may first yield STALE_BASIS. |
-| U unresolved applicable MATERIAL_UNCERTAINTY or BLOCKER | Step 7 **OBLIGATION_GATE_MISSING_RECORDS***; exact two-class term, retain offending GapRefs in diagnostic data. Benign classes and Q control do not trigger it. |
+| U unresolved applicable MATERIAL_UNCERTAINTY or BLOCKER | Step 7 **OBLIGATION_GATE_MISSING_RECORDS***; read §4's OPEN/DIRECT `effective_class` (including reclassified carry) and original excluding classes retained by CONFLICT. Exact two-class term; retain offending GapRefs. Benign effective classes and Q control do not trigger it; unresolved carry/coverage is separate. |
 | U unknown/incomplete enumeration, uncovered sources, unresolved carry or other conflicts | Step 7 **OBLIGATION_GATE_COVERAGE***; retain uncovered identities/causes separately from root classes. Empty entries cannot bypass it. |
 | Fence-linked passing decision before settlement | Step 7 NOT_SETTLED; unrelated gate and valid linked REJECT controls. |
 | Claimed discharge fails, duplicate discharge, answered non-exempt obligation | Existing step-7 OBLIGATION_PREDICATE_UNMET / OBLIGATION_DISCHARGED / OBLIGATION_ANSWERED meanings only; further gate decision retains its exemption. |
@@ -417,28 +500,28 @@ source discovery, Support, Workflow, retention, replay or the consumer under tes
 
 | Stage | Required work and exit |
 |---|---|
-| 2a.1 | Complete §1's register/detailing decisions; implement schema-2 fixture lifecycle and historical readers; slot shape, all-result conformance and content-ref transport. Qualify A01–A03 before any dependent stage. Both gate ACCEPTs remain stopped. |
-| 2a.2 | Build finite source closure, witness coverage and actual review/human clearance, with A04–A09 and affected regression. Bind exact assembled schema/source commit and remaining waits. No model booleans standing in for real authority. |
-| 2a.3 | Review and freeze the one /1 contract and explicit adapters; retain qualified-head evidence, complete source projection and minimum; A10–A12 and G12/G14 negatives. A missing required source/adapter/decision blocks this exit. |
-| 2b | Enable Q and U together, then G01–G18 slice-2 cells, N1/N2 discriminators and all slice-1 regression. No temporary Q-only opening, no production gate path. |
+| 2a.1 | Bind §1's applicable pre-build register/detailing freeze; C-7b0s2-1 blocks only its distinct-stakeholder leg. First qualify the carried slice-1 N1/N2 salvage/readiness controls below; then implement schema-2 fixture lifecycle and historical readers, every §3.1 producer, slot shape, all-result conformance and content-ref transport. Qualify A01–A03 before any dependent stage. Both gate ACCEPTs remain stopped. |
+| 2a.2 | Build finite source closure, witness coverage and actual review/human clearance, with A04–A09 and affected regression. Qualify the review/owner legs; keep A07's undecided distinct-stakeholder subcell disclosed as waiting without blocking those legs. Bind exact assembled schema/source commit and remaining waits. No model booleans standing in for real authority. |
+| 2a.3 | Verify the built readers and explicit adapters against the already frozen /1 contract; retain qualified-head evidence, complete source projection and minimum; A10–A12 and G12/G14 negatives. A missing required source/adapter blocks this exit; contract changes return to detailing review. C-7b0s2-1 remains scoped to its leg. |
+| 2b | Only after qualified 2a (including slice-1 N1/N2), enable Q and U together, then G01–G18 slice-2 cells and all slice-1 regression, retaining N1/N2. No temporary Q-only opening, no production gate path. |
 | 3 | Finish and run §8's actual consumer trajectories with qualified 2b; bind per-cell receipts and assembled regression/replay. Available smoke evidence in 2b is useful but does not silently close this hand-back. |
 
 ### Source cases with owned expected values
 
 | ID | Required contrast / expected result | Real owner and authority |
 |---|---|---|
-| A01 | Real human-signed schema-1→2 migration; READ declaration; old absent stays historical unknown; new absent is admitted where otherwise admissible and non-clean; malformed fails step 1; new typed empty answers only the slot. Wrong signer/head/ledger/declaration, unsupported target schema and post-activation schema downgrade fail; old reader stops current assertion at unreadable schema. | Lifecycle Admission, ledger reader, History/schema selector; M §§3.6/25.3/27.2, S-38 |
-| A02 | Matrix over each task role and COMPLETE/PARTIAL/BLOCKED/INCONCLUSIVE/records-only/revalidation contracts, with absent/null/empty/NONE/ref and valid typed values. Result-only INCOMPLETE refuses every co-submitted passing REVIEW/ACCEPTANCE/other passing judgment and principal decision; valid adverse/report survives. Old /1–/3 unchanged; old /4 schema-1 result not re-adjudicated. | Conformance, contract generation and legality; M §§13.5/13.6/14.4/8.3(7), SD-261 |
+| A01 | Signed 1→2 migration at m carries 1; every new entry/record after m carries 2. Pre-activation 2 and post-activation 1 (TASK_RESULT with absent or typed slot, REALIZATION and every other post-activation record producer in §3.1) fail step 1 SCHEMA_UNSUPPORTED; no old-reader or salvage escape. Correctly signed schema-2 REALIZATION/AVAILABILITY/CHECK_EXECUTION/EXTERNAL_CONSULTATION/INTAKE_OFFER reach their ordinary checks; trial integration and actual Admission agree on schema; genesis remains 1 and checkpoint keys preserve each prefix's value. Schema-2 absent result is readable/non-clean; typed empty answers only the slot; malformed and `{none: PEM_UNAVAILABLE}` fail SCHEMA_RECORD. Old absent record keeps bytes, receipt and unknown reading; exact admitted replay returns old receipt with no append. Wrong signer/head/ledger/declaration, unsupported migration and unreadable-schema old-reader controls remain. | Lifecycle Admission, ledger reader, History/schema selector and each real §3.1 producer; M §§3.6/25.3/27.2, S-38 |
+| A02 | Matrix over each task role and COMPLETE/PARTIAL/BLOCKED/INCONCLUSIVE/records-only/revalidation contracts, with absent/null/empty/general-NONE/ref and valid typed values; `{none: PEM_UNAVAILABLE}` is a separate step-1 SCHEMA_RECORD negative, never an INCOMPLETE substitute. Result-only INCOMPLETE refuses every co-submitted passing REVIEW/ACCEPTANCE/other passing judgment and principal decision; valid adverse/report survives. Old /1–/3 unchanged; old /4 schema-1 result not re-adjudicated. | Conformance, contract generation and legality; M §§13.5/13.6/14.4/8.3(7), SD-261 |
 | A03 | Real HUMAN_QUESTION refs retained, attention derived, earlier signed ANSWER content retained and joined. Exactly one typed question, exact root/target list; missing/duplicate/wrong object, swapped answer/attention/target, prose-only and same-request gate cannot clear. Cold replay finds the same bytes/join without the original request files. | SD-211 attention/transport, reference retention, A14 human content contract |
-| A04 | Direct target, task-bound result, every basis mode, external report/observation, abandoned/stale admitted result, prior gate/core and directed carry enter the finite closure. Diamond/cycle visited once; unrelated reverse consumer and later-revision-backward carry absent. Missing objects/old absent slots remain unknown; no digest-string heuristic expansion. | Actual S0 reference discovery→S3 projection, C §13.5 P(H,T) |
+| A04 | Direct target, task-bound result, every basis mode, external report/observation, abandoned/stale admitted result, prior gate/core and directed carry enter the finite closure. Diamond/cycle visited once; unrelated reverse consumer and later-revision-backward carry absent. Missing objects/old absent slots remain unknown; no digest-string heuristic expansion in P(H,T). Pair a digest-like narrative citation selected by `disclosures` with its absence as an edge in `missing-records/1`; extra disclosure confers no witness/coverage authority. | Actual S0 reference discovery→S3 projection, C §13.5 P(H,T) |
 | A05 | No witness and incomplete union cannot support U. Two valid witnesses jointly cover; own authenticated request/task exempt only from recursive examination. Co-submitted self-citation, ineligible witness, borrowed same-target exemption, omitted prior gate and unclassified carry cannot yield COMPLETE. Exempt-request gaps still exclude. | S3 coverage with real binding/contract/currentness, SD-261 |
-| A06 | Actual independently issued subject REVIEW + resolving result, then gate: RECOVERED/NOT_APPLICABLE/RECLASSIFY act only on named root and T. Independent of subject but same asserter lineage fails relief; merely different execution ID, unknown lineage, wrong task/transformation/revision, provisional review, unavailable recovery and owner-exception attempt all leave gap open. | Judgment independence + contract/Workflow binding + S3 resolution, SD-262 |
-| A07 | Already answered REVIEW, late blocker, no eligible fresh review: visible wait. Earlier separate eligible owner ANSWER clears the named root, with review still answered. Distinct stakeholder control awaits C-7b0s2-1. Holder-only/author-owner/unknown-authorship without required attestation/ACK/REDIRECT/risk override give no relief. | Real human route, §5.10(f), SD-262/272; no fictional review issue |
-| A08 | Two roots for same artifact stay two. Two incompatible effective tips keep excluding original class; benign-root conflict makes coverage unknown. Explicit all-tip reconciliation succeeds; ineffective successor does not suppress an effective predecessor. Withdrawal/loss/revocation/unavailability removes the affected relief and restores the unresolved root or surviving conflicting tips; target-local carry never clears old target. | S3 root/replacement graph using lower-stratum facts, A14 |
-| A09 | Every five-class single-root contrast; only MATERIAL_UNCERTAINTY/BLOCKER trigger missing-class exclusion. Required-evidence and coverage exclusions remain independent, including a “nonmaterial” unavailable required artifact. Q remains at most P; existing objection still vetoes after gap recovery. | Real §16.6 Admission and Support/Workflow, not model output |
+| A06 | Actual independently issued subject REVIEW + resolving result, then gate: RECOVERED/NOT_APPLICABLE/RECLASSIFY act only on named root and T. Independent of subject but same asserter lineage fails relief; merely different execution ID, unknown lineage, wrong task/transformation/revision, provisional review, unavailable recovery and owner-exception attempt all leave gap open. A principal, peer implementer or later empty result without an eligible clearance route cannot discharge a root; explicit signed negatives retain its class/exclusion. | Judgment independence + contract/Workflow binding + S3 resolution, SD-262 |
+| A07 | Already answered REVIEW, late blocker, no eligible fresh review: visible wait. Earlier separate eligible owner ANSWER clears the named root, with review still answered. Only the distinct-stakeholder subcell awaits C-7b0s2-1; the owner/review legs close on their own receipts. If the policy key is later adopted, `/1`–`/3` must refuse it or show it inert, never derive clearance permission. Holder-only/author-owner/unknown-authorship without required attestation/ACK/REDIRECT/risk override give no relief. | Real human route, §5.10(f), SD-262/272; no fictional review issue |
+| A08 | Two roots for same artifact stay two. An original BLOCKER with incomparable RECLASSIFY-to-NON_MATERIAL_LIMITATION and RECOVERED tips stays CONFLICT with original effective_class BLOCKER and excludes U; swapping ledger order changes nothing. A benign-root conflict makes coverage unknown. Pair carry RECLASSIFY-to-BLOCKER (OPEN/DIRECT/BLOCKER) with carry NOT_APPLICABLE (RESOLVED/NOT_APPLICABLE/null): each screens only that root at T and never clears the old target. Explicit all-tip reconciliation succeeds; ineffective successor does not suppress an effective predecessor. Withdrawal/loss/revocation/unavailability removes the affected relief and restores the unresolved root or surviving conflicting tips; target-local carry never clears old target. | S3 root/replacement graph using lower-stratum facts, A14 |
+| A09 | Every five-class single-root contrast; only MATERIAL_UNCERTAINTY/BLOCKER trigger missing-class exclusion. NON_MATERIAL_LIMITATION→BLOCKER remains OPEN/DIRECT and yields OBLIGATION_GATE_MISSING_RECORDS; BLOCKER→NON_MATERIAL_LIMITATION remains OPEN/DIRECT and removes only that code, with independent evidence/coverage failures retained. Carry→BLOCKER excludes U at the new T; carry NOT_APPLICABLE removes only that root's applicability wait, with a second unscreened carry still yielding OBLIGATION_GATE_COVERAGE. A08's RECLASSIFY/RECOVERED conflict retains the original excluding class/code. Positive U controls require all other exclusions clear. Required-evidence and coverage exclusions remain independent, including a “nonmaterial” unavailable required artifact. Q remains at most P; existing objection still vetoes after gap recovery. | Real §16.6 Admission and Support/Workflow, not model output |
 | A10 | Omit root/variant/adverse/revision row, forge zero denominator, swap classifier/native asserter, change signed byte, use preview marker or arbitrary retained object: ACCEPT refused at its named boundary. Genuine retained preview REJECT remains valid. | Core adapters→Renderer→decide→Admission, D01 R2–R5 and A14 |
 | A11 | Show at H0; append a cone report/new gap/changed disposition/loss at H1: old signed ACCEPT gets REF_GATE_SHOWING; freshly shown U then gets the applicable exclusion, or fresh Q is admitted with P if all other checks hold. Unrelated append with unchanged source projection and current basis remains admissible. Already-admitted old U is not auto-revoked by the new gap alone. | A14 §16.6, D01 R3 as narrowed; new decision versus history contrast |
-| A12 | Deterministic cold/checkpoint replay, evict cache /19 after changed semantics; retained receipts/core/roots agree, no transient journal/source checkout. Bounded long chain, broad evidence cone and repeated showings expose object size, traversed IDs/edges, runtime and peak storage; oversize refuses without truncation or partial append. | History, retention, source projection, qualification/presentation; M §§5.9/21.4/25.4/27 |
+| A12 | Deterministic cold/checkpoint replay at a bound derivation version; evict cache /19 after changed semantics. A pending old-version signed core fails H0 reconstruction with REF_OBJECT after a version bump; a fresh showing/signature under the new version passes that check. An already-admitted old core/decision keeps its bytes and historical meaning. Retained receipts/core/roots agree within the bound version, with no transient journal/source checkout. Bounded long chain, broad evidence cone and repeated showings expose object size, traversed IDs/edges, runtime and peak storage; oversize refuses without truncation or partial append. | History, retention, source projection, qualification/presentation; M §§5.9/21.4/25.4/27 |
 
 ### G01–G18, as applied to slice 2
 
@@ -470,8 +553,8 @@ closure assignment, not permission to omit the row's other contrasts.
 
 | Note | Disposition and discriminating evidence owed |
 |---|---|
-| N1 | **Mandatory before 2b closure.** Construct a real authenticated rejected integrating or records-only adoption request for which `Admission.validate` forms a non-null `change`, has `one is None`, and enters its salvage reauthorization without per-record checks. Use an ADMITTED-frame real triple, retained core, and a trusted human non-holder (separate undeclared-gate member), plus an unrelated valid never-lost report. Prove branch entry with passive call tracing of the real owner; no replacement validator. Ordinary/fixed-point refusals must not make final salvage irrelevant. Real code excludes the invalid REJECT and preserves valid-holder/report controls. Removing only the final `gate_reject_salvage_codes` call must cause the invalid record to be **admitted/effective**, not merely change a reason code. If cascade drops it anyway or no change formed, the probe is nondiscriminating and N1 stays open. The valid control must retain its veto across the refused integration. |
-| N2 | Add /1,/2,/3 counterparts to slice-1 `MissingHolders` at actual Workflow readiness and Renderer: no newly added missing-holder WAITING reason/line. Pair /4 absent/empty lists that do wait. Removing only the `/4` guard must fail these controls. Existing permissive Support reader controls do not close readiness. |
+| N1 | **Mandatory at the start of 2a.1, before source build and before any ACCEPT stop is lifted.** Construct a real authenticated rejected integrating or records-only adoption request for which `Admission.validate` forms a non-null `change`, has `one is None`, and enters its salvage reauthorization without per-record checks. Use an ADMITTED-frame real triple, retained core, and a trusted human non-holder (separate undeclared-gate member), plus an unrelated valid never-lost report. Prove branch entry with passive call tracing of the real owner; no replacement validator. Ordinary/fixed-point refusals must not make final salvage irrelevant. Real code excludes the invalid REJECT and preserves valid-holder/report controls. Removing only the final `gate_reject_salvage_codes` call must cause the invalid record to be **admitted/effective**, not merely change a reason code. If cascade drops it anyway or no change formed, the probe is nondiscriminating and N1 stays open. The valid control must retain its veto across the refused integration. |
+| N2 | **Qualify at the start of 2a.1 alongside N1.** Add /1,/2,/3 counterparts to slice-1 `MissingHolders` at actual Workflow readiness and Renderer: no newly added missing-holder WAITING reason/line. Pair /4 absent/empty lists that do wait. Removing only the `/4` guard must fail these controls. Existing permissive Support reader controls do not close readiness. |
 | N3 | Settled in §5: S-34 reference existence applies to both outcomes; old-real-target REJECT survives. Carry correction to D01 owner, no edit here. |
 | N4 | Section 5 of the actual gate brief must truthfully list executable outcomes: before 2b only REJECT, ACCEPT labelled unavailable; after 2b Q/U presented with prerequisites and P/no-discharge distinction. `/1`–`/3` keep their bound-system behavior. Renderer/prepare/Admission agreement is tested in both activation states. |
 | N5 | §4 explicitly rejects pre-source marker on ACCEPT and displays it in earlier decisions/inspector; genuine retained REJECT preserves historical bytes. No implicit “all ACCEPTs stopped” substitute. |
@@ -502,6 +585,13 @@ its real-owner checks cannot run, it stays disclosed, blocking the corresponding
 Remove expectedFailure only after the completed trajectory passes normally, retaining the old refusal
 companion as a deliberate producer-disabled/unsupported-schema or preview-core control with its new owner.
 Do not keep SCHEMA_UNSUPPORTED as the expectation on a now fully enabled, valid positive.
+
+Every enabled `/4` positive trajectory below, both the four 2b boundary probes and the seven slice-3
+consumer cells (and the additional subcells), must perform the real signed schema-1→2 fixture migration
+before its schema-2 submissions. Every post-activation TASK_RESULT must carry `schema: 2` and the typed
+slot, for every task/role/outcome in that history, including review/principal/revalidation returns. Adapt
+the full fixture chain and real producers, not just the final gate. Keep historical/pre-activation controls
+at their original reading; never leave a positive consumer on schema 1 merely to keep it green.
 
 All paths below are under `orchestrator/tests/ssds/`. `bi`, `bii`, `biii`, `iv-r`, `iv-f` abbreviate
 `test_phase_g_7bi_consumers.py`, `test_phase_g_7bii_consumers.py`, `test_phase_g_7biii_unit.py`,
@@ -553,12 +643,14 @@ Admission row; old derivation-only evidence does not establish it. No rewrite of
 | F-REVAL-1 /4 repair, revision 215 (`a499c780`) | `_was_current` checks a frame record in its own admission frame when it was not acting at admission. A positive gate can now exercise the gate-specific revalidation leg; test actual once-current frame ACCEPT, later broken premise, REVALIDATE under original contract with new typed result, fresh showing and unchanged old prefix. A14 coverage/disposition eligibility reads the correct existing currentness facts; no new revalidation scheduler or free investigation. |
 | SD-268(a,c) | Work-review minimum/support compares content and containment in the review's admission state under one structure. Preserve it while adding inventory slots to review returns; no old fixed-base shortcut or gate substituting for review. |
 | SD-268(b), SD-274, SD-278; I revision 18 | End 9 already exists on /4: every byte of W, including unwritten composite content; last after 3a,3,5,8,4; CONTRACT inherits it. Freeze hides own-unit move until lift, then end 3 precedes 9. Gates cannot resurrect ended candidates or avoid a required new iteration; source roots from ended frames remain disclosures while permissive dispositions can lose force. Exercise this interaction without changing end ownership/precedence. F5(b) and move-reverted-before-lift model gap remain with I/L10. |
-| Cache `ssds-derivation/19` | This is the base cache identity. Source/schema/conformance/new ends' interactions cannot reuse it for changed derived output. Builder allocates and binds a fresh derivation identity at integration; checkpoint keys use in-force schema/prefix, and old cache is discarded/rebuilt. Stored signed core /1 format is independent of cache version; no re-signing merely because a cache implementation changed. |
+| Cache `ssds-derivation/19` | This is the base cache identity. Source/schema/conformance/new ends' interactions need a fresh derivation identity bound by the builder at integration; checkpoint keys use in-force schema/prefix and old cache is discarded/rebuilt. The /1 format name remains unchanged, but `context.system` includes DERIVATION_VERSION in the signed bytes. A pending showing across that version change must be shown and signed again: exact H0 reconstruction under the new version otherwise fails REF_OBJECT. Excluding cache metadata from the H0→H1 semantic-change comparison in §5 does not waive H0 reconstruction. Already-admitted decisions/cores keep their bytes and historical meaning; no retrospective re-signing. Same-version cache eviction alone does not alter bytes. |
 | A15, SD-260/273/276/277 | Preserve mode-only PLAN own-unit effect, shared write-scope predicate, plan ACCEPT only in its own cutover frame, explicit acceptors and absent-list AUTH_ACTOR for every /4 plan-domain ACCEPTANCE. Missing-record slot applies to plan/principal returns too. It neither supplies a plan acceptor nor invents a plan GATE. If policy later gives plans gates, its owner must detail that scope; no blanket gate producer widening now. `/1`–`/3` remain frozen. |
 
 Affected implementation families for a later authorized build: ledger schema/read/qualification and fixture
-lifecycle; Admission checks/auth/currency/legality/engine/request retention; derivation contracts/conformance,
-source projection, briefing, attention and history/cache; interface operations/render and CLI prepare; actual
+lifecycle; Admission checks/auth/currency/legality/engine/request retention and genesis initialization; Dispatcher
+realization/availability, checks and consultation producers; derivation collection offers and trial integration,
+contracts/conformance, source projection, briefing, attention and history/cache; interface operations/render
+and CLI prepare; every schema producer/selector inventoried in §3.1; actual
 consumer fixtures and listed tests. Keep component directions: no derivation→Admission/Interface dependency,
 no production import of `qualification/ssds80/models`, no new authoritative cache, policy evaluator or ledger.
 Internal helper names, layout, equivalent indexes/caches and non-semantic check ordering remain delegated.
@@ -610,11 +702,13 @@ or accept an out-of-scope product surface.
 
 ## 11. Historical applicability and evidence envelope
 
+The original draft's HAS and validation below are reused for this same bound base and bounded repair;
+they are not new validation executions. The original repository's local `main` identity was rechecked.
 PEM activates because GL binds it. Independently resolved publication: project policy designates `main`, and
 SD-144/GL revision 13 records acceptance/publication of
-`af02a1ac6236e51e99fec3b981f88c0fa3317699`, matching local `origin/main`; PEM blob
+`af02a1ac6236e51e99fec3b981f88c0fa3317699`, matching the original repository's local `main` (SD-144); PEM blob
 `e389eea6f0820760d7fe8e0b9ea1d7e4b923b621`. Its old candidate metadata is contextualized by that acceptance,
-not used to self-ratify. An extracted read-only copy was freshly validated with
+not used to self-ratify. During the original draft, an extracted read-only copy was validated with
 `python3 -B source/project_engineering_memory.py`: schema 1, five families, zero notices, valid. All five
 canonical metadata blocks were searched. SSDS coverage is UNINITIALIZED; inherited protocol evidence is
 external, not proof of absent local history. Candidate blob `1561797125622f355f84eb27319f87e8fa4227d9` is
@@ -647,6 +741,7 @@ Bounded historical fallback: D01's repairs, slice-1 author/reviewer records and 
 specifications, accepted SD items 144–147 and the current code at this base. No whole-history absence claim.
 The Codex memory registry oriented intake only; all task-dependent identities/semantics were rebound locally.
 
+**Original-draft evidence, retained with its original execution identity; not a fresh repair-run claim.**
 Executed bounded runtime probe on unchanged base: from `orchestrator/`,
 `PYTHONPATH=src /tmp/claude-1000/ssds-runtime-20261115/bin/python -B -m unittest tests.ssds.test_gate_producer_slice1`:
 **21 tests, OK, 16.388 seconds**, Python 3.13.13. One process, load checked first (1.32/1.00/0.69).
@@ -654,7 +749,12 @@ This establishes the selected slice-1 baseline only, not N1's missing trajectory
 source/schema/positive gate behavior or independent review. No model campaign, mutants or new tests run.
 Document identity/scope/whitespace/bundle checks are recorded in the delivery report.
 
-Required answers:
+Repair evidence and disposition: B1's tip mapping and owned A08/A09 contrasts, B2's discriminator/producer
+inventory and A01 contrasts, and check notes N1–N9 are repaired in this proposed text. The delivery report
+records this run's actual probes and limits; the original-draft evidence and answers below retain their
+original scope. No new case specified here has thereby executed, and no independent recheck is claimed.
+
+Original-draft required answers (repair-run answers are in the repair report):
 
 1. **Material findings:** source remains UNIMPLEMENTED; schema migration/in-force schema handling is unbuilt;
    C-7b0s2-1 is a distinct policy encoding gap; accepted A14 narrows the older showing-freshness statement;
