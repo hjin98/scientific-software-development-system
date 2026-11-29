@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from cases_s5_1 import S5Case
 import branches_l4 as Bm
-from lifecycle_l4 import run, strands
+from lifecycle_l4 import END9, TIES, run, strands
 
 DEPTH = 8
 WAIT = "WAITING pending-candidate"
@@ -89,13 +89,15 @@ CASES = [
             "no_plan_wait": lambda: not strands(DEPTH, "no_plan_wait"),
             "end5_late": lambda: not strands(DEPTH, "end5_late"),
             "freeze_ready": lambda: not strands(DEPTH, "freeze_ready"),
-            "tighten_covers": lambda: not strands(DEPTH, "tighten_covers")},
+            "tighten_covers": lambda: not strands(DEPTH, "tighten_covers"),
+            "no_end9": lambda: not strands(DEPTH, "no_end9")},
            {"no_conflict_end": "L4 check B6; design I1 end 3a ('every conflict')",
             "reviewer_holds_revalidate": "catalogue §12.3 (REVALIDATE of its own result); R44",
             "no_plan_wait": "SD-52; design check B6; catalogue §10.3 (plan coverage)",
             "end5_late": "design I1 end 5; catalogue §10.3",
             "freeze_ready": "catalogue §7.4; design check B1; SD-165",
-            "tighten_covers": "catalogue §13.4 (checked against the accepted revision), §11.2; L4m check B2"}),
+            "tighten_covers": "catalogue §13.4 (checked against the accepted revision), §11.2; L4m check B2",
+            "no_end9": "SD-268 (b); design I1 end 9; Manual §5.10 (b), §8.3 step 7 (SC-F-REBASE-REVIEW-1's strand)"}),
     S5Case("an_own_unit_move_ends_X_into_the_next_iteration", "design I1 end 3, I2; catalogue §10.4",
            ("3 own-unit move", "ITERATE"),
            {"settled": lambda: (_end(["own_unit"]), _route(["own_unit"]))}),
@@ -210,6 +212,54 @@ CASES = [
            "L4 model's own wait, kept as built)",
            ("WAITING", "gated (bounded at L7)"),
            {"settled": lambda: _obs(["review_pass"])["INTEGRATE(X)"]}),
+    # ---------------------------------------------------------------- model 1: end 9 (design revisions 17 and 18)
+    S5Case("a_support_failure_ends_X_at_end_9_into_the_next_iteration",
+           "SD-268 (b); design I1 end 9; Manual §5.10 (b), §8.3 step 7; catalogue §10.4 (REVIEW(X) only while what it "
+           "judged can still be current)", ((END9, "ITERATE", {}), (END9, "ITERATE", {})),
+           {"settled": lambda: tuple((_end(e), _route(e), _obs(e)) for e in (["support_fails"],
+                                                                               ["review_pass", "support_fails"])),
+            "no_end9": lambda: tuple((_end(e, "no_end9"), _route(e, "no_end9"), _obs(e, "no_end9"))
+                                     for e in (["support_fails"], ["review_pass", "support_fails"]))},
+           {"no_end9": "SD-268 (b); design I1 end 9"}),
+    S5Case("end_9_is_a_latch", "design I1 end 9 ('a latch, as end 3'): a later head restoring the content revives "
+           "nothing, and no later head re-fires it", (END9, None),
+           {"settled": lambda: (_end(["support_fails", "support_restored"]),
+                                run(["support_fails", "support_restored", "support_fails"])),
+            "end9_state": lambda: (_end(["support_fails", "support_restored"], "end9_state"),
+                                   run(["support_fails", "support_restored", "support_fails"], "end9_state"))},
+           {"end9_state": "design I1 end 9 ('a latch'); I1's reason for latching (two live candidates)"}),
+    S5Case("end_9_is_not_read_under_a_freeze_and_is_read_at_its_lift",
+           "design I1 end 9 ('D_k[X] exists'), revision 18; C19, SD-165 (a freeze waits): pending under the freeze "
+           "with the review waiting on its adjudication; at the lift end 9, or end 3 where an own unit also moved "
+           "(read first); a freeze that cannot lift is end 3a",
+           ((None, ("WAITING", "ADJUDICATE(c)")), END9, "3 own-unit move", "3a no frame (REVOKED)"),
+           {"settled": lambda: ((_end(["freeze", "support_fails"]), _obs(["freeze", "support_fails"])["REVIEW(X)"]),
+                                _end(["freeze", "support_fails", "unfreeze"]),
+                                _end(["freeze", "own_unit", "support_fails", "unfreeze"]),
+                                _end(["freeze", "support_fails", "revoke"])),
+            "end9_under_freeze": lambda: ((_end(["freeze", "support_fails"], "end9_under_freeze"),
+                                           (_obs(["freeze", "support_fails"], "end9_under_freeze") or {}).get(
+                                               "REVIEW(X)")),
+                                          _end(["freeze", "support_fails", "unfreeze"], "end9_under_freeze"),
+                                          _end(["freeze", "own_unit", "support_fails", "unfreeze"],
+                                               "end9_under_freeze"),
+                                          _end(["freeze", "support_fails", "revoke"], "end9_under_freeze"))},
+           {"end9_under_freeze": "design I1 end 9 ('D_k[X] exists'); C19; the build check's mutant mb"}),
+    S5Case("end_9_is_read_last_at_a_head",
+           "design revision 18's precedence (a proposal: SD-268 (b) decides no order): where end 3, 5, 8 or 4 holds at "
+           "the same head as end 9's condition, that end is recorded, with its route (R39's COORDINATE kept)",
+           (("3 own-unit move", "ITERATE"), ("5 out of scope", "ITERATE"), ("8 unbindable", "ITERATE"),
+            ("4 adverse prospective acceptance", "COORDINATE"), ("4 adverse review", "ITERATE")),
+           {"proposed": lambda: tuple((_end([e]), _route([e])) for e in TIES),
+            "end9_before_8": lambda: tuple((_end([e], "end9_before_8"), _route([e], "end9_before_8")) for e in TIES),
+            "end9_first": lambda: tuple((_end([e], "end9_first"), _route([e], "end9_first")) for e in TIES)},
+           {"end9_before_8": "design revision 18 (end 4's decision-keyed routes); the build check's mutant ma",
+            "end9_first": "design revisions 17 and 18 (after ends 3 and 5)"}),
+    S5Case("no_reachable_state_strands_with_the_end_9_events_under_the_wrong_readings_of_its_place",
+           f"catalogue §10.3 over every event sequence to depth {DEPTH}: reading end 9 under a freeze, or earlier at a "
+           f"head, strands nothing (those readings are refuted by the cases above, not by a strand)", (True, True, True),
+           {"settled": lambda: (not strands(DEPTH, "end9_under_freeze"), not strands(DEPTH, "end9_before_8"),
+                                not strands(DEPTH, "end9_first"))}),
     # ---------------------------------------------------------------- model 4: branches, readback, guard, acting
     S5Case("two_empty_candidates_at_a_moved_head_integrate_distinctly",
            "catalogue §10.4 (C_n = B_n), §5.2, SD-26; design I5's empty branch; Review V1", True,

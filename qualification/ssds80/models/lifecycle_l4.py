@@ -29,6 +29,22 @@ Readings:
 * ``x2_counts`` (refuted, I3): a re-attestation counts as an iteration of ``o``.
 * ``built_pending`` (refuted, I1's waits; design N4): any ``INCOMPLETE`` ends ``X``, as the built ``pending`` does.
 * ``end4_state`` (refuted, R48): end 4 is a state, so relief of the adverse review revives ``X``.
+* ``no_end9`` (refuted, SD-268 (b); design I1 end 9): a support failure leaves ``X`` pending, as before end 9 was built
+  (SC-F-REBASE-REVIEW-1's strand, and the frozen systems' as built).
+* ``end9_state`` (refuted, design I1 end 9 "a latch, as end 3"): a later head restoring the judged content revives ``X``.
+* ``end9_under_freeze`` (refuted, design I1 end 9 "``D_k[X]`` exists", C19; the end 9 build check's mutant ``mb``):
+  end 9 is read under a live freeze.
+* ``end9_before_8`` (refuted against the proposed precedence, design revision 18; the build check's mutant ``ma``):
+  end 9 is read after ends 3, 3a and 5 but before 8 and 4.
+* ``end9_first`` (refuted against the proposed precedence): end 9 is read before every end read with a frame.
+
+End 9 (design revision 18; SD-268 (b)): ``support_fails`` is an admitted head at which the judged content moved
+without an own-unit move (the support check, SD-268 (a), fails: a carve of ``X``'s bytes into a unit of another kind,
+a same-key integration in its scope). It ends ``X`` with the ordinary next iteration, a latch; under a live freeze it
+is not read, and at the lift the ends are read at that head in order. ``tie_<end>`` is one admitted head at which
+another end's condition and end 9's both hold; the proposed precedence (end 9 read last, after 3a, 3, 5, 8 and 4)
+records the other end. An own-unit move under a live freeze is held and read at the lift, as built
+(``PendingReading._end_at`` reads end 3 only where a frame exists); I1's end 3 text does not state that exception.
 
 What it can discriminate: whether the derivation rules leave a pending candidate, a ready obligation or a non-current
 judgment without a route, and whether each end fires at its event with its route. What it cannot: unit structure,
@@ -59,6 +75,19 @@ class State:
     evidence: str = "ok"             # "ok", "missing_frame"
     iterations: int = 1              # admitted results bound to o; x is the first
     relieved: bool = False           # an adverse review was relieved after the end
+    support: bool = True             # SD-268 (a)'s support check holds at the head (I1 end 9 reads its failure)
+    own_moved: bool = False          # an own-unit move at a head with no frame (a live freeze), read at the lift
+
+
+END9 = "9 judged content moved"
+#: the order in which the ends read with a frame are read at one admitted head (design revision 18, proposed), by reading
+ORDERS = {"end9_before_8": ("3", "5", "9", "8", "4"), "end9_first": ("9", "3", "5", "8", "4")}
+SETTLED_ORDER = ("3", "5", "8", "4", "9")
+#: tie_<event>: the other end at the same head as a support failure (its label, and whether it coordinates)
+TIES = {"tie_own_unit": ("3 own-unit move", False), "tie_out_of_scope": ("5 out of scope", False),
+        "tie_key_retired": ("8 unbindable", False),
+        "tie_adverse_acceptance": ("4 adverse prospective acceptance", True),
+        "tie_adverse_review": ("4 adverse review", False)}
 
 
 def _end(s: State, why: str, coordinate: bool = False) -> State:
@@ -169,6 +198,9 @@ def stranded(s: State, reading: str = "settled") -> bool:
             return True                      # a non-current review, with no route
         if s.review == "none" and "REVIEW(X)" not in obs:
             return True                      # an unanswered review obligation not derived
+        if not s.support and s.frame == "ok":
+            return True                      # no review can support X's integration (Manual §5.10 (b), §8.3 step 7),
+                                             # so what waits on it has no admissible answer (catalogue §10.4)
     if not _waits_routed(obs):
         return True
     return any(status == "READY" and not admissible(s, name, holder) for name, (status, holder) in obs.items())
@@ -185,6 +217,10 @@ def apply(s: State, event: str, reading: str = "settled") -> State | None:
     """The state after ``event``, or None where it cannot happen."""
 
     if s.end is not None:
+        if event == "support_restored" and s.end == END9 and not s.support:
+            if reading == "end9_state":
+                return replace(s, end=None, route=None, support=True)
+            return replace(s, support=True)    # I1 end 9 is latched: a later head restoring the content revives nothing
         if event == "adverse_relieved" and s.review == "refused" and not s.relieved:
             if reading == "end4_state" and s.end.startswith("4 adverse review"):
                 return replace(s, end=None, route=None, review="none", relieved=True)
@@ -201,7 +237,31 @@ def apply(s: State, event: str, reading: str = "settled") -> State | None:
     if event == "has_stale":                  # §16.11 (f): the HAS went stale, so x is non-current
         return replace(s, stale=s.stale or "restorable")
     if event == "own_unit":
+        if s.frame == "freeze":
+            return None if s.own_moved else replace(s, own_moved=True)  # held: no frame is read under a freeze
         return _end(s, "3 own-unit move")
+    if event == "support_fails":               # I1 end 9's event: the judged content moved, no own unit did
+        if not s.support:
+            return None
+        t = replace(s, support=False)
+        if s.frame == "freeze" and reading != "end9_under_freeze":
+            return t                           # D_k[X] does not exist: not read (C19's wait)
+        if reading == "no_end9" or s.frame == "conflict":
+            return t
+        return _end(t, END9)
+    if event == "support_restored":
+        return replace(s, support=True) if not s.support else None
+    if event in TIES:                          # one head: another end's condition and end 9's
+        if s.frame != "ok" or not s.support:
+            return None
+        why, coordinate = TIES[event]
+        t = replace(s, support=False, review="refused" if event == "tie_adverse_review" else s.review)
+        if event == "tie_adverse_review" and "REVIEW(X)" not in obs and "REVALIDATE(review)" not in obs:
+            return None
+        order = ORDERS.get(reading, SETTLED_ORDER)
+        if reading == "no_end9" or order.index(why[0]) < order.index("9"):
+            return _end(t, why, coordinate)
+        return _end(t, END9)
     if event in ("conflict", "ungoverned_conflict"):
         if reading == "no_conflict_end":
             return replace(s, frame="conflict")
@@ -212,8 +272,15 @@ def apply(s: State, event: str, reading: str = "settled") -> State | None:
         return _end(s, "3a no frame (ill-formed)")
     if event == "freeze":
         return replace(s, frame="freeze") if s.frame == "ok" else None
-    if event == "unfreeze":
-        return replace(s, frame="ok") if s.frame == "freeze" else None
+    if event == "unfreeze":                   # the lift: the ends read with a frame, at that head, in order
+        if s.frame != "freeze":
+            return None
+        t = replace(s, frame="ok", own_moved=False)
+        if s.own_moved:
+            return _end(t, "3 own-unit move")
+        if not t.support and reading != "no_end9":
+            return _end(t, END9)
+        return t
     if event == "revoke":
         return _end(s, "3a no frame (REVOKED)") if s.frame == "freeze" else None
     if event == "tighten_in_scope":
@@ -276,7 +343,7 @@ EVENTS = ("unrelated", "context", "context_review_only", "has_stale", "own_unit"
           "tighten_out_of_scope", "loosen", "plan_accept", "r2", "prerequisite_invalid", "prerequisite_restored",
           "evidence_missing", "reattest_clean", "reattest_unclean", "reattest_content_change", "investigator_stale",
           "review_pass", "review_adverse", "adverse_acceptance", "key_retired", "integrate_attempt",
-          "adverse_relieved")
+          "adverse_relieved", "support_fails", "support_restored", *TIES)
 
 
 def reachable(depth: int = 8, reading: str = "settled") -> set[State]:
