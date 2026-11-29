@@ -59,7 +59,11 @@ PEM or release state is changed. No network, real ledger, push, actual migration
 
 ## 2. Immutable readings and scope
 
-Repair input: Claude check `check-158ca661-claude.md` in the task scratch folder, NO-PASS B1/B2 plus N1–N9.
+Repair-2 input: Claude recheck `recheck-67d970b7-claude.md` in the task scratch folder, NO-PASS RB1,
+with RN1/RN2; parent `67d970b7c702deeab41f3f341c88ce50c084bfe7`, draft blob
+`e20605c13bf21d49890bcefaa3ee3eeeee1d8220`. This repair chooses the retained-version REISSUE carve-out
+in §3.1, preserves pre-activation refusal codes, and specifies in-flight result resubmission in §8.
+Earlier repair input: Claude check `check-158ca661-claude.md`, NO-PASS B1/B2 plus N1–N9.
 The original draft is commit `158ca661f1f33a26f0351b217728c5d8bf74c587`, blob
 `130d7eaf` (full identity in the repair report). Findings were checked against the owners below, not imported
 as authority. The repair report binds the new commit/blob and dispositions; this remains an author draft.
@@ -120,15 +124,49 @@ overlapping contradictory or unrecognized declaration is accepted. The declarati
 actual old/new schema diff, including the schema discriminator.
 Old unanswered history is neither reconstructed nor retroactively INCOMPLETE. Let the activating lifecycle
 entry have position m: that entry and any record envelopes in it carry integer `schema: 1` and are checked
-under schema 1. Only its successful effect activates schema 2 for positions after m. Every newly admitted
-record envelope and newly constructed entry after m must carry integer `schema: 2`, regardless of kind;
-select the reader from the ledger's in-force schema at that position, not the submitter's chosen version.
-A new post-activation request containing a record with `schema: 1` gets step-1 `SCHEMA_UNSUPPORTED` for that
-record, including TASK_RESULT (whether absent-slot or typed) and REALIZATION. It is not read under schema-1
-rules, converted in place, or salvaged as schema 1. Apply ordinary request/refusal and independent-record
-salvage rules; a rejected request does not roll back the activation. Unsupported integer versions use the
-same code; a missing or malformed discriminator is `SCHEMA_RECORD`. A pre-activation schema-2 record is
-likewise unsupported. Entries generated for post-activation refusals also use 2.
+under schema 1. Only its successful effect activates schema 2 for positions after m. Every newly constructed
+entry after m carries integer `schema: 2`, including refusal entries. New record envelopes also carry 2,
+except the closed REISSUE carve-out below. The in-force schema owns reader selection, including that
+exception; the submitter cannot select old admission rules by choosing a version. A post-activation schema-1
+record outside the carve-out gets step-1 `SCHEMA_UNSUPPORTED`, including every TASK_RESULT (absent-slot or
+typed) and ordinary new REALIZATION. It cannot be converted in place or salvaged as schema 1. Other
+unsupported integer versions use the same code after m; a missing or malformed discriminator is
+`SCHEMA_RECORD`. Before activation, preserve the base `SCHEMA_RECORD` for a wrong record version, including
+a schema-2 record. `/1`–`/3` retain that code and their existing grammar; the new discriminator-to-
+`SCHEMA_UNSUPPORTED` mapping applies only to activated schema-2 `/4`. Ordinary request/refusal and
+independent-record salvage rules still apply; a rejected request does not roll back activation.
+
+**Closed REISSUE carve-out (RB1, option a).** A resubmission of a never-lost record whose refused identity
+is listed by the real REISSUE obligation at the validated request base keeps the retained body's `schema`
+and is read under that schema's unchanged kind/field grammar. The migration's `schema-discriminator/2`
+READ declaration includes this exception: an entry after m still carries 2, but may contain such a schema-1
+record. Qualification requires the retained body and original binding from the authenticated ledger prefix,
+not caller-supplied history or a `reissue_of` citation alone. Step 1 may use that listed retained identity
+to select the old shape reader; step 3 must still authenticate the re-issued original task under a key in
+force, preserve actor/lineage, enforce exact content equality **including schema** apart from id, binding
+and provenance, enforce the existing binding/provenance restrictions, and reject duplicate citations.
+Reference, role and all other own checks remain in force. A non-listed schema-1 record is refused at step 1;
+a shape-valid listed claim failing authentication/content equality is refused at step 3 (`AUTH_ENVELOPE`), never
+salvaged around that failure. Never-lost status alone grants no exception, and **TASK_RESULT is never
+eligible**. This covers only already permitted never-lost reissues under M/C §8.3; it grants no new runner,
+human or agent authorization. Fresh runner observations still use schema 2 and the designated-runner route.
+Choose (a) because A14 declares these kinds/fields READ-unchanged and it preserves the existing equality
+in both `admission/authenticate.py:_content` and `derivation/workflow.py:_resubmitted`; option (b) would
+change both comparisons without a need. The Dispatcher preserves the version when recomputing the new ID
+and signing. Trial validation, final append checks and cold/checkpoint readers must accept the same
+qualified mixed entry, reconstructing its exception from the prior retained evidence; ordinary record
+shape validation cannot reject it again merely because its containing entry is schema 2. Only actual
+admission of matching resubmissions answers the listed REISSUE identities; citation or retention alone
+does not answer them, and an admitted adverse record has its ordinary effect.
+
+For `HUMAN_ATTESTED_FRESH`, the co-signer's attestation retained with the original refusal stays historical
+evidence under its original schema, linked to the refused identity. The existing retained-attestation path
+(`admission/authenticate.py:133–164,374–393`) authenticates the resubmission's unchanged lineage class
+without rewriting or newly admitting that old attestation. The attestation itself is not a never-lost
+REISSUE payload. If that retained evidence is absent, the existing alternative needs a fresh, authenticated
+co-signer attestation in the resubmission request, at schema 2, targeting the new record ID. Missing or wrong
+attestation evidence cannot grant the class. No schema-1 allowance extends to that newly submitted
+attestation or to an unrelated record accompanying the resubmission.
 
 A duplicate, wrong-head, wrong-ledger, unauthenticated, unsupported transition or mismatching declaration
 cannot activate it. Exact replay of an already admitted request returns its old receipt without appending
@@ -139,7 +177,7 @@ assertion at the first unreadable entry, preserving historical views, without ca
 
 This is **new work**, not an already available lifecycle helper. Base `ledger/schema.py:20,657,978` has
 `SCHEMA_VERSION = 1`, the record-envelope equality check and entry readable-schema check. The bounded scan
-of `orchestrator/src` finds the following literal/constant schema-1 producers (locators at the bound base):
+of `orchestrator/src` finds the following literal/constant and retained-copy schema producers (locators at the bound base):
 
 | Producer | Schema-1 construction and 2a obligation |
 |---|---|
@@ -148,6 +186,7 @@ of `orchestrator/src` finds the following literal/constant schema-1 producers (l
 | Dispatcher realization/availability | `dispatcher/realize.py:337,373`: REALIZATION and AVAILABILITY; select in-force schema before record ID creation and signing. |
 | Dispatcher checks | `dispatcher/checks.py:189`: CHECK_EXECUTION; same selection. |
 | Dispatcher consultation | `dispatcher/consult.py:114`: EXTERNAL_CONSULTATION; same selection. |
+| Dispatcher REISSUE | `dispatcher/requests.py:191–226` via `admission/request.py:205–212`: copies the listed retained body, including schema, under the closed carve-out above; never blanket-upgrade the discriminator. Reconcile Admission authentication/append and ledger replay with this path. |
 | Collection offer | `derivation/offers.py:36` via `SCHEMA_VERSION`: INTAKE_OFFER; same selection without rewriting the referenced old result. |
 | Trial integration | `derivation/extension.py:86`: speculative next-position entry; use the same in-force selector as actual Admission, including a migrated prefix. No trial-only schema bypass. |
 | Checkpoint context | `derivation/history.py:301` via `SCHEMA_VERSION`: checkpoint key, not a ledger record; bind the named prefix's in-force schema, retaining the historical prefix's value. |
@@ -155,8 +194,9 @@ of `orchestrator/src` finds the following literal/constant schema-1 producers (l
 `ledger/read.py` re-exports the constant; it is not another producer. Policy `schema = 1`, Core profile/event/
 result/config versions and PEM schema constants are different grammars and are not ledger versions. Fixture
 and external request record builders, including TASK_RESULT and gate preparation, must also use the active
-ledger schema before hashing/signing; a historical fixture stays at its actual version. 2a routes producers
-and validators through one in-force schema owner and historical per-position reading, with lifecycle
+ledger schema before hashing/signing, except the qualified retained-copy REISSUE path; a historical fixture
+stays at its actual version. 2a routes producers and validators through one in-force schema owner and
+historical per-position reading, with lifecycle
 authentication, retention, replay, checkpoint and input validation. Do not merely put a synthetic migration
 in the test ledger or globally change the constant while leaving producers on 1.
 Before this boundary is qualified, keep both gate ACCEPTs stopped. `/1`–`/3` new requests and historical
@@ -460,7 +500,7 @@ schema-1 refusals. Preserve step ordering, record-versus-request reporting and r
 
 | Failure / scope | Boundary and code; discriminator |
 |---|---|
-| Unsupported ledger/system/core version; record discriminator differs from the in-force schema; preview supplied to ACCEPT | Step 1 SCHEMA_UNSUPPORTED; post-activation schema-1 records, including TASK_RESULT and REALIZATION, cannot select old admission rules or be salvaged. Historical reads/replay keep §3.1's exception. Preview marker refused even after the general positive stop is lifted. REJECT has no new core-format test. |
+| Unsupported ledger/system/core version; record discriminator outside §3.1's in-force contract; preview supplied to ACCEPT | Step 1 SCHEMA_UNSUPPORTED on activated schema-2 /4. The sole new-record schema-1 exception is §3.1's listed never-lost REISSUE, with step-3 authentication still mandatory; TASK_RESULT is never eligible. Non-listed schema-1 records cannot be salvaged. Wrong record versions before activation and on /1–/3 retain SCHEMA_RECORD; historical reads/exact admitted replay retain §3.1's reading. Preview marker refused even after the general positive stop is lifted. REJECT has no new core-format test. |
 | Malformed typed inventory, wrappers, target/source/ref shape; gate adequacy/qualification; Q missing/empty qualifying | Step 1 SCHEMA_RECORD (core/retained typed object shape SCHEMA_OBJECT); unanswered slot takes the separate row below. ACCEPT+INADEQUATE stays SCHEMA_RECORD, as `record_violations` already specifies. |
 | Bounds or secret detection | Step 1 SCHEMA_BOUND / SECRET_DETECTED at existing byte/depth/secret boundaries; never trim and sign. |
 | Unknown record/source/root/resolution/evidence; future/self/cross-root replacement; incompatible target | Step 2 REF_RECORD for absent/non-earlier record or invalid local entry; REF_TARGET for wrong root/target or incompatible replacement; REF_EXECUTION / REF_OBLIGATION for unknown task/obligation identity as applicable. Exact typed targets use REF_REVISION / REF_TRANSFORMATION where that is the failing reference. |
@@ -510,7 +550,10 @@ source discovery, Support, Workflow, retention, replay or the consumer under tes
 
 | ID | Required contrast / expected result | Real owner and authority |
 |---|---|---|
-| A01 | Signed 1→2 migration at m carries 1; every new entry/record after m carries 2. Pre-activation 2 and post-activation 1 (TASK_RESULT with absent or typed slot, REALIZATION and every other post-activation record producer in §3.1) fail step 1 SCHEMA_UNSUPPORTED; no old-reader or salvage escape. Correctly signed schema-2 REALIZATION/AVAILABILITY/CHECK_EXECUTION/EXTERNAL_CONSULTATION/INTAKE_OFFER reach their ordinary checks; trial integration and actual Admission agree on schema; genesis remains 1 and checkpoint keys preserve each prefix's value. Schema-2 absent result is readable/non-clean; typed empty answers only the slot; malformed and `{none: PEM_UNAVAILABLE}` fail SCHEMA_RECORD. Old absent record keeps bytes, receipt and unknown reading; exact admitted replay returns old receipt with no append. Wrong signer/head/ledger/declaration, unsupported migration and unreadable-schema old-reader controls remain. | Lifecycle Admission, ledger reader, History/schema selector and each real §3.1 producer; M §§3.6/25.3/27.2, S-38 |
+| A01 | Signed 1→2 migration at m carries 1; every new entry after m carries 2, with records also at 2 except the listed REISSUE cases below. Pre-activation schema-2 records (including /4 before m) and wrong versions on frozen /1–/3 retain SCHEMA_RECORD. Post-activation schema-1 TASK_RESULT (absent or typed slot), ordinary REALIZATION and other non-listed producers fail step 1 SCHEMA_UNSUPPORTED; no old-reader/salvage escape. Correctly signed schema-2 REALIZATION/AVAILABILITY/CHECK_EXECUTION/EXTERNAL_CONSULTATION/INTAKE_OFFER reach their ordinary checks; trial integration and actual Admission agree on schema; genesis remains 1 and checkpoint keys preserve each prefix's value. Schema-2 absent result is readable/non-clean; typed empty answers only the slot; malformed and `{none: PEM_UNAVAILABLE}` fail SCHEMA_RECORD. Old absent record keeps bytes, receipt and unknown reading; exact admitted replay returns old receipt with no append. Wrong signer/head/ledger/declaration, unsupported migration and unreadable-schema old-reader controls remain. Exercise the REISSUE and in-flight subcells below. | Lifecycle Admission, ledger reader, History/schema selector and each real §3.1 producer; M §§3.6/25.3/27.2, S-38 |
+| A01-REISSUE | Before m, genuinely refuse/retain a schema-1 never-lost report, challenge, failing assessment and adverse judgment under an unlisted retired envelope; derive the real REISSUE list. After m, use Dispatcher reissue/resubmission under a key in force: matching records retain 1, append inside a schema-2 entry, preserve original actor/lineage/content, answer the listed identities and expose the ordinary adverse effect. No seeded list/retained body substitutes for that history. Final append, trial and cold/checkpoint replay agree. Non-listed schema-1 report and runner observation still fail SCHEMA_UNSUPPORTED; TASK_RESULT cannot borrow the exception by citing a listed refusal. A listed, otherwise well-shaped copy with changed content (including changing schema to 2), wrong binding/provenance or duplicate citation fails AUTH_ENVELOPE and cannot discharge REISSUE. No new agent route for machinery observations. | Dispatcher requests → Admission schema/authentication/retention/append → ledger reader → Workflow `_resubmitted` and the adverse record's real consumer; M/C §8.3, M §10.3 |
+| A01-ATTESTATION | Repeat the cross-m reissue with HUMAN_ATTESTED_FRESH and the original co-signer attestation retained with the refusal. No new attestation is required: old evidence/attester/bytes persist and the admitted copy keeps its class. A fresh history without retained evidence fails AUTH_ENVELOPE unless the existing fallback supplies a valid new schema-2 co-signer attestation targeting the resubmitted ID; wrong target/unauthenticated attestation gives no class. A newly submitted schema-1 attestation gets SCHEMA_UNSUPPORTED, even beside a valid reissue. | Retained-attestation authentication and historical retention/replay, §3.1; M/C §8.3 and §5.10 |
+| A01-IN-FLIGHT | Issue an ordinary task before m and return after m: a never-admitted schema-1 result/request, even signed before m, gets SCHEMA_UNSUPPORTED. Re-render its brief/contract view or deliver the active-schema duty; rebuild and sign a schema-2 result with the typed slot as §8 requires. It reaches ordinary checks; schema-2 absent-slot remains readable INCOMPLETE. REISSUE cannot exempt this result. Already-admitted old results/replay stay unchanged. | Actual briefing/contract rendering, result builder, Admission and conformance; SD-261/A14 |
 | A02 | Matrix over each task role and COMPLETE/PARTIAL/BLOCKED/INCONCLUSIVE/records-only/revalidation contracts, with absent/null/empty/general-NONE/ref and valid typed values; `{none: PEM_UNAVAILABLE}` is a separate step-1 SCHEMA_RECORD negative, never an INCOMPLETE substitute. Result-only INCOMPLETE refuses every co-submitted passing REVIEW/ACCEPTANCE/other passing judgment and principal decision; valid adverse/report survives. Old /1–/3 unchanged; old /4 schema-1 result not re-adjudicated. | Conformance, contract generation and legality; M §§13.5/13.6/14.4/8.3(7), SD-261 |
 | A03 | Real HUMAN_QUESTION refs retained, attention derived, earlier signed ANSWER content retained and joined. Exactly one typed question, exact root/target list; missing/duplicate/wrong object, swapped answer/attention/target, prose-only and same-request gate cannot clear. Cold replay finds the same bytes/join without the original request files. | SD-211 attention/transport, reference retention, A14 human content contract |
 | A04 | Direct target, task-bound result, every basis mode, external report/observation, abandoned/stale admitted result, prior gate/core and directed carry enter the finite closure. Diamond/cycle visited once; unrelated reverse consumer and later-revision-backward carry absent. Missing objects/old absent slots remain unknown; no digest-string heuristic expansion in P(H,T). Pair a digest-like narrative citation selected by `disclosures` with its absence as an edge in `missing-records/1`; extra disclosure confers no witness/coverage authority. | Actual S0 reference discovery→S3 projection, C §13.5 P(H,T) |
@@ -593,6 +636,14 @@ slot, for every task/role/outcome in that history, including review/principal/re
 the full fixture chain and real producers, not just the final gate. Keep historical/pre-activation controls
 at their original reading; never leave a positive consumer on schema 1 merely to keep it green.
 
+A task issued before m whose result is first submitted after m owes the same schema-2 typed slot. Before
+retry, the briefing/contract presentation must be re-rendered against the active schema, or the agent
+explicitly given that duty; this does not amend its issued task identity or governing contract revision.
+The producer rebuilds the result at schema 2 with the typed inventory, recomputes its ID and signs the new
+request; normal binding/reference/conformance checks apply. A pre-m signature on a never-admitted schema-1 request grants
+no grandfathering, and repeated identical resubmission cannot resolve the version refusal. Do not rewrite
+historical admitted results or treat ordinary in-flight work as a never-lost REISSUE.
+
 All paths below are under `orchestrator/tests/ssds/`. `bi`, `bii`, `biii`, `iv-r`, `iv-f` abbreviate
 `test_phase_g_7bi_consumers.py`, `test_phase_g_7bii_consumers.py`, `test_phase_g_7biii_unit.py`,
 `test_phase_g_7biv_recutover.py`, `test_phase_g_7biv_fence.py`, respectively.
@@ -648,8 +699,8 @@ Admission row; old derivation-only evidence does not establish it. No rewrite of
 
 Affected implementation families for a later authorized build: ledger schema/read/qualification and fixture
 lifecycle; Admission checks/auth/currency/legality/engine/request retention and genesis initialization; Dispatcher
-realization/availability, checks and consultation producers; derivation collection offers and trial integration,
-contracts/conformance, source projection, briefing, attention and history/cache; interface operations/render
+realization/availability, checks, consultation and retained-copy REISSUE producers; derivation collection offers
+and trial integration, contracts/conformance, source projection, briefing, attention and history/cache; interface operations/render
 and CLI prepare; every schema producer/selector inventoried in §3.1; actual
 consumer fixtures and listed tests. Keep component directions: no derivation→Admission/Interface dependency,
 no production import of `qualification/ssds80/models`, no new authoritative cache, policy evaluator or ledger.
@@ -751,8 +802,11 @@ Document identity/scope/whitespace/bundle checks are recorded in the delivery re
 
 Repair evidence and disposition: B1's tip mapping and owned A08/A09 contrasts, B2's discriminator/producer
 inventory and A01 contrasts, and check notes N1–N9 are repaired in this proposed text. The delivery report
-records this run's actual probes and limits; the original-draft evidence and answers below retain their
-original scope. No new case specified here has thereby executed, and no independent recheck is claimed.
+records that run's actual probes and limits; the original-draft evidence and answers below retain their
+original scope. Repair 2 addresses RB1's retained-version reissue/attestation path, RN1's refusal-code
+compatibility and RN2's in-flight result duty. Its actual probes and limits are in
+`CODEX-7B0-SLICE2-REPAIR2.md` in the task scratch folder. No new case specified here has thereby executed,
+and no independent recheck of repair 2 is claimed.
 
 Original-draft required answers (repair-run answers are in the repair report):
 
