@@ -7256,7 +7256,7 @@ mislabels honest work and can fire recurrence.
 workplan revision 13 accepted; revisions 220 and 221 integrated.** On `claude/round-222`, above the integrated
 `28c5055c`; not integrated. Document-only (no code, tests or models change). Commits: `bb7b00e5` (item 147),
 `05007e13` (A15 applied), `5df293fd` (G2 revision 13 accepted), `c7dc4dd8` (integration design revision 18 settled),
-and this record.
+this record (`c5245262`), its check repairs (`0575c5ec`, `eb51a669`) and this entry's test and check lines.
 - **Integration of revisions 220 and 221.** On the stakeholder's "Yes, integrate" (Q7d, 2026-11-28), the local working
   branch and `codex/l8-next` were fast-forwarded from `7209d753` to `28c5055c`. Nothing is pushed.
 - **Item 147** ("Accept all three"): SD-276 (Q28) accepts amendment A15; SD-277 (Q29) takes option A, so on `/4` the
@@ -7283,7 +7283,15 @@ and this record.
   admitted under it is read at the first head after the lift where `D_n[X]` exists, as end 3, before end 9; a move
   reverted before the lift is not seen (I2's predicate compares with `tree(B)`). The revision 18 entry gains a
   "Settled" bullet. No behaviour change: the build already reads this way.
-- **Tests.** Below, after this record's commit.
+- **Tests.** The coordinator, one job, on `c5245262` (this record's first commit): 21 modules OK (the 19 record
+  modules of revision 220 plus `test_phase_g_7bi_plan_cutover` and `test_phase_g_judged_content_moved`), `record modules
+  fail=0`; `run_models.py` exit 0 (`plan_cutover_gl`: 64 cases, every one still `proposed`, no misses). The later
+  commits change only document text (`git diff c5245262` over `orchestrator/` and the models is empty).
+- **Checks.** Same-family check of `c5245262` (`DOCS222-CHECK-C5245262-CLAUDE.md`): NO-PASS on B1 (the catalogue's
+  base difference misstated) and B2 (batch 14's text label), notes N1-N8; repaired at `0575c5ec`. Bounded recheck
+  (`DOCS222-RECHECK-0575C5EC-CLAUDE.md`): B1, B2 and the notes answered; NO-PASS on B3 only, a trailing blank line in
+  the check record, removed at `eb51a669` (`git diff --check 28c5055c` clean). No cross-family review: A15's wording
+  and revision 13's rows were Codex-checked before acceptance, and this round records decisions only.
 - **Still open:** F5 case (b); the model's own-unit-revert-under-freeze event; 7b-iii's rollback label; L10
   disclosures owed for SD-264, SD-267, the SD-268 residual on `/1`-`/3`, SD-275, SD-277's `/4` reach and the same-key
   churn; revision 12's and revision 13's case relabels; the holder-class default; A14's S-38 register rows, so
