@@ -5,12 +5,12 @@ batch-14 draft before execution, never a production oracle. No production code i
 
 Labels since G2 workplan revision 13 bound (rows S-39 to S-41, decided by SD-260 and SD-273 and
 accepted by SD-276 and SD-277, stakeholder record item 147): the cases the accepted rows decide are
-``settled``: every S-39 and S-41 case, and C77 option B's S-40 cases. ``proposed`` stays on:
-options A, C and D's cases (diagnostics of the unchosen options), and option B's ``agent_class``
-case, whose positive value needs an agent to be issued the derived ACCEPT, which only the
-holder-class default (HUMAN when the list names no agent class, else REVIEWER) gives; that default
-is still proposed (G2 revision 13, flagged; SD-273 names no holder class). The design reading the
-rules compute is still named "proposed" inside the functions; only the case labels changed.
+``settled``: every S-39 and S-41 case, and every C77 option B S-40 case. ``proposed`` stays only on
+options A, C and D's cases (diagnostics of the unchosen options). Condition 3 is computed given an
+acceptance: no case models who is issued the derived ACCEPT, so the holder-class default (HUMAN when
+the list names no agent class, else REVIEWER), still proposed (G2 revision 13, flagged; SD-273 names
+no holder class), is neither modelled nor qualified here. The design reading the rules compute is
+still named "proposed" inside the functions; only the case labels changed.
 
 What it discriminates: which write-set entries a carrier's own acting PLAN cutover record excuses
 from the write-scope checks (Admission step 3 and the conformance BOUNDARY/candidate-end reading of
@@ -320,14 +320,10 @@ case("f2_guard_membership", "even a (hypothetical) acting plan record cannot exc
 
 
 # F1: condition 3 under each C77 option (case names carry the option; each is that option's expected value)
-#: option B's cases whose value rests on the holder-class default, which stays proposed (G2 revision 13, flagged)
-HOLDER_DEFAULT = {"agent_class"}
-
-
 def c3case(option, name, why, expected, c, *refutes):
-    """Option B's cases are decided by SD-273 (C77 option B) and G2 revision 13's row 2, so ``settled``, except
-    ``HOLDER_DEFAULT``; options A, C and D stay ``proposed`` as diagnostics."""
-    label = "settled" if option == "B" and name not in HOLDER_DEFAULT else "proposed"
+    """Option B's cases are decided by SD-273 (C77 option B) and G2 revision 13's row 2, so ``settled``; options
+    A, C and D stay ``proposed`` as diagnostics."""
+    label = "settled" if option == "B" else "proposed"
     CASES.append(S5Case(f"pc_c77{option}_{name}", why, expected,
                         {label: (lambda: condition3(c, option)), "built": (lambda: condition3(c, "built"))},
                         {r: why for r in refutes}))
@@ -346,8 +342,9 @@ c3case("B", "absent_list", "B: an absent [domains.plan] acceptors list designate
        (False, "ACCEPT waiting: no designated plan acceptor"), C3(acceptance=H), "built")
 c3case("B", "undesignated_human", "B: a human outside the list does not count", (False, "ACCEPT"),
        C3(acceptors=frozenset({"human:other"}), acceptance=H), "built")
-c3case("B", "agent_class", "B: an agent counts only if policy names its class (issued the derived ACCEPT only "
-       "under the proposed holder-class default, REVIEWER when the list names a non-human class)", (True, None),
+c3case("B", "agent_class", "B: an agent's acceptance counts if policy names its class (given the acceptance; "
+       "whether an agent is issued the derived ACCEPT rests on the proposed holder-class default, not modelled "
+       "here)", (True, None),
        C3(acceptors=frozenset({"class:AGENT"}), acceptance="agent:r", acceptance_class="AGENT"))
 c3case("B", "earlier_tenure", "B: SD-254's exclusion applies unchanged", (False, "ACCEPT"),
        C3(acceptors=frozenset({H}), acceptance=H, earlier_tenure=True))
