@@ -3,7 +3,8 @@
 Oracles: SD-260 (a plan's units change mode only at its cutover integration, authorized by the carrier's admitted
 cutover record; every content, declaration or membership change to a plan unit stays refused), SD-273 (an ``ACCEPT``
 is derived for a plan only inside its own cutover frame, answered only by an actor an explicit ``[domains.plan]
-acceptors`` list names; with none named the cutover waits: F1b closed), batch 14's rows S-39 (N1-N14, P1-P6), S-40,
+acceptors`` list names; with none named the cutover waits: F1b closed), SD-277 (record item 147, option A: on
+``/4`` that absent-list refusal reaches every plan-domain ``ACCEPTANCE``, in a cutover frame or not), batch 14's rows S-39 (N1-N14, P1-P6), S-40,
 S-41 and acceptance rows T29-T43, on ``ssds-rules/4`` only (SD-229). Real signed ``/4`` compositions: lifecycle
 Admission with signature verification, the integrating Admission, publisher, History, Support and Workflow; nothing is
 seeded. Where a row names a case that no real input can produce (a mode effect with no acting record), the test says
@@ -24,6 +25,8 @@ from ._plan_cutover_fixture import (D4Beside, Earlier, EarlierNoAcceptors, MANIF
                                     Overtaken, PLAN_FILE, PLAN_UNITS, PlanCut, Rebased, TwoPlans, plan_fixture)
 from .test_phase_g_7a_schema import LEGACY, NATIVE
 from .test_phase_g_7bi_replay import history
+from ._fixtures import record
+from ._scenario import attested, content
 
 SCOPE = {"AUTH_WRITE_SCOPE", "CONFORMANCE_FAILED"}
 #: Admission's request trial adds §10.4's refusal of the claimed discharge on a nonconforming output (the pre-repair
@@ -650,3 +653,59 @@ class ConditionThree(TestCase):
             self.assertIn(fresh["id"], got.admitted, got)
             self.assertNotEqual(fresh["id"], j["id"])
             self.assertEqual(f.one().missing, ())
+
+
+class AbsentListReach(TestCase):
+    """SD-277 (Q29, option A; record item 147): on ``ssds-rules/4``, with no ``[domains.plan] acceptors`` list, no
+    one is designated for any plan-domain ACCEPTANCE, in a cutover frame or not, and each is refused ``AUTH_ACTOR``
+    at Admission; ``/1``-``/3`` are unchanged (SD-229). T42 pins the cutover frame; these pin the rest end to end:
+    a human's signed request through the real lifecycle Admission, for an ACCEPTANCE of ``plan.work`` in the
+    ordinary admitted frame and in a transformation frame that is no cutover frame (no subject-cutover record)."""
+
+    def outside_cutover_frames(self, f):
+        """The two non-cutover acceptances in order, each with its request's decision: (frame, verdict, decision)."""
+        s = f.state()
+        _, scope, rev = s.subject_triple("plan.work")
+        verdict = record("ACCEPTANCE", target={"subject": "plan.work", "scope_id": scope, "rev": rev},
+                         outcome="PASS", actor=f.human(), basis=[content("plan.work", rev)], frame="ADMITTED")
+        yield "ADMITTED", verdict, f.by_human(*attested(verdict))
+        f.prepare()
+        frame = f.frame()
+        self.assertTrue(frame.exists)
+        self.assertEqual((dict(frame.cutovers), cutover_authorized(frame)), ({}, frozenset()), "no cutover frame")
+        yield ("transformation", *f.frame_acceptance())
+
+    def test_sd277_absent_list_refused_outside_a_cutover_frame_on_4(self):
+        with plan_fixture(NoAcceptors) as f:
+            s = f.state()
+            self.assertEqual(s.h.ruleset(s.n)["system"], "ssds-rules/4")
+            self.assertIsNone(s.policy.get("plan", "acceptors", None))
+            for frame, verdict, got in self.outside_cutover_frames(f):
+                with self.subTest(frame=frame):
+                    self.assertEqual(got.decision, "REJECT", got)
+                    self.assertEqual(got.admitted, ())
+                    self.assertEqual(dict(got.refused).get(verdict["id"]), ("AUTH_ACTOR",))
+                    self.assertNotIn(verdict["id"], f.state().of_kind("ACCEPTANCE"))
+
+    def test_sd277_named_list_admits_outside_a_cutover_frame(self):
+        """Control: the same acceptances, with a ``[domains.plan] acceptors`` list naming the human, are admitted."""
+        with plan_fixture(PlanCut) as f:
+            self.assertEqual(f.state().policy.get("plan", "acceptors", None), [f.human()])
+            for frame, verdict, got in self.outside_cutover_frames(f):
+                with self.subTest(frame=frame):
+                    self.assertEqual(got.decision, "ACCEPT", got)
+                    self.assertIn(verdict["id"], got.admitted)
+                    self.assertIn(verdict["id"], f.state().of_kind("ACCEPTANCE"))
+
+    def test_sd277_earlier_systems_unchanged(self):
+        """Control (SD-229): with no list, the same acceptances are admitted on ``/1``, ``/2`` and ``/3``."""
+        for system in ("ssds-rules/1", "ssds-rules/2", "ssds-rules/3"):
+            with self.subTest(system=system), plan_fixture(type("E", (EarlierNoAcceptors,), {"SYSTEM": system})) as f:
+                s = f.state()
+                self.assertEqual(s.h.ruleset(s.n)["system"], system)
+                self.assertIsNone(s.policy.get("plan", "acceptors", None))
+                for frame, verdict, got in self.outside_cutover_frames(f):
+                    with self.subTest(frame=frame):
+                        self.assertEqual(got.decision, "ACCEPT", got)
+                        self.assertIn(verdict["id"], got.admitted)
+                        self.assertIn(verdict["id"], f.state().of_kind("ACCEPTANCE"))
