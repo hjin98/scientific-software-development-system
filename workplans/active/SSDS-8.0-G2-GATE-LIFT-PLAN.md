@@ -7266,13 +7266,15 @@ and this record.
   inherit end 9; an own-unit move under a live freeze read at the lift).
 - **A15 applied** (`05007e13`): batch 14's Manual §1.2, §13.2 and §19.5 lines and catalogue §1.2, §8.3 step 3, §13.2
   and §19.5 mirrors (condition 3 in option B's wording) re-applied word for word, as the inverse of `1da087ff` on the
-  two documents, onto Manual blob `b1dbd18b` (the base the draft names) and the current catalogue (end 9's revision
-  changed other catalogue lines; every A15 anchor applied cleanly). The draft's texts are unchanged from the blob
+  two documents, onto Manual blob `b1dbd18b` (the base the draft names) and the current catalogue (which differs from the
+  draft's base blob `bdc2e3b0` only by `d6af2586`'s one-line A14 `ResolutionRef` correction, outside A15's anchors;
+  every A15 anchor applied cleanly). The draft's texts are unchanged from the blob
   `20a83d62` Codex checked. The Manual's lifecycle lines are restated as A15 (front matter `amendment_a15`,
   `amendments_accepted`, STATUS), replacing `baf346b3`'s unnumbered "STAGE S BATCH 14 TEXT" lines; the draft's header
   records acceptance and application.
 - **G2 workplan revision 13 accepted** (`5df293fd`): its rows, checked by both families on blob `12bda925`, bind.
-  Row 2 gains one sentence recording SD-277's reach; every other change is status text. SC-7BI-S23-PLAN-WRITE-1 is
+  Row 2 gains one sentence recording SD-277's reach and a "reach SD-277" tag in its disposition; every other change
+  is status text (the rows' Evidence cells now read 7b-i-R13's tests built). SC-7BI-S23-PLAN-WRITE-1 is
   resolved at the register (rows accepted, built on `/4` as 7b-i-R13; `/1`-`/3` still refuse a plan's cutover,
   SD-229). The holder-class default (HUMAN, else REVIEWER) stays proposed; the `plan_cutover_gl` case relabels are
   owed. The Stage S round's batch 14 status follows.
@@ -7286,7 +7288,10 @@ and this record.
   disclosures owed for SD-264, SD-267, the SD-268 residual on `/1`-`/3`, SD-275, SD-277's `/4` reach and the same-key
   churn; revision 12's and revision 13's case relabels; the holder-class default; A14's S-38 register rows, so
   SC-GP-R1 stays open; the recheck of PG12-Q's B1 legs against boundary window 3's record; the docs check's N5
-  refresh. Integration of revision 222 into the local working branch awaits the stakeholder.
+  refresh; an end-to-end Admission test of SD-277's reach outside a cutover frame (today it is pinned at
+  `Support.qualified`, the `/4` code path being unconditional); `_judged_content_moved`'s docstring still calling the
+  precedence "the design's proposal" (code, for the next code change). Integration of revision 222 into the local
+  working branch awaits the stakeholder.
 
 **Revision 221 (2026-11-28): end 9 and 7b-i-R13 built, checked and reviewed.** On `claude/round-221`, above
 `e16de9ea` (`claude/round-220-merged`: revision 220 at `d6af2586`, merged with `claude/end9` `7209d753..f37f7d8b` and

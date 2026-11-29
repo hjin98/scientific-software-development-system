@@ -18,8 +18,8 @@ had (SD-263), before any of it enters the Manual or the catalogue.
 **Check (gate-lift plan revision 221).** The bounded cross-family wording check passed: Codex (GPT family, selected as
 `gpt-6.1-sol`, identity not independently attested) reviewed this file unchanged (SHA-256 `89998290…`) at `26e9ed8c`,
 "A15 wording" PASS (`ROUND220-REVIEW-26E9ED8C-CODEX.md`): the eight clauses carry batch 14's option-B and
-option-independent text and the four "Old" anchors each occur once at `c7df9502`. It is still **not accepted and not
-applied**, awaiting the stakeholder (Q28).
+option-independent text and the four "Old" anchors each occur once at `c7df9502`. It was then still **not accepted and
+not applied**, awaiting the stakeholder (Q28).
 
 **Source.** The texts are batch 14's "Proposed Manual and catalogue text"
 ([round](GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-14), as repaired at `52d062f8` and rechecked PASS by Codex,

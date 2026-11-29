@@ -3461,7 +3461,7 @@ eligible human route for stranded entries. No choice or amendment acceptance is 
   (closing F1b).
 - **Rows S-39 to S-41 accepted** with that answer, the exception held in one shared predicate (F-CE); S-41 (F2) stands
   as SD-260's refusal.
-- **Text proposed, not applied:** SD-273 accepts the rows, not the wording. The Manual §1.2, §13.2 and §19.5 lines
+- **Text, accepted and applied as A15:** SD-273 accepts the rows, not the wording. The Manual §1.2, §13.2 and §19.5 lines
   and the catalogue §1.2, §8.3 step 3, §13.2 and §19.5 mirrors below, with condition 3's option B wording and the
   unit-cutover refusal (options A, C and D's wordings dropped), are held verbatim as proposed amendment **A15**
   ([PROPOSED-MANUAL-BATCH-2026-11-28-DRAFT.md](PROPOSED-MANUAL-BATCH-2026-11-28-DRAFT.md)). Its bounded

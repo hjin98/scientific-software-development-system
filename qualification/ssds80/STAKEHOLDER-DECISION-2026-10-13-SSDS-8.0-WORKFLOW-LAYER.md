@@ -2071,7 +2071,7 @@ The decisions:
 - **SD-277 (Q29):** option **A**. On `ssds-rules/4`, with no `[domains.plan] acceptors` list, no one is designated for
   any plan-domain `ACCEPTANCE`, in a cutover frame or not; each is refused `AUTH_ACTOR` at Admission (as 7b-i-R13
   builds it), so a native plan becomes valid by acceptance only once the project names acceptors. `ssds-rules/1` to
-  `/3` are unchanged. It is disclosed at L10 and stated in G2 workplan revision 13's row 2.
+  `/3` are unchanged. It is to be disclosed at L10 and is stated in G2 workplan revision 13's row 2.
 - **SD-278 (Q30):** integration design revision 18's three points are accepted as stated, with no behaviour change:
   (1) end 9 is read last at each head, after ends 3a, 3, 5, 8 and 4; (2) a principal's `CONTRACT` candidate inherits
   end 9 (I12); (3) an own-unit move admitted while a freeze is live is not read under it and is read at the lift
