@@ -1,5 +1,11 @@
 # Proposed Manual amendment A15 — a plan's own cutover mode (2026-11-28)
 
+**ACCEPTED 2026-11-28 (SD-276, stakeholder record item 147), as at `28c5055c` (blob `9ec076d5`; its texts unchanged
+from the blob `20a83d62` the Codex wording check passed at `26e9ed8c`). APPLIED 2026-11-28 (gate-lift plan revision
+222): word for word to the Manual (§1.2, §13.2, §19.5) and the catalogue (§1.2, §8.3 step 3, §13.2, §19.5 with
+condition 3's option B wording), with the Manual's lifecycle lines restated as A15 (§2 below). Its register rows are
+G2 workplan revision 13, accepted with it (SD-276, SD-277). The text below is the accepted proposal as checked; it is
+not itself build authority.** Originally:
 **PROPOSED, not accepted, not applied, and not build authority.** Governing SSDP 7.2.1. Base `c7df9502` (Manual blob
 `b1dbd18b`, catalogue blob `bdc2e3b0`, the bytes on `claude/round-220` after this file's commit). Each "Old" text
 below occurs exactly once in its file at that base. Drafted under SD-260's commission
