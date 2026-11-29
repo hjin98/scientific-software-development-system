@@ -1055,8 +1055,8 @@ population and witnesses; §16.6's exclusion and projection; and the schema trea
 A14 as applied, and the block lists each reconciliation. The rows bind only on the text a bounded GPT-family check of
 this application passes, with a same-family check, and the stakeholder accepts; none of that is done. Flagged for the
 check: row 4's declaration having no applied Manual text; the content contract's leftover wording; the human route's
-missing-record parts, unbuilt beside the built general `ANSWER` path; the reach over existing `/4` work; the reading of S-38's "gate §4.3"; and the
-rows' disposition forms. No model case is relabelled until acceptance. The build belongs to Phase G part 7b-0 under
+missing-record parts, unbuilt beside the built general `ANSWER` path; the reach over existing `/4` work; the reading
+of S-38's "gate §4.3"; and the rows' disposition forms. No model case is relabelled until acceptance. The build belongs to Phase G part 7b-0 under
 SD-259, and its slicing is for 7b-0's detailing, not this revision. SC-GP-R1 stays open.
 
 **Revision 13 (2026-11-28; decided by SD-260 and SD-273; accepted by SD-276 and SD-277).** Stage S batch 14 (S-39 to S-41) was drafted at
