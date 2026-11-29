@@ -1,0 +1,22 @@
+{
+  "base_commit": "e5383ffef79f5aeda88c26be7d14cc63ad9c42ee",
+  "branch": "codex/7b0-slice2-detailing",
+  "commit": "158ca661f1f33a26f0351b217728c5d8bf74c587",
+  "draft_path": "workplans/active/SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT.md",
+  "draft_blob": "130d7eaf293ea4ddeaecab1df663ffac0ca48c33",
+  "draft_sha256": "1a0bbb4bc8bc66af536e7bb95ad94a9260ae4f2443c612f9efad37343024a9c5",
+  "bundle_sha256": "0440bb4af41a47147e65c964520f9ea151ca50b4a59f471cd543d95505e8db92",
+  "input_sha256": {
+    "scratch-l9-2026-11-20/7b0-slice2/CODEX-HANDOFF-7B0-SLICE2-DETAILING.md": "b8ed9d2bc40a39cac4923e753e8fa709ec3715ce0f1b7e1a34f1f4fc19abaadb",
+    "scratch-l9-2026-11-20/gate-producer-detail/PENDING-FOR-7B0-SLICE2.md": "24d57f1a15c29070b4ad5d6d2201c74ed78dcd696cfbf640fd2620a76038da7f"
+  },
+  "evidence_sha256": {
+    "bundle-verification.txt": "cf0700182e827b66aeb557df38eeec8c14a8365e983887c6f13fbada12a2c40d",
+    "document-checks.json": "c84c12cf97b7c9d132525acd919048331eb263d57fb7548499a06508a7d4c1e3",
+    "gate-cell-inventory.json": "76b8cec87b4c07490aeef5df61c4918f7dd59f19f7f5a308c9d05ca7a53943f7",
+    "pem-validation.txt": "5a76d9f707f4188896ae20dfa217360d9ba95200bb8c3df029f59adbf8647266",
+    "slice1-baseline.log": "a14956b8a472a433308c91dab0c1ef0b9eef0031e550ae5338f133c4bf2f7b11"
+  },
+  "tracked_delta": "A\tworkplans/active/SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT.md",
+  "clone_status": ""
+}

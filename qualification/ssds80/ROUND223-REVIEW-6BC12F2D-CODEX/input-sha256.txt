@@ -1,0 +1,17 @@
+157925ee91f4989a62b1e8426a215a21c9ebdd975379fcc5810fbd0d3108b301  /home/samjin/.codex/skills/software-documentation/SKILL.md
+d5f0d045ee6af2db72dfd1cd5da86362b48512cc6e6bc4d293ad363747ee2364  /home/samjin/.codex/skills/software-design/SKILL.md
+0decccf3d35c25de5bdbb286fe03e058523ef9a2e8127324e3029b851a3dddc6  /home/samjin/.codex/skills/software-design/references/abstraction-and-concretization.md
+06a7f931935ae84f11d3fd9ec52124333489d5c162fe1de6996535cee839cfd6  /home/samjin/.codex/skills/software-design/references/architecture-and-design.md
+7a6261b72934ec7226dd2bc7f22436b07666466e0955fdd6eda05e8c1cc399a1  /home/samjin/.codex/skills/software-design/references/workflow-and-workplans.md
+8fe20778d49d0546a3a9523aaab3ea287dbd50f48ea43af779f30e1b7fc8001d  /home/samjin/.codex/skills/software-design/references/evidence-evolution-and-dependencies.md
+ad94b0a98443a81ed35ac1ccc6a90beb067ae81fa7faf61317a7efdeb4c044c0  /home/samjin/.codex/skills/software-design/references/testing-and-validation.md
+584af70c51e2e0a58a2ed432be0c71546c84824e635c47492cdf1ee67d30de3c  /home/samjin/.codex/skills/software-design/references/semantic-definition-and-traceability.md
+6e52eca8e248d7d6a7342831e3ed69338a83ea2d6b062373db102918cdd76bdc  /home/samjin/.codex/skills/software-documentation/references/documentation-maintenance.md
+6da5be86bc8c984bc2cf7d08f207dbaf78a9c16a4079d9f90afa01cd048938fc  /home/samjin/.codex/skills/software-documentation/references/documentation-and-evidence.md
+eb74ad7b60a6ee7b2b8bf11f9cf37211663d84ba87137a3084f0394a2b683406  /home/samjin/.codex/skills/software-documentation/references/scientific-technical-writing.md
+79316101da1c5f9562e7cd66dff3f1eed00cc4e0c28df30c6084c1bbccb6f7df  scratch-l9-2026-11-20/7b0-slice2/CODEX-HANDOFF-REVIEW-223.md
+080284d80d95376a6c3d2588c67c73f80faadd2902e81b06ff2c78ee4d655cb1  scratch-l9-2026-11-20/7b0-slice2/claude-g2-rev14-report.md
+26f80b5d5212bdd8c0f757c8caf5e1feb55edb02bf31c5e434bb50c400fed0eb  scratch-l9-2026-11-20/7b0-slice2/check-g2-rev14-claude.md
+31b6d638c957a949bbdfd84156c23c874fdd4f8304f40579d2b5d6e6eef7f890  scratch-l9-2026-11-20/7b0-slice2/recheck-g2-rev14-claude.md
+57dd38501523020e6d962d0c67a84bb94578f96b6834853380ee20f1db4f428b  scratch-l9-2026-11-20/7b0-slice2/claude-cleanup-223-report.md
+35105ae9f786a5e1c84b2857dc4116000d4908eb93f14560824f2f93e7397f3d  scratch-l9-2026-11-20/7b0-slice2/check-cleanup-223-claude.md

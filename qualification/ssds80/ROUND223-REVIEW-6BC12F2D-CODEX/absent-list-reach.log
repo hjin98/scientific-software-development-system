@@ -1,0 +1,139 @@
+FFFFF
+======================================================================
+FAIL: test_sd277_absent_list_refused_outside_a_cutover_frame_on_4 (tests.ssds.test_phase_g_7bi_plan_cutover.AbsentListReach.test_sd277_absent_list_refused_outside_a_cutover_frame_on_4)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_plan_cutover.py", line 679, in test_sd277_absent_list_refused_outside_a_cutover_frame_on_4
+    with plan_fixture(NoAcceptors) as f:
+         ~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_plan_cutover_fixture.py", line 177, in plan_fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/7b0-slice2/review-codex/tmp/tmpzv27nfju/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+======================================================================
+FAIL: test_sd277_earlier_systems_unchanged (tests.ssds.test_phase_g_7bi_plan_cutover.AbsentListReach.test_sd277_earlier_systems_unchanged) (system='ssds-rules/1')
+Control (SD-229): with no list, the same acceptances are admitted on ``/1``, ``/2`` and ``/3``.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_plan_cutover.py", line 703, in test_sd277_earlier_systems_unchanged
+    with self.subTest(system=system), plan_fixture(type("E", (EarlierNoAcceptors,), {"SYSTEM": system})) as f:
+                                      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_plan_cutover_fixture.py", line 177, in plan_fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/7b0-slice2/review-codex/tmp/tmpch1t1jcl/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+======================================================================
+FAIL: test_sd277_earlier_systems_unchanged (tests.ssds.test_phase_g_7bi_plan_cutover.AbsentListReach.test_sd277_earlier_systems_unchanged) (system='ssds-rules/2')
+Control (SD-229): with no list, the same acceptances are admitted on ``/1``, ``/2`` and ``/3``.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_plan_cutover.py", line 703, in test_sd277_earlier_systems_unchanged
+    with self.subTest(system=system), plan_fixture(type("E", (EarlierNoAcceptors,), {"SYSTEM": system})) as f:
+                                      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_plan_cutover_fixture.py", line 177, in plan_fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/7b0-slice2/review-codex/tmp/tmpnpl26ip9/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+======================================================================
+FAIL: test_sd277_earlier_systems_unchanged (tests.ssds.test_phase_g_7bi_plan_cutover.AbsentListReach.test_sd277_earlier_systems_unchanged) (system='ssds-rules/3')
+Control (SD-229): with no list, the same acceptances are admitted on ``/1``, ``/2`` and ``/3``.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_plan_cutover.py", line 703, in test_sd277_earlier_systems_unchanged
+    with self.subTest(system=system), plan_fixture(type("E", (EarlierNoAcceptors,), {"SYSTEM": system})) as f:
+                                      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_plan_cutover_fixture.py", line 177, in plan_fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/7b0-slice2/review-codex/tmp/tmpivhco3q6/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+======================================================================
+FAIL: test_sd277_named_list_admits_outside_a_cutover_frame (tests.ssds.test_phase_g_7bi_plan_cutover.AbsentListReach.test_sd277_named_list_admits_outside_a_cutover_frame)
+Control: the same acceptances, with a ``[domains.plan] acceptors`` list naming the human, are admitted.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_plan_cutover.py", line 692, in test_sd277_named_list_admits_outside_a_cutover_frame
+    with plan_fixture(PlanCut) as f:
+         ~~~~~~~~~~~~^^^^^^^^^
+  File "/home/samjin/miniconda3/lib/python3.13/contextlib.py", line 141, in __enter__
+    return next(self.gen)
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_plan_cutover_fixture.py", line 177, in plan_fixture
+    f.setUp()
+    ~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_phase_g_7bi_conditions.py", line 41, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/_cutover_fixture.py", line 27, in setUp
+    super().setUp()
+    ~~~~~~~~~~~~~^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l8i_integration.py", line 99, in setUp
+    plan_fixture.PlanLedger.setUp(self)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/tmp/codex-review-223/orchestrator/tests/ssds/test_gate_lift_l3c.py", line 79, in setUp
+    self.assertTrue(prepared.valid, prepared.problems)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : ('the SSDS home /home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/7b0-slice2/review-codex/tmp/tmp5j2ptos6/ssds-home lies inside the repository at /home/samjin/agent-skills/scientific-software-development-system; set SSDS_HOME to a directory outside every repository',)
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.201s
+
+FAILED (failures=5)

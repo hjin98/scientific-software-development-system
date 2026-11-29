@@ -1,0 +1,68 @@
+[
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7bi_consumers.py",
+    "class": "Consumers",
+    "method": "test_t16_positive_gate_disclosed_unexecuted_sd257",
+    "line": 148
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7bi_consumers.py",
+    "class": "Consumers",
+    "method": "test_t16_d1_positive_gate_disclosed_unexecuted_sd257",
+    "line": 180
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7bi_consumers.py",
+    "class": "Consumers",
+    "method": "test_t21_positive_gate_disclosed_unexecuted_sd257",
+    "line": 193
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7bii_consumers.py",
+    "class": "Consumers",
+    "method": "test_t23_d1_positive_gate_sd257_disclosed",
+    "line": 99
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7bii_consumers.py",
+    "class": "Consumers",
+    "method": "test_t23_d2_positive_gate_sd257_disclosed",
+    "line": 107
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7biii_unit.py",
+    "class": "GateBound",
+    "method": "test_t9_t17_t18_d1_exit_through_a_passing_gate_blocking",
+    "line": 800
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7biii_unit.py",
+    "class": "GateBound",
+    "method": "test_t9_t17_t18_d2_exit_through_a_passing_gate_blocking",
+    "line": 804
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7biv_recutover.py",
+    "class": "GateBound",
+    "method": "test_t8_d1_second_cutover_through_a_passing_gate_blocking",
+    "line": 632
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7biv_recutover.py",
+    "class": "GateBound",
+    "method": "test_t8_d2_second_cutover_through_a_passing_gate_blocking",
+    "line": 636
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7biv_fence.py",
+    "class": "GateBound",
+    "method": "test_t9_t24_d1_third_exit_through_its_gate_blocking",
+    "line": 375
+  },
+  {
+    "path": "orchestrator/tests/ssds/test_phase_g_7biv_fence.py",
+    "class": "GateBound",
+    "method": "test_t9_t24_d2_third_exit_through_its_gate_blocking",
+    "line": 379
+  }
+]

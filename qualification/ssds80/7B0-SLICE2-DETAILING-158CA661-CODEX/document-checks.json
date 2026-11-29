@@ -1,0 +1,22 @@
+{
+  "checks": "document fences, table widths, A01-A12/G01-G18/N1-N7 presence, bound branch/base, no tracked changes, declared owner blobs",
+  "tables": 15,
+  "lines": 676,
+  "words": 10639,
+  "bindings": {
+    "orchestrator/docs/ssds-8.0-architecture.md": "008927f030dfa10e45789a45510c947b10ea2169",
+    "orchestrator/docs/ssds-8.0-mechanism-catalogue.md": "e47204c9770242731f65f17ea6ed60de8080fde3",
+    "qualification/ssds80/PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md": "cfa23c93b10e1f808ad9b12cb49fbe77194bd875",
+    "qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md": "6ff241e4c8aeb2b1ef5a15d211579c970db01609",
+    "qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md": "7f7ced5d50baf93babb296abd56677d1d25239fa",
+    "workplans/active/SSDS-8.0-G2-7B0-DETAILING-DRAFT.md": "36eabb8431a6fb9b779d4d02b59b3970c9f4f7a7",
+    "workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md": "2dd8319328838b74bff6fded20d5d399e997bc51",
+    "workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md": "59274beb502c8862130881b43d7ed5bc12440a9d",
+    "workplans/active/SSDS-8.0-G2-INTEGRATION-DESIGN.md": "462ea711fc07e6e51fcfcab517323a04b4b0f3ed"
+  },
+  "final_tables": 15,
+  "final_words": 10649,
+  "final_sha256": "1a0bbb4bc8bc66af536e7bb95ad94a9260ae4f2443c612f9efad37343024a9c5",
+  "staged_whitespace": "PASS",
+  "scope": "one authorized new document; no unstaged tracked changes"
+}

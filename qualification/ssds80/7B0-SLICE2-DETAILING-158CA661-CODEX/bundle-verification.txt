@@ -1,0 +1,5 @@
+The bundle contains this ref:
+158ca661f1f33a26f0351b217728c5d8bf74c587 refs/heads/codex/7b0-slice2-detailing
+The bundle requires this ref:
+e5383ffef79f5aeda88c26be7d14cc63ad9c42ee
+/home/samjin/agent-skills/scientific-software-development-system/scratch-l9-2026-11-20/7b0-slice2/codex-7b0-s2.bundle is okay
