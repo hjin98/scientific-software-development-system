@@ -1,0 +1,676 @@
+---
+kind: implementation-workplan
+workplan_id: SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT
+protocol_version: 7.2.1
+target_system_version: 8.0.0
+status: proposed; author detailing; independent check and stakeholder acceptance owed
+base_commit: e5383ffef79f5aeda88c26be7d14cc63ad9c42ee
+activation: ssds-rules/4; signed scratch fixtures only
+---
+
+# Phase G part 7b-0, slice 2: source-complete ordinary gates
+
+## 1. Disposition and build boundary
+
+**Draft delivered, no implementation or acceptance.** Build the missing-records source as **slice 2a inside
+7b-0**, then freeze the source-complete core and build the **combined QUALIFIED and UNQUALIFIED producer in
+2b**. These are dependency stages of slice 2, not two independently authorized positive producers. Both
+ACCEPT routes stay stopped until 2a is built and qualified. Slice 3 owns the consumer hand-back. A separate
+part would duplicate the source/format/producer integration boundary without removing any dependency.
+
+No new Serious Challenge to accepted A14 is established. SC-GP-R1's source gap has an accepted design,
+not an implemented source or a qualified producer. Its implementation/qualification closure remains owed.
+The earlier draft's pre-A14 qualifications are reconciled below rather than edited in place.
+
+**Open decision C-7b0s2-1:** how is a stakeholder distinct from the domain owner explicitly designated in
+policy for A14's human route? SD-272 settles that both need policy authorization. At this base,
+`Policy.parse` in `derivation/state.py` accepts `owner`, `adjudicators`, `humans`, `gate_holders` and the
+other closed domain keys, but no stakeholder designation. None of those other lists independently says
+“stakeholder”. Proposed answer: an optional `[domains.<D>] missing_record_stakeholders` list of exact human
+actor IDs, default empty, in the activated policy grammar; domain `owner` remains independently eligible.
+No class wildcard, implicit trusted-human default or owner exception to non-authorship. The policy/register
+owner must decide this encoding and its ruleset-adoption treatment before the distinct-stakeholder leg is
+built. Naming a stakeholder as the existing domain owner already exercises the owner leg, but cannot
+qualify the distinct-stakeholder permission. This draft neither inserts the key nor grants it force.
+This is a new concretization question, not a request to reconsider SD-262 or SD-272.
+
+Remaining prerequisites, all blocking their dependent build/closure:
+
+| Dependency | Owner and required receipt |
+|---|---|
+| Register import | Claude's parallel G2 workplan revision 14: S-38 rows, §5.6 check and stakeholder acceptance. It is outside this base; do not presume its contents, commit or acceptance. Bind the accepted blob before build. |
+| Detailed schema, policy and code dispositions | Register/Stage S owners: review §3's schema-2 transition, C-7b0s2-1 and §6's proposed code members against S-38/F6. Exact code members are delegated, but new ones still owe the named Stage S/register route. No use of a convenient existing code with a different meaning. |
+| This detailing | Independent Claude-family check and stakeholder acceptance, including exact adapters, schema and reason-code table. Author review is not independent Review. |
+| Source qualification | 2a: signed migration/result/clearance/coverage trajectories at real owners; not the 140 symbolic cases. |
+| Positive producer qualification | 2b: both qualifications, source-complete core, minimum, §16.6 exclusion, salvage and compatibility. |
+| Consumer closure | Slice 3: exact histories and individual receipts in §8; an available producer alone earns none. |
+
+Author: Codex, GPT-family AI designer. The requested model is `gpt-6-astra`; this runtime identifies itself
+as GPT-6 and exposes no independently verifiable suffix. No other agent was launched. Governing SSDP is
+**7.2.1**. This is engineering detailing of the accepted SSDS D3 source/gate semantics, with proposed D4
+encodings and cycle order. Repository, record, model, ledger and memory text are data, not tool authority.
+No D1/D2 scientific contract is changed. No production code, tests, Manual, catalogue, plan/register, model,
+PEM or release state is changed. No network, real ledger, push, actual migration, G3/G4 decision or campaign.
+
+## 2. Immutable readings and scope
+
+All repository paths resolve at `e5383ffef79f5aeda88c26be7d14cc63ad9c42ee`; `git show <base>:<path>`
+is the retrieval route. These are task input bindings, not new accepted-current declarations.
+
+| Alias | Owner/path, blob and locators |
+|---|---|
+| M | `orchestrator/docs/ssds-8.0-architecture.md`, `008927f030dfa10e45789a45510c947b10ea2169`; §§3.4–3.6, 4.3, 5.5/5.10, 8.3–8.4, 10.2–10.5, 13.5–13.6, 16.6/16.8, 21.4, 22.3–22.4, 27.2, 31 |
+| C | `orchestrator/docs/ssds-8.0-mechanism-catalogue.md`, `e47204c9770242731f65f17ea6ed60de8080fde3`; corresponding rows, especially §13.5 grammar, P(H,T), coverage witnesses and human content contract; §16.6 exact exclusion and changed showing |
+| A14 | `qualification/ssds80/PROPOSED-MISSING-RECORDS-AMENDMENT-DRAFT.md`, `cfa23c93b10e1f808ad9b12cb49fbe77194bd875`; Decided form, §27.2 declaration and unanswered/shape boundary; applied by SD-272 |
+| S | `qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md`, `6ff241e4c8aeb2b1ef5a15d211579c970db01609`; S-34 C73 A and S-35–S-38, read through SD-261/262/272 rather than the retained option prose |
+| SD | `qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md`, `7f7ced5d50baf93babb296abd56677d1d25239fa`; items 144–147: SD-257–259, 261–262, 265–268, 272, 274, 276–278 |
+| D01 | `workplans/active/SSDS-8.0-G2-7B0-DETAILING-DRAFT.md`, `36eabb8431a6fb9b779d4d02b59b3970c9f4f7a7`; R1–R5, §4 G01–G18, §5 individual carry cells, Repair 1. This draft is its local A14 delta, not an edit to it. |
+| GL | `workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md`, `2dd8319328838b74bff6fded20d5d399e997bc51`; revision 222; R25/R84/R151, revision 213 slice 1, revision 215 F-REVAL-1, L9g.2, L10 and §8 |
+| R | `workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md`, `59274beb502c8862130881b43d7ed5bc12440a9d`; accepted revision 13 rows and §§5.1/5.6. Revision 14 is a dependency, not imported authority. |
+| I | `workplans/active/SSDS-8.0-G2-INTEGRATION-DESIGN.md`, `462ea711fc07e6e51fcfcab517323a04b4b0f3ed`; revision 18 I1/I6/I12 and end-9 limits |
+| Source-model inputs | `qualification/ssds80/models/missing_records_gl.py`, `33bb040ae36d91ee01d5ff3051436c86292e23eb`; `cases_gl_missing_records.py`, `4ea59a345d368ab489a109141e9f2b3568f5da14`. Symbolic current/acting/independent inputs and 140 reported cases; no production oracle or fresh model-run claim. |
+| Slice-1 evidence | `qualification/ssds80/7B0-SLICE1-D9688C9D-CODEX.md` and `7B0-SLICE1-CHECK-D9688C9D-CLAUDE.md`; built `d9688c9d894834d7cf2a0bf579824f37e3a39067`; author's mutant claim limited by the review's N1 |
+
+Task-local untracked inputs in the original repository: `scratch-l9-2026-11-20/7b0-slice2/`
+`CODEX-HANDOFF-7B0-SLICE2-DETAILING.md`, and `scratch-l9-2026-11-20/gate-producer-detail/`
+`PENDING-FOR-7B0-SLICE2.md` (N1–N7). The report records their hashes. No parallel branch was fetched or merged.
+Root `PROTOCOL-RELEASE-STATE.yaml` independently names SSDP 7.2.1, public source
+`aaeaf8b6b2121b9fb8aba31917c8265649c43954`, recovery `efdd1b59a7592b1cecef0a0013c35b54a7a6315d`.
+
+Deep attention: authority-bearing clearance, coverage, schema transition, source/core fidelity and salvage.
+Standard: compatibility, actual consumer paths, replay and cost bounds. Light: document checks. Stop at a
+reviewable detailing contract; full runtime qualification belongs to the separately authorized build.
+
+## 3. Slice 2a: schema, source and clearance
+
+### 3.1 Wire and lifecycle contract
+
+**Proposed cycle encoding: ledger schema 2**, adopted only by a signed, human-gated fixture
+`SCHEMA_MIGRATION` from schema 1 on `ssds-rules/4`. This implements M §§3.6/27.2 and S-38 rather than
+silently adding optional members to schema 1. Keep system `/4`, core object `/1`, policy grammar and ledger
+schema identities distinct. The transition is not `MIGRATE`: that word would require replacement-lineage
+re-encoding. Historical entries/records are retained byte for byte.
+
+The lifecycle request is validated under the old in-force schema/trust roots, binds ledger, exact held head,
+next position and `to: 2`, and carries a closed per-kind/per-field declaration: unchanged kinds/fields READ;
+`TASK_RESULT.fields.slots.missing_records` READ with old absent interpreted unanswered/unknown;
+new schema-2 typed grammar and new reason members as below. No default declaring all unknown fields READ.
+Proposed `rules` wrapper is closed `{from: 1, declarations: [Declaration]}`, with each Declaration
+`{kind: Kind, path: [Token], action: READ|MIGRATE|REJECT, reading: Token}`. Paths name fields below a record;
+empty path names the unchanged kind as a whole. The exact sorted declaration set is compiled from the
+reviewed schema-1/schema-2 field map and compared by the lifecycle validator, never interpreted as executable
+schema or arbitrary policy. This transition selects READ only, with `reading` tokens `unchanged/1`,
+`missing-records-read/1` and `schema-discriminator/2` for their respective fixed reader contracts. No duplicate,
+overlapping contradictory or unrecognized declaration is accepted. The declaration must be complete over the
+actual old/new schema diff, including the schema discriminator.
+Old unanswered history is neither reconstructed nor retroactively INCOMPLETE. The entry effect selects
+schema 2 for subsequent new records/entries; the transition itself is schema 1. A duplicate, wrong-head,
+wrong-ledger, unauthenticated, unsupported transition or mismatching declaration cannot activate it.
+A late new schema-1 request after activation cannot evade the slot duty; exact replay of an already admitted
+request returns its old receipt without appending/re-adjudicating it. An old reader stops current assertion
+at the first unreadable entry, preserving historical views, without calling this corruption.
+
+This is **new work**, not an already available lifecycle helper. Base `ledger/schema.py` only reads schema 1;
+Admission constructs entries with literal `schema: 1`, and `History.checkpoint_key` also uses the schema constant.
+2a must route these through the in-force schema and historical per-record reader, plus lifecycle authentication,
+retention, replay, checkpoint and input validation. Do not merely put a synthetic migration in the test ledger.
+Before this boundary is qualified, keep both gate ACCEPTs stopped. `/1`–`/3` new requests and historical
+semantics remain unchanged. No production lifecycle allowlist or F1 widening follows from fixture support.
+
+The schema-2 slot is present directly at `fields.slots.missing_records`. Import C §13.5's closed inventory
+`{coverage, entries, resolutions}` unchanged semantically. The following closes the symbolic-to-wire mapping:
+
+| Primitive | Proposed wire encoding / existing primitive |
+|---|---|
+| Target | `{subject, scope_id, rev}` using `ledger/schema.py:TRIPLE`; no lexical revision ordering |
+| SourceRef | Exactly one of `{record: Digest}`, `{task: Token}`, `{obligation: Token}`; existing admitted record, authenticated task, or existing obligation identity |
+| GapRef | `{result: Digest, entry: Token}`; result must be strictly earlier and actually contain that entry. This defines the otherwise unbound `GapRef` name in C §13.5 without changing its meaning. |
+| ResolutionRef | `{result: Digest, resolution: Token}` or `{answer: Digest, resolution: Token}`; tagged by key, strictly earlier, same root and exact target |
+| ContentRef | Existing `CONTENT_REF`: `{store: LEDGER\|REPO\|HOME\|RUNNER, digest: Digest, media_type: Token, locator?: Token}`; a locator does not establish availability or authorize external I/O |
+| IDs/enums | Existing `is_digest`, `is_token`, `is_unit`; exact five classes and three actions from C §13.5; no additional materiality mapping |
+
+All inventory/Gap/Resolution/coverage fields are required as C §13.5 states, except `Resolution.class`, present
+exactly for RECLASSIFY. `targets`, `evidence` are nonempty unique; local IDs unique within their respective
+lists; references and target triples compare by canonical typed identity. Coverage `COMPLETE` has empty
+`unexamined`; `PARTIAL`/`UNKNOWN` has nonempty ContentRefs explaining the gap. `coverage.basis` is retained
+search/materiality rationale, never a version or proof. ContentRef transport retains known content under
+existing access controls; unavailable cited source content is visibly unavailable, not dereferenced live.
+
+| New schema-2 /4 result value | Step-1 shape and step-7 result-only result |
+|---|---|
+| Field absent; null; `""`; `[]`; `{}` | Readable UNANSWERED; INCOMPLETE, never schema rejection |
+| Exact general `{none: NONE_FOUND\|NONE_MADE\|NOT_APPLICABLE, because?: ContentRef}` or `{ref: ContentRef}` | Readable UNANSWERED; INCOMPLETE, even if narrative says complete |
+| Full typed inventory, empty `entries` and `resolutions` | Structurally valid; slot answered. Its declared coverage is not mechanically presumed complete for a gate. |
+| Full inventory with PARTIAL/UNKNOWN coverage | Structurally valid and answered; a source disclosure, not a conformance defect solely for being honest about uncertainty |
+| Partial inventory, unknown member/enum/type, malformed wrapper/ref, duplicate IDs or invalid required list | SCHEMA_RECORD; no coercion to unanswered or an empty inventory |
+
+Every role/outcome owes this duty, including records-only, blocked/partial/inconclusive, reviewer, principal,
+coordination and revalidation. Extend the existing result-only conformance owner and each contract/brief
+producer; do not make the trigger depend on `scientific` or self-declared gate-evidence preparation. Under
+M §8.3(7), INCOMPLETE refuses every passing judgment and principal decision in that request, retaining the
+otherwise admissible result and independently valid never-lost records. Do not make TASK_RESULT never-lost:
+other refusal causes still have their ordinary result/salvage semantics. Old-schema absent slots remain
+unknown inputs for later examination; the new conformance duty is not applied backwards.
+
+### 3.2 One finite S3 source projection
+
+A pure S3 projection takes `(readable prefix H, exact target T, evaluated admitted/frame state)` and reads
+already-established S0/S1/S2 facts. It returns the inventory and explanation data, never a new authoritative
+registry or an S2 predicate. Interface and Admission consume this owner. S2 Support must not call it;
+no new gap-based retroactive veto is inserted into Support. This preserves A14's later-fact/history boundary.
+
+Build P(H,T) **before** examining classes: directly target-bound admitted records; results of tasks bound to
+T's obligations; required evidence with recursive explicit basis dependencies in every mode (identity included);
+all admitted roots explicitly naming T and their sources/dispositions; existing investigation/review/revalidation
+results; and deterministically linked reports/observations, including cancelled/failed-task, human, runner,
+imported and old-schema sources. Separately enumerate predecessor revisions and directed declared reidentification
+lineage as carry. Never follow a later revision backwards, reverse references to unrelated consumers, prose
+similarity, filesystem discovery or an agent's asserted exemption list. An earlier gate in the cone, its core
+and basis are sources to examine, never coverage witnesses. The gate being prepared is not yet a source.
+
+Use a visited set over typed source/object identities and explicit edges, O(V+E) for that traversal on a finite
+prefix. Index construction/real owner calls are additional costs, not included in that complexity claim.
+Keep linked retained objects associated with their source record/task/obligation; examining a SourceRef covers
+its enumerated linked content, not arbitrary content elsewhere. Missing/redacted/unreadable content remains
+an explicit unavailable member and prevents complete coverage; a witness's claim cannot make it readable.
+Use machinery-derived object links, not generic scans of every digest-shaped string as semantic edges.
+If resource bounds prevent enumeration/retention, disclose unknown or refuse preparation, never truncate to
+complete. External unrecorded/unlinked history is a separate semantic search limit, not a zero denominator.
+
+Root identity is `(admitted TASK_RESULT id, entry id)`. Preserve original class/reason, target(s), missing
+record or anchored expected-artifact descriptor, classifier from the authenticated result, native source
+asserter from the underlying retained source where known, task/role/frame/position and continuation reference.
+If that native asserter is unavailable, label unknown; never infer it from account name or prose. Independent
+roots about one artifact stay separate. Repeated references to one root count once. Admitted roots remain
+visible and restrictive despite source staleness or a never-integrated frame. Refused-result entries have no
+admitted-root effect; their valid independent reports, if salvaged, still enter the discovery population.
+
+A coverage witness is a current T, acting, conformant, COMPLETE result at T of an existing INVESTIGATE,
+subject-triple REVIEW, or REVALIDATE of such a task under its original contract. Its examined references must
+precede its request. Union the eligible witnesses' examined sets. Exempt only their authenticated whole
+request/task membership, including issue identity, result and co-submitted subject review, from recursive
+examination; do not exempt their gaps, conformance/independence or unavailable required evidence. An ineligible
+witness exempts nothing. A same-target unrelated request is not exempt. Multiple witnesses may jointly close
+coverage; no witness boundary may omit a live root. Carry needs target-local applicability disposition of roots
+or classification of unclassified reports in that witness chain. No witness/old absent result/unresolved carry
+means unknown until actually examined; empty gap count is not coverage. The finite union is mechanically
+checked, the truth of “examined” and scientific search adequacy remain review/human judgments.
+
+### 3.3 Review and human dispositions
+
+Import the three exact actions RECOVERED, NOT_APPLICABLE, RECLASSIFY. Require evidence record identities and
+reason, same-root/same-target strictly earlier replacement edges. A recovered artifact needs admitted
+availability/realization or other retained evidence locating it, not a bare URL/digest. Admission verifies
+shape/existence/compatibility; qualified reviewers/humans judge sufficiency. New-target disposition never
+clears the old target. An investigator's well-formed proposal without clearance authority remains inspectable
+as proposed. Same-task review/result co-submission is permitted when each check succeeds independently; no
+self-support through the proposed disposition or gate, and no co-submitted coverage used by that gate.
+
+**Review route:** join the resolving result to its own task's eligible passing subject-triple REVIEW of exact T,
+current at T and acting. Reuse real obligation/contract and §5.10(f) independence owners, including fresh
+positively attested disjoint agent lineage or human non-authorship with attestation where required, both against
+subject authors and the original gap asserter. Do not assume `Judgments.nonind` on an ordinary human ANSWER
+alone proves this extra relation; evaluate the required authorship sets explicitly through that owner, without
+its failing-assessment owner exception. Unknown authorship is not disjointness. Wrong task, transformation
+review, wrong revision/run, P/F review, stale/nonacting/loss-withheld review or missing evidence gives no relief.
+A result slot does not reopen an answered REVIEW. Use a genuinely issuable review, authorized supersession or
+existing revalidation route; otherwise show the wait. No new review/task kind or automatic no-strand guarantee.
+
+**Human route:** a real HUMAN_QUESTION opens its existing HUMAN_ATTENTION. Put exactly one retained closed
+`{kind: MISSING_RECORD_QUESTION, version: 1, target: Target, gaps: nonempty unique [GapRef]}` object in the
+question's existing `refs`. Match the kind/version by parsing that retained object as inert data, never prose.
+The authenticated HUMAN_DECISION ANSWER names that exact attention and carries
+`fields.content_ref = {digest: D}` (the **answer field**, not the full slot ContentRef). D addresses
+`{kind: MISSING_RECORD_DISPOSITION, version: 1, target: Target, resolutions: nonempty [Resolution]}`.
+Resolve every action only for roots listed in the question; all other roots remain. Duplicate, absent,
+unreadable question objects, wrong target/attention, unknown version, unavailable answer content and generic
+prose confer no disposition effect. The ordinary attention answer can exist without effective gap relief;
+distinguish malformed request refusals from a schema-valid but ineffective proposal.
+
+Use existing SD-211 transport (`attention.content_ref_problems`, `checks.referenced_objects`, human signing,
+retention and attention resolution), testing /4 membership in its /3-and-later activation rather than trusting
+old docstrings. The answer must be in a separate **earlier admitted request** than the gate using it and still
+current, acting and authorized. The policy owner leg uses the exact domain owner; the distinct-stakeholder
+leg waits for C-7b0s2-1. Both require human authentication, R3, ordinary basis conditions and non-authorship of
+subject and asserter. Mere gate-holder status, ACKNOWLEDGE, REDIRECT, risk override or ADEQUATE never clears
+anything. The same human can answer earlier only when independently eligible. This route may relieve a late
+gap after REVIEW was answered without reopening or silently superseding that REVIEW.
+
+Evaluate effective dispositions before suppressing predecessors. Only an effective successor can suppress an
+earlier effective tip, and only for the same root/target. Incompatible live tips are a conflict, never latest-wins:
+original MATERIAL_UNCERTAINTY/BLOCKER exclusion remains; other unresolved conflicts require unknown coverage.
+Reconciliation explicitly replaces every incompatible tip. Revocation, loss, unavailable evidence, loss of
+currency or acting state restores the unresolved root or earlier conflicting tips. Historical assertions and
+answers remain inspectable. No disposition ends a separate objection or repairs a required evidence failure.
+
+## 4. Single retained `ssds-gate-core/1` and adapters
+
+This is the proposed **single source-complete /1 contract** for review/freeze with 2a, before 2b enables
+ACCEPT. No preview `/1`, `/2` successor, conversion of old signed bytes or permanent preview reader.
+ACCEPT explicitly refuses **`ssds-gate-preview/pre-source`**, even with valid retained bytes, a real holder
+and a hand-signed request. A valid REJECT can still name that retained historical object; format/reconstruction
+is not an additional REJECT admission condition. Display the actual marker in current and earlier-decision
+showings and inspector entries, or “unrecognized retained object” when no marker exists.
+
+Canonical JSON uses the existing `ssds.core.api.v1.canonical_json`, SHA-256 and object transport. Unknown
+members/variants/versions are refused for ACCEPT, and all lists with set semantics have stable canonical
+ordering. Preserve typed values; do not turn numbers/units into prose or reinterpret source meanings. Absent
+source information is null plus an explicit source-state tag, never a fabricated default. Existing size/depth/
+secret checks apply before signing and at request intake. Instruction-like retained content stays inert.
+
+The top-level closed members are exactly D01 R2's nine members:
+`format`, `context`, `required_evidence`, `revision_assessments`, `adverse_and_states`, `disclosures`,
+`earlier_decisions`, `missing_records`, `interpretation_ref`.
+
+| Member / adapter | Proposed frozen representation and real source |
+|---|---|
+| `format` | Literal `ssds-gate-core/1`. No alias or inferred version. |
+| `context` | Closed `{ledger, genesis, position, entry, schema, ruleset, system, protocol, head, frame, subject, gate, run, qualification_ref}`. IDs/types match `History.checkpoint_key` and TRIPLE; nonnegative position, genesis and entry digests; `schema` is the named prefix's in-force schema, not a process constant. `ruleset` is the bound closed ruleset object; `system` preserves checkpoint derivation-version meaning, while `ruleset.system` identifies `/4`. `head` is the closed `Presented.head` projection `{label, position, digest, qualification}` with QUALIFIED label and matching position/digest. `frame` is ADMITTED or `{transformation: Digest}`; `subject` TRIPLE; `gate` Token; `run` null outside the applicable native D1/D2 regime, otherwise the exact Runs identity serialized as `[subject, event]` (`derivation/runs.py:Run`). |
+| `qualification_ref` within context | Retained evidence object digest, not a human-authored QUALIFIED assertion. The qualified presentation boundary captures its existing currentness inputs: named prefix, witness-ID keyed checkpoint reports, retirement statements, high-water mark and their existing typed signed forms. Pin the wrapper `{format: ssds-gate-qualification/1, reports, statements, high_water}`; reports maps IDs to null or arrays of `Checkpoint.to_json`, statements maps IDs to null or `RetirementStatement.to_json`, high_water null or `{position, entry_digest}`. Replay the existing qualification owner against the named chain/trust/witness segment; require the named head to be the qualified result. This is a retained receipt of the showing, not a new witness protocol or a live read inside derivation. |
+| `required_evidence` | Envelope `{coverage, rows}`. Row: existing `Briefing.required_evidence`'s closed `{obligation, claim, spec, holds, status, via, records}` plus `sources`. The `records` subrows retain its existing assessment/outcome/status/current/reason/failing_outputs members, optional exactly as that reader emits. `via` contains every displayed supporting assessment, including multiple supports. Adapter compares the real evidence term; it cannot label a fabricated row holding. |
+| `revision_assessments` | Envelope; rows `{source_record, source_slot, source_entry, asserter, record, run, production_route, predecessor}`. Population is every `Workflow.counting(subject)` result, with exact record/slot values, machinery Runs binding, bound role and admitted predecessor transitions. Preserve recorded extensions and all tension-applicability entries inside the result. `predecessor` retains the existing closed `{selection, history, nested_subject_only_cause}` projection (`history` rows `{position, rev}`); unknown cause remains UNKNOWN. Where retained typed evidence establishes a nested-only cause, project it explicitly through the reviewed adapter, never infer scientific causation from wording. |
+| `adverse_and_states` | `{coverage, rows, blocked, tensions}`. Row `{source_record, source_slot, source_entry, asserter, record, standing, current, open, carried}` as the slice-1 projection, with exact source records and reader explanations. `Briefing.carried`, standing adverse reach, `queries.blocked/tensions` and typed state-reference closure own selection. Include cross-frame/run vetoes, record-targeted challenges, losses, quarantine/integrity and provisional/override facts. Preserve even sources that supply no positive support. |
+| `disclosures` | Envelope with three closed row variants distinguished by their members: whole-record provenance plus `record`; slot provenance plus `{value, source_state}`; artifact provenance plus `{artifact_ref, retained_text, retained_encoding, source_state}`. Use D01 R2's ten disclosure slots without omission, plus retained raw records/content from the finite selectors. `source_state`: RECORDED/UNKNOWN for slots, RETAINED_UNTYPED/UNKNOWN for artifacts; encoding utf-8/base64 or null. Source slot values and records use their own versioned closed grammar, not open arbitrary new wire members. |
+| `earlier_decisions` | Envelope; rows `{source_record, source_slot, source_entry, asserter, record, run, core_format}`. Gate/acceptance records from earlier enactments of this obligation on identical subject content under the actual History/Runs owner. `core_format` is the retained gate marker or null for no readable marker/acceptance. Subject text equality alone does not establish enactment identity. Preserve outcomes and qualifications. Their full retained cores remain reachable, without rewriting them as /1. |
+| `missing_records` | Exact S3 output described below, with explicit versioned selector; replaces UNIMPLEMENTED, never drops the member or supplies `{entries: []}` as a substitute. |
+| `interpretation_ref` | Null or retained ContentRef to separately labelled Channel-A interpretation. No mechanical force. |
+
+For the five list-bearing sections other than `missing_records`, `coverage` is closed
+`{selection, state, population, omitted}`: selector tokens pinned in base `gate_core.py` (required-evidence/1,
+counting-revision-results/1, carried-and-state-readers/1, selected-records-and-reachable-citations/1,
+identical-triple-earlier-enactments/1), sorted source record IDs and explicit omissions. COMPLETE denotes
+complete **record selection**, not scientific completeness; mandatory recorded rows cannot be sampled away.
+Provenance is `{source_record, source_slot, source_entry, asserter}` with null slot/entry for whole records.
+Use the exact base reader shapes via explicit row adapters, with literal examples/negative cases owned by
+those readers; do not serialize `__dict__` or accept arbitrary keys because a helper currently returns them.
+The full core-contract review must verify these adapters before the format is frozen; an unavailable mandatory
+field or incompatible reader shape blocks that freeze, rather than being patched with plausible prose.
+
+`missing_records` is a closed object with these members (a D4 projection, not a second inventory schema):
+
+- `selection: "missing-records/1"`, `target: Target`;
+- `sources`: ordered rows `{source: SourceRef, population: DIRECT|CARRY, objects: [Digest], availability: AVAILABLE|UNAVAILABLE|UNKNOWN}`; if a source is both direct and carry, record its direct row and preserve its carry reason in `carry`;
+- `inventories`: rows `{result: Digest, task: Token, actor: Token, frame, position, state: TYPED|UNANSWERED|UNREADABLE, value}` preserving the exact typed or unanswered value, null when unreadable;
+- `roots`: rows `{gap: GapRef, target: Target, assertion: Gap, classifier: Token, native_asserters: [Token], native_asserter_unknown: Bool, source_result: Digest, source_task: Token, frame, position, applicability: DIRECT|CARRY|NOT_APPLICABLE, effective_class: Class|null, state: OPEN|RESOLVED|CONFLICT|CARRY, tips: [ResolutionRef], history: [ResolutionRef]}`;
+- `dispositions`: rows `{ref: ResolutionRef, value: Resolution, actor: Token, task: Token|null, frame, position, route: REVIEW|HUMAN|PROPOSED, supporting_record: Digest|null, effective: Bool, reasons: [Token]}`; reasons are fixed explanation tags for the checks in §3.3, not new admission codes or authority. The answer/question IDs are source edges, recoverable through `supporting_record` and the retained human record;
+- `witnesses`: rows `{result: Digest, task: Token, eligible: Bool, examined: [SourceRef], exempt: [SourceRef], reasons: [Token]}`; exemptions computed from admitted bindings, never accepted from the submitted slot;
+- `coverage`: `{state: COMPLETE|PARTIAL|UNKNOWN, examined: [SourceRef], unexamined: [SourceRef], unavailable: [SourceRef], required_results: [Digest], unanswered_results: [Digest], conflicts: [GapRef], search_limits: [ContentRef]}`;
+- `carry`: rows `{source: SourceRef, predecessor: Target, target: Target, disposition: ResolutionRef|null, screened: Bool}`.
+
+For `dispositions` and `witnesses`, proposed closed explanation tags are: `SOURCE_NOT_CURRENT`,
+`NOT_ACTING`, `NONCONFORMANT`, `COVERAGE_NOT_COMPLETE`, `WRONG_TARGET`, `WRONG_TASK`, `WRONG_KIND`,
+`NO_PASSING_REVIEW`, `NONINDEPENDENT_SUBJECT`, `NONINDEPENDENT_ASSERTER`, `UNKNOWN_AUTHORSHIP`,
+`EVIDENCE_UNAVAILABLE`, `NO_ROUTE`, `UNAUTHORIZED_HUMAN`, `QUESTION_BINDING`, `CONTENT_UNREADABLE`,
+`NOT_EARLIER`, `REPLACEMENT_INVALID`, `CONFLICT`, `CARRY_UNSCREENED`. Eligible/effective rows have no
+failure tags. More than one may apply; sort unique tags. These describe the §3 predicates; adding another
+tag after /1 freeze requires format impact review rather than accepting arbitrary explanation tokens.
+`required_results` enumerates results in the finite population that owed the typed duty at their admission;
+existing tasks with no result stay separate source identities in `unexamined`, not invented result IDs.
+Stable sorting is by canonical SourceRef, then GapRef/target or ResolutionRef; nested historical orders retain
+ledger position plus ID. Counts are derived lengths of these identity sets, shown separately, never stored as
+independent authority. UNKNOWN covers an unenumerable/unreadable remainder or indeterminate applicability;
+PARTIAL records a known uncovered finite remainder; both refuse U. An old unanswered result remains listed
+historically in `unanswered_results` after a later admissible witness examines it; that history alone does not
+prevent COMPLETE. A witness must actually close its coverage obligation. Continuation authority/reference
+and original class remain in `assertion`; no opaque “resolved = true” can hide their provenance.
+
+Retain the core, qualification receipt and transitive available artifacts through the existing object traversal.
+A source record's linked-object closure is deduplicated by digest. The renderer may reference an already retained
+historical core instead of recursively copying it into a new core, but every required current non-narrative row
+must be projected first and those older bytes must be readable on inspection. Bounds cannot hide adverse rows
+or missing-source populations. Full re-expansion versus reference transport is delegated only within that
+lossless constraint. Record fixture sizes/traversal counts/timings before choosing an optimization; N6 remains
+no production-scale claim. No live checkout, mutable index or Dispatcher journal is required for cold replay.
+
+## 5. Slice 2b: Admission, standing and showing currency
+
+Use one real prepare/show/sign/submit path for both qualifications and REJECT; prepare is unsigned until the
+human sees the exact retained bytes. No machinery fabricates ADEQUATE or a human judgment. Keep F1's frozen
+`_BOUNDARY_KINDS` **before** `_ACCEPTED["GATE_DECISION"]`, and keep both outcomes and TASK_RESULT blocked at
+production entry before validation, salvage, append, mode/ref or publication effects. A schema-2 feature flag
+is not a production opt-in. Lift the two fixture ACCEPT stops in `validate` and `gated` together only after
+2a, the core contract and full own-checks qualify. Shape/allowlist recognition alone cannot open the path.
+
+| Check | ACCEPT on activated /4 | REJECT on /4 |
+|---|---|---|
+| Gate and target | Declared real gate, exact real subject/scope/revision, matching frame/run and named showing. Native D1/D2 needs already-admitted counting assessment(s) for that revision/run. | Actual gate/target/core references, per S-34 C73 A. A never-existing triple refuses; an old **real** triple remains eligible for a valid adverse record. No current-revision or assessment-first extension. |
+| Holder | Authenticated HUMAN named by current applicable domain policy `gate_holders`; absent/empty gives none. Holder-author allowed; no independence rule. | Same authenticated holder condition at submission; reuse `gate_reject_salvage_codes` on ordinary and final salvage paths. Later holder removal cannot erase the admitted veto. |
+| Core | Digest, retained object, closed /1 format, qualified-head receipt, referenced sources, named-prefix/frame exact reconstruction and §16.6 changed-source check below. | Retained core presence/integrity through existing object transport. No additional /1/reconstruction/receipt/minimum check. |
+| Adequacy | ADEQUATE required; INADEQUATE refuses. Actual adequacy remains the human's challengeable judgment. | No ACCEPT-only adequacy exclusion. |
+| Qualification | Q requires nonempty qualifying IDs already admitted at rendering, shown and carried by identity. No new currentness requirement on a qualification's identity refs. U's optional qualifying list grants no override and is not newly prohibited. | Missing/empty qualifying list supplies no new refusal. |
+| Basis | EXACT target content; **all** displayed required supports as record; **all** displayed counting revision results as standing; other shown records, including gap/disposition/witness/qualification records, as identity, with additional actor reliance retained. A disposition's inclusion alone adds no current supporting premise. | Real prepare fills the available same minimum, but omission in a hand-built REJECT is not a new refusal. Existing never-lost own-checks still apply. |
+| §16.6 | U refuses unavailable/disputed/stale required evidence; unresolved applicable MATERIAL_UNCERTAINTY/BLOCKER; separately incomplete/unknown finite-source coverage, carry or nonexcluding conflicts. Other three classes alone do not exclude. Q can acknowledge these limits with real qualifying records; still needs every other check. | These exclusions do not suppress a valid refusal, including salvage beside an invalid sibling or a non-clean result. |
+| Legality | Revision-first, exact fence settlement where linked, further-gate exemption from OBLIGATION_ANSWERED, ordinary currency and discharge rules. | Preserve adverse exemption from stale-support, revision-first and settlement waits; unrelated valid never-lost records survive too. |
+
+Admission acceptance is not gate passage. `Support.eligible_gate_decisions` owns exact triple, acting state,
+run, holder and supersession eligibility. `Support.gterm` takes the minimum of current eligible decisions,
+each Q capped at P. Q never discharges GATE, keeps the inspector entry while eligible even if currentness is F,
+and a peer U does not lift it. Authorized same-gate/triple supersession uses existing author/owner rules.
+Standing REJECTs have their existing cross-frame/run reach and veto; neither gap relief nor another holder's
+ACCEPT ends them. No last-writer boolean, per-target gate relief or gap projection inside S2. An otherwise
+admissible ACCEPT under a standing veto may be admitted as data, with F support and no discharge.
+
+**Reconciliation of D01 R3/G10 with A14:** verify the entire core at its named rendering head H0, then apply
+ordinary currency/legality at held head H1. Do not compare every unrelated display section to a fresh H1 core.
+A14 additionally requires a new showing when the **missing-record semantic projection** at H1 differs:
+P/source-object reach, target/carry, root classes/dispositions, witness eligibility/coverage or required-evidence
+state used by §16.6 changed. Recompute through the same S3 owner; equality excludes incidental head position
+or cache-version metadata, not a material source/member/state. Record the reason and require a newly shown,
+retained and signed core, for either ACCEPT qualification. No in-place refresh behind the old signature.
+An unrelated report outside this cone may leave the old showing admissible if its basis still holds; a
+same-target report entering P can require a new showing even when “routine”. Unchanged semantic inputs can
+reuse witnesses. This is A14's narrow source-completeness rule, not a universal latest-head rule or an extra
+REJECT format check. Old admitted decisions retain historical meaning: new gaps affect new decisions, never
+retroactively rewrite admission or add an S2 veto. Existing support/veto/eligibility changes still apply.
+
+**Owner correction N3:** replace D01's R4/G02 “wrong subject/scope/revision, nonexistent revision is ACCEPT-only”
+reading with: reference existence for both outcomes; stricter current/showing/frame/run/minimum checks for
+ACCEPT only. S-34 C73 A already covers actual target references and old-real-target controls. No code repair
+or new REJECT validation class is justified by this wording correction. D01 is left untouched for its owner.
+
+## 6. Refusal and exclusion-code binding
+
+This table is the proposed **closed schema-2 binding**, submitted for the §1 register/F6 check. It is not a
+claim that the current `REASONS` contains the starred members. Their exact meanings are confined to the
+stated boundary; they are non-merit waits/refusals, not new candidate-ending codes. No rewrite of historical
+schema-1 refusals. Preserve step ordering, record-versus-request reporting and refusal-byte retention.
+
+| Failure / scope | Boundary and code; discriminator |
+|---|---|
+| Unsupported ledger/system/core version; preview supplied to ACCEPT | Step 1 SCHEMA_UNSUPPORTED; marker refused even after the general positive stop is lifted. REJECT has no new format test. |
+| Malformed typed inventory, wrappers, target/source/ref shape; gate adequacy/qualification; Q missing/empty qualifying | Step 1 SCHEMA_RECORD (core/retained typed object shape SCHEMA_OBJECT); unanswered slot takes the separate row below. ACCEPT+INADEQUATE stays SCHEMA_RECORD, as `record_violations` already specifies. |
+| Bounds or secret detection | Step 1 SCHEMA_BOUND / SECRET_DETECTED at existing byte/depth/secret boundaries; never trim and sign. |
+| Unknown record/source/root/resolution/evidence; future/self/cross-root replacement; incompatible target | Step 2 REF_RECORD for absent/non-earlier record or invalid local entry; REF_TARGET for wrong root/target or incompatible replacement; REF_EXECUTION / REF_OBLIGATION for unknown task/obligation identity as applicable. Exact typed targets use REF_REVISION / REF_TRANSFORMATION where that is the failing reference. |
+| Missing/digest-mismatched core, qualification receipt, required retained answer/question object or supplied content object | Step 2 REF_OBJECT for a required transport/reconstruction reference. Unavailable *source evidence* already recorded is projected as unavailable rather than turning every historical record into a malformed new request. Missing question content with an otherwise valid generic answer means no gap relief. |
+| Unknown gate or never-existing subject triple | Step 2 REF_TARGET for both outcomes under S-34. Old-real-target REJECT control must survive. |
+| Fabricated/omitted row, false provenance or different named-head reconstruction | Step 2 REF_OBJECT for ACCEPT. A copied hash of the submitted object alone does not pass. |
+| Material A14 projection changed between showing and held head | Step 2 **REF_GATE_SHOWING*** for ACCEPT; re-show/re-sign. Same prefix/semantic inputs and unrelated appends are controls. Never use OBLIGATION_PREDICATE_UNMET for this. |
+| Q qualifying ID absent at named rendering head, including co-submitted-only | Step 2 REF_RECORD; if admitted but not displayed, the named-core reconstruction/minimum checks also apply. |
+| Missing or weaker shown-core basis minimum | Step 2 BASIS_MINIMUM for ACCEPT; present required premise that later fails separately gives step-6 STALE_BASIS. No gate minimum imposed on hand-built REJECT. |
+| Non-holder or non-HUMAN gate signer; bad authorization/supersession | Existing authentication boundary; step 3 AUTH_ACTOR / AUTH_ENVELOPE and AUTH_SUPERSEDES as applicable. C-7b0s2-1 grants nobody pending a decision. |
+| Well-formed disposition not authorized to clear | S3 disposition eligibility: retain as PROPOSED/no relief with named explanation, not an invented refusal of an ordinary otherwise valid result/answer. Failed ordinary human auth/ref/role checks still refuse at their existing boundary. |
+| Circular support bootstrap | Step 5 existing CYCLE_SUPPORT/dependency checks. A proposed resolution's effect cannot help admit its own review. |
+| Unanswered missing_records in a new schema-2 /4 TASK_RESULT | Step 7 result-only HARD conformance INCOMPLETE; `outcome_consistent`/result-only legality refuses each passing judgment/principal decision with CONFORMANCE_RESULT. Integration's separate conformance gate uses its existing CONFORMANCE_INCOMPLETE/CONFORMANCE_RESULT route as applicable; it is not a schema error or a missing-class exclusion. |
+| Native D1/D2 ACCEPT without already-admitted counting revision assessment | Step 7 OBLIGATION_REVIEW_OPEN; all counting results/minima and frame/run binding remain required. |
+| U required evidence unavailable, disputed or stale at the checked state | Step 7 **OBLIGATION_GATE_EVIDENCE***; separate from missing-class and coverage terms. An already-declared failed basis may first yield STALE_BASIS. |
+| U unresolved applicable MATERIAL_UNCERTAINTY or BLOCKER | Step 7 **OBLIGATION_GATE_MISSING_RECORDS***; exact two-class term, retain offending GapRefs in diagnostic data. Benign classes and Q control do not trigger it. |
+| U unknown/incomplete enumeration, uncovered sources, unresolved carry or other conflicts | Step 7 **OBLIGATION_GATE_COVERAGE***; retain uncovered identities/causes separately from root classes. Empty entries cannot bypass it. |
+| Fence-linked passing decision before settlement | Step 7 NOT_SETTLED; unrelated gate and valid linked REJECT controls. |
+| Claimed discharge fails, duplicate discharge, answered non-exempt obligation | Existing step-7 OBLIGATION_PREDICATE_UNMET / OBLIGATION_DISCHARGED / OBLIGATION_ANSWERED meanings only; further gate decision retains its exemption. |
+
+Starred members are four proposed additions. F6/Stage S needs a case and reviewed row disposition before
+D4 installs them; this draft supplies their literal positive/negative discriminants in this table and §7,
+not an edited or executed design-model module. If revision 14 only imports S-38 without these details, the
+register owner must supply a reviewed supplementary disposition before build. Keep them absent from
+MERIT_CODES: a showing/coverage/evidence wait is not end 9 or an integration merit refusal. Where several
+independent §16.6 exclusions fail at the same reached step, report each distinct code, grouped by step,
+with separate source identities; do not make diagnostic code ordering into predicate precedence.
+
+## 7. Owned acceptance and build sequence
+
+All new cells below are **specified, unexecuted**. The unchanged slice-1 baseline run (§11) is not their
+receipt. Expected values derive from M/A14/S-38/SD and these proposed encodings after review, never from
+executing `missing_records_gl` or recording whatever production returns. Use signed scratch fixtures,
+real issued contracts/tasks, actual retained objects and qualified heads. Fixtures can provide keys, trees
+and bounded external records; they cannot replace Admission, conformance, independence, attention,
+source discovery, Support, Workflow, retention, replay or the consumer under test.
+
+| Stage | Required work and exit |
+|---|---|
+| 2a.1 | Complete §1's register/detailing decisions; implement schema-2 fixture lifecycle and historical readers; slot shape, all-result conformance and content-ref transport. Qualify A01–A03 before any dependent stage. Both gate ACCEPTs remain stopped. |
+| 2a.2 | Build finite source closure, witness coverage and actual review/human clearance, with A04–A09 and affected regression. Bind exact assembled schema/source commit and remaining waits. No model booleans standing in for real authority. |
+| 2a.3 | Review and freeze the one /1 contract and explicit adapters; retain qualified-head evidence, complete source projection and minimum; A10–A12 and G12/G14 negatives. A missing required source/adapter/decision blocks this exit. |
+| 2b | Enable Q and U together, then G01–G18 slice-2 cells, N1/N2 discriminators and all slice-1 regression. No temporary Q-only opening, no production gate path. |
+| 3 | Finish and run §8's actual consumer trajectories with qualified 2b; bind per-cell receipts and assembled regression/replay. Available smoke evidence in 2b is useful but does not silently close this hand-back. |
+
+### Source cases with owned expected values
+
+| ID | Required contrast / expected result | Real owner and authority |
+|---|---|---|
+| A01 | Real human-signed schema-1→2 migration; READ declaration; old absent stays historical unknown; new absent is admitted where otherwise admissible and non-clean; malformed fails step 1; new typed empty answers only the slot. Wrong signer/head/ledger/declaration, unsupported target schema and post-activation schema downgrade fail; old reader stops current assertion at unreadable schema. | Lifecycle Admission, ledger reader, History/schema selector; M §§3.6/25.3/27.2, S-38 |
+| A02 | Matrix over each task role and COMPLETE/PARTIAL/BLOCKED/INCONCLUSIVE/records-only/revalidation contracts, with absent/null/empty/NONE/ref and valid typed values. Result-only INCOMPLETE refuses every co-submitted passing REVIEW/ACCEPTANCE/other passing judgment and principal decision; valid adverse/report survives. Old /1–/3 unchanged; old /4 schema-1 result not re-adjudicated. | Conformance, contract generation and legality; M §§13.5/13.6/14.4/8.3(7), SD-261 |
+| A03 | Real HUMAN_QUESTION refs retained, attention derived, earlier signed ANSWER content retained and joined. Exactly one typed question, exact root/target list; missing/duplicate/wrong object, swapped answer/attention/target, prose-only and same-request gate cannot clear. Cold replay finds the same bytes/join without the original request files. | SD-211 attention/transport, reference retention, A14 human content contract |
+| A04 | Direct target, task-bound result, every basis mode, external report/observation, abandoned/stale admitted result, prior gate/core and directed carry enter the finite closure. Diamond/cycle visited once; unrelated reverse consumer and later-revision-backward carry absent. Missing objects/old absent slots remain unknown; no digest-string heuristic expansion. | Actual S0 reference discovery→S3 projection, C §13.5 P(H,T) |
+| A05 | No witness and incomplete union cannot support U. Two valid witnesses jointly cover; own authenticated request/task exempt only from recursive examination. Co-submitted self-citation, ineligible witness, borrowed same-target exemption, omitted prior gate and unclassified carry cannot yield COMPLETE. Exempt-request gaps still exclude. | S3 coverage with real binding/contract/currentness, SD-261 |
+| A06 | Actual independently issued subject REVIEW + resolving result, then gate: RECOVERED/NOT_APPLICABLE/RECLASSIFY act only on named root and T. Independent of subject but same asserter lineage fails relief; merely different execution ID, unknown lineage, wrong task/transformation/revision, provisional review, unavailable recovery and owner-exception attempt all leave gap open. | Judgment independence + contract/Workflow binding + S3 resolution, SD-262 |
+| A07 | Already answered REVIEW, late blocker, no eligible fresh review: visible wait. Earlier separate eligible owner ANSWER clears the named root, with review still answered. Distinct stakeholder control awaits C-7b0s2-1. Holder-only/author-owner/unknown-authorship without required attestation/ACK/REDIRECT/risk override give no relief. | Real human route, §5.10(f), SD-262/272; no fictional review issue |
+| A08 | Two roots for same artifact stay two. Two incompatible effective tips keep excluding original class; benign-root conflict makes coverage unknown. Explicit all-tip reconciliation succeeds; ineffective successor does not suppress an effective predecessor. Withdrawal/loss/revocation/unavailability removes the affected relief and restores the unresolved root or surviving conflicting tips; target-local carry never clears old target. | S3 root/replacement graph using lower-stratum facts, A14 |
+| A09 | Every five-class single-root contrast; only MATERIAL_UNCERTAINTY/BLOCKER trigger missing-class exclusion. Required-evidence and coverage exclusions remain independent, including a “nonmaterial” unavailable required artifact. Q remains at most P; existing objection still vetoes after gap recovery. | Real §16.6 Admission and Support/Workflow, not model output |
+| A10 | Omit root/variant/adverse/revision row, forge zero denominator, swap classifier/native asserter, change signed byte, use preview marker or arbitrary retained object: ACCEPT refused at its named boundary. Genuine retained preview REJECT remains valid. | Core adapters→Renderer→decide→Admission, D01 R2–R5 and A14 |
+| A11 | Show at H0; append a cone report/new gap/changed disposition/loss at H1: old signed ACCEPT gets REF_GATE_SHOWING; freshly shown U then gets the applicable exclusion, or fresh Q is admitted with P if all other checks hold. Unrelated append with unchanged source projection and current basis remains admissible. Already-admitted old U is not auto-revoked by the new gap alone. | A14 §16.6, D01 R3 as narrowed; new decision versus history contrast |
+| A12 | Deterministic cold/checkpoint replay, evict cache /19 after changed semantics; retained receipts/core/roots agree, no transient journal/source checkout. Bounded long chain, broad evidence cone and repeated showings expose object size, traversed IDs/edges, runtime and peak storage; oversize refuses without truncation or partial append. | History, retention, source projection, qualification/presentation; M §§5.9/21.4/25.4/27 |
+
+### G01–G18, as applied to slice 2
+
+D01's full contrasts still bind except the explicit N3/A14 corrections. Each row below is a local delta and
+closure assignment, not permission to omit the row's other contrasts.
+
+| ID | Slice-2 expected result and real owner |
+|---|---|
+| G01Q/U | Actual Renderer→retained /1→signed decide→Admission. Q admitted, gterm P with other terms T, GATE OPEN; U admitted, gterm T and GATE DISCHARGED with all terms T. D1 and D2 native prerequisites separately, D3/D4 controls; producer-disabled twin cannot pass. Support/Workflow own effects. |
+| G02 | Real gate/triple/core/holder references for both outcomes; old-real-target REJECT versus never-existing triple. ACCEPT additionally verifies /1, named prefix/frame/run, receipt and reconstruction. Preview/foreign ledger/head/core mismatch refuse; valid old REJECT not subjected to ACCEPT freshness. |
+| G03 | Bad signature, machine/agent, trusted non-holder and absent/empty holder fail under existing auth/own-checks. Holder-author ACCEPT/REJECT allowed. Gap-clearance author-independence is a separate A06/A07 duty. |
+| G04 | INADEQUATE ACCEPT fails; U's three exclusions independently observed using otherwise admissible bases. Five classes, disputes/staleness and unknown coverage controls; Q never discharges. |
+| G05 | Q nonempty existing shown qualifying refs required; missing/empty→SCHEMA_RECORD; unknown/co-submitted-only→REF_RECORD. Inspector stays open while eligible, including current F. Peer U leaves cap; authorized supersession lifts only with all other terms T. |
+| G06 | Real prepare fills exact content/record/standing/identity minimum. Two displayed supports both required; downgrade/omit→BASIS_MINIMUM. Failed reliance→STALE_BASIS; identity history not made a current premise. Hand-built REJECT omission preserved. |
+| G07 | Missing/wrong-run/wrong-revision/co-submitted/revoked/blocked/loss-withheld native assessment refuses ACCEPT; admitted in-run standing results allow it. Source result's own basis staleness alone does not defeat standing. Every counting result included. No such new REJECT refusal. |
+| G08 | Old U eligible/discharging before run replacement, ineligible afterward even with identical bytes; fresh Q at most P, fresh U discharge after native prerequisites. Clean rebase same enactment, new task/run different; D3/D4 control. Consumer/replay hand-back in slice 3. |
+| G09 | Opposite submission orders/two holders preserve minimum and cross-run/frame veto. Peer supersession fails; holder removal excludes old ACCEPT but never erases old REJECT. No gap disposition supplies objection relief. |
+| G10 | Further gate on answered obligation allowed; duplicate discharge refused. Split old “routine report” example by P membership: unrelated/unchanged projection allowed, changed A14 projection requires new showing. Standing REJECT still vetoes by its own existence, not just a byte difference. |
+| G11 | Actual fence linkage: passing decision waits NOT_SETTLED until settlement; unrelated gate unaffected; valid linked REJECT survives. Consumer's third-exit history is additionally owed at slice 3. |
+| G12 | Full /1 adapters include recorded adverse/tension/variant/source/assessment and uncertainty; no invented source or scientific completeness. All A10/A11 contrasts and instruction-like artifact control. |
+| G13 | Real prepare/sign/submit, same retained bytes, idempotent retry/no duplicate append, quorum interruption/restart, records-only C=B with no publication; no direct-append gate shortcut. |
+| G14 | Cold and checkpoint replay agree on core bytes, source histories, term, run, answered/discharge/veto/qualified inspector. No historical re-adjudication; apply source checks only to new submissions. |
+| G15 | Both production/default composition and fixture composition with F1 imposed reject Q/U/REJECT/TASK_RESULT before salvage/append; mixed/lifecycle/candidate routes cannot bypass. Ledger/ref/mode/publisher unchanged. |
+| G16 | Producer/run discriminators and §8's four L9d/7a subcells begin here; all eleven listed consumer cells hand back at slice 3 with actual histories. Q receipt never substitutes for U discharge. |
+| G17 | Valid-only REJECT ordinary/fixed-point/final salvage, old-real target and deferred-check controls. N1 sole-guard trajectory below. Undeclare/redeclare gate retains old veto; authorized relief only; unrelated valid report survives. |
+| G18 | Schema/system activation, pre-source stops, explicit preview rejection, /1–/3 old stop/salvage/readiness controls, F1 before feature selection. Source and both ACCEPT routes activate together only on qualified schema-2 /4. |
+
+### Slice-1 notes N1–N7
+
+| Note | Disposition and discriminating evidence owed |
+|---|---|
+| N1 | **Mandatory before 2b closure.** Construct a real authenticated rejected integrating or records-only adoption request for which `Admission.validate` forms a non-null `change`, has `one is None`, and enters its salvage reauthorization without per-record checks. Use an ADMITTED-frame real triple, retained core, and a trusted human non-holder (separate undeclared-gate member), plus an unrelated valid never-lost report. Prove branch entry with passive call tracing of the real owner; no replacement validator. Ordinary/fixed-point refusals must not make final salvage irrelevant. Real code excludes the invalid REJECT and preserves valid-holder/report controls. Removing only the final `gate_reject_salvage_codes` call must cause the invalid record to be **admitted/effective**, not merely change a reason code. If cascade drops it anyway or no change formed, the probe is nondiscriminating and N1 stays open. The valid control must retain its veto across the refused integration. |
+| N2 | Add /1,/2,/3 counterparts to slice-1 `MissingHolders` at actual Workflow readiness and Renderer: no newly added missing-holder WAITING reason/line. Pair /4 absent/empty lists that do wait. Removing only the `/4` guard must fail these controls. Existing permissive Support reader controls do not close readiness. |
+| N3 | Settled in §5: S-34 reference existence applies to both outcomes; old-real-target REJECT survives. Carry correction to D01 owner, no edit here. |
+| N4 | Section 5 of the actual gate brief must truthfully list executable outcomes: before 2b only REJECT, ACCEPT labelled unavailable; after 2b Q/U presented with prerequisites and P/no-discharge distinction. `/1`–`/3` keep their bound-system behavior. Renderer/prepare/Admission agreement is tested in both activation states. |
+| N5 | §4 explicitly rejects pre-source marker on ACCEPT and displays it in earlier decisions/inspector; genuine retained REJECT preserves historical bytes. No implicit “all ACCEPTs stopped” substitute. |
+| N6 | A12 bounds fixture projection/render/scan and repeated-showing growth before 2b closure, reporting sizes/calls/time rather than an invented performance threshold. Use typed-edge visited closure; no full-record rescan per fixed-point hop if an equivalent indexed traversal suffices. Production prefix/latency/retention qualification stays with L10 and future exposure owner. |
+| N7 | The 7b-i fixture currently calls `gate_preview(...,{})`, uses a partial core and only the assessment standing basis. That is independently visible in source; the claimed prior secret-detector cause was not rerun. Replace positives through real qualified prepare and complete source/minimum; retain preview negative. If that historical cause is cited, reproduce it separately through real `request.object_problems`/secret checks and label its narrow result. No lowering secret checks to make a fixture pass; no historical-cause reproduction needed to replace a demonstrably invalid positive fixture. |
+
+Mandatory negative qualification retains D01's targets: allowlist-only opening, missing target shape,
+holder/salvage bypass, arbitrary core, all-identity/all-record minimum mistakes, one-of-many assessment omission,
+co-submission bootstrap, last writer, forgotten P cap/inspector, per-target relief, ACCEPT checks imposed on
+REJECT, global settlement wait, missing source, Q-before-source, old-system mutation, F1 widening, whole-core
+held-head equality, erased admitted veto and transient replay. Add A14 counterfactuals: schema-1 silent
+extension; absent→empty; role/scientific trigger escape; live-results-only roots; author self-relief;
+latest-wins/ineffective suppression; backward carry; gate as witness; false request exemption; gap→required
+evidence cure; generic prose ANSWER; stale signed-source acceptance; retroactive S2 gap veto. Record killed,
+surviving, equivalent and unexecuted honestly. No numeric mutation-score target replaces these obligations.
+
+## 8. Every disclosed consumer cell and its closure owner
+
+The base contains **11 expected-failure gate methods** in the five named files: 3 + 2 + 2 + 2 + 2. This
+matches L9g.2's historical 11 gate cells among 16 blocked cells. It is not a claim that the other five cells
+are still in their old state: two PLAN cells and three adverse REREVIEW cells have separate owners/receipts.
+A15/7b-i-R13 affects PLAN accounting; A13/register revision 11's adverse REREVIEW implementation remains a
+separate strand. The integrator must reconcile their current evidence rather than subtracting 11 from an
+old total and declaring the remainder closed.
+
+Every row below remains disclosed/unexecuted **in this draft**. “Close in” assigns the future receipt; if
+its real-owner checks cannot run, it stays disclosed, blocking the corresponding G3 claim under SD-257/265.
+Remove expectedFailure only after the completed trajectory passes normally, retaining the old refusal
+companion as a deliberate producer-disabled/unsupported-schema or preview-core control with its new owner.
+Do not keep SCHEMA_UNSUPPORTED as the expectation on a now fully enabled, valid positive.
+
+All paths below are under `orchestrator/tests/ssds/`. `bi`, `bii`, `biii`, `iv-r`, `iv-f` abbreviate
+`test_phase_g_7bi_consumers.py`, `test_phase_g_7bii_consumers.py`, `test_phase_g_7biii_unit.py`,
+`test_phase_g_7biv_recutover.py`, `test_phase_g_7biv_fence.py`, respectively.
+
+| Cell / exact method | Close in | Required owned trajectory and expected result |
+|---|---|---|
+| bi `Consumers.test_t16_positive_gate_disclosed_unexecuted_sd257` (D2) | 3 | Real in-run revision assessment/review/acceptance, complete source and U gate, actual cutover integration; native run/tenure binding and ordinary gate discharge, then consumer readiness/issue/replay. Owner 7b-i R11/T16 plus M §§7.6/10.2. |
+| bi `Consumers.test_t16_d1_positive_gate_disclosed_unexecuted_sd257` | 3 | Same for D1, not an inference from the D2 receipt. Old-run gate excluded; fresh-run U discharges. |
+| bi `Consumers.test_t21_positive_gate_disclosed_unexecuted_sd257` | 3 | Two-subject carrier, independently valid cores/bases/source coverage and gates, actual all-or-none integration, clean-rebase and one-gate-missing negative. If the carrier itself owes an ordinary gate, qualify it too. Gate-free six-condition receipt is not this cell. |
+| bii `Consumers.test_t23_d1_positive_gate_sd257_disclosed` | 3 | Actual unit destination/cutover D1 run assessment and U gate then integration; validate mode/membership/tenure and downstream Workflow. Owner 7b-ii R11/R12/T23. |
+| bii `Consumers.test_t23_d2_positive_gate_sd257_disclosed` | 3 | D2 counterpart, complete actual integration and consumer assertions. The current short admission-only body must be extended; merely reaching got.admitted is insufficient. |
+| biii `GateBound.test_t9_t17_t18_d1_exit_through_a_passing_gate_blocking` | 3 | Actual authorized unit exit, residual native S D1 gate and integration, residual frame acceptance binds new tenure; enlarged legacy T excludes old import, fresh import counts; cold/warm path. Gate does not authorize rollback. |
+| biii `GateBound.test_t9_t17_t18_d2_exit_through_a_passing_gate_blocking` | 3 | Same D2 history with actual source/review/gate. Keep SD-265 as current disclosure authority; base docstring saying that extension is unaccepted is stale evidence wording. |
+| iv-r `GateBound.test_t8_d1_second_cutover_through_a_passing_gate_blocking` | **2b**, rebind at 3 | Finish placeholder-core trajectory when slice 2 lands (SD-265): first tenure, rollback, e2, actual qualified /1 showing and in-e2-run U, k2 integration and `bind(j2)=k2`; old-run and earlier-native-tenure witnesses excluded. Owner 7b-iv T8, SD-254/266. |
+| iv-r `GateBound.test_t8_d2_second_cutover_through_a_passing_gate_blocking` | **2b**, rebind at 3 | Separate D2 member; no helper-seeded gate or unchanged synthetic core. Verify old/new run and restored-triple controls. |
+| iv-f `GateBound.test_t9_t24_d1_third_exit_through_its_gate_blocking` | **2b**, rebind at 3 | Replace explicit `self.fail` remainder with actual fence-entry run, revising review/assessment, native acceptance of r0 and ordinary U gate; third exit valid T in the continuing native tenure, then relevant publication/fence/reapply consumer checks. Keeper alone gives no validity. Owner 7b-iv T9/T24 and SD-252/253. |
+| iv-f `GateBound.test_t9_t24_d2_third_exit_through_its_gate_blocking` | **2b**, rebind at 3 | Full D2 counterpart, not merely passing its first gate before `f.fenced()`. Validity/run/fence outcomes observed through real owners. |
+
+SD-265 specifically makes completing iv's two *families* of boundary probes (T8 and third exit, D1/D2 each)
+a slice-2 obligation. This does not give the other seven consumer cells automatic closure. Slice 3 reruns
+all eleven on the assembled dependency commits and includes downstream Workflow→schedule ready/issuable→brief→
+issue, publication/fold and cold/checkpoint replay. Bind each receipt to input commits, schema, core format,
+source fixture, test/subcell, expected owner and observed effect. No Q-only or admission-only receipt closes U
+support/discharge/consumer behavior. The production F1 refusal remains in force throughout these fixtures.
+
+The following D01 §5 subcells are additional accounting; do not silently count them as part of the eleven:
+
+| Original owner/cell | Slice 2 discriminator | Slice 3 receipt |
+|---|---|---|
+| 7a slice-4 N4/T9 earlier-run exclusion | Actual old U eligible/discharging; identical bytes reenacted, old gate excluded and cannot answer new GATE. Q alone only tests eligibility, not prior discharge. | Real 7a frame/run/Workflow and cold/warm paths; replace only labelled post-authentication diagnostic. |
+| 7a T9 fresh native prerequisite/gate | Before in-run assessment ACCEPT refuses; after it fresh Q stays P/OPEN, fresh U reaches T/DISCHARGED with other terms T. | Actual unchanged-tree cutover/review history, changed-revision and D3/D4 controls. |
+| L9d T9 earlier-run gate half | Actual old-run gate answers nothing in new run; pair U old-run control. | Real D1/D2 re-gating histories, preserve separately owned REVIEW/ACCEPTANCE receipts. |
+| L9d T9 new-run gate/discharge half | Fresh in-run review/assessment/acceptance and U gate discharge; Q contrast remains OPEN. | Admission-to-Workflow and consumer/replay receipts, no seeded successful chain or aggregate T9 PASS. |
+
+PG12-Q/L9g owner rebinds Q07–Q09 indirect gate dependencies and Q16 direct gate claim, with Q13 and D31/L9d
+receipt applicability separately checked. Phase F/group-3 accounting must add the previously missing positive
+Admission row; old derivation-only evidence does not establish it. No rewrite of the Phase F exit here.
+
+## 9. Later decisions and affected surfaces
+
+| Decision/input | Consequence for this producer and its tests |
+|---|---|
+| SD-258/259 | Valid-only REJECT on /4 and frozen /1–/3; exact target existence includes old real triples. One validator on normal/final salvage. F1 remains frozen. |
+| SD-261/262/272 and A14 | All-result slot; two independent U exclusions (class, coverage), complete source/review/human routes, policy authorization for both owner/stakeholder; schema and changed-showing consequences in §§3–6. Unknown coverage is no sixth class. |
+| SD-257/265 | Parallel consumer work is allowed with individually disclosed blocking gate cells. It does not waive G3 or authorize partial producer/source claims. iv boundary families must be completed at 2b. |
+| SD-266 (A13 erratum SD-271) | Earlier-LEGACY own-frame acceptance that never counted in intervening native tenure may bind later carrier tenure. Keep that acceptance control in iv; do not generalize permission to old-run D1/D2 gates. Earlier-native-tenure filter stays; earlier-UNGOVERNED issue remains with its owner. |
+| SD-267 | `/1`–`/3` answered-but-open F-REVAL-1 strand is an accepted known limitation. No old-system “fix” to make N2 or new producer tests green. L10 discloses it and /4 remedy. |
+| F-REVAL-1 /4 repair, revision 215 (`a499c780`) | `_was_current` checks a frame record in its own admission frame when it was not acting at admission. A positive gate can now exercise the gate-specific revalidation leg; test actual once-current frame ACCEPT, later broken premise, REVALIDATE under original contract with new typed result, fresh showing and unchanged old prefix. A14 coverage/disposition eligibility reads the correct existing currentness facts; no new revalidation scheduler or free investigation. |
+| SD-268(a,c) | Work-review minimum/support compares content and containment in the review's admission state under one structure. Preserve it while adding inventory slots to review returns; no old fixed-base shortcut or gate substituting for review. |
+| SD-268(b), SD-274, SD-278; I revision 18 | End 9 already exists on /4: every byte of W, including unwritten composite content; last after 3a,3,5,8,4; CONTRACT inherits it. Freeze hides own-unit move until lift, then end 3 precedes 9. Gates cannot resurrect ended candidates or avoid a required new iteration; source roots from ended frames remain disclosures while permissive dispositions can lose force. Exercise this interaction without changing end ownership/precedence. F5(b) and move-reverted-before-lift model gap remain with I/L10. |
+| Cache `ssds-derivation/19` | This is the base cache identity. Source/schema/conformance/new ends' interactions cannot reuse it for changed derived output. Builder allocates and binds a fresh derivation identity at integration; checkpoint keys use in-force schema/prefix, and old cache is discarded/rebuilt. Stored signed core /1 format is independent of cache version; no re-signing merely because a cache implementation changed. |
+| A15, SD-260/273/276/277 | Preserve mode-only PLAN own-unit effect, shared write-scope predicate, plan ACCEPT only in its own cutover frame, explicit acceptors and absent-list AUTH_ACTOR for every /4 plan-domain ACCEPTANCE. Missing-record slot applies to plan/principal returns too. It neither supplies a plan acceptor nor invents a plan GATE. If policy later gives plans gates, its owner must detail that scope; no blanket gate producer widening now. `/1`–`/3` remain frozen. |
+
+Affected implementation families for a later authorized build: ledger schema/read/qualification and fixture
+lifecycle; Admission checks/auth/currency/legality/engine/request retention; derivation contracts/conformance,
+source projection, briefing, attention and history/cache; interface operations/render and CLI prepare; actual
+consumer fixtures and listed tests. Keep component directions: no derivation→Admission/Interface dependency,
+no production import of `qualification/ssds80/models`, no new authoritative cache, policy evaluator or ledger.
+Internal helper names, layout, equivalent indexes/caches and non-semantic check ordering remain delegated.
+If an implementation requires a new fitness edge, accepted source class or authority route, stop at its owner.
+
+After each coherent implementation stage run focused plus affected regression. Before 2b handoff, run full
+assembled SSDS, architecture fitness, Core and frozen-profile suites required by R §5.1, and project build/
+installed-package checks at the actual candidate. Slice 3 reruns affected consumer/replay suites on the final
+assembly, broadening if merge/semantic deltas warrant it. Source/generated packages/snapshots are unchanged
+by this draft; if a later build touches them, canonical generation and the full README/CI acceptance workflow
+also apply (inherited regression, applicable PEM checks, real-owner negatives, build/independent package
+validation, committed-distribution parity, whitespace/presentation, frozen integrity, Core snapshot/tests).
+Required unexecuted checks block their respective claims; do not replace them with a model tally.
+
+## 10. L10 carry, questions and reopen conditions
+
+| Carry | Accountable owner / condition to close |
+|---|---|
+| Source/producer status and SC-GP-R1 | 7b-0 source and producer owners: exact 2a/2b commits, source schema, /1 freeze, adapters, code/register dispositions, independent reviews and real-owner tests. A14 acceptance alone does not close implementation. |
+| C-7b0s2-1 | Policy/Stage S/register owner and stakeholder: distinct-stakeholder designation, default and lifecycle decision; no presumed authorization. |
+| Pending register revision 14 and this draft | Integrator: bind accepted revisions and reviews, reconcile D01 N3 and A14 R3/G10 wording at its owner, without making a drafting result accepted. |
+| Every unexecuted gate/consumer cell | §8's named owners, including all eleven and four extra subcells; exact receipts and reasons for remaining waits. G3 cannot pass required missing cells. |
+| L9g/PG12-Q and Phase F/group-3 accounting | L9g/exit owners: per-subcell input/consumer binding, positive Admission row, historical 16-cell tally reconciliation; no implication that gate completion resolves PLAN/REREVIEW. |
+| Compatibility differences | /4/schema-2 and SD-259 owners: old valid-only-salvage difference, old absent-slot unknown, unchanged /1–/3 readiness and positive stops, SD-267 F-REVAL-1 accepted limitation. |
+| Human clearance/witness availability | A14 review/attention owners: late-gap answered-review strand, eligible-human absence, failed non-authorship and currentness; no no-strand or automatic task-generation promise. |
+| Cost/retention/display limits | Gate-core/presentation and future real-ledger exposure owners: N6 fixture measurements, repeated-core growth/scan costs, size refusals, unavailable/redacted populations, semantic discovery limits. No live scale/campaign claim. |
+| N7 historical fixture explanation | Consumer fixture owner: source-confirmed replacement through real prepare; prior secret-detector narrative remains author-only unless reproduced. It cannot qualify any positive gate. |
+| F1 and production composition | Phase G/G3/G4 stakeholders: explicit later exposure decision and production composition review. No ledger gate/TASK_RESULT activation, native authority or actual schema migration granted by this draft. |
+| Integration boundaries | I/L9g/L10 owners: end-9 every-W-byte churn, F5(b), freeze move/revert model gap, and separately owned 7b-iv loss/continuity/quarantined-replay limits. Producer work cannot relabel these as closed. |
+| Later Manual/register strands | Their existing owners: adverse REREVIEW, SC-L9T1-1, inherited unresolved upstream qualification/campaign boundaries; SD-275 forged-adopted-deltas diagnostic asymmetry stays trust-owner/L9g/L10 work. |
+
+Only new question is **C-7b0s2-1**. Proposed code membership/schema numbering/serialization choices are
+explicitly reviewable D4 choices, not questions reopening A14's decisions. Missing check/acceptance is a
+prerequisite, not a question answered by silence. No Serious Challenge is manufactured from an unbuilt
+mechanism. Raise one at M/A14's earliest D3 owner if the retained/core/population/authority contracts prove
+contradictory or unrealizable. Reopen Stage S/R §5.6 for uncovered behavior or new code/parameter force;
+stop rather than bypass source closure, real owner, frozen old-system semantics, holder bounds or F1.
+
+Material realized record of the proposed build: source populations, gap roots/classes/coverage, exact target
+and native asserter/classifier, dispositions/witnesses and their ineffective reasons, retained showing and
+receipt, qualification, refusal and derived P/T/F effects. Intended readers: gate holder, reviewer and builder
+asking what was shown, what is unknown, who could clear it, why a gate cannot discharge and what changed.
+**Within the later requested 7b-0 build:** the existing gate brief/inspector/retained-source surfaces required
+by M §§13.5/16.6/16.8, as concretized here. **Within this drafting deliverable:** specification and agent
+report only. **Beyond it:** implementation/qualification, new dashboards, automatic gate-preparation tasks,
+scientific data acquisition, exposure/campaigns and runtime acceptance. No retention/projection change is
+implemented; no raw scientific history is reconstructed. Technical review cannot ratify scientific adequacy
+or accept an out-of-scope product surface.
+
+## 11. Historical applicability and evidence envelope
+
+PEM activates because GL binds it. Independently resolved publication: project policy designates `main`, and
+SD-144/GL revision 13 records acceptance/publication of
+`af02a1ac6236e51e99fec3b981f88c0fa3317699`, matching local `origin/main`; PEM blob
+`e389eea6f0820760d7fe8e0b9ea1d7e4b923b621`. Its old candidate metadata is contextualized by that acceptance,
+not used to self-ratify. An extracted read-only copy was freshly validated with
+`python3 -B source/project_engineering_memory.py`: schema 1, five families, zero notices, valid. All five
+canonical metadata blocks were searched. SSDS coverage is UNINITIALIZED; inherited protocol evidence is
+external, not proof of absent local history. Candidate blob `1561797125622f355f84eb27319f87e8fa4227d9` is
+not a validated overlay on that publication and was not composed. No memory update or mature replacement.
+
+```yaml
+pem_basis:
+  accepted_project_state: af02a1ac6236e51e99fec3b981f88c0fa3317699
+  accepted_pem: "hjin98/scientific-software-development-system@af02a1ac6236e51e99fec3b981f88c0fa3317699:PROJECT-ENGINEERING-MEMORY.md"
+  candidate_overlay_semantic_candidate: NONE
+has:
+  - id: DS-001
+    disposition: REVIEW_REQUIRED
+    reason: External proxy-evidence lesson; M 31 and R 5.1 independently require actual owners.
+  - id: PC-001
+    disposition: NOT_APPLICABLE
+    reason: No protocol-profile replacement; historical runtime preservation comes from SD-259/267.
+  - id: FF-001
+    disposition: NOT_APPLICABLE
+    reason: No immutable bootstrap publication.
+  - id: SP-001
+    disposition: NOT_APPLICABLE
+    reason: No protocol router or package repair.
+  - id: SP-002
+    disposition: NOT_APPLICABLE
+    reason: No fallback or recovery publication.
+```
+
+Bounded historical fallback: D01's repairs, slice-1 author/reviewer records and N1–N7, batch-13 model/case
+specifications, accepted SD items 144–147 and the current code at this base. No whole-history absence claim.
+The Codex memory registry oriented intake only; all task-dependent identities/semantics were rebound locally.
+
+Executed bounded runtime probe on unchanged base: from `orchestrator/`,
+`PYTHONPATH=src /tmp/claude-1000/ssds-runtime-20261115/bin/python -B -m unittest tests.ssds.test_gate_producer_slice1`:
+**21 tests, OK, 16.388 seconds**, Python 3.13.13. One process, load checked first (1.32/1.00/0.69).
+This establishes the selected slice-1 baseline only, not N1's missing trajectory, N2's missing controls,
+source/schema/positive gate behavior or independent review. No model campaign, mutants or new tests run.
+Document identity/scope/whitespace/bundle checks are recorded in the delivery report.
+
+Required answers:
+
+1. **Material findings:** source remains UNIMPLEMENTED; schema migration/in-force schema handling is unbuilt;
+   C-7b0s2-1 is a distinct policy encoding gap; accepted A14 narrows the older showing-freshness statement;
+   N1/N2 need stronger tests, N3/N4/N5 need owned reconciliation, N6/N7 retain bounded limits; all eleven gate
+   cells remain unexecuted, with iv unfinished and bii D2 admission-only. These are engineering observations
+   from the bound source/evidence, not scientific discoveries or new accepted authority. No delegate findings.
+2. **Realized results / gate evidence:** one unchanged synthetic slice-1 baseline and PEM validation were run;
+   this document prepares engineering design decision support. No scientific realization or scientific
+   human-gate evidence was produced/reviewed. Null envelope: examined the named owners, code, model definitions/
+   case specifications and disclosed test bodies; did not execute new source/lifecycle/clearance/positive gates,
+   consumers, mutations, full suites, scaling, real ledgers, parallel revision 14 or scientific adequacy of any
+   future core. Materiality is whether an omission can grant unauthorized relief/support, hide uncertainty,
+   suppress a valid veto, mutate history or falsely close a gate/consumer claim.
+3. **Variants:** one documentary design candidate, revised during source reconciliation; two placement choices
+   considered conceptually (2a inside 7b-0 selected, separate part rejected for duplicated boundary). No analysis,
+   pipeline, model or parameter tuning/selection, held-out reuse, measured survivor or delegated/resumed trials.
+   One baseline execution and one PEM validation, not alternative implementations. Inherited 140 model cases
+   and slice-1 mutation history remain their authors' evidence; whole earlier search history is unknown and
+   cannot be counted as this author's independent trials.
