@@ -428,7 +428,7 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     entry = {"ledger_id": ledger_id, "position": 0, "schema": 1, "prev": None, "entry_kind": "LIFECYCLE",
              "host_key_id": key.key_id, "incarnation_id": secrets.token_hex(16), "obs": None, "admission": None,
              "absorption": None, "lifecycle": record, "records": []}
-    problems = genesis_violations(record) + [f"record: {p}" for p in record_violations(record)] + entry_violations(entry)
+    problems = genesis_violations(record) + [f"record: {p}" for p in record_violations(record, schema=1)] + entry_violations(entry)
     try:  # R14 again at admission, over the objects the ruleset names
         problems += list(pem_root_problems(genesis["fields"]["structure"], Policy.parse(policy)))
     except (ValueError, UnicodeDecodeError, KeyError, TypeError) as exc:

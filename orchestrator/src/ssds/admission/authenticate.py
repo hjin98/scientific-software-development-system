@@ -52,13 +52,14 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import TrustRoots, Workflow
-from ssds.ledger.read import HUMAN_CARRIER_PREFIX, JOINT_FIXTURE_SYSTEMS, MODE_INHERITANCE_SYSTEMS, is_token, verify_host, verify_sshsig
+from ssds.ledger.read import HUMAN_CARRIER_PREFIX, JOINT_FIXTURE_SYSTEMS, MODE_INHERITANCE_SYSTEMS, is_token, record_violations, verify_host, verify_sshsig
 
 from .checks import secret_detected
 from .request import (ATTESTATION_FIELDS, ENVELOPE_FIELDS, ROUTES, attestation_message, binding_digest, binding_object,
@@ -287,7 +288,7 @@ def stored_attestations(objects: Mapping[str, bytes], bindings: set[str]) -> dic
 def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRoots, head: int,
                  attestations: Mapping[str, list[str]] | None = None,
                  listed: Mapping[str, Retained] | None = None, reissued: frozenset[str] = frozenset(),
-                 *, ruleset_at: Callable[[int], Mapping[str, Any]] | None = None) -> Authentication:
+                 *, ruleset_at: Callable[[int], Mapping[str, Any]] | None = None, schema: int = 1) -> Authentication:
     binding = request.get("binding")
     if not isinstance(binding, Mapping) or not _encodable(binding):
         return NOT_AUTHENTICATED
@@ -362,6 +363,13 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
     attestation = binding["attestation"]
     lineage_list = lineage_closure(attestation["session"], attestation["input_sessions"], attestations or {}) \
         if lineage == "ATTESTED_FRESH" else []
+    # Schema-2 REISSUE must authenticate the whole citation population even
+    # when step 2 has already removed a byte-identical duplicate from `records`.
+    # Legacy request adjudication remains unchanged.
+    raw_records = request.get('records')
+    raw_records = raw_records if isinstance(raw_records, list) else ()
+    citations = Counter((r.get('provenance') or {}).get('reissue_of')
+                        for r in raw_records if not record_violations(r)) if schema == 2 else Counter()
     refused = []
     resubmitted: dict[str, Retained] = {}
     for record in records:
@@ -379,7 +387,9 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
             cited = record["provenance"]["reissue_of"]
             provenance = kept.body.get("provenance")
             if retired or any(envelope[k] != original[k] for k in fields) or cited in resubmitted \
-                    or _content(record) != _content(kept.body) \
+                    or citations[cited] > 1 \
+                    or (canonical_json(_content(record)) != canonical_json(_content(kept.body)) if schema == 2
+                        else _content(record) != _content(kept.body)) \
                     or record["provenance"] != {**(provenance if isinstance(provenance, Mapping) else {}),
                                                 "reissue_of": cited} \
                     or kb.get("lineage_class") == "HUMAN_ATTESTED_FRESH" and not kept.attested \

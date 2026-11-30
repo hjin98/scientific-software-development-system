@@ -33,7 +33,7 @@ def collection_record(state, issuer_key: str, task_id: str, result_id: str,
                       commit: str, base: str, digest: str) -> dict:
     rules = state.h.ruleset(state.n)
     return with_id({
-        "kind": "INTAKE_OFFER", "schema": SCHEMA_VERSION, "ruleset": rules,
+        "kind": "INTAKE_OFFER", "schema": state.h.schema(state.n), "ruleset": rules,
         "actor": "machinery:dispatcher@" + issuer_key, "actor_class": "MACHINERY",
         "frame": "ADMITTED", "target": {"commit": commit, "base": base},
         "basis": [], "outcome": None, "reason": [], "supersedes": [], "binding": None,

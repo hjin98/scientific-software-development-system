@@ -13,7 +13,7 @@ import os
 import secrets
 import stat
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -538,6 +538,7 @@ def loss_status(h: int, m: int, f: int, q_a: int) -> str:
 
 
 __all__ = [
+    "gate_qualification_receipt", "qualify_gate_receipt", "GATE_QUALIFICATION_FORMAT",
     "Checkpoint", "DEPLOYMENT_CLASSES", "FileWitness", "HighWaterMark", "HighWaterStore", "Home", "HomeRefused",
     "Qualification", "RETIREMENT_DOMAIN", "RETIREMENT_FILE", "RetirementStatement",
     "STATES", "WitnessModel", "WitnessSpec", "checkpoint_body", "checkpoint_message", "loss_status",
@@ -720,3 +721,57 @@ def _is_repository(directory: Path) -> bool:
 
 class HomeRefused(ValueError):
     """An input that would place operator data outside the SSDS home."""
+
+
+GATE_QUALIFICATION_FORMAT = 'ssds-gate-qualification/1'
+
+
+def gate_qualification_receipt(reports, statements, high_water) -> dict:
+    """Retain the exact inputs to currentness, without a second witness read."""
+    return {'format': GATE_QUALIFICATION_FORMAT,
+            'reports': {key: None if value is None else [c.to_json() for c in value]
+                        for key, value in sorted(reports.items())},
+            'statements': {key: None if value is None else value.to_json()
+                           for key, value in sorted(statements.items())},
+            'high_water': None if high_water is None else
+                          {'position': high_water.position, 'entry_digest': high_water.entry_digest}}
+
+
+def qualify_gate_receipt(chain: Chain, receipt: dict, position: int, digest: str) -> Qualification:
+    """Replay the real qualification owner on a retained, closed /1 receipt."""
+    try:
+        if type(position) is not int or not 0 <= position <= chain.readable_through \
+                or chain.entries[position].digest != digest:
+            raise ValueError('receipt rendering position differs from the readable chain')
+        chain = replace(chain, entries=chain.entries[:position + 1],
+                        halt=chain.halt if chain.halt is not None and chain.halt <= position else None,
+                        unreadable=chain.unreadable if chain.unreadable is not None and chain.unreadable <= position else None)
+        if not isinstance(receipt, dict) or set(receipt) != {'format', 'reports', 'statements', 'high_water'} \
+                or receipt['format'] != GATE_QUALIFICATION_FORMAT:
+            raise ValueError('unrecognized gate qualification receipt')
+        reports, statements = receipt['reports'], receipt['statements']
+        witnesses = {w.id for w in lineage_witnesses(chain)}
+        if not isinstance(reports, dict) or not isinstance(statements, dict) \
+                or set(reports) != witnesses or set(statements) != witnesses:
+            raise ValueError('gate qualification receipt must name the witness segment')
+        for values in reports.values():
+            if values is not None and (not isinstance(values, list) or any(
+                    not isinstance(c, dict) or set(c) != {'ledger_id', 'position', 'entry_digest',
+                    'entry_commit', 'host_key_id', 'signature'} or type(c['position']) is not int
+                    for c in values)):
+                raise ValueError('malformed retained checkpoints')
+        mark = receipt['high_water']
+        if mark is not None and (not isinstance(mark, dict) or set(mark) != {'position', 'entry_digest'}
+                                 or type(mark['position']) is not int or mark['position'] < 0):
+            raise ValueError('malformed retained high-water mark')
+        result = currentness(chain,
+            {key: None if value is None else [Checkpoint.from_json(c) for c in value]
+             for key, value in reports.items()},
+            {key: None if value is None else RetirementStatement.from_json(value)
+             for key, value in statements.items()},
+            None if mark is None else HighWaterMark(mark['position'], mark['entry_digest']))
+        if not result.current or result.head != position or result.head_digest != digest:
+            raise ValueError('receipt does not qualify the named rendering head')
+        return result
+    except (KeyError, TypeError, AttributeError, OverflowError) as error:
+        raise ValueError('malformed retained qualification receipt') from error

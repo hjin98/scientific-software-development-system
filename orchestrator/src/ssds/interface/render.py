@@ -104,6 +104,8 @@ SLOT_DUTIES = {
     "o1_content": "o1_content: the authority content the revision states, or " + GENERAL_NONE,
     "revision_assessments": ("revision_assessments: the predecessor identity and the revision-scoped tension "
                              "assessments, with asserters, proposed until accepted"),
+    "missing_records": ("missing_records: typed {coverage, entries, resolutions} inventory on every schema-2 result; "
+                        "an empty typed inventory is allowed; NONE and narrative references leave this unanswered"),
     "audit_conclusion": "audit_conclusion: HEALTHY, WATCH or ACTION REQUIRED, with per-finding scope and expected improvement",
     # the memory slots (§16.11 (c), (g), (h); S-10 item 7): their NONE takes PEM_UNAVAILABLE only (SD-145)
     "pem_activation": ("pem_activation: one answer per fired assessment occasion, whether it activates memory, with a "
@@ -205,7 +207,7 @@ class Renderer:
     """Briefs and the inspector view over one presented state."""
 
     def __init__(self, workflow: Any, head: dict[str, Any], doctrine: Doctrine,
-                 task: dict[str, Any] | None = None) -> None:
+                 task: dict[str, Any] | None = None, *, gate_receipt: dict | None = None) -> None:
         self.w = workflow
         self.s = workflow.s
         self.d = workflow.d
@@ -214,6 +216,7 @@ class Renderer:
         #: an issued task's brief (Phase F step 8e, reading F69): ``{task_id, route}``, named before its envelope is
         #: signed, so the rendered bytes the envelope's digest covers are reproduced exactly at the task's basis
         self.issued = task
+        self.gate_receipt = gate_receipt
 
     # -- version binding (§16.9) ----------------------------------------------------------------------
 
@@ -768,8 +771,16 @@ class Renderer:
             *[f"- {_json(t)}" for t in (derivation.queries.tensions(self.w, subject) if subject else [])],
             "known missing realized records: classification is not implemented (SC-GP-R1; SD-255)"])
         if self.s.h.ruleset(self.s.n)["system"] == "ssds-rules/4":
-            core = _json(derivation.gate_preview(self.w, o, self.head))
-            core += "\nknown missing realized records: classification is not implemented (SC-GP-R1; SD-255)"
+            if self.s.h.checkpoint_key(self.s.n)['schema'] == 2 and self.gate_receipt is not None:
+                import hashlib
+                from ssds.core.api.v1 import canonical_json
+                receipt_id = 'sha256:' + hashlib.sha256(canonical_json(self.gate_receipt)).hexdigest()
+                core = _json(derivation.gate_core_projection(self.w, o, self.head, receipt_id))
+            elif self.s.h.checkpoint_key(self.s.n)['schema'] == 2:
+                core = 'Source-complete showing unavailable: retained qualified presentation inputs required'
+            else:
+                core = _json(derivation.gate_preview(self.w, o, self.head))
+                core += "\nHistorical preview; source-complete showing requires activated schema 2"
             if not self.w.eligible_judges(o):
                 core += "\nWAITING: no human gate holder designated by policy"
         rev = self.s.cur(subject) if subject in self.s.view.structure.units else None
@@ -782,7 +793,9 @@ class Renderer:
                 if isinstance(triple, dict) and triple.get("subject") == subject and triple.get("rev") == rev:
                     fields = self.s.record(r).get("fields") or {}
                     earlier.append(f"- {kind} {r}: {self.s.record(r)['outcome']} by {self.s.record(r)['actor']}"
-                                   + (f"; qualification {fields['qualification']}" if "qualification" in fields else ""))
+                                   + (f"; qualification {fields['qualification']}" if "qualification" in fields else "")
+                                   + (f"; core format {derivation.retained_core_format(self.s, self.s.record(r)) or 'unrecognized retained object'}"
+                                      if kind == 'GATE_DECISION' else ""))
         revision = "not a D1/D2 revision"
         if subject is not None and self.s.view.structure.kind(subject) in ("D1", "D2"):
             counting = self.w.counting(subject)
@@ -1109,6 +1122,9 @@ class Renderer:
         # it, so it follows the open obligations of its consequence class, oldest first
         gates = sorted(self.w.briefing.qualified_gates(), key=lambda g: (g["position"], g["record"]))
         for g in gates:
+            if self.s.h.checkpoint_key(self.s.n)['schema'] == 2 and self.s.h.ruleset(self.s.n)['system'] == 'ssds-rules/4':
+                g = {**g, 'core_format': derivation.retained_core_format(self.s, self.s.record(g['record']))
+                     or 'unrecognized retained object'}
             out.append({"obligation": g["record"], "kind": "QUALIFIED_GATE", "key": {"w": 0, "c": "CRITICAL", "p": g["position"]},
                         "evidence_core": g, "framing": "none recorded (interpretation)",
                         "allowed_outcomes": "a superseding GATE_DECISION by an authenticated gate holder"})
@@ -1164,6 +1180,9 @@ class Renderer:
         subject = self.w.subject_of(h)
         if h.kind in ("GATE", "ACCEPT") and subject is not None:
             core["required_evidence"] = self.w.briefing.required_evidence(subject)
+            if h.kind == 'GATE' and self.s.h.checkpoint_key(self.s.n)['schema'] == 2 \
+                    and self.s.h.ruleset(self.s.n)['system'] == 'ssds-rules/4':
+                core['missing_records'] = derivation.missing_record_source(self.w, target['subject'])
         return core
 
     def digest_items(self) -> list[dict[str, Any]]:

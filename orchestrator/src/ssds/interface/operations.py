@@ -28,7 +28,8 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from ssds import derivation
-from ssds.ledger.qualification import HighWaterMark, Qualification, WitnessSpec, currentness, lineage_witnesses
+from ssds.ledger.qualification import (HighWaterMark, Qualification, WitnessSpec, currentness, lineage_witnesses,
+                                       gate_qualification_receipt, qualify_gate_receipt)
 from ssds.core.api.v1 import canonical_json
 
 from .render import Doctrine, Renderer
@@ -64,13 +65,25 @@ def prepare_gate_reject(presented: Any, record: dict) -> tuple[dict, dict[str, s
     gate = next((o for o in w.of_kind("GATE") if o.target == {k: v for k, v in target.items() if k != "core"}), None)
     if gate is None:
         raise Refused("the requested gate and subject triple are not derived at the rendering head")
-    core = derivation.gate_preview(w, gate, presented.head)
+    objects = {}
+    if w.s.h.checkpoint_key(w.s.n)['schema'] == 2:
+        receipt = presented.gate_receipt
+        if receipt is None:
+            raise Refused('source-complete showing requires retained qualification inputs')
+        qualify_gate_receipt(w.s.h.chain, receipt, w.s.n, presented.head['digest'])
+        receipt_data = canonical_json(receipt)
+        receipt_id = 'sha256:' + hashlib.sha256(receipt_data).hexdigest()
+        objects[receipt_id] = receipt_data.decode('utf-8')
+        core = derivation.gate_core_projection(w, gate, presented.head, receipt_id)
+        minimum = derivation.gate_core_basis(core)
+    else:
+        core = derivation.gate_preview(w, gate, presented.head)
+        minimum = derivation.gate_preview_basis(core)
     data = canonical_json(core)
     digest = "sha256:" + hashlib.sha256(data).hexdigest()
-    minimum = derivation.gate_preview_basis(core)
     basis = list(record.get("basis") or [])
     basis.extend(entry for entry in minimum if entry not in basis)
-    return {**record, "target": {**target, "core": digest}, "basis": basis}, {digest: data.decode("utf-8")}
+    return {**record, "target": {**target, "core": digest}, "basis": basis}, {**objects, digest: data.decode("utf-8")}
 
 
 class LedgerAccess(Protocol):
@@ -111,6 +124,7 @@ class Presented:
     qualification: Qualification | None
     workflow: Any  # a derivation.Workflow over the presented prefix, or None with no readable genesis
     withheld: tuple[str, ...]
+    gate_receipt: dict | None = None
 
     @property
     def state(self) -> str:
@@ -155,7 +169,8 @@ def present(access: LedgerAccess, trees: Callable[[str], Any],
         withheld = (f"qualification {qualification.state}: historical views only", *view.assertion_withheld)
     else:
         return Presented(access.ledger_id, len(chain.entries), qualification, None, ("no readable entry",))
-    return Presented(access.ledger_id, len(chain.entries), qualification, derivation.Workflow(view.support), withheld)
+    return Presented(access.ledger_id, len(chain.entries), qualification, derivation.Workflow(view.support), withheld,
+                     gate_qualification_receipt(reports, statements, mark) if qualification.current else None)
 
 
 _QUERIES = ("governs", "depends", "explain", "evidence", "blocked", "stale", "impact", "verify", "locate", "tensions",
@@ -233,7 +248,7 @@ class Session:
         found = next((o for o in w.obligations if o.id == obligation), None)
         if found is None:
             raise Refused(f"{obligation} is not an obligation derived at the presented head")
-        return self._answer("open", Renderer(w, self.presented.head, self.doctrine).brief(found).to_json())
+        return self._answer("open", Renderer(w, self.presented.head, self.doctrine, gate_receipt=self.presented.gate_receipt).brief(found).to_json())
 
     # -- an issued task (Phase F step 8e, reading F69) ----------------------------------------------------------
 
@@ -297,7 +312,7 @@ class Session:
         w = self.presented.workflow
         if w is None:
             return self._answer("inspect", None)
-        return self._answer("inspect", Renderer(w, self.presented.head, self.doctrine).inspector())
+        return self._answer("inspect", Renderer(w, self.presented.head, self.doctrine, gate_receipt=self.presented.gate_receipt).inspector())
 
     def read(self, ref: str) -> dict[str, Any]:
         """Content by unit identity or path at the answer's basis; nothing is recorded (no task basis, E1)."""
@@ -316,3 +331,18 @@ class Session:
 
 
 __all__ = ["LedgerAccess", "Presented", "Refused", "Session", "present"]
+
+
+def read_gate_core(workflow: Any, core: dict, receipt: dict) -> dict:
+    """Inspect retained /1 data after qualification and exact reconstruction.
+
+    No gate decision is admitted here. Preview/opaque historical objects remain
+    inspectable as their actual formats, never converted into /1.
+    """
+    named, expected = derivation.reconstruct_gate_core(workflow, core)
+    digest = 'sha256:' + hashlib.sha256(canonical_json(receipt)).hexdigest()
+    if digest != core['context']['qualification_ref']:
+        raise ValueError('qualification receipt digest differs')
+    prefix = dataclasses.replace(named.s.h.chain, entries=named.s.h.chain.entries[:named.s.n + 1])
+    qualify_gate_receipt(prefix, receipt, named.s.n, core['context']['head']['digest'])
+    return expected

@@ -65,11 +65,14 @@ from .schema import (
     transformation_id,
     record_violations,
     is_unit,
-    slot_value_ok,
+    slot_value_ok, source_links,
+    missing_inventory, missing_question, missing_disposition,
     tier,
     with_id,
 )
 from .signatures import entry_message, human_key_id, verify_host, verify_sshsig  # noqa: F401 - authentication API
+from .evolution import (active_schema, schema_after, entry_record_problems, migration_problems,
+                        record_version_code, refused_before_activation)
 
 LEDGER_REF_PREFIX = "refs/ssds/ledger/"
 _OBJECT_PATH = re.compile(r"^objects/([0-9a-f]{64})\.json$")
@@ -245,6 +248,12 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
         if problems == ["UNREADABLE_SCHEMA"]:
             unreadable = position
             continue
+        schema = active_schema(accepted[:-1])
+        if schema == 1 and entry.get('schema') == 2:
+            unreadable = position
+            continue
+        if entry.get('schema') != schema:
+            problems.append('entry schema differs from the in-force reader')
         if canonical_json(entry) != entry_json:
             problems.append("entry.json is not canonical")
         if entry.get("ledger_id") != ledger_id or entry.get("position") != position:
@@ -259,7 +268,13 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
         if isinstance(entry.get("lifecycle"), dict):
             records.append(entry["lifecycle"])
         for record in records:
-            problems.extend(f"record: {p}" for p in record_violations(record))
+            problems.extend(f"record: {p}" for p in entry_record_problems(record, schema, accepted[:-1]))
+        life = item.lifecycle
+        if life is not None and life.get('kind') == 'SCHEMA_MIGRATION':
+            system = next((e.lifecycle['fields']['system'] if e.lifecycle['kind'] == 'RULESET_ADOPTION'
+                           else e.lifecycle['ruleset']['system'] for e in reversed(accepted[:-1])
+                           if e.lifecycle and e.lifecycle['kind'] in ('GENESIS', 'RULESET_ADOPTION')), None)
+            problems.extend(migration_problems(life, schema, system))
         if problems:
             halt, halt_reasons = position, tuple(problems)
     return Chain(ledger_id, tuple(accepted), halt, halt_reasons, unreadable)
@@ -439,6 +454,7 @@ def index_records(chain: Chain, through: int | None = None) -> RecordIndex:
 
 
 __all__ = [
+    "source_ref",
     "ACTOR_CLASSES", "CHALLENGE_TIER", "Chain", "ChainRejected", "KINDS", "LEDGER_REF_PREFIX", "LIFECYCLE_TIER", "LedgerEntry",
     "ACTOR_RE", "CONSULTATION_REASONS", "TARGET_TYPES",  # L8e: the member guards' and the policy's (R156-R160)
     "MEMORY_NONE_REASON", "MEMORY_SLOTS",
@@ -448,3 +464,5 @@ __all__ = [
     "is_unit", "ledger_head", "ledger_ref", "read_chain", "read_raw", "record_id", "record_violations", "submits", "tier", "transformation_id",
     "lifecycle_message", "verify_chain", "verify_sshsig", "with_id",
 ]
+
+from .schema import source_ref

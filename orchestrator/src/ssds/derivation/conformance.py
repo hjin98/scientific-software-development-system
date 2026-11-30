@@ -178,6 +178,8 @@ def system_slots(w: Any, bound: Any, memory_state: Any = None) -> tuple[str, ...
     from .items import decision_memory_slots
 
     slots = list(SYSTEM_SLOTS.get(bound.kind, JUDGMENT_SLOTS))
+    if w.s.h.schema(w.s.n) == 2:
+        slots.append('missing_records')
     if bound.kind == "REVIEW" and _scientific_review(w, bound):
         slots.append("bidirectional")
     # a principal's recurrence decision (§16.11 (c); SD-133); a result's conformance reads whether memory is owed in
@@ -283,6 +285,9 @@ def _filled(slot: str, value: Any) -> bool:
     a reference is catalogue §3.2's, and a ``none``/``ref`` object with any other member is not filled. A missing,
     null or empty value is empty: an unanswered part is a gap, never a ``NONE``."""
 
+    if slot == 'missing_records':
+        from ssds.ledger.read import missing_inventory
+        return missing_inventory(value)
     return value not in (None, "", [], {}) and slot_value_ok(slot, value)
 
 
@@ -338,6 +343,21 @@ class Conformance:
                                        obligations=tuple(o for o in contract.obligations if o.id in obligations))
                 return contract, found[1].parsed, ""
             return None, None, f"no contract at item revision {named['unit']}@{named['rev']}"
+        if self.record['schema'] == 2 and not self.transformation:
+            bound = self.bound
+            if bound is not None and bound.kind in ('REVALIDATE', 'REQUALIFY'):
+                original = bound.target.get('record')
+                if original in self.s.records:
+                    source = self.s.record(original)
+                    source_binding = source.get('binding') or {}
+                    if source_binding:
+                        # C §13.6 applies also to blocked/records-only returns.
+                        # I3's original item resolver preserves R1 tightening and
+                        # partition restrictions at the new issue position.
+                        item = source_binding.get('item') or {}
+                        if 'unit' in item and bound.kind == 'REVALIDATE':
+                            return self._reattestation_contract((bound.params or {}).get('for', ''))
+                        return Conformance(self.w, original).contract
         if self.transformation:
             from .reattest import reattests
 
@@ -806,6 +826,10 @@ class Conformance:
 
     def _t_obligation_slots_filled(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
         required = set(contract.slots) | (set(required_slots(item)) if item is not None else set()) | self.memory_slots
+        if self.record['schema'] == 2:
+            required.add('missing_records')
+        else:
+            required.discard('missing_records')  # READ: old results are never retroactively incomplete.
         findings = [f"required slot {name} is empty or missing" for name in sorted(required)
                     if not _filled(name, self.slots.get(name))]
         if self.human_carrier is not None:

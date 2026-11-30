@@ -315,7 +315,10 @@ class Briefing:
         holder = self.w.item_of(o)
         if holder is None and self.w.result_revalidation(o):  # the original task's slots (R44; the check's T2)
             holder = self.w.items.of(o.params.get("for", ""))
-        return list(holder.required_slots) if holder is not None else sorted(system_slots(self.w, o))
+        slots = list(holder.required_slots) if holder is not None else list(system_slots(self.w, o))
+        if self.s.h.schema(self.s.n) == 2:
+            slots.append('missing_records')
+        return sorted(set(slots))
 
     # -- memory occasions (Manual §16.11 (b); gate-lift L2b: detection here, the wording in the renderer) ---------
 

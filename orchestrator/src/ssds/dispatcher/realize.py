@@ -334,7 +334,7 @@ class Executor:
             if objects is not None:
                 objects[digest] = text
         latest = self._latest()
-        return _with_id({"kind": "REALIZATION", "schema": 1, "ruleset": dict(latest.h.ruleset(latest.n)),
+        return _with_id({"kind": "REALIZATION", "schema": latest.h.schema(latest.n), "ruleset": dict(latest.h.ruleset(latest.n)),
                         "actor": f"machinery:runner@{key.key_id}", "actor_class": "MACHINERY", "frame": frame,
                         "target": target, "basis": [], "outcome": "INCOMPLETE" if "incomplete" in execution else "COMPLETE",
                         "reason": [], "supersedes": [], "binding": None, "governs": dict(self.governs),
@@ -370,7 +370,7 @@ class Executor:
         key = RunnerKey(self.home, self.ledger_id, runner_class)
         if cls is None or key.key_id not in cls.keys:
             raise ValueError(f"this Dispatcher holds no key {runner_class} designates")
-        record = _with_id({"kind": "AVAILABILITY", "schema": 1, "ruleset": dict(latest.h.ruleset(latest.n)),
+        record = _with_id({"kind": "AVAILABILITY", "schema": latest.h.schema(latest.n), "ruleset": dict(latest.h.ruleset(latest.n)),
                            "actor": f"machinery:runner@{key.key_id}", "actor_class": "MACHINERY", "frame": "ADMITTED",
                            "target": {"digest": digest}, "basis": [], "outcome": outcome, "reason": [],
                            "supersedes": [], "binding": None, "governs": dict(self.governs),

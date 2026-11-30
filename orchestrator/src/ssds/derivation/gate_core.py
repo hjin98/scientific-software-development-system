@@ -1,8 +1,7 @@
-"""7b0 slice 1's partial showing (Manual §16.6; SD-255/258).
+"""Named-prefix gate projections: historical preview and source-complete /1.
 
-This is a projection of a named prefix, never a classifier or a gate validator.
-The preview marker is deliberately distinct from the deferred source-complete /1.
-Qualification is caller-supplied presentation metadata, not an input to derivation.
+This S3 owner projects recorded facts, never scientific completeness or gate force.
+The Interface verifies retained qualification outside derivation before presenting /1.
 """
 from __future__ import annotations
 
@@ -13,6 +12,7 @@ from ssds.ledger.read import SUPPORT_TIER
 
 from . import queries
 
+CORE_FORMAT = "ssds-gate-core/1"
 PREVIEW_FORMAT = "ssds-gate-preview/pre-source"
 DISCLOSURE_SLOTS = ("claims", "findings", "delegate_returns", "null_envelope", "variant_search", "tension_search",
                     "choices", "retention", "unverified_assumptions", "revision_assessments")
@@ -24,6 +24,34 @@ def _section(selector: str, rows: list[dict], population: set[str]) -> dict:
 
 
 def gate_preview(w: Any, obligation: Any, head: dict[str, Any], interpretation_ref: Any = None) -> dict:
+    """Historical slice-1 representation; never relabel retained signed bytes."""
+    return _projection(w, obligation, head, interpretation_ref)
+
+
+def gate_core(w: Any, obligation: Any, head: dict[str, Any], qualification_ref: str,
+              interpretation_ref: Any = None) -> dict:
+    """Frozen detailing §4 /1, with explicit complete source adapters.
+
+    qualification_ref names the caller's retained receipt, whose cryptographic
+    replay belongs to the qualified presentation/Admission boundary, not S3.
+    """
+    if w.s.h.checkpoint_key(w.s.n)['schema'] != 2 or w.s.h.ruleset(w.s.n)['system'] != 'ssds-rules/4':
+        raise ValueError('source-complete gate core requires activated schema-2 /4')
+    from ssds.ledger.read import is_digest, slot_value_ok
+    if interpretation_ref is not None and not slot_value_ok('claims', {'ref': interpretation_ref}):
+        raise ValueError('interpretation must be a typed content reference')
+    if not is_digest(qualification_ref) or set(head) != {'label', 'position', 'digest', 'qualification'} \
+            or head['label'] != 'QUALIFIED' or head['qualification'] != 'QUALIFIED' \
+            or type(head['position']) is not int or head['position'] < 0 \
+            or head['position'] != w.s.n or head['digest'] != w.s.h.chain.entries[w.s.n].digest:
+        raise ValueError('source-complete gate core requires an exact qualified head and receipt')
+    from .missing_records import missing_records
+    source = missing_records(w, obligation.target['subject'])
+    return _projection(w, obligation, head, interpretation_ref, source, qualification_ref)
+
+
+def _projection(w: Any, obligation: Any, head: dict[str, Any], interpretation_ref: Any = None,
+                missing: dict | None = None, qualification_ref: str | None = None) -> dict:
     """All available recorded sections, without inventing the SD-255 import.
 
     COMPLETE denotes only the stated finite recorded-source selection. Native homes,
@@ -33,6 +61,8 @@ def gate_preview(w: Any, obligation: Any, head: dict[str, Any], interpretation_r
     if obligation.kind != "GATE":
         raise ValueError("a gate preview requires a GATE obligation")
     s, d = w.s, w.d
+    from .missing_records import retained_objects
+    available = retained_objects(s) if missing is not None else s.h.objects
     subject = obligation.target["subject"]["subject"]
     revision = s.view.structure.kind(subject) in ("D1", "D2") and s.mode(subject) == "NATIVE"
     selected: set[str] = set()
@@ -41,7 +71,9 @@ def gate_preview(w: Any, obligation: Any, head: dict[str, Any], interpretation_r
         selected.add(rid)
         return {"source_record": rid, "source_slot": slot, "source_entry": entry, "asserter": s.record(rid)["actor"]}
 
-    required = w.briefing.required_evidence(subject)
+    required = [_required_row(row) for row in w.briefing.required_evidence(subject)]
+    if missing is not None:
+        selected.update(row['source']['record'] for row in missing['sources'] if 'record' in row['source'])
     evidence_ids = {r["assessment"] for row in required for r in row["records"]}
     for row in required:
         row["sources"] = [source(r["assessment"]) for r in row["records"]]
@@ -71,7 +103,8 @@ def gate_preview(w: Any, obligation: Any, head: dict[str, Any], interpretation_r
             if triple == obligation.target["subject"] and (kind != "GATE_DECISION"
                     or target.get("gate") == obligation.target["gate"]) \
                     and s.runs.named(rid, subject) != run:
-                earlier.append({**source(rid), "record": rec, "run": s.runs.named(rid, subject)})
+                earlier.append({**source(rid), "record": rec, "run": s.runs.named(rid, subject),
+                                **({'core_format': retained_core_format(s, rec)} if missing is not None else {})})
     # Existing history/work/tension selectors supply the source population; follow explicitly cited records.
     selected |= {r["record"] for r in queries.history(w, subject) if r.get("record") in s.records}
     for rid in s.of_kind("TASK_RESULT"):
@@ -80,6 +113,8 @@ def gate_preview(w: Any, obligation: Any, head: dict[str, Any], interpretation_r
         bound = w.binding_index().get(named)
         if bound is not None and subject in w.briefing.work(bound).subjects:
             selected.add(rid)
+    if missing is not None:
+        adverse_ids |= {rid for rid in selected if s.record(rid)['kind'] in state_kinds}
     # Close the finite recorded-source population before projecting its states. A
     # challenge may target a carried judgment, history or another state record.
     selected |= adverse_ids
@@ -115,6 +150,12 @@ def gate_preview(w: Any, obligation: Any, head: dict[str, Any], interpretation_r
                 "open": s.open(rid) if s.record(rid)["kind"] == "CHALLENGE" else None,
                 "carried": [r for r in carried if r["record"] == rid]}
                for rid in sorted(adverse_ids)]
+    # Detail §4 permits a digest reference to an already retained historical
+    # core after all current non-narrative rows have been projected. Do not
+    # recursively copy its JSON as text (which also hides typed public identity
+    # fields inside a string from the existing secret detector).
+    historical_cores = {s.record(rid)['target']['core'] for rid in selected
+                        if s.record(rid)['kind'] == 'GATE_DECISION'} if missing is not None else set()
     disclosures = []
     for rid in sorted(selected):
         rec = s.record(rid)
@@ -130,20 +171,40 @@ def gate_preview(w: Any, obligation: Any, head: dict[str, Any], interpretation_r
         refs = list(_artifacts(rec))
         explicit = {ref["digest"] for ref in refs}
         refs += [{"store": "LEDGER", "digest": digest} for digest in sorted(set(_record_refs(rec)) - explicit)
-                 if digest in s.h.objects]
+                 if digest in available]
         for ref in refs:
-            data = s.h.objects.get(ref["digest"]) if ref.get("store") == "LEDGER" else None
+            if ref['digest'] in historical_cores:
+                continue
+            data = available.get(ref["digest"]) if ref.get("store") == "LEDGER" else None
             text, encoding = _artifact_text(data)
             disclosures.append({**source(rid), "artifact_ref": ref,
                                 "retained_text": text, "retained_encoding": encoding,
                                 "source_state": "RETAINED_UNTYPED" if data is not None else "UNKNOWN"})
+    if missing is not None:
+        from .missing_records import retained_objects
+        objects = retained_objects(s)
+        shown_artifacts = {(row['source_record'], row['artifact_ref']['digest']) for row in disclosures
+                           if 'artifact_ref' in row}
+        for row in missing['sources']:
+            ref = row['source']
+            if 'record' not in ref:
+                continue
+            for digest in row['objects']:
+                if digest in historical_cores or (ref['record'], digest) in shown_artifacts:
+                    continue
+                text, encoding = _artifact_text(objects.get(digest))
+                disclosures.append({**source(ref['record']),
+                    'artifact_ref': {'store': 'LEDGER', 'digest': digest},
+                    'retained_text': text, 'retained_encoding': encoding,
+                    'source_state': 'RETAINED_UNTYPED' if text is not None else 'UNKNOWN'})
     rules = dict(s.h.ruleset(s.n))
     result = {
-        "format": PREVIEW_FORMAT,
+        "format": CORE_FORMAT if missing is not None else PREVIEW_FORMAT,
         "context": {**s.h.checkpoint_key(s.n), "genesis": s.h.chain.entries[0].digest,
                     "head": dict(head), "frame": {"transformation": s.frame.x.id} if s.frame else "ADMITTED",
                     "protocol": rules.get("doctrine"), "subject": obligation.target["subject"],
-                    "gate": obligation.target["gate"], "run": list(run) if revision and run else None},
+                    "gate": obligation.target["gate"], "run": list(run) if revision and run else None,
+                    **({'qualification_ref': qualification_ref} if missing is not None else {})},
         "required_evidence": _section("required-evidence/1", required, evidence_ids),
         "revision_assessments": _section("counting-revision-results/1", revisions, set(counting)),
         "adverse_and_states": {**_section("carried-and-state-readers/1", adverse, adverse_ids),
@@ -151,7 +212,8 @@ def gate_preview(w: Any, obligation: Any, head: dict[str, Any], interpretation_r
         "disclosures": _section("selected-records-and-reachable-citations/1", disclosures, selected),
         "earlier_decisions": _section("identical-triple-earlier-enactments/1", earlier,
                                       {row["source_record"] for row in earlier}),
-        "missing_records": {"state": "UNIMPLEMENTED", "owner": "SD-255", "coverage": "UNKNOWN"},
+        "missing_records": missing if missing is not None else
+                           {"state": "UNIMPLEMENTED", "owner": "SD-255", "coverage": "UNKNOWN"},
         "interpretation_ref": interpretation_ref,
     }
     # Isolate caller mutations from the prefix and from other consumers of this projection.
@@ -222,3 +284,73 @@ def _predecessor(s: Any, subject: str) -> dict:
             last = rev
     return {"selection": "admitted-revision-transitions/1", "history": history,
             "nested_subject_only_cause": "UNKNOWN"}
+
+
+def _required_row(row: dict) -> dict:
+    """Explicit Briefing.required_evidence adapter; reader drift blocks /1."""
+    keys = ('obligation', 'claim', 'spec', 'holds', 'status', 'via', 'records')
+    if set(row) != set(keys):
+        raise ValueError('required-evidence adapter shape changed')
+    allowed = {'assessment', 'outcome', 'status', 'current', 'reason', 'failing_outputs'}
+    if any(set(record) - allowed or not {'assessment', 'outcome', 'status'} <= set(record)
+           for record in row['records']):
+        raise ValueError('required-evidence assessment adapter shape changed')
+    return {key: row[key] for key in keys}
+
+
+def retained_core_format(state: Any, record: dict) -> str | None:
+    if record['kind'] != 'GATE_DECISION':
+        return None
+    from .missing_records import retained_json
+    value = retained_json(state, record['target']['core'])
+    return value.get('format') if isinstance(value, dict) and isinstance(value.get('format'), str) else None
+
+
+def gate_core_basis(core: dict) -> list[dict]:
+    """All /1 displayed supports/counting results, then other records as identity."""
+    if core.get('format') != CORE_FORMAT:
+        raise ValueError('a source-complete basis requires ssds-gate-core/1')
+    out = gate_preview_basis(core)
+    known = {entry['target'].get('record') for entry in out}
+    ids = {row['source']['record'] for row in core['missing_records']['sources'] if 'record' in row['source']}
+    out.extend({'mode': 'identity', 'target': {'record': rid}, 'class': 'EXACT'} for rid in sorted(ids - known))
+    return out
+
+
+def gate_material_projection(core: dict) -> dict:
+    """A14: only the material source/evidence projection, no head/cache metadata."""
+    return {'missing_records': core['missing_records'], 'required_evidence': core['required_evidence']}
+
+
+def reconstruct_gate_core(workflow: Any, core: dict) -> tuple[Any, dict]:
+    """Rebuild every /1 row at H0/frame; altered or omitted data cannot pass."""
+    from .workflow import Workflow
+    from .frames import frame_state
+    from .support import Support
+    try:
+        if core.get('format') != CORE_FORMAT:
+            raise ValueError('unrecognized source-complete gate core')
+        context = core['context']
+        position = context['position']
+        if type(position) is not int or not 0 <= position <= workflow.s.n:
+            raise ValueError('rendering position is outside the held prefix')
+        named = Workflow.historical(workflow.s.h, position)
+        frame = context['frame']
+        if frame != 'ADMITTED':
+            if not isinstance(frame, dict) or set(frame) != {'transformation'}:
+                raise ValueError('invalid rendering frame')
+            state = frame_state(workflow.s.h, position, frame['transformation'], named.s)
+            if state is None:
+                raise ValueError('rendering frame unavailable')
+            named = Workflow(Support(state))
+        obligation = next((o for o in named.of_kind('GATE')
+                           if o.target == {'subject': context['subject'], 'gate': context['gate']}), None)
+        if obligation is None:
+            raise ValueError('no gate at the named rendering target')
+        expected = gate_core(named, obligation, context['head'], context['qualification_ref'], core['interpretation_ref'])
+        if json.dumps(expected, sort_keys=True, ensure_ascii=False, separators=(',', ':')) != \
+                json.dumps(core, sort_keys=True, ensure_ascii=False, separators=(',', ':')):
+            raise ValueError('source-complete core differs from named-prefix reconstruction')
+        return named, expected
+    except (KeyError, TypeError, AttributeError, IndexError) as error:
+        raise ValueError('malformed source-complete core') from error
