@@ -4,7 +4,7 @@ workplan_id: SSDS-8.0-G2-7B0-SLICE2-C1-ADDENDUM-DRAFT
 parent: SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT (rechecked PASS at 2730ef6c; acceptance owed with the slice's)
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: proposed (repair 1 of the Codex NO-PASS on 29ba7ad6); bounded recheck and stakeholder acceptance owed
+status: "accepted (SD-285, record item 151, 2026-11-30): option A and the narrowed SC-7B0S2-C1, on the text Codex rechecked PASS at 75f9c53e; build owed"
 base_commit: 76beb392a0b70046cc649ae447c20dd1285b2fbb
 activation: ssds-rules/4; signed scratch fixtures only
 ---

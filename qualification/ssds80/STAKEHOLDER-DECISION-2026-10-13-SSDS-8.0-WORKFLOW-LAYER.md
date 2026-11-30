@@ -2185,6 +2185,46 @@ The decision:
 
 Not built: the codes are installed by the slice 2a/2b builds. No admitted record changes.
 
+**151. Q37 and Q38 answered (2026-11-30).** Codex Sol's slice 2a repair reported that the shared independence check
+lets an attested recorded author count as independent (Q37), and the C1 addendum, drafted by Claude and checked by
+Codex (review NO-PASS, repair, recheck PASS at `75f9c53e`), raised a SERIOUS CHALLENGE to the slice 2 detailing's
+artifact transport (Q38). The author asked in the session:
+
+> Accept my recommendations for Q37 (option A) and Q38 (option A, genesis scan fixed)?
+
+The stakeholder replied:
+
+> Accept both
+
+The decisions:
+- **SD-285 (Q38):** the narrowed **SERIOUS CHALLENGE SC-7B0S2-C1** is accepted, and option **A** of the C1 addendum
+  is accepted on the text checked at `75f9c53e` (`claude/c1-detail`,
+  `workplans/active/SSDS-8.0-G2-7B0-SLICE2-C1-ADDENDUM-DRAFT.md`). The challenge is against the slice 2 detailing §4
+  (checked, not accepted): for a source cone that selects a retained object whose bytes trip the unchanged secret
+  detector (in the reproduced case, the genesis policy object naming a human whose fingerprint reaches the entropy
+  threshold), §4's compulsory inline artifact text makes a valid source-complete showing impossible, and no corrected
+  record can repair it. Option A replaces §4's artifact-transport contract: an artifact row keeps the digest and
+  source state and carries no inline text; the bytes are shown on inspection from the named prefix, outside the
+  signed core, only where the object has a clean secret-scan result bound to those bytes, and otherwise a safe
+  summary and a stated limitation (a hit goes to a Manual §24.2 incident). The detector, the frozen `/1`-`/3` and
+  byte-equal reconstruction are unchanged; no Manual, catalogue or register text changes. Rejected: an identity
+  exemption in the detector; keeping the refusal. Accepting permits building option A with 2a.3's
+  `ssds-gate-core/1` re-verification. It does not lift either gate ACCEPT stop.
+- **SD-286 (Q38, the linked defect):** genesis retains policy text without the object scan Manual §24.1(2) already
+  requires. This is an existing-obligation defect, not a new decision; it is repaired outright at its
+  Admission/security owner, with **no interim boundary**, and the repair is built and checked before slice 2b's
+  passing gates. The repair scans decoded values (not only raw bytes) with both the credential patterns and the
+  entropy check, so a credential written with TOML escapes cannot slip past it (Codex note N1). The implementer pins
+  the high-entropy threshold it uses (N2).
+- **SD-287 (Q37):** option **A**. `Judgments._independent` is repaired on `ssds-rules/4` as a D4 conformance repair
+  (Manual §5.10 (f): an author of the judged content is never independent; a `NON_AUTHORSHIP_ATTESTATION` admits a
+  human only where authorship is unknown), with tests and a cache bump. `/1`-`/3` stay frozen (SD-229, SD-267); there
+  the defect (every independence-requiring judgment, offer-review acceptance on `/3`, Admission's ADJUDICATION and
+  PLAN_ACCEPTANCE checks) is disclosed as a known limitation at L10, like F-REVAL-1.
+
+Not built: option A, the genesis scan repair and the `/4` independence repair are built by later Phase G work. No
+admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

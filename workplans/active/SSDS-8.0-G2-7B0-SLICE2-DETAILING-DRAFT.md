@@ -4,6 +4,7 @@ workplan_id: SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: proposed; author detailing; independent check and stakeholder acceptance owed
+amended_by: "SSDS-8.0-G2-7B0-SLICE2-C1-ADDENDUM-DRAFT (accepted, SD-285): option A replaces §4's artifact-transport contract (rows keep digest and source state, no inline text)"
 base_commit: e5383ffef79f5aeda88c26be7d14cc63ad9c42ee
 activation: ssds-rules/4; signed scratch fixtures only
 ---
