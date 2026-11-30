@@ -103,7 +103,7 @@ REVISION 14 (2026-11-29; accepted, SD-279, record item 148): the gate-lift plan'
 REVISION 15 (2026-11-29; accepted, SD-281, record item 149): S-42 adds the optional domain missing_record_stakeholders mapping
         selected by SD-280. Its row binds only after a bounded cross-family check, a same-family check and
         stakeholder acceptance of the checked text; all three are done (SD-281), so it binds, not built. The 76
-        S-42 case relabels are owed; the 140 original
+        S-42 cases are relabelled settled at 57de9470; the 140 original
         batch-13 cases are relabelled settled under SD-279, without changing expectations. No production build,
         policy adoption or acceptance occurs. Only A07's distinct-stakeholder leg waits on this row.
 REVISION 16 (2026-11-29; proposed): Stage S batch 16 S-43 binds the four slice-2 gate code
@@ -807,8 +807,8 @@ Claude check passed at `4a4bd6e1`; the repaired text still owes both checks and 
 **Lifecycle and older rows.** Revision 14's four rows retain their accepted semantics, including its human owner
 and review routes. All 140 batch-13 cases are relabelled `settled` under SD-279; none depends on S-42's list.
 One additional SD-279 `PEM_UNAVAILABLE` schema-refusal case is settled (141 settled total).
-S-42's 76 cases remain `proposed` until this row is accepted. The intended catalogue insertion is separately
-unaccepted text until checked/accepted with this application. No actual policy edit, adoption or migration occurs.
+S-42's 76 cases were `proposed` until this row was accepted (SD-281) and are relabelled `settled` at `57de9470`. The
+catalogue insertion is applied as amendment A16 (SD-281). No actual policy edit, adoption or migration occurs.
 A14's result-slot schema migration remains independently required; this policy parameter introduces no ledger field.
 Only A07's distinct-stakeholder leg waits; owner/review legs and unrelated slice-2 work may proceed under their own
 authority. Production detailing, real-owner qualification and any later acceptance remain owed under §5.6.
