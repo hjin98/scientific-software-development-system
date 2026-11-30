@@ -119,6 +119,16 @@ def _policy_non_values(text: str) -> str:
     return "".join(projected)
 
 
+def _decoded_keys(value: Any) -> list[str]:
+    """Every table key in a decoded TOML document, nested tables and tables inside arrays included."""
+
+    if isinstance(value, Mapping):
+        return [k for key, item in value.items() for k in (key, *_decoded_keys(item))]
+    if isinstance(value, list):
+        return [k for item in value for k in _decoded_keys(item)]
+    return []
+
+
 def _object_problems(policy: bytes, analyzers: bytes) -> list[str]:
     """§24.1(2), SD-286: check exactly the objects genesis will retain, before any Git write."""
 
@@ -128,7 +138,9 @@ def _object_problems(policy: bytes, analyzers: bytes) -> list[str]:
     value_hit = secret_detected(decoded)
     # Non-values have no digest/identity exemption, including substrings in comments or quoted keys.
     non_value_hit = any(_entropy(token) >= ENTROPY_BITS for token in _TOKEN.findall(_policy_non_values(text)))
-    problems = ["SECRET_DETECTED in the policy object"] if raw_hit or value_hit or non_value_hit else []
+    # Keys are non-values too, also once decoded: an escaped quoted key must not take a value's identity exemption.
+    key_hit = any(_entropy(token) >= ENTROPY_BITS for key in _decoded_keys(decoded) for token in _TOKEN.findall(key))
+    problems = ["SECRET_DETECTED in the policy object"] if raw_hit or value_hit or non_value_hit or key_hit else []
     if secret_detected(json.loads(analyzers)):
         problems.append("SECRET_DETECTED in the analyzers object")
     return problems

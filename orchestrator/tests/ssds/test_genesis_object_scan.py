@@ -106,7 +106,11 @@ class ObjectScan(GenesisFixture):
         cases = [f'[domains."{HIGH}"]\nowner = "human:low"',
                  f'[domains.D4]\nowner = {{ "{HIGH}" = "human:low" }}',
                  f'[domains]\n"{HIGH}".owner = "human:low"',
-                 f'[domains.D4]\nowner = [\n"{HIGH}", # {HIGH}\n]']
+                 f'[domains.D4]\nowner = [\n"{HIGH}", # {HIGH}\n]',
+                 # review N1: a key written with escapes decodes to the identity and stays a non-value
+                 '[domains."' + "".join(f"\\u{ord(c):04x}" for c in HIGH) + '"]\nowner = "human:low"',
+                 # review N3: a quote character inside a comment must not open a string that hides later text
+                 f"[domains.D4]\nowner = \"human:low\" # don't\n# {HIGH}\n# it's"]
         for i, extra in enumerate(cases):
             with self.subTest(extra=extra):
                 self.home = AdmissionHome(self.root / f"key-home-{i}")
