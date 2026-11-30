@@ -471,4 +471,3 @@ class References(SchemaFixture):
         got = self.admit(self.signed(issued, [report, result], extra={'objects': objects}))
         self.assertEqual(dict(got.refused)[result['id']], ('REF_RECORD',))
         self.assertIn(report['id'], got.admitted)
-
