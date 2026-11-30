@@ -79,19 +79,34 @@ case('reclassified_carry_blocker', 'A08/A09: screened carry now OPEN/DIRECT/BLOC
 case('blocking_conflict', 'A08: conflicting tips retain original excluding class',
      ((7, 'OBLIGATION_GATE_MISSING_RECORDS', ('r1',)),), gate,
      replace(base, roots=(Root('r1', state='CONFLICT'),)), 'merge_missing_coverage')
-for cause in ('enumeration-unknown', 'uncovered-source', 'benign-conflict'):
+for cls in ('NON_MATERIAL_LIMITATION', 'PROVISIONAL_CONTINUATION', 'PROSPECTIVE_RETENTION_TRIGGER'):
+    case('benign_conflict_' + cls.lower(), 'Other unresolved root conflicts make coverage unknown',
+         ((7, 'OBLIGATION_GATE_COVERAGE', ('r1',)),), gate,
+         replace(base, roots=(Root('r1', state='CONFLICT', effective_class=cls),)),
+         'ignore_root_conflicts', 'empty_means_complete')
+for cls in ('BLOCKER', 'MATERIAL_UNCERTAINTY'):
+    case('carried_conflict_' + cls.lower(), 'D §4 retains class and unresolved carry coverage independently',
+         ((7, 'OBLIGATION_GATE_MISSING_RECORDS', ('carry1',)),
+          (7, 'OBLIGATION_GATE_COVERAGE', ('carry1',))), gate,
+         replace(base, roots=(Root('carry1', state='CONFLICT', applicability='CARRY', effective_class=cls),)),
+         'conflict_direct_only', 'first_exclusion_only')
+case('benign_carried_conflict', 'A carried non-excluding conflict has one root coverage cause',
+     ((7, 'OBLIGATION_GATE_COVERAGE', ('carry1',)),), gate,
+     replace(base, roots=(Root('carry1', state='CONFLICT', applicability='CARRY',
+                               effective_class='NON_MATERIAL_LIMITATION'),)))
+for cause in ('enumeration-unknown', 'uncovered-source'):
     case(cause, 'A05/A08: no excluding root does not prove complete coverage',
          ((7, 'OBLIGATION_GATE_COVERAGE', (cause,)),), gate,
          replace(base, coverage_causes=(cause,)), 'empty_means_complete')
 case('unscreened_carry', 'A09: carry applicability is unknown, not an applicable BLOCKER yet',
      ((7, 'OBLIGATION_GATE_COVERAGE', ('carry1',)),), gate,
-     replace(base, roots=(Root('carry1', applicability='CARRY'),)), 'empty_means_complete')
+     replace(base, roots=(Root('carry1', state='CARRY', applicability='CARRY', effective_class=None),)), 'empty_means_complete')
 case('carry_not_applicable', 'Resolved NOT_APPLICABLE root produces neither exclusion', (), gate,
      replace(base, roots=(Root('carry1', state='RESOLVED', applicability='NOT_APPLICABLE'),)))
 case('second_carry_remains', 'A09: clearing one root cannot erase another carry wait',
      ((7, 'OBLIGATION_GATE_COVERAGE', ('carry2',)),), gate,
      replace(base, roots=(Root('carry1', state='RESOLVED', applicability='NOT_APPLICABLE'),
-                          Root('carry2', applicability='CARRY'))), 'empty_means_complete')
+                          Root('carry2', state='CARRY', applicability='CARRY', effective_class=None))), 'empty_means_complete')
 case('nonmaterial_required_evidence', 'A09: benign gap class cannot cure required evidence',
      ((7, 'OBLIGATION_GATE_EVIDENCE', ('e1',)),), gate,
      replace(base, required_bad=(('e1', 'UNAVAILABLE'),),
@@ -109,7 +124,7 @@ for system, schema in (('/1', 1), ('/2', 1), ('/3', 1), ('/4', 1)):
     case('legacy_' + system[1:], 'Old systems/schema retain their boundary; no new code emitted',
          (('legacy', 'UNCHANGED', ()),), gate,
          replace(base, system=system, schema=schema, projection_changed=True))
-raw = b'{"schema":1,"reasons":["OBLIGATION_PREDICATE_UNMET"]}'
+raw = b'{ "reasons": ["OBLIGATION_PREDICATE_UNMET"], "schema": 1, "kind": "GATE_REFUSAL", "cause": "SHOWING_DRIFT" }'
 case('historical_refusal_bytes', 'A01/A11: old bytes, reason and receipt are not re-adjudicated',
      (raw, 'receipt-at-old-head'), lambda v, r: history(*v, reading=r),
      (raw, 'receipt-at-old-head'), 'rewrite_schema1')
@@ -117,7 +132,7 @@ case('historical_refusal_bytes', 'A01/A11: old bytes, reason and receipt are not
 case('policy_owner_unbuilt', 'CN1/RN1: reserved vocabulary is not an executable owner',
      ('OWNER_UNBUILT', 'prior-policy'), policy, Adoption(), 'policy_before_owner')
 case('policy_schema1', 'No SCHEMA_POLICY output in schema 1 even with hypothetical owner',
-     ('SCHEMA1_NO_NEW_CODE', 'prior-policy'), policy, Adoption(schema=1, owner_built=True))
+     ('SCHEMA1_NO_NEW_CODE', 'prior-policy'), policy, Adoption(schema=1, before_system='/1', target_system='/1', owner_built=True))
 case('policy_bad_grammar', 'S42-ADOPTION: reconstructed target policy fails grammar before effect',
      ('SCHEMA_POLICY', 'prior-policy'), policy, Adoption(owner_built=True),
      'policy_is_record', 'admit_then_parse')
@@ -148,3 +163,23 @@ case('reshow_then_exclusion', 'A11: old showing first; fresh signature exposes i
       ((7, 'OBLIGATION_GATE_MISSING_RECORDS', ('r1',)),)),
      lambda g, r: (gate(g, r), gate(replace(g, projection_changed=False), r)),
      replace(base, projection_changed=True, roots=(Root('r1'),)), 'drift_is_predicate')
+
+case('drift_and_missing_minimum', 'Both independent step-2 checks fail; no step-7 check is claimed',
+     ((2, 'REF_GATE_SHOWING', ('projection',)), (2, 'BASIS_MINIMUM', ('basis',))), gate,
+     replace(base, projection_changed=True, basis_minimum=False,
+             required_bad=(('e1', 'UNAVAILABLE'),)), 'first_reference_only')
+for system in ('/1', '/2', '/3'):
+    case('schema2_cannot_adopt_' + system[1:], 'Frozen /4 transition fails before target grammar diagnostic',
+         ('SCHEMA_UNSUPPORTED', 'prior-policy'), policy,
+         Adoption(owner_built=True, target_system=system))
+    case('legacy_policy_key_' + system[1:], 'Schema-1 bad key grammar cannot emit SCHEMA_POLICY',
+         ('SCHEMA1_NO_NEW_CODE', 'prior-policy'), policy,
+         Adoption(schema=1, owner_built=True, before_system=system, target_system=system))
+legacy_claim = b'{"schema":1,"kind":"DISCHARGE_REFUSAL","cause":"CLAIM","reasons":["OBLIGATION_PREDICATE_UNMET"]}'
+case('historical_claim_not_reinterpreted', 'A different old predicate refusal retains its own meaning and receipt',
+     (legacy_claim, 'receipt-at-old-head'), lambda v, r: history(*v, reading=r),
+     (legacy_claim, 'receipt-at-old-head'), 'rewrite_schema1')
+modern = b'{ "schema": 2, "kind": "GATE_REFUSAL", "reasons": ["REF_GATE_SHOWING"] }'
+case('historical_schema2_control', 'The wrong upgrade branch must not rewrite already-schema-2 bytes',
+     (modern, 'receipt-at-schema2-head'), lambda v, r: history(*v, reading=r),
+     (modern, 'receipt-at-schema2-head'))
