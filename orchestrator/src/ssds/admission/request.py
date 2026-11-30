@@ -244,7 +244,37 @@ def preparation_problems(request: Any) -> list[str]:
     return sorted(problems)
 
 
+def retained_object_check(entries: Any, digest: str) -> tuple[bytes | None, str | None]:
+    """A retained ``LEDGER`` object's bytes in a named prefix and its §24.1 result (C1 addendum §4.3; SD-285, N3).
+
+    ``entries`` are the authenticated chain entries through the named position, whose object bytes the chain reader
+    checked against their digests; an object only a later entry retains is absent here. The result is bound to the
+    actual bytes and to the entry path that retained them: an ``ADMISSION`` entry is the request path, whose step 1
+    applies the §24.1 checks to every request string and object; re-applying that intake predicate to these bytes
+    gives ``"NO_HIT"`` or ``"HIT"``. An object no admission entry retained (genesis's policy and analyzers today, a
+    lifecycle or absorption entry's) has no result here: ``None``, until its entry owner's check exists (§6 (b)).
+    No result is never "checked", and no hit is never confidentiality clearance."""
+
+    from .checks import verified_objects
+
+    held = [entry for entry in entries if digest in entry.objects]
+    if not held:
+        return None, None
+    data = held[0].objects[digest]
+    if not any(entry.entry.get("entry_kind") == "ADMISSION" for entry in held):
+        return data, None
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data, None
+    good, problems = verified_objects({digest: text})
+    if digest in good:
+        return data, "NO_HIT"
+    return data, ("HIT" if "SECRET_DETECTED" in problems else None)
+
+
 __all__ = ["ATTESTATION_FIELDS", "AdmissionHalted", "AppendRefused", "BoundaryRefused", "ENVELOPE_FIELDS",
            "EntryInvalid", "REPORT_KINDS", "REQUEST_FIELDS", "ROUTES", "RUNNER_OBSERVATIONS", "attestation_message",
            "binding_digest", "binding_object", "envelope_digest", "envelope_message", "expected_head", "never_lost",
-           "observe_only", "preparation_problems", "PublicationWaiting", "request_id", "request_message", "resubmitted", "shadow_boundary"]
+           "observe_only", "preparation_problems", "PublicationWaiting", "request_id", "request_message", "resubmitted",
+           "retained_object_check", "shadow_boundary"]

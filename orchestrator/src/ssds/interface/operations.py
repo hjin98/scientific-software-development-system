@@ -32,7 +32,7 @@ from ssds.ledger.qualification import (HighWaterMark, Qualification, WitnessSpec
                                        gate_qualification_receipt, qualify_gate_receipt)
 from ssds.core.api.v1 import canonical_json
 
-from .render import Doctrine, Renderer
+from .render import Doctrine, Renderer, gate_core_display
 
 
 class Refused(ValueError):
@@ -76,6 +76,11 @@ def prepare_gate_reject(presented: Any, record: dict) -> tuple[dict, dict[str, s
         objects[receipt_id] = receipt_data.decode('utf-8')
         core = derivation.gate_core_projection(w, gate, presented.head, receipt_id)
         minimum = derivation.gate_core_basis(core)
+        # C1 addendum §4.3: a hit is never displayed and never shown as clean; refused before retention
+        hits = [row["digest"] for row in gate_core_display(w.s, core) if row.get("check") == "HIT"]
+        if hits:
+            raise Refused("gate showing refused before retention: retained object " + ", ".join(hits)
+                          + " hits the §24.1 check; a §24.2 human-gated security incident is owed")
     else:
         core = derivation.gate_preview(w, gate, presented.head)
         minimum = derivation.gate_preview_basis(core)
@@ -333,16 +338,28 @@ class Session:
 __all__ = ["LedgerAccess", "Presented", "Refused", "Session", "present"]
 
 
-def read_gate_core(workflow: Any, core: dict, receipt: dict) -> dict:
-    """Inspect retained /1 data after qualification and exact reconstruction.
-
-    No gate decision is admitted here. Preview/opaque historical objects remain
-    inspectable as their actual formats, never converted into /1.
-    """
+def _read_gate_core(workflow: Any, core: dict, receipt: dict) -> tuple[Any, dict]:
     named, expected = derivation.reconstruct_gate_core(workflow, core)
     digest = 'sha256:' + hashlib.sha256(canonical_json(receipt)).hexdigest()
     if digest != core['context']['qualification_ref']:
         raise ValueError('qualification receipt digest differs')
     prefix = dataclasses.replace(named.s.h.chain, entries=named.s.h.chain.entries[:named.s.n + 1])
     qualify_gate_receipt(prefix, receipt, named.s.n, core['context']['head']['digest'])
-    return expected
+    return named, expected
+
+
+def read_gate_core(workflow: Any, core: dict, receipt: dict) -> dict:
+    """Inspect retained /1 data after qualification and exact reconstruction.
+
+    No gate decision is admitted here. Preview/opaque historical objects remain
+    inspectable as their actual formats, never converted into /1.
+    """
+    return _read_gate_core(workflow, core, receipt)[1]
+
+
+def inspect_gate_core(workflow: Any, core: dict, receipt: dict) -> dict:
+    """The gate inspection of a retained /1 showing (C1 addendum §4.3): the reconstructed signed core, and apart
+    from it the bytes its artifact rows reference, resolved at the showing's own named prefix under §16.8/§24.2."""
+
+    named, expected = _read_gate_core(workflow, core, receipt)
+    return {"signed_core": expected, "displayed": gate_core_display(named.s, expected)}

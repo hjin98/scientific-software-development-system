@@ -356,8 +356,17 @@ class Composition:
         rid = request_id(request)
         summary = _summary(self.access.ledger_id, rid, request, actor)
         if objects:
-            summary += "\nGate showing (retained format and source coverage stated in each object):\n"
+            summary += "\nGate showing, signed (retained format and source coverage stated in each object):\n"
             summary += "\n".join(f"{digest}\n{text}" for digest, text in sorted(objects.items())) + "\n"
+            from ssds.interface.render import GATE_DISPLAYED, gate_core_display
+
+            for record in prepared:  # C1 addendum §4.3: displayed apart from the signed core
+                core = json.loads(objects[record["target"]["core"]]) if record["kind"] == "GATE_DECISION" \
+                    and record["target"].get("core") in objects else None
+                if isinstance(core, dict) and core.get("format") == "ssds-gate-core/1":
+                    summary += f"\nArtifacts of {record['target']['core']} ({GATE_DISPLAYED}):\n"
+                    summary += json.dumps(gate_core_display(shown.workflow.s, core), indent=2, sort_keys=True,
+                                          ensure_ascii=False) + "\n"
         state = self.state()
         for name, data in (("request.json", json.dumps(request, indent=2, sort_keys=True).encode() + b"\n"),
                            ("summary.txt", summary.encode()),

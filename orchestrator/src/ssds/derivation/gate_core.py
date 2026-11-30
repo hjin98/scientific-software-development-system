@@ -150,13 +150,23 @@ def _projection(w: Any, obligation: Any, head: dict[str, Any], interpretation_re
                 "open": s.open(rid) if s.record(rid)["kind"] == "CHALLENGE" else None,
                 "carried": [r for r in carried if r["record"] == rid]}
                for rid in sorted(adverse_ids)]
-    # Detail §4 permits a digest reference to an already retained historical
-    # core after all current non-narrative rows have been projected. Do not
-    # recursively copy its JSON as text (which also hides typed public identity
-    # fields inside a string from the existing secret detector).
+    # /1 (C1 addendum §4.1-§4.2, SD-285): an artifact row is a reference only; no member carries retained bytes,
+    # which inspection resolves under §4.3. An already retained earlier core reached by the scan gets an ordinary
+    # reference row after every current row, never an inline or recursive expansion. The historical preview keeps
+    # its slice-1 rows with the retained text.
+    reference = missing is not None
     historical_cores = {s.record(rid)['target']['core'] for rid in selected
-                        if s.record(rid)['kind'] == 'GATE_DECISION'} if missing is not None else set()
-    disclosures = []
+                        if s.record(rid)['kind'] == 'GATE_DECISION'} if reference else set()
+    disclosures, earlier_cores = [], []
+
+    def artifact(rid: str, ref: dict, data: bytes | None) -> None:
+        row = {**source(rid), "artifact_ref": ref}
+        if not reference:
+            text, encoding = _artifact_text(data)
+            row.update({"retained_text": text, "retained_encoding": encoding})
+        row["source_state"] = "RETAINED_UNTYPED" if data is not None else "UNKNOWN"
+        (earlier_cores if ref["digest"] in historical_cores else disclosures).append(row)
+
     for rid in sorted(selected):
         rec = s.record(rid)
         slots = (rec.get("fields") or {}).get("slots", {})
@@ -173,30 +183,19 @@ def _projection(w: Any, obligation: Any, head: dict[str, Any], interpretation_re
         refs += [{"store": "LEDGER", "digest": digest} for digest in sorted(set(_record_refs(rec)) - explicit)
                  if digest in available]
         for ref in refs:
-            if ref['digest'] in historical_cores:
-                continue
-            data = available.get(ref["digest"]) if ref.get("store") == "LEDGER" else None
-            text, encoding = _artifact_text(data)
-            disclosures.append({**source(rid), "artifact_ref": ref,
-                                "retained_text": text, "retained_encoding": encoding,
-                                "source_state": "RETAINED_UNTYPED" if data is not None else "UNKNOWN"})
+            artifact(rid, ref, available.get(ref["digest"]) if ref.get("store") == "LEDGER" else None)
     if missing is not None:
-        from .missing_records import retained_objects
-        objects = retained_objects(s)
-        shown_artifacts = {(row['source_record'], row['artifact_ref']['digest']) for row in disclosures
-                           if 'artifact_ref' in row}
+        shown_artifacts = {(row['source_record'], row['artifact_ref']['digest'])
+                           for row in disclosures + earlier_cores if 'artifact_ref' in row}
         for row in missing['sources']:
             ref = row['source']
             if 'record' not in ref:
                 continue
             for digest in row['objects']:
-                if digest in historical_cores or (ref['record'], digest) in shown_artifacts:
+                if (ref['record'], digest) in shown_artifacts:
                     continue
-                text, encoding = _artifact_text(objects.get(digest))
-                disclosures.append({**source(ref['record']),
-                    'artifact_ref': {'store': 'LEDGER', 'digest': digest},
-                    'retained_text': text, 'retained_encoding': encoding,
-                    'source_state': 'RETAINED_UNTYPED' if text is not None else 'UNKNOWN'})
+                artifact(ref['record'], {'store': 'LEDGER', 'digest': digest}, available.get(digest))
+    disclosures += earlier_cores
     rules = dict(s.h.ruleset(s.n))
     result = {
         "format": CORE_FORMAT if missing is not None else PREVIEW_FORMAT,

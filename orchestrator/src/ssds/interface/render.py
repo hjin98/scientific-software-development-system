@@ -139,6 +139,57 @@ def _json(value: Any) -> str:
     return json.dumps(_inert(value), sort_keys=True, ensure_ascii=False)
 
 
+#: C1 addendum §4.3 (SD-285): what a view states for retained bytes it does not show.
+GATE_UNCHECKED = "retained bytes not shown: §24.1 entry check not established"
+GATE_HIT = "retained bytes not shown: §24.1 check hit; a §24.2 human-gated security incident is owed"
+#: The label separating displayed bytes from the signed ``ssds-gate-core/1`` (§4.3).
+GATE_DISPLAYED = "displayed retained bytes, resolved at the named prefix: not part of the signed core"
+
+
+def gate_core_display(state: Any, core: dict) -> list[dict[str, Any]]:
+    """The bytes a ``/1`` showing's artifact rows reference, for display apart from the signed core (C1 addendum
+    §4.3, bounded by Manual §16.8 and §24.2; SD-285).
+
+    ``state`` is the showing's named prefix. Each distinct referenced object is resolved from that prefix's retained
+    objects through the integrity-checked chain, never from a later entry or another store: an ``UNKNOWN`` row stays
+    unknown. Bytes are shown, as inert data, only when the object has a §24.1 result with no hit
+    (``retained_object_check``); with no result the strongest safe aggregate (digest, size, encoding) and the
+    limitation; with a hit, never the bytes (the producer refuses the showing before retention)."""
+
+    from ssds.admission.request import retained_object_check
+
+    entries = state.h.chain.entries[:state.n + 1]
+    shown: dict[str, dict[str, Any]] = {}
+    for row in core["disclosures"]["rows"]:
+        if "artifact_ref" not in row:
+            continue
+        ref = row["artifact_ref"]
+        key = json.dumps(ref, sort_keys=True)
+        if key in shown:
+            shown[key]["sources"].append(row["source_record"])
+            continue
+        out: dict[str, Any] = {"artifact_ref": ref, "sources": [row["source_record"]], "source_state": row["source_state"]}
+        shown[key] = out
+        data, check = (retained_object_check(entries, ref["digest"])
+                       if row["source_state"] == "RETAINED_UNTYPED" and ref.get("store") == "LEDGER" else (None, None))
+        if data is None:
+            out["display"] = "UNKNOWN"
+            continue
+        try:
+            text, encoding = data.decode("utf-8"), "utf-8"
+        except UnicodeDecodeError:
+            text, encoding = None, "base64"
+        out.update({"digest": ref["digest"], "size": len(data), "encoding": encoding, "check": check})
+        if check == "NO_HIT":
+            import base64
+
+            out.update({"display": "SHOWN", "label": GATE_DISPLAYED,
+                        "bytes": text if text is not None else base64.b64encode(data).decode("ascii")})
+        else:
+            out.update({"display": "WITHHELD", "limitation": GATE_HIT if check == "HIT" else GATE_UNCHECKED})
+    return list(shown.values())
+
+
 #: The members of a record a brief never shows as written: author-chosen strings that resolve to nothing (SD-160).
 WITHHELD = "(author text not shown)"
 # SD-208 (1): the context is anchored just before the judgment's admission, not at this brief's issue.
@@ -775,7 +826,10 @@ class Renderer:
                 import hashlib
                 from ssds.core.api.v1 import canonical_json
                 receipt_id = 'sha256:' + hashlib.sha256(canonical_json(self.gate_receipt)).hexdigest()
-                core = _json(derivation.gate_core_projection(self.w, o, self.head, receipt_id))
+                signed = derivation.gate_core_projection(self.w, o, self.head, receipt_id)
+                # C1 addendum §4.3: the signed core, then the bytes displayed apart from it
+                core = ("signed source-complete core:\n" + _json(signed) + "\n" + GATE_DISPLAYED + ":\n"
+                        + _json(gate_core_display(self.s, signed)))
             elif self.s.h.checkpoint_key(self.s.n)['schema'] == 2:
                 core = 'Source-complete showing unavailable: retained qualified presentation inputs required'
             else:
@@ -1279,4 +1333,5 @@ def _contract_json(contract: Any) -> dict[str, Any]:
             "obligations": [[o.id, repr(o.verifier)] for o in contract.obligations], "slots": list(contract.slots)}
 
 
-__all__ = ["Brief", "Doctrine", "NOT_ISSUED", "Renderer", "brief_digest"]
+__all__ = ["Brief", "Doctrine", "GATE_DISPLAYED", "GATE_HIT", "GATE_UNCHECKED", "NOT_ISSUED", "Renderer",
+           "brief_digest", "gate_core_display"]

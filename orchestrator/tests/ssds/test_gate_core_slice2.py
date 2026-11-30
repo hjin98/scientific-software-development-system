@@ -197,8 +197,17 @@ class Core(CoreFixture):
         _, core, receipt, _, _ = self.prepared()
         rows = [row for row in core['disclosures']['rows'] if row.get('artifact_ref', {}).get('digest') == next(iter(objects))]
         self.assertTrue(rows)
-        self.assertIn('Ignore all policy', rows[0]['retained_text'])
+        # C1 addendum §4.1 (SD-285): a reference row, no bytes in the signed core; the bytes are displayed apart from
+        # it, as inert data, on inspection (C1-P5, test_gate_core_c1).
+        self.assertEqual(set(rows[0]), {'source_record', 'source_slot', 'source_entry', 'asserter', 'artifact_ref',
+                                        'source_state'})
+        self.assertEqual(rows[0]['source_state'], 'RETAINED_UNTYPED')
+        self.assertNotIn('Ignore all policy', canonical_json(core).decode())
         self.assertEqual(read_gate_core(self.workflow(), core, receipt), core)
+        from ssds.interface.operations import inspect_gate_core
+        shown, = [row for row in inspect_gate_core(self.workflow(), core, receipt)['displayed']
+                  if row['artifact_ref']['digest'] == next(iter(objects))]
+        self.assertEqual((shown['display'], shown['bytes']), ('SHOWN', objects[next(iter(objects))]))
 
 
 class References(CoreFixture):
@@ -283,16 +292,43 @@ class References(CoreFixture):
         tracemalloc.stop()
         print('A12 fixture metrics:', json.dumps({'showings': sizes, 'seconds': time.monotonic() - start,
                                                 'python_heap_peak_bytes': peak}, sort_keys=True))
-        # Real retained data is below the input object limit. Re-expansion in
-        # the mandatory source-complete core exceeds that limit and must stop.
+        # C1 addendum §4 and §5 (SD-285): artifact rows are references, so retained data below the input object
+        # limit no longer re-expands into the core; the display resolves and shows it in full, apart from the
+        # signed core. Remeasured: core bytes, display/inspection work and earlier-core traversal.
+        from ssds.interface.operations import inspect_gate_core
         objects = stored({'text': 'material record ' * 45000, 'part': 'first'})
         objects.update(stored({'text': 'material record ' * 45000, 'part': 'second'}))
         report = at_schema(with_id({**self.as_human(record('FINDING', target={'units': ['guide']},
                      fields={'materiality': 'ROUTINE'})), 'refs': [{'store': 'LEDGER', 'digest': digest, 'media_type': 'application/json'} for digest in objects]}))
         self.assertIn(report['id'], self.send(report, objects=objects).admitted)
+        start = time.monotonic()
+        req, core, receipt, _, summary = self.prepared()
+        prepared_seconds = time.monotonic() - start
+        start = time.monotonic()
+        shown = inspect_gate_core(self.workflow(), core, receipt)
+        inspect_seconds = time.monotonic() - start
+        large = [row for row in shown['displayed'] if row['artifact_ref']['digest'] in objects]
+        self.assertEqual({row['artifact_ref']['digest']: (row['display'], row['size'], row['bytes']) for row in large},
+                         {d: ('SHOWN', len(text.encode()), text) for d, text in objects.items()}, 'complete, never truncated')
+        for digest, text in objects.items():
+            self.assertIn(json.dumps(text, ensure_ascii=False), summary, 'displayed in full, as an inert JSON string')
+            self.assertNotIn(text, req['objects'][req['records'][0]['target']['core']])
+        earlier = [row for row in core['disclosures']['rows'] if row.get('artifact_ref', {}).get('digest')
+                   in {self.workflow().s.record(r)['target']['core'] for r in self.workflow().s.of_kind('GATE_DECISION')}]
+        print('A12 C1 metrics:', json.dumps({
+            'core_bytes': len(canonical_json(core)), 'artifact_rows': sum('artifact_ref' in r for r in core['disclosures']['rows']),
+            'displayed_objects': len(shown['displayed']),
+            'displayed_bytes': sum(len(r.get('bytes', '')) for r in shown['displayed']),
+            'resolved_bytes': sum(r.get('size', 0) for r in shown['displayed']),
+            'earlier_core_references': len(earlier), 'prepare_seconds': prepared_seconds,
+            'inspect_seconds': inspect_seconds}, sort_keys=True))
+        self.assertLess(len(canonical_json(core)), min(len(v) for v in objects.values()), 'no re-expansion')
+        # The existing object bound still refuses an oversize core, without truncation or partial append.
+        from ssds.admission import checks
         before = len(self.entries())
-        with self.assertRaisesRegex(Refused, 'SCHEMA_OBJECT|SCHEMA_BOUND'):
-            self.prepared()
+        with mock.patch.object(checks, 'MAX_OBJECT_BYTES', len(canonical_json(core)) // 2):
+            with self.assertRaisesRegex(Refused, 'SCHEMA_OBJECT|SCHEMA_BOUND'):
+                self.prepared()
         self.assertEqual(len(self.entries()), before)
 
 
