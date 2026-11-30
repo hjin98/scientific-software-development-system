@@ -54,7 +54,7 @@ class Core(CoreFixture):
         self.assertEqual(set(core['context']), {'ledger', 'genesis', 'position', 'entry', 'schema', 'ruleset',
             'system', 'protocol', 'head', 'frame', 'subject', 'gate', 'run', 'qualification_ref'})
         self.assertEqual(core['context']['schema'], 2)
-        self.assertEqual(core['context']['system'], 'ssds-derivation/25')  # SD-285/SD-287's bump past /24
+        self.assertEqual(core['context']['system'], 'ssds-derivation/26')  # SD-285/SD-287's bump past /24 (/25); I1 end 10 (SD-282) /26
         self.assertEqual(len(core['missing_records']['roots']), 1)
         row, = core['missing_records']['roots']
         self.assertEqual((row['gap'], row['classifier'], row['effective_class']), (root, result['actor'], 'BLOCKER'))
@@ -175,7 +175,7 @@ class Core(CoreFixture):
         self.assertEqual(Renderer(warm, {}, lambda *_: None).inspector(), Renderer(cold, {}, lambda *_: None).inspector())
         self.assertEqual(canonical_json(read_gate_core(self.workflow(), core, receipt)), canonical_json(core))
         from ssds.derivation import CheckpointInvalid
-        for version in ('ssds-derivation/22', 'ssds-derivation/23', 'ssds-derivation/24'):
+        for version in ('ssds-derivation/22', 'ssds-derivation/23', 'ssds-derivation/24', 'ssds-derivation/25'):
             old = json.loads(checkpoint)
             old['key']['system'] = version
             with self.assertRaises(CheckpointInvalid):
