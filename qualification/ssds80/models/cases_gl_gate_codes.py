@@ -1,4 +1,4 @@
-"""Batch 16 S-43. Every reference reading is proposed; no settled relabels.
+"""Batch 16 S-43, accepted by SD-284: every reference reading is settled (relabelled at plan revision 229).
 
 Selection: deterministic boundary contrasts from slice-2 §§6/7 (A01/A02/A08-A12,
 G04/G06/G10/G18), S-42 and F35. Expected values are literal design expectations,
@@ -13,7 +13,7 @@ CASES = []
 
 
 def case(name, why, expected, fn, value, *wrong):
-    readings = ('proposed',) + wrong
+    readings = ('settled',) + wrong
     CASES.append(S5Case(name, why, expected,
                         {r: (lambda r=r: fn(value, r)) for r in readings},
                         {r: why for r in wrong}))

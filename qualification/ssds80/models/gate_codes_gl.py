@@ -1,4 +1,4 @@
-"""S-43 proposed diagnostic semantics; finite design model, no production imports.
+"""S-43 diagnostic semantics (accepted, SD-284); finite design model, no production imports.
 
 All facts about source closure, signatures, currentness, schema selection and owner
 availability are supplied inputs. This model neither implements Admission nor
