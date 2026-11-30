@@ -54,7 +54,7 @@ class Core(CoreFixture):
         self.assertEqual(set(core['context']), {'ledger', 'genesis', 'position', 'entry', 'schema', 'ruleset',
             'system', 'protocol', 'head', 'frame', 'subject', 'gate', 'run', 'qualification_ref'})
         self.assertEqual(core['context']['schema'], 2)
-        self.assertEqual(core['context']['system'], 'ssds-derivation/23')
+        self.assertEqual(core['context']['system'], 'ssds-derivation/24')
         self.assertEqual(len(core['missing_records']['roots']), 1)
         row, = core['missing_records']['roots']
         self.assertEqual((row['gap'], row['classifier'], row['effective_class']), (root, result['actor'], 'BLOCKER'))
@@ -175,16 +175,17 @@ class Core(CoreFixture):
         self.assertEqual(Renderer(warm, {}, lambda *_: None).inspector(), Renderer(cold, {}, lambda *_: None).inspector())
         self.assertEqual(canonical_json(read_gate_core(self.workflow(), core, receipt)), canonical_json(core))
         from ssds.derivation import CheckpointInvalid
-        old = json.loads(checkpoint)
-        old['key']['system'] = 'ssds-derivation/22'
-        with self.assertRaises(CheckpointInvalid):
-            derive(self.admission.chain(), self.trees, checkpoint=canonical_json(old))
-        # Pending old-version showing cannot reconstruct; already retained bytes
-        # are not rewritten when caches change.
-        old_core = copy.deepcopy(core)
-        old_core['context']['system'] = 'ssds-derivation/22'
-        with self.assertRaises(ValueError):
-            read_gate_core(self.workflow(), old_core, receipt)
+        for version in ('ssds-derivation/22', 'ssds-derivation/23'):
+            old = json.loads(checkpoint)
+            old['key']['system'] = version
+            with self.assertRaises(CheckpointInvalid):
+                derive(self.admission.chain(), self.trees, checkpoint=canonical_json(old))
+            # Pending old-version showing cannot reconstruct; already retained
+            # bytes are not rewritten when caches change.
+            old_core = copy.deepcopy(core)
+            old_core['context']['system'] = version
+            with self.assertRaises(ValueError):
+                read_gate_core(self.workflow(), old_core, receipt)
         self.assertEqual(json.loads(req['objects'][req['records'][0]['target']['core']]), core)
 
     def test_g12_retained_instruction_like_artifact_is_inert_and_disclosed(self):

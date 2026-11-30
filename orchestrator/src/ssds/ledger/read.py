@@ -249,6 +249,9 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
             unreadable = position
             continue
         schema = active_schema(accepted[:-1])
+        if schema == 1 and entry.get('schema') == 2:
+            unreadable = position
+            continue
         if entry.get('schema') != schema:
             problems.append('entry schema differs from the in-force reader')
         if canonical_json(entry) != entry_json:

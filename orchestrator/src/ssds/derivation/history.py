@@ -85,7 +85,7 @@ class RecordFact:
 # Version 20 binds schema-2 READ activation and the every-result typed source duty.
 # Version 21 adds the finite S3 source, witnessed coverage and target-local dispositions (7b0 slice 2a).
 # Version 22 binds recovery to current availability and retains the typed observation series.
-DERIVATION_VERSION = "ssds-derivation/23"
+DERIVATION_VERSION = "ssds-derivation/24"
 
 
 class CheckpointInvalid(ValueError):

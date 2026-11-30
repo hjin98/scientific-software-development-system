@@ -1287,7 +1287,14 @@ class Admission:
                     exception = isinstance(citation, str) and citation in old_reissues \
                         and refused_before_activation(entries, citation)
                 version_code = record_version_code(record, schema, reissue=exception)
-                own = [version_code] if version_code else record_problems(record, record_violations)
+                if schema == 1:
+                    # Frozen /1-/3 and unactivated /4: the complete baseline
+                    # grammar, bounds and secret diagnostics, in their order.
+                    own = record_problems(record, lambda r: record_violations(r, schema=1))
+                else:
+                    own = record_problems(record, record_violations)
+                    if version_code:
+                        own = [version_code, *(c for c in own if c != 'SCHEMA_RECORD')]
                 if not own:  # step 1's human-decision content rules, given the /3 activation (R185)
                     own += content_ref_problems(record, rules3)
                 if not own:
@@ -1865,7 +1872,8 @@ class Admission:
             frame = record.get("frame") if isinstance(record, Mapping) else None
             if not isinstance(frame, Mapping) or "rebases" not in frame:
                 continue
-            if record_problems(record, record_violations) or content_ref_problems(record, attention_active(s)):
+            shape = (lambda r: record_violations(r, schema=1)) if s.h.schema(s.n) == 1 else record_violations
+            if record_problems(record, shape) or content_ref_problems(record, attention_active(s)):
                 continue  # step 1 refuses it first (L4b check B1; R185's content rules): only a well-formed frame is
                 # judged here
             code = self._rebase_frame_code(s, record, frame, heads, records, fixed)

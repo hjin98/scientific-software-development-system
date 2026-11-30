@@ -308,7 +308,7 @@ class MissingRecords:
     def _build(self):
         from ssds.ledger.read import source_links
         from .conformance import envelope_position, issued_obligation
-        predecessors = self._predecessors()
+        predecessors = self.predecessors = self._predecessors()
         direct_seeds, carry_seeds = set(), {}
         reverse_reports = {}
         availability = {}
@@ -370,6 +370,10 @@ class MissingRecords:
                 if any(self.target in gap['targets'] for gap in value['entries']) \
                         or any(r['target'] == self.target for r in value['resolutions']):
                     direct_seeds.add(key)
+                for previous in predecessors:
+                    if any(previous in gap['targets'] for gap in value['entries']) \
+                            or any(r['target'] == previous for r in value['resolutions']):
+                        carry_seeds.setdefault(key, previous)
             if record['kind'] == 'HUMAN_QUESTION':
                 content = question_content(self.s, record)
                 if content is not None and content['target'] == self.target:
@@ -537,8 +541,8 @@ class MissingRecords:
                 route, supporting = 'PROPOSED', None
                 if not root_exists:
                     reasons.add('REPLACEMENT_INVALID')
-                elif self.target not in next(g for g in original['entries'] if g['id'] == root['entry'])['targets'] \
-                        and ('record', root['result']) not in self.carry:
+                elif not any(t == self.target or t in self.predecessors for t in
+                             next(g for g in original['entries'] if g['id'] == root['entry'])['targets']):
                     reasons.add('WRONG_TARGET')
                 elif self.s.position_of(root['result']) >= self.s.position_of(rid):
                     reasons.add('NOT_EARLIER')
@@ -556,8 +560,7 @@ class MissingRecords:
                     if record['actor_class'] != 'HUMAN' or record['actor'] != owner \
                             or then is None or record['actor'] != then.get(domain, 'owner', None):
                         reasons.add('UNAUTHORIZED_HUMAN')
-                    authors = self.s.h.authors(subject, self.target['rev'], at)
-                    if not self.d.j.independent_of(rid, authors):
+                    if not self.d.j.independent_of_subject(rid, self.target):
                         reasons.add('NONINDEPENDENT_SUBJECT')
                     if root_exists and not self.d.j.independent_of(rid, self._asserters(root)):
                         reasons.add('NONINDEPENDENT_ASSERTER')
@@ -621,7 +624,7 @@ class MissingRecords:
                 continue
             for assertion in value['entries']:
                 direct = self.target in assertion['targets']
-                if not direct and key not in self.carry:
+                if not direct and not any(t in self.predecessors for t in assertion['targets']):
                     continue
                 gap = {'result': rid, 'entry': assertion['id']}
                 history = [row for row in dispositions if row['value']['gap'] == gap]

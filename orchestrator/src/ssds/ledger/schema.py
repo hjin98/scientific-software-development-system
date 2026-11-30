@@ -843,8 +843,12 @@ def with_id(record: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-def record_violations(record: Any) -> list[str]:
-    """Every way the record violates the closed schema; empty when it conforms."""
+def record_violations(record: Any, *, schema: int | None = None) -> list[str]:
+    """Closed record grammar, optionally bound to a caller-selected reader.
+
+    With no reader this is a shape check for either supported wire grammar;
+    it grants no version activation. Schema 1 preserves its original equality.
+    """
 
     if not isinstance(record, dict):
         return ["a record is an object"]
@@ -857,7 +861,12 @@ def record_violations(record: Any) -> list[str]:
         problems.append(f"unknown fields {sorted(unknown)}")
     for name, check in _ENVELOPE_REQUIRED.items():
         if name == "schema":
-            if record.get(name) != 1 and not (type(record.get(name)) is int and record[name] == 2):
+            if name not in record:
+                continue
+            value = record.get(name)
+            valid = value == 1 if schema == 1 else type(value) is int and value == 2 if schema == 2 \
+                else value == 1 or type(value) is int and value == 2
+            if not valid:
                 problems.append("field schema outside its grammar")
             continue
         if name in record and not check(record[name]):

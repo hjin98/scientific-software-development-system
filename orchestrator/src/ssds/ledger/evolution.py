@@ -107,7 +107,7 @@ def historical_reissue(record: dict, entries: Any) -> bool:
 
 
 def entry_record_problems(record: Any, schema: int, entries: Any) -> list[str]:
-    errors = record_violations(record)
+    errors = record_violations(record, schema=1 if schema == 1 else None)
     if not errors and record['schema'] != schema and not (schema == 2 and historical_reissue(record, entries)):
         errors.append('record schema differs from the in-force reader')
     return errors
