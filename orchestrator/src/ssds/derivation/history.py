@@ -84,7 +84,8 @@ class RecordFact:
 # Version 19 is versions 18 merged: I1 end 9 (SD-274) and 7b-i-R13 (SD-273), each /18 on its own branch.
 # Version 20 binds schema-2 READ activation and the every-result typed source duty.
 # Version 21 adds the finite S3 source, witnessed coverage and target-local dispositions (7b0 slice 2a).
-DERIVATION_VERSION = "ssds-derivation/21"
+# Version 22 binds recovery to current availability and retains the typed observation series.
+DERIVATION_VERSION = "ssds-derivation/22"
 
 
 class CheckpointInvalid(ValueError):

@@ -717,3 +717,84 @@ class BoundNegatives(ClearanceFixture):
         self.assertEqual(next(r for r in source['roots'] if r['gap'] == root)['effective_class'], 'BLOCKER')
         self.assertIn('NOT_ACTING', next(d for d in source['dispositions']
                                         if d['ref'] == {'result': result['id'], 'resolution': 'r'})['reasons'])
+
+
+class ComplementaryOrders(ClearanceFixture):
+    send_human = HumanClearance.send_human
+    answer = HumanClearance.answer
+    cover = Conflicts.cover
+    conflict = Conflicts.conflict
+
+    def test_a08_blocker_reverse_order(self):
+        self.conflict('BLOCKER', reverse=True)
+
+    def test_a08_benign_forward_order(self):
+        self.conflict('NON_MATERIAL_LIMITATION', reverse=False)
+
+
+class AvailabilityRecovery(ClearanceFixture):
+    send_human = HumanClearance.send_human
+    answer = HumanClearance.answer
+
+    def test_current_unavailable_observation_withdraws_recovery(self):
+        root, _ = self.raise_root()
+        objects = stored({'artifact': 'initially retained; later observed unavailable'})
+        digest = next(iter(objects))
+        ref = {'store': 'LEDGER', 'digest': digest, 'media_type': 'application/json'}
+        elsewhere = at_schema({**record('FINDING', target={'units': ['plan.work']}, actor=self.human(),
+                                     fields={'materiality': 'ROUTINE'}), 'refs': [ref]})
+        self.assertIn(elsewhere['id'], self.send_human([elsewhere], objects).admitted)
+        available = at_schema(record('AVAILABILITY', target={'digest': digest},
+                                     outcome='AVAILABLE', actor=self.human()))
+        self.assertIn(available['id'], self.send_human([available]).admitted)
+        value, _ = self.resolution(root, action='RECOVERED')
+        value['evidence'] = [available['id']]
+        answer = self.answer(root, value)
+        self.assertTrue(next(d for d in self.source()['dispositions']
+                             if d['ref'] == {'answer': answer['id'], 'resolution': 'r'})['effective'])
+        before = self.source()
+        before_history = self.frame_workflow().s.h
+        unavailable = at_schema(record('AVAILABILITY', target={'digest': digest},
+                                       outcome='UNAVAILABLE', actor=self.human()))
+        self.assertIn(unavailable['id'], self.send_human([unavailable]).admitted)
+        self.assertEqual(self.frame_workflow().d.a.availability(digest), 'UNAVAILABLE')
+        source = self.source()
+        disposition = next(d for d in source['dispositions']
+                           if d['ref'] == {'answer': answer['id'], 'resolution': 'r'})
+        gap = next(g for g in source['roots'] if g['gap'] == root)
+        observed = (disposition['effective'], {'record': unavailable['id']} in
+                    [row['source'] for row in source['sources']], gap['state'], gap['effective_class'])
+        self.assertEqual(observed, (False, True, 'OPEN', 'BLOCKER'), disposition)
+        self.assertIn('EVIDENCE_UNAVAILABLE', disposition['reasons'])
+        self.assertNotIn({'record': elsewhere['id']}, [row['source'] for row in source['sources']])
+        self.assertEqual(missing_records(self.frame_workflow(before_history), self.target()), before)
+        restored = at_schema({**record('AVAILABILITY', target={'digest': digest},
+                                      outcome='AVAILABLE', actor=self.human()), 'provenance': {'attempt': 1}})
+        self.assertIn(restored['id'], self.send_human([restored]).admitted)
+        self.assertEqual(self.frame_workflow().d.a.availability(digest), 'AVAILABLE')
+        again = self.source()
+        self.assertEqual(next(r for r in again['roots'] if r['gap'] == root)['state'], 'RESOLVED')
+        self.assertIn({'record': restored['id']}, [row['source'] for row in again['sources']])
+
+
+class HolderOnly(ClearanceFixture):
+    send_human = HumanClearance.send_human
+    answer = HumanClearance.answer
+
+    def extra_policy(self):
+        from ssds.ledger.read import human_key_id
+        from ._fixtures import human_key
+        if not hasattr(self, 'private_b'):
+            self.private_b, self.public_b = human_key(self.root, 'other-holder')
+        policy = super().extra_policy()
+        old = f'gate_holders = ["{self.human()}"]'
+        self.assertIn(old, policy)
+        return policy.replace(old, f'gate_holders = ["{self.human()}", "{human_key_id(self.public_b)}"]')
+
+    def test_holder_only_without_owner_permission(self):
+        from ssds.ledger.read import human_key_id
+        other = human_key_id(self.public_b)
+        policy = self.frame_workflow().s.policy
+        self.assertIn(other, policy.get(self.DOMAIN, 'gate_holders', ()))
+        self.assertNotEqual(other, policy.get(self.DOMAIN, 'owner', None))
+        HumanClearance.test_a07_holder_or_unknown_authorship_without_attestation_does_not_clear(self)

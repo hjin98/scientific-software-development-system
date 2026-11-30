@@ -387,6 +387,15 @@ class MissingRecords:
         for source, reports in availability.items():
             for report in reports:
                 self._edge(source, report)
+        # Observations on one typed content identity are one finite series.
+        # Follow their record identities, not an invented retained payload: an
+        # unavailable artifact may itself be the omission being classified.
+        # A star visits the whole series with O(k) edges, regardless of order.
+        for reports in availability.values():
+            hub = min(reports)
+            for report in reports - {hub}:
+                self._edge(hub, report)
+                self._edge(report, hub)
         # Object expansion is typed and visited independently of source paths.
         pending = [record['target']['core'] for record in self.records.values()
                    if record['kind'] == 'GATE_DECISION']
@@ -558,6 +567,15 @@ class MissingRecords:
                 # A retained evidence record must locate content for RECOVERED.
                 # Scientific sufficiency remains with its reviewer/human.
                 if resolution['action'] == 'RECOVERED':
+                    # A retained AVAILABLE observation is data about its old
+                    # prefix. Current recovery cannot ignore the real owner's
+                    # later UNAVAILABLE fact, even when the observation has no
+                    # payload ContentRef of its own.
+                    if any(self.records[e]['kind'] == 'AVAILABILITY'
+                           and self.records[e]['outcome'] == 'AVAILABLE'
+                           and self.d.a.availability(self.records[e]['target']['digest']) != 'AVAILABLE'
+                           for e in resolution['evidence'] if e in self.records):
+                        reasons.add('EVIDENCE_UNAVAILABLE')
                     located = any(self.records[e]['kind'] in ('REALIZATION', 'AVAILABILITY')
                                   and self.records[e].get('outcome') in ('COMPLETE', 'AVAILABLE')
                                   or bool(self._linked_objects(('record', e))) for e in resolution['evidence']
