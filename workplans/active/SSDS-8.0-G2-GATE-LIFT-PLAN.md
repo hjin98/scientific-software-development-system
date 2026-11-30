@@ -7270,6 +7270,11 @@ retained in `scratch-l9-2026-11-20/7b0-slice2/`: `CODEX-7B0-SLICE2A-BUILD.md` (t
   excluding class), one repair, both rechecks PASS. Accepted by **SD-284**, with SD-281's narrowing confirmed; the
   catalogue §8.4 index applied as **A17**. Revision 15's stale lifecycle sentences fixed (recheck RN1).
 - **Tests:** `run_models.py` on the merged tree exits 0. Documents and models only.
+- **A regression found and fixed:** Sol's protocol run showed `test_protocol_80_orchestrator_consolidation` erroring.
+  The G2 workplan's YAML front matter has not parsed since revision 222's `5df293fd` (an unquoted `: ` in revision
+  13's `revision_status` line, already in the integrated `e5383ffe`), and revisions 15-16 had changed its `status`
+  from the asserted `accepted`. Both are fixed in the front matter only; the full protocol suite passes (435 tests,
+  3 network skips). Later front-matter edits run that module.
 - **Running:** Sol's resumed slice 2a (`e2b6bab7` legacy grammar and owner interfaces, `660c9931` the finite source and
   code-free clearance, `8869d265` recovery withdrawn on source loss; its final suite running).
 - **Next:** check Sol's resumed build; then Sol installs the accepted codes and finishes A09 and 2a.3; then end 10's
