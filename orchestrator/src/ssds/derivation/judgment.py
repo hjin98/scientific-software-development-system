@@ -878,6 +878,16 @@ class Judgments:
                 else before.authors(unit, rev)
         return judged, producers, unowned
 
+    def produced_content(self, rid: str) -> frozenset[tuple[str, str]]:
+        """Actual candidate content produced by a submitting result, for S0 discovery.
+
+        A record merely declaring that frame does not thereby target its work.
+        """
+        record = self.s.record(rid)
+        if record['kind'] != 'TASK_RESULT' or not submits(record['target']):
+            return frozenset()
+        return frozenset(self._candidate_pieces(record))
+
     def judged_content(self, rid: str) -> frozenset[tuple[str, str]]:
         return self._work(rid)[0]
 
@@ -1224,6 +1234,21 @@ class Judgments:
         shown in the inspector view (§5.10 (a), SD-48)."""
 
         return self._classified(rid)[1]
+
+    def independent_of_subject(self, rid: str, target: dict) -> bool:
+        """A14's explicit relation to T, in the admitted record's actual frame."""
+        record = self.s.record(rid)
+        authors = self._authors_for(record, self.s.position_of(rid))(target['subject'], target['rev'])
+        return self.independent_of(rid, authors)
+
+    def independent_of(self, rid: str, authors: frozenset[str]) -> bool:
+        """The §5.10 non-authorship relation against an explicit actor closure.
+
+        A14 uses it for both subject authors and the original gap asserter.
+        This deliberately has no failing-assessment owner exception. The real
+        admitted record and its admission-time attestation remain the inputs.
+        """
+        return self._independent(self.s.record(rid), authors) is True
 
     def _independent(self, record: dict[str, Any], authors: frozenset[str]) -> bool | None:
         """The independence test, or ``None`` when it fails and only the owner exception could hold."""

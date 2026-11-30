@@ -888,7 +888,8 @@ class Admission:
             admitted = []
         good = verified_objects(request.get("objects") if isinstance(request, Mapping) else None)[0]
         objects = {d: good[d] for r in admitted for d in referenced_objects(
-            r, gate_cores=support.s.h.ruleset(support.s.n)["system"] == CUTOVER_RULESET) if d in good}
+            r, gate_cores=support.s.h.ruleset(support.s.n)["system"] == CUTOVER_RULESET,
+            available_objects=support.s.h.objects | good) if d in good}
         if admitted and auth is not None:
             objects.update(auth.objects)  # the binding, so derivation reads it from the ledger alone (§12.2)
         if auth is not None and auth.reissue is not None:
@@ -1938,7 +1939,7 @@ class Admission:
         while passing:
             entry = self.admission_entry(head, expected, request_id(request), "ACCEPT", (), passing, (), expected)
             objects = {d: good[d] for r in passing for d in referenced_objects(
-                r, gate_cores=gate_cores)
+                r, gate_cores=gate_cores, available_objects=self._history(chain).objects | good)
                        if d in good} | auth.objects
             present = {r["id"] for r in passing}
             pair = carrier if carrier is not None and {carrier.result, carrier.amendment} <= present else None

@@ -398,7 +398,8 @@ def referenced_revisions(record: Mapping[str, Any]) -> set[tuple[str, str]]:
     return out
 
 
-def referenced_objects(record: Mapping[str, Any], *, gate_cores: bool = True) -> set[str]:
+def referenced_objects(record: Mapping[str, Any], *, gate_cores: bool = True,
+                       available_objects: Mapping[str, bytes] | None = None) -> set[str]:
     """The ``LEDGER``-store object digests a record's refs name, and a realization's evaluated outcome, which the
     ledger stores beside it (§17.3; Phase F reading F97)."""
 
@@ -426,6 +427,10 @@ def referenced_objects(record: Mapping[str, Any], *, gate_cores: bool = True) ->
     content = fields.get("content_ref") if record.get("kind") == "HUMAN_DECISION" else None
     if isinstance(content, Mapping) and is_digest(content.get("digest")):
         out.add(content["digest"])  # a human answer's content object (SD-211; gate-lift plan R185)
+    if available_objects is not None and record.get('schema') == 2 and record.get('kind') == 'HUMAN_DECISION':
+        from ssds.ledger.read import source_links
+        _, content = source_links(record, available_objects)
+        out.update(ref['digest'] for ref in content if ref.get('store') == 'LEDGER')
     return out
 
 

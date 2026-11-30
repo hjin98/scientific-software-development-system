@@ -388,7 +388,8 @@ def authenticate(request: Mapping[str, Any], records: list[dict], roots: TrustRo
             provenance = kept.body.get("provenance")
             if retired or any(envelope[k] != original[k] for k in fields) or cited in resubmitted \
                     or citations[cited] > 1 \
-                    or _content(record) != _content(kept.body) \
+                    or (canonical_json(_content(record)) != canonical_json(_content(kept.body)) if schema == 2
+                        else _content(record) != _content(kept.body)) \
                     or record["provenance"] != {**(provenance if isinstance(provenance, Mapping) else {}),
                                                 "reissue_of": cited} \
                     or kb.get("lineage_class") == "HUMAN_ATTESTED_FRESH" and not kept.attested \

@@ -100,7 +100,7 @@ def historical_reissue(record: dict, entries: Any) -> bool:
             body = json.loads(item.objects[citation])
         except (ValueError, TypeError):
             continue
-        if isinstance(body, dict) and content(body) == content(record) \
+        if isinstance(body, dict) and canonical_json(content(body)) == canonical_json(content(record)) \
                 and record.get('provenance') == {**(body.get('provenance') or {}), 'reissue_of': citation}:
             return True
     return False

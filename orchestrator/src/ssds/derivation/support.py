@@ -205,6 +205,18 @@ class Support:
     def current(self, rid: str) -> int:
         return self.values.get(("current", rid), F)
 
+    def source_value(self, rid: str) -> int:
+        """Read a source record's base and premises against the established S2 solution.
+
+        A14's HUMAN_DECISION ANSWER has no S2 node: ordinary notifications do
+        not support subject validity. Its new S3 permission still requires the
+        same base/current-premise calculation. Reuse that calculation here,
+        without adding a node, equation, gap dependency or historical effect.
+        """
+        if self.s.record(rid)['kind'] != 'HUMAN_DECISION':
+            return self.current(rid)
+        return self._evaluate(('current', rid), lambda node: self.values.get(node, F))
+
     def valid(self, subject: str) -> int:
         """``valid(s)``; a part routes to its subject."""
 

@@ -111,6 +111,17 @@ def basis_problems(execution: Any) -> list[str]:
     return problems
 
 
+def basis_records(execution: Any) -> frozenset[str]:
+    """Explicit record dependencies of a recognized execution basis (S0 discovery).
+
+    Shape recognition establishes no currency, availability or evidential force.
+    """
+    if basis_problems(execution):
+        return frozenset()
+    bounded = execution.get('bounded_by')
+    return frozenset(bounded) if isinstance(bounded, list) else frozenset()
+
+
 def context_system_available(recorded: str, evaluated: str | None, *, new_observation: bool = False) -> bool:
     """Recorded context tags the selected reader can interpret, including historical behavior on /1."""
 

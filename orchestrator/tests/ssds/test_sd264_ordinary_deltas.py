@@ -167,12 +167,12 @@ class StrictOnFour(TestCase):
                 self.assertEqual(h.undecided[0], h.last)
 
     def test_version_bump_refuses_earlier_checkpoints(self):
-        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/20")  # /16 on its own branch; /17 with SD-268 merged; /18 I1 end 9 or 7b-i-R13; /19 both
+        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/21")  # /16 on its own branch; /17 with SD-268 merged; /18 I1 end 9 or 7b-i-R13; /19 both
         with fixture(ungoverned(self.SYSTEM)) as f:
             f.prepare()
             h = history(f)
             cache = json.loads(h.checkpoint(h.last))
-            for old in ("ssds-derivation/15", "ssds-derivation/19"):
+            for old in ("ssds-derivation/15", "ssds-derivation/19", "ssds-derivation/20"):
                 cache["key"]["system"] = old
                 with self.assertRaises(CheckpointInvalid):
                     history(f, json.dumps(cache).encode())

@@ -65,7 +65,7 @@ from .schema import (
     transformation_id,
     record_violations,
     is_unit,
-    slot_value_ok,
+    slot_value_ok, source_links,
     missing_inventory, missing_question, missing_disposition,
     tier,
     with_id,

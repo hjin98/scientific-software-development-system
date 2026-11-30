@@ -1114,6 +1114,25 @@ class Workflow:
             self.__dict__["_binding_index"] = {**base, **recurrence}
         return self.__dict__["_binding_index"]
 
+    def known_obligation_ids(self) -> frozenset[str]:
+        """Existing identities in this readable history, including real /4 frame views.
+
+        A source reference can name an earlier pending-frame obligation. Looking
+        only at admitted-state indexes would incorrectly reject an identity for
+        which this ledger already issued and authenticated a task.
+        """
+        if '_known_obligation_ids' not in self.__dict__:
+            found = set()
+            for k in range(self.s.n + 1):
+                there = Workflow.historical(self.s.h, k)
+                found.update(there.binding_index())
+                for x in there.s.submissions:
+                    frame = there.cutover_workflow(x)
+                    if frame is not None:
+                        found.update(frame.binding_index())
+            self.__dict__['_known_obligation_ids'] = frozenset(found)
+        return self.__dict__['_known_obligation_ids']
+
     def covers_outputs(self, review: str, transformation: str) -> bool:
         """A transformation review covers all of ``W`` (register §4.3, SD-46; Manual §5.10 (b)), including
         retained work; currentness and support for a later integration are separate tests.

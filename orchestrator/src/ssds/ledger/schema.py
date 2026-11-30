@@ -10,6 +10,7 @@ without ``id``.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -1096,3 +1097,96 @@ def missing_disposition(value: Any) -> bool:
                   'target': TRIPLE,
                   'resolutions': lambda v: _unique_typed(v, missing_resolution, nonempty=True)})(value) \
         and len({r['id'] for r in value['resolutions']}) == len(value['resolutions'])
+
+
+def source_links(record: Mapping[str, Any], objects: Mapping[str, bytes] | None = None) -> tuple[list[dict], list[dict]]:
+    """S0 typed source and content edges of a schema-valid record (A14).
+
+    This is grammar-directed discovery, not a scan for digest-shaped strings.
+    Content of retained objects is inert; only a recognized typed object can
+    supply further semantic edges in the S3 consumer.
+    """
+    retained = objects or {}
+    sources, objects = [], list(record.get('refs') or [])
+    target, fields = record.get('target') or {}, record.get('fields') or {}
+    kind = record['kind']
+    for key in ('record', 'realization', 'offer', 'loss'):
+        if key in target:
+            sources.append({'record': target[key]})
+    if 'records' in target and kind != 'COORDINATION_DECISION':
+        sources.extend({'record': rid} for rid in target['records'])
+    for key in ('task', 'obligation'):
+        if key in target:
+            sources.append({key: target[key]})
+    for basis in record.get('basis') or []:
+        if not isinstance(basis.get('target'), Mapping):
+            continue
+        for key in ('record', 'task', 'obligation'):
+            if key in basis['target']:
+                sources.append({key: basis['target'][key]})
+    sources.extend({'record': rid} for rid in record.get('supersedes') or [])
+    if kind == 'GATE_DECISION':
+        objects.append({'store': 'LEDGER', 'digest': target['core'], 'media_type': 'application/json'})
+        sources.extend({'record': rid} for rid in fields.get('qualifying') or [])
+    if kind == 'REALIZATION' and fields.get('evaluated'):
+        objects.append({'store': 'LEDGER', 'digest': fields['evaluated'], 'media_type': 'application/json'})
+    if kind == 'EVIDENCE_ASSESSMENT':
+        for row in fields.get('observations') or []:
+            sources.extend({'record': row[key]} for key in ('observation', 'assessment') if is_digest(row.get(key)))
+            if is_digest(row.get('reference')):
+                objects.append({'store': 'LEDGER', 'digest': row['reference'], 'media_type': 'application/json'})
+    if kind == 'HUMAN_DECISION' and fields.get('content_ref'):
+        objects.append({'store': 'LEDGER', 'digest': fields['content_ref']['digest'], 'media_type': 'application/json'})
+    if kind == 'TASK_RESULT':
+        # Slots are closed typed grammars. Do not walk arbitrary observation,
+        # execution, configuration, provenance or retained narrative objects.
+        def content(value):
+            if CONTENT_REF(value):
+                objects.append(value)
+            elif isinstance(value, dict):
+                for item in value.values():
+                    content(item)
+            elif isinstance(value, list):
+                for item in value:
+                    content(item)
+        slots = fields.get('slots') or {}
+        content(slots)
+        for claim in slots.get('claims', ()) if isinstance(slots.get('claims'), list) else ():
+            sources.extend({'record': r} for r in claim.get('records', ()))
+        for slot in ('findings', 'delegate_returns'):
+            for finding in slots.get(slot, ()) if isinstance(slots.get(slot), list) else ():
+                if finding.get('of'):
+                    sources.append({'record': finding['of']})
+        value = (fields.get('slots') or {}).get('missing_records')
+        if record['schema'] == 2 and missing_inventory(value):
+            sources.extend(value['coverage']['examined'])
+            for gap in value['entries']:
+                missing = gap['missing']
+                sources.append({'record': missing['record']} if 'record' in missing else missing['expected']['anchor'])
+                if gap['continuation']:
+                    sources.append({'record': gap['continuation']})
+            for resolution in value['resolutions']:
+                sources.append({'record': resolution['gap']['result']})
+                sources.extend({'record': rid} for rid in resolution['evidence'])
+                sources.extend({'record': ref.get('result', ref.get('answer'))} for ref in resolution['replaces'])
+    # Only the actual question/answer fields activate their retained contracts.
+    # An identically tagged object in a narrative slot remains opaque data.
+    def read(digest):
+        try:
+            return json.loads(retained[digest])
+        except (KeyError, TypeError, ValueError, UnicodeError, RecursionError):
+            return None
+    if kind == 'HUMAN_QUESTION':
+        for ref in record.get('refs') or []:
+            value = read(ref['digest'])
+            if missing_question(value):
+                sources.extend({'record': gap['result']} for gap in value['gaps'])
+    if kind == 'HUMAN_DECISION' and fields.get('content_ref'):
+        value = read(fields['content_ref']['digest'])
+        if missing_disposition(value):
+            for resolution in value['resolutions']:
+                sources.append({'record': resolution['gap']['result']})
+                sources.extend({'record': rid} for rid in resolution['evidence'])
+                sources.extend({'record': ref.get('result', ref.get('answer'))} for ref in resolution['replaces'])
+                objects.append(resolution['reason'])
+    return sources, objects

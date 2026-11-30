@@ -626,6 +626,13 @@ class Assessments:
                 latest[digest] = (position, outcome)  # a tie at one position falls to UNAVAILABLE (safe side)
         return {d: outcome for d, (_, outcome) in latest.items()}
 
+    def availability(self, digest: str) -> str | None:
+        """The existing acting, trust-filtered availability fact for a content identity.
+
+        None denotes no recorded observation; it does not establish readability.
+        """
+        return self._availability.get(digest)
+
     def unavailable_needed(self, real: str) -> bool:
         """A reference the realization needs, its evaluated outcome or one its envelope names, is marked
         unavailable by the latest acting ``AVAILABILITY`` record on it (binding health, §17.4; reading F92)."""

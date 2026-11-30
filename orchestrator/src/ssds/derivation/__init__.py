@@ -10,7 +10,7 @@ and equals derivation from scratch; storing it is its caller's.
 """
 
 from . import queries
-from .missing_records import reference_codes as missing_record_reference_codes
+from .missing_records import missing_records as missing_record_source, reference_codes as missing_record_reference_codes
 from .gate_core import gate_preview, gate_preview_basis, PREVIEW_FORMAT
 from .queries import consulted, imported_status  # another ledger's consultation (Phase G plan §3.7 8d)
 from .queries import unconsulted_reason  # why a git pin names no triple (gate-lift plan R169)
@@ -87,6 +87,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 
 __all__ = [
+    "missing_record_source", "missing_record_reference_codes",
     "Attentions", "Classification", "attention_active", "blocking_reports", "content_ref_problems", "resumption_blockers",
     "resumption_waits",
     "OfferIntegrationCheck", "Reports", "admitted_offer_position", "integration_offer_check", "offer_dispositions", "offer_review_accepts",

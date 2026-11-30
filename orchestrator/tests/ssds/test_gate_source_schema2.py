@@ -243,6 +243,17 @@ class Reissue(SchemaFixture):
         self.assertEqual(set(got.admitted), {r['id'] for r in req['records']}, got)
         self.assertIsNone(self.admission.chain().halt)
 
+    def test_a01_retained_boolean_is_preserved_not_coerced_to_integer(self):
+        self.prepare_orphans(version=True)
+        self.migrate()
+        issued, req = self.resubmitted_request()
+        changed = at_schema(req['records'][0], 1)
+        req['records'] = [changed]
+        req['binding'] = issued.binding(req)
+        got = self.admit(req)
+        self.assertEqual(dict(got.refused)[changed['id']], ('AUTH_ENVELOPE',))
+        self.assertNotIn(changed['id'], got.admitted)
+
     def test_r2n1_exception_excludes_refusals_after_activation(self):
         self.prepare_orphans()
         self.migrate()
