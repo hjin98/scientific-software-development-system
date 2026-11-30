@@ -134,7 +134,7 @@ def reference_codes(w: Any, record: dict) -> set[str]:
 
 
 # Explanation vocabulary is local to the source. It is neither the ledger's
-# reason vocabulary nor the four deferred S-43 admission codes.
+# reason vocabulary nor the S-43 admission codes.
 SOURCE_REASONS = frozenset({
     'SOURCE_NOT_CURRENT', 'NOT_ACTING', 'NONCONFORMANT', 'COVERAGE_NOT_COMPLETE',
     'WRONG_TARGET', 'WRONG_TASK', 'WRONG_KIND', 'NO_PASSING_REVIEW',
@@ -246,7 +246,7 @@ class MissingRecords:
         value = retained_json(self.s, digest)
         sources, objects = [], []
         from ssds.ledger.read import source_links, is_digest, slot_value_ok
-        if isinstance(value, dict) and value.get('format') == 'ssds-gate-preview/pre-source':
+        if isinstance(value, dict) and value.get('format') in ('ssds-gate-preview/pre-source', 'ssds-gate-core/1'):
             # The existing preview is a disclosure source, never a witness.
             for section in ('required_evidence', 'revision_assessments', 'adverse_and_states',
                             'disclosures', 'earlier_decisions'):
@@ -264,8 +264,20 @@ class MissingRecords:
                         objects += content
                     if slot_value_ok('claims', {'ref': row.get('artifact_ref')}):
                         objects.append(row['artifact_ref'])
-        # Unrecognized content remains retained inert data. Format/adapters for
-        # ssds-gate-core/1 are deliberately not implemented by this slice.
+            if value.get('format') == 'ssds-gate-core/1':
+                # Typed source identities and qualification evidence are retained
+                # sources, never coverage witnesses or instructions.
+                from ssds.ledger.read import source_ref
+                missing = value.get('missing_records')
+                source_rows = missing.get('sources') if isinstance(missing, dict) else None
+                for row in source_rows if isinstance(source_rows, list) else ():
+                    if isinstance(row, dict) and source_ref(row.get('source')):
+                        sources.append(row['source'])
+                context = value.get('context')
+                digest = context.get('qualification_ref') if isinstance(context, dict) else None
+                if is_digest(digest):
+                    objects.append({'store': 'LEDGER', 'digest': digest})
+        # Unrecognized content remains retained inert data.
         self._object_links[digest] = sources, objects
         return sources, objects
 
@@ -765,5 +777,37 @@ class MissingRecords:
 
 
 def missing_records(workflow: Any, target: dict) -> dict:
-    """One code-free source projection. Gate adapters/acceptance remain deferred."""
+    """One finite source projection; Admission and S2 retain their own authority."""
     return MissingRecords(workflow, target).project()
+
+
+def gate_exclusions(workflow: Any, target: dict) -> dict[str, list[dict]]:
+    """S-43's independent U exclusions with exact source attribution.
+
+    This S3 read does not grant a gate, classify scientific content, or feed S2.
+    Admission step 7 owns whether this read is applicable to a new decision.
+    """
+    source = missing_records(workflow, target)
+    out = {}
+    # The frozen Briefing reader labels an ev=P disagreement 'provisional'
+    # before considering its individual assessment statuses. Read those real
+    # dispute facts too; do not mistake a required disputed obligation for an
+    # ordinary qualification. Historical stale rows beside holding evidence
+    # alone are not an exclusion.
+    evidence = [row for row in workflow.briefing.required_evidence(target['subject'])
+                if row['status'] in ('UNAVAILABLE', 'disputed', 'stale')
+                or row['status'] == 'provisional' and (
+                    any(record['status'] == 'disputed' for record in row['records'])
+                    or any(workflow.d.a.unavailable_needed(workflow.d.a.real(rid))
+                           for rid in row['via'] if workflow.d.a.real(rid) is not None))]
+    if evidence:
+        out['OBLIGATION_GATE_EVIDENCE'] = evidence
+    roots = [row for row in source['roots']
+             if (row['state'] == 'OPEN' and row['applicability'] == 'DIRECT' or row['state'] == 'CONFLICT')
+             and row['effective_class'] in ('MATERIAL_UNCERTAINTY', 'BLOCKER')]
+    if roots:
+        out['OBLIGATION_GATE_MISSING_RECORDS'] = roots
+    coverage = source['coverage']
+    if coverage['state'] != 'COMPLETE':
+        out['OBLIGATION_GATE_COVERAGE'] = [{'coverage': coverage, 'carry': source['carry']}]
+    return out

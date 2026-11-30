@@ -356,7 +356,7 @@ class Composition:
         rid = request_id(request)
         summary = _summary(self.access.ledger_id, rid, request, actor)
         if objects:
-            summary += "\nGate showing (partial; classification UNIMPLEMENTED / SD-255):\n"
+            summary += "\nGate showing (retained format and source coverage stated in each object):\n"
             summary += "\n".join(f"{digest}\n{text}" for digest, text in sorted(objects.items())) + "\n"
         state = self.state()
         for name, data in (("request.json", json.dumps(request, indent=2, sort_keys=True).encode() + b"\n"),

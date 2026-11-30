@@ -378,6 +378,11 @@ class Legality:
                 if not any(e.get("mode") == "standing" and isinstance(e.get("target"), Mapping)
                            and e["target"].get("record") in counted for e in record.get("basis") or []):
                     codes.add("OBLIGATION_REVIEW_OPEN")  # revision assessments first (§10.2; SD-16, SD-19, SD-22)
+        if record.get('schema') == 2 and s.h.ruleset(s.n)['system'] == 'ssds-rules/4' \
+                and record['kind'] == 'GATE_DECISION' and record['outcome'] == 'ACCEPT' \
+                and record['fields']['qualification'] == 'UNQUALIFIED':
+            from ssds.derivation import gate_exclusions
+            codes.update(gate_exclusions(w, triple))
         return codes
 
 

@@ -15,6 +15,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from typing import Any
+from types import MappingProxyType
 
 from ssds.core.api.v1 import canonical_json
 from ssds.ledger.read import (TARGET_TYPES, is_commit, is_digest, is_token, record_id,
@@ -62,6 +63,22 @@ REASONS = frozenset({
     # step 8 and step 9
     "REGRESSION", "HEAD_MOVED",
 })
+
+# S-43 R43-6 / SD-284: frozen, finite schema-2 additions. Membership
+# never enables an operation. SCHEMA_POLICY has no emitting owner in slice 2a.
+SCHEMA2_GATE_REASONS = frozenset({
+    "REF_GATE_SHOWING", "OBLIGATION_GATE_EVIDENCE", "OBLIGATION_GATE_MISSING_RECORDS",
+    "OBLIGATION_GATE_COVERAGE", "SCHEMA_POLICY",
+})
+REASONS_BY_SCHEMA = MappingProxyType({1: REASONS, 2: REASONS | SCHEMA2_GATE_REASONS})
+
+
+def reasons_for_schema(schema: int) -> frozenset[str]:
+    """Closed vocabulary at the record's version; never infer a future schema."""
+    if type(schema) is not int or schema not in REASONS_BY_SCHEMA:
+        raise ValueError("unsupported reason-code schema")
+    return REASONS_BY_SCHEMA[schema]
+
 
 #: The codes that refuse an integration on its candidate's merits (reading F35): a rejection carrying only these
 #: names ``X``, so the item takes a new iteration (``Items.refused``). A rejection for anything else leaves the
@@ -431,6 +448,34 @@ def referenced_objects(record: Mapping[str, Any], *, gate_cores: bool = True,
         from ssds.ledger.read import source_links
         _, content = source_links(record, available_objects)
         out.update(ref['digest'] for ref in content if ref.get('store') == 'LEDGER')
+    if available_objects is not None and gate_cores and record.get('kind') == 'GATE_DECISION':
+        # Retain available transitive /1 evidence. Opaque/preview REJECT objects
+        # remain valid historical data: no new reconstruction or missing-ref test.
+        pending = list(out)
+        while pending:
+            digest = pending.pop()
+            try:
+                value = json.loads(available_objects.get(digest, b'null'))
+            except (ValueError, TypeError, UnicodeError, RecursionError):
+                continue
+            if not isinstance(value, dict) or value.get('format') != 'ssds-gate-core/1':
+                continue
+            refs = set()
+            def visit(item):
+                if isinstance(item, dict):
+                    if item.get('store') == 'LEDGER' and is_digest(item.get('digest')):
+                        refs.add(item['digest'])
+                    if is_digest(item.get('qualification_ref')):
+                        refs.add(item['qualification_ref'])
+                    for child in item.values():
+                        visit(child)
+                elif isinstance(item, list):
+                    for child in item:
+                        visit(child)
+            visit(value)
+            new = (refs & available_objects.keys()) - out
+            out.update(new)
+            pending.extend(new)
     return out
 
 
@@ -495,5 +540,72 @@ def producing_context(state: Any, record: Mapping[str, Any], *, binding: Mapping
 
     return derive_context(state, record, pending=_pending_envelope(state, record, binding))
 
-__all__ = ["REASONS", "changes_content", "content_identity", "guarded_member", "is_reattestation", "producing_context", "transformation_named", "record_problems", "referenced_objects",
+__all__ = ["REASONS", "REASONS_BY_SCHEMA", "SCHEMA2_GATE_REASONS", "reasons_for_schema", "gate_reference_diagnostics", "changes_content", "content_identity", "guarded_member", "is_reattestation", "producing_context", "transformation_named", "record_problems", "referenced_objects",
            "referenced_records", "referenced_revisions", "request_problems", "secret_detected", "verified_objects"]
+
+
+def gate_reference_diagnostics(workflow: Any, record: dict, objects: Mapping[str, bytes]) -> dict[str, list]:
+    """S-43 step-2 owner, dormant behind both 2a ACCEPT stops.
+
+    Called only for new schema-2 /4 ACCEPT, after ordinary target/reference
+    checks. Refused historical records are never re-adjudicated through this.
+    Details retain distinct showing/minimum failures; no later step is claimed.
+    """
+    if record.get('schema') != 2 or record['kind'] != 'GATE_DECISION' or record['outcome'] != 'ACCEPT' \
+            or workflow.s.h.ruleset(workflow.s.n)['system'] != 'ssds-rules/4':
+        return {}
+    from ssds.derivation import (reconstruct_gate_core, gate_core_projection, gate_core_basis, gate_material_projection,
+                                 Workflow, Support, frame_state)
+    from ssds.ledger.qualification import qualify_gate_receipt
+    from dataclasses import replace
+    try:
+        data = objects[record['target']['core']]
+        core = json.loads(data)
+        if canonical_json(core) != data:
+            raise ValueError('gate core is not canonical JSON')
+        named, expected = reconstruct_gate_core(workflow, core)
+        context = core['context']
+        if record['frame'] != context['frame'] or record['target']['subject'] != context['subject'] \
+                or record['target']['gate'] != context['gate']:
+            return {'REF_TARGET': [record['target']]}
+        receipt_data = objects[context['qualification_ref']]
+        if 'sha256:' + hashlib.sha256(receipt_data).hexdigest() != context['qualification_ref']:
+            raise ValueError('receipt content identity differs')
+        receipt = json.loads(receipt_data)
+        if canonical_json(receipt) != receipt_data:
+            raise ValueError('qualification receipt is not canonical JSON')
+        prefix = replace(named.s.h.chain, entries=named.s.h.chain.entries[:named.s.n + 1])
+        qualify_gate_receipt(prefix, receipt, named.s.n, context['head']['digest'])
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return {'REF_OBJECT': [record['target']['core']]}
+    out = {}
+    minimum = gate_core_basis(expected)
+    omitted = [entry for entry in minimum if entry not in record['basis']]
+    if omitted:
+        out['BASIS_MINIMUM'] = omitted
+    qualifying = record['fields'].get('qualifying', ()) if record['fields']['qualification'] == 'QUALIFIED' else ()
+    unknown = [rid for rid in qualifying if rid not in named.s.records]
+    if unknown:
+        out['REF_RECORD'] = unknown
+    shown = {row['source']['record'] for row in core['missing_records']['sources'] if 'record' in row['source']}
+    shown.update(rid for key in ('required_evidence', 'revision_assessments', 'adverse_and_states',
+                                 'disclosures', 'earlier_decisions') for rid in core[key]['coverage']['population'])
+    unshown = [rid for rid in qualifying if rid in named.s.records and rid not in shown]
+    if unshown:
+        out['REF_OBJECT'] = unshown
+    held = workflow
+    if record['frame'] != 'ADMITTED':
+        state = frame_state(workflow.s.h, workflow.s.n, record['frame']['transformation'], workflow.s)
+        if state is None:
+            return {**out, 'REF_TARGET': [record['frame']]}
+        held = Workflow(Support(state))
+    gate = next((o for o in held.of_kind('GATE') if o.target == {
+                'subject': context['subject'], 'gate': context['gate']}), None)
+    if gate is None:
+        return {**out, 'REF_TARGET': [record['target']]}
+    head = {'label': 'QUALIFIED', 'qualification': 'QUALIFIED', 'position': held.s.n,
+            'digest': held.s.h.chain.entries[held.s.n].digest}
+    fresh = gate_core_projection(held, gate, head, context['qualification_ref'], core['interpretation_ref'])
+    if gate_material_projection(expected) != gate_material_projection(fresh):
+        out['REF_GATE_SHOWING'] = [gate_material_projection(expected), gate_material_projection(fresh)]
+    return out

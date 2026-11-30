@@ -1385,6 +1385,9 @@ class Admission:
                         s.h.ruleset(s.n)["system"] == CUTOVER_RULESET and record["outcome"] != "REJECT"))
                     if required_objects - stored - set(good):
                         own.append("REF_OBJECT")
+                    if record['schema'] == 2 and record['kind'] == 'GATE_DECISION' and record['outcome'] == 'ACCEPT':
+                        from .checks import gate_reference_diagnostics
+                        own.extend(gate_reference_diagnostics(Workflow(support), record, {**stored_objects, **good}))
                     own.extend(realization_references(record, s, known | {p["id"] for p in passing},
                                                       {**stored_objects, **good}))  # F97
                     own.extend(assessment_references(record, s, {p["id"]: p for p in passing}, support.a))  # F100, F109

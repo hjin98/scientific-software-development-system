@@ -11,7 +11,8 @@ and equals derivation from scratch; storing it is its caller's.
 
 from . import queries
 from .missing_records import missing_records as missing_record_source, reference_codes as missing_record_reference_codes
-from .gate_core import gate_preview, gate_preview_basis, PREVIEW_FORMAT
+from .gate_core import (gate_preview, gate_preview_basis, PREVIEW_FORMAT, CORE_FORMAT, gate_core as gate_core_projection,
+                        gate_core_basis, gate_material_projection, retained_core_format, reconstruct_gate_core)
 from .queries import consulted, imported_status  # another ledger's consultation (Phase G plan §3.7 8d)
 from .queries import unconsulted_reason  # why a git pin names no triple (gate-lift plan R169)
 from .queries import newer_accepted  # the mapped subject's accepted current triple (gate-lift plan R175)
@@ -87,6 +88,8 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 
 __all__ = [
+    "CORE_FORMAT", "gate_core_projection", "gate_core_basis", "gate_material_projection", "retained_core_format",
+    "reconstruct_gate_core", "gate_exclusions",
     "missing_record_source", "missing_record_reference_codes",
     "Attentions", "Classification", "attention_active", "blocking_reports", "content_ref_problems", "resumption_blockers",
     "resumption_waits",
@@ -105,3 +108,5 @@ __all__ = [
     "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
     "unit_cutover_destinations", "unit_cutover_codes", "cutover_conditions", "cutover_records", "cutover_problems", "staged_cutover_integrations", "rollback_problems", "rollback_citations", "delta_mismatches", "rollback_exits", "unit_rollback_codes", "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
 ]
+
+from .missing_records import gate_exclusions
