@@ -3,9 +3,9 @@ kind: ssds-shadow-d3-d4-workplan
 workplan_id: SSDS-8.0-G2-SHADOW-D4-WORKPLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: proposed revision 16 over accepted base through revision 15
+status: accepted base through revision 16
 revision_status: >-
-  revision 16 (S-43, schema-2 gate reason codes; proposed; bounded Claude-family check, independent GPT-family check and stakeholder acceptance of the checked text owed; no build or new acceptance);
+  revision 16 (S-43, schema-2 gate reason codes; accepted (SD-284, record item 150) on the text checked at 31d8b801 after the Claude check and recheck and the independent Codex check and recheck; its rows bind, not built; the catalogue index applied as amendment A17; SD-281's SCHEMA_POLICY narrowing confirmed);
   revision 15 (S-42, SD-280 optional missing_record_stakeholders; accepted (SD-281, record item 149) on the text checked at 6c8ed5de after the Claude check and recheck and an independent Codex check passed; its row binds, not built; the catalogue wording applied as amendment A16; the 76 S-42 cases relabelled settled at 57de9470; all 140 batch-13 cases relabelled settled under SD-279);
   revision 14 (gate-lift Stage S batch 13's S-38 rows, amendment A14's register rows for the typed missing-record inventory, decided by SD-255, SD-261 and SD-262, record items 144 and 145, with A14 accepted (SD-272, record item 146) and applied at 038ec5d7; S-38's wording reconciled to A14 as applied; accepted (SD-279, record item 148) after its same-family check passed (on blob 49eaee39 at f42bbdfe after B1) and its bounded GPT-family check passed (ROUND223-REVIEW, Codex, on blob accca754 at 6bc12f2d); its rows bind; the 140 batch-13 case relabels are completed under SD-279 at 4a4bd6e1; SD-280 (C-7b0s2-1 option A) adds an optional missing_record_stakeholders key owed through Stage S and this register; not built, its build owner Phase G part 7b-0 under SD-259; SC-GP-R1 stays open); revision 13 (gate-lift Stage S batch 14's rows S-39 to S-41, a plan's mode-only cutover, decided by SD-260 and SD-273, record items 145 and 146; accepted (SD-276, SD-277, record item 147) on blob 12bda925 after its bounded GPT-family check passed (ROUND220-REVIEW, Codex, on 26e9ed8c) and a same-family check passed (DOCS220-CHECK, on a49431af); its rows bind, row 2's absent-list rule reaching every ssds-rules/4 plan-domain ACCEPTANCE (SD-277); the holder-class default stays proposed; the case relabels it names are owed; batch 14's Manual and catalogue wording accepted as amendment A15 (SD-276) and applied at 05007e13; the rows built as 7b-i-R13 on ssds-rules/4 at gate-lift plan revision 221 and accepted at revision 222); revision 12 (Manual amendment A13's register rows and SD-268 (c)'s reading of revision 11's row 3, decided by SD-263 and SD-268, record item 145, and S-10 item 8's wording reconciled under SD-236, record item 142; accepted on blob 720efe58 at 548acac5 after the bounded GPT-family check passed (DOCS218-REVIEW, candidate 1) and a same-family check passed (DOCS218-CHECK, on its predecessor 58cf0838, whose notes 548acac5 answers); its rows bind; the case relabels it names are owed; A13 accepted and applied to the Manual and catalogue at e6dcdf29); revision 11 (gate-lift Stage S batch 11: S-30's three rows, decided by SD-241 to SD-246, record item 143; accepted on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check passed (CODEX-G2-REV11) and a same-family check passed; rows 1, 2(a) and 3 bind; row 2(b) waited for the Manual §10.2 amendment, which A13 supplies (SD-263), so it binds as revision 12 records, not built); revision 10 (gate-lift Stage S batch 10: the S-25 to S-28 rows and the reconstruction-minimum key, decided by SD-227 to SD-232, record item 141; accepted on blob 4ca9ffba at 5bd71a21 after the bounded GPT-family check passed; SC-L9f-1 closed); revision 9 (C39 batch 9: SC-S24 resolved by SD-221, record item 136; the S-24 reading accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted (SD-210 to SD-216) on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check (NO-PASS B1, repaired, rechecked PASS); its rows govern L8m's detailing; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
 created_date: 2026-10-18
@@ -32,7 +32,7 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — G2 shadow D3->D4 workplan
 
 ```text
-STATUS: PROPOSED revision 16 over ACCEPTED base through revision 15 (revision 15 accepted by SD-281, record item 149).
+STATUS: ACCEPTED base through revision 16 (revision 15 accepted by SD-281, record item 149; revision 16 by SD-284, record item 150).
         Original acceptance: revision 3. Independent Review PASS at afd3be2 (criterion 13; qualification/ssds80/
         G2-WORKPLAN-REVIEW-SSDS-8.0-AFD3BE2-DIFFERENT-FAMILY-PASS.md), with the post-review corrections at
         cb468ec (§4.14). Gate G2 AUTHORIZED by the stakeholder (SD-55, 2026-10-19; criterion 14).
@@ -106,10 +106,11 @@ REVISION 15 (2026-11-29; accepted, SD-281, record item 149): S-42 adds the optio
         S-42 cases are relabelled settled at 57de9470; the 140 original
         batch-13 cases are relabelled settled under SD-279, without changing expectations. No production build,
         policy adoption or acceptance occurs. Only A07's distinct-stakeholder leg waits on this row.
-REVISION 16 (2026-11-29; proposed): Stage S batch 16 S-43 binds the four slice-2 gate code
+REVISION 16 (2026-11-29; accepted, SD-284, record item 150): Stage S batch 16 S-43 binds the four slice-2 gate code
         additions and reserves SCHEMA_POLICY in schema 2, with emission only at its built/qualified lifecycle
         owner. Two rows follow revision 15 in §4.2. They bind only after a bounded Claude-family check,
-        an independent GPT-family check and stakeholder acceptance of the checked text. All are owed.
+        an independent GPT-family check and stakeholder acceptance of the checked text; all are done (SD-284), so
+        they bind, not built.
         No new code is installed, no ACCEPT stop lifts, and no schema-1 refusal is rewritten.
 GOVERNS: the settlement of the mechanism catalogue against executable design models (Stage S, done at revision 1) and
          the plan for shadow implementation, Phases D-H (Stage D, authorized by G2).
@@ -813,9 +814,10 @@ A14's result-slot schema migration remains independently required; this policy p
 Only A07's distinct-stakeholder leg waits; owner/review legs and unrelated slice-2 work may proceed under their own
 authority. Production detailing, real-owner qualification and any later acceptance remain owed under §5.6.
 
-**Rows added by Stage S batch 16's S-43 (revision 16, proposed).**
+**Rows added by Stage S batch 16's S-43 (revision 16, accepted by SD-284, record item 150).**
 These rows bind only after a bounded cross-family (Claude) check, an independent same-family (GPT) check
-and stakeholder acceptance of the checked text. All three are owed. The author run is not either check.
+and stakeholder acceptance of the checked text. All three are done (Claude recheck PASS, independent Codex
+recheck PASS, SD-284), so they bind. The author run is not either check.
 Revision 15 remains accepted by SD-281; its older proposal-era sentences above do not undo that recorded
 acceptance. The inherited model cases are untouched. No new Serious Challenge is established; SC-GP-R1
 remains open. The detailed owner of this proposed supplement is

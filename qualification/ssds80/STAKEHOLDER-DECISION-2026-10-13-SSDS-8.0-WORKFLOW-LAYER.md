@@ -2155,6 +2155,36 @@ The decisions:
 
 No admitted record changes.
 
+**150. Q36 answered (2026-11-29).** Codex Sol's slice 2a build stopped because the slice 2 detailing requires a
+reviewed register disposition for its new schema-2 gate reason codes before schema 2's closed code list is frozen. The
+author had the supplement drafted, checked and rechecked by both families, and asked in the session:
+
+> Accept revision 16 and confirm the SCHEMA_POLICY narrowing (Q36)?
+
+The stakeholder replied:
+
+> Accept and confirm
+
+The decision:
+- **SD-284 (Q36):** G2 workplan revision 16 is **accepted** on the text checked at `31d8b801` (`codex/s43-codes`):
+  Stage S batch 16's S-43 and its two register rows. Schema 2's closed reason vocabulary gains `REF_GATE_SHOWING`
+  (ordinary step 2: the gate's material projection changed between showing and the held head; re-show and re-sign),
+  `OBLIGATION_GATE_EVIDENCE`, `OBLIGATION_GATE_MISSING_RECORDS` and `OBLIGATION_GATE_COVERAGE` (ordinary step 7, an
+  unqualified ACCEPT only: required evidence unavailable, disputed or stale; an unresolved applicable
+  `MATERIAL_UNCERTAINTY` or `BLOCKER`, a conflicting root keeping its original excluding class whether direct or
+  carried; unknown or incomplete coverage), none a merit code and none ending a candidate, schema-1 refusals never
+  rewritten; and S-42's `SCHEMA_POLICY`, reserved in schema 2 and emitted only by the adoption-time grammar check once
+  its ruleset-adoption owner is built and qualified. Its checks: Claude check NO-PASS (B1, B2) and independent Codex
+  check NO-PASS (B1) on `2843f325`, Codex repair `31d8b801`, Claude recheck PASS and independent Codex recheck PASS.
+  The catalogue §8.4 index of the five names and their steps, pointing to S-43, is accepted as **amendment A17** and
+  applied; no Manual text changes.
+- **SD-281's narrowing is confirmed:** `SCHEMA_POLICY` covers only a malformed `/4` policy. On `/1`-`/3` the key is
+  still refused (even empty), refusing the adoption and keeping the prior policy, but under the existing codes, since
+  schema 2 exists only on `/4` and a ruleset change to or from `/3` or `/4` is already refused. SD-281 is read with
+  this narrowing.
+
+Not built: the codes are installed by the slice 2a/2b builds. No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

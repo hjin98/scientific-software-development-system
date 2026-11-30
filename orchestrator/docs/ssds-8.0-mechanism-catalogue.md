@@ -1225,6 +1225,18 @@ Admission validates, in order, against the admitted head it holds after reconcil
 
 Rejections and refusals carry enumerated codes, one per failed check, grouped by step: `SCHEMA_*`, `SECRET_DETECTED`, `REF_*`, `AUTH_ACTOR`, `AUTH_TARGET_PART`, `AUTH_TARGET_REVOKED`, `AUTH_ILL_FORMED`, `AUTH_TARGET_NOT_CURRENT`, `AUTH_TARGET_NOT_EFFECTIVE`, `AUTH_ENVELOPE`, `AUTH_ROLE_KIND`, `AUTH_WRITE_SCOPE`, `AUTH_PROTECTED`, `AUTH_SUPERSEDES`, `AUTH_VERSION`, `READING_CONTRADICTION`, `STRUCT_*`, `FREEZE_SOURCE`, `FREEZE_DESTINATION`, `ENACTMENT_MISSING`, `RELATION_*`, `CYCLE_SUPPORT`, `CYCLE_WARRANT`, `DEP_TARGET_ORDER`, `DEP_TARGET_KIND`, `DEP_COUNTER_CHALLENGE`, `DEP_OWN_SUBJECT`, `DEP_CONSUMER`, `STALE_BASIS`, `STALE_RETAINED`, `OBLIGATION_*`, `CONFORMANCE_*`, `REGRESSION`, `HEAD_MOVED`, `NOT_SETTLED`. **[delegated]** The exact member list of each `*` family, which is closed per schema version. **[SD-68]** `AUTH_TARGET_NOT_CURRENT` refuses an acceptance of a subject revision other than its current triple, and `AUTH_TARGET_NOT_EFFECTIVE` one of a subject not effective in the record's frame (step 3). Step 5's checks other than cycles each have a code: a challenge-tier target not strictly earlier (`DEP_TARGET_ORDER`) or of a kind not permitted (`DEP_TARGET_KIND`), a challenge of a challenge other than a counter-challenge of a restrictive adjudication (`DEP_COUNTER_CHALLENGE`), a `validity` entry on the record's own subject or a part of it (`DEP_OWN_SUBJECT`), and an equivalence relying on a consumer of its unit (`DEP_CONSUMER`).
 
+**Schema-2 additions (S-43; Amendment A17, SD-284).** Exact members and failing-check steps:
+
+| Member | Step |
+|---|---|
+| `REF_GATE_SHOWING` | Ordinary 2 |
+| `OBLIGATION_GATE_EVIDENCE` | Ordinary 7 |
+| `OBLIGATION_GATE_MISSING_RECORDS` | Ordinary 7 |
+| `OBLIGATION_GATE_COVERAGE` | Ordinary 7 |
+| `SCHEMA_POLICY` | S42-ADOPTION lifecycle target-policy grammar validation (unbuilt) |
+
+[Stage S batch 16, R43-1–R43-8](../../qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-16-schema-2-gate-reason-codes-s-43-proposed-2026-11-29) is the single detailed home for meanings, discriminants, schema and historical guards, non-merit treatment, emission/retention boundaries, and the SD-281 narrowing (confirmed by SD-284).
+
 #### 8.5 Dependency rules restated for authors
 
 A challenge-tier record targets only strictly earlier records; a challenge never targets a challenge except as a counter-challenge of a restrictive adjudication. A judgment about part `u` never holds `validity` on `subj(u)`. An equivalence judgment relates two revisions of one unit and never relies on a consumer of that unit.

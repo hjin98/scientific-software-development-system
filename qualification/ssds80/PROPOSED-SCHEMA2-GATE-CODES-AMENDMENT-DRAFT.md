@@ -1,6 +1,8 @@
 # Proposed catalogue §8.4 pointer: schema-2 gate reason codes
 
-Governing SSDP 7.2.1. **Unaccepted and unapplied.** No A-number or Manual change.
+Governing SSDP 7.2.1. **Accepted as amendment A17 (SD-284, record item 150) and applied to catalogue §8.4**, after both
+bounded rechecks passed at `31d8b801`; the applied heading adds "Amendment A17, SD-284" and the link is made relative
+to the catalogue. No Manual change.
 Base `ccb4be30b3da6137f65d0bf03b7ce86af4f9f621`; catalogue blob `d79a2720bb13377871c58ba17ad27159a506e38f`.
 Catalogue §8.4 already delegates exact family members: an amendment is not required to grant that delegation.
 Retain this optional short index to make the reviewed five-member schema-2 delta recoverable, without a
