@@ -1,0 +1,153 @@
+"""S-43 proposed diagnostic semantics; finite design model, no production imports.
+
+All facts about source closure, signatures, currentness, schema selection and owner
+availability are supplied inputs. This model neither implements Admission nor
+qualifies an adoption owner, retained history, S3 projection or candidate ending.
+"""
+from dataclasses import dataclass
+
+NEW_CODES = frozenset({
+    'REF_GATE_SHOWING', 'OBLIGATION_GATE_EVIDENCE',
+    'OBLIGATION_GATE_MISSING_RECORDS', 'OBLIGATION_GATE_COVERAGE', 'SCHEMA_POLICY',
+})
+EXCLUDING = frozenset({'MATERIAL_UNCERTAINTY', 'BLOCKER'})
+
+
+def members(schema, reading='proposed'):
+    """Only the five-member delta, NOT a replacement for the full frozen vocabulary."""
+    if reading == 'extend_schema1' and schema == 1:
+        return NEW_CODES
+    if schema != 2:
+        return frozenset()
+    return NEW_CODES - {'SCHEMA_POLICY'} if reading == 'defer_policy' else NEW_CODES
+
+
+@dataclass(frozen=True)
+class Root:
+    identity: str
+    state: str = 'OPEN'             # OPEN, CONFLICT or RESOLVED
+    applicability: str = 'DIRECT'   # DIRECT, CARRY, NOT_APPLICABLE
+    effective_class: str = 'BLOCKER' # supplied S3 class; original class on CONFLICT
+
+
+@dataclass(frozen=True)
+class Gate:
+    schema: int = 2
+    system: str = '/4'
+    outcome: str = 'ACCEPT'
+    qualification: str = 'UNQUALIFIED'
+    shape_ok: bool = True
+    target_exists: bool = True
+    core_reconstructs: bool = True
+    projection_changed: bool = False
+    head_changed: bool = False
+    basis_minimum: bool = True
+    basis_holds: bool = True
+    required_bad: tuple = ()        # (evidence identity, UNAVAILABLE/DISPUTED/STALE)
+    roots: tuple = ()
+    coverage_causes: tuple = ()     # uncovered identities, enumeration failure, benign conflict
+
+
+def gate(g, reading='proposed'):
+    """Reached-boundary diagnostics as (step, code, identities), not a full admission verdict.
+
+    Earlier failures suppress later dependent checks here. At a reached step 7,
+    all independent exclusions are returned. Empty output means only that these
+    selected checks pass; it never means admitted, discharged or authority granted.
+    """
+    if g.schema != 2 or g.system != '/4':
+        return (('legacy', 'UNCHANGED', ()),)
+    if not g.shape_ok:
+        return ((1, 'SCHEMA_RECORD', ('shape',)),)
+    if not g.target_exists:
+        return ((2, 'REF_TARGET', ('target',)),)
+    if g.outcome != 'ACCEPT':
+        return ()
+    if not g.core_reconstructs:
+        return ((2, 'REF_OBJECT', ('core',)),)
+    changed = g.projection_changed or (reading == 'latest_head' and g.head_changed)
+    if changed and reading != 'ignore_showing':
+        code = 'OBLIGATION_PREDICATE_UNMET' if reading == 'drift_is_predicate' else 'REF_GATE_SHOWING'
+        return ((7 if reading == 'drift_is_predicate' else 2, code, ('projection',)),)
+    if not g.basis_minimum:
+        return ((2, 'BASIS_MINIMUM', ('basis',)),)
+    if not g.basis_holds:
+        return ((6, 'STALE_BASIS', ('basis',)),)
+    if g.qualification != 'UNQUALIFIED' and reading != 'exclude_qualified':
+        return ()
+    out = []
+    if g.required_bad:
+        out.append((7, 'OBLIGATION_GATE_EVIDENCE', tuple(x[0] for x in g.required_bad)))
+    classes = EXCLUDING if reading != 'all_classes' else None
+    roots = tuple(r.identity for r in g.roots if r.state in {'OPEN', 'CONFLICT'}
+                  and r.applicability == 'DIRECT'
+                  and (classes is None or r.effective_class in classes))
+    if roots:
+        code = 'OBLIGATION_GATE_COVERAGE' if reading == 'merge_missing_coverage' else 'OBLIGATION_GATE_MISSING_RECORDS'
+        out.append((7, code, roots))
+    causes = tuple(g.coverage_causes) + tuple(r.identity for r in g.roots
+                                            if r.state != 'RESOLVED' and r.applicability == 'CARRY')
+    if causes and reading != 'empty_means_complete':
+        code = 'OBLIGATION_GATE_COVERAGE'
+        out.append((7, code, causes))
+    return tuple(out[:1] if reading == 'first_exclusion_only' else out)
+
+
+def ends_candidate(codes, reading='proposed'):
+    """Restricted F35 probe: REGRESSION is the existing merit-code control."""
+    merit = {'REGRESSION'} | (NEW_CODES if reading == 'gate_wait_is_merit' else set())
+    return bool(codes) and all(c in merit for c in codes)
+
+
+def history(raw, receipt, reading='proposed'):
+    if reading == 'rewrite_schema1':
+        raw = raw.replace(b'"schema":1', b'"schema":2').replace(
+            b'OBLIGATION_PREDICATE_UNMET', b'REF_GATE_SHOWING')
+    return raw, receipt
+
+
+@dataclass(frozen=True)
+class Adoption:
+    schema: int = 2
+    owner_built: bool = False
+    transition_supported: bool = True
+    content_available: bool = True
+    grammar_valid: bool = False   # target-system grammar, under previous-ruleset validation
+    local_preflight: bool = False
+
+
+def policy(a, reading='proposed'):
+    """Symbolic lifecycle refusal OUTPUT, never an admitted RULESET_ADOPTION or ledger append.
+
+    This local model does not assign ordinary-request step numbers to lifecycle
+    validation. S42-ADOPTION is the exact post-reconstruction, pre-effect step.
+    'CONTINUE_CHECKS' is not an adoption success.
+    """
+    if a.local_preflight:
+        return ('LOCAL_PARSE_ERROR' if not a.grammar_valid else 'CONTINUE_CHECKS', 'prior-policy')
+    if not a.owner_built and reading != 'policy_before_owner':
+        return ('OWNER_UNBUILT', 'prior-policy')
+    if not a.transition_supported:
+        return ('SCHEMA_UNSUPPORTED', 'prior-policy')
+    if not a.content_available:
+        return ('REF_OBJECT', 'prior-policy')
+    if not a.grammar_valid:
+        if a.schema != 2:
+            return ('SCHEMA1_NO_NEW_CODE', 'prior-policy')
+        code = 'SCHEMA_RECORD' if reading == 'policy_is_record' else 'SCHEMA_POLICY'
+        return (code, 'selected-invalid-policy' if reading == 'admit_then_parse' else 'prior-policy')
+    return ('CONTINUE_CHECKS', 'prior-policy')
+
+
+def result_slot(slot, reading='proposed'):
+    """Schema-2 /4 result-only check; other record checks are outside this probe."""
+    if slot == 'MALFORMED':
+        return (1, 'SCHEMA_RECORD')
+    if slot == 'TYPED_EMPTY':
+        return None
+    return (1, 'SCHEMA_RECORD') if reading == 'unanswered_is_schema' else (7, 'CONFORMANCE_RESULT')
+
+
+def discharge_claim(holds, reading='proposed'):
+    """Existing claimed-discharge predicate; it does not own gate-source exclusions."""
+    return () if holds else ((7, 'OBLIGATION_PREDICATE_UNMET', ('claim',)),)

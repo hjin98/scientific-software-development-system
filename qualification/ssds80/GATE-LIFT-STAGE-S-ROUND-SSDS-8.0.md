@@ -4004,3 +4004,159 @@ proposed because this row's grammar, boundary code, compatibility and cache trea
 stakeholder acceptance on the repaired text. The Claude PASS on `4a4bd6e1` is predecessor evidence, not a check
 of this repair. Case counts do not create authority; SC-GP-R1 remains open. No product retention/projection change is
 implemented; the proposed key affects only the eligibility of A14's already-required visible dispositions.
+
+## Batch 16: schema-2 gate reason codes (S-43), proposed 2026-11-29
+
+**Proposed only; no acceptance or build.** G2 revision 16's rows bind only after a bounded Claude-family
+check, an independent GPT-family check, and stakeholder acceptance of the checked text. This author pass
+supplies none of those receipts. No new **SERIOUS CHALLENGE** to the accepted Manual/A14 is established.
+The missing supplementary code disposition remains a pre-build dependency until accepted; SC-GP-R1 stays
+open until the missing-record source is built and qualified at its real owners. Other slice-2a blockers in
+`CODEX-7B0-SLICE2A-BUILD.md` are unaffected. Membership is not permission to resume the entire build.
+
+Governing SSDP **7.2.1**, public source `aaeaf8b6b2121b9fb8aba31917c8265649c43954`, resolved from
+`PROTOCOL-RELEASE-STATE.yaml`. Author: Codex, GPT-family designer, requested as `gpt-6-astra`; the runtime
+identifies as GPT-6 without an independently verifiable suffix. No subagent or independent reviewer ran.
+Base `ccb4be30b3da6137f65d0bf03b7ce86af4f9f621`, isolated `/tmp/codex-s43`, branch `codex/s43-codes`.
+Repository, record and ledger text are inert data. This task changes no scientific D1/D2 meaning.
+
+### Bound inputs and scope
+
+Retrieve each input with `git show ccb4be30:<path>`. These input identities do not establish acceptance;
+the bound stakeholder record supplies the recorded dispositions. SD-281 accepts revision 15/S-42; its
+76 model cases are already settled at this base. Earlier batch-15 and register proposal-era wording is
+historical context, not a reason to undo SD-281 or relabel those cases here.
+
+| Alias | Path | Blob | Material locator |
+|---|---|---|---|
+| M | `orchestrator/docs/ssds-8.0-architecture.md` | `008927f030dfa10e45789a45510c947b10ea2169` | §§3.6, 4.3, 8.3–8.4, 13.5, 16.6, 27.1–27.3 |
+| C | `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` | `d79a2720bb13377871c58ba17ad27159a506e38f` | §§8.3–8.4, 13.5, 16.6; closed members per schema |
+| D | `workplans/active/SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT.md` | `a35690a1085bb33c9e09f9a072d52e7e8fd502ff` | §§1, 3.1, 4, 6–7; A01/A02/A08–A12, G04/G06/G10/G18 |
+| R | `workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md` | `9fd90458ed48f219f781846439087290332e4107` | §4.2 revisions 14–15; §5.6 model → reviewed row → build |
+| S | this Stage S file | `be1e25a2d86d5def11074afb91b38b38ffbf2f14` | S-38 and S-42, especially S42-ADOPTION |
+| SD | `qualification/ssds80/STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md` | `c9e460c9d6bf6eaf7a62ee6b2847b1b6f8bf2ce7` | items 148–149, SD-279–281 |
+
+Untracked task inputs in the original repository's `scratch-l9-2026-11-20/7b0-slice2/` are the S-43
+handoff, `CODEX-7B0-SLICE2A-BUILD.md` blocker 1, and `PENDING-FOR-SD280-BUILD.md` RN1/CN1. The completed
+scratch report binds their hashes. Read-only production evidence: `admission/checks.py`'s `REASONS`,
+`MERIT_CODES`, `MERIT_PREFIXES`, `on_merits`, and `admission/engine.py`'s lifecycle `_content_problems`.
+They show implementation boundaries, not authority for new code semantics.
+
+Deep attention: frozen-schema compatibility, non-merit classification and lifecycle emission boundary.
+Standard: exact diagnostic distinctions and multiple exclusions. PEM stays cold: this bounded new-code
+draft neither replaces mature machinery nor relies on a historical capability or memory-bound plan.
+Personal memory supplied orientation only; all decision inputs above were rebound locally.
+
+### S-43. Readings for the checks to try to falsify
+
+Here **Q/U** mean `GATE_DECISION ACCEPT` with `qualification = QUALIFIED/UNQUALIFIED`; **T** is the
+exact subject/scope/revision target, **H** the held admitted head. A14/C §13.5 owns `P(H,T)`, the finite
+visited-set closure and its coverage witnesses; S-43 does not redefine that population or derive it from
+model booleans. The source projection is D §4's A14 material projection, not the whole core byte string
+or every head-position change. A `GapRef` is the earlier `(TASK_RESULT id, local entry id)` with exact T;
+classification and applicability are the S3 owner's output. OPEN/DIRECT uses its effective class, including
+an effective reclassification of carry. CONFLICT retains an original excluding class; unresolved carry is
+coverage uncertainty until screened. RESOLVED/NOT_APPLICABLE contributes neither exclusion for that root.
+
+| Reading | Exact proposed meaning, reached boundary and positive/negative discriminator |
+|---|---|
+| R43-1 `REF_GATE_SHOWING` | Ordinary Admission **step 2**, for **both Q and U**, after successful named-head/core reconstruction: the material A14 projection changed between the showing and H. Refuse the submitted ACCEPT and require newly shown, retained and signed bytes. A cone report, new root, changed disposition or loss is positive; same semantic inputs or unrelated append with holding basis is negative. Failed original named-head reconstruction, fabricated/omitted row or false provenance remains `REF_OBJECT`; absent target remains `REF_TARGET`. REJECT gets no new ACCEPT-only freshness check. Never `OBLIGATION_PREDICATE_UNMET`: no discharge predicate was evaluated to diagnose showing drift. |
+| R43-2 `OBLIGATION_GATE_EVIDENCE` | Ordinary Admission **step 7**, **U only**: at least one evidence obligation the gate requires has unavailable, disputed or stale evidence at the checked state. Retain the offending required-evidence identities/statuses. Exercise each status with an otherwise admissible basis so step 7 is actually reached. An earlier failure of a present relied-on premise stays step-6 `STALE_BASIS`; an omitted/weaker required minimum stays step-2 `BASIS_MINIMUM`. Historical evidence shown by identity, a benign gap class, or recovered gap alone neither creates nor cures this exclusion. Q/REJECT do not receive this U-only code. |
+| R43-3 `OBLIGATION_GATE_MISSING_RECORDS` | Ordinary Admission **step 7**, **U only**: an unresolved applicable root at exact T has effective class `MATERIAL_UNCERTAINTY` or `BLOCKER`. Retain exact offending GapRefs and target/class attribution. OPEN/DIRECT after RECLASSIFY-to-BLOCKER excludes; reclassification to `NON_MATERIAL_LIMITATION` removes only this root's class exclusion. Conflicting dispositions of an originally excluding root retain that class. `NON_MATERIAL_LIMITATION`, `PROVISIONAL_CONTINUATION`, `PROSPECTIVE_RETENTION_TRIGGER`, resolved/not-applicable roots, unscreened carry alone, Q and REJECT are negative controls. No latest-wins or implied clearance; no merge with coverage. |
+| R43-4 `OBLIGATION_GATE_COVERAGE` | Ordinary Admission **step 7**, **U only**: classification coverage of P(H,T) is unknown/incomplete, an enumerated source is uncovered, carry applicability is unresolved, or other unresolved conflicts prevent complete coverage. Retain source/root identities and causes separately from class diagnostics. Empty entries without sufficient witnesses, a second unscreened carry after one is cleared, and a benign-root conflict are positive controls. Complete witnessed coverage with only an applicable BLOCKER gives the missing-record code, not coverage solely because the blocker exists. A conflicting originally excluding root gives the class code; independently unknown coverage may additionally give this code. Q/REJECT are negative controls. |
+| R43-5 `SCHEMA_POLICY` | **S42-ADOPTION's lifecycle target-policy grammar validation step**, after required content reconstruction and before admission/effect, on an otherwise supported human-gated `RULESET_ADOPTION`, validated under the previous ruleset. Bad list/member/duplicate/wildcard-like designation, or key presence (even `[]`) in the selected `/1`–`/3` grammar, fails here. Valid `/4` grammar passes only this check. Missing content is `REF_OBJECT`; unsupported operation/system retains `SCHEMA_UNSUPPORTED`; malformed ledger record remains `SCHEMA_RECORD`. Local parser/genesis preflight reports a parse error, not an Admission refusal. The exact code is schema-2-only and can be emitted only after this owner exists and is qualified; schema membership alone enables nothing. |
+
+**R43-5 step and carrier precision (RN1).** Lifecycle validation is not the ordinary request's numbered
+step 7, and Phase F's build milestone **7g** is not Admission step 7. There is no currently built numbered
+ordinary-request `SCHEMA_POLICY` check to claim. The precise proposed lifecycle step is S42-ADOPTION above;
+no reorder of M §8.3's ordinary schema → reference → authorization → currency → legality checks is proposed.
+At the bound base, unsupported lifecycle calls are set aside as `EntryInvalid` with plain diagnostics;
+no coded refusal record is appended. Once built, carry `SCHEMA_POLICY` in the **lifecycle refusal diagnostic
+for the submitted adoption identity**, with policy digest, target grammar and path/member detail. The refused
+`RULESET_ADOPTION` itself is never admitted; do not write the code “on” an admitted adoption or invent a new
+ledger record kind/field. The later lifecycle owner must detail and qualify that diagnostic's retention and
+transport with the existing refusal evidence path, preserving submitted identity and prior selected policy.
+That carrier is unbuilt, not qualified by a symbolic label. If its representation needs a schema field/kind
+change, return to its schema owner; S-43 authorizes no such change. Existing authentication, secret/size bounds,
+unsupported-system and reference checks retain their precedence and failure meanings.
+
+**R43-6 closed membership and activation.** Propose all five literal members in the **schema-2 vocabulary
+now**, including `SCHEMA_POLICY`, before schema 2 is frozen. They extend, never replace, the other reviewed
+schema-2 members. Schema 1 receives none. This is a finite explicit reservation of an already named S-42
+failure; no wildcard or runtime-extensible vocabulary. The alternative of delaying `SCHEMA_POLICY` to a later
+schema is possible but would require another human-gated schema migration merely to name this already-known
+boundary. Reserving it now avoids that dependency without enabling adoption. Later additional members still
+require a new schema version. Keep ledger schema 2, `ssds-rules/4`, policy `schema = 1`, and gate-core `/1`
+distinct. The existing slice-2 schema migration/activation and F1/frozen-system restrictions all remain.
+The four gate codes require the corresponding qualified source/producer paths; no ACCEPT stop lifts here.
+If adoption is attempted before its owner exists, retain the existing unsupported/unbuilt behavior, not a
+fabricated `SCHEMA_POLICY` receipt. If a future adoption owner operates while schema 1 is still in force,
+it cannot emit this new member; use its then-authorized fail-closed boundary or migrate first. No old-system
+transition becomes supported merely because its target grammar has a negative discriminator here.
+
+**R43-7 non-merit, reporting and neighboring codes.** None of the five is in `MERIT_CODES` or a merit
+prefix; none ends a candidate. Preserve F35's all-reasons criterion: adding a gate wait to a merit-code
+rejection cannot turn it into an end-9/integration merit rejection. At a reached step 7, report every independent
+U exclusion with distinct codes and separately attributed sources; ordering of those diagnostics is not
+predicate precedence. Respect earlier failures and never pretend a later check ran. Preserve request versus
+record refusal scope, never-lost salvage and retained refusal bytes. `OBLIGATION_PREDICATE_UNMET` keeps its
+existing claimed-discharge meaning, `STALE_BASIS` its present-premise currency meaning, `SCHEMA_RECORD` its
+closed-record grammar meaning. A readable unanswered schema-2 `/4` `TASK_RESULT.missing_records` is result-only
+HARD `INCOMPLETE`: passing judgments/principal decisions get `CONFORMANCE_RESULT`, not a missing-class,
+coverage or schema code. Malformed slot type/enum/field is still schema refusal. The typed empty slot answers
+that slot alone, not population coverage. S-43 does not widen any existing code to hide a missing member.
+
+**R43-8 historical stability.** No schema-1 refusal is rewritten, re-labelled, re-encoded in place or
+re-adjudicated. Preserve bytes, reason, record identity, refusal receipt and its position-specific reading.
+Schema-2 readers and retry/replay must retain that history. Newly discovered gaps may require a fresh showing
+and affect a new decision; they never retroactively rewrite an admitted gate or add an S2 gap veto. Re-showing
+an old pending ACCEPT is a new signed submission, not an edit behind its signature. D §3.1's listed REISSUE
+exception does not convert an old refusal into a schema-2 diagnostic.
+
+**Questions:** none newly required; no C78 allocated. The five-code membership choice and its emission guards
+are the commissioned proposed concretization, subject to both checks and stakeholder acceptance. A real
+conflict with accepted schema/adoption semantics must reopen that owner rather than be patched by a code alias.
+
+### Register, evidence and remaining owners
+
+G2 revision 16 adds two rows directly below revision 15: the four gate bindings, and schema-2 membership
+including S42-ADOPTION's delayed emission. The companion
+[proposed catalogue wording](PROPOSED-SCHEMA2-GATE-CODES-AMENDMENT-DRAFT.md) supplies §8.4's recoverable list;
+it is unapplied and unaccepted. No Manual change is proposed, and neither catalogue nor Manual is edited.
+No A-number is allocated. Existing S-38/S-42 semantics and earlier case labels remain intact.
+
+`gate_codes_gl.py` with `cases_gl_gate_codes.py`, registered in `run_models.py`, has **68 cases, all proposed**,
+**110 evaluations**, **16 wrong readings**, **42 refutation pairs**. The baseline and final full runner exit 0;
+S-43 has zero reference misses and every named wrong reading is discriminated. Expectations are authored from
+the owners above before execution, never copied from production outputs. The cases retain the literal drift →
+re-show → exclusion trajectory, five class contrasts, independent simultaneous failures, legacy bytes/receipt,
+merit-only and mixed-merit controls, and unbuilt/built/schema/local-preflight policy boundaries.
+
+These finite symbolic probes establish only discrimination within the declared model. Source discovery,
+authentication, non-authorship, currentness, coverage witnesses, actual retained bytes/replay, lifecycle
+availability and policy grammar validity are supplied facts. The legacy marker, `OWNER_UNBUILT`,
+`SCHEMA1_NO_NEW_CODE`, `CONTINUE_CHECKS` and `LOCAL_PARSE_ERROR` are **model-only statuses**, never proposed reason
+members. No production code is imported, no signatures/ledger are executed, and no independent review or runtime
+qualification is claimed. The model is not a production acceptance oracle.
+
+**Required before dependent build/closure:** both bounded checks and stakeholder acceptance of revision 16
+and the checked wording; actual schema-2 member freeze at the schema owner; real Admission/reference/showing,
+S3 source/coverage, Support/Workflow candidate-ending and historical-reader/retry consumers qualified under
+D §7's A01/A02/A08–A12 and G04/G06/G10/G18. Include fresh U with each exclusion independently and together,
+fresh Q capped at P, REJECT controls, earlier-failure attribution, all-five singleton and mixed merit tests,
+source drift versus unrelated append, schema-1 refusal replay/REISSUE and frozen `/1`–`/3`/F1 controls.
+S42-ADOPTION separately owes the supported-operation guard, reconstructed target grammar, diagnostic carrier,
+prior-policy preservation, actual adoption authorization and cold/warm-cache/historical-reader controls.
+Existing S-42 obligations remain; this draft does not implement them. These are unexecuted qualification
+obligations, not deferred evidence declared passed. No production tests or code, other plans/detailing, PEM,
+release state, stakeholder record, protocol source, distributions or real ledgers changed.
+
+**Required answers.** Material findings: the pre-build exact-code disposition and SCHEMA_POLICY schema/carrier
+ambiguity are addressed by this proposal, still awaiting acceptance; no new Serious Challenge or scientific
+finding. Realized results: finite model outputs and source-bound design evidence, with no scientific result,
+real ledger or production gate qualification. Null envelope: only the five-code vocabulary and named symbolic
+contrasts were examined; no absence/completeness claim outside that scope. Variants: one recommended reading
+and 16 deliberately authored wrong readings (17 semantic configurations), selected by the named boundary
+confusions, 68 synthetic cases and 42 named discriminations; no randomized/held-out data or independent oracle.
+Lineage is bound base → proposed prose/model/cases → full-run diagnostics; cases and model share one author
+and source corpus, so common-mode error remains for the two independent checks.
