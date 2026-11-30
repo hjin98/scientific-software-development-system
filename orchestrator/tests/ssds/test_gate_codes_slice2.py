@@ -219,3 +219,32 @@ class SingleClasses(Classes):
 
     def test_a09_single_blocker(self):
         self.single('BLOCKER', True)
+
+
+class CarryCodes(clearance.CarryClearance):
+    test_a08_carry_reclassification_and_inapplicability_are_target_local = None
+
+    def test_a09_screening_removes_only_named_root_code_with_second_carry_waiting(self):
+        first, _ = self.add_root('NON_MATERIAL_LIMITATION')
+        second, _ = self.add_root('BLOCKER')
+        self.admission = replace(self.admission, product=self.product)
+        path = self.product / 'guide.md'
+        path.write_text(path.read_text() + '\nA target-local carry screening.\n')
+        self.baseline = commit(self.product, 'carry code screening')
+        self.admission.admit(self.human_request([]), self.baseline)
+        value, objects = self.inventory()
+        resolution = {'id': 'screen', 'gap': first, 'target': self.triple(), 'action': 'RECLASSIFY',
+                      'class': 'BLOCKER', 'evidence': [first['result']],
+                      'reason': value['coverage']['basis'], 'replaces': []}
+        answer = self.answer(first, resolution, extra_objects=objects)
+        data = gate_exclusions(self.workflow(), self.triple())
+        self.assertEqual(set(data), {'OBLIGATION_GATE_MISSING_RECORDS', 'OBLIGATION_GATE_COVERAGE'})
+        self.assertEqual([r['gap'] for r in data['OBLIGATION_GATE_MISSING_RECORDS']], [first])
+        clear = {key: item for key, item in resolution.items() if key != 'class'}
+        clear.update(action='NOT_APPLICABLE', replaces=[{'answer': answer['id'], 'resolution': 'screen'}])
+        self.answer(first, clear)
+        data = gate_exclusions(self.workflow(), self.triple())
+        self.assertEqual(set(data), {'OBLIGATION_GATE_COVERAGE'})
+        roots = missing_record_source(self.workflow(), self.triple())['roots']
+        row = next(r for r in roots if r['gap'] == second)
+        self.assertEqual((row['state'], row['applicability'], row['effective_class']), ('CARRY', 'CARRY', None))

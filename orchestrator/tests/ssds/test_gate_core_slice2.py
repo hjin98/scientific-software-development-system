@@ -343,3 +343,44 @@ class EarlyCore(CoreFixture):
         with self.assertRaises(ValueError):
             read_gate_core(self.workflow(), altered, receipt)
 
+
+
+class NativeDrift(clearance.ClearanceFixture):
+    composition = slice1.Prepared.composition
+    send_human = clearance.HumanClearance.send_human
+    answer = clearance.HumanClearance.answer
+
+    def showing(self):
+        w = self.frame_workflow()
+        gate = next(g for g in w.of_kind('GATE') if g.target['subject']['subject'] == 's1')
+        rec = at_schema(record('GATE_DECISION', actor=self.human(), frame={'transformation': self.x},
+                target={**gate.target, 'core': 'sha256:' + '0'*64}, outcome='REJECT',
+                fields={'adequacy': 'INADEQUATE', 'qualification': 'UNQUALIFIED'}))
+        unsigned = {k: v for k, v in rec.items() if k not in ('id', 'actor', 'actor_class', 'binding')}
+        with mock.patch('ssds.cli.ssds_home', return_value=self.home.root):
+            directory, _ = self.composition().prepare('decide', [unsigned], [], self.human())
+        req = json.loads((directory / 'request.json').read_text())
+        rec = with_id({**req['records'][0], 'outcome': 'ACCEPT', 'fields': {
+            'adequacy': 'ADEQUATE', 'qualification': 'UNQUALIFIED'}})
+        return rec, {key: value.encode() for key, value in req['objects'].items()}
+
+    def test_a11_cone_report_changed_disposition_and_loss_each_require_reshowing(self):
+        from ssds.admission.checks import gate_reference_diagnostics
+        root, _ = self.raise_root('BLOCKER')
+        rec, objects = self.showing()
+        self.assertEqual(gate_reference_diagnostics(self.frame_workflow(), rec, objects), {})
+        report = at_schema(record('FINDING', target={'units': ['s1']}, actor=self.human(),
+                                 frame={'transformation': self.x}, fields={'materiality': 'ROUTINE'}))
+        self.assertIn(report['id'], self.send_human([report]).admitted)
+        self.assertEqual(set(gate_reference_diagnostics(self.frame_workflow(), rec, objects)), {'REF_GATE_SHOWING'})
+        rec, objects = self.showing()
+        resolution, _ = self.resolution(root, action='NOT_APPLICABLE')
+        self.answer(root, resolution)
+        self.assertEqual(next(r for r in self.source()['roots'] if r['gap'] == root)['state'], 'RESOLVED')
+        self.assertEqual(set(gate_reference_diagnostics(self.frame_workflow(), rec, objects)), {'REF_GATE_SHOWING'})
+        rec, objects = self.showing()
+        self.assertEqual(gate_reference_diagnostics(self.frame_workflow(), rec, objects), {})
+        lost = at_schema(record('AVAILABILITY', target={'digest': resolution['reason']['digest']},
+                                outcome='UNAVAILABLE', actor=self.human()))
+        self.assertIn(lost['id'], self.send_human([lost]).admitted)
+        self.assertEqual(set(gate_reference_diagnostics(self.frame_workflow(), rec, objects)), {'REF_GATE_SHOWING'})
