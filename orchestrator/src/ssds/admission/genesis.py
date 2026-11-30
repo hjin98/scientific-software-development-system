@@ -129,8 +129,8 @@ def _decoded_keys(value: Any) -> list[str]:
     return []
 
 
-def _object_problems(policy: bytes, analyzers: bytes) -> list[str]:
-    """§24.1(2), SD-286: check exactly the objects genesis will retain, before any Git write."""
+def policy_object_hit(policy: bytes) -> bool:
+    """SD-286's scan of a genesis policy object's bytes (raises on bytes that are not UTF-8 TOML)."""
 
     text = policy.decode("utf-8")
     decoded = tomllib.loads(text)  # only valid TOML reaches the lexical projection
@@ -140,10 +140,44 @@ def _object_problems(policy: bytes, analyzers: bytes) -> list[str]:
     non_value_hit = any(_entropy(token) >= ENTROPY_BITS for token in _TOKEN.findall(_policy_non_values(text)))
     # Keys are non-values too, also once decoded: an escaped quoted key must not take a value's identity exemption.
     key_hit = any(_entropy(token) >= ENTROPY_BITS for key in _decoded_keys(decoded) for token in _TOKEN.findall(key))
-    problems = ["SECRET_DETECTED in the policy object"] if raw_hit or value_hit or non_value_hit or key_hit else []
-    if secret_detected(json.loads(analyzers)):
+    return raw_hit or value_hit or non_value_hit or key_hit
+
+
+def analyzers_object_hit(analyzers: bytes) -> bool:
+    """SD-286's scan of a genesis analyzers object: canonical JSON, checked as parsed."""
+
+    return secret_detected(json.loads(analyzers))
+
+
+def _object_problems(policy: bytes, analyzers: bytes) -> list[str]:
+    """§24.1(2), SD-286: check exactly the objects genesis will retain, before any Git write."""
+
+    problems = ["SECRET_DETECTED in the policy object"] if policy_object_hit(policy) else []
+    if analyzers_object_hit(analyzers):
         problems.append("SECRET_DETECTED in the analyzers object")
     return problems
+
+
+def genesis_object_check(genesis: Any, digest: str, data: bytes) -> str | None:
+    """The §24.1 result of an object a genesis entry retained (C1 addendum §4.3 with §6 (b); SD-285, SD-286).
+
+    SD-286's entry scan rerun over the object's actual bytes, in the role the signed genesis record's ruleset gives
+    that digest (its policy or its analyzers): ``"HIT"`` or ``"NO_HIT"``, whatever the ledger's age or the code that
+    admitted it. ``None`` (no result) for any other object, or for bytes the scan cannot read."""
+
+    ruleset = genesis.get("ruleset") if isinstance(genesis, Mapping) else None
+    if not isinstance(ruleset, Mapping):
+        return None
+    try:
+        if digest == ruleset.get("policy"):
+            hit = policy_object_hit(data)
+        elif digest == ruleset.get("analyzers"):
+            hit = analyzers_object_hit(data)
+        else:
+            return None
+    except (ValueError, UnicodeDecodeError, TypeError, RecursionError):
+        return None
+    return "HIT" if hit else "NO_HIT"
 
 
 # -- the genesis record's own checks --------------------------------------------------------------
@@ -542,4 +576,5 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
 
 
 __all__ = ["AdmissionHome", "Admitted", "GenesisRefused", "GenesisSpec", "Prepared", "admit_genesis", "host_key", "genesis_approval_message",
-           "genesis_digest", "genesis_proposal", "genesis_violations", "prepare_genesis"]
+           "analyzers_object_hit", "genesis_digest", "genesis_object_check", "genesis_proposal", "genesis_violations",
+           "policy_object_hit", "prepare_genesis"]

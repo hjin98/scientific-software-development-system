@@ -199,7 +199,7 @@ class EveryKey(Showing):
 class LowShowing(Showing):
     HOLDERS = (H_LOW,)
 
-    def test_c1_p0_low_policy_bytes_are_not_flagged_and_display_after_no_result(self):
+    def test_c1_p0_low_policy_bytes_are_not_flagged_and_displayed_after_the_genesis_scan(self):
         self.advance()
         policy = self.policy_digest()
         w = Workflow(self.derive())
@@ -210,38 +210,88 @@ class LowShowing(Showing):
             self.assertEqual(set(row), ARTIFACT_MEMBERS)
         shown = inspect_gate_core(Workflow(self.derive()), core, receipt)
         row, = [r for r in shown["displayed"] if r["artifact_ref"]["digest"] == policy]
-        # Genesis retained the policy without the §24.1 object check: no result, whatever the detector would say.
-        self.assertEqual((row["display"], row["check"], row["limitation"]), ("WITHHELD", None, GATE_UNCHECKED))
-        self.assertNotIn("bytes", row)
+        # Composition with SD-286: the genesis object scan, rerun over these bytes, has no hit.
+        self.assertEqual((row["display"], row["check"], row["label"]), ("SHOWN", "NO_HIT", GATE_DISPLAYED))
+        self.assertEqual(row["bytes"], w.s.h.objects[policy].decode())
         self.assertEqual((row["digest"], row["size"], row["encoding"]),
                          (policy, len(w.s.h.objects[policy]), "utf-8"))
+        self.assertIn(GATE_DISPLAYED, summary)
 
 
 class CredentialGenesis(Showing):
-    """C1-N4, `no repaired check` leg: genesis's entry path retains a policy carrying a synthetic credential pattern
-    (a diagnostic of the §6 (b) nonconformance, not an acceptance oracle); `H_LOW` keeps the credential the only
-    trigger. The leg with the §6 (b) check present, and C1-N5, are owed after the genesis scan build (SD-286)."""
+    """C1-N4 (diagnostic, not an acceptance oracle). SD-286's genesis entry now refuses a credential policy (C1-N5,
+    `test_genesis_object_scan`), so a retained credential exists only in a ledger created before that repair. This
+    fixture simulates such a pre-repair ledger: its genesis runs with the entry scan disabled (`_object_problems`
+    patched to report nothing, for genesis only). `H_LOW` keeps the credential the only trigger."""
 
     HOLDERS = (H_LOW,)
     EXTRA = "# fixture-only synthetic credential pattern: " + SYNTHETIC + "\n"
 
-    def test_c1_n4_entry_unscanned_policy_bytes_are_never_displayed(self):
+    def setUp(self):
+        with mock.patch("ssds.admission.genesis._object_problems", return_value=[]):  # pre-repair ledger
+            super().setUp()
+
+    def test_c1_n4_pre_repair_hit_is_never_displayed_and_the_showing_is_refused(self):
+        from ssds.admission.genesis import _object_problems
+        from ssds.derivation import gate_core_projection
+        from ssds.interface.render import GATE_HIT, gate_core_display
+
         self.advance()
         policy = self.policy_digest()
         w = Workflow(self.derive())
         data = w.s.h.objects[policy]
-        self.assertIn(SYNTHETIC.encode(), data, "today's genesis entry path retained it")
+        self.assertIn(SYNTHETIC.encode(), data, "the simulated pre-repair genesis retained it")
         self.assertTrue(secret_detected(data.decode()))
         self.assertFalse(secret_detected(data.decode().replace(SYNTHETIC, "")), "the credential is the only trigger")
-        req, core, receipt, summary = self.prepare()
-        self.assertNotIn(SYNTHETIC, summary)
+        analyzers = w.s.h.objects[w.s.h.ruleset(w.s.n)["analyzers"]]
+        self.assertEqual(_object_problems(data, analyzers), ["SECRET_DETECTED in the policy object"],
+                         "the repaired entry would refuse these exact bytes")
+        before = len(self.entries())
+        with self.assertRaises(Refused) as refused:
+            self.prepare()
+        message = str(refused.exception)
+        self.assertIn(f"before retention: retained object {policy}", message)
+        self.assertIn("§24.2 human-gated security incident is owed", message)
+        self.assertNotIn(SYNTHETIC, message)
+        self.assertEqual(len(self.entries()), before, "nothing appended")
+        # The view of the same showing withholds the bytes and states the hit; it is never presented as clean.
+        gate, = w.of_kind("GATE")
+        held = self.admission.qualification(self.admission.chain())
+        head = {"label": "QUALIFIED", "qualification": "QUALIFIED", "position": held.head, "digest": held.head_digest}
+        core = gate_core_projection(w, gate, head, "sha256:" + "a" * 64)
         self.assertNotIn(SYNTHETIC, canonical_json(core).decode())
-        self.assertNotIn(SYNTHETIC, json.dumps(req))
-        shown = inspect_gate_core(Workflow(self.derive()), core, receipt)
-        self.assertNotIn(SYNTHETIC, json.dumps(shown))
-        row, = [r for r in shown["displayed"] if r["artifact_ref"]["digest"] == policy]
-        self.assertEqual((row["display"], row["check"], row["limitation"]), ("WITHHELD", None, GATE_UNCHECKED))
-        self.assertIn(GATE_UNCHECKED, summary, "the view states the limitation; never presented as clean")
+        display = gate_core_display(w.s, core)
+        self.assertNotIn(SYNTHETIC, json.dumps(display))
+        row, = [r for r in display if r["artifact_ref"]["digest"] == policy]
+        self.assertEqual((row["display"], row["check"], row["limitation"]), ("WITHHELD", "HIT", GATE_HIT))
+        self.assertNotIn("bytes", row)
+        self.assertFalse([r for r in display if r.get("check") == "NO_HIT" and r["artifact_ref"]["digest"] == policy])
+
+
+class NoResult(unittest.TestCase):
+    """The display's no-result path (C1-N4's first leg, now reached only by objects no checking entry path
+    retained, e.g. a lifecycle or absorption entry's): the strongest safe aggregate and the limitation."""
+
+    def test_entry_unscanned_object_is_withheld_with_the_limitation(self):
+        from types import SimpleNamespace
+        from ssds.admission.request import retained_object_check
+        from ssds.interface.render import gate_core_display
+
+        data = b'{"report":"retained by a lifecycle entry"}'
+        digest = "sha256:" + hashlib.sha256(data).hexdigest()
+        genesis = SimpleNamespace(objects={}, entry={"position": 0, "entry_kind": "LIFECYCLE",
+                                  "lifecycle": {"kind": "GENESIS", "ruleset": {"policy": "sha256:" + "1" * 64}}})
+        later = SimpleNamespace(objects={digest: data}, entry={"position": 1, "entry_kind": "LIFECYCLE",
+                                "lifecycle": {"kind": "WITNESS_SET_REDESIGNATION"}})
+        self.assertEqual(retained_object_check([genesis, later], digest), (data, None))
+        state = SimpleNamespace(n=1, h=SimpleNamespace(chain=SimpleNamespace(entries=(genesis, later))))
+        core = {"disclosures": {"rows": [{"source_record": "sha256:" + "2" * 64, "source_slot": None,
+                "source_entry": None, "asserter": "human:SHA256:x", "artifact_ref": {"store": "LEDGER", "digest": digest},
+                "source_state": "RETAINED_UNTYPED"}]}}
+        row, = gate_core_display(state, core)
+        self.assertEqual((row["display"], row["check"], row["limitation"], row["size"]),
+                         ("WITHHELD", None, GATE_UNCHECKED, len(data)))
+        self.assertNotIn("bytes", row)
 
 
 class Display(slice2.CoreFixture):
@@ -462,3 +512,31 @@ class Pairing(projection.Projection):
                                "asserter": self.human(), "artifact_ref": ref, "source_state": "RETAINED_UNTYPED"})
         self.assertNotIn({"record": unrelated["id"]}, [r["source"] for r in core["missing_records"]["sources"]])
         self.assertEqual(core["missing_records"], self.source(), "P(H,T) is the S3 owner's, unchanged")
+
+
+from . import test_genesis_object_scan as genesis_scan  # noqa: E402
+
+
+class EntryReceipt(genesis_scan.ObjectScan):
+    """C1-N5 at the real genesis owner (SD-286): beside `test_genesis_object_scan`'s refusals and its `H_HIGH`
+    admission, the bound `H_LOW` and `H_HIGH` policies are both admitted, and the C1-N4 credential policy is refused
+    at entry with nothing written."""
+
+    def test_c1_n5_bound_pair_admitted_and_the_n4_policy_refused(self):
+        from ssds.admission.genesis import admit_genesis
+        from ._fixtures import sshsig
+
+        self.assert_prepare_refused(f'schema = 1\n[domains.D4]\ngates = ["ordinary"]\ngate_holders = ["{H_LOW}"]\n'
+                                    f"# fixture-only synthetic credential pattern: {SYNTHETIC}\n")
+        for identity in (H_HIGH, H_LOW):  # the last prepared, H_LOW's, is admitted (H_HIGH's: genesis_scan's cell)
+            with self.subTest(identity=identity):
+                prepared = self.prepare_policy(f'schema = 1\n[domains.D4]\ngates = ["ordinary"]\n'
+                                               f'gate_holders = ["{identity}"]\n')
+                self.assertTrue(prepared.valid, prepared.problems)
+        admitted = admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
+        self.assertEqual(admitted.qualification, "QUALIFIED")
+
+
+for _name in dir(EntryReceipt):
+    if _name.startswith("test_") and _name != "test_c1_n5_bound_pair_admitted_and_the_n4_policy_refused":
+        setattr(EntryReceipt, _name, None)
