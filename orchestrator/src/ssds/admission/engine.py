@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.evolution import (active_schema, schema_after, migration_problems as schema_migration_problems,
+from ssds.ledger.read import (active_schema, schema_after, migration_problems as schema_migration_problems,
                                    record_version_code, entry_record_problems, refused_before_activation)
 from ssds.derivation import (Frame, History, HumanCarrier, NO_ACCEPT_KINDS, State, Support, carrier_pair, Transformation, TreeSource, Undecidable, Workflow,
                              adopted_elements_ok, adoption_codes, corrupt_from, reads_units, adoption_frame, derive,
@@ -1306,7 +1306,7 @@ class Admission:
                 if not own:
                     rid = record["id"]
                     if schema == 2 and record['kind'] == 'TASK_RESULT':
-                        from ssds.derivation.missing_records import reference_codes
+                        from ssds.derivation import missing_record_reference_codes as reference_codes
                         own += sorted(reference_codes(Workflow(support), record))
                     if rid in known or any(p["id"] == rid for p in passing):
                         own.append("REF_DUPLICATE")
@@ -1444,7 +1444,7 @@ class Admission:
             listed = retained(s.h, position, stored) if "REF_BASE" not in reasons and isinstance(position, int) \
                 and not isinstance(position, bool) and 0 <= position <= s.n else {}
             auth = authenticate(request, passing, trust_roots(entries), s.n, stored_attestations(stored, bindings),
-                                listed, reissued_tasks(entries), ruleset_at=s.h.ruleset)
+                                listed, reissued_tasks(entries), ruleset_at=s.h.ruleset, schema=active_schema(entries))
             reasons |= auth.reasons
             covered = {rid for rid, _ in auth.refused}
             refused += list(auth.refused)

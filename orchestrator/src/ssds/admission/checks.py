@@ -370,7 +370,7 @@ def target_references(record: Mapping[str, Any]) -> tuple[set[str], set[tuple[st
     if all(isinstance(triple.get(k), str) for k in ("subject", "scope_id", "rev")):
         triples.add((triple["subject"], triple["scope_id"], triple["rev"]))
     if record.get('kind') == 'TASK_RESULT' and record.get('schema') == 2:
-        from ssds.ledger.schema import missing_inventory
+        from ssds.ledger.read import missing_inventory
         inventory = (fields.get('slots') or {}).get('missing_records')
         if missing_inventory(inventory):
             targets = [t for entry in inventory['entries'] for t in entry['targets']]

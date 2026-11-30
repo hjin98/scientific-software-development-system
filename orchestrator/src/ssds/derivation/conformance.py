@@ -286,7 +286,7 @@ def _filled(slot: str, value: Any) -> bool:
     null or empty value is empty: an unanswered part is a gap, never a ``NONE``."""
 
     if slot == 'missing_records':
-        from ssds.ledger.schema import missing_inventory
+        from ssds.ledger.read import missing_inventory
         return missing_inventory(value)
     return value not in (None, "", [], {}) and slot_value_ok(slot, value)
 

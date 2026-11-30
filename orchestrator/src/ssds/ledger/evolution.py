@@ -115,6 +115,11 @@ def entry_record_problems(record: Any, schema: int, entries: Any) -> list[str]:
 
 def record_version_code(record: Any, schema: int, *, reissue: bool = False) -> str | None:
     value = record.get('schema') if isinstance(record, dict) else None
+    # Preserve schema-1's original equality grammar on every legacy path.
+    if schema == 1:
+        return None if value == 1 else 'SCHEMA_RECORD'
+    if schema == 2 and value == 1 and reissue:
+        return None  # retained legacy body, not a newly constructed discriminator
     if type(value) is not int:
         return 'SCHEMA_RECORD'
     if value == schema or schema == 2 and value == 1 and reissue:

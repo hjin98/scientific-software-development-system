@@ -21,16 +21,23 @@ class ItemReturns(CutoverFixture):
         self.admission = replace(self.admission, publisher=None)
         SchemaFixture.migrate(self)
         for outcome in self.OUTCOMES:
-            for typed in (False, True):
-                with self.subTest(outcome=outcome, typed=typed):
+            for value_kind in ('absent', 'null', 'string', 'list', 'object', 'NONE_FOUND', 'NONE_MADE',
+                               'NOT_APPLICABLE', 'ref', 'COMPLETE', 'PARTIAL', 'UNKNOWN'):
+                typed = value_kind in ('COMPLETE', 'PARTIAL', 'UNKNOWN')
+                with self.subTest(outcome=outcome, value=value_kind):
                     w = self.w()
                     o = next(i.obligation for i in w.items.all if i.unit == 'plan.work.item')
                     issued = self.issue_for(o)
                     values = {slot: {'none': 'NONE_FOUND'} for slot in w.briefing.owed_slots(o)
                               if slot != 'missing_records'}
-                    objects = {}
+                    inv, objects = SchemaFixture.inventory(self, value_kind if typed else 'COMPLETE')
                     if typed:
-                        values['missing_records'], objects = SchemaFixture.inventory(self)
+                        values['missing_records'] = inv
+                    elif value_kind != 'absent':
+                        values['missing_records'] = {'null': None, 'string': '', 'list': [], 'object': {},
+                            'NONE_FOUND': {'none': 'NONE_FOUND'}, 'NONE_MADE': {'none': 'NONE_MADE'},
+                            'NOT_APPLICABLE': {'none': 'NOT_APPLICABLE'},
+                            'ref': {'ref': inv['coverage']['basis']}}[value_kind]
                     result = at_schema(self.bind(record('TASK_RESULT', target={'task': issued.envelope['task_id']},
                                                         outcome=outcome, fields={'slots': values}), issued))
                     got = self.admit(self.signed(issued, [result], extra={'objects': objects}))
@@ -79,7 +86,10 @@ class PrincipalReturns(CutoverFixture):
                                              {'finding': REF, 'materiality': 'ROUTINE', 'units': ['plan.work']}]}}), issued)
         self.assertEqual(self.admit(self.signed(issued, [review, review_result])).decision, 'ACCEPT')
         SchemaFixture.migrate(self)
-        for typed in (False, True):
+        marker = at_schema(record('FINDING', target={'units': ['plan.work']}, actor=self.human(),
+                                  fields={'materiality': 'MATERIAL'}))
+        self.assertIn(marker['id'], self.by_human(marker).admitted)
+        for outcome, typed in ((o, t) for o in ('COMPLETE', 'BLOCKED') for t in (False, True)):
             w = self.w()
             o = next(o for o in w.of_kind('COORDINATE') if o.holder == 'PRINCIPAL')
             issued = self.issue_for(o)
@@ -88,8 +98,12 @@ class PrincipalReturns(CutoverFixture):
             if typed:
                 values['missing_records'], objects = SchemaFixture.inventory(self)
             result = at_schema(self.bind(record('TASK_RESULT', target={'task': issued.envelope['task_id']},
-                                                outcome='BLOCKED', fields={'slots': values}), issued))
-            got = self.admit(self.signed(issued, [result], extra={'objects': objects}))
+                                                outcome=outcome, fields={'slots': values}), issued))
+            decision = at_schema(self.bind(record('MATERIALITY_RECLASSIFICATION', target={'record': marker['id']},
+                                                   outcome='ROUTINE'), issued))
+            got = self.admit(self.signed(issued, [result, decision], extra={'objects': objects}))
+            if not typed:
+                self.assertIn('CONFORMANCE_RESULT', dict(got.refused).get(decision['id'], ()), got)
             self.assertIn(result['id'], got.admitted, got)
             missing = [h for h in self.w().conformance(result['id']).result_only
                        if h.cls == INCOMPLETE and 'missing_records' in h.finding]

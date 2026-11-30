@@ -303,7 +303,7 @@ class History:
                 "system": DERIVATION_VERSION}
 
     def schema(self, position: int) -> int:
-        from ssds.ledger.evolution import active_schema
+        from ssds.ledger.read import active_schema
         return active_schema(self.chain.entries, position)
 
     def checkpoint(self, position: int) -> bytes:

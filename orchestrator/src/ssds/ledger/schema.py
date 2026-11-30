@@ -1,4 +1,4 @@
-"""The closed ledger schema, version 1 (catalogue §3.2-§3.6, §21.2).
+"""The closed ledger schema, versions 1 and 2 (catalogue §3.2-§3.6, §21.2).
 
 Every record is a canonical JSON object with the common envelope of §3.2 and
 the kind-specific fields under ``fields``. The schema is closed: an unknown
@@ -856,7 +856,7 @@ def record_violations(record: Any) -> list[str]:
         problems.append(f"unknown fields {sorted(unknown)}")
     for name, check in _ENVELOPE_REQUIRED.items():
         if name == "schema":
-            if type(record.get(name)) is not int or record[name] not in READABLE_SCHEMAS:
+            if record.get(name) != 1 and not (type(record.get(name)) is int and record[name] == 2):
                 problems.append("field schema outside its grammar")
             continue
         if name in record and not check(record[name]):
@@ -1044,8 +1044,6 @@ def entry_violations(entry: Any) -> list[str]:
     if set(entry) != required:
         problems.append(f"entry fields must be exactly {sorted(required)}")
         return problems
-    if type(entry["schema"]) is not int:
-        return ['entry schema is an integer']
     if entry["schema"] not in READABLE_SCHEMAS:
         problems.append("UNREADABLE_SCHEMA")
         return problems
@@ -1081,3 +1079,20 @@ def entry_violations(entry: Any) -> list[str]:
     if not isinstance(entry["records"], list):
         problems.append("records is a list")
     return problems
+
+
+def missing_question(value: Any) -> bool:
+    """Closed retained A14 question content; parsing grants no authority."""
+    return shape({'kind': one_of('MISSING_RECORD_QUESTION'),
+                  'version': lambda v: type(v) is int and v == 1,
+                  'target': TRIPLE,
+                  'gaps': lambda v: _unique_typed(v, gap_ref, nonempty=True)})(value)
+
+
+def missing_disposition(value: Any) -> bool:
+    """Closed retained A14 answer content, with local resolution identities."""
+    return shape({'kind': one_of('MISSING_RECORD_DISPOSITION'),
+                  'version': lambda v: type(v) is int and v == 1,
+                  'target': TRIPLE,
+                  'resolutions': lambda v: _unique_typed(v, missing_resolution, nonempty=True)})(value) \
+        and len({r['id'] for r in value['resolutions']}) == len(value['resolutions'])

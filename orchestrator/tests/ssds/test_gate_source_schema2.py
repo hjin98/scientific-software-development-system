@@ -64,7 +64,7 @@ class SchemaFixture(GateFixture):
 
 class Migration(SchemaFixture):
     def test_a01_boundary_and_historical_prefix_schema(self):
-        old = self.as_human(record('FINDING', target={'units': ['guide']}, fields={'materiality': 'ROUTINE'}))
+        old = at_schema(self.as_human(record('FINDING', target={'units': ['guide']}, fields={'materiality': 'ROUTINE'})), True)
         req = self.human_request([old])
         got = self.admit(req)
         self.assertIn(old['id'], got.admitted)
@@ -94,6 +94,7 @@ class Migration(SchemaFixture):
         self.assertEqual((h.checkpoint_key(m - 1)['schema'], h.checkpoint_key(m)['schema'],
                           h.checkpoint_key(h.last)['schema']), (1, 2, 2))
         self.assertEqual(self.entries()[0].lifecycle['schema'], 1)
+        self.assertIs(self.workflow().s.record(old['id'])['schema'], True)
         self.assertIsNone(self.admission.chain().halt)
         # An old reader preserves the schema-1 prefix, then stops current
         # assertion at the first schema-2 entry without calling it corruption.
@@ -197,10 +198,10 @@ class Results(SchemaFixture):
 
 
 class Reissue(SchemaFixture):
-    def prepare_orphans(self):
+    def prepare_orphans(self, version=1):
         self.original = self.issue('MANUAL')
         self.lifecycle('RETIRE', self.issuer.trust_root(), outstanding=[])
-        self.orphans = [self.bind(rec, self.original) for rec in (
+        self.orphans = [at_schema(self.bind(rec, self.original), version) for rec in (
             record('FINDING', target={'units': ['guide']}, fields={'materiality': 'MATERIAL'}),
             record('CHALLENGE', target=self.triple(),
                    fields={'blocking': True, 'serious': False, 'inquiry': 'EXPLORATORY'}),
@@ -231,6 +232,15 @@ class Reissue(SchemaFixture):
         cold = derive(self.admission.chain(), self.trees)
         warm = derive(self.admission.chain(), self.trees, checkpoint=cold.s.h.checkpoint(cold.s.n))
         self.assertEqual(cold.s.records, warm.s.records)
+        self.assertIsNone(self.admission.chain().halt)
+
+    def test_a01_retained_legacy_boolean_reissue_is_not_a_new_record(self):
+        self.prepare_orphans(version=True)
+        self.migrate()
+        _, req = self.resubmitted_request()
+        self.assertTrue(all(r['schema'] is True for r in req['records']))
+        got = self.admit(req)
+        self.assertEqual(set(got.admitted), {r['id'] for r in req['records']}, got)
         self.assertIsNone(self.admission.chain().halt)
 
     def test_r2n1_exception_excludes_refusals_after_activation(self):

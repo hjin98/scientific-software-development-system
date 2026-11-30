@@ -66,11 +66,13 @@ from .schema import (
     record_violations,
     is_unit,
     slot_value_ok,
+    missing_inventory, missing_question, missing_disposition,
     tier,
     with_id,
 )
 from .signatures import entry_message, human_key_id, verify_host, verify_sshsig  # noqa: F401 - authentication API
-from .evolution import active_schema, entry_record_problems, migration_problems
+from .evolution import (active_schema, schema_after, entry_record_problems, migration_problems,
+                        record_version_code, refused_before_activation)
 
 LEDGER_REF_PREFIX = "refs/ssds/ledger/"
 _OBJECT_PATH = re.compile(r"^objects/([0-9a-f]{64})\.json$")

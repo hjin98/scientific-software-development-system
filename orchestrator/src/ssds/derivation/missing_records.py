@@ -8,9 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ssds.core.api.v1 import canonical_json
-from ssds.ledger.schema import (TRIPLE, gap_ref, missing_inventory, missing_resolution,
-                                shape, is_int, one_of, _unique_typed)
+from ssds.ledger.read import missing_inventory, missing_question, missing_disposition
 
 
 def inventory(record: dict) -> dict | None:
@@ -37,9 +35,7 @@ def question_content(state: Any, question: dict) -> dict | None:
     if len(found) != 1:
         return None
     value = found[0]
-    check = shape({'kind': one_of('MISSING_RECORD_QUESTION'), 'version': lambda v: type(v) is int and v == 1,
-                   'target': TRIPLE, 'gaps': lambda v: _unique_typed(v, gap_ref, nonempty=True)})
-    return value if check(value) else None
+    return value if missing_question(value) else None
 
 
 def human_content(w: Any, answer: dict) -> tuple[dict, dict] | None:
@@ -48,9 +44,7 @@ def human_content(w: Any, answer: dict) -> tuple[dict, dict] | None:
         return None
     ref = answer['fields'].get('content_ref') or {}
     value = retained_json(w.s, ref.get('digest'))
-    check = shape({'kind': one_of('MISSING_RECORD_DISPOSITION'), 'version': lambda v: type(v) is int and v == 1,
-                   'target': TRIPLE, 'resolutions': lambda v: _unique_typed(v, missing_resolution, nonempty=True)})
-    if not check(value) or len({r['id'] for r in value['resolutions']}) != len(value['resolutions']):
+    if not missing_disposition(value):
         return None
     # An answered attention can leave the live obligation set. Recover its real
     # identity at the answer's admission base, with the existing Workflow owner.
