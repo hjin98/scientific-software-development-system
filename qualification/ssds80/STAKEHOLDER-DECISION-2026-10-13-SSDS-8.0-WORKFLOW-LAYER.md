@@ -2212,14 +2212,16 @@ The decisions:
   `ssds-gate-core/1` re-verification. It does not lift either gate ACCEPT stop.
 - **SD-286 (Q38, the linked defect):** genesis retains policy text without the object scan Manual §24.1(2) already
   requires. This is an existing-obligation defect, not a new decision; it is repaired outright at its
-  Admission/security owner, with **no interim boundary**, and the repair is built and checked before slice 2b's
-  passing gates. The repair scans decoded values (not only raw bytes) with both the credential patterns and the
-  entropy check, so a credential written with TOML escapes cannot slip past it (Codex note N1). The implementer pins
-  the high-entropy threshold it uses (N2).
-- **SD-287 (Q37):** option **A**. `Judgments._independent` is repaired on `ssds-rules/4` as a D4 conformance repair
-  (Manual §5.10 (f): an author of the judged content is never independent; a `NON_AUTHORSHIP_ATTESTATION` admits a
-  human only where authorship is unknown), with tests and a cache bump. `/1`-`/3` stay frozen (SD-229, SD-267); there
-  the defect (every independence-requiring judgment, offer-review acceptance on `/3`, Admission's ADJUDICATION and
+  Admission/security owner, with **no interim boundary**, and the repair is built and checked before slice 2b. The
+  repair scans decoded values (not only raw bytes) with both the credential patterns and the entropy check, so a
+  credential written with TOML escapes cannot slip past it (Codex note N1). The addendum's §6 (b) scanner sketch is
+  not thereby accepted as complete: the repair's own build and cross-family check qualify it, comment coverage
+  included. The detector and its threshold are unchanged (SD-285).
+- **SD-287 (Q37):** option **A**. `Judgments._independent` is repaired on `ssds-rules/4` as a D4 conformance repair:
+  an author of the judged content is never independent (Manual §5.10 (f)), and a `NON_AUTHORSHIP_ATTESTATION` admits a
+  human only where authorship is unknown (the Manual's and catalogue's attestation rule). It comes with tests and a
+  cache bump. `/1`-`/3` stay frozen (SD-229, SD-267; Q37's text cited SD-266, which is RQ-3, in error); there the
+  defect (every independence-requiring judgment, offer-review acceptance on `/3`, Admission's ADJUDICATION and
   PLAN_ACCEPTANCE checks) is disclosed as a known limitation at L10, like F-REVAL-1.
 
 Not built: option A, the genesis scan repair and the `/4` independence repair are built by later Phase G work. No
