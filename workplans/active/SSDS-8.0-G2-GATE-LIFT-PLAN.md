@@ -7282,6 +7282,10 @@ the security question not new), `7B0-SLICE2-C1-REPAIR-75F9C53E-CLAUDE.md`, `7B0-
   in it, `gate_codes_gl.py` and `run_models.py`. A cross-family inline check rides with build (1)'s check.
 - **Tests:** the full protocol suite passes (435, 3 network skips); `run_models.py` exits 0, `cases_gl_gate_codes`
   82 cases, 0 misses.
+- **Check:** Claude same-family check of `1bb65396` NO-PASS (B1: SD-286 misread the recheck's N2 as a pinned
+  threshold; notes N1-N8), repaired at `848d0c63`, recheck PASS (residual notes: SD-286's "comment coverage included"
+  grants no comment exemption, which addendum §6 (b) reserves to an explicit decision; this line). Record
+  `DOCS229-CHECK-1BB65396-CLAUDE.md`.
 - **Next:** the builds above. Integration of 223-229 not answered yet.
 
 **Revision 228 (2026-11-30): Phase G part 7b-0 slice 2a built, reviewed and passed; the G2 front matter repaired; Q37
