@@ -45,10 +45,12 @@ class Classes(SchemaFixture):
             root, _ = self.add_root(cls)
             roots.append(root)
             data = gate_exclusions(self.workflow(), self.triple())
-            actual = [row['gap'] for row in data.get('OBLIGATION_GATE_MISSING_RECORDS', [])]
+            actual = [row['gap'] for row in data.get('missing_records', [])]
             self.assertEqual({r['result'] for r in actual}, {r['result'] for r in roots[3:]})
-            expected = {'OBLIGATION_GATE_COVERAGE'} | ({'OBLIGATION_GATE_MISSING_RECORDS'} if len(roots) >= 4 else set())
-            self.assertEqual(self.codes(), expected)
+            expected = {'coverage'} | ({'missing_records'} if len(roots) >= 4 else set())
+            expected_codes = {'OBLIGATION_GATE_COVERAGE'} | (
+                {'OBLIGATION_GATE_MISSING_RECORDS'} if len(roots) >= 4 else set())
+            self.assertEqual(self.codes(), expected_codes)
             self.assertEqual(self.codes(qualification='QUALIFIED'), set())
             self.assertEqual(self.codes(outcome='REJECT'), set())
         rec = at_schema(with_id({**self.reject(), 'outcome': 'ACCEPT', 'fields': {
@@ -73,9 +75,9 @@ class DirectConflicts(clearance.ClearanceFixture):
             self.answer(root, recovered)
         self.cover()
         data = gate_exclusions(self.frame_workflow(), self.target())
-        self.assertEqual(set(data), {'OBLIGATION_GATE_MISSING_RECORDS', 'OBLIGATION_GATE_COVERAGE'})
-        self.assertEqual([row['gap'] for row in data['OBLIGATION_GATE_MISSING_RECORDS']], [blocker])
-        coverage = data['OBLIGATION_GATE_COVERAGE'][0]['coverage']
+        self.assertEqual(set(data), {'missing_records', 'coverage'})
+        self.assertEqual([row['gap'] for row in data['missing_records']], [blocker])
+        coverage = data['coverage'][0]['coverage']
         self.assertEqual({r['result'] for r in coverage['conflicts']}, {blocker['result'], benign['result']})
         self.assertEqual(coverage['unexamined'], [])
         self.assertEqual(coverage['unavailable'], [])
@@ -88,8 +90,8 @@ class DirectConflicts(clearance.ClearanceFixture):
         answer = self.answer(root, up)
         self.cover()
         data = gate_exclusions(self.frame_workflow(), self.target())
-        self.assertEqual(set(data), {'OBLIGATION_GATE_MISSING_RECORDS'})
-        self.assertEqual(data['OBLIGATION_GATE_MISSING_RECORDS'][0]['gap'], root)
+        self.assertEqual(set(data), {'missing_records'})
+        self.assertEqual(data['missing_records'][0]['gap'], root)
         down, _ = self.resolution(root, replaces=[{'answer': answer['id'], 'resolution': 'r'}])
         self.answer(root, down)
         self.cover()
@@ -113,11 +115,11 @@ class Carried(clearance.CarryClearance):
         self.answer(root, {**base, 'action': 'RECLASSIFY', 'class': 'NON_MATERIAL_LIMITATION'}, extra_objects=objects)
         self.answer(root, {**base, 'action': 'RECOVERED'}, extra_objects=objects)
         data = gate_exclusions(self.workflow(), self.triple())
-        self.assertEqual(set(data), {'OBLIGATION_GATE_MISSING_RECORDS', 'OBLIGATION_GATE_COVERAGE'})
-        row, = data['OBLIGATION_GATE_MISSING_RECORDS']
+        self.assertEqual(set(data), {'missing_records', 'coverage'})
+        row, = data['missing_records']
         self.assertEqual((row['gap'], row['state'], row['applicability'], row['effective_class']),
                          (root, 'CONFLICT', 'CARRY', 'BLOCKER'))
-        self.assertIn(root, data['OBLIGATION_GATE_COVERAGE'][0]['coverage']['conflicts'])
+        self.assertIn(root, data['coverage'][0]['coverage']['conflicts'])
         self.assertEqual(missing_record_source(self.workflow(), old)['roots'][0]['gap'], root)
 
 
@@ -139,8 +141,8 @@ class RequiredEvidence(projection.RequiredEvidence):
         from ._fixtures import record
         from .test_admission_requests import stored
         data = self.terms()
-        self.assertEqual(set(data), {'OBLIGATION_GATE_EVIDENCE', 'OBLIGATION_GATE_COVERAGE'})
-        self.assertEqual(data['OBLIGATION_GATE_EVIDENCE'][0]['status'], 'UNAVAILABLE')
+        self.assertEqual(set(data), {'required_evidence', 'coverage'})
+        self.assertEqual(data['required_evidence'][0]['status'], 'UNAVAILABLE')
         ex = self.executor(Execution(evidence.GOOD, None, 0))
         job = next(j for j in ex.runs(self.derive()) if j.obligation.kind == 'REALIZE')
         got = ex.run(self.derive(), job)
@@ -152,7 +154,7 @@ class RequiredEvidence(projection.RequiredEvidence):
         att = at_schema(record('NON_AUTHORSHIP_ATTESTATION', target={'record': passing['id']},
                                actor=self.human(), outcome='NOT_AUTHOR'))
         self.assertIn(passing['id'], self.admit_human(passing, att).admitted)
-        self.assertNotIn('OBLIGATION_GATE_EVIDENCE', self.terms())
+        self.assertNotIn('required_evidence', self.terms())
         # The same real designated-runner contract, different retained result.
         # Fixture data substitutes only for its sandbox execution, below owners.
         objects = stored(evidence.BAD)
@@ -163,7 +165,7 @@ class RequiredEvidence(projection.RequiredEvidence):
                     actor=self.human(), outcome='FAIL', fields={'mode': 'ORDINARY', 'reading': real['target']['spec'],
                     'failing_outputs': ['x']}, basis=[{'mode': 'record', 'target': {'record': failed_real['id']}, 'class': 'EXACT'}]))
         self.assertIn(failing['id'], self.admit_human(failing).admitted)
-        row, = self.terms()['OBLIGATION_GATE_EVIDENCE']
+        row, = self.terms()['required_evidence']
         self.assertEqual(row['status'], 'provisional', 'preserve the frozen Briefing reader label')
         self.assertTrue(any(r['status'] == 'disputed' for r in row['records']))
 
@@ -185,8 +187,8 @@ class StaleEvidence(evidence.AdmittedRuns):
         w = projection.Workflow(self.derive())
         target = dict(zip(('subject', 'scope_id', 'rev'), w.s.subject_triple('code')))
         data = gate_exclusions(w, target)
-        self.assertEqual(data['OBLIGATION_GATE_EVIDENCE'][0]['status'], 'stale')
-        self.assertIn('OBLIGATION_GATE_COVERAGE', data)
+        self.assertEqual(data['required_evidence'][0]['status'], 'stale')
+        self.assertIn('coverage', data)
 
 
 class SingleClasses(Classes):
@@ -197,11 +199,13 @@ class SingleClasses(Classes):
         data = gate_exclusions(self.workflow(), self.triple())
         source = missing_record_source(self.workflow(), self.triple())
         self.assertEqual(len(source['roots']), 1)
-        expected = {'OBLIGATION_GATE_COVERAGE'} | ({'OBLIGATION_GATE_MISSING_RECORDS'} if excludes else set())
+        expected = {'coverage'} | ({'missing_records'} if excludes else set())
         self.assertEqual(set(data), expected)
-        self.assertEqual(self.codes(), expected)
+        expected_codes = {'OBLIGATION_GATE_COVERAGE'} | (
+            {'OBLIGATION_GATE_MISSING_RECORDS'} if excludes else set())
+        self.assertEqual(self.codes(), expected_codes)
         if excludes:
-            self.assertEqual([row['gap'] for row in data['OBLIGATION_GATE_MISSING_RECORDS']], [root])
+            self.assertEqual([row['gap'] for row in data['missing_records']], [root])
         self.assertEqual(self.codes(qualification='QUALIFIED'), set())
         self.assertEqual(self.codes(outcome='REJECT'), set())
 
@@ -238,13 +242,13 @@ class CarryCodes(clearance.CarryClearance):
                       'reason': value['coverage']['basis'], 'replaces': []}
         answer = self.answer(first, resolution, extra_objects=objects)
         data = gate_exclusions(self.workflow(), self.triple())
-        self.assertEqual(set(data), {'OBLIGATION_GATE_MISSING_RECORDS', 'OBLIGATION_GATE_COVERAGE'})
-        self.assertEqual([r['gap'] for r in data['OBLIGATION_GATE_MISSING_RECORDS']], [first])
+        self.assertEqual(set(data), {'missing_records', 'coverage'})
+        self.assertEqual([r['gap'] for r in data['missing_records']], [first])
         clear = {key: item for key, item in resolution.items() if key != 'class'}
         clear.update(action='NOT_APPLICABLE', replaces=[{'answer': answer['id'], 'resolution': 'screen'}])
         self.answer(first, clear)
         data = gate_exclusions(self.workflow(), self.triple())
-        self.assertEqual(set(data), {'OBLIGATION_GATE_COVERAGE'})
+        self.assertEqual(set(data), {'coverage'})
         roots = missing_record_source(self.workflow(), self.triple())['roots']
         row = next(r for r in roots if r['gap'] == second)
         self.assertEqual((row['state'], row['applicability'], row['effective_class']), ('CARRY', 'CARRY', None))

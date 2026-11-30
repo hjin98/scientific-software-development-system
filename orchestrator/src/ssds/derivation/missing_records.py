@@ -785,7 +785,10 @@ def missing_records(workflow: Any, target: dict) -> dict:
 
 
 def gate_exclusions(workflow: Any, target: dict) -> dict[str, list[dict]]:
-    """S-43's independent U exclusions with exact source attribution.
+    """S-43's independent U terms with exact source attribution.
+
+    Keys are required_evidence, missing_records and coverage; Admission owns
+    their translation to refusal codes.
 
     This S3 read does not grant a gate, classify scientific content, or feed S2.
     Admission step 7 owns whether this read is applicable to a new decision.
@@ -804,13 +807,13 @@ def gate_exclusions(workflow: Any, target: dict) -> dict[str, list[dict]]:
                     or any(workflow.d.a.unavailable_needed(workflow.d.a.real(rid))
                            for rid in row['via'] if workflow.d.a.real(rid) is not None))]
     if evidence:
-        out['OBLIGATION_GATE_EVIDENCE'] = evidence
+        out['required_evidence'] = evidence
     roots = [row for row in source['roots']
              if (row['state'] == 'OPEN' and row['applicability'] == 'DIRECT' or row['state'] == 'CONFLICT')
              and row['effective_class'] in ('MATERIAL_UNCERTAINTY', 'BLOCKER')]
     if roots:
-        out['OBLIGATION_GATE_MISSING_RECORDS'] = roots
+        out['missing_records'] = roots
     coverage = source['coverage']
     if coverage['state'] != 'COMPLETE':
-        out['OBLIGATION_GATE_COVERAGE'] = [{'coverage': coverage, 'carry': source['carry']}]
+        out['coverage'] = [{'coverage': coverage, 'carry': source['carry']}]
     return out

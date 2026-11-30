@@ -106,6 +106,21 @@ class ReaderVersions(test_ledger.LedgerFixture):
 
 
 class PredecessorEntries(SchemaFixture):
+    send_human = clearance.HumanClearance.send_human
+    answer = clearance.HumanClearance.answer
+    target = SchemaFixture.triple
+    w = SchemaFixture.workflow
+
+    def holder_policy(self):
+        return super().holder_policy() + f'owner = "{self.human()}"\n'
+
+    def setUp(self):
+        super().setUp()
+        self.notes, self.fixture_objects = 0, {}
+
+    def last(self):
+        return self.entries()[-1]
+
     def test_b1_n3_predecessor_named_only_by_entry_is_carried_per_entry(self):
         self.migrate()
         old = self.triple()
@@ -135,8 +150,37 @@ class PredecessorEntries(SchemaFixture):
         source = missing_record_source(self.workflow(), new)
         self.assertEqual([(r['gap']['entry'], r['state'], r['effective_class']) for r in source['roots']],
                          [('old', 'CARRY', None)])
-        carry = next(r for r in source['carry'] if r['source'] == {'record': result['id']})
+        carried = [r for r in source['carry'] if r['source'] == {'record': result['id']}]
+        self.assertEqual(len(carried), 1)
+        carry, = carried
         self.assertEqual((carry['predecessor'], carry['screened']), (old, False))
+        before = gate_exclusions(self.workflow(), new)
+        self.assertEqual(set(before), {'coverage'})
+        self.assertEqual(gate_exclusions(self.workflow(), old)['missing_records'][0]['gap'],
+                         {'result': result['id'], 'entry': 'old'})
+        # S-43: unscreened CARRY has null class. Conflicting effective target-local
+        # tips retain its original BLOCKER and independently unknown coverage.
+        from .test_gate_source_clearance import CarryClearance
+        root = {'result': result['id'], 'entry': 'old'}
+        base = {'id': 'r', 'gap': root, 'target': new, 'evidence': [result['id']],
+                'reason': reason, 'replaces': []}
+        for action in ({'action': 'RECLASSIFY', 'class': 'NON_MATERIAL_LIMITATION'}, {'action': 'RECOVERED'}):
+            CarryClearance.answer(self, root, {**base, **action}, extra_objects=objects)
+        exclusions = gate_exclusions(self.workflow(), new)
+        self.assertEqual(set(exclusions), {'missing_records', 'coverage'})
+        row, = exclusions['missing_records']
+        self.assertEqual((row['gap'], row['state'], row['applicability'], row['effective_class']),
+                         (root, 'CONFLICT', 'CARRY', 'BLOCKER'))
+        self.assertIn(root, exclusions['coverage'][0]['coverage']['conflicts'])
+        from ssds.admission.legality import Legality
+        from ssds.admission.currency import Currency
+        w = self.workflow()
+        accept = at_schema(with_id({**self.reject(), 'outcome': 'ACCEPT', 'fields': {
+            'adequacy': 'ADEQUATE', 'qualification': 'UNQUALIFIED'}}))
+        self.assertEqual(Legality(w.d, Currency(w.d).locate).codes(accept, w.d),
+                         {'OBLIGATION_GATE_MISSING_RECORDS', 'OBLIGATION_GATE_COVERAGE'})
+
+
 
     def test_b1_resolution_only_predecessor_seed_has_its_own_carry_route(self):
         self.migrate()
@@ -197,6 +241,29 @@ class HumanRelations(clearance.ClearanceFixture):
             self.assertFalse(row['effective'])
             self.assertIn('NONINDEPENDENT_ASSERTER', row['reasons'])
             self.assertEqual(next(r for r in source['roots'] if r['gap'] == root)['state'], 'OPEN')
+            exclusions = gate_exclusions(self.frame_workflow(), self.target())
+            self.assertIn(root, [r['gap'] for r in exclusions['missing_records']])
+            from ssds.admission.legality import Legality
+            from ssds.admission.currency import Currency
+            w = self.frame_workflow()
+            gate = next(g for g in w.of_kind('GATE') if g.target['subject'] == self.target())
+            accept = at_schema(record('GATE_DECISION', actor=self.human(), frame={'transformation': self.x},
+                target={**gate.target, 'core': 'sha256:' + 'a'*64}, outcome='ACCEPT', fields={
+                    'adequacy': 'ADEQUATE', 'qualification': 'UNQUALIFIED'}))
+            self.assertIn('OBLIGATION_GATE_MISSING_RECORDS',
+                          Legality(w.d, Currency(w.d).locate).codes(accept, w.d))
+
+            from ssds.derivation import gate_core_projection, gate_material_projection
+            w = self.frame_workflow()
+            gate = next(g for g in w.of_kind('GATE') if g.target['subject'] == self.target())
+            head = {'label': 'QUALIFIED', 'qualification': 'QUALIFIED', 'position': w.s.n,
+                    'digest': w.s.h.chain.entries[w.s.n].digest}
+            shown = gate_material_projection(gate_core_projection(w, gate, head, 'sha256:' + 'a'*64))
+            self.assertEqual(next(r for r in shown['missing_records']['roots'] if r['gap'] == root)['state'], 'OPEN')
+            self.assertFalse(next(d for d in shown['missing_records']['dispositions']
+                                 if d['ref'] == {'answer': answer['id'], 'resolution': 'r'})['effective'])
+
+
 
     def test_n4_schema_valid_human_proposals_with_missing_references_have_no_relief(self):
         root, _ = self.raise_root()
@@ -324,6 +391,28 @@ class SubjectAuthor(clearance.ClearanceFixture):
             self.assertFalse(row['effective'])
             self.assertIn('NONINDEPENDENT_SUBJECT', row['reasons'])
             self.assertEqual(next(r for r in self.source()['roots'] if r['gap'] == root)['state'], 'OPEN')
+            exclusions = gate_exclusions(self.frame_workflow(), self.target())
+            self.assertIn(root, [r['gap'] for r in exclusions['missing_records']])
+            from ssds.admission.legality import Legality
+            from ssds.admission.currency import Currency
+            w = self.frame_workflow()
+            gate = next(g for g in w.of_kind('GATE') if g.target['subject'] == self.target())
+            accept = at_schema(record('GATE_DECISION', actor=self.human(), frame={'transformation': self.x},
+                target={**gate.target, 'core': 'sha256:' + 'a'*64}, outcome='ACCEPT', fields={
+                    'adequacy': 'ADEQUATE', 'qualification': 'UNQUALIFIED'}))
+            self.assertIn('OBLIGATION_GATE_MISSING_RECORDS',
+                          Legality(w.d, Currency(w.d).locate).codes(accept, w.d))
+
+            from ssds.derivation import gate_core_projection, gate_material_projection
+            w = self.frame_workflow()
+            gate = next(g for g in w.of_kind('GATE') if g.target['subject'] == self.target())
+            head = {'label': 'QUALIFIED', 'qualification': 'QUALIFIED', 'position': w.s.n,
+                    'digest': w.s.h.chain.entries[w.s.n].digest}
+            shown = gate_material_projection(gate_core_projection(w, gate, head, 'sha256:' + 'a'*64))
+            self.assertEqual(next(r for r in shown['missing_records']['roots'] if r['gap'] == root)['state'], 'OPEN')
+            self.assertFalse(next(d for d in shown['missing_records']['dispositions']
+                                 if d['ref'] == {'answer': answer['id'], 'resolution': 'r'})['effective'])
+
 
     def test_existing_legacy_independence_reach_is_reported_not_changed(self):
         review = at_schema(record('REVIEW', target=self.target(), outcome='NO_PASS', actor=self.human(),

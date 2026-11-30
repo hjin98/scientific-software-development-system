@@ -448,8 +448,10 @@ def referenced_objects(record: Mapping[str, Any], *, gate_cores: bool = True,
         from ssds.ledger.read import source_links
         _, content = source_links(record, available_objects)
         out.update(ref['digest'] for ref in content if ref.get('store') == 'LEDGER')
-    if available_objects is not None and gate_cores and record.get('kind') == 'GATE_DECISION':
-        # Retain available transitive /1 evidence. Opaque/preview REJECT objects
+    if available_objects is not None and gate_cores and record.get('schema') == 2 \
+            and record.get('kind') == 'GATE_DECISION':
+        # Only schema-2 records use transitive /1 retention. Admission already
+        # binds their version to the in-force schema. Opaque/preview REJECT objects
         # remain valid historical data: no new reconstruction or missing-ref test.
         pending = list(out)
         while pending:
@@ -559,8 +561,12 @@ def gate_reference_diagnostics(workflow: Any, record: dict, objects: Mapping[str
     from ssds.ledger.qualification import qualify_gate_receipt
     from dataclasses import replace
     try:
-        data = objects[record['target']['core']]
+        data = objects.get(record['target']['core'])
+        if not isinstance(data, bytes):
+            raise ValueError('gate core bytes unavailable')
         core = json.loads(data)
+        if not isinstance(core, dict):
+            raise ValueError('gate core must be an object')
         if canonical_json(core) != data:
             raise ValueError('gate core is not canonical JSON')
         named, expected = reconstruct_gate_core(workflow, core)
@@ -568,7 +574,9 @@ def gate_reference_diagnostics(workflow: Any, record: dict, objects: Mapping[str
         if record['frame'] != context['frame'] or record['target']['subject'] != context['subject'] \
                 or record['target']['gate'] != context['gate']:
             return {'REF_TARGET': [record['target']]}
-        receipt_data = objects[context['qualification_ref']]
+        receipt_data = objects.get(context['qualification_ref'])
+        if not isinstance(receipt_data, bytes):
+            raise ValueError('qualification receipt bytes unavailable')
         if 'sha256:' + hashlib.sha256(receipt_data).hexdigest() != context['qualification_ref']:
             raise ValueError('receipt content identity differs')
         receipt = json.loads(receipt_data)
@@ -576,7 +584,7 @@ def gate_reference_diagnostics(workflow: Any, record: dict, objects: Mapping[str
             raise ValueError('qualification receipt is not canonical JSON')
         prefix = replace(named.s.h.chain, entries=named.s.h.chain.entries[:named.s.n + 1])
         qualify_gate_receipt(prefix, receipt, named.s.n, context['head']['digest'])
-    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+    except ValueError:
         return {'REF_OBJECT': [record['target']['core']]}
     out = {}
     minimum = gate_core_basis(expected)

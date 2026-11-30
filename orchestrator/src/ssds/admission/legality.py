@@ -382,7 +382,11 @@ class Legality:
                 and record['kind'] == 'GATE_DECISION' and record['outcome'] == 'ACCEPT' \
                 and record['fields']['qualification'] == 'UNQUALIFIED':
             from ssds.derivation import gate_exclusions
-            codes.update(gate_exclusions(w, triple))
+            terms = gate_exclusions(w, triple)
+            codes.update(code for term, code in (
+                ('required_evidence', 'OBLIGATION_GATE_EVIDENCE'),
+                ('missing_records', 'OBLIGATION_GATE_MISSING_RECORDS'),
+                ('coverage', 'OBLIGATION_GATE_COVERAGE')) if term in terms)
         return codes
 
 

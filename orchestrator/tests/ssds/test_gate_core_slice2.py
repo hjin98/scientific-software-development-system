@@ -231,6 +231,19 @@ class References(CoreFixture):
             keys = set(diagnostic(self.workflow(), given, objects))
             self.assertIn('REF_GATE_SHOWING', keys)
 
+    def test_n13_missing_data_refuses_but_owner_defects_surface(self):
+        diagnostic, rec, core, receipt, objects = self.accept_data()
+        for missing in (rec['target']['core'], core['context']['qualification_ref']):
+            incomplete = {k: v for k, v in objects.items() if k != missing}
+            self.assertEqual(set(diagnostic(self.workflow(), rec, incomplete)), {'REF_OBJECT'})
+        malformed = {**objects, rec['target']['core']: canonical_json([])}
+        self.assertEqual(set(diagnostic(self.workflow(), rec, malformed)), {'REF_OBJECT'})
+        for error in (KeyError, TypeError, AttributeError, RecursionError):
+            with self.subTest(defect=error.__name__):
+                with mock.patch('ssds.derivation.reconstruct_gate_core', side_effect=error('owner defect')):
+                    with self.assertRaises(error):
+                        diagnostic(self.workflow(), rec, objects)
+
     def test_r43_unrelated_append_unchanged_and_unknown_qualification_identity(self):
         diagnostic, rec, _, _, objects = self.accept_data()
         self.admit(self.human_request([]))
@@ -385,3 +398,68 @@ class NativeDrift(clearance.ClearanceFixture):
                                 outcome='UNAVAILABLE', actor=self.human()))
         self.assertIn(lost['id'], self.send_human([lost]).admitted)
         self.assertEqual(set(gate_reference_diagnostics(self.frame_workflow(), rec, objects)), {'REF_GATE_SHOWING'})
+
+
+from . import test_gate_source_projection as evidence_projection
+from . import test_phase_f_step9d_iii as evidence_fixture
+
+
+class RequiredShowing(evidence_projection.RequiredEvidence):
+    # The real evidence and assessment owners run on a native D4 gate.
+    MODES = {'code': {'mode': 'NATIVE', 'ruleset': 'ssds-rules/4'}, '*': {'mode': 'UNGOVERNED'}}
+    test_a04_required_assessment_runner_objects_and_all_basis_modes_enter_closure = None
+
+    def policy(self):
+        return super().policy().replace('[domains.D4]\n',
+            f'[domains.D4]\ngates = ["ordinary"]\ngate_holders = ["{self.human()}"]\n')
+
+    def prepared(self):
+        from ssds.cli import Composition
+        w = Workflow(self.derive())
+        gate, = w.of_kind('GATE')
+        reject = at_schema(record('GATE_DECISION', actor=self.human(), target={**gate.target,
+            'core': 'sha256:' + 'a'*64}, outcome='REJECT', fields={
+            'adequacy': 'INADEQUATE', 'qualification': 'UNQUALIFIED'}))
+        unsigned = {k: v for k, v in reject.items() if k not in ('id', 'actor', 'actor_class', 'binding')}
+        with mock.patch('ssds.cli.ssds_home', return_value=self.home.root):
+            directory, _ = Composition('demo', self.product).prepare('decide', [unsigned], [], self.human())
+        req = json.loads((directory / 'request.json').read_text())
+        rec = with_id({**req['records'][0], 'outcome': 'ACCEPT', 'fields': {
+            'adequacy': 'ADEQUATE', 'qualification': 'UNQUALIFIED'}})
+        core = json.loads(req['objects'][rec['target']['core']])
+        return rec, core, {k: v.encode() for k, v in req['objects'].items()}
+
+    def test_r43_1_required_evidence_drift_is_material(self):
+        from ssds.admission.checks import gate_reference_diagnostics
+        from ssds.dispatcher.runner import Execution
+        rec, first, objects = self.prepared()
+        self.assertEqual(first['required_evidence']['rows'][0]['status'], 'UNAVAILABLE')
+        self.assertEqual(gate_reference_diagnostics(Workflow(self.derive()), rec, objects), {})
+        ex = self.executor(Execution(evidence_fixture.GOOD, None, 0))
+        job = next(j for j in ex.runs(self.derive()) if j.obligation.kind == 'REALIZE')
+        got = ex.run(self.derive(), job)
+        self.assertEqual(len(got.admitted), 1)
+        real = self.derive().s.record(got.admitted[0])
+        passing = at_schema(record('EVIDENCE_ASSESSMENT', target={
+            'realization': real['id'], 'obligation': evidence_fixture.OBL}, actor=self.human(), outcome='PASS',
+            fields={'mode': 'ORDINARY', 'reading': real['target']['spec']},
+            basis=[{'mode': 'record', 'target': {'record': real['id']}, 'class': 'EXACT'}]))
+        att = at_schema(record('NON_AUTHORSHIP_ATTESTATION', target={'record': passing['id']},
+                               actor=self.human(), outcome='NOT_AUTHOR'))
+        self.assertIn(passing['id'], self.admit_human(passing, att).admitted)
+        from ssds.derivation import gate_core_projection
+        w = Workflow(self.derive())
+        held = self.admission.qualification(self.admission.chain())
+        self.assertTrue(held.current)
+        gate, = w.of_kind('GATE')
+        head = {'label': 'QUALIFIED', 'qualification': 'QUALIFIED', 'position': held.head,
+                'digest': held.head_digest}
+        fresh = gate_core_projection(w, gate, head, first['context']['qualification_ref'])
+        self.assertEqual(fresh['required_evidence']['rows'][0]['status'], 'holding')
+        # Isolate the material-projection adapter's evidence member. The real
+        # ledger trajectory also changes the source cone, tested below.
+        evidence_only = copy.deepcopy(first)
+        evidence_only['required_evidence'] = fresh['required_evidence']
+        self.assertEqual(evidence_only['missing_records'], first['missing_records'])
+        self.assertNotEqual(gate_material_projection(first), gate_material_projection(evidence_only))
+        self.assertEqual(set(gate_reference_diagnostics(Workflow(self.derive()), rec, objects)), {'REF_GATE_SHOWING'})
