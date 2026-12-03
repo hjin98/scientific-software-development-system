@@ -3,9 +3,10 @@ from types import SimpleNamespace
 from unittest import TestCase, mock
 
 from ssds.derivation import missing_record_source
+from ssds.derivation.frames import frame_state
 from ssds.derivation.missing_records import MissingRecords, carries
-from ssds.ledger.read import with_id
-from ._fixtures import record
+from ssds.ledger.read import transformation_id, with_id
+from ._fixtures import commit, git, record
 from .test_admission_requests import stored
 from .test_gate_source_schema2 import SchemaFixture, at_schema
 from . import test_gate_source_clearance as clearance
@@ -161,6 +162,42 @@ class HumanReferences(clearance.ClearanceFixture):
         source = self.source()
         self.assertEqual({r['state'] for r in source['roots']}, {'OPEN'})
         self.assertFalse([d for d in source['dispositions'] if d['effective']])
+
+
+class SubmittedRename(SchemaFixture):
+    """Codex's signed control (2b recheck): a rename only a submitted candidate declares."""
+
+    def propose(self, root, target, frame='ADMITTED'):
+        inv, objects = self.inventory()
+        inv['resolutions'] = [{'id': 'r', 'gap': root, 'target': target, 'action': 'NOT_APPLICABLE',
+                               'evidence': [root['result']], 'reason': inv['coverage']['basis'], 'replaces': []}]
+        issued = self.issue()
+        rec = at_schema(self.bind(record('TASK_RESULT', target={'task': issued.envelope['task_id']}, outcome='BLOCKED',
+                                         frame=frame, fields={'slots': {'missing_records': inv}}), issued))
+        return rec, self.signed(issued, [rec], extra={'objects': objects})
+
+    def test_n4_submitted_rename_carries_the_gap_and_an_unrelated_target_is_refused(self):
+        self.migrate()
+        root, _ = self.add_root()
+        git(self.product, 'checkout', '-q', '-b', 'rename')
+        path = self.product / '.ssds/manifest.toml'
+        text = path.read_text().replace('id = "guide"', 'id = "guide.next"\nrenamed_from = ["guide"]')
+        path.write_text(text.replace('part_of = "guide"', 'part_of = "guide.next"'))
+        candidate = commit(self.product, 'renamed candidate')
+        git(self.product, 'checkout', '-q', '-')
+        x = transformation_id(self.baseline, candidate)
+        inv, objects = self.inventory()
+        issued = self.issue()
+        submission = at_schema(self.bind(record('TASK_RESULT', target={
+            'task': issued.envelope['task_id'], 'candidate': candidate, 'base': self.baseline, 'transformation': x},
+            outcome='BLOCKED', frame={'transformation': x}, fields={'slots': {'missing_records': inv}}), issued))
+        self.assertIn(submission['id'], self.admit(self.signed(issued, [submission], extra={'objects': objects})).admitted)
+        s = self.workflow().s
+        new = dict(zip(('subject', 'scope_id', 'rev'), frame_state(s.h, s.n, x, s).subject_triple('guide.next')))
+        rec, request = self.propose(root, new, {'transformation': x})
+        self.assertIn(rec['id'], self.admit(request).admitted)
+        rec, request = self.propose(root, self.triple('ssds.policy'))
+        self.assertEqual(dict(self.admit(request).refused)[rec['id']], ('REF_TARGET',))
 
 
 class VersionAndShape(SchemaFixture):
