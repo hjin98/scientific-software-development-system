@@ -3,7 +3,7 @@ kind: implementation-workplan
 workplan_id: SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: proposed; author detailing, rechecked PASS at 2730ef6c; stakeholder acceptance owed; slice 2b revision (SD-288 to SD-291) awaits its cross-family check; SC-7B0S2-W1 open
+status: proposed; author detailing, rechecked PASS at 2730ef6c; stakeholder acceptance owed; slice 2b revision (SD-288 to SD-291) checked NO-PASS at 5197b188 and repaired, recheck owed; SC-7B0S2-W1 open
 amended_by: "SSDS-8.0-G2-7B0-SLICE2-C1-ADDENDUM-DRAFT (accepted, SD-285): option A replaces §4's artifact-transport contract (rows keep digest and source state, no inline text)"
 base_commit: e5383ffef79f5aeda88c26be7d14cc63ad9c42ee
 activation: ssds-rules/4; signed scratch fixtures only
@@ -24,9 +24,9 @@ not an implemented source or a qualified producer. Its implementation/qualificat
 The earlier draft's pre-A14 qualifications are reconciled below rather than edited in place.
 
 **Slice 2b revision (2026-12-03).** Section 12 holds the four readings accepted as SD-289 to SD-291 and SD-288's effect,
-and wins over older wording in §§1, 3, 6, 7 and 10 that it names. **SERIOUS CHALLENGE SC-7B0S2-W1** is open: no task can
-supply a coverage witness for a D3 or D4 gate, and only one can for a D1 or D2 gate
-([challenge](SSDS-8.0-G2-7B0-SLICE2-W1-CHALLENGE-DRAFT.md)).
+and wins over older wording in §§1, 3, 6, 7 and 10 that it names. **SERIOUS CHALLENGE SC-7B0S2-W1** is open: once a
+subject's review and acceptance duties are answered, no task can refresh its gate's coverage, and an author-assessed D1 or
+D2 revision never gets one ([challenge](SSDS-8.0-G2-7B0-SLICE2-W1-CHALLENGE-DRAFT.md)).
 
 **Decision C-7b0s2-1 (settled: SD-280, SD-281; its build moved to L9h: SD-288). The question as first put:** how is a stakeholder distinct from the domain owner explicitly designated in
 policy for A14's human route? SD-272 settles that both need policy authorization. At this base,
@@ -848,11 +848,13 @@ exactly `T`:
 | Bound obligation | Resolves to |
 |---|---|
 | `REVIEW_REVISION {subject, rev}` | `(subject, scope_id(subject) in the issue frame, rev)`; the existing run check stays |
+| `ACCEPT(T)`, a reviewer's, when the same task co-submits an eligible passing `REVIEW` of `T` | `T`; without that review, `WRONG_KIND` |
 | `REVALIDATE {record}` | the original result's bound obligation, by this same table |
-| an obligation whose target is a subject triple, of an admissible witness kind | that triple |
 | `REVIEW {transformation}`, `REVIEW {integrated}`, `INVESTIGATE {item}` | nothing: `WRONG_TARGET` |
 
-The third row has no issuable instance today. SC-7B0S2-W1 is about that gap; this revision does not fill it. The
+The `ACCEPT(T)` row reads catalogue §13.5's "subject-triple `REVIEW`" as the review record, bound by a task whose target
+is exactly `T`. It adds no obligation, and an `ACCEPTANCE` is not needed. It ends when the acceptance is answered, which
+is where SC-7B0S2-W1 begins. The
 witness test in `derivation/missing_records.py` (`_witness_rows`) stops using the broad `_names` predicate.
 
 **Discovery stays as built.** Each seed that names `T` by less than its triple is justified by catalogue §13.5:
@@ -864,7 +866,9 @@ witness test in `derivation/missing_records.py` (`_witness_rows`) stops using th
 | Results and reviews whose produced or judged content includes a unit revision of `T` | The same. Excluding them hides the work that made `T` and its reviews. |
 | Bound obligations naming `{subject, rev}` | Clause 1: results of tasks whose bound obligation targets `T`. |
 
-No seed is dropped, so no source is hidden. A source found this way is never a witness for that reason.
+No seed is dropped. One source *was* hidden: in a prospective frame that renames a subject, the predecessor relation read
+only admitted renames, so the former name's records were missing from the carry population. It now reads the evaluated
+state's own declarations too. A source found by any of these routes is never a witness for that reason.
 
 **Cases.** An issued `REVIEW_REVISION` at `T` is eligible. These are each `WRONG_TARGET` and exempt nothing: a
 transformation review; an investigation item affecting `T`'s subject; the right subject and revision with another scope;
@@ -884,9 +888,12 @@ On activated schema 2, Admission step 2 runs one validator over the resolutions 
 | Failure | Code |
 |---|---|
 | the gap's result or entry is not admitted earlier; an evidence record is absent; a replaced resolution is absent or not earlier | `REF_RECORD` |
-| the resolution's target is neither one of the gap's targets nor a successor of one by the projection's own predecessor relation; a replaced resolution has another root or target | `REF_TARGET` |
+| the resolution's target was held by an admitted state, is none of the gap's targets, and its subject's lineage names no subject of the gap; an answer's resolution and its content object name different targets; a replaced resolution has another root or target | `REF_TARGET` |
 
-The target test uses the projection's predecessor relation, so Admission and the projection cannot disagree.
+Admission refuses only a target it can judge from admitted history. A triple that only a candidate frame holds, and the
+order of revisions, stay with the projection, which gives no relief (`WRONG_TARGET`). This also applies to typed
+`TASK_RESULT`s, which slice 2a did not test for an unrelated target. Residual: if a frame both restores a triple held
+earlier and renames another subject into it, a carried resolution is refused until that frame integrates.
 
 **No effect, never these refusals:** an answer whose target, attention or gap list does not match its question; a
 missing, duplicate or unreadable question object; an unknown version; generic prose; an ineligible actor. This settles
@@ -900,7 +907,8 @@ unchanged on replay.
 ### 12.3 Version refusal and shape errors (SD-291)
 
 On activated schema 2, a record that declares a known version other than the one in force is refused
-`SCHEMA_UNSUPPORTED`. If it also breaks the closed grammar, `SCHEMA_RECORD` is reported beside it; today that code is
+`SCHEMA_UNSUPPORTED`, except the listed REISSUEs of §3.1. If it also breaks the closed grammar (a violation that remains
+when only its version is corrected, or a wrong identity), `SCHEMA_RECORD` is reported beside it; today that code is
 dropped (`admission/engine.py`, step 1). A version this system does not know gives `SCHEMA_UNSUPPORTED` alone, because
 its grammar cannot be read. Step order, bounds and secret codes, schema 1 and `/1`-`/3` are unchanged. L10 discloses the
 suppression for the builds before this repair.
@@ -912,10 +920,10 @@ each; the frozen systems byte-equal.
 
 - **Moved out (SD-288):** S42-ADOPTION, A07's distinct-stakeholder leg and their controls go to L9h. A07's owner leg and
   the review route stay in slice 2.
-- **Waiting on SC-7B0S2-W1:** every positive UNQUALIFIED cell on a D3 or D4 gate, and on a D1 or D2 gate after its one
-  review is answered: a second gate, a second holder, an UNQUALIFIED decision after a QUALIFIED one, or any decision
-  after an acceptance or a late report. These cells fail closed with `OBLIGATION_GATE_COVERAGE`.
-- **Not waiting:** §§12.1-12.3; QUALIFIED and REJECT; the first UNQUALIFIED decision of a D1 or D2 run when it directly
-  follows the covering review. The four gate cells of §8 must be built in that order.
+- **Waiting on SC-7B0S2-W1:** positive UNQUALIFIED cells on a D1 or D2 revision its author assessed, and in any domain
+  those that need coverage refreshed after the exact-`T` duties are answered. They fail closed.
+- **Not waiting:** §§12.1-12.3; QUALIFIED and REJECT; an UNQUALIFIED decision while an exact-`T` duty is still open, such
+  as a D3 or D4 gate decided before its acceptance, or a D1 or D2 gate decided directly after a covering revising review.
+  The four gate cells of §8 must be built in that order. Both ACCEPT stops are still lifted together, never Q alone.
 - **F3** is done (SD-292): `tests.test_layout_and_fitness` passes 21 of 21 in a clean clone. It fails in a tree holding
   untracked scratch copies.

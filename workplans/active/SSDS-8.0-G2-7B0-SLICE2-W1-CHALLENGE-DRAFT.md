@@ -3,59 +3,60 @@ kind: ssds-serious-challenge
 challenge_id: SC-7B0S2-W1
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: raised; independent check and stakeholder decision owed
+proposed_revision: 2
+status: raised; Codex Astra check narrowed it at 5197b188 and this revision answers that check; stakeholder decision owed
 base_commit: 1ee2d87789250af52ec81c5a9af570e95fc140d5
 challenges: amendment A14 (catalogue §13.5 coverage witnesses; Manual §§13.5, 16.6), with catalogue §10.2
 ---
 
-# SERIOUS CHALLENGE SC-7B0S2-W1: most gates can never get a coverage witness
+# SERIOUS CHALLENGE SC-7B0S2-W1: nothing can refresh a gate's coverage once the review duties are answered
 
-**The problem.** On activated `/4`, an UNQUALIFIED gate acceptance needs a coverage witness: a task result, at the exact
-subject revision `T`, that examined every source for `T`. Catalogue §13.5 accepts results of `INVESTIGATE`,
-subject-triple `REVIEW` and `REVALIDATE` of those, each with an obligation bound to exactly `T`. The obligations SSDS
-derives (catalogue §10.2) almost never meet that:
+**The problem.** On activated `/4`, an UNQUALIFIED gate acceptance needs a coverage witness: a task result, bound to
+exactly the subject revision `T`, that examined every source for `T`. Only these issued tasks are bound to exactly `T`:
 
-| Witness kind | What its obligation targets | Exactly `T`? |
+| Task | Exists | Can be a witness |
 |---|---|---|
-| `INVESTIGATE` | a plan item | never |
-| `REVIEW` | a transformation or an integrated result | never |
-| revising `REVIEW(s, r)` | a subject revision; only for a `NATIVE` D1 or D2 subject, only until one assessment counts | yes, once |
-| `REVALIDATE` | an earlier result, only when that result stops being current and is still needed | as its original |
+| revising review, `REVIEW(s, r)` | `NATIVE` D1 and D2, only until one revision assessment counts | yes |
+| reviewer's `ACCEPT(T)` | until the acceptance is admitted; a human's duty in D1 and D2 | yes, with a co-submitted subject review (detailing §12.1) |
+| `REVALIDATE` of either result | only when that result stops being current and is still needed | yes |
 
 **What follows.**
-1. **D3 and D4:** no witness is possible. Every UNQUALIFIED acceptance is refused `OBLIGATION_GATE_COVERAGE`. A QUALIFIED
-   one never discharges a `GATE`, so the gate stays open forever.
-2. **D1 and D2:** there is one witness. Any later record at `T` reopens coverage and nothing can close it: the subject's
-   acceptance, another gate's decision, a QUALIFIED decision, a routine report. A domain with two gates can never
-   discharge both on one revision.
+1. **D1 and D2, the ordinary case.** When the author's own revision assessment counts, no revising review is issued, and
+   `ACCEPT(T)` is a human's. No task can supply a witness, so the gate can never be fully accepted on that revision.
+2. **Every domain.** A later record at `T` reopens coverage: a report, the acceptance itself, another gate's decision.
+   Once the duties above are answered, no task can close it again. Only a new revision helps.
+
+A QUALIFIED acceptance stays possible but never discharges the gate.
 
 **Why the accepted text does not cover this.** Manual §13.5 accepts that a late *gap* can wait after an answered review,
-with the human route as the supplement. Coverage has no human route, and no text says D3 and D4 gates cannot be covered.
-The slice 2 detailing's G01, G05, G08 and G09 expect such acceptances to succeed. SD-289's exact-target reading did not cause this: the
-broader predicate in the code refuses the same `REVIEW` and `INVESTIGATE` results.
+and gives the human route as the supplement. Coverage has no such supplement. The slice 2 detailing's G05 and G09 expect
+later and repeated decisions to succeed.
 
-**Evidence.** [Probe](../../qualification/ssds80/SC-7B0S2-W1-PROBE.py.txt) and
-[log](../../qualification/ssds80/SC-7B0S2-W1-PROBE.log), on real signed records at the base commit:
-- A `NATIVE` D4 subject with a gate derives `ACCEPT`, `GATE`, `HUMAN_ATTENTION` and `REALIZE`, and no witness kind.
-- A `NATIVE` D1 subject derives one `REVIEW_REVISION`. Its result gives `COMPLETE`; the obligation then disappears. The
-  subject's ordinary acceptance is admitted, coverage becomes `PARTIAL`, and no task can restore it.
-- The log also shows one open `REVIEW {transformation}`, which the table above excludes.
-- Derived by reading, not run: the second-gate and QUALIFIED-then-UNQUALIFIED cases (both gate ACCEPTs are still stopped).
+**Evidence, on real signed records.** The first probe and its log are in `qualification/ssds80/SC-7B0S2-W1-PROBE.*`. The
+check is `qualification/ssds80/SC-7B0S2-W1-CHECK-5197B188-CODEX.md`.
+- **Case 1:** an author-assessed D1 subject has one counting result, no revising review and `UNKNOWN` coverage (the check).
+- **Case 2:** a D1 revising review gives `COMPLETE`. The subject's acceptance is then admitted, coverage falls to
+  `PARTIAL`, and no exact-`T` task remains (the probe).
+- **The limit:** a D3 subject reaches `COMPLETE` through `ACCEPT(T)`, loses it to a report and regains it, because the
+  acceptance is still unanswered (`tests/ssds/test_gate_slice2b_readings.py` on `claude/2b-repairs`).
+- **Not run:** any positive gate acceptance, since both ACCEPT stops are in place.
 
 ## Options
 
 | | Change | Cost |
 |---|---|---|
-| **A** (recommended) | Derive a subject-triple `REVIEW(T)` while a `GATE` on `T` is owed and some source for `T` is unexamined. It uses an existing review kind and target type. Its identity carries the previous covering result, so a later source brings a new task. | An A14 and §10.2 amendment: a new trigger. More review tasks. Derivation cost for gated subjects. Needs a rule that stops repeats when a review makes no progress, and a proof that the new obligation does not feed its own derivation. |
-| **B** | Let an authenticated, policy-authorized human state coverage in an earlier answer to a typed question, like the gap route. | An A14 amendment and a new typed content form. The human vouches for every source, each time. No new obligation. |
-| **C** | Let an `INVESTIGATE` plan item name the subject it examines, resolved to `T` at issue. | An A14 and plan-grammar amendment. Each new source needs a plan change and its acceptance. An investigation cannot now target a revision that exists only in a candidate's frame. |
-| **D** | Keep the contract and disclose that only a first D1 or D2 gate can be fully accepted. | `/4` domains with D3 or D4 gates, or two gates, cannot finish governed work. |
+| **A** (recommended) | **Coverage review on request.** An admitted request for coverage of `T` derives one `REVIEW(T)` task. Its result is a witness. A later source needs another request. | An A14 and §10.2 amendment: one new trigger and a typed request. Someone must ask, and a reviewer must be available. |
+| **B** | **Human coverage statement.** An authorized human states, in an answer before the gate, which sources they examined. | An A14 amendment and a new typed answer. The human vouches for every source, again after each new record. |
+| **C** | **Automatic coverage review.** As A, but SSDS derives the task itself whenever an owed gate's sources are not all examined. | As A, plus a rewrite of how obligations are derived: the check showed the direct form calls itself. It also needs rules that stop endless repeats, and more work on every derivation. |
+| **D** | **Keep the contract and disclose it.** | D1 and D2 gates on author-assessed revisions can never be fully accepted. |
 
-**Recommendation: A.** It is the only option that works in every domain and frame, repeats when sources change, and puts
-the examination on a reviewer. A human still decides each gate. A needs its own checked amendment text before any build.
+**Recommendation: A.** It works in every domain and frame and can repeat. Because the trigger is a record and not the
+state of coverage, it cannot call itself or repeat without end. A reviewer does the reading, and the human still decides
+the gate. If asking by hand proves a burden, C can be added later on top of it.
 
-**Meanwhile.** Everything listed as not waiting in the slice 2 detailing §12.4 can be built. The affected cells fail
-closed, so no gate passes wrongly. Deciding this does not lift a gate ACCEPT stop.
+**After the decision.** The chosen option gets amendment text, a cross-family check and the stakeholder's acceptance
+before any build. Until then the affected cells fail closed, so no gate passes wrongly. This decision does not lift a gate
+ACCEPT stop.
 
-Asserter: Claude (AI, Claude family), coordinator of this plan. Governing SSDP 7.2.1. Not examined: option A's recursion
-and cost in code, and whether any admitted project policy already declares a D3 or D4 gate.
+Asserter: Claude (AI, Claude family), coordinator of this plan. Governing SSDP 7.2.1. Not examined: option A in code, and
+whether any admitted project policy already declares a gate.
