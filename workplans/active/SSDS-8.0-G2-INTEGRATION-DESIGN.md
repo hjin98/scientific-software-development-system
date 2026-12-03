@@ -3,20 +3,20 @@ kind: ssds-shadow-design
 design_id: SSDS-8.0-G2-INTEGRATION-DESIGN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-proposed_revision: 19
-proposal_lifecycle: F5 case (b) only; accepted (SD-282, record item 149) after the Claude check and recheck at 0d706e50, with C-F5B-1 answered option A (end 10, execution partitioned); option A folded through with end-10 build detail; Claude check at 51487850 NO-PASS B1, bounded repair awaits recheck; build and qualification remain owed
+proposed_revision: 20
+proposal_lifecycle: F5 case (b) only; accepted (SD-282, record item 149) after the Claude check and recheck at 0d706e50, with C-F5B-1 answered option A (end 10, execution partitioned); option A folded through with end-10 build detail; Claude check at 51487850 NO-PASS B1, detailing recheck at 0e618940 PASS; built at 0e98e8af, model at a07ffe78, test-only repair at 8f87c3b3; Codex build review NO-PASS B1, bounded recheck PASS; revision 20 records this state only and awaits its documentation check
 level: D3 detailing under the gate-lift plan (its §4.5); proposes no Manual text except where §6 says so
-status: accepted for detailing at revision 10; revision 18: end 9's place among the ends stated (read last at each head), the expected end of its `CONTRACT` member, the F5 member specified (a same-key item of a second plan; its bounded recheck) with its partition case kept owed, the reach cited to SD-274, a same-key churn disclosed in §10, and the lifecycle model's end 9 restored as an obligation and met (after the end 9 build check, NO-PASS B1 and B2, notes N1, N2 and N4, its bounded recheck, B2 still open, and the cross-family review of `26e9ed8c`, B1); checked: the second recheck PASS at `864f3e01` (B2 closed for this build, F5 case (b) owed), the model check PASS at `f37f7d8b`, and the Codex recheck PASS at `e16de9ea` (B1 closed), its precedence, the `CONTRACT` inheritance and the end-3 freeze exception then accepted by SD-278 (stakeholder record item 147; gate-lift plan revision 222), I1's end 3 now stating the exception; merged in round 220 with cache `ssds-derivation/19` (gate-lift plan revision 221); revision 17: I1 end 9 "judged content moved" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted
+status: "revision 20: end-10 build and qualification bookkeeping only, no semantic change; accepted for detailing at revision 10; revision 18: end 9's place among the ends stated (read last at each head), the expected end of its `CONTRACT` member, the F5 member specified (a same-key item of a second plan; its bounded recheck) with its partition case kept owed, the reach cited to SD-274, a same-key churn disclosed in §10, and the lifecycle model's end 9 restored as an obligation and met (after the end 9 build check, NO-PASS B1 and B2, notes N1, N2 and N4, its bounded recheck, B2 still open, and the cross-family review of `26e9ed8c`, B1); checked: the second recheck PASS at `864f3e01` (B2 closed for this build, F5 case (b) owed), the model check PASS at `f37f7d8b`, and the Codex recheck PASS at `e16de9ea` (B1 closed), its precedence, the `CONTRACT` inheritance and the end-3 freeze exception then accepted by SD-278 (stakeholder record item 147; gate-lift plan revision 222), I1's end 3 now stating the exception; merged in round 220 with cache `ssds-derivation/19` (gate-lift plan revision 221); revision 17: I1 end 9 \"judged content moved\" and I6's bound list amended to match (SD-268 (b), stakeholder record item 145), written; its first check NO-PASS (B2), repaired; its rechecks PASS on this text, B3 and B4 of part (a) repaired; end 9 built on `ssds-rules/4` at `76c09c8b` (cache `ssds-derivation/18` at `55f67eaa`, branch `claude/end9`; SD-274 decides its reach); revision 16: I12 aligned to catalogue §11.3 (lint) and detailed at L7f (gate-lift plan R118-R127); revision 10: I10's late-revert coordination answered only by `AMEND` (SD-176, C30 (a), amending SD-168's table), the fence decision for a non-item admission (SD-177, C31 (a)) and its late revert (SD-178, C32 (a)); revision 9: I7's step-8 selector aligned to catalogue §8.3 step 8's wording (any admitted realization's reads) and its comparison to the gate-lift plan's R65 (L5's detailing re-check SC2); revision 8: I7's step-8 population amended by SD-172 (C28 (a), stakeholder record item 111, after L5's detailing check's SERIOUS CHALLENGE SC1); revision 7 (5efbdfc7): C18-C24 accepted as SD-164 to SD-170 (stakeholder record item 109); revision 7 repaired the bounded re-Review of 0ddd3ff4 (Codex NO-PASS on W1 only, a misstated residual; V1-V3 closed; no SERIOUS CHALLENGE; §11); revision 6 repaired revision 5's narrow re-check (NO-PASS RB2, a misstated pre-existing residual; §11); revision 5 repaired RB1; revision 4 repaired revision 3's re-check (NB1-NB2); revision 3 repaired revision 2's different-family Review (Codex NO-PASS V1-V3, no SERIOUS CHALLENGE); revision 0 (c630d616) NO-PASS (B1-B6), revision 1 (eb7c259a) narrow re-check NO-PASS (NB1-NB4), both repaired; revision 2 (2ec77409) narrow re-check PASS, D1-D6 carried to detailing (§11); not accepted"
 created_date: 2026-11-06
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 32, §4.5; SD-163, stakeholder record item 108)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11) and its catalogue orchestrator/docs/ssds-8.0-mechanism-catalogue.md
-decision: SD-163 ("One design with L7"): design L4 to L7 together before any is detailed or built
+decision: "SD-163 (\"One design with L7\"): design L4 to L7 together before any is detailed or built"
 d4: not authorized by this document; L4 to L7 are detailed and built from it only after its checks, its Review and the stakeholder's confirmations (§6)
 ---
 
 # SSDS 8.0 G2 integration design (gate-lift steps L4 to L7)
 
-**Revision 19 — accepted (SD-282, stakeholder record item 149; C-F5B-1 option A).** On `ssds-rules/4`, an
+**Revision 20 — bookkeeping only; end-10 semantics remain accepted under SD-282 (stakeholder record item 149; C-F5B-1 option A).** On `ssds-rules/4`, an
 admitted effective whole-item `PARTITION` ends the whole item's pending candidate at the partition's position:
 end 10, **execution partitioned**, an irreversible latch keying no decision. For a whole candidate admitted later
 while that partition is in force, the coordinator's reading of SD-282 latches at the candidate's own admission,
@@ -25,9 +25,13 @@ objections and item-level review keep their routes; no further whole-item task i
 remains partitioned. A later R1 invalidation can reopen the decision (SD-175), but cannot revive this candidate.
 I1 details the end and its build obligations; I4/I6 and §10 carry its consequences. Revision 18's accepted
 precedence, `CONTRACT` inheritance and end-3 freeze exception are unchanged. The earlier scratch construction
-establishes the **as-built** pending-work window, not end 10: that window remains until the end is built and
-qualified. The bounded repair after the Claude check at `51487850` (NO-PASS B1) awaits recheck; repository tests,
-mutants and model cases remain owed to the separately authorized F5(b) build. Nothing in this detailing grants D4, gate or production acceptance.
+establishes the historical pending-work window at the detailing baseline. The detailing recheck at `0e618940`
+passed; end 10 is now built at `0e98e8af`, with the lifecycle model at `a07ffe78` and the test-only B1 repair at
+`8f87c3b3`. The Codex build review was NO-PASS B1, followed by a bounded PASS recheck. Section 10 records the
+qualified window closure and its limits; the evidence routes are in §6. Earlier end-10 “owed” statements in
+the revision-19 build contract and historical account describe pre-build obligations; their present closure is
+bounded by these receipts and §10's limits. This bookkeeping revision awaits its documentation check; it creates no new
+semantic, D4, gate, integration or production acceptance.
 
 ```text
 STATUS:      ACCEPTED FOR DETAILING, revision 9 (I7's step-8 selector to catalogue §8.3 step 8's wording); revision 8 (I7's step-8 population, SD-172, record item 111); revision 7 (C18-C24 as SD-164 to SD-170, record item 109). Drafted from the two read-only surveys and the four failed checks of
@@ -1802,10 +1806,21 @@ below retain the choice and cost history. They are not open implementation optio
 
 **Decision rationale:** A stops work that cannot make `X` integrable under the partition while keeping the parts'
 legitimate work. The earlier GPT-family recommendation is now the stakeholder's recorded selection, not an open
-question. No new design question is raised here. Frozen `/1`–`/3` are unchanged. The positive frame-evidence and
-check-run routes remain **unexecuted blocking build tests** (N5); the prior probe and Claude recheck covered an
-empty frame-evidence population and source reading only. This fold-through, including the N1-N5 dispositions,
-has been repaired after the Claude check at `51487850` (B1) and awaits recheck; end 10 is not built or qualified by it.
+question. No new design question is raised here. Frozen `/1`–`/3` are unchanged. The detailing repair after the
+Claude check at `51487850` (B1)
+passed its recheck at `0e618940` (`qualification/ssds80/END10-RECHECK-0E618940-CLAUDE.md`). The separately
+authorized end-10 build is `0e98e8af`, the lifecycle model extension `a07ffe78`, and the test-only freeze/reverted-
+own-unit-move repair `8f87c3b3`. The positive frame-evidence and check-run obligations (N5), repository tests,
+mutants and model cases are covered within the recorded build/review envelopes:
+
+- `qualification/ssds80/END10-BUILD-8F87C3B3-CLAUDE.md` (build and B1 repair);
+- `qualification/ssds80/END10-BUILD-REVIEW-A07FFE78-CODEX.md` (NO-PASS B1; other examined paths conform);
+- `qualification/ssds80/END10-BUILD-RECHECK-8F87C3B3-CODEX.md` (bounded PASS; B1 closed).
+
+These are reused qualification records, not fresh executions by this revision's drafter. Their limits, including
+N1's forced-ruleset check and the late-return adapter residual, remain disclosed; they grant no gate or production
+acceptance. The accepted latch, precedence, freeze exception, coordinator reading and frozen-system semantics
+are unchanged.
 
 ## 7. Build parts, in order
 
@@ -1978,19 +1993,21 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
   scope after `X`'s base ends a pending `X`: end 3 where it changes a unit of `Δ(X)`, else end 9. That is a
   re-iteration per such integration while `X` is pending. It follows the Manual's definition of the work, and it is
   disclosed at L10. For F5 case (b), ending the whole candidate keeps the partition route, not a new whole-item
-  task. Under accepted SD-282, once end 10 is built and qualified that candidate ends at `p`, so later part
+  task. Under accepted SD-282 and the qualified end-10 build, that candidate ends at `p`, so later part
   integrations do not end it again; the general rule still applies to candidates that remain pending.
-- **Whole-candidate partition window** (revision 19; C-F5B-1 **decided A**, SD-282): at the detailing baseline
-  `a80a8577`, `/4` still leaves `X` pending but unable to integrate under the unchanged contract (I1 states the
-  R1-invalidation limit). Until another end, its review/revalidation and conditional frame-evidence/check work
-  remain available; without such an event the window has no bound. This is an **as-built residual until end 10
-  is built and qualified**, not an accepted permanent exception. The L10 owner discloses it with the usual
-  currency/provider/budget/scheduling conditions and the earlier probe's limits: positive frame-evidence and
-  check-run routes were source reading only, still blocking build tests in I1. After qualification, record the
-  window's closure at I1's `p` on `/4`, including at a late result's own admission under the coordinator's
-  reading, and the narrowed case-(b) churn. Frozen `/1`–`/3` retain their as-built window;
-  no retrospective fix or unmeasured time bound is claimed. Neither this detailing nor a passing scratch probe
-  retires the residual.
+- **Whole-candidate partition window** (revision 20 bookkeeping; C-F5B-1 **decided A**, SD-282): the
+  detailing-baseline `a80a8577` window is **closed on `/4` within the qualified end-10 build's scope** (§6):
+  the whole candidate ends at I1's `p`, including at a late result's own admission under the coordinator's
+  reading. Positive frame-evidence/check-run routes and the freeze/reverted-own-unit-move trajectory have
+  their recorded receipts; later part integrations do not end that candidate again. Frozen `/1`–`/3` retain
+  their as-built window, with no retrospective fix or unmeasured time bound.
+  **N1 crossover remains unqualified:** a whole candidate admitted under `/4` on an item partitioned under
+  `/3` is pinned only at the owner with `History.ruleset` forced (`EndTenFrozenSystems.`
+  `test_n1_a_whole_result_on_an_item_partitioned_under_3_keeps_the_window`). That control keeps the window;
+  it is not a real `/3` -> `/4` trajectory. No ruleset-adoption owner exists to qualify that trajectory.
+  L10 must retain this limit. The build review's F1 disposition also leaves adapter coverage open: an agent's
+  late adverse return is admitted at its applicable issue base, whereas a post-end base fails its envelope;
+  whether every execution adapter preserves that issue base was not qualified. Neither residual changes I1.
 - **A12's two alignments** (I11) are owed by the A12 session. Until A12 is accepted, adopting integrations stay
   refused.
 - **Key retirement** (I1 end 8) ends every pending candidate bound to the retired key's envelopes. A re-issue path
@@ -2037,6 +2054,13 @@ Each step is detailed from this design (tests citing their texts, mutants, the f
   integrated reviews (L9); the Codex exit round (L10).
 
 ## 11. Revisions
+
+**Revision 20 (bookkeeping only, documentation check owed).** Front matter, banner, §6 and §10 now record the
+passed detailing recheck, end-10 build/model and bounded B1 repair/recheck. Section 10 separates qualified `/4`
+window closure from N1's forced-ruleset-only crossover control and the F1 adapter residual. The front-matter
+status and decision strings are quoted so their existing colons parse as YAML. No accepted semantics, test obligation,
+precedence, authority boundary or frozen-system behavior changes; historical revision-19 obligations below
+remain recoverable with their original context and are read with the receipts in §6.
 
 **Revision 19 (accepted by SD-282, C-F5B-1 option A; bounded repair after Claude's NO-PASS on `3f609ecb`, B1/B2;
 recheck PASS at `0d706e50`).** I1 establishes F5 case (b)'s as-built construction and its whole-integration
