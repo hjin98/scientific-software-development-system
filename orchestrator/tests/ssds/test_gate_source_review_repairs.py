@@ -15,9 +15,9 @@ from . import test_ledger
 class VersionDiagnostics(GateFixture):
     SYSTEM = 'ssds-rules/4'
 
-    def check_codes(self, version, code):
+    def check_codes(self, version, code, oversize=()):
         for carrying, extras in (('Zq8vR2xK9mW4pT7nL3sY6cB1', ('SECRET_DETECTED',)),
-                                  ('x' * 5000, ('SCHEMA_BOUND',))):
+                                  ('x' * 5000, ('SCHEMA_BOUND', *oversize))):
             rec = at_schema(self.as_human(record('FINDING', target={'units': ['guide']},
                                    fields={'materiality': 'ROUTINE'})), version)
             rec = with_id({**rec, 'provenance': {'toolchain': carrying}})
@@ -64,7 +64,8 @@ class ActivatedDiagnostics(SchemaFixture):
 
     def test_b2_activated_wrong_version_keeps_bound_and_secret(self):
         self.migrate()
-        self.check_codes(1, 'SCHEMA_UNSUPPORTED')
+        # SD-291: the oversized toolchain also breaks the grammar, and that code is no longer hidden.
+        self.check_codes(1, 'SCHEMA_UNSUPPORTED', ('SCHEMA_RECORD',))
         self.check_codes(3, 'SCHEMA_UNSUPPORTED')
 
     def test_b4_activated_schema2_reads_but_downgrade_is_corrupt(self):
@@ -264,20 +265,6 @@ class HumanRelations(clearance.ClearanceFixture):
                                  if d['ref'] == {'answer': answer['id'], 'resolution': 'r'})['effective'])
 
 
-
-    def test_n4_schema_valid_human_proposals_with_missing_references_have_no_relief(self):
-        root, _ = self.raise_root()
-        for alteration, reason in (('evidence', 'EVIDENCE_UNAVAILABLE'), ('replaces', 'REPLACEMENT_INVALID')):
-            value, _ = self.resolution(root, action='NOT_APPLICABLE')
-            absent = 'sha256:' + 'd' * 64
-            value[alteration] = [absent] if alteration == 'evidence' else [{'answer': absent, 'resolution': 'absent'}]
-            answer = self.answer(root, value)
-            row = next(d for d in self.source()['dispositions'] if d['ref'] == {'answer': answer['id'], 'resolution': 'r'})
-            self.assertFalse(row['effective'])
-            self.assertIn(reason, row['reasons'])
-            self.assertEqual(next(r for r in self.source()['roots'] if r['gap'] == root)['state'], 'OPEN')
-
-
 class WitnessCarry(clearance.ClearanceFixture):
     def test_b1_eligible_witness_cannot_screen_entry_only_predecessor_root(self):
         old = dict(zip(('subject', 'scope_id', 'rev'), self.w().s.subject_triple('s1')))
@@ -324,7 +311,6 @@ def replace_owner(t, new_owner):
 class CurrentOwner(HumanRelations):
     test_b3_known_author_cannot_self_attest_at_relation_owner = None
     test_b3_owner_in_original_asserter_lineage_never_clears = None
-    test_n4_schema_valid_human_proposals_with_missing_references_have_no_relief = None
 
     def test_n2_removed_current_owner_has_no_relief(self):
         from ssds.ledger.read import human_key_id

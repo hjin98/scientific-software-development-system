@@ -31,7 +31,7 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.ledger.read import (active_schema, schema_after, migration_problems as schema_migration_problems,
-                                   record_version_code, entry_record_problems, refused_before_activation)
+                                   record_version_code, shape_violated_beside_version, entry_record_problems, refused_before_activation)
 from ssds.derivation import (Frame, History, HumanCarrier, NO_ACCEPT_KINDS, State, Support, carrier_pair, Transformation, TreeSource, Undecidable, Workflow,
                              adopted_elements_ok, adoption_codes, corrupt_from, reads_units, adoption_frame, derive,
                              fence_spec, fenced_by, frame_at, frame_state, icommit_spec, in_enactment_frame,
@@ -1294,7 +1294,9 @@ class Admission:
                 else:
                     own = record_problems(record, record_violations)
                     if version_code:
-                        own = [version_code, *(c for c in own if c != 'SCHEMA_RECORD')]
+                        shape = 'SCHEMA_RECORD' in own and version_code == 'SCHEMA_UNSUPPORTED' \
+                            and shape_violated_beside_version(record, schema)  # reported too, never hidden (SD-291)
+                        own = [version_code, *(c for c in own if shape or c != 'SCHEMA_RECORD')]
                 if not own:  # step 1's human-decision content rules, given the /3 activation (R185)
                     own += content_ref_problems(record, rules3)
                 if not own:
@@ -1313,9 +1315,9 @@ class Admission:
                     own.append("SCHEMA_UNSUPPORTED")
                 if not own:
                     rid = record["id"]
-                    if schema == 2 and record['kind'] == 'TASK_RESULT':
+                    if schema == 2 and record['kind'] in ('TASK_RESULT', 'HUMAN_DECISION'):
                         from ssds.derivation import missing_record_reference_codes as reference_codes
-                        own += sorted(reference_codes(Workflow(support), record))
+                        own += sorted(reference_codes(Workflow(support), record, {**stored_objects, **good}))
                     if rid in known or any(p["id"] == rid for p in passing):
                         own.append("REF_DUPLICATE")
                     if referenced_records(record) - known - {p["id"] for p in passing}:

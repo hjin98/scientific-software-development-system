@@ -79,9 +79,26 @@ def human_content(w: Any, answer: dict) -> tuple[dict, dict] | None:
     return q, value
 
 
-def reference_codes(w: Any, record: dict) -> set[str]:
-    """Held-prefix checks for a new typed result. Co-submission cannot establish an earlier reference."""
-    value = inventory(record)
+def typed_disposition(record: dict, objects: Any) -> dict | None:
+    """The recognized typed content of a new human ``ANSWER`` (SD-290), or None: other content confers no disposition
+    effect and owes none of these reference checks."""
+    if record['schema'] != 2 or record['kind'] != 'HUMAN_DECISION' or record['outcome'] != 'ANSWER':
+        return None
+    data = objects.get((record['fields'].get('content_ref') or {}).get('digest'))
+    try:
+        value = json.loads(data) if data is not None else None
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        return None
+    return value if missing_disposition(value) else None
+
+
+def reference_codes(w: Any, record: dict, objects: Any = None) -> set[str]:
+    """Held-prefix checks for a new typed result, and for a human answer's typed dispositions (SD-290). Co-submission
+    cannot establish an earlier reference. Whether an answer matches its question is the projection's, never a refusal."""
+    from .queries import lineage
+    value, human = inventory(record), False
+    if value is None:
+        value, human = typed_disposition(record, objects or {}), True
     if value is None:
         return set()
     s = w.s
@@ -102,9 +119,9 @@ def reference_codes(w: Any, record: dict) -> set[str]:
             if ref['obligation'] not in obligations:
                 errors.add('REF_OBLIGATION')
 
-    for ref in value['coverage']['examined']:
+    for ref in () if human else value['coverage']['examined']:
         source(ref)
-    for gap in value['entries']:
+    for gap in () if human else value['entries']:
         missing = gap['missing']
         source({'record': missing['record']} if 'record' in missing else missing['expected']['anchor'])
         if gap['continuation'] is not None and gap['continuation'] not in s.records:
@@ -112,9 +129,22 @@ def reference_codes(w: Any, record: dict) -> set[str]:
     for resolution in value['resolutions']:
         root = resolution['gap']
         original = inventory(s.record(root['result'])) if root['result'] in s.records else None
-        root_exists = original is not None and any(g['id'] == root['entry'] for g in original['entries'])
+        gap = next((g for g in original['entries'] if g['id'] == root['entry']), None) if original else None
+        root_exists = gap is not None
         if not root_exists:
             errors.add('REF_RECORD')
+        elif resolution['target'] not in gap['targets']:
+            # A carried gap is resolved at a later revision or new identity of a subject it names. Revision order, and a
+            # triple only a frame holds, are the projection's to read (WRONG_TARGET): neither is refused here.
+            target = resolution['target']
+            subject = target['subject']
+            held = any(subject in view.structure.units and view.structure.units[subject].subject
+                       and (view.scope_id(subject), view.rev(subject)) == (target['scope_id'], target['rev'])
+                       for view in map(s.h.view, range(s.n + 1)))
+            if held and not {t['subject'] for t in gap['targets']} & set(lineage(w, subject)):
+                errors.add('REF_TARGET')
+        if human and resolution['target'] != value['target']:
+            errors.add('REF_TARGET')
         if set(resolution['evidence']) - s.records.keys():
             errors.add('REF_RECORD')
         for ref in resolution['replaces']:
@@ -190,10 +220,10 @@ class MissingRecords:
             return None
         return {'subject': subject, 'scope_id': view.scope_id(subject), 'rev': view.rev(subject)}
 
-    def _view(self, rid):
+    def _view(self, rid, at=None):
         from .frames import frame_at, transformation_of
         record = self.records[rid]
-        at = self.s.position_of(rid)
+        at = self.s.position_of(rid) if at is None else at
         key = (at, json.dumps(record['frame'], sort_keys=True))
         if key not in self.views:
             view = self.s.h.view(at)
@@ -205,6 +235,19 @@ class MissingRecords:
                         view = frame.view
             self.views[key] = view
         return self.views[key]
+
+    def _witnesses(self, rid, bound):
+        """``bound`` is bound to exactly this triple (SD-289). Naming a unit, a transformation or a plan item makes a
+        record a source (``_names``), never a witness. A revising review names a subject revision; its scope is the one
+        in force where its task was issued."""
+        from .conformance import envelope_position
+        target = bound.target
+        if bound.kind != 'REVIEW_REVISION':
+            return target == self.target
+        if (target.get('subject'), target.get('rev')) != (self.target['subject'], self.target['rev']):
+            return False
+        issued = envelope_position(self.s.h, self.records[rid], self.s.position_of(rid))
+        return self._triple(self._view(rid, issued), self.target['subject']) == self.target
 
     def _names(self, target, exact, view):
         """Only typed target shapes; no revision ordering or prose inference."""
@@ -287,15 +330,22 @@ class MissingRecords:
         subject = self.target['subject']
         positions = [k for k in range(self.s.n + 1)
                      if self._triple(self.s.h.view(k), subject) == self.target]
-        if not positions:
-            # A prospective frame can supply T before its first integration.
-            if self._triple(self.s.view, subject) != self.target:
-                return []
+        if self._triple(self.s.view, subject) == self.target:
+            # The evaluated state holds T, a prospective frame's first or restored one included: its own declared
+            # renames carry the former name's sources, though no admitted structure declares them yet.
             cut, at = self.s.n, self.w
-        else:
+        elif positions:
             cut = max(positions)
-            at = self.w if cut == self.s.n else Workflow.historical(self.s.h, cut)
-        names = queries.lineage(at, subject)
+            at = Workflow.historical(self.s.h, cut)
+        else:
+            return []
+        names, pending = set(), [subject]
+        while pending:
+            name = pending.pop()
+            if name not in names:
+                names.add(name)
+                pending += queries.lineage(at, name)
+                pending += getattr(at.s.view.structure.units.get(name), 'renamed_from', None) or ()
         found = {}
         for k in range(cut + 1):
             view = self.s.h.view(k)
@@ -675,13 +725,16 @@ class MissingRecords:
                 original = bound.target.get('record')
                 bound = self.bound.get(original)
             kind = bound.kind if bound is not None else None
-            if kind not in ('INVESTIGATE', 'REVIEW', 'REVIEW_REVISION'):
+            # A reviewer's ACCEPT(T) task is bound to exactly T; its co-submitted eligible REVIEW of T makes its result a
+            # subject-triple review (catalogue §13.5). Its ACCEPTANCE is not needed and adds nothing here.
+            if kind not in ('INVESTIGATE', 'REVIEW', 'REVIEW_REVISION') \
+                    and not (kind == 'ACCEPT' and self._reviews(original)[0] is not None):
                 reasons.add('WRONG_KIND')
             if bound is None:
                 reasons.add('WRONG_TASK')
-            elif not self._names(bound.target, self.target, self._view(original)):
+            elif not self._witnesses(original, bound):
                 reasons.add('WRONG_TARGET')
-            if kind in ('REVIEW', 'REVIEW_REVISION') and not self.d.j.independent_of_subject(rid, self.target):
+            if kind in ('REVIEW', 'REVIEW_REVISION', 'ACCEPT') and not self.d.j.independent_of_subject(rid, self.target):
                 reasons.add('NONINDEPENDENT_SUBJECT')
             subject = self.target['subject']
             if subject in self.s.view.structure.units and self.s.view.structure.kind(subject) in ('D1', 'D2') \
