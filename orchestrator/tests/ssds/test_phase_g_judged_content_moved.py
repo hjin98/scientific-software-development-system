@@ -1145,19 +1145,39 @@ class EndTenOrder(Partitioned, TestCase):
     """Case 3: a live freeze does not hide end 10; same-position ties keep the earlier ends' labels and select 10 over
     9; two whole partitions admitted in one entry record the smaller record id through real discovery."""
 
-    def frozen_member(self, f, moved):
+    def frozen_member(self, f, move):
+        """``move``: ``None``, ``"standing"`` (an own-unit move under the freeze, still there at the lift) or
+        ``"reverted"`` (the move's unit restored to its content in ``tree(B)`` before the partition and the lift)."""
+
         manifest = (f.product / ".ssds/manifest.toml").read_text()
         z, whole = self.integrated_z(f)
         adverse = self.objection(f, z)
+        if move == "reverted":
+            # Another item changes s1 before X's base, so the restored s1 is not the content Z's standing NO_PASS
+            # judged: a passing review of that same content is vetoed (§5.10 (c), ``Judgments.vetoed``), so the
+            # restoring integration would be refused OBLIGATION_PREDICATE_UNMET (its review term F in the trial)
+            f.prepare_candidate("later", {"pkg/b.py": "b = 1\n"}); f.acceptance("s1", frame=f.frame())
+            f.review(); f.publish_change()
         f.prepare(files={"pkg/a.py": "a = 3\n", ".ssds/manifest.toml": manifest.replace(HC, HC + H1_PART)})
         f.acceptance("s1", frame=f.frame()); f.acceptance("h", frame=f.frame()); f.review()
         c = challenge(dict(zip(("subject", "scope_id", "rev"), f.state().subject_triple("h"))), actor=f.human())
         self.assertIn(c["id"], f.by_human(c).admitted)
         self.assertEqual(f.frame().no_frame, "freeze")
         saved = f.saved_carrier()
-        if moved:  # an own-unit move under the freeze: s1's pkg/sub/u.py, by the other item; I1 does not read it
+        original = (f.product / "pkg/sub/u.py").read_text()
+        if move:  # an own-unit move under the freeze: s1's pkg/sub/u.py, by another item; I1 does not read it there
             f.prepare_candidate("concurrent", {"pkg/sub/u.py": "u = 9\n"}); f.acceptance("s1", frame=f.frame())
             f.review(); f.publish_change(); f.restore_carrier(saved)
+            frame = f.frame()
+            self.assertEqual((frame.no_frame, frame.own_unit_moved), ("freeze", frozenset({"s1"})))
+        if move == "reverted":  # the third item restores pkg/sub/u.py's bytes, under the same live freeze
+            f.prepare_candidate("cut", {"pkg/sub/u.py": original}); f.acceptance("s1", frame=f.frame())
+            f.review(); f.publish_change(); f.restore_carrier(saved)
+            frame = f.frame()
+            self.assertEqual((frame.no_frame, frame.own_unit_moved), ("freeze", frozenset()),
+                             "restored: I2 compares the head with tree(B)")
+        if move:
+            self.assert_window(f)  # a freeze waits (C19): the move under it ended nothing
         p, rid = self.partitioned(f, self.finding(f, whole.id, adverse))
         self.assertEqual(f.frame().no_frame, "freeze", "the freeze is live at p")
         self.assert_partitioned(f, (END10, p, rid), checkpoints=(p - 1, p))
@@ -1165,18 +1185,26 @@ class EndTenOrder(Partitioned, TestCase):
         self.assertIn(lift["id"], f.by_human(*attested(lift)).admitted)
         frame = f.frame()
         self.assertIsNone(frame.no_frame, "lifted")
-        self.assertEqual(bool(frame.own_unit_moved), moved, "with the move, end 3's condition holds at the lift")
+        self.assertEqual(frame.own_unit_moved, frozenset({"s1"}) if move == "standing" else frozenset(),
+                         "end 3's condition holds at the lift only with the standing move")
         self.assert_partitioned(f, (END10, p, rid), checkpoints=(p, f.last().position - 1))
 
     def test_a_partition_under_a_live_freeze_ends_x_and_the_lift_revives_nothing(self):
-        """The lift with no own-unit move, and with one made under the freeze and still standing at the lift (its
-        reverted form is not built here: the byte-restoring integration was refused ``OBLIGATION_PREDICATE_UNMET``
-        in this fixture; the lifecycle model holds that event)."""
+        """The lift with no own-unit move, and with one made under the freeze and still standing at the lift."""
 
-        for moved in (False, True):
-            with self.subTest(own_unit_move=moved), \
+        for move in (None, "standing"):
+            with self.subTest(own_unit_move=move), \
                     signed(NATIVE, units=HC, files={"docs/h.md": SECTIONS}, modes={"h": NATIVE}) as f:
-                self.frozen_member(f, moved)
+                self.frozen_member(f, move)
+
+    def test_a_partition_under_a_live_freeze_after_a_reverted_own_unit_move_ends_x_and_the_lift_revives_nothing(self):
+        """Case 3's reverted form (SD-278's distinction): an own-unit move admitted under the live freeze and restored
+        before the partition, both by real integrations; the partition under the freeze ends ``X`` at ``p``, and the
+        lift, which sees no own-unit move, revives nothing."""
+
+        with signed(NATIVE, ("concurrent", "cut", "later"), units=HC, files={"docs/h.md": SECTIONS},
+                    modes={"h": NATIVE}) as f:
+            self.frozen_member(f, "reverted")
 
     def test_same_position_ties_keep_the_earlier_ends_and_select_10_over_9(self):
         """Forced at the owner at ``p`` (no natural same-entry tie of a records-only partition with these ends): a
