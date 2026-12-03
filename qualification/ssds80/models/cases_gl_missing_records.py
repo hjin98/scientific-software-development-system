@@ -1,9 +1,9 @@
-"""Batch-13 settled oracles (SD-279); batch-15 S-42 proposed oracles, never production expectations.
+"""Batch-13 settled oracles (SD-279); batch-15 S-42 settled oracles (SD-281); never production expectations.
 
 Written from the draft before execution; brought to its decided form (SD-261: C75 A; SD-262: C76 A
 with C). SD-272 accepts A14; SD-279 accepts revision 14's rows. All 140 original cases are now
-settled; their symbolic owner permission grants no distinct-stakeholder permission. S-42 stays
-proposed until its own checks and stakeholder acceptance. Options not chosen are only
+settled; their symbolic owner permission grants no distinct-stakeholder permission. S-42 is settled
+by SD-281 (G2 revision 15 accepted after its checks). Options not chosen are only
 wrong readings: c75_b_trigger_only, self_relief (C76 B) and review_only_a (C76 A without C).
 Wrong readings are local semantic counterexamples, not benchmarks or production mutants.
 No random selection, held-out data or real ledger.
@@ -305,7 +305,7 @@ case('pem_unavailable_schema_refusal', 'SD-279: PEM_UNAVAILABLE is outside the m
      lambda r: (slot_shape({'none': 'PEM_UNAVAILABLE'}), result_status({'none': 'PEM_UNAVAILABLE'}, reading=r)))
 
 
-# Batch 15, S-42: explicitly proposed even though the neighboring batch-13 cases are settled.
+# Batch 15, S-42: settled by SD-281 (G2 revision 15 accepted), as the neighboring batch-13 cases are by SD-279.
 BATCH13_COUNT = len(CASES)
 
 

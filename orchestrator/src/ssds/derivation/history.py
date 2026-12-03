@@ -85,7 +85,14 @@ class RecordFact:
 # Version 20 binds schema-2 READ activation and the every-result typed source duty.
 # Version 21 adds the finite S3 source, witnessed coverage and target-local dispositions (7b0 slice 2a).
 # Version 22 binds recovery to current availability and retains the typed observation series.
-DERIVATION_VERSION = "ssds-derivation/24"
+# Version 25 classifies, on /4, a recorded human author of the judged content as never independent, the
+# non-authorship attestation admitting a human only where authorship is unknown (SD-287, Q37 option A), and projects
+# /1 artifact rows by reference (C1 option A, SD-285); /1 to /3 keep their classification (SD-229, SD-267).
+# Version 26 ends, on /4, the whole item's pending candidate at an admitted, counted, lint-valid whole-item PARTITION
+# (I1 end 10, "execution partitioned", read after end 4 and before end 9, under a live freeze too): at the partition's
+# admission, or at a later whole result's own admission while one is in force (SD-282; the integration design
+# revision 19).
+DERIVATION_VERSION = "ssds-derivation/26"
 
 
 class CheckpointInvalid(ValueError):

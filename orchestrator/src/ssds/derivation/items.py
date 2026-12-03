@@ -265,8 +265,9 @@ class PendingReading:
     def candidate_end(self) -> tuple[str, int, str | None] | None:
         """``(end, position, record)``: the first of I1's latched ends of the latest candidate, scanning the admitted
         positions from its result's admission on where something it reads changed, or ``None`` while it is pending.
-        Ends 3, 3a, 4, 5, 8 and, on ``ssds-rules/4``, 9 latch (the design I1; R48; revision 17): a revert or a later
-        relief revives nothing. End 7 is inert
+        Ends 3, 3a, 4, 5, 8 and, on ``ssds-rules/4``, 10 and 9 latch (the design I1; R48; revisions 17 and 19): a
+        revert, a later relief, a re-partition or an R1 invalidation revives nothing. At one position they are read in
+        the order 3a, 3, 5, 8, 4, 10, 9 (SD-278, SD-282). End 7 is inert
         until A12: an adopting result is admissible (R32), but adopting integrations are refused (I11). End 6 is the
         obligation itself no longer derived."""
 
@@ -332,6 +333,9 @@ class PendingReading:
                 # bound to it can authenticate (§8.3 step 3, §11.5 (3); the design I1 end 8)
                 return ("8 unbindable", k, None)
         found = self._iteration_end(latest, k)
+        if found is None:
+            # end 10 after end 4 and before end 9, read under a live freeze too: a partition needs no frame (SD-282)
+            found = self._partitioned_at(k)
         if found is None and reason is None and self._judged_content_moved(latest.transformation, k):
             return ("9 judged content moved", k, None)
         return found
@@ -538,6 +542,11 @@ class PendingReading:
 
         return None
 
+    def _partitioned_at(self, k: int) -> tuple[str, int, str | None] | None:
+        """I1's end 10 at position ``k`` (none for a part or a ``CONTRACT`` candidate: ``ItemObligation``)."""
+
+        return None
+
 
 class ItemObligation(PendingReading):
     """One item obligation in one state."""
@@ -609,6 +618,36 @@ class ItemObligation(PendingReading):
 
     def _holder_at(self, w: Any, k: int) -> "ItemObligation | None":
         return w.items.of(self.obligation.id) if k != self.s.n else self
+
+    def _partitioned_at(self, k: int) -> tuple[str, int, str | None] | None:
+        """I1's end 10, "execution partitioned" (the integration design revision 19; SD-282, stakeholder record item
+        149), of the whole item's candidate at position ``k``: on ``ssds-rules/4``, the same whole obligation resolved
+        in the historical state at ``k`` has a counted, lint-valid whole-item ``PARTITION`` (``replaces is None``)
+        admitted under ``/4`` at some ``q <= k`` (``partitions``, with its counting and lint owners). The first such
+        partition by ``(position, record id)`` is recorded, its record id kept for provenance only. So an
+        already-pending candidate ends at the partition's admission, and a whole result admitted while a valid
+        whole-item partition is in force ends at its own admission (the coordinator's reading of SD-282). Validity is
+        the state at ``k``'s: a partition invalidated before ``k`` does not qualify, and a latched end survives a
+        later invalidation, re-partition or part integration. It reads no frame (a live freeze does not hide it) and
+        never this candidate's ``pending``, ``route`` or ``candidate_end``. ``ssds-rules/1`` to ``/3`` are frozen
+        (7a-R1, SD-229): no end 10, and no earlier partition is read as a ``/4`` event."""
+
+        from ssds.ledger.read import CUTOVER_RULESET
+
+        from .workflow import Workflow
+
+        if self.share is not None:
+            return None  # the whole item's candidate only: a part keeps §13.7's rules
+        h = self.s.h
+        if h.ruleset(k)["system"] != CUTOVER_RULESET:
+            return None
+        at = self if k == self.s.n else Workflow.historical(h, k).items.of(self.obligation.id)
+        if at is None or at.share is not None:
+            return None  # not derived at k (end 6 is the obligation itself no longer derived)
+        for partition in at.partitions:  # ascending (position, record id): ``_discover``'s order
+            if partition.replaces is None and h.ruleset(partition.position)["system"] == CUTOVER_RULESET:
+                return ("10 execution partitioned", k, partition.decision)
+        return None
 
     @property
     def _budget_contract(self) -> Any:

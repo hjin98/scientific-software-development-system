@@ -24,6 +24,7 @@ import json
 import os
 import secrets
 import stat
+import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -55,7 +56,7 @@ from ssds.ledger.read import (
     verify_sshsig,
     with_id,
 )
-from .checks import guarded_member, secret_detected
+from .checks import CREDENTIAL_PATTERNS, ENTROPY_BITS, _TOKEN, _entropy, guarded_member, secret_detected
 
 SHADOW_MODES = ("LEGACY", "UNGOVERNED")
 DEFAULT_POLICY = b"schema = 1\n"
@@ -63,6 +64,120 @@ DEFAULT_POLICY = b"schema = 1\n"
 #: joined it at gate-lift L2a (C3 (a), SD-149), so a genesis prepared since pins it. Derivation resolves the digest
 #: against its table of known system sets (``State.analyzer_set``).
 SYSTEM_ANALYZERS = ("ssds.analyzer.python/1", "ssds.analyzer.pem/1")
+
+
+def _policy_non_values(text: str) -> str:
+    """Mask string *values* in already valid TOML; leave keys, syntax and comments intact.
+
+    This is a lexical projection, not a TOML parser. Decoded values are checked separately by the existing
+    detector. Track statement/array state so quoted table keys cannot acquire a value's identity exemption.
+    """
+
+    projected = list(text)
+    pos, depth = 0, 0
+    in_value = header = False
+    while pos < len(text):
+        char = text[pos]
+        if char == "#":
+            end = text.find("\n", pos)
+            pos = len(text) if end < 0 else end
+            continue
+        if char in "\"'":
+            start = pos
+            triple = text.startswith(char * 3, pos)
+            pos += 3 if triple else 1
+            while pos < len(text):
+                if char == '"' and text[pos] == "\\":
+                    pos += 2  # escaped quotes (and escaped backslashes) cannot end a basic string
+                elif text.startswith(char * (3 if triple else 1), pos):
+                    pos += 3 if triple else 1
+                    if triple:  # TOML permits one or two quotes immediately before the closing delimiter
+                        for _ in range(2):
+                            if pos < len(text) and text[pos] == char:
+                                pos += 1
+                    break
+                else:
+                    pos += 1
+            following = pos
+            while following < len(text) and text[following] in " \t":
+                following += 1
+            is_key = header or (following < len(text) and text[following] in ".=")
+            if not is_key:
+                projected[start:pos] = ["\n" if c == "\n" else " " for c in text[start:pos]]
+            continue
+        if char == "[" and not in_value and depth == 0:
+            header = True
+        if char in "[{":
+            depth += 1
+        elif char in "]}":
+            depth -= 1
+        elif char == "=":
+            in_value = True
+        elif char == "\n" and depth == 0:
+            in_value = header = False
+        pos += 1
+    return "".join(projected)
+
+
+def _decoded_keys(value: Any) -> list[str]:
+    """Every table key in a decoded TOML document, nested tables and tables inside arrays included."""
+
+    if isinstance(value, Mapping):
+        return [k for key, item in value.items() for k in (key, *_decoded_keys(item))]
+    if isinstance(value, list):
+        return [k for item in value for k in _decoded_keys(item)]
+    return []
+
+
+def policy_object_hit(policy: bytes) -> bool:
+    """SD-286's scan of a genesis policy object's bytes (raises on bytes that are not UTF-8 TOML)."""
+
+    text = policy.decode("utf-8")
+    decoded = tomllib.loads(text)  # only valid TOML reaches the lexical projection
+    raw_hit = any(pattern.search(text) for pattern in CREDENTIAL_PATTERNS)
+    value_hit = secret_detected(decoded)
+    # Non-values have no digest/identity exemption, including substrings in comments or quoted keys.
+    non_value_hit = any(_entropy(token) >= ENTROPY_BITS for token in _TOKEN.findall(_policy_non_values(text)))
+    # Keys are non-values too, also once decoded: an escaped quoted key must not take a value's identity exemption.
+    key_hit = any(_entropy(token) >= ENTROPY_BITS for key in _decoded_keys(decoded) for token in _TOKEN.findall(key))
+    return raw_hit or value_hit or non_value_hit or key_hit
+
+
+def analyzers_object_hit(analyzers: bytes) -> bool:
+    """SD-286's scan of a genesis analyzers object: canonical JSON, checked as parsed."""
+
+    return secret_detected(json.loads(analyzers))
+
+
+def _object_problems(policy: bytes, analyzers: bytes) -> list[str]:
+    """§24.1(2), SD-286: check exactly the objects genesis will retain, before any Git write."""
+
+    problems = ["SECRET_DETECTED in the policy object"] if policy_object_hit(policy) else []
+    if analyzers_object_hit(analyzers):
+        problems.append("SECRET_DETECTED in the analyzers object")
+    return problems
+
+
+def genesis_object_check(genesis: Any, digest: str, data: bytes) -> str | None:
+    """The §24.1 result of an object a genesis entry retained (C1 addendum §4.3 with §6 (b); SD-285, SD-286).
+
+    SD-286's entry scan rerun over the object's actual bytes, in the role the signed genesis record's ruleset gives
+    that digest (its policy or its analyzers): ``"HIT"`` or ``"NO_HIT"``, whatever the ledger's age or the code that
+    admitted it. ``None`` (no result) for any other object, or for bytes the scan cannot read."""
+
+    ruleset = genesis.get("ruleset") if isinstance(genesis, Mapping) else None
+    if not isinstance(ruleset, Mapping):
+        return None
+    try:
+        if digest == ruleset.get("policy"):
+            hit = policy_object_hit(data)
+        elif digest == ruleset.get("analyzers"):
+            hit = analyzers_object_hit(data)
+        else:
+            return None
+    except (ValueError, UnicodeDecodeError, TypeError, RecursionError):
+        return None
+    return "HIT" if hit else "NO_HIT"
 
 
 # -- the genesis record's own checks --------------------------------------------------------------
@@ -254,6 +369,7 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
         problems.append(f"the baseline commit {spec.baseline_commit} cannot be read: {exc}")
     structure: dict[str, Any] | None = None
     policy = DEFAULT_POLICY
+    analyzers = canonical_json(list(SYSTEM_ANALYZERS))
     if tree is not None:
         baseline = baseline_structure(tree, spec.manifest_path)  # type: ignore[arg-type]
         problems.extend(baseline.problems)
@@ -280,6 +396,7 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     except (ValueError, UnicodeDecodeError) as exc:
         problems.append(f"policy: {exc}")
     else:
+        problems.extend(_object_problems(policy, analyzers))
         if structure is not None:  # R14: an explicit [pem_root] is checked with genesis's structure checks
             problems.extend(pem_root_problems(structure, parsed))
     humans = []
@@ -311,7 +428,6 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     genesis = digest = message = None
     if not problems:
         key = host_key(home, spec.ledger_id)
-        analyzers = canonical_json(list(SYSTEM_ANALYZERS))
         ruleset = {"system": spec.system, "policy": _digest(policy), "analyzers": _digest(analyzers)}
         fields = {
             "project": spec.project,
@@ -430,6 +546,7 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
              "absorption": None, "lifecycle": record, "records": []}
     problems = genesis_violations(record) + [f"record: {p}" for p in record_violations(record, schema=1)] + entry_violations(entry)
     try:  # R14 again at admission, over the objects the ruleset names
+        problems += _object_problems(policy, analyzers)
         problems += list(pem_root_problems(genesis["fields"]["structure"], Policy.parse(policy)))
     except (ValueError, UnicodeDecodeError, KeyError, TypeError) as exc:
         problems.append(f"policy: {exc}")
@@ -459,4 +576,5 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
 
 
 __all__ = ["AdmissionHome", "Admitted", "GenesisRefused", "GenesisSpec", "Prepared", "admit_genesis", "host_key", "genesis_approval_message",
-           "genesis_digest", "genesis_proposal", "genesis_violations", "prepare_genesis"]
+           "analyzers_object_hit", "genesis_digest", "genesis_object_check", "genesis_proposal", "genesis_violations",
+           "policy_object_hit", "prepare_genesis"]

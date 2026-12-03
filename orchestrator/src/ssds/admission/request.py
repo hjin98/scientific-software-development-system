@@ -244,7 +244,42 @@ def preparation_problems(request: Any) -> list[str]:
     return sorted(problems)
 
 
+def retained_object_check(entries: Any, digest: str) -> tuple[bytes | None, str | None]:
+    """A retained ``LEDGER`` object's bytes in a named prefix and its §24.1 result (C1 addendum §4.3; SD-285, N3).
+
+    ``entries`` are the authenticated chain entries through the named position, whose object bytes the chain reader
+    checked against their digests; an object only a later entry retains is absent here. The result is bound to the
+    actual bytes and to the entry path that retained them, by rerunning that path's own check over those bytes:
+    an ``ADMISSION`` entry is the request path, whose step 1 applies the §24.1 checks to every request object (the
+    intake predicate re-applied); the genesis entry's policy and analyzers objects get SD-286's genesis object scan,
+    in the role the signed genesis ruleset gives the digest (§6 (b); ``genesis_object_check``). Either gives
+    ``"NO_HIT"`` or ``"HIT"``; a hit on any applicable path is a hit. An object no such path retained (a lifecycle
+    or absorption entry's) has no result: ``None``. Nothing is inferred from retention, the ledger's age or the code
+    that admitted it; no result is never "checked", and no hit is never confidentiality clearance."""
+
+    from .checks import verified_objects
+    from .genesis import genesis_object_check
+
+    held = [entry for entry in entries if digest in entry.objects]
+    if not held:
+        return None, None
+    data = held[0].objects[digest]
+    results = set()
+    if any(entry.entry.get("entry_kind") == "ADMISSION" for entry in held):
+        try:
+            good, problems = verified_objects({digest: data.decode("utf-8")})
+        except UnicodeDecodeError:
+            good, problems = {}, []
+        results.add("NO_HIT" if digest in good else "HIT" if "SECRET_DETECTED" in problems else None)
+    for entry in held:
+        lifecycle = entry.entry.get("lifecycle")
+        if entry.entry.get("position") == 0 and isinstance(lifecycle, Mapping) and lifecycle.get("kind") == "GENESIS":
+            results.add(genesis_object_check(lifecycle, digest, data))
+    return data, ("HIT" if "HIT" in results else "NO_HIT" if "NO_HIT" in results else None)
+
+
 __all__ = ["ATTESTATION_FIELDS", "AdmissionHalted", "AppendRefused", "BoundaryRefused", "ENVELOPE_FIELDS",
            "EntryInvalid", "REPORT_KINDS", "REQUEST_FIELDS", "ROUTES", "RUNNER_OBSERVATIONS", "attestation_message",
            "binding_digest", "binding_object", "envelope_digest", "envelope_message", "expected_head", "never_lost",
-           "observe_only", "preparation_problems", "PublicationWaiting", "request_id", "request_message", "resubmitted", "shadow_boundary"]
+           "observe_only", "preparation_problems", "PublicationWaiting", "request_id", "request_message", "resubmitted",
+           "retained_object_check", "shadow_boundary"]

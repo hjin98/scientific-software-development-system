@@ -1269,6 +1269,14 @@ class Judgments:
         if record["actor_class"] == "HUMAN":
             # §5.10 (f): judged content of unknown authorship admits only a human with a non-authorship attestation
             # (re-check 6e0fa9e NB-3)
+            if self.s.h.ruleset(self.s.position_of(record["id"]))["system"] == CUTOVER_RULESET:
+                # SD-287 (Q37 option A), /4 only: an author of the judged content is never independent; the
+                # attestation admits a human only where authorship is unknown. /1-/3 stay frozen (SD-229, SD-267)
+                # with the attested-author reach below, disclosed at L10.
+                if record["actor"] not in authors and (UNKNOWN not in authors
+                                                       or self._non_authorship_attested(record["id"])):
+                    return True
+                return None
             if (record["actor"] not in authors and UNKNOWN not in authors) or self._non_authorship_attested(record["id"]):
                 return True
             return None

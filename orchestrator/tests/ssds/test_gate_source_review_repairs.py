@@ -219,8 +219,8 @@ class HumanRelations(clearance.ClearanceFixture):
             self.assertFalse(j.independent_of(answer['id'], frozenset({self.human(), 'UNKNOWN'})))
             self.assertEqual(j.independent_of(answer['id'], frozenset({'UNKNOWN'})), attest)
             self.assertTrue(j.independent_of(answer['id'], frozenset({'agent:unrelated/1'})))
-            self.assertEqual(j._independent(j.s.record(answer['id']), frozenset({self.human()})) is True, attest,
-                             'the broader legacy relation is deliberately frozen')
+            # SD-287 (Q37 option A): on /4 the shared relation no longer admits an attested recorded author either
+            self.assertIsNone(j._independent(j.s.record(answer['id']), frozenset({self.human()})))
 
     def test_b3_owner_in_original_asserter_lineage_never_clears(self):
         root, original = self.raise_root()
@@ -414,7 +414,7 @@ class SubjectAuthor(clearance.ClearanceFixture):
                                  if d['ref'] == {'answer': answer['id'], 'resolution': 'r'})['effective'])
 
 
-    def test_existing_legacy_independence_reach_is_reported_not_changed(self):
+    def test_q37_attested_recorded_author_is_not_independent_on_four(self):
         review = at_schema(record('REVIEW', target=self.target(), outcome='NO_PASS', actor=self.human(),
                     frame={'transformation': self.x}, basis=[{'mode': 'content',
                     'target': {'unit': 's1', 'rev': self.target()['rev']}, 'class': 'EXACT'}]))
@@ -424,6 +424,8 @@ class SubjectAuthor(clearance.ClearanceFixture):
         w = self.frame_workflow()
         authors = w.d.j.judged_authors(review['id'], w.s.position_of(review['id']))
         self.assertIn(self.human(), authors)
-        self.assertFalse(w.d.j.nonind(review['id']))
-        self.assertTrue(w.d.j.independent_of_collected(review['id'], frozenset({self.human()})))
+        # SD-287 (Q37 option A): repaired on /4; this cell reported the unrepaired reach (nonind False,
+        # independent_of_collected True) before the repair.
+        self.assertTrue(w.d.j.nonind(review['id']))
+        self.assertFalse(w.d.j.independent_of_collected(review['id'], frozenset({self.human()})))
         self.assertFalse(w.d.j.independent_of_subject(review['id'], self.target()))
