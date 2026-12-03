@@ -1,0 +1,45 @@
+"""Scratch probe: which issuable obligations can supply an exact-T coverage witness? Not committed."""
+import json, unittest
+from dataclasses import replace
+from ssds.derivation import Workflow
+from tests.ssds import test_gate_source_clearance as cl, test_gate_core_slice2 as core
+from tests.ssds._fixtures import record
+from tests.ssds.test_gate_source_schema2 import at_schema
+
+KINDS = ('INVESTIGATE', 'REVIEW', 'REVIEW_REVISION', 'REVALIDATE')
+
+def show(label, w):
+    print('\n==', label)
+    for o in w.obligations:
+        print('  ', 'WITNESS-KIND' if o.kind in KINDS else '            ', o.kind, o.holder, o.target_json[:150])
+
+class D4(core.RequiredShowing):
+    def test_r43_1_required_evidence_drift_is_material(self):
+        w = Workflow(self.derive())
+        show('native D4 gate, schema 2', w)
+        self.assertFalse([o for o in w.obligations if o.kind in KINDS])
+
+class D1(cl.ClearanceFixture):
+    def test_after_counting(self):
+        w = self.frame_workflow(); show('D1 before counting review', w)
+        before = self.source()
+        _, issued, _ = self.dispatch()
+        inv, objects = self.typed(examined=[r['source'] for r in before['sources']] + [{'obligation': issued.envelope['obligation_id']}])
+        self.review_return(issued, inv, objects, passing=True)
+        c=self.source()['coverage']; print('coverage after witness:', c['state'], c['unexamined'])
+        w = self.frame_workflow(); show('D1 after counting review', w)
+        rec = at_schema(self.acc(w))
+        att = at_schema(record('NON_AUTHORSHIP_ATTESTATION', target={'record': rec['id']}, actor=self.human(), outcome='NOT_AUTHOR'))
+        got = self.by_human(rec, att)
+        print('run', w.s.runs.rid('s1'), 'acceptance admitted:', rec['id'] in got.admitted, got.decision, [x for x in getattr(got,'refused',())][:3], getattr(got,'reasons',None))
+        s = self.source()['coverage']; print('coverage after ACCEPTANCE:', s['state'], len(s['unexamined']))
+        show('D1 after acceptance', self.frame_workflow())
+    def acc(self, w):
+        from tests.ssds import test_phase_g_7a_derived as d
+        counting = w.counting('s1')
+        from tests.ssds._scenario import content
+        from tests.ssds.test_phase_g_7a_derived import on_record
+        return record('ACCEPTANCE', target=self.target(), actor=self.human(), outcome='PASS', frame={'transformation': self.x},
+            basis=[content('s1', w.s.cur('s1')), on_record(counting[0], mode='standing')])
+if __name__ == '__main__':
+    unittest.main(argv=['x', 'D4.test_r43_1_required_evidence_drift_is_material', 'D1.test_after_counting'])

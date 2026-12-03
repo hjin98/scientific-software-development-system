@@ -1,0 +1,32 @@
+..
+----------------------------------------------------------------------
+Ran 2 tests in 8.051s
+
+OK
+
+== native D4 gate, schema 2
+                ACCEPT REVIEWER {"rev": "sha256:5169526a738bca4fc1c9da4afc5f98950be9d5803787f6f3419b8273aaf02af5", "scope_id": "sha256:2140a7a8ed311f257de7729d21dcf8afd4a1f3be9b0e004
+                GATE HUMAN {"gate": "ordinary", "subject": {"rev": "sha256:5169526a738bca4fc1c9da4afc5f98950be9d5803787f6f3419b8273aaf02af5", "scope_id": "sha256:2140a7a8ed311f2
+                HUMAN_ATTENTION HUMAN {"waiting": "sha256:240f42294df3f91cbb1f8a6efa8b9a99add8a71f48b0328b1a2ad72fb301670e"}
+                REALIZE DISPATCHER {"obligation": "evidence:e0421a2562ddcb614e82b021c33ca96e33369caa1467d53214cf4380e75167a0"}
+
+== D1 before counting review
+                ACCEPT HUMAN {"rev": "sha256:bc302b0c74da3879f88a3497adeb262be19930b4503bdd1b26077f578616eb4a", "scope_id": "sha256:adf1dc13b8c6b31cb6cfdade0ae3fd5245c2c9ea1c71f2f
+                AUTHOR IMPLEMENTER {"item": "plan.work.item"}
+                GATE HUMAN {"gate": "ordinary", "subject": {"rev": "sha256:bc302b0c74da3879f88a3497adeb262be19930b4503bdd1b26077f578616eb4a", "scope_id": "sha256:adf1dc13b8c6b31
+   WITNESS-KIND REVIEW REVIEWER {"transformation": "sha256:ab3de03967efee90521ddf558c41807dca5a775bed244aec980181d8327495d7"}
+   WITNESS-KIND REVIEW_REVISION REVIEWER {"rev": "sha256:bc302b0c74da3879f88a3497adeb262be19930b4503bdd1b26077f578616eb4a", "subject": "s1"}
+coverage after witness: COMPLETE []
+
+== D1 after counting review
+                ACCEPT HUMAN {"rev": "sha256:bc302b0c74da3879f88a3497adeb262be19930b4503bdd1b26077f578616eb4a", "scope_id": "sha256:adf1dc13b8c6b31cb6cfdade0ae3fd5245c2c9ea1c71f2f
+                AUTHOR IMPLEMENTER {"item": "plan.work.item"}
+                GATE HUMAN {"gate": "ordinary", "subject": {"rev": "sha256:bc302b0c74da3879f88a3497adeb262be19930b4503bdd1b26077f578616eb4a", "scope_id": "sha256:adf1dc13b8c6b31
+   WITNESS-KIND REVIEW REVIEWER {"transformation": "sha256:ab3de03967efee90521ddf558c41807dca5a775bed244aec980181d8327495d7"}
+run ('s1', 'enactment:t-2-AUTHOR') acceptance admitted: True ACCEPT [] ()
+coverage after ACCEPTANCE: PARTIAL 1
+
+== D1 after acceptance
+                AUTHOR IMPLEMENTER {"item": "plan.work.item"}
+                GATE HUMAN {"gate": "ordinary", "subject": {"rev": "sha256:bc302b0c74da3879f88a3497adeb262be19930b4503bdd1b26077f578616eb4a", "scope_id": "sha256:adf1dc13b8c6b31
+   WITNESS-KIND REVIEW REVIEWER {"transformation": "sha256:ab3de03967efee90521ddf558c41807dca5a775bed244aec980181d8327495d7"}

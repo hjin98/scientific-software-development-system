@@ -2248,6 +2248,29 @@ The decision:
 
 Not decided: Q40 (the N9, N4 and R1 readings and the F3 archive). Not built: L9h. No admitted record changes.
 
+**153. Q40 answered (2026-12-03).** Codex Astra's slice 2b preconditions draft (`50dc511d`, Claude recheck PASS) put
+three readings and one cleanup, each with options and a recommendation. The author asked in the session:
+
+> Accept the four Q40 recommendations (N9, N4, R1, F3)?
+
+The stakeholder replied:
+
+> Accept all four
+
+The decisions, each option **A** of the draft's §§3-6:
+- **SD-289 (N9):** a review witnesses a subject's missing-record coverage only if its obligation targets that exact
+  subject triple. Records that name only a unit are sources only where a clause of the catalogue's population
+  `P(H,T)` (§13.5) justifies them, and the detailing must show that no material source is hidden.
+- **SD-290 (N4):** Admission refuses a recognized typed human disposition whose references are missing or whose
+  resolution has an incompatible target or root. An answer that does not match its question has no effect and is not
+  refused for that reason.
+- **SD-291 (R1):** disclose in the slice 2 detailing §6 and at L10 that the version refusal hides a separately detected
+  shape error, and restore that error beside the refusal. The order of checks and the frozen systems are unchanged.
+- **SD-292 (F3):** archive the two committed review probes as `.py.txt`, with their bytes, the original manifest and the
+  record bodies kept, and a map from the old names to the new ones.
+
+Not decided: any new witness task or obligation. Not built: SD-289 to SD-291.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

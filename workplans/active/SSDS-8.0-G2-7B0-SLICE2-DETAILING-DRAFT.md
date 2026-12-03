@@ -3,7 +3,7 @@ kind: implementation-workplan
 workplan_id: SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: proposed; author detailing, rechecked PASS at 2730ef6c; stakeholder acceptance owed
+status: proposed; author detailing, rechecked PASS at 2730ef6c; stakeholder acceptance owed; slice 2b revision (SD-288 to SD-291) awaits its cross-family check; SC-7B0S2-W1 open
 amended_by: "SSDS-8.0-G2-7B0-SLICE2-C1-ADDENDUM-DRAFT (accepted, SD-285): option A replaces §4's artifact-transport contract (rows keep digest and source state, no inline text)"
 base_commit: e5383ffef79f5aeda88c26be7d14cc63ad9c42ee
 activation: ssds-rules/4; signed scratch fixtures only
@@ -23,7 +23,12 @@ No new Serious Challenge to accepted A14 is established. SC-GP-R1's source gap h
 not an implemented source or a qualified producer. Its implementation/qualification closure remains owed.
 The earlier draft's pre-A14 qualifications are reconciled below rather than edited in place.
 
-**Open decision C-7b0s2-1:** how is a stakeholder distinct from the domain owner explicitly designated in
+**Slice 2b revision (2026-12-03).** Section 12 holds the four readings accepted as SD-289 to SD-291 and SD-288's effect,
+and wins over older wording in §§1, 3, 6, 7 and 10 that it names. **SERIOUS CHALLENGE SC-7B0S2-W1** is open: no task can
+supply a coverage witness for a D3 or D4 gate, and only one can for a D1 or D2 gate
+([challenge](SSDS-8.0-G2-7B0-SLICE2-W1-CHALLENGE-DRAFT.md)).
+
+**Decision C-7b0s2-1 (settled: SD-280, SD-281; its build moved to L9h: SD-288). The question as first put:** how is a stakeholder distinct from the domain owner explicitly designated in
 policy for A14's human route? SD-272 settles that both need policy authorization. At this base,
 `Policy.parse` in `derivation/state.py` accepts `owner`, `adjudicators`, `humans`, `gate_holders` and the
 other closed domain keys, but no stakeholder designation. None of those other lists independently says
@@ -505,7 +510,7 @@ schema-1 refusals. Preserve step ordering, record-versus-request reporting and r
 | Malformed typed inventory, wrappers, target/source/ref shape; gate adequacy/qualification; Q missing/empty qualifying | Step 1 SCHEMA_RECORD (core/retained typed object shape SCHEMA_OBJECT); unanswered slot takes the separate row below. ACCEPT+INADEQUATE stays SCHEMA_RECORD, as `record_violations` already specifies. |
 | Bounds or secret detection | Step 1 SCHEMA_BOUND / SECRET_DETECTED at existing byte/depth/secret boundaries; never trim and sign. |
 | Unknown record/source/root/resolution/evidence; future/self/cross-root replacement; incompatible target | Step 2 REF_RECORD for absent/non-earlier record or invalid local entry; REF_TARGET for wrong root/target or incompatible replacement; REF_EXECUTION / REF_OBLIGATION for unknown task/obligation identity as applicable. Exact typed targets use REF_REVISION / REF_TRANSFORMATION where that is the failing reference. |
-| Missing/digest-mismatched core, qualification receipt, required retained answer/question object or supplied content object | Step 2 REF_OBJECT for a required transport/reconstruction reference. Unavailable *source evidence* already recorded is projected as unavailable rather than turning every historical record into a malformed new request. Missing question content with an otherwise valid generic answer means no gap relief. |
+| Missing/digest-mismatched core, qualification receipt, required retained answer object or supplied content object | Step 2 REF_OBJECT for a required transport/reconstruction reference. Unavailable *source evidence* already recorded is projected as unavailable rather than turning every historical record into a malformed new request. A missing, duplicate or unreadable question object means no gap relief, never this refusal (§12.2). |
 | Unknown gate or never-existing subject triple | Step 2 REF_TARGET for both outcomes under S-34. Old-real-target REJECT control must survive. |
 | Fabricated/omitted row, false provenance or different named-head reconstruction | Step 2 REF_OBJECT for ACCEPT. A copied hash of the submitted object alone does not pass. |
 | Material A14 projection changed between showing and held head | Step 2 **REF_GATE_SHOWING*** for ACCEPT; re-show/re-sign. Same prefix/semantic inputs and unrelated appends are controls. Never use OBLIGATION_PREDICATE_UNMET for this. |
@@ -829,3 +834,88 @@ Original-draft required answers (repair-run answers are in the repair report):
    One baseline execution and one PEM validation, not alternative implementations. Inherited 140 model cases
    and slice-1 mutation history remain their authors' evidence; whole earlier search history is unknown and
    cannot be counted as this author's independent trials.
+
+## 12. Slice 2b revision: accepted readings
+
+Accepted by the stakeholder as options A of the preconditions draft (record items 152 and 153). Each subsection states
+what the 2b builder implements and the cases that must discriminate it. Paths are under `orchestrator/src/ssds/`.
+
+### 12.1 Coverage witnesses and source discovery (SD-289)
+
+**Witness target.** A result is a witness for `T` only if its bound obligation, read in its issue frame, resolves to
+exactly `T`:
+
+| Bound obligation | Resolves to |
+|---|---|
+| `REVIEW_REVISION {subject, rev}` | `(subject, scope_id(subject) in the issue frame, rev)`; the existing run check stays |
+| `REVALIDATE {record}` | the original result's bound obligation, by this same table |
+| an obligation whose target is a subject triple, of an admissible witness kind | that triple |
+| `REVIEW {transformation}`, `REVIEW {integrated}`, `INVESTIGATE {item}` | nothing: `WRONG_TARGET` |
+
+The third row has no issuable instance today. SC-7B0S2-W1 is about that gap; this revision does not fill it. The
+witness test in `derivation/missing_records.py` (`_witness_rows`) stops using the broad `_names` predicate.
+
+**Discovery stays as built.** Each seed that names `T` by less than its triple is justified by catalogue §13.5:
+
+| Seed | Clause, and what excluding it would hide |
+|---|---|
+| `FINDING`, `BLOCKER`, `HUMAN_QUESTION`, `AMENDMENT_REQUEST` naming units of `T` | Clauses 1 and 4. Their closed grammar has only `units` and `records` targets, so units are their only direct way to name `T`. Excluding them hides blockers. |
+| Judgments naming a unit revision inside `T` (`UNIT_REV`, equivalence, completeness, specification, claim) | Clause 1, and "include all deterministically linked records". Excluding them hides adverse judgments of `T`'s content. |
+| Results and reviews whose produced or judged content includes a unit revision of `T` | The same. Excluding them hides the work that made `T` and its reviews. |
+| Bound obligations naming `{subject, rev}` | Clause 1: results of tasks whose bound obligation targets `T`. |
+
+No seed is dropped, so no source is hidden. A source found this way is never a witness for that reason.
+
+**Cases.** An issued `REVIEW_REVISION` at `T` is eligible. These are each `WRONG_TARGET` and exempt nothing: a
+transformation review; an investigation item affecting `T`'s subject; the right subject and revision with another scope;
+another revision; a `REVALIDATE` of any of these. A `REVALIDATE` of the eligible review is eligible. Restoring the broad
+predicate must fail a case. A unit-targeted blocker still enters the sources and makes coverage `PARTIAL`.
+
+A witness cites its own obligation identity in `examined`. The exemption covers its task, result and co-submitted review,
+not its obligation (the probe's first run ended `PARTIAL` for that reason alone).
+
+### 12.2 References in human dispositions (SD-290)
+
+An `ANSWER` is **recognized** when its `content_ref` resolves to a retained or co-submitted object that satisfies
+`missing_disposition` (closed shape, version 1). Any other content keeps its present treatment and gives no relief.
+On activated schema 2, Admission step 2 runs one validator over the resolutions of a recognized answer and of a typed
+`TASK_RESULT`:
+
+| Failure | Code |
+|---|---|
+| the gap's result or entry is not admitted earlier; an evidence record is absent; a replaced resolution is absent or not earlier | `REF_RECORD` |
+| the resolution's target is neither one of the gap's targets nor a successor of one by the projection's own predecessor relation; a replaced resolution has another root or target | `REF_TARGET` |
+
+The target test uses the projection's predecessor relation, so Admission and the projection cannot disagree.
+
+**No effect, never these refusals:** an answer whose target, attention or gap list does not match its question; a
+missing, duplicate or unreadable question object; an unknown version; generic prose; an ineligible actor. This settles
+§3.3 against §6, whose row named a missing question object as `REF_OBJECT`. An answer whose `content_ref` object is
+missing at submission stays `REF_OBJECT` (SD-211); an answer object lost later is displayed as unavailable.
+
+**Cases.** Each row above through an ordinary signed request, with its retained refusal; each no-effect case admitted
+with the root still open; an eligible owner's earlier answer clearing only the listed roots; old admitted records
+unchanged on replay.
+
+### 12.3 Version refusal and shape errors (SD-291)
+
+On activated schema 2, a record that declares a known version other than the one in force is refused
+`SCHEMA_UNSUPPORTED`. If it also breaks the closed grammar, `SCHEMA_RECORD` is reported beside it; today that code is
+dropped (`admission/engine.py`, step 1). A version this system does not know gives `SCHEMA_UNSUPPORTED` alone, because
+its grammar cannot be read. Step order, bounds and secret codes, schema 1 and `/1`-`/3` are unchanged. L10 discloses the
+suppression for the builds before this repair.
+
+**Cases.** Version only; shape only; both; an unknown version with an extra field; a bound or secret failure beside
+each; the frozen systems byte-equal.
+
+### 12.4 Scope of slice 2b
+
+- **Moved out (SD-288):** S42-ADOPTION, A07's distinct-stakeholder leg and their controls go to L9h. A07's owner leg and
+  the review route stay in slice 2.
+- **Waiting on SC-7B0S2-W1:** every positive UNQUALIFIED cell on a D3 or D4 gate, and on a D1 or D2 gate after its one
+  review is answered: a second gate, a second holder, an UNQUALIFIED decision after a QUALIFIED one, or any decision
+  after an acceptance or a late report. These cells fail closed with `OBLIGATION_GATE_COVERAGE`.
+- **Not waiting:** §§12.1-12.3; QUALIFIED and REJECT; the first UNQUALIFIED decision of a D1 or D2 run when it directly
+  follows the covering review. The four gate cells of §8 must be built in that order.
+- **F3** is done (SD-292): `tests.test_layout_and_fitness` passes 21 of 21 in a clean clone. It fails in a tree holding
+  untracked scratch copies.

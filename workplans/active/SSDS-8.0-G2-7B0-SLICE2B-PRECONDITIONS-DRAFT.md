@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-7B0-SLICE2B-PRECONDITIONS-DRAFT
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 proposed_revision: 1
-status: proposed; Claude-family recheck PASS at 50dc511d; section 7 decided B (SD-288); Q40 (N9, N4, R1, F3) open
+status: proposed; Claude-family recheck PASS at 50dc511d; section 7 decided B (SD-288); sections 3 to 6 decided A (SD-289 to SD-292), consumed by the slice 2 detailing section 12
 base_commit: 47b8a479ae26df00a1dc49bdfd67a3000c57c85b
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 230)
 implementation_authority: none granted by this draft
