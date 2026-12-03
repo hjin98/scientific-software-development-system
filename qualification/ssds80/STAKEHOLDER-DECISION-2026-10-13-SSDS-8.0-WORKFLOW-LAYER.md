@@ -2227,6 +2227,27 @@ The decisions:
 Not built: option A, the genesis scan repair and the `/4` independence repair are built by later Phase G work. No
 admitted record changes.
 
+**152. Q39 answered (2026-12-03).** The accepted S-42 register row makes slice 2 implement and qualify S42-ADOPTION,
+whose ruleset-adoption owner is unbuilt. Codex Astra's slice 2b preconditions draft (`50dc511d`, Claude recheck PASS)
+gave three options and recommended A, building that owner before slice 2 closes; the coordinator recommended B, closing
+slice 2 on its other receipts and moving the adoption work to a named later G2 package, with G2 open until it
+qualifies. The author asked in the session:
+
+> Q39: build the ruleset-adoption owner within slice 2, or close slice 2 without it?
+
+The stakeholder replied:
+
+> B, later G2 package
+
+The decision:
+- **SD-288 (Q39):** option **B**. Slice 2 closes without S42-ADOPTION. S42-ADOPTION, A07's distinct-stakeholder leg and
+  their policy, refusal, cache, F1 and frozen-system controls move to a later G2 package, which the coordinator names
+  **L9h** in the gate-lift plan. None of these obligations is waived: S-42 and A07 stay open as a whole, and G2 does
+  not close, until L9h qualifies. S-42's grammar and permission rules (SD-281) and S-43's `SCHEMA_POLICY` binding
+  (SD-284) are unchanged.
+
+Not decided: Q40 (the N9, N4 and R1 readings and the F3 archive). Not built: L9h. No admitted record changes.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

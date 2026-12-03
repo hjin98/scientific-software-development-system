@@ -3955,6 +3955,7 @@ For the coordinator's acceptance question (N1), quote R42-7's dual-role sentence
 designated as stakeholder or independently eligible owner may act in that separate capacity earlier, as M §13.5
 already permits; the key does not disqualify dual-role humans.” This repair preserves that meaning.
 
+*(SD-288, 2026-12-03: these obligations move from slice 2 to the gate-lift plan's L9h, unchanged.)*
 After the two checks and stakeholder acceptance, the existing slice-2 owner may detail/build the distinct-
 stakeholder leg in its authorized fixture scope. Its real-owner obligations are: **S42-ADOPTION** (including the
 new reason-member route and unchanged prior-policy selection on refusal), actual policy parse/adoption and

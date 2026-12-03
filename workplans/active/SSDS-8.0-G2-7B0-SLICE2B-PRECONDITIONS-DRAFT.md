@@ -4,7 +4,7 @@ design_id: SSDS-8.0-G2-7B0-SLICE2B-PRECONDITIONS-DRAFT
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 proposed_revision: 1
-status: proposed; bounded repair after Claude NO-PASS on b70dfbab; Claude-family recheck and owner disposition owed
+status: proposed; Claude-family recheck PASS at 50dc511d; section 7 decided B (SD-288); Q40 (N9, N4, R1, F3) open
 base_commit: 47b8a479ae26df00a1dc49bdfd67a3000c57c85b
 governing_workplan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (revision 230)
 implementation_authority: none granted by this draft
@@ -272,6 +272,9 @@ That expectation is not an executed post-archive result. If B is chosen, qualify
 F3 blocks assembled acceptance, not development of independent gate cells.
 
 ## 7. A07 — accepted designation, unbuilt adoption owner
+
+**Decided: option B (SD-288, record item 152).** S42-ADOPTION and its controls move to the gate-lift plan's L9h. The text
+below is the question as put, recommendation included; the same decision answers §1, §8 and §9 where they leave it open.
 
 **Question for the coordinator/stakeholder.** How will slice 2 satisfy its already accepted S42-ADOPTION
 obligation when the required ruleset-adoption owner is unbuilt? This is a **scoping decision, not scheduling**.
