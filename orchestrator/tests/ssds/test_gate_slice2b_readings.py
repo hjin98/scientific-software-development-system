@@ -1,9 +1,9 @@
 """The slice 2b readings SD-289 to SD-291 (detailing §12), on real signed records."""
 from types import SimpleNamespace
-from unittest import TestCase
+from unittest import TestCase, mock
 
 from ssds.derivation import missing_record_source
-from ssds.derivation.missing_records import MissingRecords
+from ssds.derivation.missing_records import MissingRecords, carries
 from ssds.ledger.read import with_id
 from ._fixtures import record
 from .test_admission_requests import stored
@@ -82,6 +82,21 @@ class ProspectiveLineage(TestCase):
         source.s, source.w = s, SimpleNamespace(s=s)
         source.target = {'subject': 'new', 'scope_id': 'scope', 'rev': 'r1'}
         self.assertEqual(source._predecessors(), [{'subject': 'old', 'scope_id': 'scope', 'rev': 'r0'}])
+
+
+    def test_n4_a_submitted_frame_that_renames_the_gap_subject_carries_it(self):
+        """White box: the admitted state alone relates nothing, though it once held the target's name."""
+        def view(former):
+            units = {'old': SimpleNamespace(renamed_from=()), 'new': SimpleNamespace(renamed_from=former)}
+            return SimpleNamespace(structure=SimpleNamespace(units=units))
+        history = SimpleNamespace(view=lambda k: view(()))
+
+        def state(former):
+            return SimpleNamespace(n=0, h=history, view=view(former), s0=SimpleNamespace(relations=[]),
+                                   submissions={'x': 'task'})
+        for former, expected in ((('old',), True), ((), False)):
+            with mock.patch('ssds.derivation.frames.frame_state', return_value=state(former)):
+                self.assertIs(carries(SimpleNamespace(s=state(())), {'old'}, 'new'), expected)
 
 
 class HumanReferences(clearance.ClearanceFixture):

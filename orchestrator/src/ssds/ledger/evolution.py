@@ -10,7 +10,7 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from .schema import (CUTOVER_RULESET, GENERAL_SLOTS, KINDS, MEMORY_SLOTS,
-                     _ENVELOPE_REQUIRED, record_id, record_violations)
+                     _ENVELOPE_REQUIRED, record_violations)
 
 
 def read_declarations() -> dict:
@@ -125,16 +125,3 @@ def record_version_code(record: Any, schema: int, *, reissue: bool = False) -> s
     if value == schema or schema == 2 and value == 1 and reissue:
         return None
     return 'SCHEMA_UNSUPPORTED' if schema == 2 else 'SCHEMA_RECORD'
-
-
-def shape_violated_beside_version(record: dict, schema: int) -> bool:
-    """A record refused for an older, readable version also breaks the closed grammar (SD-291): its identity is wrong,
-    or the violation stays when only the version is corrected. An unreadable version has no grammar to judge it by."""
-
-    if record.get('schema') not in range(1, schema) or not record_violations(record):
-        return False
-    try:
-        corrected = {**record, 'schema': schema}
-        return record_id(record) != record.get('id') or bool(record_violations({**corrected, 'id': record_id(corrected)}))
-    except ValueError:
-        return True  # not canonical JSON

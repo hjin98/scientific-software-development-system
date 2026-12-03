@@ -79,6 +79,30 @@ def human_content(w: Any, answer: dict) -> tuple[dict, dict] | None:
     return q, value
 
 
+def subject_names(w: Any, subject: str) -> set[str]:
+    """``subject`` and the former names and predecessors it has in the evaluated state, whose own declarations a
+    prospective frame adds to the admitted ones."""
+    from .queries import lineage
+    names, pending = set(), [subject]
+    while pending:
+        name = pending.pop()
+        if name not in names:
+            names.add(name)
+            pending += lineage(w, name)
+            pending += getattr(w.s.view.structure.units.get(name), 'renamed_from', None) or ()
+    return names
+
+
+def carries(w: Any, subjects: set[str], subject: str) -> bool:
+    """Some admitted or submitted state makes one of ``subjects`` the target subject or a predecessor of it."""
+    from types import SimpleNamespace
+    from .frames import frame_state
+    if subjects & subject_names(w, subject):
+        return True
+    frames = (frame_state(w.s.h, w.s.n, named, w.s) for named in w.s.submissions)
+    return any(s is not None and subjects & subject_names(SimpleNamespace(s=s), subject) for s in frames)
+
+
 def typed_disposition(record: dict, objects: Any) -> dict | None:
     """The recognized typed content of a new human ``ANSWER`` (SD-290), or None: other content confers no disposition
     effect and owes none of these reference checks."""
@@ -95,7 +119,7 @@ def typed_disposition(record: dict, objects: Any) -> dict | None:
 def reference_codes(w: Any, record: dict, objects: Any = None) -> set[str]:
     """Held-prefix checks for a new typed result, and for a human answer's typed dispositions (SD-290). Co-submission
     cannot establish an earlier reference. Whether an answer matches its question is the projection's, never a refusal."""
-    from .queries import lineage
+    from ssds.ledger.read import submits
     value, human = inventory(record), False
     if value is None:
         value, human = typed_disposition(record, objects or {}), True
@@ -133,16 +157,11 @@ def reference_codes(w: Any, record: dict, objects: Any = None) -> set[str]:
         root_exists = gap is not None
         if not root_exists:
             errors.add('REF_RECORD')
-        elif resolution['target'] not in gap['targets']:
-            # A carried gap is resolved at a later revision or new identity of a subject it names. Revision order, and a
-            # triple only a frame holds, are the projection's to read (WRONG_TARGET): neither is refused here.
-            target = resolution['target']
-            subject = target['subject']
-            held = any(subject in view.structure.units and view.structure.units[subject].subject
-                       and (view.scope_id(subject), view.rev(subject)) == (target['scope_id'], target['rev'])
-                       for view in map(s.h.view, range(s.n + 1)))
-            if held and not {t['subject'] for t in gap['targets']} & set(lineage(w, subject)):
-                errors.add('REF_TARGET')
+        elif resolution['target'] not in gap['targets'] and not submits(record['target']) \
+                and not carries(w, {t['subject'] for t in gap['targets']}, resolution['target']['subject']):
+            # A carried gap is resolved at a later revision or new identity of a subject it names. The order of revisions
+            # is the projection's to read (WRONG_TARGET), as is a frame this very result first submits.
+            errors.add('REF_TARGET')
         if human and resolution['target'] != value['target']:
             errors.add('REF_TARGET')
         if set(resolution['evidence']) - s.records.keys():
@@ -325,7 +344,6 @@ class MissingRecords:
         return sources, objects
 
     def _predecessors(self):
-        from . import queries
         from .workflow import Workflow
         subject = self.target['subject']
         positions = [k for k in range(self.s.n + 1)
@@ -339,13 +357,7 @@ class MissingRecords:
             at = Workflow.historical(self.s.h, cut)
         else:
             return []
-        names, pending = set(), [subject]
-        while pending:
-            name = pending.pop()
-            if name not in names:
-                names.add(name)
-                pending += queries.lineage(at, name)
-                pending += getattr(at.s.view.structure.units.get(name), 'renamed_from', None) or ()
+        names = subject_names(at, subject)
         found = {}
         for k in range(cut + 1):
             view = self.s.h.view(k)
