@@ -3,7 +3,7 @@ kind: implementation-workplan
 workplan_id: SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: proposed; author detailing, rechecked PASS at 2730ef6c; stakeholder acceptance owed; slice 2b revision (SD-288 to SD-291) checked NO-PASS at 5197b188 and repaired, recheck owed; SC-7B0S2-W1 open
+status: proposed; author detailing, rechecked PASS at 2730ef6c; stakeholder acceptance owed; slice 2b revision (SD-288 to SD-291) checked NO-PASS at 5197b188 and 2b5900fc and repaired, recheck owed; SC-7B0S2-W1 open
 amended_by: "SSDS-8.0-G2-7B0-SLICE2-C1-ADDENDUM-DRAFT (accepted, SD-285): option A replaces §4's artifact-transport contract (rows keep digest and source state, no inline text)"
 base_commit: e5383ffef79f5aeda88c26be7d14cc63ad9c42ee
 activation: ssds-rules/4; signed scratch fixtures only
@@ -502,7 +502,7 @@ or new REJECT validation class is justified by this wording correction. D01 is l
 This table is the proposed **closed schema-2 binding**, submitted for the §1 register/F6 check. It is not a
 claim that the current `REASONS` contains the starred members. Their exact meanings are confined to the
 stated boundary; they are non-merit waits/refusals, not new candidate-ending codes. No rewrite of historical
-schema-1 refusals. Preserve step ordering, record-versus-request reporting and refusal-byte retention.
+schema-1 refusals. §12.3 says when a version refusal is reported with a shape error. Preserve step ordering, record-versus-request reporting and refusal-byte retention.
 
 | Failure / scope | Boundary and code; discriminator |
 |---|---|
@@ -730,6 +730,7 @@ Required unexecuted checks block their respective claims; do not replace them wi
 | C-7b0s2-1 | Policy/Stage S/register owner and stakeholder: distinct-stakeholder designation, default and lifecycle decision; no presumed authorization. |
 | Pending register revision 14 and this draft | Integrator: bind accepted revisions and reviews, reconcile D01 N3 and A14 R3/G10 wording at its owner, without making a drafting result accepted. |
 | Every unexecuted gate/consumer cell | §8's named owners, including all eleven and four extra subcells; exact receipts and reasons for remaining waits. G3 cannot pass required missing cells. |
+| Version refusals that hid a shape error (R1, SD-291) | Slice 2b: on activated schema 2, builds before `claude/2b-repairs` reported only `SCHEMA_UNSUPPORTED` for a record with both faults. Their recorded refusals stay as they are. |
 | L9g/PG12-Q and Phase F/group-3 accounting | L9g/exit owners: per-subcell input/consumer binding, positive Admission row, historical 16-cell tally reconciliation; no implication that gate completion resolves PLAN/REREVIEW. |
 | Compatibility differences | /4/schema-2 and SD-259 owners: old valid-only-salvage difference, old absent-slot unknown, unchanged /1–/3 readiness and positive stops, SD-267 F-REVAL-1 accepted limitation. |
 | Human clearance/witness availability | A14 review/attention owners: late-gap answered-review strand, eligible-human absence, failed non-authorship and currentness; no no-strand or automatic task-generation promise. |
@@ -888,12 +889,11 @@ On activated schema 2, Admission step 2 runs one validator over the resolutions 
 | Failure | Code |
 |---|---|
 | the gap's result or entry is not admitted earlier; an evidence record is absent; a replaced resolution is absent or not earlier | `REF_RECORD` |
-| the resolution's target was held by an admitted state, is none of the gap's targets, and its subject's lineage names no subject of the gap; an answer's resolution and its content object name different targets; a replaced resolution has another root or target | `REF_TARGET` |
+| the resolution's target is none of the gap's targets, and no admitted or submitted state makes a subject of the gap that target's subject or a predecessor of it; an answer's resolution and its content object name different targets; a replaced resolution has another root or target | `REF_TARGET` |
 
-Admission refuses only a target it can judge from admitted history. A triple that only a candidate frame holds, and the
-order of revisions, stay with the projection, which gives no relief (`WRONG_TARGET`). This also applies to typed
-`TASK_RESULT`s, which slice 2a did not test for an unrelated target. Residual: if a frame both restores a triple held
-earlier and renames another subject into it, a carried resolution is refused until that frame integrates.
+A candidate frame's own renames count, so a carried gap is not refused while its frame waits to integrate. The order of
+revisions stays with the projection, which gives no relief (`WRONG_TARGET`), as does the frame that a result first submits
+itself. This also applies to typed `TASK_RESULT`s, which slice 2a did not test for an unrelated target.
 
 **No effect, never these refusals:** an answer whose target, attention or gap list does not match its question; a
 missing, duplicate or unreadable question object; an unknown version; generic prose; an ineligible actor. This settles
@@ -907,11 +907,11 @@ unchanged on replay.
 ### 12.3 Version refusal and shape errors (SD-291)
 
 On activated schema 2, a record that declares a known version other than the one in force is refused
-`SCHEMA_UNSUPPORTED`, except the listed REISSUEs of §3.1. If it also breaks the closed grammar (a violation that remains
-when only its version is corrected, or a wrong identity), `SCHEMA_RECORD` is reported beside it; today that code is
+`SCHEMA_UNSUPPORTED`, except the listed REISSUEs of §3.1. If it also breaks the closed grammar of
+the version it declares (a typed inventory in a schema-1 result, for example), `SCHEMA_RECORD` is reported beside it; today that code is
 dropped (`admission/engine.py`, step 1). A version this system does not know gives `SCHEMA_UNSUPPORTED` alone, because
-its grammar cannot be read. Step order, bounds and secret codes, schema 1 and `/1`-`/3` are unchanged. L10 discloses the
-suppression for the builds before this repair.
+its grammar cannot be read. Step order, bounds and secret codes, schema 1 and `/1`-`/3` are unchanged. §10's L10 carry
+discloses the suppression in the builds before this repair.
 
 **Cases.** Version only; shape only; both; an unknown version with an extra field; a bound or secret failure beside
 each; the frozen systems byte-equal.

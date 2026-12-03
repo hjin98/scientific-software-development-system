@@ -7257,12 +7257,13 @@ mislabels honest work and can fire recurrence.
 `claude/round-232`, above revision 231 (`1ee2d877`); not integrated.
 - **SD-289 to SD-291 (N9, N4, R1):** detailing §12 states what the 2b build implements, with SD-288's effect and the
   recheck's notes R2-R5 consumed. Codex Astra's check of `5197b188` was NO-PASS on §12 (witness reading, hidden renamed
-  sources, the REISSUE exception); repaired, recheck owed. Built on `claude/2b-repairs`, cache `ssds-derivation/27`.
+  sources, the REISSUE exception). Codex Sol's review of the repair and the build (`0ebdd59d`) was NO-PASS B1-B3 (a carried
+  target refused in a frame, a hidden shape error, overclaimed options); repaired, recheck owed. Built on `claude/2b-repairs`, cache `ssds-derivation/27`.
 - **SD-292 (F3):** both committed probes archived as `.py.txt` (`qualification/ssds80/ARCHIVED-PROBES.md`).
   `tests.test_layout_and_fitness` passes 21 of 21 in a clean clone, so the inherited containment failure is closed.
 - **SERIOUS CHALLENGE SC-7B0S2-W1** ([draft](SSDS-8.0-G2-7B0-SLICE2-W1-CHALLENGE-DRAFT.md)) against A14: once a
   subject's review and acceptance duties are answered, no task can refresh its gate's coverage, and an author-assessed D1
-  or D2 revision never gets one. The same check narrowed the first draft; revision 2 answers it
+  or D2 revision never gets one. The same check narrowed the first draft; revision 3 answers it and the later review
   (`SC-7B0S2-W1-CHECK-5197B188-CODEX.md`). Option A, a coverage review on request, is recommended.
 - **Next:** the stakeholder's choice, the cross-family review of the build, then the 2b work §12.4 lists as not waiting. Integration of
   223-232 not answered yet.
