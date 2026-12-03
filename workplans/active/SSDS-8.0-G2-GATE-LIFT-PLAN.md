@@ -7264,6 +7264,7 @@ header each).
 - **Slice 2b preconditions draft** (Codex Astra): Claude check NO-PASS B1-B3, repaired at `50dc511d`, recheck PASS.
   Its N9, N4 and R1 readings and the F3 archive are **proposed**, waiting on Q40. The recheck's notes R2-R5 go to the
   detailing owner.
+- **Check:** Codex Sol cross-family check of `d0197185` PASS, no blocker (`REV231-CHECK-D0197185-CODEX.md`).
 - **Next:** Q40, then a checked slice 2 detailing revision, then the 2b build. Integration of 223-231 not answered yet.
 
 **Revision 230 (2026-12-03): the three builds owed before 2b built and passed cross-family review.** On
