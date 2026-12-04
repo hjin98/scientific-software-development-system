@@ -37,6 +37,42 @@ class Cache(Investigation, GateFrame):
 
 
 class Integration(TestCase):
+    def test_request_only_frame_schedules_only_its_signed_reading(self):
+        from ssds.derivation import AGENT_ROLES, READY
+        from ssds.dispatcher.schedule import NotIssuable, brief_for, ready
+        from ._gate_consumers import schema_two
+        from ._recutover_fixture import fixture
+        from ._unit_rollback_fixture import gated
+        with fixture(schema_two(gated('D1'), 's3')) as f:
+            f.exit_carrier(accept=False)
+            f.cutover(f.unit_rollback_record())
+
+            def tasks(frame):
+                chain = f.admission.chain()
+                held = f.admission.qualification(chain)
+                return ready(chain, f.trees, held, f.graph, f.admission.parents, frame=frame)
+
+            self.assertIsNone(f.w().cutover_workflow(f.x))
+            with self.assertRaises(NotIssuable):
+                tasks(f.x)
+            q = Investigation.request_reading(f)
+            framed = f.w().request_workflow(f.x)
+            reading, = [o for o in framed.of_kind('INVESTIGATE') if o.params.get('request') == q['id']]
+            ordinary = {o.id for o in framed.obligations if o.holder in AGENT_ROLES
+                        and o.id != reading.id and framed.readiness(o).state == READY}
+            self.assertTrue(ordinary, 'exercise a frame with unrelated ready work')
+            selected = tasks(f.x)
+            self.assertEqual({t.obligation_id for t in selected}, {reading.id})
+            chain = f.admission.chain()
+            held = f.admission.qualification(chain)
+            for task in selected:
+                self.assertTrue(brief_for(chain, f.trees, held, task, 'HARNESS', lambda *_: None,
+                                          f.graph, f.admission.parents, frame=f.x))
+            self.assertTrue(ordinary & {t.obligation_id for t in tasks(None)},
+                            'ordinary work remains available at the admitted head')
+            Investigation.reading(f, q)
+            self.assertEqual(tasks(f.x), ())
+
     def test_a18_7_clean_rebase_after_issue_and_request_on_the_rebase(self):
         from ._recutover_fixture import fixture
         from ._gate_decisions import gated_recut
