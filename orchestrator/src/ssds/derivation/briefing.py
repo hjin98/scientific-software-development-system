@@ -348,6 +348,10 @@ class Briefing:
         from .workflow import ITEM_KINDS
 
         work = self.work(o)
+        if self.w.coverage_requests.request_for(o) is not None:
+            subject = o.target['subject']
+            return sorted({(subject, o.target['rev']),
+                           *((g['unit'], g['rev']) for g in queries.governs(self.w, subject))})
         if o.kind in REVIEW_BRIEF_KINDS and not self.w.result_revalidation(o):
             out: set[tuple[str, str | None]] = set()
             for subject in work.subjects:

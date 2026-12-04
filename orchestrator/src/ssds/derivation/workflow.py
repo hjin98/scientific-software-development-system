@@ -234,6 +234,8 @@ class Workflow:
 
         if o is None or o.kind == "HUMAN_ATTENTION":
             return False
+        if self.coverage_requests.request_for(o) is not None:
+            return self.discharge(o) == OPEN
         if o.kind in ANSWER_KIND and self.answer(o) is not None:
             return False
         if o.kind in ITEM_KINDS:
@@ -757,6 +759,7 @@ class Workflow:
         found += self._evidence_obligations()
         found += self._intake_obligations()
         found += self._external_obligations()
+        found += self.coverage_requests.obligations
         for item in self.items.all:
             found.append(item.obligation)
             found.extend(item.route.decisions)
@@ -1127,6 +1130,7 @@ class Workflow:
             found += self._disagreement_obligations()
             found += self._spec_and_invariant_obligations()
             found += self._intake_obligations()
+            found += self.coverage_requests.obligations
             for transformation, task in sorted(self.s.submissions.items()):
                 if task not in self.s.integrated and not self._coordinate_bound(transformation):
                     found.append(make("REVIEW", {"transformation": transformation}, holder=REVIEWER))
@@ -1174,7 +1178,7 @@ class Workflow:
                 there = Workflow.historical(self.s.h, k)
                 found.update(there.binding_index())
                 for x in there.s.submissions:
-                    frame = there.cutover_workflow(x)
+                    frame = there.request_workflow(x)
                     if frame is not None:
                         found.update(frame.binding_index())
             self.__dict__['_known_obligation_ids'] = frozenset(found)
@@ -1397,7 +1401,7 @@ class Workflow:
                         and r["binding"].get("task") == envelope.get("task_id")} if isinstance(submitted, list) else set()
         if len(declarations) != 1:
             return self
-        framed = self.cutover_workflow(next(iter(declarations)))
+        framed = self.request_workflow(next(iter(declarations)), envelope.get('obligation_id'))
         if framed is not None:
             # The trial may already have answered this obligation. Keep its
             # frame for discharge; authorization/legality check current
@@ -1406,10 +1410,62 @@ class Workflow:
             # obligation issued earlier and relabeled once the record arrives.
             issue = envelope.get("issued_at_position")
             if type(issue) is int and 0 <= issue <= self.s.n:
-                issued = Workflow.historical(self.s.h, issue).cutover_workflow(next(iter(declarations)))
+                there = Workflow.historical(self.s.h, issue)
+                request = next((r for r in there.coverage_requests.requests
+                                if r.obligation.id == envelope.get('obligation_id')), None)
+                original = request.frame['transformation'] if request is not None \
+                    and isinstance(request.frame, dict) else next(iter(declarations))
+                issued = there.request_workflow(original, envelope.get('obligation_id'))
                 if issued is not None and any(o.id == envelope.get("obligation_id") for o in issued.obligations):
                     return framed
         return self
+
+    @cached_property
+    def coverage_requests(self):
+        from .coverage_requests import CoverageRequests
+        return CoverageRequests(self)
+
+    def request_workflow(self, transformation: str, obligation: str | None = None):
+        """Explicit frame view: existing cutovers, or an already validated A18 request."""
+        requests = [r for r in self.coverage_requests.requests
+                    if isinstance(r.frame, dict) and in_enactment_frame(
+                        self.s, r.frame, self.s.h.rebased(transformation, self.s.n) or transformation)
+                    and (obligation is None or r.obligation.id == obligation)]
+        if requests:
+            framed = self._frame_support(transformation)
+            if framed is not None and any(r.applies(framed.s) for r in requests):
+                return Workflow(framed)
+        return self.cutover_workflow(transformation)
+
+    def coverage_result(self, o: Obligation) -> str | None:
+        for rid in self.s.of_kind('TASK_RESULT'):
+            record = self.s.record(rid)
+            if (record.get('binding') or {}).get('obligation') == o.id \
+                    and self.d.current(rid) > F and self.conformance(rid).clean \
+                    and self.coverage_requests.result_reader(o, record)['eligible']:
+                return rid
+        return None
+
+    def coverage_answer(self, o: Obligation) -> str | None:
+        """An eligible conformant admitted reading stays answered if later facts
+        withhold its force. Only another deliberate report commissions a reader.
+        """
+        cache = self.s.h.__dict__.setdefault('_coverage_answers_at_admission', {})
+        for rid in self.s.of_kind('TASK_RESULT'):
+            record = self.s.record(rid)
+            if (record.get('binding') or {}).get('obligation') != o.id or not self.s.acts(rid):
+                continue
+            key = (rid, o.id)
+            if key not in cache:
+                there = Workflow.historical(self.s.h, self.s.position_of(rid))
+                if isinstance(record['frame'], dict):
+                    support = there._frame_support(record['frame']['transformation'])
+                    there = Workflow(support) if support is not None else None
+                cache[key] = there is not None and there.conformance(rid).clean \
+                    and there.coverage_requests.result_reader(o, record)['eligible']
+            if cache[key]:
+                return rid
+        return None
 
     def _last_change(self, unit: str) -> str | None:
         h = self.s.h
@@ -1755,6 +1811,8 @@ class Workflow:
 
     def _subject_of(self, o: Obligation) -> str | None:
         target = o.target
+        if self.coverage_requests.request_for(o) is not None:
+            return target['subject']
         if o.kind in ("ACCEPT", "SPEC_REVIEW"):
             return target["subject"]
         if o.kind == "GATE":
@@ -1791,6 +1849,8 @@ class Workflow:
         target (in its run) satisfies the predicate, whatever the order of admission; ``REFUSED`` when it is
         answered and a standing, unrelieved adverse judgment of its kind is in its reach; otherwise ``OPEN``."""
 
+        if self.coverage_requests.request_for(o) is not None:
+            return DISCHARGED if self.coverage_result(o) is not None else OPEN
         if o.kind in ITEM_KINDS:
             item = self.items.of(o.id)
             return item.discharge() if item is not None else OPEN
@@ -1831,6 +1891,15 @@ class Workflow:
     # -- readiness (§10.3) ----------------------------------------------------------------------
 
     def readiness(self, o: Obligation) -> Readiness:
+        if self.coverage_requests.request_for(o) is not None:
+            if self.coverage_answer(o) is not None:
+                return Readiness(ANSWERED)
+            check = self.coverage_requests.reader(o, actor=None, lineage_class='ATTESTED_FRESH',
+                                                 lineage=['session:prospective-coverage-reader'])
+            waits = list(check['reasons'])
+            if self.iterations(o) >= self.s.policy.flow('budget'):
+                waits.append('coverage investigation budget exhausted; principal decision required')
+            return Readiness(WAITING, tuple(waits)) if waits else Readiness(READY)
         if o.kind in ITEM_KINDS:
             item = self.items.of(o.id)
             return item.readiness() if item is not None else Readiness(WAITING, ("not derived",))

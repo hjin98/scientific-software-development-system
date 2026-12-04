@@ -123,11 +123,16 @@ class Native(GateFrame):
         self.admitted(self.decide('REJECT'))
         self.assertEqual(self.gate(), (F, 'REFUSED'))
 
-    def test_w1_coverage_cannot_be_refreshed_after_the_acceptance(self):
-        """SC-7B0S2-W1, case 2: disclosed, failing closed."""
+    def test_w1_coverage_after_acceptance_needs_a_deliberate_request(self):
+        """A18 preserves the pre-request refusal and supplies a separate explicit reading route."""
         self.accept_triple(self.cover())
         self.assertFalse(self.gate_workflow().of_kind('REVIEW_REVISION', 'ACCEPT'))
         self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
+        from ._a18_fixture import Investigation
+        q = Investigation.request_reading(self)
+        Investigation.reading(self, q)
+        self.admitted(self.decide())
+        self.assertEqual(self.gate(), (T, 'DISCHARGED'))
 
 
 class NativeD2(Native):
@@ -140,7 +145,9 @@ class AuthorAssessed(GateFrame):
     def prepare_assessed(self, **kw):
         return super().prepare_assessed(**{**kw, 'assessment': 'exact'})
 
-    def test_w1_an_author_assessed_revision_has_no_witness(self):
+    def test_w1_an_author_assessed_revision_has_no_witness_without_a_request(self):
+        # A18 changes the post-q route, qualified in test_a18_coverage; these
+        # pre-q U-refusal and Q=P controls remain binding.
         self.assertEqual(self.gate_workflow().counting('s1'), [self.result['id']])
         self.assertFalse(self.gate_workflow().of_kind('REVIEW_REVISION'))
         self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
@@ -372,9 +379,9 @@ class Admitted(Decisions, schema2.SchemaFixture):
         self.assertEqual((got.decision, got.reasons), ('REJECT', ('OBLIGATION_PREDICATE_UNMET',)))
         self.admitted(self.redecide(shown))
 
-    def test_w1_content_of_unknown_authors_has_no_witness(self):
-        """SERIOUS CHALLENGE, extending SC-7B0S2-W1: an agent reviewed and examined everything, and is not independent
-        of unknown authors (Manual §5.10 (b), (f)). Nobody else submits a task result."""
+    def test_w1_content_of_unknown_authors_has_no_review_witness_without_a_request(self):
+        """A18 leaves judgment independence unchanged: this review is no witness.
+        The explicit request/eligible-reader positive is in test_a18_coverage."""
         issued = self.issue()
         inventory, objects = self.inventory()
         own = {'obligation': issued.envelope['obligation_id']}

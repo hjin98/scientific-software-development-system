@@ -273,7 +273,10 @@ class Renderer:
 
     def governs(self, o: Any) -> dict[str, Any]:
         subject = self.w.subject_of(o)
-        mode = self.s.mode_spec(subject) if subject is not None else {"mode": "NATIVE"}
+        # A18 is this ruleset's system reading, even of legacy/ungoverned
+        # content; it grants no authority in the target's governing process.
+        mode = self.s.mode_spec(subject) if subject is not None \
+            and self.w.coverage_requests.request_for(o) is None else {"mode": "NATIVE"}
         if mode.get("mode") == "LEGACY":
             protocol = mode.get("protocol")
             return {"mode": "LEGACY", "protocol": protocol, "profile": profile_for_protocol(protocol) if protocol else None}
@@ -669,6 +672,20 @@ class Renderer:
             ("7. Incompleteness notices", self._incompleteness(work, notices)),
             ("8. Governing version", self._version_section(governs) + self._classifier_version(o)),
         )
+        request = self.w.coverage_requests.request_for(o)
+        if request is not None:
+            from ssds.derivation import missing_record_source
+            check = self.w.coverage_requests.reader(o, actor=None, lineage_class='ATTESTED_FRESH',
+                                                   lineage=['session:prospective-coverage-reader'])
+            sections += (("A18 coverage investigation (retained data)", _json({
+                'request': request.report, 'object': request.digest, 'obligation': o.id,
+                'target': request.target, 'context': request.context, 'frame': request.frame,
+                'target_mode': self.s.mode_spec(request.target['subject']),
+                'run': request.run, 'reader': check, 'qualified_head': self.head,
+                'population': missing_record_source(self.w, request.target),
+                'required_slots': self.w.briefing.owed_slots(o), 'write_scope': [],
+                'limits': 'Reading only; no judgment, acceptance, gap relief or revision assessment. '
+                          'Record unavailable/unexamined reasons and semantic search limits.'})),)
         return Brief("TASK", o.id, governs, tuple(ids), sections)
 
     @staticmethod
@@ -1198,6 +1215,11 @@ class Renderer:
                         "allowed_outcomes": "a superseding GATE_DECISION by an authenticated gate holder"})
         out.sort(key=lambda e: (-e["key"]["w"], rank.get(e["key"]["c"], 3), e["key"]["p"], e["obligation"]))
         answer = {"head": self.head, "entries": out, "digest": self.digest_items()}
+        if self.w.coverage_requests.parsed:
+            answer['coverage_requests'] = [{'report': rid, 'diagnostics': list(diagnostics),
+                'binding': {'obligation': request.obligation.id, 'target': request.target, 'frame': request.frame,
+                            'context': request.context, 'run': request.run} if request is not None else None}
+                for rid, (request, diagnostics) in sorted(self.w.coverage_requests.parsed.items())]
         waits_for_enactment = self.w.briefing.pending_enactments()
         if waits_for_enactment:
             answer["enactment_waits"] = [asdict(proof) for proof in waits_for_enactment]
@@ -1243,6 +1265,10 @@ class Renderer:
             core["record"] = {"id": rid, "kind": record["kind"], "outcome": record["outcome"], "target": record["target"],
                               "reason": list(record.get("reason") or []) if record["kind"] in CLOSED_REASON_KINDS else [],
                               "actor": record["actor"]}
+            request, diagnostics = self.w.coverage_requests.parsed.get(rid, (None, ()))
+            if request is not None or diagnostics:
+                core['coverage_request'] = {'diagnostics': list(diagnostics),
+                    'obligation': request.obligation.id if request is not None else None}
         if isinstance(target, dict) and "waiting" in target:
             core["waiting"] = target["waiting"]
         subject = self.w.subject_of(h)

@@ -260,6 +260,10 @@ class MissingRecords:
         record a source (``_names``), never a witness. A revising review names a subject revision; its scope is the one
         in force where its task was issued."""
         from .conformance import envelope_position
+        from .coverage_requests import is_coverage
+        if is_coverage(bound):
+            request = self.w.coverage_requests.request_for(bound)
+            return request is not None and request.applies(self.s) and bound.target == self.target
         target = bound.target
         if bound.kind != 'REVIEW_REVISION':
             return target == self.target
@@ -374,6 +378,15 @@ class MissingRecords:
         direct_seeds, carry_seeds = set(), {}
         reverse_reports = {}
         availability = {}
+        for request in self.w.coverage_requests.requests:
+            report = ('record', request.report)
+            if request.target == self.target:
+                direct_seeds.add(report)
+            elif request.target in predecessors:
+                carry_seeds[report] = request.target
+            if request.target == self.target or request.target in predecessors:
+                self._edge(report, ('object', request.digest))
+                self._edge(report, ('obligation', request.obligation.id))
         # Indexes are built once over the readable prefix; refused objects are
         # not admitted sources or gap roots.
         for rid, record in self.records.items():
@@ -730,6 +743,7 @@ class MissingRecords:
             if value is None or value['coverage']['state'] != 'COMPLETE':
                 reasons.add('COVERAGE_NOT_COMPLETE')
             kind = bound.kind if bound is not None else None
+            from .coverage_requests import is_coverage
             original = rid
             visited = set()
             while bound is not None and bound.kind == 'REVALIDATE' and original not in visited:
@@ -737,6 +751,8 @@ class MissingRecords:
                 original = bound.target.get('record')
                 bound = self.bound.get(original)
             kind = bound.kind if bound is not None else None
+            if is_coverage(bound) and not self.w.coverage_requests.result_reader(bound, record)['eligible']:
+                reasons.add('NO_ROUTE')
             # A reviewer's ACCEPT(T) task is bound to exactly T; its co-submitted eligible REVIEW of T makes its result a
             # subject-triple review (catalogue §13.5). Its ACCEPTANCE is not needed and adds nothing here.
             if kind not in ('INVESTIGATE', 'REVIEW', 'REVIEW_REVISION') \
@@ -772,6 +788,8 @@ class MissingRecords:
                            == binding.get('envelope')]
             rows.append({'result': rid, 'task': binding.get('task'), 'eligible': not reasons,
                          'examined': _ordered(examined), 'exempt': _ordered(exempt), 'reasons': sorted(reasons)})
+            if is_coverage(bound):
+                rows[-1]['reader'] = self.w.coverage_requests.result_reader(bound, record)
         return rows
 
     def project(self):

@@ -12,7 +12,7 @@ file's oracle), 7b-iv-R5/R7. Fixtures: real signed Admission, real Git publisher
 clock (L7e), real Support/Workflow; crash injection only stops the publisher after the qualified append.
 """
 from contextlib import contextmanager
-from unittest import TestCase, expectedFailure
+from unittest import TestCase
 
 from ssds.admission.request import PublicationWaiting
 from ssds.derivation import F, P, T
@@ -340,7 +340,7 @@ class NativeD2(TestCase):
 
 
 class GateBound(TestCase):
-    """D1/D2 gate legs of T9/T24. They reach the fence-entry run's gate and stop there (below). The companion keeps the unactivated ``/4`` boundary: under a policy that
+    """D1/D2 gate legs of T9/T24, with the A18 requested-reading third exit. The companion keeps the unactivated ``/4`` boundary: under a policy that
     gates the domain, the first cutover's own gate is refused, so no fence of a D1/D2 cutover is reachable there."""
 
     def test_gate_companion_pins_the_earliest_boundary(self):
@@ -361,14 +361,27 @@ class GateBound(TestCase):
                 self.assertEqual((f.state().mode_spec("s1"), f.state().tenure("s1"), f.ref()), (LEGACY, *prior))
 
     @contextmanager
-    def fenced_gated(self, domain):
+    def fenced_gated(self, domain, *, incarnation_after_wait=False):
         """A changed D1/D2 cutover passes its own U gate, is fenced, and the returned r0 has its covering review."""
         from ._gate_decisions import gated_recut
         with fixture(gated_recut(domain)) as f:
             r0 = f.state().subject_triple("s1")
             f.changed_cutover("item", {"pkg/a.py": "a = 2\n"})
             _, lost, j = f.gate_then_accept()
-            first, other, n, b, c, k, fence = f.fenced()
+            if incarnation_after_wait:
+                first, n, b, c = f.integrated(paused=True)
+                f.now += WAIT
+                other = f.incarnation()
+                # The takeover interval starts at this incarnation's first
+                # observation, even when it was created after the old wait.
+                with self.assertRaises(PublicationWaiting):
+                    other.admit(f.human_request())
+                f.now += WAIT
+                other.admit(f.human_request())
+                k, = f.fences()
+                fence = f.assert_fence(k, n, b)
+            else:
+                first, other, n, b, c, k, fence = f.fenced()
             f.gate_frame = False
             d = f.workflow().d
             self.assertEqual((d.s.subject_triple("s1"), d.s.mode_spec("s1"), d.s.tenure("s1")), (r0, NATIVE, n))
@@ -379,9 +392,8 @@ class GateBound(TestCase):
             yield f
 
     def test_t9_t24_third_exit_gate_fails_closed_sc_7b0s2_w1(self):
-        """SERIOUS CHALLENGE, extending SC-7B0S2-W1: a restore has unknown authors (Manual §5.10 (b)), no agent is
-        independent of them, and only an agent's task result can witness coverage. So r0's U gate is refused for
-        coverage; a Q gate supports only provisionally."""
+        """A18 preserves this pre-q contrast: the unknown-author restore's review supplies no witness;
+        without a deliberate reading request U is refused and Q supports only provisionally."""
         from ssds.derivation import missing_record_source
         for domain in ("D1", "D2"):
             with self.subTest(domain=domain), self.fenced_gated(domain) as f:
@@ -395,7 +407,10 @@ class GateBound(TestCase):
                 self.assertEqual((f.gate(), d.valid("s1"), d.s.tenure("s1")), ((P, "OPEN"), P, f.n))
 
     def positive(self, domain):
+        from ._a18_fixture import Investigation
         with self.fenced_gated(domain) as f:
+            q = Investigation.request_reading(f)
+            Investigation.reading(f, q)
             gate = f.admitted(f.decide())
             accepted = f.acceptance("s1", basis=[on_record(f.revising["id"], mode="standing")])
             d = f.workflow().d
@@ -403,11 +418,9 @@ class GateBound(TestCase):
             self.assertEqual((d.acceptances("s1"), d.eligible_gate_decisions("s1", "ordinary")),
                              ([accepted["id"]], [gate["id"]]))
 
-    @expectedFailure  # SC-7B0S2-W1's extension above
     def test_t9_t24_d1_third_exit_through_its_gate_blocking(self):
         self.positive("D1")
 
-    @expectedFailure  # SC-7B0S2-W1's extension above
     def test_t9_t24_d2_third_exit_through_its_gate_blocking(self):
         self.positive("D2")
 

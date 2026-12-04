@@ -132,8 +132,10 @@ class Reports:
         its target later leaves the structure (§15.2, A8; review 879fa490 B7)."""
 
         then = self.s.h.view(self.s.position_of(rid))
+        request, _ = self.w.coverage_requests.parsed.get(rid, (None, ()))
         return ({then.structure.kind(u) or "" for u in self._target_units(rid, then)}
-                | {self.s.view.structure.kind(u) or "" for u in self._target_units(rid)})
+                | {self.s.view.structure.kind(u) or "" for u in self._target_units(rid)}
+                | ({request.domain} if request is not None else set()))
 
     def _accepted_d1_d2(self, rid: str) -> bool:
         """A target unit is D1 or D2 authority accepted now, or when the report was admitted."""
@@ -318,12 +320,23 @@ class Reports:
             detail = "; ".join(notes)
             wants_attention = (kind == "HUMAN_QUESTION" or materiality in ("MATERIAL", "CRITICAL")
                                or (kind == "CHALLENGE" and (record.get("fields") or {}).get("serious")))
+            request, _ = self.w.coverage_requests.parsed.get(rid, (None, ()))
+            requested = self.w
+            if request is not None and self.s.frame is None and isinstance(request.frame, dict):
+                requested = self.w.request_workflow(request.frame['transformation'], request.obligation.id)
+            reading_wait = request is not None and requested is not None and not withdrawn \
+                and request.applies(requested.s) and requested.readiness(request.obligation).state == 'WAITING'
+            if reading_wait:
+                detail = '; '.join(filter(None, (detail, *requested.readiness(request.obligation).waiting_on)))
+            wants_attention = wants_attention or reading_wait
             if wants_attention:
                 self._notice(self._attention({"report": rid}, materiality, plan, detail), out)
             coordinate = kind in ("AMENDMENT_REQUEST", "BLOCKER") or (materiality != "ROUTINE" and plan is not None)
             if kind == "FINDING" and materiality == "ROUTINE":
                 open_units = self.open_item_units() if open_units is None else open_units
                 coordinate = bool(self._target_units(rid) & open_units)
+            if reading_wait and self.w.iterations(request.obligation) >= self.s.policy.flow('budget'):
+                coordinate = True
             if coordinate and kind != "CHALLENGE":
                 holder, owner = self.principal(plan)
                 if not self._resolved_by_decision(rid, self.report_outcomes(rid), holder):

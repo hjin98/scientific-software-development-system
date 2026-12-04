@@ -102,8 +102,9 @@ def _producing_context(state: Any, record: Mapping[str, Any], x: str, pending: b
     key = authored.get("item_key")
     if position is not None:
         there = Workflow.historical(state.h, position)
-        obligation = next((o for o in there.obligations if o.id == authored.get("obligation")), None)
-        item = there.item_of(obligation) if obligation is not None else None
+        # S2 authorship needs the item binding only. Enumerating the complete
+        # S3 workflow would also evaluate unrelated A18 request completion.
+        item = there.items.of(authored.get("obligation", ""))
         if item is not None and item.item.contract is not None:
             scope, key = _derived(item)
             if _authored_differs(authored, scope, key):
