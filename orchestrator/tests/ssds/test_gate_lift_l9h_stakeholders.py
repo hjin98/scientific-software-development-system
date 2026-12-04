@@ -16,6 +16,7 @@ from .test_gate_slice2b import without_inherited
 from . import test_gate_source_clearance as clearance
 from .test_gate_source_schema2 import at_schema
 from .test_admission_requests import stored
+from .test_gate_lift_l9h_adoption import retain
 
 
 class StakeholderFixture(Investigation, Decisions, clearance.ClearanceFixture):
@@ -35,6 +36,11 @@ class StakeholderFixture(Investigation, Decisions, clearance.ClearanceFixture):
         patch.start()
         self.addCleanup(patch.stop)
         self.admission = replace(self.admission, lifecycle_kinds=self.admission.lifecycle_kinds | {'RULESET_ADOPTION'})
+
+    def admit(self, request):
+        # These controlled ordinary requests contain public signatures and synthetic retained JSON, never keys.
+        retain(self, 'ordinary-submission', request)
+        return super().admit(request)
 
     def peer(self):
         if not hasattr(self, 'private_b'):
@@ -64,8 +70,10 @@ class StakeholderFixture(Investigation, Decisions, clearance.ClearanceFixture):
         tables[section].append('missing_record_stakeholders = ' + json.dumps(list(members)))
         data = ('\n'.join(line for lines in tables.values() for line in lines) + '\n').encode()
         p = prepare_adoption(self.admission, self.human(), data)
-        position = self.admission.admit_lifecycle(p.record, sshsig(self.private,
-                     self.admission.lifecycle_message(p.record)), self.baseline, objects=p.objects, showing=p.showing)
+        signature = sshsig(self.private, self.admission.lifecycle_message(p.record))
+        retain(self, 'submitted-showing', {'record': p.record, 'signature': signature, 'showing': p.showing})
+        position = self.admission.admit_lifecycle(p.record, signature, self.baseline,
+                                                 objects=p.objects, showing=p.showing)
         return position, p
 
     def root_row(self, root):
@@ -82,6 +90,11 @@ class StakeholderFixture(Investigation, Decisions, clearance.ClearanceFixture):
         restarted = History(chain, self.trees, checkpoint=h.checkpoint(old), ancestry=self.admission.ancestry,
                             parents=self.admission.parents)
         warm = self.frame_workflow(restarted)
+        retain(self, 'checkpoint-input', json.loads(h.checkpoint(old)))
+        retain(self, 'cold-source', missing_record_source(cold, self.target()))
+        retain(self, 'restarted-source', missing_record_source(warm, self.target()))
+        retain(self, 'cold-exclusions', gate_exclusions(cold, self.target()))
+        retain(self, 'restarted-exclusions', gate_exclusions(warm, self.target()))
         self.assertEqual(missing_record_source(cold, self.target()), missing_record_source(warm, self.target()))
         self.assertEqual(gate_exclusions(cold, self.target()), gate_exclusions(warm, self.target()))
         self.assertEqual(cold.s.policy, warm.s.policy)
@@ -362,3 +375,38 @@ class AnswerCurrency(StakeholderFixture):
         self.assertIn('SOURCE_NOT_CURRENT', self.disposition(corrected)['reasons'])
         self.assertEqual(self.root_row(root)['effective_class'], 'BLOCKER')
         self.replay()
+
+
+@without_inherited
+class SameRequest(DualRole):
+    def test_h06_a_co_submitted_answer_cannot_clear_the_current_gate_request(self):
+        from .test_gate_slice2b import GateFrame
+        self.adoption([self.peer()])
+        root, _ = self.raise_root()
+        GateFrame.cover(self)
+        question_objects = stored({'kind': 'MISSING_RECORD_QUESTION', 'version': 1,
+                                   'target': self.target(), 'gaps': [root]})
+        question = with_id({**record('HUMAN_QUESTION', target={'units': ['s1']}, actor=self.peer(),
+                                     fields={'materiality': 'ROUTINE'}),
+                  'refs': [{'store': 'LEDGER', 'digest': next(iter(question_objects)), 'media_type': 'application/json'}]})
+        self.assertIn(question['id'], self.send_human([question], question_objects, self.peer(), self.private_b).admitted)
+        attention = next(o for o in self.w().of_kind('HUMAN_ATTENTION') if o.target.get('report') == question['id'])
+        answer_objects = stored({'kind': 'MISSING_RECORD_DISPOSITION', 'version': 1, 'target': self.target(),
+                                 'resolutions': [self.resolution(root, action='NOT_APPLICABLE')[0]]})
+        answer = record('HUMAN_DECISION', target={'obligation': attention.id}, actor=self.peer(), outcome='ANSWER',
+                         fields={'content_ref': {'digest': next(iter(answer_objects))}})
+        attestation = record('NON_AUTHORSHIP_ATTESTATION', target={'record': answer['id']},
+                              actor=self.peer(), outcome='NOT_AUTHOR')
+        shown = self.shown(actor=self.peer())
+        gate = shown['records'][0]
+        combined = {**shown, 'records': [gate, answer, attestation],
+                    'objects': shown['objects'] | self.fixture_objects | answer_objects}
+        got = self.admit(self.sign(combined, self.private_b, self.peer()))
+        self.assertNotIn(answer['id'], got.admitted, 'the rejected request salvages only never-lost records')
+        self.assertNotIn(gate['id'], got.admitted, got)
+        self.assertIn('OBLIGATION_GATE_MISSING_RECORDS', dict(got.refused)[gate['id']])
+        self.assertEqual(self.root_row(root)['effective_class'], 'BLOCKER')
+        # Admit the ANSWER separately; only a later gate request may consume it.
+        standalone = self.send_human([answer, attestation], answer_objects, self.peer(), self.private_b)
+        self.assertIn(answer['id'], standalone.admitted, standalone)
+        self.assertEqual(self.root_row(root)['state'], 'RESOLVED')

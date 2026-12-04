@@ -60,8 +60,8 @@ def _policy_bytes(data: bytes, identity: str) -> dict:
             raise AdoptionInvalid('SECRET_DETECTED', 'selected raw policy contains prohibited content') from None
         if isinstance(exc, RecursionError):
             raise AdoptionInvalid('SCHEMA_BOUND', 'selected policy exceeds depth bound') from None
-        # Without a decoded projection, escaped malformed input cannot be certified for retention.
-        safe = {} if b'\\' in data else {identity: data}
+        # Undecodable bytes and escaped malformed input cannot be certified for retention.
+        safe = {} if isinstance(exc, UnicodeDecodeError) or b'\\' in data else {identity: data}
         raise AdoptionInvalid('SCHEMA_POLICY', f'policy TOML/UTF-8: {exc}', safe) from None
     if too_deep(raw):
         raise AdoptionInvalid('SCHEMA_BOUND', 'selected policy exceeds depth bound')

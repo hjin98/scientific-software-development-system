@@ -6,6 +6,15 @@ from types import SimpleNamespace
 from ssds.derivation.state import Policy, policy_at
 
 
+def retain(case, name, value):
+    """Inspectable synthetic evidence inside this test's own temporary folder; an external runner archives it."""
+    from pathlib import Path
+    case._l9h_event = getattr(case, '_l9h_event', 0) + 1
+    directory = Path(case.root) / 'l9h-retained'
+    directory.mkdir(exist_ok=True)
+    (directory / f'{case._l9h_event:03d}-{name}.json').write_text(json.dumps(value, sort_keys=True, indent=2) + '\n')
+
+
 class Grammar(unittest.TestCase):
     def test_h01_exact_members_and_old_systems(self):
         prefix = b'schema = 1\n[domains.D1]\n'
@@ -87,8 +96,16 @@ class AdoptionFixture(SchemaFixture):
                   fields={**old, 'policy': digest(data), 'analyzers': sorted(self.workflow().s.analyzer_set), **fields}))
 
     def submit_adoption(self, rec, objects=None, showing=None, private=None, signature=None):
-        return self.admission.admit_lifecycle(rec, signature or sshsig(private or self.private,
-                 self.admission.lifecycle_message(rec)), self.baseline, objects=objects, showing=showing)
+        if showing is not None:
+            retain(self, 'submitted-showing', {'submitted': rec['id'], 'showing': showing})
+        signature = signature or sshsig(private or self.private, self.admission.lifecycle_message(rec))
+        head = self.admission.chain().entries[-1]
+        from ssds.admission.checks import over_bounds, oversize, secret_detected
+        safe = not (over_bounds(rec) or oversize(rec) or secret_detected(rec))
+        retain(self, 'lifecycle-submission', {'submitted': rec['id'], 'position': head.position + 1,
+                    'head': head.digest, 'signature': signature, 'record': rec if safe else None,
+                    'record_withheld_for_bounds_or_secret': not safe})
+        return self.admission.admit_lifecycle(rec, signature, self.baseline, objects=objects, showing=showing)
 
     def enact(self, data, actor=None, private=None):
         p = prepare_adoption(self.admission, actor or self.human(), data)
@@ -110,6 +127,7 @@ class AdoptionFixture(SchemaFixture):
                          ('REJECT', self.baseline, self.baseline, None, []))
         self.assertEqual(a['refused'], [{'record_id': rec['id'], 'reasons': [code], 'object': rec['id']}])
         self.assertEqual(json.loads(entry.objects[rec['id']]), {k: v for k, v in rec.items() if k != 'id'})
+        retain(self, 'held-refusal', policy_refusal_detail(self.history(), refusal.position))
         return refusal
 
 
@@ -177,7 +195,7 @@ class Adoption(AdoptionFixture):
                 objects = None if case == 'missing' else {digest(data): b'wrong' if case == 'mismatch' else data}
                 got = self.refusal(rec, objects, code)
                 stored = self.admission.chain().entries[got.position].objects
-                if code in ('SECRET_DETECTED', 'SCHEMA_BOUND', 'REF_OBJECT'):
+                if code in ('SECRET_DETECTED', 'SCHEMA_BOUND', 'REF_OBJECT') or case == 'utf8':
                     self.assertNotIn(digest(data), stored)
                 else:
                     self.assertIn(digest(data), stored)
@@ -299,6 +317,8 @@ class LocalGrammar(GenesisFixture):
             (self.product / '.ssds/policy.toml').write_bytes(data)
             self.baseline = commit(self.product, 'fixture policy grammar')
             prepared = prepare_genesis(self.spec(system=system), self.home, self.trees)
+            retain(self, 'genesis-preflight', {'system': system, 'valid': prepared.valid,
+                                                'problems': list(prepared.problems)})
             self.assertEqual(prepared.valid, system == 'ssds-rules/4', prepared.problems)
             if system != 'ssds-rules/4':
                 self.assertTrue(any(p.startswith('policy:') for p in prepared.problems))
