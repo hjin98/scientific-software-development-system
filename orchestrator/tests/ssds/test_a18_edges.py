@@ -8,6 +8,37 @@ from . import test_gate_slice2b as fixtures
 
 @fixtures.without_inherited
 class Population(Investigation, fixtures.Repeatable):
+    def test_a18_6_retry_keeps_task_identity_and_inconclusive_findings_keep_their_routes(self):
+        from ssds.dispatcher.journal import Journal
+        from ssds.dispatcher.serve import ServePass, PassReport, RESUMED
+        q = self.request_reading()
+        w = self.gate_workflow()
+        o = next(o for o in w.of_kind('INVESTIGATE') if o.params['request'] == q['id'])
+        inv, _ = self.typed(state='UNKNOWN')
+        inv['coverage']['examined'] = [row['source'] for row in self.source()['sources']]
+        ref = inv['coverage']['basis']
+        slots = {'claims': [{'claim': ref}], 'unverified_assumptions': {'none': 'NONE_FOUND'},
+                 'null_envelope': {'ref': ref}, 'missing_records': inv,
+                 'findings': [{'finding': ref, 'materiality': 'ROUTINE', 'units': ['s1']},
+                              {'finding': ref, 'materiality': 'MATERIAL', 'units': ['plan.work']}]}
+        def retry(issued):
+            journal = Journal(self.home, 'demo')
+            task = issued.envelope['task_id']
+            journal.suspend(task, 'fixture attempt interrupted', reports=())
+            loop = ServePass(self.home, 'demo', self.admission.chain, self.trees,
+                lambda: self.admission.qualification(self.admission.chain()), self.admit, lambda _: issued,
+                ancestry=self.graph, parents=self.admission.parents)
+            report = PassReport()
+            intent = next(t for t in journal.open_tasks() if t['task_id'] == task)
+            self.assertEqual(loop._eligibility(self.gate_workflow(), intent, report), RESUMED)
+            self.assertEqual(report.resumed, [{'task_id': task, 'attempt': 2, 'journal_only': False}])
+        result = self.reading(q, coverage='UNKNOWN', outcome='INCONCLUSIVE',
+                              changes={'fields': {'slots': slots}}, after_issue=retry)
+        w = self.gate_workflow()
+        self.assertEqual((w.iterations(o), w.readiness(o).state), (1, 'ANSWERED'))
+        self.assertEqual(result['fields']['slots']['findings'], slots['findings'])
+        self.assertNotEqual(self.source()['coverage']['state'], 'COMPLETE')
+
     def test_a18_8_empty_investigator_resolutions_do_not_screen_carried_blockers(self):
         old = dict(zip(('subject', 'scope_id', 'rev'), self.w().s.subject_triple('s1')))
         root = self.gap('BLOCKER', old)
