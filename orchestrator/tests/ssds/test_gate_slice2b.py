@@ -24,6 +24,7 @@ from ._fixtures import commit, git, human_key, record, sshsig
 from ._gate_decisions import Decisions
 from ._scenario import attested, content, on_record
 from .test_admission_requests import stored
+from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
 
 ABSENT = 'sha256:' + 'd' * 64
 
@@ -477,6 +478,30 @@ class Unactivated(slice1.GateFixture):
         self.assertIn('ACCEPT is unavailable until the ledger activates schema 2', text)
 
 
+@without_inherited
+class Enactments(Repeatable):
+    """G08: a gate acts in its own enactment, across a clean rebase, and in no other."""
+
+    FOLLOWUPS = ('again',)
+
+    def test_g08_clean_rebase_keeps_and_another_task_does_not(self):
+        self.cover()
+        self.admitted(self.decide())
+        moved = self.foreign_on(self.head())
+        request = self.sign(self.request([record('FINDING', target={'units': ['records']}, actor=self.human(),
+                                                 fields={'materiality': 'ROUTINE'})], base_position=self.last().position))
+        self.admission.admit(request, moved)
+        self.assertEqual((self.head(), self.gate()), (moved, (T, 'DISCHARGED')))
+        triple = self.gate_target()
+        git(self.product, 'checkout', '-q', '--detach', moved)
+        inventory, objects = self.typed()
+        self.fixture_objects = {**self.fixture_objects, **objects}
+        self.prepare_candidate('again', {'pkg/a.py': 'a = 2\n'}, {**AUTHOR_SLOTS, 'missing_records': inventory})
+        self.admission = replace(self.admission, lifecycle_kinds=frozenset({'MODE_TRANSITION'}))
+        self.cutover()
+        self.assertEqual((self.gate_target(), self.gate()), (triple, (F, 'OPEN')))
+
+
 class Settlement(Decisions, trajectories.Fence):
     """G11: a passing decision that names the fenced admission's records waits for its settlement; another gate's does
     not. Either entry observes the fence and settles it."""
@@ -579,6 +604,13 @@ class Evidence(Repeatable):
         self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_EVIDENCE',))
         row, = self.exclusions()['required_evidence']
         self.assertEqual(row['status'], status)
+
+    def test_r43_7_every_independent_exclusion_is_reported(self):
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE', 'OBLIGATION_GATE_EVIDENCE'))
+        self.gap('BLOCKER')
+        self.report()
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE', 'OBLIGATION_GATE_EVIDENCE',
+                                                     'OBLIGATION_GATE_MISSING_RECORDS'))
 
     def test_r43_2_unavailable_then_holding_then_disputed(self):
         self.refused_for_evidence('UNAVAILABLE')
