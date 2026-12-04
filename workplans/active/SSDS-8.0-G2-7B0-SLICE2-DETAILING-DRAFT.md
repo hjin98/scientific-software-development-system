@@ -3,7 +3,7 @@ kind: implementation-workplan
 workplan_id: SSDS-8.0-G2-7B0-SLICE2-DETAILING-DRAFT
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: proposed; author detailing, rechecked PASS at 2730ef6c; stakeholder acceptance owed; slice 2b revision (SD-288 to SD-291) checked NO-PASS at 5197b188 and 2b5900fc and repaired, recheck owed; SC-7B0S2-W1 open
+status: proposed; author detailing, rechecked PASS at 2730ef6c; stakeholder acceptance owed; slice 2b revision (SD-288 to SD-291) checked NO-PASS at 5197b188 and 2b5900fc, recheck PASS at 7ac938d6; SC-7B0S2-W1 open
 amended_by: "SSDS-8.0-G2-7B0-SLICE2-C1-ADDENDUM-DRAFT (accepted, SD-285): option A replaces §4's artifact-transport contract (rows keep digest and source state, no inline text)"
 base_commit: e5383ffef79f5aeda88c26be7d14cc63ad9c42ee
 activation: ssds-rules/4; signed scratch fixtures only
