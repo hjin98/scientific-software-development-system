@@ -10,6 +10,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds.ledger.read import CUTOVER_RULESET, TARGET_TYPES
+from ssds.ledger.schema import _frame_ok
 from .frames import frame_state, in_enactment_frame, transformation_of
 from .missing_records import retained_json, retained_objects
 from .state import UNKNOWN
@@ -107,8 +108,7 @@ class CoverageRequests:
             bound = before
             if record['target'] != {'units': [target['subject']]}:
                 return None, ('report does not name the exact admitted subject',)
-        elif isinstance(frame, dict) and set(frame) == {'transformation'} \
-                and TARGET_TYPES['transformation'](frame):
+        elif _frame_ok(frame):
             x = transformation_of(before, frame['transformation'])
             producers = record['target'].get('records', [])
             if x is None or len(producers) != 1 or producers[0] not in before.records:
@@ -116,6 +116,8 @@ class CoverageRequests:
             producer = before.record(producers[0])
             if producer['kind'] != 'TASK_RESULT' or producer['target'].get('transformation') != x.id:
                 return None, ('carrier is not the producing result of the requested frame',)
+            if set(frame) != {'transformation'} and frame != producer['frame']:
+                return None, ('rebase descriptor is not its admitted producing frame',)
             context = before.enactment(x.id)
             bound = frame_state(s.h, position - 1, x.id, before)
             if bound is None or context is None:
@@ -157,7 +159,7 @@ class CoverageRequests:
         bindings = {(s.record(r).get('binding') or {}).get('envelope') for r in s.records}
         attestations = stored_attestations(retained_objects(s), bindings - {None})
         known = set(authors) - {UNKNOWN}
-        if lineage_class != 'ATTESTED_FRESH' or not lineage or UNKNOWN in lineage:
+        if lineage_class not in ('ATTESTED_FRESH', 'HUMAN_ATTESTED_FRESH') or not lineage or UNKNOWN in lineage:
             reasons.append('no authenticated closed fresh-session lineage')
         if actor in known or known.intersection(lineage):
             reasons.append('reader overlaps known authors')
@@ -175,3 +177,38 @@ class CoverageRequests:
         binding = record.get('binding') or {}
         return self.reader(o, actor=record['actor'], lineage_class=binding.get('lineage_class'),
                            lineage=binding.get('lineage') or [])
+
+    def launch_reader(self, o, binding):
+        """The actual selected launch, from the issuing/journal owner, before hand-out."""
+        from ssds.admission.authenticate import lineage_closure, stored_attestations
+        envelope, attestation = binding.get('envelope') or {}, binding.get('attestation') or {}
+        bindings = {(self.s.record(r).get('binding') or {}).get('envelope') for r in self.s.records}
+        attestations = stored_attestations(retained_objects(self.s), bindings - {None})
+        lineage = lineage_closure(attestation['session'], attestation['input_sessions'], attestations) \
+            if attestation else []
+        return self.reader(o, actor=f"agent:{envelope.get('task_id')}/1",
+                           lineage_class=envelope.get('lineage_class'), lineage=lineage)
+
+    def reference_codes(self, record):
+        """Step 2's requested frame and minimum basis; no optional-content refusal."""
+        if record['kind'] != 'TASK_RESULT':
+            return set()
+        named = (record.get('binding') or {}).get('obligation')
+        request = next((r for r in self.requests if r.obligation.id == named), None)
+        if request is None:
+            return set()
+        frame = record['frame']
+        codes = set()
+        matches = frame == 'ADMITTED' if request.frame == 'ADMITTED' else \
+            in_enactment_frame(self.s, frame, request.frame['transformation'])
+        if not matches:
+            codes.add('REF_TRANSFORMATION')
+        w = self.w
+        if isinstance(frame, dict):
+            w = w.request_workflow(frame['transformation'], named) or w
+        required = [{'mode': 'identity', 'target': {'record': request.report}, 'class': 'EXACT'}]
+        required += [{'mode': 'content', 'target': {'unit': u, 'rev': rev}, 'class': 'EXACT'}
+                     for u, rev in w.briefing.governing(request.obligation)]
+        if any(entry not in record['basis'] for entry in required):
+            codes.add('BASIS_MINIMUM')
+        return codes

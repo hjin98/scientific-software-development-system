@@ -1256,6 +1256,10 @@ class Renderer:
             core["record"] = {"id": rid, "kind": record["kind"], "outcome": record["outcome"], "target": record["target"],
                               "reason": list(record.get("reason") or []) if record["kind"] in CLOSED_REASON_KINDS else [],
                               "actor": record["actor"]}
+            request, diagnostics = self.w.coverage_requests.parsed.get(rid, (None, ()))
+            if request is not None or diagnostics:
+                core['coverage_request'] = {'diagnostics': list(diagnostics),
+                    'obligation': request.obligation.id if request is not None else None}
         if isinstance(target, dict) and "waiting" in target:
             core["waiting"] = target["waiting"]
         subject = self.w.subject_of(h)

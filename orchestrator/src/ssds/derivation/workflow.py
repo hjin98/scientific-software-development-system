@@ -1178,7 +1178,7 @@ class Workflow:
                 there = Workflow.historical(self.s.h, k)
                 found.update(there.binding_index())
                 for x in there.s.submissions:
-                    frame = there.cutover_workflow(x)
+                    frame = there.request_workflow(x)
                     if frame is not None:
                         found.update(frame.binding_index())
             self.__dict__['_known_obligation_ids'] = frozenset(found)
@@ -1424,7 +1424,8 @@ class Workflow:
     def request_workflow(self, transformation: str, obligation: str | None = None):
         """Explicit frame view: existing cutovers, or an already validated A18 request."""
         requests = [r for r in self.coverage_requests.requests
-                    if isinstance(r.frame, dict) and in_enactment_frame(self.s, r.frame, transformation)
+                    if isinstance(r.frame, dict) and in_enactment_frame(
+                        self.s, r.frame, self.s.h.rebased(transformation, self.s.n) or transformation)
                     and (obligation is None or r.obligation.id == obligation)]
         if requests:
             framed = self._frame_support(transformation)

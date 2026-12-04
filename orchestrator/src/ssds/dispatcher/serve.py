@@ -112,6 +112,10 @@ class ServePass:
 
     def _step3(self, workflow: Workflow, intent: dict[str, Any], report: PassReport) -> None:
         task_id = intent["task_id"]
+        request = next((r for r in workflow.coverage_requests.requests
+                        if r.obligation.id == intent['obligation_id']), None)
+        if request is not None and isinstance(request.frame, dict):
+            workflow = workflow.request_workflow(request.frame['transformation'], request.obligation.id) or workflow
         suspended = task_id in self.journal.suspended()
         touched = False
         if not suspended:
@@ -175,6 +179,12 @@ class ServePass:
             return RESUMED
         if self._stale(workflow, o, task_id):  # row 4
             return self._finish(task_id, "its contract revision is no longer current", report)
+        if workflow.coverage_requests.request_for(o) is not None:
+            issued = self.issued(task_id)
+            check = workflow.coverage_requests.launch_reader(o, issued.binding() if issued is not None else {})
+            if not check['eligible']:
+                report.kept.append({'task_id': task_id, 'waiting_on': check['reasons']})
+                return KEPT
         if workflow.readiness(o).state in (READY, READY_PROVISIONAL):  # row 5
             attempt = self.journal.resume(task_id, workflow)
             report.resumed.append({"task_id": task_id, "attempt": attempt, "journal_only": False})

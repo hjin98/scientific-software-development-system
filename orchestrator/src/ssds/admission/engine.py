@@ -1331,6 +1331,7 @@ class Admission:
                     if schema == 2 and record['kind'] in ('TASK_RESULT', 'HUMAN_DECISION'):
                         from ssds.derivation import missing_record_reference_codes as reference_codes
                         own += sorted(reference_codes(Workflow(support), record, {**stored_objects, **good}))
+                        own += sorted(Workflow(support).coverage_requests.reference_codes(record))
                     if rid in known or any(p["id"] == rid for p in passing):
                         own.append("REF_DUPLICATE")
                     if referenced_records(record) - known - {p["id"] for p in passing}:

@@ -68,3 +68,23 @@ class UnknownAuthors(Investigation, GateFrame):
         self.assertEqual(self.exclusions(), {})
         self.admitted(self.decide())
         self.assertEqual(self.gate(), (T, 'DISCHARGED'))
+
+
+class UnknownAuthorsD2(UnknownAuthors):
+    DOMAIN = 'D2'
+
+
+@without_inherited
+class PolicyGatedD3(Investigation, GateFrame):
+    DOMAIN = 'D3'
+
+    def test_a18_1_policy_gated_domain_has_the_same_deliberate_reading_route(self):
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
+        self.reading(self.request_reading())
+        self.assertEqual(self.exclusions(), {})
+        self.admitted(self.decide())
+        self.assertEqual(self.gate(), (T, 'DISCHARGED'))
+
+
+class PolicyGatedD4(PolicyGatedD3):
+    DOMAIN = 'D4'

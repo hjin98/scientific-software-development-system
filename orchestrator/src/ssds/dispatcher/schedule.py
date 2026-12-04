@@ -111,7 +111,7 @@ def issuable(tasks: Any, open_tasks: Any, closed: frozenset[str] = frozenset()) 
 
 
 def issue(journal: Any, issuer: Any, task: Task, held: Any, *, governs: Any, route: str,
-          brief: bytes | None = None, workflow: Any = None) -> Any:
+          brief: bytes | None = None, workflow: Any = None, input_sessions: Any = ()) -> Any:
     """Issue ``task`` at ``held``'s head, written ahead (reading F65): the intent, then the signed envelope, then
     its hand-out. A crash before the hand-out leaves an intent that ``Journal.recover`` abandons. The envelope carries
     the task's contract revision, which each record bound to it copies (step 8b, reading F66; SD-77)."""
@@ -124,20 +124,13 @@ def issue(journal: Any, issuer: Any, task: Task, held: Any, *, governs: Any, rou
     journal.intent(task.task_id, task.obligation_id, held.head, held.head_digest, task.surfaces, task.plan)
     issued = issuer.issue(task_id=task.task_id, obligation_id=task.obligation_id, role=task.holder,
                           contract_revision=task.contract_revision, governs=governs, route=route,
-                          issued_at_position=held.head, brief=brief)
+                          issued_at_position=held.head, brief=brief, input_sessions=input_sessions)
     if task.kind == 'INVESTIGATE' and task.contract_revision.get('system') == 'INVESTIGATE':
         o = next((o for o in workflow.obligations if o.id == task.obligation_id), None) if workflow else None
-        attestation = issued.attestation or {}
-        from ssds.admission.authenticate import lineage_closure, stored_attestations
-        from ssds.derivation.missing_records import retained_objects
-        if workflow is None or workflow.s.n != held.head or o is None:
+        if workflow is None or workflow.s.n != held.head or o is None \
+                or workflow.s.h.chain.entries[held.head].digest != held.head_digest:
             raise NotIssuable('coverage investigation needs its held workflow for reader verification')
-        bindings = {(workflow.s.record(r).get('binding') or {}).get('envelope') for r in workflow.s.records}
-        attestations = stored_attestations(retained_objects(workflow.s), bindings - {None})
-        lineage = lineage_closure(attestation['session'], attestation['input_sessions'], attestations) \
-            if attestation else []
-        check = workflow.coverage_requests.reader(o, actor=f'agent:{task.task_id}/1',
-            lineage_class=issued.envelope['lineage_class'], lineage=lineage)
+        check = workflow.coverage_requests.launch_reader(o, issued.binding())
         if not check['eligible']:
             raise NotIssuable('ineligible coverage reader: ' + '; '.join(check['reasons']))
     journal.issued(task.task_id, issued.binding())

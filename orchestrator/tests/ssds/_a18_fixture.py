@@ -31,7 +31,8 @@ class Investigation:
         self.assertIn(q['id'], got.admitted, got)
         return q
 
-    def reading(self, q):
+    def reading(self, q, *, coverage='COMPLETE', outcome='NONE_FOUND', omit=(), claim=True, expect=True,
+                changes=None):
         chain = self.admission.chain()
         held = self.admission.qualification(chain)
         frame = self.x if self.gate_frame else None
@@ -44,19 +45,26 @@ class Investigation:
         issued = issue(Journal(self.home, 'demo'), self.issuer, task, held,
                        governs=Renderer(w, {}, lambda *_: None).governs(o), route='HARNESS', brief=brief, workflow=w)
         examined = [row['source'] for row in missing_record_source(w, o.target)['sources']]
-        inv, objects = SchemaFixture.inventory(self)
+        inv, objects = SchemaFixture.inventory(self, coverage)
         inv['coverage']['examined'] = examined
         ref = inv['coverage']['basis']
-        result = self.bind(with_id({**record('TASK_RESULT', target={'task': task.task_id}, outcome='NONE_FOUND',
+        result = self.bind(with_id({**record('TASK_RESULT', target={'task': task.task_id}, outcome=outcome,
             frame=self.frame_name(),
             basis=[{'mode': 'identity', 'target': {'record': q['id']}, 'class': 'EXACT'},
-                   {'mode': 'content', 'target': {'unit': self.SUBJECT, 'rev': o.target['rev']}, 'class': 'EXACT'}],
+                   *[{'mode': 'content', 'target': {'unit': u, 'rev': rev}, 'class': 'EXACT'}
+                     for u, rev in w.briefing.governing(o)]],
             fields={'slots': {'claims': [{'claim': ref}], 'findings': {'none': 'NONE_FOUND'},
                               'unverified_assumptions': {'none': 'NONE_FOUND'}, 'missing_records': inv}}),
                               'refs': [ref]}), issued)
         result = with_id({**result, 'fields': {'slots': {**result['fields']['slots'], 'missing_records': inv}}})
-        got = self.admit(self.signed(issued, [result], extra={'objects': objects}, claims=[o.id]))
+        slots = {k: v for k, v in result['fields']['slots'].items() if k not in omit}
+        result = with_id({**result, 'fields': {'slots': slots}, **(changes or {})})
+        request = self.signed(issued, [result], extra={'objects': objects}, claims=[o.id] if claim else [])
+        got = self.admit(request)
+        if not expect:
+            return result, got, request, issued
         self.assertIn(result['id'], got.admitted, got)
         self.assertEqual(self.gate_workflow().discharge(o), 'DISCHARGED')
+        Journal(self.home, 'demo').finished(task.task_id)
         return result
 
