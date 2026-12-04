@@ -113,4 +113,4 @@ __all__ = [
 from .missing_records import gate_exclusions
 
 # L9h: the known pinned identities, never a host-analyzer fallback.
-from .state import KNOWN_ANALYZER_SETS, policy_refusal_detail
+from .state import KNOWN_ANALYZER_SETS, policy_refusal_detail, record_ruleset

@@ -12,12 +12,12 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
-from ssds.derivation import (KNOWN_ANALYZER_SETS, History, Policy, State, Support, Workflow,
+from ssds.derivation import (KNOWN_ANALYZER_SETS, History, Policy, State, Support, Workflow, record_ruleset,
                              frame_at, gate_exclusions, missing_record_source, transformation_of)
 from ssds.ledger.read import CUTOVER_RULESET, active_schema, record_violations, with_id
 
 from .checks import MAX_OBJECT_BYTES, over_bounds, oversize, secret_detected, too_deep
-from .genesis import policy_object_hit
+from .genesis import policy_object_hit, raw_policy_object_hit
 from .request import EntryInvalid
 
 KEY = 'missing_record_stakeholders'
@@ -57,7 +57,7 @@ def _policy_bytes(data: bytes, identity: str) -> dict:
     try:
         raw = tomllib.loads(data.decode('utf-8'))
     except (ValueError, RecursionError) as exc:
-        if secret_detected(data.decode('utf-8', 'replace')):
+        if raw_policy_object_hit(data):
             raise AdoptionInvalid('SECRET_DETECTED', 'selected raw policy contains prohibited content') from None
         if isinstance(exc, RecursionError):
             raise AdoptionInvalid('SCHEMA_BOUND', 'selected policy exceeds depth bound') from None
@@ -118,7 +118,7 @@ def selected_policy(history: History, record: Mapping[str, Any], objects: Mappin
         if type(raw.get('schema')) is not int or raw['schema'] != 1:
             raise ValueError('policy.schema must be integer 1')
         proposed_policy = Policy.parse(data, system=fields['system'])
-    except ValueError as exc:
+    except (ValueError, TypeError) as exc:
         raise AdoptionInvalid('SCHEMA_POLICY', str(exc), kept) from None
     previous = history.objects.get(old['policy'])
     if previous is None:
@@ -128,7 +128,7 @@ def selected_policy(history: History, record: Mapping[str, Any], objects: Mappin
         if type(prior.get('schema')) is not int or prior['schema'] != 1:
             raise ValueError('previous policy.schema must be integer 1')
         Policy.parse(previous, system=old['system'])
-    except (ValueError, KeyError) as exc:
+    except (ValueError, TypeError, KeyError) as exc:
         raise AdoptionInvalid('SCHEMA_UNSUPPORTED', f'previous policy is not supported: {exc}', kept) from None
     stakeholder_domains = {d for doc in (raw, prior) for d, table in doc.get('domains', {}).items() if KEY in table}
     if _remainder(raw, stakeholder_domains) != _remainder(prior, stakeholder_domains):
@@ -163,8 +163,7 @@ def _projection(s, affected_domains):
         source = missing_record_source(w, target)
         gaps.append({'target': target, 'roots': source['roots'], 'dispositions': source['dispositions'],
                      'exclusions': gate_exclusions(w, target)})
-    return {'gaps': gaps, 'obligations': [{'id': o.id, 'kind': o.kind, 'target': o.target,
-                                         'discharge': w.discharge(o)} for o in w.obligations],
+    return {'gaps': gaps,
             'revisions': {u: list(s.subject_triple(u)) for u in subjects},
             'structural_defects': [asdict(d) for d in s.s0.defects],
             'quarantine': [list(k) for k in sorted(s.s0.quarantine)]}
@@ -192,15 +191,15 @@ def impact(admission, chain, record, objects, obs) -> dict:
         if old.view.structure.decl != new.view.structure.decl or any(
                 a[k] != b[k] for k in ('revisions', 'structural_defects', 'quarantine')):
             raise AdoptionInvalid('SCHEMA_UNSUPPORTED', 'adoption changed structure, revisions, legality or quarantine')
-        contexts.append({'frame': name, 'before': a, 'after': b,
-                         'reopening': [o for o in b['obligations'] if o['discharge'] == 'OPEN'
-                                       and any(p['id'] == o['id'] and p['discharge'] != 'OPEN'
-                                               for p in a['obligations'])]})
+        # Membership changes gate exclusions, not Workflow.discharge. There is no
+        # obligation-reopening transition in this bounded operation.
+        contexts.append({'frame': name, 'before': {'gaps': a['gaps']}, 'after': {'gaps': b['gaps']}})
     old_rules = h.ruleset(h.last)
     return {'ledger_id': admission.ledger_id, 'position': h.last, 'head': chain.entries[h.last].digest,
             'record': record['id'], 'prior_policy': old_rules['policy'], 'proposed_policy': record['fields']['policy'],
             'memberships': changed, 'contexts': contexts,
             'invariants': {'system': old_rules['system'], 'analyzers': sorted(before.analyzer_set),
+                           'structure_revisions_legality_quarantine': 'checked unchanged in every frame',
                            'doctrine': old_rules.get('doctrine'), 'vocabulary': 'unchanged registries',
                            'strata': 'unchanged registries and policy remainder', 'product': h.head(h.last)}}
 
@@ -229,8 +228,7 @@ def prepare_adoption(admission, actor: str, policy: bytes) -> PreparedAdoption:
                       'outcome': None, 'actor': actor, 'actor_class': 'HUMAN', 'binding': None,
                       'basis': [], 'supersedes': [], 'reason': [], 'frame': 'ADMITTED', 'fields': fields,
                       'refs': [], 'provenance': None,
-                      'ruleset': {**{k: old[k] for k in ('system', 'policy')},
-                                  'analyzers': next(d for d, s in KNOWN_ANALYZER_SETS.items() if s == known)},
+                      'ruleset': record_ruleset(old),
                       'governs': chain.genesis['governs'],
                       'recorded_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')})
     objects = {fields['policy']: policy}

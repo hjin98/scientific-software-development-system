@@ -39,7 +39,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption,
 from ssds.admission.request import request_message
 from ssds.derivation import (Support, Workflow, derive, effective_bound_hours, execution_basis, frame_destination,
                              frame_state, frame_submission, icommit_spec, outcome_problems, run_configuration,
-                             transformation_of)
+                             transformation_of, record_ruleset)
 from ssds.ledger.qualification import Home
 
 from .home import DispatcherHome
@@ -334,7 +334,7 @@ class Executor:
             if objects is not None:
                 objects[digest] = text
         latest = self._latest()
-        return _with_id({"kind": "REALIZATION", "schema": latest.h.schema(latest.n), "ruleset": dict(latest.h.ruleset(latest.n)),
+        return _with_id({"kind": "REALIZATION", "schema": latest.h.schema(latest.n), "ruleset": record_ruleset(latest.h.ruleset(latest.n)),
                         "actor": f"machinery:runner@{key.key_id}", "actor_class": "MACHINERY", "frame": frame,
                         "target": target, "basis": [], "outcome": "INCOMPLETE" if "incomplete" in execution else "COMPLETE",
                         "reason": [], "supersedes": [], "binding": None, "governs": dict(self.governs),
@@ -370,7 +370,7 @@ class Executor:
         key = RunnerKey(self.home, self.ledger_id, runner_class)
         if cls is None or key.key_id not in cls.keys:
             raise ValueError(f"this Dispatcher holds no key {runner_class} designates")
-        record = _with_id({"kind": "AVAILABILITY", "schema": latest.h.schema(latest.n), "ruleset": dict(latest.h.ruleset(latest.n)),
+        record = _with_id({"kind": "AVAILABILITY", "schema": latest.h.schema(latest.n), "ruleset": record_ruleset(latest.h.ruleset(latest.n)),
                            "actor": f"machinery:runner@{key.key_id}", "actor_class": "MACHINERY", "frame": "ADMITTED",
                            "target": {"digest": digest}, "basis": [], "outcome": outcome, "reason": [],
                            "supersedes": [], "binding": None, "governs": dict(self.governs),

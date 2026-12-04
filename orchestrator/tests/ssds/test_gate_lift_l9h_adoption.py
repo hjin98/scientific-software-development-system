@@ -35,7 +35,7 @@ class Grammar(unittest.TestCase):
                 Policy.parse(prefix + f'missing_record_stakeholders = {value}\n'.encode(), system='ssds-rules/4')
 
     def test_h01_invalid_policy_is_not_a_cached_empty_policy(self):
-        for data in (b'', b'schema = 1\ndomains = 7', b'schema = 1\n[domains]\nD1 = 7'):
+        for data in (b'schema = 1\ndomains = 7', b'schema = 1\n[domains]\nD1 = 7'):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 Policy.parse(data, system='ssds-rules/4')
             h = SimpleNamespace(objects={'policy': data},
@@ -44,6 +44,33 @@ class Grammar(unittest.TestCase):
             self.assertIsNone(policy_at(h, 0))
         self.assertEqual(Policy.parse(None), Policy({}))
         self.assertEqual(Policy.parse(b'', system='ssds-rules/3'), Policy({}))
+
+    def test_repair_legacy_domain_shapes_and_empty_policy_defaults(self):
+        for system in ('ssds-rules/1', 'ssds-rules/2', 'ssds-rules/3', 'ssds-rules/4'):
+            self.assertEqual(Policy.parse(b'', system=system), Policy({}))
+            h = SimpleNamespace(objects={'policy': b''},
+                ruleset=lambda n: {'system': system, 'policy': 'policy'})
+            self.assertEqual(policy_at(h, 0), Policy({}))
+        for value in ('[]', '""', '["owner"]', '["gates", "owner"]'):
+            for system in ('ssds-rules/1', 'ssds-rules/2', 'ssds-rules/3'):
+                with self.subTest(value=value, system=system):
+                    data = f'schema = 1\n[domains]\nD9 = {value}\n'.encode()
+                    self.assertEqual(Policy.parse(data, system=system).domains['D9'], json.loads(value))
+                    with self.assertRaises(ValueError):
+                        Policy.parse(data, system='ssds-rules/4')
+
+    def test_repair_record_ruleset_citation_preserves_known_identity(self):
+        from ssds.derivation import KNOWN_ANALYZER_SETS, record_ruleset
+        for identity, members in KNOWN_ANALYZER_SETS.items():
+            citation = {'system': 'ssds-rules/4', 'policy': 'sha256:' + 'a' * 64, 'analyzers': identity}
+            self.assertEqual(record_ruleset(citation), citation)
+            adopted = {**citation, 'analyzers': list(reversed(sorted(members))), 'doctrine': 'inert citation extra'}
+            self.assertEqual(record_ruleset(adopted), citation)
+            self.assertIsInstance(adopted['analyzers'], list)
+            with self.assertRaises(ValueError):
+                record_ruleset({**adopted, 'analyzers': sorted(members) * 2})
+        with self.assertRaises(ValueError):
+            record_ruleset({**citation, 'analyzers': ['unknown']})
 
     def test_h01_h08_parse_cache_binds_system_in_both_orders(self):
         data = b'schema = 1\n[domains.D1]\nmissing_record_stakeholders = []\n'
@@ -142,8 +169,11 @@ class Adoption(AdoptionFixture):
         self.assertEqual(p.showing['memberships'], [{'domain': 'D3', 'before': [], 'after': [human_key_id(self.public_b)]}])
         self.assertTrue(p.showing['contexts'])
         for ctx in p.showing['contexts']:
-            for key in ('revisions', 'structural_defects', 'quarantine'):
-                self.assertEqual(ctx['before'][key], ctx['after'][key])
+            self.assertEqual(set(ctx), {'frame', 'before', 'after'})
+            self.assertEqual(set(ctx['before']), {'gaps'})
+            self.assertEqual(set(ctx['after']), {'gaps'})
+        self.assertEqual(p.showing['invariants']['structure_revisions_legality_quarantine'],
+                         'checked unchanged in every frame')
         pos = self.submit_adoption(p.record, p.objects, p.showing)
         entry = self.admission.chain().entries[pos]
         self.assertEqual(entry.lifecycle['kind'], 'RULESET_ADOPTION')
@@ -330,6 +360,41 @@ class LocalGrammar(GenesisFixture):
 
 
 class AdditionalAdoption(AdoptionFixture):
+    def test_repair_malformed_policy_identity_is_grammar_not_secret(self):
+        # The policy contains the fixture's real fingerprint string values.
+        data = self.policy([self.human()]) + b'broken = [\n'
+        refusal = self.refusal(self.adoption(data), {digest(data): data}, 'SCHEMA_POLICY')
+        self.assertEqual(self.entries()[-1].objects[digest(data)], data)
+        detail = policy_refusal_detail(self.history(), refusal.position)
+        self.assertNotIn('withheld', detail['detail'])
+        self.assertIn('Invalid value', detail['detail'])
+
+    def test_repair_unhashable_runner_kind_has_retained_grammar_receipt(self):
+        data = self.policy() + (b'\n[runners.x]\nkind = []\nkeys = ["key"]\n'
+                               b'attributes = []\nobserves_outside_reads = true\n')
+        prior = self.history().ruleset(self.history().last)
+        refusal = self.refusal(self.adoption(data), {digest(data): data}, 'SCHEMA_POLICY')
+        self.assertEqual(self.entries()[-1].objects[digest(data)], data)
+        self.assertIn('unhashable', policy_refusal_detail(self.history(), refusal.position)['detail'])
+        self.assertEqual(self.history().ruleset(self.history().last), prior)
+
+    def test_repair_malformed_policy_secrets_remain_withheld(self):
+        token = 'aB3dE6gH9jK2mN5pQ8sT1vW4yZ7cF0iL'
+        for suffix in (f'# {token}\nbroken = [', f'"{token}" = 1\nbroken = [',
+                       f'x = "{token}"\nbroken = [',
+                       f'x = "{token}',
+                       'x = "\\u0073k-abcdefghijklmnopqrstuvwxy"\nbroken = [',
+                       'x = "-----BEGIN PRIVATE KEY-----"\nbroken = ['):
+            with self.subTest(suffix=suffix):
+                data = self.policy([self.human()]) + suffix.encode()
+                self.refusal(self.adoption(data), {digest(data): data}, 'SECRET_DETECTED')
+                self.assertNotIn(digest(data), self.entries()[-1].objects)
+        for suffix in (b'x = "\\u0061"\nbroken = [', b'broken = [\xff'):
+            data = self.policy([self.human()]) + suffix
+            refusal = self.refusal(self.adoption(data), {digest(data): data}, 'SCHEMA_POLICY')
+            self.assertNotIn(digest(data), self.entries()[-1].objects)
+            self.assertIn('withheld', policy_refusal_detail(self.history(), refusal.position)['detail'])
+
     def test_h03_raw_malformed_escaping_record_secret_and_active_version(self):
         data = b'schema = 1\nx = ["\\u0061"'
         rec = self.adoption(data)
@@ -367,7 +432,9 @@ class AdditionalAdoption(AdoptionFixture):
             selected_policy(h, rec, {digest(data): data})
         self.assertEqual(got.exception.code, 'REF_OBJECT')
         for prior in (b'schema = true', original.replace(b'schema = 1', b'schema = true'),
-                      b'broken = [', b'schema = 1\n[domains.D3]\nbad_key = []'):
+                      b'broken = [', b'schema = 1\n[domains.D3]\nbad_key = []',
+                      b'schema = 1\n[runners.x]\nkind = []\nkeys = ["key"]\n'
+                      b'attributes = []\nobserves_outside_reads = true\n'):
             h.objects[old_digest] = prior
             with self.subTest(prior=prior), self.assertRaises(AdoptionInvalid) as got:
                 selected_policy(h, rec, {digest(data): data})

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ssds.derivation import (Workflow, check_basis, frame_destination, icommit_spec, params_key, record_params,
-                             runner_read, transformation_of)
+                             runner_read, transformation_of, record_ruleset)
 
 from .realize import Executor, RunnerKey, _with_id
 from .runner import MaterializeRefused, RunnerProvider
@@ -187,7 +187,7 @@ class CheckExecutor(Executor):
                                            sort_keys=True, allow_nan=False).encode())
             latest = self._latest()
             record = _with_id({"kind": "CHECK_EXECUTION", "schema": latest.h.schema(latest.n),
-                "ruleset": dict(latest.h.ruleset(latest.n)), "actor": f"machinery:runner@{key.key_id}",
+                "ruleset": record_ruleset(latest.h.ruleset(latest.n)), "actor": f"machinery:runner@{key.key_id}",
                 "actor_class": "MACHINERY", "frame": item.frame,
                 "target": {"candidate": item.tree, "obligation": item.obligation}, "basis": basis,
                 "outcome": output["outcome"], "reason": [], "supersedes": [], "binding": None,

@@ -12,6 +12,7 @@ from ssds.content import Entry, Tree
 from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS, SCHEMA_VERSION, is_digest, submits, with_id
 
 from .trust import trust_roots
+from .state import record_ruleset
 
 if TYPE_CHECKING:
     from .frames import Frame
@@ -31,7 +32,7 @@ def collection_tree(entries: Mapping[str, tuple[str, bytes]]) -> Tree:
 
 def collection_record(state, issuer_key: str, task_id: str, result_id: str,
                       commit: str, base: str, digest: str) -> dict:
-    rules = state.h.ruleset(state.n)
+    rules = record_ruleset(state.h.ruleset(state.n))
     return with_id({
         "kind": "INTAKE_OFFER", "schema": state.h.schema(state.n), "ruleset": rules,
         "actor": "machinery:dispatcher@" + issuer_key, "actor_class": "MACHINERY",

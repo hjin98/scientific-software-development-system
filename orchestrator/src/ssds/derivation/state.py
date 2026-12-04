@@ -42,6 +42,22 @@ def analyzer_set_digest(identities: Iterable[str]) -> str:
 
 #: C3 (SD-149): a genesis analyzer digest -> the system set it pins, for every set a system version has pinned.
 KNOWN_ANALYZER_SETS = {analyzer_set_digest(ids): frozenset(ids) for ids in analyzers.SYSTEM_SETS}
+
+
+def record_ruleset(ruleset: Mapping[str, Any]) -> dict[str, Any]:
+    """A record citation pins the analyzer digest, even when History selects an adopted list."""
+
+    citation = {k: ruleset[k] for k in ("system", "policy", "analyzers")}
+    pinned = citation["analyzers"]
+    if isinstance(pinned, list):
+        identity = next((d for d, members in KNOWN_ANALYZER_SETS.items()
+                         if members == frozenset(pinned) and len(members) == len(pinned)), None)
+        if identity is None:
+            raise ValueError("unknown adopted analyzer set")
+        citation["analyzers"] = identity
+    return citation
+
+
 #: Kinds only machinery produces (catalogue §3.4 "produced by machinery", §17.5; Phase F reading F98).
 MACHINERY_FLOOR = frozenset({"REALIZATION", "CHECK_EXECUTION", "CUSTODY_ENUMERATION", "EXTERNAL_CONSULTATION"})
 
@@ -183,7 +199,7 @@ class Policy:
 
     @classmethod
     def parse(cls, data: bytes | None, *, system: str = "ssds-rules/1") -> Policy:
-        if data is None or not data and system != CUTOVER_RULESET:
+        if not data:
             return cls({})
         raw = tomllib.loads(data.decode("utf-8"))
         if raw.get("schema") != 1 or not set(raw) <= {"schema", "domains", "workflow", "runners", "pem_root", "pem",
@@ -199,7 +215,7 @@ class Policy:
         if not isinstance(domains, dict):
             raise ValueError("[domains] is a table of domain tables")
         for name, table in domains.items():
-            if not isinstance(table, dict) or not set(table) <= allowed:
+            if (system == CUTOVER_RULESET and not isinstance(table, dict)) or not set(table) <= allowed:
                 raise ValueError(f"unknown policy key in domain {name}")
             if "missing_record_stakeholders" in table:
                 members = table["missing_record_stakeholders"]
@@ -1029,7 +1045,7 @@ def policy_refusal_detail(history: History, position: int) -> dict:
                 if type(raw.get('schema')) is not int or raw['schema'] != 1:
                     raise ValueError('policy.schema must be integer 1')
                 Policy.parse(data, system=grammar)
-            except ValueError as exc:
+            except (ValueError, TypeError) as exc:
                 detail = str(exc)
             else:
                 raise ValueError('SCHEMA_POLICY receipt does not reconstruct a grammar failure')
