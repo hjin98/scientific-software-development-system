@@ -392,7 +392,7 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
         if mode.get("mode") == "LEGACY" and not mode.get("protocol"):
             problems.append(f"LEGACY mode of {subject} names no protocol p")
     try:
-        parsed = Policy.parse(policy)
+        parsed = Policy.parse(policy, system=spec.system)
     except (ValueError, UnicodeDecodeError) as exc:
         problems.append(f"policy: {exc}")
     else:
@@ -547,7 +547,7 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     problems = genesis_violations(record) + [f"record: {p}" for p in record_violations(record, schema=1)] + entry_violations(entry)
     try:  # R14 again at admission, over the objects the ruleset names
         problems += _object_problems(policy, analyzers)
-        problems += list(pem_root_problems(genesis["fields"]["structure"], Policy.parse(policy)))
+        problems += list(pem_root_problems(genesis["fields"]["structure"], Policy.parse(policy, system=genesis["ruleset"]["system"])))
     except (ValueError, UnicodeDecodeError, KeyError, TypeError) as exc:
         problems.append(f"policy: {exc}")
     if key.key_id not in {k["id"] for k in genesis["fields"]["trust_roots"]["admission_keys"]}:

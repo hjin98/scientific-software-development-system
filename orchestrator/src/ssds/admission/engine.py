@@ -72,6 +72,8 @@ from .evidence import (assessment_references, custody_problems, reading_shape, r
                        realization_shape)
 from .legality import PRINCIPAL_DECISIONS, RETAINED, Legality, Retained, conformance_alone, gate_refusal
 from .publish import PublicationFailed, PublishRefused
+from .ruleset import (AdoptionInvalid, LifecycleRefused, impact as adoption_impact,
+                      record_guard as adoption_record_guard, selected_policy)
 from .request import (REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInvalid, PublicationWaiting, never_lost,
                       request_id, snapshot_secret_detected)
 
@@ -1016,7 +1018,8 @@ class Admission:
 
         return trial(chain, self.trees, entry, objects, frame, self.ancestry, self.parents, carrier=carrier)
 
-    def admit_lifecycle(self, record: Mapping[str, Any], signature: str, obs: str | None) -> int:
+    def admit_lifecycle(self, record: Mapping[str, Any], signature: str, obs: str | None, *,
+                        objects: Mapping[str, bytes] | None = None, showing: Mapping[str, Any] | None = None) -> int:
         """Admit a human-gated lifecycle record (§25.2): its actor is a registered human whose signature over the
         record, for this ledger at this position after this head, verifies, and its fields are well formed for its
         kind (:mod:`.lifecycle`). The approval is kept in the record's provenance. Returns the position.
@@ -1028,6 +1031,7 @@ class Admission:
         other recovery kind follows the replica's last readable entry, and is refused until its own part of step 7
         supplies its content check."""
 
+        submitted_objects = objects
         kind = record.get("kind") if isinstance(record, Mapping) else None
         if guarded_member(record):
             # L8e's member guards on this entry path too (gate-lift plan revision 144): an {absorption} identity
@@ -1044,6 +1048,8 @@ class Admission:
             raise EntryInvalid(f"a lifecycle record of kind {kind!r} is not admitted through this path")
         if opted:  # the installed entry policy first: F1 where the observe-only composition is in force (GR9)
             self._entry({"records": [record]})
+            if kind == "RULESET_ADOPTION":
+                adoption_record_guard(record)
         if kind in _HEAD_KINDS or opted:
             chain = self.held_head()
         else:
@@ -1113,7 +1119,18 @@ class Admission:
                                "and head")
         objects = None
         dual = kind == "WITNESS_SET_REDESIGNATION"  # admitted under both sets where the old is reachable (F61)
-        if kind == "SCHEMA_MIGRATION":
+        if kind == "RULESET_ADOPTION":
+            try:
+                _, objects = selected_policy(history, record, submitted_objects)
+                if showing != adoption_impact(self, chain, record, objects, obs):
+                    raise AdoptionInvalid("REF_ADOPTION", "a fresh complete head-bound impact showing is required")
+            except AdoptionInvalid as why:
+                # Old systems/schema 1 retain the existing fail-closed boundary, with no new receipt vocabulary.
+                if active_schema(entries) != 2 or history.ruleset(head.position)['system'] != CUTOVER_RULESET:
+                    raise
+                return self._refuse_ruleset(chain, record, signature, obs, why, referenced)
+            problems = []
+        elif kind == "SCHEMA_MIGRATION":
             problems = schema_migration_problems(record, active_schema(entries),
                                                   history.ruleset(head.position)['system'])
         elif kind == "LEDGER_LOSS":
@@ -1226,6 +1243,25 @@ class Admission:
         if kind == "LINEAGE_RETIREMENT":
             self.publish_retirement(self.chain())
         return appended.position
+
+    def _refuse_ruleset(self, chain, record, signature, obs, why, referenced):
+        """N1: one rejected ADMISSION, retained submitted body/policy, no capsule or diagnostic object."""
+        head = chain.entries[chain.readable_through]
+        identity = content_identity(record)
+        retained = Retained((why.code,))
+        expected = self._expected(chain.entries)
+        rid = request_id({'record': record, 'signature': signature, 'ledger_id': self.ledger_id,
+                          'base_position': head.position, 'head': head.digest, 'obs': obs})
+        entry = self.admission_entry(head, obs, rid, 'REJECT', retained, [], [(identity, retained)], expected,
+                                     retained=[identity])
+        objects = {**why.objects, identity: canonical_json({k: v for k, v in record.items() if k != 'id'})}
+        problems = entry_violations(entry)
+        if problems:
+            raise EntryInvalid(f'the adoption refusal would not verify: {problems}')
+        if self.publisher is not None and self._observe() != obs:
+            raise AdmissionHalted('the live integration ref moved before the refusal append (R93)')
+        appended = self.commit(entry, head, objects=objects, referenced=referenced)
+        raise LifecycleRefused(appended.position, appended.digest, identity, why.code)
 
     def validate(self, request: Any, chain, entries, observed: str | None = None, support: Any = None):
         """Steps 1-3: the request-level reasons, the refused records with theirs, the records that passed their own
@@ -2055,7 +2091,7 @@ _HEAD_KINDS = frozenset({"KEY_LIFECYCLE", "REDACTION_NOTICE"})
 #: §3.6 6b; S-6's identity kinds since L8g, gate-lift plan R167): fixture ledgers only, through
 #: ``Admission.lifecycle_kinds``. No production composition passes it, so on a real ledger they stay refused before F1
 #: is reached; appending ``REPOSITORY_IDENTITY`` to ``ssdp-shadow-3`` stays A11 decision 10, the stakeholder's own.
-OPT_IN_LIFECYCLE = frozenset({"MODE_TRANSITION", "LEGACY_RELEASE", "SCHEMA_MIGRATION"}) | IDENTITY_KINDS
+OPT_IN_LIFECYCLE = frozenset({"MODE_TRANSITION", "LEGACY_RELEASE", "SCHEMA_MIGRATION", "RULESET_ADOPTION"}) | IDENTITY_KINDS
 #: The step of Phase F that supplies each recovery kind's content check; until then it is refused.
 _UNBUILT: dict[str, str] = {}
 
