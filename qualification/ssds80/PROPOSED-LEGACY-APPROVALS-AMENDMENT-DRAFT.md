@@ -32,7 +32,7 @@ In **M §5.5**, replace “every required human gate's term” with “every req
 
 Append to **M §11.5’s Integration passage and C §11.5 step 3**: “Evaluate LEGACY item gates under catalogue §10.4's A19 rule. Mixed-mode work satisfies §19.1's union of applicable obligations in the evaluated frame, including ordinary native terms for prospective cutover subjects; no gate substitutes for a required mode transition, legacy release or cutover condition.”
 
-In **M and C §19.2**, retain the first two sentences and replace the last with: “Catalogue §§5.5 and 10.4 own A19's subject and item rules. The missing-acceptance provisional-reliance direction of SD-125, including §§19.5 and 20.2, remains owed as a separate amendment; A19 supplies no such fallback.”
+In **M and C §19.2**, keep all three sentences and append: “Catalogue §§5.5 and 10.4 own A19's subject and item rules. The missing-acceptance provisional-reliance direction of SD-125, including §§19.5 and 20.2, remains owed as a separate amendment; A19 supplies no such fallback.”
 
 **Inspectability within proposed scope:** existing gate briefs and inspector views expose the import and its evidence, SSDS decision, qualifying records, failures and waiting reasons, distinguishing content acceptance from work approval. No new field or format. **Before any build:** Claude's check and stakeholder acceptance, then affected Stage S/G2 registration and qualification. Only the under-development schema-2 `ssds-rules/4` scratch route changes; frozen `/1`–`/3`, F1, old receipts and §27.3's separately governed existing-ledger adoption stay unchanged. No unrelated gate is closed.
 
