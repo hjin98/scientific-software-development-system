@@ -359,22 +359,19 @@ class GateBound(TestCase):
                 self.assertEqual((f.state().mode_spec("s1"), f.state().tenure("s1"), f.ref()), (LEGACY, *prior))
 
     def positive(self, domain):
-        """SD-252's third exit through gates: the changed cutover's own gate, its fence, then r0's revising review, gate
-        and acceptance in the fence-entry run give valid T in the same tenure, without reapplication or rollback."""
-        from ._fixtures import record
+        """SD-252's third exit through gates. r0 is native in k1, then rolled back; e2's changed cutover passes its own
+        gate and is fenced. In the fence-entry run r0's revising review, gate and acceptance give valid T in the same
+        tenure, without reapplication or rollback. k1's records on the same triple count for nothing there. An agent
+        wrote r0 in k1: no agent can witness coverage of content whose author is unknown."""
         from ._gate_decisions import gated_recut
-        from ._scenario import attested
-        from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
         with fixture(gated_recut(domain)) as f:
+            f.changed_cutover("item", {"pkg/a.py": "a = 2\n"})
+            _, gate1, accepted1 = f.gate_then_accept()
+            f.review()
+            f.publish_change()
+            f.rollback()
             r0 = f.state().subject_triple("s1")
-            f.prepare_candidate("item", {"pkg/a.py": "a = 2\n"},
-                                {**AUTHOR_SLOTS, "revision_assessments": {"none": "NONE_MADE"}})
-            f.cutover(f.cutover_record())
-            frame = f.frame()
-            eq = record("EQUIVALENCE", target={"unit": "s1", "from": frame.head_view.rev("s1"),
-                                               "to": frame.view.rev("s1"), "class": "MIGRATION"}, actor=f.human(),
-                        outcome="EQUIVALENT", frame={"transformation": f.x})
-            self.assertIn(eq["id"], f.by_human(*attested(eq)).admitted)
+            f.changed_cutover("again", {"pkg/a.py": "a = 3\n"})
             _, lost_gate, j = f.gate_then_accept()
             first, other, n, b, c, k, fence = f.fenced()
             f.gate_frame = False
@@ -389,7 +386,7 @@ class GateBound(TestCase):
             self.assertEqual((d.acceptances("s1"), d.eligible_gate_decisions("s1", "ordinary")),
                              ([accepted["id"]], [gate["id"]]))
             self.assertEqual(dict(d.s.h.integrations), integrations, "no reapplication")
-            for lost in (lost_gate, j):
+            for lost in (gate1, accepted1, lost_gate, j):
                 self.assertNotIn(lost["id"], [*d.acceptances("s1"), *d.eligible_gate_decisions("s1", "ordinary")])
 
     def test_t9_t24_d1_third_exit_through_its_gate_blocking(self):

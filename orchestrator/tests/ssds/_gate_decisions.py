@@ -4,6 +4,7 @@ A decision is prepared by the production composition, shown, signed by the holde
 supply keys, trees and bounded external records only; no gate, coverage, support or workflow fact is seeded.
 """
 import json
+from dataclasses import replace
 from unittest import mock
 
 from ssds.admission.request import request_message
@@ -88,9 +89,9 @@ class SchemaTwo(Decisions):
 
     def activate(self):
         kinds = self.admission.lifecycle_kinds
+        self.admission = replace(self.admission, entry_policy=None)  # this scratch composition's record list only
         SchemaFixture.migrate(self)
-        from dataclasses import replace
-        self.admission = replace(self.admission, lifecycle_kinds=kinds, entry_policy=None)
+        self.admission = replace(self.admission, lifecycle_kinds=kinds)
         patch = mock.patch.object(_fixtures, 'RECORD_SCHEMA', 2)
         patch.start()
         self.addCleanup(patch.stop)
@@ -125,7 +126,7 @@ class SchemaTwo(Decisions):
 def gated_recut(domain):
     """The signed 7b-iv D1/D2 composition under a policy that gates the domain, on schema 2 from its first task."""
     from ._recutover_fixture import NativeRecut
-    from ._scenario import on_record
+    from ._scenario import attested, on_record
 
     class GatedRecut(SchemaTwo, NativeRecut):
         DOMAIN = domain
@@ -154,6 +155,17 @@ def gated_recut(domain):
                                         'claims': [{'claim': REF}], 'findings': {'none': 'NONE_FOUND'},
                                         'revision_assessments': [{'subject': 's1', 'rev': rev, 'assessment': REF}]}}),
                              issued)
+
+        def changed_cutover(self, item, files):
+            """A cutover whose carrier writes new subject bytes and assesses no revision."""
+            from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
+            self.prepare_candidate(item, files, {**AUTHOR_SLOTS, 'revision_assessments': {'none': 'NONE_MADE'}})
+            self.cutover(self.cutover_record())
+            frame = self.frame()
+            same = record('EQUIVALENCE', target={'unit': 's1', 'from': frame.head_view.rev('s1'),
+                                                 'to': frame.view.rev('s1'), 'class': 'MIGRATION'}, actor=self.human(),
+                          outcome='EQUIVALENT', frame={'transformation': self.x})
+            self.assertIn(same['id'], self.by_human(*attested(same)).admitted)
 
         def covering_review(self):
             """The run's revising review examines every source of the triple and passes it."""

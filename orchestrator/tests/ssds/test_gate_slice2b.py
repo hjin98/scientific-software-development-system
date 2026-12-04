@@ -21,10 +21,17 @@ from . import test_phase_f_step9d_iii as runs
 from . import test_phase_f_step9f_ii_iii as executor
 from ._fixtures import git, human_key, record, sshsig
 from ._gate_decisions import Decisions
-from ._scenario import on_record
+from ._scenario import attested, content, on_record
 from .test_admission_requests import stored
 
 ABSENT = 'sha256:' + 'd' * 64
+
+
+def without_inherited(cls):
+    """``cls`` reuses its bases' fixture; their cells run in their own classes."""
+    for name in {n for base in cls.__mro__[1:] for n in vars(base) if n.startswith('test_')} - set(vars(cls)):
+        setattr(cls, name, None)
+    return cls
 
 
 class GateFrame(Decisions, clearance.ClearanceFixture):
@@ -97,7 +104,7 @@ class Native(GateFrame):
         self.accept_triple(result)
         self.assertEqual((self.gate_workflow().d.valid('s1'), self.gate()), (P, (P, 'OPEN')))
         row, = self.gate_workflow().briefing.qualified_gates()
-        self.assertEqual((row['record'], row['qualifying'], row['current']), (decision['id'], [result['id']], 'P'))
+        self.assertEqual((row['record'], row['qualifying'], row['current']), (decision['id'], [result['id']], 'T'), 'the cap is the term\'s')
 
 
 class NativeD2(Native):
@@ -373,6 +380,7 @@ def assert_replays(f):
     f.assertEqual(*views)
 
 
+@without_inherited
 class OneHolder(Admitted):
     """G03: a trusted human whom the policy does not designate."""
 
@@ -382,10 +390,6 @@ class OneHolder(Admitted):
         shown = self.q(actor=human_key_id(self.public_b))
         self.assertEqual(self.codes(self.redecide(shown, self.private_b)), ('AUTH_ACTOR',))
         self.admitted(self.redecide(self.q()))
-
-
-for name in [n for n in vars(Admitted) if n.startswith('test_')]:
-    setattr(OneHolder, name, None)  # they run in Admitted
 
 
 class Unactivated(slice1.GateFixture):
@@ -406,6 +410,7 @@ SPEC_UNIT = '''
 '''
 
 
+@without_inherited
 class Evidence(Repeatable):
     """R43-2: required evidence, run by the real Executor in the carrier's frame, with coverage otherwise complete."""
 
@@ -420,10 +425,93 @@ class Evidence(Repeatable):
     def extra_policy(self):
         return super().extra_policy() + 'evidence = true\n'
 
-    def test_probe(self):
-        print(self.gate_workflow().briefing.required_evidence('s1'))
+    def chain(self):
+        return self.admission.chain()
+
+    def realized(self, outcome, *, framed=True):
+        """The Executor runs the specification on the carrier's candidate, or on the admitted head."""
+        ex = executor.Fixture.executor(self, Execution(outcome, None, 0))
+        job = next(j for j in ex.runs(self.derive()) if j.obligation.kind == 'REALIZE'
+                   and ('frame' in j.obligation.target) == framed)
+        got = ex.run(self.derive(), job)
+        self.assertEqual((got.reasons, got.refused), ((), ()), got)
+        return self.derive().s.record(got.admitted[0])
+
+    def repeated(self, real, outcome):
+        """The same designated runner's further run, with another retained result."""
+        objects = stored(outcome)
+        again = with_id({**real, 'fields': {**real['fields'], 'evaluated': next(iter(objects))},
+                         'provenance': {'attempt': 100}})
+        got = self.admit(self.runner.sign(self.request([again], base_position=self.last().position, objects=objects)))
+        self.assertEqual(got.admitted, (again['id'],), got)
+        return again
+
+    def assess(self, real, outcome, **kw):
+        fields = {'mode': 'ORDINARY', 'reading': real['target']['spec'],
+                  **({'failing_outputs': ['x']} if outcome == 'FAIL' else {})}
+        rec = record('EVIDENCE_ASSESSMENT', target={'realization': real['id'], 'obligation': runs.obligation_token('s1', 'spec')},
+                     actor=self.human(), outcome=outcome, fields=fields, basis=[on_record(real['id'])], frame=real['frame'], **kw)
+        self.assertIn(rec['id'], self.send_human(attested(rec)).admitted)
+        return rec
+
+    def status(self):
+        row, = self.gate_workflow().briefing.required_evidence('s1')
+        return row['status']
+
+    def refused_for_evidence(self, status):
         self.cover()
-        print(self.codes(self.decide()))
-        ex = executor.Fixture.executor(self, Execution(runs.GOOD, None, 0), Execution(runs.BAD, None, 0))
-        for job in ex.runs(self.derive()):
-            print(job)
+        self.assertEqual(self.status(), status)
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_EVIDENCE',))
+        row, = self.exclusions()['required_evidence']
+        self.assertEqual(row['status'], status)
+
+    def test_r43_2_unavailable_then_holding_then_disputed(self):
+        self.refused_for_evidence('UNAVAILABLE')
+        real = self.realized(runs.GOOD)
+        self.assess(real, 'PASS')
+        self.assess(self.repeated(real, runs.GOOD), 'PASS')
+        self.cover()
+        shown = self.shown()
+        basis = shown['records'][0]['basis']
+        supports = [e for e in basis if e['mode'] == 'record']
+        self.assertEqual(len(supports), 2, 'each displayed support is a premise')
+        for entry in supports:
+            rest = [e for e in basis if e != entry]
+            for weaker in (rest, [*rest, {**entry, 'mode': 'identity'}]):
+                self.assertEqual(self.codes(self.redecide(shown, basis=weaker)), ('BASIS_MINIMUM',))
+        self.admitted(self.redecide(shown))
+        self.assertEqual(self.gate(), (T, 'DISCHARGED'))
+        self.assess(self.repeated(real, runs.BAD), 'FAIL')
+        self.assertIn('required_evidence', self.exclusions())
+
+    def test_r43_2_disputed_evidence(self):
+        real = self.realized(runs.GOOD)
+        self.assess(real, 'PASS')
+        self.assess(self.repeated(real, runs.BAD), 'FAIL')
+        self.cover()
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_EVIDENCE',))
+        row, = self.exclusions()['required_evidence']
+        self.assertIn('disputed', {r['status'] for r in row['records']})
+
+    def test_r43_2_a_failure_with_no_passing_assessment(self):
+        self.assess(self.realized(runs.BAD), 'FAIL')
+        self.refused_for_evidence('failing')
+
+    def bound(self, framed):
+        """Completeness of what a run reads, so that its result can discriminate a fix (§6.6)."""
+        view = (self.gate_workflow() if framed else self.w()).s.view
+        for unit in ('s1', 'spec'):
+            rec = record('COMPLETENESS', target={'scope': [unit], 'classes': ['EXEC'],
+                                                 'membership': view.membership_digest((unit,))}, outcome='COMPLETE',
+                         actor=self.human(), basis=[content(unit, view.rev(unit))],
+                         frame={'transformation': self.x} if framed else 'ADMITTED')
+            self.assertIn(rec['id'], self.send_human(attested(rec)).admitted)
+
+    def test_r43_2_stale_evidence(self):
+        self.bound(False)
+        before = self.realized(runs.BAD, framed=False)
+        self.assess(before, 'FAIL')
+        self.repeated(before, runs.BAD)
+        self.bound(True)
+        self.realized(runs.GOOD)
+        self.refused_for_evidence('stale')

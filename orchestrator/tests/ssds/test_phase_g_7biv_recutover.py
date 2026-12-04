@@ -635,12 +635,16 @@ class GateBound(TestCase):
 
     def positive(self, domain):
         """Each cutover's U gate is decided in its own run on a qualified showing; e2's, then k2 with bind(j2) = k2.
-        The first tenure's gate and review answer nothing in the second, though the bytes are the same."""
+        The first tenure's gate and review answer nothing in the second, though the bytes are the same. The first
+        carrier writes those bytes: no agent can witness coverage of content whose author is unknown."""
         from ._gate_decisions import gated_recut
         with fixture(gated_recut(domain)) as f:
             def cutover(item):
-                f.assessed_carrier(item)
-                f.cutover(f.cutover_record())
+                if item == "item":
+                    f.changed_cutover(item, {"pkg/a.py": "a = 2\n"})
+                else:
+                    f.assessed_carrier(item, {"pkg/a.py": "a = 2\n"})  # its result precedes c2, in the earlier run
+                    f.cutover(f.cutover_record())
                 self.assertEqual(f.gate(), (F, "OPEN"))
                 found = f.gate_then_accept()
                 self.assertEqual(f.gate(), (T, "DISCHARGED"))
