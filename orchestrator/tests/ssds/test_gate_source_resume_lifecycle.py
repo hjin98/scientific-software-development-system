@@ -94,6 +94,10 @@ class Transport(SchemaFixture):
                                       outcome='ANSWER', fields={'content_ref': {'digest': next(iter(objects))}}))
             answer = with_id({**answer, 'recorded_at': f'2026-11-29T01:00:{index:02}Z'})
             got = self.send(answer, objects=objects)
+            code = {'target': 'REF_TARGET', 'root': 'REF_RECORD'}.get(change)  # SD-290: refused references (detailing §12.2)
+            if code is not None:
+                self.assertEqual(dict(got.refused)[answer['id']], (code,))
+                continue
             self.assertIn(answer['id'], got.admitted, got)
             cold = Workflow(derive(self.admission.chain(), self.trees))
             joined = human_content(cold, cold.s.record(answer['id']))

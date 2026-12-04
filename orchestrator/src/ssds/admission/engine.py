@@ -2505,9 +2505,9 @@ def gated(request: Mapping[str, Any], records: list, support: Any, change: Any, 
     for every other candidate request claiming no item obligation."""
 
     if any(not isinstance(r, Mapping) or not supported_target(r, offers=offers)
-           or r.get("kind") == "GATE_DECISION" and (support is None
+           or r.get("kind") == "GATE_DECISION" and (r.get("outcome") not in ("ACCEPT", "REJECT") or support is None
                or support.s.h.ruleset(support.s.n)["system"] != CUTOVER_RULESET
-               or r.get("outcome") != "REJECT" and support.s.h.schema(support.s.n) != 2)
+               or r["outcome"] == "ACCEPT" and support.s.h.schema(support.s.n) != 2)
            or r.get("kind") == "TASK_RESULT" and not isinstance(r.get("binding"), Mapping)
            and (carrier is None or r.get("id") != carrier.result)
            for r in records):

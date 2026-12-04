@@ -237,6 +237,24 @@ class Repeatable(GateFrame):
         self.assertEqual({r['state'] for r in self.source()['roots']}, {'OPEN'})
         assert_replays(self)  # G14: gaps, human dispositions and the U decision
 
+    def test_a09_carried_roots_are_screened_one_by_one(self):
+        old = dict(zip(('subject', 'scope_id', 'rev'), self.w().s.subject_triple('s1')))
+        self.assertNotEqual(old, self.target())
+        first, second = self.gap('NON_MATERIAL_LIMITATION', old), self.gap('BLOCKER', old)
+        self.cover()
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
+        screened = self.answer(first, self.resolution(first, classification='BLOCKER')[0])
+        self.cover()
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE', 'OBLIGATION_GATE_MISSING_RECORDS'))
+        self.answer(second, self.resolution(second, action='NOT_APPLICABLE')[0])
+        self.cover()
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_MISSING_RECORDS',))
+        self.answer(first, self.resolution(first, action='NOT_APPLICABLE', replaces=[
+            {'answer': screened['id'], 'resolution': 'r'}])[0])
+        self.cover()
+        self.admitted(self.decide())
+        self.assertEqual(self.gate(), (T, 'DISCHARGED'))
+
     def test_a09_conflict_and_coverage_are_separate_terms(self):
         self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
         root = self.gap('BLOCKER')
