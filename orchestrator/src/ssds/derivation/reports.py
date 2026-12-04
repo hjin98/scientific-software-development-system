@@ -326,6 +326,8 @@ class Reports:
                 requested = self.w.request_workflow(request.frame['transformation'], request.obligation.id)
             reading_wait = request is not None and requested is not None and not withdrawn \
                 and request.applies(requested.s) and requested.readiness(request.obligation).state == 'WAITING'
+            if reading_wait:
+                detail = '; '.join(filter(None, (detail, *requested.readiness(request.obligation).waiting_on)))
             wants_attention = wants_attention or reading_wait
             if wants_attention:
                 self._notice(self._attention({"report": rid}, materiality, plan, detail), out)

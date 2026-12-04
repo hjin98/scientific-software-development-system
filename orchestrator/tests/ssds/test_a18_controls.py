@@ -355,6 +355,7 @@ class NoAuthorProof(Controls):
         self.assertEqual(w.readiness(o).state, 'WAITING')
         self.assertIn('no recorded session proof', ' '.join(w.readiness(o).waiting_on))
         attention = next(a for a in w.of_kind('HUMAN_ATTENTION') if a.target == {'report': q['id']})
+        self.assertIn('no recorded session proof', attention.detail)
         ack = record('HUMAN_DECISION', actor=self.human(), target={'obligation': attention.id}, outcome='ACKNOWLEDGE')
         self.assertIn(ack['id'], self.send_human([ack]).admitted)
         self.assertEqual(self.gate_workflow().readiness(o).state, 'WAITING')

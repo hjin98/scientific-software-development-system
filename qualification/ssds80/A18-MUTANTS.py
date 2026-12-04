@@ -126,6 +126,8 @@ CASES = [
   '| ({request.domain} if request is not None else set())', '| set()')]),
  ('wait-attention', 'missing reader notification outside plan', 'tests.ssds.test_a18_controls.NoAuthorProofD3', [op('derivation/reports.py',
   'wants_attention = wants_attention or reading_wait', 'wants_attention = wants_attention')]),
+ ('wait-facts', 'notification exposes exact failed reader facts', 'tests.ssds.test_a18_controls.NoAuthorProofD3', [op('derivation/reports.py',
+  "detail = '; '.join(filter(None, (detail, *requested.readiness(request.obligation).waiting_on)))", 'detail = detail')]),
  ('budget', 'exhaustion routes to principal/human', C+'test_a18_6_shortfalls_retry_within_budget_then_route_to_principal', [op('derivation/reports.py',
   "if reading_wait and self.w.iterations(request.obligation) >= self.s.policy.flow('budget'):", 'if False:')]),
  ('system-version', 'system reading of legacy content', C+'test_a18_5_system_reader_of_legacy_content_uses_the_a18_contract_brief', [op('interface/render.py',

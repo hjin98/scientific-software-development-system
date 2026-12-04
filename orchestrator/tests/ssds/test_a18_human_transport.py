@@ -75,4 +75,3 @@ class HumanTransport(Investigation, GateFrame):
         auth = self.authenticated(issued, [rec], cosign=False)
         self.assertTrue(auth.ok, auth)
         self.assertIn('AUTH_ACTOR', dict(auth.refused)[rec['id']])
-

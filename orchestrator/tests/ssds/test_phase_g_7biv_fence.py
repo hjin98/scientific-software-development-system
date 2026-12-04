@@ -372,6 +372,11 @@ class GateBound(TestCase):
                 first, n, b, c = f.integrated(paused=True)
                 f.now += WAIT
                 other = f.incarnation()
+                # The takeover interval starts at this incarnation's first
+                # observation, even when it was created after the old wait.
+                with self.assertRaises(PublicationWaiting):
+                    other.admit(f.human_request())
+                f.now += WAIT
                 other.admit(f.human_request())
                 k, = f.fences()
                 fence = f.assert_fence(k, n, b)

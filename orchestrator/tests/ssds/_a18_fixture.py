@@ -78,4 +78,3 @@ class Investigation:
         self.assertEqual(self.gate_workflow().discharge(o), 'DISCHARGED')
         Journal(self.home, 'demo').finished(task.task_id)
         return result
-
