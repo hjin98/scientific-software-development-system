@@ -174,7 +174,9 @@ class Results(SchemaFixture):
         self.assertFalse(any(h.cls == INCOMPLETE for h in Conformance(self.workflow(), rec['id']).result_only))
         self.assertEqual(self.workflow().s.h.objects[next(iter(objects))], next(iter(objects.values())).encode())
         old = at_schema(rec, 1)
-        self.assertEqual(dict(self.admit(self.signed(issued, [old])).refused)[old['id']], ('SCHEMA_UNSUPPORTED',))
+        # Schema 1 has no typed slot, so its own grammar's error stands beside the version's (SD-291).
+        self.assertEqual(dict(self.admit(self.signed(issued, [old])).refused)[old['id']],
+                         ('SCHEMA_RECORD', 'SCHEMA_UNSUPPORTED'))
 
     def test_a02_closed_slot_shape_matrix(self):
         self.migrate()

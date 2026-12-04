@@ -1294,7 +1294,10 @@ class Admission:
                 else:
                     own = record_problems(record, record_violations)
                     if version_code:
-                        own = [version_code, *(c for c in own if c != 'SCHEMA_RECORD')]
+                        # A version this system reads keeps the diagnostic of its own declared grammar beside the
+                        # refusal (SD-291); an unread one has no grammar to judge by.
+                        read = version_code == 'SCHEMA_UNSUPPORTED' and record['schema'] in range(1, schema)
+                        own = [version_code, *(c for c in own if read or c != 'SCHEMA_RECORD')]
                 if not own:  # step 1's human-decision content rules, given the /3 activation (R185)
                     own += content_ref_problems(record, rules3)
                 if not own:
@@ -1313,9 +1316,9 @@ class Admission:
                     own.append("SCHEMA_UNSUPPORTED")
                 if not own:
                     rid = record["id"]
-                    if schema == 2 and record['kind'] == 'TASK_RESULT':
+                    if schema == 2 and record['kind'] in ('TASK_RESULT', 'HUMAN_DECISION'):
                         from ssds.derivation import missing_record_reference_codes as reference_codes
-                        own += sorted(reference_codes(Workflow(support), record))
+                        own += sorted(reference_codes(Workflow(support), record, {**stored_objects, **good}))
                     if rid in known or any(p["id"] == rid for p in passing):
                         own.append("REF_DUPLICATE")
                     if referenced_records(record) - known - {p["id"] for p in passing}:

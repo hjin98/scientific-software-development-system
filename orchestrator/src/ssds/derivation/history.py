@@ -92,7 +92,8 @@ class RecordFact:
 # (I1 end 10, "execution partitioned", read after end 4 and before end 9, under a live freeze too): at the partition's
 # admission, or at a later whole result's own admission while one is in force (SD-282; the integration design
 # revision 19).
-DERIVATION_VERSION = "ssds-derivation/26"
+# Version 27 reads a coverage witness only from an obligation bound to the exact subject triple (SD-289).
+DERIVATION_VERSION = "ssds-derivation/27"
 
 
 class CheckpointInvalid(ValueError):
