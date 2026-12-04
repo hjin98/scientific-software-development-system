@@ -132,7 +132,9 @@ class Units(Rollback):
 
 def gated(domain):
     """A D1/D2 composition whose ordinary route needs a passing GATE_DECISION (policy and item gate "ordinary").
-    The gate-bound cells built on it wait on 7b-0 slice 2 after Stage S batch 13 (the passing-gate chain)."""
+    The historical schema-1 composition refuses at the producer. The slice-3
+    schema-2 adapter reaches native U; other retained carrier subjects still owe
+    their item gates (accepted slice-2 detailing §8)."""
     from ._cutover4_dispatch_fixture import Cutover4DispatchFixture
     from .test_gate_lift_l3c import REF
     from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
@@ -152,7 +154,7 @@ def gated(domain):
             return text.replace("\n\n[legacy_owners]",
                                 f'\ngates=["ordinary"]\ngate_holders=["{self.human()}"]\n\n[legacy_owners]')
 
-        def exit_carrier(self, item="item", destination="s4"):
+        def exit_carrier(self, item="item", destination="s4", *, accept=True):
             text = self.manifest()
             moved = text.replace(layout(self.p_home, self.KIND, self.q), layout(destination, self.KIND, self.q))
             files = {".ssds/manifest.toml": moved}
@@ -168,7 +170,8 @@ def gated(domain):
             self.pending_p_home, self.pending_q = destination, self.q
             from ._scenario import on_record
             # the ordinary ACCEPT the residual D1/D2 S's gate follows, standing on the revision assessment (§10.2)
-            self.residual = self.acceptance(source, frame=self.frame(), basis=[on_record(self.result["id"], mode="standing")])
+            if accept:
+                self.residual = self.acceptance(source, frame=self.frame(), basis=[on_record(self.result["id"], mode="standing")])
             return self.frame()
 
     return Gated
