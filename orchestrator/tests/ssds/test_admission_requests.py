@@ -88,7 +88,7 @@ class RequestFixture(GenesisFixture):
         with mock.patch("ssds.admission.genesis.SHADOW_MODES", ("LEGACY", "UNGOVERNED", "NATIVE")):
             prepared = prepare_genesis(self.spec(modes=native), self.home, self.trees)
             admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
-        self.admission = Admission(self.home, "demo", self.trees)
+        self.admission = Admission(self.home, "demo", self.trees, product=self.product)
         self.issuer = self.register_issue_key()
 
     def obligation(self, holder: str = "REVIEWER") -> str:

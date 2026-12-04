@@ -431,10 +431,10 @@ class Admission:
         self._observe()
 
     def _retain(self, commits: Iterable[str]) -> list[str]:
-        """R95's retention: every commit an entry or its admitted records name, imported into the ledger repository
-        before validation and the trial (which read the ledger repository's graph) and passed as ``referenced`` at
-        the append. An equivalent ``obs`` and ``F_k``; an integrating request's ``C_n`` (``_integration_commit``) and
-        its frame's rerun commits (``_rerun_commits``; gate-lift plan §4.9, L7d)."""
+        """R95/R117 retention: import referenced commits and pass them as ``referenced`` at the append. Observed
+        heads are imported before validation/trial read the ledger's graph; admitted result candidates are
+        imported after the record decisions. Also retains an equivalent ``obs`` and ``F_k``, an integrating
+        request's ``C_n`` (``_integration_commit``) and its frame's rerun commits (``_rerun_commits``; L7d)."""
 
         commits = list(dict.fromkeys(commits))
         for commit in commits:
@@ -443,7 +443,7 @@ class Admission:
         if not commits:
             return commits
         if self.product is None:
-            raise AdmissionHalted(f"{commits[0]} is not the expected head and no product repository is read")
+            raise AdmissionHalted(f"{commits[0]} needs retention and no product repository is read")
         try:
             import_commits(self.repository, self.product, commits)
         except AppendFailed:
@@ -927,6 +927,12 @@ class Admission:
         retained = {r for r, why in refused if isinstance(why, Retained) and r in bodies}
         for r in retained:  # R31: the (g)-derived refusals keep their record's canonical bytes, inert
             objects[r] = canonical_json({k: v for k, v in bodies[r].items() if k != "id"})
+        # R117 / §21.2: a result submits X before integration. Retain only admitted submissions (refused bytes
+        # stay inert), at the append that first names them; integration retention alone leaves pending
+        # candidates at the mercy of product GC.
+        submitted = [r["target"][key] for r in admitted if r["kind"] == "TASK_RESULT" and submits(r["target"])
+                     for key in ("base", "candidate")]
+        referenced = list(dict.fromkeys([*referenced, *self._retain(submitted)]))
         entry = self.admission_entry(head, obs, rid, decision, reasons, admitted, refused, obs, refused_x,
                                      retained)
         if decision == "ACCEPT" and request.get("adopted_deltas"):
