@@ -927,3 +927,16 @@ each; the frozen systems byte-equal.
   The four gate cells of §8 must be built in that order. Both ACCEPT stops are still lifted together, never Q alone.
 - **F3** is done (SD-292): `tests.test_layout_and_fitness` passes 21 of 21 in a clean clone. It fails in a tree holding
   untracked scratch copies.
+
+### 12.5 Human keys in a displayed loss record
+
+A `LEDGER_LOSS` record carries the trust roots, with each human key's id and its public key text. The gate core shows
+every loss record, and the secret check, unchanged by SD-285, refuses that text. So after any loss no gate could be prepared, not even a REJECT.
+
+**Rule (a delta to §4, proposed for acceptance with slice 2b).** In `ssds-gate-core/1`, the `record` member of a `LEDGER_LOSS` row is
+the exact record, except that each `fields.controls.trust_roots.human_keys[]` entry omits `public_key`. The `id` beside it is the key's
+SHA-256 fingerprint. The record keeps its bytes and can be read through its `source_record`. No other record, field or path changes, and
+neither do the detector, the preview or `/1`-`/3`. Derivation cache `/28`.
+
+**Cells.** A signed loss on D1 and D2: the shown record equals the recorded one without that member; ACCEPT reaches its own refusal and REJECT is
+admitted; with the rule removed, preparation is refused `SECRET_DETECTED`.
