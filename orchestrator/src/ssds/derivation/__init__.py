@@ -46,7 +46,8 @@ from .attention import blocking_reports, resumption_waits  # the suspension trig
 from .attention import active as attention_active
 from .roles import ROLE_TEMPLATES, role_permits
 from .judgment import supersession_target
-from .trust import TrustRoots, trust_roots
+from .coverage_requests import is_coverage
+from .trust import TrustRoots, lineage_closure, stored_attestations, trust_roots
 from .s3 import Consequences, Finding, Obligation, corrupt_from
 from .state import UNKNOWN, F, ForeignChange, P, Policy, RunnerClass, T, State, triple_key
 from .state import fenced_by, publication_effect  # R104's queries, which Admission's procedure reads (L7c)
@@ -90,7 +91,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 __all__ = [
     "CORE_FORMAT", "gate_core_projection", "gate_core_basis", "gate_material_projection", "retained_core_format",
     "reconstruct_gate_core", "gate_exclusions",
-    "missing_record_source", "missing_record_reference_codes",
+    "missing_record_source", "missing_record_reference_codes", "is_coverage", "lineage_closure", "stored_attestations",
     "Attentions", "Classification", "attention_active", "blocking_reports", "content_ref_problems", "resumption_blockers",
     "resumption_waits",
     "OfferIntegrationCheck", "Reports", "admitted_offer_position", "integration_offer_check", "offer_dispositions", "offer_review_accepts",

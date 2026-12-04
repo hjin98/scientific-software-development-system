@@ -720,7 +720,7 @@ _ENVELOPE_REQUIRED: dict[str, Check] = {
     "ruleset": shape({"system": is_token, "policy": is_digest, "analyzers": is_digest}),
     "actor": lambda v: isinstance(v, str) and bool(ACTOR_RE.fullmatch(v)),
     "actor_class": lambda v: isinstance(v, str) and v in ACTOR_CLASSES,
-    "frame": lambda v: v == "ADMITTED" or _frame_ok(v),
+    "frame": lambda v: v == "ADMITTED" or is_frame(v),
     "target": lambda v: True,  # checked per kind
     "basis": lambda v: isinstance(v, list),
     "outcome": lambda v: v is None or isinstance(v, str),
@@ -793,7 +793,7 @@ def _basis_entry_ok(entry: Any) -> bool:
 _REBASE_FRAME = ("base", "candidate", "adopts", "rebases")
 
 
-def _frame_ok(v: Any) -> bool:
+def is_frame(v: Any) -> bool:
     """A frame names its transformation, and a rebase frame also carries ``(B', C', A')`` and the transformation it
     rebases, all four together (catalogue §8.3 step 2; SD-69 Q-F6 (iii))."""
 

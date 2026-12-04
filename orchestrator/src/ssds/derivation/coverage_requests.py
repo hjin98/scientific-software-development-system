@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
-from ssds.ledger.read import CUTOVER_RULESET, TARGET_TYPES
-from ssds.ledger.schema import _frame_ok
+from ssds.ledger.read import CUTOVER_RULESET, TARGET_TYPES, is_frame
 from .frames import frame_state, in_enactment_frame, transformation_of
 from .missing_records import retained_json, retained_objects, subject_names
 from .state import UNKNOWN
+from .trust import lineage_closure, stored_attestations
 
 TAG = 'COVERAGE_INVESTIGATION_REQUEST'
 
@@ -110,7 +110,7 @@ class CoverageRequests:
             bound = before
             if record['target'] != {'units': [target['subject']]}:
                 return None, ('report does not name the exact admitted subject',)
-        elif _frame_ok(frame):
+        elif is_frame(frame):
             x = transformation_of(before, frame['transformation'])
             producers = record['target'].get('records', [])
             if x is None or len(producers) != 1 or producers[0] not in before.records:
@@ -151,7 +151,6 @@ class CoverageRequests:
 
     def reader(self, o, *, actor: str | None, lineage_class: str, lineage: list[str]):
         """Established content authors and authenticated session closures only, never coverage."""
-        from ssds.admission.authenticate import lineage_closure, stored_attestations
         s, reasons = self.s, []
         request = self.request_for(o)
         if request is None or not request.applies(s):
@@ -192,7 +191,6 @@ class CoverageRequests:
 
     def launch_reader(self, o, binding):
         """The actual selected launch, from the issuing/journal owner, before hand-out."""
-        from ssds.admission.authenticate import lineage_closure, stored_attestations
         envelope, attestation = binding.get('envelope') or {}, binding.get('attestation') or {}
         bindings = {(self.s.record(r).get('binding') or {}).get('envelope') for r in self.s.records}
         attestations = stored_attestations(retained_objects(self.s), bindings - {None})

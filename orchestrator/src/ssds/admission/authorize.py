@@ -151,7 +151,7 @@ def _record_codes(record: dict, envelope: Mapping[str, Any] | None, trial: Any, 
         return codes
     if not trial.qualified(record, trial.j.domain_of(record)):
         codes.add("AUTH_ACTOR")
-    from ssds.derivation.coverage_requests import is_coverage
+    from ssds.derivation import is_coverage
     if is_coverage(obligation) and kind == 'TASK_RESULT':
         from ssds.derivation import Workflow
         framed = _in_frame(record, trial)

@@ -883,7 +883,7 @@ class AttentionReasons(unittest.TestCase):
             # an ssds-rules/1 state: the activation predicate reads its ruleset (gate-lift plan R181)
             s = SimpleNamespace(records={"r": rec}, record=lambda rid: rec, n=0,
                                 h=SimpleNamespace(ruleset=lambda n: {"system": "ssds-rules/1"}))
-            w = SimpleNamespace(s=s, d=None, subject_of=lambda h: None)
+            w = SimpleNamespace(s=s, d=None, subject_of=lambda h: None, coverage_requests=SimpleNamespace(parsed={}))
             h = SimpleNamespace(kind="HUMAN_ATTENTION", target={"escalated": "r"}, params={}, detail="")
             return Renderer(w, {}, lambda source, path: None)._attention_core(h)["record"]["reason"]
 
