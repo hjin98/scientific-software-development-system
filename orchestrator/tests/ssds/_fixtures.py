@@ -127,7 +127,7 @@ def sshsig(private_key: Path, message: bytes, namespace: str = "ssds") -> str:
     return (folder / "message.txt.sig").read_text()
 
 
-#: The ledger schema ``record`` builds at; a fixture that activates schema 2 sets and restores it.
+#: The ledger schema ``record`` and ``entry`` build at; a fixture that activates schema 2 sets and restores it.
 RECORD_SCHEMA = 1
 
 
@@ -179,7 +179,7 @@ def approve(genesis: dict, private_key: Path) -> dict:
 
 def entry(ledger_id: str, position: int, prev, key, *, kind="LIFECYCLE", lifecycle=None, records=(), obs=None,
           admission=None, absorption=None) -> dict:
-    return {"ledger_id": ledger_id, "position": position, "schema": 1, "prev": prev, "entry_kind": kind,
+    return {"ledger_id": ledger_id, "position": position, "schema": RECORD_SCHEMA, "prev": prev, "entry_kind": kind,
             "host_key_id": key.key_id, "incarnation_id": "incarnation-1", "obs": obs, "admission": admission,
             "absorption": absorption, "lifecycle": lifecycle, "records": list(records)}
 

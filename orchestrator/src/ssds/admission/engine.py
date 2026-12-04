@@ -2199,7 +2199,7 @@ _ACCEPTED = {
 #: The real shadow ledger's boundary (F1, F120): exactly Phase F's accepted kinds, however Phase G grows
 #: ``_ACCEPTED`` below (Phase G plan reading GR13); widening it is the stakeholder's (plan §8).
 _BOUNDARY_KINDS = frozenset(_ACCEPTED)
-# 7b0 slice 1: recognition follows F1's frozen set; gated below selects /4 REJECT only.
+# 7b0: recognition follows F1's frozen set; validate and gated admit an ACCEPT only on activated schema-2 /4.
 _ACCEPTED["GATE_DECISION"] = {"gate"}
 # Phase G step 2c: an advisory classification of an observed path set or a quarantined delta (plan §3.1 2c; SD-70)
 _ACCEPTED["INTAKE_CLASSIFICATION"] = {"paths", "delta"}

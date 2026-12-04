@@ -1,6 +1,6 @@
 """Frozen detailing §4: real prepare, qualification, retention and cold /1 readers.
 
-A10/A11 Admission ACCEPT trajectories remain 2b; none is bypassed here.
+A10/A11 Admission ACCEPT trajectories are in test_gate_slice2b.
 """
 import copy
 import hashlib
@@ -65,7 +65,7 @@ class Core(CoreFixture):
         self.assertIn({'mode': 'identity', 'target': {'record': root['result']}, 'class': 'EXACT'}, rec['basis'])
         self.assertIn(req['objects'][rec['target']['core']], summary)
         self.assertEqual((directory / ('gate-core-' + rec['target']['core'][7:] + '.json')).read_bytes(), canonical_json(core))
-        # Real signed fixture Admission: retained /1 REJECT, no ACCEPT opening.
+        # Real signed fixture Admission: a retained /1 REJECT.
         got = self.send(rec, objects=req['objects'])
         self.assertIn(rec['id'], got.admitted, got)
         h = self.workflow().s.h
@@ -78,8 +78,8 @@ class Core(CoreFixture):
         for qualification in ('QUALIFIED', 'UNQUALIFIED'):
             accept = at_schema(with_id({**rec, 'outcome': 'ACCEPT', 'fields': {
                 'adequacy': 'ADEQUATE', 'qualification': qualification, 'qualifying': [root['result']]}}))
-            blocked = self.send(accept)
-            self.assertEqual(dict(blocked.refused)[accept['id']], ('SCHEMA_UNSUPPORTED',))
+            blocked = self.send(accept)  # the REJECT is now a source the showing does not hold (A14)
+            self.assertEqual(dict(blocked.refused)[accept['id']], ('REF_GATE_SHOWING',))
             self.assertNotIn(accept['id'], blocked.admitted)
 
     def test_a10_omissions_forged_coverage_provenance_bytes_and_formats_refuse_reader(self):

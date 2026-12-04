@@ -15,6 +15,7 @@ from ssds.ledger.qualification import Home
 from ssds.ledger.read import human_key_id, with_id
 from . import _fixtures
 from . import test_gate_producer_slice1 as slice1
+from . import test_gate_producer_slice1_trajectories as trajectories
 from . import test_gate_source_clearance as clearance
 from . import test_gate_source_schema2 as schema2
 from . import test_phase_f_step9d_iii as runs
@@ -474,6 +475,46 @@ class Unactivated(slice1.GateFixture):
         gate, = w.of_kind('GATE')
         text = Renderer(w, {'label': 'QUALIFIED'}, lambda *_: None).gate(gate).text
         self.assertIn('ACCEPT is unavailable until the ledger activates schema 2', text)
+
+
+class Settlement(Decisions, trajectories.Fence):
+    """G11: a passing decision that names the fenced admission's records waits for its settlement; another gate's does
+    not. Either entry observes the fence and settles it."""
+
+    SUBJECT, gate_frame = 'guide', False
+    w = trajectories.Fence.workflow
+    test_g11_linked_reject_survives_real_unsettled_fence = None
+    test_not_settled_then_settled_by_the_refusal_then_admitted = None
+    test_the_real_shadow_ledger_refuses_it_before_validation = None
+
+    def holder_policy(self):
+        return super().holder_policy() + '[domains.D4]\ngates = ["ordinary"]\n' + super().holder_policy()
+
+    def spec(self, **overrides):
+        spec = super().spec(**overrides)
+        return replace(spec, modes={**spec.modes, 'code': spec.modes['guide']})
+
+    def register_issue_key(self):
+        issuer = super().register_issue_key()
+        schema2.SchemaFixture.migrate(self)
+        patch = mock.patch.object(_fixtures, 'RECORD_SCHEMA', 2)
+        patch.start()
+        self.addCleanup(patch.stop)
+        return issuer
+
+    def admit(self, request):
+        return self.admission.admit(request, self.fence_commit)
+
+    def test_g11_a_linked_accept_waits_and_is_then_admitted(self):
+        result = self.entries()[self.n].entry['records'][0]['id']
+        self.assertFalse(self.workflow().s.settled(self.n))
+        self.assertEqual(self.codes(self.decide(qualifying=[result])), ('NOT_SETTLED',))
+        self.admitted(self.decide(qualifying=[result]))
+        self.assertEqual(self.gate(), (P, 'OPEN'))
+
+    def test_g11_an_unrelated_gate_does_not_wait(self):
+        self.SUBJECT = 'code'
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
 
 
 SPEC_UNIT = '''
