@@ -4,7 +4,7 @@ challenge_id: SC-7B0S2-W1
 protocol_version: 7.2.1
 target_system_version: 8.0.0
 proposed_revision: 4
-status: raised; widened to content of unknown authors, and checked by Codex Astra at 013fc966; stakeholder decision owed
+status: raised; checked by Codex Astra at 013fc966; stakeholder chose option A as the direction (SD-293); amendment text owed
 base_commit: 1ee2d87789250af52ec81c5a9af570e95fc140d5
 challenges: amendment A14 (catalogue §13.5 coverage witnesses; Manual §§13.5, 16.6), with catalogue §10.2
 ---

@@ -2271,6 +2271,25 @@ The decisions, each option **A** of the draft's §§3-6:
 
 Not decided: any new witness task or obligation. Not built: SD-289 to SD-291.
 
+**154. Q41 answered (2026-12-03).** SERIOUS CHALLENGE SC-7B0S2-W1 (revision 4, `1c23576d`) showed that some gates have no task
+that can supply their source coverage, and gave options A to D. A Codex Astra check at `013fc966` recommended A, as the author
+did. The author described the four options in the session, said that the choice sets the direction for a design whose text
+comes back for approval before anything is built, and that the author would add a rule keeping the content's known authors out
+as investigators. The author asked:
+
+> How should SSDS get a gate's missing source coverage?
+
+The stakeholder replied:
+
+> Investigation on request
+
+The decision:
+- **SD-293 (Q41):** option **A**, as the direction to design: an admitted request for the coverage of an exact subject
+  revision issues one investigation bound to it, whose result can witness coverage. A later source needs another request.
+
+Not decided: the amendment text, including who may request or investigate. Not built: any of it. Until then the affected gates
+wait.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
