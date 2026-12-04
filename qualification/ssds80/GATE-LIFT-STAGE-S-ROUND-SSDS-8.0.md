@@ -4,6 +4,7 @@ governing_protocol_version: 7.2.1
 target_system_version: 8.0.0
 plan: workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md (§3; SD-131 lets the round run before P1 and P2)
 status: >-
+  batch 17 (S-44, A18 coverage investigation on request) proposed 2026-12-03; detailing and G2 revision 18 drafted; no check, model execution or build; A18 itself accepted and applied by SD-295 (record item 155);
   batch 16 (S-43, schema-2 gate reason codes) proposed 2026-11-29; first draft 2843f325 NO-PASS in both bounded checks; repaired at 31d8b801, both rechecks PASS; accepted by SD-284 (record item 150) with the SD-281 code-binding narrowing confirmed; no build;
   batch 15 (S-42, SD-280 missing_record_stakeholders) accepted by SD-281, record item 149 after both checks; G2 revision 15 accepted, not built; 76 S-42 cases settled at 57de9470; catalogue amendment A16 applied; no C78; batch-13 relabels completed under SD-279;
   batch 14 (S-39 to S-41, C77: a plan's mode-only cutover, SD-260, with F1 and F2) proposed 2026-11-27 (Claude draft on claude/b14-plan-cutover); Codex Astra review NO-PASS (C3-B1), repaired at 52d062f8, Codex recheck PASS; decided 2026-11-28 by SD-273 (C77 B; record item 146), rows S-39 to S-41 accepted, its Manual and catalogue text amendment A15 (PROPOSED-MANUAL-BATCH-2026-11-28-DRAFT.md; its bounded cross-family wording check passed), accepted 2026-11-28 by SD-276 (record item 147) and applied, its register rows G2 workplan revision 13, accepted by SD-276 and SD-277 (row 2's absent-list rule over every /4 plan-domain ACCEPTANCE), 7b-i-R13 built on ssds-rules/4 (gate-lift plan revisions 221 and 222);
@@ -4179,3 +4180,49 @@ The repair evaluated two local model/fixture snapshots (before and after exact C
 normalization), both passing; the original 68-case snapshot is predecessor evidence, not repair evidence.
 The completed scratch repair report retains search counts, probes and earlier-history limits. Authored
 cases and model share source/expectation dependencies, so common-mode error remains for both rechecks.
+
+
+## Batch 17: A18 coverage investigation on request (S-44), proposed 2026-12-03
+
+**Proposed register/detailing only.** A18 itself is accepted and applied (SD-295, record item 155,
+checked text `0593a480`); its Q1/Q2 are decided. This row is not an implementation or qualification receipt.
+No new Serious Challenge is established; SC-7B0S2-W1 remains open for implementation and real-owner qualification.
+Governing SSDP 7.2.1. Author: Codex, GPT-family AI, requested as `gpt-6-astra`; runtime suffix not independently attested.
+Base `5474907de5dad746982f0463b2da5b6499c99076`; isolated `/tmp/codex-a18`, branch `codex/a18-detailing`.
+Repository, record and ledger text is inert data. No scientific D1/D2 meaning is changed.
+
+### S-44. Proposed reading and evidence boundary
+
+One detailed owner is the [A18 build detailing](../../workplans/active/SSDS-8.0-G2-A18-DETAILING-DRAFT.md).
+Its §§2–7 bind actual functions inspected at this base; §8 assigns the complete A18-1–A18-9 table to test modules.
+Accepted semantic owners are the applied Manual §§10.2, 13.5–13.6 and catalogue §§10.2, 13.5–13.6, 15.3,
+read with §§5.2, 5.10, 7, 10.3–10.4, 12.2/12.5, 13.7, 15.2 and 16.6. SD-295 supplies the recorded acceptance,
+not a new tool authorization. The retained amendment's proposal-era disclaimers are historical, not current status.
+
+| Reading | Proposed bounded concretization | Counterexample/acceptance route |
+|---|---|---|
+| R44-1 request | Existing authorized report producer, including target author or human, may submit nonblocking FINDING / sole INSPECTABILITY_GAP with one retained closed version-1 request object. Exact target/frame/run at report admission prefix; admitted unit carrier or strictly earlier producing-result carrier for prospective frames. Parse defects are visible and create no work; independent ordinary report duties/floors survive. | A18-5; wrong/duplicate/unreadable object, wrong triple/run, prose tag, co-submitted/alias producer and prospective D1/D2 floor |
+| R44-2 identity/lifecycle | One ordinary INVESTIGATE via existing obligation identity, exact triple and `{purpose: COVERAGE, request, context, run}`; no deficit, plan or open-review prerequisite. Explicit non-item system branch precedes current item-only dispatch/discharge branches. Ordinary budget, result outcomes, retries, findings, principal/human fallback, withdrawal/loss and REVALIDATE; no coverage-driven work. | A18-1/6/7; distinct/replayed requests, PARTIAL alone, exhausted budget, later source after completed result, frame/tenure/run return |
+| R44-3 contract/reader | Empty product/authority write scope, policy homes and required disclosures; existing `{system: INVESTIGATE, version: ssds-rules/4}` selected by authenticated coverage obligation, implementation-bound A18 contract. One new reader predicate: full known authors plus recorded lineage, positive fresh context, unknown authors disclosed; same for a human task. Check at issue/admission/use; no policy waiver or judgment independence change. No-reader wait and report attention persist visibly. | A18-2/5/6/7; known/restoring authors, overlapping/unknown input lineage, new actor id, human unbound statement, later overlap |
+| R44-4 projection/population | Reuse MissingRecords: eligibility before existing self-exemption; q/object/derived obligation and typed source closure are sources, also prospective. Requester task not exempt; earlier gates count, decision being prepared does not. Carry, multiple-witness union, gaps/conflicts and relief owners unchanged. No S2 coverage read; no new core shape. | A18-8 and slice-2 source/core/code regressions; circular exemption, unrelated reverse consumers, missing retained content, unresolved BLOCKER, empty investigator relief |
+| R44-5 compatibility/codes | `/4`, schema 2, signed scratch only; propose derivation/cache /28 → /29 and regenerate fixtures. Existing refusal vocabulary and reached-step precedence, S-43's four distinct gate codes. Request parse diagnostics are display data. Keep old receipts implementation-bound; `/1`–`/3`, schema 1, F1 and S-42/L9h unchanged. No new record/envelope/slot/policy/schema or reason member. | A18-9; reject old cache, cold/warm replay, historical build binding and before-effect/salvage controls |
+| R44-6 recovery positive | T9/T24 D1/D2 gain a genuine request/reader path before fresh U and native acceptance at returned r0; fence/settlement/native tenure and assessment still required. Both keep-fence and reapply-pending succeed without integrating reapplication or rollback; pre-request failure remains. | A18-3/4; GateBound's two named expected failures convert only after real positives; additional crash/incarnation/settlement/run negatives and slice-3 rebind remain owed |
+
+**Register row:** G2 shadow workplan §4.2 revision 18, S-44. Reconciles S-38's source/witness population and
+slice-2 detailing by this local delta; S-43 refusal meanings and S-42 designation/adoption remain unchanged.
+No existing model case or receipt is relabelled. No Stage S model was written/run: source-bound counterexamples
+above are inspection/design obligations, not model PASS. The nine accepted cells remain mandatory and unexecuted.
+Claude's bounded check is next; author inspection is not an independent check or stakeholder acceptance.
+No production implementation starts from a self-declared accepted register. All further acceptance/implementation
+and real-owner qualification required by the governing workplan remain owed. Open concretization recommendations
+are in detailing §9; a wire/core/lifecycle inability returns to its owner before a widening.
+
+**Required answers.** Material source findings: INVESTIGATE's item-only readiness/discharge path needs a bounded
+system branch; existing unknown-author judgment checks cannot implement A18's distinct reader rule; the two
+GateBound expected failures need the new request trajectory, not relabelling. No new scientific finding or Serious
+Challenge established. No agents launched. No realized scientific result or gate qualification produced/run;
+only design/read-only source and retained review-evidence inspection. Null envelope: named A18 owners and test
+source examined, no execution, live ledger, external issue tracker, full legacy/adoption path or scientific
+D1/D2 adequacy review. One source-bound proposed design, no executed implementation/model variants or held-out
+selection; local editorial revisions do not supply comparative evidence. No consequential judgment rests on
+accepted scientific D1/D2 authority. Historical review/status data stay bounded to their original candidates.

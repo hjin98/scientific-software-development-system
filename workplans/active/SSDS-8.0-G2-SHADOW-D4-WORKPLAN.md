@@ -5,6 +5,7 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
+  revision 18 (S-44, A18 coverage investigation on request; proposed register/detailing, not checked or built; A18 itself accepted and applied by SD-295, record item 155);
   revision 17 (SD-288, record item 152: S42-ADOPTION's owning package moves from slice 2 to L9h; its text's cross-family check PASS at d0197185);
   revision 16 (S-43, schema-2 gate reason codes; accepted (SD-284, record item 150) on the text checked at 31d8b801 after the Claude check and recheck and the independent Codex check and recheck; its rows bind, not built; the catalogue index applied as amendment A17; SD-281's SCHEMA_POLICY narrowing confirmed);
   revision 15 (S-42, SD-280 optional missing_record_stakeholders; accepted (SD-281, record item 149) on the text checked at 6c8ed5de after the Claude check and recheck and an independent Codex check passed; its row binds, not built; the catalogue wording applied as amendment A16; the 76 S-42 cases relabelled settled at 57de9470; all 140 batch-13 cases relabelled settled under SD-279);
@@ -12,6 +13,7 @@ revision_status: >-
 created_date: 2026-10-18
 revised_date: 2026-12-03
 revision: >-
+  18 (S-44; proposed; bounded check and applicable register acceptance owed; no build);
   17 (SD-288; S42-ADOPTION's owning package is L9h; text checked);
   16 (S-43; proposed; two checks and stakeholder acceptance owed);
   15 (S-42; accepted by SD-281, record item 149; no build);
@@ -114,6 +116,9 @@ REVISION 16 (2026-11-29; accepted, SD-284, record item 150): Stage S batch 16 S-
         an independent GPT-family check and stakeholder acceptance of the checked text; all are done (SD-284), so
         they bind, not built.
         No new code is installed, no ACCEPT stop lifts, and no schema-1 refusal is rewritten.
+REVISION 18 (2026-12-03; proposed): S-44 registers accepted A18's coverage investigation route and links its
+        build detailing. No check, register acceptance, implementation or qualification claimed by this draft;
+        base status stays accepted. A18 itself was accepted/applied by SD-295 (record item 155).
 REVISION 17 (2026-12-03; SD-288, record item 152): the S-42 row's S42-ADOPTION obligation moves from slice 2 to the
         gate-lift plan's L9h. The obligation is unchanged and G2 stays open until L9h qualifies.
 GOVERNS: the settlement of the mechanism catalogue against executable design models (Stage S, done at revision 1) and
@@ -840,6 +845,24 @@ No existing case is relabelled here. After acceptance the code/schema owner must
 before dependent installation. Real-owner qualification and the actual adoption-owner build remain separate
 obligations under §5.6. No Manual/catalogue, production code/tests, other workplan/detailing, PEM, release or
 stakeholder record is changed by this draft. No A-number or new C question is allocated.
+
+**Row added by Stage S batch 17's S-44 (revision 18, proposed 2026-12-03).**
+A18 itself is accepted and applied (SD-295, record item 155); this proposed register/detailing is not yet
+checked, accepted or built. Earlier revisions retain their recorded status. The author run is no independent
+check. No new Serious Challenge is established; SC-7B0S2-W1's implementation/qualification remains open.
+Detailed reading: [Stage S S-44](../../qualification/ssds80/GATE-LIFT-STAGE-S-ROUND-SSDS-8.0.md#batch-17-a18-coverage-investigation-on-request-s-44-proposed-2026-12-03),
+R44-1–R44-6, with one function-level owner in the [A18 detailing](SSDS-8.0-G2-A18-DETAILING-DRAFT.md).
+
+| Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
+|---|---|---|---|---|
+| §§10.2, 13.5–13.6, 15.3 (S-44, A18) | **ACCEPT with extension, proposed register application of accepted A18.** Authorized FINDING / INSPECTABILITY_GAP with one closed retained version-1 request derives one exact-target INVESTIGATE, bound at admission to frame/enactment and applicable tenure/run, without coverage or review prerequisites. R44-1–R44-6 specify idempotent identity, ordinary non-item lifecycle/budget, empty-write contract and required slots; fresh non-author reader with separation from known author lineages, unknown authors disclosed, checked at issue/admission/witness use; no reader means visible wait and human attention. q/object/obligation/typed closure enter the existing population, requester not self-exempt; no new judgment, gap relief, assessment or coverage-triggered follow-on. Existing contract wire pair on `/4`, cache /29 proposed, existing refusal codes and S-43 precedence. | §§5.2, 5.10(b),(f), 7, 10.2–10.4, 12.2/12.5, 13.5–13.7, 15.2, 16.6; A18 accepted by SD-295 | Full A18-1–A18-9 in detailing §8: signed retained-content/Admission/Dispatcher/result/witness/population/rendering/human gate paths, real T9/T24 third exits in D1/D2 × both fence branches, state/reader/loss/lifecycle negatives, cold/warm cache and historical `/1`–`/3`/schema-1/F1 controls. Test owners assigned, none executed here. GateBound's two expected failures turn to passes only through genuine q/reader positives. Bounded Claude check and applicable register acceptance precede implementation; real-owner qualification still owed. | Reconciles S-38 and slice-2 source/coverage detailing; preserves S-43 codes, S-42/L9h, all other gate terms and slice-3 rebind. Under-development `/4`, schema 2, signed scratch only. No old receipt promotion, new record/field/slot/policy/schema/reason member, real-ledger adoption or closure of SC-7B0S2-W1 by prose. |
+
+**Lifecycle and hand-back.** This row and detailing are proposed; SD-295 accepted A18, not this later author
+output. No old model case is relabelled, no new model or test execution is claimed. The nine cells are mandatory
+unexecuted build evidence. Keep checks, stakeholder acceptance where required, implementation and qualification
+separate. Any required wire/core widening or inability to realize accepted A18 returns to the real owner.
+The draft changes only this row/status, Stage S S-44 and its detailing; no Manual/catalogue, code/tests, PEM,
+release or stakeholder record changes. SD-296's separate legacy-approval design is outside this row.
 
 ### 4.3 Stop rules
 
