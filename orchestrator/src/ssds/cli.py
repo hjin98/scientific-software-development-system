@@ -158,6 +158,12 @@ class Composition:
         self.repository = repository.resolve()
 
     def trees(self, commit: str):
+        # §21.2 / R117: frames and recurrence must read the ledger's retained candidates after a product ref
+        # disappears. Fall back for new submissions and old histories that never retained their candidates.
+        try:
+            return self.retained_trees(commit)
+        except Refused:
+            pass
         try:
             return read_tree(self.repository, commit)
         except GitReadError as exc:  # the repository named is not the one the ledger records
@@ -420,18 +426,12 @@ class Composition:
         product_parents, ledger_parents = self.parents(), commit_parents(
             self.access.home.ledger_repository(self.access.ledger_id))
 
-        def trees(commit: str):
-            try:
-                return self.retained_trees(commit)
-            except Refused:
-                return self.trees(commit)
-
         def parents(commit: str):
             retained = ledger_parents(commit)
             return product_parents(commit) if retained is None else retained
 
         admission = fixture_collection_admission(
-            self.access.home.root, self.access.ledger_id, trees, self.repository, lineage, parents,
+            self.access.home.root, self.access.ledger_id, self.trees, self.repository, lineage, parents,
             self.retained_trees, "refs/heads/" + name, governed.resolve(),
         )
         journal = Journal(self.access.home, self.access.ledger_id)
