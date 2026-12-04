@@ -214,7 +214,7 @@ class PreparedAdoption:
 def prepare_adoption(admission, actor: str, policy: bytes) -> PreparedAdoption:
     """Prepare an unsigned adoption from explicit retained-content bytes; read no mutable policy path."""
     admission._entry({'records': [{'kind': 'RULESET_ADOPTION'}]})
-    if 'RULESET_ADOPTION' not in admission.lifecycle_kinds:
+    if not admission.opted('RULESET_ADOPTION'):
         raise AdoptionInvalid('SCHEMA_UNSUPPORTED', 'adoption is not opted into this scratch composition')
     chain = admission.held_head()
     h = History(chain, admission.trees, ancestry=admission.ancestry, parents=admission.parents)

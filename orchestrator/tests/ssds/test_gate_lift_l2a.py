@@ -1089,7 +1089,7 @@ class EveryDeriveCallPassesAncestry(unittest.TestCase):
                 if name not in self.NAMES:
                     continue
                 if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) \
-                        and node.func.value.id == "self":
+                        and (node.func.value.id == "self" or name == "trial" and node.func.value.id == "admission"):
                     continue  # Admission's own ``trial`` method, which passes ``self.ancestry`` (engine.py)
                 where = f"{path.relative_to(src)}:{node.lineno}"
                 seen.append(where)

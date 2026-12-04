@@ -432,6 +432,11 @@ class Admission:
         self._swap(position, *effect)
         self._observe()
 
+    def opted(self, kind: str) -> bool:
+        """Whether this composition opted into an ``OPT_IN_LIFECYCLE`` kind; no production composition does."""
+
+        return kind in self.lifecycle_kinds and kind in OPT_IN_LIFECYCLE
+
     def _retain(self, commits: Iterable[str]) -> list[str]:
         """R95/R117 retention: import referenced commits and pass them as ``referenced`` at the append. Observed
         heads are imported before validation/trial read the ledger's graph; admitted result candidates are
@@ -1043,7 +1048,7 @@ class Admission:
             # (review 80222c2 N1): §24.2's migration binds a new genesis, so its path may not be the held head at all
             problems = migration_problems(record.get("fields"), self.ledger_id)
             raise EntryInvalid(f"the lifecycle record cannot be admitted: {problems}")
-        opted = kind in self.lifecycle_kinds and kind in OPT_IN_LIFECYCLE
+        opted = self.opted(kind)
         if kind not in _HEAD_KINDS and kind not in RECOVERY_STATES and not opted:
             raise EntryInvalid(f"a lifecycle record of kind {kind!r} is not admitted through this path")
         if opted:  # the installed entry policy first: F1 where the observe-only composition is in force (GR9)
