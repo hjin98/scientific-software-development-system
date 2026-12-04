@@ -13,7 +13,7 @@ from ssds.derivation.reports import Reports
 from ssds.interface.operations import Refused
 from ssds.ledger.read import transformation_id
 
-from ._fixtures import commit, git, record
+from ._fixtures import commit, git, init_repo, record
 from . import test_gate_slice2b_readings as readings
 from .test_gate_source_schema2 import at_schema
 
@@ -100,6 +100,19 @@ class Retention(readings.SubmittedRename):
 
     def test_admitted_candidate_survives_product_collection_cold_and_warm(self):
         self.retained_history()
+
+    def test_retained_content_does_not_hide_a_wrong_product_repository(self):
+        other = init_repo(self.root / 'unrelated')
+        (other / 'other.txt').write_text('another product\n')
+        commit(other, 'unrelated baseline')
+        for repository in (self.root / 'absent', other):
+            with self.subTest(repository=repository):
+                composition = Composition('demo', repository)
+                # Recovery's explicit retained reader still works without the product host (§22.4).
+                self.assertEqual(composition.retained_trees(self.baseline).items(),
+                                 read_tree(self.ledger, self.baseline).items())
+                with self.assertRaisesRegex(Refused, 'cannot read ledger baseline'):
+                    composition.trees(self.baseline)
 
     def test_rejected_request_does_not_retain_a_result_it_did_not_admit(self):
         result, request, candidate, _ = self.submission(reject=True)

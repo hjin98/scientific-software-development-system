@@ -87,6 +87,19 @@ class AppendAndRead(LedgerFixture):
         self.assertIn(self.baseline, chain.entries[0].parents, "the baseline commit is kept reachable")
         self.assertEqual(finding["kind"], "FINDING")
 
+    def test_a_referenced_ancestor_remains_an_explicit_parent(self) -> None:
+        """§21.2 / R95: an entry lists its referenced commits even when an earlier entry already retains them."""
+
+        first = self.append_genesis()
+        absorption = entry("demo", 1, first.digest, self.key, kind="ABSORPTION", obs=self.baseline,
+                           absorption={"fence": None})
+        append_entry(self.ledger, absorption, self.key, first.commit,
+                     referenced=[self.baseline, self.baseline, first.commit])
+        chain = read_chain(self.ledger, "demo")
+        self.assertIsNone(chain.halt)
+        self.assertEqual(chain.entries[-1].parents, (first.commit, self.baseline),
+                         "keep the explicit content parent, suppress duplicates, and preserve the first parent")
+
     def test_compare_and_swap_refuses_a_stale_expected_head(self) -> None:
         first = self.append_genesis()
         absorption = entry("demo", 1, first.digest, self.key, kind="ABSORPTION", obs=self.baseline, absorption={"fence": None})

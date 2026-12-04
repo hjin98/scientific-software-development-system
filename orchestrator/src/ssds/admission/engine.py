@@ -459,9 +459,9 @@ class Admission:
         that order's meaning while no refused, still-gated or unauthenticated request writes anything or halts
         Admission (the review of 58079dcd, note 2).
 
-        - **empty** (``C_n = B_n``) and **unmoved** (``C_n = C``): nothing is written. The unmoved ``C`` is retained
-          only with an accepted entry (``_admit_once``: the ledger repository never holds a submitted candidate
-          otherwise, check B1), since validation reads no graph of it and a rejection names no effect;
+        - **empty** (``C_n = B_n``) and **unmoved** (``C_n = C``): nothing is written. An accepted integration
+          retains the unmoved ``C`` as an explicit parent again (R95), even when result admission already retained
+          it (R117); a rejected integration names no effect;
         - **merge**: ``C_n`` is materialized by the composed publisher behind ``refs/ssds/integration/<hex id(Y)>``
           (accepting the Dispatcher's existing ref of the same value) and imported. **Without a publisher composed**
           nothing can write ``C_n`` (Admission's writer is the publisher's, R94), so Admission halts and appends

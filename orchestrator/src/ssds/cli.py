@@ -142,8 +142,8 @@ class HomeAccess:
     def ancestry(self):
         """The ledger repository's commit graph: genesis imports its baseline and every absorption its observed
         commits there (step 6a), so each ``obs`` and each published ``C_n`` is reachable without reading the product
-        repository (F119). An overtaken ``C_n`` that no ``obs`` brought in is absent, so it reads ``UNKNOWN`` until
-        a later ``obs`` does, the conservative side (review of abcb194e, N3)."""
+        repository (F119). R95/R117 also retain integration commits and admitted result candidates. An old,
+        unretained candidate still reads ``UNKNOWN`` until a later ``obs`` imports it, the conservative side."""
 
         return ancestry(self.home.ledger_repository(self.ledger_id))
 
@@ -151,13 +151,20 @@ class HomeAccess:
 class Composition:
     """The one factory through which every derivation the CLI and its serve paths build is made (reading F119; plan
     check of 603295c8, note 1): the ledger's access, which carries the commit graph, and its trees, read from the
-    repository the ledger names."""
+    product repository and the ledger's retained content."""
 
     def __init__(self, ledger_id: str, repository: Path) -> None:
         self.access = HomeAccess(Home(ssds_home()), ledger_id)
         self.repository = repository.resolve()
+        genesis = self.access.chain().genesis
+        self._baseline = genesis["fields"]["baseline_commit"] if genesis is not None else None
 
     def trees(self, commit: str):
+        # Retained content must not hide a wrong --repository. Preserve the product-baseline presence check
+        # derivation imposed before R117; the genesis identity is immutable, but repository availability is not.
+        # retained_trees itself stays independent of the product host for recovery (§22.4).
+        if self._baseline is not None and self.parents()(self._baseline) is None:
+            raise Refused(f"cannot read ledger baseline {self._baseline} from {self.repository}")
         # §21.2 / R117: frames and recurrence must read the ledger's retained candidates after a product ref
         # disappears. Fall back for new submissions and old histories that never retained their candidates.
         try:

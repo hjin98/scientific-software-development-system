@@ -3,7 +3,7 @@
 An append is a compare-and-swap of the single ledger ref from the expected
 previous entry commit, with object and reference fsync requested. The entry
 commit's first parent is the previous entry commit and its further parents are
-the content commits it newly references, so the ledger keeps them reachable.
+the content commits it references, so the ledger keeps them reachable.
 Commit metadata is fixed and never read. A checkpoint reaches a file witness
 by an exclusive, fsynced write that never overwrites, as does a retirement statement.
 
@@ -137,8 +137,6 @@ def append_entry(
     parents = [expected_head] if expected_head else []
     for commit in referenced:
         if commit in parents:
-            continue
-        if expected_head and _git(repo, ["merge-base", "--is-ancestor", commit, expected_head], check=False).returncode == 0:
             continue
         parents.append(commit)
     message = f"ssds ledger {ledger_id} #{entry['position']}\n".encode("utf-8")
