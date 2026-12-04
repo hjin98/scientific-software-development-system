@@ -1,4 +1,4 @@
-"""7b-ii T23: native destination tasks exist before the unit decision; ordinary gates stay owed."""
+"""7b-ii T23: signed schema-2 native gates; the structural carrier's other gates remain blocking."""
 from unittest import TestCase, expectedFailure
 from ssds.derivation import State, Support, Workflow
 from ssds.derivation.frames import Frame, Transformation, frame_state
@@ -95,18 +95,50 @@ class Consumers(TestCase):
                 self.assertEqual(got.decision,'REJECT')
                 self.assertEqual(f.state().view.structure.subj('p'),'s1')
 
+    def positive(self, domain, *, wait_control=False):
+        """Intended full T23 route. Native U passes; unavailable carrier gates still block integration."""
+        from ._gate_consumers import schema_two, acceptance_task, checkpoint, replay, carrier_gate_wait
+        from ._a18_fixture import Investigation
+        from ssds.derivation import T
+        with fixture(schema_two(consumer(domain, True), 's2')) as f:
+            f.proposal(); f.prepare_assessed(False); f.cutover(); f.release('p')
+            _, issued, text = f.dispatch()
+            self.assertIn(b's2', text)
+            r = f.revising_result(issued)
+            self.assertIn(r['id'], f.admit(f.signed(issued, [r])).admitted)
+            run = f.frame_workflow().s.runs.rid('s2')
+            Investigation.reading(f, Investigation.request_reading(f))
+            gate = f.admitted(f.decide())
+            self.assertEqual(f.gate(), (T, 'DISCHARGED'))
+            acceptance_task(f, 's2', frame=f.x)
+            j = f.acceptance('s2', frame=f.frame(), basis=[on_record(r['id'], mode='standing')])
+            acceptance_task(f, 's2', frame=f.x, expected=False)
+            f.review()
+            self.assertEqual(f.one().missing, ())
+            if wait_control:
+                carrier_gate_wait(f, ('s1', 'ssds.manifest'))
+                return
+            saved = checkpoint(f)
+            k = f.publish_change()
+            d = f.derive()
+            self.assertEqual((d.s.mode_spec('s2')['mode'], d.s.tenure('s2'), d.valid('s2')), ('NATIVE', k, T))
+            self.assertEqual((d.s.view.structure.subj('p'), d.s.view.structure.subj('u')), ('s2', 's2'))
+            self.assertEqual((d.s.runs.rid('s2'), d.s.runs.named(r['id'], 's2')), (run, run))
+            self.assertTrue(d.binds_tenure(j['id'], 's2', k))
+            self.assertEqual(d.eligible_gate_decisions('s2', 'ordinary'), [gate['id']])
+            acceptance_task(f, 's2', expected=False)
+            replay(f, ('s1', 's2'), (j['id'],), saved)
+
+    def test_native_gate_passes_but_structural_carrier_gates_remain_closed(self):
+        """The native U never waives gates on the carrier's other retained subjects."""
+        for domain in ('D1', 'D2'):
+            with self.subTest(domain=domain):
+                self.positive(domain, wait_control=True)
+
     @expectedFailure
     def test_t23_d1_positive_gate_sd257_disclosed(self):
-        with fixture(consumer('D1',True)) as f:
-            r,_,_=assessed(f)
-            gate=gate_record(f,r);got=admit_gate(f,gate)
-            self.assertIn(gate['id'],got.admitted,'SD-257: decision/producer pending')
-            f.publish_change()
+        self.positive('D1')
 
     @expectedFailure
     def test_t23_d2_positive_gate_sd257_disclosed(self):
-        with fixture(consumer('D2',True)) as f:
-            r,_,_=assessed(f)
-            gate=gate_record(f,r);got=admit_gate(f,gate)
-            self.assertIn(gate['id'],got.admitted,'SD-257: decision/producer pending')
-            f.publish_change()
+        self.positive('D2')

@@ -747,10 +747,9 @@ def gate_cell(f):
 
 
 class GateBound(TestCase):
-    """Gate-bound D1/D2 legs of T9, T17 and T18: BLOCKING, not accepted. No passing GATE_DECISION of either
-    qualification exists until 7b-0 slice 2 after Stage S batch 13 (passing-gate chain; SC-GP-R1, C75/Q11, C76/Q12
-    open); SD-257's 7b-i disclosure route is not extended here. Each positive is an expectedFailure; the ordinary
-    companion pins today's refusal."""
+    """Gate-bound D1/D2 legs of T9/T17/T18; SD-265 and accepted detailing §8.
+    The pre-activation schema-1 refusal remains a separate control. Native U now
+    passes, but the structural carrier's legacy/manifest gates block integration."""
 
     def test_gate_companion_pins_todays_refusal(self):
         """Today's GATE_DECISION producer refuses the gate record SCHEMA_UNSUPPORTED (7b-0 slice 1, G18: per record,
@@ -778,31 +777,57 @@ class GateBound(TestCase):
                 self.assertEqual((f.head(), s.view.structure.subj("u"), s.tenure("s3"), s.tenure("s4")),
                                  (held, "s3", 0, 0))
 
-    def positive(self, domain):
-        """Once a gate passes: u moves at k; S's residual acceptance set is exactly the frame acceptance
-        ``gated.exit_carrier`` recorded (B1); the enlarged T's old import is excluded and a fresh one counts."""
+    def positive(self, domain, *, wait_control=False):
+        """Intended authorized exit/residual U/import/replay route; carrier gates still block integration."""
         from ._unit_rollback_fixture import gated
-        with fixture(gated(domain)) as f:
-            old_t = f.acceptance("s4", legacy=True)
-            gate, got = gate_cell(f)
-            self.assertIn(gate["id"], got.admitted, "BLOCKING: the passing-gate chain has not run (7b-0 slice 2)")
+        from ._gate_consumers import schema_two, acceptance_task, checkpoint, replay, carrier_gate_wait
+        from ._a18_fixture import Investigation
+        from ._scenario import on_record
+        from ssds.derivation import T
+        with fixture(schema_two(gated(domain), 's3')) as f:
+            old_t = f.acceptance('s4', legacy=True)
+            f.exit_carrier(accept=False)
+            # A gate cannot authorize the exit: the real signed rollback record remains owed.
+            self.assertIn('STRUCT_MODE_MIXED', f.composed().admit(f.integrating_request()).reasons)
+            f.cutover(f.unit_rollback_record())
+            Investigation.reading(f, Investigation.request_reading(f))
+            gate = f.admitted(f.decide())
+            self.assertEqual(f.gate(), (T, 'DISCHARGED'))
+            acceptance_task(f, 's3', frame=f.x)
+            f.residual = f.acceptance('s3', frame=f.frame(), basis=[on_record(f.result['id'], mode='standing')])
+            acceptance_task(f, 's3', frame=f.x, expected=False)
+            f.review()
+            if wait_control:
+                carrier_gate_wait(f, ('s4', 'ssds.manifest'))
+                return
+            saved = checkpoint(f)
             k = f.integrate()
             d = f.derive()
-            self.assertEqual(d.s.view.structure.subj("u"), "s4")
-            self.assertEqual((d.s.tenure("s3"), d.s.tenure("s4")), (k, k))
-            self.assertEqual(d.acceptances("s3"), [f.residual["id"]], "§7.6: the residual frame acceptance binds k")
-            self.assertEqual(d.acceptances("s4"), [], "the old T import does not cover the enlarged scope")
-            fresh = f.acceptance("s4", legacy=True)
-            self.assertNotEqual(fresh["target"], old_t["target"])
-            self.assertEqual(f.derive().acceptances("s4"), [fresh["id"]])
+            self.assertEqual(d.s.view.structure.subj('u'), 's4')
+            self.assertEqual((d.s.tenure('s3'), d.s.tenure('s4')), (k, k))
+            self.assertEqual((d.acceptances('s3'), d.valid('s3')), ([f.residual['id']], T))
+            self.assertTrue(d.binds_tenure(f.residual['id'], 's3', k))
+            self.assertEqual(d.eligible_gate_decisions('s3', 'ordinary'), [gate['id']])
+            self.assertEqual(d.acceptances('s4'), [], 'the old import does not cover enlarged T')
+            fresh = f.acceptance('s4', legacy=True)
+            self.assertNotEqual(fresh['target'], old_t['target'])
+            self.assertEqual(f.derive().acceptances('s4'), [fresh['id']])
+            acceptance_task(f, 's3', expected=False)
+            replay(f, ('s3', 's4'), (old_t['id'], f.residual['id'], fresh['id']), saved)
+
+    def test_native_gate_passes_but_structural_carrier_gates_remain_closed(self):
+        """The native U never waives gates on the carrier's other retained subjects."""
+        for domain in ('D1', 'D2'):
+            with self.subTest(domain=domain):
+                self.positive(domain, wait_control=True)
 
     @expectedFailure
     def test_t9_t17_t18_d1_exit_through_a_passing_gate_blocking(self):
-        self.positive("D1")
+        self.positive('D1')
 
     @expectedFailure
     def test_t9_t17_t18_d2_exit_through_a_passing_gate_blocking(self):
-        self.positive("D2")
+        self.positive('D2')
 
 
 class OriginLimits(TestCase):

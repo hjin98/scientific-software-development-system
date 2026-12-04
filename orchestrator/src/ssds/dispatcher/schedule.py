@@ -54,16 +54,17 @@ def ready(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: Any 
           frame: str | None = None) -> tuple[Task, ...]:
     """Every ``READY`` agent-held obligation at ``held``'s head, before scheduling.
 
-    An explicit ``frame`` reads the /4 pending cutover workflow (7a-R6). It
-    neither projects those obligations into the admitted state nor changes the
-    default observe-only composition. The named qualified prefix is unchanged.
+    An explicit ``frame`` reads the /4 pending cutover workflow (7a-R6), or
+    only the readings authorized by validated A18 requests in that frame.
+    It neither projects those obligations into the admitted state nor changes
+    the default observe-only composition. The named qualified prefix is unchanged.
     """
 
     if not held.current or held.provisional is not None or held.head is None:
         raise NotIssuable(f"the ledger is {held.state} at {held.head}, provisional {held.provisional}: "
                           f"nothing is issued (§23.4)")
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
-    workflow = Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents))
+    admitted = workflow = Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents))
     if frame is not None:
         workflow = workflow.request_workflow(frame)
         if workflow is None:
@@ -71,6 +72,10 @@ def ready(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: Any 
     out = []
     for o in workflow.obligations:
         if o.holder in AGENT_ROLES and workflow.readiness(o).state == READY:
+            # Use brief_for's obligation-specific route. An A18 request alone
+            # authorizes its reading, not every ready duty in the same frame.
+            if frame is not None and admitted.request_workflow(frame, o.id) is None:
+                continue
             surfaces, plan = workflow.serialization(o)
             out.append(Task(task_id(o.id, held.head), o.id, o.kind, o.holder, workflow.contract_revision(o),
                             surfaces, plan))
@@ -143,7 +148,7 @@ def brief_for(chain: Any, trees: Any, held: Any, task: Task, route: str, doctrin
     """The rendered brief a task is issued with (§16.4; reading F69): its obligation's brief at the head it is
     issued at, naming the task and its route, so ``open(task)`` reproduces these bytes at the task's basis.
     ``ancestry`` is the composition's commit-graph reader, as the interface's (R15), and ``parents`` its parent reader
-    (R113). ``frame`` selects the same explicit /4 cutover view as ``ready``.
+    (R113). ``frame`` selects the same explicit /4 cutover or A18 reading view as ``ready``.
     """
 
     from ssds.interface.render import Renderer
