@@ -48,7 +48,9 @@ class Native(b.Native):
         got = self.admit(self.signed(issued, [result], extra={'objects': self.fixture_objects | objects}))
         self.assertIn(result['id'], got.admitted, got)
         self.assertEqual(self.gate_workflow().counting('s1'), [])
-        self.assertIn('OBLIGATION_REVIEW_OPEN', self.codes(self.decide(qualifying=[result['id']])))
+        for qualifying in (None, [result['id']]):
+            with self.subTest(qualification='U' if qualifying is None else 'Q'):
+                self.assertIn('OBLIGATION_REVIEW_OPEN', self.codes(self.decide(qualifying=qualifying)))
         self.admitted(self.decide('REJECT'))
 
     def test_g07_loss_withheld_assessment(self):
@@ -70,6 +72,7 @@ class Native(b.Native):
         self.assertEqual(self.codes(self.redecide(shown)), ('REF_GATE_SHOWING',))
         fresh = self.shown(qualifying=[result['id']])
         self.assertIn('OBLIGATION_REVIEW_OPEN', self.codes(self.redecide(fresh)))
+        self.assertIn('OBLIGATION_REVIEW_OPEN', self.codes(self.decide()))
         # The loss record's human trust roots are shown as their identities; the record keeps the key text (SD-285).
         loss, = w.s.of_kind('LEDGER_LOSS')
         key = w.s.record(loss)['fields']['controls']['trust_roots']['human_keys'][0]
