@@ -7,7 +7,7 @@ from ssds.admission import engine
 from ssds.admission.checks import on_merits
 from ssds.admission.request import AdmissionHalted, BoundaryRefused
 from ssds.cli import Composition
-from ssds.derivation import F, P, T, Workflow, derive, gate_exclusions
+from ssds.derivation import F, P, T, Workflow, derive, gate_exclusions, missing_record_source
 from ssds.dispatcher import realize
 from ssds.dispatcher.runner import Execution
 from ssds.interface.render import Renderer
@@ -19,7 +19,7 @@ from . import test_gate_source_clearance as clearance
 from . import test_gate_source_schema2 as schema2
 from . import test_phase_f_step9d_iii as runs
 from . import test_phase_f_step9f_ii_iii as executor
-from ._fixtures import git, human_key, record, sshsig
+from ._fixtures import commit, git, human_key, record, sshsig
 from ._gate_decisions import Decisions
 from ._scenario import attested, content, on_record
 from .test_admission_requests import stored
@@ -106,9 +106,44 @@ class Native(GateFrame):
         row, = self.gate_workflow().briefing.qualified_gates()
         self.assertEqual((row['record'], row['qualifying'], row['current']), (decision['id'], [result['id']], 'T'), 'the cap is the term\'s')
 
+    def test_g07_a_blocked_assessment_stops_an_accept_and_not_a_reject(self):
+        result = self.cover()
+        challenge = record('CHALLENGE', target={'record': result['id']}, actor=self.human(),
+                           fields={'blocking': True, 'serious': False, 'inquiry': 'EXPLORATORY'})
+        self.assertIn(challenge['id'], self.send_human([challenge]).admitted)
+        self.assertEqual(self.codes(self.decide(qualifying=[result['id']])), ('OBLIGATION_REVIEW_OPEN',))
+        withdrawal = record('WITHDRAWAL', target={'record': challenge['id']}, actor=self.human())
+        self.assertIn(withdrawal['id'], self.send_human([withdrawal]).admitted)
+        shown = self.shown(qualifying=[result['id']])
+        basis = [{**e, 'mode': 'identity'} if e['mode'] == 'standing' else e for e in shown['records'][0]['basis']]
+        self.assertEqual(self.codes(self.redecide(shown, basis=basis)), ('BASIS_MINIMUM',))
+        self.admitted(self.redecide(shown))
+        self.admitted(self.decide('REJECT'))
+        self.assertEqual(self.gate(), (F, 'REFUSED'))
+
+    def test_w1_coverage_cannot_be_refreshed_after_the_acceptance(self):
+        """SC-7B0S2-W1, case 2: disclosed, failing closed."""
+        self.accept_triple(self.cover())
+        self.assertFalse(self.gate_workflow().of_kind('REVIEW_REVISION', 'ACCEPT'))
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
+
 
 class NativeD2(Native):
     DOMAIN = 'D2'
+
+
+class AuthorAssessed(GateFrame):
+    """SC-7B0S2-W1, case 1: disclosed, failing closed."""
+
+    def prepare_assessed(self, **kw):
+        return super().prepare_assessed(**{**kw, 'assessment': 'exact'})
+
+    def test_w1_an_author_assessed_revision_has_no_witness(self):
+        self.assertEqual(self.gate_workflow().counting('s1'), [self.result['id']])
+        self.assertFalse(self.gate_workflow().of_kind('REVIEW_REVISION'))
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
+        self.admitted(self.decide(qualifying=[self.result['id']]))
+        self.assertEqual(self.gate(), (P, 'OPEN'))
 
 
 class Repeatable(GateFrame):
@@ -162,6 +197,8 @@ class Repeatable(GateFrame):
         self.assertNotEqual(old['records'][0]['target']['core'], drifting['records'][0]['target']['core'])
         root = self.gap('BLOCKER')
         self.assertEqual(self.codes(self.redecide(old)), ('REF_GATE_SHOWING',))
+        self.assertEqual(self.codes(self.redecide(old, basis=[])), ('BASIS_MINIMUM', 'REF_GATE_SHOWING'))
+        self.assertIn(old['records'][0]['id'], self.gate_workflow().s.h.objects, 'the refused record is kept')
         fresh = self.decide()
         self.assertEqual(self.codes(fresh), ('OBLIGATION_GATE_MISSING_RECORDS',))
         self.assertEqual([r['gap'] for r in self.exclusions()['missing_records']], [root])
@@ -196,6 +233,7 @@ class Repeatable(GateFrame):
         self.admitted(self.decide())
         self.assertEqual(self.gate(), (T, 'DISCHARGED'))
         self.assertEqual({r['state'] for r in self.source()['roots']}, {'OPEN'})
+        assert_replays(self)  # G14: gaps, human dispositions and the U decision
 
     def test_a09_conflict_and_coverage_are_separate_terms(self):
         self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
@@ -296,6 +334,42 @@ class Admitted(Decisions, schema2.SchemaFixture):
         refuse = with_id({**self.unsigned('REJECT'), 'target': rec['target']})
         self.assertIn(refuse['id'], self.send(refuse, objects=shown['objects']).admitted, 'a REJECT owes no minimum')
 
+    def test_g06_a_failed_reliance_is_stale_and_identity_history_is_not(self):
+        old = self.workflow().s.view.rev('code')
+        (self.product / 'src/tool.py').write_text('changed = 1\n')
+        self.admission = replace(self.admission, product=self.product)
+        self.baseline = commit(self.product, 'a relied-on unit moves')
+        self.admission.admit(self.human_request([]), self.baseline)
+        shown = self.q()
+        relied = {'mode': 'content', 'target': {'unit': 'code', 'rev': old}, 'class': 'EXACT'}
+        self.assertEqual(self.codes(self.redecide(shown, basis=[*shown['records'][0]['basis'], relied])), ('STALE_BASIS',))
+        self.admitted(self.redecide(shown))
+
+    def test_g10_a_qualified_decision_discharges_no_claim(self):
+        shown = self.q()
+        gate, = self.workflow().of_kind('GATE')
+        got = self.admit(self.sign({**shown, 'claims': [gate.id]}))
+        self.assertEqual((got.decision, got.reasons), ('REJECT', ('OBLIGATION_PREDICATE_UNMET',)))
+        self.admitted(self.redecide(shown))
+
+    def test_w1_content_of_unknown_authors_has_no_witness(self):
+        """SERIOUS CHALLENGE, extending SC-7B0S2-W1: an agent reviewed and examined everything, and is not independent
+        of unknown authors (Manual §5.10 (b), (f)). Nobody else submits a task result."""
+        issued = self.issue()
+        inventory, objects = self.inventory()
+        own = {'obligation': issued.envelope['obligation_id']}
+        found = [r['source'] for r in missing_record_source(self.workflow(), self.triple())['sources']]
+        inventory['coverage']['examined'] = found + [own] * (own not in found)
+        result = self.bind(record('TASK_RESULT', target={'task': issued.envelope['task_id']}, outcome='COMPLETE', fields={
+            'slots': {'claims': {'none': 'NONE_FOUND'}, 'findings': {'none': 'NONE_FOUND'}, 'missing_records': inventory}}), issued)
+        review = self.bind(record('REVIEW', target=self.triple(), outcome='PASS', basis=[
+            {'mode': 'content', 'target': {'unit': 'guide', 'rev': self.triple()['rev']}, 'class': 'EXACT'}]), issued)
+        got = self.admit(self.signed(issued, [result, review], extra={'objects': objects}))
+        self.assertIn(result['id'], got.admitted, got)
+        row, = missing_record_source(self.workflow(), self.triple())['witnesses']
+        self.assertIn('NONINDEPENDENT_SUBJECT', row['reasons'])
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
+
     def test_g13_prepared_submitted_interrupted_and_retried(self):
         rec, = self.q()['records']
         self.assertIn('ssds-gate-core/1', self.summary)
@@ -372,10 +446,10 @@ def assert_replays(f):
     cold = derive(chain, f.trees)
     views = []
     for d in (cold, derive(chain, f.trees, checkpoint=cold.s.h.checkpoint(cold.s.n))):
-        w = Workflow(d)
+        w = f.frame_workflow(d.s.h) if f.gate_frame else Workflow(d)
         o = w.required_gate(f.gate_target())
         views.append((d.s.records, dict(d.s.h.objects), w.discharge(o), w.answer(o),
-                      d.gterm(f.SUBJECT, 'ordinary', w._value), d.eligible_gate_decisions(f.SUBJECT, 'ordinary'),
+                      w.d.gterm(f.SUBJECT, 'ordinary', w._value), w.d.eligible_gate_decisions(f.SUBJECT, 'ordinary'),
                       Renderer(w, {}, lambda *_: None).inspector(), gate_exclusions(w, o.target['subject'])))
     f.assertEqual(*views)
 
