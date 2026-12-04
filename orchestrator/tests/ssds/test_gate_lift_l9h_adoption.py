@@ -342,11 +342,12 @@ class AdditionalAdoption(AdoptionFixture):
         old_digest = h.ruleset(h.last)['policy']
         # Below the selected-policy validator: model loss/corruption of its supplied retained-content input.
         # Positive Admission and replay claims use the actual ledger, never this altered input.
-        h.objects.pop(old_digest)
+        original = h.objects.pop(old_digest)
         with self.assertRaises(AdoptionInvalid) as got:
             selected_policy(h, rec, {digest(data): data})
         self.assertEqual(got.exception.code, 'REF_OBJECT')
-        for prior in (b'schema = true', b'broken = [', b'schema = 1\n[domains.D3]\nbad_key = []'):
+        for prior in (b'schema = true', original.replace(b'schema = 1', b'schema = true'),
+                      b'broken = [', b'schema = 1\n[domains.D3]\nbad_key = []'):
             h.objects[old_digest] = prior
             with self.subTest(prior=prior), self.assertRaises(AdoptionInvalid) as got:
                 selected_policy(h, rec, {digest(data): data})
