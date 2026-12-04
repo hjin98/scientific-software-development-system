@@ -65,7 +65,7 @@ def ready(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: Any 
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
     workflow = Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents))
     if frame is not None:
-        workflow = workflow.cutover_workflow(frame)
+        workflow = workflow.request_workflow(frame)
         if workflow is None:
             raise NotIssuable(f"{frame} has no pending cutover frame at the named head")
     out = []
@@ -111,7 +111,7 @@ def issuable(tasks: Any, open_tasks: Any, closed: frozenset[str] = frozenset()) 
 
 
 def issue(journal: Any, issuer: Any, task: Task, held: Any, *, governs: Any, route: str,
-          brief: bytes | None = None) -> Any:
+          brief: bytes | None = None, workflow: Any = None) -> Any:
     """Issue ``task`` at ``held``'s head, written ahead (reading F65): the intent, then the signed envelope, then
     its hand-out. A crash before the hand-out leaves an intent that ``Journal.recover`` abandons. The envelope carries
     the task's contract revision, which each record bound to it copies (step 8b, reading F66; SD-77)."""
@@ -125,6 +125,21 @@ def issue(journal: Any, issuer: Any, task: Task, held: Any, *, governs: Any, rou
     issued = issuer.issue(task_id=task.task_id, obligation_id=task.obligation_id, role=task.holder,
                           contract_revision=task.contract_revision, governs=governs, route=route,
                           issued_at_position=held.head, brief=brief)
+    if task.kind == 'INVESTIGATE' and task.contract_revision.get('system') == 'INVESTIGATE':
+        o = next((o for o in workflow.obligations if o.id == task.obligation_id), None) if workflow else None
+        attestation = issued.attestation or {}
+        from ssds.admission.authenticate import lineage_closure, stored_attestations
+        from ssds.derivation.missing_records import retained_objects
+        if workflow is None or workflow.s.n != held.head or o is None:
+            raise NotIssuable('coverage investigation needs its held workflow for reader verification')
+        bindings = {(workflow.s.record(r).get('binding') or {}).get('envelope') for r in workflow.s.records}
+        attestations = stored_attestations(retained_objects(workflow.s), bindings - {None})
+        lineage = lineage_closure(attestation['session'], attestation['input_sessions'], attestations) \
+            if attestation else []
+        check = workflow.coverage_requests.reader(o, actor=f'agent:{task.task_id}/1',
+            lineage_class=issued.envelope['lineage_class'], lineage=lineage)
+        if not check['eligible']:
+            raise NotIssuable('ineligible coverage reader: ' + '; '.join(check['reasons']))
     journal.issued(task.task_id, issued.binding())
     journal.handed(task.task_id)
     return issued
@@ -143,7 +158,7 @@ def brief_for(chain: Any, trees: Any, held: Any, task: Task, route: str, doctrin
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
     workflow = Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents))
     if frame is not None:
-        workflow = workflow.cutover_workflow(frame)
+        workflow = workflow.request_workflow(frame, task.obligation_id)
         if workflow is None:
             raise NotIssuable(f"{frame} has no pending cutover frame at the named head")
     o = next(o for o in workflow.obligations if o.id == task.obligation_id)

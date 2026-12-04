@@ -151,6 +151,9 @@ def _record_codes(record: dict, envelope: Mapping[str, Any] | None, trial: Any, 
         return codes
     if not trial.qualified(record, trial.j.domain_of(record)):
         codes.add("AUTH_ACTOR")
+    from ssds.derivation.coverage_requests import is_coverage
+    if is_coverage(obligation) and not base.coverage_requests.result_reader(obligation, record)['eligible']:
+        codes.add('AUTH_ACTOR')
     if record["actor_class"] != "HUMAN" and trial.a.disposition_needs_human(record):
         codes.add("AUTH_ACTOR")  # §6.8: disposing of a D1/D2 failure is R3, a human's (reading F101)
     if is_reading(record):

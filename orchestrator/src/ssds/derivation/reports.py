@@ -132,8 +132,10 @@ class Reports:
         its target later leaves the structure (§15.2, A8; review 879fa490 B7)."""
 
         then = self.s.h.view(self.s.position_of(rid))
+        request, _ = self.w.coverage_requests.parsed.get(rid, (None, ()))
         return ({then.structure.kind(u) or "" for u in self._target_units(rid, then)}
-                | {self.s.view.structure.kind(u) or "" for u in self._target_units(rid)})
+                | {self.s.view.structure.kind(u) or "" for u in self._target_units(rid)}
+                | ({request.domain} if request is not None else set()))
 
     def _accepted_d1_d2(self, rid: str) -> bool:
         """A target unit is D1 or D2 authority accepted now, or when the report was admitted."""

@@ -260,6 +260,10 @@ class MissingRecords:
         record a source (``_names``), never a witness. A revising review names a subject revision; its scope is the one
         in force where its task was issued."""
         from .conformance import envelope_position
+        from .coverage_requests import is_coverage
+        if is_coverage(bound):
+            request = self.w.coverage_requests.request_for(bound)
+            return request is not None and request.applies(self.s) and bound.target == self.target
         target = bound.target
         if bound.kind != 'REVIEW_REVISION':
             return target == self.target
@@ -374,6 +378,12 @@ class MissingRecords:
         direct_seeds, carry_seeds = set(), {}
         reverse_reports = {}
         availability = {}
+        for request in self.w.coverage_requests.requests:
+            if request.target == self.target:
+                report = ('record', request.report)
+                direct_seeds.add(report)
+                self._edge(report, ('object', request.digest))
+                self._edge(report, ('obligation', request.obligation.id))
         # Indexes are built once over the readable prefix; refused objects are
         # not admitted sources or gap roots.
         for rid, record in self.records.items():
@@ -730,6 +740,9 @@ class MissingRecords:
             if value is None or value['coverage']['state'] != 'COMPLETE':
                 reasons.add('COVERAGE_NOT_COMPLETE')
             kind = bound.kind if bound is not None else None
+            from .coverage_requests import is_coverage
+            if is_coverage(bound) and not self.w.coverage_requests.result_reader(bound, record)['eligible']:
+                reasons.add('NO_ROUTE')
             original = rid
             visited = set()
             while bound is not None and bound.kind == 'REVALIDATE' and original not in visited:

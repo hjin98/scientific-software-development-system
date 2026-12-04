@@ -167,7 +167,7 @@ def issued_obligation(history: Any, obligation: Any, issued_at: int | None, fram
 
     there = Workflow.historical(history, issued_at)
     if isinstance(frame, dict):
-        there = there.cutover_workflow(frame["transformation"]) or there
+        there = there.request_workflow(frame["transformation"], obligation) or there
     return next((o for o in there.obligations if o.id == obligation), None)
 
 
@@ -178,6 +178,9 @@ def system_slots(w: Any, bound: Any, memory_state: Any = None) -> tuple[str, ...
     from .items import decision_memory_slots
 
     slots = list(SYSTEM_SLOTS.get(bound.kind, JUDGMENT_SLOTS))
+    from .coverage_requests import is_coverage
+    if is_coverage(bound):
+        slots = ['claims', 'findings', 'unverified_assumptions']
     if w.s.h.schema(w.s.n) == 2:
         slots.append('missing_records')
     if bound.kind == "REVIEW" and _scientific_review(w, bound):

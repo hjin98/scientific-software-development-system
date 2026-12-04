@@ -94,7 +94,7 @@ class RecordFact:
 # revision 19).
 # Version 27 reads a coverage witness only from an obligation bound to the exact subject triple (SD-289).
 # Version 28 shows a loss record's trusted human keys by id in a /1 gate core (detailing §12.5; SD-285's detector is unchanged).
-DERIVATION_VERSION = "ssds-derivation/28"
+DERIVATION_VERSION = "ssds-derivation/29"
 
 
 class CheckpointInvalid(ValueError):

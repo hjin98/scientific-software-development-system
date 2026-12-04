@@ -669,6 +669,19 @@ class Renderer:
             ("7. Incompleteness notices", self._incompleteness(work, notices)),
             ("8. Governing version", self._version_section(governs) + self._classifier_version(o)),
         )
+        request = self.w.coverage_requests.request_for(o)
+        if request is not None:
+            from ssds.derivation import missing_record_source
+            check = self.w.coverage_requests.reader(o, actor=None, lineage_class='ATTESTED_FRESH',
+                                                   lineage=['session:prospective-coverage-reader'])
+            sections += (("A18 coverage investigation (retained data)", _json({
+                'request': request.report, 'object': request.digest, 'obligation': o.id,
+                'target': request.target, 'context': request.context, 'frame': request.frame,
+                'run': request.run, 'reader': check, 'qualified_head': self.head,
+                'population': missing_record_source(self.w, request.target),
+                'required_slots': self.w.briefing.owed_slots(o), 'write_scope': [],
+                'limits': 'Reading only; no judgment, acceptance, gap relief or revision assessment. '
+                          'Record unavailable/unexamined reasons and semantic search limits.'})),)
         return Brief("TASK", o.id, governs, tuple(ids), sections)
 
     @staticmethod
