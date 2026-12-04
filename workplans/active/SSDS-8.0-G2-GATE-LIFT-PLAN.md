@@ -3377,7 +3377,7 @@ C33 goes to the stakeholder before L7f is built. Until then:
   deleted and collected, recurrence derivation cannot read it and an unrelated request gets no recorded decision
   (`7B0-SLICE2B-REPAIRS-B4-A2D0B3E0-CODEX.md`). Repair before any real-ledger exposure: retain the candidate at its result's
   admission, read it through the composed reader, and fail controlled when it is truly gone.
-  **Repaired (2026-12-04, `d42635f0`, Codex Sol):** an admitted submitting result retains its base and candidate, and every reader
+  **Repaired (2026-12-04, `d42635f0`, its six suite regressions at `a07edaa2`, Codex Sol):** an admitted submitting result retains its base and candidate, and every reader
   uses the retained content first. Where an old history never retained a candidate that is now gone from both repositories, the
   existing controlled refusal stays: nothing is appended and recurrence stays unknown. That is this entry's "fail controlled", and
   it is disclosed at L10.
