@@ -273,7 +273,10 @@ class Renderer:
 
     def governs(self, o: Any) -> dict[str, Any]:
         subject = self.w.subject_of(o)
-        mode = self.s.mode_spec(subject) if subject is not None else {"mode": "NATIVE"}
+        # A18 is this ruleset's system reading, even of legacy/ungoverned
+        # content; it grants no authority in the target's governing process.
+        mode = self.s.mode_spec(subject) if subject is not None \
+            and self.w.coverage_requests.request_for(o) is None else {"mode": "NATIVE"}
         if mode.get("mode") == "LEGACY":
             protocol = mode.get("protocol")
             return {"mode": "LEGACY", "protocol": protocol, "profile": profile_for_protocol(protocol) if protocol else None}
@@ -677,6 +680,7 @@ class Renderer:
             sections += (("A18 coverage investigation (retained data)", _json({
                 'request': request.report, 'object': request.digest, 'obligation': o.id,
                 'target': request.target, 'context': request.context, 'frame': request.frame,
+                'target_mode': self.s.mode_spec(request.target['subject']),
                 'run': request.run, 'reader': check, 'qualified_head': self.head,
                 'population': missing_record_source(self.w, request.target),
                 'required_slots': self.w.briefing.owed_slots(o), 'write_scope': [],

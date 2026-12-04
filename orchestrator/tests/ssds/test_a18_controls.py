@@ -148,6 +148,15 @@ class Controls(Investigation, GateFrame):
         result, got, _, issued = self.reading(q, changes={'basis': []}, claim=False, expect=False)
         self.assertIn('BASIS_MINIMUM', dict(got.refused).get(result['id'], ()), got)
 
+    def test_a18_6_gate_evidence_reading_owes_its_null_envelope(self):
+        q = self.request_reading()
+        result, got, _, _ = self.reading(q, omit=('null_envelope',), claim=False, expect=False)
+        self.assertIn(result['id'], got.admitted, got)
+        w = self.gate_workflow()
+        o, = w.of_kind('INVESTIGATE')
+        self.assertFalse(w.conformance(result['id']).clean)
+        self.assertEqual(w.discharge(o), 'OPEN')
+
     def test_a18_7_withdrawal_removes_work_but_keeps_report_floor(self):
         q = self.request_reading()
         withdrawal = record('WITHDRAWAL', actor=self.human(), target={'record': q['id']})
@@ -155,3 +164,141 @@ class Controls(Investigation, GateFrame):
         w = self.gate_workflow()
         self.assertFalse(w.of_kind('INVESTIGATE'))
         self.assertTrue(any(a.target == {'report': q['id']} for a in w.of_kind('HUMAN_ATTENTION')))
+
+    def test_a18_2_admission_rejects_a_signed_reader_with_author_inputs(self):
+        q = self.request_reading()
+        w = self.gate_workflow()
+        o, = w.of_kind('INVESTIGATE')
+        authors = w.coverage_requests.reader(o, actor=None, lineage_class='ATTESTED_FRESH',
+                                           lineage=['session:prospective'])['authors']
+        result, got, _, _ = self.reading(q, claim=False, expect=False, inputs=[authors[0]], check_issue=False)
+        self.assertIn('AUTH_ACTOR', dict(got.refused).get(result['id'], ()), got)
+        self.assertEqual(self.gate_workflow().discharge(o), 'OPEN')
+        self.assertFalse([row for row in missing_record_source(self.gate_workflow(), o.target)['witnesses']
+                          if row['result'] == result['id'] and row['eligible']])
+
+    def test_a18_5_known_author_agent_can_request_without_reader_authority(self):
+        value = self.valid_value()
+        objects = stored(value)
+        q = self.bind(with_id({**record('FINDING', target={'records': [self.result['id']]},
+                    reason=['INSPECTABILITY_GAP'], fields={'materiality': 'ROUTINE'}),
+                    'refs': [{'store': 'LEDGER', 'digest': next(iter(objects)), 'media_type': 'application/json'}]}), self.task)
+        self.assertEqual(q['actor'], self.result['actor'])
+        got = self.admit(self.signed(self.task, [q], extra={'objects': objects}))
+        self.assertIn(q['id'], got.admitted, got)
+        self.reading(q)
+
+    def test_a18_6_result_replay_and_concurrent_scheduling_use_ordinary_owners(self):
+        from ssds.dispatcher.schedule import issuable
+        q = self.request_reading()
+        result, got, request, issued = self.reading(q, claim=True, expect=False)
+        self.assertIn(result['id'], got.admitted, got)
+        before = self.last().position
+        replay = self.admit(request)
+        self.assertFalse(replay.appended)
+        self.assertEqual(self.last().position, before)
+        # The issued task is still journaled until its consumer finishes it;
+        # the ordinary scheduler permits no second task on that obligation.
+        journal = Journal(self.home, 'demo')
+        intent, = [t for t in journal.open_tasks() if t['task_id'] == issued.envelope['task_id']]
+        from ssds.dispatcher.schedule import Task
+        task = Task(intent['task_id'], intent['obligation_id'], 'INVESTIGATE', 'INVESTIGATOR',
+                    issued.envelope['contract_revision'])
+        allowed, held = issuable((task,), journal.open_tasks())
+        self.assertFalse(allowed)
+        self.assertTrue(held)
+        journal.finished(task.task_id)
+
+    def test_a18_7_later_lineage_conflict_withholds_force_without_reopening_reading(self):
+        from unittest import mock
+        q = self.request_reading()
+        result = self.reading(q)
+        w = self.gate_workflow()
+        o, = w.of_kind('INVESTIGATE')
+        author_session = self.task.attestation['session']
+        reader_session = result['binding']['lineage'][0]
+        # Control only the Issuer's nondeterministic session-name source.
+        # Actual signed, conflicting attestations are retained by Admission;
+        # no authorship/coverage/obligation answer is patched or seeded.
+        with mock.patch('ssds.dispatcher.issue.secrets.token_hex', return_value=author_session[8:]):
+            issued = self.issuer.issue(task_id='later-lineage', obligation_id=self.task.envelope['obligation_id'],
+                role=self.task.envelope['role'], contract_revision=self.task.envelope['contract_revision'],
+                governs=self.task.envelope['governs'], route='HARNESS', issued_at_position=w.s.n,
+                input_sessions=[reader_session])
+        report = self.bind(record('FINDING', target={'units': ['plan.work']}, fields={'materiality': 'ROUTINE'}), issued)
+        got = self.admit(self.signed(issued, [report]))
+        self.assertIn(report['id'], got.admitted, got)
+        w = self.gate_workflow()
+        self.assertEqual((w.readiness(o).state, w.discharge(o)), ('ANSWERED', 'OPEN'))
+        self.assertEqual(w.d.current(result['id']), 2, 'the result itself remains current')
+        witness = next(row for row in missing_record_source(w, o.target)['witnesses'] if row['result'] == result['id'])
+        self.assertFalse(witness['eligible'], witness)
+        self.assertIn('NO_ROUTE', witness['reasons'])
+        self.assertEqual(witness['exempt'], [])
+
+
+@without_inherited
+class Prospective(Controls):
+    SUBJECT = 'snew'
+
+    def setUp(self):
+        from unittest import mock
+        from . import _fixtures
+        from ._cutover_fixture import CutoverFixture
+        from ._cutover4_dispatch_fixture import NESTED
+        from .test_lint import item_block
+        from .test_gate_source_schema2 import SchemaFixture
+        self.INITIAL = NESTED.replace('kind = "D3"', 'kind = "D1"')
+        self.MODES = {**self.MODES, 's1': {'mode': 'NATIVE', 'ruleset': 'ssds-rules/4'}}
+        self.BLOCK = item_block(kind='AUTHOR', extra_item='authority = "D1"\n',
+            write_scope='["ssds.manifest", "s1"]', affected='["ssds.manifest", "s1"]',
+            scientific='NOT_APPLIES', o1_verifier='"REVIEW"', secondary='[]', dependencies='{}',
+            slots='["claims", "unverified_assumptions", "deviations", "o1_content", "revision_assessments"]')
+        self.fixture_objects = stored({'fixture': 'new-subject declaration and source coverage'})
+        self.fixture_ref = {'store': 'LEDGER', 'digest': next(iter(self.fixture_objects)), 'media_type': 'application/json'}
+        CutoverFixture.setUp(self)
+        SchemaFixture.migrate(self)
+        patch = mock.patch.object(_fixtures, 'RECORD_SCHEMA', 2)
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.prepare_assessed()
+
+    def prepare_assessed(self, **kw):
+        from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
+        from .test_gate_source_schema2 import SchemaFixture
+        manifest = (self.product / '.ssds/manifest.toml').read_text()
+        manifest += '\n[[unit]]\nid = "snew"\npart_of = "s1"\nsubject = true\nkind = "D1"\nscope = [{file = "pkg/a.py"}]\n'
+        inv, objects = SchemaFixture.inventory(self)
+        self.fixture_objects.update(objects)
+        self.prepare_candidate('item', {'.ssds/manifest.toml': manifest, 'pkg/a.py': 'a = 2\n'},
+                               {**self.retained_slots(AUTHOR_SLOTS), 'revision_assessments': {'none': 'NONE_MADE'},
+                                'missing_records': inv})
+
+    def test_a18_5_prospective_new_subject_request_and_materiality_floor(self):
+        from ssds.derivation.reports import Reports
+        self.assertNotIn('snew', self.w().s.view.structure.units)
+        self.assertIn('snew', self.frame_workflow().s.view.structure.units)
+        q = self.request_reading()
+        w = self.frame_workflow()
+        self.assertEqual(Reports(w).materiality(q['id']), ('MATERIAL', True))
+        self.assertEqual(Reports(self.w()).materiality(q['id']), ('MATERIAL', True))
+        self.reading(q)
+
+
+@without_inherited
+class NoAuthorProof(Controls):
+    def issue_for(self, obligation, contract=None, route='HARNESS', **kwargs):
+        if obligation.kind == 'AUTHOR':
+            route = 'MANUAL'
+        return super().issue_for(obligation, contract, route, **kwargs)
+
+    def test_a18_2_missing_known_author_lineage_waits_and_acknowledgement_does_not_waive_it(self):
+        q = self.request_reading()
+        w = self.gate_workflow()
+        o, = w.of_kind('INVESTIGATE')
+        self.assertEqual(w.readiness(o).state, 'WAITING')
+        self.assertIn('no recorded session proof', ' '.join(w.readiness(o).waiting_on))
+        attention = next(a for a in w.of_kind('HUMAN_ATTENTION') if a.target == {'report': q['id']})
+        ack = record('HUMAN_DECISION', actor=self.human(), target={'obligation': attention.id}, outcome='ACKNOWLEDGE')
+        self.assertIn(ack['id'], self.send_human([ack]).admitted)
+        self.assertEqual(self.gate_workflow().readiness(o).state, 'WAITING')

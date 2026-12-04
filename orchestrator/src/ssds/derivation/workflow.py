@@ -1410,8 +1410,12 @@ class Workflow:
             # obligation issued earlier and relabeled once the record arrives.
             issue = envelope.get("issued_at_position")
             if type(issue) is int and 0 <= issue <= self.s.n:
-                issued = Workflow.historical(self.s.h, issue).request_workflow(
-                    next(iter(declarations)), envelope.get('obligation_id'))
+                there = Workflow.historical(self.s.h, issue)
+                request = next((r for r in there.coverage_requests.requests
+                                if r.obligation.id == envelope.get('obligation_id')), None)
+                original = request.frame['transformation'] if request is not None \
+                    and isinstance(request.frame, dict) else next(iter(declarations))
+                issued = there.request_workflow(original, envelope.get('obligation_id'))
                 if issued is not None and any(o.id == envelope.get("obligation_id") for o in issued.obligations):
                     return framed
         return self
@@ -1439,6 +1443,27 @@ class Workflow:
             if (record.get('binding') or {}).get('obligation') == o.id \
                     and self.d.current(rid) > F and self.conformance(rid).clean \
                     and self.coverage_requests.result_reader(o, record)['eligible']:
+                return rid
+        return None
+
+    def coverage_answer(self, o: Obligation) -> str | None:
+        """An eligible conformant admitted reading stays answered if later facts
+        withhold its force. Only another deliberate report commissions a reader.
+        """
+        cache = self.s.h.__dict__.setdefault('_coverage_answers_at_admission', {})
+        for rid in self.s.of_kind('TASK_RESULT'):
+            record = self.s.record(rid)
+            if (record.get('binding') or {}).get('obligation') != o.id or not self.s.acts(rid):
+                continue
+            key = (rid, o.id)
+            if key not in cache:
+                there = Workflow.historical(self.s.h, self.s.position_of(rid))
+                if isinstance(record['frame'], dict):
+                    support = there._frame_support(record['frame']['transformation'])
+                    there = Workflow(support) if support is not None else None
+                cache[key] = there is not None and there.conformance(rid).clean \
+                    and there.coverage_requests.result_reader(o, record)['eligible']
+            if cache[key]:
                 return rid
         return None
 
@@ -1867,7 +1892,7 @@ class Workflow:
 
     def readiness(self, o: Obligation) -> Readiness:
         if self.coverage_requests.request_for(o) is not None:
-            if self.coverage_result(o) is not None:
+            if self.coverage_answer(o) is not None:
                 return Readiness(ANSWERED)
             check = self.coverage_requests.reader(o, actor=None, lineage_class='ATTESTED_FRESH',
                                                  lineage=['session:prospective-coverage-reader'])

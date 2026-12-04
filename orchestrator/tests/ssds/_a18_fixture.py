@@ -32,7 +32,7 @@ class Investigation:
         return q
 
     def reading(self, q, *, coverage='COMPLETE', outcome='NONE_FOUND', omit=(), claim=True, expect=True,
-                changes=None):
+                changes=None, inputs=(), check_issue=True, after_issue=None):
         chain = self.admission.chain()
         held = self.admission.qualification(chain)
         frame = self.x if self.gate_frame else None
@@ -42,8 +42,18 @@ class Investigation:
         task = next(t for t in tasks if t.obligation_id == o.id)
         brief = brief_for(chain, self.trees, held, task, 'HARNESS', lambda *_: None,
                           self.graph, self.admission.parents, frame=frame)
-        issued = issue(Journal(self.home, 'demo'), self.issuer, task, held,
-                       governs=Renderer(w, {}, lambda *_: None).governs(o), route='HARNESS', brief=brief, workflow=w)
+        governs = Renderer(w, {}, lambda *_: None).governs(o)
+        if check_issue:
+            issued = issue(Journal(self.home, 'demo'), self.issuer, task, held,
+                           governs=governs, route='HARNESS', brief=brief, workflow=w, input_sessions=inputs)
+        else:
+            # Explicit negative transport probe, never positive issuance evidence.
+            issued = self.issuer.issue(task_id=task.task_id, obligation_id=o.id, role=o.holder,
+                contract_revision=w.contract_revision(o), governs=governs, route='HARNESS',
+                brief=brief, issued_at_position=w.s.n, input_sessions=inputs)
+        if after_issue is not None:
+            after_issue(issued)
+            w = self.gate_workflow()
         examined = [row['source'] for row in missing_record_source(w, o.target)['sources']]
         inv, objects = SchemaFixture.inventory(self, coverage)
         inv['coverage']['examined'] = examined
@@ -54,7 +64,8 @@ class Investigation:
                    *[{'mode': 'content', 'target': {'unit': u, 'rev': rev}, 'class': 'EXACT'}
                      for u, rev in w.briefing.governing(o)]],
             fields={'slots': {'claims': [{'claim': ref}], 'findings': {'none': 'NONE_FOUND'},
-                              'unverified_assumptions': {'none': 'NONE_FOUND'}, 'missing_records': inv}}),
+                              'unverified_assumptions': {'none': 'NONE_FOUND'}, 'null_envelope': {'ref': ref},
+                              'missing_records': inv}}),
                               'refs': [ref]}), issued)
         result = with_id({**result, 'fields': {'slots': {**result['fields']['slots'], 'missing_records': inv}}})
         slots = {k: v for k, v in result['fields']['slots'].items() if k not in omit}

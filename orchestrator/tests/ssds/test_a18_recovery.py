@@ -11,7 +11,8 @@ class Recovery(TestCase):
         owner = GateBound('runTest')
         for domain in ('D1', 'D2'):
             for outcome in ('REJECT', 'ACCEPT'):
-                with self.subTest(domain=domain, settlement=outcome), owner.fenced_gated(domain) as f:
+                with self.subTest(domain=domain, settlement=outcome), owner.fenced_gated(
+                        domain, incarnation_after_wait=outcome == 'ACCEPT') as f:
                     s = f.workflow().s
                     run = s.runs.rid('s1')
                     self.assertEqual(f.workflow().d.valid('s1'), F)

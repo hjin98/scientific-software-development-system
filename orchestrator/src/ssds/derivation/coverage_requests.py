@@ -86,6 +86,8 @@ class CoverageRequests:
     def _read(self, rid: str):
         from .workflow import Workflow
         s, record = self.s, self.s.record(rid)
+        if record['schema'] != 2 or s.h.ruleset(s.position_of(rid))['system'] != CUTOVER_RULESET:
+            return None, ('request was admitted outside the A18 schema/system boundary',)
         if record['frame'] != 'ADMITTED' or record['fields'].get('blocking', False):
             return None, ('request report must be nonblocking and ADMITTED',)
         tagged = []
@@ -114,11 +116,12 @@ class CoverageRequests:
             if x is None or len(producers) != 1 or producers[0] not in before.records:
                 return None, ('missing strictly earlier producing result',)
             producer = before.record(producers[0])
-            if producer['kind'] != 'TASK_RESULT' or producer['target'].get('transformation') != x.id:
-                return None, ('carrier is not the producing result of the requested frame',)
-            if set(frame) != {'transformation'} and frame != producer['frame']:
-                return None, ('rebase descriptor is not its admitted producing frame',)
             context = before.enactment(x.id)
+            if producer['kind'] != 'TASK_RESULT' or producer['target'].get('task') != context \
+                    or before.enactment(producer['target'].get('transformation')) != context:
+                return None, ('carrier is not the producing result of the requested frame',)
+            if set(frame) != {'transformation'} and not any(before.record(r)['frame'] == frame for r in before.records):
+                return None, ('rebase descriptor is not its admitted producing frame',)
             bound = frame_state(s.h, position - 1, x.id, before)
             if bound is None or context is None:
                 return None, ('requested frame does not exist',)
@@ -168,7 +171,7 @@ class CoverageRequests:
                 closure = lineage_closure(author, attestations[author], attestations)
                 if UNKNOWN in closure or set(closure).intersection(lineage):
                     reasons.append('known author lineage is open or overlaps: ' + author)
-            elif not any(author in (s.record(r).get('binding') or {}).get('lineage', []) for r in s.records):
+            else:
                 reasons.append('known author has no recorded session proof: ' + author)
         return {'eligible': not reasons, 'authors': sorted(authors), 'unknown': UNKNOWN in authors,
                 'reasons': reasons}
@@ -200,7 +203,8 @@ class CoverageRequests:
         frame = record['frame']
         codes = set()
         matches = frame == 'ADMITTED' if request.frame == 'ADMITTED' else \
-            in_enactment_frame(self.s, frame, request.frame['transformation'])
+            in_enactment_frame(self.s, frame, self.s.h.rebased(request.frame['transformation'], self.s.n)
+                              or request.frame['transformation'])
         if not matches:
             codes.add('REF_TRANSFORMATION')
         w = self.w

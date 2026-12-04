@@ -180,7 +180,8 @@ def system_slots(w: Any, bound: Any, memory_state: Any = None) -> tuple[str, ...
     slots = list(SYSTEM_SLOTS.get(bound.kind, JUDGMENT_SLOTS))
     from .coverage_requests import is_coverage
     if is_coverage(bound):
-        slots = ['claims', 'findings', 'unverified_assumptions']
+        # This system reading prepares gate evidence (catalogue §13.5).
+        slots = ['claims', 'findings', 'unverified_assumptions', 'null_envelope']
     if w.s.h.schema(w.s.n) == 2:
         slots.append('missing_records')
     if bound.kind == "REVIEW" and _scientific_review(w, bound):
