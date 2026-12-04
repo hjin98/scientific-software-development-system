@@ -55,8 +55,9 @@ class Absorption(RequestFixture):
     def test_no_product_repository_halts_and_appends_nothing(self) -> None:
         obs = self.moved()
         before = len(self.entries())
+        admission = Admission(self.home, "demo", self.trees)  # deliberately omit the product this negative needs
         with self.assertRaises(AdmissionHalted):
-            self.admission.admit(self.human_request([with_id({**finding(), "actor": self.human()})]), obs)
+            admission.admit(self.human_request([with_id({**finding(), "actor": self.human()})]), obs)
         self.assertEqual(len(self.entries()), before)
 
     def test_an_observed_head_that_is_no_commit_halts(self) -> None:
