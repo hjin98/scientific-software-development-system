@@ -253,4 +253,3 @@ Probe B's full material output is preserved under LG-F3, including the gate iden
 Probe C printed source_mode LEGACY, consumer_mode NATIVE, import_current 2, source_valid 0,
 then validity: decision REJECT, admitted false, refused ["STALE_BASIS"], reasons [];
 content: decision ACCEPT, admitted true, refused null, reasons [].
-
