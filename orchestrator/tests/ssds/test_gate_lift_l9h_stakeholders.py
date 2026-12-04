@@ -101,7 +101,7 @@ class StakeholderFixture(Investigation, Decisions, clearance.ClearanceFixture):
         self.assertEqual(cold.d.j._policy_at(h.last), warm.d.j._policy_at(h.last))
         self.assertEqual(h.objects, restarted.objects)
         checkpoint = json.loads(h.checkpoint(h.last))
-        checkpoint['key']['system'] = 'ssds-derivation/30'
+        checkpoint['key']['system'] = 'ssds-derivation/29'
         with self.assertRaises(CheckpointInvalid):
             History(chain, self.trees, checkpoint=json.dumps(checkpoint).encode())
         return h
