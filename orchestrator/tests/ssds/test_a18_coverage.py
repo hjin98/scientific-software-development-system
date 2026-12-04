@@ -9,48 +9,7 @@ from .test_admission_requests import stored
 from .test_gate_slice2b import GateFrame, without_inherited
 
 
-class Investigation:
-    def request_reading(self):
-        w = self.gate_workflow()
-        target = self.gate_target()['subject']
-        from ssds.derivation.coverage_requests import run
-        value = {'kind': 'COVERAGE_INVESTIGATION_REQUEST', 'version': 1, 'target': target,
-                 'frame': self.frame_name(), 'run': run(w.s, self.SUBJECT)}
-        objects = stored(value)
-        ref = {'store': 'LEDGER', 'digest': next(iter(objects)), 'media_type': 'application/json'}
-        carrier = w.submitting_result(self.x) if self.gate_frame else None
-        q = with_id({**record('FINDING', actor=self.human(),
-                   target={'records': [carrier]} if carrier else {'units': [self.SUBJECT]},
-                   reason=['INSPECTABILITY_GAP'], fields={'materiality': 'ROUTINE'}), 'refs': [ref]})
-        got = self.send_human([q], objects=objects)
-        self.assertIn(q['id'], got.admitted, got)
-        return q
-
-    def reading(self, q):
-        chain = self.admission.chain()
-        held = self.admission.qualification(chain)
-        frame = self.x if self.gate_frame else None
-        tasks = ready(chain, self.trees, held, self.graph, self.admission.parents, frame=frame)
-        w = self.gate_workflow()
-        o = next(o for o in w.of_kind('INVESTIGATE') if o.params.get('request') == q['id'])
-        task = next(t for t in tasks if t.obligation_id == o.id)
-        brief = brief_for(chain, self.trees, held, task, 'HARNESS', lambda *_: None,
-                          self.graph, self.admission.parents, frame=frame)
-        issued = issue(Journal(self.home, 'demo'), self.issuer, task, held,
-                       governs=Renderer(w, {}, lambda *_: None).governs(o), route='HARNESS', brief=brief, workflow=w)
-        examined = [row['source'] for row in missing_record_source(w, o.target)['sources']]
-        inv, objects = self.typed(examined=examined)
-        result = self.bind(with_id({**record('TASK_RESULT', target={'task': task.task_id}, outcome='NONE_FOUND',
-            frame=self.frame_name(),
-            basis=[{'mode': 'identity', 'target': {'record': q['id']}, 'class': 'EXACT'},
-                   {'mode': 'content', 'target': {'unit': self.SUBJECT, 'rev': o.target['rev']}, 'class': 'EXACT'}],
-            fields={'slots': {'claims': [{'claim': self.fixture_ref}], 'findings': {'none': 'NONE_FOUND'},
-                              'unverified_assumptions': {'none': 'NONE_FOUND'}, 'missing_records': inv}}),
-                              'refs': [self.fixture_ref]}), issued)
-        got = self.admit(self.signed(issued, [result], extra={'objects': self.fixture_objects | objects}, claims=[o.id]))
-        self.assertIn(result['id'], got.admitted, got)
-        self.assertEqual(self.gate_workflow().discharge(o), 'DISCHARGED')
-        return result
+from ._a18_fixture import Investigation
 
 
 @without_inherited
@@ -63,6 +22,48 @@ class AuthorAssessed(Investigation, GateFrame):
         self.assertFalse(self.gate_workflow().of_kind('REVIEW_REVISION'))
         self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
         q = self.request_reading()
+        self.reading(q)
+        self.assertEqual(self.exclusions(), {})
+        self.admitted(self.decide())
+        self.assertEqual(self.gate(), (T, 'DISCHARGED'))
+        # The earlier decision and its retained core are now sources. No work
+        # is triggered by that coverage change; only another deliberate q.
+        w = self.gate_workflow()
+        self.assertEqual(len(w.of_kind('INVESTIGATE')), 1)
+        self.assertEqual(w.readiness(w.of_kind('INVESTIGATE')[0]).state, 'ANSWERED')
+        self.assertNotEqual(missing_record_source(w, self.gate_target()['subject'])['coverage']['state'], 'COMPLETE')
+        q2 = self.request_reading()
+        self.reading(q2)
+        self.assertEqual(self.exclusions(), {})
+
+    def test_a18_1_answered_review_and_acceptance_can_request_another_reading(self):
+        self.acceptance('s1', frame=self.frame(), basis=[{'mode': 'standing',
+                        'target': {'record': self.result['id']}, 'class': 'EXACT'}])
+        self.assertFalse(self.gate_workflow().of_kind('ACCEPT', 'REVIEW_REVISION'))
+        self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
+        self.reading(self.request_reading())
+        self.admitted(self.decide())
+        self.assertEqual(self.gate(), (T, 'DISCHARGED'))
+
+
+class AuthorAssessedD2(AuthorAssessed):
+    DOMAIN = 'D2'
+
+
+@without_inherited
+class UnknownAuthors(Investigation, GateFrame):
+    def prepare_assessed(self, **kw):
+        return super().prepare_assessed(**{**kw, 'changed': False, 'assessment': 'exact'})
+
+    def test_a18_2_unknown_authors_are_disclosed_but_not_a_reader_veto(self):
+        self.cover(passing=False)  # counts as the required assessment, without supplying a witness
+        q = self.request_reading()
+        w = self.gate_workflow()
+        o, = w.of_kind('INVESTIGATE')
+        check = w.coverage_requests.reader(o, actor='agent:prospective/1', lineage_class='ATTESTED_FRESH',
+                                          lineage=['session:new'])
+        self.assertTrue(check['unknown'], check)
+        self.assertTrue(check['eligible'], check)
         self.reading(q)
         self.assertEqual(self.exclusions(), {})
         self.admitted(self.decide())

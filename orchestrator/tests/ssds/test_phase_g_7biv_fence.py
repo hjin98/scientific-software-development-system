@@ -12,7 +12,7 @@ file's oracle), 7b-iv-R5/R7. Fixtures: real signed Admission, real Git publisher
 clock (L7e), real Support/Workflow; crash injection only stops the publisher after the qualified append.
 """
 from contextlib import contextmanager
-from unittest import TestCase, expectedFailure
+from unittest import TestCase
 
 from ssds.admission.request import PublicationWaiting
 from ssds.derivation import F, P, T
@@ -395,7 +395,10 @@ class GateBound(TestCase):
                 self.assertEqual((f.gate(), d.valid("s1"), d.s.tenure("s1")), ((P, "OPEN"), P, f.n))
 
     def positive(self, domain):
+        from ._a18_fixture import Investigation
         with self.fenced_gated(domain) as f:
+            q = Investigation.request_reading(f)
+            Investigation.reading(f, q)
             gate = f.admitted(f.decide())
             accepted = f.acceptance("s1", basis=[on_record(f.revising["id"], mode="standing")])
             d = f.workflow().d
@@ -403,11 +406,9 @@ class GateBound(TestCase):
             self.assertEqual((d.acceptances("s1"), d.eligible_gate_decisions("s1", "ordinary")),
                              ([accepted["id"]], [gate["id"]]))
 
-    @expectedFailure  # SC-7B0S2-W1's extension above
     def test_t9_t24_d1_third_exit_through_its_gate_blocking(self):
         self.positive("D1")
 
-    @expectedFailure  # SC-7B0S2-W1's extension above
     def test_t9_t24_d2_third_exit_through_its_gate_blocking(self):
         self.positive("D2")
 
