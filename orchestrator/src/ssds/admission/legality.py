@@ -39,12 +39,13 @@ The last two read the record's frame as step 6 locates it (``Currency.locate``).
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from ssds.derivation import Attentions, F, Reports, Workflow, attention_active, carrier_for_record, passing
 from ssds.ledger.read import SUPPORT_TIER
 
+from .checks import SCHEMA2_GATE_REASONS
 from .request import REPORT_KINDS, never_lost
 
 _UNSET = object()
@@ -413,6 +414,14 @@ class Retained(tuple):
 RETAINED = Retained(("CONFORMANCE_RESULT",))
 
 
+def gate_refusal(codes: Iterable[str]) -> tuple[str, ...]:
+    """A refusal's codes. A gate diagnostic's (S-43) keeps the record's bytes: they name the gate, target and frame, from
+    which the prefix it was refused at gives the exact offending sources again (``gate_exclusions``)."""
+
+    out = tuple(sorted(set(codes)))
+    return Retained(out) if SCHEMA2_GATE_REASONS & set(out) else out
+
+
 def _cites(record: Mapping[str, Any], decision: str) -> bool:
     """``record`` carries a ``standing`` basis entry on ``decision`` (§8.3 step 7; A10-R3)."""
 
@@ -526,4 +535,4 @@ def conformance_alone(records: list[Mapping[str, Any]], trial: Any) -> list[tupl
             if r["id"] in retained or failing and not never_lost(r) and (passing(dict(r)) or r["kind"] in PRINCIPAL_DECISIONS)]
 
 
-__all__ = ["Legality", "PRINCIPAL_DECISIONS", "RETAINED", "Retained", "conformance_alone", "memory_refusals"]
+__all__ = ["Legality", "PRINCIPAL_DECISIONS", "RETAINED", "Retained", "conformance_alone", "gate_refusal", "memory_refusals"]

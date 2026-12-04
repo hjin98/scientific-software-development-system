@@ -7,10 +7,10 @@ SD-250 (continuous NATIVE stay); SD-254 (an own acceptance used in a native fram
 a later cutover of the same carrier, even unbound); 7b-iv-R1-R3/R8. Every trajectory is signed and admitted through
 the real owners; nothing is seeded. Expected values come from those owners, never from the code's own output.
 """
-from unittest import TestCase, expectedFailure
+from unittest import TestCase
 
 from ssds.admission.checks import on_merits
-from ssds.derivation import Support
+from ssds.derivation import F, Support, T
 from ssds.derivation.support import native_continuation
 from ssds.dispatcher.requests import integration_request
 from ._recutover_fixture import LEGACY, NATIVE, Recut, fixture, frame_workflow, native_fixture
@@ -581,9 +581,8 @@ class Releases(TestCase):
 
 
 class GateBound(TestCase):
-    """T8's D1/D2 gate leg: BLOCKING and unexecuted until the passing-gate chain (7b-0 slice 2 after Stage S batch 13;
-    SC-GP-R1, C75/Q11, C76/Q12 open). The second carrier's item declares the ordinary gate, so the first cutover
-    integrates gate-free and the exact boundary is the second cutover's gate. SD-257's route is not extended."""
+    """T8's D1/D2 gate leg (7b-0 slice 2b). The companion keeps the unactivated ``/4`` refusal: there the second
+    carrier's item declares the ordinary gate, so the first cutover integrates gate-free."""
 
     def gated_second(self, f):
         f.assessed_cutover("item")
@@ -608,7 +607,7 @@ class GateBound(TestCase):
                       fields={"adequacy": "ADEQUATE", "qualification": "UNQUALIFIED"})
 
     def test_t8_gate_companion_pins_todays_refusal(self):
-        """Ordinary companion: the GATE_DECISION producer refuses SCHEMA_UNSUPPORTED per record, the request has no
+        """Ordinary companion, before schema 2 is activated: the GATE_DECISION producer refuses SCHEMA_UNSUPPORTED per record, the request has no
         reasons, the item's ``gates`` stays unmet, integration is refused and nothing moves."""
         from .test_phase_g_7bi_consumers import admit_gate
         for domain in ("D1", "D2"):
@@ -628,25 +627,48 @@ class GateBound(TestCase):
                 self.assertEqual(f.state().mode_spec("s1"), LEGACY)
                 self.assertEqual((f.state().tenure("s1"), f.ref()), prior[:2])
 
-    @expectedFailure
     def test_t8_d1_second_cutover_through_a_passing_gate_blocking(self):
         self.positive("D1")
 
-    @expectedFailure
     def test_t8_d2_second_cutover_through_a_passing_gate_blocking(self):
         self.positive("D2")
 
     def positive(self, domain):
-        """The owed positive: the e2 gate admitted in e2's run, then k2 integrates with bind(j2) = k2."""
-        from .test_phase_g_7bi_consumers import admit_gate
-        with _item_gated(domain) as f:
-            kb, revising, accepted = self.gated_second(f)
-            gate = self.gate_record(f, revising)
-            got = admit_gate(f, gate)
-            self.assertIn(gate["id"], got.admitted, "blocking: no passing GATE_DECISION producer exists yet")
+        """Each cutover's U gate is decided in its own run on a qualified showing; e2's, then k2 with bind(j2) = k2.
+        The first tenure's gate and review answer nothing in the second, though the bytes are the same. The first
+        carrier writes those bytes: no agent can witness coverage of content whose author is unknown."""
+        from ._gate_decisions import gated_recut
+        with fixture(gated_recut(domain)) as f:
+            def cutover(item):
+                if item == "item":
+                    f.changed_cutover(item, {"pkg/a.py": "a = 2\n"})
+                else:
+                    f.assessed_carrier(item, {"pkg/a.py": "a = 2\n"})  # its result precedes c2, in the earlier run
+                    f.cutover(f.cutover_record())
+                self.assertEqual(f.gate(), (F, "OPEN"))
+                found = f.gate_then_accept()
+                self.assertEqual(f.gate(), (T, "DISCHARGED"))
+                f.review()
+                return (*found, f.frame_workflow().s.runs.rid("s1"))
+            _, gate1, accepted1, run1 = cutover("item")
+            k1 = f.publish_change()
+            d = f.derive()
+            self.assertEqual((d.valid("s1"), d.eligible_gate_decisions("s1", "ordinary")), (T, [gate1["id"]]))
+            kb = f.rollback()
+            revising2, gate2, accepted2, run2 = cutover("again")
+            self.assertEqual(gate2["target"]["subject"], gate1["target"]["subject"], "the restored triple")
+            self.assertNotEqual(run1, run2)
+            d = f.frame_workflow().d
+            self.assertEqual(d.eligible_gate_decisions("s1", "ordinary"), [gate2["id"]])
+            self.assertEqual(f.frame_workflow().counting("s1"), [revising2["id"]])
+            self.assertEqual((f.state().mode_spec("s1"), f.state().tenure("s1")), (LEGACY, kb))
             k2 = f.publish_change()
             d = f.derive()
-            self.assertTrue(d.binds_tenure(accepted["id"], "s1", k2))
+            self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1"), d.valid("s1")), (NATIVE, k2, T))
+            self.assertTrue(d.binds_tenure(accepted2["id"], "s1", k2))
+            self.assertFalse(d.binds_tenure(accepted1["id"], "s1", k2))
+            self.assertEqual(d.acceptances("s1"), [accepted2["id"]])
+            self.assertLess(k1, k2)
 
 
 def _item_gated(domain):

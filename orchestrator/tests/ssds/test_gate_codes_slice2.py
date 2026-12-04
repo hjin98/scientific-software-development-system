@@ -1,4 +1,4 @@
-"""SD-284/S-43 source diagnostics. ACCEPT Admission is still stopped."""
+"""SD-284/S-43 source diagnostics at their owners; signed ACCEPTs are in test_gate_slice2b."""
 import unittest
 from dataclasses import replace
 from ssds.admission.checks import REASONS, SCHEMA2_GATE_REASONS, reasons_for_schema, on_merits
@@ -56,7 +56,7 @@ class Classes(SchemaFixture):
         rec = at_schema(with_id({**self.reject(), 'outcome': 'ACCEPT', 'fields': {
             'adequacy': 'ADEQUATE', 'qualification': 'UNQUALIFIED'}}))
         got = self.send(rec)
-        self.assertEqual(dict(got.refused)[rec['id']], ('SCHEMA_UNSUPPORTED',))
+        self.assertEqual(dict(got.refused)[rec['id']], ('REF_OBJECT',))  # its core is not retained
         self.assertNotIn(rec['id'], got.admitted)
 
 

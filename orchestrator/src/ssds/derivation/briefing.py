@@ -616,7 +616,7 @@ class Briefing:
         for subject, unit in sorted(structure.units.items()):
             if not unit.subject:
                 continue
-            for gate in s.policy.get(structure.domain(subject), "gates"):
+            for gate in self.w.gate_names(subject):
                 for rid in d.eligible_gate_decisions(subject, gate):
                     record = s.record(rid)
                     if record["outcome"] == "ACCEPT" and record["fields"].get("qualification") == "QUALIFIED":

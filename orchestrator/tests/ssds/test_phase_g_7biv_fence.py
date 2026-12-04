@@ -11,12 +11,14 @@ third way out, without reapplication or rollback; the Manual §19.5/§32.2 sente
 file's oracle), 7b-iv-R5/R7. Fixtures: real signed Admission, real Git publisher with a paused process and a takeover
 clock (L7e), real Support/Workflow; crash injection only stops the publisher after the qualified append.
 """
+from contextlib import contextmanager
 from unittest import TestCase, expectedFailure
 
 from ssds.admission.request import PublicationWaiting
-from ssds.derivation import F, T
+from ssds.derivation import F, P, T
 from ssds.derivation.publication import OVERTAKEN, PUBLISHED
 from ._recutover_fixture import LEGACY, NATIVE, Recut, fixture, native_fixture
+from ._scenario import on_record
 from .test_gate_lift_l7e import WAIT
 
 
@@ -338,10 +340,8 @@ class NativeD2(TestCase):
 
 
 class GateBound(TestCase):
-    """D1/D2 gate legs of T9/T10/T17/T24: BLOCKING and unexecuted until the passing-gate chain (7b-0 slice 2 after
-    Stage S batch 13; SC-GP-R1, C75/Q11, C76/Q12 open). Under a policy that gates the D1/D2 domain, the earliest
-    boundary on the real route is the first cutover's own gate (7b-i's pinned SCHEMA_UNSUPPORTED refusal), so no
-    fence of a D1/D2 cutover is reachable today; SD-257's route is not extended."""
+    """D1/D2 gate legs of T9/T24. They reach the fence-entry run's gate and stop there (below). The companion keeps the unactivated ``/4`` boundary: under a policy that
+    gates the domain, the first cutover's own gate is refused, so no fence of a D1/D2 cutover is reachable there."""
 
     def test_gate_companion_pins_the_earliest_boundary(self):
         from .test_phase_g_7bi_consumers import admit_gate, assessed, gate_record
@@ -360,22 +360,54 @@ class GateBound(TestCase):
                 self.assertEqual(refused.decision, "REJECT")
                 self.assertEqual((f.state().mode_spec("s1"), f.state().tenure("s1"), f.ref()), (LEGACY, *prior))
 
-    def positive(self, domain):
-        from .test_phase_g_7bi_consumers import admit_gate, assessed, gate_record
-        with native_fixture(domain, gated=True) as f:
-            _, r, _ = assessed(f)
-            gate = gate_record(f, r)
-            got = admit_gate(f, gate)
-            self.assertIn(gate["id"], got.admitted, "blocking: no passing GATE_DECISION producer exists yet")
+    @contextmanager
+    def fenced_gated(self, domain):
+        """A changed D1/D2 cutover passes its own U gate, is fenced, and the returned r0 has its covering review."""
+        from ._gate_decisions import gated_recut
+        with fixture(gated_recut(domain)) as f:
+            r0 = f.state().subject_triple("s1")
+            f.changed_cutover("item", {"pkg/a.py": "a = 2\n"})
+            _, lost, j = f.gate_then_accept()
             first, other, n, b, c, k, fence = f.fenced()
-            # owed: the fence-entry run's revising review, acceptance and GATE on r0, then valid T in tenure n
-            self.fail("owed after the passing-gate chain: the D1/D2 third exit through its gate")
+            f.gate_frame = False
+            d = f.workflow().d
+            self.assertEqual((d.s.subject_triple("s1"), d.s.mode_spec("s1"), d.s.tenure("s1")), (r0, NATIVE, n))
+            self.assertEqual((d.valid("s1"), f.gate()), (F, (F, "OPEN")))
+            self.assertEqual((d.acceptances("s1"), d.eligible_gate_decisions("s1", "ordinary")), ([], []))
+            self.assertIn("REVIEW_REVISION", {o.kind for o in f.w().obligations if f.w().subject_of(o) == "s1"})
+            f.n, f.revising = n, f.covering_review()
+            yield f
 
-    @expectedFailure
+    def test_t9_t24_third_exit_gate_fails_closed_sc_7b0s2_w1(self):
+        """SERIOUS CHALLENGE, extending SC-7B0S2-W1: a restore has unknown authors (Manual §5.10 (b)), no agent is
+        independent of them, and only an agent's task result can witness coverage. So r0's U gate is refused for
+        coverage; a Q gate supports only provisionally."""
+        from ssds.derivation import missing_record_source
+        for domain in ("D1", "D2"):
+            with self.subTest(domain=domain), self.fenced_gated(domain) as f:
+                self.assertEqual(f.codes(f.decide()), ("OBLIGATION_GATE_COVERAGE",))
+                rows = missing_record_source(f.w(), f.gate_target()["subject"])["witnesses"]
+                self.assertEqual(next(w["reasons"] for w in rows if w["result"] == f.revising["id"]),
+                                 ["NONINDEPENDENT_SUBJECT"])
+                f.admitted(f.decide(qualifying=[f.revising["id"]]))
+                f.acceptance("s1", basis=[on_record(f.revising["id"], mode="standing")])
+                d = f.workflow().d
+                self.assertEqual((f.gate(), d.valid("s1"), d.s.tenure("s1")), ((P, "OPEN"), P, f.n))
+
+    def positive(self, domain):
+        with self.fenced_gated(domain) as f:
+            gate = f.admitted(f.decide())
+            accepted = f.acceptance("s1", basis=[on_record(f.revising["id"], mode="standing")])
+            d = f.workflow().d
+            self.assertEqual((d.valid("s1"), d.s.tenure("s1"), f.gate()), (T, f.n, (T, "DISCHARGED")))
+            self.assertEqual((d.acceptances("s1"), d.eligible_gate_decisions("s1", "ordinary")),
+                             ([accepted["id"]], [gate["id"]]))
+
+    @expectedFailure  # SC-7B0S2-W1's extension above
     def test_t9_t24_d1_third_exit_through_its_gate_blocking(self):
         self.positive("D1")
 
-    @expectedFailure
+    @expectedFailure  # SC-7B0S2-W1's extension above
     def test_t9_t24_d2_third_exit_through_its_gate_blocking(self):
         self.positive("D2")
 

@@ -542,15 +542,25 @@ def producing_context(state: Any, record: Mapping[str, Any], *, binding: Mapping
 
     return derive_context(state, record, pending=_pending_envelope(state, record, binding))
 
-__all__ = ["REASONS", "REASONS_BY_SCHEMA", "SCHEMA2_GATE_REASONS", "reasons_for_schema", "gate_reference_diagnostics", "changes_content", "content_identity", "guarded_member", "is_reattestation", "producing_context", "transformation_named", "record_problems", "referenced_objects",
+__all__ = ["REASONS", "REASONS_BY_SCHEMA", "SCHEMA2_GATE_REASONS", "reasons_for_schema", "gate_reference_diagnostics", "unread_core", "changes_content", "content_identity", "guarded_member", "is_reattestation", "producing_context", "transformation_named", "record_problems", "referenced_objects",
            "referenced_records", "referenced_revisions", "request_problems", "secret_detected", "verified_objects"]
 
 
-def gate_reference_diagnostics(workflow: Any, record: dict, objects: Mapping[str, bytes]) -> dict[str, list]:
-    """S-43 step-2 owner, dormant behind both 2a ACCEPT stops.
+def unread_core(data: bytes | None) -> bool:
+    """A retained gate core declaring a format other than the source-complete one, such as slice 1's preview. An object
+    that declares none has no version to refuse: step 2 cannot reconstruct it."""
+    from ssds.derivation import CORE_FORMAT
+    try:
+        core = json.loads(data) if data is not None else None
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        return False
+    return isinstance(core, dict) and 'format' in core and core['format'] != CORE_FORMAT
 
-    Called only for new schema-2 /4 ACCEPT, after ordinary target/reference
-    checks. Refused historical records are never re-adjudicated through this.
+
+def gate_reference_diagnostics(workflow: Any, record: dict, objects: Mapping[str, bytes]) -> dict[str, list]:
+    """S-43 step-2 owner for a new schema-2 /4 ACCEPT.
+
+    Refused historical records are never re-adjudicated through this.
     Details retain distinct showing/minimum failures; no later step is claimed.
     """
     if record.get('schema') != 2 or record['kind'] != 'GATE_DECISION' or record['outcome'] != 'ACCEPT' \
@@ -607,8 +617,7 @@ def gate_reference_diagnostics(workflow: Any, record: dict, objects: Mapping[str
         if state is None:
             return {**out, 'REF_TARGET': [record['frame']]}
         held = Workflow(Support(state))
-    gate = next((o for o in held.of_kind('GATE') if o.target == {
-                'subject': context['subject'], 'gate': context['gate']}), None)
+    gate = held.required_gate({'subject': context['subject'], 'gate': context['gate']})
     if gate is None:
         return {**out, 'REF_TARGET': [record['target']]}
     head = {'label': 'QUALIFIED', 'qualification': 'QUALIFIED', 'position': held.s.n,

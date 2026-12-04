@@ -864,9 +864,10 @@ def gate_exclusions(workflow: Any, target: dict) -> dict[str, list[dict]]:
     # before considering its individual assessment statuses. Read those real
     # dispute facts too; do not mistake a required disputed obligation for an
     # ordinary qualification. Historical stale rows beside holding evidence
-    # alone are not an exclusion.
+    # alone are not an exclusion. A counting failure with no passing assessment
+    # ('failing') is disputed evidence too: undisputed(s, e) < T (§5.5, §6.10).
     evidence = [row for row in workflow.briefing.required_evidence(target['subject'])
-                if row['status'] in ('UNAVAILABLE', 'disputed', 'stale')
+                if row['status'] in ('UNAVAILABLE', 'disputed', 'stale', 'failing')
                 or row['status'] == 'provisional' and (
                     any(record['status'] == 'disputed' for record in row['records'])
                     or any(workflow.d.a.unavailable_needed(workflow.d.a.real(rid))

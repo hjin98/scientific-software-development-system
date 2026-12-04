@@ -870,15 +870,61 @@ class Workflow:
             # "Without a valid acceptance": discharged, or provisionally inside a declared scope (§10.4, §10.5).
             accepted = self.discharge(accept) in (DISCHARGED, DISCHARGED_PROVISIONAL)
             needs_gate = []
-            for gate in self.s.policy.get(domain, "gates"):
+            for gate in self.gate_names(subject):
                 if self.d.gterm(subject, gate, self._value) == F:
                     needs_gate.append(gate)
-                    out.append(make("GATE", {"gate": gate, "subject": triple}, params, holder=HUMAN))
+                    out.append(self.gate(subject, gate))
             if not accepted:
                 out.append(accept)
             if (not accepted or needs_gate) and self._revised_kind(subject) and not self.counting(subject):
                 out.append(make(REVISING_REVIEW, {"subject": subject, "rev": triple["rev"]}, params, holder=REVIEWER))
         return out
+
+    def gate(self, subject: str, gate: str) -> Obligation:
+        return make("GATE", {"gate": gate, "subject": self._triple(subject)}, self._run_params(subject), holder=HUMAN)
+
+    @cached_property
+    def _item_gates(self) -> dict[str, set[str]]:
+        """/4 item requirements on retained output subjects and this frame's actual item work (§10.4, §11.5).
+
+        Read accepted, lint-clean items, not arbitrary plan text or another candidate's write scope. The frame's
+        effect-keyed write set includes mode-only cutovers, just as the integrated item predicate does.
+        """
+        out: dict[str, set[str]] = {}
+        if self.s.h.ruleset(self.s.n)["system"] != CUTOVER_RULESET or self.s.h.schema(self.s.n) != 2:
+            return out
+        frame, structure = self.s.frame, self.s.view.structure
+        for item in self.items.all:
+            if not self.issuable(item.unit):
+                continue
+            subjects = set(item.retained_subjects)
+            if frame is not None and any(
+                    self.s.record(r)["target"].get("task") == frame.enactment
+                    and (self.s.record(r).get("binding") or {}).get("obligation") in item._work_obligations
+                    for r in self.s.of_kind("TASK_RESULT")):
+                subjects.update(structure.subj(u) for u in frame.write_set if u in structure.units)
+            for subject in subjects:
+                if subject is not None:
+                    out.setdefault(subject, set()).update(item.item.gates)
+        return out
+
+    def gate_names(self, subject: str) -> tuple[str, ...]:
+        """Policy gates plus applicable /4 item gates. LEGACY gate/acceptance semantics remain fail closed."""
+        policy = self.s.policy.get(self.s.view.structure.domain(subject), "gates")
+        extra = self._item_gates.get(subject, ()) if self._native(subject) else ()
+        return tuple(sorted(set(policy) | set(extra)))
+
+    def required_gate(self, target: Any) -> Obligation | None:
+        """The gate a decision on ``target`` is about: policy or an applicable item requires its exact triple. It is
+        read whether or not the gate is owed now, since a further decision may answer an answered gate (§10.3)."""
+
+        for subject in self._subjects():
+            if self._native(subject) and self.s.view.structure.kind(subject) not in NO_ACCEPT_KINDS:
+                for gate in self.gate_names(subject):
+                    found = self.gate(subject, gate)
+                    if found.target == target:
+                        return found
+        return None
 
     def _plan_cutover_frame(self, subject: str) -> bool:
         """SD-273 (C77 option B; Stage S batch 14 S-40): ``subject`` is a ``PLAN`` subject whose own subject-cutover
@@ -1119,10 +1165,11 @@ class Workflow:
 
         A source reference can name an earlier pending-frame obligation. Looking
         only at admitted-state indexes would incorrectly reject an identity for
-        which this ledger already issued and authenticated a task.
+        which this ledger already issued and authenticated a task. Admitted assessments name evidence obligations,
+        which the source population lists, so a witness can cite them too.
         """
         if '_known_obligation_ids' not in self.__dict__:
-            found = set()
+            found = set(self.d.a.by_obligation)
             for k in range(self.s.n + 1):
                 there = Workflow.historical(self.s.h, k)
                 found.update(there.binding_index())

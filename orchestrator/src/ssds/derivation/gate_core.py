@@ -18,6 +18,18 @@ DISCLOSURE_SLOTS = ("claims", "findings", "delegate_returns", "null_envelope", "
                     "choices", "retention", "unverified_assumptions", "revision_assessments")
 
 
+def _shown(record: dict) -> dict:
+    """A record as /1 displays it. A loss record carries the trust roots, and the unchanged secret check (SD-285) would
+    refuse their human key text: each is shown by the ``id`` recorded beside it (detailing §12.5)."""
+
+    if record["kind"] != "LEDGER_LOSS":
+        return record
+    fields, controls = record["fields"], record["fields"]["controls"]
+    roots = controls["trust_roots"]
+    roots = {**roots, "human_keys": [{k: v for k, v in key.items() if k != "public_key"} for key in roots["human_keys"]]}
+    return {**record, "fields": {**fields, "controls": {**controls, "trust_roots": roots}}}
+
+
 def _section(selector: str, rows: list[dict], population: set[str]) -> dict:
     return {"coverage": {"selection": selector, "state": "COMPLETE", "population": sorted(population), "omitted": []},
             "rows": rows}
@@ -144,7 +156,8 @@ def _projection(w: Any, obligation: Any, head: dict[str, Any], interpretation_re
                     pending.append(rid)
         if not pending:
             break
-    adverse = [{**source(rid), "record": s.record(rid),
+    shown = _shown if missing is not None else lambda record: record
+    adverse = [{**source(rid), "record": shown(s.record(rid)),
                 "standing": d.base(rid) if s.record(rid)["kind"] in SUPPORT_TIER else None,
                 "current": d.current(rid) if s.record(rid)["kind"] in SUPPORT_TIER else None,
                 "open": s.open(rid) if s.record(rid)["kind"] == "CHALLENGE" else None,
@@ -176,7 +189,7 @@ def _projection(w: Any, obligation: Any, head: dict[str, Any], interpretation_re
                 disclosures.append({**source(rid, slot), "value": value,
                                     "source_state": "RECORDED" if slot in slots else "UNKNOWN"})
         else:
-            disclosures.append({**source(rid), "record": rec})
+            disclosures.append({**source(rid), "record": shown(rec)})
         # Exact retained references are displayed as data; never execute/interpret their prose.
         refs = list(_artifacts(rec))
         explicit = {ref["digest"] for ref in refs}
@@ -342,8 +355,7 @@ def reconstruct_gate_core(workflow: Any, core: dict) -> tuple[Any, dict]:
             if state is None:
                 raise ValueError('rendering frame unavailable')
             named = Workflow(Support(state))
-        obligation = next((o for o in named.of_kind('GATE')
-                           if o.target == {'subject': context['subject'], 'gate': context['gate']}), None)
+        obligation = named.required_gate({'subject': context['subject'], 'gate': context['gate']})
         if obligation is None:
             raise ValueError('no gate at the named rendering target')
         expected = gate_core(named, obligation, context['head'], context['qualification_ref'], core['interpretation_ref'])

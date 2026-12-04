@@ -93,7 +93,8 @@ class RecordFact:
 # admission, or at a later whole result's own admission while one is in force (SD-282; the integration design
 # revision 19).
 # Version 27 reads a coverage witness only from an obligation bound to the exact subject triple (SD-289).
-DERIVATION_VERSION = "ssds-derivation/27"
+# Version 28 shows a loss record's trusted human keys by id in a /1 gate core (detailing §12.5; SD-285's detector is unchanged).
+DERIVATION_VERSION = "ssds-derivation/28"
 
 
 class CheckpointInvalid(ValueError):
