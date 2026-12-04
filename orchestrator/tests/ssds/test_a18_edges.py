@@ -8,6 +8,22 @@ from . import test_gate_slice2b as fixtures
 
 @fixtures.without_inherited
 class Population(Investigation, fixtures.Repeatable):
+    def test_a18_6_exact_content_and_request_identity_are_separate_minimum_basis(self):
+        from ssds.dispatcher.journal import Journal
+        q = self.request_reading()
+        w = self.gate_workflow()
+        o = next(o for o in w.of_kind('INVESTIGATE') if o.params['request'] == q['id'])
+        target = self.gate_target()['subject']
+        self.assertIn((target['subject'], target['rev']), w.briefing.governing(o))
+        identity = {'mode': 'identity', 'target': {'record': q['id']}, 'class': 'EXACT'}
+        content = [{'mode': 'content', 'target': {'unit': u, 'rev': rev}, 'class': 'EXACT'}
+                   for u, rev in w.briefing.governing(o)]
+        for basis in ([identity], content):
+            result, got, _, issued = self.reading(q, changes={'basis': basis}, claim=False, expect=False)
+            self.assertIn('BASIS_MINIMUM', dict(got.refused).get(result['id'], ()), got)
+            Journal(self.home, 'demo').finished(issued.envelope['task_id'])
+        self.reading(q)
+
     def test_a18_6_retry_keeps_task_identity_and_inconclusive_findings_keep_their_routes(self):
         from ssds.dispatcher.journal import Journal
         from ssds.dispatcher.serve import ServePass, PassReport, RESUMED
