@@ -1,5 +1,8 @@
 # Proposed amendment A18 — coverage investigation on request
 
+**Accepted as amendment A18 (SD-295, record item 155) with Q1 and Q2 as recommended, and applied word for word to Manual §§10.2, 13.5 and 13.6 and
+catalogue §§10.2, 13.5, 13.6 and 15.3.** The text below is kept as drafted. The Stage S and G2 register row, the detailing and the build are owed.
+
 Proposed under SSDP 7.2.1; not accepted, applied or authority to build.
 SD-293 chose investigation on request; the stakeholder still decides the text and two choices below.
 SC-7B0S2-W1 remains open until acceptance, implementation and qualification.

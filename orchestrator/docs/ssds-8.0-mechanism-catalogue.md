@@ -1294,7 +1294,7 @@ An obligation's identity is `sha256("ssds.obligation.v1" ‖ rule id ‖ JCS(tar
 | `IMPLEMENT`, `REPAIR`, `MIGRATE` | an accepted, issuable item of that kind with a contract | implementer |
 | `AUTHOR` | an accepted, issuable `AUTHOR` item (authoring or materially revising D1, D2 or D3 authority) with a contract | implementer, under the authoring write-scope rule (§13.2) |
 | `DOCUMENT` | an accepted, issuable `DOCUMENT` item with a contract | implementer, under the documentation write-scope rule (§13.2) |
-| `INVESTIGATE` | an accepted investigation item; an intake classification need | investigator |
+| `INVESTIGATE` | an accepted investigation item; an intake classification need; an admitted A18 request under the rule below | investigator |
 | `CONTRACT` | an accepted item revision lacking a lint-clean contract | principal |
 | `COORDINATE(plan)` | a decision owed on the plan: a routed report, an adverse answer to an acceptance or plan-acceptance obligation of its items (§10.3), detected recurrence, a `COORDINATE(plan)` route §10.4 gives an item obligation of its items (a kept fence, a spent budget, an out-of-scope NO-PASS finding or a `DISCREPANCY`, an adverse item-level review naming no part), each condition one obligation, and a `REFUSED` `JOINT_INVARIANT`, `SPEC_REVIEW` or high-consequence review obligation derived from an enactment of its items until a coordination decision answers it (§10.4) | principal of the plan |
 | `PLAN_ACCEPT(items)` | an item revision not covered by a current plan acceptance | reviewer |
@@ -1317,6 +1317,27 @@ An obligation's identity is `sha256("ssds.obligation.v1" ‖ rule id ‖ JCS(tar
 | `INTEGRITY(f)` | an integrity finding (§5.6-§5.7) | human, plus the standing principal |
 | `REISSUE(envelope)` | a refused never-lost record under an unlisted retired envelope (§8.3) | Dispatcher (R0) |
 | `RECONSULT(external)` | a newer external revision observed (advisory, never blocking) | Dispatcher |
+
+**Activation.** A18 continues the under-development `ssds-rules/4`, schema 2, on signed scratch fixtures only (SD-229, SD-259; 7a-R8, 7b-i-R1/R10, 7b0-R1), with a derivation/cache-version increment and regenerated qualification fixtures; old receipts retain their implementation binding, `/1`–`/3` and F1 stay unchanged, and existing-ledger adoption remains §27.3's separate route.
+
+**Request.** A producer already authorized for reports may submit a nonblocking `FINDING` with sole reason `INSPECTABILITY_GAP`. Its envelope `refs` contains exactly one retained JSON object of this closed form; other refs are ordinary narrative/evidence homes:
+
+```text
+{kind: COVERAGE_INVESTIGATION_REQUEST, version: 1,
+ target: Target, frame: RequestedFrame, run: RunOrNull}
+```
+
+`Target` is the existing exact `{subject, scope_id, rev}` triple. `RequestedFrame` is `ADMITTED` or the existing transformation frame descriptor; `run` is §10.2's revision-run identity for a NATIVE D1/D2 subject in that state, otherwise null. At the report's admission prefix the target must exist in that frame and all three must match it. Existing canonical identity encodings apply; the object is data, never executable instructions.
+
+The report itself declares the admitted frame (§7.5). For requested `ADMITTED` state its envelope target is `units: [subject]`; for a transformation it is `records: [producing TASK_RESULT id]`, naming the strictly earlier admitted result establishing that transformation, including a clean rebase. This permits prospective subjects absent from admitted structure; a claimed alias or co-submitted producer is insufficient. Missing, duplicate, unreadable, malformed, wrong-version or mismatched request content derives no investigation and shows the defect; independently admissible report content retains ordinary routing. Untagged prose derives nothing. Authentication, report grammar, reference checks, supersession authority and materiality floors remain, including at least MATERIAL attention for D1/D2. Requesting does not assert a gap or require incomplete coverage.
+
+**Identity and binding.** Use the existing obligation identity construction with kind `INVESTIGATE`, target `Target`, and parameters `{purpose: COVERAGE, request: report_id, context: context_id, run: RunOrNull}`; `context_id` is `ADMITTED` or the producing enactment identity. These are derived parameters, not ledger-envelope fields. Request replay adds no obligation; distinct requests remain distinct. The admission prefix fixes the binding; later evaluation never retargets it. Derive it while the named state holds that target and applicable tenure/run, using ordinary frame, clean-rebase and acting rules (§§5.2, 7, 10.2). Integration preserves the binding only under those rules; a pending or abandoned frame supplies no admitted-state coverage.
+
+The signed task binding names this obligation and the A18 system-contract revision; Admission recomputes it. The result declares the requested frame (or qualifying clean rebase), carries identity reference to the earlier report and content basis for the exact target and required context. Equal bytes alone cannot substitute for frame, tenure or run. Ordinary §§10.3–10.4, 13.7 and 15.2 apply unchanged: one result per task, bounded iterations, operational retries, coordination outside a plan through §12.5, and existing loss, withdrawal and revalidation rules. Coverage state is not task outcome: coverage alone creates no iteration, replacement task or follow-on request. An otherwise current result can remain current while a later source makes coverage incomplete.
+
+**Reader.** Compute known authors of the entire target content by §5.10(b), including recorded restoring/reproducing authors. The investigator must not be a known author, must have positively attested fresh context under §12.2, and its session/input closure must be disjoint from every known author's recorded lineage. Different actor ids alone are insufficient. Unknown authors are disclosed and do not disqualify; missing evidence of separation from a known author does. The brief shows authors, lineage checks and unknown portions. Apply this rule to any human executing the investigator task too; a free-standing human statement is no witness.
+
+Check reader eligibility at issuance, result admission and each witness use. A failed check supplies neither discharge nor coverage; later discovered overlap withholds witness force without erasing retained results or gaps. No eligible route means visible waiting and human attention naming the request and missing eligibility. Policy may provide an eligible route, not waive the rule; assigning another execution id cannot waive it. Requesting and investigating are separate permissions. This reading is not an independent judgment; §5.10(f) and all gap-relief permissions remain unchanged.
 
 Obligations belonging to no plan are held by the role their kind names; a decision owed on them goes to the principal of the plan policy designates as **standing**, or to the human where policy names none (§12.5).
 
@@ -1633,6 +1654,10 @@ Admissible witness kinds are existing `INVESTIGATE`, subject-triple `REVIEW`, an
 
 This population is S3 view/admission-check data, not an S2 support predicate. Disposition eligibility reads only already-established S0/S1/S2 facts. No S2 function reads this S3 projection or a gate's current disposition. Revalidation recomputes the population and witness eligibility at the new qualified head; identical material inputs may reuse an old witness, but a new source, changed target, revoked review, loss or changed premise invalidates the affected coverage/disposition. No wall clock, live file, network or text interpretation enters deterministic projection.
 
+**A18 source inclusion and witness eligibility.** Include the requesting report, retained object, derived obligation and typed source closure in `P(H,T)` at the exact bound target, also when the carrier names a prospective frame's producing result. The reader must enumerate these earlier sources as examined; the requester's own task/request is not the investigator's self-exemption. Typed identity edges add no prose parsing or unrelated reverse-consumer traversal. A later requester result or other source enters under the ordinary population rule and may require another deliberate request.
+
+The existing whole-witness-request/task exemption is unchanged and applies only after eligibility is established without reading coverage; ineligible witnesses exempt nothing. A18 eligibility additionally requires §10.2's binding and reader rule. S3 derives the obligation independently of coverage, then computes population/witnesses from already-established facts; no S2 predicate reads coverage or request completion. Carry screening, gap assertions, resolutions, conflicts, multiple-witness union and REVALIDATE remain as §13.5 defines them. Investigator proposals cannot clear roots. Unreadable required sources mean unknown coverage. Earlier gates enter the population; the decision being prepared does not.
+
 **Stakeholder designation (SD-280; S-42; Amendment A16, SD-281).** On `ssds-rules/4`, policy may name the stakeholders for the human missing-record route in the affected target domain's optional `[domains.<D>] missing_record_stakeholders` list of unique exact human actor ids. Absent or empty means no stakeholders; the separately policy-authorized owner and independent review routes remain. No class/wildcard designation or implicit trusted-human default applies, and a designation never creates a trusted actor. The owner may appear redundantly, without an exception to non-authorship. Gate-holder status alone supplies no clearance permission; a holder who is independently eligible as owner or designated stakeholder can act only through the earlier separate human route, under all its existing conditions. The list grants no gate or other judgment authority. `/1`–`/3` refuse policy objects containing this key. The checked and accepted G2 register S-42 row owns the exact grammar, policy-adoption, cache and boundary-specific refusal treatment.
 
 **Content contract for the human route (SD-262; Amendment A14).** The existing HUMAN_DECISION `content_ref` points to a retained closed object:
@@ -1652,6 +1677,7 @@ The human route costs another human decision, typed content handling and qualifi
 |---|---|
 | `REVIEW`, `PLAN_ACCEPT`, `ACCEPT`, `ASSESS`, `READING`, `SPEC_REVIEW`, `JOINT_INVARIANT`, `ADJUDICATE*` | write scope empty; required slots `claims`, `findings`, `bidirectional` for scientific subjects, and `revision_assessments` for a revising review `REVIEW(s, r)` (§10.2), carried on the task's `TASK_RESULT`; the default budget (§13.7), spent only while the obligation is unanswered (§10.3); escalation triggers per §15.4 |
 | `INVESTIGATE` from intake, `INTAKE` | write scope empty; `homes` from policy; slots `claims`, `findings`, `unverified_assumptions` |
+| `INVESTIGATE` from A18 | Empty product/authority write scope; policy finding homes; `claims`, `findings`, `unverified_assumptions`, typed `missing_records` and all other triggered disclosures. Examine `P(H,T)` at a qualified head, including the earlier report/object and derived obligation; retain examined refs, gaps, reasons for unexamined/unavailable sources, carry screening, unknown authorship and semantic search limits. Ordinary lifecycle and budget; no judgment, gap relief, revision-assessment authority or contract-generated follow-on request. |
 | `COORDINATE`, `CONTRACT` | write scope the plan's units; slots `claims` |
 | `REVALIDATE`, `REQUALIFY` | the contract of the original record's task where it has one, else the kind's contract above |
 
@@ -1764,6 +1790,7 @@ The routing table is a ruleset parameter mapping `(kind, reason, materiality, ta
 | human question | `HUMAN_ATTENTION` | human |
 | `MATERIAL` or `CRITICAL` report | `HUMAN_ATTENTION`, plus `COORDINATE` if it bears on the plan | human; principal |
 | `ROUTINE` finding | recorded; `COORDINATE` only if it names a unit of an open item | principal |
+| Valid A18 request in a `FINDING` | One ordinary exact-target `INVESTIGATE`, in addition to existing report/floor duties | eligible investigator; unavailable reader means visible human attention |
 
 #### 15.4 Escalation floors
 

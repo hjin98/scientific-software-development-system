@@ -2290,6 +2290,29 @@ The decision:
 Not decided: the amendment text, including who may request or investigate. Not built: any of it. Until then the affected gates
 wait.
 
+**155. Q42, Q43 and Q44 answered (2026-12-03).** Plan revision 234 (`8f50e46b`) put three things together. The author described them in
+the session: slice 2b with its plan details and the loss record's display rule; the gate coverage rules (amendment A18, full text
+linked); and separate approvals, "as a direction", with the rule text to be seen before anything is built. The author also named what
+stays blocked, and recommended accepting all three. The author asked:
+
+> Accept slice 2b, the gate coverage rules and separate approvals?
+
+The stakeholder replied:
+
+> Accept all three
+
+The decisions:
+- **SD-294 (Q44):** 7b-0 slice 2b is accepted as built at `c2524240`, with the slice 2 detailing including §§12.1-12.5. §12.5's display of a
+  loss record's human keys is accepted as a delta to §4. The parts revision 234 lists as not closed stay open.
+- **SD-295 (Q43):** amendment A18 is accepted on `0593a480`, with both of its choices as recommended: any producer already authorized to
+  report may request, the target's authors included; the investigator must be a fresh one outside the recorded authors and their lineages, with
+  unknown authors disclosed. Applied to the Manual and the catalogue.
+- **SD-296 (Q42, SC-LG-1):** for content that stays LEGACY, option **D**, separate approvals, as the direction to design. The legacy process's
+  acceptance makes the subject valid; an SSDS gate approves only the SSDS work on it. The amendment text comes back for acceptance before any
+  build.
+
+Not decided: integration of revisions 223-234. Not built: A18, SD-296.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
