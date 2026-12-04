@@ -18,21 +18,16 @@ DISCLOSURE_SLOTS = ("claims", "findings", "delegate_returns", "null_envelope", "
                     "choices", "retention", "unverified_assumptions", "revision_assessments")
 
 
-def _shown(value: Any) -> Any:
-    """A record as /1 displays it: a trust root's human key is the identity recorded beside it (a loss record carries
-    them all), never its key text, which the unchanged secret check would refuse (SD-285). The record keeps its bytes."""
+def _shown(record: dict) -> dict:
+    """A record as /1 displays it. A loss record carries the trust roots, and the unchanged secret check (SD-285) would
+    refuse their human key text: each is shown by the ``id`` recorded beside it (detailing §12.5)."""
 
-    if isinstance(value, dict):
-        out = {k: _shown(v) for k, v in value.items()}
-        if isinstance(value.get("public_key"), str) and isinstance(value.get("id"), str):
-            from ssds.ledger.signatures import SignatureError, human_key_id
-            try:
-                if human_key_id(value["public_key"]) == value["id"]:
-                    out["public_key"] = value["id"]
-            except SignatureError:
-                pass  # no human key line: shown as recorded
-        return out
-    return [_shown(v) for v in value] if isinstance(value, list) else value
+    if record["kind"] != "LEDGER_LOSS":
+        return record
+    fields, controls = record["fields"], record["fields"]["controls"]
+    roots = controls["trust_roots"]
+    roots = {**roots, "human_keys": [{k: v for k, v in key.items() if k != "public_key"} for key in roots["human_keys"]]}
+    return {**record, "fields": {**fields, "controls": {**controls, "trust_roots": roots}}}
 
 
 def _section(selector: str, rows: list[dict], population: set[str]) -> dict:
@@ -161,7 +156,8 @@ def _projection(w: Any, obligation: Any, head: dict[str, Any], interpretation_re
                     pending.append(rid)
         if not pending:
             break
-    adverse = [{**source(rid), "record": s.record(rid),
+    shown = _shown if missing is not None else lambda record: record
+    adverse = [{**source(rid), "record": shown(s.record(rid)),
                 "standing": d.base(rid) if s.record(rid)["kind"] in SUPPORT_TIER else None,
                 "current": d.current(rid) if s.record(rid)["kind"] in SUPPORT_TIER else None,
                 "open": s.open(rid) if s.record(rid)["kind"] == "CHALLENGE" else None,
@@ -193,7 +189,7 @@ def _projection(w: Any, obligation: Any, head: dict[str, Any], interpretation_re
                 disclosures.append({**source(rid, slot), "value": value,
                                     "source_state": "RECORDED" if slot in slots else "UNKNOWN"})
         else:
-            disclosures.append({**source(rid), "record": rec})
+            disclosures.append({**source(rid), "record": shown(rec)})
         # Exact retained references are displayed as data; never execute/interpret their prose.
         refs = list(_artifacts(rec))
         explicit = {ref["digest"] for ref in refs}
@@ -233,7 +229,7 @@ def _projection(w: Any, obligation: Any, head: dict[str, Any], interpretation_re
         "interpretation_ref": interpretation_ref,
     }
     # Isolate caller mutations from the prefix and from other consumers of this projection.
-    return json.loads(json.dumps(_shown(result) if reference else result, ensure_ascii=False))
+    return json.loads(json.dumps(result, ensure_ascii=False))
 
 
 def gate_preview_basis(core: dict) -> list[dict]:

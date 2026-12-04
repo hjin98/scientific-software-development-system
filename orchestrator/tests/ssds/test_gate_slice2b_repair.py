@@ -73,12 +73,14 @@ class Native(b.Native):
         fresh = self.shown(qualifying=[result['id']])
         self.assertIn('OBLIGATION_REVIEW_OPEN', self.codes(self.redecide(fresh)))
         self.assertIn('OBLIGATION_REVIEW_OPEN', self.codes(self.decide()))
-        # The loss record's human trust roots are shown as their identities; the record keeps the key text (SD-285).
+        # The loss record is shown exactly, but for its trusted human keys' text: each stands by its id (detailing §12.5).
         loss, = w.s.of_kind('LEDGER_LOSS')
-        key = w.s.record(loss)['fields']['controls']['trust_roots']['human_keys'][0]
+        whole = json.loads(json.dumps(w.s.record(loss)))
+        keys = whole['fields']['controls']['trust_roots']['human_keys']
+        self.assertTrue(keys and all(key.pop('public_key') for key in keys))
         core = json.loads(fresh['objects'][fresh['records'][0]['target']['core']])
-        shown = next(r['record'] for r in core['adverse_and_states']['rows'] if r['source_record'] == loss)
-        self.assertEqual(shown['fields']['controls']['trust_roots']['human_keys'][0], {**key, 'public_key': key['id']})
+        for section in ('adverse_and_states', 'disclosures'):
+            self.assertIn(whole, [r.get('record') for r in core[section]['rows'] if r['source_record'] == loss])
         self.admitted(self.redecide(reject))
         self.admitted(self.decide('REJECT'))
 
