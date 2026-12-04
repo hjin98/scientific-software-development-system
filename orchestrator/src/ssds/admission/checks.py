@@ -121,7 +121,8 @@ ENTROPY_BITS = 4.5
 _TOKEN = re.compile(r"[A-Za-z0-9+/=_.-]{20,}")
 #: The digest and identity grammars the entropy check exempts (§24.1 "outside fields whose grammar is a digest or
 #: identity"): by the value's grammar, never by the key it sits under.
-_EXEMPT = (re.compile(r"sha256:[0-9a-f]{64}"), re.compile(r"[0-9a-f]{40}"), re.compile(r"[0-9a-f]{64}"))
+_EXEMPT = (re.compile(r"sha256:[0-9a-f]{64}"), re.compile(r"[0-9a-f]{40}"), re.compile(r"[0-9a-f]{64}"),
+           re.compile(r"AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}"))  # an SSH Ed25519 public key; its comment is scanned
 #: Whole values whose grammar is an identity or a signature, never a secret: a human actor's key fingerprint
 #: (§25.1), a key id, and an armoured SSH signature (the human authentication of §25.1).
 _IDENTITY_VALUES = (

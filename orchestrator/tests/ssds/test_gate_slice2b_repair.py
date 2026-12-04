@@ -66,11 +66,9 @@ class Native(b.Native):
         self.assertIn(result['id'], w.s.records)
         self.assertFalse(w.s.cont(result['id']))
         self.assertEqual(w.counting('s1'), [])
-        # Keep the genuinely shown pre-loss bytes: after the loss the fresh showing's ordinary secret scan
-        # refuses it. Do not bypass that separate boundary to exercise revision-first legality.
+        # A showing made before the loss is stale; a fresh one is refused for the withheld assessment itself.
         self.assertEqual(self.codes(self.redecide(shown)), ('REF_GATE_SHOWING',))
-        with self.assertRaisesRegex(Refused, 'SECRET_DETECTED'):
-            self.shown(qualifying=[result['id']])
+        self.assertIn('OBLIGATION_REVIEW_OPEN', self.codes(self.decide(qualifying=[result['id']])))
         self.admitted(self.redecide(reject))
 
 
@@ -100,6 +98,16 @@ class RecordedAuthor(b.Repeatable):
         self.assertEqual(self.gate(), (P, 'OPEN'))
         self.admitted(self.decide('REJECT'))
         self.assertEqual(self.gate(), (F, 'REFUSED'))
+
+
+class PublicKeys(TestCase):
+    def test_a_trusted_public_key_is_an_identity_and_its_comment_is_scanned(self):
+        # A loss record carries the trust roots, so a gate showing after a loss displays their public keys (§24.1).
+        from ssds.admission.checks import secret_detected
+        key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIp9eftVGc4GpF4BvQFVF4xAsmL8pZOQyC8BHdhk6NDj'
+        self.assertFalse(secret_detected({'public_key': key + ' approver'}))
+        self.assertTrue(secret_detected({'public_key': key + ' Zq8vR2xK9mW4pT7nL3sY6cB1dF5gH0jA'}))
+        self.assertTrue(secret_detected(key + 'Q7nL3s'), 'a longer token is no public key')
 
 
 class Legacy(TestCase):
