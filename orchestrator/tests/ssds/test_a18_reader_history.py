@@ -14,6 +14,7 @@ from ._a18_fixture import Investigation
 from ._fixtures import commit, record
 from ._gate_decisions import gated_recut
 from ._recutover_fixture import fixture
+from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
 
 
 def signed_fixture(domain):
@@ -141,6 +142,39 @@ class ReaderHistory(TestCase):
                 f.admission.admit(f.human_request(), moved)
                 f.gate_frame = False
                 self.assert_excluded(f, Investigation.request_reading(f), author)
+
+    def test_rename_and_foreign_edit_keep_the_former_names_author_excluded(self):
+        with fixture(signed_fixture('D1')) as f:
+            f.changed_cutover('item', {'pkg/a.py': 'a = 2\n'})
+            f.covering_review()
+            author = f.task.attestation['session']
+            f.admitted(f.decide())
+            f.acceptance('s1', frame=f.frame(), basis=[{'mode': 'standing',
+                'target': {'record': f.frame_workflow().counting('s1')[0]}, 'class': 'EXACT'}])
+            f.review()
+            f.publish_change()
+            f.gate_frame = False
+            Investigation.request_reading(f)
+            manifest = f.trees(f.head())['.ssds/manifest.toml'].data.decode()
+            renamed = manifest.replace('id = "s1"', 'id = "s9"\nrenamed_from = ["s1"]', 1) \
+                .replace('part_of = "s1"', 'part_of = "s9"')
+            f.o = next(i.obligation for i in f.w().items.all if i.unit == 'plan.work.again')
+            f.task = f.issue_for(f.o)
+            f.result, f.x = f.submission(f.task, {'.ssds/manifest.toml': renamed},
+                                         slots={**AUTHOR_SLOTS, 'revision_assessments': {'none': 'NONE_MADE'}})
+            f.result = f.bind({**f.result, 'outcome': 'BLOCKED'}, f.task)
+            self.assertIn(f.result['id'], f.admit(f.signed(f.task, [f.result])).admitted)
+            (f.product / 'pkg/b.py').write_text('b = 1\n')
+            f.admission.admit(f.human_request(), commit(f.product, 'foreign edit'))
+            f.SUBJECT, f.gate_frame = 's9', True
+            q = Investigation.request_reading(f)
+            w = f.frame_workflow()
+            o = next(o for o in w.of_kind('INVESTIGATE') if o.params.get('request') == q['id'])
+            for session, eligible in ((author, False), (f.task.attestation['session'], False), ('session:new', True)):
+                with self.subTest(session=session):
+                    facts = w.coverage_requests.reader(o, actor=None, lineage_class='ATTESTED_FRESH', lineage=[session])
+                    self.assertTrue(facts['unknown'], facts)
+                    self.assertEqual(facts['eligible'], eligible, facts)
 
     def test_fully_recorded_replacement_does_not_exclude_old_revision_author(self):
         with fixture(signed_fixture('D1')) as f:

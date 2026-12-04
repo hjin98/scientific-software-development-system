@@ -12,7 +12,7 @@ from typing import Any
 from ssds.ledger.read import CUTOVER_RULESET, TARGET_TYPES
 from ssds.ledger.schema import _frame_ok
 from .frames import frame_state, in_enactment_frame, transformation_of
-from .missing_records import retained_json, retained_objects
+from .missing_records import retained_json, retained_objects, subject_names
 from .state import UNKNOWN
 
 TAG = 'COVERAGE_INVESTIGATION_REQUEST'
@@ -160,18 +160,14 @@ class CoverageRequests:
         probe = {'frame': request.frame, 'target': target}
         authors = self.w.d.j._authors_for(probe, None)(target['subject'], target['rev'])
         if UNKNOWN in authors:
-            # Unknown portions can retain any earlier recorded content. Include
-            # this subject's candidate producers (also across a clean rebase)
-            # and all admitted revisions, including the merged head. Fully
-            # recorded replacement content keeps its exact-revision authors.
-            subject = target['subject']
-            for (unit, _), makers in self.w.d.j._candidate_pieces(probe).items():
-                if unit == subject:
-                    authors |= makers
-            revisions = {s.h.view(k).rev(subject) for k in range(s.n + 1)
-                         if subject in s.h.view(k).structure.units}
-            for rev in revisions:
-                authors |= s.h.authors(subject, rev, s.n)
+            # An unknown portion can retain any earlier recorded content: the frame's makers (a clean rebase keeps
+            # them) and every admitted revision, under former names too. Recorded replacements keep their own authors.
+            if isinstance(request.frame, dict):
+                authors |= set(s.h.makers(request.frame['transformation'], s.n))
+            names = subject_names(self.w, target['subject'])
+            for unit, rev in {(u, s.h.view(k).rev(u)) for k in range(s.n + 1) for u in names
+                              if u in s.h.view(k).structure.units}:
+                authors |= s.h.authors(unit, rev, s.n)
         bindings = {(s.record(r).get('binding') or {}).get('envelope') for r in s.records}
         attestations = stored_attestations(retained_objects(s), bindings - {None})
         known = set(authors) - {UNKNOWN}
