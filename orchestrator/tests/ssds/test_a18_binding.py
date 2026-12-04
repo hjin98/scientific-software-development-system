@@ -1,8 +1,5 @@
 """A18 exact frame/integration bindings and cold/checkpoint source identity."""
 import json
-import hashlib
-import shutil
-from pathlib import Path
 from unittest import TestCase
 
 from ssds.derivation import State, Support, Workflow, missing_record_source
@@ -10,7 +7,6 @@ from ssds.derivation.frames import frame_state
 from ssds.derivation.history import CheckpointInvalid, History
 from ._a18_fixture import Investigation
 from .test_gate_slice2b import GateFrame, without_inherited
-from ._fixtures import git
 
 
 @without_inherited
@@ -18,10 +14,10 @@ class Cache(Investigation, GateFrame):
     def prepare_assessed(self, **kw):
         return super().prepare_assessed(**{**kw, 'assessment': 'exact'})
 
-    def test_a18_9_cold_warm_old_cache_refusal_and_retained_signed_fixture(self):
+    def test_a18_9_cold_warm_and_old_cache_refusal(self):
         q = self.request_reading()
-        result = self.reading(q)
-        gate = self.admitted(self.decide())
+        self.reading(q)
+        self.admitted(self.decide())
         chain = self.admission.chain()
         cold = History(chain, self.trees, ancestry=self.graph, parents=self.admission.parents)
         cache = cold.checkpoint(cold.last)
@@ -38,24 +34,6 @@ class Cache(Investigation, GateFrame):
         old['key']['system'] = 'ssds-derivation/28'
         with self.assertRaises(CheckpointInvalid):
             History(chain, self.trees, json.dumps(old).encode(), ancestry=self.graph, parents=self.admission.parents)
-        # Public signed fixtures only. Home private keys and submission credentials
-        # are deliberately outside both copied repositories.
-        dest = Path('/tmp/codex-a18-evidence') / result['id'][7:]
-        dest.mkdir(parents=True)
-        shutil.copytree(self.ledger, dest / 'ledger')
-        shutil.copytree(self.product, dest / 'product')
-        (dest / 'checkpoint.json').write_bytes(cache)
-        repo = Path(__file__).resolve().parents[3]
-        changed = git(repo, 'diff', '--name-only', '922b8a55').splitlines()
-        source_hashes = {name: hashlib.sha256((repo / name).read_bytes()).hexdigest()
-                         for name in changed if (repo / name).is_file()}
-        (dest / 'binding.json').write_text(json.dumps({'protocol': '7.2.1', 'system': 'ssds-rules/4',
-            'derivation': 'ssds-derivation/29', 'implementation': git(repo, 'rev-parse', 'HEAD'),
-            'working_tree': git(repo, 'status', '--porcelain'), 'source_sha256': source_hashes,
-            'request': q['id'], 'result': result['id'], 'gate': gate['id'], 'frame': self.frame_name(),
-            'target': self.gate_target()['subject'], 'position': cold.last, 'entry': chain.entries[-1].digest,
-            'status': 'signed scratch functional evidence only; not production qualification'}, indent=2) + '\n')
-        print('A18 retained fixture:', dest)
 
 
 class Integration(TestCase):

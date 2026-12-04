@@ -159,6 +159,19 @@ class CoverageRequests:
         target = request.target
         probe = {'frame': request.frame, 'target': target}
         authors = self.w.d.j._authors_for(probe, None)(target['subject'], target['rev'])
+        if UNKNOWN in authors:
+            # Unknown portions can retain any earlier recorded content. Include
+            # this subject's candidate producers (also across a clean rebase)
+            # and all admitted revisions, including the merged head. Fully
+            # recorded replacement content keeps its exact-revision authors.
+            subject = target['subject']
+            for (unit, _), makers in self.w.d.j._candidate_pieces(probe).items():
+                if unit == subject:
+                    authors |= makers
+            revisions = {s.h.view(k).rev(subject) for k in range(s.n + 1)
+                         if subject in s.h.view(k).structure.units}
+            for rev in revisions:
+                authors |= s.h.authors(subject, rev, s.n)
         bindings = {(s.record(r).get('binding') or {}).get('envelope') for r in s.records}
         attestations = stored_attestations(retained_objects(s), bindings - {None})
         known = set(authors) - {UNKNOWN}
