@@ -67,6 +67,7 @@ class Transport(SchemaFixture):
     def test_a03_negative_join_and_object_only_cold_replay(self):
         self.migrate()
         gap, root = self.add_root()
+        unlisted, _ = self.add_root()
         qvalue = {'kind': 'MISSING_RECORD_QUESTION', 'version': 1, 'target': self.triple(), 'gaps': [gap]}
         q, attention = self.question(qvalue)
         other_q, other_attention = self.question({**qvalue, 'version': 2})
@@ -84,9 +85,10 @@ class Transport(SchemaFixture):
             elif change == 'version':
                 value['version'] = 2
             elif change == 'target':
-                value['target']['rev'] = 'sha256:' + 'a' * 64
+                # Well formed, and consistent with itself: only the question names another target (SD-290).
+                value['target']['rev'] = value['resolutions'][0]['target']['rev'] = 'sha256:' + 'a' * 64
             elif change == 'root':
-                value['resolutions'][0]['gap']['entry'] = 'not-listed'
+                value['resolutions'][0]['gap'] = unlisted
             elif change == 'attention':
                 target = other_attention.id
             objects = stored(value)
