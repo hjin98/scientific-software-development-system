@@ -17,6 +17,30 @@ from ._fixtures import init_repo
 from .test_admission_requests import stored
 
 
+def adopt_stakeholder(fixture):
+    """Exercise the real held adoption before constructing any machinery record."""
+    import json
+    from dataclasses import replace
+    from ssds.admission.ruleset import prepare_adoption
+    from ssds.derivation import History
+    from ._fixtures import sshsig
+
+    admission = fixture.admission
+    fixture.admission = replace(admission, lifecycle_kinds=admission.lifecycle_kinds | {'RULESET_ADOPTION'})
+    h = History(fixture.admission.chain(), fixture.trees,
+                ancestry=admission.ancestry, parents=admission.parents)
+    data = h.objects[h.ruleset(h.last)['policy']] + (
+        '\n[domains.D9]\nmissing_record_stakeholders = ' + json.dumps([fixture.human()]) + '\n').encode()
+    prepared = prepare_adoption(fixture.admission, fixture.human(), data)
+    position = fixture.admission.admit_lifecycle(prepared.record,
+        sshsig(fixture.private, fixture.admission.lifecycle_message(prepared.record)), h.head(h.last),
+        objects=prepared.objects, showing=prepared.showing)
+    adopted = History(fixture.admission.chain(), fixture.trees,
+                      ancestry=admission.ancestry, parents=admission.parents)
+    fixture.assertIsInstance(adopted.ruleset(position)['analyzers'], list)
+    fixture.assertEqual(adopted.ruleset(position)['policy'], prepared.record['fields']['policy'])
+
+
 class EvidenceProducers(execution.Fixture):
     def spec(self, **overrides):
         return super().spec(**{'system': 'ssds-rules/4', **overrides})
@@ -42,6 +66,18 @@ class EvidenceProducers(execution.Fixture):
         self.assertEqual((availability['kind'], availability['schema']), ('AVAILABILITY', 2))
         self.assertEqual(self.entries()[0].entry['schema'], 1)
         self.assertEqual(self.entries()[-1].entry['schema'], 2)
+
+    def test_l9h_realization_and_availability_after_adoption(self):
+        adopt_stakeholder(self)
+        self.test_a01_realization_and_availability_use_active_schema_before_signing()
+
+    def test_l9h_availability_after_adoption(self):
+        adopt_stakeholder(self)
+        ex = self.executor(Execution({'x': 2, 'x_verdict': 'PASS'}, None, 0))
+        got = ex.report_availability('ci', 'sha256:' + 'c' * 64, 'UNAVAILABLE')
+        self.assertEqual(len(got.admitted), 1, got)
+        rec = self.derive().s.record(got.admitted[0])
+        self.assertEqual((rec['kind'], rec['schema']), ('AVAILABILITY', 2))
 
 
 class CheckProducer(checks.Fixture):
@@ -78,6 +114,10 @@ class CheckProducer(checks.Fixture):
         trial = integration_trial(w.d, frame)
         self.assertEqual(trial.s.h.chain.entries[-1].entry['schema'], 2)
 
+    def test_l9h_check_execution_after_adoption(self):
+        adopt_stakeholder(self)
+        self.test_a01_check_execution_is_constructed_and_signed_at_schema2()
+
 
 class ConsultationProducer(consultation_fixtures.Consultation):
     def spec(self, **overrides):
@@ -100,16 +140,26 @@ class ConsultationProducer(consultation_fixtures.Consultation):
         rec = self.state().s.record(got.admitted[0])
         self.assertEqual((rec['kind'], rec['schema']), ('EXTERNAL_CONSULTATION', 2))
 
+    def test_l9h_consultation_after_adoption(self):
+        adopt_stakeholder(self)
+        self.test_a01_consultation_from_retained_local_replica_uses_schema2()
+
 
 class CollectionProducer(SchemaFixture):
-    def test_a01_collection_offer_and_trial_integration_use_active_schema(self):
+    def test_l9h_collection_after_adoption(self):
+        self.migrate()
+        adopt_stakeholder(self)
+        self.test_a01_collection_offer_and_trial_integration_use_active_schema(migrate=False)
+
+    def test_a01_collection_offer_and_trial_integration_use_active_schema(self, migrate=True):
         from dataclasses import replace
         from ssds.content import Tree, Entry, commit_parents
         from ssds.derivation import collection_record, collected_offer_spec
         from ssds.derivation.extension import integration_trial
         from ssds.admission.publish import Publisher
         from ssds.admission.request import materialize_collection
-        self.migrate()
+        if migrate:
+            self.migrate()
         _, result = self.add_root()
         s = self.workflow().s
         snapshot = Tree({**dict(self.trees(self.baseline).items()),

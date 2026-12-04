@@ -95,8 +95,8 @@ class _Lenient:
     tightening would leave one (``policy_at``'s safe side, L1a's precedent); every other reader parses for real."""
 
     @staticmethod
-    def parse(data):
-        return Policy.parse(b"schema = 1\n")
+    def parse(data, *, system="ssds-rules/1"):
+        return Policy.parse(b"schema = 1\n", system=system)
 
 
 class _Identities(test_admission_genesis.GenesisFixture):
@@ -361,7 +361,7 @@ class F1(Identities):
     def test_the_boundary_is_unchanged_and_the_opt_in_names_them(self) -> None:
         self.assertEqual(set(_BOUNDARY_KINDS), PHASE_F_KINDS)
         self.assertFalse({*IDENTITY_KINDS, "EXTERNAL_CONSULTATION", "LEGACY_RELEASE"} & _BOUNDARY_KINDS)
-        self.assertEqual(OPT_IN_LIFECYCLE, OPTED | {"LEGACY_RELEASE", "SCHEMA_MIGRATION"})
+        self.assertEqual(OPT_IN_LIFECYCLE, OPTED | {"LEGACY_RELEASE", "SCHEMA_MIGRATION", "RULESET_ADOPTION"})
 
 
 # -- test item 4: the list reader (R168) ---------------------------------------------------------------------------

@@ -269,6 +269,10 @@ class Renderer:
         self.issued = task
         self.gate_receipt = gate_receipt
 
+    def ruleset_refusal(self, position: int) -> dict:
+        """L9h's retained refusal detail, reconstructed with its original grammar."""
+        return derivation.policy_refusal_detail(self.s.h, position)
+
     # -- version binding (§16.9) ----------------------------------------------------------------------
 
     def governs(self, o: Any) -> dict[str, Any]:

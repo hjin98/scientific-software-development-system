@@ -1205,7 +1205,8 @@ class Judgments:
     def _policy_at(self, at: int) -> Any:
         from .state import Policy
 
-        return Policy.parse(self.s.h.objects.get(self.s.h.ruleset(at)["policy"]))
+        ruleset = self.s.h.ruleset(at)
+        return Policy.parse(self.s.h.objects.get(ruleset["policy"]), system=ruleset["system"])
 
     @lru_cache(maxsize=None)  # noqa: B019
     def _classified(self, rid: str) -> tuple[bool, bool]:

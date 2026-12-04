@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import json
 import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -19,7 +20,7 @@ from typing import Any
 
 from ssds import analyzers
 from ssds.content import GOVERNED_KEY, ID_RE, Structure, TreeView, jcs, scope_identity
-from ssds.ledger.read import CUTOVER_RULESET, ACTOR_CLASSES, ACTOR_RE, PEM_TRIGGERS, is_token, submits
+from ssds.ledger.read import CUTOVER_RULESET, ACTOR_CLASSES, ACTOR_RE, PEM_TRIGGERS, is_token, submits, record_id
 
 from .history import History, RecordFact, manifest_decl
 from .s0 import StructureFacts, tenure_start
@@ -41,6 +42,22 @@ def analyzer_set_digest(identities: Iterable[str]) -> str:
 
 #: C3 (SD-149): a genesis analyzer digest -> the system set it pins, for every set a system version has pinned.
 KNOWN_ANALYZER_SETS = {analyzer_set_digest(ids): frozenset(ids) for ids in analyzers.SYSTEM_SETS}
+
+
+def record_ruleset(ruleset: Mapping[str, Any]) -> dict[str, Any]:
+    """A record citation pins the analyzer digest, even when History selects an adopted list."""
+
+    citation = {k: ruleset[k] for k in ("system", "policy", "analyzers")}
+    pinned = citation["analyzers"]
+    if isinstance(pinned, list):
+        identity = next((d for d, members in KNOWN_ANALYZER_SETS.items()
+                         if members == frozenset(pinned) and len(members) == len(pinned)), None)
+        if identity is None:
+            raise ValueError("unknown adopted analyzer set")
+        citation["analyzers"] = identity
+    return citation
+
+
 #: Kinds only machinery produces (catalogue §3.4 "produced by machinery", §17.5; Phase F reading F98).
 MACHINERY_FLOOR = frozenset({"REALIZATION", "CHECK_EXECUTION", "CUSTODY_ENUMERATION", "EXTERNAL_CONSULTATION"})
 
@@ -67,17 +84,19 @@ RUNNER_CLASS_KINDS = frozenset({"DISPATCHER", "EXTERNAL_CUSTODY"})
 
 
 def policy_at(history: Any, position: int) -> "Policy | None":
-    """The policy in force at ``position``, parsed once per digest (review of 478901d6, note); None when the stored
+    """The policy in force at ``position``, parsed once per pinned system and digest; None when the stored
     policy is one this parser refuses (a later tightening), which every reader treats on its safe side."""
 
-    digest = history.ruleset(position)["policy"]
+    ruleset = history.ruleset(position)
+    digest, system = ruleset["policy"], ruleset["system"]
+    key = (system, digest)
     cache = history.__dict__.setdefault("_policies", {})
-    if digest not in cache:
+    if key not in cache:
         try:
-            cache[digest] = Policy.parse(history.objects.get(digest))
+            cache[key] = Policy.parse(history.objects.get(digest), system=system)
         except ValueError:
-            cache[digest] = None
-    return cache[digest]
+            cache[key] = None
+    return cache[key]
 
 @dataclass(frozen=True)
 class ForeignChange:
@@ -179,7 +198,7 @@ class Policy:
     legacy_owners: dict[str, str] = field(default_factory=dict)
 
     @classmethod
-    def parse(cls, data: bytes | None) -> Policy:
+    def parse(cls, data: bytes | None, *, system: str = "ssds-rules/1") -> Policy:
         if not data:
             return cls({})
         raw = tomllib.loads(data.decode("utf-8"))
@@ -190,9 +209,25 @@ class Policy:
         # R156: S-5's cutover designation, ``cutover_holders``; its qualification reuses ``acceptors``
         allowed = {"owner", "adjudicators", "acceptors", "required_judgments", "gates", "gate_holders", "evidence",
                    "claim_owner", "humans", "unattested_agents", "cutover_holders", "reconstruction_minimum"}
-        for name, table in raw.get("domains", {}).items():
-            if not set(table) <= allowed:
+        if system == CUTOVER_RULESET:
+            allowed.add("missing_record_stakeholders")
+        domains = raw.get("domains", {})
+        if not isinstance(domains, dict):
+            raise ValueError("[domains] is a table of domain tables")
+        for name, table in domains.items():
+            if (system == CUTOVER_RULESET and not isinstance(table, dict)) or not set(table) <= allowed:
                 raise ValueError(f"unknown policy key in domain {name}")
+            if "missing_record_stakeholders" in table:
+                members = table["missing_record_stakeholders"]
+                path = f"[domains.{name}].missing_record_stakeholders"
+                if not isinstance(members, list):
+                    raise ValueError(f"{path} is a list of unique exact human actor ids")
+                for index, actor in enumerate(members):
+                    if not isinstance(actor, str) or not actor.startswith("human:") \
+                            or not ACTOR_RE.fullmatch(actor) or any(c in actor for c in "*?[]"):
+                        raise ValueError(f"{path}[{index}] is not an exact human actor id")
+                    if actor in members[:index]:
+                        raise ValueError(f"{path}[{index}] duplicates an earlier member")
             if "reconstruction_minimum" in table and (not isinstance(table["reconstruction_minimum"], str)
                     or table["reconstruction_minimum"] not in RECONSTRUCTION_STATUSES):
                 raise ValueError(f"[domains.{name}] reconstruction_minimum is OPAQUE, PARTIAL or RECONSTRUCTED")
@@ -488,8 +523,8 @@ class State:
 
     @cached_property
     def policy(self) -> Policy:
-        digest = self.h.ruleset(self.n)["policy"]
-        return Policy.parse(self.h.objects.get(digest))
+        ruleset = self.h.ruleset(self.n)
+        return Policy.parse(self.h.objects.get(ruleset["policy"]), system=ruleset["system"])
 
     def mode_spec(self, subject: str) -> Mapping[str, Any]:
         return self.frame.mode_spec(subject) if self.frame is not None else self.h.mode(self.n, subject)
@@ -977,3 +1012,42 @@ class State:
         if blocking_open:
             return "PROVISIONAL"
         return "CLEAR"
+
+
+def policy_refusal_detail(history: History, position: int) -> dict:
+    """Reconstruct L9h's refusal from typed retained links and the previous pinned grammar, without local files."""
+    entry = history.chain.entries[position]
+    if entry.entry['entry_kind'] != 'ADMISSION':
+        raise ValueError('not an adoption refusal receipt')
+    section = entry.entry['admission']
+    refused, = section['refused']
+    identity = refused['record_id']
+    if refused.get('object') != identity:
+        raise ValueError('refusal has no retained submitted body')
+    # Restrict discovery to this prefix; later objects cannot repair a missing refusal payload.
+    objects = {d: data for e in history.chain.entries[:position + 1] for d, data in e.objects.items()}
+    body = json.loads(objects[identity])
+    if record_id(body) != identity or body.get('kind') != 'RULESET_ADOPTION':
+        raise ValueError('retained body is not the submitted adoption')
+    fields = body.get('fields')
+    policy = fields.get('policy') if isinstance(fields, Mapping) else None
+    grammar = history.ruleset(position - 1)['system']
+    detail = None
+    if 'SCHEMA_POLICY' in refused['reasons']:
+        data = objects.get(policy)
+        if data is None:
+            detail = 'policy bytes withheld: safe retention could not be established'
+        else:
+            if 'sha256:' + hashlib.sha256(data).hexdigest() != policy:
+                raise ValueError('retained selected policy identity mismatch')
+            try:
+                raw = tomllib.loads(data.decode('utf-8'))
+                if type(raw.get('schema')) is not int or raw['schema'] != 1:
+                    raise ValueError('policy.schema must be integer 1')
+                Policy.parse(data, system=grammar)
+            except (ValueError, TypeError) as exc:
+                detail = str(exc)
+            else:
+                raise ValueError('SCHEMA_POLICY receipt does not reconstruct a grammar failure')
+    return {'position': position, 'receipt': entry.digest, 'submitted': identity,
+            'reasons': refused['reasons'], 'policy': policy, 'grammar': grammar, 'detail': detail}

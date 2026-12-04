@@ -89,7 +89,7 @@ def consequences(chain, trees: TreeSource, position: int | None = None, checkpoi
 
 
 __all__ = [
-    "CORE_FORMAT", "gate_core_projection", "gate_core_basis", "gate_material_projection", "retained_core_format",
+    "KNOWN_ANALYZER_SETS", "policy_refusal_detail", "CORE_FORMAT", "gate_core_projection", "gate_core_basis", "gate_material_projection", "retained_core_format",
     "reconstruct_gate_core", "gate_exclusions",
     "missing_record_source", "missing_record_reference_codes", "is_coverage", "lineage_closure", "stored_attestations",
     "Attentions", "Classification", "attention_active", "blocking_reports", "content_ref_problems", "resumption_blockers",
@@ -111,3 +111,6 @@ __all__ = [
 ]
 
 from .missing_records import gate_exclusions
+
+# L9h: the known pinned identities, never a host-analyzer fallback.
+from .state import KNOWN_ANALYZER_SETS, policy_refusal_detail, record_ruleset

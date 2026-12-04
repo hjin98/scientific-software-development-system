@@ -66,8 +66,8 @@ DEFAULT_POLICY = b"schema = 1\n"
 SYSTEM_ANALYZERS = ("ssds.analyzer.python/1", "ssds.analyzer.pem/1")
 
 
-def _policy_non_values(text: str) -> str:
-    """Mask string *values* in already valid TOML; leave keys, syntax and comments intact.
+def _policy_non_values(text: str, values: list[str] | None = None) -> str:
+    """Mask string *values* lexically; leave keys, syntax and comments intact.
 
     This is a lexical projection, not a TOML parser. Decoded values are checked separately by the existing
     detector. Track statement/array state so quoted table keys cannot acquire a value's identity exemption.
@@ -103,6 +103,8 @@ def _policy_non_values(text: str) -> str:
                 following += 1
             is_key = header or (following < len(text) and text[following] in ".=")
             if not is_key:
+                if values is not None:
+                    values.append(text[start:pos])
                 projected[start:pos] = ["\n" if c == "\n" else " " for c in text[start:pos]]
             continue
         if char == "[" and not in_value and depth == 0:
@@ -117,6 +119,27 @@ def _policy_non_values(text: str) -> str:
             in_value = header = False
         pos += 1
     return "".join(projected)
+
+
+def raw_policy_object_hit(policy: bytes) -> bool:
+    """Scan malformed policy without mistaking complete string-value identities for secrets.
+
+    Parse each lexical string separately, so broken surrounding TOML cannot give comments,
+    keys or embedded credential substrings a whole-value identity exemption. Unsafe/undecoded
+    policy bytes still follow the caller's withholding rule.
+    """
+
+    text = policy.decode("utf-8", "replace")
+    values: list[str] = []
+    non_values = _policy_non_values(text, values)
+    decoded = []
+    for literal in values:
+        try:
+            decoded.append(tomllib.loads("value = " + literal)["value"])
+        except (ValueError, RecursionError):
+            decoded.append(literal)
+    return any(p.search(text) for p in CREDENTIAL_PATTERNS) or secret_detected(decoded) or any(
+        _entropy(token) >= ENTROPY_BITS for token in _TOKEN.findall(non_values))
 
 
 def _decoded_keys(value: Any) -> list[str]:
@@ -392,7 +415,7 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
         if mode.get("mode") == "LEGACY" and not mode.get("protocol"):
             problems.append(f"LEGACY mode of {subject} names no protocol p")
     try:
-        parsed = Policy.parse(policy)
+        parsed = Policy.parse(policy, system=spec.system)
     except (ValueError, UnicodeDecodeError) as exc:
         problems.append(f"policy: {exc}")
     else:
@@ -547,7 +570,7 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     problems = genesis_violations(record) + [f"record: {p}" for p in record_violations(record, schema=1)] + entry_violations(entry)
     try:  # R14 again at admission, over the objects the ruleset names
         problems += _object_problems(policy, analyzers)
-        problems += list(pem_root_problems(genesis["fields"]["structure"], Policy.parse(policy)))
+        problems += list(pem_root_problems(genesis["fields"]["structure"], Policy.parse(policy, system=genesis["ruleset"]["system"])))
     except (ValueError, UnicodeDecodeError, KeyError, TypeError) as exc:
         problems.append(f"policy: {exc}")
     if key.key_id not in {k["id"] for k in genesis["fields"]["trust_roots"]["admission_keys"]}:

@@ -630,10 +630,11 @@ class MissingRecords:
                     domain = self.s.view.structure.domain(subject) if subject in self.s.view.structure.units else None
                     at = self.s.position_of(rid)
                     then = policy_at(self.s.h, at)
-                    owner = self.s.policy.get(domain, 'owner', None)
-                    # Stakeholder designation is intentionally not read here.
-                    if record['actor_class'] != 'HUMAN' or record['actor'] != owner \
-                            or then is None or record['actor'] != then.get(domain, 'owner', None):
+                    def eligible(policy):
+                        return policy is not None and (record['actor'] == policy.get(domain, 'owner', None)
+                            or record['actor'] in policy.get(domain, 'missing_record_stakeholders', ()))
+                    if record['actor_class'] != 'HUMAN' or not eligible(self.s.policy) or not eligible(then) \
+                            or record['actor'] not in self.d.a.trust.humans:
                         reasons.add('UNAUTHORIZED_HUMAN')
                     if not self.d.j.independent_of_subject(rid, self.target):
                         reasons.add('NONINDEPENDENT_SUBJECT')
