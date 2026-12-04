@@ -9,6 +9,7 @@ import hashlib
 import tomllib
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 from ssds.derivation import (KNOWN_ANALYZER_SETS, History, Policy, State, Support, Workflow,
@@ -223,13 +224,15 @@ def prepare_adoption(admission, actor: str, policy: bytes) -> PreparedAdoption:
     if known is None:
         raise AdoptionInvalid('SCHEMA_UNSUPPORTED', 'previous analyzer set is unknown')
     fields = {**old, 'policy': digest(policy), 'analyzers': sorted(known)}
+    # A later re-enrollment is a fresh signed intent, not the earlier lifecycle record.
     record = with_id({'schema': active_schema(chain.entries), 'kind': 'RULESET_ADOPTION', 'target': None,
                       'outcome': None, 'actor': actor, 'actor_class': 'HUMAN', 'binding': None,
                       'basis': [], 'supersedes': [], 'reason': [], 'frame': 'ADMITTED', 'fields': fields,
                       'refs': [], 'provenance': None,
                       'ruleset': {**{k: old[k] for k in ('system', 'policy')},
                                   'analyzers': next(d for d, s in KNOWN_ANALYZER_SETS.items() if s == known)},
-                      'governs': chain.genesis['governs'], 'recorded_at': chain.genesis['recorded_at']})
+                      'governs': chain.genesis['governs'],
+                      'recorded_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')})
     objects = {fields['policy']: policy}
     obs = admission._expected(chain.entries)
     return PreparedAdoption(record, impact(admission, chain, record, objects, obs), objects)

@@ -445,3 +445,15 @@ class RefusalReadback(AdoptionFixture):
         h.chain.entries[refusal.position].entry['admission']['refused'][0]['reasons'] = ['SCHEMA_POLICY']
         with self.assertRaisesRegex(ValueError, 'does not reconstruct'):
             policy_refusal_detail(h, refusal.position)
+
+
+class RepeatedIntent(AdoptionFixture):
+    def test_h02_h08_repeated_enrollment_and_removal_prepare_fresh_intents(self):
+        original = self.policy_bytes()
+        enrolled = self.policy([human_key_id(self.public_b)])
+        ids = []
+        for data in (enrolled, original, enrolled, original):
+            _, prepared = self.enact(data)
+            ids.append(prepared.record['id'])
+            self.assertEqual(self.policy_bytes(), data)
+        self.assertEqual(len(set(ids)), 4)
