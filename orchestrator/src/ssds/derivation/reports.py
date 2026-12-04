@@ -321,8 +321,11 @@ class Reports:
             wants_attention = (kind == "HUMAN_QUESTION" or materiality in ("MATERIAL", "CRITICAL")
                                or (kind == "CHALLENGE" and (record.get("fields") or {}).get("serious")))
             request, _ = self.w.coverage_requests.parsed.get(rid, (None, ()))
-            reading_wait = request is not None and request.applies(self.s) \
-                and self.w.readiness(request.obligation).state == 'WAITING'
+            requested = self.w
+            if request is not None and self.s.frame is None and isinstance(request.frame, dict):
+                requested = self.w.request_workflow(request.frame['transformation'], request.obligation.id)
+            reading_wait = request is not None and requested is not None and not withdrawn \
+                and request.applies(requested.s) and requested.readiness(request.obligation).state == 'WAITING'
             wants_attention = wants_attention or reading_wait
             if wants_attention:
                 self._notice(self._attention({"report": rid}, materiality, plan, detail), out)

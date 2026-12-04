@@ -1215,6 +1215,11 @@ class Renderer:
                         "allowed_outcomes": "a superseding GATE_DECISION by an authenticated gate holder"})
         out.sort(key=lambda e: (-e["key"]["w"], rank.get(e["key"]["c"], 3), e["key"]["p"], e["obligation"]))
         answer = {"head": self.head, "entries": out, "digest": self.digest_items()}
+        if self.w.coverage_requests.parsed:
+            answer['coverage_requests'] = [{'report': rid, 'diagnostics': list(diagnostics),
+                'binding': {'obligation': request.obligation.id, 'target': request.target, 'frame': request.frame,
+                            'context': request.context, 'run': request.run} if request is not None else None}
+                for rid, (request, diagnostics) in sorted(self.w.coverage_requests.parsed.items())]
         waits_for_enactment = self.w.briefing.pending_enactments()
         if waits_for_enactment:
             answer["enactment_waits"] = [asdict(proof) for proof in waits_for_enactment]

@@ -8,6 +8,7 @@ from ssds.admission.authenticate import authenticate, stored_attestations
 from ssds.admission.request import request_message, binding_digest
 from ssds.derivation import trust_roots
 from ssds.ledger.read import with_id
+from ssds.interface.render import Renderer
 from ._a18_fixture import Investigation
 from ._fixtures import record, sshsig
 from .test_gate_slice2b import GateFrame, without_inherited
@@ -75,5 +76,3 @@ class HumanTransport(Investigation, GateFrame):
         self.assertTrue(auth.ok, auth)
         self.assertIn('AUTH_ACTOR', dict(auth.refused)[rec['id']])
 
-
-from ssds.interface.render import Renderer

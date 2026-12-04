@@ -1,5 +1,6 @@
 """A18 request/reader/lifecycle contrasts on signed retained histories."""
 import copy
+import json
 from ssds.admission.request import request_message
 from ssds.derivation import missing_record_source
 from ssds.dispatcher.journal import Journal
@@ -47,7 +48,10 @@ class Controls(Investigation, GateFrame):
                     ('report-frame', original, {'frame': self.frame_name()}),
                     ('wrong-carrier', original, {'target': {'records': [self.gate_workflow().s.of_kind('MODE_TRANSITION')[0]]}})]
         for key, value in [('version', 2), ('version', True), ('extra', 1), ('run', None),
-                           ('frame', {'transformation': 'sha256:' + 'f'*64})]:
+                           ('frame', None), ('frame', {'transformation': 'sha256:' + 'f'*64}),
+                           ('frame', {**original['frame'], 'rebases': self.x,
+                                      'base': self.result['target']['base'], 'candidate': self.result['target']['candidate'],
+                                      'adopts': []})]:
             variants.append((key, {**original, key: value}, {}))
         for key in ('subject', 'scope_id', 'rev'):
             bad = copy.deepcopy(original)
@@ -59,6 +63,8 @@ class Controls(Investigation, GateFrame):
                 w = self.gate_workflow()
                 self.assertFalse([o for o in w.of_kind('INVESTIGATE') if o.params.get('request') == q['id']])
                 self.assertTrue(w.coverage_requests.parsed[q['id']][1])
+                self.assertIn(w.coverage_requests.parsed[q['id']][1][0],
+                              json.dumps(Renderer(w, {}, lambda *_: None).inspector()))
         q, request, got = self.submit_q(original)
         w = self.gate_workflow()
         self.assertEqual(len(w.of_kind('INVESTIGATE')), 1)
@@ -70,6 +76,9 @@ class Controls(Investigation, GateFrame):
         obligations = self.gate_workflow().of_kind('INVESTIGATE')
         self.assertEqual({o.params['request'] for o in obligations}, {q['id'], q2['id']})
         self.assertNotEqual(obligations[0].id, obligations[1].id)
+        ordinary, _, _ = self.submit_q(original, reason=['DEFECT'])
+        self.assertFalse([o for o in self.gate_workflow().of_kind('INVESTIGATE')
+                          if o.params.get('request') == ordinary['id']])
 
     def test_a18_2_issue_uses_actual_closed_session_and_rejects_author_inputs(self):
         q = self.request_reading()
@@ -99,6 +108,8 @@ class Controls(Investigation, GateFrame):
         q = self.request_reading()
         w = self.gate_workflow()
         o, = w.of_kind('INVESTIGATE')
+        self.assertEqual(w.subject_of(o), 's1')
+        self.assertTrue(w._open(o))
         request = w.coverage_requests.request_for(o)
         source = missing_record_source(w, o.target)
         population = [row['source'] for row in source['sources']]
@@ -147,6 +158,9 @@ class Controls(Investigation, GateFrame):
             Journal(self.home, 'demo').finished(issued.envelope['task_id'])
         result, got, _, issued = self.reading(q, changes={'basis': []}, claim=False, expect=False)
         self.assertIn('BASIS_MINIMUM', dict(got.refused).get(result['id'], ()), got)
+        Journal(self.home, 'demo').finished(issued.envelope['task_id'])
+        result, got, _, _ = self.reading(q, changes={'frame': 'ADMITTED'}, claim=False, expect=False)
+        self.assertIn('REF_TRANSFORMATION', dict(got.refused).get(result['id'], ()), got)
 
     def test_a18_6_gate_evidence_reading_owes_its_null_envelope(self):
         q = self.request_reading()
@@ -165,6 +179,26 @@ class Controls(Investigation, GateFrame):
         self.assertFalse(w.of_kind('INVESTIGATE'))
         self.assertTrue(any(a.target == {'report': q['id']} for a in w.of_kind('HUMAN_ATTENTION')))
 
+    def test_a18_7_blocking_challenge_withholds_the_request_work(self):
+        q = self.request_reading()
+        challenge = record('CHALLENGE', actor=self.human(), target={'record': q['id']},
+                           fields={'blocking': True, 'serious': False, 'inquiry': 'EXPLORATORY'})
+        self.assertIn(challenge['id'], self.send_human([challenge]).admitted)
+        self.assertFalse(self.gate_workflow().of_kind('INVESTIGATE'))
+
+    def test_a18_5_system_reader_of_legacy_content_uses_the_a18_contract_brief(self):
+        self.gate_frame = False
+        q = self.request_reading()
+        w = self.gate_workflow()
+        o, = w.of_kind('INVESTIGATE')
+        renderer = Renderer(w, {}, lambda *_: None)
+        self.assertEqual(renderer.governs(o)['mode'], 'NATIVE')
+        text = renderer.brief(o).text
+        self.assertIn('A18 coverage investigation', text)
+        self.assertIn('null_envelope', text)
+        self.assertIn(q['id'], text)
+        self.reading(q)
+
     def test_a18_2_admission_rejects_a_signed_reader_with_author_inputs(self):
         q = self.request_reading()
         w = self.gate_workflow()
@@ -176,6 +210,28 @@ class Controls(Investigation, GateFrame):
         self.assertEqual(self.gate_workflow().discharge(o), 'OPEN')
         self.assertFalse([row for row in missing_record_source(self.gate_workflow(), o.target)['witnesses']
                           if row['result'] == result['id'] and row['eligible']])
+
+    def test_a18_6_serve_does_not_resume_a_misrouted_signed_launch(self):
+        from ssds.dispatcher.serve import ServePass, PassReport, KEPT
+        q = self.request_reading()
+        w = self.gate_workflow()
+        o, = w.of_kind('INVESTIGATE')
+        author = self.task.attestation['session']
+        _, got, _, issued = self.reading(q, claim=False, expect=False, inputs=[author], check_issue=False)
+        self.assertFalse(got.admitted)
+        journal = Journal(self.home, 'demo')
+        pos = issued.envelope['issued_at_position']
+        journal.intent(issued.envelope['task_id'], o.id, pos, self.admission.chain().entries[pos].digest)
+        journal.issued(issued.envelope['task_id'], issued.binding())
+        journal.handed(issued.envelope['task_id'])
+        journal.suspend(issued.envelope['task_id'], 'misrouted signed launch', reports=())
+        intent = next(t for t in journal.open_tasks() if t['task_id'] == issued.envelope['task_id'])
+        loop = ServePass(self.home, 'demo', self.admission.chain, self.trees,
+            lambda: self.admission.qualification(self.admission.chain()), self.admit, lambda task: issued,
+            ancestry=self.graph, parents=self.admission.parents)
+        report = PassReport()
+        self.assertEqual(loop._eligibility(self.gate_workflow(), intent, report), KEPT)
+        self.assertTrue(report.kept)
 
     def test_a18_5_known_author_agent_can_request_without_reader_authority(self):
         value = self.valid_value()
@@ -302,3 +358,42 @@ class NoAuthorProof(Controls):
         ack = record('HUMAN_DECISION', actor=self.human(), target={'obligation': attention.id}, outcome='ACKNOWLEDGE')
         self.assertIn(ack['id'], self.send_human([ack]).admitted)
         self.assertEqual(self.gate_workflow().readiness(o).state, 'WAITING')
+
+
+class NoAuthorProofD3(NoAuthorProof):
+    DOMAIN = 'D3'
+
+
+@without_inherited
+class BindingDrift(Controls):
+    DOMAIN = 'D3'
+
+    def test_a18_7_null_run_does_not_retarget_changed_content_in_the_same_context(self):
+        from ._fixtures import commit
+        q = self.request_reading()
+        bound = self.gate_workflow().coverage_requests.parsed[q['id']][0]
+        self.assertIsNone(bound.run)
+        (self.product / 'pkg/new.py').write_text('new = 1\n')
+        moved = commit(self.product, 'unrelated addition inside the requested subject')
+        request = self.request([], base_position=self.last().position)
+        request['binding'] = {'human': {'actor': self.human(),
+                            'signature': sshsig(self.private, request_message(request))}}
+        self.admission.admit(request, moved)
+        w = self.gate_workflow()
+        self.assertNotEqual(w._triple('s1'), bound.target)
+        self.assertFalse(bound.applies(w.s))
+        self.assertNotIn(bound.obligation.id, {o.id for o in w.of_kind('INVESTIGATE')})
+
+    def test_a18_5_request_diagnostic_when_the_named_frame_no_longer_exists(self):
+        from ._fixtures import commit
+        value = self.valid_value()
+        (self.product / 'pkg/a.py').write_text('conflict = 3\n')
+        moved = commit(self.product, 'conflicting foreign observation')
+        request = self.request([], base_position=self.last().position)
+        request['binding'] = {'human': {'actor': self.human(),
+                            'signature': sshsig(self.private, request_message(request))}}
+        self.admission.admit(request, moved)
+        q, _, _ = self.submit_q(value)
+        w = self.w()
+        self.assertFalse([o for o in w.of_kind('INVESTIGATE') if o.params.get('request') == q['id']])
+        self.assertIn('requested frame does not exist', w.coverage_requests.parsed[q['id']][1])
