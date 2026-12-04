@@ -408,15 +408,29 @@ class GateBound(TestCase):
 
     def positive(self, domain):
         from ._a18_fixture import Investigation
+        from ._gate_consumers import acceptance_task, checkpoint, replay, followup_task
         with self.fenced_gated(domain) as f:
             q = Investigation.request_reading(f)
             Investigation.reading(f, q)
             gate = f.admitted(f.decide())
+            acceptance_task(f, 's1', agent_kind=None)
+            saved = checkpoint(f)
             accepted = f.acceptance("s1", basis=[on_record(f.revising["id"], mode="standing")])
             d = f.workflow().d
             self.assertEqual((d.valid("s1"), d.s.tenure("s1"), f.gate()), (T, f.n, (T, "DISCHARGED")))
             self.assertEqual((d.acceptances("s1"), d.eligible_gate_decisions("s1", "ordinary")),
                              ([accepted["id"]], [gate["id"]]))
+            acceptance_task(f, 's1', expected=False)
+            self.assertEqual(f.classes()[f.n], OVERTAKEN)
+            self.assertEqual(f.state().integrated[f.task.envelope['task_id']], f.n)
+            # The human fence decision requests reapplication, without doing it.
+            other = f.incarnation()
+            got = other.admit(f.decision_request(f.fence_attention(f.n), 'ACCEPT'))
+            self.assertEqual(got.refused, (), got)
+            self.assertEqual(f.route(), 're-dispatch')
+            followup_task(f, 'AUTHOR')
+            self.assertEqual((f.workflow().d.valid('s1'), f.state().tenure('s1')), (T, f.n))
+            replay(f, ('s1',), (accepted['id'],), saved)
 
     def test_t9_t24_d1_third_exit_through_its_gate_blocking(self):
         self.positive("D1")

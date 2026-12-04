@@ -638,6 +638,8 @@ class GateBound(TestCase):
         The first tenure's gate and review answer nothing in the second, though the bytes are the same. The first
         carrier writes those bytes: no agent can witness coverage of content whose author is unknown."""
         from ._gate_decisions import gated_recut
+        from ._gate_consumers import acceptance_task, checkpoint, replay
+        from ._scenario import on_record
         with fixture(gated_recut(domain)) as f:
             def cutover(item):
                 if item == "item":
@@ -646,10 +648,14 @@ class GateBound(TestCase):
                     f.assessed_carrier(item, {"pkg/a.py": "a = 2\n"})  # its result precedes c2, in the earlier run
                     f.cutover(f.cutover_record())
                 self.assertEqual(f.gate(), (F, "OPEN"))
-                found = f.gate_then_accept()
+                revising = f.covering_review()
+                gate = f.admitted(f.decide())
                 self.assertEqual(f.gate(), (T, "DISCHARGED"))
+                acceptance_task(f, 's1', frame=f.x)
+                accepted = f.acceptance('s1', frame=f.frame(), basis=[on_record(revising['id'], mode='standing')])
+                acceptance_task(f, 's1', frame=f.x, expected=False)
                 f.review()
-                return (*found, f.frame_workflow().s.runs.rid("s1"))
+                return revising, gate, accepted, f.frame_workflow().s.runs.rid("s1")
             _, gate1, accepted1, run1 = cutover("item")
             k1 = f.publish_change()
             d = f.derive()
@@ -662,6 +668,7 @@ class GateBound(TestCase):
             self.assertEqual(d.eligible_gate_decisions("s1", "ordinary"), [gate2["id"]])
             self.assertEqual(f.frame_workflow().counting("s1"), [revising2["id"]])
             self.assertEqual((f.state().mode_spec("s1"), f.state().tenure("s1")), (LEGACY, kb))
+            saved = checkpoint(f)
             k2 = f.publish_change()
             d = f.derive()
             self.assertEqual((d.s.mode_spec("s1"), d.s.tenure("s1"), d.valid("s1")), (NATIVE, k2, T))
@@ -669,6 +676,8 @@ class GateBound(TestCase):
             self.assertFalse(d.binds_tenure(accepted1["id"], "s1", k2))
             self.assertEqual(d.acceptances("s1"), [accepted2["id"]])
             self.assertLess(k1, k2)
+            acceptance_task(f, 's1', expected=False)
+            replay(f, ('s1',), (accepted1['id'], accepted2['id']), saved)
 
 
 def _item_gated(domain):

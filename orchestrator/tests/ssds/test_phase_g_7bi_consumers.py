@@ -1,6 +1,6 @@
-"""7b-i slice 2 consumer qualification; SD-257 excludes the unimplemented positive gate producer."""
+"""7b-i signed gate consumers; SD-257/265 and accepted slice-2 detailing §8."""
 from contextlib import contextmanager
-from unittest import TestCase, expectedFailure
+from unittest import TestCase
 from ssds.derivation import Support
 from ssds.derivation.cutover import conditions
 from ssds.ledger.read import with_id
@@ -144,20 +144,47 @@ class Consumers(TestCase):
             self.assertEqual([f.state().mode_spec(s) for s in ('s1', 's2')], [LEGACY, LEGACY])
             self.assertEqual(([f.state().tenure(s) for s in ('s1', 's2')], f.ref()), prior)
 
-    @expectedFailure
+    def positive_cutover(self, domain):
+        """Fresh in-run U, actual integration, task consumers and cold/warm replay for each domain."""
+        from ._gate_decisions import gated_recut
+        from ._recutover_fixture import fixture
+        from ._gate_consumers import acceptance_task, checkpoint, replay
+        from ssds.derivation import T, F
+        with fixture(gated_recut(domain)) as f:
+            # The first fully passed U is the old-run control, on the exact restored triple.
+            f.changed_cutover('item', {'pkg/a.py': 'a = 2\n'})
+            _, old_gate, old_acceptance = f.gate_then_accept()
+            f.review(); f.publish_change()
+            old_run = f.state().runs.rid('s1')
+            f.rollback()
+            early = f.assessed_carrier('again', {'pkg/a.py': 'a = 2\n'})
+            f.cutover(f.cutover_record())
+            self.assertNotEqual(f.frame_workflow().s.runs.rid('s1'), old_run)
+            self.assertEqual(f.frame_workflow().d.eligible_gate_decisions('s1', 'ordinary'), [])
+            self.assertEqual(f.gate(), (F, 'OPEN'))
+            revising = f.covering_review()
+            self.assertNotEqual(f.frame_workflow().s.runs.named(early['id'], 's1'),
+                                f.frame_workflow().s.runs.rid('s1'))
+            gate = f.admitted(f.decide())
+            self.assertEqual(gate['target']['subject'], old_gate['target']['subject'])
+            self.assertEqual(f.gate(), (T, 'DISCHARGED'))
+            acceptance_task(f, 's1', frame=f.x)
+            j = f.acceptance('s1', frame=f.frame(), basis=[on_record(revising['id'], mode='standing')])
+            acceptance_task(f, 's1', frame=f.x, expected=False)
+            f.review()
+            saved = checkpoint(f)
+            k = f.publish_change()
+            d = f.derive()
+            self.assertEqual((d.s.mode_spec('s1'), d.s.tenure('s1'), d.valid('s1')), (NATIVE, k, T))
+            self.assertTrue(d.binds_tenure(j['id'], 's1', k))
+            self.assertFalse(d.binds_tenure(old_acceptance['id'], 's1', k))
+            self.assertEqual(d.eligible_gate_decisions('s1', 'ordinary'), [gate['id']])
+            self.assertEqual(d.s.runs.named(revising['id'], 's1'), d.s.runs.rid('s1'))
+            acceptance_task(f, 's1', expected=False)
+            replay(f, ('s1',), (old_acceptance['id'], j['id']), saved)
+
     def test_t16_positive_gate_disclosed_unexecuted_sd257(self):
-        """SD-257; SC-7BI-BUILD-GATE-1: positive real Admission gate cell owed to 7b-0, not a passing proxy."""
-        with native_fixture('D2', gates=True) as f:
-            _, r, _ = assessed(f)
-            gate = gate_record(f, r)
-            got = admit_gate(f, gate)
-            if gate['id'] not in got.admitted:
-                self.assertEqual((got.decision, got.reasons), ('REJECT', ()))
-                self.assertEqual(dict(got.refused).get(gate['id']), ('SCHEMA_UNSUPPORTED',))
-            # Companion test pins today's refusal. This cell becomes an
-            # unexpected success requiring removal of expectedFailure at 7b-0.
-            self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
-            f.publish_change()
+        self.positive_cutover('D2')
 
     def test_frame_request_keeps_admitted_judgments_at_held_workflow(self):
         """7a slice4 N1/review8230421 N1, §7.5: request context cannot change ADMITTED judgment context."""
@@ -176,30 +203,70 @@ class Consumers(TestCase):
             got = f.admit(request)
             self.assertIn(r['id'], got.admitted)
 
-    @expectedFailure
     def test_t16_d1_positive_gate_disclosed_unexecuted_sd257(self):
-        """SD-257/SC-7BI-BUILD-GATE-1: D1 positive gate through real Admission remains owed."""
-        with native_fixture('D1', gates=True) as f:
-            _, r, _ = assessed(f)
-            gate = gate_record(f, r)
-            got = admit_gate(f, gate)
-            if gate['id'] not in got.admitted:
-                self.assertEqual((got.decision, got.reasons), ('REJECT', ()))
-                self.assertEqual(dict(got.refused).get(gate['id']), ('SCHEMA_UNSUPPORTED',))
-            self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
-            f.publish_change()
+        self.positive_cutover('D1')
 
-    @expectedFailure
     def test_t21_positive_gate_disclosed_unexecuted_sd257(self):
-        """SD-257/SC-7BI-BUILD-GATE-1: two-subject ordinary-gate cell has no passing producer today."""
-        with two_subject_gate_fixture() as (f, w):
-            gates = w.of_kind('GATE')
-            self.assertEqual(len(gates), 2)
-            for g in gates:
-                gate = gate_record(f, workflow=w, obligation=g)
-                got = admit_gate(f, gate)
-                if gate['id'] not in got.admitted:
-                    self.assertEqual((got.decision, got.reasons), ('REJECT', ()))
-                    self.assertEqual(dict(got.refused).get(gate['id']), ('SCHEMA_UNSUPPORTED',))
-                self.assertIn(gate['id'], got.admitted, 'SD-257: current SCHEMA_UNSUPPORTED refusal')
-            f.publish_change()
+        """Independent signed U cores, one-missing all-or-none wait, and clean-rebased publication."""
+        from ._cutover4_integration_fixture import TwoSubjects, integration_fixture
+        from ._cutover4_dispatch_fixture import Cutover4DispatchFixture
+        from ._gate_consumers import acceptance_task, checkpoint, replay, schema_two
+        from ._a18_fixture import Investigation
+        from ssds.derivation import T
+        class Gated(TwoSubjects):
+            BLOCK = TwoSubjects.BLOCK.replace('kind = "AUTHOR"', 'kind = "AUTHOR"\ngates=["ordinary"]')
+            frame_workflow = Cutover4DispatchFixture.frame_workflow
+
+            def extra_policy(self):
+                return super().extra_policy().replace('\n\n[legacy_owners]',
+                    f'\ngates=["ordinary"]\ngate_holders=["{self.human()}"]\n\n[legacy_owners]')
+
+        with integration_fixture(schema_two(Gated)) as f:
+            f.proposal(); f.proposal(subject='s2'); f.prepare(files={'pkg/a.py': 'a = 2\n'})
+            f.cutover(); f.cutover(f.cutover_record(subject='s2'))
+            f.equivalence()  # the changed s1 representation; s2 stays unchanged
+            admission = f.composed()  # initializes the real integration ref
+            saved = checkpoint(f)
+            decisions, accepted = [], []
+            for subject in ('s1', 's2'):
+                f.SUBJECT = subject
+                Investigation.reading(f, Investigation.request_reading(f))
+                decision = f.admitted(f.decide())
+                decisions.append(decision)
+                self.assertEqual(f.gate(), (T, 'DISCHARGED'))
+                if subject == 's1':
+                    acceptance_task(f, subject, frame=f.x)
+                    accepted.append(f.acceptance(subject, frame=f.frame()))
+                acceptance_task(f, subject, frame=f.x, expected=False)
+                if subject == 's1':
+                    acceptance_task(f, 's2', frame=f.x)
+                    accepted.append(f.acceptance('s2', frame=f.frame()))
+                    f.review()
+                    self.assertEqual(f.due().unmet, ('gates',))
+                    from ssds.admission.engine import integration_frame
+                    held = Support(f.state())
+                    self.assertTrue(all(not q.missing for q in conditions(held, integration_frame(f.cand, held))))
+                    before = (f.head(), f.ref(), tuple(f.state().tenure(s) for s in ('s1', 's2')))
+                    refused = admission.admit(f.integrating_request())
+                    self.assertEqual(refused.decision, 'REJECT')
+                    self.assertIn('OBLIGATION_PREDICATE_UNMET', refused.reasons)
+                    self.assertEqual((f.head(), f.ref(), tuple(f.state().tenure(s) for s in ('s1', 's2'))), before)
+                    self.assertEqual([f.state().mode_spec(s) for s in ('s1', 's2')], [LEGACY, LEGACY])
+            self.assertNotEqual(decisions[0]['target']['core'], decisions[1]['target']['core'])
+            carrier = f.saved_carrier()
+            # A disjoint ordinary head change forces the integration owner to derive final Y.
+            f.prepare('concurrent', {'design.md': '# Design\n\nRebase head.\n'})
+            f.review(); f.publish_change()
+            f.restore_carrier(carrier)
+            from ssds.admission.engine import integration_frame
+            final = integration_frame(f.cand, Support(f.state()))
+            self.assertEqual(final.x.rebases, f.x)
+            k = f.publish_change(integrates=final.x.id)
+            self.assertNotEqual(f.last().entry['admission']['integrates'], f.x)
+            for subject, j, gate in zip(('s1', 's2'), accepted, decisions):
+                d = f.derive()
+                self.assertEqual((d.s.mode_spec(subject), d.s.tenure(subject), d.valid(subject)), (NATIVE, k, T))
+                self.assertTrue(d.binds_tenure(j['id'], subject, k))
+                self.assertEqual(d.eligible_gate_decisions(subject, 'ordinary'), [gate['id']])
+                acceptance_task(f, subject, expected=False)
+            replay(f, ('s1', 's2'), tuple(j['id'] for j in accepted), saved)
