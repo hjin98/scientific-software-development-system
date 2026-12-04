@@ -3,7 +3,7 @@
 Proposed under SSDP 7.2.1 and SD-296; not accepted, applied or authority to build.
 The legacy process accepts its content; SSDS approves its item's work on it.
 Use existing imports and gates, with their existing exact-triple reuse rules.
-An item's gates do not apply to its plan, the manifest or other content that no one accepts.
+An item's gates do not apply to a plan, the manifest, policy, or unclassified or external content; every other check on those stays.
 No new work binding, record, basis requirement or evidence-core format is needed.
 SC-LG-1 stays open pending text acceptance, implementation and qualification of both effects.
 
@@ -25,7 +25,7 @@ Append to **C §10.4**:
 
 > **A19 effect 2 — SSDS work approval.** The gates an item requires on LEGACY subjects are derived and decidable as on NATIVE subjects, using the existing `GATE` obligation, exact gate/subject triple, eligible human holder, showing, `GATE_DECISION` and minimum `gterm`. On LEGACY subjects these gates are read by the item's gate term only; the holder approves SSDS work, not legacy-content acceptance. No additional import prerequisite is imposed on the gate: until a current legacy acceptance is imported, the changed content lacks that acceptance for validity, without adding a new integration condition. Existing required premises still apply. Existing acting, supersession, currency, revalidation and qualification rules apply; only NATIVE D1/D2 subjects bind a revision run. An eligible native decision surviving rollback counts for the item's gate on the unchanged triple; old acceptance imports do not revive. Required gates on retained subjects remain owed. All remaining discharge, review, conformance, evidence and integration terms, and §5.10's adverse reach and relief rules, are unchanged.
 
-> **A19 effect 3 — subjects no one accepts.** An item's gates are read on the subjects that can hold an acceptance. A `PLAN`, `MANIFEST`, `POLICY`, `UNCLASSIFIED` or `EXTERNAL` subject has no `GATE` obligation, so it supplies no item gate term; its changes keep their own authorization and review rules. No other item term changes.
+> **A19 effect 3 — item gate population.** In §10.4's item gate conjunct only, omit subjects of kinds `PLAN`, `MANIFEST`, `POLICY`, `UNCLASSIFIED` and `EXTERNAL`. For every other subject in `subject(o)`, including `LEGACY(p)`, the item's gates remain required even when no `GATE` obligation is open. Keep `subject(o)` and every other item term unchanged, including authorization, review, plan acceptance, protected-surface and mode/enactment requirements.
 
 Append to **C §10.2** after the obligation-kind table: “LEGACY item gates follow §10.4's A19 rule; this derives no native acceptance or native revision-run duty for those subjects.”
 
@@ -49,5 +49,5 @@ Use signed scratch histories through real import, support, item, prepare/show/si
 | Work | A gated item changes LEGACY content: policy-required and item-only required gates can be prepared, shown, signed and read by real integration. Missing gate blocks. Gate/integration may precede import when all other terms hold; content remains invalid until import. |
 | Reuse and rollback | Eligible same-triple decision counts across items and tenure restart, including a surviving native decision after rollback. Fresh legacy import is separately needed for validity. Changed triple, stale premises, abandoned frame and native D1/D2 new run keep their ordinary exclusions. |
 | Mixed modes | LEGACY and NATIVE subjects in one item satisfy the union; omitting either required gate blocks. Prospective cutover retains native run/acceptance requirements and required releases; no meaning-change shortcut. |
-| Subjects no one accepts | An item whose work also changes the manifest integrates once its other subjects' gates pass; a missing gate on a subject that can be accepted still blocks. Slice 3's four structural unit cells (7b-ii T23, 7b-iii T9/T17/T18, D1 and D2) pass. |
+| Item gate population | An item whose work also changes the manifest integrates once its other subjects' gates pass; a missing gate on a subject that can be accepted still blocks. Slice 3's four structural unit cells (7b-ii T23, 7b-iii T9/T17/T18, D1 and D2) pass. |
 | Safeguards and compatibility | Required judgments/evidence, quarantine, loss, scope/tenure, challenge/revocation and adverse judgments retain their restrictions. Stale/QUALIFIED holders enter the minimum; another pass cannot erase them. Unauthorized holder or stale showing fails. Replay frozen `/1`–`/3` unchanged; old cores/receipts acquire no new meaning. |
