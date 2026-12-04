@@ -1,0 +1,1240 @@
+{
+  "candidate": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+  "distinct_mutants": 68,
+  "executions": 71,
+  "first_run": {
+    "killed": 57,
+    "survived": 2
+  },
+  "final_rows": [
+    {
+      "mutant": "reference-hook",
+      "condition": "Admission invokes A18 reference checks",
+      "test": "tests.ssds.test_a18_edges.Population.test_a18_6_exact_content_and_request_identity_are_separate_minimum_basis",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/admission/engine.py",
+          "old": "own += sorted(Workflow(support).coverage_requests.reference_codes(record))",
+          "new": "own += []"
+        }
+      ],
+      "loadavg": "3.18 3.62 4.35 3/5648 6",
+      "seconds": 5.4746900250029285,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/reference-hook.log"
+    },
+    {
+      "mutant": "known-frame-hook",
+      "condition": "historical obligation ids include requested ordinary frames",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_integration_preserves_context_then_ordinary_frame_has_its_own_request",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "frame = there.request_workflow(x)",
+          "new": "frame = there.cutover_workflow(x)"
+        }
+      ],
+      "loadavg": "3.17 3.61 4.34 2/5667 569",
+      "seconds": 34.06972483599384,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/known-frame-hook.log"
+    },
+    {
+      "mutant": "task-frame-hook",
+      "condition": "task resolves its declared requested frame",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_integration_preserves_context_then_ordinary_frame_has_its_own_request",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "framed = self.request_workflow(next(iter(declarations)), envelope.get('obligation_id'))",
+          "new": "framed = self.cutover_workflow(next(iter(declarations)))"
+        }
+      ],
+      "loadavg": "3.58 3.67 4.33 6/5676 5120",
+      "seconds": 33.51780288400187,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/task-frame-hook.log"
+    },
+    {
+      "mutant": "ready-frame-hook",
+      "condition": "ready uses the requested frame",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_integration_preserves_context_then_ordinary_frame_has_its_own_request",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/dispatcher/schedule.py",
+          "old": "workflow = workflow.request_workflow(frame)",
+          "new": "workflow = workflow.cutover_workflow(frame)"
+        }
+      ],
+      "loadavg": "3.67 3.68 4.32 2/5675 9631",
+      "seconds": 30.33099436800694,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/ready-frame-hook.log"
+    },
+    {
+      "mutant": "brief-frame-hook",
+      "condition": "brief uses the requested frame",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_integration_preserves_context_then_ordinary_frame_has_its_own_request",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/dispatcher/schedule.py",
+          "old": "workflow = workflow.request_workflow(frame, task.obligation_id)",
+          "new": "workflow = workflow.cutover_workflow(frame)"
+        }
+      ],
+      "loadavg": "3.93 3.74 4.31 3/5692 13669",
+      "seconds": 30.5544812399894,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/brief-frame-hook.log"
+    },
+    {
+      "mutant": "serve-frame-hook",
+      "condition": "serve projects requested work before retry eligibility",
+      "test": "tests.ssds.test_a18_edges.Population.test_a18_6_retry_keeps_task_identity_and_inconclusive_findings_keep_their_routes",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/dispatcher/serve.py",
+          "old": "if request is not None and isinstance(request.frame, dict):",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.42 3.87 4.34 10/5684 17861",
+      "seconds": 4.890046314991196,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/serve-frame-hook.log"
+    },
+    {
+      "mutant": "result-reader",
+      "condition": "discharge recomputes actual reader",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_7_later_lineage_conflict_withholds_force_without_reopening_reading",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "and self.coverage_requests.result_reader(o, record)['eligible']",
+          "new": "and True"
+        }
+      ],
+      "loadavg": "4.39 3.88 4.34 2/5720 18382",
+      "seconds": 6.637286316996324,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/result-reader.log"
+    },
+    {
+      "mutant": "result-valid",
+      "condition": "discharge needs a current conformant result",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_7_blocked_reading_has_no_discharge_force",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "and self.d.current(rid) > F and self.conformance(rid).clean \\",
+          "new": "and True \\"
+        }
+      ],
+      "loadavg": "4.27 3.86 4.33 2/5641 19096",
+      "seconds": 6.197505864998675,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/result-valid.log"
+    },
+    {
+      "mutant": "answer-conformant",
+      "condition": "nonconformant returns do not freeze an answer",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_6_shortfalls_retry_within_budget_then_route_to_principal",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "there is not None and there.conformance(rid).clean",
+          "new": "there is not None"
+        }
+      ],
+      "loadavg": "4.25 3.86 4.33 3/5646 19759",
+      "seconds": 5.915027285009273,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/answer-conformant.log"
+    },
+    {
+      "mutant": "prospective-tenure",
+      "condition": "prospective tenure uses enactment identity",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_integration_preserves_context_then_ordinary_frame_has_its_own_request",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if s.prospective_tenure(subject):",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "2.87 3.89 5.67 2/6057 21",
+      "seconds": 16.88508001100854,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/prospective-tenure.log"
+    },
+    {
+      "mutant": "integrated-tenure",
+      "condition": "integration preserves enactment tenure identity",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_integration_preserves_context_then_ordinary_frame_has_its_own_request",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if integration is not None and integration.transformation:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.41 3.96 5.66 3/6039 1799",
+      "seconds": 16.89356488600606,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/integrated-tenure.log"
+    },
+    {
+      "mutant": "run-mode",
+      "condition": "run belongs only to native content",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_system_reader_of_legacy_content_uses_the_a18_contract_brief",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if s.mode(subject) == 'NATIVE'",
+          "new": "if True"
+        }
+      ],
+      "loadavg": "4.15 3.85 4.32 8/5654 20408",
+      "seconds": 3.7390003759937827,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/run-mode.log"
+    },
+    {
+      "mutant": "run-domain",
+      "condition": "run belongs only to D1 and D2",
+      "test": "tests.ssds.test_a18_coverage.PolicyGatedD3",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "and s.view.structure.kind(subject) in ('D1', 'D2') else None",
+          "new": "and True else None"
+        }
+      ],
+      "loadavg": "4.06 3.83 4.31 2/5648 20763",
+      "seconds": 5.650073611992411,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/run-domain.log"
+    },
+    {
+      "mutant": "s2-owner",
+      "condition": "S2 does not evaluate request completion",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_integration_preserves_context_then_ordinary_frame_has_its_own_request",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/context.py",
+          "old": "item = there.items.of(authored.get(\"obligation\", \"\"))",
+          "new": "obligation = next((o for o in there.obligations if o.id == authored.get(\"obligation\")), None)\n        item = there.item_of(obligation) if obligation is not None else None"
+        }
+      ],
+      "loadavg": "3.33 3.87 5.57 3/6043 5138",
+      "seconds": 28.281654549995437,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/s2-owner.log"
+    },
+    {
+      "mutant": "activation",
+      "condition": "schema/system activation",
+      "test": "tests.ssds.test_a18_compatibility.Frozen1",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if s.h.ruleset(s.n)['system'] != CUTOVER_RULESET or s.h.schema(s.n) != 2:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.15 3.79 5.49 3/5927 8628",
+      "seconds": 1.3961461680009961,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/activation.log"
+    },
+    {
+      "mutant": "historical-wire",
+      "condition": "report admission schema/system",
+      "test": "tests.ssds.test_a18_compatibility.SchemaOne4.test_a18_9_migration_does_not_relabel_an_opaque_schema1_request",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if record['schema'] != 2 or s.h.ruleset(s.position_of(rid))['system'] != CUTOVER_RULESET:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.22 3.79 5.48 2/5924 8712",
+      "seconds": 1.8938494819885818,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/historical-wire.log"
+    },
+    {
+      "mutant": "sole-reason",
+      "condition": "deliberate FINDING reason",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_closed_content_and_exact_prefix_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if s.record(rid).get('reason') == ['INSPECTABILITY_GAP']",
+          "new": "if True"
+        }
+      ],
+      "loadavg": "3.22 3.79 5.48 2/5933 8806",
+      "seconds": 32.57085464500415,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/sole-reason.log"
+    },
+    {
+      "mutant": "report-frame",
+      "condition": "ADMITTED nonblocking report",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_closed_content_and_exact_prefix_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if record['frame'] != 'ADMITTED' or record['fields'].get('blocking', False):",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.59 3.83 5.44 1/5951 13183",
+      "seconds": 28.151874584000325,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/report-frame.log"
+    },
+    {
+      "mutant": "one-object",
+      "condition": "exactly one tagged object",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_closed_content_and_exact_prefix_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if len(tagged) != 1:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.54 3.80 5.38 5/5938 16920",
+      "seconds": 13.951320660009515,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/one-object.log"
+    },
+    {
+      "mutant": "closed-object",
+      "condition": "closed versioned target grammar",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_closed_content_and_exact_prefix_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if set(value) != {'kind', 'version', 'target', 'frame', 'run'} \\\n                or type(value['version']) is not int or value['version'] != 1 \\\n                or not TARGET_TYPES['triple'](value['target']):",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.56 3.79 5.35 4/5987 17979",
+      "seconds": 29.03834369899414,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/closed-object.log"
+    },
+    {
+      "mutant": "admitted-target",
+      "condition": "exact admitted carrier target",
+      "test": "tests.ssds.test_a18_compatibility.SchemaOne4.test_a18_9_migration_does_not_relabel_an_opaque_schema1_request",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if record['target'] != {'units': [target['subject']]}:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.85 3.84 5.31 5/5991 21944",
+      "seconds": 3.3361642060044687,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/admitted-target.log"
+    },
+    {
+      "mutant": "frame-grammar",
+      "condition": "existing frame grammar",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_closed_content_and_exact_prefix_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "elif _frame_ok(frame):",
+          "new": "elif True:"
+        }
+      ],
+      "loadavg": "3.85 3.84 5.31 3/6024 22094",
+      "seconds": 22.451543048999156,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/frame-grammar.log"
+    },
+    {
+      "mutant": "producer-prefix",
+      "condition": "strictly earlier producer",
+      "test": "tests.ssds.test_a18_edges.CoSubmitted.test_a18_5_producer_in_the_same_admission_entry_is_not_strictly_earlier",
+      "commit": "e02fb02b94d7b41a85e2f56830332eb7410f208a",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if x is None or len(producers) != 1 or producers[0] not in before.records:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.05 3.84 4.31 3/5718 21246",
+      "seconds": 3.2753895380010363,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations-extra/producer-prefix.log"
+    },
+    {
+      "mutant": "producer-context",
+      "condition": "producing task owns enactment",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_closed_content_and_exact_prefix_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if producer['kind'] != 'TASK_RESULT' or producer['target'].get('task') != context \\\n                    or before.enactment(producer['target'].get('transformation')) != context:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.22 3.94 5.28 3/5777 27617",
+      "seconds": 29.029598932989757,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/producer-context.log"
+    },
+    {
+      "mutant": "rebase-descriptor",
+      "condition": "retained rebase descriptor",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_closed_content_and_exact_prefix_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if set(frame) != {'transformation'} and not any(before.record(r)['frame'] == frame for r in before.records):",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.17 3.97 5.24 2/5785 31684",
+      "seconds": 27.62797819300613,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/rebase-descriptor.log"
+    },
+    {
+      "mutant": "frame-exists",
+      "condition": "bound frame exists",
+      "test": "tests.ssds.test_a18_controls.BindingDrift.test_a18_5_request_diagnostic_when_the_named_frame_no_longer_exists",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if bound is None or context is None:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.39 4.03 5.22 4/5769 35457",
+      "seconds": 4.702120095011196,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/frame-exists.log"
+    },
+    {
+      "mutant": "prefix-triple-run",
+      "condition": "exact prefix subject/scope/revision/run",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_closed_content_and_exact_prefix_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if subject not in bound.view.structure.units or not bound.view.structure.units[subject].subject \\\n                or dict(zip(('subject', 'scope_id', 'rev'), bound.subject_triple(subject))) != target \\\n                or value['run'] != run(bound, subject):",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.36 4.03 5.21 3/5769 35932",
+      "seconds": 31.660252936999314,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/prefix-triple-run.log"
+    },
+    {
+      "mutant": "current-triple",
+      "condition": "current exact target",
+      "test": "tests.ssds.test_a18_controls.BindingDrift.test_a18_7_null_run_does_not_retarget_changed_content_in_the_same_context",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if subject not in s.view.structure.units or \\\n                dict(zip(('subject', 'scope_id', 'rev'), s.subject_triple(subject))) != self.target:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.95 3.97 5.15 7/5785 40297",
+      "seconds": 4.700599533010973,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/current-triple.log"
+    },
+    {
+      "mutant": "admitted-context",
+      "condition": "admitted versus prospective context",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_equal_target_in_another_or_admitted_frame_is_not_the_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if s.frame is not None:\n                return False",
+          "new": "if False:\n                return False"
+        }
+      ],
+      "loadavg": "3.88 3.95 5.14 2/5780 40776",
+      "seconds": 4.029232119995868,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/admitted-context.log"
+    },
+    {
+      "mutant": "frame-context",
+      "condition": "same producing enactment",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_equal_target_in_another_or_admitted_frame_is_not_the_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if s.frame.enactment != self.context:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.81 3.93 5.13 2/5802 41011",
+      "seconds": 7.960271394011215,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/frame-context.log"
+    },
+    {
+      "mutant": "integrated-context",
+      "condition": "pending frame has no admitted force",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_equal_target_in_another_or_admitted_frame_is_not_the_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "elif self.context not in s.integrated:",
+          "new": "elif False:"
+        }
+      ],
+      "loadavg": "3.82 3.94 5.12 2/5819 41514",
+      "seconds": 6.039114175000577,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/integrated-context.log"
+    },
+    {
+      "mutant": "tenure-run",
+      "condition": "no return-to-bytes retargeting",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_integration_preserves_context_then_ordinary_frame_has_its_own_request",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "return tenure(s, subject) == self.tenure and run(s, subject) == self.run",
+          "new": "return True"
+        }
+      ],
+      "loadavg": "3.86 3.94 5.11 3/5766 41837",
+      "seconds": 38.72627414199815,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/tenure-run.log"
+    },
+    {
+      "mutant": "loss",
+      "condition": "request loss withholding",
+      "test": "tests.ssds.test_a18_compatibility.Loss",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "and self.s.cont(r.report)",
+          "new": "and True"
+        }
+      ],
+      "loadavg": "3.81 3.92 5.06 4/5774 47439",
+      "seconds": 3.559846074989764,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/loss.log"
+    },
+    {
+      "mutant": "status",
+      "condition": "request block/revocation withholding",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_7_blocking_challenge_withholds_the_request_work",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "and self.s.status1(r.report) not in ('REVOKED', 'BLOCKED')",
+          "new": "and True"
+        }
+      ],
+      "loadavg": "3.75 3.90 5.04 2/5779 47575",
+      "seconds": 4.766494930998306,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/status.log"
+    },
+    {
+      "mutant": "withdrawal",
+      "condition": "ordinary withdrawal",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_7_withdrawal_removes_work_but_keeps_report_floor",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "and not reports.withdrawn(r.report)",
+          "new": "and True"
+        }
+      ],
+      "loadavg": "3.77 3.90 5.04 3/5835 48018",
+      "seconds": 4.691055649993359,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/withdrawal.log"
+    },
+    {
+      "mutant": "admission-prefix",
+      "condition": "historical binding never uses current head",
+      "test": "tests.ssds.test_a18_edges.Tenure.test_a18_7_null_run_does_not_borrow_another_tenure",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "before = Workflow.historical(s.h, position - 1).s",
+          "new": "before = Workflow.historical(s.h, s.n).s"
+        }
+      ],
+      "loadavg": "3.79 3.90 5.03 4/5830 48455",
+      "seconds": 13.092325069999788,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/admission-prefix.log"
+    },
+    {
+      "mutant": "null-run-tenure",
+      "condition": "null run still preserves tenure",
+      "test": "tests.ssds.test_a18_edges.Tenure.test_a18_7_null_run_does_not_borrow_another_tenure",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "return tenure(s, subject) == self.tenure and run(s, subject) == self.run",
+          "new": "return run(s, subject) == self.run"
+        }
+      ],
+      "loadavg": "3.74 3.89 5.01 2/5783 49692",
+      "seconds": 13.186747743995511,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/null-run-tenure.log"
+    },
+    {
+      "mutant": "reader-binding",
+      "condition": "reader keeps request binding",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_equal_target_in_another_or_admitted_frame_is_not_the_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if request is None or not request.applies(s):",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.84 3.91 5.00 4/5847 50923",
+      "seconds": 6.0798349249962484,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/reader-binding.log"
+    },
+    {
+      "mutant": "authors",
+      "condition": "full established content authors, not UNKNOWN substitution",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_2_issue_uses_actual_closed_session_and_rejects_author_inputs",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "authors = self.w.d.j._authors_for(probe, None)(target['subject'], target['rev'])",
+          "new": "authors = frozenset({UNKNOWN})"
+        }
+      ],
+      "loadavg": "3.86 3.91 5.00 2/5804 51256",
+      "seconds": 3.915728346997639,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/authors.log"
+    },
+    {
+      "mutant": "fresh-proof",
+      "condition": "closed fresh reader context",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_2_issue_uses_actual_closed_session_and_rejects_author_inputs",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if lineage_class not in ('ATTESTED_FRESH', 'HUMAN_ATTESTED_FRESH') or not lineage or UNKNOWN in lineage:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.87 3.91 4.99 2/5751 51617",
+      "seconds": 4.394190306993551,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/fresh-proof.log"
+    },
+    {
+      "mutant": "disjointness",
+      "condition": "identity and recorded closure disjointness",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_2_issue_uses_actual_closed_session_and_rejects_author_inputs",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if actor in known or known.intersection(lineage):",
+          "new": "if False:"
+        },
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if UNKNOWN in closure or set(closure).intersection(lineage):",
+          "new": "if UNKNOWN in closure:"
+        }
+      ],
+      "loadavg": "3.88 3.92 4.99 3/5769 52006",
+      "seconds": 4.147358704998624,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/disjointness.log"
+    },
+    {
+      "mutant": "known-proof",
+      "condition": "known authors need recorded proof",
+      "test": "tests.ssds.test_a18_controls.NoAuthorProof",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "reasons.append('known author has no recorded session proof: ' + author)",
+          "new": "pass"
+        }
+      ],
+      "loadavg": "3.89 3.92 4.98 1/5777 52395",
+      "seconds": 4.027764156999183,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/known-proof.log"
+    },
+    {
+      "mutant": "known-closed",
+      "condition": "known author input closure must be closed",
+      "test": "tests.ssds.test_a18_controls.OpenAuthorProof",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if UNKNOWN in closure or set(closure).intersection(lineage):",
+          "new": "if set(closure).intersection(lineage):"
+        }
+      ],
+      "loadavg": "3.98 3.93 4.98 3/5779 52756",
+      "seconds": 4.259736419990077,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/known-closed.log"
+    },
+    {
+      "mutant": "result-frame",
+      "condition": "result declares requested frame",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_6_disallowed_investigator_outcomes_and_missing_basis_refuse",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if not matches:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.98 3.94 4.98 2/5807 53151",
+      "seconds": 14.947296059996006,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/result-frame.log"
+    },
+    {
+      "mutant": "minimum-basis",
+      "condition": "request and content/context minimum",
+      "test": "tests.ssds.test_a18_edges.Population.test_a18_6_exact_content_and_request_identity_are_separate_minimum_basis",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/coverage_requests.py",
+          "old": "if any(entry not in record['basis'] for entry in required):",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "3.99 3.94 4.96 3/5761 54900",
+      "seconds": 5.61914829199668,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/minimum-basis.log"
+    },
+    {
+      "mutant": "derive",
+      "condition": "request adds base obligation",
+      "test": "tests.ssds.test_a18_coverage.AuthorAssessed.test_a18_1_author_assessed_no_review_request_reading_and_gate",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "\n        found += self.coverage_requests.obligations\n",
+          "new": "\n"
+        }
+      ],
+      "loadavg": "4.07 3.96 4.96 2/5775 55463",
+      "seconds": 5.9797445649892325,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/derive.log"
+    },
+    {
+      "mutant": "binding-index",
+      "condition": "real binding owner resolves request",
+      "test": "tests.ssds.test_a18_coverage.AuthorAssessed.test_a18_1_author_assessed_no_review_request_reading_and_gate",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "\n            found += self.coverage_requests.obligations\n",
+          "new": "\n"
+        }
+      ],
+      "loadavg": "3.98 3.94 4.95 2/5775 56030",
+      "seconds": 7.384153352002613,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/binding-index.log"
+    },
+    {
+      "mutant": "open",
+      "condition": "non-item open classification",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_8_request_object_obligation_and_requester_are_not_self_exempt",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "if self.coverage_requests.request_for(o) is not None:\n            return self.discharge(o) == OPEN",
+          "new": "if False:\n            return self.discharge(o) == OPEN"
+        }
+      ],
+      "loadavg": "3.98 3.94 4.95 3/5839 56736",
+      "seconds": 3.833580197999254,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/open.log"
+    },
+    {
+      "mutant": "discharge",
+      "condition": "non-item discharge",
+      "test": "tests.ssds.test_a18_coverage.AuthorAssessed.test_a18_1_author_assessed_no_review_request_reading_and_gate",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "if self.coverage_requests.request_for(o) is not None:\n            return DISCHARGED if self.coverage_result(o) is not None else OPEN",
+          "new": "if False:\n            return DISCHARGED if self.coverage_result(o) is not None else OPEN"
+        }
+      ],
+      "loadavg": "4.39 4.03 4.97 2/5836 57097",
+      "seconds": 7.456175801999052,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/discharge.log"
+    },
+    {
+      "mutant": "readiness",
+      "condition": "non-item readiness",
+      "test": "tests.ssds.test_a18_coverage.AuthorAssessed.test_a18_1_author_assessed_no_review_request_reading_and_gate",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "if self.coverage_requests.request_for(o) is not None:\n            if self.coverage_answer(o) is not None:",
+          "new": "if False:\n            if self.coverage_answer(o) is not None:"
+        }
+      ],
+      "loadavg": "4.33 4.03 4.96 5/5762 57809",
+      "seconds": 6.134504585003015,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/readiness.log"
+    },
+    {
+      "mutant": "answered",
+      "condition": "later ineligibility grants no reread",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_7_later_lineage_conflict_withholds_force_without_reopening_reading",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "if self.coverage_answer(o) is not None:",
+          "new": "if self.coverage_result(o) is not None:"
+        }
+      ],
+      "loadavg": "4.30 4.03 4.95 1/5781 58376",
+      "seconds": 6.898114301991882,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/answered.log"
+    },
+    {
+      "mutant": "subject",
+      "condition": "subject binding in briefs",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_8_request_object_obligation_and_requester_are_not_self_exempt",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "if self.coverage_requests.request_for(o) is not None:\n            return target['subject']",
+          "new": "if False:\n            return target['subject']"
+        }
+      ],
+      "loadavg": "4.27 4.03 4.95 2/5795 59090",
+      "seconds": 3.979195210005855,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/subject.log"
+    },
+    {
+      "mutant": "general-frame",
+      "condition": "ordinary requested transformation path",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_integration_preserves_context_then_ordinary_frame_has_its_own_request",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "        if requests:\n            framed = self._frame_support(transformation)",
+          "new": "        if False:\n            framed = self._frame_support(transformation)"
+        }
+      ],
+      "loadavg": "4.57 4.09 4.96 2/5830 59451",
+      "seconds": 29.07488513000135,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/general-frame.log"
+    },
+    {
+      "mutant": "rebase-issue",
+      "condition": "issue prefix uses original bound context",
+      "test": "tests.ssds.test_a18_binding.Integration.test_a18_7_clean_rebase_after_issue_and_request_on_the_rebase",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/workflow.py",
+          "old": "original = request.frame['transformation'] if request is not None \\\n                    and isinstance(request.frame, dict) else next(iter(declarations))",
+          "new": "original = next(iter(declarations))"
+        }
+      ],
+      "loadavg": "4.53 4.13 4.95 2/5813 63273",
+      "seconds": 10.685551894988748,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/rebase-issue.log"
+    },
+    {
+      "mutant": "slots",
+      "condition": "A18 contract slots",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_6_gate_evidence_reading_owes_its_null_envelope",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/conformance.py",
+          "old": "slots = ['claims', 'findings', 'unverified_assumptions', 'null_envelope']",
+          "new": "slots = ['claims', 'findings', 'unverified_assumptions']"
+        }
+      ],
+      "loadavg": "4.53 4.14 4.94 6/5758 64204",
+      "seconds": 5.547453253006097,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/slots.log"
+    },
+    {
+      "mutant": "governing",
+      "condition": "brief and basis contain exact target content",
+      "test": "tests.ssds.test_a18_edges.Population.test_a18_6_exact_content_and_request_identity_are_separate_minimum_basis",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/briefing.py",
+          "old": "if self.w.coverage_requests.request_for(o) is not None:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.57 4.16 4.94 2/5766 64757",
+      "seconds": 4.1106221259979066,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/governing.log"
+    },
+    {
+      "mutant": "admission-reader",
+      "condition": "authorization rechecks actual result reader",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_2_admission_rejects_a_signed_reader_with_author_inputs",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/admission/authorize.py",
+          "old": "if is_coverage(obligation) and kind == 'TASK_RESULT':",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.60 4.17 4.94 2/5783 65134",
+      "seconds": 5.548777531002997,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/admission-reader.log"
+    },
+    {
+      "mutant": "issue-reader",
+      "condition": "actual selected launch checked before hand-out",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_2_issue_uses_actual_closed_session_and_rejects_author_inputs",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/dispatcher/schedule.py",
+          "old": "if task.kind == 'INVESTIGATE' and task.contract_revision.get('system') == 'INVESTIGATE':",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.63 4.18 4.94 2/5785 65691",
+      "seconds": 4.2677807410073,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/issue-reader.log"
+    },
+    {
+      "mutant": "serve-reader",
+      "condition": "operational retry keeps selected reader exclusion",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_6_serve_does_not_resume_a_misrouted_signed_launch",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/dispatcher/serve.py",
+          "old": "if workflow.coverage_requests.request_for(o) is not None:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.74 4.21 4.95 3/5840 66080",
+      "seconds": 5.576818389003165,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/serve-reader.log"
+    },
+    {
+      "mutant": "population",
+      "condition": "request obligation linked before result",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_8_request_object_obligation_and_requester_are_not_self_exempt",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/missing_records.py",
+          "old": "for request in self.w.coverage_requests.requests:",
+          "new": "for request in ():"
+        }
+      ],
+      "loadavg": "4.84 4.24 4.96 4/5858 66670",
+      "seconds": 3.943150531005813,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/population.log"
+    },
+    {
+      "mutant": "witness-reader",
+      "condition": "reader exclusion recomputed at witness use",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_7_later_lineage_conflict_withholds_force_without_reopening_reading",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/missing_records.py",
+          "old": "if is_coverage(bound) and not self.w.coverage_requests.result_reader(bound, record)['eligible']:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.86 4.26 4.96 4/5814 67031",
+      "seconds": 6.682918417995097,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/witness-reader.log"
+    },
+    {
+      "mutant": "floor",
+      "condition": "prospective subject floor",
+      "test": "tests.ssds.test_a18_controls.Prospective",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/reports.py",
+          "old": "| ({request.domain} if request is not None else set())",
+          "new": "| set()"
+        }
+      ],
+      "loadavg": "4.79 4.25 4.95 3/5775 67751",
+      "seconds": 4.814699095004471,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/floor.log"
+    },
+    {
+      "mutant": "wait-attention",
+      "condition": "missing reader notification outside plan",
+      "test": "tests.ssds.test_a18_controls.NoAuthorProofD3",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/reports.py",
+          "old": "wants_attention = wants_attention or reading_wait",
+          "new": "wants_attention = wants_attention"
+        }
+      ],
+      "loadavg": "4.72 4.25 4.95 3/5781 68031",
+      "seconds": 3.988926636011456,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/wait-attention.log"
+    },
+    {
+      "mutant": "wait-facts",
+      "condition": "notification exposes exact failed reader facts",
+      "test": "tests.ssds.test_a18_controls.NoAuthorProofD3",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/reports.py",
+          "old": "detail = '; '.join(filter(None, (detail, *requested.readiness(request.obligation).waiting_on)))",
+          "new": "detail = detail"
+        }
+      ],
+      "loadavg": "4.67 4.24 4.94 4/5791 68392",
+      "seconds": 3.710732677995111,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/wait-facts.log"
+    },
+    {
+      "mutant": "budget",
+      "condition": "exhaustion routes to principal/human",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_6_shortfalls_retry_within_budget_then_route_to_principal",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/reports.py",
+          "old": "if reading_wait and self.w.iterations(request.obligation) >= self.s.policy.flow('budget'):",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.61 4.24 4.94 4/5800 68753",
+      "seconds": 9.890557157996227,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/budget.log"
+    },
+    {
+      "mutant": "system-version",
+      "condition": "system reading of legacy content",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_system_reader_of_legacy_content_uses_the_a18_contract_brief",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/interface/render.py",
+          "old": "and self.w.coverage_requests.request_for(o) is None else",
+          "new": "else"
+        }
+      ],
+      "loadavg": "4.44 4.21 4.92 2/5814 69882",
+      "seconds": 3.909269283001777,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/system-version.log"
+    },
+    {
+      "mutant": "diagnostics",
+      "condition": "defects visible even without notification",
+      "test": "tests.ssds.test_a18_controls.Controls.test_a18_5_closed_content_and_exact_prefix_binding",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/interface/render.py",
+          "old": "if self.w.coverage_requests.parsed:",
+          "new": "if False:"
+        }
+      ],
+      "loadavg": "4.44 4.21 4.92 1/5753 70237",
+      "seconds": 32.49173313099891,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/diagnostics.log"
+    },
+    {
+      "mutant": "cache",
+      "condition": "old cache rejected",
+      "test": "tests.ssds.test_a18_binding.Cache",
+      "commit": "c5db0cd141b29f20047afa3432bd18ceb0a395b3",
+      "patch": [
+        {
+          "file": "orchestrator/src/ssds/derivation/history.py",
+          "old": "DERIVATION_VERSION = \"ssds-derivation/29\"",
+          "new": "DERIVATION_VERSION = \"ssds-derivation/28\""
+        }
+      ],
+      "loadavg": "4.50 4.25 4.91 3/5767 74614",
+      "seconds": 6.942517385003157,
+      "exit_code": 1,
+      "result": "KILLED",
+      "log": "/tmp/codex-a18-mutations/cache.log"
+    }
+  ]
+}
