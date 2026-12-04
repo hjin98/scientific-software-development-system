@@ -870,7 +870,7 @@ class Workflow:
             # "Without a valid acceptance": discharged, or provisionally inside a declared scope (§10.4, §10.5).
             accepted = self.discharge(accept) in (DISCHARGED, DISCHARGED_PROVISIONAL)
             needs_gate = []
-            for gate in self.s.policy.get(domain, "gates"):
+            for gate in self.gate_names(subject):
                 if self.d.gterm(subject, gate, self._value) == F:
                     needs_gate.append(gate)
                     out.append(self.gate(subject, gate))
@@ -883,13 +883,44 @@ class Workflow:
     def gate(self, subject: str, gate: str) -> Obligation:
         return make("GATE", {"gate": gate, "subject": self._triple(subject)}, self._run_params(subject), holder=HUMAN)
 
+    @cached_property
+    def _item_gates(self) -> dict[str, set[str]]:
+        """/4 item requirements on retained output subjects and this frame's actual item work (§10.4, §11.5).
+
+        Read accepted, lint-clean items, not arbitrary plan text or another candidate's write scope. The frame's
+        effect-keyed write set includes mode-only cutovers, just as the integrated item predicate does.
+        """
+        out: dict[str, set[str]] = {}
+        if self.s.h.ruleset(self.s.n)["system"] != CUTOVER_RULESET or self.s.h.schema(self.s.n) != 2:
+            return out
+        frame, structure = self.s.frame, self.s.view.structure
+        for item in self.items.all:
+            if not self.issuable(item.unit):
+                continue
+            subjects = set(item.retained_subjects)
+            if frame is not None and any(
+                    self.s.record(r)["target"].get("task") == frame.enactment
+                    and (self.s.record(r).get("binding") or {}).get("obligation") in item._work_obligations
+                    for r in self.s.of_kind("TASK_RESULT")):
+                subjects.update(structure.subj(u) for u in frame.write_set if u in structure.units)
+            for subject in subjects:
+                if subject is not None:
+                    out.setdefault(subject, set()).update(item.item.gates)
+        return out
+
+    def gate_names(self, subject: str) -> tuple[str, ...]:
+        """Policy gates plus applicable /4 item gates. LEGACY gate/acceptance semantics remain fail closed."""
+        policy = self.s.policy.get(self.s.view.structure.domain(subject), "gates")
+        extra = self._item_gates.get(subject, ()) if self._native(subject) else ()
+        return tuple(sorted(set(policy) | set(extra)))
+
     def required_gate(self, target: Any) -> Obligation | None:
-        """The gate a decision on ``target`` is about: policy requires it on that subject's exact current triple. It is
+        """The gate a decision on ``target`` is about: policy or an applicable item requires its exact triple. It is
         read whether or not the gate is owed now, since a further decision may answer an answered gate (§10.3)."""
 
         for subject in self._subjects():
             if self._native(subject) and self.s.view.structure.kind(subject) not in NO_ACCEPT_KINDS:
-                for gate in self.s.policy.get(self.s.view.structure.domain(subject), "gates"):
+                for gate in self.gate_names(subject):
                     found = self.gate(subject, gate)
                     if found.target == target:
                         return found

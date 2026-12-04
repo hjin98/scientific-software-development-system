@@ -50,7 +50,7 @@ class GateFrame(Decisions, clearance.ClearanceFixture):
     def extra_policy(self):
         text = super().extra_policy().replace('gate_holders = [', f'gate_holders = ["{self.peer()}", ')
         return text.replace(f'acceptors = ["{self.human()}"]', 'acceptors = ["class:AGENT"]') \
-            if self.DOMAIN == 'D3' else text
+            if self.DOMAIN in ('D3', 'D4') else text
 
     def setUp(self):
         super().setUp()
@@ -60,13 +60,13 @@ class GateFrame(Decisions, clearance.ClearanceFixture):
 
     def revising_result(self, issued):
         rec = super().revising_result(issued)
-        if self.DOMAIN == 'D3':
+        if self.DOMAIN in ('D3', 'D4'):
             rec['fields']['slots'].pop('revision_assessments', None)
         return rec
 
     def cover(self, *, passing=True, **inventory):
         """The one task bound to exactly this triple examines every source, its result a coverage witness."""
-        _, issued, _ = self.dispatch(kind='ACCEPT' if self.DOMAIN == 'D3' else 'REVIEW_REVISION')
+        _, issued, _ = self.dispatch(kind='ACCEPT' if self.DOMAIN in ('D3', 'D4') else 'REVIEW_REVISION')
         examined = [r['source'] for r in self.source()['sources']]
         own = {'obligation': issued.envelope['obligation_id']}
         inv, objects = self.typed(examined=examined + [own] * (own not in examined), **inventory)

@@ -123,7 +123,7 @@ def salvageable(record: Mapping[str, Any]) -> bool:
 
 
 def gate_reject_salvage_codes(record: Mapping[str, Any], currency: Currency, trial: Any) -> set[str]:
-    """SD-258/SD-259, /4 salvage only: a real policy gate, its holder and its retained core.
+    """SD-258/SD-259, /4 salvage only: a real required gate, its holder and its retained core.
 
     Reference existence includes historical admitted states and known frames (§8.3 step 2). An adverse
     judgment's own currency is irrelevant (§5.10 (d), §8.3 step 6): a late REJECT may name an old gate triple.
@@ -158,7 +158,7 @@ def gate_reject_salvage_codes(record: Mapping[str, Any], currency: Currency, tri
                 and structure.kind(subject) not in NO_ACCEPT_KINDS and context.mode(subject) == "NATIVE" \
                 and context.subject_triple(subject) == key:
             domain = structure.domain(subject)
-            if target["gate"] in context.policy.get(domain, "gates"):
+            if Workflow(Support(context)).required_gate({"gate": target["gate"], "subject": triple}) is not None:
                 break
     else:
         return {"REF_TARGET"}
