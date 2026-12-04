@@ -1123,7 +1123,7 @@ class Admission:
             try:
                 _, objects = selected_policy(history, record, submitted_objects)
                 if showing != adoption_impact(self, chain, record, objects, obs):
-                    raise AdoptionInvalid("REF_ADOPTION", "a fresh complete head-bound impact showing is required")
+                    raise AdoptionInvalid("REF_ADOPTION", "a fresh complete head-bound impact showing is required", objects)
             except AdoptionInvalid as why:
                 # Old systems/schema 1 retain the existing fail-closed boundary, with no new receipt vocabulary.
                 if active_schema(entries) != 2 or history.ruleset(head.position)['system'] != CUTOVER_RULESET:

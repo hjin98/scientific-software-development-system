@@ -633,7 +633,8 @@ class MissingRecords:
                     def eligible(policy):
                         return policy is not None and (record['actor'] == policy.get(domain, 'owner', None)
                             or record['actor'] in policy.get(domain, 'missing_record_stakeholders', ()))
-                    if record['actor_class'] != 'HUMAN' or not eligible(self.s.policy) or not eligible(then):
+                    if record['actor_class'] != 'HUMAN' or not eligible(self.s.policy) or not eligible(then) \
+                            or record['actor'] not in self.d.a.trust.humans:
                         reasons.add('UNAUTHORIZED_HUMAN')
                     if not self.d.j.independent_of_subject(rid, self.target):
                         reasons.add('NONINDEPENDENT_SUBJECT')

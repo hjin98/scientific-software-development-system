@@ -25,18 +25,32 @@ class Grammar(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 Policy.parse(prefix + f'missing_record_stakeholders = {value}\n'.encode(), system='ssds-rules/4')
 
+    def test_h01_invalid_policy_is_not_a_cached_empty_policy(self):
+        for data in (b'', b'schema = 1\ndomains = 7', b'schema = 1\n[domains]\nD1 = 7'):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                Policy.parse(data, system='ssds-rules/4')
+            h = SimpleNamespace(objects={'policy': data},
+                    ruleset=lambda n: {'system': 'ssds-rules/4', 'policy': 'policy'})
+            self.assertIsNone(policy_at(h, 0))
+            self.assertIsNone(policy_at(h, 0))
+        self.assertEqual(Policy.parse(None), Policy({}))
+        self.assertEqual(Policy.parse(b'', system='ssds-rules/3'), Policy({}))
+
     def test_h01_h08_parse_cache_binds_system_in_both_orders(self):
         data = b'schema = 1\n[domains.D1]\nmissing_record_stakeholders = []\n'
         for systems in (('ssds-rules/4', 'ssds-rules/3'), ('ssds-rules/3', 'ssds-rules/4')):
-            h = SimpleNamespace(objects={'same-policy': data}, ruleset=lambda n: {'system': systems[n],
-                                                                                 'policy': 'same-policy'})
+            cache = {}
+            readers = [SimpleNamespace(objects={'same-policy': data}, _policies=cache,
+                        ruleset=lambda n, system=system: {'system': system, 'policy': 'same-policy'})
+                       for system in systems]
+            # Separate pinned readers, sharing only a parse cache for this discriminator; no system transition.
             for n in (0, 1, 0, 1):
-                self.assertEqual(policy_at(h, n) is not None, systems[n] == 'ssds-rules/4')
+                self.assertEqual(policy_at(readers[n], 0) is not None, systems[n] == 'ssds-rules/4')
 
 from dataclasses import replace
 from unittest import mock
 
-from ssds.admission.genesis import GenesisSpec, prepare_genesis
+from ssds.admission.genesis import admit_genesis, prepare_genesis
 from ssds.admission.request import EntryInvalid, AdmissionHalted, BoundaryRefused
 from ssds.admission.ruleset import (AdoptionInvalid, LifecycleRefused, digest, impact, prepare_adoption)
 from ssds.derivation import History, State, Support, Workflow, derive, policy_refusal_detail
@@ -272,3 +286,141 @@ class OldSystem3(OldSystem):
 
 class SchemaOne4(OldSystem):
     SYSTEM = 'ssds-rules/4'
+
+from .test_admission_genesis import GenesisFixture
+from ._fixtures import commit
+from ssds.admission.ruleset import selected_policy
+
+
+class LocalGrammar(GenesisFixture):
+    def test_h01_genesis_uses_requested_system_and_reports_only_local_errors(self):
+        for system in ('ssds-rules/1', 'ssds-rules/2', 'ssds-rules/3', 'ssds-rules/4'):
+            data = b'schema = 1\n[domains.D1]\nmissing_record_stakeholders = []\n'
+            (self.product / '.ssds/policy.toml').write_bytes(data)
+            self.baseline = commit(self.product, 'fixture policy grammar')
+            prepared = prepare_genesis(self.spec(system=system), self.home, self.trees)
+            self.assertEqual(prepared.valid, system == 'ssds-rules/4', prepared.problems)
+            if system != 'ssds-rules/4':
+                self.assertTrue(any(p.startswith('policy:') for p in prepared.problems))
+                self.assertFalse(any('SCHEMA_POLICY' in p for p in prepared.problems))
+            self.assertFalse(self.home.ledger_repository('demo').exists())
+            if system == 'ssds-rules/4':
+                admitted = admit_genesis(self.home, 'demo', sshsig(self.private, prepared.message), fixture_ruleset=True)
+                self.assertIsNotNone(admitted)
+
+
+class AdditionalAdoption(AdoptionFixture):
+    def test_h03_raw_malformed_escaping_record_secret_and_active_version(self):
+        data = b'schema = 1\nx = ["\\u0061"'
+        rec = self.adoption(data)
+        refusal = self.refusal(rec, {digest(data): data}, 'SCHEMA_POLICY')
+        self.assertNotIn(digest(data), self.entries()[-1].objects)
+        self.assertIn('withheld', policy_refusal_detail(self.history(), refusal.position)['detail'])
+        deep = b'schema = 1\nx = ' + b'[' * 2048 + b'1' + b']' * 2048
+        self.refusal(self.adoption(deep), {digest(deep): deep}, 'SCHEMA_BOUND')
+        valid = self.policy(['human:unknown'])
+        rec = self.adoption(valid)
+        secret = with_id({**rec, 'provenance': {'toolchain': '-----BEGIN PRIVATE KEY-----'}})
+        before = len(self.entries())
+        with self.assertRaises(AdoptionInvalid) as got:
+            self.submit_adoption(secret)
+        self.assertEqual(got.exception.code, 'SECRET_DETECTED')
+        self.assertEqual(len(self.entries()), before)
+        self.refusal(at_schema(rec, 1), {digest(valid): valid}, 'SCHEMA_UNSUPPORTED')
+        self.refusal(with_id({**rec, 'frame': {'transformation': 'sha256:' + 'a'*64}}),
+                     {digest(valid): valid}, 'SCHEMA_RECORD')
+
+    def test_h04_unknown_prior_analyzers_policy_and_remainder_are_closed(self):
+        data = self.policy(['human:unknown'])
+        rec = self.adoption(data)
+        with mock.patch.dict('ssds.admission.ruleset.KNOWN_ANALYZER_SETS', {}, clear=True):
+            self.refusal(rec, {digest(data): data}, 'SCHEMA_UNSUPPORTED')
+            with self.assertRaises(AdoptionInvalid) as got:
+                prepare_adoption(self.admission, self.human(), data)
+            self.assertEqual(got.exception.code, 'SCHEMA_UNSUPPORTED')
+        h = self.history()
+        old_digest = h.ruleset(h.last)['policy']
+        # Below the selected-policy validator: model loss/corruption of its supplied retained-content input.
+        # Positive Admission and replay claims use the actual ledger, never this altered input.
+        h.objects.pop(old_digest)
+        with self.assertRaises(AdoptionInvalid) as got:
+            selected_policy(h, rec, {digest(data): data})
+        self.assertEqual(got.exception.code, 'REF_OBJECT')
+        for prior in (b'schema = true', b'broken = [', b'schema = 1\n[domains.D3]\nbad_key = []'):
+            h.objects[old_digest] = prior
+            with self.subTest(prior=prior), self.assertRaises(AdoptionInvalid) as got:
+                selected_policy(h, rec, {digest(data): data})
+            self.assertEqual(got.exception.code, 'SCHEMA_UNSUPPORTED')
+        changed = data + b'\n[domains.D9]\n'
+        self.refusal(self.adoption(changed), {digest(changed): changed}, 'SCHEMA_UNSUPPORTED')
+        # A table created solely for this key is supported, including an empty membership.
+        self.enact(data + b'\n[domains.D4]\nmissing_record_stakeholders = []\n')
+
+    def test_h02_preparation_opt_in_and_target_list_cannot_authenticate_its_signer(self):
+        private, public = human_key(self.root, 'not-registered')
+        actor = human_key_id(public)
+        data = self.policy([actor])
+        prepared = prepare_adoption(self.admission, actor, data)
+        before = len(self.entries())
+        with self.assertRaises(EntryInvalid):
+            self.submit_adoption(prepared.record, prepared.objects, prepared.showing, private)
+        self.assertEqual(len(self.entries()), before)
+        closed = replace(self.admission, lifecycle_kinds=frozenset())
+        with self.assertRaises(AdoptionInvalid) as got:
+            prepare_adoption(closed, self.human(), data)
+        self.assertEqual(got.exception.code, 'SCHEMA_UNSUPPORTED')
+        # A formerly trusted lifecycle signer is not authenticated by a designation either.
+        retire = at_schema(record('KEY_LIFECYCLE', target=None, actor=self.human(),
+                     fields={'action': 'RETIRE', 'key': {'role': 'HUMAN', 'id': human_key_id(self.public_b),
+                                                       'public_key': self.public_b}}))
+        self.submit_adoption(retire)
+        prepared = prepare_adoption(self.admission, human_key_id(self.public_b), self.policy([human_key_id(self.public_b)]))
+        before = len(self.entries())
+        with self.assertRaises(EntryInvalid):
+            self.submit_adoption(prepared.record, prepared.objects, prepared.showing, self.private_b)
+        self.assertEqual(len(self.entries()), before)
+
+    def test_h04_live_observation_race_cannot_append_a_refusal(self):
+        data = self.policy().replace(b'[]', b'["human:*"]')
+        rec = self.adoption(data)
+        publisher = SimpleNamespace(scratch=self.product, read_ref=mock.Mock(side_effect=[self.baseline, 'f' * 40]))
+        admission = replace(self.admission, publisher=publisher, ancestry=lambda a, b: a == b)
+        count = len(self.entries())
+        signature = sshsig(self.private, admission.lifecycle_message(rec))
+        with self.assertRaises(AdmissionHalted):
+            admission.admit_lifecycle(rec, signature, self.baseline, objects={digest(data): data})
+        self.assertEqual(len(self.entries()), count)
+        self.assertEqual(publisher.read_ref.call_count, 2)
+
+
+class RefusalReadback(AdoptionFixture):
+    def test_h03_retained_detail_checks_typed_links_and_original_grammar(self):
+        data = self.policy().replace(b'[]', b'["human:*"]')
+        rec = self.adoption(data)
+        refusal = self.refusal(rec, {digest(data): data}, 'SCHEMA_POLICY')
+        for case in ('entry-kind', 'object-link', 'body-identity', 'policy-identity'):
+            h = self.history()
+            entry = h.chain.entries[refusal.position]
+            if case == 'entry-kind':
+                entry.entry['entry_kind'] = 'LIFECYCLE'
+            elif case == 'object-link':
+                entry.entry['admission']['refused'][0]['object'] = 'sha256:' + '0'*64
+            elif case == 'body-identity':
+                entry.objects[rec['id']] = json.dumps({**{k:v for k,v in rec.items() if k != 'id'},
+                                                      'actor': 'human:someone-else'}).encode()
+            else:
+                entry.objects[digest(data)] = data + b'\n'
+            with self.subTest(case=case), self.assertRaises(ValueError):
+                policy_refusal_detail(h, refusal.position)
+        data = b'schema = true'
+        rec = self.adoption(data)
+        refusal = self.refusal(rec, {digest(data): data}, 'SCHEMA_POLICY')
+        self.assertEqual(policy_refusal_detail(self.history(), refusal.position)['detail'], 'policy.schema must be integer 1')
+        valid = self.policy(['human:unknown'])
+        rec = self.adoption(valid)
+        refusal = self.refusal(rec, {digest(valid): valid}, 'REF_ADOPTION')
+        self.assertIsNone(policy_refusal_detail(self.history(), refusal.position)['detail'])
+        h = self.history()
+        h.chain.entries[refusal.position].entry['admission']['refused'][0]['reasons'] = ['SCHEMA_POLICY']
+        with self.assertRaisesRegex(ValueError, 'does not reconstruct'):
+            policy_refusal_detail(h, refusal.position)

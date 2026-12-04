@@ -70,11 +70,18 @@ def _policy_bytes(data: bytes, identity: str) -> dict:
     return raw
 
 
-def _remainder(raw: dict) -> dict:
+def _known_analyzers(pinned):
+    if isinstance(pinned, str):
+        return KNOWN_ANALYZER_SETS.get(pinned)
+    return next((s for s in KNOWN_ANALYZER_SETS.values()
+                 if s == frozenset(pinned) and len(pinned) == len(s)), None)
+
+
+def _remainder(raw: dict, stakeholder_domains: set[str]) -> dict:
     # Tables created solely to designate stakeholders are equivalent to absent tables.
     out = {k: v for k, v in raw.items() if k != 'domains'}
     domains = {d: {k: v for k, v in table.items() if k != KEY} for d, table in raw.get('domains', {}).items()}
-    domains = {d: table for d, table in domains.items() if table}
+    domains = {d: table for d, table in domains.items() if table or d not in stakeholder_domains}
     if domains:
         out['domains'] = domains
     return out
@@ -92,9 +99,7 @@ def selected_policy(history: History, record: Mapping[str, Any], objects: Mappin
         raise AdoptionInvalid('SCHEMA_UNSUPPORTED', 'only activated schema-2 same-system /4 adoption is supported')
     if record['schema'] != 2:
         raise AdoptionInvalid('SCHEMA_UNSUPPORTED', 'adoption record must use active schema 2')
-    pinned = old['analyzers']
-    known = KNOWN_ANALYZER_SETS.get(pinned) if isinstance(pinned, str) else \
-        next((s for s in KNOWN_ANALYZER_SETS.values() if s == frozenset(pinned) and len(pinned) == len(s)), None)
+    known = _known_analyzers(old['analyzers'])
     proposed = fields['analyzers']
     if known is None or len(proposed) != len(set(proposed)) or frozenset(proposed) != known \
             or fields.get('doctrine') != old.get('doctrine'):
@@ -124,7 +129,8 @@ def selected_policy(history: History, record: Mapping[str, Any], objects: Mappin
         Policy.parse(previous, system=old['system'])
     except (ValueError, KeyError) as exc:
         raise AdoptionInvalid('SCHEMA_UNSUPPORTED', f'previous policy is not supported: {exc}', kept) from None
-    if _remainder(raw) != _remainder(prior):
+    stakeholder_domains = {d for doc in (raw, prior) for d, table in doc.get('domains', {}).items() if KEY in table}
+    if _remainder(raw, stakeholder_domains) != _remainder(prior, stakeholder_domains):
         raise AdoptionInvalid('SCHEMA_UNSUPPORTED', 'only domain missing-record stakeholder membership may change', kept)
     return proposed_policy, kept
 
@@ -147,11 +153,11 @@ def _contexts(s):
                 yield xid, State(s.h, s.n, frame)
 
 
-def _projection(s):
+def _projection(s, affected_domains):
     w = Workflow(Support(s))
     subjects = sorted(u for u, unit in s.view.structure.units.items() if unit.subject)
     gaps = []
-    for subject in subjects:
+    for subject in (u for u in subjects if s.view.structure.domain(u) in affected_domains):
         target = dict(zip(('subject', 'scope_id', 'rev'), s.subject_triple(subject)))
         source = missing_record_source(w, target)
         gaps.append({'target': target, 'roots': source['roots'], 'dispositions': source['dispositions'],
@@ -168,6 +174,11 @@ def impact(admission, chain, record, objects, obs) -> dict:
     h = History(chain, admission.trees, ancestry=admission.ancestry, parents=admission.parents)
     proposed, _ = selected_policy(h, record, objects)
     before = State(h)
+    current = before.policy
+    domains = sorted(set(current.domains) | set(proposed.domains))
+    changed = [{'domain': d, 'before': list(current.get(d, KEY)), 'after': list(proposed.get(d, KEY))}
+               for d in domains if set(current.get(d, KEY)) != set(proposed.get(d, KEY))]
+    affected_domains = {row['domain'] for row in changed}
     trial = admission.trial(chain, lifecycle_entry(admission, chain, record, obs), objects)
     old_contexts = dict(_contexts(before))
     new_contexts = dict(_contexts(trial.s))
@@ -176,7 +187,7 @@ def impact(admission, chain, record, objects, obs) -> dict:
     contexts = []
     for name in old_contexts:
         old, new = old_contexts[name], new_contexts[name]
-        a, b = _projection(old), _projection(new)
+        a, b = _projection(old, affected_domains), _projection(new, affected_domains)
         if old.view.structure.decl != new.view.structure.decl or any(
                 a[k] != b[k] for k in ('revisions', 'structural_defects', 'quarantine')):
             raise AdoptionInvalid('SCHEMA_UNSUPPORTED', 'adoption changed structure, revisions, legality or quarantine')
@@ -184,10 +195,6 @@ def impact(admission, chain, record, objects, obs) -> dict:
                          'reopening': [o for o in b['obligations'] if o['discharge'] == 'OPEN'
                                        and any(p['id'] == o['id'] and p['discharge'] != 'OPEN'
                                                for p in a['obligations'])]})
-    current = before.policy
-    domains = sorted(set(current.domains) | set(proposed.domains))
-    changed = [{'domain': d, 'before': list(current.get(d, KEY)), 'after': list(proposed.get(d, KEY))}
-               for d in domains if set(current.get(d, KEY)) != set(proposed.get(d, KEY))]
     old_rules = h.ruleset(h.last)
     return {'ledger_id': admission.ledger_id, 'position': h.last, 'head': chain.entries[h.last].digest,
             'record': record['id'], 'prior_policy': old_rules['policy'], 'proposed_policy': record['fields']['policy'],
@@ -212,8 +219,7 @@ def prepare_adoption(admission, actor: str, policy: bytes) -> PreparedAdoption:
     chain = admission.held_head()
     h = History(chain, admission.trees, ancestry=admission.ancestry, parents=admission.parents)
     old = h.ruleset(h.last)
-    pinned = old['analyzers']
-    known = KNOWN_ANALYZER_SETS.get(pinned) if isinstance(pinned, str) else frozenset(pinned)
+    known = _known_analyzers(old['analyzers'])
     if known is None:
         raise AdoptionInvalid('SCHEMA_UNSUPPORTED', 'previous analyzer set is unknown')
     fields = {**old, 'policy': digest(policy), 'analyzers': sorted(known)}

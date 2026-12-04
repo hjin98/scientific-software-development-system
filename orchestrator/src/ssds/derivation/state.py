@@ -183,7 +183,7 @@ class Policy:
 
     @classmethod
     def parse(cls, data: bytes | None, *, system: str = "ssds-rules/1") -> Policy:
-        if not data:
+        if data is None or not data and system != CUTOVER_RULESET:
             return cls({})
         raw = tomllib.loads(data.decode("utf-8"))
         if raw.get("schema") != 1 or not set(raw) <= {"schema", "domains", "workflow", "runners", "pem_root", "pem",
@@ -1013,7 +1013,8 @@ def policy_refusal_detail(history: History, position: int) -> dict:
     body = json.loads(objects[identity])
     if record_id(body) != identity or body.get('kind') != 'RULESET_ADOPTION':
         raise ValueError('retained body is not the submitted adoption')
-    policy = body['fields']['policy']
+    fields = body.get('fields')
+    policy = fields.get('policy') if isinstance(fields, Mapping) else None
     grammar = history.ruleset(position - 1)['system']
     detail = None
     if 'SCHEMA_POLICY' in refused['reasons']:
