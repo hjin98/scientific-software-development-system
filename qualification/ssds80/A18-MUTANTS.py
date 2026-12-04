@@ -78,6 +78,8 @@ CASES = [
   'and not reports.withdrawn(r.report)', 'and True')]),
  ('reader-binding', 'reader keeps request binding', B+'test_a18_7_equal_target_in_another_or_admitted_frame_is_not_the_binding', [op(HELPER,
   'if request is None or not request.applies(s):', 'if False:')]),
+ ('authors', 'full established content authors, not UNKNOWN substitution', C+'test_a18_2_issue_uses_actual_closed_session_and_rejects_author_inputs', [op(HELPER,
+  "authors = self.w.d.j._authors_for(probe, None)(target['subject'], target['rev'])", "authors = frozenset({UNKNOWN})")]),
  ('fresh-proof', 'closed fresh reader context', C+'test_a18_2_issue_uses_actual_closed_session_and_rejects_author_inputs', [op(HELPER,
   "if lineage_class not in ('ATTESTED_FRESH', 'HUMAN_ATTESTED_FRESH') or not lineage or UNKNOWN in lineage:", 'if False:')]),
  ('disjointness', 'identity and recorded closure disjointness', C+'test_a18_2_issue_uses_actual_closed_session_and_rejects_author_inputs', [op(HELPER,
