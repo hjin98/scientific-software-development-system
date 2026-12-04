@@ -3,18 +3,18 @@ from unittest import TestCase
 
 from ssds.derivation import missing_record_source
 from ._a18_fixture import Investigation
-from .test_gate_slice2b import Repeatable, without_inherited
+from . import test_gate_slice2b as fixtures
 
 
-@without_inherited
-class Population(Investigation, Repeatable):
+@fixtures.without_inherited
+class Population(Investigation, fixtures.Repeatable):
     def test_a18_8_empty_investigator_resolutions_do_not_screen_carried_blockers(self):
         old = dict(zip(('subject', 'scope_id', 'rev'), self.w().s.subject_triple('s1')))
         root = self.gap('BLOCKER', old)
         self.reading(self.request_reading())
         source = self.source()
         row = next(r for r in source['roots'] if r['gap'] == root)
-        self.assertEqual(row['applicability'], 'CARRIED')
+        self.assertEqual(row['applicability'], 'CARRY')
         self.assertNotEqual(source['coverage']['state'], 'COMPLETE')
         self.assertIn('OBLIGATION_GATE_COVERAGE', self.codes(self.decide()))
 
@@ -26,6 +26,30 @@ class Population(Investigation, Repeatable):
         self.assertEqual(self.source()['coverage']['conflicts'], [root])
         self.assertEqual(self.codes(self.decide()),
                          ('OBLIGATION_GATE_COVERAGE', 'OBLIGATION_GATE_MISSING_RECORDS'))
+
+
+class Tenure(TestCase):
+    def test_a18_7_null_run_does_not_borrow_another_tenure(self):
+        from dataclasses import replace
+        from ._recutover_fixture import fixture, Recut
+        from ._gate_decisions import SchemaTwo
+        class Signed(SchemaTwo, Recut):
+            def setUp(self):
+                super().setUp()
+                self.activate()
+                self.admission = replace(self.admission, entry_policy=None)
+        with fixture(Signed) as f:
+            f.acceptance('s1', legacy=True)
+            f.first()
+            f.gate_frame = False
+            q = Investigation.request_reading(f)
+            original = f.w().coverage_requests.parsed[q['id']][0]
+            self.assertIsNone(original.run)
+            f.rollback()
+            w = f.w()
+            self.assertEqual(w._triple('s1'), original.target)
+            self.assertFalse(original.applies(w.s))
+            self.assertNotIn(original.obligation.id, {o.id for o in w.of_kind('INVESTIGATE')})
 
 
 class Restore(TestCase):
@@ -40,7 +64,6 @@ class Restore(TestCase):
             f.covering_review()
             # The recorded producer, not the covering reviewer, owns the bytes.
             first = f.frame_workflow().d.j._makers(f.x)[0]
-            Investigation.reading(f, Investigation.request_reading(f))
             f.admitted(f.decide())
             f.acceptance('s1', frame=f.frame(), basis=[{'mode': 'standing',
                 'target': {'record': f.frame_workflow().counting('s1')[0]}, 'class': 'EXACT'}])

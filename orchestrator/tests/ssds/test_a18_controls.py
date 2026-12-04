@@ -86,6 +86,7 @@ class Controls(Investigation, GateFrame):
         o, = w.of_kind('INVESTIGATE')
         authors = w.coverage_requests.reader(o, actor=None, lineage_class='ATTESTED_FRESH',
                                            lineage=['session:prospective'])['authors']
+        self.assertIn(self.task.attestation['session'], authors)
         chain = self.admission.chain()
         held = self.admission.qualification(chain)
         task = next(t for t in ready(chain, self.trees, held, self.graph, self.admission.parents, frame=self.x)
@@ -293,6 +294,7 @@ class Controls(Investigation, GateFrame):
         self.assertEqual(witness['exempt'], [])
 
 
+
 @without_inherited
 class Prospective(Controls):
     SUBJECT = 'snew'
@@ -363,6 +365,30 @@ class NoAuthorProof(Controls):
 
 class NoAuthorProofD3(NoAuthorProof):
     DOMAIN = 'D3'
+
+
+@without_inherited
+class OpenAuthorProof(Controls):
+    def issue_for(self, obligation, contract=None, route='HARNESS', **kwargs):
+        if obligation.kind != 'AUTHOR':
+            return super().issue_for(obligation, contract, route, **kwargs)
+        self.branches += 1
+        w = self.w()
+        rendered = Renderer(w, {}, lambda *_: None).brief(obligation)
+        issued = self.issuer.issue(task_id=f't-{self.branches}-AUTHOR', obligation_id=obligation.id,
+            role=obligation.holder, contract_revision=contract or w.contract_revision(obligation),
+            governs={k: v for k, v in rendered.governs.items() if k != 'profile'}, route=route,
+            issued_at_position=self.last().position, brief=rendered.text.encode(),
+            input_sessions=['session:unavailable-author-input'])
+        self.issued = [*getattr(self, 'issued', []), issued]
+        return issued
+
+    def test_a18_2_known_author_with_open_recorded_input_closure_has_no_reader_route(self):
+        q = self.request_reading()
+        w = self.gate_workflow()
+        o = next(o for o in w.of_kind('INVESTIGATE') if o.params['request'] == q['id'])
+        self.assertEqual(w.readiness(o).state, 'WAITING')
+        self.assertIn('known author lineage is open', ' '.join(w.readiness(o).waiting_on))
 
 
 @without_inherited

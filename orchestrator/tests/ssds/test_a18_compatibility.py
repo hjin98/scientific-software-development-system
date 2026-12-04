@@ -25,6 +25,7 @@ class Frozen1(SchemaFixture):
     def test_a18_9_opaque_earlier_grammar_derives_no_investigation(self):
         q = self.q()
         self.assertFalse([o for o in self.workflow().of_kind('INVESTIGATE') if o.params.get('request') == q['id']])
+        self.assertEqual(self.workflow().coverage_requests.parsed, {})
 
 
 class Frozen2(Frozen1):
