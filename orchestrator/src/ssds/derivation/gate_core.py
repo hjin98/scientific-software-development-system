@@ -18,6 +18,23 @@ DISCLOSURE_SLOTS = ("claims", "findings", "delegate_returns", "null_envelope", "
                     "choices", "retention", "unverified_assumptions", "revision_assessments")
 
 
+def _shown(value: Any) -> Any:
+    """A record as /1 displays it: a trust root's human key is the identity recorded beside it (a loss record carries
+    them all), never its key text, which the unchanged secret check would refuse (SD-285). The record keeps its bytes."""
+
+    if isinstance(value, dict):
+        out = {k: _shown(v) for k, v in value.items()}
+        if isinstance(value.get("public_key"), str) and isinstance(value.get("id"), str):
+            from ssds.ledger.signatures import SignatureError, human_key_id
+            try:
+                if human_key_id(value["public_key"]) == value["id"]:
+                    out["public_key"] = value["id"]
+            except SignatureError:
+                pass  # no human key line: shown as recorded
+        return out
+    return [_shown(v) for v in value] if isinstance(value, list) else value
+
+
 def _section(selector: str, rows: list[dict], population: set[str]) -> dict:
     return {"coverage": {"selection": selector, "state": "COMPLETE", "population": sorted(population), "omitted": []},
             "rows": rows}
@@ -216,7 +233,7 @@ def _projection(w: Any, obligation: Any, head: dict[str, Any], interpretation_re
         "interpretation_ref": interpretation_ref,
     }
     # Isolate caller mutations from the prefix and from other consumers of this projection.
-    return json.loads(json.dumps(result, ensure_ascii=False))
+    return json.loads(json.dumps(_shown(result) if reference else result, ensure_ascii=False))
 
 
 def gate_preview_basis(core: dict) -> list[dict]:

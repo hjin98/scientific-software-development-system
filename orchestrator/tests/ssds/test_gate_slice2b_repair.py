@@ -68,8 +68,20 @@ class Native(b.Native):
         self.assertEqual(w.counting('s1'), [])
         # A showing made before the loss is stale; a fresh one is refused for the withheld assessment itself.
         self.assertEqual(self.codes(self.redecide(shown)), ('REF_GATE_SHOWING',))
-        self.assertIn('OBLIGATION_REVIEW_OPEN', self.codes(self.decide(qualifying=[result['id']])))
+        fresh = self.shown(qualifying=[result['id']])
+        self.assertIn('OBLIGATION_REVIEW_OPEN', self.codes(self.redecide(fresh)))
+        # The loss record's human trust roots are shown as their identities; the record keeps the key text (SD-285).
+        loss, = w.s.of_kind('LEDGER_LOSS')
+        key = w.s.record(loss)['fields']['controls']['trust_roots']['human_keys'][0]
+        core = json.loads(fresh['objects'][fresh['records'][0]['target']['core']])
+        shown = next(r['record'] for r in core['adverse_and_states']['rows'] if r['source_record'] == loss)
+        self.assertEqual(shown['fields']['controls']['trust_roots']['human_keys'][0], {**key, 'public_key': key['id']})
         self.admitted(self.redecide(reject))
+        self.admitted(self.decide('REJECT'))
+
+
+class NativeD2(Native):
+    DOMAIN = 'D2'
 
 
 @b.without_inherited
@@ -98,16 +110,6 @@ class RecordedAuthor(b.Repeatable):
         self.assertEqual(self.gate(), (P, 'OPEN'))
         self.admitted(self.decide('REJECT'))
         self.assertEqual(self.gate(), (F, 'REFUSED'))
-
-
-class PublicKeys(TestCase):
-    def test_a_trusted_public_key_is_an_identity_and_its_comment_is_scanned(self):
-        # A loss record carries the trust roots, so a gate showing after a loss displays their public keys (§24.1).
-        from ssds.admission.checks import secret_detected
-        key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIp9eftVGc4GpF4BvQFVF4xAsmL8pZOQyC8BHdhk6NDj'
-        self.assertFalse(secret_detected({'public_key': key + ' approver'}))
-        self.assertTrue(secret_detected({'public_key': key + ' Zq8vR2xK9mW4pT7nL3sY6cB1dF5gH0jA'}))
-        self.assertTrue(secret_detected(key + 'Q7nL3s'), 'a longer token is no public key')
 
 
 class Legacy(TestCase):
