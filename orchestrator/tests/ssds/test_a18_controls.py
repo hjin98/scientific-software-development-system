@@ -137,6 +137,46 @@ class Controls(Investigation, GateFrame):
         self.assertNotEqual(missing_record_source(w, o.target)['coverage']['state'], 'COMPLETE')
         self.assertEqual(self.codes(self.decide()), ('OBLIGATION_GATE_COVERAGE',))
 
+    def test_a18_5_unreadable_object_stops_at_the_existing_reference_boundary(self):
+        import hashlib
+        data = '{not JSON'
+        digest = 'sha256:' + hashlib.sha256(data.encode()).hexdigest()
+        q = with_id({**record('FINDING', actor=self.human(), target={'records': [self.result['id']]},
+            reason=['INSPECTABILITY_GAP'], fields={'materiality': 'ROUTINE'}),
+            'refs': [{'store': 'LEDGER', 'digest': digest, 'media_type': 'application/json'}]})
+        request = self.request([q], base_position=self.last().position, objects={digest: data})
+        request['binding'] = {'human': {'actor': self.human(),
+            'signature': sshsig(self.private, request_message(request))}}
+        got = self.admit(request)
+        self.assertIn('SCHEMA_OBJECT', got.reasons, got)
+        self.assertIn('REF_OBJECT', dict(got.refused).get(q['id'], ()), got)
+        self.assertNotIn(q['id'], self.gate_workflow().s.records)
+        self.assertNotIn(q['id'], self.gate_workflow().coverage_requests.parsed)
+
+    def test_a18_5_untrusted_human_cannot_request_work(self):
+        from ._fixtures import human_key
+        from ssds.ledger.read import human_key_id
+        q, request, _ = self.submit_q(self.valid_value())
+        private, public = human_key(self.root, 'untrusted-requester')
+        actor = human_key_id(public)
+        bad = with_id({**q, 'actor': actor, 'binding': None})
+        request = self.request([bad], base_position=self.last().position, objects=request['objects'])
+        request['binding'] = {'human': {'actor': actor, 'signature': sshsig(private, request_message(request))}}
+        got = self.admit(request)
+        self.assertFalse(got.admitted, got)
+        self.assertNotIn(bad['id'], self.gate_workflow().s.records)
+        self.assertNotIn(bad['id'], self.gate_workflow().coverage_requests.parsed)
+
+    def test_a18_7_blocked_reading_has_no_discharge_force(self):
+        q = self.request_reading()
+        result = self.reading(q)
+        challenge = record('CHALLENGE', actor=self.human(), target={'record': result['id']},
+                           fields={'blocking': True, 'serious': False, 'inquiry': 'EXPLORATORY'})
+        self.assertIn(challenge['id'], self.send_human([challenge]).admitted)
+        w = self.gate_workflow()
+        o, = w.of_kind('INVESTIGATE')
+        self.assertEqual(w.discharge(o), 'OPEN')
+
     def test_a18_6_shortfalls_retry_within_budget_then_route_to_principal(self):
         q = self.request_reading()
         w = self.gate_workflow()
@@ -193,6 +233,7 @@ class Controls(Investigation, GateFrame):
         w = self.gate_workflow()
         o, = w.of_kind('INVESTIGATE')
         renderer = Renderer(w, {}, lambda *_: None)
+        self.assertIsNone(w.coverage_requests.request_for(o).run)
         self.assertEqual(renderer.governs(o)['mode'], 'NATIVE')
         text = renderer.brief(o).text
         self.assertIn('A18 coverage investigation', text)

@@ -26,7 +26,7 @@ class Population(Investigation, fixtures.Repeatable):
 
     def test_a18_6_retry_keeps_task_identity_and_inconclusive_findings_keep_their_routes(self):
         from ssds.dispatcher.journal import Journal
-        from ssds.dispatcher.serve import ServePass, PassReport, RESUMED
+        from ssds.dispatcher.serve import ServePass, PassReport
         q = self.request_reading()
         w = self.gate_workflow()
         o = next(o for o in w.of_kind('INVESTIGATE') if o.params['request'] == q['id'])
@@ -46,7 +46,7 @@ class Population(Investigation, fixtures.Repeatable):
                 ancestry=self.graph, parents=self.admission.parents)
             report = PassReport()
             intent = next(t for t in journal.open_tasks() if t['task_id'] == task)
-            self.assertEqual(loop._eligibility(self.gate_workflow(), intent, report), RESUMED)
+            loop._step3(self.w(), intent, report)
             self.assertEqual(report.resumed, [{'task_id': task, 'attempt': 2, 'journal_only': False}])
         result = self.reading(q, coverage='UNKNOWN', outcome='INCONCLUSIVE',
                               changes={'fields': {'slots': slots}}, after_issue=retry)
@@ -97,6 +97,39 @@ class Tenure(TestCase):
             self.assertEqual(w._triple('s1'), original.target)
             self.assertFalse(original.applies(w.s))
             self.assertNotIn(original.obligation.id, {o.id for o in w.of_kind('INVESTIGATE')})
+
+
+class CoSubmitted(TestCase):
+    def test_a18_5_producer_in_the_same_admission_entry_is_not_strictly_earlier(self):
+        from ssds.content import TreeView
+        from ssds.ledger.read import with_id
+        from ._fixtures import record
+        from ._recutover_fixture import fixture
+        from ._gate_decisions import gated_recut
+        from .test_admission_requests import stored
+        with fixture(gated_recut('D3')) as f:
+            admit = f.admit
+            requests = []
+            def submit(request, *args, **kwargs):
+                producer, = request['records']
+                view = TreeView(f.trees(producer['target']['candidate']), f.state().view.structure)
+                value = {'kind': 'COVERAGE_INVESTIGATION_REQUEST', 'version': 1,
+                         'target': {'subject': 's1', 'scope_id': view.scope_id('s1'), 'rev': view.rev('s1')},
+                         'frame': {'transformation': f.x}, 'run': None}
+                objects = stored(value)
+                q = f.bind(with_id({**record('FINDING', target={'records': [producer['id']]},
+                    reason=['INSPECTABILITY_GAP'], fields={'materiality': 'ROUTINE'}),
+                    'refs': [{'store': 'LEDGER', 'digest': next(iter(objects)), 'media_type': 'application/json'}]}), f.task)
+                requests.append(q)
+                return admit(f.signed(f.task, [producer, q],
+                    extra={'objects': {**request['objects'], **objects}}), *args, **kwargs)
+            f.admit = submit  # fixture submission only; the real Admission handles the signed pair
+            f.assessed_carrier('item', {'pkg/a.py': 'a = 2\n'})
+            q, = requests
+            w = f.frame_workflow()
+            self.assertEqual(w.s.position_of(q['id']), w.s.position_of(f.result['id']))
+            self.assertIn('missing strictly earlier producing result', w.coverage_requests.parsed[q['id']][1])
+            self.assertFalse([o for o in w.of_kind('INVESTIGATE') if o.params.get('request') == q['id']])
 
 
 class Restore(TestCase):
