@@ -15,6 +15,7 @@ this reader cannot read changes no trust root rather than raising (Manual §25.4
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -120,4 +121,47 @@ def trust_roots(entries) -> TrustRoots:
                       frozenset(former_runners), compromised_humans)
 
 
-__all__ = ["TrustRoots", "trust_roots"]
+def lineage_closure(session: str, inputs: list[str], attestations: Mapping[str, list[str]]) -> list[str]:
+    """The attestation closure of a launched session (§12.2; Phase F reading F11): the session, then every session
+    reachable through the input sessions of stored launch attestations, sorted, and ``UNKNOWN`` when an input
+    session has no stored attestation, so the closure is open and never disjoint from anything."""
+
+    seen, frontier, open_ = {session}, list(inputs), False
+    while frontier:
+        current = frontier.pop()
+        if current in seen:
+            continue
+        seen.add(current)
+        if current in attestations:
+            frontier.extend(attestations[current])
+        else:
+            open_ = True
+    return [session, *sorted(seen - {session}), *(["UNKNOWN"] if open_ else [])]
+
+
+def stored_attestations(objects: Mapping[str, bytes], bindings: set[str]) -> dict[str, list[str]]:
+    """Session -> its input sessions, from the launch attestations of the stored binding objects that admitted
+    records name (``bindings``: their ``binding.envelope`` digests), each verified when its records were admitted.
+    No other stored object is read, so a record cannot inject an attestation (plan review 8a41539 B1). A session
+    two bindings attest differently is left out, so its closure stays open."""
+
+    out: dict[str, list[str]] = {}
+    conflicted: set[str] = set()
+    for digest in sorted(bindings):
+        data = objects.get(digest)
+        try:
+            value = json.loads(data) if data is not None else None
+        except ValueError:
+            continue
+        attestation = value.get("attestation") if isinstance(value, dict) else None
+        if isinstance(attestation, dict) and isinstance(attestation.get("session"), str) \
+                and isinstance(attestation.get("input_sessions"), list):
+            session = attestation["session"]
+            inputs = [x for x in attestation["input_sessions"] if isinstance(x, str)]
+            if session in out and out[session] != inputs:
+                conflicted.add(session)
+            out.setdefault(session, inputs)
+    return {k: v for k, v in out.items() if k not in conflicted}
+
+
+__all__ = ["TrustRoots", "lineage_closure", "stored_attestations", "trust_roots"]

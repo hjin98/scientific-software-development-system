@@ -454,7 +454,7 @@ def index_records(chain: Chain, through: int | None = None) -> RecordIndex:
 
 
 __all__ = [
-    "source_ref",
+    "is_frame", "source_ref",
     "ACTOR_CLASSES", "CHALLENGE_TIER", "Chain", "ChainRejected", "KINDS", "LEDGER_REF_PREFIX", "LIFECYCLE_TIER", "LedgerEntry",
     "ACTOR_RE", "CONSULTATION_REASONS", "TARGET_TYPES",  # L8e: the member guards' and the policy's (R156-R160)
     "MEMORY_NONE_REASON", "MEMORY_SLOTS",
@@ -465,4 +465,4 @@ __all__ = [
     "lifecycle_message", "verify_chain", "verify_sshsig", "with_id",
 ]
 
-from .schema import source_ref
+from .schema import is_frame, source_ref
