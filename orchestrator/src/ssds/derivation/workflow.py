@@ -873,12 +873,27 @@ class Workflow:
             for gate in self.s.policy.get(domain, "gates"):
                 if self.d.gterm(subject, gate, self._value) == F:
                     needs_gate.append(gate)
-                    out.append(make("GATE", {"gate": gate, "subject": triple}, params, holder=HUMAN))
+                    out.append(self.gate(subject, gate))
             if not accepted:
                 out.append(accept)
             if (not accepted or needs_gate) and self._revised_kind(subject) and not self.counting(subject):
                 out.append(make(REVISING_REVIEW, {"subject": subject, "rev": triple["rev"]}, params, holder=REVIEWER))
         return out
+
+    def gate(self, subject: str, gate: str) -> Obligation:
+        return make("GATE", {"gate": gate, "subject": self._triple(subject)}, self._run_params(subject), holder=HUMAN)
+
+    def required_gate(self, target: Any) -> Obligation | None:
+        """The gate a decision on ``target`` is about: policy requires it on that subject's exact current triple. It is
+        read whether or not the gate is owed now, since a further decision may answer an answered gate (§10.3)."""
+
+        for subject in self._subjects():
+            if self._native(subject) and self.s.view.structure.kind(subject) not in NO_ACCEPT_KINDS:
+                for gate in self.s.policy.get(self.s.view.structure.domain(subject), "gates"):
+                    found = self.gate(subject, gate)
+                    if found.target == target:
+                        return found
+        return None
 
     def _plan_cutover_frame(self, subject: str) -> bool:
         """SD-273 (C77 option B; Stage S batch 14 S-40): ``subject`` is a ``PLAN`` subject whose own subject-cutover

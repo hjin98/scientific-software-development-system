@@ -862,11 +862,25 @@ class Renderer:
             ("2. Consequential-decision disclosure", "\n".join(earlier) or "no earlier decision on this content"),
             ("3. D1/D2 revision assessments", revision),
             ("4. Interpretation (Channel A)", "none recorded (labeled interpretation, never evidence)"),
-            ("5. Allowed outcomes and required fields", "ACCEPT, REJECT; GATE_DECISION requires adequacy and qualification"),
+            ("5. Allowed outcomes and required fields", self._gate_outcomes()
+             or "ACCEPT, REJECT; GATE_DECISION requires adequacy and qualification"),
             ("Duties", "\n\n".join(f"### {t}\n\n{b.strip()}" for t, b in duty_texts)),
             ("Incompleteness notices", self._incompleteness(work, notices)),
         )
         return Brief("GATE", o.id, governs, tuple(ids), sections)
+
+    def _gate_outcomes(self) -> str | None:
+        """What ``/4`` Admission can accept now (slice 1's N4); None on the earlier systems, whose text is unchanged."""
+
+        if self.s.h.ruleset(self.s.n)["system"] != "ssds-rules/4":
+            return None
+        if self.s.h.schema(self.s.n) != 2:
+            return "REJECT, with adequacy and qualification; ACCEPT is unavailable until the ledger activates schema 2"
+        return ("with adequacy and qualification, on a fresh source-complete showing: REJECT; or, with adequacy ADEQUATE,\n"
+                "- ACCEPT UNQUALIFIED: refused while required evidence is unavailable, disputed or stale, while an applicable "
+                "missing record is MATERIAL_UNCERTAINTY or BLOCKER, or while its sources are not all examined;\n"
+                "- ACCEPT QUALIFIED: names its qualifying records, already admitted and shown; supports only provisionally "
+                "and never discharges the gate")
 
     # -- decision brief (§16.7) -----------------------------------------------------------------------------------
 
@@ -1197,7 +1211,7 @@ class Renderer:
 
     def _r3_outcomes(self, h: Any) -> str:
         if h.kind == "GATE":
-            return "GATE_DECISION: ACCEPT or REJECT, with adequacy and qualification"
+            return "GATE_DECISION: " + (self._gate_outcomes() or "ACCEPT or REJECT, with adequacy and qualification")
         if h.kind == "HUMAN_ATTENTION" and "fence" in h.target:  # what each outcome does (C22's cost; R88)
             return ("HUMAN_DECISION by an authenticated human (A8): ACCEPT re-applies the fenced change (its item is "
                     "re-dispatched, or a non-item change goes back to its principal); REJECT keeps the fence")

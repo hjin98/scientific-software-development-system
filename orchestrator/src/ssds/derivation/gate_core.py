@@ -342,8 +342,7 @@ def reconstruct_gate_core(workflow: Any, core: dict) -> tuple[Any, dict]:
             if state is None:
                 raise ValueError('rendering frame unavailable')
             named = Workflow(Support(state))
-        obligation = next((o for o in named.of_kind('GATE')
-                           if o.target == {'subject': context['subject'], 'gate': context['gate']}), None)
+        obligation = named.required_gate({'subject': context['subject'], 'gate': context['gate']})
         if obligation is None:
             raise ValueError('no gate at the named rendering target')
         expected = gate_core(named, obligation, context['head'], context['qualification_ref'], core['interpretation_ref'])

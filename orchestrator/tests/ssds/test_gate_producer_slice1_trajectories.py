@@ -300,7 +300,7 @@ class PreparedNative(s1.Native):
 
 class PrepareRefusals(s1.GateFixture):
     def test_g02_g13_prepare_refuses_unavailable_head_unknown_target_and_frame(self):
-        from ssds.interface.operations import prepare_gate_reject
+        from ssds.interface.operations import prepare_gate_decision
         from ssds.cli import Composition
         with mock.patch("ssds.cli.ssds_home", return_value=self.home.root):
             shown = Composition("demo", self.product).session().presented
@@ -310,9 +310,9 @@ class PrepareRefusals(s1.GateFixture):
                     {**rec, "frame": {"transformation": b12.D}},
                     {k: v for k, v in rec.items() if k != "outcome"}):
             with self.subTest(bad=bad), self.assertRaises(Refused):
-                prepare_gate_reject(shown, bad)
+                prepare_gate_decision(shown, bad)
         with self.assertRaises(Refused):
-            prepare_gate_reject(dataclasses.replace(shown, qualification=None), rec)
+            prepare_gate_decision(dataclasses.replace(shown, qualification=None), rec)
 
 
 class RecordedStateClosure(s1.GateFixture):

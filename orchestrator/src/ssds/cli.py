@@ -327,7 +327,7 @@ class Composition:
         objects: dict[str, str] = {}
         if command == "decide" and entries and entries[-1].entry:
             from ssds.ledger.read import CUTOVER_RULESET
-            from ssds.interface.operations import prepare_gate_reject
+            from ssds.interface.operations import prepare_gate_decision
 
             shown = None
             for index, record in enumerate(prepared):
@@ -337,7 +337,7 @@ class Composition:
                 if shown.workflow is not None and shown.workflow.s.h.ruleset(shown.workflow.s.n)["system"] == CUTOVER_RULESET:
                     if shown.workflow.s.n != len(entries) - 1:
                         raise Refused("prepare the gate only at the current qualified prefix")
-                    prepared[index], retained = prepare_gate_reject(shown, record)
+                    prepared[index], retained = prepare_gate_decision(shown, record)
                     prepared[index] = with_id(prepared[index])
                     objects.update(retained)
         for delta in adopted:

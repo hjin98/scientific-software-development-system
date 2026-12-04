@@ -40,17 +40,18 @@ class Refused(ValueError):
     cannot take, a reference naming nothing, or content that cannot be read."""
 
 
-def prepare_gate_reject(presented: Any, record: dict) -> tuple[dict, dict[str, str]]:
-    """An unsigned /4 REJECT of the current derived gate, with its exact displayed data.
+def prepare_gate_decision(presented: Any, record: dict) -> tuple[dict, dict[str, str]]:
+    """An unsigned /4 decision on a required gate of a current triple, with its exact displayed data.
 
-    Prepare never signs or admits; both ACCEPT qualifications remain unbuilt.
+    Prepare never signs or admits. Either ACCEPT qualification needs activated schema 2's source-complete showing.
     Existing signed/historical objects pass unchanged through the submit path.
     """
-    if record.get("outcome") != "REJECT":
-        raise Refused("both gate ACCEPT qualifications await the SD-255 source and slice 2")
     w = presented.workflow
     if w is None or presented.head["label"] != "QUALIFIED":
         raise Refused("a gate showing requires a qualified rendering head")
+    complete = w.s.h.schema(w.s.n) == 2
+    if record.get("outcome") != "REJECT" and not (complete and record.get("outcome") == "ACCEPT"):
+        raise Refused("a gate decision is REJECT, or ACCEPT once the ledger has activated schema 2")
     if isinstance(record.get("frame"), dict):
         named = record["frame"].get("transformation")
         if not isinstance(named, str):
@@ -62,11 +63,11 @@ def prepare_gate_reject(presented: Any, record: dict) -> tuple[dict, dict[str, s
     target = record.get("target")
     if not isinstance(target, dict):
         raise Refused("a gate decision must name its gate and subject triple")
-    gate = next((o for o in w.of_kind("GATE") if o.target == {k: v for k, v in target.items() if k != "core"}), None)
+    gate = w.required_gate({k: v for k, v in target.items() if k != "core"})
     if gate is None:
-        raise Refused("the requested gate and subject triple are not derived at the rendering head")
+        raise Refused("policy requires no such gate on that subject triple at the rendering head")
     objects = {}
-    if w.s.h.checkpoint_key(w.s.n)['schema'] == 2:
+    if complete:
         receipt = presented.gate_receipt
         if receipt is None:
             raise Refused('source-complete showing requires retained qualification inputs')

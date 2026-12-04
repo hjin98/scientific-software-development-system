@@ -59,9 +59,9 @@ from ssds.ledger.read import (CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_rollbac
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
-from .checks import (changes_content, content_identity, guarded_member, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
+from .checks import (changes_content, content_identity, gate_reference_diagnostics, guarded_member, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
-                     transformation_named, verified_objects)
+                     transformation_named, unread_core, verified_objects)
 from .genesis import AdmissionHome, host_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
@@ -70,7 +70,7 @@ from .loss import evidence as loss_evidence, in_force as loss_in_force, loss_pro
 from .currency import Currency
 from .evidence import (assessment_references, custody_problems, reading_shape, realization_references,
                        realization_shape)
-from .legality import PRINCIPAL_DECISIONS, RETAINED, Legality, Retained, conformance_alone
+from .legality import PRINCIPAL_DECISIONS, RETAINED, Legality, Retained, conformance_alone, gate_refusal
 from .publish import PublicationFailed, PublishRefused
 from .request import (REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInvalid, PublicationWaiting, never_lost,
                       request_id, snapshot_secret_detected)
@@ -162,13 +162,23 @@ def gate_reject_salvage_codes(record: Mapping[str, Any], currency: Currency, tri
                 break
     else:
         return {"REF_TARGET"}
-    codes = set()
-    holders = s.policy.get(domain, "gate_holders", None)
-    if record["actor_class"] != "HUMAN" or record["actor"] not in (holders or ()):
-        codes.add("AUTH_ACTOR")
+    codes = gate_holder_codes(record, s, domain)
     if target["core"] not in trial.s.h.objects:
         codes.add("REF_OBJECT")
     return codes
+
+
+def gate_holder_codes(record: Mapping[str, Any], s: Any, domain: str | None) -> set[str]:
+    holders = s.policy.get(domain, "gate_holders", None)
+    return set() if record["actor_class"] == "HUMAN" and record["actor"] in (holders or ()) else {"AUTH_ACTOR"}
+
+
+def gate_accept_codes(record: Mapping[str, Any], currency: Currency, trial: Any) -> set[str]:
+    """Step 3 for an ``ACCEPT`` on ``/4``: a holder the policy in force designates (detailing §5). Step 2 already held
+    its target to the current triple of its frame."""
+    located = currency.locate(record, trial)
+    s = located[0].s if located is not None else currency.head.s
+    return gate_holder_codes(record, s, s.view.structure.domain(record["target"]["subject"]["subject"]))
 
 
 def blocking(refused: Iterable[tuple[str, tuple[str, ...]]], alone: Iterable[tuple[str, tuple[str, ...]]]) -> list:
@@ -1305,10 +1315,12 @@ class Admission:
                     # (F78, F102, F106)
                 if not own and record["kind"] == "GATE_DECISION" and record["outcome"] == "ACCEPT" \
                         and s.h.ruleset(s.n)["system"] == CUTOVER_RULESET:
-                    # 7b0 slice 1 / N1r: system-known cross-field check, never a global schema change.
-                    own.append("SCHEMA_RECORD" if record["fields"]["qualification"] == "QUALIFIED"
-                               and not record["fields"].get("qualifying") else "SCHEMA_UNSUPPORTED")
-                    # Both positive paths wait for SD-255's accepted, built source (slice 2).
+                    # 7b0 slice 1 / N1r: system-known cross-field check, never a global schema change. An ACCEPT needs
+                    # activated schema 2 and a source-complete core: a pre-source preview is refused by its marker.
+                    if record["fields"]["qualification"] == "QUALIFIED" and not record["fields"].get("qualifying"):
+                        own.append("SCHEMA_RECORD")
+                    elif schema != 2 or unread_core({**stored_objects, **good}.get(record["target"]["core"])):
+                        own.append("SCHEMA_UNSUPPORTED")
                 if not own and (unread_target(record, offers=offers) or guarded_member(record, offers=offers)):
                     # L8e's step-2 gates (gate-lift plan R150-R160): a target its kind's step-2 reader would index
                     # by another shape, and each new member until its consumer, refused per record, before every
@@ -1396,7 +1408,6 @@ class Admission:
                     if required_objects - stored - set(good):
                         own.append("REF_OBJECT")
                     if record['schema'] == 2 and record['kind'] == 'GATE_DECISION' and record['outcome'] == 'ACCEPT':
-                        from .checks import gate_reference_diagnostics
                         own.extend(gate_reference_diagnostics(Workflow(support), record, {**stored_objects, **good}))
                     own.extend(realization_references(record, s, known | {p["id"] for p in passing},
                                                       {**stored_objects, **good}))  # F97
@@ -1438,7 +1449,7 @@ class Admission:
                             # its key, whatever the scope (R41's mixed comparison)
                             own.append("REF_PRODUCING_CONTEXT")
                 if own:
-                    refused.append((content_identity(record), tuple(sorted(set(own)))))
+                    refused.append((content_identity(record), gate_refusal(own)))
                 else:
                     passing.append(dict(record))
         if not reasons and s is not None:  # step 2 at the request level, after step 1 passed
@@ -1967,13 +1978,14 @@ class Admission:
             refusals = dict(result.refused)
             for record in passing:
                 more = set().union(*(check.codes(record, last) for check in checks)) if checks else set()
-                if checks and gate_cores and record["kind"] == "GATE_DECISION" and record["outcome"] == "REJECT":
-                    more |= gate_reject_salvage_codes(record, checks[0], last)
+                if checks and gate_cores and record["kind"] == "GATE_DECISION":
+                    more |= gate_reject_salvage_codes(record, checks[0], last) if record["outcome"] == "REJECT" \
+                        else gate_accept_codes(record, checks[0], last)
                 more |= review_minimum_codes(record, last)
                 if not more and record["kind"] == "REVIEW" and record["outcome"] == "PASS":
                     more |= self.offer_review_codes(chain, record, last, expected)
                 if more:
-                    refusals[record["id"]] = tuple(sorted(set(refusals.get(record["id"], ())) | more))
+                    refusals[record["id"]] = gate_refusal(set(refusals.get(record["id"], ())) | more)
             later = [] if refusals or result.alone else conformance_alone(passing, last)  # step 7, 5c
             if not refusals and not result.alone and not later:
                 break
@@ -2493,8 +2505,9 @@ def gated(request: Mapping[str, Any], records: list, support: Any, change: Any, 
     for every other candidate request claiming no item obligation."""
 
     if any(not isinstance(r, Mapping) or not supported_target(r, offers=offers)
-           or r.get("kind") == "GATE_DECISION" and (r.get("outcome") != "REJECT" or support is None
-               or support.s.h.ruleset(support.s.n)["system"] != CUTOVER_RULESET)
+           or r.get("kind") == "GATE_DECISION" and (support is None
+               or support.s.h.ruleset(support.s.n)["system"] != CUTOVER_RULESET
+               or r.get("outcome") != "REJECT" and support.s.h.schema(support.s.n) != 2)
            or r.get("kind") == "TASK_RESULT" and not isinstance(r.get("binding"), Mapping)
            and (carrier is None or r.get("id") != carrier.result)
            for r in records):

@@ -11,7 +11,7 @@ third way out, without reapplication or rollback; the Manual §19.5/§32.2 sente
 file's oracle), 7b-iv-R5/R7. Fixtures: real signed Admission, real Git publisher with a paused process and a takeover
 clock (L7e), real Support/Workflow; crash injection only stops the publisher after the qualified append.
 """
-from unittest import TestCase, expectedFailure
+from unittest import TestCase
 
 from ssds.admission.request import PublicationWaiting
 from ssds.derivation import F, T
@@ -338,10 +338,8 @@ class NativeD2(TestCase):
 
 
 class GateBound(TestCase):
-    """D1/D2 gate legs of T9/T10/T17/T24: BLOCKING and unexecuted until the passing-gate chain (7b-0 slice 2 after
-    Stage S batch 13; SC-GP-R1, C75/Q11, C76/Q12 open). Under a policy that gates the D1/D2 domain, the earliest
-    boundary on the real route is the first cutover's own gate (7b-i's pinned SCHEMA_UNSUPPORTED refusal), so no
-    fence of a D1/D2 cutover is reachable today; SD-257's route is not extended."""
+    """D1/D2 gate legs of T9/T24 (7b-0 slice 2b). The companion keeps the unactivated ``/4`` boundary: under a policy that
+    gates the domain, the first cutover's own gate is refused, so no fence of a D1/D2 cutover is reachable there."""
 
     def test_gate_companion_pins_the_earliest_boundary(self):
         from .test_phase_g_7bi_consumers import admit_gate, assessed, gate_record
@@ -361,21 +359,42 @@ class GateBound(TestCase):
                 self.assertEqual((f.state().mode_spec("s1"), f.state().tenure("s1"), f.ref()), (LEGACY, *prior))
 
     def positive(self, domain):
-        from .test_phase_g_7bi_consumers import admit_gate, assessed, gate_record
-        with native_fixture(domain, gated=True) as f:
-            _, r, _ = assessed(f)
-            gate = gate_record(f, r)
-            got = admit_gate(f, gate)
-            self.assertIn(gate["id"], got.admitted, "blocking: no passing GATE_DECISION producer exists yet")
+        """SD-252's third exit through gates: the changed cutover's own gate, its fence, then r0's revising review, gate
+        and acceptance in the fence-entry run give valid T in the same tenure, without reapplication or rollback."""
+        from ._fixtures import record
+        from ._gate_decisions import gated_recut
+        from ._scenario import attested
+        from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
+        with fixture(gated_recut(domain)) as f:
+            r0 = f.state().subject_triple("s1")
+            f.prepare_candidate("item", {"pkg/a.py": "a = 2\n"},
+                                {**AUTHOR_SLOTS, "revision_assessments": {"none": "NONE_MADE"}})
+            f.cutover(f.cutover_record())
+            frame = f.frame()
+            eq = record("EQUIVALENCE", target={"unit": "s1", "from": frame.head_view.rev("s1"),
+                                               "to": frame.view.rev("s1"), "class": "MIGRATION"}, actor=f.human(),
+                        outcome="EQUIVALENT", frame={"transformation": f.x})
+            self.assertIn(eq["id"], f.by_human(*attested(eq)).admitted)
+            _, lost_gate, j = f.gate_then_accept()
             first, other, n, b, c, k, fence = f.fenced()
-            # owed: the fence-entry run's revising review, acceptance and GATE on r0, then valid T in tenure n
-            self.fail("owed after the passing-gate chain: the D1/D2 third exit through its gate")
+            f.gate_frame = False
+            d = f.workflow().d
+            self.assertEqual((f.state().subject_triple("s1"), d.s.mode_spec("s1"), d.s.tenure("s1")), (r0, NATIVE, n))
+            self.assertEqual((d.valid("s1"), f.gate()), (F, (F, "OPEN")))
+            self.assertIn("REVIEW_REVISION", {o.kind for o in f.w().obligations if f.w().subject_of(o) == "s1"})
+            integrations = dict(f.state().h.integrations)
+            revising, gate, accepted = f.gate_then_accept()
+            d = f.workflow().d
+            self.assertEqual((d.s.subject_triple("s1"), d.s.tenure("s1"), d.valid("s1")), (r0, n, T))
+            self.assertEqual((d.acceptances("s1"), d.eligible_gate_decisions("s1", "ordinary")),
+                             ([accepted["id"]], [gate["id"]]))
+            self.assertEqual(dict(d.s.h.integrations), integrations, "no reapplication")
+            for lost in (lost_gate, j):
+                self.assertNotIn(lost["id"], [*d.acceptances("s1"), *d.eligible_gate_decisions("s1", "ordinary")])
 
-    @expectedFailure
     def test_t9_t24_d1_third_exit_through_its_gate_blocking(self):
         self.positive("D1")
 
-    @expectedFailure
     def test_t9_t24_d2_third_exit_through_its_gate_blocking(self):
         self.positive("D2")
 

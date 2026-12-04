@@ -127,12 +127,16 @@ def sshsig(private_key: Path, message: bytes, namespace: str = "ssds") -> str:
     return (folder / "message.txt.sig").read_text()
 
 
+#: The ledger schema ``record`` builds at; a fixture that activates schema 2 sets and restores it.
+RECORD_SCHEMA = 1
+
+
 def record(kind: str, *, target, outcome=None, actor="human:SHA256:test", actor_class="HUMAN", frame="ADMITTED",
            basis=(), fields=None, supersedes=(), reason=()) -> dict:
     from ssds.ledger.read import with_id
 
     return with_id({
-        "kind": kind, "schema": 1, "ruleset": dict(RULESET), "actor": actor, "actor_class": actor_class,
+        "kind": kind, "schema": RECORD_SCHEMA, "ruleset": dict(RULESET), "actor": actor, "actor_class": actor_class,
         "frame": frame, "target": target, "basis": list(basis), "outcome": outcome, "reason": list(reason),
         "supersedes": list(supersedes), "binding": None, "governs": {"mode": "LEGACY", "protocol": "7.2.1"},
         "provenance": None, "refs": [], "recorded_at": "2026-10-19T00:00:00Z", "fields": dict(fields or {}),
