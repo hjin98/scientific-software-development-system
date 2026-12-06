@@ -2331,6 +2331,47 @@ The decisions:
 
 Not decided: integration of revisions 223-236. Not built: A19.
 
+**157. Q7f, Q46, Q47 and Q48 answered (2026-12-06).** Earlier the same day the stakeholder answered the integration of revisions 223-237
+with "Yes, integrate": the local working branch and `codex/l8-next` were fast-forwarded from `e5383ffe` to `14b0b54b`; nothing pushed.
+Plan revision 238 (`d7d9b1e9`) then put together L9g round 2, the F-RP79B repair, the REREVIEW detailing (revision 2, raising SERIOUS
+CHALLENGE SC-RR-1 and questions Q-RR-1 and Q-RR-2) and the L9g.3/L9g.4 hand-back draft; Codex Astra's cross-family check passed all three
+parts and sustained SC-RR-1, and the same-family check of the repair passed. The author batched Q7f and Q46-Q52
+(`scratch-l9-2026-11-20/QUESTIONS-2026-11-23.md`, untracked), each with a recommendation, and asked four of them in the session:
+
+> Q7f: Round 238 (plan revision 238, d7d9b1e9: L9g round 2, the F-RP79B engine repair, the REREVIEW detailing, the hand-back draft) passed both families' checks and the full suite (288/288). Fast-forward local ssds-8.0-graph-native-architecture and codex/l8-next from 14b0b54b to d7d9b1e9 (unpushed)?
+>
+> Q46, SERIOUS CHALLENGE SC-RR-1: a human's passing item-level answer, superseded by the same author's adverse review that is later revoked, leaves the item answered and open with no route (the supersession rules never restore passing support but do restore adverse). How should it be fixed?
+>
+> Q47 (Q-RR-1): REREVIEW will exist only on system /4. Accept that the adverse item-level strand on /1-/3 stays as a known limitation, with cutover to /4 as the remedy (as SD-267 did)? Note the /3-to-/4 transition owner does not exist yet.
+>
+> Q48 (Q-RR-2): in history H3 both REVALIDATE (for the live passing record) and REREVIEW (for the revoked adverse answer) would derive for one item. Which rule?
+
+The stakeholder chose, in order:
+
+> Yes, integrate (Recommended)
+>
+> B: add a route (Recommended)
+>
+> Yes, known limitation (Recommended)
+>
+> A: precedence (Recommended)
+
+The local working branch and `codex/l8-next` were fast-forwarded from `14b0b54b` to `d7d9b1e9`; nothing pushed. The decisions:
+- **SD-299 (Q46, SC-RR-1):** option B. A recovery route is added in the item-level family for an item whose passing answer is
+  superseded by an adverse review that is later revoked, by an amendment that states how the live successor is chosen and what multiple
+  tips, standing objections, moved outputs and a pending challenge do. The supersession rules (Manual §5.5; catalogue §5.2, §5.5, §5.10)
+  are not changed. The amendment text comes back for acceptance before it is built; until then H2 stays pinned and disclosed (N23) and
+  SC-RR-1 stays open.
+- **SD-300 (Q47, Q-RR-1):** `REREVIEW` is built on `ssds-rules/4` only. On `/1`-`/3` the adverse item-level strand is accepted as a
+  known limitation, with cutover to `/4` as the remedy, as SD-267 did for F-REVAL-1; the `/3`-to-`/4` transition owner does not exist
+  (N10). The `/1` completing cells stay expected failures citing SD-300.
+- **SD-301 (Q48, Q-RR-2):** option A, precedence. When row 2(a) derives `REVALIDATE` for the live passing successor of an item-level
+  answer, row 2(b) derives no `REREVIEW` for that item's revoked adverse original; a history in which row 2(a) supplies no route still
+  gets row 2(b)'s. The rule binds through a G2 register row, drafted with SD-299's amendment and brought back for acceptance with it.
+
+Not decided: Q49-Q52 (SD-125/SC-G2; end 10's transition owner; the unexecuted legs; the holder-class default and SC-7B0S2-W1's closure).
+Not built: `REREVIEW`, SD-299, SD-301.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
