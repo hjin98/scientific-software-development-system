@@ -875,7 +875,11 @@ class Renderer:
                                    + (f"; core format {derivation.retained_core_format(self.s, self.s.record(r)) or 'unrecognized retained object'}"
                                       if kind == 'GATE_DECISION' else ""))
         revision = "not a D1/D2 revision"
-        if subject is not None and self.s.view.structure.kind(subject) in ("D1", "D2"):
+        if subject is not None and self.s.mode(subject) == "LEGACY":
+            # A19 effect 2 (catalogue §§10.2, 10.4): only NATIVE D1/D2 subjects bind a revision run
+            revision = ("not applicable: a LEGACY subject has no native revision run or assessment; this decision "
+                        "approves the item's SSDS work and supplies no acceptance of the legacy content (A19)")
+        elif subject is not None and self.w._revised_kind(subject):  # NATIVE D1/D2, as readiness reads it
             counting = self.w.counting(subject)
             revision = "\n".join(f"- revision-assessment record {r} by {self.s.record(r)['actor']} (proposed until "
                                  f"accepted): {_json(self.s.record(r).get('fields') or {})}" for r in counting) \

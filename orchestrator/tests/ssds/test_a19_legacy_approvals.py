@@ -425,3 +425,100 @@ class Safeguards(TestCase):
             self.assertEqual(w.decidable_gates('s1'), ())
             self.assertIsNone(w.required_gate(f.gate_target()))
             self.assertFalse(w.of_kind('GATE'))
+
+
+class Repair(TestCase):
+    """Repairs after Codex Sol's NO-PASS of b589091f (B1, B2) and its M7 discriminator."""
+
+    def test_legacy_d1_d2_gate_brief_matches_readiness(self):
+        """B1: a LEGACY D1/D2 work gate waits on no native revision assessment; its brief says so, and says the decision
+        approves SSDS work, not the legacy content. The real readiness and an admitted decision agree."""
+        from .test_gate_lift_l8i_integration import AUTHOR_SLOTS
+        for domain in ('D1', 'D2'):
+            with self.subTest(domain=domain), fixture(gated_recut(domain)) as f:
+                f.prepare_candidate('item', {'pkg/a.py': 'a = 2\n'},
+                                    {**AUTHOR_SLOTS, 'revision_assessments': {'none': 'NONE_MADE'}})
+                f.review()
+                Investigation.reading(f, Investigation.request_reading(f))
+                w = f.gate_workflow()
+                gate = w.required_gate(f.gate_target())
+                self.assertEqual((w.s.mode('s1'), w.s.view.structure.kind('s1'), gate.params), ('LEGACY', domain, {}))
+                self.assertEqual((w.counting('s1'), w.readiness(gate).state, w.readiness(gate).waiting_on),
+                                 ([], 'READY', ()))
+                text = dict(Renderer(w, {'label': 'QUALIFIED'}, lambda *_: None).gate(gate).sections)[
+                    '3. D1/D2 revision assessments']
+                self.assertNotIn('not ready', text)
+                self.assertIn('not applicable', text)
+                self.assertIn('approves the item\'s SSDS work and supplies no acceptance of the legacy content', text)
+                f.admitted(f.decide())
+                self.assertEqual(f.gate(), (T, 'DISCHARGED'))
+
+    def test_a_replaced_frame_decision_does_not_count(self):
+        """Abandoned frame: a decision in a candidate's frame that never integrates does not act in a later item's
+        frame on the very same triple."""
+        with fixture(gated_recut('D3')) as f:
+            f.prepare_candidate('item', {'pkg/a.py': 'a = 2\n'})
+            f.review()
+            old = work_gate(f)
+            triple = f.gate_target()['subject']
+            f.prepare_candidate('again', {'pkg/a.py': 'a = 2\n'})
+            w = f.gate_workflow()
+            self.assertEqual(f.gate_target()['subject'], triple)
+            self.assertFalse(w.s.acts(old['id']))
+            self.assertEqual(w.d.eligible_gate_decisions('s1', 'ordinary'), [])
+            self.assertEqual(f.gate(), (F, 'OPEN'))
+
+    def test_m7_a_legacy_manifest_in_item_work_owes_no_gate(self):
+        """Codex's M7 discriminator: a LEGACY manifest in the item's actual frame work derives no GATE (effect 3 and
+        the NO_ACCEPT_KINDS guard), while its item-gate contribution is T."""
+        from ._gate_consumers import schema_two, lint_clean
+        from ._unit_cutover_fixture import fixture as unit_fixture
+        from .test_phase_g_7bii_consumers import consumer
+        base = schema_two(lint_clean(consumer('D1', True)), 's2')
+
+        class LegacyManifest(base):
+            MODES = {**base.MODES, 'ssds.manifest': dict(base.MODES['s1'])}
+
+        with unit_fixture(LegacyManifest) as f:
+            f.proposal()
+            f.prepare_assessed(False)
+            w = f.frame_workflow()
+            target = {'gate': 'ordinary', 'subject': w._triple('ssds.manifest')}
+            self.assertEqual(w.s.mode('ssds.manifest'), 'LEGACY')
+            self.assertIn('ordinary', w._item_gates['ssds.manifest'])
+            self.assertEqual(w.items.of(f.o.id)._subject_term_parts(frozenset({'ssds.manifest'}))['gates'], T)
+            self.assertIsNone(w.required_gate(target))
+            self.assertFalse([o for o in w.of_kind('GATE') if o.target['subject']['subject'] == 'ssds.manifest'])
+
+    def test_frozen_systems_keep_legacy_validity_and_gates(self):
+        """/1-/3 and unactivated /4: a LEGACY subject's policy gate still conditions validity after an exact import,
+        and an item's work on it derives no gate."""
+        from . import test_gate_lift_l8i_integration as carrier
+        from ssds.derivation.frames import frame_state
+        from ssds.derivation import Support
+        from ssds.derivation.state import a19
+        from .test_phase_g_7a_schema import LEGACY
+        for system in ('ssds-rules/1', 'ssds-rules/2', 'ssds-rules/3', 'ssds-rules/4'):
+            class Historical(carrier.SignedCarrier):
+                SYSTEM = system
+                FOLLOWUPS = ()
+                BLOCK = carrier.author_block('work').replace('authority = "D3"',
+                                                             'authority = "D3"\ngates = ["ordinary"]')
+                MODES = {'*': carrier.UNGOVERNED, 'plan.work': {'mode': 'NATIVE', 'ruleset': system}, 's1': LEGACY}
+
+                def extra_policy(self):
+                    h = self.human()
+                    return (super().extra_policy() + f'gates = ["ordinary"]\ngate_holders = ["{h}"]\n'
+                            + f'\n[legacy_owners]\n"7.2.1" = "{h}"\n')
+
+            with self.subTest(system=system), fixture(Historical) as f:
+                imported = f.acceptance('s1', legacy=True)
+                d = f.derive()
+                self.assertEqual((d.s.mode('s1'), a19(d.s), d.acceptances('s1')), ('LEGACY', False, [imported['id']]))
+                self.assertEqual((d.current(imported['id']), d.valid('s1')), (T, F))
+                f.prepare_candidate('item', {'pkg/a.py': 'a = 2\n'})
+                s = f.state()
+                w = Workflow(Support(frame_state(s.h, s.n, f.x, s)))
+                self.assertEqual(w.decidable_gates('s1'), ())
+                self.assertIsNone(w.required_gate({'gate': 'ordinary', 'subject': w._triple('s1')}))
+                self.assertFalse(w.of_kind('GATE'))
