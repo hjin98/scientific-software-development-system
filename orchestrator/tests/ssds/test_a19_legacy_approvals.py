@@ -6,6 +6,7 @@ the production composition, shown, signed and admitted, and integrations go thro
 composed Admission and its publisher. No obligation, gate, support or workflow fact is seeded. Slice 3's four
 structural cells are ``test_phase_g_7bii_consumers`` T23 and ``test_phase_g_7biii_unit`` T9/T17/T18 (D1, D2).
 """
+from contextlib import contextmanager
 from unittest import TestCase
 
 from ssds.derivation import F, P, T, Workflow
@@ -283,3 +284,128 @@ class Across(TestCase):
             d = f.derive()
             self.assertEqual(set(d.s.of_kind('GATE_DECISION')), decisions, 'no new decision was needed')
             self.assertEqual(d.valid('s1'), F, 'the work approval supplies no validity')
+
+
+@contextmanager
+def t23(domain, *, native_gate=True, legacy_gate=True, release=True):
+    """7b-ii T23's lint-clean mixed-mode carrier (NATIVE prospective s2, LEGACY s1, the manifest) up to its trial."""
+    from ._gate_consumers import schema_two, lint_clean, legacy_work_gate
+    from ._unit_cutover_fixture import fixture as unit_fixture
+    from .test_phase_g_7bii_consumers import consumer
+    from ._scenario import on_record
+    with unit_fixture(schema_two(lint_clean(consumer(domain, True)), 's2')) as f:
+        f.proposal(); f.prepare_assessed(False); f.cutover()
+        if release:
+            f.release('p')
+        _, issued, _ = f.dispatch()
+        r = f.revising_result(issued)
+        f.assertIn(r['id'], f.admit(f.signed(issued, [r])).admitted)
+        if native_gate:
+            work_gate(f)
+        f.acceptance('s2', frame=f.frame(), basis=[on_record(r['id'], mode='standing')])
+        f.review()
+        if legacy_gate:
+            legacy_work_gate(f, 's1')
+        yield f
+
+
+class MixedModes(TestCase):
+    """LEGACY and NATIVE subjects in one item owe the union of their gates; a prospective cutover keeps its native
+    terms and required release (the full positives are 7b-ii T23 and 7b-iii T9/T17/T18)."""
+
+    def test_omitting_the_native_gate_blocks(self):
+        with t23('D1', native_gate=False) as f:
+            self.assertEqual(f.frame_workflow().d.gterm('s1', 'ordinary', f.frame_workflow()._value), T)
+            blocked_on_gates(self, f)
+
+    def test_omitting_the_legacy_release_blocks_whatever_the_gates(self):
+        with t23('D1', release=False) as f:
+            w = f.frame_workflow()
+            self.assertEqual([w.d.gterm(s, 'ordinary', w._value) for s in ('s1', 's2')], [T, T])
+            self.assertNotEqual(f.one().missing, ())
+            self.assertFalse(f.due().due)
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual(got.decision, 'REJECT', got)
+            self.assertIsNone(f.last().entry['admission']['integrates'])
+
+
+class Safeguards(TestCase):
+    """Existing restrictions stay: required judgments, challenges, adverse and qualified decisions, holders, showings,
+    and the frozen systems and unactivated schema 1."""
+
+    def test_qualified_and_adverse_decisions_enter_the_minimum(self):
+        with fixture(gated_recut('D3')) as f:
+            f.prepare_assessed(changed=True)
+            f.review()
+            Investigation.reading(f, Investigation.request_reading(f))
+            stale = f.shown()
+            f.acceptance('s1', legacy=True)  # moves the head: the earlier showing is stale
+            self.assertEqual(f.codes(f.redecide(stale)), ('REF_GATE_SHOWING',))
+            q = f.admitted(f.decide(qualifying=[f.result['id']]))
+            self.assertEqual(f.gate(), (P, 'OPEN'))
+            self.assertIn(q['id'], [row['record'] for row in f.gate_workflow().briefing.qualified_gates()])
+            self.assertEqual(f.due().unmet, ('predicate',), 'a provisional gate term discharges nothing')
+            work_gate(f)  # each unqualified decision examines the sources it is shown, earlier decisions included
+            self.assertEqual(f.gate(), (P, 'OPEN'), 'another pass does not erase the qualified decision')
+            work_gate(f, supersedes=[q['id']])
+            self.assertEqual(f.gate(), (T, 'DISCHARGED'))
+            self.assertEqual(f.due().unmet, ())
+            f.admitted(f.decide('REJECT'))
+            self.assertEqual(f.gate(), (F, 'REFUSED'))
+            blocked_on_gates(self, f)
+
+    def test_a_trusted_non_holder_decides_nothing(self):
+        base = gated_recut('D3')
+
+        class Elsewhere(base):
+            def extra_policy(self):
+                from ._fixtures import human_key
+                from ssds.ledger.read import human_key_id
+                _, public = human_key(self.root, 'designated-elsewhere')
+                return super().extra_policy().replace(f'gate_holders = ["{self.human()}"]',
+                                                      f'gate_holders = ["{human_key_id(public)}"]')
+
+        with fixture(Elsewhere) as f:
+            f.prepare_assessed(changed=True)
+            f.review()
+            Investigation.reading(f, Investigation.request_reading(f))
+            self.assertEqual(f.codes(f.decide()), ('AUTH_ACTOR',))
+            self.assertEqual(f.gate(), (F, 'OPEN'))
+
+    def test_required_judgments_and_challenges_still_bind_validity(self):
+        base = gated_recut('D3')
+
+        class Judged(base):
+            def extra_policy(self):
+                return super().extra_policy().replace('gates = ["ordinary"]',
+                                                      'gates = ["ordinary"]\nrequired_judgments = ["REVIEW"]')
+
+        with fixture(Judged) as f:
+            f.acceptance('s1', legacy=True)
+            self.assertEqual(f.derive().valid('s1'), F, 'a required judgment is still required')
+        with fixture(gated_recut('D3')) as f:
+            imported = f.acceptance('s1', legacy=True)
+            self.assertEqual(f.derive().valid('s1'), T)
+            c = record('CHALLENGE', target={'record': imported['id']}, actor=f.human(),
+                       fields={'blocking': True, 'serious': False, 'inquiry': 'CONFIRMATORY'})
+            got = f.by_human(c)
+            self.assertIn(c['id'], got.admitted, got)
+            self.assertEqual(f.derive().valid('s1'), F, 'a standing blocking challenge of the import')
+
+    def test_unactivated_schema_one_keeps_todays_meaning(self):
+        """/4 before schema-2 activation: the LEGACY policy gate still conditions validity, no item gate on LEGACY
+        content is derivable, and the manifest stays in an item's gate conjunct."""
+        from ssds.derivation.state import a19
+        from ._recutover_fixture import frame_workflow
+        with native_fixture('D3', gated=True) as f:
+            f.acceptance('s1', legacy=True)
+            d = f.derive()
+            self.assertEqual((d.s.h.schema(d.s.n), a19(d.s)), (1, False))
+            self.assertEqual((d.s.mode('s1'), d.valid('s1')), ('LEGACY', F))
+            f.prepare_assessed(changed=True)
+            w = frame_workflow(f)
+            self.assertEqual((w.gate_names('s1'), w.decidable_gates('s1')), (('ordinary',), ()))
+            self.assertIsNone(w.required_gate({'gate': 'ordinary', 'subject': w._triple('s1')}))
+            item = w.items.of(f.o.id)
+            self.assertEqual(item._subject_term_parts(frozenset({'s1'}))['gates'], F)
+            self.assertEqual(item._subject_term_parts(frozenset({'ssds.manifest'}))['gates'], F)

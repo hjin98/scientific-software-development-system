@@ -118,7 +118,11 @@ class RecordedAuthor(b.Repeatable):
 
 
 class Legacy(TestCase):
-    def test_b3_legacy_item_only_gate_names_stay_with_policy(self):
+    """B3's pins, updated for A19 (SD-297): they pinned the pre-A19 fail-closed LEGACY gate state, which the accepted
+    amendment replaces. A19's own cells are in test_a19_legacy_approvals."""
+
+    def test_b3_legacy_item_only_gate_is_derived_for_the_item_under_a19(self):
+        """A19 effect 2: an item-only gate on LEGACY content the item's work changes is derived and decidable."""
         class NoPolicy(gated_recut('D3')):
             def extra_policy(self):
                 return super().extra_policy().replace('gates = ["ordinary"]', 'gates = []')
@@ -127,10 +131,14 @@ class Legacy(TestCase):
             f.prepare_assessed(changed=True)
             w = f.gate_workflow()
             self.assertEqual(w.s.mode('s1'), 'LEGACY')
-            self.assertEqual(w.gate_names('s1'), ())
-            self.assertIsNone(w.required_gate(f.gate_target()))
+            self.assertEqual(w.gate_names('s1'), ('ordinary',))
+            gate = w.required_gate(f.gate_target())
+            self.assertIsNotNone(gate)
+            self.assertIn(gate.id, {o.id for o in w.of_kind('GATE')})
 
-    def test_b3_legacy_policy_gate_stays_closed_pending_authority(self):
+    def test_b3_legacy_policy_gate_outside_item_work_stays_underivable(self):
+        """A19 effect 1: the exact current import alone makes LEGACY s1 valid. Effect 2 reads an item's work only: a
+        candidate leaving s1's bytes unchanged does not work on s1, so its policy gate stays underivable."""
         with fixture(gated_recut('D3')) as f:
             f.prepare_assessed(changed=False)
             imported = f.acceptance('s1', legacy=True)
@@ -138,7 +146,7 @@ class Legacy(TestCase):
             self.assertEqual(w.s.mode('s1'), 'LEGACY')
             self.assertIn(imported['id'], w.d.acceptances('s1'))
             self.assertEqual(w.d.current(imported['id']), T)
-            self.assertEqual(w.d.valid('s1'), F, 'opening the policy gate could change legacy validity')
+            self.assertEqual(w.d.valid('s1'), T, 'A19 effect 1: no gate term in LEGACY validity')
             fw = f.gate_workflow()
             item = next(i for i in fw.items.all if i.unit == 'plan.work.item')
             self.assertEqual(item._subject_term_parts(frozenset({'s1'}))['gates'], F)
