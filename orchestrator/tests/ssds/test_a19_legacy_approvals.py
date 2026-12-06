@@ -522,3 +522,117 @@ class Repair(TestCase):
                 self.assertEqual(w.decidable_gates('s1'), ())
                 self.assertIsNone(w.required_gate({'gate': 'ordinary', 'subject': w._triple('s1')}))
                 self.assertFalse(w.of_kind('GATE'))
+
+    def test_required_evidence_missing_then_failing_on_the_legacy_work_gate(self):
+        """B2, required evidence: on LEGACY work an unavailable, then failing, required evidence obligation refuses an
+        unqualified work-gate decision (OBLIGATION_GATE_EVIDENCE) and keeps the import from making s1 valid; the item's
+        trial waits on evidence and gates."""
+        from unittest import mock
+        from . import _cutover4_dispatch_fixture as dispatch, test_gate_lift_l3c as plans
+        from . import test_phase_f_step9d_iii as runs
+        from .test_gate_slice2b import SPEC_UNIT, Evidence
+        from ._scenario import on_record
+        from ssds.dispatcher import realize
+        from ssds.ledger.qualification import Home
+        base = gated_recut('D3')
+
+        class LegacyEvidence(base):
+            EXTRA_FILES = {**base.EXTRA_FILES, 's.py': runs.SPEC.replace('code', 's1'),
+                           's.ssds-spec.toml': runs.DECLARATION}
+            chain = Evidence.chain
+            realized = Evidence.realized
+
+            def setUp(self):
+                with mock.patch.object(dispatch, 'NESTED', dispatch.NESTED + SPEC_UNIT), mock.patch.object(
+                        plans, 'RunnerKey', lambda: realize.RunnerKey(Home(self.home.root), 'demo', 'ci')):
+                    super().setUp()
+
+            def extra_policy(self):
+                return super().extra_policy().replace('gates = ["ordinary"]', 'gates = ["ordinary"]\nevidence = true')
+
+        with fixture(LegacyEvidence) as f:
+            self.assertEqual(len(f.w().s.evidence.required('s1')), 1)
+            f.acceptance('s1', legacy=True)
+            self.assertEqual(f.derive().valid('s1'), F, 'the import does not replace required evidence')
+            f.prepare_assessed(changed=True)
+            f.review()
+            Investigation.reading(f, Investigation.request_reading(f))
+            row, = f.gate_workflow().briefing.required_evidence('s1')
+            self.assertEqual(row['status'], 'UNAVAILABLE')
+            self.assertEqual(f.codes(f.decide()), ('OBLIGATION_GATE_EVIDENCE',))
+            real = f.realized(runs.BAD)
+            rec = record('EVIDENCE_ASSESSMENT', actor=f.human(), outcome='FAIL', basis=[on_record(real['id'])],
+                         target={'realization': real['id'], 'obligation': runs.obligation_token('s1', 'spec')},
+                         fields={'mode': 'ORDINARY', 'reading': real['target']['spec'], 'failing_outputs': ['x']},
+                         frame=real['frame'])
+            self.assertIn(rec['id'], f.by_human(*attested(rec)).admitted)
+            Investigation.reading(f, Investigation.request_reading(f))
+            row, = f.gate_workflow().briefing.required_evidence('s1')
+            self.assertEqual(row['status'], 'failing')
+            self.assertEqual(f.codes(f.decide()), ('OBLIGATION_GATE_EVIDENCE',))
+            self.assertEqual(f.gate(), (F, 'OPEN'))
+            self.assertIn('gates', f.due().unmet)
+
+    def test_quarantine_restricts_legacy_as_native(self):
+        """B2, quarantine: absorbed legacy content under a standing QUARANTINE leaves s1 invalid despite an exact
+        import, and its work gate waits on the quarantine; every later outcome is the same as for NATIVE s1."""
+        from .test_phase_g_7a_schema import NATIVE
+        outcomes = {}
+        for mode in ('LEGACY', 'NATIVE'):
+            base = gated_recut('D3')
+
+            class Mode(base):
+                MODES = {**base.MODES, 's1': NATIVE} if mode == 'NATIVE' else base.MODES
+
+            with self.subTest(mode=mode), fixture(Mode) as f:
+                f.set_ref(f.foreign_on(f.head(), 'pkg/a.py', 'a = 3\n'))
+                f.incarnation().admit(f.human_request())
+                absorption = next(e.digest for e in reversed(f.entries()) if e.entry['entry_kind'] == 'ABSORPTION')
+                if mode == 'LEGACY':
+                    f.acceptance('s1', legacy=True)
+                    self.assertEqual(f.derive().valid('s1'), T)
+                q = record('INTAKE_DISPOSITION', target={'absorption': absorption}, outcome='QUARANTINE',
+                           actor=f.human(), fields={'paths': ['pkg/a.py']},
+                           basis=[{'mode': 'identity', 'target': {'absorption': absorption}, 'class': 'EXACT'}])
+                self.assertIn(q['id'], f.by_human(q).admitted)
+                self.assertEqual((f.derive().ok('s1'), f.derive().valid('s1')), (False, F))
+                f.prepare_assessed(changed=True)
+                f.review()
+                w = f.gate_workflow()
+                self.assertEqual(w.s.mode('s1'), mode)
+                ready = w.readiness(w.required_gate(f.gate_target()))
+                self.assertEqual(ready.state, 'WAITING')
+                self.assertIn('QUARANTINE', ready.waiting_on[0])
+                Investigation.reading(f, Investigation.request_reading(f))
+                rec, got = f.decide()
+                after = f.gate_workflow()
+                integrated = f.composed().admit(f.integrating_request())
+                outcomes[mode] = (got.decision, got.refused, f.gate(), after.d.valid('s1'),
+                                  integrated.decision, integrated.reasons)
+        self.assertEqual(outcomes['LEGACY'], outcomes['NATIVE'], 'A19 changes no quarantine restriction')
+
+    def test_a_loss_withdraws_the_legacy_work_gate(self):
+        """B2, loss: a LEDGER_LOSS after the work-gate decision leaves the decision recorded but not continuous; the
+        gate term falls to F, a REVALIDATE is owed, and the integration waits and is refused."""
+        from ssds.ledger.read import ledger_ref
+        from ._fixtures import git, sshsig
+        with fixture(gated_recut('D3')) as f:
+            f.prepare_assessed(changed=True)
+            f.review()
+            decision = work_gate(f)
+            self.assertEqual((f.gate(), f.due().unmet), ((T, 'DISCHARGED'), ()))
+            self.assertEqual(f.admit(f.human_request()).decision, 'ACCEPT')
+            tip = f.entries()[-1]
+            git(f.ledger, 'update-ref', ledger_ref('demo'), git(f.ledger, 'rev-parse', tip.commit + '~1'))
+            self.assertEqual(f.admission.qualification(f.admission.chain()).state, 'ROLLBACK')
+            loss = record('LEDGER_LOSS', target=None, actor=f.human(), fields=f.admission.prepare_loss())
+            f.admission.admit_lifecycle(loss, sshsig(f.private, f.admission.lifecycle_message(loss)), None)
+            w = f.gate_workflow()
+            self.assertIn(decision['id'], w.s.records)
+            self.assertFalse(w.s.cont(decision['id']))
+            self.assertEqual(w.d.gterm('s1', 'ordinary', w._value), F)
+            self.assertIn('REVALIDATE', {o.kind for o in w.obligations})
+            self.assertIn('gates', f.due().unmet)
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual(got.decision, 'REJECT', got)
+            self.assertIsNone(f.last().entry['admission']['integrates'])
