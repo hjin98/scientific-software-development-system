@@ -8,7 +8,7 @@ eligibility before attribution, REF_TARGET widening). Signed fixtures through re
 History; no ACC, mode, currentness or integration predicate is seeded.
 """
 from contextlib import contextmanager
-from unittest import TestCase, expectedFailure
+from unittest import TestCase
 
 from ssds.admission.engine import integration_codes, integration_frame
 from ssds.admission.request import EntryInvalid
@@ -778,13 +778,18 @@ class GateBound(TestCase):
                                  (held, "s3", 0, 0))
 
     def positive(self, domain, *, wait_control=False):
-        """Intended authorized exit/residual U/import/replay route; carrier gates still block integration."""
+        """Intended authorized exit/residual U/import/replay route under A19 (SD-297): the carrier item's gate on
+        LEGACY s4 is derived and decided through the real producer (effect 2), the manifest owes no item gate
+        (effect 3), and s4's validity rests on its own legacy import (effect 1). The wait control omits the LEGACY
+        work gate, which still blocks."""
         from ._unit_rollback_fixture import gated
-        from ._gate_consumers import schema_two, acceptance_task, checkpoint, replay, carrier_gate_wait
+        from ._gate_consumers import (schema_two, acceptance_task, checkpoint, replay, carrier_gate_wait,
+                                      legacy_work_gate, lint_clean)
         from ._a18_fixture import Investigation
         from ._scenario import on_record
-        from ssds.derivation import T
-        with fixture(schema_two(gated(domain), 's3')) as f:
+        from ssds.derivation import F, T
+        with fixture(schema_two(lint_clean(gated(domain)), 's3')) as f:
+            self.assertTrue(f.w().issuable('plan.work.item'))
             old_t = f.acceptance('s4', legacy=True)
             f.exit_carrier(accept=False)
             # A gate cannot authorize the exit: the real signed rollback record remains owed.
@@ -798,8 +803,10 @@ class GateBound(TestCase):
             acceptance_task(f, 's3', frame=f.x, expected=False)
             f.review()
             if wait_control:
-                carrier_gate_wait(f, ('s4', 'ssds.manifest'))
+                carrier_gate_wait(f, ('s4',))
                 return
+            work = legacy_work_gate(f, 's4')
+            self.assertEqual(f.due().unmet, ())
             saved = checkpoint(f)
             k = f.integrate()
             d = f.derive()
@@ -809,24 +816,27 @@ class GateBound(TestCase):
             self.assertTrue(d.binds_tenure(f.residual['id'], 's3', k))
             self.assertEqual(d.eligible_gate_decisions('s3', 'ordinary'), [gate['id']])
             self.assertEqual(d.acceptances('s4'), [], 'the old import does not cover enlarged T')
+            # The work approval counts for the item, never for s4's validity: no fresh import yet, so s4 is invalid.
+            self.assertEqual(d.valid('s4'), F)
             fresh = f.acceptance('s4', legacy=True)
             self.assertNotEqual(fresh['target'], old_t['target'])
-            self.assertEqual(f.derive().acceptances('s4'), [fresh['id']])
+            after = f.derive()
+            self.assertEqual(after.acceptances('s4'), [fresh['id']])
+            self.assertEqual(after.valid('s4'), T, 'A19 effect 1: the exact current import makes LEGACY s4 valid')
+            self.assertEqual(after.eligible_gate_decisions('s4', 'ordinary'), [work['id']])
             acceptance_task(f, 's3', expected=False)
-            replay(f, ('s3', 's4'), (old_t['id'], f.residual['id'], fresh['id']), saved)
+            replay(f, ('s3', 's4'), (old_t['id'], f.residual['id'], fresh['id'], work['id']), saved)
 
     def test_native_gate_passes_but_structural_carrier_gates_remain_closed(self):
-        """The native U never waives gates on the carrier's other retained subjects."""
+        """The native U never waives the item's gate on the carrier's LEGACY subject (A19 effect 3 keeps it)."""
         for domain in ('D1', 'D2'):
             with self.subTest(domain=domain):
                 self.positive(domain, wait_control=True)
 
-    @expectedFailure
-    def test_t9_t17_t18_d1_exit_through_a_passing_gate_blocking(self):
+    def test_t9_t17_t18_d1_exit_through_a_passing_gate(self):
         self.positive('D1')
 
-    @expectedFailure
-    def test_t9_t17_t18_d2_exit_through_a_passing_gate_blocking(self):
+    def test_t9_t17_t18_d2_exit_through_a_passing_gate(self):
         self.positive('D2')
 
 

@@ -21,7 +21,7 @@ class Cache(Investigation, GateFrame):
         chain = self.admission.chain()
         cold = History(chain, self.trees, ancestry=self.graph, parents=self.admission.parents)
         cache = cold.checkpoint(cold.last)
-        self.assertEqual(json.loads(cache)['key']['system'], 'ssds-derivation/30')
+        self.assertEqual(json.loads(cache)['key']['system'], 'ssds-derivation/31')
         warm = History(chain, self.trees, cache, ancestry=self.graph, parents=self.admission.parents)
 
         def read(h):

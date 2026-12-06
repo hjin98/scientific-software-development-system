@@ -23,7 +23,7 @@ from .offer_basis import basis_value, context_lost, judgment_bases
 from .outcomes import PASSING, covers
 from .realization import basis_problems
 from .s0 import nontrivial, strongly_connected
-from .state import ACCEPTANCE_KINDS, HUMAN_FLOOR, MACHINERY_FLOOR, F, P, State, T, triple_key
+from .state import ACCEPTANCE_KINDS, HUMAN_FLOOR, MACHINERY_FLOOR, F, P, State, T, a19, triple_key
 
 Node = tuple[str, str]
 
@@ -118,8 +118,9 @@ class Support:
         subject = key
         for rid in self.acceptances(subject) + self.required_judgments(subject):
             out.add(("current", rid))
-        for rid in self.gate_decisions(subject):
-            out.add(("current", rid))
+        if not (self.s.mode(subject) == "LEGACY" and a19(self.s)):  # A19 effect 1: valid(s) reads no LEGACY gate
+            for rid in self.gate_decisions(subject):
+                out.add(("current", rid))
         out.update(("current", rid) for rid in self.a.support_nodes(subject))
         return out
 
@@ -626,13 +627,16 @@ class Support:
         if result == F or not self.ok(subject):
             return F
         domain = s.view.structure.domain(subject)
+        # A19 effect 1 (catalogue §5.5): in valid(s) only, a LEGACY subject's required human gates are empty; its
+        # exact-triple, current-tenure LEGACY_ACCEPTANCE (ACC) and every other factor are unchanged.
+        gates = () if s.mode(subject) == "LEGACY" and a19(s) else s.policy.get(domain, "gates")
         best = F
         for rid in acceptances:
             term = value(("current", rid))
             for kind in s.policy.get(domain, "required_judgments"):
                 term = min(term, max([value(("current", q)) for q in self.required_judgments(subject)
                                       if s.record(q)["kind"] == kind] or [F]))
-            for gate in s.policy.get(domain, "gates"):
+            for gate in gates:
                 term = min(term, self.gterm(subject, gate, value))
             for obligation in s.evidence.required(subject):
                 term = min(term, self.a.ev(subject, obligation, value, self.base, self.j.nonind))

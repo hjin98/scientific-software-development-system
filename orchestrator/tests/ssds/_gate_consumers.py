@@ -20,6 +20,18 @@ def schema_two(base, subject='s1'):
     return Activated
 
 
+def lint_clean(base):
+    """The same composition with its gated D1/D2 AUTHOR item's write scope lint-clean (§11.3, §13.2): without the D3
+    unit ``design``, which no candidate writes. A19 derives an item's gates only for an accepted, lint-clean item
+    (``Workflow._item_gates``, as for NATIVE subjects), so the structural cells need an issuable item."""
+    class LintClean(base):
+        AUTHOR_SCOPE = base.AUTHOR_SCOPE.replace('"design",', '')
+        BLOCK = base.BLOCK.replace('"design",', '') if isinstance(getattr(base, 'BLOCK', None), str) else None
+    if LintClean.BLOCK is None:
+        del LintClean.BLOCK
+    return LintClean
+
+
 def acceptance_task(f, subject, *, frame=None, expected=True, agent_kind='REVIEW'):
     """Workflow -> qualified schedule -> serialization -> rendered brief -> actual journal/issuer."""
     chain = f.admission.chain()
@@ -98,8 +110,11 @@ def checkpoint(f):
     return h.checkpoint(h.last)
 
 
-def carrier_gate_wait(f, blocked):
-    """Discriminate the structural-carrier gate blocker at the actual final trial and signed Admission."""
+def carrier_gate_wait(f, blocked, omitted=('ssds.manifest',)):
+    """Discriminate the structural-carrier gate blocker at the actual final trial and signed Admission.
+
+    A19 (SD-297): the item's gate term omits the manifest (effect 3), and a LEGACY subject's item gate is decidable
+    through the real producer (effect 2), so the carrier waits only on the LEGACY gate it still owes."""
     from ssds.admission.engine import integration_frame
     from ssds.derivation import F, T, integration_trial
     from ssds.interface.operations import Refused
@@ -109,13 +124,19 @@ def carrier_gate_wait(f, blocked):
     f.assertEqual(item.predicate_terms,
                   {'integration': T, 'conformance': T, 'review': T, 'status': T, 'evidence': T, 'gates': F})
     missing = {s for s in item.subjects if after.d.gterm(s, 'ordinary', after._value) == F}
-    f.assertEqual(missing, set(blocked))
+    f.assertEqual(missing, set(blocked) | set(omitted))
     for subject in sorted(missing):
+        f.assertEqual(item._subject_term_parts(frozenset({subject}))['gates'], T if subject in omitted else F)
         target = {'gate': 'ordinary', 'subject': dict(zip(('subject', 'scope_id', 'rev'),
                                                         f.frame_workflow().s.subject_triple(subject)))}
-        f.assertIsNone(f.frame_workflow().required_gate(target))
-        with f.assertRaisesRegex(Refused, 'policy requires no such gate'):
-            f.shown(target=target)
+        gate = f.frame_workflow().required_gate(target)
+        if subject in omitted:
+            f.assertIsNone(gate)  # no producer for a system unit; its gate is no longer required either
+            with f.assertRaisesRegex(Refused, 'policy requires no such gate'):
+                f.shown(target=target)
+        else:
+            f.assertEqual(f.frame_workflow().s.mode(subject), 'LEGACY')
+            f.assertIn(gate.id, {o.id for o in f.frame_workflow().of_kind('GATE')})
     f.assertEqual(f.due().unmet, ('gates',))
     admission = f.composed()
     before = (f.head(), f.ref(), tuple((s, f.state().tenure(s)) for s in sorted(item.subjects)))
@@ -124,6 +145,26 @@ def carrier_gate_wait(f, blocked):
     f.assertIn('OBLIGATION_PREDICATE_UNMET', got.reasons)
     f.assertIsNone(f.last().entry['admission']['integrates'])
     f.assertEqual((f.head(), f.ref(), tuple((s, f.state().tenure(s)) for s in sorted(item.subjects))), before)
+
+
+def legacy_work_gate(f, subject):
+    """A19 effect 2: the carrier item's gate on a LEGACY subject, prepared, shown, signed and admitted through the
+    production composition and Admission, in the carrier's frame. Returns the admitted decision."""
+    from unittest import mock
+    from ssds.derivation import T
+    from ._a18_fixture import Investigation
+    with mock.patch.object(f, 'SUBJECT', subject):
+        w = f.gate_workflow()
+        f.assertEqual(w.s.mode(subject), 'LEGACY')
+        gate = w.required_gate(f.gate_target())
+        f.assertIsNotNone(gate)
+        f.assertEqual(gate.params, {}, 'a LEGACY gate binds no revision run')
+        f.assertIn(gate.id, {o.id for o in w.of_kind('GATE')})
+        f.assertFalse([o for o in w.of_kind('ACCEPT') if w.subject_of(o) == subject], 'no native acceptance is owed')
+        Investigation.reading(f, Investigation.request_reading(f))
+        decision = f.admitted(f.decide())
+        f.assertEqual(f.gate(), (T, 'DISCHARGED'))
+    return decision
 
 
 def replay(f, subjects, witnesses, cache):

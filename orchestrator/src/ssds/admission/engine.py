@@ -157,8 +157,8 @@ def gate_reject_salvage_codes(record: Mapping[str, Any], currency: Currency, tri
     for context in contexts_in_order((s,), historical()):
         structure = context.view.structure
         if subject in structure.units and structure.subj(subject) == subject \
-                and structure.kind(subject) not in NO_ACCEPT_KINDS and context.mode(subject) == "NATIVE" \
-                and context.subject_triple(subject) == key:
+                and structure.kind(subject) not in NO_ACCEPT_KINDS and context.mode(subject) in ("NATIVE", "LEGACY") \
+                and context.subject_triple(subject) == key:  # A19 effect 2: required_gate decides a LEGACY item gate
             domain = structure.domain(subject)
             if Workflow(Support(context)).required_gate({"gate": target["gate"], "subject": triple}) is not None:
                 break

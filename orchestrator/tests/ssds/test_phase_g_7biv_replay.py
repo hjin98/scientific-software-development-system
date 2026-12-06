@@ -77,7 +77,7 @@ class Replay(TestCase):
                 self.assertEqual(json.loads(cache)["key"]["system"], DERIVATION_VERSION)
                 warm = history(f, cache)
                 self.assertEqual([snapshot(warm, n, witnesses) for n in range(warm.last + 1)], expected)
-            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/30")  # /14: repair B1; /15: F-REVAL-1 (frame-record REVALIDATE); /16: SD-268 or SD-264 alone; /17: both; /18: I1 end 9 (SD-268 (b)) or 7b-i-R13 alone; /19: both; /25: SD-285 and SD-287; /26: I1 end 10 (SD-282)
+            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/31")  # /14: repair B1; /15: F-REVAL-1 (frame-record REVALIDATE); /16: SD-268 or SD-264 alone; /17: both; /18: I1 end 9 (SD-268 (b)) or 7b-i-R13 alone; /19: both; /25: SD-285 and SD-287; /26: I1 end 10 (SD-282)
             for version in ("ssds-derivation/11", "ssds-derivation/12", "ssds-derivation/13", "ssds-derivation/14", "ssds-derivation/15", "ssds-derivation/16", "ssds-derivation/17", "ssds-derivation/18"):
                 old = json.loads(caches[2])
                 old["key"]["system"] = version

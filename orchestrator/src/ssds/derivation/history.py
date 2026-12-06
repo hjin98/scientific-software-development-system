@@ -95,7 +95,10 @@ class RecordFact:
 # Version 27 reads a coverage witness only from an obligation bound to the exact subject triple (SD-289).
 # Version 28 shows a loss record's trusted human keys by id in a /1 gate core (detailing §12.5; SD-285's detector is unchanged).
 # Version 30 pins the missing-record stakeholder grammar and adoption/removal permissions.
-DERIVATION_VERSION = "ssds-derivation/30"
+# Version 31 applies amendment A19 (SD-297) on activated schema-2 /4: a LEGACY subject's validity reads no gate, an
+# applicable item's gates on a LEGACY subject are derived and decidable, and an item's gate term omits plan,
+# manifest, policy, unclassified and external subjects.
+DERIVATION_VERSION = "ssds-derivation/31"
 
 
 class CheckpointInvalid(ValueError):

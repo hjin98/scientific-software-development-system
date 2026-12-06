@@ -49,7 +49,7 @@ from ssds.content import Item, ItemPart
 from .context import derived_context
 from .plans import contained, partition_violations, resolve, work_key
 from .frames import in_enactment_frame
-from .state import F, P, T, triple_key
+from .state import F, P, T, a19, triple_key
 
 RECURRENCE = 3  # SD-55
 #: I6's bound before A12: the wait shown on an item whose pending candidate adopts (its own ``A`` not empty, I11)
@@ -916,7 +916,12 @@ class ItemObligation(PendingReading):
         """:meth:`_subject_terms` by term: ``status``, ``evidence`` (``ev`` and ``qual``) and ``gates``, each ``T``
         when no subject owes it. A blocked or revoked subject is ``F`` with no other term read, as before."""
 
+        from .workflow import NO_ACCEPT_KINDS
+
         parts = {"status": T, "evidence": T, "gates": T}
+        # A19 effect 3 (catalogue §10.4): the gate conjunct alone omits plan, manifest, policy, unclassified and
+        # external subjects; status, evidence and every other term still read the whole retained union.
+        omitted = NO_ACCEPT_KINDS if a19(self.s) else frozenset()
         for subject in sorted(subjects):
             status = self.s.status1(triple_key(*self.s.subject_triple(subject)))
             if status in ("REVOKED", "BLOCKED"):
@@ -927,6 +932,8 @@ class ItemObligation(PendingReading):
             for obligation in self.s.evidence.required(subject):
                 parts["evidence"] = min(parts["evidence"], a.ev(subject, obligation, self.w._value, d.base, d.j.nonind))
             parts["evidence"] = min(parts["evidence"], a.qual(subject, self.w._value, d.base, d.j.nonind))
+            if self.s.view.structure.kind(subject) in omitted:
+                continue
             for gate in self.item.gates:
                 parts["gates"] = min(parts["gates"], self.d.gterm(subject, gate, self.w._value))
         return parts

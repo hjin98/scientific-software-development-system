@@ -861,7 +861,12 @@ class Workflow:
         out = []
         for subject in self._subjects():
             if not self._native(subject):
-                continue  # LEGACY(p) and UNGOVERNED subjects owe no SSDS acceptance (§19.2)
+                # LEGACY(p) and UNGOVERNED subjects owe no SSDS acceptance (§19.2). A19 effect 2 (catalogue §10.4): the
+                # gates an applicable item requires on a LEGACY subject are derived as on a NATIVE one, with no
+                # acceptance, revision run or revision review (catalogue §10.2).
+                out += [self.gate(subject, gate) for gate in self._legacy_item_gates(subject)
+                        if self.d.gterm(subject, gate, self._value) == F]
+                continue
             if self.s.view.structure.kind(subject) in NO_ACCEPT_KINDS:
                 if self._plan_cutover_frame(subject):
                     out += self._plan_cutover_accept(subject)
@@ -912,21 +917,39 @@ class Workflow:
         return out
 
     def gate_names(self, subject: str) -> tuple[str, ...]:
-        """Policy gates plus applicable /4 item gates. LEGACY gate/acceptance semantics remain fail closed."""
+        """Policy gates plus applicable /4 item gates, on a NATIVE subject and (A19 effect 2) a LEGACY one: the gates
+        the inspector reads. Which of them a decision can answer is :meth:`decidable_gates`."""
         policy = self.s.policy.get(self.s.view.structure.domain(subject), "gates")
-        extra = self._item_gates.get(subject, ()) if self._native(subject) else ()
+        extra = self._item_gates.get(subject, ()) if self.s.mode(subject) in ("NATIVE", "LEGACY") else ()
         return tuple(sorted(set(policy) | set(extra)))
+
+    def _legacy_item_gates(self, subject: str) -> tuple[str, ...]:
+        """A19 effect 2 (catalogue §10.4, SD-297): on a LEGACY subject of a kind that can be accepted, the gates an
+        applicable item requires (``_item_gates``: activated schema-2 ``ssds-rules/4`` only, so empty elsewhere).
+        Policy gates on a LEGACY subject outside every item's work stay underivable; these gates are read by the
+        item's gate term only, never by the subject's validity (A19 effect 1)."""
+
+        if self.s.mode(subject) != "LEGACY" or self.s.view.structure.kind(subject) in NO_ACCEPT_KINDS:
+            return ()
+        return tuple(sorted(self._item_gates.get(subject, ())))
+
+    def decidable_gates(self, subject: str) -> tuple[str, ...]:
+        """The gates whose exact triple a ``GATE`` obligation and a decision may name: every gate of a NATIVE subject
+        a plan or system unit is not, and an applicable item's gates on a LEGACY one (A19 effect 2)."""
+
+        if self._native(subject) and self.s.view.structure.kind(subject) not in NO_ACCEPT_KINDS:
+            return self.gate_names(subject)
+        return self._legacy_item_gates(subject)
 
     def required_gate(self, target: Any) -> Obligation | None:
         """The gate a decision on ``target`` is about: policy or an applicable item requires its exact triple. It is
         read whether or not the gate is owed now, since a further decision may answer an answered gate (§10.3)."""
 
         for subject in self._subjects():
-            if self._native(subject) and self.s.view.structure.kind(subject) not in NO_ACCEPT_KINDS:
-                for gate in self.gate_names(subject):
-                    found = self.gate(subject, gate)
-                    if found.target == target:
-                        return found
+            for gate in self.decidable_gates(subject):
+                found = self.gate(subject, gate)
+                if found.target == target:
+                    return found
         return None
 
     def _plan_cutover_frame(self, subject: str) -> bool:

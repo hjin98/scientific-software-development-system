@@ -1,5 +1,5 @@
 """7b-ii T23: signed schema-2 native gates; the structural carrier's other gates remain blocking."""
-from unittest import TestCase, expectedFailure
+from unittest import TestCase
 from ssds.derivation import State, Support, Workflow
 from ssds.derivation.frames import Frame, Transformation, frame_state
 from ssds.ledger.read import transformation_id
@@ -96,11 +96,15 @@ class Consumers(TestCase):
                 self.assertEqual(f.state().view.structure.subj('p'),'s1')
 
     def positive(self, domain, *, wait_control=False):
-        """Intended full T23 route. Native U passes; unavailable carrier gates still block integration."""
-        from ._gate_consumers import schema_two, acceptance_task, checkpoint, replay, carrier_gate_wait
+        """Intended full T23 route under A19 (SD-297): native U passes its gate; the carrier item's gate on LEGACY
+        s1 is derived and decided through the real producer (effect 2); the manifest owes no item gate (effect 3).
+        The wait control omits the LEGACY work gate, which still blocks."""
+        from ._gate_consumers import (schema_two, acceptance_task, checkpoint, replay, carrier_gate_wait,
+                                      legacy_work_gate, lint_clean)
         from ._a18_fixture import Investigation
-        from ssds.derivation import T
-        with fixture(schema_two(consumer(domain, True), 's2')) as f:
+        from ssds.derivation import F, T
+        with fixture(schema_two(lint_clean(consumer(domain, True)), 's2')) as f:
+            self.assertTrue(f.w().issuable('plan.work.item'))
             f.proposal(); f.prepare_assessed(False); f.cutover(); f.release('p')
             _, issued, text = f.dispatch()
             self.assertIn(b's2', text)
@@ -116,8 +120,10 @@ class Consumers(TestCase):
             f.review()
             self.assertEqual(f.one().missing, ())
             if wait_control:
-                carrier_gate_wait(f, ('s1', 'ssds.manifest'))
+                carrier_gate_wait(f, ('s1',))
                 return
+            work = legacy_work_gate(f, 's1')
+            self.assertEqual(f.due().unmet, ())
             saved = checkpoint(f)
             k = f.publish_change()
             d = f.derive()
@@ -126,19 +132,20 @@ class Consumers(TestCase):
             self.assertEqual((d.s.runs.rid('s2'), d.s.runs.named(r['id'], 's2')), (run, run))
             self.assertTrue(d.binds_tenure(j['id'], 's2', k))
             self.assertEqual(d.eligible_gate_decisions('s2', 'ordinary'), [gate['id']])
+            # The work approval is read by the item only: no acceptance was imported, so s1 stays invalid.
+            self.assertEqual((d.s.mode('s1'), d.acceptances('s1'), d.valid('s1')), ('LEGACY', [], F))
+            self.assertEqual(d.eligible_gate_decisions('s1', 'ordinary'), [work['id']])
             acceptance_task(f, 's2', expected=False)
             replay(f, ('s1', 's2'), (j['id'],), saved)
 
     def test_native_gate_passes_but_structural_carrier_gates_remain_closed(self):
-        """The native U never waives gates on the carrier's other retained subjects."""
+        """The native U never waives the item's gate on the carrier's LEGACY subject (A19 effect 3 keeps it)."""
         for domain in ('D1', 'D2'):
             with self.subTest(domain=domain):
                 self.positive(domain, wait_control=True)
 
-    @expectedFailure
-    def test_t23_d1_positive_gate_sd257_disclosed(self):
+    def test_t23_d1_positive_gate_with_legacy_work_gate(self):
         self.positive('D1')
 
-    @expectedFailure
-    def test_t23_d2_positive_gate_sd257_disclosed(self):
+    def test_t23_d2_positive_gate_with_legacy_work_gate(self):
         self.positive('D2')

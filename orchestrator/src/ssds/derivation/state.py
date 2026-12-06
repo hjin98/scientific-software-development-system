@@ -66,6 +66,14 @@ def triple_key(subject: str, scope_id: str, rev: str) -> str:
     return f"triple:{subject}:{scope_id}:{rev}"
 
 
+def a19(state: Any) -> bool:
+    """Amendment A19 (SD-297) is in force in ``state``: activated schema 2 on ``ssds-rules/4``, the system in force at
+    the state's position. Frozen ``/1``-``/3`` and schema 1 keep their meaning (A19: only the under-development
+    schema-2 ``ssds-rules/4`` route changes)."""
+
+    return state.h.ruleset(state.n)["system"] == CUTOVER_RULESET and state.h.schema(state.n) == 2
+
+
 def target_key(target: Any) -> str | None:
     """The key a challenge-tier record targets: a record id or a subject triple."""
 
