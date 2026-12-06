@@ -1,6 +1,12 @@
 # L8h build and qualification receipt
 
-**In progress: frozen implementation candidate; broad regression is complete; final review closure is pending.** No L8h build acceptance, gate-lift exit, Phase G exit, stakeholder ratification or production capability is claimed by this draft.
+**Status (reconciled in L9g round 2, Account AB6 (c)): checked.** Gate-lift plan revision 156 records "L8h checked":
+both fresh family implementation checks (PASS, rows below) and the final regression dispositions are recorded in this
+receipt. That closes the two Phase G step-8 disclosures for the opted-in shadow boundaries only; human AMEND (L8n),
+attention answers (L8m), the unqualified F1 condition (L10) and final stakeholder acceptance stay open. The next
+paragraph is this receipt's header as frozen, kept for the record.
+
+**In progress (as frozen; superseded by the status above): frozen implementation candidate; broad regression is complete; final review closure is pending.** No L8h build acceptance, gate-lift exit, Phase G exit, stakeholder ratification or production capability is claimed by this draft.
 
 Governing SSDP **7.2.1**, `workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md` revision **155**, R173–R180. Frozen candidate **`212c9c24fc139aa210e6d81bf6c9b9f33a8d323d`**, parent `441df1be8851aa9091c2d0a6244627cc8874ba73`. Root Codex authored the implementation in an isolated shared clone at `/tmp/ssds-codex-20261113/l8h-build`; the attempted builder delegate stopped at a usage limit before editing. The root working checkout's implementation remains unchanged until required build reviews/checks complete. User authorization for Claude CLI reviews is SD-193 / stakeholder record item 119; it grants review tool use, not implementation acceptance.
 

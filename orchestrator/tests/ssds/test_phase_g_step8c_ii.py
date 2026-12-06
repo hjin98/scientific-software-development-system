@@ -121,7 +121,8 @@ class Import(External):
         cases = {
             "no consultation": (self.importing(None), "REF_RECORD"),
             "an UNQUALIFIED one": (self.importing(fork["id"], n=1), "REF_RECORD"),
-            "another triple's": (self.importing(c["id"], target=self.triple("guide"), n=2), "REF_TARGET"),
+            "a non-EXTERNAL subject's triple": (self.importing(c["id"], target=self.triple("guide"), n=2),
+                                                "REF_TARGET"),
             "no content entry": (with_id({**self.importing(c["id"], n=3), "basis": [on_record(c["id"])]}),
                                  "REF_REVISION"),
         }

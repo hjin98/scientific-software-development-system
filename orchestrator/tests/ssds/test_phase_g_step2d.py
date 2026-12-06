@@ -60,10 +60,11 @@ class TheInvestigatorStep(unittest.TestCase):
         self.assertEqual({o.holder for o in found}, {"INVESTIGATOR"})
         self.assertTrue(all(o.id in w.binding_index() for o in found), "an envelope can name it")
 
-    def test_every_one_waits_with_its_reasons(self) -> None:
+    def test_every_one_is_ready_with_no_wait(self) -> None:
         """Rewritten by gate-lift L8d (R144-R148): with neither a classification nor a result, every investigator
         step is ``READY`` with no wait: R33's wait is removed (R148), the foreign change's GR14 wait is its disposition
-        step's (R146), and the budget is unspent (R145)."""
+        step's (R146), and the budget is unspent (R145). Renamed in L9g round 2 (Account AB6 (a)): its old name,
+        ``test_every_one_waits_with_its_reasons``, kept PG 2d-i's superseded oracle."""
 
         sc = Scenario(DOC, FILES)
         quarantining(sc)
@@ -82,10 +83,11 @@ class TheInvestigatorStep(unittest.TestCase):
             self.assertIsNone(w.answer(o))
             self.assertEqual(w.discharge(o), "OPEN")
 
-    def test_the_dispatcher_lists_none(self) -> None:
+    def test_the_dispatcher_lists_every_one(self) -> None:
         """Rewritten by gate-lift L8d (R148, L3's known-deviation pattern, disclosed): the investigator steps are
         ``READY`` on every ledger, so ``dispatcher/schedule.py``'s ``ready`` lists one per intake object; derivation
-        does not know a ledger is real, and F1 refuses their results there."""
+        does not know a ledger is real, and F1 refuses their results there. Renamed in L9g round 2 (Account AB6 (a)):
+        its old name, ``test_the_dispatcher_lists_none``, kept PG 2d-i's superseded oracle."""
 
         sc = Scenario(DOC, FILES)
         quarantining(sc)

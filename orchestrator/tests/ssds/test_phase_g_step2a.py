@@ -76,7 +76,7 @@ class AtAdmission(RequestFixture):
             with self.subTest(make.__name__):
                 rec = make(["a b/données.csv"])
                 refused = dict(self.admit(self.request([rec])).refused)
-                self.assertIn(rec["id"], refused)  # refused for another reason today (SCHEMA_UNSUPPORTED, REF_DELTA)
+                self.assertIn(rec["id"], refused)  # refused for another reason: the target check, below
                 self.assertNotIn("SCHEMA_RECORD", refused[rec["id"]])
                 # PG12-Q Q12 row 2a-4: by step 2's order both end at the target check (an absent path; a delta
                 # that never began), ``engine.classification_target_exists`` / the ``delta_began`` branch

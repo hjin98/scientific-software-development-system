@@ -708,7 +708,8 @@ class TheNonGitPin(step8c.External):
 class TheAdmission(step8c.External):
     """R170 at the real Admission, Dispatcher-signed requests: ``repository`` other than the local pin's git is
     ``REF_TARGET`` on both reading outcomes; a missing one, or a ``NOT_ACCEPTED`` naming no triple without its reason,
-    is ``SCHEMA_RECORD``; ``newer`` stays ``SCHEMA_UNSUPPORTED`` (L8h)."""
+    is ``SCHEMA_RECORD``; a schema-valid ``newer`` is admitted, R176's narrow L8h lift
+    (``test_newer_is_consumed_at_l8h``)."""
 
     def with_fields(self, rec: dict, drop=(), **fields) -> dict:
         kept = {k: v for k, v in rec["fields"].items() if k not in drop}
