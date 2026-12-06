@@ -2372,6 +2372,42 @@ The local working branch and `codex/l8-next` were fast-forwarded from `14b0b54b`
 Not decided: Q49-Q52 (SD-125/SC-G2; end 10's transition owner; the unexecuted legs; the holder-class default and SC-7B0S2-W1's closure).
 Not built: `REREVIEW`, SD-299, SD-301.
 
+**158. Q49, Q50, Q51 and Q52 answered (2026-12-06).** The remaining stakeholder items of the L9g.3/L9g.4 hand-back draft (revision 3,
+§6.2, S1-S7) were batched as Q49-Q52 in the same file, each with a recommendation. The author asked in the session:
+
+> Q49 (S1), SC-G2: SD-125 already chose the direction (reliance through validity on a LEGACY subject with no current acceptance is provisional, P), with its Manual amendment to be drafted at Phase G's exit. Draft that amendment now (as A21, checked, then brought for acceptance before L10), or carry SC-G2 open through L10 as a failing-closed disclosure?
+>
+> Q50 (S5): end 10's /3-to-/4 trajectory has no transition owner, so a real ledger on /1-/3 cannot move to /4 (this is also SD-300's remedy). Commission a transition owner before G2 exits, or accept the gap (N10) for G2 and commission it later, before any F1 lift?
+>
+> Q51 (S2-S4): dispose these unexecuted legs as disclosed known limitations at L10? (a) the SD-249 real-ledger read's missing boundary record (as SD-283 did for PG12-Q), (b) G-4's positive real-writer leg (stays BLOCKED with its consumer receipt), (c) SC-G2's P cases, SD-111's positive move, the A12 cases and the 362af9f reissue leg.
+>
+> Q52 (S6, S7): accept the holder-class default (HUMAN, else REVIEWER; G2 revision 13 row 2) and record SC-7B0S2-W1 as closed (A18 built)? SC-GP-R1's closure waits for its owner's proposal.
+
+The stakeholder chose, in order:
+
+> Draft it now (Recommended)
+>
+> Accept for G2 (Recommended)
+>
+> Dispose all (Recommended)
+>
+> Yes to both (Recommended)
+
+The decisions:
+- **SD-302 (Q49, SC-G2):** SD-125's Manual amendment is drafted now as **A21**, checked by both families, and brought for acceptance
+  before L10. SC-G2 stays open, failing closed, until A21 is accepted and built.
+- **SD-303 (Q50):** end 10's missing `/3`-to-`/4` transition owner (N10) is accepted as a disclosed G2 limitation. The owner is
+  commissioned as later work, before any F1 lift.
+- **SD-304 (Q51):** disposed as disclosed known limitations at L10: (a) the SD-249 real-ledger read's missing R8 boundary record, as
+  SD-283 did for PG12-Q's windows; (b) G-4's positive real-writer leg, carried BLOCKED with its consumer receipt; (c) SC-G2's P cases,
+  SD-111's positive move, the A12 cases and the 362af9f reissue leg. As the question's option said, SC-G2's P cases are built and
+  executed instead if A21 is accepted and built before L10.
+- **SD-305 (Q52):** G2 revision 13 row 2's holder class binds as stated there: HUMAN when the list names no agent class, else REVIEWER.
+  SERIOUS CHALLENGE SC-7B0S2-W1 is closed: A18 (SD-293, SD-295) answers it and is built (`2d75669f`). SC-GP-R1's closure waits for its
+  owner's proposal.
+
+Not built: `REREVIEW`, A20 (SD-299, SD-301), A21 (SD-302).
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
