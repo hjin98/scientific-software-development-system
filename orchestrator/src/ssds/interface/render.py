@@ -279,7 +279,10 @@ class Renderer:
         subject = self.w.subject_of(o)
         # A18 is this ruleset's system reading, even of legacy/ungoverned
         # content; it grants no authority in the target's governing process.
-        mode = self.s.mode_spec(subject) if subject is not None \
+        # A19 effect 2 likewise: a GATE on a LEGACY subject (derived only for an
+        # applicable item, on activated schema-2 /4) approves SSDS work, never the
+        # legacy content, so its brief is SSDS's own gate brief.
+        mode = self.s.mode_spec(subject) if subject is not None and o.kind != "GATE" \
             and self.w.coverage_requests.request_for(o) is None else {"mode": "NATIVE"}
         if mode.get("mode") == "LEGACY":
             protocol = mode.get("protocol")

@@ -1,0 +1,285 @@
+"""Amendment A19 (SD-297): separate approvals for LEGACY content, as signed schema-2 ``ssds-rules/4`` histories.
+
+The proposal's acceptance cells (Subject, Work, Reuse and rollback, Mixed modes, Item gate population, Safeguards and
+compatibility) through the real owners: imports and judgments are signed and admitted, gate decisions are prepared by
+the production composition, shown, signed and admitted, and integrations go through the Dispatcher's trial, the
+composed Admission and its publisher. No obligation, gate, support or workflow fact is seeded. Slice 3's four
+structural cells are ``test_phase_g_7bii_consumers`` T23 and ``test_phase_g_7biii_unit`` T9/T17/T18 (D1, D2).
+"""
+from unittest import TestCase
+
+from ssds.derivation import F, P, T, Workflow
+from ssds.interface.render import Renderer
+from ssds.ledger.read import with_id
+
+from ._a18_fixture import Investigation
+from ._fixtures import record
+from ._gate_consumers import checkpoint, replay
+from ._gate_decisions import gated_recut
+from ._recutover_fixture import fixture, native_fixture
+from ._scenario import attested, content
+
+
+def no_policy_gate(domain):
+    """The item declares ``ordinary``; the domain's policy requires no gate (an item-only gate)."""
+    class ItemOnly(gated_recut(domain)):
+        def extra_policy(self):
+            return super().extra_policy().replace('gates = ["ordinary"]', 'gates = []')
+    return ItemOnly
+
+
+def head_target(f):
+    w = f.w()
+    return {'gate': 'ordinary', 'subject': w._triple('s1')}
+
+
+def validity(w, subject='s1'):
+    return w.d.sat({'mode': 'validity', 'target': {'unit': subject, 'rev': w.s.cur(subject)}, 'class': 'EXACT'},
+                   w._value)
+
+
+def work_gate(f, **kw):
+    """The A18 coverage reading this gate's showing needs, then the decision through the production route."""
+    Investigation.reading(f, Investigation.request_reading(f))
+    return f.admitted(f.decide(**kw))
+
+
+def classified_work_gate(f):
+    """``work_gate`` on a triple whose predecessor coverage left a carried finding (the earlier A18 request): the
+    investigator's reading classifies it, as a typed missing-record entry, NON_MATERIAL_LIMITATION for this triple.
+    The classification is the investigator's synthetic judgment; Admission and derivation evaluate it."""
+    from unittest import mock
+    from ssds.derivation.missing_records import missing_records
+    from .test_gate_source_schema2 import SchemaFixture
+    target = f.gate_target()['subject']
+    carried = [row['source'] for row in missing_records(f.gate_workflow(), target)['carry'] if not row['screened']]
+    original = SchemaFixture.inventory
+
+    def inventory(self, coverage='COMPLETE'):
+        value, objects = original(self, coverage)
+        reason = value['coverage']['basis']
+        value['entries'] = [{'id': f'carried-{i}', 'targets': [target], 'class': 'NON_MATERIAL_LIMITATION',
+                             'reason': reason, 'continuation': None,
+                             'missing': {'expected': {'anchor': source, 'locator': reason, 'digest': None}}}
+                            for i, source in enumerate(carried)]
+        return value, objects
+    q = Investigation.request_reading(f)
+    with mock.patch.object(SchemaFixture, 'inventory', inventory):
+        Investigation.reading(f, q)
+    return f.admitted(f.decide())
+
+
+def blocked_on_gates(t, f):
+    """A missing or failing item gate blocks: the Dispatcher's trial waits, and Admission refuses the integration."""
+    t.assertEqual(f.due().unmet, ('gates',))
+    before = f.head()
+    got = f.composed().admit(f.integrating_request())
+    t.assertEqual(got.decision, 'REJECT', got)
+    t.assertIn('OBLIGATION_PREDICATE_UNMET', got.reasons)
+    t.assertIsNone(f.last().entry['admission']['integrates'])
+    t.assertEqual(f.head(), before)
+
+
+class Subject(TestCase):
+    """A19 effect 1: the exact current legacy import alone supplies a LEGACY subject's validity; no gate does."""
+
+    def test_d1_d4_exact_current_import_makes_the_legacy_subject_valid(self):
+        for domain in ('D1', 'D2', 'D3', 'D4'):
+            with self.subTest(domain=domain), fixture(gated_recut(domain)) as f:
+                w = f.w()
+                self.assertEqual((w.s.mode('s1'), w.s.policy.get(domain, 'gates')), ('LEGACY', ['ordinary']))
+                self.assertEqual((w.d.valid('s1'), validity(w)), (F, F), 'no import: no validity, no P fallback')
+                imported = f.acceptance('s1', legacy=True)
+                w = f.w()
+                self.assertEqual(w.d.acceptances('s1'), [imported['id']])
+                self.assertEqual((w.d.current(imported['id']), w.d.gterm('s1', 'ordinary', w._value)), (T, F))
+                self.assertEqual((w.d.valid('s1'), validity(w)), (T, T))
+                # Outside every item's work the LEGACY policy gate stays underivable (effect 2 reads items only).
+                self.assertIsNone(w.required_gate(head_target(f)))
+                self.assertFalse(w.of_kind('GATE'))
+                self.assertFalse([o for o in w.of_kind('ACCEPT') if w.subject_of(o) == 's1'])
+
+    def test_a_native_validity_consumer_reads_the_import(self):
+        """SC-LG-1 LG-F2's Admission contrast: a NATIVE acceptance relying on validity(s1) is refused before the
+        import and admitted after it."""
+        from .test_phase_g_7a_schema import NATIVE
+        for domain in ('D1', 'D3'):
+            base = gated_recut(domain)
+
+            class Consumer(base):
+                MODES = {**base.MODES, 'src': NATIVE}
+
+            with self.subTest(domain=domain), fixture(Consumer) as f:
+                def rely():
+                    w = f.w()
+                    dep = {**content('s1', w.s.cur('s1')), 'mode': 'validity'}
+                    rec = record('ACCEPTANCE', target=w._triple('src'), outcome='PASS', actor=f.human(),
+                                 basis=[content('src', w.s.cur('src')), dep])
+                    return rec, f.by_human(*attested(rec))
+                rec, got = rely()
+                self.assertEqual((got.decision, dict(got.refused).get(rec['id'])), ('REJECT', ('STALE_BASIS',)))
+                f.acceptance('s1', legacy=True)
+                rec, got = rely()
+                self.assertEqual(got.decision, 'ACCEPT', got)
+                self.assertIn(rec['id'], got.admitted)
+                self.assertEqual(f.derive().current(rec['id']), T)
+
+    def test_stale_wrong_scope_or_missing_import_gives_no_validity_and_a_gate_never_substitutes(self):
+        with fixture(gated_recut('D1')) as f:
+            old = f.acceptance('s1', legacy=True)
+            self.assertEqual(f.derive().valid('s1'), T)
+            f.prepare_assessed(changed=True)
+            f.review()
+            decision = work_gate(f)
+            f.publish_change()
+            d = f.derive()
+            # The import names the old revision: stale. The passing work gate on the new triple does not substitute.
+            self.assertNotEqual(old['target']['rev'], d.s.cur('s1'))
+            self.assertEqual(d.acceptances('s1'), [])
+            self.assertEqual(d.eligible_gate_decisions('s1', 'ordinary'), [decision['id']])
+            self.assertEqual((d.gterm('s1', 'ordinary', Workflow(d)._value), d.valid('s1')), (T, F))
+            # An import of the current revision under another scope supplies nothing.
+            s, scope, rev = d.s.subject_triple('s1')
+            wrong = record('LEGACY_ACCEPTANCE', target={'subject': s, 'scope_id': 'sha256:' + '1' * 64, 'rev': rev},
+                           outcome='IMPORTED', actor=f.human(), basis=[content(s, rev)],
+                           fields={'legacy': ['fixture:exact-scope-acceptance']})
+            f.by_human(wrong)
+            d = f.derive()
+            self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([], F))
+            fresh = f.acceptance('s1', legacy=True)
+            d = f.derive()
+            self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([fresh['id']], T))
+
+
+class Work(TestCase):
+    """A19 effect 2: a gated item changing LEGACY content; its gate is prepared, shown, signed, admitted and read by
+    the real integration; a missing gate blocks; gate and integration may precede the import."""
+
+    def trajectory(self, cls):
+        with fixture(cls) as f:
+            imported_before = f.acceptance('s1', legacy=True)
+            f.prepare_assessed(changed=True)
+            w = f.gate_workflow()
+            self.assertEqual(w.s.mode('s1'), 'LEGACY')
+            gate = w.required_gate(f.gate_target())
+            self.assertIsNotNone(gate)
+            self.assertEqual(gate.params, {}, 'no revision run on a LEGACY subject')
+            self.assertIn(gate.id, {o.id for o in w.of_kind('GATE')})
+            self.assertFalse([o for o in w.obligations if o.kind in ('ACCEPT', 'REVIEW_REVISION')
+                              and w.subject_of(o) == 's1'], 'no native acceptance or revision duty')
+            brief = Renderer(w, {'label': 'QUALIFIED'}, lambda *_: None).gate(gate)
+            self.assertEqual(brief.governs['mode'], 'NATIVE', 'the holder approves SSDS work: SSDS\'s gate brief')
+            self.assertIn('ACCEPT UNQUALIFIED', dict(brief.sections)['5. Allowed outcomes and required fields'])
+            f.review()
+            blocked_on_gates(self, f)
+            shown = f.shown()
+            core = shown['objects'][shown['records'][0]['target']['core']]
+            self.assertIn(imported_before['id'], core, 'the retained showing names the import')
+            decision = work_gate(f)
+            self.assertEqual(f.gate(), (T, 'DISCHARGED'))
+            self.assertEqual(f.due().unmet, ())
+            saved = checkpoint(f)
+            k = f.publish_change()
+            d = f.derive()
+            self.assertEqual((d.s.mode('s1'), d.acceptances('s1'), d.valid('s1')), ('LEGACY', [], F),
+                             'integrated before any import of the new revision')
+            item = f.w().items.of(f.o.id)
+            self.assertEqual((item.predicate_terms['gates'], f.w().discharge(f.o)), (T, 'DISCHARGED'))
+            imported = f.acceptance('s1', legacy=True)
+            d = f.derive()
+            self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([imported['id']], T))
+            self.assertEqual(d.eligible_gate_decisions('s1', 'ordinary'), [decision['id']])
+            replay(f, ('s1',), (imported_before['id'], decision['id'], imported['id']), saved)
+            return k
+
+    def test_policy_required_gate(self):
+        for domain in ('D1', 'D3'):
+            with self.subTest(domain=domain):
+                self.trajectory(gated_recut(domain))
+
+    def test_item_only_gate(self):
+        for domain in ('D1', 'D3'):
+            with self.subTest(domain=domain):
+                self.trajectory(no_policy_gate(domain))
+
+
+class Reuse(TestCase):
+    """Eligible same-triple decisions count across items and a tenure restart; validity needs a fresh import."""
+
+    def test_a_surviving_native_decision_counts_for_the_item_after_rollback(self):
+        """SC-LG-1 LG-F3's trajectory: native gate and acceptance, integration, signed rollback. The native gate on the
+        unchanged triple still counts for the integrated item's unlatched gate term; neither it nor the native
+        acceptance revives validity, which needs a fresh legacy import."""
+        with fixture(gated_recut('D1')) as f:
+            f.changed_cutover('item', {'pkg/a.py': 'a = 2\n'})
+            _, gate, native = f.gate_then_accept()
+            f.review()
+            f.publish_change()
+            o = f.o
+            self.assertEqual(f.derive().valid('s1'), T)
+            f.rollback()
+            w = f.w()
+            self.assertEqual(w.s.mode('s1'), 'LEGACY')
+            self.assertEqual((w.d.acceptances('s1'), w.d.valid('s1')), ([], F), 'no native acceptance revives')
+            self.assertEqual(w.d.eligible_gate_decisions('s1', 'ordinary'), [gate['id']])
+            self.assertEqual(w.d.gterm('s1', 'ordinary', w._value), T)
+            self.assertEqual(w.items.of(o.id).predicate_terms['gates'], T)
+            self.assertFalse(w.of_kind('GATE'), 'the answered gate owes nothing')
+            imported = f.acceptance('s1', legacy=True)
+            w = f.w()
+            self.assertEqual((w.d.acceptances('s1'), w.d.valid('s1')), ([imported['id']], T))
+
+    def test_an_old_tenure_import_does_not_revive(self):
+        """An exact import before a cutover names the same triple after the rollback, but an ended tenure's import
+        never counts again (§19.4); the work gate never substitutes; a fresh import does."""
+        with fixture(gated_recut('D3')) as f:
+            old = f.acceptance('s1', legacy=True)
+            self.assertEqual(f.derive().valid('s1'), T)
+            f.prepare_assessed(changed=False)
+            f.cutover(f.cutover_record())
+            work_gate(f)
+            f.acceptance('s1', frame=f.frame())
+            f.review()
+            f.publish_change()
+            f.rollback()
+            d = f.derive()
+            self.assertEqual(d.s.mode('s1'), 'LEGACY')
+            self.assertEqual(d.s.subject_triple('s1'), tuple(old['target'][k] for k in ('subject', 'scope_id', 'rev')))
+            self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([], F))
+            fresh = f.fresh_import(old, '2026-12-06T00:00:00Z')
+            d = f.derive()
+            self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([fresh['id']], T))
+
+
+class Across(TestCase):
+    """One decision, keyed by its exact triple, counts for a later item reaching that triple; a changed triple
+    needs its own decision."""
+
+    def test_same_triple_decision_counts_across_items(self):
+        base = gated_recut('D3')
+
+        class Three(base):
+            FOLLOWUPS = ('again', 'third')
+
+        with fixture(Three) as f:
+            f.prepare_candidate('item', {'pkg/a.py': 'a = 2\n'})
+            f.review()
+            first = work_gate(f)
+            f.publish_change()
+            f.prepare_candidate('again', {'pkg/a.py': 'a = 1\n'})
+            f.review()
+            self.assertEqual(f.frame_workflow().d.eligible_gate_decisions('s1', 'ordinary'), [], 'changed triple')
+            blocked_on_gates(self, f)
+            classified_work_gate(f)
+            f.publish_change()
+            decisions = set(f.state().of_kind('GATE_DECISION'))
+            f.prepare_candidate('third', {'pkg/a.py': 'a = 2\n'})
+            f.review()
+            w = f.frame_workflow()
+            self.assertEqual(w.d.eligible_gate_decisions('s1', 'ordinary'), [first['id']])
+            self.assertFalse(w.of_kind('GATE'))
+            self.assertEqual(f.due().unmet, ())
+            f.publish_change()
+            d = f.derive()
+            self.assertEqual(set(d.s.of_kind('GATE_DECISION')), decisions, 'no new decision was needed')
+            self.assertEqual(d.valid('s1'), F, 'the work approval supplies no validity')
