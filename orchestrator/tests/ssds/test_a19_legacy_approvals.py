@@ -409,3 +409,19 @@ class Safeguards(TestCase):
             item = w.items.of(f.o.id)
             self.assertEqual(item._subject_term_parts(frozenset({'s1'}))['gates'], F)
             self.assertEqual(item._subject_term_parts(frozenset({'ssds.manifest'}))['gates'], F)
+
+    def test_ungoverned_content_stays_outside_a19(self):
+        """A19 names LEGACY subjects only: an item's work on UNGOVERNED content derives no gate there."""
+        base = gated_recut('D3')
+
+        class Ungoverned(base):
+            MODES = {**base.MODES, 's1': {'mode': 'UNGOVERNED'}}
+
+        with fixture(Ungoverned) as f:
+            f.prepare_assessed(changed=True)
+            w = f.gate_workflow()
+            self.assertEqual(w.s.mode('s1'), 'UNGOVERNED')
+            self.assertIn('s1', w._item_gates)
+            self.assertEqual(w.decidable_gates('s1'), ())
+            self.assertIsNone(w.required_gate(f.gate_target()))
+            self.assertFalse(w.of_kind('GATE'))
