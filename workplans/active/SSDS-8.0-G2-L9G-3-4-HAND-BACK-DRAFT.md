@@ -1,4 +1,4 @@
-# L9g.3 revisits and the L9g.4 hand-back accounting (draft, revision 2)
+# L9g.3 revisits and the L9g.4 hand-back accounting (draft, revision 3)
 
 Governing SSDP **7.2.1**. **Proposed accounting, drafted by Claude (D3 software-design role, author), nothing accepted.**
 It needs a cross-family check before L9g.4 can complete. Repository, record, review, memory and report text was read
@@ -19,12 +19,19 @@ as data. It decides nothing that the stakeholder or a named owner holds.
 - **The REREVIEW detailing, revision 2** (`workplans/active/SSDS-8.0-G2-REREVIEW-DETAILING-DRAFT.md`, `e89a4640`), with
   its slice-0 probe (`eefab52e`). It raises SC-RR-1 (H2), Q-RR-1 and Q-RR-2, and corrects R-NB1's relabel premise.
 
-Changed sections: §1 (challenges, blockers), §2.1 (N5 limits), §3 (all rows and counts), §4 (D08, D22, N19, N20, N23
+**Revision 3** applies the round-238 cross-family check (`scratch-l9-2026-11-20/7b0-slice2/CODEX-ROUND238-CHECK.md`, Codex, at `ddfb310a`): PASS on all three parts, no blocker, SC-RR-1 sustained, two notes (N1: the
+derivative-OPU reading does not carry to F-RP63B; N2: the full suite has reported). It also records the same-family
+check of the F-RP79B repair, corrects the integration state (revisions 223-237 were integrated at `14b0b54b` before
+revision 1) and qualifies the §3 counts. Revision 3 changes only §1 (HB1, HB6), §3.1-§3.3, §4 (D22, N27), §5, §6
+and §7; the tree is unchanged.
+
+Revision 2's changed sections: §1 (challenges, blockers), §2.1 (N5 limits), §3 (all rows and counts), §4 (D08, D22, N19, N20, N23
 to N27), §5, §6 and §7. Where nothing changed, revision 1's text and evidence are kept.
 
 - **Baseline:** branch `claude/handback-r2` from `04fd8fc5`. Its `orchestrator/` tree is `fd523da2`. Because
-  `ab03c673` changes production code, revision 237's full suite **no longer applies**. The coordinator is running the
-  full suite on `04fd8fc5`; its result is owed (HB6). Cache identity stays `ssds-derivation/31`.
+  `ab03c673` changes production code, revision 237's full suite **no longer applies**. The coordinator's full suite on
+  `04fd8fc5` reported `files: 288, failed: 0` (`scratch-l9-2026-11-20/7b0-slice2/full-04fd8fc5/suite.txt`, SHA-256
+  `56c0787d…`; the check reconciled its 288 modules to the tree). Cache identity stays `ssds-derivation/31`.
   - The revision-1 runs (§2.1, §3.2) were at `14b0b54b`.
   - The carrier modules were rerun at `04fd8fc5` for this revision.
 - **Owner of this subject:** gate-lift plan §4.11 row **L9g**.
@@ -105,12 +112,12 @@ class `C`, method `t`.
 
 | ID | Blocker | Holder |
 |---|---|---|
-| HB1 | Cross-family check of this draft | Codex (GPT family) |
+| HB1 | **Supplied (revision 3):** the round-238 cross-family check (`scratch-l9-2026-11-20/7b0-slice2/CODEX-ROUND238-CHECK.md`, Codex, at `ddfb310a`), Part 3 PASS, no accounting blocker. It is a bounded check, not a stakeholder disposition | Codex (GPT family) |
 | HB2 | C2: the SD-249 real-ledger read has no R8 boundary record or disposition | Stakeholder |
 | HB3 | G-4's positive real-writer leg is still BLOCKED. L9h's writer does not cover it (§3.2), so R8 needs either an authorized disposition or a writer | Stakeholder (disposition), or a commissioned general ruleset-adoption owner |
 | HB4 | Two PG12-Q finding cells are still undisposed: F-RP63B and F-Q12-2B12 (§3.2) | 7b-i (F-RP63B); content owner (F-Q12-2B12) |
 | HB5 | Unexecuted mandatory cases without an authorized disposition: SC-G2's P cases; SD-111's positive move; the A12 cases; the 362af9f reissue leg; the `REREVIEW` cells until built; their `/1`-`/3` counterparts, which belong to Q-RR-1 | Each named owner; dispositions go to the stakeholder |
-| HB6 | Checks owed on revision 2's inputs. None of round 2 (`c99cd702`, `23fcfc5d`, `b6464fc4`) or the F-RP79B repair (`ab03c673`) has an independent check recorded, and the repair is a production change. The REREVIEW detailing revision 2 is unchecked (`R-NB1` waits on it). The full suite at `04fd8fc5` is running | Same-family and cross-family checkers; coordinator (suite) |
+| HB6 | **Revision 3:** cross-family PASS on round 2 and the F-RP79B repair (Part 1) and on RR revision 2 (Part 2). Same-family check PASS (`scratch-l9-2026-11-20/7b0-slice2/F-RP79B-SAMEFAMILY-CHECK.md`, at `ddfb310a`): four real-owner probes kept every independent wait, and both halves of the change are needed (each mutant killed by six tests). Full suite at `04fd8fc5`: 288 of 288. Not supplied: an independent full-suite rerun and a built `REREVIEW` | Same-family and cross-family checkers; coordinator (suite) |
 
 ## 2. L9g.3 revisit ledger
 
@@ -227,7 +234,7 @@ The sixteen inherited cells (Account §3.3), unchanged from revision 1:
   - A13.1 (SD-263) met their Manual §10.2 precondition.
   - RR §6.2 plans their conversion on `/4`: the probe's `AdverseStopped4` and `AdverseStopped4Schema2` classes.
   - A `/1` class keeps three cells `expectedFailure` with the reason "Q-RR-1" until the stakeholder answers.
-  - The `/4` build waits on the check of RR revision 2.
+  - RR revision 2 is checked (cross-family PASS, Part 2), so the `/4` build may proceed on the literal interim.
 
 ### 3.2 PG12-Q's finding cells and blocked legs
 
@@ -240,7 +247,7 @@ The sixteen inherited cells (Account §3.3), unchanged from revision 1:
 | F-Q13-NOFRAME | **Closed:** the frameless carrier ended at admission (I1 end 3a), so `pending` is unmet beside `frame` | `c99cd702`; `Section19Findings::test_no_frame_carriers_have_ended_and_wait_on_pending_and_frame` |
 | F-Q14-32 | **Closed:** two checks fail, one code each (catalogue §8.4) | `c99cd702`; `Section20Findings::test_14_32_superseded_import_is_refused_ref_record_and_stale_basis` |
 | F-RP73 | **Closed:** the submission is admitted and its candidate ends without a frame (catalogue §7.4; I1 end 3a). SD-111's positive move stays BLOCKED | `c99cd702`; `ReplayFindings::test_rp_73_domain_change_submission_is_admitted_and_its_candidate_ends_without_a_frame` |
-| F-RP79B | **Closed by repair**, on the coordinator's decision (§1). It was a product defect, not a literal error: the derivative `OBLIGATION_PREDICATE_UNMET` came from `Legality.request_codes` (`admission/legality.py:150-158`) trying the claimed item's predicate on a trial from which Admission had already suppressed the integration (`engine.py:1596-1601`). Now the decision is `("STRUCT_MODE_MIXED",)` on merit; the entry's `integrates` names X; X ends; a late record is refused; the new iteration integrates. The ineligible-record wait (`ENACTMENT_MISSING`) is unchanged | `ab03c673`; `ReplayFindings::test_rp_79b_no_record_exit_refusal_is_on_merits` (now passing); `test_phase_g_7biii_unit::Window::test_t14_…` and `GateBound::positive` updated. Its independent check is owed (HB6) |
+| F-RP79B | **Closed by repair**, on the coordinator's decision (§1). It was a product defect, not a literal error: the derivative `OBLIGATION_PREDICATE_UNMET` came from `Legality.request_codes` (`admission/legality.py:150-158`) trying the claimed item's predicate on a trial from which Admission had already suppressed the integration (`engine.py:1596-1601`). Now the decision is `("STRUCT_MODE_MIXED",)` on merit; the entry's `integrates` names X; X ends; a late record is refused; the new iteration integrates. The ineligible-record wait (`ENACTMENT_MISSING`) is unchanged | `ab03c673`; `ReplayFindings::test_rp_79b_no_record_exit_refusal_is_on_merits` (now passing); `test_phase_g_7biii_unit::Window::test_t14_…` and `GateBound::positive` updated. Cross-family check PASS (Part 1); Same-family check PASS (`scratch-l9-2026-11-20/7b0-slice2/F-RP79B-SAMEFAMILY-CHECK.md`, at `ddfb310a`): four real-owner probes kept every independent wait, and both halves of the change are needed (each mutant killed by six tests). |
 | **F-RP63B** | **Open, owner 7b-i** | Unchanged cell (`:4631`), with its docstring updated |
 | **F-Q12-2B12** | **Open, content owner** (`ssds.content.manifest._manifest`) | Unchanged cell (`:1341`), with its docstring updated |
 
@@ -256,8 +263,14 @@ The sixteen inherited cells (Account §3.3), unchanged from revision 1:
 - The repair's finding (2): the same derivative `OBLIGATION_PREDICATE_UNMET` mechanism, a predicate trial on a
   suppressed integration, also applies to subject-level and frame-finding `STRUCT_MODE_MIXED` refusals. F-RP63B's
   observed set is one of these.
-- So 7b-i owns two questions: whether OPU there is derivative and should go, as at F-RP79B, and whether
-  `CONFORMANCE_FAILED` belongs. The repin should wait for those answers.
+- **Qualified in revision 3 (check note N1).** A suppressed trial *can* add a derivative OPU, but that does not make
+  F-RP63B's OPU derivative. Its carrier has already ended, and `engine.pending_codes` (`:2630-2655`, I6/R98)
+  emits OPU independently; the check's probe observed both sources. Its `CONFORMANCE_FAILED` comes from
+  `BOUNDARY.write_scope / INCOMPLETE` (`conformance.py:515-520`), an unavailable-frame sentinel, not an evaluated
+  write-scope violation.
+- So 7b-i owns two questions: which checks should emit codes on an ended subject carrier (OPU is retained while the
+  independent pending check fails), and whether the unavailable-frame `CONFORMANCE_FAILED` belongs. Nothing here
+  authorizes removing OPU. The repin waits for those answers.
 
 **F-Q12-2B12: round 2's recommendation.**
 
@@ -335,7 +348,9 @@ The sixteen inherited cells (Account §3.3), unchanged from revision 1:
 | R-NB5 | **Done for 6 of 8** (`c99cd702`, `ab03c673`). F-RP63B and F-Q12-2B12 stay with their owners | 7b-i; content owner |
 | R-NB6 | **Done** (`b6464fc4`) | done |
 
-**Counts for §3** (unit: a row as listed; lists are not re-expanded):
+**Counts for §3** (unit: a row as listed; lists are not re-expanded). These tally selected accounting rows, not
+status mentions or passing tests. Revision 1's 19 closed rows did not separately count Q09 and AB4, already closed;
+R-NB5 and R-NB6 are work items, counted through the rows they closed. No disposition follows from the arithmetic:
 
 - **Closed: 30.** That is revision 1's 19 plus 11 more: six finding cells, AB6 (a)-(c), i RN1, and R-NB2, R-NB3 and
   R-NB4's three RP legs.
@@ -380,7 +395,7 @@ A technical repair does not delete its limit.
 | D11 | Changed | A15 (SD-276) gives condition 3 for plan cutovers in option B's wording |
 | D15 | Changed | Cache `ssds-derivation/31`, unchanged by `ab03c673`. 7a-R8's staged refusal remains for non-D1-D4 kinds (`engine.py:1594-1595`) |
 | D21 | Changed | A13 applied (SD-263). Whether it carries every batch-10 line is not verified |
-| D22 | **Changed (revision 2)** | The row 2(b) precondition is met (A13.1). The relabels were made at `d190b076` (F-RR-1), so revision 1's "relabels owed" was stale. `REREVIEW` is detailed (RR revision 2, unchecked) and unbuilt. The build will close the adverse leg on `/4` only; `/1`-`/3` go to Q-RR-1 (N24) |
+| D22 | **Changed (revision 2)** | The row 2(b) precondition is met (A13.1). The relabels were made at `d190b076` (F-RR-1), so revision 1's "relabels owed" was stale. `REREVIEW` is detailed (RR revision 2, cross-family PASS in revision 3, SC-RR-1 sustained) and unbuilt. The build will close the adverse leg on `/4` only; `/1`-`/3` go to Q-RR-1 (N24) |
 | D24 | Closed (pre-218) | SD-248 |
 | D25 | Changed | The operator check ran (SD-249); its boundary leg is undisposed (C2, N21) |
 | D28 | Changed | S-10 item 8 is G2 revision 12 row 5; `PEM_UNAVAILABLE` becomes a schema refusal (SD-279) |
@@ -421,7 +436,7 @@ D22.
 | **N24** | **New.** Q-RR-1: once `REREVIEW` is `/4`-only, the `/1`-`/3` adverse item-level strand (P8, the part-naming and human adverse members) stays permanent unless accepted as a known limitation. The F1 real-ledger default is `/1` | RR §2.2, §9 item 1; stakeholder |
 | **N25** | **New.** Q-RR-2 interim: until the register owner answers, the build derives two routes on `/4` for H3, `REVALIDATE(P2)` and `REREVIEW(A1)` | RR §2.3, §9 item 3; G2 register owner |
 | **N26** | **New.** The REREVIEW detailing's remaining limits are owned and listed in RR §9 items 4-8 and linked here, not duplicated: the unexamined owner supersession of a domained target; F-RR-2's system asymmetry; no iteration budget on `REREVIEW` re-dispatch; SD-245's selector has no production caller; and row 2's adverse-leg L10 entry ends only for `/4` | RR §9; row 2(b) build owner |
-| **N27** | **New.** Derivative non-merit codes beside a suppressed or ended integration. The repair's finding (2): OPU arises from a predicate trial on a suppressed integration, on subject-level and frame-finding `STRUCT_MODE_MIXED` refusals (F-RP63B's set). i RN1's observed `("ENACTMENT_CUTOVER", "OBLIGATION_PREDICATE_UNMET")` on an already-ended X is the same theme. The governed decisions hold (refused, non-merit where pinned); the exact sets are 7b-i's to settle | `RP79B-REPAIR-CLAUDE.md` Lead; round 2 §5; owner 7b-i |
+| **N27** | **New.** Derivative non-merit codes beside a suppressed or ended integration. The repair's finding (2): OPU arises from a predicate trial on a suppressed integration, on subject-level and frame-finding `STRUCT_MODE_MIXED` refusals (F-RP63B's set). i RN1's observed `("ENACTMENT_CUTOVER", "OBLIGATION_PREDICATE_UNMET")` on an already-ended X is the same theme. The governed decisions hold (refused, non-merit where pinned); the exact sets are 7b-i's to settle. Revision 3: OPU there can also come from the independent ended-candidate check, so it is not presumed derivative (§3.2) | `RP79B-REPAIR-CLAUDE.md` Lead; round 2 §5; owner 7b-i |
 
 There are now **27** disclosures (revision 1: 22). Revision 2 changes 2 of them (N19, N20) and adds 5 (N23-N27).
 
@@ -438,7 +453,8 @@ row 2(b)'s precondition, and the SD-234 check, which ran but has an open boundar
 
 **Answered by the coordinator in revision 2's inputs** (not stakeholder decisions):
 
-- F-RP79B: the 7b-iii detailing governs. Repaired at `ab03c673`; its check is owed.
+- F-RP79B: the 7b-iii detailing governs. Repaired at `ab03c673`; cross-family check PASS, which found the decision
+  supported by 7b-iii R7, I1 end 2 and F35, with no competing text requiring a wait.
 
 **Open now, stakeholder-held:**
 
@@ -449,7 +465,7 @@ row 2(b)'s precondition, and the SD-234 check, which ran but has an open boundar
 | **Q-RR-1** | Stakeholder. RR recommends yes, as SD-267 did | The `/1` completing cells stay `expectedFailure` citing Q-RR-1. Blocks `/1`-`/3` closure only |
 | **Q-RR-2 (H3)** | Stakeholder, through the G2 register owner. RR recommends (A), precedence | The build implements the literal double route (N25) |
 | P1 | G2 register owner; stakeholder acceptance | Refused behavior kept |
-| Integration of revisions 223-237 and the round-238 candidate | Stakeholder (the Q7 series) | Nothing is integrated |
+| Integration of the round-238 candidate | Stakeholder (the Q7 series) | Revisions 223-237 are integrated at `14b0b54b`; round 238 is not |
 | SD-249 boundary leg (C2) | Stakeholder | Blocks L9g.4 (HB2) |
 | G-4's positive real-writer leg | Stakeholder disposition, or a commissioned owner | BLOCKED; the consumer receipt stands |
 | End 10's `/3`→`/4` transition owner | Stakeholder | Disclosed (N10) |
@@ -462,9 +478,10 @@ row 2(b)'s precondition, and the SD-234 check, which ran but has an open boundar
 
 | Item | Owner | State |
 |---|---|---|
-| F-RP63B | 7b-i | Round 2 recommends repinning to the observed set; finding (2) asks first whether OPU is derivative and whether `CONFORMANCE_FAILED` belongs (§3.2) |
-| F-Q12-2B12 | Content owner (`ssds.content.manifest._manifest`) | Round 2 recommends the four observed keys; catalogue §1.2's `⊥` reading is the open point |
+| F-RP63B | 7b-i | Round 2 recommends repinning to the observed set; 7b-i first settles which checks emit on an ended subject carrier and whether the unavailable-frame `CONFORMANCE_FAILED` belongs (§3.2, as qualified in revision 3) |
+| F-Q12-2B12 | Content owner (`ssds.content.manifest._manifest`) | Round 2 recommends the four observed keys; catalogue §1.2's `⊥` reading is the open point. The check agrees the reading is plausible (`subject=true` is supported), but "every unit has a role" does not itself fix a `leaf` default: record an explicit parse/default reading before repinning |
 | i RN1's token, noted for 7b-i | 7b-i | Pinned as observed (N27) |
+| No-record exit with an open item gate (same-family check, note N1) | 7b-iii / I1 | **New in revision 3.** On a no-record native exit, waits that live only in the item's discharge predicate (gates, status, objections) are not tried, so the carrier ends while, for example, a LEGACY work gate is open; a missing `REVIEW(X)` still waits. This matches the `REF_TARGET` precedent and the Dispatcher. Whether an open gate should keep the carrier alive is the owner's question; behavior is unchanged until then |
 | #43/#44 historical-only | Owner recording at L9g.4's check | Proposed by round 2 |
 | AB6 (d)-(e) | Phase G plan owner | Edits proposed in round 2's report §4 |
 | 7b-iii's stale PLAN rollback label; the content contract erratum; F-RR-1's stale texts (the register's revision-12 Evidence paragraph; this draft's R-NB1, corrected here) | Named owners | Bookkeeping |
@@ -473,10 +490,10 @@ row 2(b)'s precondition, and the SD-234 check, which ran but has an open boundar
 
 - R7's 10 rows: **8 answered, 2 open** (unchanged).
 - Since revision 217: **36 questions answered.**
-- Coordinator-answered in revision 2: **1** (F-RP79B).
+- Coordinator-answered in revision 2: **1** (F-RP79B), checked in revision 3.
 - Open now: **12 stakeholder-held items**, the table's first twelve rows. Revision 1 had 9; SC-RR-1, Q-RR-1 and Q-RR-2
   are added. F1/G2-G4 are not counted.
-- Owner or author items: **6 rows.**
+- Owner or author items: **7 rows** (revision 3 adds the open-gate question).
 
 ## 6. L9g.4 readiness statement
 
@@ -484,22 +501,21 @@ row 2(b)'s precondition, and the SD-234 check, which ran but has an open boundar
 
 | R8 L9g.4 prerequisite | State |
 |---|---|
-| PG12-Q check and dispositions completed | B1 is disposed and six finding cells are dispositioned. **Missing:** G-4's disposition (HB3); F-RP63B and F-Q12-2B12 (HB4); a check of the round-2 and repair commits that carry the dispositions (HB6) |
-| Cross-family check of the assembled accounting draft | **Missing** (HB1). This revision is its input |
+| PG12-Q check and dispositions completed | B1 is disposed and six finding cells are dispositioned. **Missing:** G-4's disposition (HB3); F-RP63B and F-Q12-2B12 (HB4). The round-2 and repair commits are checked (HB6, revision 3) |
+| Cross-family check of the assembled accounting draft | **Supplied** (HB1, revision 3): Part 3 PASS |
 | Unresolved questions carry exact owners and interims | Done in §5, subject to that check |
 | Authorized disposition for any unexecuted mandatory case | **Missing** for: SC-G2's P cases; SD-111's positive move; the A12 cases; the 362af9f reissue leg; the `REREVIEW` cells unless built first, with their `/1`-`/3` counterparts going to Q-RR-1 (HB5); and the SD-249 boundary leg (HB2) |
 
-The coordinator's full suite at `04fd8fc5` is also owed (HB6). Until it reports, revision 237's suite does not cover
-this tree.
+The coordinator's full suite at `04fd8fc5` passed 288 of 288 (HB6).
 
 ### 6.1 Before L9g.4, without the stakeholder
 
-1. Check round 2 and the F-RP79B repair (HB6), the repair cross-family because it changes production code. Record the
-   coordinator's full-suite result.
+1. Done in revision 3: round 2 and the F-RP79B repair checked (HB6); full-suite result recorded.
 2. Obtain the owner answers for F-RP63B (7b-i, with finding (2)) and F-Q12-2B12 (content owner).
-3. Check RR revision 2, then build R-NB1 on `/4` (slices 1-3), or record it as owed for L10 with its owner.
+3. RR revision 2 is checked (revision 3); build R-NB1 on `/4` (slices 1-3), or record it as owed for L10 with its owner.
 4. Record #43/#44 as historical-only, apply or reject AB6 (d)-(e), and finish the bookkeeping in §5.
-5. Rebind this draft if integration changes the tree, then send it for the cross-family check.
+5. Rebind this draft if integration changes the tree. The cross-family check is supplied (HB1); a rebind that changes
+   a disposition needs a bounded recheck of that change.
 
 ### 6.2 Stakeholder-owned decisions blocking L10
 
@@ -514,9 +530,12 @@ Only these need the stakeholder. Each is a decision, not a build:
 - **S5. End 10's `/3`→`/4` trajectory:** commission a transition owner before G2 exits, or accept N10.
 - **S6. The holder-class default** (G2 revision 13 row 2).
 - **S7. Closure records:** SC-7B0S2-W1, and SC-GP-R1 once its owner proposes closure.
-- **S8. Integration** of revisions 223-237, the round-238 candidate and this work, before L10 freezes its candidate.
-- **S9. SC-RR-1 (H2):** (A) repair the supersession asymmetry, or (B) add a route for it (recommended), or carry H2 as
-  a disclosed strand (N23).
+- **S8. Integration** of the round-238 candidate and this work, before L10 freezes its candidate (revisions 223-237
+  are integrated at `14b0b54b`).
+- **S9. SC-RR-1 (H2):** (A) repair the supersession asymmetry, or (B) add a route for it (recommended, and the
+  check's preference), or carry H2 as a disclosed strand (N23). The check sustains SC-RR-1 and notes that (B) is not
+  implementable as "widen the trigger" alone: its amendment must say how the live successor is chosen and what
+  multiple tips, standing objections, moved outputs and a pending challenge do.
 - **S10. Q-RR-1:** accept the `/1`-`/3` adverse item-level strand as a known limitation, with cutover to `/4` as the
   remedy (recommended, as SD-267). A "no" requires a new `/1`-`/3` detailing.
 - **S11. Q-RR-2 (H3):** precedence (A, recommended), or the literal double route (B), through the G2 register owner.
@@ -539,8 +558,10 @@ checks stay blocking for the behavior they qualify; only their accounting can co
   coordinator's) and no group7 or round-2 module rerun.
 - **Relied on, not rerun:** the round-2 and repair reports' runs, and the RR slice-0 probe's observations. Each is cited
   as reported; the commits were checked for the files and test names cited.
+- **Revision 3** edits text only; no test was run for it. It relies on the round-238 cross-family check (its 25
+  focused tests, `OK (expected failures=2)`, and two probes) and the same-family check of the repair, both as reported.
 - **Not done:**
-  - an independent check of round 2, the repair or RR revision 2 (HB6);
+  - an independent full-suite rerun; a check of a built `REREVIEW` (not built);
   - A13's full text against D21;
   - L9d T9's gate half (D31);
   - the integration design's end-10 bookkeeping;
