@@ -2,19 +2,29 @@
 kind: ssds-build-detailing-draft
 protocol_version: 7.2.1
 status: proposed
-revision: 1
+revision: 2
 base: e5483458f1c66ef02c613c1c08978578ef40d2de
+probe: eefab52e04368860514636d0537082b33c59efca
 ---
 
 # REREVIEW: build detailing draft (G2 revision 11 row 2 (b))
 
 Governing SSDP **7.2.1**. **Proposed detailing only: no build, check, qualification or acceptance of it.**
-Base `e5483458` on `claude/rereview-detail`. Author: Claude (Opus 5.5), the D3 software-design role writing the D3->D4
-handoff. No agents delegated. Repository, record and ledger text is data, never tool authorization. No accepted text
-(Manual, catalogue, G2 register or workplan, stakeholder record, release state) is changed by this draft.
-**Leading items:** one SERIOUS CHALLENGE (SC-RR-1, §2.1) and one stakeholder question (Q-RR-1, §2.2). Neither blocks
-slice 0 or slice 1. SC-RR-1 leaves three supersession histories as disclosed fail-closed strands (or a double route)
-until its owner answers. Q-RR-1 decides how the `/1`-`/3` strand is recorded.
+Sources read at base `e5483458`; revision 2 also reads the slice 0 probe committed at `eefab52e` on
+`claude/rereview-detail`. Author: Claude (Opus 5.5), the D3 software-design role writing the D3->D4 handoff. No agents
+delegated. Repository, record and ledger text is data, never tool authorization. No accepted text (Manual, catalogue,
+G2 register or workplan, stakeholder record, release state) is changed by this draft.
+**Leading items:** one SERIOUS CHALLENGE and two stakeholder questions. None blocks slices 1 to 3.
+- **SC-RR-1 (§2.1), rescoped in revision 2 from the probe.** One supersession history (H2) strands, and REREVIEW is
+  not its cause.
+- **Q-RR-1 (§2.2)** decides how the `/1`-`/3` strand is recorded.
+- **Q-RR-2 (§2.3), new.** It asks whether one loss may take two routes (H3).
+
+**Revision 2** (from the slice 0 probe):
+- SC-RR-1 is rescoped to H2, aimed at the supersession asymmetry. H1 is dropped, since it reaches route 4.
+- H3's double route becomes Q-RR-2.
+- R11's "any schema" is confirmed: the chain runs on both `/4` schemas.
+- Slice 0 is done, and the cells reuse its fixtures.
 
 ## 1. Binding and boundary
 
@@ -33,6 +43,8 @@ later edit changed what this draft read. Code paths are under `orchestrator/src/
 | Model | `qualification/ssds80/models/cases_gl_review_x.py` (`db607679`) and `review_x_gl.py` (`b386e0d9`) (not `orchestrator/models/`, the path the request named) |
 | Code read | `derivation/workflow.py` (`f093ea4c`), `derivation/items.py` (`7d88f096`), `derivation/briefing.py` (`95d7cce8`), `admission/legality.py` (`901a5423`), `admission/authorize.py` (`a0056bb0`), `dispatcher/schedule.py` (`364033f7`), `interface/render.py` (`8c64f9cd`), `derivation/history.py` (`00ec0e4a`, `ssds-derivation/31`) |
 | Stopped cells | `test_gate_lift_g2r11_item_level.py` (`f840c629`), class `AdverseStopped` |
+| Slice 0 probe | `test_rereview_slice0_probe.py` at `eefab52e` (`6138724a`): `ItemLevelBuild4`, the `Schema2` mixin, the histories pinned on `/1` and `/4`, and `Owner4`. Each assertion is a base observation, not acceptance |
+| Supersession | Manual §5.5 ("A record superseded in a state never becomes current again there") and §5.10 (e) routes 1-4; catalogue §5.2 `superseded_G`, §5.5 (the same sentence, "even if its superseder later goes stale") and §5.10 `stands⁻` ("the chain's last record must stand") |
 | Package | `workplans/active/SSDS-8.0-G2-L9G-3-4-HAND-BACK-DRAFT.md` (`05e6a44e`), R-NB1 and the three cells of §3.1 |
 
 Scope is the smallest D4 that realizes the accepted row. It adds one derived obligation kind beside row 2 (a)'s
@@ -41,44 +53,81 @@ There is no new component, record kind, wire field, schema, refusal code or syst
 routes and §13.7's waits are unchanged. PEM stays cold: this is a new bounded owner beside mature machinery, with no
 replacement, recurrence, migration or memory-bound workplan.
 
-## 2. SERIOUS CHALLENGE and stakeholder question
+## 2. SERIOUS CHALLENGE and stakeholder questions
 
-### 2.1 SERIOUS CHALLENGE SC-RR-1: which record is `lost` when the item-level answer was superseded
+The slice 0 probe (`eefab52e`) ran revision 1's three supersession histories through signed scratch Admission on `/1`,
+`/4` schema 1 and (for the premises) activated schema-2 `/4`. Every observation is identical on `/1` and `/4`.
+Reachability:
+- Only a human's unbound item-level answer can be superseded, and only by its own author: Manual §5.10 (e) route 1,
+  "a human; an agent's task has ended".
+- An agent's answer cannot be. Once the item-level `REVIEW` is answered it is no longer derived, so a reviewer task
+  bound to it is refused `AUTH_ENVELOPE`, and a non-author human is refused `AUTH_SUPERSEDES`.
+- The owner's route (route 2; catalogue §8.3 step 3) was tried only where the judged unit has no domain, so no owner
+  resolves (`Owner4`, refused `AUTH_SUPERSEDES`). An owner of a domained target is **unexamined**.
+- **H1 is not a strand.** H1 is a human's adverse A1, superseded by the same author's adverse A2, then A2 revoked. A1
+  stands adverse again, because `stands⁻` requires the superseding chain's last record to stand. The item-level
+  `REVIEW` reads `REFUSED`, the item takes route 4's `COORDINATE` beside `ADJUDICATE_DISAGREEMENT(A1)`, and no
+  `REREVIEW` is wanted (R2 (2), (5)).
+- **H1 is dropped from the challenge** and kept as a control cell (RR-10).
 
-- **Owner and scope.** The earliest owner is Manual §10.2's sentence "after a partitioned item's adverse item-level
-  answer `lost` is revoked by an upheld challenge" (A13.1). Catalogue §10.2's row ("whose answer `lost` is adverse and
-  `REVOKED`") and register row 2 (b) ("a lost adverse one (`REVOKED`, ...)") carry the same wording.
-- **Basis.** "Answer" is §10.3's term: the first acting judgment of its kind on the target, bound to the obligation or
-  recorded by an authenticated human, and it is monotone. Row 2 (a) says explicitly that "the record revalidated is
-  the live one: the answer, or, once it is superseded, its unsuperseded lost successor". Row 2 (b) says nothing about
-  supersession. Admission lets an author, or the owner, supersede its own item-level review with another record of
-  the same kind on the same target, adverse included (`authorize._supersession_authorized`). Read literally, three
-  reachable histories go wrong:
-  1. Adverse answer A1, superseded by its author's adverse A2, and A2 revoked. A1 is superseded and A2 revoked, so
-     nothing adverse stands. A1 is not `REVOKED`, so no `REREVIEW` is derived, and A1 is adverse, so row 2 (a) derives
-     no `REVALIDATE`. The item-level `REVIEW` stays answered and undischarged with no route. That is a strand, against
-     Manual and catalogue §10.3.
-  2. Passing answer P1, superseded by its author's adverse A2, and A2 revoked. Row 2 (a)'s live record is A2, adverse,
-     so it does nothing. The answer is passing, so `REREVIEW` is not derived either. Another strand.
-  3. Adverse answer A1, superseded by its author's passing P2, then A1 revoked and P2 revoked or stale. Row 2 (a)
-     derives `REVALIDATE(P2)`, and the literal (b) derives `REREVIEW(target, A1)`: two routes for one loss.
-  The model computes a live successor for the adverse leg too (`review_x_gl.route`). It looks only for a successor
-  with the same outcome as the answer, and no member of batch 11's model is an adverse successor, so none of the
-  three histories is a case. Batch 11's survey lists "supersession of a revoked review" as not examined.
-- **Consequence.** Histories 1 and 2 are members that §10.3 calls defects and that SD-243's interim ("the item cannot
-  pass by any derived route") would leave permanent after the build. History 3 is a second issued task for one loss.
-  It costs a task and discharges nothing wrongly.
-- **Discriminating evidence.** These are inferred from the rules as read, not yet observed. Slice 0 (§10) runs the
-  three histories through signed Admission on `/1` and `/4` at the base, before any production change. If Admission
-  refuses the superseding record, that history is unreachable and the challenge narrows to what remains.
-- **Recommended resolution, for the owner.** Read `lost` as row 2 (a)'s live record: the answer, or once it is
-  superseded, its unsuperseded successor, whatever that successor's outcome. Then histories 1 and 2 take
-  `REREVIEW(target, live)` and history 3 takes only `REVALIDATE(P2)`. This changes accepted Manual wording ("answer"),
-  so it goes through the Manual amendment route with a catalogue row edit, bound through a register revision. It is
-  not a D4 reading.
-- **Baseline kept meanwhile.** The build implements the literal text (R2 (4)). Slice 2 pins histories 1 and 2 as
-  disclosed fail-closed strands and history 3 as a disclosed double route. These pins record the literal behaviour,
-  not acceptance of it. Reopen R2 (4) when the owner answers.
+### 2.1 SERIOUS CHALLENGE SC-RR-1: a passing item-level answer withdrawn by a revoked adverse supersession
+
+- **Observed (H2; `Histories1` and `Histories4`, `test_h2_author_supersession_then_revocation_strands`).**
+  - A human's unbound passing item-level answer P1 is superseded by the same author's adverse A2, and A2 is then
+    revoked by an upheld challenge.
+  - P1 is superseded and `CLEAR`, and discharges nothing. The item-level `REVIEW` is derived again, `ANSWERED` by P1,
+    and `OPEN`; the item is `OPEN` on `item-level-review`.
+  - No route is derived: no `REVALIDATE` (row 2 (a)'s live record is A2, which is adverse), no `REREVIEW` (the answer
+    P1 is passing), no `COORDINATE`, no disagreement, and no `READY` agent-held obligation.
+  - Probed separately for this revision (a scratch run, not committed): none of the derived `HUMAN_ATTENTION`
+    obligations waits on that `REVIEW`.
+  - This is a strand against Manual and catalogue §10.3 ("no stranded obligation"), on every system, at the base.
+- **Cause, verified against the text.** The cause is an asymmetry between how supersession treats passing and adverse
+  records.
+  - *Passing:* Manual §5.5 says "A record superseded in a state never becomes current again there". Catalogue §5.5
+    adds "or in any later admitted state, even if its superseder later goes stale". Catalogue §5.2 `superseded_G`
+    needs only an acting superseder, so A2 still acts after its revocation and P1 stays withdrawn.
+  - *Adverse:* catalogue §5.10 `stands⁻` ends an objection by supersession only while "the chain's last record"
+    stands. That is why H1's A1 comes back.
+  - Both rules are written explicitly, and each fails closed for its own polarity. No decision record, Stage S reading
+    or register row I searched treats their interaction when the superseder is *revoked*; catalogue §5.5 names only
+    "goes stale".
+  - Row 2 (a) and (b) then reach neither side: (a) only revalidates a passing live record, and (b) only re-reviews an
+    adverse answer. That is not REREVIEW's wording: H2's answer is passing.
+- **Population.** Passing item-level answers that are a human's unbound records, superseded by that author's own
+  adverse review, which is later revoked. By rule, the owner's supersession of a domained target may also reach it;
+  that is unprobed. Agent answers do not reach it.
+- **Existing exit.** Another eligible human's signed unbound covering PASS on the target discharges the item (probed).
+  Batch 11 classifies that as an exit outside derivation and "not a §10.3 route" (S-30, control P12). SD-243 likewise
+  treated its adverse members as strands despite it.
+- **Not an existing accepted strand.** Manual §13.5's text (around line 912: "the review route deliberately waits
+  rather than adding another `REREVIEW` variant; ... the human route below is the supplement for that strand") is
+  A14's. It covers a late `BLOCKER` or `MATERIAL_UNCERTAINTY` missing-record gap after an answered review, with SD-262's
+  human route: a `HUMAN_ATTENTION` raised by a `HUMAN_QUESTION`, answered by a `HUMAN_DECISION ANSWER`, and a wait that
+  is "visible, on the qualified independent reviewer or the eligible human". H2 differs on every point:
+  - its obligation is an item-level `REVIEW`, not an answered `REVIEW(s,r)` with a gap;
+  - it has no missing-record entry;
+  - no `HUMAN_ATTENTION` is derived and no wait is visible;
+  - its exit is the P12 human record, not that route.
+  SD-243's disclosed strand covers only revoked adverse answers (P8, the part-naming and human adverse members). H2's
+  answer is passing. So H2 is a new defect, not an accepted one: SERIOUS CHALLENGE, observed through signed Admission.
+- **Owner and options.** The earliest owner is the supersession rule pair: Manual §5.5 with catalogue §5.2, §5.5 and
+  §5.10. The rule may be wanted as written; if so, the defect moves to the route set that §10.3 requires to be
+  complete: Manual §10.2 and §10.3, and register row 2. The owner chooses:
+  - **(A) Repair the asymmetry.** A superseder that no longer stands, because it is revoked or blocked, does not
+    withdraw what it superseded, mirroring `stands⁻`. P1 is then current again and H2 discharges with no new work.
+    The change is broad: it touches §5.5's "never becomes current again" for every kind (acceptances, gate decisions,
+    reviews), and §5.6's monotonicity argument would need a re-check.
+  - **(B) Keep the rule and add a route for its consequence.** For example, (b)'s trigger reaches the live record when
+    the answer is superseded and the live successor is a revoked adverse review, giving `REREVIEW(target, A2)`. That
+    changes Manual §10.2's "answer `lost`" wording and register row 2 (b). It is narrow, but it adds a population (b)
+    does not have today.
+  - *Recommendation, held loosely:* (B). It keeps a deliberately fail-closed core rule and changes only the
+    item-level family, where the strand is.
+- **Effect on this build.** None. The build neither causes nor changes H2. Slice 2 pins it on `/4` (and RR-14 on
+  `/1`-`/3`) as a disclosed strand labelled "SC-RR-1". The build proceeds; the challenge stays open with its owner.
+- **Discriminating evidence still owed.** An owner supersession of a domained target (probe gap). If the owner chooses
+  (A), a check of §5.6 monotonicity.
 
 ### 2.2 Question Q-RR-1, for the stakeholder: `REREVIEW` on the frozen systems
 
@@ -93,7 +142,40 @@ target remains the existing non-derived way to discharge the item-level `REVIEW`
 authority. Until the stakeholder answers, the three `/1` completing cells stay `expectedFailure`, renamed to cite
 Q-RR-1 (§6.2). They block only the `/1`-`/3` closure, not `/4` acceptance.
 
-### 2.3 Findings routed to their owners (stale status text; no decision needed)
+### 2.3 Question Q-RR-2, for the stakeholder (through the G2 register owner): one loss, one route? (H3)
+
+- **Observed (H3, three variants, `/1` = `/4`).**
+  - A human's adverse answer A1 is superseded by the same author's passing P2 (the item reads `DISCHARGED`). A1 is
+    revoked, in either order relative to P2's supersession, and the supersession of an already revoked A1 is admitted.
+    Then P2 is revoked, or goes stale with no part moved.
+  - The base derives exactly one route: row 2 (a)'s `REVALIDATE(P2)`, `HUMAN`-held and `READY` (SD-242: "A human's is
+    held by a human").
+  - `answer(o)` is still A1, a revoked `NO_PASS`. So R2's literal trigger also holds, and the literal build would add
+    `REREVIEW(target, A1)`, a second route for one loss. That second route is forecast, not observed: no `REREVIEW`
+    exists at the base.
+- **Is there a D4 reading that avoids it within accepted text? No.**
+  - The catalogue's `REREVIEW` row gives its trigger ("whose answer `lost` is adverse and `REVOKED`") and three ends,
+    none of which mentions row 2 (a).
+  - Register row 2 (a)'s live-record sentence decides which record (a) revalidates, not whether (b) applies.
+  - S-30 invariant (v)'s "derives one route" is stated for a cause drift (SD-227's row), not for a superseded answer.
+  - Suppressing `REREVIEW` beside a `REVALIDATE`, or whenever the answer is superseded, would therefore add a
+    derivation condition the accepted text does not state. The second form would also strand a variant the literal
+    trigger rescues: A1 superseded by P2, P2 superseded by an adverse A3 that is then revoked, where (a)'s live record
+    is the adverse A3.
+- **Options.**
+  - **(A) Precedence.** `REREVIEW` is not derived while row 2 (a) derives a `REVALIDATE` for the same item-level
+    `REVIEW`: one loss, one route. The human-held recovery SD-242 assigns to a human's lost passing record stays the
+    only route. The literal trigger still covers every case (a) does not.
+  - **(B) Literal.** Both routes are derived. The first qualifying re-review discharges the item; the other obligation
+    then ends, and its in-flight result is refused (§5). This costs one extra task. It also lets a reviewer-held agent
+    re-review discharge a loss whose passing record SD-242 routes to a human. That is not an eligibility breach (the
+    agent is eligible for the item-level `REVIEW`), but the two holder decisions then meet.
+- **Recommended: (A).** It is a register reading on row 2's composition, so it binds through the register owner.
+- **Until answered.** The build implements (B), the literal text. RR-10 pins H3 as a disclosed double route labelled
+  "Q-RR-2 interim". The probe's `assert_h3_route` (`rereview == []`, a base observation) is updated in the same slice
+  to the literal value, one `REREVIEW(target, A1)`.
+
+### 2.4 Findings routed to their owners (stale status text; no decision needed)
 
 - **F-RR-1.** Revision 12's relabels are made. `d190b076` (gate-lift plan revision 223) relabelled the five cases and
   kept both interim companions `settled` as history. Same-family check: `CLEANUP223-CHECK-EAC60BA1-CLAUDE.md`, item 3
@@ -117,7 +199,7 @@ Q-RR-1 (§6.2). They block only the `/1`-`/3` closure, not `/4` acceptance.
   under the existing convention, which no system changes). It is held by `REVIEWER` with `plan` the item's plan. Its
   contract is the existing default `Workflow.contract_revision`, `{system: REREVIEW, version: ssds-rules/4}`; there is
   no new wire key.
-- **R2 Trigger, literal (SC-RR-1 baseline).** Derive it over the item-level `REVIEW` obligations
+- **R2 Trigger, literal (the Q-RR-2 interim for H3).** Derive it over the item-level `REVIEW` obligations
   `base_obligations` has found, the population row 2 (a) reads, when all of these hold:
   1. the system in force at the state's position is `ssds-rules/4` (R11);
   2. that `REVIEW` is not `DISCHARGED`, `DISCHARGED_PROVISIONAL` or `REFUSED`;
@@ -178,11 +260,12 @@ Q-RR-1 (§6.2). They block only the `/1`-`/3` closure, not `/4` acceptance.
   (`/1`-`/3` frozen). No new system ID: `/4` is the fixture-only system under development, and a `/5` for one derived
   kind would add a compatibility path for nothing.
   - *Why any schema:* `REREVIEW` adds no wire construct, so the schema-2 activation that A18 and A19 gate on has no
-    effect here.
+    effect here. Slice 0 confirmed it: the item-level chain and the premises run identically on `/4` at schema 1 and at
+    activated schema 2 (`Fixture4`, `Fixture4Schema2`, `AdverseStopped4*`, `Passing4*`).
   - *Alternative for the check:* A19's `state.a19` predicate (activated schema-2 `/4`). It leaves `/4` schema-1
     fixtures byte-identical, at the cost of a second strand population on `/4`.
-- **R12 Row 2 (a) untouched.** The legs share no identity. Under the literal reading both can fire in SC-RR-1's
-  history 3. Nothing in (a) changes.
+- **R12 Row 2 (a) untouched.** The legs share no identity. Under the literal reading both fire in H3 (Q-RR-2, §2.3).
+  Nothing in (a) changes. H2 (SC-RR-1) is reached by neither leg, and the build does not change that.
 
 ## 4. What is built where
 
@@ -219,7 +302,10 @@ the build finds a boundary that needs a new public code, it stops and asks the c
 ### 6.1 Cells
 
 Signed scratch Admission and the real derivation, Dispatcher and Admission owners only, with no seeded facts or
-patched owners. `test_rereview_build.py` is a **proposed new** module; the others exist at the base.
+patched owners. Every `/4` cell runs twice: on the probe's `ItemLevelBuild4` (schema 1) and with the `Schema2` mixin
+(activated schema 2), as R11's "any schema" requires. Its fixture-only genesis opt-in (`fixture_ruleset=True`) is the
+existing one. `test_rereview_build.py` is a **proposed new** module. The build may move `ItemLevelBuild4` and `Schema2`
+into a shared test helper; that choice is D4's. The other modules exist at `eefab52e`.
 
 | Cell | Required discriminator | Module |
 |---|---|---|
@@ -232,10 +318,10 @@ patched owners. `test_rereview_build.py` is a **proposed new** module; the other
 | RR-7 moved outputs | a part re-integrates before, and separately after, the revocation: no `REREVIEW`, §13.7's wait, item `OPEN`; the new target's `REVIEW` is `READY` | `test_rereview_build.py` |
 | RR-8 other ends | a human's unbound covering PASS on the target discharges the `REVIEW` and ends `REREVIEW`; a standing adverse objection on an earlier result ends it; once the item-level `REVIEW` is no longer derived (an AMEND or PARTITION answer to route 4 before revocation, or a new target), no `REREVIEW` | `test_rereview_build.py` |
 | RR-9 chained history | revoke A, then `REREVIEW`, then replacement PASS P, then challenge P (open: no `REREVIEW`), then `UPHELD` (P revoked): `REREVIEW(target, A)` again, preference excluding A's and P's judges, and a third PASS completes; the `DISMISSED` branch completes with no new review; P stale with no part moved re-derives `REREVIEW(target, A)` and no `REVALIDATE(P)` (R6) | `test_rereview_build.py` |
-| RR-10 supersession | adverse answer superseded by its author's passing successor S, S revoked: `REVALIDATE(S)` only (row 2 (a)), no `REREVIEW`; SC-RR-1's histories 1 and 2 pinned as fail-closed strands and history 3 as a double route, each labelled "SC-RR-1 interim" (§2.1) | `test_rereview_build.py` |
+| RR-10 supersession | Extends the probe's `Histories` on `ItemLevelBuild4` and `Schema2`. **H1 (control):** no `REREVIEW`; route 4's `COORDINATE` beside `ADJUDICATE_DISAGREEMENT(A1)`. **Unrevoked answer:** an adverse answer A1 not revoked, superseded by its author's passing S, S revoked: `REVALIDATE(S)` only. **H2:** pinned as SC-RR-1's strand (no route; the P12 human exit discharges). **H3, all three variants:** pinned as Q-RR-2's interim, `REVALIDATE(P2)` plus `REREVIEW(target, A1)`. **Owner:** an owner supersession on a domained target, probed and pinned as observed (the probe gap) | `test_rereview_slice0_probe.py` (updated), `test_rereview_build.py` |
 | RR-11 eligibility | eligible judges equal those of the item-level `REVIEW`; unknown authors: humans only; none: `WAITING` "no eligible judge" and the existing missing-judge attention; a non-independent PASS bound to it does not discharge; the preference never changes `eligible_judges` | `test_rereview_build.py` |
 | RR-12 brief | the brief carries the `CHALLENGE` and `UPHELD` `ADJUDICATION` of every revoked review of the target; names `target` and `lost`; renders review outcomes; the conformance slots are `claims`, `findings` (plus `missing_records` on schema 2) | `test_rereview_build.py`, `test_interface.py` |
-| RR-13 row 2 (a) on `/4` | `Passing` runs on the `/4` fixture with today's values; no `REREVIEW` appears in any passing member | `test_gate_lift_g2r11_item_level.py` |
+| RR-13 row 2 (a) on `/4` | the probe's `Passing4` and `Passing4Schema2` keep today's values after the build; no `REREVIEW` appears in any passing member | `test_rereview_slice0_probe.py` |
 | RR-14 frozen systems | on `/1`, `/2`, `/3` the RR-1 to RR-3 histories derive no `REREVIEW`; derived obligations equal the base's; the strand stays (premises pinned; §6.2 for the completing cells) | `test_gate_lift_g2r11_item_level.py`, `test_rereview_build.py` |
 | RR-15 replay and cache | on `/4`, cold replay equals a warm checkpoint at heads before revocation, after it and after completion; `/31` checkpoints are rejected; no admitted record, wire grammar or refusal set changes | `test_rereview_build.py` |
 | RR-16 model | `run_models.py` exits 0; `cases_gl_review_x` stays at 56 cases, 7 `proposed`, 0 misses; only wording changes (§7) | `run_models.py`, `test_gate_lift_l8e`, `test_gate_lift_l8g` |
@@ -260,9 +346,11 @@ mutant must be killed by the named cells:
 `AdverseStopped`'s fixture (via `ItemLevelBuild`, `test_gate_lift_l9c.py`) governs `ssds-rules/1`, where R11 leaves
 the strand. The conversion therefore has three parts:
 
-1. **A test-local `/4` variant of `ItemLevelBuild`.** Build it in the way `_cutover_fixture.py` and
-   `test_gate_lift_l8i_integration.SignedCarrier.SYSTEM` do. There is no production opt-in. If the item-level chain
-   cannot be built on `/4`, slice 0 stops (§10).
+1. **The `/4` fixture exists.** Slice 0's `ItemLevelBuild4` and `Schema2` (`eefab52e`) reach the item-level chain on
+   `/4` at schema 1 and at activated schema 2, so the stop condition did not fire. The probe's `AdverseStopped4` and
+   `AdverseStopped4Schema2` inherit the three `expectedFailure` cells. They become the converted `/4` classes. Once
+   built, the cells would otherwise run as unexpected successes, so they are converted in the same commit that adds
+   the derivation.
 2. **The class on `/4`.** `lost_adverse` keeps its premise up to the revocation (`REFUSED`, the named-part premise,
    revoke, the answer kept, `OPEN`, no `REVALIDATE`, no `READY` `REVIEW`). On `/4` it then asserts exactly one
    `REREVIEW`. `completing_route_owed` becomes `completing_route` with RR-1 to RR-3's assertions, the Dispatcher's
@@ -286,7 +374,7 @@ The hand-back's three "newly buildable" cells close on `/4`. Their `/1` counterp
   companion reads ("kept settled as that history"), but not this one.
 - **Already closed at the base (F-RR-1).** `d190b076` made the five relabels and kept both companions `settled` as
   history. It excluded the five from this companion's population (`REVISION_12`); its author checked that the excluded
-  set is exactly the set that misses. It was checked by both families (§2.3). The build owes **no relabel and no
+  set is exactly the set that misses. It was checked by both families (§2.4). The build owes **no relabel and no
   population change**.
 - **How the build closes the companion.** After the build, the code realizes the recommended design on `/4` and,
   pending Q-RR-1, the interim on `/1`-`/3`. Both companions' why-texts and the module docstring say "the code realizes
@@ -308,24 +396,30 @@ The hand-back's three "newly buildable" cells close on `/4`. Their `/1` counterp
 
 1. Q-RR-1: the `/1`-`/3` adverse strand, an accepted known limitation if Q-RR-1 is answered yes; until then, a
    disclosed open item. Remedy: cutover to `/4`.
-2. SC-RR-1's interim: histories 1 and 2 are strands and history 3 a double route on `/4` until the owner answers.
-3. F-RR-2's asymmetry: the passing leg runs on all systems, the adverse leg on `/4` only.
-4. No iteration budget bounds `REREVIEW` re-dispatch when admitted re-reviews never qualify (a review on another
+2. SC-RR-1: H2 is a strand on every system, with no derived route or attention, until its owner answers. Its exit is
+   the P12 human record, outside derivation.
+3. Q-RR-2's interim: H3 takes two routes on `/4` until the register owner answers.
+4. The probe gap: the owner's supersession of a domained target is unexamined until RR-10 runs.
+5. F-RR-2's asymmetry: the passing leg runs on all systems, the adverse leg on `/4` only.
+6. No iteration budget bounds `REREVIEW` re-dispatch when admitted re-reviews never qualify (a review on another
    target, a non-independent PASS, or repeated revocation). This liveness limit is the one `REVALIDATE(review)` has;
    the principal routes are unchanged.
-5. SD-245's selector still has no production caller.
-6. Revision 11's L10 entry for row 2's adverse leg ends at the build, for `/4` only.
+7. SD-245's selector still has no production caller.
+8. Revision 11's L10 entry for row 2's adverse leg ends at the build, for `/4` only.
 
 ## 10. Slices and checks
 
-- **Slice 0: probe, test-local, no production change.** Build the `/4` `ItemLevelBuild` variant. Run `Passing` and the
-  `AdverseStopped` premises on `/4` at the base; they are expected to equal `/1`, with the three completing cells
-  still failing. Run SC-RR-1's three histories through signed Admission on `/1` and `/4` and record the derived
-  obligations. *Stop* if the item-level chain is unreachable on `/4`; that reopens R11. If a history is refused at
-  Admission, report SC-RR-1 narrowed.
+- **Slice 0: done at `eefab52e`** (test-only; no production change). Findings:
+  - `ItemLevelBuild4` and `Schema2` reach the chain on `/4` at both schemas, so the stop condition did not fire.
+  - `Passing` and the `AdverseStopped` premises on `/4` equal `/1`, and the three completing cells still fail.
+  - The histories as §2 states them: H1 takes route 4; H2 strands (SC-RR-1); H3 is Q-RR-2.
+  - Agent answers cannot be superseded.
+  - Its pins are base observations. Slices 1 and 2 update the ones the build changes (`AdverseStopped4*`, H3's
+    `rereview == []`) and keep the rest.
 - **Slice 1: derive, issue and complete.** §4's derivation, the kind registrations, `revoked_reviews`, the brief and
   renderer, and the cache bump. Cells RR-1 to RR-3, RR-11 and RR-12, with mutants m1, m6, m7 and m8.
-- **Slice 2: ends and composition.** Cells RR-4 to RR-10 and RR-13, with mutants m3, m4, m5 and m9.
+- **Slice 2: ends and composition.** Cells RR-4 to RR-10 and RR-13, with mutants m3, m4, m5 and m9. It includes the
+  probe gap (an owner on a domained target) inside RR-10.
 - **Slice 3: compatibility and closeout.** Cells RR-14 to RR-16 and mutant m2; §7's wording; the full SSDS suite (one
   process at a time), `run_models.py`, `git diff --check`; records filed in `qualification/ssds80/`.
 - **Checks.** The build author's report. A same-family check of each slice, or of the assembled build. A cross-family
@@ -333,12 +427,14 @@ The hand-back's three "newly buildable" cells close on `/4`. Their `/1` counterp
   blocks acceptance; an `expectedFailure` never stands in for one.
 
 **Non-goals.** No Manual, catalogue or register text. No change to row 2 (a), route 4 or §13.7. No new code, budget or
-system ID. No production caller for the selector. No real ledger or F1. No anticipation of SC-RR-1's answer.
+system ID. No production caller for the selector. No real ledger or F1. No anticipation of SC-RR-1's or Q-RR-2's answer; no repair of H2.
 
 **Reopen triggers.**
-- SC-RR-1 answered: R2 (4) follows the owner's text, and RR-10's pins become positive cells.
+- SC-RR-1 answered: under (A), the core rule changes and H2's pin becomes a discharge cell, with an impact review
+  well beyond this build; under (B), R2 widens to the live adverse successor and H2's pin becomes a `REREVIEW` cell.
+- Q-RR-2 answered (A): R2 gains the precedence condition, and H3's pin becomes a single-route cell.
+- The owner probe shows another reachable supersession path: SC-RR-1's population is revised.
 - Q-RR-1 answered no: a `/1`-`/3` build is a new detailing.
-- The item-level chain is unreachable on `/4`: R11 reopens.
 - A boundary needs a new refusal code: the code owner decides.
 - The check reads R5 as an added end: the register owner decides.
 
