@@ -187,22 +187,38 @@ class Window(TestCase):
 
     def test_t14_no_record_is_struct_mode_mixed_and_nothing_moves(self):
         """T14; GL 7b-iii/B9-G11: a legal native exit with no record keeps the existing structural classification
-        (merit, the carrier ends); a refused malformed attempt appends nothing and supplies no approval."""
+        (merit, the carrier ends); a refused malformed attempt appends nothing and supplies no approval.
+
+        F-RP79B: the decision is on merit with STRUCT_MODE_MIXED alone (no derivative OBLIGATION_PREDICATE_UNMET from
+        a predicate trial of the suppressed integration); ``integration_due`` agrees (due before, ``pending`` unmet
+        after); X ends, so a late record cannot name it and the same X never integrates. Contrast: T15's ineligible
+        record stays ENACTMENT_MISSING, non-merit, X pending."""
         from ssds.admission.checks import on_merits
         with fixture(units(HOME="s3")) as f:
             f.exit_carrier()
             self.assert_lifecycle(f, "SCHEMA_RECORD", f.unit_rollback_record(baseline={"protocol": "7.2.1"}))
             f.review()
-            self.assertEqual(integration_codes(f.cand, f.derive(), f.task.binding(f.integrating_request())) & {
+            merits = set()
+            self.assertEqual(integration_codes(f.cand, f.derive(), f.task.binding(f.integrating_request()),
+                                               integration_merits=merits) & {
                 "STRUCT_MODE_MIXED", "ENACTMENT_MISSING", "ENACTMENT_ROLLBACK"}, {"STRUCT_MODE_MIXED"})
+            self.assertEqual(merits, {"STRUCT_MODE_MIXED"})
+            self.assertEqual(f.due().unmet, (), "the Dispatcher submits, so Admission refuses on merit")
             a = f.composed()
             ref, held = f.ref(), f.head()
             got = a.admit(f.integrating_request())
-            self.assertEqual(got.decision, "REJECT")
-            self.assertIn("STRUCT_MODE_MIXED", got.reasons)
-            self.assertTrue(on_merits({"STRUCT_MODE_MIXED"}))
+            self.assertEqual((got.decision, got.reasons), ("REJECT", ("STRUCT_MODE_MIXED",)))
+            self.assertTrue(on_merits(got.reasons))
             self.assertEqual((f.ref(), f.head(), f.state().view.structure.subj("u")), (ref, held, "s3"))
-            self.assertIsNone(f.last().entry["admission"]["integrates"])
+            self.assertEqual(f.last().entry["admission"]["integrates"], f.x, "a merit REJECT names X (F35; R107)")
+            self.assertIsNone(f.w().items.of(f.o.id).pending, "a merit refusal ends the carrier (I1 end 2)")
+            self.assertEqual(f.due().unmet, ("pending",))
+            self.assert_lifecycle(f, "ENACTMENT_FRAME: the unit rollback's carrier is no longer pending",
+                                  f.unit_rollback_record())
+            again = a.admit(f.integrating_request())
+            self.assertEqual(again.decision, "REJECT")
+            self.assertFalse(on_merits(again.reasons), "an ended X is refused off the merits (N14)")
+            self.assertEqual((f.head(), f.state().view.structure.subj("u")), (held, "s3"))
 
 
 class Approval(TestCase):
@@ -781,19 +797,39 @@ class GateBound(TestCase):
         """Intended authorized exit/residual U/import/replay route under A19 (SD-297): the carrier item's gate on
         LEGACY s4 is derived and decided through the real producer (effect 2), the manifest owes no item gate
         (effect 3), and s4's validity rests on its own legacy import (effect 1). The wait control omits the LEGACY
-        work gate, which still blocks."""
+        work gate, which still blocks.
+
+        F-RP79B: the first iteration, reviewed but with no rollback record, is due (``integration_due`` skips the
+        predicate trial on the no-record exit) and Admission refuses it on merit with STRUCT_MODE_MIXED alone (GL
+        7b-iii/B9-G11; 7b-iii detailing R7): the carrier ends, a late record cannot name it, and the item takes a new
+        iteration, which carries the record and integrates."""
         from ._unit_rollback_fixture import gated
         from ._gate_consumers import (schema_two, acceptance_task, checkpoint, replay, carrier_gate_wait,
                                       legacy_work_gate, lint_clean)
         from ._a18_fixture import Investigation
         from ._scenario import on_record
+        from ssds.admission.checks import on_merits
         from ssds.derivation import F, T
         with fixture(schema_two(lint_clean(gated(domain)), 's3')) as f:
             self.assertTrue(f.w().issuable('plan.work.item'))
             old_t = f.acceptance('s4', legacy=True)
             f.exit_carrier(accept=False)
+            f.review()
+            first = f.x
             # A gate cannot authorize the exit: the real signed rollback record remains owed.
-            self.assertIn('STRUCT_MODE_MIXED', f.composed().admit(f.integrating_request()).reasons)
+            self.assertEqual(f.due().unmet, ())
+            got = f.composed().admit(f.integrating_request())
+            self.assertEqual((got.decision, got.reasons), ('REJECT', ('STRUCT_MODE_MIXED',)))
+            self.assertTrue(on_merits(got.reasons))
+            self.assertEqual(f.last().entry['admission']['integrates'], first, 'a merit REJECT names X (F35; R107)')
+            self.assertIsNone(f.w().items.of(f.o.id).pending, 'a merit refusal ends the carrier (I1 end 2)')
+            self.assertEqual(f.due().unmet, ('pending',))
+            before = len(f.entries())
+            with self.assertRaisesRegex(EntryInvalid, "ENACTMENT_FRAME: the unit rollback's carrier is no longer"):
+                f.cutover(f.unit_rollback_record())
+            self.assertEqual(len(f.entries()), before)
+            f.exit_carrier(accept=False)  # the item's new iteration
+            self.assertNotEqual(f.x, first)
             f.cutover(f.unit_rollback_record())
             Investigation.reading(f, Investigation.request_reading(f))
             gate = f.admitted(f.decide())

@@ -1625,7 +1625,8 @@ class Admission:
                                                                  (currency, legality), observed=observed, carrier=carrier,
                                                                  classification=classification)
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
-                    target_refused = bool(self._integration_merits & {"REF_TARGET", "STALE_RETAINED"})
+                    target_refused = bool(self._integration_merits & {"REF_TARGET", "STALE_RETAINED",
+                                                                      "STRUCT_MODE_MIXED"})
                     # A terminal carrier refusal has no integration on which to decide a discharge claim.
                     # A native effect refused on any path is likewise a suppressed integration (F-7BII-HUMAN-TRIAL-1).
                     cutover_wait = bool(reasons & {"ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}) or native_wait \
@@ -2826,8 +2827,12 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
                 integration_merits.add("REF_TARGET")
             exit_codes = unit_rollback_codes(premise_head, premise_frame)  # 7b-iii-R5/R7, before any trial
             codes |= exit_codes
-            if "REF_TARGET" in exit_codes and integration_merits is not None:
-                integration_merits.add("REF_TARGET")
+            if integration_merits is not None:
+                # REF_TARGET, and a native exit with no record at all (STRUCT_MODE_MIXED, GL's no-record mapping;
+                # 7b-iii detailing R7, B9-G11: merit, X ends), are terminal refusals of the carrier: no integration
+                # remains on which to decide a discharge claim (F-RP79B). An ineligible record stays
+                # ENACTMENT_MISSING, a non-merit wait.
+                integration_merits.update(exit_codes & {"REF_TARGET", "STRUCT_MODE_MIXED"})
     framed = frame_state(s.h, s.n, y.id, s, transformation=y)  # D_n[Y] (R96)
     if plan is not None and framed is not None:
         after = framed.plans.plans.get(plan)

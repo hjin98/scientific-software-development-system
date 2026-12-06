@@ -102,9 +102,13 @@ def rp_79a_gated(t, domain):
     harness, with RP-79a's refused attempts made before the eligible record (as ``rp_unit_exit``): an ``ADMITTED``
     declaration and a foreign transformation (``ENACTMENT_FRAME``), a target of UNGOVERNED and a record without a
     baseline (``ENACTMENT_ROLLBACK``). The integration attempted before any record is refused ``STRUCT_MODE_MIXED``
-    (B9-G11, "a gate cannot authorize the exit") and re-decided too. Literal values: the positive's (``u`` moves to
-    ``s4`` at ``k``; ``s3`` and ``s4`` tenures start at ``k``; the residual acceptance binds ``s3``'s tenure;
-    the native gate is the eligible one), and ``u``/``p`` in ``s3`` at ``k-1`` and ``s4`` at ``k``."""
+    (B9-G11, "a gate cannot authorize the exit") and re-decided too. That attempt precedes ``REVIEW(X)``, so beside
+    the merit code it carries the review's own ``OBLIGATION_PREDICATE_UNMET`` (``engine.review_codes``), an
+    independent non-merit wait (F35): X stays pending and takes the later record. (``GateBound::positive`` now
+    reviews first, so its no-record attempt is refused on merit and ends X: F-RP79B.) Literal values: the
+    positive's (``u`` moves to ``s4`` at ``k``; ``s3`` and ``s4`` tenures start at ``k``; the residual acceptance
+    binds ``s3``'s tenure; the native gate is the eligible one), and ``u``/``p`` in ``s3`` at ``k-1`` and ``s4`` at
+    ``k``."""
 
     from ._a18_fixture import Investigation
     from ._gate_consumers import acceptance_task, legacy_work_gate, lint_clean, schema_two
@@ -121,8 +125,9 @@ def rp_79a_gated(t, domain):
         f.exit_carrier(accept=False)
         run.mark("E1")
         early = g7.integrate_attempt(run, "no-record")
-        t.assertEqual(early.decision, "REJECT")
-        t.assertIn("STRUCT_MODE_MIXED", early.reasons)
+        t.assertEqual((early.decision, early.reasons), ("REJECT", ("OBLIGATION_PREDICATE_UNMET", "STRUCT_MODE_MIXED")))
+        t.assertEqual(f.due().unmet, ("review",), "the unreviewed carrier waits on its review, not on the record")
+        t.assertIsNotNone(f.w().items.of(f.o.id).pending)
         attempts = [("A1", "ENACTMENT_FRAME", lambda: f.cutover(f.unit_rollback_record(declaration="ADMITTED"))),
                     ("A2", "ENACTMENT_FRAME", lambda: f.cutover(f.unit_rollback_record(
                         declaration={"transformation": "sha256:" + "e" * 64}))),

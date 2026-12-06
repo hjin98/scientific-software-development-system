@@ -4008,9 +4008,9 @@ def rp_79b(t):
     """RP-79b, #79 no unit record (``test_phase_g_7biii_unit::Window::
     test_t14_no_record_is_struct_mode_mixed_and_nothing_moves``'s sequence): a refused malformed attempt supplies no
     approval; the legal native exit with no record is refused with ``STRUCT_MODE_MIXED`` (a merit code) and nothing
-    moves. Observed decision reasons: ``(OBLIGATION_PREDICATE_UNMET, STRUCT_MODE_MIXED)``, so ``on_merits`` of the
-    decision is False; the table's "on_merits True" read of the decision is held as finding F-RP79B in
-    ``ReplayFindings``."""
+    moves. Since the F-RP79B repair the decision's reasons are ``(STRUCT_MODE_MIXED,)`` alone and ``on_merits`` of
+    the decision is True (the table's read; GL 7b-iii/B9-G11, 7b-iii detailing R7): X ends, as
+    ``ReplayFindings::test_rp_79b_no_record_exit_refusal_is_on_merits`` pins."""
 
     from ssds.admission.checks import on_merits
     from ssds.admission.engine import integration_codes
@@ -4028,11 +4028,11 @@ def rp_79b(t):
         ref, held = f.ref(), f.head()
         got = admission.admit(f.integrating_request())
         run.mark("E3")
-        t.assertEqual(got.decision, "REJECT")
-        t.assertIn("STRUCT_MODE_MIXED", got.reasons)
-        t.assertTrue(on_merits({"STRUCT_MODE_MIXED"}), "the structural code is a merit code (as t14 asserts)")
+        t.assertEqual((got.decision, got.reasons), ("REJECT", ("STRUCT_MODE_MIXED",)))
+        t.assertTrue(on_merits(got.reasons), "a merit decision: the carrier ends (as t14 asserts)")
         t.assertEqual((f.ref(), f.head(), f.state().view.structure.subj("u")), (ref, held, "s3"))
-        t.assertIsNone(f.last().entry["admission"]["integrates"])
+        t.assertEqual(f.last().entry["admission"]["integrates"], f.x, "a merit REJECT names X (F35; R107)")
+        t.assertIsNone(f.w().items.of(f.o.id).pending)
         cold = run.replay(subjects=("s3", "s4"), items=(f.o.id,), refused=1)
         t.assertEqual(subj_pu(cold, run.prefixes["E3"]), ("s3", "s3"))
 
@@ -4660,35 +4660,43 @@ class ReplayFindings(unittest.TestCase):
             self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"OBLIGATION_PREDICATE_UNMET"}))
 
 
-    @unittest.expectedFailure
     def test_rp_79b_no_record_exit_refusal_is_on_merits(self):
-        """F-RP79B (table §D RP-79b; owner the L9g.2Q detail owner for the literal, with 7b-iii and
-        ``admission/checks.py``): the table expects the integration of a legal native unit exit with no record to be
-        REJECT with ``on_merits`` True. Observed: reasons ``(OBLIGATION_PREDICATE_UNMET, STRUCT_MODE_MIXED)``;
-        ``on_merits`` of the decision is False (``OBLIGATION_PREDICATE_UNMET`` is no merit code), while
-        ``STRUCT_MODE_MIXED`` alone is a merit code, which is what the bound receipt
-        ``test_phase_g_7biii_unit::Window::test_t14_no_record_is_struct_mode_mixed_and_nothing_moves`` asserts.
-        ``Replay`` row RP-79b asserts the code, the merit reading of the code and that nothing moves.
+        """F-RP79B, disposed (repair after L9g round 2; coordinator's D4 decision under the checked 7b-iii detailing):
+        the table's literal holds. The integration of a legal native unit exit with no record is REJECT with reasons
+        ``(STRUCT_MODE_MIXED,)`` alone and ``on_merits`` True: the 7b-iii detailing's R7 row "Unit moves out of NATIVE
+        without any record | Integration STRUCT_MODE_MIXED, existing structural classification | No move; do not
+        recode as non-merit rollback wait", t14 ("merit, the carrier ends"), GL 7b-iii/B9-G11, and the L9g detailing's
+        "no-record STRUCT_MODE_MIXED/merit versus ineligible-record ENACTMENT_MISSING/non-merit".
 
-        R-NB5 (round 2): still held, an owner question to 7b-iii (the literal follows from its answer). Probed through
-        the real owners on this fixture: after the refusal X is still its item's pending candidate (``candidate_end``
-        None, I1 end 2 needs merit codes only); its frame exists with no structural finding (no end 3a);
-        ``integration_due(...).unmet == ()`` (the Dispatcher would submit again); and a unit rollback record admitted
-        afterwards lets the same X integrate (ACCEPT, ``u`` in ``s4``), as ``test_phase_g_7biii_unit::GateBound::
-        positive`` also does. That is a wait in effect. The 7b-iii detailing's R7 row for "Unit moves out of NATIVE
-        without any record" says "existing structural classification ... do not recode as non-merit rollback wait",
-        and t14's docstring says "merit, the carrier ends"; ``integration_due`` skips the predicate trial on
-        ``STRUCT_MODE_MIXED`` so that Admission refuses on merit. Which reading governs (end X, or wait for a late
-        record) is 7b-iii's to say; this cell is neither repinned nor called a defect here."""
+        Before the repair the decision also carried ``OBLIGATION_PREDICATE_UNMET``, derivative of the missing record:
+        Admission suppressed the integration from the request trial (the structural refusal) and then still tested the
+        claimed item's discharge predicate on that trial, which no integration could satisfy. The repair treats the
+        no-record exit, like ``REF_TARGET``, as a terminal carrier refusal with no discharge predicate to test
+        (``engine.integration_codes`` records it among the integration merits). Pinned: X ends (no longer pending),
+        ``integration_due`` agrees (due before the refusal, ``pending`` unmet after), a late unit rollback record
+        cannot name the ended carrier (``ENACTMENT_FRAME``), and the same X never integrates. The ineligible-record
+        contrast (RP-79c, T15) stays ``ENACTMENT_MISSING`` alone, non-merit, X pending."""
 
         from ssds.admission.checks import on_merits
+        from ssds.admission.request import EntryInvalid
 
         with unit_rollback_fixture() as f:
             f.exit_carrier()
             f.review()
+            self.assertEqual(f.due().unmet, ())
+            held = f.head()
             got = f.composed().admit(f.integrating_request())
-            self.assertEqual(got.decision, "REJECT")
+            self.assertEqual((got.decision, got.reasons), ("REJECT", ("STRUCT_MODE_MIXED",)))
             self.assertTrue(on_merits(got.reasons), got)
+            self.assertEqual(f.last().entry["admission"]["integrates"], f.x, "a merit REJECT names X (F35; R107)")
+            self.assertIsNone(f.w().items.of(f.o.id).pending)
+            self.assertEqual(f.due().unmet, ("pending",))
+            with self.assertRaisesRegex(EntryInvalid, "ENACTMENT_FRAME: the unit rollback's carrier is no longer"):
+                f.cutover(f.unit_rollback_record())
+            again = f.composed().admit(f.integrating_request())
+            self.assertEqual(again.decision, "REJECT")
+            self.assertFalse(on_merits(again.reasons))
+            self.assertEqual((f.head(), f.state().view.structure.subj("u")), (held, "s3"))
 
 
     def test_rp_73_domain_change_submission_is_admitted_and_its_candidate_ends_without_a_frame(self):
