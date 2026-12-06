@@ -1180,8 +1180,8 @@ class Section18(Section18Ledger):
                 if sole:
                     self.assertNotIn("SCHEMA_UNSUPPORTED", got.reasons)
                     self.assertIn("REF_ADOPTION", got.reasons)
-                # with a second, passing ABSORB naming the element the request's reasons are held as finding
-                # F-Q12-4A12 (Section18Findings), not asserted here
+                # with a second, passing ABSORB naming the element the request reaches the adoption check: F-Q12-4A12,
+                # disposed at R-NB5 (Section18Findings::test_4a_12_superseded_by_another_absorb_reaches_the_adoption_check)
 
     def test_4a_reassessing_absorb_admitted(self):
         """4a-13; GR25, PG 4a ("admitted with the objection then no longer standing"): the objection's attested author
@@ -1333,9 +1333,9 @@ class Section18Derived(unittest.TestCase):
 
 
 class Section18Findings(unittest.TestCase):
-    """Labeled finding cells: the account's expected value differs from the observed owner behaviour. Each is
-    ``expectedFailure`` with the account's value, so nothing here passes on today's code; the observed value and
-    its owner are in the docstring."""
+    """Q12 finding cells and their dispositions (R-NB5, L9g round 2). A cell still held ``expectedFailure`` asserts
+    the account's value where the real owner differs and an owner has not answered; a disposed cell pins the observed
+    value, its docstring citing the governing text that the observed value conforms to."""
 
     @unittest.expectedFailure
     def test_2b_12_quarantined_keys_are_the_fields_written(self):
@@ -1344,23 +1344,34 @@ class Section18Findings(unittest.TestCase):
         holds only the fields written". Observed: ``{("extra","kind"), ("extra","role"), ("extra","scope"),
         ("extra","subject")}``: the manifest parser always writes ``role`` (default ``"leaf"``), ``subject``
         (default ``True``) and ``scope`` (default ``()``), and only ``kind``, ``part_of`` and ``renamed_from`` when
-        written. ``test_s3`` keeps its unstrengthened oracle until the owner settles the value."""
+        written. ``test_s3`` keeps its unstrengthened oracle until the owner settles the value.
+
+        R-NB5 (round 2): still held, an owner question. Recommendation to the content owner: correct the account to
+        the observed four keys. Catalogue §1.2's grammar marks ``subject`` "default true" and Manual §1.1 / catalogue
+        §1.1 give every unit "a role, leaf or composite", so both keys carry a value for a declared unit; the
+        stakeholder-signed shadow ledger already adopted ``ssds.manifest.role = "leaf"`` and ``subject = true`` for
+        declarations that write neither (``PHASE-F-10D-SHADOW-LEDGER-EVIDENCE-SSDS-8.0.md``). Not applied here:
+        catalogue §1.2's "A key absent from ``T`` has value ``⊥``" also reads as an unwritten key being ``⊥``, and
+        the default for ``role`` is written nowhere, so the text does not settle it unambiguously."""
 
         sc = Scenario(TWO, {"arch.md": "a1\n", "impl.md": "i1\n"})
         sc.manifest = TWO + '\n    [[unit]]\n    id = "extra"\n    kind = "D3"\n    scope = [{ path = "extra.md" }]\n'
         sc.absorb({"extra.md": "x\n"})
         self.assertEqual(set(test_s3.view(sc).s.s0.quarantine), {("extra", "kind"), ("extra", "scope")})
 
-    @unittest.expectedFailure
-    def test_4a_12_superseded_by_another_absorb_never_reaches_schema_unsupported(self):
-        """FINDING F-Q12-4A12 (owner: the L9g.2Q detail owner for table row 4a-12, with the structural owner
-        ``ssds.derivation.structural.adoption_codes`` to confirm). Row 4a-12 expects, for every blocked case,
-        ``"SCHEMA_UNSUPPORTED" not in decision.reasons`` ("step 2 refused it first"). In
-        ``superseded_by_another_absorb`` the reassessing ``absorb_a`` passes step 2 and names the element, so the
-        request's adoption is judged on it (``adoption_codes``, "judged on what passed step 3") and meets the kind
-        change (F16). Observed: decision ``REJECT``, reasons ``("SCHEMA_UNSUPPORTED",)``, refused
-        ``absorb_b: ("REF_DELTA",)`` and its attestation ``("REF_RECORD",)``. The governed claim (``absorb_b``
-        refused ``REF_DELTA``, not admitted) holds and is asserted in ``Section18::test_4a_objections_at_admission``."""
+    def test_4a_12_superseded_by_another_absorb_reaches_the_adoption_check(self):
+        """F-Q12-4A12, disposed at R-NB5 (round 2): the account's literal was wrong for this case; the observed value
+        conforms. Row 4a-12 asserted, for every blocked case, ``"SCHEMA_UNSUPPORTED" not in decision.reasons`` ("step
+        2 refused it first"). In ``superseded_by_another_absorb`` step 2 refuses only ``absorb_b``: ``absorb_a``
+        supersedes the standing REJECT ``r1`` itself, and "only the ABSORB's own supersession excuses an objection"
+        (Phase G plan GR25; ``engine.adoptable``), so ``absorb_a`` passes step 2 and names the adopted element. The
+        adoption is then judged as authored (catalogue §8.3 step 4(a): "no change of a unit's kind or owning domain
+        without a judgment by an actor qualified for its *current* domain"; F16, ``structural.adoption_codes``) and
+        meets the kind change D3 -> D2, as the row's own control does (``reasons == ("SCHEMA_UNSUPPORTED",)``). The
+        row's governed claim, ``absorb_b`` refused ``REF_DELTA`` and not admitted, is unchanged and asserted here and
+        in ``Section18::test_4a_objections_at_admission``. Pinned observed: REJECT, reasons
+        ``("SCHEMA_UNSUPPORTED",)``, refused exactly ``absorb_b: ("REF_DELTA",)`` and its attestation
+        ``("REF_RECORD",)``, nothing admitted."""
 
         with holder(Section18Ledger) as f:
             target = f.kind_delta()
@@ -1369,9 +1380,11 @@ class Section18Findings(unittest.TestCase):
             self.assertIn(r1["id"], f.submit(attested(r1)).admitted)
             absorb_a = f.disposition("ABSORB", target, supersedes=[r1["id"]])
             absorb_b = f.disposition("ABSORB", target)
+            attesting_b = attested(absorb_b)[1]
             got = f.submit([*attested(absorb_a), *attested(absorb_b)], adopted=[element])
-            self.assertEqual(dict(got.refused).get(absorb_b["id"]), ("REF_DELTA",))
-            self.assertNotIn("SCHEMA_UNSUPPORTED", got.reasons)
+            self.assertEqual((got.decision, got.reasons, got.admitted), ("REJECT", ("SCHEMA_UNSUPPORTED",), ()), got)
+            self.assertEqual(dict(got.refused), {absorb_b["id"]: ("REF_DELTA",), attesting_b["id"]: ("REF_RECORD",)})
+            self.assertNotIn(absorb_a["id"], dict(got.refused), "absorb_a passes step 2 (GR25)")
 
 
 class Section18Boundary(test_phase_f_step10b.Served):
@@ -1781,8 +1794,8 @@ class Section19Exclusions(unittest.TestCase):
             d = f.derive()
             self.assertEqual(d.valid("code"), F)
             # today's F surfaces at the writer: the acceptance is refused ``STALE_BASIS`` (``admission/currency.py``),
-            # so it has no derived currency; the table's "admitted, ``current == F``" is held as the finding cell
-            # Section19Findings::test_e_2_native_consumer_is_admitted_and_non_current
+            # so it has no derived currency; the table's "admitted, ``current == F``" was corrected at R-NB5
+            # (F-Q13-E2: Section19Findings::test_e_2_native_consumer_is_refused_stale_basis)
             self.assertEqual(dict(got.refused).get(acc["id"]), ("STALE_BASIS",), got)
             self.assertNotIn(acc["id"], d.s.records)
 
@@ -2648,17 +2661,34 @@ class Section19L8k(unittest.TestCase):
 
 
 
-class Section19Findings(unittest.TestCase):
-    """Q13 cells where real Admission or the Dispatcher differs from the table's literal value: labeled findings,
-    each an ``expectedFailure`` holding the table's value, with the observed value and its owner in the docstring.
-    The governed claim of each row is asserted, passing, in its ``Section19*`` test."""
+def no_frame_end(f) -> list:
+    """Every item's candidate end and the items still pending on ``f.x``, read in a fresh derivation of ``f``'s ledger
+    (as ``DueReader.due`` composes it)."""
 
-    @unittest.expectedFailure
-    def test_e_2_native_consumer_is_admitted_and_non_current(self):
-        """FINDING F-Q13-E2 (owner: the L9g.2Q detail owner for row E-2; what P would be stays SC-G2/SD-125's). The
-        table expects the NATIVE consumer's acceptance (basis ``validity(code)``, ``code`` LEGACY with no import) to
-        be admitted with ``d.current(acc) == F``. Observed: Admission refuses it ``STALE_BASIS``
-        (``admission/currency.py``), so it never enters the ledger and has no currency; ``valid(code) == F`` holds."""
+    from ssds.content.git import commit_parents
+
+    w = Workflow(derive(read_chain(f.ledger, "demo"), f.trees, ancestry=f.graph, parents=commit_parents(f.product)))
+    ends = [i.candidate_end[0] for i in w.items.all if i.candidate_end is not None]
+    pending = [i for i in w.items.all if i.pending is not None and i.pending.transformation == f.x]
+    return ends, pending
+
+
+class Section19Findings(unittest.TestCase):
+    """Q13 cells where real Admission or the Dispatcher differed from the table's literal value (slice 2b). Both are
+    disposed at R-NB5 (L9g round 2): the account's literal was wrong and the observed value conforms to the governing
+    text cited in each docstring, so each now pins the observed value. The governed claim of each row is also
+    asserted in its ``Section19*`` test."""
+
+    def test_e_2_native_consumer_is_refused_stale_basis(self):
+        """F-Q13-E2, disposed at R-NB5 (round 2): the account's literal ("admitted, ``d.current(acc) == F``") was
+        wrong for today's F; the observed refusal conforms. Manual §8.3 step 6 (currency): "every basis entry of every
+        submitted support-tier record other than a report is satisfied in its role in its frame at the current head;
+        otherwise the record is stale" (code ``STALE_BASIS``, catalogue §8.4). Today ``valid(code) == F`` (catalogue
+        §5.5 for a NATIVE consumer of a LEGACY subject with no import), so the acceptance's ``validity(code)`` entry is
+        not satisfied and the acceptance is refused before it can have a currency. This pins today's F only: what P
+        would be, and whether a P basis entry is "satisfied", stay SC-G2/SD-125's; E-1 and E-4 stay UNEXECUTED.
+        Pinned observed: REJECT, no request reason, the acceptance refused exactly ``("STALE_BASIS",)``, nothing
+        admitted, the acceptance absent from the ledger, ``valid(code) == F``."""
 
         from ._scenario import validity
 
@@ -2670,35 +2700,49 @@ class Section19Findings(unittest.TestCase):
                                     basis=[content("guide", rev), validity("code", d.s.view.rev("code"))]),
                            "actor": f.human()})
             got = f.admission.admit(signed_human(f, attested(acc)), f.baseline)
-            self.assertIn(acc["id"], got.admitted, got)
-            self.assertEqual(f.derive().current(acc["id"]), F)
+            self.assertEqual((got.decision, got.reasons, got.admitted), ("REJECT", (), ()), got)
+            self.assertEqual(dict(got.refused), {acc["id"]: ("STALE_BASIS",)})
+            d = f.derive()
+            self.assertNotIn(acc["id"], d.s.records)
+            self.assertEqual(d.valid("code"), F)
 
-    @unittest.expectedFailure
-    def test_no_frame_carriers_wait_on_the_frame_alone(self):
-        """FINDING F-Q13-NOFRAME (owner: the L9g.2Q detail owner for rows E-5, F-3, H-4 and H-12, with
-        ``dispatcher.requests.integration_due`` and the integration design I6 (3a)). The table expects
-        ``due().unmet == ("frame",)`` for a submitted carrier with no frame. Observed, in all four rows:
-        ``("pending", "frame")``: the carrier ended at its admission for want of a frame, so it is no item's pending
-        candidate either (``Items.pending`` is None). The structural findings and ``frame.exists is False`` hold."""
+    def test_no_frame_carriers_have_ended_and_wait_on_pending_and_frame(self):
+        """F-Q13-NOFRAME, disposed at R-NB5 (round 2): the account's literal (``due().unmet == ("frame",)``) was wrong;
+        the observed value conforms, in all four rows (E-5, F-3, H-4, H-12). The integration design I1 end 3a: "at
+        some admitted head from ``x``'s admission on, ``D_n[X]`` does not exist with some structural finding other
+        than ``FREEZE_*`` ... ``Δ_Σ(X)`` is ill-formed there", a latch (catalogue §7.4: "Without a clean merge or
+        well-formedness there is no frame ... and §11 routes a new iteration"). So the carrier ended at its own
+        admission and is no item's pending candidate, and ``integration_due``'s ``pending`` condition ("``X`` is some
+        item or part obligation's pending candidate", I6 "when the Dispatcher submits") is unmet beside ``frame``.
+        Pinned observed: ``unmet == ("pending", "frame")``, no claimed obligation, the item's end
+        ``"3a no frame (ill-formed)"`` and no item pending on ``X``."""
 
         unit = l8k_unit()
+
+        def check(f):
+            due = f.due()
+            self.assertEqual((due.unmet, due.obligation), (("pending", "frame"), None))
+            ends, pending = no_frame_end(f)
+            self.assertIn("3a no frame (ill-formed)", ends)
+            self.assertEqual(pending, [])
+
         with self.subTest(row="E-5"), holder(l8i.SignedCarrier) as f:
             changed = l8i.NESTED.replace('id = "s1"\n    kind = "D3"', 'id = "s1"\n    kind = "D2"')
             prepare_unchecked(f, "item", manifest_with(f, l8i.NESTED, changed))
-            self.assertEqual(f.due().unmet, ("frame",))
+            check(f)
         with self.subTest(row="F-3"), holder(SdgCarrier) as f:
             prepare_unchecked(f, "item", {**manifest_with(f, SdgCarrier.INITIAL, l8i.PROMOTED + PEER),
                                           "pkg/a.py": "a = 1\n"})
-            self.assertEqual(f.due().unmet, ("frame",))
+            check(f)
         with self.subTest(row="H-4"), holder(unit_move_class("DomainMove")) as f:
             moved = unit.MOVED.replace('id = "s2"\nkind = "D3"', 'id = "s2"\nkind = "D4"')
             prepare_unchecked(f, "item", manifest_with(f, unit.INITIAL, moved))
-            self.assertEqual(f.due().unmet, ("frame",))
+            check(f)
         with self.subTest(row="H-12"), holder(unit_move_class("Replacement")) as f:
             renamed = unit.MOVED.replace('id = "p"', 'id = "replacement"').replace('part_of = "p"',
                                                                                   'part_of = "replacement"')
             prepare_unchecked(f, "item", manifest_with(f, unit.INITIAL, renamed))
-            self.assertEqual(f.due().unmet, ("frame",))
+            check(f)
 
 
 # -- slice 2b: Q14 (Manual §20 pins, imports, consultations) ------------------------------------------------------
@@ -2812,8 +2856,8 @@ class Section20(unittest.TestCase):
             i = f.importing(c["id"])
             admitted, codes = f.admitted(f.as_human(i), i["id"])
             # the governed claim: refused, ``REF_RECORD`` (``_external_codes``: ``trial.base(c)`` is F once superseded).
-            # The table's literal ``("REF_RECORD",)`` alone differs: ``STALE_BASIS`` joins it (finding cell
-            # Section20Findings::test_14_32_superseded_import_is_refused_ref_record_alone)
+            # The table's literal ``("REF_RECORD",)`` alone was incomplete: ``STALE_BASIS`` joins it (F-Q14-32, disposed
+            # at R-NB5: Section20Findings::test_14_32_superseded_import_is_refused_ref_record_and_stale_basis)
             self.assertFalse(admitted)
             self.assertIn("REF_RECORD", codes)
             self.assertEqual(f.state().valid("model"), F)
@@ -3029,23 +3073,30 @@ class Section20(unittest.TestCase):
 
 
 class Section20Findings(unittest.TestCase):
-    """Q14 cells where real Admission differs from the table's literal value. Each is a labeled finding, held as an
-    ``expectedFailure`` with the observed value, and returned to its owner; the governed claim is asserted, passing,
-    in ``Section20``."""
+    """Q14 cell where real Admission differed from the table's literal value (slice 2b), disposed at R-NB5 (L9g round
+    2): the account's literal was incomplete and the observed value conforms, so the cell now pins it. The governed
+    claim is also asserted in ``Section20``."""
 
-    @unittest.expectedFailure
-    def test_14_32_superseded_import_is_refused_ref_record_alone(self):
-        """FINDING F-Q14-32 (owner: the L9g.2Q detail owner for row 14.32, with ``admission/currency.py``). The table
-        expects ``as_human(i) -> (False, ("REF_RECORD",))`` for an import citing a superseded consultation. Observed:
-        ``(False, ("REF_RECORD", "STALE_BASIS"))``: the import's ``on_record`` basis entry names a record that is no
-        longer current, so the currency check refuses it too. ``REF_RECORD`` (``_external_codes``) holds."""
+    def test_14_32_superseded_import_is_refused_ref_record_and_stale_basis(self):
+        """F-Q14-32, disposed at R-NB5 (round 2): the account's literal ``as_human(i) -> (False, ("REF_RECORD",))`` was
+        incomplete; the observed value conforms. Catalogue §8.4: "Rejections and refusals carry enumerated codes, one
+        per failed check". Two checks fail for an import citing a superseded consultation: the reference check
+        (``REF_RECORD``: the 8c-ii row's "a superseded one", GR38, ``_external_codes`` needing ``trial.base(c) != F``)
+        and currency, Manual §8.3 step 6 ("every basis entry of every submitted support-tier record other than a
+        report is satisfied ... otherwise the record is stale"): the import's ``on_record`` entry names a record whose
+        base is F (superseded), so ``STALE_BASIS``. Row 14.77 shows the same pair. Pinned observed: the import refused
+        exactly ``("REF_RECORD", "STALE_BASIS")``, not admitted, ``valid("model") == F``."""
 
         with holder(step8c_ii.External) as f:
             c = f.consultation()
             self.assertEqual(f.dispatch(c), (True, ()))
             self.assertEqual(f.dispatch(f.consultation("NOT_ACCEPTED", supersedes=[c["id"]], n=12)), (True, ()))
             i = f.importing(c["id"])
-            self.assertEqual(f.admitted(f.as_human(i), i["id"]), (False, ("REF_RECORD",)))
+            got = f.as_human(i)
+            self.assertEqual(f.admitted(got, i["id"]), (False, ("REF_RECORD", "STALE_BASIS")))
+            self.assertEqual(dict(got.refused).get(i["id"]), ("REF_RECORD", "STALE_BASIS"), got)
+            self.assertEqual(f.state().valid("model"), F)
+
 
 class ExternalReadRuns(f9f_ii_iii_fixture()):
     """14.24's fixture (table Q14 §2): ``test_phase_f_step9f_ii_iii.Fixture`` (``AdmittedRuns``, ``/1``, runner class
@@ -4180,7 +4231,8 @@ def rp_73(t):
     ill-formed with ``SCHEMA_UNSUPPORTED`` and ``p`` is not moved; modes and membership unchanged across E1. The
     positive move stays BLOCKED (SD-111). Observed: E1's ``ADMISSION`` is ACCEPT with the result admitted (the
     ``SCHEMA_UNSUPPORTED`` is the frame's finding, which ``prepare``'s frame assertion reports); the table's "E1
-    REJECT with ``SCHEMA_UNSUPPORTED``" is held as finding F-RP73 in ``ReplayFindings``."""
+    REJECT with ``SCHEMA_UNSUPPORTED``" was corrected at R-NB5 (F-RP73: ``ReplayFindings::
+    test_rp_73_domain_change_submission_is_admitted_and_its_candidate_ends_without_a_frame``)."""
 
     from ._unit_cutover_fixture import NativeUnit, fixture as unit
 
@@ -4571,8 +4623,9 @@ class Replay(unittest.TestCase):
 
 
 class ReplayFindings(unittest.TestCase):
-    """Slice 3's finding cells: each asserts the table's literal value where the real owner differs, so it fails and
-    is held ``expectedFailure``; the observed value is in its docstring and the main row asserts the governed part."""
+    """Slice 3's finding cells and their R-NB5 dispositions (L9g round 2). A cell still held ``expectedFailure``
+    asserts the table's literal value where the real owner differs and its owner has not answered; the observed value
+    is in its docstring and the main row asserts the governed part. A disposed cell pins the observed value."""
 
     @unittest.expectedFailure
     def test_rp_63b_latched_end_is_obligation_predicate_unmet_alone(self):
@@ -4580,7 +4633,16 @@ class ReplayFindings(unittest.TestCase):
         the second carrier's integration after the first carrier's cutover integrated to be refused with exactly
         ``{OBLIGATION_PREDICATE_UNMET}``. Observed: ``{CONFORMANCE_FAILED, OBLIGATION_PREDICATE_UNMET,
         STRUCT_MODE_MIXED}`` (REJECT, not on merits). ``Replay`` row RP-63b asserts REJECT, the code present and the
-        non-merit reading; its replay and re-decision are equal."""
+        non-merit reading; its replay and re-decision are equal.
+
+        R-NB5 (round 2): still held, an owner question to 7b-i. Recommendation: repin to the observed set. The table's
+        set was a hypothesis, and the receipt it cites (``Loser::test_t3_...``) asserts only that the code is present;
+        7b-i's T20 detailing says "retain 7a T4-T6 predicates and codes"; catalogue §8.4 gives "one per failed check".
+        ``STRUCT_MODE_MIXED`` follows from catalogue §7.4's well-formedness clause ("a cutover record acting in the
+        frame has ``s``'s admitted mode as its source mode"): X2's frame is ill-formed with exactly that finding
+        ("cutover source differs from the admitted mode"). ``CONFORMANCE_FAILED`` comes from
+        ``engine.conformance_codes`` on X2's conformance without a frame; no governing text names that value, so 7b-i
+        owns the answer and it is not applied here."""
 
         with fixture() as f:
             f.qualify()
@@ -4606,7 +4668,18 @@ class ReplayFindings(unittest.TestCase):
         ``on_merits`` of the decision is False (``OBLIGATION_PREDICATE_UNMET`` is no merit code), while
         ``STRUCT_MODE_MIXED`` alone is a merit code, which is what the bound receipt
         ``test_phase_g_7biii_unit::Window::test_t14_no_record_is_struct_mode_mixed_and_nothing_moves`` asserts.
-        ``Replay`` row RP-79b asserts the code, the merit reading of the code and that nothing moves."""
+        ``Replay`` row RP-79b asserts the code, the merit reading of the code and that nothing moves.
+
+        R-NB5 (round 2): still held, an owner question to 7b-iii (the literal follows from its answer). Probed through
+        the real owners on this fixture: after the refusal X is still its item's pending candidate (``candidate_end``
+        None, I1 end 2 needs merit codes only); its frame exists with no structural finding (no end 3a);
+        ``integration_due(...).unmet == ()`` (the Dispatcher would submit again); and a unit rollback record admitted
+        afterwards lets the same X integrate (ACCEPT, ``u`` in ``s4``), as ``test_phase_g_7biii_unit::GateBound::
+        positive`` also does. That is a wait in effect. The 7b-iii detailing's R7 row for "Unit moves out of NATIVE
+        without any record" says "existing structural classification ... do not recode as non-merit rollback wait",
+        and t14's docstring says "merit, the carrier ends"; ``integration_due`` skips the predicate trial on
+        ``STRUCT_MODE_MIXED`` so that Admission refuses on merit. Which reading governs (end X, or wait for a late
+        record) is 7b-iii's to say; this cell is neither repinned nor called a defect here."""
 
         from ssds.admission.checks import on_merits
 
@@ -4618,24 +4691,37 @@ class ReplayFindings(unittest.TestCase):
             self.assertTrue(on_merits(got.reasons), got)
 
 
-    @unittest.expectedFailure
-    def test_rp_73_domain_change_submission_is_rejected_schema_unsupported(self):
-        """F-RP73 (table §D RP-73; owner the L9g.2Q detail owner for the literal): the table expects E1, the result
-        submission whose ``MOVED`` changes ``s2``'s kind D3 -> D2, to be REJECT with ``SCHEMA_UNSUPPORTED``.
-        Observed: E1 is ACCEPT (reasons ``[]``, the result admitted); ``SCHEMA_UNSUPPORTED`` is a finding of the
-        ill-formed frame (``p`` and ``s2``: "a kind or domain change needs the old owner's release (Q-F6 (ii))"), as
-        the bound receipt ``test_phase_g_7bii_geometry::Geometry::
-        test_t5_replacements_extent_and_domain_cannot_impersonate_root`` asserts. ``Replay`` row RP-73 asserts the
-        frame findings, that ``p`` is not moved and that modes and membership are unchanged."""
+    def test_rp_73_domain_change_submission_is_admitted_and_its_candidate_ends_without_a_frame(self):
+        """F-RP73, disposed at R-NB5 (round 2): the table's literal (E1, the result submission whose ``MOVED`` changes
+        ``s2``'s kind D3 -> D2, "REJECT with ``SCHEMA_UNSUPPORTED``") was wrong; the observed value conforms. Submitting
+        a candidate enacts no structure: catalogue §7.4, "Without a clean merge or well-formedness there is no frame,
+        no record in it can be current, and §11 routes a new iteration", and the integration design I1 end 3a ("at
+        some admitted head from ``x``'s admission on, ``D_n[X]`` does not exist ... ``Δ_Σ(X)`` is ill-formed") both
+        presuppose the producing result admitted; the kind change is a finding of the ill-formed frame ("a kind or
+        domain change needs the old owner's release (Q-F6 (ii))", SD-111, catalogue §8.3 step 4(a)), as the bound
+        receipt ``test_phase_g_7bii_geometry::Geometry::test_t5_replacements_extent_and_domain_cannot_impersonate_root``
+        asserts. The SD-111 claim holds: ``p`` is not moved, and the positive move stays BLOCKED (SD-111). Pinned
+        observed: E1's ``ADMISSION`` ACCEPT with no reason and nothing refused; ``SCHEMA_UNSUPPORTED`` among the
+        frame's findings, ``no_frame == "ill-formed"``; the item's candidate ended ``("3a no frame (ill-formed)", E1's
+        position, None)`` with nothing pending."""
 
         from ._unit_cutover_fixture import NativeUnit, fixture as unit
 
         moved = NativeUnit.MOVED.replace('id = "s2"\nkind = "D3"', 'id = "s2"\nkind = "D2"')
         with unit(type("Case", (NativeUnit,), {"MOVED": moved})) as f:
-            with self.assertRaises(AssertionError):
+            with self.assertRaisesRegex(AssertionError, "SCHEMA_UNSUPPORTED"):
                 f.prepare()
-            decided = f.last().entry["admission"]
-            self.assertEqual((decided["decision"], "SCHEMA_UNSUPPORTED" in decided["reasons"]), ("REJECT", True))
+            last = f.last()
+            decided = last.entry["admission"]
+            self.assertEqual((last.entry["entry_kind"], decided["decision"], decided["reasons"], decided["refused"]),
+                             ("ADMISSION", "ACCEPT", [], []))
+            frame = f.frame()
+            self.assertEqual(frame.no_frame, "ill-formed")
+            self.assertIn("SCHEMA_UNSUPPORTED", {x.code for x in frame.structural.findings})
+            self.assertNotIn("p", frame.structural.mode_moves[0])
+            item = f.w().items.of(f.o.id)
+            self.assertEqual((item.candidate_end, item.pending), (("3a no frame (ill-formed)", last.position, None),
+                                                                 None))
 
 
 if __name__ == "__main__":

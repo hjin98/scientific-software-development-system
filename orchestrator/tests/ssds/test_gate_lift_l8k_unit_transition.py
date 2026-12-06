@@ -139,9 +139,9 @@ class UnsignedMoveGeometry(SignedUnitMove):
         self.assertTrue(found[0].detail.startswith("cross-mode bytes at "), found[0].detail)
         self.assertTrue(found[0].detail.endswith(" lack a retained move identity"), found[0].detail)
         self.assertIs(frame.exists, False)
-        # the table's literal ``due().unmet == ("frame",)`` differs: the carrier with no frame is no item's pending
-        # candidate either, so ``("pending", "frame")`` (finding cell
-        # test_gate_lift_l9g_group7::Section19Findings::test_no_frame_carriers_wait_on_the_frame_alone)
+        # the carrier with no frame is no item's pending candidate either (I1 end 3a), so ``("pending", "frame")``
+        # (F-Q13-NOFRAME, disposed at R-NB5: test_gate_lift_l9g_group7::Section19Findings::
+        # test_no_frame_carriers_have_ended_and_wait_on_pending_and_frame)
         self.assertIn("frame", self.due().unmet)
 
     def test_replacement_unit_cannot_bypass_exact_legacy_move_identity(self):
