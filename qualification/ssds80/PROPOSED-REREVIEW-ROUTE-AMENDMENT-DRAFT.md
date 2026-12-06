@@ -1,8 +1,19 @@
 # Proposed amendment A20 — a route for a passing item-level answer withdrawn by a revoked adverse supersession
 
-Proposed under SSDP 7.2.1, SD-299 and SD-301 (stakeholder record item 157); **not accepted, applied, checked or
-authority to build.** It also carries the G2 register revision 19 row S-45, which SD-301 says binds the precedence and
-comes back for acceptance with this text.
+**Revision 1.** Applies the same-family check's notes N1-N5
+(`scratch-l9-2026-11-20/A20-CHECK-CLAUDE.md`, PASS, no blocker):
+- N1: the Manual §10.3 and §10.2 texts now use the catalogue's live-successor form.
+- N2: S-45 says that form 1's trigger is unchanged and that its derivation takes the precedence.
+- N3: mutant m15 is added.
+- N4: the tip list is complete.
+- N5: two histories are added to §5.
+
+The check confirmed F-A20-1 and F-A20-2. No design change.
+
+Proposed under SSDP 7.2.1, SD-299 and SD-301 (stakeholder record item 157); **not accepted, applied or
+authority to build.** One same-family check has passed (revision 0); the cross-family check is owed. It also
+carries the G2 register revision 19 row S-45, which SD-301 says binds the precedence and comes back for acceptance
+with this text.
 
 - `REREVIEW` gains a second form: a partitioned item's **passing** item-level answer that is superseded, whose **live
   successor** is an adverse review revoked by an upheld challenge, derives `REREVIEW(target, lost)` with `lost` that
@@ -88,7 +99,11 @@ Option A (restoring P1) was rejected by SD-299 and is not used.
   - A current qualifying passing tip discharges `o`: no route.
   - A lost passing tip gets row 2 (a)'s `REVALIDATE`, and by condition 6 no `REREVIEW` is derived for any tip.
   - A passing tip whose only defect is an open challenge suppresses everything (condition 5).
-  - Only when every tip is a revoked adverse review is `REREVIEW` derived: **one per such tip**, never none. Each has
+  - A current passing tip that does not qualify (`_qualifies` false) discharges nothing, is not lost and triggers no
+    condition. Beside a revoked adverse tip, the second form still derives for that tip. Alone, it is the existing
+    "current but cannot discharge" item-level class, not H2, and A20 does not change it.
+  - Otherwise (every remaining tip a revoked adverse review, or a non-qualifying current passing one), `REREVIEW` is
+    derived **once per revoked adverse tip**, and never zero times while one exists. Each has
     its own identity. A qualifying re-review bound to any of them discharges `o` and ends all of them; a later result
     bound to another is refused with the existing codes (detailing §5).
   - Q-A20-2 gives the single-route alternative.
@@ -170,12 +185,12 @@ The holder cell (`reviewer`) is unchanged.
 **M §10.2**, in the kinds sentence, replace "`REREVIEW(target, lost)` after a partitioned item's adverse item-level
 answer `lost` is revoked by an upheld challenge, which no judgment answers" with:
 
-> `REREVIEW(target, lost)` after a partitioned item's adverse item-level answer `lost` is revoked by an upheld challenge, or after its passing item-level answer is superseded and a live successor `lost` of it (catalogue §10.2) is an adverse review so revoked *[Amendment A20, SD-299.]*, which no judgment answers
+> `REREVIEW(target, lost)` after a partitioned item's adverse item-level answer `lost` is revoked by an upheld challenge, or, for its passing item-level answer that is superseded, each live successor `lost` of that answer (catalogue §10.2) that is an adverse review so revoked *[Amendment A20, SD-299.]*, which no judgment answers
 
 **M §10.3**, in "Answered judgment obligations", after "a passing answer discharges it as §10.4 states *[Amendment
 A13, SD-243 (W-SX1).]*" insert:
 
-> , and a partitioned item's passing item-level answer superseded, directly or through later supersessions, by an adverse review that an upheld challenge revoked stays the answer and takes the re-review `REREVIEW` (§10.2) *[Amendment A20, SD-299.]*
+> , and a partitioned item's passing item-level answer whose live successor (catalogue §10.2) is an adverse review that an upheld challenge revoked stays the answer and takes the re-review `REREVIEW` (§10.2) *[Amendment A20, SD-299.]*
 
 **Unchanged:** M §5.5 and §5.10; C §5.2, §5.5 and §5.10; C §10.2's `REVALIDATE` row; §10.4's routes and §13.7's waits.
 
@@ -210,14 +225,18 @@ REVISION 19 (<date>; proposed): S-45 registers amendment A20's second REREVIEW f
 **Row** (after the S-44 block):
 
 **Row added by S-45 (revision 19, proposed with amendment A20).** Decided by SD-299 and SD-301 (record item 157);
-A20's text and this row come back for acceptance together. Revision 11 row 2 (a) is unchanged, and so is the first
-`REREVIEW` form (revision 11 row 2 (b), A13). Detailed reading:
+A20's text and this row come back for acceptance together.
+- Revision 11 row 2 (a) is unchanged.
+- The first `REREVIEW` form's trigger (revision 11 row 2 (b), A13) is unchanged, but its derivation takes SD-301's
+  precedence, so it is not derived in H3.
+- Under Q-A20-3, A20's catalogue row also states S-30 (ii) for that form. This is an edit to A13's accepted
+  catalogue row text. Detailed reading:
 [A20 draft §2](../../qualification/ssds80/PROPOSED-REREVIEW-ROUTE-AMENDMENT-DRAFT.md#2-the-route); D4 detailing: the
 REREVIEW detailing's revision 3 (owed).
 
 | Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
 |---|---|---|---|---|
-| §10.2 the `REREVIEW` row and §10.3's answered paragraph, as amended by A20; revision 11 row 2 (b) and its composition with row 2 (a) (S-45; SC-RR-1, Q-RR-2) | **REPLACE row 2 (b)'s trigger with A20's two forms, and ADD the precedence.** (b) derives `REREVIEW(target, lost)`: (1) lost = the answer, adverse and `REVOKED` (A13, SD-243, unchanged); (2) for a passing, superseded answer, lost = each live successor that is a `REVOKED` `NO_PASS` `REVIEW` (A20, SD-299). Live successors are the chain `_item_level_revalidations` walks: the unsuperseded acting records on the answer's same-target supersession chain. **Precedence:** for one item-level `REVIEW`, neither form is derived while row 2 (a) derives a `REVALIDATE` for it (SD-301 for form 1; A20 for form 2 beside a lost passing tip). Where (a) derives none, (b) derives as stated, so the A1 -> P2 -> adverse A3 -> revocation neighbour keeps `REREVIEW(target, A1)`. Both forms keep §13.7's wait, the standing-objection end and S-30 invariant (ii) (not derived while an otherwise-qualifying passing review on the target waits on an open challenge). Holder reviewer. One per revoked adverse live successor. Ends are derived state, never latches. `ssds-rules/4`, any schema; `/1`-`/3` unchanged. No new kind, record, field, wire key, refusal code or system ID. Derivation identity bump at build (next unused; one bump if built with form 1) | §5.5, §5.10 (d)-(e) (unchanged); §10.2, §10.3 (A20); §10.4; §13.7 | A20 cells in draft §6 (A20-1 to A20-9, mutants m10-m14), with RR-1 to RR-16 as the detailing's revision 3 amends them (RR-10's H2 and H3 pins and its "unrevoked answer" control). Signed scratch Admission through the real derivation, Dispatcher and Admission owners, `/4` at schema 1 and activated schema 2, frozen `/1`-`/3` controls, cold/warm replay. The base premises are pinned in `test_rereview_slice0_probe.py` (§6.1); none of A20's cells is executed. Both families' checks of the build; a required check not executed blocks | Closes SC-RR-1 on `/4` once built and qualified, and Q-RR-2 by precedence. H2 on `/1`-`/3` per Q-A20-1. No change to supersession, row 2 (a), route 4, §13.7, the item predicate or Admission. F1 not widened: no item-level target reaches the real ledger. Under-development `/4`, signed scratch only |
+| §10.2 the `REREVIEW` row and §10.3's answered paragraph, as amended by A20; revision 11 row 2 (b) and its composition with row 2 (a) (S-45; SC-RR-1, Q-RR-2) | **REPLACE row 2 (b)'s trigger with A20's two forms, and ADD the precedence.** (b) derives `REREVIEW(target, lost)`: (1) lost = the answer, adverse and `REVOKED` (A13, SD-243; trigger unchanged, derivation under the precedence below); (2) for a passing, superseded answer, lost = each live successor that is a `REVOKED` `NO_PASS` `REVIEW` (A20, SD-299). Live successors are the chain `_item_level_revalidations` walks: the unsuperseded acting records on the answer's same-target supersession chain. **Precedence:** for one item-level `REVIEW`, neither form is derived while row 2 (a) derives a `REVALIDATE` for it (SD-301 for form 1; A20 for form 2 beside a lost passing tip). Where (a) derives none, (b) derives as stated, so the A1 -> P2 -> adverse A3 -> revocation neighbour keeps `REREVIEW(target, A1)`. Both forms keep §13.7's wait, the standing-objection end and S-30 invariant (ii) (not derived while an otherwise-qualifying passing review on the target waits on an open challenge). Holder reviewer. One per revoked adverse live successor. Ends are derived state, never latches. `ssds-rules/4`, any schema; `/1`-`/3` unchanged. No new kind, record, field, wire key, refusal code or system ID. Derivation identity bump at build (next unused; one bump if built with form 1) | §5.5, §5.10 (d)-(e) (unchanged); §10.2, §10.3 (A20); §10.4; §13.7 | A20 cells in draft §6 (A20-1 to A20-9, mutants m10-m15), with RR-1 to RR-16 as the detailing's revision 3 amends them (RR-10's H2 and H3 pins and its "unrevoked answer" control). Signed scratch Admission through the real derivation, Dispatcher and Admission owners, `/4` at schema 1 and activated schema 2, frozen `/1`-`/3` controls, cold/warm replay. The base premises are pinned in `test_rereview_slice0_probe.py` (§6.1); none of A20's cells is executed. Both families' checks of the build; a required check not executed blocks | Closes SC-RR-1 on `/4` once built and qualified, and Q-RR-2 by precedence. H2 on `/1`-`/3` per Q-A20-1. No change to supersession, row 2 (a), route 4, §13.7, the item predicate or Admission. F1 not widened: no item-level target reaches the real ledger. Under-development `/4`, signed scratch only |
 
 **Lifecycle and hand-back.** This row and A20 are proposed. Neither is checked, accepted or built, and no model case
 is relabelled. The build owes the detailing's revision 3, then both families' checks, then qualification. Earlier
@@ -240,15 +259,18 @@ On `/1`-`/3` every row keeps its *Base* value.
 | **H2**: passing P1, author's adverse A2 supersedes, A2 revoked | strand (SC-RR-1) | strand | `REREVIEW(target, A2)` | **newly routable** |
 | **H2, two live successors**: A2 and A2b both supersede P1, both revoked | strand | strand | `REREVIEW(target, A2)` and `REREVIEW(target, A2b)` | **newly routable** (Q-A20-2) |
 | H2 then A2's author supersedes A2 with P3, P3 lost (no part moved) | `REVALIDATE(P3)` (by the chain walk; not probed) | same | same | none |
-| H2 mixed tips: A2 (revoked) and P3 (lost) both supersede P1 | `REVALIDATE(P3)` (not probed) | same | same, by precedence | none (Q-A20-5) |
+| H2 mixed tips: A2 (revoked) and P3 (lost) both supersede P1 | `REVALIDATE(P3)`, HUMAN, READY (the check's probe, P3 revoked) | same | same, by precedence | none (Q-A20-5) |
+| **P1 -> A2 (revoked) -> A3 revoked**: A2's author supersedes the revoked A2 with adverse A3, A3 revoked | `OPEN`, no route; A2 does not stand (the check's probe; A3's supersession of the revoked A2 is admitted) | strand | `REREVIEW(target, A3)` (A3 is the live successor) | **newly routable** |
 | **H3**, three variants: A1 revoked adverse, author's P2 supersedes, P2 revoked or stale | `REVALIDATE(P2)` (HUMAN) | `REVALIDATE(P2)` + `REREVIEW(target, A1)` | `REVALIDATE(P2)` | **suppressed vs literal** (SD-301) |
 | A1 revoked; another human's unbound P2 (no `supersedes`), P2 revoked (RR-9's chain) | strand | `REREVIEW(target, A1)` | same ((a) derives none) | none vs literal |
 | **A3 neighbour, A1 revoked**: A1 -> P2 -> adverse A3, A3 revoked | strand | `REREVIEW(target, A1)` | same ((a) derives none) | none vs literal |
 | A3 neighbour, A1 never revoked | route 4 (A1 stands again) | same | same | none |
 | A1 never revoked, author's passing S supersedes, S revoked | route 4 (A1 stands again), with `ADJUDICATE_DISAGREEMENT(A1)` for each passing record A1 vetoes, S included | same | same | none (see F-A20-2) |
-| H2 with A2's upholding under an open blocking counter-challenge | `REFUSED` (A2 stands; not probed) | same | same; `REREVIEW(target, A2)` once dismissed | newly routable after dismissal |
+| H2 with A2's upholding under an open blocking counter-challenge | `status1(A2) = REVOKED`, but A2 stands (`stands⁻`'s uncontested term): `REFUSED`, route 4 (the check's probe) | same | same | none |
+| the same, counter-challenge dismissed | `OPEN`, no route; A2 does not stand: H2 again (the check's probe) | strand | `REREVIEW(target, A2)` | **newly routable** |
 
-Every newly routable or suppressed history is covered by a cell in §6. No history routable under the literal build
+Every newly routable or suppressed history is covered by a cell in §6 (P1 -> A2 -> A3 by A20-2, the
+counter-challenge by A20-6). No history routable under the literal build
 loses its route.
 
 ## 6. Acceptance evidence
@@ -278,7 +300,7 @@ owners. Each `/4` cell runs at schema 1 and with the probe's `Schema2` mixin.
 | Cell | Required discriminator |
 |---|---|
 | A20-1 H2 | exactly one `REREVIEW(target, A2)`, `READY`, `REVIEWER`, the item's plan, contract `{system: REREVIEW, version: ssds-rules/4}`; `schedule.ready`/`issue` issue it; a covering independent PASS bound to it is admitted with no `OBLIGATION_ANSWERED`; `o` and the item read `DISCHARGED`; `answer(o)` is still P1, and P1 is still superseded and never current; `REREVIEW` is gone; the brief names P1 and carries A2's challenge and upholding; the preference avoids A2's author |
-| A20-2 two live successors | two `REREVIEW`s with distinct identities; one qualifying PASS bound to either discharges `o` and ends both; a result from the other's task is refused (existing codes) |
+| A20-2 two live successors; a chain | two `REREVIEW`s with distinct identities; one qualifying PASS bound to either discharges `o` and ends both; a result from the other's task is refused (existing codes). P1 -> A2 (revoked) -> A3 (A2's author, adverse) -> A3 revoked: exactly one `REREVIEW(target, A3)`, none for A2 |
 | A20-3 mixed tips | revoked A2 and lost P3 both superseding P1: `REVALIDATE(P3)` only; P3 current again (its challenge dismissed): discharged, nothing derived |
 | A20-4 H3, three variants | `REVALIDATE(P2)` only, and no `REREVIEW` (SD-301); the probe's `assert_h3_route` keeps `rereview == []`; the RR-10 interim pin is replaced |
 | A20-5 A3 neighbour | A1 revoked: `REREVIEW(target, A1)` only, completing as RR-1; A1 unrevoked: route 4 (control) |
@@ -296,6 +318,7 @@ owners. Each `/4` cell runs at schema 1 and with the probe's `Schema2` mixin.
 | m12, the precedence widened to "whenever the answer is superseded" | A20-5 (A1 revoked) |
 | m13, `lost` = the answer in the second form | A20-1 (identity, brief), A20-2 (one route, not two) |
 | m14, the second form also for adverse answers | A20-5 (a double route) |
+| m15, the second form derived despite an otherwise-qualifying sibling under an open challenge (S-30 (ii) dropped for it) | A20-6's sibling cell (no `REREVIEW` while open; an early-issued result refused) |
 
 ## 7. Open sub-questions (recommendation each)
 
@@ -310,7 +333,8 @@ owners. Each `/4` cell runs at schema 1 and with the probe's `Schema2` mixin.
   (order-independent but arbitrary). Choosing by ledger position would break order independence.
 - **Q-A20-3: stating S-30 (ii) in the catalogue row.** The row would now state "not derived while an
   otherwise-qualifying passing review waits on an open challenge" for both forms. That answers SD-299's "pending
-  challenge" and the detailing's open point R5 (the round-238 check judged it justified composition). *Recommended:*
+  challenge" and the detailing's open point R5 (the round-238 check judged it justified composition). For the first
+  form, this edits A13's accepted catalogue row text; it makes explicit what S-30 (ii) already binds. *Recommended:*
   state it for both forms, since S-30 (ii) binds every design. *Alternative:* the second form only, leaving R5's
   reading to the register.
 - **Q-A20-4: `lost` in the A1 -> P2 -> A3 neighbour.** *Recommended:* A1 (form 1, unchanged). The literal trigger and
@@ -331,14 +355,16 @@ owners. Each `/4` cell runs at schema 1 and with the probe's `Schema2` mixin.
   the live record is the unsuperseded successor *with the answer's outcome*. The code walks successors of either
   outcome. No model case has a cross-outcome supersession, so the models agree today. An H2 or H3 model case added at
   build would read "no route" in the model while the code derives one. If the build adds such cases, align the model's
-  live record with the code. The model qualifies no code (DS-001).
+  live record with the code. The model qualifies no code (DS-001). **Confirmed by the same-family check.**
 - **F-A20-2 (detailing owner).** The REREVIEW detailing's RR-10 "unrevoked answer" control forecasts `REVALIDATE(S)`
   only. At the base, A1 stands again and the item takes route 4 (probed), with a disagreement for S beside the one
-  H1 shows. Revision 3 should correct the control.
+  H1 shows. Revision 3 should correct the control. **Confirmed by the same-family check** (the probe cell passed in
+  its run).
 - **Not examined:**
   - an owner's supersession on a domained target (A20-9);
-  - the counter-challenge history (read in code only);
-  - mixed tips and the P3 chain (forecast from the chain walk);
+  - by this author: the counter-challenge history, mixed tips and P1 -> A2 -> A3. The check probed all three on `/4`
+    at schema 1, in checker-local cells that were not committed; its observations are in §5;
+  - the P3 chain after H2 (forecast from the chain walk);
   - `JOINT_INVARIANT` and high-consequence reviews (not item-level; untouched);
   - the selector's production caller (absent, as before);
   - any built `REREVIEW`.
