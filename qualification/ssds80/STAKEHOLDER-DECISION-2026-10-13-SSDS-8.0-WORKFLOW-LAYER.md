@@ -2313,6 +2313,24 @@ The decisions:
 
 Not decided: integration of revisions 223-234. Not built: A18, SD-296.
 
+**156. Q45 answered (2026-12-06).** Plan revisions 235 and 236 put two texts together: amendment A19, the separate approvals for LEGACY
+content that SD-296 chose, with its effect 3 (an item's gates skip subjects of kinds no one gates) added after slice 3's finding and corrected by
+Codex Sol; and G2 workplan revision 18's S-44 row, A18's register entry. The author described both in the session, linked A19's full text,
+recommended accepting both, and said slice 3's last four cells wait on A19. The author asked:
+
+> Accept the updated separate approvals text and the plan entry for the coverage rules?
+
+The stakeholder replied:
+
+> Accept both
+
+The decisions:
+- **SD-297 (Q45):** amendment A19 is accepted on the text of `PROPOSED-LEGACY-APPROVALS-AMENDMENT-DRAFT.md` at `claude/round-236`, with Q3 as recommended (SD-125 stays a separate
+  amendment). Applied to the Manual and the catalogue.
+- **SD-298 (Q45):** G2 workplan revision 18 is accepted: S-44, A18's coverage investigation route, binds.
+
+Not decided: integration of revisions 223-236. Not built: A19.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

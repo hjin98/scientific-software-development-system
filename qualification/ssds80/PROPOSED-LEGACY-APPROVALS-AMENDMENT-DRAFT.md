@@ -1,5 +1,7 @@
 # Proposed amendment A19 — separate approvals for LEGACY content
 
+**Accepted as amendment A19 (SD-297, record item 156) with Q3 as recommended, and applied word for word to Manual §§5.5, 10.4, 11.5 and 19.2 and catalogue §§5.5, 10.2, 10.4, 11.5 and 19.2.** The text below is kept as accepted. Detailing and build are owed.
+
 Proposed under SSDP 7.2.1 and SD-296; not accepted, applied or authority to build.
 The legacy process accepts its content; SSDS approves its item's work on it.
 Use existing imports and gates, with their existing exact-triple reuse rules.

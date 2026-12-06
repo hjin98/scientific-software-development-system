@@ -5,7 +5,7 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
-  revision 18 (S-44, A18 coverage investigation on request; proposed register/detailing, not checked or built; A18 itself accepted and applied by SD-295, record item 155);
+  revision 18 (S-44, A18 coverage investigation on request; accepted (SD-298, record item 156) after the Claude check; built at 2d75669f; A18 itself accepted and applied by SD-295, record item 155);
   revision 17 (SD-288, record item 152: S42-ADOPTION's owning package moves from slice 2 to L9h; its text's cross-family check PASS at d0197185);
   revision 16 (S-43, schema-2 gate reason codes; accepted (SD-284, record item 150) on the text checked at 31d8b801 after the Claude check and recheck and the independent Codex check and recheck; its rows bind, not built; the catalogue index applied as amendment A17; SD-281's SCHEMA_POLICY narrowing confirmed);
   revision 15 (S-42, SD-280 optional missing_record_stakeholders; accepted (SD-281, record item 149) on the text checked at 6c8ed5de after the Claude check and recheck and an independent Codex check passed; its row binds, not built; the catalogue wording applied as amendment A16; the 76 S-42 cases relabelled settled at 57de9470; all 140 batch-13 cases relabelled settled under SD-279);
@@ -13,7 +13,7 @@ revision_status: >-
 created_date: 2026-10-18
 revised_date: 2026-12-03
 revision: >-
-  18 (S-44; proposed; bounded check and applicable register acceptance owed; no build);
+  18 (S-44; accepted, SD-298; built);
   17 (SD-288; S42-ADOPTION's owning package is L9h; text checked);
   16 (S-43; proposed; two checks and stakeholder acceptance owed);
   15 (S-42; accepted by SD-281, record item 149; no build);
@@ -116,7 +116,7 @@ REVISION 16 (2026-11-29; accepted, SD-284, record item 150): Stage S batch 16 S-
         an independent GPT-family check and stakeholder acceptance of the checked text; all are done (SD-284), so
         they bind, not built.
         No new code is installed, no ACCEPT stop lifts, and no schema-1 refusal is rewritten.
-REVISION 18 (2026-12-03; proposed): S-44 registers accepted A18's coverage investigation route and links its
+REVISION 18 (2026-12-03; accepted 2026-12-06, SD-298, record item 156): S-44 registers accepted A18's coverage investigation route and links its
         build detailing. No check, register acceptance, implementation or qualification claimed by this draft;
         base status stays accepted. A18 itself was accepted/applied by SD-295 (record item 155).
 REVISION 17 (2026-12-03; SD-288, record item 152): the S-42 row's S42-ADOPTION obligation moves from slice 2 to the
@@ -846,7 +846,7 @@ before dependent installation. Real-owner qualification and the actual adoption-
 obligations under §5.6. No Manual/catalogue, production code/tests, other workplan/detailing, PEM, release or
 stakeholder record is changed by this draft. No A-number or new C question is allocated.
 
-**Row added by Stage S batch 17's S-44 (revision 18, proposed 2026-12-03).**
+**Row added by Stage S batch 17's S-44 (revision 18, accepted by SD-298, record item 156).**
 A18 itself is accepted and applied (SD-295, record item 155); this proposed register/detailing is not yet
 checked, accepted or built. Earlier revisions retain their recorded status. The author run is no independent
 check. No new Serious Challenge is established; SC-7B0S2-W1's implementation/qualification remains open.
