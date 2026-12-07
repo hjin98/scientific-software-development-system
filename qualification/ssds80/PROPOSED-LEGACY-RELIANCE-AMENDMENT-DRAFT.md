@@ -1,6 +1,6 @@
 # Proposed amendment A21 — provisional reliance on a subject with no acting acceptance (SD-125, SD-302, SD-306, SD-308)
 
-**Draft revision 5, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
+**Draft revision 5a, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
 - leg 1: §19.2, `LEGACY(p)`;
 - leg 2: §19.5, the reconstructed ancestor, realized by option (B) as SD-306 decides and SD-308 narrows;
 - leg 3: §20.2, `EXTERNAL`.
@@ -17,6 +17,11 @@ Governing SSDP 7.2.1. Author: Claude (Opus 5.5), Claude-family AI, D3 author.
   `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` (blob `1ef3aa4b`). Both are unchanged since `0044ef3c`.
 - **A20:** the A20 (`REREVIEW`) amendment is drafted in parallel and takes S-45. This draft touches no `REREVIEW` or
   row 2 text; SD-307 is A20's.
+
+**Revision 5a change note.** Applies the recheck of revision 5 (`scratch-l9-2026-11-20/A21-REV5-RECHECK-CLAUDE.md`,
+PASS with notes): C2-10's gate-missing case checks the join only, not (c) (R1); the "not in `ACC(s)`" isolation is
+limited to the enacted state, and the own frame is covered by the acting test and C2-9 (R2); R-6's "fails closed"
+is limited to old-tenure records, with the intervening-change edge unexamined (R3).
 
 **Revision 5 change note.** This revision answers the same-family check of revision 4 (`f30e2381`), recorded in
 `scratch-l9-2026-11-20/A21-REV4-CHECK-CLAUDE.md`: NO-PASS on CB1 and CB2, no SERIOUS CHALLENGE, term (3)(c) found
@@ -234,8 +239,10 @@ The decisions:
     (`State.prospective_tenure`, that is `Frame.starts_tenure`: a promotion, a restoration, a cutover or a `NATIVE`
     unit-cutover destination, §7.6, §19.4, §19.5), the existing own-enactment filter: `j` is a prospective
     acceptance of that frame's own unintegrated enactment with the same proposed structure delta, not excluded by
-    SD-254's earlier-native-tenure rule. A frame that changes `s`'s signature in any other way keeps the admitted
-    `τ(s)`, which fails closed against the state after its integration;
+    SD-254's earlier-native-tenure rule. A frame that changes `s`'s signature in any other way keeps `ACC`'s
+    admitted-`τ(s)` reading, which fails closed for old-tenure records. Not examined: an own-enactment frame
+    acceptance admitted before an intervening signature change of `s`, which could count by position in the frame
+    but bind at the integration;
   - otherwise, `j` is admitted at or after `τ(s)` or `bind(j) = τ(s)`.
 
   An adverse `j` blocks when `ten(j)` holds, whether or not it acts. A passing `j` blocks only when `ten(j)` holds and
@@ -632,9 +639,13 @@ needed for `T`, and the old one never revives.
   - abandoned: the same after its enactment is abandoned or replaced;
   - own frame and enacted: in the frame of its own enactment, and once that enactment integrates, the acceptance
     acts, so the fallback is off. The cell asserts that `j₀` is absent and that the value equals ordinary validity
-    (`T` in the natural carrier configuration). To isolate (c) rather than the acting test, it also uses either an
-    acceptance in `ACC(s)` whose ordinary value is `F` (a required gate missing, as in R15), or a passing acceptance
-    of `s` that acts but is not in `ACC(s)` (for example on another triple), and asserts `F`;
+    (`T` in the natural carrier configuration). It also checks an ordinary value of `F` (a required gate missing,
+    as in R15); that acceptance is in `ACC(s)`, so this checks the join only and does not isolate (c). In the
+    enacted state, (c) is isolated by a passing acceptance of `s` that acts but is not in `ACC(s)`, such as an
+    `ADMITTED` one on an older triple admitted in the new tenure (R9's shape), asserting `F`. In the own cutover
+    frame a frame acceptance must name the frame's current triple (`authorize._acceptance_target`,
+    `AUTH_TARGET_NOT_CURRENT`), and an `ADMITTED` one on another triple meets no `ten` there (R18). So the own
+    frame is covered by the acting test, and (c)'s passing-acting branch by C2-9;
   - adverse: R10a's pending adverse frame acceptance gives `F` in the admitted state. It is on another triple of `s`
     (for example the triple of a carrier that changes `s`'s bytes), so that (d), which reads `stands⁻` without an
     acting test, does not catch it; the cell asserts the triples differ;
