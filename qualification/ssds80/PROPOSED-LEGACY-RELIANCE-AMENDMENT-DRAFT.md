@@ -1,6 +1,6 @@
 # Proposed amendment A21 — provisional reliance on a subject with no acting acceptance (SD-125, SD-302, SD-306)
 
-**Draft revision 3, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
+**Draft revision 3 (with the recheck's RRN1 and RRN2 wording applied by the coordinator), not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
 - leg 1: §19.2, `LEGACY(p)`;
 - leg 2: §19.5, the reconstructed ancestor, realized by option (B) as SD-306 decides;
 - leg 3: §20.2, `EXTERNAL`.
@@ -353,7 +353,7 @@ owed. Recommended: one row for all of A21, so its activation and terms bind in o
 
 | Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
 |---|---|---|---|---|
-| §5.5 A21 terms (1)-(3); §19.2, §19.3, §19.5 first paragraph, §20.2 (S-46, A21) | **ACCEPT, proposed register application of A21 once accepted.** In `valid(s)`, when no member of `ACC(s)` acts and exactly one of terms (1)-(3) holds, one `P` member `j₀` joins the disjunction, with kinds and evidence binding, gates under A19's mode rule, and gates empty under term (3). Term (3) reads standing counting status records and equivalences' `base` only (bridging by §19.3's applicability walk with `base > F` hops), never `reconstruction_status`. Its exact-triple record must hold across every loss boundary (`cont`), while withheld lower bridged records still count. Its minimum is `reconstruction_minimum`, else the §0.6 default, and none elsewhere. Its tenure clause is `ACC`'s tenure term over any triple of `s`, read literally (R-6). A standing adverse `ACCEPTANCE` or gate `REJECT` on the exact triple blocks. Term (2) is blocked by an acting, unsuperseded adverse consultation. The terms are disjoint. Schema-2 `ssds-rules/4` only. | §5.5, §19.2, §19.3, §19.5, §20.2 (A21) | the §6 cells and mutants, through real Admission, derivation and status consumers; cold and warm replay | SC-G2 (SD-125); SC-A21-1 (SD-306); Q13 E-1 and E-4, Q14's reliance row, E-3 on `/4`, GR6's fixture half; S-5 row's "SC-G2's threshold stays its own amendment's" reconciled to "term (3)'s minimum is the cutover minimum" |
+| §5.5 A21 terms (1)-(3); §19.2, §19.3, §19.5 first paragraph, §20.2 (S-46, A21) | **ACCEPT, proposed register application of A21 once accepted.** In `valid(s)`, when no member of `ACC(s)` acts and one of terms (1)-(3) holds (they are disjoint by kind and mode), one `P` member `j₀` joins the disjunction, with kinds and evidence binding, gates under A19's mode rule, and gates empty under term (3). Term (3) reads standing counting status records and equivalences' `base` only (bridging by §19.3's applicability walk with `base > F` hops), never `reconstruction_status`. Its exact-triple record must hold across every loss boundary (`cont`), while withheld lower bridged records still count. Its minimum is `reconstruction_minimum`, else the §0.6 default, and none elsewhere. Its tenure clause is `ACC`'s tenure term over any triple of `s`, read literally (R-6). A standing adverse `ACCEPTANCE` or gate `REJECT` on the exact triple blocks. Term (2) is blocked by an acting, unsuperseded adverse consultation. The terms are disjoint. Schema-2 `ssds-rules/4` only. | §5.5, §19.2, §19.3, §19.5, §20.2 (A21) | the §6 cells and mutants, through real Admission, derivation and status consumers; cold and warm replay | SC-G2 (SD-125); SC-A21-1 (SD-306); Q13 E-1 and E-4, Q14's reliance row, E-3 on `/4`, GR6's fixture half; S-5 row's "SC-G2's threshold stays its own amendment's" reconciled to "term (3)'s minimum is the cutover minimum" |
 
 ## 5. Populations: before and after
 
@@ -447,7 +447,7 @@ needed for `T`, and the old one never revives.
 
 **Production.**
 - `derivation/support.py` `_valid`: replace the early `return F` on an empty `ACC`. Add one `P` term when no member of
-  `ACC` acts, exactly one `prov` term holds, and A21 is active (reuse `a19(state)`'s activation). `R` and `qual` are
+  `ACC` acts, one `prov` term holds (the terms are disjoint), and A21 is active (reuse `a19(state)`'s activation). `R` and `qual` are
   kept, and the gates are dropped under term (3).
 - Term (2) reads the acting, unsuperseded adverse consultations of the current triple (`ADVERSE_CONSULTATION`,
   `admission/authorize.py`).
@@ -515,7 +515,8 @@ needed for `T`, and the old one never revives.
 - **C2-13:** X7 and L15, the disjointness of the terms.
 - **C2-14:** frozen `/1`-`/3` and schema-1 `/4` keep `F`; cold and warm replay agree; the static support graph is
   unchanged.
-- **C2-15:** R16 and R17 across a `LEDGER_LOSS`.
+- **C2-15:** R16 and R17 across a `LEDGER_LOSS`. For R17 to kill M-withheld, the withheld lower record must be bridgeable
+  (on the exact triple, or through hops admitted after the loss) and below the minimum (recheck RRN2).
   - R16: the pre-loss exact record gives `F`, then `P` once requalified or attested. Its contrast asserts that §19.3's
     status is `OPAQUE`.
   - R17: a withheld lower bridged record keeps `F`.
