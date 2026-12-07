@@ -1,20 +1,45 @@
-# Proposed amendment A21 — provisional reliance on a subject with no acting acceptance (SD-125, SD-302, SD-306)
+# Proposed amendment A21 — provisional reliance on a subject with no acting acceptance (SD-125, SD-302, SD-306, SD-308)
 
-**Draft revision 3 (with the recheck's RRN1 and RRN2 wording applied by the coordinator), not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
+**Draft revision 4, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
 - leg 1: §19.2, `LEGACY(p)`;
-- leg 2: §19.5, the reconstructed ancestor, realized by option (B) as SD-306 decides;
+- leg 2: §19.5, the reconstructed ancestor, realized by option (B) as SD-306 decides and SD-308 narrows;
 - leg 3: §20.2, `EXTERNAL`.
 
 A21 is the one complete amendment SD-297's Q3 asks for. SC-A21-1 is answered by SD-306 (record item 159) and closes
-when A21 is accepted. SC-G2 stays open, failing closed (SD-302), until A21 is accepted and built.
+when A21 is accepted. The cross-family check's SERIOUS CHALLENGE to SD-306's literal tenure clause is answered by
+SD-308 (record item 160). SC-G2 stays open, failing closed (SD-302), until A21 is accepted and built.
 
 Governing SSDP 7.2.1. Author: Claude (Opus 5.5), Claude-family AI, D3 author.
 - **Base:** stakeholder record item 159 at `619508e4` (`claude/round-239`), the record that authorizes leg 2. The
-  draft's earlier revisions were rebased onto it.
+  draft's earlier revisions were rebased onto it. Item 160 (SD-308) is at `a31c20f4` on `claude/round-239`, which
+  only appends that item to the record; this branch is not rebased onto it.
 - **Documents amended:** **M** = `orchestrator/docs/ssds-8.0-architecture.md` (blob `1741c8a5`) and **C** =
   `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` (blob `1ef3aa4b`). Both are unchanged since `0044ef3c`.
 - **A20:** the A20 (`REREVIEW`) amendment is drafted in parallel and takes S-45. This draft touches no `REREVIEW` or
   row 2 text; SD-307 is A20's.
+
+**Revision 4 change note.** This revision answers Part 2 of the cross-family check of A20 and A21 revision 3 (Codex,
+assigned `gpt-6.2-sol`; `scratch-l9-2026-11-20/7b0-slice2/CODEX-A20-A21-CHECK.md`), NO-PASS, and applies SD-308
+(record item 160), which accepts that check's narrowing of SD-306's tenure clause. Every item was verified at source;
+none is declined.
+- **SERIOUS CHALLENGE to the literal tenure clause, by SD-308.** §1 cites SD-308. R-6 is rewritten and no longer open
+  (§2, §7 item 4). Term (3)(c) counts a passing acceptance only when it acts, keeps the literal test for adverse
+  ones, and states the tenure test `ten(j)` through `ACC`'s own-enactment filter in a `/4` frame that starts the
+  tenure, for every triple of `s`. A13's fence and R9 keep `F`. R10 becomes `P` in the admitted state; R10a and R18
+  are added. C2-10 pins the pending, abandoned, own-frame, enacted, adverse and new-tenure-frame states. M-acting is
+  replaced by M-literal, M-adverse-acting and M-ordinal. S-46 carries the decided reading and its lifecycle.
+- **Blocker 1, acting non-current member.** The catalogue text, the M §5.5, §19.2 and §20.2 summaries and §3 now say
+  that an acting member disables the fallback and validity is still the join over `ACC(s)`. L3, L4, X3 and N3 assume
+  no other qualifying member. X9, the restored import, is added beside X8 and to E-3's cells.
+- **Blocker 2, X7.** X7 is constructed by the genesis route (§5 notes). It and M-overlap's cell C2-13 are mandatory,
+  pinned through the real owners, as a forecast with signed execution owed at build.
+- **Notes.** (a) and (b) both carry §19.3's scope-interval, pre-record source-occurrence, per-unit scope and
+  endpoint, and counting and standing conditions. The new C §19.3 sentence forbids only S2 reads of the derived
+  status, keeping the inspector's reader. X8's conservative reading goes to the §20.2 owner (§7 item 11). R-5 and
+  R-5b stay stakeholder questions, with the checker's position recorded (§7 item 2). Cells C2-1 (D3 `PARTIAL`
+  negative for M-min), C2-4, C2-5, C2-8, C2-9 (isolates M-tenure) and C2-15 (shapes asserted before `F`) are refined.
+  The M §19.5 summary says "at least" the minimum, and both Manual summaries leave the complete test to the
+  catalogue. §6's pin changes are marked as forecasts.
 
 **Revision 3 change note.** This revision answers the same-family recheck of revision 2 (`e1756710`), recorded in
 `scratch-l9-2026-11-20/A21-RECHECK-CLAUDE.md`. The recheck was NO-PASS on RB1 only, with no SERIOUS CHALLENGE.
@@ -74,7 +99,8 @@ Governing SSDP 7.2.1. Author: Claude (Opus 5.5), Claude-family AI, D3 author.
 
 **Raised** at revision 0 (`e13c84ba`). It was **sustained** and reproduced by the independent same-family check (probes
 P1a, P1b and P3), and **answered** by SD-306 (record item 159): option (B). It closes when A21 is accepted. The
-analysis is kept because it is the reason leg 2 reads no derived status.
+analysis is kept because it is the reason leg 2 reads no derived status. SD-308 (record item 160) later narrowed
+(B)'s tenure clause (§2 R-6); the rest of (B) stands.
 
 **The conflict.** No accepted text states it alone; it arises from composing three directives:
 - SD-125: the §19.5 leg "needs a 'reconstructed ancestor' predicate";
@@ -104,7 +130,7 @@ the set is empty, so it is non-monotone.
 **Options as put, and the decision.**
 - **(B) — chosen (SD-306).** An S0/S1 surrogate, conservative against §19.3: a record on the exact current triple;
   every record bridged by acting, unvetoed (`base > F`) equivalences at the minimum; and a tenure clause in
-  `ACC`'s own term. It keeps §5.6 and A13's `F`. Realized as term (3) in §4.
+  `ACC`'s own term, narrowed by SD-308. It keeps §5.6 and A13's `F`. Realized as term (3) in §4.
 - **(A) exact-triple surrogate — not chosen.** It fails open against A11 (P1a) and turns P3 to `P`.
 - **(B-flat) every record of the current scope, no walk — not chosen.** Simpler, but blocks on stale lower records of
   meaning-changed revisions.
@@ -140,6 +166,11 @@ The decisions:
 
   Reading the phrase as "acting and unvetoed only" would let such hops bridge. That would count more lower records,
   so it would be stricter. Both readings contain §19.3's applying set; this draft follows the chosen text.
+- **SD-308 (record item 160)** narrows SD-306's tenure clause. A **passing** acceptance counts only if it acts in the
+  evaluated state. An adverse acceptance keeps the literal in-tenure or bound test, and (d)'s exact-triple standing
+  adverse protection is unchanged. The tenure test for a prospective `/4` frame is stated explicitly through the
+  existing own-enactment filter. A13's fenced subject stays `F`. No Manual exception to §5.2 is made, and the rest of
+  SD-306 stands.
 
 ## 2. Readings this draft takes (each confirmed in §7)
 
@@ -179,16 +210,30 @@ The decisions:
     - *Possible extension, R-5b.* Read required kinds as empty under term (3) too, with a standing adverse judgment of
       a required kind on the exact triple blocking. That is sub-question 2b.
     - *Not examined.* Whether any policy in use names required kinds.
-- **R-6, SD-306's tenure clause is read literally (new; flagged).** "Admitted at or after `τ(s)` or bound to it"
-  counts admitted `ACCEPTANCE` records whether or not they act in the evaluated state. So a pending or abandoned
-  frame acceptance of `s` keeps leg 2 off (`F`), for example a cutover carrier's prospective acceptance of an
-  `UNGOVERNED` subject. For an abandoned frame acceptance this lasts until the subject's tenure ends.
-  - *Direction.* This fails closed, unlike B1's case for legs 1 and 3, so it is drafted as decided.
-  - *The other reading (the narrowing).* Passing acceptances count only where they act, and adverse ones in every
-    state, as M §5.2 splits them. It differs from SD-306's words, so it is the stakeholder's choice (sub-question 4,
-    where both readings and their trade-offs are set out).
-  - *P4.* In the fenced state the carrier's acceptance is bound (admitted at position 8, tenure 10) **and** acts. The
-    recheck's P3 rerun confirms this. So both readings keep A13's `F` and R9.
+- **R-6, the tenure clause, as SD-308 decides (no longer open).** Term (3)(c) applies one tenure test `ten(j)` to
+  every `ACCEPTANCE` `j` on any triple of `s`, adverse or passing. `ten(j)` is `ACC`'s own tenure term
+  (`Support.counts_for_tenure`, §1.6, §7.6):
+  - in a `ssds-rules/4` frame whose enactment starts `s`'s tenure (`State.prospective_tenure`), the existing
+    own-enactment filter: `j` is a prospective acceptance of that frame's own unintegrated enactment with the same
+    proposed structure delta, not excluded by SD-254's earlier-native-tenure rule;
+  - otherwise, `j` is admitted at or after `τ(s)` or `bind(j) = τ(s)`.
+
+  An adverse `j` blocks when `ten(j)` holds, whether or not it acts. A passing `j` blocks only when `ten(j)` holds and
+  `j` acts in the evaluated state (M §5.2).
+  - *Why the frame branch is stated.* `State.tenure` reads the admitted signature history, so in a frame that starts a
+    new tenure it returns the old, admitted ordinal. Reusing that ordinal would let an acting old-tenure passing
+    acceptance, including one on another triple of `s`, suppress the frame's fallback. The own-enactment filter admits
+    no `ADMITTED`-frame record, so it cannot.
+  - *Pending, abandoned, own frame, enacted.* A passing frame acceptance of a pending or abandoned enactment does not
+    act in the admitted state, so it no longer turns `P` to `F` there (R10). In its own frame it acts and passes the
+    filter, and once its enactment integrates it acts in every later admitted state, counting when admitted in the
+    tenure or bound to it: both give `F`.
+  - *A13 and R9 keep `F`.* In the fenced state the carrier's passing acceptance is bound to the new tenure (admitted
+    at position 8, tenure 10) **and** acts, since its enactment integrated (P4; the recheck's P3 rerun). So (c) still
+    fails and A13's fenced subject stays `F`. In R9 an earlier passing acceptance admitted in the ongoing `NATIVE`
+    tenure acts, so it still blocks.
+  - *Monotonicity.* `acts`, the frame's enactment and structure delta, and `bind` are S0 facts or read earlier
+    integrations' derivations, so (c) adds no S2 edge.
 
 ## 3. Composition: with A19, and between the three legs
 
@@ -209,9 +254,15 @@ The decisions:
   Mode `UNCLASSIFIED` and kind `UNCLASSIFIED` get none. Revision 1's term (1) did not exclude `EXTERNAL`, so an
   `EXTERNAL` subject in `LEGACY(p)` mode could take `P` from term (1) around term (2)'s adverse-consultation clause.
   That is repaired.
-- **Leg 2 and `ACC`.** For a `NATIVE` subject, every member of `ACC(s)` is an `ACCEPTANCE` on the current triple
-  admitted at or after `τ(s)` or bound to it, so term (3)'s tenure clause implies `ACC(s)` is empty. The acting test
-  is then trivially met. `UNGOVERNED` has no acceptance kind, so `ACC` is always empty there.
+- **Leg 2 and `ACC`.** For a `NATIVE` subject, every member of `ACC(s)` is a passing `ACCEPTANCE` on the current
+  triple that meets `ACC`'s tenure term, which is (c)'s `ten`. So (c) implies that no member of `ACC(s)` acts, which
+  is the fallback's acting test. A pending or abandoned frame member may remain in `ACC(s)`, as in legs 1 and 3 (R-1).
+  `UNGOVERNED` has no acceptance kind, so `ACC` is always empty there.
+- **An acting member disables the fallback; validity is still the join (all legs).** When some member of `ACC(s)`
+  acts, `j₀` is absent and `valid(s)` is the ordinary join over `ACC(s)`. An acting member that is not current
+  contributes `F` to that join and is never replaced by `P`, but another current member can still make the subject
+  valid. Example (X9): an import stays acting after its cited consultation is mandatorily superseded (§20.2), and a
+  later `ACCEPTED` consultation supports a fresh, current import of the same triple, so the join gives `T`.
 - **A status record on a `LEGACY` subject** changes nothing: term (1) gives `P` whatever its status, and term (3)
   does not apply.
 - **Why (d) names only an adverse `ACCEPTANCE` and a gate `REJECT` (RN7).** Leg 2's `j₀` stands in for the acceptance
@@ -230,7 +281,7 @@ The decisions:
 
 Append to **C §5.5**, after the paragraph "A19 effect 1 — LEGACY subject validity.":
 
-> **A21 — reliance on a subject with no acting acceptance [SD-125, SD-302, SD-306].** In `valid(s)` only, when no
+> **A21 — reliance on a subject with no acting acceptance [SD-125, SD-302, SD-306, SD-308].** In `valid(s)` only, when no
 > member of `ACC(s)` acts in the evaluated state (§5.2) and `prov(s)` holds, the disjunction over `ACC(s)` is
 > evaluated as if it had one more member `j₀` with `current(j₀) = P`. In `j₀`'s term the required judgment kinds and
 > the required evidence obligations bind as for any member. The required human gates bind under A19's mode rule,
@@ -245,54 +296,66 @@ Append to **C §5.5**, after the paragraph "A19 effect 1 — LEGACY subject vali
 > 3. `s`'s mode in the evaluated state is `NATIVE` or `UNGOVERNED`, `s` is of neither kind `EXTERNAL` nor kind
 >    `UNCLASSIFIED`, and `s` is a **reconstructed ancestor** (§19.5). Let `min(s)` be its domain's cutover
 >    reconstruction minimum: the policy's `reconstruction_minimum` for the domain, else the default of Manual §0.6.
->    A domain with neither has no reconstructed ancestor. `s` is one when all of the following hold:
->    - (a) some standing counting status record names `s`'s exact current triple, at a status of at least
->      `min(s)`, and holds across every loss boundary (`cont`, §5.3), as §19.3's status reads it. A status record
->      is a `RECONSTRUCTION_PROPOSAL` carrying a status (§19.3). It counts only from an authenticated human whom
->      policy qualifies for acceptance in `s`'s domain or designates for its cutover. It stands until its own
->      author supersedes it or an upheld challenge disposes of it;
->    - (b) every standing counting status record of `s`'s current scope that is **bridged** to the current triple
->      has a status of at least `min(s)`, whether or not it holds across a loss boundary: a withheld lower record
->      still counts here. A record is bridged when it names the current triple. It is also bridged
->      when, under §19.3's own applicability conditions, every unit whose revision differs has an undirected path
->      from its recorded revision to its current one. Each hop of that path must be an `EDITORIAL`,
->      `REPRESENTATION` or `MIGRATION` `EQUIVALENCE` of that unit whose `base` is above `F` (acting, unsuperseded,
->      neither revoked nor blocked, continuous, meeting its target condition, unvetoed and independent). This
->      takes the place of §19.3's "current";
->    - (c) no `ACCEPTANCE` of any outcome whose target is a triple of `s` (any scope, any revision) is admitted at
->      or after `τ(s)` or bound to `τ(s)` (§7.6);
+>    A domain with neither has no reconstructed ancestor. A status record is a `RECONSTRUCTION_PROPOSAL` carrying
+>    a status (§19.3). It counts only from an authenticated human whom policy qualifies for acceptance in `s`'s
+>    domain or designates for its cutover. It stands until its own author supersedes it or an upheld challenge
+>    disposes of it. (a) and (b) read only records that meet these applicability conditions of §19.3's status (its
+>    `cont` filter is (a)'s alone): the record names `s`'s current scope, within the uninterrupted interval in
+>    which `s` has had that scope; the revision it names occurs in that interval before the record's admission;
+>    and, where a unit's revision differs, the per-unit scope and the hop endpoints match as §19.3's walk requires.
+>    `s` is a reconstructed ancestor when all of the following hold:
+>    - (a) some such standing counting status record names `s`'s exact current triple, at a status of at least
+>      `min(s)`, and holds across every loss boundary (`cont`, §5.3);
+>    - (b) every such standing counting status record that is **bridged** to the current triple has a status of
+>      at least `min(s)`, whether or not it holds across a loss boundary: a withheld lower record still counts
+>      here. A record is bridged when it names the current triple. It is also bridged when every unit whose
+>      revision differs has an undirected path from its recorded revision to its current one. Each hop of that
+>      path must be an `EDITORIAL`, `REPRESENTATION` or `MIGRATION` `EQUIVALENCE` of that unit whose `base` is
+>      above `F` (acting, unsuperseded, neither revoked nor blocked, continuous, meeting its target condition,
+>      unvetoed and independent). This takes the place of §19.3's "current";
+>    - (c) no `ACCEPTANCE` `j` whose target is a triple of `s` (any scope, any revision) meets `ACC`'s tenure term
+>      `ten(j)` and is either adverse, or passing and acting in the evaluated state (§5.2). `ten(j)` holds, for
+>      every triple of `s` alike, in a `ssds-rules/4` frame whose enactment starts `s`'s tenure, when `j` is a
+>      prospective acceptance of that frame's own unintegrated enactment with the same proposed structure that no
+>      earlier native tenure excludes (§7.6, SD-254); and otherwise when `j` is admitted at or after `τ(s)` or
+>      `bind(j) = τ(s)` (§7.6);
 >    - (d) no adverse `ACCEPTANCE` and no gate `REJECT` on `s`'s exact current triple stands (§5.10).
 >
 >    Term (3) never reads the derived status of §19.3. That status reads S2 currency and is non-monotone in it, so
->    it stays with enactment conditions (§19.5 condition 1). When (a) and (b) both hold, the derived status is also
->    at least `min(s)`. The record in (a) is one §19.3 counts, which makes its applying set non-empty. That set is
->    contained in (b)'s, since it holds only records that keep `cont` and apply through current hops.
+>    it stays with enactment conditions (§19.5 condition 1) and S3 views. When (a) and (b) both hold, the derived
+>    status is also at least `min(s)`, in the admitted state and in frames. The record in (a) is one §19.3 counts,
+>    which makes its applying set non-empty. That set is contained in (b)'s, since it holds only records that meet
+>    the same conditions, keep `cont` and apply through current hops, and a current hop has `base` above `F`.
 >
-> When some member of `ACC(s)` acts, `j₀` is absent and the value is as before. An acting import or acceptance that
-> is not current gives `F` and is never replaced by `P`. That covers one withheld after a loss boundary, superseded,
-> under a standing challenge, or made non-current by a mandatory supersession of its consultation.
+> When some member of `ACC(s)` acts, `j₀` is absent and the value is the join over `ACC(s)` as before. An acting
+> import or acceptance that is not current contributes `F` to that join and is never replaced by `P`; the subject
+> can still be valid through another current member. That covers one withheld after a loss boundary, superseded, under
+> a standing challenge, or made non-current by a mandatory supersession of its consultation.
 >
 > `prov` and the acting test read only constants of the solve: S0 and S1 facts (mode, kind, `ACC`'s membership,
-> `acts`, outcomes, supersession, the status records' standing and counting, scope and revisions, equivalences'
-> `base`, `stands⁻`), together with `bind(j)`, which reads an earlier integration's derivation. So `prov` is an S2
-> constant, the static support graph gains no edge, and §5.6's monotonicity holds. `sat(validity)` is unchanged in
-> form and reads the amended `valid`. A21 applies only where A19 does (schema-2 `ssds-rules/4`).
+> `acts`, outcomes, supersession, the status records' standing, counting, scope interval and revisions,
+> equivalences' `base`, `stands⁻`, and a frame's own enactment and structure delta), together with `bind(j)`, which
+> reads an earlier integration's derivation. So `prov` is an S2 constant, the static support graph gains no edge,
+> and §5.6's monotonicity holds. `sat(validity)` is unchanged in form and reads the amended `valid`. A21 applies
+> only where A19 does (schema-2 `ssds-rules/4`).
 
 In **M §5.5**, after "… whether or not that obligation is still required." append:
 
 > Where catalogue §5.5's A21 rule is in force, a subject none of whose acceptances in `ACC(s)` acts, and whose other
-> terms hold, is provisional (`P`) instead in three cases:
+> terms hold, is provisional (`P`) instead in these cases; that rule owns their complete partition by kind and mode:
 > - a `LEGACY(p)` subject;
 > - an `EXTERNAL` subject, unless an adverse consultation of its current triple acts unsuperseded;
 > - a reconstructed ancestor (§19.5), whose required human gates are then not read.
 >
-> An acceptance in `ACC(s)` that acts but is not current still leaves it invalid.
+> An acceptance in `ACC(s)` that acts disables this fallback even when it is not current; validity is then the
+> ordinary join over `ACC(s)`, so the subject is invalid unless another acceptance there is current.
 
 In **M §19.2 and C §19.2**, replace the two sentences beginning "Catalogue §§5.5 and 10.4 own A19's subject and item
 rules." with:
 
 > Catalogue §§5.5 and 10.4 own A19's subject and item rules; catalogue §5.5's A21 rule makes that reliance `P`
-> (SD-125). An acting import that is no longer current leaves it `F`.
+> (SD-125). An acting import that is no longer current disables that fallback, so the subject is invalid unless
+> another import is current.
 
 In **M §19.3**, replace "A status record carries no independence requirement and makes nothing valid: it is a fact
 that other rules read (cutover condition 1, §19.5), and every acceptance and gate those rules also require keeps its
@@ -306,21 +369,23 @@ own requirements." with:
 In **C §19.3**, after "(proposals alone enact nothing)." insert:
 
 > §5.5's A21 term (3) reads standing counting status records and the `base` of equivalences directly. The derived
-> status, which reads S2 currency, is read only by enactment conditions (§19.5 condition 1), never in S2 (SD-306).
+> status reads S2 currency, so nothing in S2 reads it (SD-306); enactment conditions (§19.5 condition 1) and the
+> inspector's view keep reading it.
 
 In **M §19.5**, first paragraph, replace "a proposed upstream unit is accepted only through its owner's acceptance,
 descendants relying on it stay provisional meanwhile, and no D4 behavior creates accepted authority." with:
 
 > a proposed upstream unit is accepted only through its owner's acceptance. Meanwhile descendants relying on it are
-> provisional while it is a reconstructed ancestor, and otherwise are not valid. A reconstructed ancestor, per
-> catalogue §5.5's A21 term (3), has four marks:
-> - an authorized human's status record at its domain's cutover minimum on its exact current triple, holding across
->   every loss boundary;
+> provisional while it is a reconstructed ancestor, and otherwise are not valid. A reconstructed ancestor has at
+> least these marks; catalogue §5.5's A21 term (3) owns the complete test:
+> - an authorized human's status record at least at its domain's cutover minimum on its exact current triple,
+>   holding across every loss boundary;
 > - no lower such record bridged to that triple, withheld or not;
-> - no acceptance admitted in, or bound to, its tenure;
+> - no acting passing acceptance, and no adverse acceptance, admitted in or bound to its tenure (in a frame that
+>   starts its tenure, of that frame's own enactment);
 > - no standing adverse acceptance or gate rejection on that triple.
 >
-> No D4 behavior creates accepted authority. *[Amendment A21, SD-306.]*
+> No D4 behavior creates accepted authority. *[Amendment A21, SD-306, SD-308.]*
 
 In **C §19.5**, first paragraph, replace "until then descendants relying on it are provisional, and no D4 behavior
 creates accepted authority." with:
@@ -331,8 +396,9 @@ creates accepted authority." with:
 In **M §20.2 and C §20.2**, replace "Without one, native reliance on the external unit is provisional." with:
 
 > Without one, native reliance on the external unit is provisional (catalogue §5.5, A21), unless a consultation of
-> its current triple with an adverse outcome acts unsuperseded. With an import that is no longer current, as after
-> a mandatory supersession below, it is invalid.
+> its current triple with an adverse outcome acts unsuperseded. An import that acts but is no longer current, as
+> after a mandatory supersession below, disables that fallback, so reliance is invalid unless another import is
+> current.
 
 **Lifecycle lines on acceptance**, in A19's format:
 - a front-matter line `amendment_a21: accepted (SD-…; stakeholder decision record item …); …`;
@@ -353,13 +419,14 @@ owed. Recommended: one row for all of A21, so its activation and terms bind in o
 
 | Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
 |---|---|---|---|---|
-| §5.5 A21 terms (1)-(3); §19.2, §19.3, §19.5 first paragraph, §20.2 (S-46, A21) | **ACCEPT, proposed register application of A21 once accepted.** In `valid(s)`, when no member of `ACC(s)` acts and one of terms (1)-(3) holds (they are disjoint by kind and mode), one `P` member `j₀` joins the disjunction, with kinds and evidence binding, gates under A19's mode rule, and gates empty under term (3). Term (3) reads standing counting status records and equivalences' `base` only (bridging by §19.3's applicability walk with `base > F` hops), never `reconstruction_status`. Its exact-triple record must hold across every loss boundary (`cont`), while withheld lower bridged records still count. Its minimum is `reconstruction_minimum`, else the §0.6 default, and none elsewhere. Its tenure clause is `ACC`'s tenure term over any triple of `s`, read literally (R-6). A standing adverse `ACCEPTANCE` or gate `REJECT` on the exact triple blocks. Term (2) is blocked by an acting, unsuperseded adverse consultation. The terms are disjoint. Schema-2 `ssds-rules/4` only. | §5.5, §19.2, §19.3, §19.5, §20.2 (A21) | the §6 cells and mutants, through real Admission, derivation and status consumers; cold and warm replay | SC-G2 (SD-125); SC-A21-1 (SD-306); Q13 E-1 and E-4, Q14's reliance row, E-3 on `/4`, GR6's fixture half; S-5 row's "SC-G2's threshold stays its own amendment's" reconciled to "term (3)'s minimum is the cutover minimum" |
+| §5.5 A21 terms (1)-(3); §19.2, §19.3, §19.5 first paragraph, §20.2 (S-46, A21) | **ACCEPT, proposed register application of A21 once accepted.** *Lifecycle:* proposed with A21; applied at the next G2 revision only after A21's acceptance, binding every build from then; SC-G2 stays open, failing closed, until A21 is built (SD-302). In `valid(s)`, when no member of `ACC(s)` acts and one of terms (1)-(3) holds (they are disjoint by kind and mode), one `P` member `j₀` joins the disjunction, with kinds and evidence binding, gates under A19's mode rule, and gates empty under term (3). When a member acts, validity is the ordinary join over `ACC(s)`. Term (3) reads standing counting status records and equivalences' `base` only (bridging by §19.3's applicability walk with `base > F` hops), never `reconstruction_status`; S3 views and enactment conditions keep reading that status. Both its exact-triple record and its bridged records meet §19.3's scope-interval, pre-record source-occurrence, per-unit scope and endpoint, counting and standing conditions. Its exact-triple record must hold across every loss boundary (`cont`), while withheld lower bridged records still count. Its minimum is `reconstruction_minimum`, else the §0.6 default, and none elsewhere. Its tenure clause applies `ACC`'s tenure term to every triple of `s`, with the own-enactment filter in a `/4` frame that starts the tenure: an adverse `ACCEPTANCE` blocks when in tenure or bound, a passing one only when it also acts (SD-308). A standing adverse `ACCEPTANCE` or gate `REJECT` on the exact triple blocks. Term (2) is blocked by an acting, unsuperseded adverse consultation. The terms are disjoint. Schema-2 `ssds-rules/4` only. | §5.5, §19.2, §19.3, §19.5, §20.2 (A21) | the §6 cells and mutants, through real Admission, derivation and status consumers; cold and warm replay | SC-G2 (SD-125); SC-A21-1 (SD-306, SD-308); Q13 E-1 and E-4, Q14's reliance row, E-3 on `/4`, GR6's fixture half; S-5 row's "SC-G2's threshold stays its own amendment's" reconciled to "term (3)'s minimum is the cutover minimum" |
 
 ## 5. Populations: before and after
 
 "Before" is today on every system. "After" is on the A21 route (schema-2 `/4`); on `/1`-`/3` and schema-1 `/4`
 every row stays as "Before". Each row assumes every other term holds unless stated. For leg 2, "≥ min" means at
-least the domain's cutover minimum (default `RECONSTRUCTED` for D1-D3, `PARTIAL` for D4).
+least the domain's cutover minimum (default `RECONSTRUCTED` for D1-D3, `PARTIAL` for D4). Rows L3, L4, X3 and N3
+assume no other qualifying member of `ACC(s)` is current; with one, the join gives that member's value (X9).
 
 **Leg 1, `LEGACY(p)`.**
 
@@ -392,7 +459,8 @@ least the domain's cutover minimum (default `RECONSTRUCTED` for D1-D3, `PARTIAL`
 | X5 | no import, an acting unsuperseded adverse consultation of its current triple (`NOT_ACCEPTED` including `REPOSITORY_NOT_DECLARED`, `FORK`, `ROLLBACK`, `RETIRED`) | `F` | `F` (B2) |
 | X6 | no import, only `UNQUALIFIED` consultations, or none | `F` | `P` |
 | X7 | in `LEGACY(p)` mode, no import, an acting unsuperseded adverse consultation | `F` | `F`. Term (1) excludes `EXTERNAL`; revision 1 gave `P` |
-| X8 | no import, an adverse consultation followed by an `ACCEPTED` re-consultation of the same triple | `F` | `F` (fails closed; an import gives `T`) |
+| X8 | no import, an adverse consultation followed by an `ACCEPTED` re-consultation of the same triple | `F` | `F` (fails closed; an import gives `T`; owner confirmation asked, §7 item 11) |
+| X9 | restored import: X3's import stays acting after its consultation's mandatory supersession, and a later `ACCEPTED` consultation supports a fresh, current import of the same triple | `T` | `T` (an acting member disables the fallback; the join gives `T`) |
 
 **Notes on the `EXTERNAL` rows.**
 - **X6 (RN1).** Only an adverse consultation may supersede a consultation (`authorize._supersession_authorized`). So
@@ -401,9 +469,15 @@ least the domain's cutover minimum (default `RECONSTRUCTED` for D1-D3, `PARTIAL`
 - **X8 (RN1).** Term (2) reads *any* acting, unsuperseded adverse consultation of the current triple, not the latest
   consultation. An `ACCEPTED` re-consultation does not supersede an adverse one, so X8 stays `F` until an import gives
   `T`. The owner should see this as decided behaviour.
-- **X7 (RN5).** Its buildability is unverified: an `EXTERNAL` unit may be unable to sit in `LEGACY(p)` mode on `/4`
-  (GR29 refuses transitions into that combination, and genesis is unverified). If it cannot, X7 and M-overlap's cell
-  are unbuildable. The exclusion in term (1) is then harmless but untestable, and the build says which.
+- **X7 (RN5), buildable through genesis.** GR29 refuses transitions into `EXTERNAL` in `LEGACY(p)` mode, but it does
+  not govern genesis. `admission/genesis.py` `prepare_genesis` (l.412-416) and `genesis_violations` (l.240-241)
+  restrict shadow modes to `LEGACY` or `UNGOVERNED` with no kind restriction, and a `/4` genesis is accepted on the
+  fixture path (`admit_genesis` l.552, `fixture_ruleset`), as the existing `/4` fixtures use. `History.mode` keeps
+  the explicit assignment, and `State.acceptance_kinds` gives an `EXTERNAL` subject in any mode but `UNCLASSIFIED`
+  its imports alone. So X7 is constructed by declaring an external
+  git pin at genesis with an explicit `LEGACY(p)` assignment, activating schema 2 on `/4`, and admitting an adverse
+  consultation of its exact triple with no import. This is a source-derived forecast; its signed execution is owed
+  at build (C2-13).
 
 **Leg 2, reconstructed ancestor (`NATIVE` or `UNGOVERNED`).**
 
@@ -416,9 +490,10 @@ least the domain's cutover minimum (default `RECONSTRUCTED` for D1-D3, `PARTIAL`
 | R5 | bridged lower record whose only hop is acting and unvetoed but not current (stale basis) | `F` | `F` (accepted fail-closed overreach of (B)) |
 | R6 | unbridged lower record: its revision is meaning-changed, or its only hop is vetoed, superseded or revoked (`base = F`) | `F` | `P` |
 | R7 | carry-only, monotone case (P1b): no record on the exact triple, a record ≥ min carried by a current equivalence | `F` | `F` ((a) fails) |
-| R8 | fenced changed cutover subject on the returned bytes; the cutover's record names them; the carrier's prospective acceptance is bound to the tenure (A13; P3, P4) | `F` | `F` ((c) by `bind`) |
-| R9 | `NATIVE` subject with a passing acceptance in its tenure, later edited, with a fresh exact-triple status record ≥ min | `F` | `F` ((c); early cutoff kept) |
-| R10 | a pending or abandoned frame `ACCEPTANCE` of `s` admitted in its tenure, e.g. a cutover carrier's prospective acceptance of an `UNGOVERNED` `s` | `F` | `F` (R-6, literal; `P` under sub-question 4's narrowing) |
+| R8 | fenced changed cutover subject on the returned bytes; the cutover's record names them; the carrier's prospective passing acceptance is bound to the tenure and acts (A13; P3, P4) | `F` | `F` ((c): bound and acting) |
+| R9 | `NATIVE` subject with an acting passing acceptance in its tenure, later edited, with a fresh exact-triple status record ≥ min | `F` | `F` ((c); early cutoff kept) |
+| R10 | a passing frame `ACCEPTANCE` of `s` admitted in its tenure, its enactment pending or abandoned, e.g. a cutover carrier's prospective acceptance of an `UNGOVERNED` `s` | `F` | `P` in the admitted state (it does not act, SD-308); `F` in its own frame and once its enactment integrates (it acts) |
+| R10a | R10 with an adverse frame `ACCEPTANCE` instead | `F` | `F` in every state (adverse: the literal in-tenure test) |
 | R11 | standing adverse `ACCEPTANCE` on the exact triple from before `τ(s)`, or a standing gate `REJECT` there | `F` | `F` ((d)) |
 | R12 | only an investigator's or agent's status record (not counting) | `F` | `F` |
 | R13 | a domain with no minimum (no policy key, not D1-D4) | `F` | `F` |
@@ -426,6 +501,7 @@ least the domain's cutover minimum (default `RECONSTRUCTED` for D1-D3, `PARTIAL`
 | R15 | R1, then a passing `ACCEPTANCE` admitted with a required gate still missing | `F` | `P` before the acceptance; `F` after it, by ordinary `NATIVE` validity, since (c) now fails and the gate binds |
 | R16 | R1's exact-triple record admitted before a recorded loss boundary, not requalified or attested (P5) | `F` | `F` ((a) fails on `cont`; §19.3's status is `OPAQUE`). Once requalified or attested: `P` |
 | R17 | R1, plus a lower bridged record withheld by a loss boundary | `F` | `F` ((b) counts withheld records). §19.3 would read the higher status here, so this is an accepted fail-closed overreach, like R5 |
+| R18 | a `/4` frame whose enactment starts a new tenure of `s`, (a), (b) and (d) holding there, no acceptance of that enactment, and an acting old-tenure passing acceptance of another triple of `s` | `F` | `P` in that frame ((c)'s own-enactment filter excludes the old acceptance); reusing the admitted `τ(s)` would give `F` |
 
 **Controls and consumers.**
 
@@ -433,7 +509,7 @@ least the domain's cutover minimum (default `RECONSTRUCTED` for D1-D3, `PARTIAL`
 |---|---|---|---|
 | N1 | `NATIVE`, accepted, all terms | `T` | `T` |
 | N2 | `NATIVE`, no acceptance, no status record | `F` | `F` |
-| N3 | `NATIVE`, acceptance not current (superseded, withheld, run-excluded) | `F` | `F` |
+| N3 | `NATIVE`, acceptance not current (superseded, withheld, run-excluded), no other current one | `F` | `F` |
 | N4 | `NATIVE` consumer acceptance relying on L6, X2 or R1 | refused `STALE_BASIS` | admitted, `current = P`; its subject `P` |
 | N5 | `NATIVE` consumer acceptance relying on L3, X3, X5 or R4 | refused `STALE_BASIS` | refused `STALE_BASIS` |
 
@@ -447,14 +523,17 @@ needed for `T`, and the old one never revives.
 
 **Production.**
 - `derivation/support.py` `_valid`: replace the early `return F` on an empty `ACC`. Add one `P` term when no member of
-  `ACC` acts, one `prov` term holds (the terms are disjoint), and A21 is active (reuse `a19(state)`'s activation). `R` and `qual` are
-  kept, and the gates are dropped under term (3).
+  `ACC` acts, one `prov` term holds (the terms are disjoint), and A21 is active (reuse `a19(state)`'s activation).
+  `R` and `qual` are kept, and the gates are dropped under term (3). When a member acts, the join is unchanged.
 - Term (2) reads the acting, unsuperseded adverse consultations of the current triple (`ADVERSE_CONSULTATION`,
   `admission/authorize.py`).
-- Term (3) needs a new S0/S1 helper beside `reconstruction_status`, reusing its record-standing, counting and
-  scope/revision/endpoint conditions with `Support.base(q) > F` in place of `current(q) == T`. Its `cont` test
-  applies to (a)'s exact-triple record only, not to (b)'s lower records (RB1). It must never call
-  `reconstruction_status` from S2.
+- Term (3) needs a new S0/S1 helper beside `reconstruction_status`, reusing its record-standing, counting,
+  scope-interval, pre-record source-occurrence and per-unit scope/endpoint conditions for both (a) and (b), with
+  `Support.base(q) > F` in place of `current(q) == T`. Its `cont` test applies to (a)'s exact-triple record only,
+  not to (b)'s lower records (RB1). It must never call `reconstruction_status` from S2; the inspector's reader
+  (`interface/operations.py`) and the cutover conditions keep calling it.
+- Term (3)(c) reuses `Support.counts_for_tenure` for `ten(j)` on every triple of `s` (its prospective branch in a
+  `/4` frame that starts the tenure), adding `State.acts` for passing acceptances only.
 - No static-graph edge, Admission code, schema or record changes.
 
 **Pins, legs 1 and 3.** These were sample-verified by the same-family check's mutant run. **`F` → `P`:**
@@ -470,23 +549,27 @@ needed for `T`, and the old one never revives.
 
 **Pins, leg 2.** Static reading only; leg 2 was never mutated.
 - *Fence fixture.* `test_phase_g_7biv_fence`'s pins at l.62 and l.217 are unaffected. Probe P4 showed that its
-  fixture is not on the A21 route (`a19(state)` is false), and that (c) holds there anyway.
+  fixture is not on the A21 route (`a19(state)` is false), and that (c) would fail there anyway (the carrier's
+  passing acceptance is bound and acts).
 - *Modules to run.* The seven schema-2 `/4` modules that record status proposals may pin an `UNGOVERNED` or `NATIVE`
   pre-cutover subject at `F`: `test_a19_legacy_approvals`, `test_phase_g_7bi_consumers`,
   `test_phase_g_7bii_consumers`, `test_phase_g_7biii_unit`, `test_phase_g_7biv_fence`,
-  `test_phase_g_7biv_recutover` and `test_gate_lift_l9g_round2`. Each such subject either has a bound or pending
-  prospective acceptance, so R-6 keeps it `F`, or none, so it becomes `P` (R1, R2). The build runs these modules and
-  lists any pin that moves.
+  `test_phase_g_7biv_recutover` and `test_gate_lift_l9g_round2`. A subject with a bound, acting prospective
+  acceptance stays `F`. One with only a pending or abandoned one, or none, becomes `P` in the admitted state (R1,
+  R2, R10). The build runs these modules and lists any pin that moves. Every pin change in this section is a
+  forecast until then.
 
-**New cells, legs 1 and 3** (unchanged from revision 1, plus X7):
+**New cells, legs 1 and 3** (unchanged from revision 1, plus X7 and X9):
 - E-1 on `/4`: L6 and N4, the status view "provisional", contrasts L3, L4 and N5.
 - L13 and L14 frame imports, with their `/4` admissibility.
-- E-3 on `/4`: X1-X8 (X7 if buildable, RN5).
+- E-3 on `/4`: X1-X9. X7 is mandatory, through the genesis route (C2-13). X9 asserts that the old import acts and is
+  not current, that the fresh import is current, and that the subject is `T`.
 - GR6's L7.
 - Frozen and schema-1 contrasts; cold and warm replay.
 
 **New cells, leg 2** (E-4), each through real Admission, derivation and the status consumer on schema-2 `/4`:
-- **C2-1:** R1 for D3 and D4 (`RECONSTRUCTED` and `PARTIAL` minimums), with N4's consumer admitted at `P`.
+- **C2-1:** R1 for D3 and D4 (`RECONSTRUCTED` and `PARTIAL` minimums), with N4's consumer admitted at `P`. Its D3
+  negative: a D3 subject whose only exact-triple record is `PARTIAL`, every other term holding, gives `F` (M-min).
 - **C2-2:** R2, an `UNGOVERNED` subject in a gated domain.
 - **C2-3:** R3, R12, R13 and R14.
 - **C2-4:** P1a as a signed history: R4 is `F` with `g` valid, and still `F` after a blocking challenge makes `g`
@@ -497,35 +580,55 @@ needed for `T`, and the old one never revives.
   - an explicit policy minimum `RECONSTRUCTED`;
   - an `OPAQUE` lower record.
 
-  The cell asserts that the lower record is below the minimum.
-- **C2-5:** R5, a non-current but acting hop gives `F`.
+  The cell asserts that the lower record is below the minimum, and that the hop's `base` stays above `F` after
+  its currency drops, so the record stays bridged.
+- **C2-5:** R5, a non-current but acting hop gives `F`. It asserts that the lower record is below the minimum and
+  that the hop's `base` is above `F` while its `current` is below `T`.
 - **C2-6:** R6, an unbridged lower record (a vetoed hop; a meaning-changed revision) gives `P`.
 - **C2-7:** R7, P1b's carry-only record ≥ min gives `F`, with `g` valid and with it invalid.
 - **C2-8:** R8, a **new** fenced-carrier cell on a schema-2 `/4` fixture. The existing fence fixture is `/4` schema 1,
-  with `a19` false (P4, and the recheck's P3 rerun). The cell first asserts P3's shape:
-  - the cutover's counting `RECONSTRUCTED` record names the returned triple;
-  - the carrier's acceptance is admitted before `τ(s)`, binds the tenure and acts;
+  with `a19` false (P4, and the recheck's P3 rerun). The cell first asserts P3's shape, with every term but (c)
+  passing:
+  - the cutover's counting `RECONSTRUCTED` record names the returned triple, so (a) holds and the returned exact
+    status is at least the minimum; (b) and (d) hold;
+  - the carrier's passing acceptance is admitted before `τ(s)`, binds the tenure and acts;
   - no other `ACCEPTANCE` of `s` is admitted at or after `τ(s)`.
 
   Only then does it assert `F`. M-bound needs exactly this shape to die.
-- **C2-9:** R9, early cutoff.
-- **C2-10:** R10, a pending and an abandoned frame `ACCEPTANCE`; it pins whichever reading sub-question 4 settles.
+- **C2-9:** R9, early cutoff, isolating M-tenure: a fresh exact-triple record at least the minimum, (b) and (d)
+  holding, and the earlier passing acceptance admitted in the ongoing tenure and acting, so only (c) fails.
+- **C2-10:** SD-308's states, each with (a), (b) and (d) holding:
+  - pending: R10's passing frame acceptance gives `P` in the admitted state;
+  - abandoned: the same after its enactment is abandoned or replaced;
+  - own frame: `F` in the frame of its own enactment;
+  - enacted: `F` once its enactment integrates (it acts, and counts in the tenure or bound);
+  - adverse: R10a's pending adverse frame acceptance gives `F` in the admitted state;
+  - new-tenure frame: R18 gives `P` in a frame that starts a new tenure of `s`, with an acting old-tenure passing
+    acceptance of another triple of `s`. Its construction (a `/4` frame that restarts `s`'s tenure while (a) holds
+    there) is owed at build; a candidate is R9's subject in a frame that changes its domain or kind with its scope
+    and revision unchanged. If none exists, the build says so and M-ordinal stays unkilled.
 - **C2-11:** R11, a pre-tenure adverse `ACCEPTANCE`, and a gate `REJECT`.
 - **C2-12:** R15, an acceptance without its gate lowers `P` to `F`.
-- **C2-13:** X7 and L15, the disjointness of the terms.
+- **C2-13:** X7 and L15, the disjointness of the terms. X7 is built by the genesis route (§5 notes): a `/4` fixture
+  genesis declaring an `EXTERNAL` unit with a git pin and an explicit `LEGACY(p)` assignment, schema 2 activated,
+  and an adverse consultation of its exact triple admitted with no import. Before checking `F`, it asserts through
+  the real owners that `History.mode` is `LEGACY`, `State.acceptance_kinds` is the import kind alone, `ACC` is
+  empty and the adverse consultation acts unsuperseded. A forecast; its signed execution is owed at build.
 - **C2-14:** frozen `/1`-`/3` and schema-1 `/4` keep `F`; cold and warm replay agree; the static support graph is
   unchanged.
-- **C2-15:** R16 and R17 across a `LEDGER_LOSS`. For R17 to kill M-withheld, the withheld lower record must be bridgeable
-  (on the exact triple, or through hops admitted after the loss) and below the minimum (recheck RRN2).
-  - R16: the pre-loss exact record gives `F`, then `P` once requalified or attested. Its contrast asserts that §19.3's
-    status is `OPAQUE`.
-  - R17: a withheld lower bridged record keeps `F`.
+- **C2-15:** R16 and R17 across a `LEDGER_LOSS`. Each asserts its shape before checking `F`.
+  - R16 isolates M-cont: the only exact-triple record at least the minimum is pre-loss and withheld, no other is
+    held, and no lower record is bridged. It gives `F`, then `P` once requalified or attested. Its contrast asserts
+    that §19.3's status is `OPAQUE`.
+  - R17 isolates M-withheld: a held exact-triple record at least the minimum (post-loss or attested), plus an
+    independently withheld lower record below the minimum that is bridgeable (on the exact triple, from another
+    author, or through hops admitted after the loss; recheck RRN2). It keeps `F`.
 
 **Mutants, leg 2** (each with the cell that kills it):
 
 | Mutant | Change | Killed by |
 |---|---|---|
-| M-tenure | drop (c) | C2-8 (fence: `P` instead of `F`) and C2-9 |
+| M-tenure | drop (c) | C2-9 (isolated) and C2-8 (fence: `P` instead of `F`) |
 | M-bound | (c) without "or bound to `τ(s)`" | C2-8 alone (the carrier's acceptance precedes `τ(s)`) |
 | M-currency | bridge through `current(q) = T` instead of `base(q) > F` | C2-4 (after `g` fails the lower record unbridges: `P`) and C2-5 |
 | M-status | test `reconstruction_status ≥ min` instead of (a) and (b) | C2-4 (`P` after `g` fails) |
@@ -533,11 +636,13 @@ needed for `T`, and the old one never revives.
 | M-flat | B-flat instead of (b) | C2-6 (an unbridged lower record keeps `F`) |
 | M-gates | keep the gates under term (3) | C2-2 |
 | M-reject | drop (d)'s gate `REJECT` | C2-11 |
-| M-min | a fixed `PARTIAL` threshold | C2-1 (D3 with a `PARTIAL` record) |
-| M-overlap | term (1) without the `EXTERNAL` exclusion | C2-13 (X7), only if X7 is buildable (RN5) |
+| M-min | a fixed `PARTIAL` threshold | C2-1's D3 negative (a `PARTIAL` record gives `P`) |
+| M-overlap | term (1) without the `EXTERNAL` exclusion | C2-13 (X7: `P` instead of `F`) |
 | M-cont | drop `cont` from (a) | C2-15 (R16: `P` instead of `F` after the loss) |
 | M-withheld | (b) skips withheld lower records | C2-15 (R17: `P` instead of `F`) |
-| M-acting | (c) counting only acting acceptances | C2-10 (if R-6 stands) |
+| M-literal | (c) counting passing acceptances whether or not they act | C2-10 pending and abandoned (`F` instead of `P`) |
+| M-adverse-acting | (c) counting adverse acceptances only when they act | C2-10 adverse (`P` instead of `F`) |
+| M-ordinal | (c) reading the admitted `τ(s)` in a frame that starts a new tenure, instead of the own-enactment filter | C2-10 new-tenure frame (`F` instead of `P`), if constructible |
 
 **Mutants, legs 1 and 3** (as revision 1): each `prov` term, the acting-versus-membership key, term (2)'s
 adverse-consultation clause, the `UNCLASSIFIED` exclusion, R-2, the activation.
@@ -564,8 +669,10 @@ transition exists, which has no owner yet (SD-303).
 1. **Threshold** (A11 §5 leaves it to this amendment; SD-306 says "the minimum status"). The domain's cutover
    minimum (M §0.6; `reconstruction_minimum` overrides, SD-228), with no reconstructed ancestor in a domain that has
    none. Recommend yes.
-2. **R-5,** leg 2's gates empty and a standing gate `REJECT` blocking. Recommend yes. The alternative is uniform R-2,
-   under which leg 2 is inert for gated `UNGOVERNED` subjects and needs gates before acceptance for `NATIVE` ones.
+2. **R-5,** leg 2's gates empty and a standing gate `REJECT` blocking. A stakeholder question: it is a gate
+   exception with a standing-reject guard. Recommend yes. The cross-family checker (Sol) also favors it for the
+   pre-acceptance population, with required kinds retained as R-2 specifies. The alternative is uniform R-2, under
+   which leg 2 is inert for gated `UNGOVERNED` subjects and needs gates before acceptance for `NATIVE` ones.
 
    **2b. R-5b (RN6),** extending R-5 to required judgment kinds under term (3): read them as empty, with a standing
    adverse judgment of a required kind on the exact triple blocking.
@@ -573,25 +680,13 @@ transition exists, which has no owner yet (SD-303).
    - *With it,* term (3) departs further from A19's treatment of `LEGACY`, which keeps required kinds binding.
 
    Recommend leaving required kinds binding (no R-5b) unless a policy in use names required kinds for a domain with
-   `UNGOVERNED` subjects. Whether one does is not examined.
+   `UNGOVERNED` subjects. Whether one does is not examined. R-5b would enlarge the population, so if chosen it needs
+   its own affirmative stakeholder decision; accepting R-5 does not accept it.
 3. **R-1, R-2 and R-4:** confirm. Recommend yes.
-4. **R-6, the tenure clause (c): literal or narrowed?** This is the stakeholder's choice. Both readings keep A13's
-   fenced `F` and R9's early cutoff, because the carrier's bound acceptance acts (P4; the recheck's P3 rerun), and
-   both keep §5.6.
-   - **Literal (SD-306's words; the author's recommendation).** Every `ACCEPTANCE` of any outcome on any triple of
-     `s`, admitted at or after `τ(s)` or bound to it, turns leg 2 off, whether or not it acts in the evaluated state.
-     - *For:* it is the decided text; it fails closed; and it needs no acting test in term (3).
-     - *Against:* a pending candidate carrying a prospective acceptance of a reconstructed ancestor moves the admitted
-       state from `P` to `F` until it integrates, and to `F` for the rest of the tenure if it is abandoned (R10). This
-       is the effect B1 removed from legs 1 and 3, so the legs treat non-acting acceptances differently.
-   - **Narrowed (the checker's recommendation).** Passing acceptances count only where they act in the evaluated
-     state; adverse ones count in every state, as M §5.2 splits them.
-     - *For:* it is consistent with B1 and with M §5.2's rule that no pending or abandoned candidate moves the
-       admitted state; R10 becomes `P` in the admitted state.
-     - *Against:* it changes SD-306's words. It reads `acts` in term (3), which is still an S0 fact, so it adds no
-       monotonicity cost. It is more permissive in exactly the pending and abandoned cases.
-
-   C2-10 and M-acting pin whichever reading is chosen.
+4. **R-6, the tenure clause (c): decided by SD-308 (record item 160), the narrowed reading.** No longer open.
+   Passing acceptances count only where they act; adverse ones keep the literal in-tenure or bound test; `ten(j)`
+   uses the own-enactment filter in a `/4` frame that starts the tenure, for every triple of `s`; A13's fenced
+   subject stays `F`; no §5.2 exception (§2 R-6). C2-10, M-literal, M-adverse-acting and M-ordinal pin it.
 5. **R-3,** `/4` schema 2 only. `/1`-`/3` and the real ledger keep `F` as a known limitation, with cutover to `/4` as
    the remedy, as SD-267 and SD-300 did. Recommend yes.
 6. **Kinds:**
@@ -603,14 +698,21 @@ transition exists, which has no owner yet (SD-303).
 8. **Discharge** of an A21 `P` stays as M §10.4/§10.5 say. Recommend no change.
 9. **Inspectability default** (§4). Recommend yes.
 10. **Register:** one S-46 row for all of A21 (number provisional). Recommend yes.
+11. **X8, for the §20.2 owner to confirm.** Term (2) reads any acting, unsuperseded adverse consultation, so an earlier
+    adverse consultation keeps the fallback off after a later `ACCEPTED` consultation alone, until an import gives
+    `T`. This is the conservative reading of "unless an adverse consultation … acts unsuperseded". Recommend
+    confirming it; the alternative (only the latest consultation counts) would need an owner decision on which
+    consultation is latest.
 
 ## 8. Not examined
 
 - **The mechanism was never built.** No mutant of leg 2 was run, so its §6 pins are static and the build must run
   the listed modules.
-- **Revision 3 ran nothing.** R16 rests on the recheck's probe P5 (an exact-triple `RECONSTRUCTED` record after
-  `recovery()`: `cont` `False`, §19.3's status `OPAQUE`). X7's buildability (RN5) and the policies' required kinds
-  (RN6) are not examined.
+- **Revisions 3 and 4 ran nothing.** R16 rests on the recheck's probe P5 (an exact-triple `RECONSTRUCTED` record
+  after `recovery()`: `cont` `False`, §19.3's status `OPAQUE`). The policies' required kinds (RN6) are not examined.
+  Revision 4's X7 genesis route, the `counts_for_tenure`/`acts` reading behind SD-308's (c), and X9 are read from
+  source only; none was executed. Whether R18's new-tenure frame can be constructed with (a) holding is not
+  examined.
 - **The only author run is P4.** It was uncommitted and removed afterwards. It read the fenced state of
   `test_phase_g_7biv_fence`'s fixture: `s1` `NATIVE`, `τ = 10`; one `ACCEPTANCE` on `s1`, the carrier's, at position
   8, `binds_tenure` true, `acts` true, `PASS`; `a19(state)` false.
