@@ -2459,6 +2459,44 @@ The decision:
 
 Not built: `REREVIEW`, A20, A21.
 
+**161. A20 accepted; A21's R-5 and R-5b settled; a short Sol check of A21's last repair first (2026-12-07).** After item 160,
+A20 was repaired to revision 2a (`claude/a20-draft` `c6f06031`): the cross-family check's B1 and B2, then the same-family check's
+notes; Codex (assigned `gpt-6.2-sol`) rechecked it PASS (`scratch-l9-2026-11-20/7b0-slice2/CODEX-A20-A21-RECHECK.md`, Part 1).
+A21 was repaired to revision 5a under SD-308 and checked same-family; Codex's recheck of 5a was NO-PASS on one blocker (an
+acting member's case was stated as T or F, though §5.5's ordinary equation can give P); revisions 5b and 5c (`claude/a21-draft`
+`723f1e85`) repaired it and its notes, checked same-family PASS (`scratch-l9-2026-11-20/A21-REV5B-CHECK-CLAUDE.md`). Both were
+frozen together at `claude/a20-a21-final` `b1434633`. The author asked in the session:
+
+> A20 revision 2a (the second REREVIEW route for H2, with register row S-45) passed Sol's recheck and the Claude check. Its remaining sub-questions each carry a recommendation: one REREVIEW per revoked live successor (Q-A20-2); S-30 (ii) stated in the catalogue row for both forms (Q-A20-3); `lost` stays A1 in the A1→P2→A3 neighbour (Q-A20-4); REVIEWER as holder (Q-A20-6); the detailed reading lives in the draft (Q-A20-7). Accept A20 with S-45 on those recommendations?
+>
+> Sol's recheck of A21 found one blocker: wording that treated validity as only T or F when an acting member exists, although the ordinary rule can give P. Revisions 5b and 5c fixed it, and a Claude check passed. Sol has not seen that fix. Should Sol do a short check limited to that fix before you accept A21?
+>
+> A21 sub-question R-5: should the reconstructed-ancestor leg treat the subject's gates as empty, with a standing gate REJECT still blocking? Without it, the leg does nothing for gated UNGOVERNED subjects, and NATIVE ones need their gates before acceptance. Sol and Claude both favor it.
+>
+> A21 sub-question R-5b: should R-5's exception extend to required judgment kinds, read as empty, with a standing adverse judgment of a required kind on the exact triple blocking? It would widen who can rely on the fallback and move further from how A19 treats LEGACY. No one has checked whether any policy in use needs it.
+
+The options shown were "Accept as recommended (Recommended)" and "Not yet"; "Short Sol check (Recommended)" and "Accept on
+Claude check"; "Yes, gate exception (Recommended)" and "No, uniform gates"; "No, keep kinds binding (Recommended)" and "Yes,
+extend R-5". The stakeholder answered:
+
+> Recommended to all the questions.
+
+The decisions:
+- **SD-309 (A20 accepted):** Manual amendment A20, revision 2a (`c6f06031`, draft blob `26908e78`), with G2 register row S-45
+  (revision 19), is accepted on its recommendations: one `REREVIEW` per revoked live successor (Q-A20-2); S-30 (ii) stated in the
+  catalogue §10.2 row for both forms (Q-A20-3); `lost` stays A1 in the A1 -> P2 -> A3 neighbour (Q-A20-4); form 2 takes the same
+  precedence beside a lost passing tip (Q-A20-5, delegated by SD-299); holder `REVIEWER` (Q-A20-6); the detailed reading stays in
+  the draft's §2 (Q-A20-7). It is applied verbatim to the Manual, the catalogue and the register with its lifecycle lines, and
+  built on `ssds-rules/4` with `REREVIEW`. SC-RR-1 is answered on `/4` once built and qualified.
+- **SD-310 (A21's last repair):** before A21 is brought for acceptance, a short Codex Sol check limited to the revision 5a ->
+  5c diff is run, so the exact text has a cross-family pass.
+- **SD-311 (A21 R-5):** the reconstructed-ancestor leg reads the subject's gates as empty, a standing gate `REJECT` on the
+  exact triple blocks, and required judgment kinds stay binding.
+- **SD-312 (A21 R-5b):** not adopted. Required judgment kinds bind under term (3); revisit only if a policy in use names
+  required kinds for a domain with `UNGOVERNED` subjects.
+
+Not built: `REREVIEW`, A20, A21. A21 is not accepted.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
