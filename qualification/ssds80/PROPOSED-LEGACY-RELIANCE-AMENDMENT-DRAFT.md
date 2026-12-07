@@ -1,6 +1,6 @@
 # Proposed amendment A21 — provisional reliance on a subject with no acting acceptance (SD-125, SD-302, SD-306, SD-308)
 
-**Draft revision 5b, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
+**Draft revision 5c, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
 - leg 1: §19.2, `LEGACY(p)`;
 - leg 2: §19.5, the reconstructed ancestor, realized by option (B) as SD-306 decides and SD-308 narrows;
 - leg 3: §20.2, `EXTERNAL`.
@@ -17,6 +17,11 @@ Governing SSDP 7.2.1. Author: Claude (Opus 5.5), Claude-family AI, D3 author.
   `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` (blob `1ef3aa4b`). Both are unchanged since `0044ef3c`.
 - **A20:** the A20 (`REREVIEW`) amendment is drafted in parallel and takes S-45. This draft touches no `REREVIEW` or
   row 2 text; SD-307 is A20's.
+
+**Revision 5c change note.** Applies the notes of the same-family check of revision 5b
+(`scratch-l9-2026-11-20/A21-REV5B-CHECK-CLAUDE.md`, PASS with notes): R18's fixture route now uses a passing
+`acceptance('s1')` and stops in the cutover frame (N1); C2-10's `P` control needs `gate_holders` and asserts its
+eligible set and other factors (N2); the Manual §5.5 and M/C §19.5 summaries are reworded (N3).
 
 **Revision 5b change note.** Applies the blocker of Sol's bounded recheck of revision 5a
 (`scratch-l9-2026-11-20/7b0-slice2/CODEX-A20-A21-RECHECK.md`, Part 2): where a member of `ACC(s)` acts, R-6, §3,
@@ -393,7 +398,7 @@ In **M §5.5**, after "… whether or not that obligation is still required." ap
 > - a reconstructed ancestor (§19.5), whose required human gates are then not read.
 >
 > An acceptance in `ACC(s)` that acts disables this fallback even when it is not current; validity then follows the
-> ordinary rule above, in which that acceptance supports nothing.
+> ordinary rule above, in which a non-current one supports nothing.
 
 In **M §19.2 and C §19.2**, replace the two sentences beginning "Catalogue §§5.5 and 10.4 own A19's subject and item
 rules." with:
@@ -421,8 +426,8 @@ In **M §19.5**, first paragraph, replace "a proposed upstream unit is accepted 
 descendants relying on it stay provisional meanwhile, and no D4 behavior creates accepted authority." with:
 
 > a proposed upstream unit is accepted only through its owner's acceptance. Meanwhile descendants relying on it are
-> provisional while it is a reconstructed ancestor, and otherwise are not valid. A reconstructed ancestor has at
-> least these marks; catalogue §5.5's A21 term (3) owns the complete test:
+> provisional while it is a reconstructed ancestor, and otherwise follow the catalogue's ordinary rule. A
+> reconstructed ancestor has at least these marks; catalogue §5.5's A21 term (3) owns the complete test:
 > - an authorized human's status record at least at its domain's cutover minimum on its exact current triple,
 >   holding across every loss boundary;
 > - no lower such record bridged to that triple, withheld or not;
@@ -436,7 +441,7 @@ In **C §19.5**, first paragraph, replace "until then descendants relying on it 
 creates accepted authority." with:
 
 > until then descendants relying on it are provisional while it is a reconstructed ancestor (§5.5, A21 term (3)), and
-> otherwise not valid; no D4 behavior creates accepted authority.
+> otherwise follow the ordinary rule (§5.5); no D4 behavior creates accepted authority.
 
 In **M §20.2 and C §20.2**, replace "Without one, native reliance on the external unit is provisional." with:
 
@@ -650,8 +655,10 @@ needed for `T`, and the old one never revives.
   - own frame and enacted: in the frame of its own enactment, and once that enactment integrates, the acceptance
     acts, so the fallback is off. The cell asserts that `j₀` is absent and that the value equals the ordinary
     equation, with three controls: `T` (the natural carrier configuration), `P` (a required gate whose only eligible
-    decision is `QUALIFIED`, `Support.gterm`, as `test_support.py` `GateTerm` asserts for an ordinary acceptance)
-    and `F` (a required gate missing, as in R15). That acceptance is in `ACC(s)`, so these check the ordinary
+    decision is `QUALIFIED`, `Support.gterm`, as `test_support.py` `GateTerm` asserts for an ordinary acceptance; on
+    `/4` the domain policy must name `gate_holders`, or the eligible set is empty and the term `F`, and the cell
+    asserts that the eligible set is exactly that decision and every other factor is `T`) and `F` (a required gate
+    missing, as in R15). That acceptance is in `ACC(s)`, so these check the ordinary
     equation only and do not isolate (c). In the
     enacted state, (c) is isolated by a passing acceptance of `s` that acts but is not in `ACC(s)`, such as an
     `ADMITTED` one on an older triple admitted in the new tenure (R9's shape), asserting `F`. In the own cutover
@@ -665,9 +672,14 @@ needed for `T`, and the old one never revives.
     `ADMITTED` passing `ACCEPTANCE` admitted in its current tenure, followed by a proposal, a carrier and the
     cutover record. In the cutover frame the cell first asserts `prospective_tenure`, that the frame's
     `State.tenure` is at or below the acceptance's position, that the acceptance acts, and that (a), (b) and (d)
-    hold there; it then checks `P`. A fixture route exists: `test_a18_edges.py` `Tenure` composes `SchemaTwo` with
-    `Recut`, with a pre-cutover admitted acceptance and `first()`. A forecast; its signed execution, with (a), (b),
-    no acting `ACC` member and every other factor needed for `P`, is owed at build.
+    hold there; it then checks `P`. Fixture route: `test_a18_edges.py` `Tenure`'s `SchemaTwo`+`Recut` composition,
+    with `acceptance('s1')` (a passing `ACCEPTANCE`, not `Tenure`'s `legacy=True` import, which (c) does not read)
+    admitted before `proposal()`, `prepare()` and the cutover record, evaluated in that cutover frame before any
+    acceptance of its enactment (not `first()`, which admits `j1` and integrates). The revision 5b check probed this
+    with the pre-A21 owners: `a19`, `LEGACY` to `NATIVE`, `prospective_tenure` true, frame `τ` 0 at or below the
+    acceptance's position 5, `acts` true, `counts_for_tenure` false, `ACC` empty; (a) and (b) in the frame are not yet
+    shown. A forecast; its signed execution, with (a), (b), no acting `ACC` member and every other factor needed for
+    `P`, is owed at build.
 - **C2-11:** R11, a pre-tenure adverse `ACCEPTANCE`, and a gate `REJECT`.
 - **C2-12:** R15, an acceptance without its gate lowers `P` to `F`.
 - **C2-13:** X7 and L15, the disjointness of the terms. X7 is built by the genesis route (§5 notes): a `/4` fixture
