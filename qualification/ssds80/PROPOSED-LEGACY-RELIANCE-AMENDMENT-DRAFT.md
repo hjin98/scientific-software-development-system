@@ -1,6 +1,6 @@
 # Proposed amendment A21 — provisional reliance on a subject with no acting acceptance (SD-125, SD-302, SD-306, SD-308)
 
-**Draft revision 5c, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
+**Draft revision 5d, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
 - leg 1: §19.2, `LEGACY(p)`;
 - leg 2: §19.5, the reconstructed ancestor, realized by option (B) as SD-306 decides and SD-308 narrows;
 - leg 3: §20.2, `EXTERNAL`.
@@ -17,6 +17,11 @@ Governing SSDP 7.2.1. Author: Claude (Opus 5.5), Claude-family AI, D3 author.
   `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` (blob `1ef3aa4b`). Both are unchanged since `0044ef3c`.
 - **A20:** the A20 (`REREVIEW`) amendment is drafted in parallel and takes S-45. This draft touches no `REREVIEW` or
   row 2 text; SD-307 is A20's.
+
+**Revision 5d change note.** Applies the two notes of Codex's PASS delta check of revision 5c
+(`scratch-l9-2026-11-20/7b0-slice2/CODEX-A21-5C-DELTA.md`): the §3 bullet's heading names the ordinary §5.5 equation;
+C2-10's `P` control asserts the decision's currency separately, uses a domain-required subject gate, and cites
+`test_gate_slice2b.py`'s signed schema-2 frame control. Wording and cell detail only.
 
 **Revision 5c change note.** Applies the notes of the same-family check of revision 5b
 (`scratch-l9-2026-11-20/A21-REV5B-CHECK-CLAUDE.md`, PASS with notes): R18's fixture route now uses a passing
@@ -303,7 +308,7 @@ The decisions:
   triple that meets `ACC`'s tenure term, which is (c)'s `ten`. So (c) implies that no member of `ACC(s)` acts, which
   is the fallback's acting test. A pending or abandoned frame member may remain in `ACC(s)`, as in legs 1 and 3 (R-1).
   `UNGOVERNED` has no acceptance kind, so `ACC` is always empty there.
-- **An acting member disables the fallback; validity is still the join (all legs).** When some member of `ACC(s)`
+- **An acting member disables the fallback; validity follows the ordinary §5.5 equation (all legs).** When some member of `ACC(s)`
   acts, `j₀` is absent and `valid(s)` is the full ordinary §5.5 equation: the join over `ACC(s)` and the factors
   outside it (`base`, `ok`, `qual`), each member's term with its kinds, gates and evidence. An acting member that is
   not current contributes `current = F` to the join and is never replaced by `P`; the value is `F`, `P` or `T` as
@@ -657,7 +662,11 @@ needed for `T`, and the old one never revives.
     equation, with three controls: `T` (the natural carrier configuration), `P` (a required gate whose only eligible
     decision is `QUALIFIED`, `Support.gterm`, as `test_support.py` `GateTerm` asserts for an ordinary acceptance; on
     `/4` the domain policy must name `gate_holders`, or the eligible set is empty and the term `F`, and the cell
-    asserts that the eligible set is exactly that decision and every other factor is `T`) and `F` (a required gate
+    asserts that the eligible set is exactly that decision, asserts that decision's currency `T` separately so a
+    stale singleton cannot stand in for the gate cap, and asserts every other factor is `T`; the `P` and `F` controls
+    use a domain-required subject gate, not the carrier item's discharge gates, which catalogue §10.4 and
+    `items.py::_subject_term_parts` bind to the item; `test_gate_slice2b.py::Native.test_g01q_supports_provisionally_and_never_discharges`
+    is a signed schema-2 frame control for a `QUALIFIED` decision) and `F` (a required gate
     missing, as in R15). That acceptance is in `ACC(s)`, so these check the ordinary
     equation only and do not isolate (c). In the
     enacted state, (c) is isolated by a passing acceptance of `s` that acts but is not in `ACC(s)`, such as an
