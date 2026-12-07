@@ -2436,6 +2436,29 @@ The decisions:
 
 Not built: `REREVIEW`, A20, A21.
 
+**160. SD-306's tenure clause narrowed (2026-12-07).** The cross-family check of A20 revision 1 and A21 revision 3 (Codex, assigned
+`gpt-6.2-sol`, at `claude/a20-a21-check` `c55c386e`; `scratch-l9-2026-11-20/7b0-slice2/CODEX-A20-A21-CHECK.md`) returned NO-PASS on
+both. In Part 2 it sustained SC-A21-1 and raised a SERIOUS CHALLENGE against SD-306's literal tenure clause (A21 §2 R-6): a cutover
+carrier can record a prospective passing acceptance in its `NATIVE` frame that is never enacted (pending or abandoned). That acceptance
+never acts, yet the literal clause would turn the fallback from P to F, possibly for the rest of the tenure, against Manual §5.2, which
+lets only acting records support or withdraw support. The stakeholder had already been told the author's drafts carried a literal and a
+narrowed reading of R-6. The author asked in the session:
+
+> Sol's check of A21 raised a SERIOUS CHALLENGE against SD-306's tenure clause (R-6), and A21 can't be repaired until you choose a reading. Read literally, any passing acceptance admitted in the subject's tenure turns the reconstructed-ancestor fallback from P to F. That includes one a cutover carrier recorded but never enacted, which may be pending or abandoned. Manual §5.2 says only acting records support or withdraw support, so the literal reading conflicts with it. Under the narrowed reading, a passing acceptance counts only if it acts in the evaluated state. The adverse in-tenure test and (d)'s standing-adverse protection stay literal, and A13's fenced case stays F. Both Sol and the same-family checker prefer the narrowed reading. Which reading should A21 use?
+
+The options shown were "Narrowed (Recommended)" and "Literal, with exception". The stakeholder chose:
+
+> Narrowed (Recommended)
+
+The decision:
+- **SD-308 (amends SD-306's tenure clause):** in SD-306's condition "no `ACCEPTANCE` of any outcome, on any triple of the subject, is
+  admitted at or after its tenure start or bound to it (§7.6)", a **passing** acceptance counts only if it acts in the evaluated state.
+  An adverse acceptance keeps the literal in-tenure or bound test, and the exact-triple standing adverse protection is unchanged. The
+  tenure test for a prospective `/4` frame is stated explicitly through the existing own-enactment filter. A13's fenced subject stays F.
+  No Manual exception to §5.2 is made. The rest of SD-306 stands.
+
+Not built: `REREVIEW`, A20, A21.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
