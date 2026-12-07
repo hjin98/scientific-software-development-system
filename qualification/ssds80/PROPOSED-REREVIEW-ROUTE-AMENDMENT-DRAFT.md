@@ -1,5 +1,9 @@
 # Proposed amendment A20 — a route for a passing item-level answer withdrawn by a revoked adverse supersession
 
+**Revision 2a.** Applies the same-family check of revision 2 (`scratch-l9-2026-11-20/A20-REV2-CHECK-CLAUDE.md`, PASS):
+N1, the §10.2 row's precedence clause says "not derived while"; N2, the lifecycle lines and S-45 name both edits to
+A13's row; N3, the Manual §10.3 insert moves to the paragraph's end.
+
 **Revision 2.** Applies the cross-family check's Part 1 NO-PASS
 (`scratch-l9-2026-11-20/7b0-slice2/CODEX-A20-A21-CHECK.md`):
 - B1: the catalogue §10.2 row's admissibility sentence now says that §8.3 step 7 reads the judgment's bound
@@ -194,7 +198,7 @@ owed. Older checkpoints are rejected. No admitted record, wire grammar or refusa
 
 **C §10.2**, replace the `REREVIEW(target, lost)` row's first cell text with:
 
-> a partitioned item's item-level `REVIEW` (§13.7) whose answer `lost` is adverse and `REVOKED` by an upheld challenge, whether it names no part or a part, a human's included (SD-243); and, for one whose answer is passing and superseded, each **live successor** `lost` of that answer that is an adverse review `REVOKED` by an upheld challenge (SD-299, amendment A20). The live successors of an answer are the records, other than the answer, reached from it through records acting in the state that name it, or a record so reached, in `supersedes` on the same target, and not superseded there; the register's row 2 (a) revalidates the same records when they are lost passing reviews. Supersession is unchanged (§5.2, §5.5, §5.10): the superseded passing answer stays the answer and never becomes current again. It has no answer kind: no judgment answers it. §8.3 step 7's answered refusal reads the judgment's bound obligation, so a review bound to it is admissible, while a passing review bound to the item-level `REVIEW`, which stays answered (by `lost` in the first form, by the superseded passing answer in the second), is refused (`OBLIGATION_ANSWERED`) unless it is a supersession step 3 authorizes. A qualifying re-review bound to it discharges the item-level `REVIEW` (§10.4). It is not derived while a passing review on that target whose only failing term is an open challenge would otherwise qualify (register S-30 invariant (ii)), and the G2 register orders it after row 2 (a)'s `REVALIDATE` (S-45; SD-301). It ends when that `REVIEW` discharges, when a standing adverse item-level review exists (then route 4 or the named parts' routes, §10.4), when a part's outputs move (§13.7's wait), or, for a live successor, when `lost` is no longer one. Its brief carries the challenge and its upholding, and, for a live successor, names the superseded answer; its judge follows the Dispatcher's preference after a revocation (SD-245)
+> a partitioned item's item-level `REVIEW` (§13.7) whose answer `lost` is adverse and `REVOKED` by an upheld challenge, whether it names no part or a part, a human's included (SD-243); and, for one whose answer is passing and superseded, each **live successor** `lost` of that answer that is an adverse review `REVOKED` by an upheld challenge (SD-299, amendment A20). The live successors of an answer are the records, other than the answer, reached from it through records acting in the state that name it, or a record so reached, in `supersedes` on the same target, and not superseded there; the register's row 2 (a) revalidates the same records when they are lost passing reviews. Supersession is unchanged (§5.2, §5.5, §5.10): the superseded passing answer stays the answer and never becomes current again. It has no answer kind: no judgment answers it. §8.3 step 7's answered refusal reads the judgment's bound obligation, so a review bound to it is admissible, while a passing review bound to the item-level `REVIEW`, which stays answered (by `lost` in the first form, by the superseded passing answer in the second), is refused (`OBLIGATION_ANSWERED`) unless it is a supersession step 3 authorizes. A qualifying re-review bound to it discharges the item-level `REVIEW` (§10.4). It is not derived while a passing review on that target whose only failing term is an open challenge would otherwise qualify (register S-30 invariant (ii)), and it is not derived while row 2 (a) derives a `REVALIDATE` for the same item-level `REVIEW` (G2 register S-45; SD-301). It ends when that `REVIEW` discharges, when a standing adverse item-level review exists (then route 4 or the named parts' routes, §10.4), when a part's outputs move (§13.7's wait), or, for a live successor, when `lost` is no longer one. Its brief carries the challenge and its upholding, and, for a live successor, names the superseded answer; its judge follows the Dispatcher's preference after a revocation (SD-245)
 
 The holder cell (`reviewer`) is unchanged. This row is the single trigger definition for both forms. Its
 admissibility sentence corrects A13's accepted wording ("reads the item-level `REVIEW`, not it"): step 7 and
@@ -210,8 +214,8 @@ answer `lost` is revoked by an upheld challenge, which no judgment answers" with
 
 > `REREVIEW(target, lost)` after a partitioned item's adverse item-level answer `lost` is revoked by an upheld challenge, or, for its passing item-level answer that is superseded, each live successor `lost` of that answer (catalogue §10.2) that is an adverse review so revoked *[Amendment A20, SD-299.]*, which no judgment answers
 
-**M §10.3**, in "Answered judgment obligations", after "the re-review `REREVIEW` derives (§10.2) *[Amendment A13,
-SD-243.]*." insert:
+**M §10.3**, at the end of "Answered judgment obligations", after "only when its task ended with no admitted
+judgment." insert (placed there so the paragraph's "It stays unanswered" keeps its referent):
 
 > A partitioned item's passing item-level answer whose live successor (catalogue §10.2) is an adverse review that an upheld challenge revoked stays the answer and takes `REREVIEW` too. Either form derives only as catalogue §10.2's row and the G2 register's precedence (S-45) condition it *[Amendment A20, SD-299, SD-301.]*.
 
@@ -219,7 +223,7 @@ SD-243.]*." insert:
 
 **Header lines on acceptance** (as `3e69545c` applied A19; `<...>` are filled at acceptance):
 - front matter, after `amendment_a19`:
-  `amendment_a20: accepted (SD-299, SD-301, <SD-n>; stakeholder decision record items 157, <m>) after <checks>; REREVIEW also reaches a partitioned item's passing item-level answer superseded by an adverse review later revoked, through the answer's live successor, on ssds-rules/4 (§10.2, §10.3); resolves SERIOUS CHALLENGE SC-RR-1 on /4`
+  `amendment_a20: accepted (SD-299, SD-301, <SD-n>; stakeholder decision record items 157, <m>) after <checks>; REREVIEW also reaches a partitioned item's passing item-level answer superseded by an adverse review later revoked, through the answer's live successor, on ssds-rules/4 (§10.2, §10.3); edits A13's catalogue §10.2 row twice (the answered refusal reads the bound obligation; S-30 (ii) stated); resolves SERIOUS CHALLENGE SC-RR-1 on /4`
 - append to `amendments_accepted`: `; <SD-n> (item <m>), A20 passed by <checks> and accepted on proposal blob <blob> against Manual blob <blob>, applied verbatim with these lifecycle lines`
 - status block, after `AMENDMENT A19`:
 
@@ -227,7 +231,8 @@ SD-243.]*." insert:
 AMENDMENT A20: ACCEPTED (<SD-n>, <date>), after <checks>: REREVIEW(target, lost) also follows a partitioned item's
           passing item-level answer that is superseded, with lost each live successor of it that is an adverse
           review revoked by an upheld challenge (§10.2, §10.3) (SD-299). The supersession rules are unchanged. It
-          answers SERIOUS CHALLENGE SC-RR-1 on ssds-rules/4. Its catalogue text (§10.2, §10.3) is applied with it and
+          answers SERIOUS CHALLENGE SC-RR-1 on ssds-rules/4. It edits A13's catalogue §10.2 row twice: the answered
+          refusal reads the judgment's bound obligation, and S-30 (ii) is stated. Its catalogue text (§10.2, §10.3) is applied with it and
           binds through G2 register revision 19's S-45, which also carries SD-301's precedence.
 ```
 
@@ -252,8 +257,8 @@ with SD-307 (item 159) for `/1`-`/3`; A20's text and this row come back for acce
 - Revision 11 row 2 (a) is unchanged.
 - The first `REREVIEW` form's trigger (revision 11 row 2 (b), A13) is unchanged, but its derivation takes SD-301's
   precedence, so it is not derived in H3.
-- Under Q-A20-3, A20's catalogue row also states S-30 (ii) for that form. This is an edit to A13's accepted
-  catalogue row text. Detailed reading:
+- A20 edits A13's accepted catalogue row text twice: its admissibility sentence now says §8.3 step 7 reads the
+  judgment's bound obligation (cross-family check B1), and, under Q-A20-3, the row states S-30 (ii) for that form. Detailed reading:
 [A20 draft §2](../../qualification/ssds80/PROPOSED-REREVIEW-ROUTE-AMENDMENT-DRAFT.md#2-the-route); D4 detailing: the
 REREVIEW detailing's revision 3 (owed).
 
