@@ -1,6 +1,6 @@
 # Proposed amendment A21 — provisional reliance on a subject with no acting acceptance (SD-125, SD-302, SD-306, SD-308)
 
-**Draft revision 5a, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
+**Draft revision 5b, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
 - leg 1: §19.2, `LEGACY(p)`;
 - leg 2: §19.5, the reconstructed ancestor, realized by option (B) as SD-306 decides and SD-308 narrows;
 - leg 3: §20.2, `EXTERNAL`.
@@ -17,6 +17,12 @@ Governing SSDP 7.2.1. Author: Claude (Opus 5.5), Claude-family AI, D3 author.
   `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` (blob `1ef3aa4b`). Both are unchanged since `0044ef3c`.
 - **A20:** the A20 (`REREVIEW`) amendment is drafted in parallel and takes S-45. This draft touches no `REREVIEW` or
   row 2 text; SD-307 is A20's.
+
+**Revision 5b change note.** Applies the blocker of Sol's bounded recheck of revision 5a
+(`scratch-l9-2026-11-20/7b0-slice2/CODEX-A20-A21-RECHECK.md`, Part 2): where a member of `ACC(s)` acts, R-6, §3,
+R10, the catalogue paragraph, the Manual/catalogue §5.5, §19.2 and §20.2 summaries, S-46 and the row note now give
+the full ordinary §5.5 equation (`T`, `P` or `F`) instead of a binary shortcut; X9 uses `current(old) = F`; C2-10
+adds an ordinary `P` control; R18's cell names `test_a18_edges.py` `Tenure` as a fixture route.
 
 **Revision 5a change note.** Applies the recheck of revision 5 (`scratch-l9-2026-11-20/A21-REV5-RECHECK-CLAUDE.md`,
 PASS with notes): C2-10's gate-missing case checks the join only, not (c) (R1); the "not in `ACC(s)`" isolation is
@@ -259,8 +265,9 @@ The decisions:
     act in the admitted state, so it no longer turns `P` to `F` there (R10). In its own frame it acts and passes the
     filter, and once its enactment integrates it acts in every later admitted state, counting when admitted in the
     tenure or bound to it. In both states the fallback is off: by the acting test where the acceptance is in
-    `ACC(s)` (on the current triple), otherwise by (c). The value is then ordinary validity: `T` when the acceptance
-    is current with its kinds, gates and evidence, else `F`.
+    `ACC(s)` (on the current triple), otherwise by (c). `valid(s)` is then the full ordinary §5.5 equation, factors
+    outside the join included: `T` when everything is `T`, `F` with a required gate missing, and `P` where an
+    ordinary factor caps it (a `QUALIFIED` gate decision's `P` term, a provisional basis).
   - *A13 and R9 keep `F`.* In the fenced state the carrier's passing acceptance is bound to the new tenure (admitted
     at position 8, tenure 10) **and** acts, since its enactment integrated (P4; the recheck's P3 rerun). So (c) still
     fails and A13's fenced subject stays `F`. In R9 an earlier passing acceptance admitted in the ongoing `NATIVE`
@@ -292,10 +299,12 @@ The decisions:
   is the fallback's acting test. A pending or abandoned frame member may remain in `ACC(s)`, as in legs 1 and 3 (R-1).
   `UNGOVERNED` has no acceptance kind, so `ACC` is always empty there.
 - **An acting member disables the fallback; validity is still the join (all legs).** When some member of `ACC(s)`
-  acts, `j₀` is absent and `valid(s)` is the ordinary join over `ACC(s)`. An acting member that is not current
-  contributes `F` to that join and is never replaced by `P`, but another current member can still make the subject
-  valid. Example (X9): an import stays acting after its cited consultation is mandatorily superseded (§20.2), and a
-  later `ACCEPTED` consultation supports a fresh, current import of the same triple, so the join gives `T`.
+  acts, `j₀` is absent and `valid(s)` is the full ordinary §5.5 equation: the join over `ACC(s)` and the factors
+  outside it (`base`, `ok`, `qual`), each member's term with its kinds, gates and evidence. An acting member that is
+  not current contributes `current = F` to the join and is never replaced by `P`; the value is `F`, `P` or `T` as
+  the other members and factors give it. Example (X9): an import stays acting after its cited consultation is
+  mandatorily superseded (§20.2), so `current(old) = F`, and a later `ACCEPTED` consultation supports a fresh,
+  current import of the same triple, so the join gives `T`.
 - **A status record on a `LEGACY` subject** changes nothing: term (1) gives `P` whatever its status, and term (3)
   does not apply.
 - **Why (d) names only an adverse `ACCEPTANCE` and a gate `REJECT` (RN7).** Leg 2's `j₀` stands in for the acceptance
@@ -362,10 +371,11 @@ Append to **C §5.5**, after the paragraph "A19 effect 1 — LEGACY subject vali
 >    which makes its applying set non-empty. That set is contained in (b)'s, since it holds only records that meet
 >    the same conditions, keep `cont` and apply through current hops, and a current hop has `base` above `F`.
 >
-> When some member of `ACC(s)` acts, `j₀` is absent and the value is the join over `ACC(s)` as before. An acting
-> import or acceptance that is not current contributes `F` to that join and is never replaced by `P`; the subject
-> can still be valid through another current member. That covers one withheld after a loss boundary, superseded, under
-> a standing challenge, or made non-current by a mandatory supersession of its consultation.
+> When some member of `ACC(s)` acts, `j₀` is absent and `valid(s)` is the full equation above, unchanged, factors
+> outside the disjunction included. An acting import or acceptance that is not current contributes `current = F`
+> to the disjunction and is never replaced by `P`; the value is whatever the other members and factors give. That
+> covers one withheld after a loss boundary, superseded, under a standing challenge, or made non-current by a
+> mandatory supersession of its consultation.
 >
 > `prov` and the acting test read only constants of the solve: S0 and S1 facts (mode, kind, `ACC`'s membership,
 > `acts`, outcomes, supersession, the status records' standing, counting, scope interval and revisions,
@@ -382,15 +392,15 @@ In **M §5.5**, after "… whether or not that obligation is still required." ap
 > - an `EXTERNAL` subject, unless an adverse consultation of its current triple acts unsuperseded;
 > - a reconstructed ancestor (§19.5), whose required human gates are then not read.
 >
-> An acceptance in `ACC(s)` that acts disables this fallback even when it is not current; validity is then the
-> ordinary join over `ACC(s)`, so the subject is invalid unless another acceptance there is current.
+> An acceptance in `ACC(s)` that acts disables this fallback even when it is not current; validity then follows the
+> ordinary rule above, in which that acceptance supports nothing.
 
 In **M §19.2 and C §19.2**, replace the two sentences beginning "Catalogue §§5.5 and 10.4 own A19's subject and item
 rules." with:
 
 > Catalogue §§5.5 and 10.4 own A19's subject and item rules; catalogue §5.5's A21 rule makes that reliance `P`
-> (SD-125). An acting import that is no longer current disables that fallback, so the subject is invalid unless
-> another import is current.
+> (SD-125). An acting import that is no longer current disables that fallback, and supports nothing; validity then
+> follows the ordinary rule.
 
 In **M §19.3**, replace "A status record carries no independence requirement and makes nothing valid: it is a fact
 that other rules read (cutover condition 1, §19.5), and every acceptance and gate those rules also require keeps its
@@ -432,8 +442,8 @@ In **M §20.2 and C §20.2**, replace "Without one, native reliance on the exter
 
 > Without one, native reliance on the external unit is provisional (catalogue §5.5, A21), unless a consultation of
 > its current triple with an adverse outcome acts unsuperseded. An import that acts but is no longer current, as
-> after a mandatory supersession below, disables that fallback, so reliance is invalid unless another import is
-> current.
+> after a mandatory supersession below, disables that fallback and supports nothing; validity then follows the
+> ordinary rule.
 
 **Lifecycle lines on acceptance**, in A19's format:
 - a front-matter line `amendment_a21: accepted (SD-…; stakeholder decision record item …); …`;
@@ -454,14 +464,14 @@ owed. Recommended: one row for all of A21, so its activation and terms bind in o
 
 | Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
 |---|---|---|---|---|
-| §5.5 A21 terms (1)-(3); §19.2, §19.3, §19.5 first paragraph, §20.2 (S-46, A21) | **ACCEPT, proposed register application of A21 once accepted.** *Lifecycle:* proposed with A21; applied at the next G2 revision only after A21's acceptance, binding every build from then; SC-G2 stays open, failing closed, until A21 is built (SD-302). In `valid(s)`, when no member of `ACC(s)` acts and one of terms (1)-(3) holds (they are disjoint by kind and mode), one `P` member `j₀` joins the disjunction, with kinds and evidence binding, gates under A19's mode rule, and gates empty under term (3). When a member acts, validity is the ordinary join over `ACC(s)`. Term (3) reads standing counting status records and equivalences' `base` only (bridging by §19.3's applicability walk with `base > F` hops), never `reconstruction_status`; S3 views and enactment conditions keep reading that status. Both its exact-triple record and its bridged records meet §19.3's scope-interval, pre-record source-occurrence, per-unit scope and endpoint, counting and standing conditions. Its exact-triple record must hold across every loss boundary (`cont`), while withheld lower bridged records still count. Its minimum is `reconstruction_minimum`, else the §0.6 default, and none elsewhere. Its tenure clause applies `ACC`'s tenure term to every triple of `s`, with the own-enactment filter in a `/4` frame that starts the tenure: an adverse `ACCEPTANCE` blocks when in tenure or bound, a passing one only when it also acts (SD-308). In a new-tenure frame, as after its integration, an earlier tenure's adverse acceptance on another triple does not block; (d) keeps the exact-triple one. A standing adverse `ACCEPTANCE` or gate `REJECT` on the exact triple blocks. Term (2) is blocked by an acting, unsuperseded adverse consultation. The terms are disjoint. Schema-2 `ssds-rules/4` only. | §5.5, §19.2, §19.3, §19.5, §20.2 (A21) | the §6 cells and mutants, through real Admission, derivation and status consumers; cold and warm replay | SC-G2 (SD-125); SC-A21-1 (SD-306, SD-308); Q13 E-1 and E-4, Q14's reliance row, E-3 on `/4`, GR6's fixture half; S-5 row's "SC-G2's threshold stays its own amendment's" reconciled to "term (3)'s minimum is the cutover minimum" |
+| §5.5 A21 terms (1)-(3); §19.2, §19.3, §19.5 first paragraph, §20.2 (S-46, A21) | **ACCEPT, proposed register application of A21 once accepted.** *Lifecycle:* proposed with A21; applied at the next G2 revision only after A21's acceptance, binding every build from then; SC-G2 stays open, failing closed, until A21 is built (SD-302). In `valid(s)`, when no member of `ACC(s)` acts and one of terms (1)-(3) holds (they are disjoint by kind and mode), one `P` member `j₀` joins the disjunction, with kinds and evidence binding, gates under A19's mode rule, and gates empty under term (3). When a member acts, `j₀` is absent and validity is the full ordinary §5.5 equation. Term (3) reads standing counting status records and equivalences' `base` only (bridging by §19.3's applicability walk with `base > F` hops), never `reconstruction_status`; S3 views and enactment conditions keep reading that status. Both its exact-triple record and its bridged records meet §19.3's scope-interval, pre-record source-occurrence, per-unit scope and endpoint, counting and standing conditions. Its exact-triple record must hold across every loss boundary (`cont`), while withheld lower bridged records still count. Its minimum is `reconstruction_minimum`, else the §0.6 default, and none elsewhere. Its tenure clause applies `ACC`'s tenure term to every triple of `s`, with the own-enactment filter in a `/4` frame that starts the tenure: an adverse `ACCEPTANCE` blocks when in tenure or bound, a passing one only when it also acts (SD-308). In a new-tenure frame, as after its integration, an earlier tenure's adverse acceptance on another triple does not block; (d) keeps the exact-triple one. A standing adverse `ACCEPTANCE` or gate `REJECT` on the exact triple blocks. Term (2) is blocked by an acting, unsuperseded adverse consultation. The terms are disjoint. Schema-2 `ssds-rules/4` only. | §5.5, §19.2, §19.3, §19.5, §20.2 (A21) | the §6 cells and mutants, through real Admission, derivation and status consumers; cold and warm replay | SC-G2 (SD-125); SC-A21-1 (SD-306, SD-308); Q13 E-1 and E-4, Q14's reliance row, E-3 on `/4`, GR6's fixture half; S-5 row's "SC-G2's threshold stays its own amendment's" reconciled to "term (3)'s minimum is the cutover minimum" |
 
 ## 5. Populations: before and after
 
 "Before" is today on every system. "After" is on the A21 route (schema-2 `/4`); on `/1`-`/3` and schema-1 `/4`
 every row stays as "Before". Each row assumes every other term holds unless stated. For leg 2, "≥ min" means at
 least the domain's cutover minimum (default `RECONSTRUCTED` for D1-D3, `PARTIAL` for D4). Rows L3, L4, X3 and N3
-assume no other qualifying member of `ACC(s)` is current; with one, the join gives that member's value (X9).
+assume no other qualifying member of `ACC(s)` is current; with one, the ordinary equation gives the value (X9).
 
 **Leg 1, `LEGACY(p)`.**
 
@@ -495,7 +505,7 @@ assume no other qualifying member of `ACC(s)` is current; with one, the join giv
 | X6 | no import, only `UNQUALIFIED` consultations, or none | `F` | `P` |
 | X7 | in `LEGACY(p)` mode, no import, an acting unsuperseded adverse consultation | `F` | `F`. Term (1) excludes `EXTERNAL`; revision 1 gave `P` |
 | X8 | no import, an adverse consultation followed by an `ACCEPTED` re-consultation of the same triple | `F` | `F` (fails closed; an import gives `T`; owner confirmation asked, §7 item 11) |
-| X9 | restored import: X3's import stays acting after its consultation's mandatory supersession, and a later `ACCEPTED` consultation supports a fresh, current import of the same triple | `T` | `T` (an acting member disables the fallback; the join gives `T`) |
+| X9 | restored import: X3's import stays acting after its consultation's mandatory supersession, and a later `ACCEPTED` consultation supports a fresh, current import of the same triple | `T` | `T` (an acting member disables the fallback; `current(old) = F`, the fresh import gives `T`) |
 
 **Notes on the `EXTERNAL` rows.**
 - **X6 (RN1).** Only an adverse consultation may supersede a consultation (`authorize._supersession_authorized`). So
@@ -527,7 +537,7 @@ assume no other qualifying member of `ACC(s)` is current; with one, the join giv
 | R7 | carry-only, monotone case (P1b): no record on the exact triple, a record ≥ min carried by a current equivalence | `F` | `F` ((a) fails) |
 | R8 | fenced changed cutover subject on the returned bytes; the cutover's record names them; the carrier's prospective passing acceptance is bound to the tenure and acts (A13; P3, P4) | `F` | `F` ((c): bound and acting) |
 | R9 | `NATIVE` subject with an acting passing acceptance in its tenure, later edited, with a fresh exact-triple status record ≥ min | `F` | `F` ((c); early cutoff kept) |
-| R10 | a passing frame `ACCEPTANCE` of `s` admitted in its tenure, its enactment pending or abandoned, e.g. a cutover carrier's prospective acceptance of an `UNGOVERNED` `s` | `F` | `P` in the admitted state (it does not act, SD-308); in its own frame and once its enactment integrates it acts, so the fallback is off and the value is ordinary validity (`T` when it is current with its kinds, gates and evidence) |
+| R10 | a passing frame `ACCEPTANCE` of `s` admitted in its tenure, its enactment pending or abandoned, e.g. a cutover carrier's prospective acceptance of an `UNGOVERNED` `s` | `F` | `P` in the admitted state (it does not act, SD-308); in its own frame and once its enactment integrates it acts, so the fallback is off and the value is the full ordinary equation (`T` when all is `T`, `P` where an ordinary factor caps it, `F` with a required gate missing) |
 | R10a | R10 with an adverse frame `ACCEPTANCE` instead | `F` | `F` in the admitted state, in its own frame and after its own integration (adverse: the literal in-tenure test). After another enactment starts a new tenure of `s`, and in such an enactment's frame, it meets no `ten` and does not block through (c) |
 | R11 | standing adverse `ACCEPTANCE` on the exact triple from before `τ(s)`, or a standing gate `REJECT` there | `F` | `F` ((d)) |
 | R12 | only an investigator's or agent's status record (not counting) | `F` | `F` |
@@ -638,9 +648,11 @@ needed for `T`, and the old one never revives.
   - pending: R10's passing frame acceptance gives `P` in the admitted state;
   - abandoned: the same after its enactment is abandoned or replaced;
   - own frame and enacted: in the frame of its own enactment, and once that enactment integrates, the acceptance
-    acts, so the fallback is off. The cell asserts that `j₀` is absent and that the value equals ordinary validity
-    (`T` in the natural carrier configuration). It also checks an ordinary value of `F` (a required gate missing,
-    as in R15); that acceptance is in `ACC(s)`, so this checks the join only and does not isolate (c). In the
+    acts, so the fallback is off. The cell asserts that `j₀` is absent and that the value equals the ordinary
+    equation, with three controls: `T` (the natural carrier configuration), `P` (a required gate whose only eligible
+    decision is `QUALIFIED`, `Support.gterm`, as `test_support.py` `GateTerm` asserts for an ordinary acceptance)
+    and `F` (a required gate missing, as in R15). That acceptance is in `ACC(s)`, so these check the ordinary
+    equation only and do not isolate (c). In the
     enacted state, (c) is isolated by a passing acceptance of `s` that acts but is not in `ACC(s)`, such as an
     `ADMITTED` one on an older triple admitted in the new tenure (R9's shape), asserting `F`. In the own cutover
     frame a frame acceptance must name the frame's current triple (`authorize._acceptance_target`,
@@ -653,7 +665,9 @@ needed for `T`, and the old one never revives.
     `ADMITTED` passing `ACCEPTANCE` admitted in its current tenure, followed by a proposal, a carrier and the
     cutover record. In the cutover frame the cell first asserts `prospective_tenure`, that the frame's
     `State.tenure` is at or below the acceptance's position, that the acceptance acts, and that (a), (b) and (d)
-    hold there; it then checks `P`. A forecast; its signed execution is owed at build.
+    hold there; it then checks `P`. A fixture route exists: `test_a18_edges.py` `Tenure` composes `SchemaTwo` with
+    `Recut`, with a pre-cutover admitted acceptance and `first()`. A forecast; its signed execution, with (a), (b),
+    no acting `ACC` member and every other factor needed for `P`, is owed at build.
 - **C2-11:** R11, a pre-tenure adverse `ACCEPTANCE`, and a gate `REJECT`.
 - **C2-12:** R15, an acceptance without its gate lowers `P` to `F`.
 - **C2-13:** X7 and L15, the disjointness of the terms. X7 is built by the genesis route (§5 notes): a `/4` fixture
