@@ -419,6 +419,108 @@ class Histories(HistoryTools):
         self.assertEqual((r["revalidate"], r["rereview"], r["coordinate"], r["disagreement"], r["ready"]),
                          ([], [], [], [], []))
 
+    # -- A20 draft premises (qualification/ssds80/PROPOSED-REREVIEW-ROUTE-AMENDMENT-DRAFT.md) --------------------------
+
+    def test_a20_h2_two_live_successors_strand(self):
+        """A20 premise: H2 with two live successors (the "multiple tips" SD-299 names).
+
+        Steps: a human's unbound passing answer P1. Its author's adverse A2 superseding P1, and the same author's
+        second adverse A2b (a different basis) also superseding P1. A2 revoked, then A2b revoked.
+        Observed:
+        - Admission refuses neither supersession: a record already superseded can be superseded again, so the
+          chain row 2 (a) walks branches, and P1 has two live successors.
+        - While either adverse successor stands, the item-level ``REVIEW`` reads ``REFUSED``.
+        - Once both are revoked the state equals H2's: ``ANSWERED`` by P1, ``OPEN``, no route of any kind.
+        Bears on: A20's "each live successor" (one route per revoked adverse live successor)."""
+        p1 = self.answer_item(human=True, outcome="PASS")
+        got, a2 = self.offer_human(self.superseding("NO_PASS", p1["id"]), self.original_second)
+        self.admitted(got)
+        got, a2b = self.offer_human(self.superseding("NO_PASS", p1["id"], read=True), self.original_second)
+        self.admitted(got)
+        self.assertEqual(sorted(self.w().s.supersessions[p1["id"]]), sorted([a2["id"], a2b["id"]]))
+        self.revoke(a2["id"])
+        self.assertEqual(self.routes()["discharge"], "REFUSED")
+        self.revoke(a2b["id"])
+        self.assertEqual([self.facts(x["id"]) for x in (p1, a2, a2b)],
+                         [("PASS", "CLEAR", True), ("NO_PASS", "REVOKED", False), ("NO_PASS", "REVOKED", False)])
+        r = self.routes()
+        self.assertEqual((r["answer"], r["discharge"], r["review"], r["item"]),
+                         (p1["id"], "OPEN", ["ANSWERED"], ("OPEN", "item-level-review")))
+        self.assertEqual((r["revalidate"], r["rereview"], r["coordinate"], r["disagreement"], r["ready"]),
+                         ([], [], [], [], []))
+
+    def a3_neighbour(self, revoke_original):
+        a1 = self.answer_item(human=True, outcome="NO_PASS")
+        if revoke_original:
+            self.revoke(a1["id"])
+        got, p2 = self.offer_human(self.superseding("PASS", a1["id"]), self.original_second)
+        self.admitted(got)
+        self.assertEqual(self.routes()["item"], ("DISCHARGED", "discharged"))
+        got, a3 = self.offer_human(self.superseding("NO_PASS", p2["id"]), self.original_second)
+        self.admitted(got)
+        self.assertEqual(self.routes()["discharge"], "REFUSED")
+        self.revoke(a3["id"])
+        return a1, p2, a3
+
+    def test_a20_a3_neighbour_with_revoked_original_strands(self):
+        """A20 premise: the round-238 check's A1 -> P2 -> adverse A3 -> revocation neighbour, A1 revoked.
+
+        Steps: a human's adverse answer A1, revoked. Its author's passing P2 superseding A1 (the item reads
+        ``DISCHARGED``). The same author's adverse A3 superseding P2 (``REFUSED`` meanwhile). A3 revoked.
+        Observed: the answer is still A1, a ``REVOKED`` ``NO_PASS``. Row 2 (a) derives nothing, since its live record
+        is the adverse A3. No route of any kind: SD-243's strand at the base. Revision 11 row 2 (b)'s literal
+        premise holds, so the literal build gives ``REREVIEW(target, A1)``, and SD-301 keeps it (row 2 (a) supplies
+        no route)."""
+        a1, p2, a3 = self.a3_neighbour(revoke_original=True)
+        self.assertEqual([self.facts(x["id"]) for x in (a1, p2, a3)],
+                         [("NO_PASS", "REVOKED", True), ("PASS", "CLEAR", True), ("NO_PASS", "REVOKED", False)])
+        r = self.routes()
+        self.assertEqual((r["answer"], r["discharge"], r["review"], r["item"]),
+                         (a1["id"], "OPEN", ["ANSWERED"], ("OPEN", "item-level-review")))
+        self.assertEqual((r["revalidate"], r["rereview"], r["coordinate"], r["disagreement"], r["ready"]),
+                         ([], [], [], [], []))
+
+    def test_a20_a3_neighbour_with_unrevoked_original_reads_route_4(self):
+        """A20 premise: the same neighbour with A1 never revoked.
+
+        Observed: the supersession chain's last record, A3, no longer stands, so A1 stands adverse again
+        (``stands⁻``), as in H1. The item-level ``REVIEW`` reads ``REFUSED`` and the item takes route 4's
+        ``COORDINATE`` beside ``ADJUDICATE_DISAGREEMENT(A1)``. No ``REREVIEW`` is wanted."""
+        a1, p2, a3 = self.a3_neighbour(revoke_original=False)
+        self.assertTrue(self.w().d.j.stands_adverse(a1["id"]))
+        r = self.routes()
+        self.assertEqual((r["answer"], r["discharge"], r["review"]), (a1["id"], "REFUSED", []))
+        self.assertEqual(r["item"], ("OPEN", "COORDINATE:item-level-no-part"))
+        self.assertEqual(r["disagreement"], [a1["id"]])
+        self.assertEqual((r["revalidate"], r["rereview"]), ([], []))
+
+    def test_a20_unrevoked_adverse_answer_with_revoked_passing_successor_reads_route_4(self):
+        """A20 premise: the detailing's RR-10 "unrevoked answer" control, observed at the base.
+
+        Steps: a human's adverse answer A1, never revoked. Its author's passing S superseding A1 (the item reads
+        ``DISCHARGED``). S revoked.
+        Observed: S no longer stands, so A1 stands adverse again (``stands⁻``), as in H1. The item-level ``REVIEW``
+        reads ``REFUSED``, row 2 (a) derives nothing for it, and the item takes route 4's ``COORDINATE``. A1 derives
+        two ``ADJUDICATE_DISAGREEMENT`` obligations, one per passing record it vetoes (catalogue §5.10 (f)): the one
+        H1 shows, and one for S, which acts and is unsuperseded though revoked. RR-10's forecast ("``REVALIDATE(S)``
+        only") does not match the base. (The first run pinned one disagreement; the pin was widened after it.)"""
+        a1 = self.answer_item(human=True, outcome="NO_PASS")
+        got, s = self.offer_human(self.superseding("PASS", a1["id"]), self.original_second)
+        self.admitted(got)
+        self.assertEqual(self.routes()["item"], ("DISCHARGED", "discharged"))
+        self.revoke(s["id"])
+        self.assertEqual((self.facts(a1["id"]), self.facts(s["id"])),
+                         (("NO_PASS", "CLEAR", True), ("PASS", "REVOKED", False)))
+        self.assertTrue(self.w().d.j.stands_adverse(a1["id"]))
+        r = self.routes()
+        self.assertEqual((r["answer"], r["discharge"], r["review"]), (a1["id"], "REFUSED", []))
+        self.assertEqual(r["item"], ("OPEN", "COORDINATE:item-level-no-part"))
+        self.assertEqual(r["disagreement"], [a1["id"], a1["id"]])
+        vetoed = [x.params["vetoes"] for x in self.w().obligations
+                  if x.kind == "ADJUDICATE_DISAGREEMENT" and x.target.get("record") == a1["id"]]
+        self.assertIn(s["id"], vetoed)
+        self.assertEqual((r["revalidate"], r["rereview"]), ([], []))
+
 
 class Histories1(Histories, g2r11.ItemLevelBuild):
     """SC-RR-1's histories on ``ssds-rules/1``, the F1 real-ledger default."""
