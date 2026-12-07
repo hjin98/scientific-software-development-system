@@ -2408,6 +2408,34 @@ The decisions:
 
 Not built: `REREVIEW`, A20 (SD-299, SD-301), A21 (SD-302).
 
+**159. SC-A21-1 and Q-A20-1 answered (2026-12-06).** Drafting A21 (SD-302), its Claude author raised SERIOUS CHALLENGE SC-A21-1
+(`claude/a21-draft` `e13c84ba`, draft §0): SD-125's §19.5 leg, read through §19.3's reconstruction status (A11) inside `valid(s)` as
+SD-125, SD-134 and A11's proposal §5 compose it, is non-monotone in S2 currency and breaks Manual §5.6/§5.8; a status-only leg would also
+turn A13's fenced changed-cutover subject (§19.5, SD-252) from F to P. An independent Claude check sustained it and reproduced both in
+code (`scratch-l9-2026-11-20/A21-CHECK-CLAUDE.md`). Drafting A20 (SD-299, SD-301), its author found that H2 on `/1`-`/3` is not the
+strand SD-300 accepted (Q-A20-1); the A20 check agreed. The author asked in the session:
+
+> SERIOUS CHALLENGE SC-A21-1 (sustained by an independent check and reproduced in code): SD-125's §19.5 leg was to read A11's reconstruction status inside validity, but that status depends on other subjects' validity in both directions, so reliance could rise when upstream validity falls, breaking the Manual's single-fixed-point rule (§5.6), and it would also turn A13's fenced cutover from F to P. How should the leg be realized?
+>
+> Q-A20-1: your SD-300 accepted the /1-/3 strand of revoked adverse item-level answers as a known limitation. A20's history H2 (a passing answer whose live successor is a revoked adverse review) is a different strand on /1-/3, since A20 is /4-only. Add H2 to the same known limitation, with cutover to /4 as the remedy?
+
+The options shown for the first were "(B) strict surrogate (Recommended)", "(D) narrow SD-125" and "B-flat (simplest)"; for the second,
+"Yes, add it (Recommended)" and "No". The stakeholder chose, in order:
+
+> (B) strict surrogate (Recommended)
+>
+> Yes, add it (Recommended)
+
+The decisions:
+- **SD-306 (SC-A21-1):** A21's §19.5 leg is realized by option (B) of the draft's §0 (revision 1, `0926b70f`), not by reading §19.3's
+  status inside S2: reliance is provisional only when a standing counting record on the exact current triple, and every standing counting
+  record of the current scope bridged to it by acting, unvetoed equivalences of A11's three classes, reach the minimum status, and no
+  `ACCEPTANCE` of any outcome, on any triple of the subject, is admitted at or after its tenure start or bound to it (§7.6). §5.6 and A13's
+  F are kept; A11's "makes nothing valid" sentence is amended to name this reader. SC-A21-1 is answered when A21 is accepted.
+- **SD-307 (Q-A20-1):** H2 on `ssds-rules/1`-`/3` joins SD-300's known limitation, with cutover to `/4` as the remedy.
+
+Not built: `REREVIEW`, A20, A21.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
