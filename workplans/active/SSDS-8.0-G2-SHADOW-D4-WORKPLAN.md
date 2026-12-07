@@ -5,14 +5,16 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
+  revision 19 (S-45, A20's REREVIEW route for a superseded passing item-level answer and SD-301's precedence; accepted with A20 (SD-309, record item 161) after both families' checks; not built);
   revision 18 (S-44, A18 coverage investigation on request; accepted (SD-298, record item 156) after the Claude check; built at 2d75669f; A18 itself accepted and applied by SD-295, record item 155);
   revision 17 (SD-288, record item 152: S42-ADOPTION's owning package moves from slice 2 to L9h; its text's cross-family check PASS at d0197185);
   revision 16 (S-43, schema-2 gate reason codes; accepted (SD-284, record item 150) on the text checked at 31d8b801 after the Claude check and recheck and the independent Codex check and recheck; its rows bind, not built; the catalogue index applied as amendment A17; SD-281's SCHEMA_POLICY narrowing confirmed);
   revision 15 (S-42, SD-280 optional missing_record_stakeholders; accepted (SD-281, record item 149) on the text checked at 6c8ed5de after the Claude check and recheck and an independent Codex check passed; its row binds, not built; the catalogue wording applied as amendment A16; the 76 S-42 cases relabelled settled at 57de9470; all 140 batch-13 cases relabelled settled under SD-279);
   revision 14 (gate-lift Stage S batch 13's S-38 rows, amendment A14's register rows for the typed missing-record inventory, decided by SD-255, SD-261 and SD-262, record items 144 and 145, with A14 accepted (SD-272, record item 146) and applied at 038ec5d7; S-38's wording reconciled to A14 as applied; accepted (SD-279, record item 148) after its same-family check passed (on blob 49eaee39 at f42bbdfe after B1) and its bounded GPT-family check passed (ROUND223-REVIEW, Codex, on blob accca754 at 6bc12f2d); its rows bind; the 140 batch-13 case relabels are completed under SD-279 at 4a4bd6e1; SD-280 (C-7b0s2-1 option A) adds an optional missing_record_stakeholders key owed through Stage S and this register; not built, its build owner Phase G part 7b-0 under SD-259; SC-GP-R1 stays open); revision 13 (gate-lift Stage S batch 14's rows S-39 to S-41, a plan's mode-only cutover, decided by SD-260 and SD-273, record items 145 and 146; accepted (SD-276, SD-277, record item 147) on blob 12bda925 after its bounded GPT-family check passed (ROUND220-REVIEW, Codex, on 26e9ed8c) and a same-family check passed (DOCS220-CHECK, on a49431af); its rows bind, row 2's absent-list rule reaching every ssds-rules/4 plan-domain ACCEPTANCE (SD-277); the holder-class default stays proposed; the case relabels it names are owed; batch 14's Manual and catalogue wording accepted as amendment A15 (SD-276) and applied at 05007e13; the rows built as 7b-i-R13 on ssds-rules/4 at gate-lift plan revision 221 and accepted at revision 222); revision 12 (Manual amendment A13's register rows and SD-268 (c)'s reading of revision 11's row 3, decided by SD-263 and SD-268, record item 145, and S-10 item 8's wording reconciled under SD-236, record item 142; accepted on blob 720efe58 at 548acac5 after the bounded GPT-family check passed (DOCS218-REVIEW, candidate 1) and a same-family check passed (DOCS218-CHECK, on its predecessor 58cf0838, whose notes 548acac5 answers); its rows bind; the case relabels it names are owed; A13 accepted and applied to the Manual and catalogue at e6dcdf29); revision 11 (gate-lift Stage S batch 11: S-30's three rows, decided by SD-241 to SD-246, record item 143; accepted on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check passed (CODEX-G2-REV11) and a same-family check passed; rows 1, 2(a) and 3 bind; row 2(b) waited for the Manual §10.2 amendment, which A13 supplies (SD-263), so it binds as revision 12 records, not built); revision 10 (gate-lift Stage S batch 10: the S-25 to S-28 rows and the reconstruction-minimum key, decided by SD-227 to SD-232, record item 141; accepted on blob 4ca9ffba at 5bd71a21 after the bounded GPT-family check passed; SC-L9f-1 closed); revision 9 (C39 batch 9: SC-S24 resolved by SD-221, record item 136; the S-24 reading accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted (SD-210 to SD-216) on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check (NO-PASS B1, repaired, rechecked PASS); its rows govern L8m's detailing; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
 created_date: 2026-10-18
-revised_date: 2026-12-03
+revised_date: 2026-12-07
 revision: >-
+  19 (S-45; accepted with A20, SD-309; not built);
   18 (S-44; accepted, SD-298; built);
   17 (SD-288; S42-ADOPTION's owning package is L9h; text checked);
   16 (S-43; proposed; two checks and stakeholder acceptance owed);
@@ -116,6 +118,9 @@ REVISION 16 (2026-11-29; accepted, SD-284, record item 150): Stage S batch 16 S-
         an independent GPT-family check and stakeholder acceptance of the checked text; all are done (SD-284), so
         they bind, not built.
         No new code is installed, no ACCEPT stop lifts, and no schema-1 refusal is rewritten.
+REVISION 19 (2026-12-07; accepted, SD-309, record item 161): S-45 registers amendment A20's second REREVIEW form (SD-299) and SD-301's precedence
+        on revision 11 row 2. It binds only on the text both families' checks pass and the stakeholder accepts
+        with A20 (SD-301). Not built; the REREVIEW detailing's revision 3 carries it.
 REVISION 18 (2026-12-03; accepted 2026-12-06, SD-298, record item 156): S-44 registers accepted A18's coverage investigation route and links its
         build detailing. No check, register acceptance, implementation or qualification claimed by this draft;
         base status stays accepted. A18 itself was accepted/applied by SD-295 (record item 155).
@@ -863,6 +868,25 @@ unexecuted build evidence. Keep checks, stakeholder acceptance where required, i
 separate. Any required wire/core widening or inability to realize accepted A18 returns to the real owner.
 The draft changes only this row/status, Stage S S-44 and its detailing; no Manual/catalogue, code/tests, PEM,
 release or stakeholder record changes. SD-296's separate legacy-approval design is outside this row.
+
+**Row added by S-45 (revision 19, accepted with amendment A20 by SD-309, record item 161).** Decided by SD-299 and SD-301 (record item 157),
+with SD-307 (item 159) for `/1`-`/3`; A20's text and this row were accepted together (SD-309, record item 161).
+- Revision 11 row 2 (a) is unchanged.
+- The first `REREVIEW` form's trigger (revision 11 row 2 (b), A13) is unchanged, but its derivation takes SD-301's
+  precedence, so it is not derived in H3.
+- A20 edits A13's accepted catalogue row text twice: its admissibility sentence now says §8.3 step 7 reads the
+  judgment's bound obligation (cross-family check B1), and, under Q-A20-3, the row states S-30 (ii) for that form. Detailed reading:
+[A20 draft §2](../../qualification/ssds80/PROPOSED-REREVIEW-ROUTE-AMENDMENT-DRAFT.md#2-the-route); D4 detailing: the
+REREVIEW detailing's revision 3 (owed).
+
+| Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
+|---|---|---|---|---|
+| §10.2 the `REREVIEW` row and §10.3's answered paragraph, as amended by A20; revision 11 row 2 (b) and its composition with row 2 (a) (S-45; SC-RR-1, Q-RR-2) | **REPLACE row 2 (b)'s trigger with A20's two forms, and ADD the precedence.** (b) derives `REREVIEW(target, lost)` in the two forms [catalogue §10.2's `REREVIEW` row](../../orchestrator/docs/ssds-8.0-mechanism-catalogue.md#102-obligation-kinds-d3-decision) defines, the single trigger definition: form 1, A13's trigger unchanged; form 2, A20's live successors (SD-299). **Precedence (owned here):** for one item-level `REVIEW`, neither form is derived while row 2 (a) derives a `REVALIDATE` for it (SD-301 for form 1; for form 2 beside a lost passing tip, A20's design choice under SD-299's multiple-tips delegation, which keeps the passing record's holder, SD-242). Where (a) derives none, (b) derives as the row states, so the A1 -> P2 -> adverse A3 -> revocation neighbour keeps `REREVIEW(target, A1)`. `ssds-rules/4`, any schema; `/1`-`/3` unchanged. No new kind, record, field, wire key, refusal code or system ID. Derivation identity bump at build (next unused; one bump if built with form 1) | §5.5, §5.10 (d)-(e) (unchanged); §10.2, §10.3 (A20); §10.4; §13.7 | A20 cells in draft §6 (A20-1 to A20-9, mutants m10-m15), with RR-1 to RR-16 as the detailing's revision 3 amends them (RR-10's H2 and H3 pins and its "unrevoked answer" control). Signed scratch Admission through the real derivation, Dispatcher and Admission owners, `/4` at schema 1 and activated schema 2, frozen `/1`-`/3` controls, cold/warm replay. The base premises are pinned in `test_rereview_slice0_probe.py` (§6.1); none of A20's cells is executed. Both families' checks of the build; a required check not executed blocks | Closes SC-RR-1 on `/4` once built and qualified, and Q-RR-2 by precedence. H2 on `/1`-`/3` stays a strand, SD-307's known limitation with SD-300's (cutover the remedy; transition owner absent, N10, SD-303). No change to supersession, row 2 (a), route 4, §13.7, the item predicate or Admission. F1 not widened: no item-level target reaches the real ledger. Under-development `/4`, signed scratch only |
+
+**Lifecycle and hand-back.** This row and A20 are accepted (SD-309, record item 161) after both families' checks. Neither is built, and no model case
+is relabelled. The build owes the detailing's revision 3, then both families' checks, then qualification. Earlier
+revisions keep their recorded status. If the build finds that the second form needs a new public code or wire
+construct, it stops and goes back to the owner.
 
 ### 4.3 Stop rules
 

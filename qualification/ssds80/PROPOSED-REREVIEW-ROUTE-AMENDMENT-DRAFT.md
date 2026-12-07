@@ -1,5 +1,7 @@
 # Proposed amendment A20 — a route for a passing item-level answer withdrawn by a revoked adverse supersession
 
+**Accepted as amendment A20 (SD-309, record item 161) on its recommendations for Q-A20-2 to Q-A20-7, with G2 register revision 19's row S-45, and applied word for word to Manual §§10.2 and 10.3, catalogue §§10.2 and 10.3 and the G2 register.** The text below is kept as accepted. The REREVIEW detailing's revision 3, the build and its qualification are owed.
+
 **Revision 2a.** Applies the same-family check of revision 2 (`scratch-l9-2026-11-20/A20-REV2-CHECK-CLAUDE.md`, PASS):
 N1, the §10.2 row's precedence clause says "not derived while"; N2, the lifecycle lines and S-45 name both edits to
 A13's row; N3, the Manual §10.3 insert moves to the paragraph's end.
