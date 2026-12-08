@@ -5,6 +5,7 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
+  revision 20 (S-46, A21's provisional reliance on a subject with no acting acceptance: LEGACY, reconstructed ancestor and EXTERNAL; accepted with A21 (SD-313, record item 162) after both families' checks; not built; SC-G2 stays open until A21 is built and qualified);
   revision 19 (S-45, A20's REREVIEW route for a superseded passing item-level answer and SD-301's precedence; accepted with A20 (SD-309, record item 161) after both families' checks; not built);
   revision 18 (S-44, A18 coverage investigation on request; accepted (SD-298, record item 156) after the Claude check; built at 2d75669f; A18 itself accepted and applied by SD-295, record item 155);
   revision 17 (SD-288, record item 152: S42-ADOPTION's owning package moves from slice 2 to L9h; its text's cross-family check PASS at d0197185);
@@ -14,6 +15,7 @@ revision_status: >-
 created_date: 2026-10-18
 revised_date: 2026-12-07
 revision: >-
+  20 (S-46; accepted with A21, SD-313; not built);
   19 (S-45; accepted with A20, SD-309; not built);
   18 (S-44; accepted, SD-298; built);
   17 (SD-288; S42-ADOPTION's owning package is L9h; text checked);
@@ -118,6 +120,10 @@ REVISION 16 (2026-11-29; accepted, SD-284, record item 150): Stage S batch 16 S-
         an independent GPT-family check and stakeholder acceptance of the checked text; all are done (SD-284), so
         they bind, not built.
         No new code is installed, no ACCEPT stop lifts, and no schema-1 refusal is rewritten.
+REVISION 20 (2026-12-07; accepted, SD-313, record item 162): S-46 registers amendment A21's provisional reliance on a subject
+        with no acting acceptance (catalogue §5.5 terms (1)-(3), §19.2, §19.3, §19.5, §20.2) in one row. It binds on the
+        text both families' checks passed and the stakeholder accepted with A21 (SD-313). Not built; SC-G2 stays open,
+        failing closed, until A21 is built and qualified (SD-302).
 REVISION 19 (2026-12-07; accepted, SD-309, record item 161): S-45 registers amendment A20's second REREVIEW form (SD-299) and SD-301's precedence
         on revision 11 row 2. It binds only on the text both families' checks pass and the stakeholder accepts
         with A20 (SD-301). Not built; the REREVIEW detailing's revision 3 carries it.
@@ -887,6 +893,16 @@ REREVIEW detailing's revision 3 (owed).
 is relabelled. The build owes the detailing's revision 3, then both families' checks, then qualification. Earlier
 revisions keep their recorded status. If the build finds that the second form needs a new public code or wire
 construct, it stops and goes back to the owner.
+
+**Row added by S-46 (revision 20, accepted with amendment A21 by SD-313, record item 162).** Decided by SD-125 (record item 90),
+SD-302 (item 158), SD-306 (item 159), SD-308 (item 160), SD-311 and SD-312 (item 161); A21's text and this row were
+accepted together (SD-313, record item 162), as one row for all of A21. Detailed reading:
+[A21 draft §2](../../qualification/ssds80/PROPOSED-LEGACY-RELIANCE-AMENDMENT-DRAFT.md#2-readings-this-draft-takes-each-confirmed-in-7);
+build cells and mutants: the draft's §6.
+
+| Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
+|---|---|---|---|---|
+| §5.5 A21 terms (1)-(3); §19.2, §19.3, §19.5 first paragraph, §20.2 (S-46, A21) | **ACCEPT, register application of A21, accepted with it (SD-313, record item 162).** *Lifecycle:* accepted with A21 (SD-313, record item 162); applied at G2 revision 20, after A21's acceptance, binding every build from then; SC-G2 stays open, failing closed, until A21 is built (SD-302). In `valid(s)`, when no member of `ACC(s)` acts and one of terms (1)-(3) holds (they are disjoint by kind and mode), one `P` member `j₀` joins the disjunction, with kinds and evidence binding, gates under A19's mode rule, and gates empty under term (3). When a member acts, `j₀` is absent and validity is the full ordinary §5.5 equation. Term (3) reads standing counting status records and equivalences' `base` only (bridging by §19.3's applicability walk with `base > F` hops), never `reconstruction_status`; S3 views and enactment conditions keep reading that status. Both its exact-triple record and its bridged records meet §19.3's scope-interval, pre-record source-occurrence, per-unit scope and endpoint, counting and standing conditions. Its exact-triple record must hold across every loss boundary (`cont`), while withheld lower bridged records still count. Its minimum is `reconstruction_minimum`, else the §0.6 default, and none elsewhere. Its tenure clause applies `ACC`'s tenure term to every triple of `s`, with the own-enactment filter in a `/4` frame that starts the tenure: an adverse `ACCEPTANCE` blocks when in tenure or bound, a passing one only when it also acts (SD-308). In a new-tenure frame, as after its integration, an earlier tenure's adverse acceptance on another triple does not block; (d) keeps the exact-triple one. A standing adverse `ACCEPTANCE` or gate `REJECT` on the exact triple blocks. Term (2) is blocked by an acting, unsuperseded adverse consultation. The terms are disjoint. Schema-2 `ssds-rules/4` only. | §5.5, §19.2, §19.3, §19.5, §20.2 (A21) | the §6 cells and mutants, through real Admission, derivation and status consumers; cold and warm replay | SC-G2 (SD-125); SC-A21-1 (SD-306, SD-308); Q13 E-1 and E-4, Q14's reliance row, E-3 on `/4`, GR6's fixture half; S-5 row's "SC-G2's threshold stays its own amendment's" reconciled to "term (3)'s minimum is the cutover minimum" |
 
 ### 4.3 Stop rules
 

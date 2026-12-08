@@ -1,5 +1,7 @@
 # Proposed amendment A21 — provisional reliance on a subject with no acting acceptance (SD-125, SD-302, SD-306, SD-308)
 
+**Accepted as amendment A21 (SD-313, record item 162) on its recommendations, with G2 register revision 20's row S-46, and applied word for word to Manual §§5.5, 19.2, 19.3, 19.5 and 20.2, catalogue §§5.5, 19.2, 19.3, 19.5 and 20.2 and the G2 register.** The text below is kept as accepted. The build and its qualification are owed; SC-G2 stays open, failing closed, until then (SD-302).
+
 **Draft revision 5d, not accepted, not applied, no authority to build.** All three legs are drafted exactly (§4):
 - leg 1: §19.2, `LEGACY(p)`;
 - leg 2: §19.5, the reconstructed ancestor, realized by option (B) as SD-306 decides and SD-308 narrows;
