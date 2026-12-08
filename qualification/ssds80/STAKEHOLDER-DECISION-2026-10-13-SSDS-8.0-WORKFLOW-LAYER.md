@@ -2497,6 +2497,31 @@ The decisions:
 
 Not built: `REREVIEW`, A20, A21. A21 is not accepted.
 
+**162. A21 accepted (2026-12-07).** Under SD-310, Codex (assigned `gpt-6.2-sol`) checked the A21 revision 5a -> 5c delta at
+`claude/a20-a21-final` `b1434633` and passed it with two notes (`scratch-l9-2026-11-20/7b0-slice2/CODEX-A21-5C-DELTA.md`). The
+author applied them as revision 5d (`claude/a21-draft` `78a8059a`; wording and cell detail only). A20 was applied at
+`claude/a20-apply` `5f3c686f`. The author asked in the session:
+
+> A21 revision 5d (provisional reliance on a subject with no acting acceptance: LEGACY, reconstructed ancestor under SD-306/SD-308, EXTERNAL; register row S-46) has passed Sol's delta check and the Claude checks; 5d only applies Sol's two wording notes. R-5 (yes) and R-5b (no) are already decided. The remaining sub-questions each carry a recommendation: threshold = the domain's cutover minimum; confirm R-1, R-2, R-4; /4 schema 2 only (/1-/3 keep F, a known limitation); the kinds partition; term (2)'s adverse-consultation clause; discharge unchanged; the inspectability default; one S-46 row; and the conservative X8 reading (an earlier adverse consultation keeps the fallback off until an import gives T). Accept A21 with S-46 on those recommendations?
+
+The options shown were "Accept as recommended (Recommended)" and "Not yet". The stakeholder chose:
+
+> Accept as recommended (Recommended)
+
+The decisions:
+- **SD-313 (A21 accepted):** Manual amendment A21, revision 5d (`78a8059a`), with G2 register row S-46, is accepted on its
+  recommendations: the threshold is the domain's cutover minimum (M §0.6, `reconstruction_minimum` overrides, SD-228), with
+  no reconstructed ancestor in a domain that has none; R-1, R-2 and R-4 are confirmed; R-3, `ssds-rules/4` at activated schema
+  2 only, with `/1`-`/3` and the real ledger keeping `F` as a known limitation (cutover the remedy, as SD-267 and SD-300); the
+  kinds partition of draft §7 item 6; term (2)'s adverse-consultation clause (SD-297 Q3); discharge of an A21 `P` unchanged
+  (M §10.4/§10.5); the inspectability default (§4); one register row S-46; and X8's conservative reading, that an earlier
+  acting, unsuperseded adverse consultation keeps the fallback off after a later `ACCEPTED` consultation alone, until an
+  import gives `T`. With SD-306, SD-308, SD-311 and SD-312, it is applied verbatim to the Manual, the catalogue and the
+  register with its lifecycle lines, and built on `/4` behind a derivation-version bump. SC-A21-1 is answered. SC-G2 stays
+  open, failing closed, until A21 is built and qualified (SD-302).
+
+Not built: `REREVIEW`, A20, A21.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
