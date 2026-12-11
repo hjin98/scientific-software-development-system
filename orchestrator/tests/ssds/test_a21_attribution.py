@@ -12,6 +12,8 @@ that carries the ``P`` at the evaluated head and frame: members of a satisfied t
   names an A21 subject names it.
 - **Term (3) provenance** (``Term3Provenance``): a dependent line carries the status records.
 - **Gate core** (``GateCore``): a signed gate core carries the corrected line and is admitted.
+- **P guards** (``DependentGuard``, ``OwnGuard``): a subject at F gets no line, on either leg, even where a member's
+  term is still P or ``reliance`` is set.
 
 Every history is signed through the real Admission (``_a21_fixture.Ledger``, ``_recutover_fixture.Recut``); values
 and lines are read from the real ``Support``, ``blocked``, ``stale`` and gate-core owners. Nothing is seeded or
@@ -22,12 +24,13 @@ from dataclasses import replace
 from unittest import TestCase
 
 from ssds.derivation import F, P, T, Support, Workflow, queries
+from ssds.derivation.state import triple_key
 
 from ._a21_fixture import LEGACY, UNGOVERNED, Ledger, native, path_unit
 from ._fixtures import record
 from ._gate_decisions import Decisions, SchemaTwo
 from ._recutover_fixture import Recut, fixture
-from ._scenario import attested, content, on_record, validity
+from ._scenario import attested, challenge, content, on_record, validity
 
 LINE = "no acting acceptance: provisional under A21 term ({})"
 THROUGH = "provisional through {}: no acting acceptance (A21 term ({}))"
@@ -180,6 +183,43 @@ class Term3Provenance(Ledger):
         self.assertEqual((d.valid("c2"), d.reliance("c2")), (P, None))
         self.assertEqual(a21_lines(queries.blocked(self.w(), "c2")["reasons"]),
                          [THROUGH.format("guide", 3) + records(g["id"], again["id"])])
+
+
+# -- the P guard on each leg -----------------------------------------------------------------------------------------
+
+
+class DependentGuard(Ledger):
+    """The dependent leg's ``valid(x) == P`` guard where a member's term is still P: ``code`` relies on ``guide``
+    (term (1)) and is then blocked by an open blocking challenge on its triple, so ``valid(code)`` is F while its
+    member stays current at P. Mutant: M-guard (the guard dropped from the root and from ``carrying_members``)."""
+
+    MODES = {"guide": LEGACY, "code": native(), "*": UNGOVERNED}
+
+    def test_a_blocked_subject_with_a_p_member_gets_no_dependent_line(self):
+        rec = self.took(*attested(self.relying("code", "guide")))
+        self.assertEqual(a21_lines(queries.blocked(self.w(), "code")["reasons"]), [THROUGH.format("guide", 1)])
+        c = challenge(self.triple("code"), actor=self.human_b())
+        self.took(c, private=self.private_b, actor=self.human_b())
+        d = self.d()
+        self.assertEqual((d.current(rec["id"]), d.s.status1(triple_key(*d.s.subject_triple("code"))), d.valid("code")),
+                         (P, "BLOCKED", F))
+        self.assertEqual(d.acceptances("code"), [rec["id"]])
+        reasons = queries.blocked(self.w(), "code")["reasons"]
+        self.assertIn(f"open blocking challenge {c['id']}", reasons)
+        self.assertEqual(a21_lines(reasons), [])
+
+
+class OwnGuard(Ledger):
+    """The subject line's guard (L10's shape): D3 requires a REVIEW and none exists, so ``guide`` keeps F although
+    term (1) holds. Mutant: M-guard-root (the root guard dropped)."""
+
+    MODES = {"guide": LEGACY, "code": native(), "*": UNGOVERNED}
+    DOMAIN_EXTRA = {"D3": 'required_judgments = ["REVIEW"]\n'}
+
+    def test_a_subject_with_reliance_at_f_gets_no_line(self):
+        d = self.d()
+        self.assertEqual((d.reliance("guide").term, d.valid("guide")), (1, F))
+        self.assertEqual(a21_lines(queries.blocked(self.w(), "guide")["reasons"]), [])
 
 
 # -- a signed gate core carries the corrected line -----------------------------------------------------------------
