@@ -725,6 +725,11 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     2026-12-11. Residual risk is low: `REREVIEW` shares the item-level `REVIEW`'s `judged_authors` branch, RR-11
     asserts equal authors and judges, and m8 is killed. It is carried into slice 3's records and the Sol review as an
     unexecuted required variant.
+16. A-8's dependent walk (slice-2 check N4). The walk reads the bases of every member of `ACC`, as A-8 says,
+    including members that do not act (for example a pending frame import). So a subject at `P` can get a
+    "provisional through t" line naming an A21 subject `t` that only a non-acting member relies on, which is not the
+    cause of its `P`. This conforms to A-8's text and fails closed: it can over-name but never hides a cause, and a
+    line is emitted only when `valid(x) == P`. No cell reached it.
 
 **Non-goals.** No Manual, catalogue, register or stakeholder-record text. No change to supersession, row 2 (a)'s
 behaviour, route 4, §13.7, the derived reconstruction status, Admission's codes or the static support graph. No new
