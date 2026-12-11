@@ -171,7 +171,8 @@ class Briefing:
                 out[rid] = {"record": rid, "kind": record["kind"], "actor": record["actor"], "outcome": record["outcome"],
                             "position": s.position_of(rid), "why": why}
 
-        kind = ANSWER_KIND.get(o.kind)
+        # A re-reviewer sees at least what the item-level reviewer saw (R9, B1): REREVIEW reaches as REVIEW does.
+        kind = ANSWER_KIND.get("REVIEW" if o.kind == "REREVIEW" else o.kind)
         standing = w.standing_adverse()
         for rid in standing:
             if kind is not None and j.reaches_target(rid, kind, o.target):

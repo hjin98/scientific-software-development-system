@@ -12,6 +12,7 @@ owners, with no seeded facts and no patched owners. Records are synthetic signed
 and reviewers. The probe module ``test_rereview_slice0_probe`` holds the converted RR-1 to RR-3, RR-10 and RR-13
 cells and A20-1's, A20-2's, A20-4's and A20-5's history premises.
 """
+from ssds.derivation.state import P
 from ssds.dispatcher import select_judge
 from ssds.interface.render import Renderer
 from ssds.ledger.read import L8I_RULESET, L8KN_RULESET, with_id
@@ -340,6 +341,35 @@ class Cells(Tools):
         self.assertEqual([o.id for o in w.obligations if o.id == self.o.id], [], "the premise: no longer derived")
         self.assertEqual(self.rereviews(w), [])
 
+    def test_rr8_earlier_objection_restands(self):
+        """RR-8's earlier-objection end. An adverse answer ``e`` naming part 1 on the first target T0 is revoked
+        (form 1 gives ``REREVIEW(T0, e)``); part 0's output moves and part 0 re-integrates (target T1); an adverse
+        ``A`` on T1 is revoked (``REREVIEW(T1, A)``); then a blocking counter-challenge on ``e``'s ``UPHELD``
+        adjudication makes ``e`` stand again. The end as it happens: ``e`` is the item's standing objection, it reopens
+        the part it names (parts ``DISCHARGED``, ``OPEN``; route ``partitioned:*``), so the item-level ``REVIEW`` of T1
+        is no longer derived and no ``REREVIEW`` remains. C4 never decides here: the route ends it first (mutant m5
+        survives this cell)."""
+        e = self.answer_item(outcome="NO_PASS", part=1)
+        c, upheld = self.revoked(e["id"])
+        self.the_rereview(e["id"])
+        self.moved_and_reintegrated()
+        w = self.w()
+        (o1,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("integrated") == "ITEM"]
+        self.assertNotEqual(o1.target, self.target)
+        self.target, self.o = o1.target, o1
+        a = self.answer_item(outcome="NO_PASS")
+        self.revoke(a["id"])
+        self.the_rereview(a["id"])
+        self.challenge(upheld["id"])
+        w = self.w()
+        item = w.items.all[0]
+        self.assertTrue(w.d.j.stands_adverse(e["id"]))
+        self.assertEqual(item._objections, [e["id"]])
+        self.assertEqual([p.discharge() for p in item.parts], ["DISCHARGED", "OPEN"])
+        self.assertTrue(item.route.route.startswith("partitioned:"), item.route.route)
+        self.assertEqual([o.id for o in w.obligations if o.id == o1.id], [], "the item-level REVIEW of T1")
+        self.assertEqual(self.rereviews(w), [])
+
     def test_rr8_route_4_partition_before_the_revocation(self):
         """RR-8's ``PARTITION`` branch: an adverse answer naming no part; the principal's ``PARTITION`` answers route
         4's decision (a re-partition of the whole item, as ``partition_spent``'s); then the answer is revoked. The
@@ -372,8 +402,9 @@ class Cells(Tools):
     def test_rr5_provisional_inside_an_override_listing_review(self):
         """RR-5's branch "inside an override listing ``REVIEW``": the override's scope is read from the obligation's
         target (``provisional_allowed``: subjects and items), and an item-level target names neither, so no override
-        reaches the item-level ``REVIEW``: it stays ``OPEN``, not ``DISCHARGED_PROVISIONAL``. The detailing's forecast
-        is not reachable through the real owners (reported). ``REREVIEW`` is still not derived (C5)."""
+        reaches the item-level ``REVIEW``: it stays ``OPEN``, not ``DISCHARGED_PROVISIONAL``. That overrides do not
+        reach item-level targets predates this build (row 2 (a) shares it; an owner item). ``REREVIEW`` is still not
+        derived (C5). The ``DISCHARGED_PROVISIONAL`` leg is reached through policy instead (``Provisional4``)."""
         a = self.lost_answer()
         p = self.sibling()
         c = self.challenge(p["id"])
@@ -518,6 +549,8 @@ class Cells(Tools):
         self.assertEqual([c for c in carried if c["why"].startswith("a re-review")],
                          [c for c in b.carried(self.o) if c["why"].startswith("a re-review")])
         self.assertEqual(b.memory_uncertainties(rr), b.memory_uncertainties(self.o))  # a consistency check (SD-227)
+        reach = "its reach includes the target asked"  # the standing-adverse loop: a consistency check (note 7)
+        self.assertEqual([c for c in carried if c["why"] == reach], [c for c in b.carried(self.o) if c["why"] == reach])
         self.assertEqual(b.owed_slots(rr), sorted(["claims", "findings"] + (["missing_records"] if
                                                                             w.s.h.schema(w.s.n) == 2 else [])))
         brief, other = self.brief(rr, w), self.brief(self.o, w)
@@ -832,6 +865,39 @@ class Frozen2(FrozenCells, ItemLevelBuild2):
 
 class Frozen3(FrozenCells, ItemLevelBuild3):
     """``ssds-rules/3``."""
+
+
+# -- RR-5's DISCHARGED_PROVISIONAL leg, through policy ----------------------------------------------------------------
+
+class Provisional4(Tools, ItemLevelBuild4):
+    """``ItemLevelBuild4`` whose policy lists ``REVIEW`` in ``[workflow] provisional_kinds`` (``provisional_scope``
+    reads the policy first), so a ``PROVISIONAL`` passing sibling can discharge the item-level ``REVIEW``."""
+
+    def extra_policy(self):
+        return super().extra_policy() + '[workflow]\nprovisional_kinds = ["REVIEW"]\n'
+
+    def test_rr5_provisional_inside_provisional_kinds(self):
+        """RR-5: a revoked adverse answer gives ``REREVIEW``; a human's unbound passing sibling, a blocking challenge
+        on it, then a ``RISK_OVERRIDE`` of that challenge: the sibling is ``PROVISIONAL`` and current, the item-level
+        ``REVIEW`` reads ``DISCHARGED_PROVISIONAL``, and ``REREVIEW`` ends."""
+        self.assertEqual(self.w().s.policy.flow("provisional_kinds"), ("REVIEW",))
+        a = self.lost_answer()
+        self.the_rereview(a["id"])
+        p = self.sibling()
+        c = self.challenge(p["id"])
+        self.assertEqual(self.rereviews(), [])
+        override = record("RISK_OVERRIDE", target={"record": c["id"]}, actor=self.human(),
+                          fields={"continuation": {"subjects": [], "items": [], "kinds": []}})
+        got = self.human_put(override)
+        self.assertIn(override["id"], got.admitted, got)
+        w = self.w()
+        self.assertEqual((w.s.status1(p["id"]), w.d.current(p["id"])), ("PROVISIONAL", P))
+        self.assertTrue(w.provisional_allowed(self.o, None))
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("DISCHARGED_PROVISIONAL", []))
+
+
+class Provisional4Schema2(Schema2, Provisional4):
+    """RR-5's policy leg on activated schema-2 ``/4``."""
 
 
 # -- A20-9: an owner on a domained item-level target ----------------------------------------------------------------
