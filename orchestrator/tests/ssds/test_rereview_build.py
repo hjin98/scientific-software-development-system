@@ -323,6 +323,23 @@ class Cells(Tools):
         self.assertEqual([o.id for o in w.obligations if o.id == self.o.id], [self.o.id])
         self.the_rereview(a["id"])
 
+    def test_rr8_route_4_amend_of_the_item_before_the_revocation(self):
+        """RR-8's ``AMEND`` branch: an adverse answer naming no part; the principal's ``AMEND`` answers route 4's
+        decision with a change to the item's contract (its budget), integrated with it; then the answer is revoked.
+        The item-level ``REVIEW`` of the old target is no longer derived (the item awaits a new partition), so no
+        ``REREVIEW``."""
+        a = self.answer_item(outcome="NO_PASS")
+        d = self.route_4_decision()
+        self.assertIn("budget = 1", self.BLOCK)
+        amended = plan_text(self.BLOCK.replace("budget = 1", "budget = 2"))
+        req, *_ = self.principal(d, files={"plans/work.md": amended})
+        got = self.put(req)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        self.revoke(a["id"])
+        w = self.w()
+        self.assertEqual([o.id for o in w.obligations if o.id == self.o.id], [], "the premise: no longer derived")
+        self.assertEqual(self.rereviews(w), [])
+
     def test_rr8_route_4_partition_before_the_revocation(self):
         """RR-8's ``PARTITION`` branch: an adverse answer naming no part; the principal's ``PARTITION`` answers route
         4's decision (a re-partition of the whole item, as ``partition_spent``'s); then the answer is revoked. The
