@@ -41,9 +41,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from ssds.derivation import (F, ROLE_TEMPLATES, Support, frame_state, is_reading, read_reading, role_permits,
-                              supersession_target, triple_key, ungoverned_pem_subject)
-from ssds.derivation.outcomes import ADVERSE_CONSULTATION
+from ssds.derivation import (ADVERSE_CONSULTATION, F, ROLE_TEMPLATES, Support, frame_state, is_reading, read_reading,
+                              role_permits, supersession_target, triple_key, ungoverned_pem_subject)
 from ssds.ledger.read import LIFECYCLE_TIER, SUPPORT_TIER
 
 from .dependency import dependency_codes

@@ -26,7 +26,7 @@ from .reattest import current_result, is_reattestation, other_answers, reattests
 from .context import derived_context, producing_context  # R41's one owner, for Admission too (F-S24c)
 from .history import DERIVATION_VERSION, CheckpointInvalid, History, TreeSource, expected_head
 from .history import forbidden_repositories, repositories_at, repository_lists  # the list in force (R167-R168)
-from .outcomes import adverse, passing
+from .outcomes import ADVERSE_CONSULTATION, adverse, passing
 from .offers import (OfferIntegrationCheck, collection_tree, admitted_offer_position, human_offer_base, integration_offer_check,
                      offer_dispositions, offer_review_accepts, dispatcher_collection, collected_offer, collected_task,
                      collection_record, collection_system)
@@ -99,7 +99,7 @@ __all__ = [
     "collection_record", "collection_system", "collected_offer_spec",
     "newer_accepted",
     "BaselineStructure", "CheckpointInvalid", "Consequences", "DERIVATION_VERSION", "F", "Finding", "History",
-    "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "principal_system", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "unconsulted_reason", "repositories_at", "repository_lists", "forbidden_repositories", "policy_at", "baseline_structure", "consequences", "trust_roots",
+    "ForeignChange", "Obligation", "P", "Policy", "RunnerClass", "genesis_structure_problems", "State", "Support", "T", "TreeSource", "TrustRoots", "Workflow", "principal_system", "ADVERSE_CONSULTATION", "adverse", "passing", "allowed_outcomes", "queries", "consulted", "imported_status", "unconsulted_reason", "repositories_at", "repository_lists", "forbidden_repositories", "policy_at", "baseline_structure", "consequences", "trust_roots",
     "derive", "trial", "check_basis", "params_key", "record_params", "runner_read", "ROLE_TEMPLATES", "role_permits", "supersession_target", "triple_key",
     "Frame", "Transformation", "frame_at", "integration_trial", "frame_destination", "integration_fields", "integration_frame_at", "integration_target", "frame_submission", "frame_state", "transformation_of", "cutover_authorized", "outside_scope", "protected_touched",
     "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "derived_context", "producing_context", "spending_answers",
