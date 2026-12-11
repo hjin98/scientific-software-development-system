@@ -10,8 +10,10 @@ stakeholder acceptance.
 
 **The candidate.** Branch `claude/rr-build` at `1e371ecc993dc27db6aa5a5cb7fa2f2b6c1c295a`, twelve commits on
 `cf712cbd1` (detailing revision 3c), whose base is the integrated tip `1f5436bed` (plan revision 239). The full suite
-ran at `1e371ecc9`. The commit that files this record and the three check records follows it and changes only
-`qualification/ssds80/*.md`, which no SSDS test reads.
+ran at `1e371ecc9` with one F11 failure. The commit that files this record and the three check records
+(`c4a2860ad`) changes only `qualification/ssds80/*.md`, which no SSDS test reads. The coordinator then repaired F11 at
+`e8ebd1d044ced46c5dcc8eea032c8ae193916d6f`, the build's final code commit; the full suite ran again there with no
+failure (see "Full suite"). This update and the slice-3 check record are filed in a later records-only commit.
 
 ## Leading items
 
@@ -25,12 +27,13 @@ ran at `1e371ecc9`. The commit that files this record and the three check record
   blocks acceptance, so the acceptance gate (the Sol review and the stakeholder) must dispose of it explicitly.
   Residual risk is low: `REREVIEW` shares the item-level `REVIEW`'s `judged_authors` branch, RR-11 asserts equal
   authors and judges in both forms, and m8 is killed.
-- **Owed before acceptance (§10):** a same-family check of slice 3, then one Codex (Sol) review of the assembled build.
-  After any repair, the full suite runs again at the final commit.
-- **A blocker for acceptance from the full suite (not a SERIOUS CHALLENGE):** at `1e371ecc9`, 5342 tests in 291
-  modules ran with 1 failure. It is `test_fitness`'s F11 import rule: `admission/authorize.py` imports
-  `ssds.derivation.outcomes`, a module internal to `derivation`, since slice 2's F-RR3-2 move. It is not a forecast
-  pin, so it is reported and not patched. The repair route is under "Full suite".
+- **Owed before acceptance (§10):** one Codex (Sol) review of the assembled build. The same-family check of slice 3
+  is done (PASS). After any repair, the full suite runs again at the final commit.
+- **The full suite's F11 failure is repaired.** At `1e371ecc9`, 5342 tests ran with 1 failure: `test_fitness`'s F11
+  import rule, because slice 2's F-RR3-2 move made `admission/authorize.py` import the internal module
+  `ssds.derivation.outcomes`. The coordinator (Claude, D4 author) repaired it at `e8ebd1d04` by the route this record
+  proposed: `ADVERSE_CONSULTATION` is exported from `ssds.derivation`'s public API and imported from there, keeping its
+  one owner in `outcomes.py`. The full suite at `e8ebd1d04`: 5342 tests, no failures or errors.
 
 ## Commits
 
@@ -47,10 +50,12 @@ ran at `1e371ecc9`. The commit that files this record and the three check record
 | `4072ec247` | 3 | RR-15, A20-8 and C2-14's replay cells; `_rr_replay.py`; RR-15's refusal-set and declaration digests |
 | `cedbb614f` | 3 | §9's model wording (`cases_gl_review_x.py`) |
 | `1e371ecc9` | 3 | Detailing §11 item 16 (the slice-2 check's N4) |
+| `c4a2860ad` | 3 | This record and the three check records (records only) |
+| `e8ebd1d04` | 3, repair | F11: `ADVERSE_CONSULTATION` exported from `ssds.derivation` (`derivation/__init__.py`) and imported from there in `admission/authorize.py` |
 
-Production changes are confined to three commits under `orchestrator/src/ssds/`: `5f0347f89`, `51e1373fe` (note 7's
-one line in `briefing.py`) and `2df3d76f3`. Together they touch
-`admission/authorize.py` (one import), and in `derivation/` `briefing.py`, `history.py`, `missing_records.py`,
+Production changes are confined to four commits under `orchestrator/src/ssds/`: `5f0347f89`, `51e1373fe` (note 7's
+one line in `briefing.py`), `2df3d76f3` and `e8ebd1d04` (F11's export). Together they touch
+`admission/authorize.py` (one import), and in `derivation/` `__init__.py` (one export), `briefing.py`, `history.py`, `missing_records.py`,
 `outcomes.py`, `queries.py`, `reconstruction.py`, `support.py` and `workflow.py`, plus `interface/render.py`
 (293 insertions, 85 deletions against `1f5436bed`). `admission/checks.py`, `admission/legality.py`, `ledger/`, the
 Dispatcher and the wire schema are unchanged.
@@ -62,7 +67,7 @@ Dispatcher and the wire schema are unchanged.
 | Slice 1, `cf712cbd1..f749838df` | [NO-PASS: B1, B2, B3](RR-SLICE1-CHECK-F749838D-CLAUDE.md) | — |
 | Slice 1 repair 1, `f749838df..51e1373fe` | [PASS (bounded); B3 a recorded open stop](RR-SLICE1-RECHECK-51E1373F-CLAUDE.md) | — |
 | Slice 2, `51e1373fe..a520cc051` | [PASS; notes N1-N5](RR-SLICE2-CHECK-A520CC05-CLAUDE.md) | — |
-| Slice 3, `a520cc051..1e371ecc9` | owed | — |
+| Slice 3 with the F11 repair, `a520cc051..e8ebd1d04` | [PASS; notes C1-C5](RR-SLICE3-CHECK-E8EBD1D0-CLAUDE.md) | — |
 | The assembled build | — | owed (one Sol review, §10) |
 
 ## Cells
@@ -140,7 +145,7 @@ the copy, and subprocesses inherit it.
 | m1 no `REREVIEW` | killed (8) | RR-1 to RR-3, A20-1, probe H2 |
 | m2 derived on `/1`-`/3` | killed (22) | RR-14, A20-7, `Histories1`, the g2r11 premises |
 | m3 C5 dropped; m3p on `Provisional4` | killed (6); killed | RR-5, RR-9; RR-5's policy leg |
-| **m4 C3 dropped** | **survived** | equivalent on the reachable histories: a part output moved by a foreign write reopens that part, so the item-level `REVIEW` is not derived and C3 never decides (row 2 (a) has the same structure) |
+| **m4 C3 dropped** | **survived** | equivalent on the reachable histories: a part output moved by a foreign write reopens that part, so the item-level `REVIEW` is not derived and C3 never decides (row 2 (a) has the same structure). The slice-1 checker accepted this with a caveat: no exhaustive search was made for a history in which outputs move and the part stays discharged |
 | **m5 C4 dropped; m5r on B1's cell** | **survived** | equivalent by source: with a standing item-level objection the item-level `REVIEW` is derived only through `carried_review_owed`, which needs no reviews on the target, so it has no answer; B1's cell ends `REREVIEW` through the route |
 | **c2p, C2 without `DISCHARGED_PROVISIONAL`** (the slice-1 recheck's) | **survived** | equivalent to C5 by source: an answer current at `P` is unsuperseded, unvetoed, not `REVOKED` and not lost, so C5 already suppresses (§7.5) |
 | m6 `HUMAN` holder | killed (2) | RR-3 |
@@ -193,7 +198,13 @@ Slice 2 watch item (A-5): the A21 module took 157 s and the seven `/4` modules 1
 
 ## Full suite
 
-At `1e371ecc993dc27db6aa5a5cb7fa2f2b6c1c295a`, in a fresh local clone, one module at a time (one process), each module
+**At the final code commit `e8ebd1d044ced46c5dcc8eea032c8ae193916d6f`** (after the F11 repair), in a fresh local clone,
+by the same script and runtime as below, one module at a time, 11:57 to 17:32 on 2026-12-11. **Totals: 291 modules,
+5342 tests, all 291 modules OK. Failures 0, errors 0, skipped 11, expected failures 5, unexpected successes 0.** The
+skips and expected failures are the ones listed below. Logs and summary: untracked
+`scratch-l9-2026-11-20/rr-suite-e8ebd1d0/`.
+
+**The earlier run, at `1e371ecc993dc27db6aa5a5cb7fa2f2b6c1c295a`,** in a fresh local clone, one module at a time (one process), each module
 as `PYTHONPATH=src <runtime> -B -m unittest -v tests.ssds.<module>` from `orchestrator/`, over every
 `tests/ssds/test_*.py` in sorted order. The runtime is `/tmp/claude-1000/ssds-runtime-20261115/bin/python`. The run
 went from 06:19 to 11:55 on 2026-12-11 (20180 s summed over modules).
@@ -210,7 +221,7 @@ failures 5, unexpected successes 0.**
   runs). The likely repair keeps F-RR3-2's single owner: export `ADVERSE_CONSULTATION` from `ssds.derivation`'s
   public API (`derivation/__init__.py`, beside `adverse` and `passing` from `.outcomes`) and import it from
   `ssds.derivation`. The detailing's §5 row ("`authorize.py` imports it from there") does not name the module path,
-  so that repair conforms to it. Owner: the D4 author, before acceptance.
+  so that repair conforms to it. Owner: the D4 author, before acceptance. **Repaired at `e8ebd1d04` by this route.**
 - **Skipped (11):** `test_rereview_build` 1 (the schema-1 class skips the schema-2-only `missing_records` cell, by
   design); `test_phase_e_review` 2, `test_phase_f_step9f_ii_iii` 1, `test_phase_f_step9f_ii_ii_live` 2,
   `test_phase_f_step9g_iii` 1 and `test_step5_review` 4, all outside this build's modules.
@@ -239,6 +250,13 @@ Command (from `orchestrator/`): `PYTHONPATH=src <runtime> -B diff_base.py <out> 
 from `git archive 1f5436bed orchestrator/src`. The script, its observer, the log and the summary are kept untracked
 in `scratch-l9-2026-11-20/rr-s3-evidence/`. A21's schema-2 `/4` validity changes are not part of this comparison;
 they are the cells' (A21 §5's "After" column).
+
+The slice-3 checker re-ran the comparison with the same script (only its two path constants changed) and extended it:
+`Passing4Schema2` (7 ledgers, all equal), and `Histories4` and `Histories4Schema2`, which differ from the base only
+where `REREVIEW` is added, at heads with a revoked adverse answer (form 1) or an H2 history; their H3 end states equal
+the base's. Its A21 control (Leg1 E-1) differs in `valid` and `blocked`, so the observer does see A21's changes. The
+script's `History` is built without ancestry or parents (slice-3 check note C5). Replay fixtures include no loss
+boundary, which §8 does not ask for (note C3).
 
 ## Disclosed realizations (slice-2 check notes)
 
@@ -276,7 +294,7 @@ B3 (item 15) and A-8's walk (item 16) among them.
 
 ## Not done
 
-- The slice-3 same-family check and the Sol review (owed, §10).
+- The Sol review (owed, §10).
 - RR-11's two edge variants (B3).
 - A21-I5 (ii) and M-order-set (optional).
 - A `NATIVE`-subject C2-10 pending or abandoned variant, and own-frame gated C2-10 controls (N1).
