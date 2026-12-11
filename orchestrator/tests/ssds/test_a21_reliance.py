@@ -642,6 +642,8 @@ class Leg2Minimums(Ledger):
         rec = record("RECONSTRUCTION_PROPOSAL", target=t, actor=self.human(), outcome="PROPOSED",
                      fields={"status": "RECONSTRUCTED"})
         got = self.as_human(rec)
+        self.assertEqual((got.decision, got.admitted, got.refused), ("REJECT", (), ((rec["id"], ("REF_TARGET",)),)),
+                         "Admission refuses it: no view in the (absent) scope interval carries the rev (N3)")
         d = self.d()
         self.assertEqual((d.valid("spec"), d.reliance("spec")), (F, None), got)
 
@@ -699,8 +701,10 @@ class Gated(Decisions, Ledger):
         self.assertEqual((self.value("guide"), self.value("doc")), ((P, (3, (g["id"],))), (P, (3, (u["id"],)))))
 
     def test_c2_11_r11_a_standing_gate_reject_or_adverse_acceptance_blocks(self):
-        """R11 (M-reject): a standing gate REJECT on the exact triple gives F; so does an adverse ACCEPTANCE
-        (in tenure here; the pre-tenure frame case is ``test_a21_frames``')."""
+        """R11 (M-reject): a standing gate REJECT on the exact triple of ``guide`` gives F, and a RECONSTRUCTED
+        record on ``doc`` still gives ``doc`` P (the REJECT on ``guide`` does not reach it). This cell asserts no
+        adverse ACCEPTANCE: (d)'s adverse-ACCEPTANCE leg is pinned by ``test_a21_frames.PreTenureAdverse``
+        (slice-2 check N3)."""
         self.proposal("RECONSTRUCTED", "guide")
         self.assertEqual(self.value("guide")[0], P)
         rejected = self.admitted(self.decide("REJECT"))

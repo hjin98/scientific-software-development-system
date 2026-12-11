@@ -1,6 +1,7 @@
 """Amendment A21's frame cells on schema-2 ``ssds-rules/4`` (REREVIEW/A20/A21 detailing revision 3d, §7.4): C2-10's
 new-tenure frame (R18, mandatory) and SD-308's pending, abandoned and adverse states; C2-8's new schema-2 fence cell
-(mandatory); L13 and L14 (frame imports). Signed compositions only (``_recutover_fixture.Recut`` under
+(mandatory); L13 and L14 (frame imports); term (3)(c)'s tenure filter on an adverse acceptance outside the tenure
+(``OutOfTenureAdverse``, slice 3, the slice-2 check's N2). Signed compositions only (``_recutover_fixture.Recut`` under
 ``_gate_decisions.SchemaTwo``); no support, mode, tenure or workflow fact is seeded.
 """
 from dataclasses import replace
@@ -232,3 +233,39 @@ class PreTenureAdverse(TestCase):
             self.assertFalse(d.counts_for_tenure(adverse["id"], "s1"))
             self.assertTrue(d.j.stands_adverse(adverse["id"]))
             self.assertEqual(value(d), (F, None))
+
+
+class OutOfTenureAdverse(TestCase):
+    def test_c2_10_an_adverse_acceptance_outside_the_tenure_and_not_bound_does_not_block(self):
+        """Term (3)(c)'s tenure filter on the adverse side (A-7, R-6, SD-308; slice-2 check N2, mutant MC3): an
+        adverse ACCEPTANCE of ``s1`` counts against the reconstructed ancestor only when it meets ``ten(j)``.
+
+        ``s1`` UNGOVERNED with a counting RECONSTRUCTED record on its admitted triple r0. Enactment e1 (changed
+        bytes, triple r1) records its cutover, and a FAIL frame ACCEPTANCE of r1 is admitted in e1's frame (R10a's
+        shape: it does not act, and in the admitted state (c) reads it, so F). Then a second carrier e2 with
+        unchanged bytes records its own cutover. In e2's frame, before any acceptance of its enactment: a new
+        tenure starts, the frame's triple is r0, the FAIL acceptance stands adverse on r1 (so (d) does not read
+        it), it is neither in that tenure nor bound to it (``counts_for_tenure`` false), and (a) and (b) hold. The
+        value is P. Counting the adverse acceptance without ``ten(j)`` gives F."""
+        with fixture(SignedUngoverned) as f:
+            proposal = f.proposal()
+            r0 = f.state().subject_triple("s1")
+            f.prepare(files={"pkg/a.py": "a = 2\n"})
+            f.cutover(f.cutover_record())
+            adverse = frame_acceptance(f, "FAIL")
+            self.assertNotEqual(tuple(adverse["target"].values()), r0)
+            self.assertEqual(value(Support(f.state())), (F, None), "admitted state: (c) reads it (R10a)")
+            f.carrier("again")
+            f.record_cutover()
+            d = f.frame_support()
+            fs = d.s
+            self.assertEqual(fs.mode("s1"), "NATIVE")
+            self.assertTrue(fs.prospective_tenure("s1"))
+            self.assertEqual(fs.subject_triple("s1"), r0, "e2 carries unchanged bytes")
+            self.assertEqual(proposal["target"], dict(zip(("subject", "scope_id", "rev"), r0)), "(a)")
+            self.assertNotEqual(tuple(adverse["target"].values()), fs.subject_triple("s1"),
+                                "another triple: (d) does not read it")
+            self.assertTrue(d.j.stands_adverse(adverse["id"]))
+            self.assertFalse(d.counts_for_tenure(adverse["id"], "s1"), "outside the tenure and not bound to it")
+            self.assertEqual(d.acceptances("s1"), [])
+            self.assertEqual(value(d), (P, (3, (proposal["id"],))), "(c) does not read it; P")
