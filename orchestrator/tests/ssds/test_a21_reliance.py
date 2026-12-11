@@ -142,6 +142,19 @@ class Leg1Transitive(Leg1):
         self.assertEqual(a21_lines(queries.blocked(self.w(), "c2")["reasons"]), [THROUGH.format("guide", 1)])
 
 
+class Leg1Required(Ledger):
+    """L10 (M-R2): ``j0`` is bound by the domain's required judgment kinds: D3 requires a REVIEW, none exists, so
+    the never-imported LEGACY ``guide`` stays F although term (1) holds."""
+
+    MODES = Leg1.MODES
+    DOMAIN_EXTRA = {"D3": 'required_judgments = ["REVIEW"]\n'}
+
+    def test_l10_a_missing_required_judgment_kind_keeps_f(self):
+        d = self.d()
+        self.assertEqual(d.s.policy.get("D3", "required_judgments"), ["REVIEW"])
+        self.assertEqual((d.acceptances("guide"), d.reliance("guide").term, d.valid("guide")), ([], 1, F))
+
+
 class Leg1Frozen(Leg1):
     """C2-14's activation contrasts: frozen /1-/3 and schema-1 /4 keep F (R-3). The relying consumer is refused
     STALE_BASIS there, as before A21."""
@@ -602,6 +615,35 @@ class Leg2(Ledger):
         return text.replace(f'[domains.D3]\nacceptors = ["{self.human()}"]\ncutover_holders = ["{self.human()}"]',
                             f'[domains.D3]\nacceptors = ["{self.human()}"]\n'
                             f'cutover_holders = ["{self.human()}", "{self.human_b()}"]')
+
+
+class Leg2Minimums(Ledger):
+    """C2-3's R13 and R14: an explicit policy minimum ``OPAQUE`` in D4 makes any counting exact record enough (the
+    policy's choice, SD-228); a subject outside D1-D4 has no minimum, so no applicable record and no ancestor."""
+
+    UNITS = path_unit("spec", kind="EVIDENCE_SPEC")
+    FILES = {"spec.md": "spec\n"}
+    MODES = {"guide": native(), "code": native(), "*": UNGOVERNED}
+    DOMAIN_EXTRA = {"D4": 'reconstruction_minimum = "OPAQUE"\n'}
+
+    def test_c2_3_r14_an_explicit_opaque_minimum_gives_p(self):
+        rec = self.proposal("OPAQUE", "code")
+        d = self.d()
+        self.assertEqual(d.s.policy.reconstruction_minimum("D4"), "OPAQUE")
+        self.assertEqual((d.valid("code"), d.reliance("code")), (P, d.reliance("code")))
+        self.assertEqual((d.reliance("code").term, d.reliance("code").records), (3, (rec["id"],)))
+
+    def test_c2_3_r13_no_minimum_outside_d1_d4_gives_f(self):
+        d = self.d()
+        domain = d.s.view.structure.domain("spec")
+        self.assertNotIn(domain, ("D1", "D2", "D3", "D4"))
+        self.assertIsNone(d.s.policy.reconstruction_minimum(domain))
+        t = self.triple("spec")
+        rec = record("RECONSTRUCTION_PROPOSAL", target=t, actor=self.human(), outcome="PROPOSED",
+                     fields={"status": "RECONSTRUCTED"})
+        got = self.as_human(rec)
+        d = self.d()
+        self.assertEqual((d.valid("spec"), d.reliance("spec")), (F, None), got)
 
 
 # -- gates: C2-2, C2-10's P control, C2-11, C2-12, A21-I3 (gate brief), A21-I4 (gate core) ---------------------------
