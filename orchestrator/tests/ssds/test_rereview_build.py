@@ -1,0 +1,872 @@
+"""REREVIEW, slice 1 of the REREVIEW/A20/A21 build: A13's form 1, A20's form 2 and S-45's precedence on
+``ssds-rules/4``.
+
+Governing SSDP 7.2.1. The detailing is ``workplans/active/SSDS-8.0-G2-REREVIEW-DETAILING-DRAFT.md`` revision 3c; its
+§7.2 and §7.3 define the cells named in each docstring (RR-n, A20-n). The authority is catalogue §10.2's ``REREVIEW``
+row (A13 as A20 amends it), the G2 register's revision 11 row 2 (b), S-30 and S-45, and SD-299 to SD-301, SD-307 and
+SD-309. Every ``/4`` cell runs at schema 1 (``Build4``) and on activated schema 2 (``Build4Schema2``), as R11
+requires. ``Frozen1``, ``Frozen2`` and ``Frozen3`` are RR-14 and A20-7 on ``/1`` to ``/3``.
+
+Every step goes through signed scratch Admission and the real derivation, Dispatcher, Admission, Judgments and brief
+owners, with no seeded facts and no patched owners. Records are synthetic signed fixture trajectories for developers
+and reviewers. The probe module ``test_rereview_slice0_probe`` holds the converted RR-1 to RR-3, RR-10 and RR-13
+cells and A20-1's, A20-2's, A20-4's and A20-5's history premises.
+"""
+from ssds.dispatcher import select_judge
+from ssds.interface.render import Renderer
+from ssds.ledger.read import L8I_RULESET, L8KN_RULESET, with_id
+
+from . import test_gate_lift_g2r11_item_level as g2r11
+from ._fixtures import record
+from .test_rereview_slice0_probe import Dispatch, HistoryTools, ItemLevelBuild4, Schema2
+from .test_gate_lift_l3c import REF
+from .test_gate_lift_l8b import partition_spent
+from .test_gate_lift_l9c import NONE_FOUND
+from .test_lint import item_block, plan_text
+
+
+def adverse_slots(part=None):
+    finding = {"finding": REF, "materiality": "ROUTINE", "units": ["records"],
+               **({"part": part} if part is not None else {})}
+    return {"claims": [{"claim": REF}], "findings": [finding]}
+
+
+class Tools(Dispatch, HistoryTools):
+    """Steps over the item-level fixture (``self.o`` the item-level ``REVIEW``, ``self.target`` its target)."""
+
+    def rereviews(self, w=None):
+        w = w or self.w()
+        return [o for o in w.obligations if o.kind == "REREVIEW"]
+
+    def the_rereview(self, lost):
+        """Exactly one ``REREVIEW(target, lost)``, ``READY``, ``REVIEWER``, the item's plan, ``/4``'s contract."""
+        w = self.w()
+        found = self.rereviews(w)
+        self.assertEqual([(o.target, o.params, o.holder) for o in found], [(self.target, {"lost": lost}, "REVIEWER")])
+        (o,) = found
+        self.assertEqual((o.plan, w.readiness(o).state), (w.items.all[0].plan, "READY"))
+        self.assertEqual(w.contract_revision(o), {"system": "REREVIEW", "version": "ssds-rules/4"})
+        return o
+
+    def revalidations(self, w=None):
+        w = w or self.w()
+        return [(o.target["record"], o.holder) for o in w.obligations
+                if o.kind == "REVALIDATE" and o.params.get("for") == self.o.id]
+
+    def adjudicate(self, challenge_id, outcome):
+        adjudication = record("ADJUDICATION", target={"record": challenge_id}, outcome=outcome, actor=self.human())
+        attested = record("NON_AUTHORSHIP_ATTESTATION", target={"record": adjudication["id"]}, outcome="NOT_AUTHOR",
+                          actor=self.human())
+        self.human_signed([adjudication, attested])
+        return adjudication
+
+    def revoked(self, rid):
+        """``Revocation.revoke``, returning the challenge and its ``UPHELD`` adjudication."""
+        c = self.challenge(rid)
+        return c, self.adjudicate(c["id"], "UPHELD")
+
+    def re_review(self, o, outcome="PASS", issued=None, part=None):
+        """A reviewer's covering review bound to ``o`` on its task: (receipt, the review)."""
+        slots = NONE_FOUND if outcome == "PASS" else adverse_slots(part)
+        got, bound, _ = self.by_reviewer(o, self.item_verdict(self.target, outcome), slots=slots, issued=issued)
+        return got, bound
+
+    def stale_signed(self, issued, records, position):
+        """The task's signed request with its base at ``position`` (an earlier head), not the current one."""
+        req = self.request(list(records), base_position=position)
+        req["binding"] = issued.binding(req)
+        return req
+
+    def early_result_refused(self, o, issued, issued_at):
+        """§6: a result from a task issued while ``o`` was derived, now not derived: ``AUTH_ENVELOPE`` at a base
+        where it is not derived (an envelope check, so the whole request is rejected with it as the request's
+        reason), ``OBLIGATION_NOT_DERIVED`` at a base where it still was (likewise the request's reason)."""
+        verdict = self.item_verdict(self.target)
+        bound = self.bind(verdict, issued)
+        own = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(NONE_FOUND)}), issued)
+        got = self.put(self.signed(issued, [bound, own]))
+        self.assertEqual((got.decision, got.reasons, got.admitted), ("REJECT", ("AUTH_ENVELOPE",), ()), got)
+        self.assertNotIn(bound["id"], self.state().records)
+        bound = self.bind(with_id({**verdict, "provenance": {"attempt": 2}}), issued)
+        own = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                               fields={"slots": dict(NONE_FOUND)}), issued)
+        got = self.put(self.stale_signed(issued, [bound, own], issued_at))
+        self.assertEqual((got.decision, got.reasons, got.admitted), ("REJECT", ("OBLIGATION_NOT_DERIVED",), ()), got)
+        self.assertNotIn(bound["id"], self.state().records)
+
+    def head_position(self):
+        return len(self.entries()) - 1
+
+    def h2(self):
+        """H2: a human's passing answer P1; its author's adverse A2 superseding it; A2 revoked."""
+        p1 = self.answer_item(human=True, outcome="PASS")
+        got, a2 = self.offer_human(self.superseding("NO_PASS", p1["id"]), self.original_second)
+        self.admitted(got)
+        c, upheld = self.revoked(a2["id"])
+        return p1, a2, c, upheld
+
+    def lost_answer(self, human=False, part=None):
+        """Form 1's history: an adverse answer revoked."""
+        r = self.answer_item(human=human, outcome="NO_PASS", part=part)
+        self.revoke(r["id"])
+        return r
+
+    def sibling(self, rid=None):
+        """Another human's unbound covering PASS with no ``supersedes`` (off every chain)."""
+        got, p = self.offer_human(self.item_verdict(self.target), not self.original_second)
+        self.admitted(got)
+        return p
+
+    def brief(self, o, w=None):
+        return Renderer(w or self.w(), {}, lambda *_: None).brief(o)
+
+
+class Cells(Tools):
+    """The ``/4`` cells (RR-4 to RR-9, RR-11, RR-12; A20-1 to A20-3, A20-5, A20-6)."""
+
+    # -- RR-4: a fresh adverse re-review ----------------------------------------------------------------------------
+
+    def fresh_adverse(self, part):
+        a = self.lost_answer(part=part)
+        rr = self.the_rereview(a["id"])
+        got, n = self.re_review(rr, "NO_PASS", part=part)
+        self.admitted(got)  # adverse reviews are exempt from row 3
+        w = self.w()
+        self.assertEqual(w.discharge(self.o), "REFUSED")
+        self.assertEqual(self.rereviews(w), [], "R10: a standing adverse item-level review ends it (C2, C4)")
+        return a, rr, n
+
+    def test_rr4_fresh_adverse_re_review_no_part(self):
+        """RR-4, no part: route 4's ``COORDINATE`` on the item; after its revocation ``REREVIEW(target, A)`` returns
+        with the same identity and the preference excludes both revoked judges."""
+        a, rr, n = self.fresh_adverse(None)
+        r = self.routes()
+        self.assertEqual(r["item"], ("OPEN", "COORDINATE:item-level-no-part"))
+        self.assertIn("item-level-no-part", r["coordinate"])
+        self.revoke(n["id"])
+        again = self.the_rereview(a["id"])
+        self.assertEqual(again.id, rr.id, "R6: the same lost keeps its identity")
+        w = self.w()
+        self.assertEqual(sorted(w.revoked_reviews(again)), sorted([a["id"], n["id"]]))
+        self.assertNotIn(select_judge(w, again).name, {a["actor"], n["actor"]})
+
+    def test_rr4_fresh_adverse_re_review_naming_a_part(self):
+        """RR-4, naming part 0: that part's route (it reopens), not route 4; after its revocation ``REREVIEW``
+        returns with the same identity."""
+        a, rr, n = self.fresh_adverse(0)
+        w = self.w()
+        item = w.items.all[0]
+        self.assertEqual(item._named_parts(n["id"]), frozenset({item.parts[0].obligation.id}))
+        self.assertNotIn("item-level-no-part", self.routes()["coordinate"])
+        self.assertEqual(item.parts[0].discharge(), "OPEN", "the named part's route (§10.4)")
+        self.revoke(n["id"])
+        self.assertEqual(self.the_rereview(a["id"]).id, rr.id)
+
+    # -- RR-5: S-30 invariant (ii) ------------------------------------------------------------------------------------
+
+    def waiting_sibling(self, bound):
+        """A revoked, a task for ``REREVIEW`` issued, then a passing sibling (a human's unbound PASS, or a PASS bound
+        to ``REREVIEW`` on another task) under an open blocking challenge."""
+        a = self.lost_answer()
+        rr = self.the_rereview(a["id"])
+        early, at = self.issue_for(rr), self.head_position()
+        if bound:
+            got, p = self.re_review(rr)
+            self.admitted(got)
+        else:
+            p = self.sibling()
+        self.assertEqual(self.w().discharge(self.o), "DISCHARGED")
+        c = self.challenge(p["id"])
+        w = self.w()
+        self.assertEqual(w.s.status1(p["id"]), "BLOCKED")
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("OPEN", []), "C5: not derived while it waits")
+        self.early_result_refused(rr, early, at)
+        return a, rr, p, c
+
+    def test_rr5_human_sibling_dismissed(self):
+        """RR-5: a human's unbound PASS under an open blocking challenge: no ``REREVIEW``; the early-issued result is
+        refused; ``DISMISSED`` gives ``DISCHARGED``."""
+        a, rr, p, c = self.waiting_sibling(bound=False)
+        self.adjudicate(c["id"], "DISMISSED")
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("DISCHARGED", []))
+
+    def test_rr5_bound_sibling_upheld(self):
+        """RR-5: a ``REREVIEW``-bound PASS under an open blocking challenge: no ``REREVIEW``; ``UPHELD`` re-derives
+        ``REREVIEW(target, A)``, ``READY``, with its identity."""
+        a, rr, p, c = self.waiting_sibling(bound=True)
+        self.adjudicate(c["id"], "UPHELD")
+        self.assertEqual(self.the_rereview(a["id"]).id, rr.id)
+
+    def test_rr5_human_sibling_upheld_and_bound_sibling_dismissed(self):
+        """RR-5's other two branches: a human sibling upheld re-derives ``REREVIEW``; a bound one dismissed
+        discharges."""
+        a, rr, p, c = self.waiting_sibling(bound=False)
+        self.adjudicate(c["id"], "UPHELD")
+        self.assertEqual(self.the_rereview(a["id"]).id, rr.id)
+        got, q = self.re_review(rr)
+        self.admitted(got)
+        c2 = self.challenge(q["id"])
+        self.assertEqual(self.rereviews(), [])
+        self.adjudicate(c2["id"], "DISMISSED")
+        self.assertEqual((self.w().discharge(self.o), self.rereviews()), ("DISCHARGED", []))
+
+    def test_rr5_provisional_outside_an_override_listing_review(self):
+        """RR-5: a challenge made ``PROVISIONAL`` by a risk override whose continuation lists no ``REVIEW``: still no
+        ``REREVIEW`` (C5)."""
+        a = self.lost_answer()
+        p = self.sibling()
+        c = self.challenge(p["id"])
+        override = record("RISK_OVERRIDE", target={"record": c["id"]}, actor=self.human(),
+                          fields={"continuation": {"subjects": [], "items": [], "kinds": []}})
+        got = self.human_put(override)
+        self.assertIn(override["id"], got.admitted, got)
+        w = self.w()
+        self.assertEqual(w.s.status1(p["id"]), "PROVISIONAL")
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("OPEN", []))
+
+    # -- RR-6: a sibling lost for another term ------------------------------------------------------------------------
+
+    def test_rr6_blocked_sibling_also_stale_suppresses_nothing(self):
+        """RR-6: a ``BLOCKED`` sibling that also fails a basis term (its read moved, no part moved): ``REREVIEW``."""
+        a = self.lost_answer()
+        verdict = self.item_verdict(self.target)
+        verdict = with_id({**verdict, "basis": verdict["basis"] + [self.read_entry()]})
+        got, p = self.offer_human(verdict, not self.original_second)
+        self.admitted(got)
+        self.challenge(p["id"])
+        self.move_read()
+        w = self.w()
+        self.assertEqual(w.s.status1(p["id"]), "BLOCKED")
+        self.assertTrue(w.d.judgment_lost(w.s.record(p["id"]), w.d.frame_of(p["id"])))
+        self.the_rereview(a["id"])
+
+    def test_rr6_superseded_blocked_sibling_suppresses_nothing(self):
+        """RR-6: a superseded ``BLOCKED`` sibling (its author's passing successor revoked): ``REREVIEW``."""
+        a = self.lost_answer()
+        p = self.sibling()
+        got, q = self.offer_human(self.superseding("PASS", p["id"]), not self.original_second)
+        self.admitted(got)
+        self.revoke(q["id"])
+        self.challenge(p["id"])
+        w = self.w()
+        self.assertEqual((w.s.status1(p["id"]), w.s.superseded(p["id"])), ("BLOCKED", True))
+        self.the_rereview(a["id"])
+
+    def read_entry(self):
+        from ._scenario import content
+
+        return content("extra.read", self.w().s.cur("extra.read"))
+
+    # -- RR-7: moved outputs ------------------------------------------------------------------------------------------
+
+    def moved_and_reintegrated(self):
+        self.foreign({"records.md": "# Records\nmoved by someone else\n"})
+        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+        w = self.w()
+        self.assertEqual((self.rereviews(w), w.items.all[0].discharge()), ([], "OPEN"), "§13.7's wait (C3)")
+        self.issued0, self.x0 = self.work_part(0, {"records.md": "# Records\nThe part, again.\n"})
+        w = self.w()
+        new = w.items.all[0].item_level_target
+        self.assertNotEqual(new, self.target)
+        (o,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("integrated") == "ITEM"]
+        self.assertEqual((o.target, w.readiness(o).state), (new, "READY"))
+        self.assertEqual((self.rereviews(w), w.items.all[0].discharge()), ([], "OPEN"))
+
+    def test_rr7_part_reintegrates_after_the_revocation(self):
+        """RR-7: ``REREVIEW`` derived, then a part's outputs move and it re-integrates: no ``REREVIEW``, the new
+        target's ``REVIEW`` is ``READY``."""
+        a = self.lost_answer()
+        self.the_rereview(a["id"])
+        self.moved_and_reintegrated()
+
+    def test_rr7_part_reintegrates_before_the_revocation(self):
+        """RR-7: the adverse answer, then the part moves and re-integrates, then the answer is revoked: no
+        ``REREVIEW``."""
+        a = self.answer_item(outcome="NO_PASS")
+        self.moved_and_reintegrated()
+        self.revoke(a["id"])
+        self.assertEqual(self.rereviews(), [])
+
+    # -- RR-8: other ends ---------------------------------------------------------------------------------------------
+
+    def test_rr8_a_humans_unbound_covering_pass_ends_it(self):
+        """RR-8: a human's unbound covering PASS discharges the item-level ``REVIEW`` and ends ``REREVIEW``."""
+        a = self.lost_answer()
+        self.the_rereview(a["id"])
+        self.sibling()
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), w.items.all[0].discharge(), self.rereviews(w)),
+                         ("DISCHARGED", "DISCHARGED", []))
+
+    def route_4_decision(self):
+        (d,) = [o for o in self.w().items.all[0].route.decisions if o.target.get("condition") == "item-level-no-part"]
+        return d
+
+    def test_rr8_route_4_amend_before_the_revocation_observed(self):
+        """RR-8's ``AMEND`` branch, observed (its forecast premise does not hold; reported). An adverse answer naming
+        no part; the principal's ``AMEND`` answers route 4's decision with an Objective change, integrated with it;
+        then the answer is revoked. The AMEND moves no part's output, so the item-level target is unchanged and the
+        item-level ``REVIEW`` of it is derived again once the objection no longer stands: every condition of
+        catalogue §10.2's row holds, and form 1 derives ``REREVIEW(target, A)``. The detailing's "no longer derived"
+        premise is not reached by such an ``AMEND``."""
+        a = self.answer_item(outcome="NO_PASS")
+        d = self.route_4_decision()
+        amended = plan_text(self.BLOCK, objective="Adaptive solver, amended.\n")
+        req, *_ = self.principal(d, files={"plans/work.md": amended})
+        got = self.put(req)
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        self.revoke(a["id"])
+        w = self.w()
+        self.assertEqual(w.items.all[0].item_level_target, self.target)
+        self.assertEqual([o.id for o in w.obligations if o.id == self.o.id], [self.o.id])
+        self.the_rereview(a["id"])
+
+    def test_rr8_route_4_partition_before_the_revocation(self):
+        """RR-8's ``PARTITION`` branch: an adverse answer naming no part; the principal's ``PARTITION`` answers route
+        4's decision (a re-partition of the whole item, as ``partition_spent``'s); then the answer is revoked. The
+        item-level ``REVIEW`` of the old target is no longer derived, so no ``REREVIEW``."""
+        import hashlib
+        import json
+
+        from .test_gate_lift_l7f import CLAIMS
+
+        a = self.answer_item(outcome="NO_PASS")
+        d = self.route_4_decision()
+        issued = self.issue_for(d)
+        spec = json.dumps({"parts": [{"obligations": ["o1"], "write_scope": ["records.md"]},
+                                     {"obligations": ["o2"], "write_scope": []}], "order": []},
+                          sort_keys=True, separators=(",", ":"))
+        digest = "sha256:" + hashlib.sha256(spec.encode()).hexdigest()
+        answer = self.bind(with_id({**record("COORDINATION_DECISION", target={"records": [d.id]}, outcome="PARTITION",
+                                            fields={"tasks": []}),
+                                    "refs": [{"store": "LEDGER", "digest": digest, "media_type": "application/json"}]}),
+                           issued)
+        result = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                                  fields={"slots": dict(CLAIMS)}), issued)
+        got = self.put(self.signed(issued, [answer, result], objects={digest: spec}))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+        self.revoke(a["id"])
+        w = self.w()
+        self.assertEqual([o.id for o in w.obligations if o.id == self.o.id], [], "the premise: no longer derived")
+        self.assertEqual(self.rereviews(w), [])
+
+    def test_rr5_provisional_inside_an_override_listing_review(self):
+        """RR-5's branch "inside an override listing ``REVIEW``": the override's scope is read from the obligation's
+        target (``provisional_allowed``: subjects and items), and an item-level target names neither, so no override
+        reaches the item-level ``REVIEW``: it stays ``OPEN``, not ``DISCHARGED_PROVISIONAL``. The detailing's forecast
+        is not reachable through the real owners (reported). ``REREVIEW`` is still not derived (C5)."""
+        a = self.lost_answer()
+        p = self.sibling()
+        c = self.challenge(p["id"])
+        item = self.w().items.all[0].unit
+        override = record("RISK_OVERRIDE", target={"record": c["id"]}, actor=self.human(),
+                          fields={"continuation": {"subjects": [], "items": [item], "kinds": ["REVIEW"]}})
+        got = self.human_put(override)
+        self.assertIn(override["id"], got.admitted, got)
+        w = self.w()
+        self.assertEqual(w.s.status1(p["id"]), "PROVISIONAL")
+        self.assertFalse(w.provisional_allowed(self.o, None))
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("OPEN", []))
+
+    # -- RR-9: a chained history --------------------------------------------------------------------------------------
+
+    def replacement(self, read=False):
+        a = self.lost_answer()
+        rr = self.the_rereview(a["id"])
+        verdict = self.item_verdict(self.target)
+        if read:
+            verdict = with_id({**verdict, "basis": verdict["basis"] + [self.read_entry()]})
+        got, p, _ = self.by_reviewer(rr, verdict, slots=NONE_FOUND)
+        self.admitted(got)
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("DISCHARGED", []))
+        return a, rr, p
+
+    def test_rr9_chain_upheld_then_a_third_pass_completes(self):
+        """RR-9: revoke A, ``REREVIEW``, replacement PASS P bound to it, P challenged (open: no ``REREVIEW``), then
+        ``UPHELD``: ``REREVIEW(target, A)`` again, the preference excluding A's and P's judges, and a third PASS
+        completes. P has no ``supersedes``, so it is off the answer's chain and row 2 (a) derives nothing."""
+        a, rr, p = self.replacement()
+        c = self.challenge(p["id"])
+        self.assertEqual((self.rereviews(), self.revalidations()), ([], []))
+        self.adjudicate(c["id"], "UPHELD")
+        again = self.the_rereview(a["id"])
+        self.assertEqual(again.id, rr.id)
+        w = self.w()
+        self.assertEqual(self.revalidations(w), [])
+        self.assertEqual(sorted(w.revoked_reviews(again)), sorted([a["id"], p["id"]]))
+        self.assertNotIn(select_judge(w, again).name, {a["actor"], p["actor"]})
+        got, _ = self.re_review(again)
+        self.admitted(got)
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), w.items.all[0].discharge(), self.rereviews(w)),
+                         ("DISCHARGED", "DISCHARGED", []))
+
+    def test_rr9_chain_dismissed_completes_with_no_new_review(self):
+        """RR-9: the ``DISMISSED`` branch completes with no new review."""
+        a, rr, p = self.replacement()
+        c = self.challenge(p["id"])
+        self.adjudicate(c["id"], "DISMISSED")
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), w.items.all[0].discharge(), self.rereviews(w)),
+                         ("DISCHARGED", "DISCHARGED", []))
+
+    def test_rr9_replacement_stale_re_derives_rereview_not_revalidate(self):
+        """RR-9: P stale with no part moved re-derives ``REREVIEW(target, A)`` and no ``REVALIDATE(P)``."""
+        a, rr, p = self.replacement(read=True)
+        outputs = [dict(x.outputs) for x in self.w().items.all[0].parts]
+        self.move_read()
+        self.assertEqual(outputs, [dict(x.outputs) for x in self.w().items.all[0].parts])
+        self.assertEqual(self.the_rereview(a["id"]).id, rr.id)
+        self.assertEqual(self.revalidations(), [])
+
+    # -- RR-11: eligibility, both forms -------------------------------------------------------------------------------
+
+    def assert_eligibility(self, rr):
+        w = self.w()
+        self.assertEqual(w.judged_authors(rr), w.judged_authors(self.o), "R7: the item-level REVIEW's authors")
+        self.assertNotIn("unknown", " ".join(sorted(w.judged_authors(rr))).lower())
+        eligible = w.eligible_judges(rr)
+        self.assertEqual(eligible, w.eligible_judges(self.o))
+        self.assertIn("agent:fresh-reviewer", eligible)
+        select_judge(w, rr)
+        self.assertEqual(self.w().eligible_judges(rr), eligible, "the preference never changes eligibility")
+
+    def nonindependent_pass_does_not_discharge(self, rr):
+        """A PASS bound to ``REREVIEW`` by a reviewer whose lineage holds part ``o1``'s producing session (as
+        ``test_gate_lift_l9c``'s cell for the item-level ``REVIEW``): admitted, ``nonind``, and it discharges nothing,
+        so ``REREVIEW`` stays derived."""
+        from ssds.admission.request import binding_digest
+
+        author = self.issued0.attestation["session"]
+        self.branches += 1
+        governs = {"mode": "NATIVE", "ruleset": self.SYSTEM}
+        issued = self.issuer.issue(task_id=f"t-{self.branches}-rereview", obligation_id=rr.id, role="REVIEWER",
+                                   contract_revision=self.w().contract_revision(rr), governs=governs, route="HARNESS",
+                                   issued_at_position=self.head_position(), input_sessions=[author])
+        envelope = issued.envelope
+        binding = {"task": envelope["task_id"], "obligation": envelope["obligation_id"], "role": envelope["role"],
+                   "lineage": [issued.attestation["session"], author], "lineage_class": "ATTESTED_FRESH",
+                   "envelope": binding_digest(issued.binding()), "item": envelope["contract_revision"]}
+        agent = {"actor": f"agent:{envelope['task_id']}/1", "actor_class": "AGENT", "governs": governs}
+        verdict = with_id({**self.item_verdict(self.target), **agent, "binding": binding})
+        own = with_id({**record("TASK_RESULT", target={"task": envelope["task_id"]}, outcome="COMPLETE",
+                                fields={"slots": dict(NONE_FOUND)}), **agent, "binding": binding})
+        if self.w().s.h.schema(self.w().s.n) == 2:  # Schema2.bind's form: the retained inventory on the result
+            value, _ = self.inventory()
+            own = with_id({**own, "refs": [value["coverage"]["basis"]],
+                           "fields": {**own["fields"], "slots": {**own["fields"]["slots"], "missing_records": value}}})
+        got = self.put(self.signed(issued, [verdict, own]))
+        self.assertIn(verdict["id"], got.admitted, got)
+        w = self.w()
+        self.assertTrue(w.d.j.nonind(verdict["id"]))
+        self.assertEqual(w.discharge(self.o), "OPEN")
+        self.assertEqual([o.id for o in self.rereviews(w)], [rr.id])
+        if w.s.h.schema(w.s.n) == 2:  # R9, l.766: a non-independent REREVIEW-bound result, as for REVIEW
+            (reasons,) = self.witness_reasons(own["id"])
+            self.assertIn("NONINDEPENDENT_SUBJECT", reasons)
+
+    def test_rr11_eligibility_form_1(self):
+        """RR-11, form 1: the judged authors and eligible judges are the item-level ``REVIEW``'s."""
+        a = self.lost_answer()
+        rr = self.the_rereview(a["id"])
+        self.assert_eligibility(rr)
+        self.nonindependent_pass_does_not_discharge(rr)
+
+    def test_rr11_eligibility_form_2(self):
+        """RR-11, form 2 (H2): the same."""
+        p1, a2, _, _ = self.h2()
+        rr = self.the_rereview(a2["id"])
+        self.assert_eligibility(rr)
+        self.nonindependent_pass_does_not_discharge(rr)
+
+    # -- RR-12: the brief ---------------------------------------------------------------------------------------------
+
+    def assert_brief(self, rr, revoked, superseded_answer=None):
+        w = self.w()
+        b = w.briefing
+        carried = b.carried(rr)
+        kinds = {(c["kind"], c["record"]) for c in carried}
+        for c, upheld in revoked:
+            self.assertIn(("CHALLENGE", c["id"]), kinds)
+            self.assertIn(("ADJUDICATION", upheld["id"]), kinds)
+        answer = [c for c in carried if c["why"] == "the superseded passing answer the revoked review withdrew (A20)"]
+        self.assertEqual([c["record"] for c in answer], [superseded_answer] if superseded_answer else [])
+        review, mine = b.work(self.o), b.work(rr)
+        self.assertEqual((mine.item, mine.part, mine.plan, mine.subjects, mine.domain, mine.written),
+                         (review.item, review.part, review.plan, review.subjects, review.domain, review.written))
+        self.assertIsNotNone(mine.item, "B1: the item-level branch, not the default")
+        self.assertEqual([c for c in carried if c["why"].startswith("a re-review")],
+                         [c for c in b.carried(self.o) if c["why"].startswith("a re-review")])
+        self.assertEqual(b.memory_uncertainties(rr), b.memory_uncertainties(self.o))  # a consistency check (SD-227)
+        self.assertEqual(b.owed_slots(rr), sorted(["claims", "findings"] + (["missing_records"] if
+                                                                            w.s.h.schema(w.s.n) == 2 else [])))
+        brief, other = self.brief(rr, w), self.brief(self.o, w)
+        sections = dict(brief.sections)
+        self.assertEqual(brief.form, "REVIEW")
+        self.assertEqual(sections["Allowed outcomes"], "PASS, NO_PASS")
+        self.assertEqual(sections["Contract and item"], dict(other.sections)["Contract and item"])
+        self.assertNotIn("no contract", sections["Contract and item"])
+        self.assertIn(self.o.target_json, sections["Header"])
+        renderer = Renderer(w, {}, lambda *_: None)
+        events = renderer.events(rr)
+        self.assertEqual([e for e in events if e[0].startswith("domain:")],
+                         [e for e in renderer.events(self.o) if e[0].startswith("domain:")])
+        self.assertTrue([e for e in events if e[0].startswith("domain:")], "the domain-owner reference")
+        for c, upheld in revoked:
+            self.assertIn(c["id"], sections["Carried objections (another judge's)"])
+        return brief
+
+    def test_rr12_brief_form_1(self):
+        """RR-12, form 1: the revoked review's challenge and upholding; the item's work, contract and findings."""
+        a = self.answer_item(outcome="NO_PASS")
+        revoked = [self.revoked(a["id"])]
+        self.assert_brief(self.the_rereview(a["id"]), revoked)
+
+    def test_rr12_brief_form_2_names_the_superseded_answer(self):
+        """RR-12 and A20-1's brief, form 2: also P1, with R9's why-text."""
+        p1, a2, c, upheld = self.h2()
+        self.assert_brief(self.the_rereview(a2["id"]), [(c, upheld)], superseded_answer=p1["id"])
+
+    def witness_reasons(self, *results):
+        """``missing_records._witness_rows``' reasons for each result, on the ``records`` triple (the unit part
+        ``o1`` writes), whose population holds the reviewers' results."""
+        from ssds.derivation.missing_records import MissingRecords
+
+        w = self.w()
+        subject, scope_id, rev = w.s.subject_triple("records")
+        rows = {r["result"]: r for r in MissingRecords(w, {"subject": subject, "scope_id": scope_id,
+                                                           "rev": rev})._witness_rows()}
+        return [sorted(rows[r]["reasons"]) for r in results]
+
+    def test_rr12_missing_records_witness_reasons_equal(self):
+        """RR-12 (R9's ``missing_records._witness_rows``, l.759-761 and l.766): a reviewer's ``TASK_RESULT`` bound to
+        the item-level ``REVIEW`` and one bound to ``REREVIEW`` are both admitted on schema 2 and give equal reasons;
+        neither is ``WRONG_KIND``. Both are ``WRONG_TARGET``: an item-level target is never a subject triple."""
+        w = self.w()
+        if w.s.h.schema(w.s.n) != 2:
+            self.skipTest("missing_records is owed on schema 2 only (R9); the schema-2 class runs it")
+        got, rec, own1 = self.by_reviewer(self.o, self.item_verdict(self.target, "NO_PASS"), slots=adverse_slots())
+        self.admitted(got)
+        self.revoke(rec["id"])
+        rr = self.the_rereview(rec["id"])
+        got, again, own2 = self.by_reviewer(rr, self.item_verdict(self.target), slots=NONE_FOUND)
+        self.admitted(got)
+        first, second = self.witness_reasons(own1["id"], own2["id"])
+        self.assertEqual(first, second)
+        self.assertNotIn("WRONG_KIND", second)
+        self.assertIn("WRONG_TARGET", second)
+
+    # -- A20-1: H2 completes ------------------------------------------------------------------------------------------
+
+    def test_a20_1_h2_completes(self):
+        """A20-1: one ``REREVIEW(target, A2)``, dispatched, and a covering independent PASS bound to it: ``o`` and
+        the item ``DISCHARGED``; ``answer(o)`` is P1, still superseded; the preference avoids A2's author."""
+        p1, a2, c, upheld = self.h2()
+        rr = self.the_rereview(a2["id"])
+        w = self.w()
+        self.assertEqual(w.revoked_reviews(rr), (a2["id"],))
+        self.assertIn(a2["actor"], w.eligible_judges(rr))
+        self.assertNotEqual(select_judge(w, rr).name, a2["actor"])
+        issued = self.dispatched(rr)
+        got, _ = self.re_review(rr, issued=issued)
+        self.admitted(got)
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), w.items.all[0].discharge(), self.rereviews(w)),
+                         ("DISCHARGED", "DISCHARGED", []))
+        self.assertEqual((w.answer(self.o), w.s.superseded(p1["id"])), (p1["id"], True))
+        self.assertEqual(w.d.current(p1["id"]), 0, "P1 is never current again (§5.5)")
+
+    # -- A20-2: two live successors; a chain --------------------------------------------------------------------------
+
+    def test_a20_2_two_live_successors(self):
+        """A20-2: two ``REREVIEW``s with distinct identities; one qualifying PASS bound to one discharges ``o`` and
+        ends both; a result from the other's task is refused (§6)."""
+        p1 = self.answer_item(human=True, outcome="PASS")
+        got, a2 = self.offer_human(self.superseding("NO_PASS", p1["id"]), self.original_second)
+        self.admitted(got)
+        got, a2b = self.offer_human(self.superseding("NO_PASS", p1["id"], read=True), self.original_second)
+        self.admitted(got)
+        self.revoke(a2["id"])
+        self.revoke(a2b["id"])
+        w = self.w()
+        found = self.rereviews(w)
+        self.assertEqual(sorted(o.params["lost"] for o in found), sorted([a2["id"], a2b["id"]]))
+        self.assertEqual(len({o.id for o in found}), 2)
+        first, second = found
+        other, at = self.issue_for(second), self.head_position()
+        got, _ = self.re_review(first)
+        self.admitted(got)
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("DISCHARGED", []))
+        self.early_result_refused(second, other, at)
+
+    def test_a20_2_chain_gives_one_for_the_live_tip(self):
+        """A20-2: P1 -> A2 (revoked) -> A3 (A2's author, adverse) -> A3 revoked: exactly ``REREVIEW(target, A3)``."""
+        p1, a2, _, _ = self.h2()
+        got, a3 = self.offer_human(self.superseding("NO_PASS", a2["id"]), self.original_second)
+        self.admitted(got)
+        self.assertEqual(self.w().discharge(self.o), "REFUSED")
+        self.revoke(a3["id"])
+        self.the_rereview(a3["id"])
+
+    # -- A20-3: mixed tips --------------------------------------------------------------------------------------------
+
+    def mixed(self, read=False):
+        """H2, a task for ``REREVIEW(target, A2)`` issued, then P1's author's passing P3 superseding P1 (a live tip)."""
+        p1, a2, _, _ = self.h2()
+        rr = self.the_rereview(a2["id"])
+        early, at = self.issue_for(rr), self.head_position()
+        got, p3 = self.offer_human(self.superseding("PASS", p1["id"], read=read), self.original_second)
+        self.admitted(got)
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("DISCHARGED", []))
+        return p1, a2, p3, rr, early, at
+
+    def test_a20_3_lost_by_revocation(self):
+        """A20-3: P3 revoked: ``REVALIDATE(P3)`` only (row 2 (a), held ``HUMAN``), and no ``REREVIEW`` (Q-A20-5)."""
+        p1, a2, p3, rr, _, _ = self.mixed()
+        self.revoke(p3["id"])
+        self.assertEqual((self.revalidations(), self.rereviews()), ([(p3["id"], "HUMAN")], []))
+
+    def test_a20_3_lost_by_a_moved_read(self):
+        """A20-3: P3 stale, no part moved: ``REVALIDATE(P3)`` only."""
+        p1, a2, p3, rr, _, _ = self.mixed(read=True)
+        self.move_read()
+        self.assertEqual((self.revalidations(), self.rereviews()), ([(p3["id"], "HUMAN")], []))
+
+    def test_a20_3_challenge_branches(self):
+        """A20-3: P3 under an open blocking challenge: nothing derived and the early-issued result refused;
+        ``UPHELD``: ``REVALIDATE(P3)`` only (the on-chain contrast to A20-6's off-chain sibling)."""
+        p1, a2, p3, rr, early, at = self.mixed()
+        c = self.challenge(p3["id"])
+        self.assertEqual((self.revalidations(), self.rereviews(), self.w().discharge(self.o)), ([], [], "OPEN"))
+        self.early_result_refused(rr, early, at)
+        self.adjudicate(c["id"], "UPHELD")
+        self.assertEqual((self.revalidations(), self.rereviews()), ([(p3["id"], "HUMAN")], []))
+
+    def test_a20_3_challenge_dismissed(self):
+        """A20-3: ``DISMISSED``: discharged, nothing derived."""
+        p1, a2, p3, rr, _, _ = self.mixed()
+        c = self.challenge(p3["id"])
+        self.adjudicate(c["id"], "DISMISSED")
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), self.revalidations(w), self.rereviews(w)), ("DISCHARGED", [], []))
+
+    # -- A20-5: the A3 neighbour --------------------------------------------------------------------------------------
+
+    def test_a20_5_a3_neighbour_completes_as_rr1(self):
+        """A20-5: A1 revoked, A1 -> P2 -> adverse A3, A3 revoked: ``REREVIEW(target, A1)`` only, completing as RR-1."""
+        a1, p2, a3 = self.a3_neighbour(revoke_original=True)
+        rr = self.the_rereview(a1["id"])
+        issued = self.dispatched(rr)
+        got, _ = self.re_review(rr, issued=issued)
+        self.admitted(got)
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), w.items.all[0].discharge(), self.rereviews(w), w.answer(self.o)),
+                         ("DISCHARGED", "DISCHARGED", [], a1["id"]))
+
+    def a3_neighbour(self, revoke_original):
+        from .test_rereview_slice0_probe import Histories
+
+        return Histories.a3_neighbour(self, revoke_original)
+
+    # -- A20-6: ends and challenges -----------------------------------------------------------------------------------
+
+    def test_a20_6_authors_current_successor_ends_it(self):
+        """A20-6: A2's author's passing P3 superseding A2, current: discharged and ``REREVIEW`` ends."""
+        p1, a2, _, _ = self.h2()
+        self.the_rereview(a2["id"])
+        got, p3 = self.offer_human(self.superseding("PASS", a2["id"]), self.original_second)
+        self.admitted(got)
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("DISCHARGED", []))
+
+    def test_a20_6_fresh_adverse_re_review(self):
+        """A20-6: a fresh adverse re-review: ``REFUSED``, route 4; after its revocation ``REREVIEW(target, A2)``
+        returns with its identity."""
+        p1, a2, _, _ = self.h2()
+        rr = self.the_rereview(a2["id"])
+        got, n = self.re_review(rr, "NO_PASS")
+        self.admitted(got)
+        r = self.routes()
+        self.assertEqual((r["discharge"], r["rereview"], r["item"]),
+                         ("REFUSED", [], ("OPEN", "COORDINATE:item-level-no-part")))
+        self.revoke(n["id"])
+        self.assertEqual(self.the_rereview(a2["id"]).id, rr.id)
+
+    def test_a20_6_part_reintegrates(self):
+        """A20-6: a part re-integrates: no ``REREVIEW``, §13.7's wait, then the new target's ``REVIEW``."""
+        p1, a2, _, _ = self.h2()
+        self.the_rereview(a2["id"])
+        self.moved_and_reintegrated()
+
+    def off_chain(self):
+        p1, a2, _, _ = self.h2()
+        rr = self.the_rereview(a2["id"])
+        early, at = self.issue_for(rr), self.head_position()
+        p = self.sibling()
+        self.assertEqual(self.w().discharge(self.o), "DISCHARGED")
+        c = self.challenge(p["id"])
+        w = self.w()
+        self.assertEqual((w.s.status1(p["id"]), w.discharge(self.o), self.rereviews(w)), ("BLOCKED", "OPEN", []))
+        self.early_result_refused(rr, early, at)
+        return a2, rr, c
+
+    def test_a20_6_off_chain_sibling_upheld(self):
+        """A20-6: an off-chain sibling (no ``supersedes``) under an open blocking challenge: nothing derived, the
+        early-issued result refused; ``UPHELD`` re-derives ``REREVIEW(target, A2)``."""
+        a2, rr, c = self.off_chain()
+        self.adjudicate(c["id"], "UPHELD")
+        self.assertEqual(self.the_rereview(a2["id"]).id, rr.id)
+
+    def test_a20_6_off_chain_sibling_dismissed(self):
+        """A20-6: ``DISMISSED`` discharges."""
+        a2, rr, c = self.off_chain()
+        self.adjudicate(c["id"], "DISMISSED")
+        self.assertEqual((self.w().discharge(self.o), self.rereviews()), ("DISCHARGED", []))
+
+    def test_a20_6_counter_challenge(self):
+        """A20-6: a blocking counter-challenge on A2's ``UPHELD`` adjudication: A2 ``REVOKED`` but standing,
+        ``REFUSED``, no ``REREVIEW``; dismissed: A2 no longer stands and ``REREVIEW(target, A2)`` returns."""
+        p1, a2, c, upheld = self.h2()
+        rr = self.the_rereview(a2["id"])
+        counter = self.challenge(upheld["id"])
+        w = self.w()
+        self.assertEqual((w.s.status1(a2["id"]), w.d.j.stands_adverse(a2["id"])), ("REVOKED", True))
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("REFUSED", []))
+        self.adjudicate(counter["id"], "DISMISSED")
+        w = self.w()
+        self.assertEqual((w.s.status1(a2["id"]), w.d.j.stands_adverse(a2["id"])), ("REVOKED", False))
+        self.assertEqual(self.the_rereview(a2["id"]).id, rr.id)
+
+
+class Build4(Cells, ItemLevelBuild4):
+    """The cells on ``ssds-rules/4``, schema 1."""
+
+
+class Build4Schema2(Schema2, Cells, ItemLevelBuild4):
+    """The cells on activated schema-2 ``ssds-rules/4``."""
+
+
+# -- RR-14 and A20-7: the frozen systems -------------------------------------------------------------------------------
+
+class ItemLevelBuild2(ItemLevelBuild4):
+    """The item-level fixture with genesis, modes and envelopes on ``ssds-rules/2``."""
+
+    SYSTEM = L8I_RULESET
+    MODES = {"pem": {"mode": "UNGOVERNED"}, "*": {"mode": "NATIVE", "ruleset": L8I_RULESET}}
+
+
+class ItemLevelBuild3(ItemLevelBuild4):
+    """The item-level fixture on ``ssds-rules/3``."""
+
+    SYSTEM = L8KN_RULESET
+    MODES = {"pem": {"mode": "UNGOVERNED"}, "*": {"mode": "NATIVE", "ruleset": L8KN_RULESET}}
+
+
+class FrozenCells(Tools):
+    """RR-14 and A20-7: on ``/1``, ``/2`` and ``/3`` the RR-1 to RR-3 histories, H2 and the two-tip history derive no
+    ``REREVIEW``, and their routes keep the base's strand (SD-300, SD-307)."""
+
+    def assert_strand(self, answer):
+        w = self.w()
+        self.assertNotEqual(w.s.h.ruleset(w.s.n)["system"], "ssds-rules/4")
+        r = self.routes()
+        self.assertEqual((r["answer"], r["discharge"], r["review"], r["item"]),
+                         (answer, "OPEN", ["ANSWERED"], ("OPEN", "item-level-review")))
+        self.assertEqual((r["revalidate"], r["rereview"], r["coordinate"], r["disagreement"], r["ready"]),
+                         ([], [], [], [], []))
+
+    def test_rr14_p8(self):
+        a = self.lost_answer()
+        self.assert_strand(a["id"])
+
+    def test_rr14_part_naming(self):
+        a = self.lost_answer(part=0)
+        self.assert_strand(a["id"])
+
+    def test_rr14_human(self):
+        a = self.lost_answer(human=True)
+        self.assert_strand(a["id"])
+
+    def test_a20_7_h2(self):
+        p1, a2, _, _ = self.h2()
+        self.assert_strand(p1["id"])
+
+    def test_a20_7_two_tips(self):
+        p1 = self.answer_item(human=True, outcome="PASS")
+        for read in (False, True):
+            got, a = self.offer_human(self.superseding("NO_PASS", p1["id"], read=read), self.original_second)
+            self.admitted(got)
+            self.revoke(a["id"])
+        self.assert_strand(p1["id"])
+
+
+class Frozen1(FrozenCells, g2r11.ItemLevelBuild):
+    """``ssds-rules/1``."""
+
+
+class Frozen2(FrozenCells, ItemLevelBuild2):
+    """``ssds-rules/2``."""
+
+
+class Frozen3(FrozenCells, ItemLevelBuild3):
+    """``ssds-rules/3``."""
+
+
+# -- A20-9: an owner on a domained item-level target ----------------------------------------------------------------
+
+DOMAINED = item_block(kind="DOCUMENT", write_scope='["records.md", "src/"]', affected='["records.md", "src/"]',
+                      o1_verifier='"REVIEW"', secondary="[]", dependencies="{}", budget=1)
+
+
+class OwnerDomained4(Tools, ItemLevelBuild4):
+    """A20-9's fixture: ``ItemLevelBuild4`` whose part ``o1`` writes ``src/`` (kind ``D4``), so the item-level judged
+    content lies in domain ``D4``, and the policy names a human ``owner`` on ``D4`` and ``plan`` (as ``Owner4``)."""
+
+    BLOCK = DOMAINED
+
+    def extra_policy(self):
+        owner = f'owner = "{self.human()}"\n'
+        return super().extra_policy().replace("[domains.D4]\n", "[domains.D4]\n" + owner) \
+            .replace("[domains.plan]\n", "[domains.plan]\n" + owner)
+
+    def parts_integrated(self):
+        partition_spent(self, part0_scope=["src/"])
+        self.issued0, self.x0 = self.work_part(0, {"src/solver.py": "def step():\n    return 3\n"})
+        self.issued1, self.x1 = self.work_part(1, {})
+        item = self.w().items.all[0]
+        self.assertEqual(([p.discharge() for p in item.parts], item.discharge(), item.route.route),
+                         (["DISCHARGED", "DISCHARGED"], "OPEN", "item-level-review"), "the premise (L9c-R1)")
+        return item.item_level_target
+
+    def test_a20_9_owner_supersedes_an_agents_passing_answer(self):
+        """A20-9, built outcome: the fixture is built through the real owners. An agent reviewer's passing answer P1
+        is admitted; its judged content's domain is ``D4``, whose owner is the policy's human, not P1's author.
+        Admission admits the owner's adverse A2 superseding P1 (§8.3 step 3's owner authority), and once A2 is
+        revoked the H2 shape through it gives exactly ``REREVIEW(target, A2)``, which completes."""
+        p1 = self.answer_item(outcome="PASS")
+        w = self.w()
+        record_ = w.s.record(p1["id"])
+        self.assertEqual(w.d.j._policy_units(record_), ["src"])
+        self.assertEqual((w.d.j.domain_of(record_), w.d.j.owner(record_)), ("D4", self.human()))
+        self.assertNotEqual(record_["actor"], self.human())
+        got, a2 = self.offer_human(self.superseding("NO_PASS", p1["id"]), False)
+        self.admitted(got)
+        self.assertEqual(self.w().discharge(self.o), "REFUSED")
+        self.revoke(a2["id"])
+        w = self.w()
+        self.assertEqual((w.answer(self.o), w.s.superseded(p1["id"]), w.discharge(self.o)), (p1["id"], True, "OPEN"))
+        rr = self.the_rereview(a2["id"])
+        got, _ = self.re_review(rr, issued=self.dispatched(rr))
+        self.admitted(got)
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), w.items.all[0].discharge(), self.rereviews(w)),
+                         ("DISCHARGED", "DISCHARGED", []))
+
+
+class OwnerDomained4Schema2(Schema2, OwnerDomained4):
+    """A20-9 on activated schema-2 ``/4``."""
