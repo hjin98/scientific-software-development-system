@@ -2,7 +2,7 @@
 kind: ssds-build-detailing-draft
 protocol_version: 7.2.1
 status: proposed
-revision: 3b
+revision: 3c
 base: 1f5436bed3f5bab9274753a6168ad0b3b70cb379
 probe: eefab52e04368860514636d0537082b33c59efca
 ---
@@ -31,11 +31,20 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   (term (3) only for authority-bearing subjects), F-RR3-2 (`ADVERSE_CONSULTATION` moves to a derivation owner).
   The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8.
 
+**Revision 3c** (repairs the 3b re-check's R3-B1, `scratch-l9-2026-11-20/RR-DETAIL3B-RECHECK-CLAUDE.md`):
+- A21-I5 was ill-posed. Ledgers built separately differ anyway (the genesis entry's random `incarnation_id`,
+  `admission/genesis.py` l.568, reaches the core's `context.genesis`; issued envelopes carry random `session` ids,
+  `dispatcher/issue.py` l.130). With two subjects it killed M-order only by chance, and it did not test the sort. It is
+  replaced by (i), an in-process exact-order cell, and (ii), an optional pinned-seed check on one persisted ledger.
+  M-order is restated so that (i) kills it deterministically.
+- N-1: A21-I4's gate `ACCEPT` goes through Admission in a separate process from the core's rendering, on the same
+  persisted ledger. N-2: the sort key is the subject unit id, `structure.subj(...)`.
+
 **Revision 3b** (repairs the 3a re-check's R-B1, `scratch-l9-2026-11-20/RR-DETAIL3A-RECHECK-CLAUDE.md`):
 - R-B1 (author decision): signed gate cores carry A-8's lines, because `queries.blocked` is the one owner of blocked
   reasons and `gate_core.py` already embeds it. A-8, §5 and §8 name gate cores as the third consumer. The lines have a
-  fixed order. The dependent leg is guarded by `valid(x) == P`. Cells A21-I4 (a gate core) and A21-I5 (determinism)
-  and mutant M-order are added, and slice 2 runs the gate-core modules. If the S-43 owner later wants cores to exclude
+  fixed order. The dependent leg is guarded by `valid(x) == P`. Cells A21-I4 (a gate core) and A21-I5 (order; revised
+  in 3c) and mutant M-order are added, and slice 2 runs the gate-core modules. If the S-43 owner later wants cores to exclude
   the lines, that reopens.
 - Notes: `missing_records` l.766 takes `REREVIEW` as well (`NONINDEPENDENT_SUBJECT`), and its cite is l.759-761. B3's
   inherited cells keep their names: same-name overrides or docstrings, never renamed copies.
@@ -330,7 +339,7 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
     another cause, gets no dependent line.
   - **Order (fixed, never set iteration).** The A21 lines follow the existing reasons. The subject line comes first,
     with its term (3) status records in ledger order. Then come the dependent lines, one per A21 subject reached,
-    deduplicated and sorted by the subject's identity string. Sorting is chosen over ledger and basis order because
+    deduplicated and sorted by the subject unit id (the string `structure.subj(...)` returns). Sorting is chosen over ledger and basis order because
     it does not depend on the order of `acceptances`, on the walk's visiting order, or on several entries reaching the
     same subject. A core rebuilt by Admission in another process is then byte-equal.
   - **Three consumers.**
@@ -499,10 +508,23 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     contrast `x` that relies on L6's subject but is `T` through another acceptance has no dependent line.
   - **A21-I4 (gate core).** On schema-2 `/4`, a gate whose subject relies on an A21 subject. Its core's
     `adverse_and_states.blocked.reasons` holds the line, and a signed gate `ACCEPT` citing that core passes
-    `gate_reference_diagnostics` with no `REF_OBJECT`.
-  - **A21-I5 (determinism).** The A21-I4 core, rendered with two dependents reaching distinct A21 subjects, is
-    byte-equal across two processes run with different `PYTHONHASHSEED` values. Each run is a subprocess, one at a
-    time.
+    `gate_reference_diagnostics` with no `REF_OBJECT`. The ledger is built once and persisted. The core is rendered in
+    one process, and the gate `ACCEPT` goes through Admission in a separate process on the same persisted ledger, so a
+    cross-process order fault shows as `REF_OBJECT` (N-1). The processes run one at a time.
+  - **A21-I5 (order).**
+    - **(i) Exact order, in process (mandatory).** One fixture with at least three A21 subjects reached as dependents
+      of one `x`. Never-imported `LEGACY` units of L6's shape are cheap. Their unit ids are chosen, and they are
+      admitted and listed in `x`'s basis, so that ledger order, basis order and walk order are each the reverse of
+      sorted order. Two entries reach the same A21 subject, for example a direct entry and a path through one
+      intermediate `P` subject without `reliance`. The cell asserts that the dependent lines of `blocked(x)` equal the
+      exact expected list, deduplicated and sorted by subject unit id. It kills every unsorted implementation
+      deterministically: ledger order, basis order, visit order, and no deduplication.
+    - **(ii) Pinned seeds (optional).** On (i)'s ledger, built once and persisted, subprocesses run one at a time
+      under pinned `PYTHONHASHSEED` values recorded in the cell. Each first asserts, as a precondition, that iterating
+      a set of the fixture's actual subject unit ids differs from their sorted order under that seed. If it does not,
+      that seed is replaced, never skipped silently. Each then renders `blocked(x)` and the core from the persisted
+      ledger and asserts that the lines are sorted. Byte-equality of the cores across the seeds may be a secondary
+      assertion. With fixed ids and pinned seeds the result is reproducible, not chance.
 - **Contrasts and replay (C2-14).**
   - `/1`-`/3` and schema-1 `/4` keep `F`.
   - `Support.static_deps` and `static_forced` are equal with and without A21 on the C2-1 fixture.
@@ -540,7 +562,8 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 | M-activation, A21 also on schema-1 `/4` or `/1` | C2-14's contrasts (slice 2) |
 | M-inspect, `blocked`'s A21 lines dropped (subject or dependent leg) | A21-I1, A21-I2, A21-I3, A21-I4 |
 | M-guard, the dependent leg without `valid(x) == P` | A21-I3's `T` contrast |
-| M-order, dependent lines in set iteration order | A21-I5 (hash-seed dependent, so the cell uses enough distinct subjects to make equal order by chance negligible; the slice report states the count) |
+| M-order, dependent lines unsorted (in ledger, basis or walk order) or not deduplicated | A21-I5 (i), deterministically |
+| M-order-set, dependent lines in set iteration order (only if (ii) is built) | A21-I5 (ii), under its pinned seeds. It is not a required mutant control, since (ii) is optional; (i) is the required one |
 
 ### 7.6 Existing pins that change, all in the slice that changes the owner
 
@@ -645,7 +668,8 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
   - Builds: §5's slice-2 rows.
   - Cells: E-1, L13 and L14, E-3 (X1-X9), L7, C2-1 to C2-13, C2-15; A21-I1 to A21-I5; C2-14's activation contrasts
     (`/1`-`/3` and schema-1 `/4` keep `F`), static-graph equality and structural guard (B5).
-  - Mutants: §7.5's A21 rows, M-activation, M-inspect, M-guard and M-order included.
+  - Mutants: §7.5's A21 rows, M-activation, M-inspect, M-guard and M-order included (and M-order-set if A21-I5 (ii)
+    is built).
   - Pins: §7.6, slice 2, with the moved-pin list; slice 1's schema-2 `REREVIEW` modules re-run (N3); the gate-core
     modules run (`test_gate_core_slice2`, `test_gate_core_c1`, the six `test_gate_slice2b_*` modules and
     `test_gate_lift_l9h_stakeholders`), with any moved pin listed (R-B1).
