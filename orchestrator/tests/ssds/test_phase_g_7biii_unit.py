@@ -527,7 +527,8 @@ class Atomic(TestCase):
         recorded, S has a gap until a later admitted acceptance of its new triple counts in tenure k (the frame
         witness case is the next test); old exact T import with equal T bytes does not cover the enlarged triple; a
         fresh import citing the same evidence must accept the new exact triple; an unrelated subject's acceptance is
-        preserved; the legacy gap is not declared P (SC-G2)."""
+        preserved. This composition is schema 1, where A21 is not in force (R-3, SD-313), so the legacy gap is not
+        declared P here; on schema-2 /4 it is (A21 term (1); the gate-bound legs below)."""
         with fixture(units(HOME="s3")) as f:
             old_t = f.acceptance("s4", legacy=True)
             unrelated = f.acceptance("s1", legacy=True)
@@ -809,7 +810,7 @@ class GateBound(TestCase):
         from ._a18_fixture import Investigation
         from ._scenario import on_record
         from ssds.admission.checks import on_merits
-        from ssds.derivation import F, T
+        from ssds.derivation import P, T
         with fixture(schema_two(lint_clean(gated(domain)), 's3')) as f:
             self.assertTrue(f.w().issuable('plan.work.item'))
             old_t = f.acceptance('s4', legacy=True)
@@ -852,8 +853,9 @@ class GateBound(TestCase):
             self.assertTrue(d.binds_tenure(f.residual['id'], 's3', k))
             self.assertEqual(d.eligible_gate_decisions('s3', 'ordinary'), [gate['id']])
             self.assertEqual(d.acceptances('s4'), [], 'the old import does not cover enlarged T')
-            # The work approval counts for the item, never for s4's validity: no fresh import yet, so s4 is invalid.
-            self.assertEqual(d.valid('s4'), F)
+            # The work approval counts for the item, never for s4's validity: no fresh import yet, so s4 is only
+            # provisional (A21 term (1), SD-313), never T.
+            self.assertEqual(d.valid('s4'), P)
             fresh = f.acceptance('s4', legacy=True)
             self.assertNotEqual(fresh['target'], old_t['target'])
             after = f.derive()

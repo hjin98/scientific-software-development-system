@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from ssds.content import SYSTEM_UNITS, TreeView
 
 from .history import History, RecordFact
-from .outcomes import passing
-from .state import RECONSTRUCTION_STATUSES, T, State, policy_at
+from .outcomes import adverse, passing
+from .state import RECONSTRUCTION_STATUSES, F, T, State, policy_at
 from .support import Support
 
 _AUTHORITY_DOMAINS = frozenset({"D1", "D2", "D3", "D4"})
@@ -90,8 +90,10 @@ def _vector(view: TreeView, subject: str) -> _RevisionVector | None:
     return tuple((unit, view.scope_id(unit), view.rev(unit)) for unit in members)
 
 
-def _equivalence_paths(support: Support, current: _RevisionVector) -> dict[str, dict[str, set[str]]]:
-    """Per-unit undirected walks. S2 decides when an admitted judgment acts, including framed judgments."""
+def _equivalence_paths(support: Support, current: _RevisionVector,
+                       hop: Callable[[str], bool]) -> dict[str, dict[str, set[str]]]:
+    """Per-unit undirected walks over the equivalences ``hop`` admits: §19.3's status reads current ones (S2 decides
+    when an admitted judgment acts, including framed judgments); A21's term (3) reads ``base > F`` (S0/S1)."""
 
     state = support.s
     scopes = {unit: scope for unit, scope, _ in current}
@@ -105,7 +107,7 @@ def _equivalence_paths(support: Support, current: _RevisionVector) -> dict[str, 
         unit = target["unit"]
         if unit not in scopes or fact.entry_kind != "ADMISSION" or not passing(record) \
                 or target["class"] not in _EQUIVALENCE_CLASSES \
-                or support.current(rid) != T:
+                or not hop(rid):
             continue
         first, last = target["from"], target["to"]
         edges.append((unit, first, last))
@@ -159,26 +161,31 @@ def _same_meaning(source: _RevisionVector, current: _RevisionVector,
     )
 
 
-def reconstruction_status(support: Support, subject: str) -> ReconstructionStatus:
-    """The minimum applicable standing proposal, with counting and candidate evidence."""
+def _applicable(support: Support, subject: str, hop: Callable[[str], bool],
+                cont: bool) -> Iterator[tuple[str, bool]]:
+    """The standing status records of ``subject`` that meet §19.3's applicability conditions, in ledger order, each
+    with whether it counts. A record names the current scope, within the uninterrupted interval in which the subject
+    has had it; its revision occurs there before its admission; across a change of revision, every unit's recorded
+    revision reaches its current one through equivalences ``hop`` admits, with matching per-unit scope and hop
+    endpoints. It stands unless superseded by its own author or ``REVOKED``; with ``cont``, it must also hold across
+    every loss boundary. It counts when an authenticated human the policy qualifies for acceptance in the domain, or
+    designates for its cutover, made it. The one owner of these conditions for §19.3's status and A21's term (3)."""
 
     state = support.s
     scope = _subject_scope(state.view, subject)
     proposals = [rid for rid in state.of_kind("RECONSTRUCTION_PROPOSAL")
                  if _is_status(state.records[rid]) and state.record(rid)["target"]["subject"] == subject]
     if scope is None or not proposals:
-        return ReconstructionStatus("OPAQUE")
+        return
     interval = list(_scope_interval(state.h, subject, scope, state.n))
     if not interval:
-        return ReconstructionStatus("OPAQUE")
+        return
 
     revision = state.view.rev(subject)
     policy = policy_at(state.h, state.n)
     domain = state.view.structure.domain(subject)
     acceptors = policy.get(domain, "acceptors", None) if policy is not None else ()
     cutover_holders = policy.get(domain, "cutover_holders") if policy is not None else ()
-    counting, candidates = [], []
-    status = "OPAQUE"
     paths = None
     current = None
     vectors: dict[TreeView, _RevisionVector | None] = {}
@@ -192,7 +199,7 @@ def reconstruction_status(support: Support, subject: str) -> ReconstructionStatu
         record = fact.record
         target = record["target"]
         if target["scope_id"] != scope or _superseded(state, rid) \
-                or state.status1(rid) == "REVOKED" or not state.cont(rid):
+                or state.status1(rid) == "REVOKED" or (cont and not state.cont(rid)):
             continue
         sources = [view for view, position in first_seen.get(target["rev"], {}).items() if position < fact.position]
         if not sources:
@@ -200,7 +207,7 @@ def reconstruction_status(support: Support, subject: str) -> ReconstructionStatu
         if target["rev"] != revision:
             if paths is None:
                 current = _vector(state.view, subject)
-                paths = _equivalence_paths(support, current) if current is not None else {}
+                paths = _equivalence_paths(support, current, hop) if current is not None else {}
             if current is None:
                 continue
             for view in sources:
@@ -211,12 +218,70 @@ def reconstruction_status(support: Support, subject: str) -> ReconstructionStatu
                 continue
 
         actor = record["actor"]
-        if record["actor_class"] != "HUMAN" or not (acceptors is None or actor in acceptors
-                                                     or "class:HUMAN" in acceptors or actor in cutover_holders):
+        yield rid, record["actor_class"] == "HUMAN" and (acceptors is None or actor in acceptors
+                                                         or "class:HUMAN" in acceptors or actor in cutover_holders)
+
+
+def reconstruction_status(support: Support, subject: str) -> ReconstructionStatus:
+    """The minimum applicable standing proposal, with counting and candidate evidence."""
+
+    counting, candidates = [], []
+    status = "OPAQUE"
+    for rid, counts in _applicable(support, subject, lambda q: support.current(q) == T, cont=True):
+        if not counts:
             candidates.append(rid)
             continue
-        proposed = record["fields"]["status"]
+        proposed = support.s.record(rid)["fields"]["status"]
         status = min(status, proposed, key=_STATUS_ORDER.index) if counting else proposed
         counting.append(rid)
 
     return ReconstructionStatus(status, tuple(counting), tuple(candidates))
+
+
+def ancestor_records(support: Support, subject: str) -> tuple[str, ...] | None:
+    """A21's term (3) (catalogue §5.5): whether ``subject`` (``NATIVE`` or ``UNGOVERNED``, of neither kind ``EXTERNAL``
+    nor ``UNCLASSIFIED``; the caller partitions) is a reconstructed ancestor, read from S0/S1 facts only. ``None``
+    when it is not; otherwise the counting status records read in (a) and (b), in ledger order.
+
+    The minimum is the domain's ``reconstruction_minimum``, else §0.6's default; none, no ancestor. Outside D1-D4
+    there is no applicable record (``_subject_scope``), so no ancestor (A-10). Evaluated cheapest first:
+    - (d) no adverse ``ACCEPTANCE`` and no gate ``REJECT`` on the exact current triple stands (``stands⁻``);
+    - (a) some counting record on the exact current triple, at least the minimum, holds across every loss boundary;
+    - (b) every counting record bridged to the current triple through ``base > F`` hops, ``cont`` or not, is at least
+      the minimum;
+    - (c) no ``ACCEPTANCE`` of ``subject`` on any triple meets ``ACC``'s tenure term while adverse, or passing and
+      acting (SD-308).
+    It never reads §19.3's derived status, ``Support.current``, ``valid`` or a value (§5.6)."""
+
+    state = support.s
+    minimum = state.policy.reconstruction_minimum(state.view.structure.domain(subject))
+    if minimum is None:
+        return None
+    floor = _STATUS_ORDER.index(minimum)
+    triple = state.subject_triple(subject)
+    for rid in state.of_kind("ACCEPTANCE", "GATE_DECISION"):  # (d)
+        record = state.record(rid)
+        named = record["target"] if record["kind"] == "ACCEPTANCE" else record["target"].get("subject")
+        if adverse(record) and _triple(named) == triple and support.j.stands_adverse(rid):
+            return None
+    read = [rid for rid, counts in _applicable(support, subject, lambda q: support.base(q) > F, cont=False)
+            if counts]
+    level = {rid: _STATUS_ORDER.index(state.record(rid)["fields"]["status"]) for rid in read}
+    if not any(state.record(rid)["target"]["rev"] == triple[2] and state.cont(rid) and level[rid] >= floor
+               for rid in read):  # (a); every yielded record names the current scope
+        return None
+    if any(level[rid] < floor for rid in read):  # (b)
+        return None
+    for rid in state.of_kind("ACCEPTANCE"):  # (c)
+        record = state.record(rid)
+        if record["target"].get("subject") != subject:
+            continue
+        if (adverse(record) or (passing(record) and state.acts(rid))) and support.counts_for_tenure(rid, subject):
+            return None
+    return tuple(read)
+
+
+def _triple(target: Any) -> tuple[str, str, str] | None:
+    if isinstance(target, dict) and {"subject", "scope_id", "rev"} <= set(target):
+        return target["subject"], target["scope_id"], target["rev"]
+    return None

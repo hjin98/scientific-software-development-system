@@ -11,6 +11,9 @@ PASSING = {"ACCEPTANCE": "PASS", "LEGACY_ACCEPTANCE": "IMPORTED", "EXTERNAL_ACCE
 ADVERSE = {"ACCEPTANCE": "FAIL", "REVIEW": "NO_PASS", "CONFORMANCE": "NONCONFORMANT", "PLAN_ACCEPTANCE": "REJECTED",
            "EQUIVALENCE": "NOT_EQUIVALENT", "COMPLETENESS": "INCOMPLETE", "GATE_DECISION": "REJECT",
            "PRODUCT_SCOPE_ACCEPTANCE": "REJECTED"}
+#: The consultation outcomes that must supersede every standing consultation of their triple (Manual §20.2). One
+#: owner for Admission's supersession rule and A21's term (2) (catalogue §5.5), which reads it in S2.
+ADVERSE_CONSULTATION = frozenset({"NOT_ACCEPTED", "FORK", "ROLLBACK", "RETIRED"})
 
 
 def passing(record: dict) -> bool:

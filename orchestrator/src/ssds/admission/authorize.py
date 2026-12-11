@@ -43,6 +43,7 @@ from typing import Any
 
 from ssds.derivation import (F, ROLE_TEMPLATES, Support, frame_state, is_reading, read_reading, role_permits,
                               supersession_target, triple_key, ungoverned_pem_subject)
+from ssds.derivation.outcomes import ADVERSE_CONSULTATION
 from ssds.ledger.read import LIFECYCLE_TIER, SUPPORT_TIER
 
 from .dependency import dependency_codes
@@ -293,10 +294,6 @@ def _in_frame(record: dict, trial: Any) -> Any:
         return trial
     state = frame_state(trial.s.h, trial.s.n, frame["transformation"], trial.s)
     return Support(state) if state is not None else None
-
-
-#: The consultation outcomes that must supersede every standing consultation of their triple (Manual §20.2).
-ADVERSE_CONSULTATION = frozenset({"NOT_ACCEPTED", "FORK", "ROLLBACK", "RETIRED"})
 
 
 def _external_codes(record: dict, trial: Any) -> set[str]:

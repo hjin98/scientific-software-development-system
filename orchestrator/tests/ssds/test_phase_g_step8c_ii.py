@@ -102,7 +102,7 @@ class External(RequestFixture):
 
 class Import(External):
     def test_an_import_naming_an_accepted_consultation_makes_it_valid(self) -> None:
-        self.assertEqual(self.state().valid("model"), F, "no import yet: F (SC-G2 keeps it so)")
+        self.assertEqual(self.state().valid("model"), F, "no import yet: F on this frozen /1 fixture (R-3); A21 makes it P on schema-2 /4 (E-3, test_a21_reliance)")
         _, i = self.imported()
         d = self.state()
         self.assertEqual(d.acceptances("model"), [i])

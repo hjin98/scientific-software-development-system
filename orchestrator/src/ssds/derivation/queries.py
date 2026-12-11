@@ -454,7 +454,45 @@ def blocked(w: Any, x: str) -> dict[str, Any]:
         for r in w.d.acceptances(subject):
             if not s.cont(r):
                 reasons.append(f"acceptance {r} withheld by a loss boundary")
+        reasons += _provisional_reliance(w, subject)
     return {"unit": x, "status": status(w, x), "reasons": reasons}
+
+
+def _provisional_reliance(w: Any, subject: str) -> list[str]:
+    """A21's inspectability (catalogue §5.5; SD-313's default): which subject's missing acceptance makes ``subject``
+    provisional. Only when ``valid(subject) == P``. First the subject's own line, when ``j₀`` joins its validity, with
+    term (3)'s status records in ledger order. Then one line per A21 subject reached through the ``validity`` entries
+    of ``ACC``'s members, walking on through subjects at ``P`` that have no ``reliance`` of their own, deduplicated and
+    sorted by subject unit id, so the order depends on no ledger, basis or walk order (signed gate cores embed it)."""
+
+    d, structure = w.d, w.s.view.structure
+    if d.valid(subject) != P:
+        return []
+    out = []
+    own = d.reliance(subject)
+    if own is not None:
+        records = f"; status records {', '.join(own.records)}" if own.records else ""
+        out.append(f"no acting acceptance: provisional under A21 term ({own.term}){records}")
+    reached: dict[str, int] = {}
+    visited, pending = {subject}, [subject]
+    while pending:
+        for rid in d.acceptances(pending.pop()):
+            for entry in w.s.record(rid)["basis"]:
+                if entry["mode"] != "validity":
+                    continue
+                t = structure.subj(entry["target"]["unit"])
+                if t is None or t in visited:
+                    continue
+                visited.add(t)
+                if d.valid(t) != P:
+                    continue
+                reliance = d.reliance(t)
+                if reliance is not None:
+                    reached[t] = reliance.term
+                else:
+                    pending.append(t)
+    out += [f"provisional through {t}: no acting acceptance (A21 term ({reached[t]}))" for t in sorted(reached)]
+    return out
 
 
 def stale(w: Any, x: str) -> dict[str, Any]:

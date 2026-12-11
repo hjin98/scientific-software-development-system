@@ -89,7 +89,8 @@ class Subject(TestCase):
             with self.subTest(domain=domain), fixture(gated_recut(domain)) as f:
                 w = f.w()
                 self.assertEqual((w.s.mode('s1'), w.s.policy.get(domain, 'gates')), ('LEGACY', ['ordinary']))
-                self.assertEqual((w.d.valid('s1'), validity(w)), (F, F), 'no import: no validity, no P fallback')
+                self.assertEqual((w.d.valid('s1'), validity(w)), (P, P),
+                                 'no import: provisional under A21 term (1) (SD-125, SD-313)')
                 imported = f.acceptance('s1', legacy=True)
                 w = f.w()
                 self.assertEqual(w.d.acceptances('s1'), [imported['id']])
@@ -100,9 +101,9 @@ class Subject(TestCase):
                 self.assertFalse(w.of_kind('GATE'))
                 self.assertFalse([o for o in w.of_kind('ACCEPT') if w.subject_of(o) == 's1'])
 
-    def test_a_native_validity_consumer_reads_the_import(self):
-        """SC-LG-1 LG-F2's Admission contrast: a NATIVE acceptance relying on validity(s1) is refused before the
-        import and admitted after it."""
+    def test_a_native_validity_consumer_is_admitted_at_p_then_reads_the_import(self):
+        """SC-LG-1 LG-F2's Admission contrast, as A21 amends it (N4): a NATIVE acceptance relying on validity(s1) is
+        admitted at P before the import (Admission's stale test is F only) and is current T after it."""
         from .test_phase_g_7a_schema import NATIVE
         for domain in ('D1', 'D3'):
             base = gated_recut(domain)
@@ -118,11 +119,10 @@ class Subject(TestCase):
                                  basis=[content('src', w.s.cur('src')), dep])
                     return rec, f.by_human(*attested(rec))
                 rec, got = rely()
-                self.assertEqual((got.decision, dict(got.refused).get(rec['id'])), ('REJECT', ('STALE_BASIS',)))
-                f.acceptance('s1', legacy=True)
-                rec, got = rely()
-                self.assertEqual(got.decision, 'ACCEPT', got)
+                self.assertEqual((got.decision, dict(got.refused).get(rec['id'])), ('ACCEPT', None), got)
                 self.assertIn(rec['id'], got.admitted)
+                self.assertEqual(f.derive().current(rec['id']), P)
+                f.acceptance('s1', legacy=True)
                 self.assertEqual(f.derive().current(rec['id']), T)
 
     def test_stale_wrong_scope_or_missing_import_gives_no_validity_and_a_gate_never_substitutes(self):
@@ -138,7 +138,8 @@ class Subject(TestCase):
             self.assertNotEqual(old['target']['rev'], d.s.cur('s1'))
             self.assertEqual(d.acceptances('s1'), [])
             self.assertEqual(d.eligible_gate_decisions('s1', 'ordinary'), [decision['id']])
-            self.assertEqual((d.gterm('s1', 'ordinary', Workflow(d)._value), d.valid('s1')), (T, F))
+            self.assertEqual((d.gterm('s1', 'ordinary', Workflow(d)._value), d.valid('s1')), (T, P),
+                             'A21 term (1): P, never T')
             # An import of the current revision under another scope supplies nothing.
             s, scope, rev = d.s.subject_triple('s1')
             wrong = record('LEGACY_ACCEPTANCE', target={'subject': s, 'scope_id': 'sha256:' + '1' * 64, 'rev': rev},
@@ -146,7 +147,7 @@ class Subject(TestCase):
                            fields={'legacy': ['fixture:exact-scope-acceptance']})
             f.by_human(wrong)
             d = f.derive()
-            self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([], F))
+            self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([], P))
             fresh = f.acceptance('s1', legacy=True)
             d = f.derive()
             self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([fresh['id']], T))
@@ -182,8 +183,8 @@ class Work(TestCase):
             saved = checkpoint(f)
             k = f.publish_change()
             d = f.derive()
-            self.assertEqual((d.s.mode('s1'), d.acceptances('s1'), d.valid('s1')), ('LEGACY', [], F),
-                             'integrated before any import of the new revision')
+            self.assertEqual((d.s.mode('s1'), d.acceptances('s1'), d.valid('s1')), ('LEGACY', [], P),
+                             'integrated before any import of the new revision: P under A21 term (1)')
             item = f.w().items.of(f.o.id)
             self.assertEqual((item.predicate_terms['gates'], f.w().discharge(f.o)), (T, 'DISCHARGED'))
             imported = f.acceptance('s1', legacy=True)
@@ -221,7 +222,8 @@ class Reuse(TestCase):
             f.rollback()
             w = f.w()
             self.assertEqual(w.s.mode('s1'), 'LEGACY')
-            self.assertEqual((w.d.acceptances('s1'), w.d.valid('s1')), ([], F), 'no native acceptance revives')
+            self.assertEqual((w.d.acceptances('s1'), w.d.valid('s1')), ([], P),
+                             'no native acceptance revives: P under A21 term (1), never T')
             self.assertEqual(w.d.eligible_gate_decisions('s1', 'ordinary'), [gate['id']])
             self.assertEqual(w.d.gterm('s1', 'ordinary', w._value), T)
             self.assertEqual(w.items.of(o.id).predicate_terms['gates'], T)
@@ -246,7 +248,7 @@ class Reuse(TestCase):
             d = f.derive()
             self.assertEqual(d.s.mode('s1'), 'LEGACY')
             self.assertEqual(d.s.subject_triple('s1'), tuple(old['target'][k] for k in ('subject', 'scope_id', 'rev')))
-            self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([], F))
+            self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([], P))
             fresh = f.fresh_import(old, '2026-12-06T00:00:00Z')
             d = f.derive()
             self.assertEqual((d.acceptances('s1'), d.valid('s1')), ([fresh['id']], T))
@@ -283,7 +285,7 @@ class Across(TestCase):
             f.publish_change()
             d = f.derive()
             self.assertEqual(set(d.s.of_kind('GATE_DECISION')), decisions, 'no new decision was needed')
-            self.assertEqual(d.valid('s1'), F, 'the work approval supplies no validity')
+            self.assertEqual(d.valid('s1'), P, 'the work approval supplies no acceptance: P under A21 term (1)')
 
 
 @contextmanager

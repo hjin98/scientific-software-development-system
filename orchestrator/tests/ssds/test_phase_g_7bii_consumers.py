@@ -102,7 +102,7 @@ class Consumers(TestCase):
         from ._gate_consumers import (schema_two, acceptance_task, checkpoint, replay, carrier_gate_wait,
                                       legacy_work_gate, lint_clean)
         from ._a18_fixture import Investigation
-        from ssds.derivation import F, T
+        from ssds.derivation import P, T
         with fixture(schema_two(lint_clean(consumer(domain, True)), 's2')) as f:
             self.assertTrue(f.w().issuable('plan.work.item'))
             f.proposal(); f.prepare_assessed(False); f.cutover(); f.release('p')
@@ -132,8 +132,9 @@ class Consumers(TestCase):
             self.assertEqual((d.s.runs.rid('s2'), d.s.runs.named(r['id'], 's2')), (run, run))
             self.assertTrue(d.binds_tenure(j['id'], 's2', k))
             self.assertEqual(d.eligible_gate_decisions('s2', 'ordinary'), [gate['id']])
-            # The work approval is read by the item only: no acceptance was imported, so s1 stays invalid.
-            self.assertEqual((d.s.mode('s1'), d.acceptances('s1'), d.valid('s1')), ('LEGACY', [], F))
+            # The work approval is read by the item only: no acceptance was imported, so s1 is only provisional
+            # (A21 term (1), SD-313), never T.
+            self.assertEqual((d.s.mode('s1'), d.acceptances('s1'), d.valid('s1')), ('LEGACY', [], P))
             self.assertEqual(d.eligible_gate_decisions('s1', 'ordinary'), [work['id']])
             acceptance_task(f, 's2', expected=False)
             replay(f, ('s1', 's2'), (j['id'],), saved)

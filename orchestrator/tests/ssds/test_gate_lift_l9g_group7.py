@@ -1777,9 +1777,9 @@ class Section19Exclusions(unittest.TestCase):
     """Q13 block E (SC-G2/SD-125; SD-111). E-1, E-4 and E-6 stay BLOCKED at their owners (no test)."""
 
     def test_sc_g2_today_pins_f(self):
-        """E-2, characterization only: catalogue §5.5's F today for a NATIVE consumer resting on a LEGACY subject
-        without an import. Manual §19.2's P waits on SC-G2 / SD-125 (a Manual amendment at Phase G exit); this pins
-        today's F, not P."""
+        """E-2, characterization only: catalogue §5.5's F for a NATIVE consumer resting on a LEGACY subject without
+        an import, on this frozen fixture's system, where A21 is not in force (R-3, SD-313). A21 (SD-125) makes it P
+        on schema-2 /4 only; that is E-1 in ``test_a21_reliance``. This pins the frozen F, not P."""
 
         from ._scenario import validity
 
@@ -2685,8 +2685,9 @@ class Section19Findings(unittest.TestCase):
         submitted support-tier record other than a report is satisfied in its role in its frame at the current head;
         otherwise the record is stale" (code ``STALE_BASIS``, catalogue §8.4). Today ``valid(code) == F`` (catalogue
         §5.5 for a NATIVE consumer of a LEGACY subject with no import), so the acceptance's ``validity(code)`` entry is
-        not satisfied and the acceptance is refused before it can have a currency. This pins today's F only: what P
-        would be, and whether a P basis entry is "satisfied", stay SC-G2/SD-125's; E-1 and E-4 stay UNEXECUTED.
+        not satisfied and the acceptance is refused before it can have a currency. This pins the frozen F only (R-3:
+        A21 is not in force on this fixture's system); on schema-2 /4 A21 gives P and a P basis entry is satisfied
+        (E-1 and E-4, executed in ``test_a21_reliance``).
         Pinned observed: REJECT, no request reason, the acceptance refused exactly ``("STALE_BASIS",)``, nothing
         admitted, the acceptance absent from the ledger, ``valid(code) == F``."""
 

@@ -10,6 +10,7 @@ nodes once, dependencies first. Nodes are ``("current", record)`` and
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any
 
@@ -20,7 +21,7 @@ from .assessment import Assessments
 from .frames import Frame, frame_at, frame_of, frame_state, role_sat, transformation_of
 from .judgment import Judgments
 from .offer_basis import basis_value, context_lost, judgment_bases
-from .outcomes import PASSING, covers
+from .outcomes import ADVERSE_CONSULTATION, PASSING, covers
 from .realization import basis_problems
 from .s0 import nontrivial, strongly_connected
 from .state import ACCEPTANCE_KINDS, HUMAN_FLOOR, MACHINERY_FLOOR, F, P, State, T, a19, triple_key
@@ -31,6 +32,15 @@ Node = tuple[str, str]
 EVALUATED = frozenset(PASSING) | {"TASK_RESULT", "REALIZATION", "CHECK_EXECUTION", "EXTERNAL_CONSULTATION",
                                   "ANALYZER_OUTPUT", "AVAILABILITY", "CUSTODY_ENUMERATION", "INTAKE_CLASSIFICATION",
                                   "RECONSTRUCTION_PROPOSAL", "LINEAGE_ATTESTATION", "NON_AUTHORSHIP_ATTESTATION"}
+
+
+@dataclass(frozen=True)
+class Reliance:
+    """Why A21's ``j₀`` joins ``valid(s)`` (catalogue §5.5): the ``prov`` term that holds and, for term (3), the
+    counting status records it read, in ledger order."""
+
+    term: int
+    records: tuple[str, ...] = ()
 
 
 class Support:
@@ -616,10 +626,51 @@ class Support:
         owners = units | {u + RESIDUAL_SUFFIX for u in units}
         return tuple(sorted({rid for owner in owners for rid in self._quarantined_owners.get(owner, ())}))
 
+    def reliance(self, subject: str) -> Reliance | None:
+        """A21 (catalogue §5.5): the ``prov(s)`` term under which ``j₀`` joins ``valid(s)``'s disjunction, or ``None``.
+
+        ``None`` unless A21 is in force (A19's activation, ``a19``), no member of ``ACC(s)`` acts (§5.2), and one term
+        holds. The terms partition subjects by kind first, then mode: kind or mode ``UNCLASSIFIED``, none; kind
+        ``EXTERNAL``, term (2), unless an acting, unsuperseded consultation of its current triple has an adverse
+        outcome (any one, SD-313); mode ``LEGACY``, term (1); mode ``NATIVE`` or ``UNGOVERNED``, term (3), a
+        reconstructed ancestor (``reconstruction.ancestor_records``); any other mode, none. Every input is an S0/S1
+        fact or an earlier integration's derivation, so this is an S2 constant, memoized per subject and never read
+        inside a value; the static support graph is unchanged (§5.6)."""
+
+        cache = self.__dict__.setdefault("_reliances", {})
+        if subject not in cache:
+            cache[subject] = self._prov(subject)
+        return cache[subject]
+
+    def _prov(self, subject: str) -> Reliance | None:
+        s = self.s
+        if not a19(s) or subject not in s.view.structure.units \
+                or any(s.acts(rid) for rid in self.acceptances(subject)):
+            return None
+        kind, mode = s.view.structure.kind(subject), s.mode(subject)
+        if kind == "UNCLASSIFIED" or mode == "UNCLASSIFIED":
+            return None
+        if kind == "EXTERNAL":
+            triple = dict(zip(("subject", "scope_id", "rev"), s.subject_triple(subject)))
+            adverse = any(s.record(rid)["outcome"] in ADVERSE_CONSULTATION and s.record(rid)["target"] == triple
+                          and s.acts(rid) and not s.superseded(rid) for rid in s.of_kind("EXTERNAL_CONSULTATION"))
+            return None if adverse else Reliance(2)
+        if mode == "LEGACY":
+            return Reliance(1)
+        if mode in ("NATIVE", "UNGOVERNED"):
+            from .reconstruction import ancestor_records  # reconstruction imports Support at module level
+
+            records = ancestor_records(self, subject)
+            return Reliance(3, records) if records is not None else None
+        return None
+
     def _valid(self, subject: str, value: Callable[[Node], int]) -> int:
         s = self.s
         acceptances = self.acceptances(subject)
-        if not acceptances:
+        # A21 (catalogue §5.5): when no member of ACC(s) acts and prov(s) holds, one more member j0 with current P
+        # joins the disjunction. When a member acts, j0 is absent and this is the ordinary equation, unchanged.
+        reliance = None if any(s.acts(rid) for rid in acceptances) else self.reliance(subject)
+        if not acceptances and reliance is None:
             return F  # best is F without an acceptance, independent of the other conjuncts (§5.5)
         triple = self.s.subject_triple(subject)
         status = s.status1(triple_key(*triple))
@@ -631,12 +682,14 @@ class Support:
         # exact-triple, current-tenure LEGACY_ACCEPTANCE (ACC) and every other factor are unchanged.
         gates = () if s.mode(subject) == "LEGACY" and a19(s) else s.policy.get(domain, "gates")
         best = F
-        for rid in acceptances:
-            term = value(("current", rid))
+        members = [(value(("current", rid)), gates) for rid in acceptances]
+        if reliance is not None:  # j0: kinds and evidence bind; gates by A19's mode rule, empty under term (3) (R-5)
+            members.append((P, () if reliance.term == 3 else gates))
+        for term, member_gates in members:
             for kind in s.policy.get(domain, "required_judgments"):
                 term = min(term, max([value(("current", q)) for q in self.required_judgments(subject)
                                       if s.record(q)["kind"] == kind] or [F]))
-            for gate in gates:
+            for gate in member_gates:
                 term = min(term, self.gterm(subject, gate, value))
             for obligation in s.evidence.required(subject):
                 term = min(term, self.a.ev(subject, obligation, value, self.base, self.j.nonind))
