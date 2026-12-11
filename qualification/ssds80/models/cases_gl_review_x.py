@@ -12,8 +12,9 @@ Labels since G2 workplan revision 12 bound (accepted on blob 720efe58 at 548acac
 §10.2 amendment, SD-263): the four cases whose value is row 2 (b)'s ``REREVIEW`` (P8, the part-naming and human adverse
 members, ``c66b_table``) and the post-amendment aggregate are ``settled`` too (``REVISION_12``), and seven diagnostics
 that also pin unselected alternatives keep ``proposed``. The two interim companions are kept ``settled`` as history
-(the code realizes the interim until row 2 (b) is built): one pins the interim's three disclosed strands, the other
-that every other settled case holds under the interim. Revision 11 (accepted on blob 2aed7f93 at f8c2f819 after the
+(the code realizes the interim on ``/1``-``/3``, frozen (SD-300), and row 2 (b) on ``/4`` since 5f0347f89): one pins
+the interim's three disclosed strands, the other that every other settled case holds under the interim.
+Revision 11 (accepted on blob 2aed7f93 at f8c2f819 after the
 bounded GPT-family check and a same-family check passed; SD-241 to SD-246) had made the 24 cases whose expected value
 is a chosen branch ``settled`` and kept those five ``proposed``. Before that: ``settled`` is decided by owner text, and its
 computing reading is the recommended design, so the case shows
@@ -355,14 +356,16 @@ CASES = [
            "G2 workplan revision 11's acceptance (the same-family check's A1, Codex's N1): until the later Manual §10.2 "
            "amendment the binding design is the interim (row 2 (b) deferred, SD-243), under which exactly the three "
            "disclosed lost adverse item-level members strand, fail-closed; every other member closes. Kept settled "
-           "as that history at revision 12 (the code realizes the interim until row 2 (b) is built); the "
+           "as that history at revision 12 (the code realizes the interim on /1-/3, frozen (SD-300), and row 2 (b) on "
+           "/4 since 5f0347f89); the "
            "post-amendment aggregate is settled since revision 12",
            ["P8", "P8_part", "human_il_adverse"],
            {"settled": lambda: strands("interim"), "post_amendment": lambda: strands("proposed")}),
     S5Case("every_relabelled_case_holds_under_the_binding_interim",
            "G2 workplan revision 11's acceptance: the settled cases compute on the recommended design, which "
            "includes row 2 (b)'s REREVIEW; with that leg removed (the interim, the design that bound then and that "
-           "the code still realizes until row 2 (b) is built), every one of them still meets its expected value, as "
+           "the code still realizes on /1-/3, frozen (SD-300); on /4 row 2 (b) is built since 5f0347f89), every one of "
+           "them still meets its expected value, as "
            "Codex's check of f8c2f819 found for the 24 relabelled cases. Kept as that history at revision 12: its "
            "population excludes revision 12's five relabels (REVISION_12), which compute on the REREVIEW leg",
            [],
