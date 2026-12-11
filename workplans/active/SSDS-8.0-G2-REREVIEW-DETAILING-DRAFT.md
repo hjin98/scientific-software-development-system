@@ -214,9 +214,12 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
     for a `LEGACY` subject), except under term (3), where they are empty (R-5, SD-311). Members that do not act stay
     in the join at `F`. `base(triple)`, `ok` and `qual` are applied as today, now also when `acc` is empty;
   - else today's value (`F` with an empty join).
-- **A-3 `prov(s)`: one new memoized owner, `Support.reliance(s)`.** It returns `None` or the term that holds and, for
-  term (3), the status records it read (for A-8). It is an S2 constant, computed once per `Support` instance (a
-  per-subject cache), never inside `value(...)`. Partition, by kind first (`structure.kind`), then mode (`State.mode`):
+- **A-3 `prov(s)` and `j₀`'s presence: one new memoized owner, `Support.reliance(s)`.** It returns `None` unless `j₀`
+  joins: A21 is in force, no member of `ACC(s)` acts, and `prov(s)` holds. Otherwise it returns the term that holds
+  and, for term (3), the status records it read. `_valid` (A-2) and `queries.blocked` (A-8) both read it. Every input is
+  an S0/S1 fact or an earlier integration's derivation, so it is an S2 constant, computed once per `Support` instance
+  (a per-subject cache), never inside `value(...)`. Partition, by kind first (`structure.kind`), then mode
+  (`State.mode`):
   - kind `UNCLASSIFIED`, or mode `UNCLASSIFIED`: none;
   - kind `EXTERNAL`: term (2) (A-4);
   - mode `LEGACY`: term (1), with no further condition;
@@ -262,7 +265,7 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
   admitted `τ(s)` reading (fail-closed for old-tenure records). The intervening-signature edge stays unexamined (§11).
 - **A-8 Inspectability (SD-313's default; D4 reading, for the check).**
   - `queries.status` already returns "provisional" for `valid = P`.
-  - `queries.blocked` gains reason lines when `j₀` is in the join and `valid(s) == P`: "no acting acceptance:
+  - `queries.blocked` gains reason lines when `reliance(s)` is not `None` and `valid(s) == P`: "no acting acceptance:
     provisional under A21 term (n)", and for term (3) the status records `reliance` read. This feeds the brief's
     section 6 (`render._open_states`, every subject the work touches) and the inspector's blocked query.
   - A dependent record's `P` is already named by `queries.stale`, whose failing entries include `sat = P` validity
