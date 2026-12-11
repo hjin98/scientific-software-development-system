@@ -2,7 +2,7 @@
 kind: ssds-build-detailing-draft
 protocol_version: 7.2.1
 status: proposed
-revision: 3c
+revision: 3d
 base: 1f5436bed3f5bab9274753a6168ad0b3b70cb379
 probe: eefab52e04368860514636d0537082b33c59efca
 ---
@@ -30,6 +30,12 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   rows 2 (a) and (b)), R9 (how the brief "names" the superseded answer), A-8 (where inspectability lives), A-10
   (term (3) only for authority-bearing subjects), F-RR3-2 (`ADVERSE_CONSULTATION` moves to a derivation owner).
   The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8.
+
+**Revision 3d** (labels text already edited; no new reading):
+- The slice-1 build and its repair edited §6 and the RR-5, RR-8 and RR-11 rows (commit `51e1373fe`). Revision 3d
+  labels that text.
+- §11 gains B3 (RR-11's unexecuted edge variants), and §7.5 discloses that a C2 `DISCHARGED_PROVISIONAL`-member mutant
+  is equivalent to C5 by source.
 
 **Revision 3c** (repairs the 3b re-check's R3-B1, `scratch-l9-2026-11-20/RR-DETAIL3B-RECHECK-CLAUDE.md`):
 - A21-I5 was ill-posed. Ledgers built separately differ anyway (the genesis entry's random `incarnation_id`,
@@ -545,6 +551,7 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 | m3, C5 dropped | RR-5, RR-9 |
 | m4, C3 dropped | RR-7 |
 | m5, C4 dropped | RR-4, RR-8 |
+| c2p, C2 without its `DISCHARGED_PROVISIONAL` member (slice-1 recheck) | none: equivalent to C5 by source. Any answer current at `P` is unsuperseded, unvetoed, not `REVOKED` and not lost, so it satisfies C5, which already suppresses. `Provisional4` pins the end state but cannot tell C2's member apart. Disclosed with m4 and m5, whose survival slice 1 reports as equivalent on the reachable histories |
 | m6, `HUMAN` holder for a human's answer | RR-3 |
 | m7, `REREVIEW` left out of `revoked_reviews` | RR-3, RR-9 (preference), RR-12 (brief) |
 | m8, `judged_authors` falling back to `UNKNOWN` | RR-11 |
@@ -712,6 +719,12 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     makes it provisional, directly or through validity entries at `P` (SD-313's default, built as accepted).
 13. A20-9's built outcome (owner on a domained target): admitted, or refused with its pinned code.
 14. Revision 11's L10 entry for row 2's adverse leg ends at the build, for `/4` only.
+15. B3: RR-11's two edge variants (unknown authors: humans only; none: `WAITING`) are not executed. They need `UNKNOWN`
+    authorship of an item-level target, which was not reached through signed Admission and is not ruled out. This is
+    a recorded stop, accepted by the detailing author (the D4 coordinator, Claude) under §10's stop rule on
+    2026-12-11. Residual risk is low: `REREVIEW` shares the item-level `REVIEW`'s `judged_authors` branch, RR-11
+    asserts equal authors and judges, and m8 is killed. It is carried into slice 3's records and the Sol review as an
+    unexecuted required variant.
 
 **Non-goals.** No Manual, catalogue, register or stakeholder-record text. No change to supersession, row 2 (a)'s
 behaviour, route 4, §13.7, the derived reconstruction status, Admission's codes or the static support graph. No new
