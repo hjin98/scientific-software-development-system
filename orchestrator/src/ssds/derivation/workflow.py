@@ -10,7 +10,8 @@ dispatched is the Dispatcher's (Phase F) and never feeds back here.
 This module derives the judgment obligations and plan obligations of Phase E
 step 3: ``PLAN_ACCEPT``, ``CONTRACT``, ``ACCEPT``, ``GATE``, the revising
 review ``REVIEW(s, r)``, ``ADJUDICATE``, ``ADJUDICATE_DISAGREEMENT``,
-``REVALIDATE``, ``SPEC_REVIEW`` and ``JOINT_INVARIANT``. Item obligations and
+``REVALIDATE``, ``REREVIEW`` (on ``ssds-rules/4`` only; A13, A20, G2 register
+S-45), ``SPEC_REVIEW`` and ``JOINT_INVARIANT``. Item obligations and
 their routes, ``COORDINATE`` and ``HUMAN_ATTENTION`` are step 5's; ``REVIEW(X)``
 comes with conformance (step 4); ``REALIZE``, ``ASSESS``, ``RERUN`` and
 ``READING`` are triggered by §17's realization machinery (Phase F).
@@ -47,7 +48,8 @@ ANSWER_KIND = {"ACCEPT": "ACCEPTANCE", "GATE": "GATE_DECISION", "PLAN_ACCEPT": "
 #: Item obligation kinds (§10.2): an accepted, issuable item of that kind with a contract.
 ITEM_KINDS = frozenset({"IMPLEMENT", "REPAIR", "MIGRATE", "AUTHOR", "DOCUMENT", "INVESTIGATE"})
 #: Obligation kinds answered by a judgment, which wait on an eligible judge (§10.3).
-JUDGED = frozenset(ANSWER_KIND) | {REVISING_REVIEW, "ADJUDICATE_DISAGREEMENT", "REVALIDATE", "ASSESS", "READING"}
+JUDGED = frozenset(ANSWER_KIND) | {REVISING_REVIEW, "ADJUDICATE_DISAGREEMENT", "REVALIDATE", "REREVIEW", "ASSESS",
+                                    "READING"}
 #: Subject kinds that owe no ACCEPT(s): plans (PLAN_ACCEPT, §11.2) and the system units (§1.8).
 #: ``EXTERNAL``: an import records another process's acceptance, which no obligation asks for (Phase G plan GR36).
 NO_ACCEPT_KINDS = frozenset({"PLAN", "MANIFEST", "POLICY", "UNCLASSIFIED", "EXTERNAL"})
@@ -771,7 +773,7 @@ class Workflow:
                 found.append(make("REVIEW", item.item_level_target, holder=REVIEWER, plan=item.plan))
         found += self.items.orphan_decisions
         found += self._revalidations(found)
-        found += self._item_level_revalidations(found)
+        found += self._item_level_routes(found)
         found += self._result_revalidations()
         found += self._review_revalidations()
         unique = {o.id: o for o in found}
@@ -1519,52 +1521,88 @@ class Workflow:
                     out.append(make("REVALIDATE", {"record": x}, {"for": o.id}, holder=holder))
         return out
 
-    def _item_level_revalidations(self, found: list[Obligation]) -> list[Obligation]:
-        """Revision 11 row 2(a), SD-242: a partitioned item's lost passing answer.
-        The live record is the answer or its unsuperseded successor, never the superseded
-        answer (catalogue §10.2 ends that REVALIDATE immediately). Open challenges alone
-        remain waits; vetoes retain route 4. SD-243's adverse leg is deliberately unbuilt.
-        """
+    def _item_level_routes(self, found: list[Obligation]) -> list[Obligation]:
+        """The routes of every partitioned item's item-level ``REVIEW`` in ``found`` (``_item_level_route``)."""
 
         out = []
         for o in found:
-            if o.kind != "REVIEW" or o.target.get("integrated") != "ITEM" \
-                    or self.discharge(o) in (DISCHARGED, DISCHARGED_PROVISIONAL, REFUSED):
-                continue
-            item = self.item_of_target(o.target)
-            if item is None or any(self.s.cur(u) != rev for p in item.parts for u, rev in p.outputs.items()):
-                continue  # §13.7: wait for parts whose outputs moved, and their new integrated result
-            answer = self.answer(o)
-            if answer is None:
-                continue
-            # S-30 invariant (ii), row 2(a): as for pending candidates, an
-            # otherwise qualifying sibling waits on its open challenge. It must
-            # not be bypassed by revalidating the lost answer. A second defect
-            # (basis/context loss), revocation, supersession or veto cannot wait.
-            if any(not self.s.superseded(r) and not self.d.j.vetoed(r)
-                   and self.s.status1(r) != "REVOKED"
-                   and not self.d.judgment_lost(self.s.record(r), self.d.frame_of(r))
-                   and self._qualifies(o, r) for r in self._answers(o)):
-                continue
-            live, pending, seen = [], [answer], set()
-            while pending:
-                r = pending.pop()
-                if r in seen:
-                    continue
-                seen.add(r)
-                successors = [x for x in self.s.supersessions.get(r, ()) if self.s.record(x)["target"] == o.target]
-                if successors:
-                    pending.extend(successors)
-                elif not self.s.superseded(r):
-                    live.append(r)
-            for r in live:
-                record = self.s.record(r)
-                if record["kind"] != "REVIEW" or record["outcome"] != "PASS" or self.d.j.nonind(r) or self.d.j.vetoed(r):
-                    continue
-                if self.s.status1(r) == "REVOKED" or self.d.judgment_lost(record, self.d.frame_of(r)):
-                    holder = HUMAN if record["actor_class"] == "HUMAN" else REVIEWER
-                    out.append(make("REVALIDATE", {"record": r}, {"for": o.id}, holder=holder, plan=item.plan))
+            out += self._item_level_route(o)
         return out
+
+    def _item_level_route(self, o: Obligation) -> list[Obligation]:
+        """Revision 11 row 2 (a) (SD-242) and row 2 (b) (A13's ``REREVIEW``, A20's second form) for one item-level
+        ``REVIEW`` ``o``, from one chain owner (catalogue §10.2's ``REREVIEW`` row; G2 register S-30, S-45).
+
+        Common conditions: ``o`` is not ``DISCHARGED``, ``DISCHARGED_PROVISIONAL`` or ``REFUSED``; the item resolves and
+        no part's outputs moved (§13.7's wait); S-30 invariant (ii): no review on the target that is unsuperseded,
+        unvetoed, not ``REVOKED``, not lost and qualifying waits on its open challenge. The chain of the answer is
+        walked once: it and every record acting here that names it, or a record so reached, in ``supersedes`` on
+        ``o``'s target; its live records are those not superseded here.
+
+        Row 2 (a): ``REVALIDATE`` of each lost passing live record that is independent and unvetoed, held ``HUMAN``
+        for a human's record. The live record is the answer or its unsuperseded successor, never the superseded
+        answer (catalogue §10.2 ends that ``REVALIDATE`` immediately). Open challenges alone remain waits; vetoes
+        retain route 4.
+
+        Row 2 (b), only when row 2 (a) derived nothing for ``o`` (S-45's precedence; SD-301), on ``ssds-rules/4`` (at
+        any schema; SD-300: ``/1`` to ``/3`` keep their frozen derivation) and while the item has no standing adverse
+        item-level review (``ItemObligation._objections``): ``REREVIEW(target, lost)``, held ``REVIEWER`` with the
+        item's plan. First form: the answer is a ``REVIEW`` ``NO_PASS`` that is ``REVOKED``, and ``lost`` is the
+        answer, superseded or not. Second form (A20, SD-299): the answer is a ``REVIEW`` ``PASS`` that is superseded,
+        and one ``lost`` for each live successor that is a ``REVIEW`` ``NO_PASS`` that is ``REVOKED``. No judgment
+        answers it (it has no answer kind); a qualifying review bound to it discharges ``o`` (§10.4). It is state,
+        never a latch: it ends with any condition above."""
+
+        if o.kind != "REVIEW" or o.target.get("integrated") != "ITEM" \
+                or self.discharge(o) in (DISCHARGED, DISCHARGED_PROVISIONAL, REFUSED):
+            return []
+        item = self.item_of_target(o.target)
+        if item is None or any(self.s.cur(u) != rev for p in item.parts for u, rev in p.outputs.items()):
+            return []  # §13.7: wait for parts whose outputs moved, and their new integrated result
+        answer = self.answer(o)
+        if answer is None:
+            return []
+        # S-30 invariant (ii), both rows: as for pending candidates, an
+        # otherwise qualifying sibling waits on its open challenge. It must
+        # not be bypassed by revalidating or re-reviewing. A second defect
+        # (basis/context loss), revocation, supersession or veto cannot wait.
+        if any(not self.s.superseded(r) and not self.d.j.vetoed(r)
+               and self.s.status1(r) != "REVOKED"
+               and not self.d.judgment_lost(self.s.record(r), self.d.frame_of(r))
+               and self._qualifies(o, r) for r in self._answers(o)):
+            return []
+        live, pending, seen = [], [answer], set()
+        while pending:
+            r = pending.pop()
+            if r in seen:
+                continue
+            seen.add(r)
+            successors = [x for x in self.s.supersessions.get(r, ()) if self.s.record(x)["target"] == o.target]
+            if successors:
+                pending.extend(successors)
+            elif not self.s.superseded(r):
+                live.append(r)
+        out = []
+        for r in live:
+            record = self.s.record(r)
+            if record["kind"] != "REVIEW" or record["outcome"] != "PASS" or self.d.j.nonind(r) or self.d.j.vetoed(r):
+                continue
+            if self.s.status1(r) == "REVOKED" or self.d.judgment_lost(record, self.d.frame_of(r)):
+                holder = HUMAN if record["actor_class"] == "HUMAN" else REVIEWER
+                out.append(make("REVALIDATE", {"record": r}, {"for": o.id}, holder=holder, plan=item.plan))
+        if out or self.s.h.ruleset(self.s.n)["system"] != CUTOVER_RULESET or item._objections:
+            return out
+        a = self.s.record(answer)
+        if a["kind"] != "REVIEW":
+            return []
+        if a["outcome"] == "NO_PASS" and self.s.status1(answer) == "REVOKED":
+            lost = [answer]
+        elif a["outcome"] == "PASS" and self.s.superseded(answer):
+            lost = [r for r in live if r != answer and self.s.record(r)["kind"] == "REVIEW"
+                    and self.s.record(r)["outcome"] == "NO_PASS" and self.s.status1(r) == "REVOKED"]
+        else:
+            lost = []
+        return [make("REREVIEW", o.target, {"lost": r}, holder=REVIEWER, plan=item.plan) for r in lost]
 
     def _result_revalidations(self) -> list[Obligation]:
         """``REVALIDATE(x)`` of a pending candidate's current result ``x`` that is no longer current in ``D_n[X]``,
@@ -1647,14 +1685,15 @@ class Workflow:
 
     def revoked_reviews(self, o: Obligation) -> tuple[str, ...]:
         """SD-245: every revoked review of the work target being re-reviewed, including siblings
-        of the record a REVALIDATE names. This changes selection preference, never eligibility.
+        of the record a REVALIDATE names; a ``REREVIEW``'s work target is its own (A13, A20; detailing R8).
+        This changes selection preference, never eligibility.
         """
 
         target = o.target
         if o.kind == "REVALIDATE" and target.get("record") in self.s.records:
             record = self.s.record(target["record"])
             target = record["target"] if record["kind"] == "REVIEW" else None
-        elif o.kind != "REVIEW":
+        elif o.kind not in ("REVIEW", "REREVIEW"):
             target = None
         if not isinstance(target, dict) or not ("transformation" in target or target.get("integrated") == "ITEM"):
             return ()
@@ -2133,7 +2172,7 @@ class Workflow:
             for entry in [target["objective"], *target["items"]]:
                 out |= self.s.authors(entry["unit"], entry["rev"])
             return frozenset(out)
-        if o.kind == "REVIEW" and "integrated" in target:
+        if o.kind in ("REVIEW", "REREVIEW") and "integrated" in target:  # a REREVIEW judges the item-level target
             item = self.item_of_target(target)  # never a same-key copy's (Codex's review of fb6961cc, B1)
             authors: set[str] = set()
             for part in item.parts if item is not None else ():

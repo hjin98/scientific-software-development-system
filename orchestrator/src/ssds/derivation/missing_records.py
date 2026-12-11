@@ -756,14 +756,15 @@ class MissingRecords:
                 reasons.add('NO_ROUTE')
             # A reviewer's ACCEPT(T) task is bound to exactly T; its co-submitted eligible REVIEW of T makes its result a
             # subject-triple review (catalogue §13.5). Its ACCEPTANCE is not needed and adds nothing here.
-            if kind not in ('INVESTIGATE', 'REVIEW', 'REVIEW_REVISION') \
+            if kind not in ('INVESTIGATE', 'REVIEW', 'REREVIEW', 'REVIEW_REVISION') \
                     and not (kind == 'ACCEPT' and self._reviews(original)[0] is not None):
                 reasons.add('WRONG_KIND')
             if bound is None:
                 reasons.add('WRONG_TASK')
             elif not self._witnesses(original, bound):
                 reasons.add('WRONG_TARGET')
-            if kind in ('REVIEW', 'REVIEW_REVISION', 'ACCEPT') and not self.d.j.independent_of_subject(rid, self.target):
+            if kind in ('REVIEW', 'REREVIEW', 'REVIEW_REVISION', 'ACCEPT') \
+                    and not self.d.j.independent_of_subject(rid, self.target):
                 reasons.add('NONINDEPENDENT_SUBJECT')
             subject = self.target['subject']
             if subject in self.s.view.structure.units and self.s.view.structure.kind(subject) in ('D1', 'D2') \

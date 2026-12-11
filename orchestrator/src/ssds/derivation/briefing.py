@@ -33,7 +33,7 @@ AUTHORITY = ("D1", "D2", "D3")
 
 #: The obligation kinds whose brief is a review brief (§16.5; the renderer's ``REVIEW_KINDS``).
 REVIEW_BRIEF_KINDS = frozenset({"REVIEW", "ACCEPT", "PLAN_ACCEPT", "SPEC_REVIEW", "JOINT_INVARIANT", "REVIEW_REVISION",
-                                "ADJUDICATE", "ADJUDICATE_DISAGREEMENT", "REVALIDATE"})
+                                "ADJUDICATE", "ADJUDICATE_DISAGREEMENT", "REVALIDATE", "REREVIEW"})
 
 
 @dataclass(frozen=True)
@@ -120,7 +120,7 @@ class Briefing:
             holder = w.items.of(binding.get("obligation", "")) if binding.get("obligation") else None
             if holder is not None and w.current_result(o.target["transformation"]) != result:
                 item, part = holder.item, holder.part  # re-attested (R46): the revision its current result binds
-        elif o.kind == "REVIEW" and o.target.get("integrated") == "ITEM":
+        elif o.kind in ("REVIEW", "REREVIEW") and o.target.get("integrated") == "ITEM":  # a REREVIEW re-reviews it
             holder = w.item_of_target(o.target)  # the item it names, never a same-key copy (fb6961cc's B1)
             if holder is not None:
                 item, part, plan = holder.item, holder.part, holder.plan
@@ -160,7 +160,7 @@ class Briefing:
         elsewhere with the same prose and fixed fields (SD-30 to SD-34)."""
 
         from . import queries
-        from .workflow import ANSWER_KIND
+        from .workflow import ANSWER_KIND, REVIEWER, make
 
         w, s, j = self.w, self.s, self.d.j
         out: dict[str, dict[str, Any]] = {}
@@ -205,7 +205,13 @@ class Briefing:
                 if about in predecessors:
                     add(rid, "history: a predecessor the asked subject's lineage links to")
         work = self.work(o)
-        if o.kind == "REVIEW" and work.plan is not None:
+        if o.kind == "REREVIEW":
+            # A20's second form names the superseded passing answer its revoked live successor withdrew (catalogue
+            # §10.2's REREVIEW row); in the first form the answer is the revoked review itself.
+            answer = w.answer(make("REVIEW", o.target, holder=REVIEWER))
+            if answer is not None and answer != o.params.get("lost") and s.record(answer)["outcome"] == "PASS":
+                add(answer, "the superseded passing answer the revoked review withdrew (A20)")
+        if o.kind in ("REVIEW", "REREVIEW") and work.plan is not None:
             for rid, findings in self._unresolved_reviews(work.plan, o):
                 add(rid, "a re-review: earlier findings on this plan, not recorded RESOLVED")
                 out[rid]["findings"] = findings
@@ -483,7 +489,7 @@ class Briefing:
             judged = reviewed.get("target") if reviewed["kind"] == "REVIEW" else None
             target = {"transformation": judged["transformation"]} \
                 if isinstance(judged, dict) and "transformation" in judged else None
-        elif o.kind != "REVIEW":
+        elif o.kind not in ("REVIEW", "REREVIEW"):  # a REREVIEW's brief carries what template 5 reads (F-RR3-1)
             target = None
         if target is None or not pinned(self.s):
             return []

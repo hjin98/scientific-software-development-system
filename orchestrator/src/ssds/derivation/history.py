@@ -98,7 +98,10 @@ class RecordFact:
 # Version 31 applies amendment A19 (SD-297) on activated schema-2 /4: a LEGACY subject's validity reads no gate, an
 # applicable item's gates on a LEGACY subject are derived and decidable, and an item's gate term omits plan,
 # manifest, policy, unclassified and external subjects.
-DERIVATION_VERSION = "ssds-derivation/31"
+# Version 32 derives REREVIEW on ssds-rules/4 at any schema (A13's revision 11 row 2 (b), A20's second form, under
+# the G2 register's S-45 precedence over row 2 (a)); /1 to /3 derive as before, so their checkpoints are only
+# re-keyed.
+DERIVATION_VERSION = "ssds-derivation/32"
 
 
 class CheckpointInvalid(ValueError):

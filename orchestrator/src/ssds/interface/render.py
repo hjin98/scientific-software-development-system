@@ -118,11 +118,12 @@ SLOT_DUTIES = {
                           "the reasoning (and to the proposal for UPDATE_PROPOSED); or " + MEMORY_NONE),
 }
 REVIEW_KINDS = frozenset({"REVIEW", "ACCEPT", "PLAN_ACCEPT", "SPEC_REVIEW", "JOINT_INVARIANT", "REVIEW_REVISION",
-                          "ADJUDICATE", "ADJUDICATE_DISAGREEMENT", "REVALIDATE"})
+                          "ADJUDICATE", "ADJUDICATE_DISAGREEMENT", "REVALIDATE", "REREVIEW"})
 JUDGMENT_OUTCOMES = {"REVIEW": "PASS, NO_PASS", "ACCEPT": "PASS, NO_PASS", "PLAN_ACCEPT": "ACCEPTED, REJECTED",
                      "SPEC_REVIEW": "PASS, NO_PASS", "JOINT_INVARIANT": "PASS, NO_PASS",
                      "REVIEW_REVISION": "PASS, NO_PASS", "ADJUDICATE": "UPHELD, DISMISSED",
-                     "ADJUDICATE_DISAGREEMENT": "UPHELD, DISMISSED", "REVALIDATE": "PASS, NO_PASS"}
+                     "ADJUDICATE_DISAGREEMENT": "UPHELD, DISMISSED", "REVALIDATE": "PASS, NO_PASS",
+                     "REREVIEW": "PASS, NO_PASS"}
 TASK_OUTCOMES = "COMPLETE, PARTIAL, BLOCKED, INFEASIBLE"
 _RESULT_OUTCOMES = ("COMPLETE", "PARTIAL", "BLOCKED", "INFEASIBLE", "FOUND", "NONE_FOUND", "INCONCLUSIVE")
 
@@ -370,7 +371,8 @@ class Renderer:
         work = self.w.briefing.work(o)
         item = work.item
         out: list[tuple[str, str]] = []
-        judged = kind in ("ACCEPT", "REVIEW", "REVIEW_REVISION") or (item is not None and item.kind == "AUTHOR")
+        judged = kind in ("ACCEPT", "REVIEW", "REREVIEW", "REVIEW_REVISION") \
+            or (item is not None and item.kind == "AUTHOR")
         if judged and work.domain in DOMAIN_OWNER:
             out.append((f"domain:{work.domain}", REFERENCES + DOMAIN_OWNER[work.domain]))
         if kind in ("ASSESS", "READING", "ADJUDICATE_DISAGREEMENT", "SPEC_REVIEW"):

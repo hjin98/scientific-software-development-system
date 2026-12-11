@@ -1,11 +1,12 @@
 """Revision 11 row 2(a), SD-242/245: lost passing item-level answers, signed scratch Admission.
-SD-243 defers the three adverse members until the Manual §10.2 amendment. Their fail-closed
-premises are ordinary tests; only the unavailable completing route is expectedFailure.
+SD-243's three adverse members: on ``ssds-rules/1`` to ``/3`` they stay a strand (SD-300), so their premises
+are ordinary tests and only the completing route is expectedFailure. On ``ssds-rules/4`` the premise is
+row 2 (b)'s ``REREVIEW`` (A13; ``test_rereview_slice0_probe``'s ``AdverseStopped4*`` complete it).
 """
 import unittest
 from ssds.admission.request import request_message
 from ssds.dispatcher import select_judge
-from ssds.ledger.read import human_key_id, with_id
+from ssds.ledger.read import CUTOVER_RULESET, human_key_id, with_id
 from ._fixtures import human_key, record, sshsig
 from ._scenario import content
 from .test_gate_lift_g2r11_routes import PendingPartBuild
@@ -88,7 +89,12 @@ class ItemLevelBuild(PendingPartBuild):
         self.assertEqual(w.discharge(self.o), "OPEN")
         self.assertEqual(w.items.all[0].discharge(), "OPEN")
         self.assertFalse(self.recovery())
-        self.assertFalse([o for o in w.obligations if o.kind == "REREVIEW"])
+        rereview = [(o.target, o.params, o.holder) for o in w.obligations if o.kind == "REREVIEW"]
+        if w.s.h.ruleset(w.s.n)["system"] == CUTOVER_RULESET:
+            # A13's row 2 (b) on /4 (RR-1 to RR-3's premise): exactly one REREVIEW(target, r), held REVIEWER
+            self.assertEqual(rereview, [(self.target, {"lost": r["id"]}, "REVIEWER")])
+        else:
+            self.assertFalse(rereview, "SD-300: /1 to /3 keep the strand")
         self.assertFalse([o for o in w.obligations if o.kind == "REVIEW" and w.readiness(o).state == "READY"])
         return r
 
@@ -165,23 +171,28 @@ class AdverseStopped(ItemLevelBuild):
         self.lost_adverse(human=True)
 
     def completing_route_owed(self, **kwargs):
+        """On ``/1`` (and ``/2``, ``/3``) no ``REREVIEW`` is derived (SD-300: "The ``/1`` completing cells stay
+        expected failures citing SD-300"); ``/4``'s classes override the completing cells."""
         self.lost_adverse(**kwargs)
         routes = [o for o in self.w().obligations if o.kind == "REREVIEW"]
-        self.assertEqual(len(routes), 1, "SD-243: awaits the Manual §10.2 amendment")
+        self.assertEqual(len(routes), 1, "SD-300: /1 to /3 keep the strand; REREVIEW is derived on ssds-rules/4 only")
         got, _, _ = self.by_reviewer(routes[0], self.item_verdict(self.target))
         self.assertEqual(got.decision, "ACCEPT", got)
         self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
 
     @unittest.expectedFailure
     def test_p8_completing_route_awaits_manual_10_2(self):
+        """SD-300: a known limitation on /1 to /3 (the remedy is cutover to /4)."""
         self.completing_route_owed()
 
     @unittest.expectedFailure
     def test_part_naming_completing_route_awaits_manual_10_2(self):
+        """SD-300: a known limitation on /1 to /3 (the remedy is cutover to /4)."""
         self.completing_route_owed(part=0)
 
     @unittest.expectedFailure
     def test_human_completing_route_awaits_manual_10_2(self):
+        """SD-300: a known limitation on /1 to /3 (the remedy is cutover to /4)."""
         self.completing_route_owed(human=True)
 
 class HumanFallback(ItemLevelBuild):
