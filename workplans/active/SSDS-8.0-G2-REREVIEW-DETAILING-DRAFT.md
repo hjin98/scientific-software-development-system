@@ -2,7 +2,7 @@
 kind: ssds-build-detailing-draft
 protocol_version: 7.2.1
 status: proposed
-revision: 3a
+revision: 3b
 base: 1f5436bed3f5bab9274753a6168ad0b3b70cb379
 probe: eefab52e04368860514636d0537082b33c59efca
 ---
@@ -30,6 +30,15 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   rows 2 (a) and (b)), R9 (how the brief "names" the superseded answer), A-8 (where inspectability lives), A-10
   (term (3) only for authority-bearing subjects), F-RR3-2 (`ADVERSE_CONSULTATION` moves to a derivation owner).
   The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8.
+
+**Revision 3b** (repairs the 3a re-check's R-B1, `scratch-l9-2026-11-20/RR-DETAIL3A-RECHECK-CLAUDE.md`):
+- R-B1 (author decision): signed gate cores carry A-8's lines, because `queries.blocked` is the one owner of blocked
+  reasons and `gate_core.py` already embeds it. A-8, §5 and §8 name gate cores as the third consumer. The lines have a
+  fixed order. The dependent leg is guarded by `valid(x) == P`. Cells A21-I4 (a gate core) and A21-I5 (determinism)
+  and mutant M-order are added, and slice 2 runs the gate-core modules. If the S-43 owner later wants cores to exclude
+  the lines, that reopens.
+- Notes: `missing_records` l.766 takes `REREVIEW` as well (`NONINDEPENDENT_SUBJECT`), and its cite is l.759-761. B3's
+  inherited cells keep their names: same-name overrides or docstrings, never renamed copies.
 
 **Revision 3a** (repairs revision 3's same-family check, `scratch-l9-2026-11-20/RR-DETAIL3-CHECK-CLAUDE.md`):
 - B1: `REREVIEW` takes the item-level brief branches: `Briefing.work`, `carried`'s re-review findings block and the
@@ -208,10 +217,14 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
   The other `o.kind == "REVIEW"` brief branches (`briefing.py` l.111, l.379, l.419) key on a `transformation`
   target, which neither the item-level `REVIEW` nor `REREVIEW` has, so they stay unchanged. Record-kind branches
   read the bound review, which is a `REVIEW` record either way. One more obligation-kind branch was found while
-  repairing B1: `missing_records._witness_rows` (l.750-758) accepts a `TASK_RESULT` witness bound to `REVIEW` but would
-  mark one bound to `REREVIEW` `WRONG_KIND`. The builder adds `REREVIEW` beside `REVIEW` there if such a binding is
-  admissible, and RR-12 then compares the witness reasons of the two bindings. If Admission refuses a `TASK_RESULT`
-  bound to either kind, RR-12 pins that refusal instead and the branch stays.
+  repairing B1: `missing_records._witness_rows`. Its kind test (l.759-761) accepts a `TASK_RESULT` witness bound to
+  `REVIEW` but would mark one bound to `REREVIEW` `WRONG_KIND`, and l.766 adds `NONINDEPENDENT_SUBJECT` only for
+  `REVIEW`, `REVIEW_REVISION` and `ACCEPT`. The builder adds `REREVIEW` at both lines, so the two bindings give equal
+  reasons, and RR-12 compares them. The binding is the expected case: the reviewer's role template permits
+  `TASK_RESULT`, and schema 2 owes `missing_records` on every review task. Eligibility is unchanged either way:
+  `_witnesses` needs a subject-triple target, which an item-level target never is, so both are `WRONG_TARGET`. Only the
+  reasons list changes, and it also appears in gate cores. If Admission refuses a `TASK_RESULT` bound to either kind,
+  RR-12 pins that refusal instead and the branch stays.
 - **R10 A fresh adverse re-review.** A `NO_PASS` bound to `REREVIEW` is admitted (adverse reviews are exempt from row
   3) and stands: `o` reads `REFUSED`, `REREVIEW` ends, and the item takes route 4 (no part) or the named parts' routes.
   It is not on the answer's chain. If it is later revoked, the original form re-derives with the same `lost`: form 1
@@ -306,17 +319,31 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
   - `queries.status` already returns "provisional" for `valid = P`.
   - **The subject itself.** `queries.blocked(w, x)` adds a reason line when `reliance(s)` is set and `valid(s) == P`:
     "no acting acceptance: provisional under A21 term (n)", and for term (3) the status records `reliance` read.
-  - **Dependents.** `blocked(w, x)` also adds one line for each `validity` basis entry of `x`'s acceptances
+  - **Dependents.** Only when `valid(x) == P`, `blocked(w, x)` also adds one line for each `validity` basis entry of
+    `x`'s acceptances
     (`w.d.acceptances(subject)`) whose subject `t` (`structure.subj(entry.target.unit)`) has `reliance(t)` set and
     `valid(t) == P`: "provisional through <t>: no acting acceptance (A21 term (n))". So a brief and the inspector name
     the subject whose missing acceptance makes the value provisional. The entry walk reuses the read `queries.stale`
     already makes. If `t` is `P` but `reliance(t)` is not set, the walk continues through `t`'s own `validity`
     entries at `P` (a visited set bounds it) until it reaches the A21 subjects, so a dependent two or more hops away
-    is named too. Each line names the A21 subject reached, not the intermediate ones.
-  - Both feed the brief's section 6 (`render._open_states`, every subject the work touches) and the inspector's
-    blocked query.
+    is named too. Each line names the A21 subject reached, not the intermediate ones. An `x` that is `T`, or `F` for
+    another cause, gets no dependent line.
+  - **Order (fixed, never set iteration).** The A21 lines follow the existing reasons. The subject line comes first,
+    with its term (3) status records in ledger order. Then come the dependent lines, one per A21 subject reached,
+    deduplicated and sorted by the subject's identity string. Sorting is chosen over ledger and basis order because
+    it does not depend on the order of `acceptances`, on the walk's visiting order, or on several entries reaching the
+    same subject. A core rebuilt by Admission in another process is then byte-equal.
+  - **Three consumers.**
+    - The brief's section 6 (`render._open_states`, every subject the work touches).
+    - The inspector's blocked query.
+    - **Signed gate cores.** `gate_core.py` l.99 calls `queries.blocked(w, subject)` and l.223 embeds the result in
+      `adverse_and_states.blocked`. Admission rebuilds every schema-2 `/4` gate `ACCEPT`'s core and compares exact
+      JSON (`admission/checks.py` `gate_reference_diagnostics` l.560, through `reconstruct_gate_core`, `gate_core.py`
+      l.361-364). A difference refuses `REF_OBJECT`. A gate core is the gate holder's brief, so carrying the lines
+      realizes SD-313's default (author decision on R-B1). Gate cores exist only on schema-2 `/4`, where A21 is in
+      force, so cores elsewhere are byte-equal.
   - `queries.stale` still lists the `sat = P` entries.
-  - No new field, format or retained datum.
+  - No new field, format or retained datum: the lines are strings in the existing `reasons` list.
 - **A-9 Admission and discharge unchanged (R-4).** Admission's stale test is `F` only, so a consumer relying on an
   A21 `P` subject is admitted at `P` (N4), and its obligations discharge only provisionally, where §10.4 and §10.5
   allow. No Admission code moves; only decisions that previously refused `STALE_BASIS` on N4's shape change.
@@ -337,13 +364,13 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
 | `workflow.JUDGED`; `judged_authors`; `revoked_reviews` | add `REREVIEW` (R7); its item-level branch; `o.target` as the work target (R8). Not `ANSWER_KIND` or `INDEPENDENT` (R3) | 1 |
 | `derivation/briefing.py` | `REVIEW_BRIEF_KINDS`; `work`'s item-level branch; `carried`'s form-2 answer entry and re-review findings block; `memory_uncertainties`' branch (R9, B1, F-RR3-1) | 1 |
 | `interface/render.py` | `REVIEW_KINDS`, `JUDGMENT_OUTCOMES`, the domain-owner reference's `judged` (R9, B1) | 1 |
-| `derivation/missing_records.py` `_witness_rows` | `REREVIEW` beside `REVIEW` if a `TASK_RESULT` bound to it is admissible (R9) | 1 |
+| `derivation/missing_records.py` `_witness_rows` | `REREVIEW` beside `REVIEW` in the kind test (l.759-761) and in `NONINDEPENDENT_SUBJECT`'s kinds (l.766) (R9) | 1 |
 | `derivation/history.py` | `DERIVATION_VERSION` `ssds-derivation/31` -> **`/32`** with its docstring; older checkpoints rejected (§8) | 1 |
 | Docstrings | `workflow.py`'s module docstring (the derived kinds); `_item_level_revalidations`' "SD-243's adverse leg is deliberately unbuilt" | 1 |
 | `derivation/support.py` `Support._valid`; new `Support.reliance` | `j₀` and the acting test (A-2); `prov` (A-3, A-4) | 2 |
 | `derivation/reconstruction.py` | the shared applicability generator; the term (3) helper (A-5); `reconstruction_status` byte-equal | 2 |
 | `derivation/outcomes.py`; `admission/authorize.py` | `ADVERSE_CONSULTATION` moves to `outcomes.py`; `authorize.py` imports it (F-RR3-2) | 2 |
-| `derivation/queries.py` `blocked` | A21 reason lines for the subject and its dependents (A-8) | 2 |
+| `derivation/queries.py` `blocked` | A21 reason lines for the subject and, when `valid(x) == P`, its dependents, in A-8's fixed order. Consumers: briefs, the inspector and signed gate cores (`gate_core.py` l.99, l.223, unedited) | 2 |
 | Model wording | `cases_gl_review_x.py` (the "until row 2 (b) is built" clauses; §9) | 3 |
 | **No change** | Admission's checks and codes, `admission/legality.py`, Dispatcher scheduling (`select_judge` reads `revoked_reviews`), `items.py`, wire schema and records, `roles`, `conformance`, `Support.deps`, supersession, row 2 (a)'s behaviour, route 4, §13.7 | - |
 
@@ -468,7 +495,14 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
   - **A21-I2 (dependent).** On E-1's N4 consumer `c` admitted at `P`: `blocked(c)` holds "provisional through <s>"
     naming L6's subject and its term; `stale(c)` lists the `sat = P` entry. A second consumer `c2` relying only on
     `c` gets the same line naming L6's subject (the transitive walk).
-  - **A21-I3 (brief).** A brief whose work touches `c` (and one touching `s`) renders those lines in section 6.
+  - **A21-I3 (brief).** A brief whose work touches `c` (and one touching `s`) renders those lines in section 6. A
+    contrast `x` that relies on L6's subject but is `T` through another acceptance has no dependent line.
+  - **A21-I4 (gate core).** On schema-2 `/4`, a gate whose subject relies on an A21 subject. Its core's
+    `adverse_and_states.blocked.reasons` holds the line, and a signed gate `ACCEPT` citing that core passes
+    `gate_reference_diagnostics` with no `REF_OBJECT`.
+  - **A21-I5 (determinism).** The A21-I4 core, rendered with two dependents reaching distinct A21 subjects, is
+    byte-equal across two processes run with different `PYTHONHASHSEED` values. Each run is a subprocess, one at a
+    time.
 - **Contrasts and replay (C2-14).**
   - `/1`-`/3` and schema-1 `/4` keep `F`.
   - `Support.static_deps` and `static_forced` are equal with and without A21 on the C2-1 fixture.
@@ -504,7 +538,9 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 | M-R2, `j₀` without kinds or evidence | L10 |
 | M-nonact, an acting non-current member replaced by `P` | L3, L4, X3, N3 |
 | M-activation, A21 also on schema-1 `/4` or `/1` | C2-14's contrasts (slice 2) |
-| M-inspect, `blocked`'s A21 lines dropped (subject or dependent leg) | A21-I1, A21-I2, A21-I3 |
+| M-inspect, `blocked`'s A21 lines dropped (subject or dependent leg) | A21-I1, A21-I2, A21-I3, A21-I4 |
+| M-guard, the dependent leg without `valid(x) == P` | A21-I3's `T` contrast |
+| M-order, dependent lines in set iteration order | A21-I5 (hash-seed dependent, so the cell uses enough distinct subjects to make equal order by chance negligible; the slice report states the count) |
 
 ### 7.6 Existing pins that change, all in the slice that changes the owner
 
@@ -516,10 +552,13 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     completing override, since `completing_route_owed` calls `lost_adverse` first. Repair: l.91 becomes
     system-dependent, or `ItemLevelBuild4` overrides `lost_adverse`. On `/4` it asserts exactly one
     `REREVIEW(target, r)` (`params == {"lost": r["id"]}`, holder `REVIEWER`) and no `REVALIDATE` for `o` (RR-1 to
-    RR-3's premise); on `/1` it keeps l.91's assertion (SD-300). The premise cells are renamed so that they no longer
-    say "fail closed" on `/4`.
+    RR-3's premise); on `/1` it keeps l.91's assertion (SD-300). The inherited premise cells keep their names (they are
+    collected from `g2r11.AdverseStopped`; a renamed copy would run each cell twice). On `/4` they are overridden under
+    the same names, or their docstrings say the `/4` premise is the route, not a fail-closed stop.
   - `test_rereview_slice0_probe.py`: `AdverseStopped4` and `AdverseStopped4Schema2` override the three completing
-    methods without `expectedFailure`, renamed without "awaits", in the commit that adds the derivation. Their
+    methods under the same names, without `expectedFailure`, in the commit that adds the derivation. A docstring says
+    they are acceptance on `/4`. They are not renamed, since a renamed copy would leave the inherited
+    `expectedFailure` method collected, and it would then fail as an unexpected success. Their
     `completing_route_owed` reads the `/4` premise above.
   - The `Histories` cells split their expectations by system:
     - `test_h2_author_supersession_then_revocation_strands`, `test_a20_h2_two_live_successors_strand`,
@@ -567,7 +606,10 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     schema-2 `/4` ledgers with an A21 population (A21 §5's "After" column);
   - a `/31` checkpoint is rejected and recomputed;
   - on `/1`-`/3` fixtures every derived obligation and validity value equals the base's (only the key changes);
-  - no admitted record, wire grammar, schema or refusal set changes.
+  - no admitted record, wire grammar, schema or refusal set changes;
+  - schema-2 `/4` gate cores change only by A-8's lines, on subjects that are, or rely on, A21 subjects at `P`. A
+    signed scratch fixture pinning such a core is regenerated (below). No grep at the base found a direct pin of a
+    core's `blocked` section, but rebuilt cores may move.
 - **F1 and real ledgers.** `/4` is fixture-only. The real ledger runs `/1` (`ssdp-shadow-3` on `/1`-`/3`), where
   neither `REREVIEW` nor A21 derives anything new. Its checkpoints are only re-keyed. F1 is not widened; no item-level
   target reaches the real ledger. Under R-3, GR6 there stays `F` until a `/3`-to-`/4` transition exists (no owner,
@@ -601,10 +643,12 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
   - Check: a same-family check of slice 1.
 - **Slice 2: A21, all three legs.**
   - Builds: §5's slice-2 rows.
-  - Cells: E-1, L13 and L14, E-3 (X1-X9), L7, C2-1 to C2-13, C2-15; A21-I1 to A21-I3; C2-14's activation contrasts
+  - Cells: E-1, L13 and L14, E-3 (X1-X9), L7, C2-1 to C2-13, C2-15; A21-I1 to A21-I5; C2-14's activation contrasts
     (`/1`-`/3` and schema-1 `/4` keep `F`), static-graph equality and structural guard (B5).
-  - Mutants: §7.5's A21 rows, M-activation and M-inspect included.
-  - Pins: §7.6, slice 2, with the moved-pin list; slice 1's schema-2 `REREVIEW` modules re-run (N3).
+  - Mutants: §7.5's A21 rows, M-activation, M-inspect, M-guard and M-order included.
+  - Pins: §7.6, slice 2, with the moved-pin list; slice 1's schema-2 `REREVIEW` modules re-run (N3); the gate-core
+    modules run (`test_gate_core_slice2`, `test_gate_core_c1`, the six `test_gate_slice2b_*` modules and
+    `test_gate_lift_l9h_stakeholders`), with any moved pin listed (R-B1).
   - Report: the time the A21 module and the seven `/4` modules take, since `binds_tenure` may build earlier frames
     (A-5). There is no budget; this is a watch item.
   - Check: a same-family check of slice 2.
@@ -654,6 +698,7 @@ No model case or relabel.
 - A premise of X7, R18 or C2-8, A20-9's fixture, or RR-14's and A20-7's `/2` and `/3` fixtures cannot be built
   through the real owners: stop, and go to S-46's or S-45's owner.
 - A boundary needs a new refusal code or wire construct: the code owner decides.
+- The S-43 owner (gate cores) decides that cores should not carry A-8's lines: A-8's third consumer is reopened.
 - The check rejects R13, R9, A-8, A-10 or F-RR3-2's reading: the owner named in that reading decides; the slice stays
   open meanwhile.
 - A21's pins move beyond §7.6's forecast: the slice report lists them, and any that contradicts A21 §5 goes to S-46's
