@@ -527,6 +527,37 @@ class Leg2(Ledger):
                         side_effect=AssertionError("S2 read the derived status")):
             self.assertEqual(self.solved(), before)
 
+    def test_c2_14_replay(self):
+        """C2-14's replay (§8; slice 3): on schema-2 ``/4``, heads before and after a status record, after a
+        consumer is admitted at P relying on it, and after a passing acceptance. At each, the cold prefix replay
+        equals the warm checkpoint and the resumed history equals the cold head (``_rr_replay``); a ``/31``
+        checkpoint is rejected. The replayed values are A21's: F, then P through term (3) with its ``blocked``
+        line, then T once the acceptance acts."""
+        from ssds.ledger.read import read_chain
+        from ._rr_replay import assert_replay
+
+        def head():
+            return len(self.entries()) - 1
+        before = head()
+        g = self.proposal("RECONSTRUCTED", "guide")
+        after = head()
+        rec = self.took(*attested(self.relying("c2", "guide")))
+        relied = head()
+        accepted = self.accept("guide")
+        done = head()
+        seen, last = assert_replay(self, read_chain(self.home.ledger_repository("demo"), "demo"), self.trees,
+                                   [before, after, relied, done])
+
+        def guide(h):
+            return next(v for v in seen[h]["valid"] if v[0] == "guide")[1:]
+        self.assertEqual([guide(h) for h in (before, after, relied, done)],
+                         [(F, None), (P, (3, (g["id"],))), (P, (3, (g["id"],))), (T, None)])
+        lines = dict(seen[after]["blocked"])["guide"]
+        self.assertEqual(a21_lines(lines), [LINE.format(3) + f"; status records {g['id']}"])
+        self.assertEqual(next(r for r in seen[relied]["records"] if r[0] == rec["id"])[1], P)
+        self.assertEqual(next(r for r in seen[done]["records"] if r[0] == accepted["id"])[1], T)
+        self.assertEqual(last, seen[done])
+
     def test_c2_14_structural_guard_on_c2_1(self):
         """C2-14's structural guard (the one patched owner §7.1 allows): ``reconstruction_status`` raises while
         every value is solved on C2-1's fixture, and the values are unchanged."""

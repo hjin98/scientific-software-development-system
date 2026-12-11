@@ -55,6 +55,45 @@ class NewTenureFrame(TestCase):
             self.assertTrue(admitted.counts_for_tenure(old["id"], "s1"), "reusing the admitted tau(s) would give F")
 
 
+class NewTenureFrameReplay(TestCase):
+    def test_c2_14_replay_at_r18s_cutover_head(self):
+        """C2-14's replay (§8; slice 3) at the head where R18's signed cutover record is the last entry, before any
+        acceptance of its enactment: the cold replay and the warm checkpoint at that head give the same admitted
+        values (``_rr_replay.observe``), and the cutover frame derived from each gives R18's values: the same shape
+        facts and the same P (3, the status record). A ``/31`` checkpoint is rejected."""
+        import json
+        from ssds.content.git import commit_parents
+        from ssds.derivation import CheckpointInvalid, History, State
+        from ssds.derivation.frames import frame_state
+        from ssds.ledger.read import read_chain
+        from ._rr_replay import STALE_VERSION, observe, prefix
+        with fixture(Signed) as f:
+            old = f.acceptance("s1")
+            proposal = f.proposal()
+            f.prepare()
+            f.cutover(f.cutover_record())
+            chain = read_chain(f.ledger, "demo")
+            n = len(chain.entries) - 1
+            self.assertEqual(chain.entries[n].lifecycle["kind"], "MODE_TRANSITION", "the cutover record is last")
+            args = {"ancestry": f.graph, "parents": commit_parents(f.product)}
+            cold = History(prefix(chain, n), f.trees, **args)
+            warm = History(prefix(chain, n), f.trees, cold.checkpoint(n), **args)
+
+            def r18(history):
+                s = State(history, n)
+                d = Support(frame_state(s.h, s.n, f.x, s))
+                fs = d.s
+                return (fs.mode("s1"), fs.prospective_tenure("s1"), fs.tenure("s1") <= fs.position_of(old["id"]),
+                        fs.acts(old["id"]), d.counts_for_tenure(old["id"], "s1"), d.acceptances("s1"), value(d))
+            self.assertEqual(observe(State(warm, n)), observe(State(cold, n)))
+            self.assertEqual(r18(warm), r18(cold))
+            self.assertEqual(r18(cold), ("NATIVE", True, True, True, False, [], (P, (3, (proposal["id"],)))))
+            stale = json.loads(cold.checkpoint(n))
+            stale["key"]["system"] = STALE_VERSION
+            with self.assertRaises(CheckpointInvalid):
+                History(prefix(chain, n), f.trees, json.dumps(stale).encode(), **args)
+
+
 class SignedUngoverned(Signed):
     """``s1`` UNGOVERNED in the admitted state, so ``ACC(s1)`` is empty there and term (3) decides."""
 

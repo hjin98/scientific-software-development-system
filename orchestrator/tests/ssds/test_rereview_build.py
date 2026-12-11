@@ -12,14 +12,18 @@ owners, with no seeded facts and no patched owners. Records are synthetic signed
 and reviewers. The probe module ``test_rereview_slice0_probe`` holds the converted RR-1 to RR-3, RR-10 and RR-13
 cells and A20-1's, A20-2's, A20-4's and A20-5's history premises.
 """
+import json
+from unittest import TestCase
+
 from ssds.derivation.state import P
 from ssds.dispatcher import select_judge
 from ssds.interface.render import Renderer
-from ssds.ledger.read import L8I_RULESET, L8KN_RULESET, with_id
+from ssds.ledger.read import L8I_RULESET, L8KN_RULESET, read_chain, with_id
 
 from . import test_gate_lift_g2r11_item_level as g2r11
 from ._fixtures import record
 from .test_rereview_slice0_probe import Dispatch, HistoryTools, ItemLevelBuild4, Schema2
+from ._rr_replay import assert_replay
 from .test_gate_lift_l3c import REF
 from .test_gate_lift_l8b import partition_spent
 from .test_gate_lift_l9c import NONE_FOUND
@@ -121,6 +125,35 @@ class Tools(Dispatch, HistoryTools):
 
     def brief(self, o, w=None):
         return Renderer(w or self.w(), {}, lambda *_: None).brief(o)
+
+    # -- RR-15 and A20-8: replay (§8) ----------------------------------------------------------------------------------
+
+    def replay(self, heads):
+        """§8's cold and warm replay at ``heads`` on this ledger (``_rr_replay.assert_replay``)."""
+        return assert_replay(self, read_chain(self.home.ledger_repository("demo"), "demo"), self.trees, heads)
+
+    def kinds(self, observed):
+        return [o[0] for o in observed["obligations"]]
+
+    def replay_heads(self, form):
+        """Form 1 (an adverse answer revoked) or form 2 (H2), then, on ``/4``, the ``REREVIEW`` completed by a
+        covering PASS bound to it: the heads before the revocation, after it, and after the completion."""
+        if form == 1:
+            lost = self.answer_item(outcome="NO_PASS")
+        else:
+            p1 = self.answer_item(human=True, outcome="PASS")
+            got, lost = self.offer_human(self.superseding("NO_PASS", p1["id"]), self.original_second)
+            self.admitted(got)
+        before = self.head_position()
+        self.revoke(lost["id"])
+        heads = [before, self.head_position()]
+        if self.on_4():
+            got, _ = self.re_review(self.the_rereview(lost["id"]))
+            self.admitted(got)
+            heads.append(self.head_position())
+            w = self.w()
+            self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("DISCHARGED", []))
+        return lost, heads
 
 
 class Cells(Tools):
@@ -793,6 +826,30 @@ class Cells(Tools):
         self.assertEqual(self.the_rereview(a2["id"]).id, rr.id)
 
 
+    # -- RR-15 and A20-8: replay and cache (§8) ------------------------------------------------------------------
+
+    def test_rr15_replay_form_1(self):
+        """RR-15 (§8): form 1's history on ``/4``. At the heads before and after the revocation, and after the
+        ``REREVIEW`` completes, the cold prefix replay equals the warm checkpoint and the resumed history equals the
+        cold head; a ``/31`` checkpoint is rejected. The replayed values are the build's: ``REREVIEW`` is derived
+        at the revocation's head only, with ``lost`` the revoked answer."""
+        lost, (before, after, done) = self.replay_heads(1)
+        seen, head = self.replay([before, after, done])
+        self.assertEqual([self.kinds(seen[h]).count("REREVIEW") for h in (before, after, done)], [0, 1, 0])
+        (rr,) = [o for o in seen[after]["obligations"] if o[0] == "REREVIEW"]
+        self.assertEqual((json.loads(rr[2]), rr[4], rr[7]), ({"lost": lost["id"]}, "REVIEWER", "READY"))
+        self.assertEqual(head, seen[done])
+
+    def test_a20_8_replay_form_2(self):
+        """A20-8 (§8): H2's history (form 2) on ``/4``, at the same heads as RR-15; ``REREVIEW(target, A2)`` is
+        derived at the revocation's head only."""
+        lost, (before, after, done) = self.replay_heads(2)
+        seen, head = self.replay([before, after, done])
+        self.assertEqual([self.kinds(seen[h]).count("REREVIEW") for h in (before, after, done)], [0, 1, 0])
+        (rr,) = [o for o in seen[after]["obligations"] if o[0] == "REREVIEW"]
+        self.assertEqual(json.loads(rr[2]), {"lost": lost["id"]})
+
+
 class Build4(Cells, ItemLevelBuild4):
     """The cells on ``ssds-rules/4``, schema 1."""
 
@@ -853,6 +910,23 @@ class FrozenCells(Tools):
             self.admitted(got)
             self.revoke(a["id"])
         self.assert_strand(p1["id"])
+
+
+    def frozen_replay(self, form):
+        _, heads = self.replay_heads(form)
+        seen, head = self.replay(heads)
+        self.assertEqual([self.kinds(seen[h]).count("REREVIEW") for h in heads] + [self.kinds(head).count("REREVIEW")],
+                         [0, 0, 0])
+
+    def test_rr15_replay_frozen_form_1(self):
+        """RR-15 (§8) on the frozen systems: form 1's history replays cold and warm alike at the heads before and
+        after the revocation, a ``/31`` checkpoint is rejected, and no ``REREVIEW`` is derived at any head (SD-300).
+        Equality with the base's own values is the slice-3 differential run's, not this cell's (build record)."""
+        self.frozen_replay(1)
+
+    def test_a20_8_replay_frozen_h2(self):
+        """A20-8 (§8) on the frozen systems: H2's history, as ``test_rr15_replay_frozen_form_1`` (SD-307)."""
+        self.frozen_replay(2)
 
 
 class Frozen1(FrozenCells, g2r11.ItemLevelBuild):
@@ -953,3 +1027,31 @@ class OwnerDomained4(Tools, ItemLevelBuild4):
 
 class OwnerDomained4Schema2(Schema2, OwnerDomained4):
     """A20-9 on activated schema-2 ``/4``."""
+
+
+# -- RR-15: no refusal code, wire construct or record declaration changes ---------------------------------------------
+
+class Cache(TestCase):
+    """RR-15 (§6, §8): ``checks.REASONS`` and ``SCHEMA2_GATE_REASONS`` are byte-equal to the base's, and so is the
+    record declaration map that ``SCHEMA_MIGRATION`` signs (``read_declarations``). The digests are SHA-256 of the
+    sorted JSON, computed at the base ``1f5436bed`` and pinned here; the cache key moves only by
+    ``DERIVATION_VERSION``."""
+
+    BASE = {"REASONS": (75, "eb4f2706b6ff7941f7b09faef760810f6bba6d98fac87e331eb12f1dcbf173a7"),
+            "SCHEMA2_GATE_REASONS": (5, "d3eaa262bf28605803055d1a5cabb7b7d24714a37fede397d8c9d2078c782e24"),
+            "declarations": "c6b323943e9dbb34fb18ea1424c6d09413ed93f227867e8805c495ee15fb772b"}
+
+    def test_rr15_refusal_sets_and_record_declarations_equal_the_base(self):
+        import hashlib
+        import json
+        from ssds.admission.checks import REASONS, SCHEMA2_GATE_REASONS
+        from ssds.derivation import DERIVATION_VERSION
+        from ssds.ledger.evolution import read_declarations
+
+        def digest(value):
+            return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+        self.assertEqual((len(REASONS), digest(sorted(REASONS))), self.BASE["REASONS"])
+        self.assertEqual((len(SCHEMA2_GATE_REASONS), digest(sorted(SCHEMA2_GATE_REASONS))),
+                         self.BASE["SCHEMA2_GATE_REASONS"])
+        self.assertEqual(digest(read_declarations()), self.BASE["declarations"])
+        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/32")
