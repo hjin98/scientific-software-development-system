@@ -100,6 +100,44 @@ class Tools(Dispatch, HistoryTools):
         self.assertEqual((got.decision, got.reasons, got.admitted), ("REJECT", ("OBLIGATION_NOT_DERIVED",), ()), got)
         self.assertNotIn(bound["id"], self.state().records)
 
+    def absorbed_back(self):
+        """RR-11's ``UNKNOWN`` premise through signed Admission (build repair of the Sol review's blocker 2, B3):
+        two foreign pushes, each absorbed by Admission (catalogue §8.6), move part ``o1``'s output ``records`` away
+        and then back to the revision its integration produced. ``History.produced`` folds every position that
+        changed a unit to a revision, so that revision now has two producers: the part's integration (its maker)
+        and the second absorption, whose producer is unrecorded (``UNKNOWN``). No output moved at the head, the
+        parts and the item-level target are unchanged, and the item-level ``REVIEW``'s judged authors gain
+        ``UNKNOWN`` (``Workflow.judged_authors``' integrated-target branch)."""
+        w = self.w()
+        outputs = [dict(p.outputs) for p in w.items.all[0].parts]
+        rev = outputs[0]["records"]
+        before = w.judged_authors(self.o)
+        self.assertNotIn("UNKNOWN", before)
+        self.foreign({"records.md": "# Records\nmoved by someone else\n"})
+        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+        self.assertNotEqual(self.w().s.cur("records"), rev, "the first absorption moves the output")
+        self.foreign({"records.md": "# Records\nThe part.\n"})
+        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+        w = self.w()
+        item = w.items.all[0]
+        self.assertEqual((w.s.cur("records"), [dict(p.outputs) for p in item.parts], item.item_level_target),
+                         (rev, outputs, self.target), "back on the integrated revision: no output moved (C3)")
+        producers = [actors for _, actors in w.s.h.produced("records", rev, w.s.n)]
+        self.assertEqual(len(producers), 2)
+        self.assertEqual((producers[0], producers[1]), (before, frozenset({"UNKNOWN"})))
+        self.assertEqual(w.judged_authors(self.o), before | {"UNKNOWN"})
+
+    def plan_humans(self):
+        """The humans the item-level ``REVIEW``'s domain names, sorted: the fixture's two."""
+        w = self.w()
+        return tuple(sorted(w.s.policy.get(w.domain_of(self.o), "humans", ())))
+
+    def missing_judge(self, o, w=None):
+        """The existing missing-judge attention for ``o`` (``Reports.waiting_attention``): its targets and details."""
+        w = w or self.w()
+        return [(a.target, a.detail) for a in w.obligations
+                if a.kind == "HUMAN_ATTENTION" and a.target == {"waiting": o.id}]
+
     def head_position(self):
         return len(self.entries()) - 1
 
@@ -563,6 +601,82 @@ class Cells(Tools):
         self.assert_eligibility(rr)
         self.nonindependent_pass_does_not_discharge(rr)
 
+    # -- RR-11's edge variant "unknown authors: humans only" (B3; Sol review blocker 2) ----------------------------
+
+    def assert_humans_only(self, rr, revoked_judge=None):
+        """RR-11, unknown authors: the ``REREVIEW``'s judged authors and eligible judges equal the item-level
+        ``REVIEW``'s; they hold ``UNKNOWN``, so no fresh agent is eligible, only the domain's independent humans; the
+        obligation stays ``READY``; the preference selects a human (``MANUAL``) other than the revoked judge, and
+        never changes eligibility."""
+        w = self.w()
+        self.assertIn("UNKNOWN", w.judged_authors(rr))
+        self.assertEqual(w.judged_authors(rr), w.judged_authors(self.o))
+        eligible = w.eligible_judges(rr)
+        self.assertEqual(eligible, w.eligible_judges(self.o))
+        self.assertEqual(eligible, self.plan_humans())
+        self.assertNotIn("agent:fresh-reviewer", eligible)
+        self.assertEqual(w.readiness(rr).state, "READY")
+        judge = select_judge(w, rr)
+        self.assertEqual((judge.name in eligible, judge.route), (True, "MANUAL"))
+        if revoked_judge is not None:
+            self.assertNotEqual(judge.name, revoked_judge)
+        self.assertEqual(self.w().eligible_judges(rr), eligible, "the preference never changes eligibility")
+        self.assertEqual(self.missing_judge(rr), [])
+
+    def human_completes(self, rr):
+        """A human's unbound covering PASS: without a non-authorship attestation it is admitted ``nonind`` (unknown
+        authorship is closed only by attestation, ``Judgments.independent_of``) and ends nothing; with one it
+        discharges the item-level ``REVIEW`` and ends ``REREVIEW``, as RR-8's human route."""
+        got, plain = self.offer_human(self.item_verdict(self.target), self.original_second)
+        self.admitted(got)
+        w = self.w()
+        self.assertTrue(w.d.j.nonind(plain["id"]))
+        self.assertEqual((w.discharge(self.o), [o.id for o in self.rereviews(w)]), ("OPEN", [rr.id]))
+        from ssds.admission.request import request_message
+        from ._fixtures import sshsig
+        from ._scenario import attested
+        second = not self.original_second  # the other human, so the record differs from ``plain``
+        actor, key = (self.second, self.second_private) if second else (self.human(), self.private)
+        verdict = with_id({**self.item_verdict(self.target), "actor": actor, "actor_class": "HUMAN"})
+        req = self.request(attested(verdict), base_position=len(self.entries()) - 1)
+        req["binding"] = {"human": {"actor": actor, "signature": sshsig(key, request_message(req))}}
+        got = self.put(req)
+        self.assertIn(verdict["id"], got.admitted, got)
+        w = self.w()
+        self.assertFalse(w.d.j.nonind(verdict["id"]))
+        self.assertEqual((w.discharge(self.o), self.rereviews(w)), ("DISCHARGED", []))
+
+    def test_rr11_unknown_authors_item_level_review_humans_only(self):
+        """RR-11's reference behaviour: with ``UNKNOWN`` in its judged authors and no answer, the item-level ``REVIEW``
+        is ``READY`` for the domain's independent humans only."""
+        self.absorbed_back()
+        w = self.w()
+        self.assertIn(self.o.id, [o.id for o in w.obligations])
+        self.assertEqual((w.eligible_judges(self.o), w.readiness(self.o).state), (self.plan_humans(), "READY"))
+        self.assertEqual(self.missing_judge(self.o, w), [])
+
+    def test_rr11_unknown_authors_humans_only_form_1(self):
+        """RR-11, form 1, unknown authors: an agent's adverse answer, the output absorbed back (``UNKNOWN``), the
+        answer revoked: ``REREVIEW(target, a)`` for humans only, then completed by an attested human."""
+        a = self.answer_item(outcome="NO_PASS")
+        self.absorbed_back()
+        self.revoke(a["id"])
+        rr = self.the_rereview(a["id"])
+        self.assert_humans_only(rr)
+        self.human_completes(rr)
+
+    def test_rr11_unknown_authors_humans_only_form_2(self):
+        """RR-11, form 2 (H2), unknown authors: a human's PASS P1, its author's adverse A2 superseding it, the output
+        absorbed back, A2 revoked: ``REREVIEW(target, A2)`` for humans only, the preference avoiding A2's judge."""
+        p1 = self.answer_item(human=True, outcome="PASS")
+        got, a2 = self.offer_human(self.superseding("NO_PASS", p1["id"]), self.original_second)
+        self.admitted(got)
+        self.absorbed_back()
+        self.revoke(a2["id"])
+        rr = self.the_rereview(a2["id"])
+        self.assertEqual(self.w().answer(self.o), p1["id"])
+        self.assert_humans_only(rr, revoked_judge=a2["actor"])
+
     # -- RR-12: the brief ---------------------------------------------------------------------------------------------
 
     def assert_brief(self, rr, revoked, superseded_answer=None):
@@ -939,6 +1053,142 @@ class Frozen2(FrozenCells, ItemLevelBuild2):
 
 class Frozen3(FrozenCells, ItemLevelBuild3):
     """``ssds-rules/3``."""
+
+
+# -- RR-11's edge variant "none: WAITING 'no eligible judge'" (B3; Sol review blocker 2) -------------------------
+
+class NoJudge4(Tools, ItemLevelBuild4):
+    """``ItemLevelBuild4`` whose policy names no humans for the item-level ``REVIEW``'s domain (``plan``): the
+    fixture's ``[domains.plan]`` table, which ``g2r11.ItemLevelBuild.extra_policy`` appends last, is dropped (the
+    ``D4`` humans and the registered keys stay). With ``UNKNOWN`` judged authors no fresh agent is eligible either."""
+
+    def extra_policy(self):
+        policy = super().extra_policy()
+        cut = policy.index("[domains.plan]\n")
+        self.assertNotIn("\n[", policy[cut:], "the plan table is the last one")
+        return policy[:cut]
+
+    def assert_none(self, o, w=None):
+        w = w or self.w()
+        self.assertIn("UNKNOWN", w.judged_authors(o))
+        self.assertEqual(w.eligible_judges(o), ())
+        self.assertEqual(w.readiness(o).waiting_on, ("no eligible judge",))
+        self.assertEqual(w.readiness(o).state, "WAITING")
+        self.assertEqual(self.missing_judge(o, w), [({"waiting": o.id}, f"{o.kind} waits on a missing judge")])
+
+    def assert_rereview_none(self, lost):
+        w = self.w()
+        (rr,) = self.rereviews(w)
+        self.assertEqual((rr.target, rr.params, rr.holder, rr.plan), (self.target, {"lost": lost}, "REVIEWER",
+                                                                       w.items.all[0].plan))
+        self.assertEqual(w.judged_authors(rr), w.judged_authors(self.o))
+        self.assertEqual(w.eligible_judges(rr), w.eligible_judges(self.o))
+        self.assert_none(rr, w)
+        self.assertIsNone(select_judge(w, rr))
+
+    def test_rr11_none_item_level_review_waits(self):
+        """RR-11's reference behaviour: the item-level ``REVIEW`` with ``UNKNOWN`` judged authors and no eligible
+        human waits on "no eligible judge", with the existing missing-judge attention."""
+        self.absorbed_back()
+        self.assertEqual(self.plan_humans(), ())
+        self.assertIn(self.o.id, [o.id for o in self.w().obligations])
+        self.assert_none(self.o)
+
+    def test_rr11_none_form_1(self):
+        """RR-11, form 1, none eligible: ``REREVIEW(target, a)`` waits on "no eligible judge", with the existing
+        missing-judge attention, as the item-level ``REVIEW`` does."""
+        a = self.answer_item(outcome="NO_PASS")
+        self.absorbed_back()
+        self.revoke(a["id"])
+        self.assert_rereview_none(a["id"])
+
+    def test_rr11_none_form_2(self):
+        """RR-11, form 2 (H2), none eligible: ``REREVIEW(target, A2)``, the same."""
+        p1 = self.answer_item(human=True, outcome="PASS")
+        got, a2 = self.offer_human(self.superseding("NO_PASS", p1["id"]), self.original_second)
+        self.admitted(got)
+        self.absorbed_back()
+        self.revoke(a2["id"])
+        self.assert_rereview_none(a2["id"])
+
+
+class NoJudge4Schema2(Schema2, NoJudge4):
+    """RR-11's none variant on activated schema-2 ``/4``."""
+
+
+# -- RR-7's C3 discriminator (m4; Sol review blocker 4) --------------------------------------------------------------
+
+class CoveredMove4(Tools, ItemLevelBuild4):
+    """``ItemLevelBuild4`` whose part reviews carry their output entries in class ``CONSUMER:REVIEW`` instead of
+    ``EXACT`` (the contract item revision's entry stays ``EXACT``). Admission's minimum (``review_minimum_codes``,
+    ``covers_outputs``) reads only the ``(unit, rev)`` pairs, so these reviews are admitted as before; catalogue §4.4
+    lets an ``EQUIVALENCE`` of class ``EDITORIAL`` cover such an entry, so a part review can stay current across a
+    moved output. The edit that moves the output is a foreign push absorbed by Admission, not a part's task."""
+
+    def part_verdict(self, x):
+        verdict = super().part_verdict(x)
+        basis = [e if e["target"]["unit"] == "plan.work.item" else {**e, "class": "CONSUMER:REVIEW"}
+                 for e in verdict["basis"]]
+        return with_id({**verdict, "basis": basis})
+
+    def test_rr7_m4_moved_output_kept_discharged_by_an_equivalence(self):
+        """RR-7, C3 (the Sol review's discriminator for m4): form 1 is due; then part ``o1``'s output ``records`` is
+        moved by an absorbed foreign push, without re-integrating the part, and a human's attested ``EDITORIAL``
+        ``EQUIVALENCE`` from the integrated revision to the new one keeps the part's review current. Shapes first:
+        the output moved, the parts' integrated outputs and the item-level target are unchanged, both parts are
+        ``DISCHARGED`` with part ``o1``'s review term ``T``, the item routes ``item-level-review``, the item-level
+        ``REVIEW`` is derived on the same target, answered by the revoked answer and ``OPEN``, no standing objection
+        and no ``REVALIDATE``. Then C3: no ``REREVIEW`` (catalogue §10.2's row: it ends "when a part's outputs move
+        (§13.7's wait)"). The cell also pins what follows on this history: no ready obligation and no ``COORDINATE``
+        on the item's review chain (disclosed in the repair record)."""
+        from ssds.derivation.state import T
+        from ._scenario import attested
+
+        a = self.lost_answer()
+        rr = self.the_rereview(a["id"])
+        w = self.w()
+        item = w.items.all[0]
+        outputs = [dict(p.outputs) for p in item.parts]
+        rev = outputs[0]["records"]
+        (part_review,) = [r for r in w.s.of_kind("REVIEW") if w.s.record(r)["target"] == {"transformation": self.x0}
+                          and w.s.record(r)["outcome"] == "PASS"]
+        self.assertEqual({e["target"]["unit"]: e["class"] for e in w.s.record(part_review)["basis"]},
+                         {"plan.work.item": "EXACT", "records": "CONSUMER:REVIEW"})
+        self.foreign({"records.md": "# Records\nThe part, reworded.\n"})
+        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+        w = self.w()
+        moved = w.s.cur("records")
+        self.assertNotEqual(moved, rev)
+        self.assertEqual(([p.discharge() for p in w.items.all[0].parts], self.rereviews(w)),
+                         (["OPEN", "DISCHARGED"], []),
+                         "without the equivalence the move reopens the part (the existing RR-7 structure)")
+        eq = record("EQUIVALENCE", target={"unit": "records", "from": rev, "to": moved, "class": "EDITORIAL"},
+                    outcome="EQUIVALENT", actor=self.human())
+        got = self.human_put(*attested(eq))
+        self.assertIn(eq["id"], got.admitted, got)
+        w = self.w()
+        item = w.items.all[0]
+        self.assertEqual((w.d.current(eq["id"]), w.d.j.nonind(eq["id"])), (T, False))
+        self.assertEqual(w.s.cur("records"), moved, "the output moved and was not re-integrated")
+        self.assertEqual([dict(p.outputs) for p in item.parts], outputs)
+        self.assertEqual(item.item_level_target, self.target)
+        self.assertEqual([p.discharge() for p in item.parts], ["DISCHARGED", "DISCHARGED"])
+        self.assertEqual(item.parts[0].predicate_terms["review"], T)
+        self.assertEqual(w.d.current(part_review), T)
+        self.assertEqual((item.discharge(), item.route.route, item._objections), ("OPEN", "item-level-review", []))
+        (o,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("integrated") == "ITEM"]
+        self.assertEqual((o.id, o.target), (self.o.id, self.target))
+        self.assertEqual((w.answer(o), w.s.status1(a["id"]), w.discharge(o)), (a["id"], "REVOKED", "OPEN"))
+        self.assertEqual(self.revalidations(w), [])
+        self.assertEqual(self.rereviews(w), [], "C3: a part's outputs moved, so REREVIEW(target, a) has ended")
+        self.assertNotIn(rr.id, [x.id for x in w.obligations])
+        r = self.routes()
+        self.assertEqual((r["ready"], r["coordinate"], r["review"]), ([], [], ["ANSWERED"]),
+                         "no derived route remains on the item's review chain")
+
+
+class CoveredMove4Schema2(Schema2, CoveredMove4):
+    """RR-7's C3 discriminator on activated schema-2 ``/4``."""
 
 
 # -- RR-5's DISCHARGED_PROVISIONAL leg, through policy ----------------------------------------------------------------

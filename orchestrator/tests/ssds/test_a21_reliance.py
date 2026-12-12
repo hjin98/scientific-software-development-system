@@ -746,6 +746,8 @@ class Gated(Decisions, Ledger):
         self.assertEqual(self.value("doc")[0], P)
 
     def test_c2_12_r15_an_acceptance_without_its_gate_lowers_p_to_f(self):
+        """R15 at the admitted head; also C2-10's ``F`` control there, additional evidence beside the own-frame and
+        enacted controls in ``test_a21_frames.OwnFrameAndEnactedGates`` (the Sol review's blocker 3)."""
         self.proposal("RECONSTRUCTED", "guide")
         self.assertEqual(self.value("guide")[0], P)
         accepted = self.accept("guide")
@@ -755,7 +757,9 @@ class Gated(Decisions, Ledger):
 
     def test_c2_10_p_control_the_ordinary_equation_with_a_qualified_gate(self):
         """C2-10's P control at the admitted head: an acting acceptance in ACC, so no j0, and the value is the
-        ordinary equation; the gate's only eligible decision is QUALIFIED, current T, every other factor T."""
+        ordinary equation; the gate's only eligible decision is QUALIFIED, current T, every other factor T. Additional
+        evidence: A21 §6 places the control in the own frame and the enacted state, where
+        ``test_a21_frames.OwnFrameAndEnactedGates`` builds it (the Sol review's blocker 3)."""
         self.proposal("RECONSTRUCTED", "guide")
         accepted = self.accept("guide")
         decision = self.qualified()
