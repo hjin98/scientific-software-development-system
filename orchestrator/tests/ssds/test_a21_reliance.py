@@ -194,6 +194,92 @@ class Leg1Schema1(Leg1Frozen):
     SYSTEM = "ssds-rules/4"
 
 
+class NativeUnreachable1(Ledger):
+    """Revision 3h (n5c), the source-bound stop of the ``/1``-``/3`` ``NATIVE`` contrasts. From a deployed-mode
+    genesis (no ``NATIVE`` declared, so no widening), every writer of a subject's mode on ``/1``-``/3`` refuses
+    ``NATIVE``, through the real lifecycle Admission (``engine.admit_lifecycle``):
+
+    - the cutover form: ``cutover.transition_problems`` l.119-120, "SCHEMA_UNSUPPORTED: subject cutover requires the
+      /4 fixture system" (and ``history._entry_system_problem`` l.850-852 on replay);
+    - the plain subject form: ``mode_moves.subject_mode_problems`` l.300-301, "a transition to or from NATIVE is a
+      cutover or a rollback (step 7)".
+
+    The other writers cannot produce it either: genesis admits only ``SHADOW_MODES`` (``genesis.py`` l.61, 240, 413;
+    the widened classes pin that refusal); a unit cutover and a rollback are ``/4`` only
+    (``history._entry_system_problem`` l.847-852); the system cannot change to or from ``/3`` or ``/4``
+    (``history._system_problem`` l.868-870); and a newly declared subject takes only a covering subject's admitted
+    mode or the deployed ``"*"`` default (``modes.initial_modes`` l.65-74), so with no ``NATIVE`` subject there are no
+    ``NATIVE`` bytes to inherit. ``NATIVE`` on ``/1``-``/3`` is therefore reachable only from a genesis the deployed
+    genesis refuses, and the contrasts (``Leg1Frozen``, ``Leg1Frozen2``, ``Leg1Frozen3``, ``Leg3Frozen``) keep their
+    claim limit. ``UNCLASSIFIED`` (X4's mode leg) is refused by the same plain-form owner (l.302-303) on every
+    system, ``/4`` included (``UnclassifiedUnreachable4``)."""
+
+    SYSTEM, SCHEMA2 = "ssds-rules/1", False
+    MODES = {"guide": LEGACY, "code": UNGOVERNED, "*": UNGOVERNED}
+
+    def lifecycle_refusal(self, fields, frame="ADMITTED"):
+        from dataclasses import replace
+        from ssds.admission.request import EntryInvalid
+        before = self.admission
+        self.admission = replace(before, lifecycle_kinds=before.lifecycle_kinds | {"MODE_TRANSITION"})
+        try:
+            rec = with_id({**record("MODE_TRANSITION", target=None, actor=self.human(), frame=frame, fields=fields),
+                           "ruleset": dict(self.d().s.h.ruleset(len(self.entries()) - 1))})
+            with self.assertRaises(EntryInvalid) as refused:
+                self.admission.admit_lifecycle(rec, sshsig(self.private, self.admission.lifecycle_message(rec)),
+                                               self.baseline)
+            return str(refused.exception)
+        finally:
+            self.admission = before
+
+    def test_no_writer_produces_native_from_a_deployed_genesis(self):
+        from .test_phase_g_7a_schema import fields as cutover_fields
+        d, entries = self.d(), len(self.entries())
+        self.assertEqual(d.s.h.ruleset(d.s.n)["system"], self.SYSTEM)
+        modes = {s: d.s.mode(s) for s, u in d.s.view.structure.units.items() if u.subject}
+        self.assertNotIn("NATIVE", modes.values(), modes)
+        for subject, source in (("code", UNGOVERNED), ("guide", LEGACY)):
+            with self.subTest(subject=subject, form="cutover"):
+                refused = self.lifecycle_refusal(
+                    cutover_fields(subject=subject, **{"from": source, "to": native(self.SYSTEM)}),
+                    frame={"transformation": "sha256:" + "0" * 64})
+                self.assertIn("SCHEMA_UNSUPPORTED: subject cutover requires the /4 fixture system", refused)
+            with self.subTest(subject=subject, form="subject"):
+                self.assertIn("a transition to or from NATIVE is a cutover or a rollback", self.lifecycle_refusal(
+                    {"subject": subject, "mode": native(self.SYSTEM)}))
+            with self.subTest(subject=subject, form="unclassified"):
+                self.assertIn("UNCLASSIFIED has no derived meaning for a subject yet", self.lifecycle_refusal(
+                    {"subject": subject, "mode": {"mode": "UNCLASSIFIED"}}))
+        self.assertEqual(len(self.entries()), entries, "nothing was admitted")
+
+
+class NativeUnreachable2(NativeUnreachable1):
+    SYSTEM = "ssds-rules/2"
+
+
+class NativeUnreachable3(NativeUnreachable1):
+    SYSTEM = "ssds-rules/3"
+
+
+class UnclassifiedUnreachable4(NativeUnreachable1):
+    """X4's mode leg on schema-2 ``/4``: the plain subject form refuses ``UNCLASSIFIED``
+    (``mode_moves.subject_mode_problems`` l.302-303), and the cutover form's target must be ``NATIVE`` at the held
+    system (``cutover.transition_problems`` l.157-158); a rollback's target is ``LEGACY``. So no deployed writer
+    produces an ``UNCLASSIFIED`` mode, and ``Leg3Unclassified``'s mode leg stays a recorded stop with its claim
+    limit (its kind leg, ``ssds.unclassified``, is reached from the deployed genesis)."""
+
+    SYSTEM, SCHEMA2 = "ssds-rules/4", True
+
+    def test_no_writer_produces_native_from_a_deployed_genesis(self):
+        d = self.d()
+        modes = {s: d.s.mode(s) for s, u in d.s.view.structure.units.items() if u.subject}
+        self.assertNotIn("UNCLASSIFIED", modes.values(), modes)
+        for subject in ("code", "guide"):
+            with self.subTest(subject=subject):
+                self.assertIn("UNCLASSIFIED has no derived meaning for a subject yet", self.lifecycle_refusal(
+                    {"subject": subject, "mode": {"mode": "UNCLASSIFIED"}}))
+
+
 # -- leg 3, EXTERNAL ----------------------------------------------------------------------------------------------
 
 

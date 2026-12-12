@@ -24,6 +24,7 @@ from . import test_gate_lift_g2r11_item_level as g2r11
 from ._fixtures import record
 from .test_rereview_slice0_probe import Dispatch, HistoryTools, ItemLevelBuild4, Schema2
 from ._rr_replay import assert_replay
+from ._deployed_plan import DeployedItemLevel
 from .test_gate_lift_l3c import REF
 from .test_gate_lift_l8b import partition_spent
 from .test_gate_lift_l9c import NONE_FOUND
@@ -1326,6 +1327,87 @@ class OwnerDomained4Schema2(Schema2, OwnerDomained4):
 
 
 # -- RR-15: no refusal code, wire construct or record declaration changes ---------------------------------------------
+
+# -- Revision 3h (n5c): ItemLevelBuild4's NATIVE premise from a deployed-mode genesis, a source-bound stop -----------
+
+class ItemLevelNativeStop4(DeployedItemLevel, ItemLevelBuild4):
+    """Sol's narrow recheck of ``c7441ce3a``, blocker 3 (a): ``ItemLevelBuild4`` (under every ``REREVIEW``/A20 cell)
+    declares ``"*"`` ``NATIVE`` ``/4`` at a genesis ``PlanLedger`` widens (``test_gate_lift_l3c`` l.77). From the
+    deployed genesis, through the real owners, this cell reaches what can be reached and pins what cannot:
+
+    - **Reached:** ``plan.work`` ``NATIVE`` ``/4`` by SD-260's mode-only plan cutover, carried by a second plan's
+      ``MIGRATE`` item (``_deployed_plan.carry_plan_cutover``); then the family accepts ``plan.work`` as before.
+    - **Refused (1), the reserved subjects:** ``ssds.manifest``, ``ssds.policy`` and ``ssds.unclassified`` are
+      ``NATIVE`` under ``"*"``; no cutover names them (``cutover.transition_problems`` l.126-130, "REF_TARGET: a
+      cutover names an effective non-reserved subject"), and being declared at genesis they cannot be newly declared
+      over ``NATIVE`` bytes. (A cutover of the ``EVIDENCE_*`` subjects would also be staged: ``staged_integrations``
+      l.284-292, refused at integration, ``integration_effect`` l.329-330.)
+    - **Refused (2), the carrier item:** the carrier's item stays derived after its cutover is integrated, because
+      superseding its ``PLAN_ACCEPTANCE`` is unbuilt (``judgment.CONDITIONAL_SUPERSESSION`` l.1315;
+      ``authorize._supersession_unbuilt`` l.274-283, ``SCHEMA_UNSUPPORTED`` at l.202-204; the l3c family pins it,
+      ``test_its_supersession_is_unsupported``). The family reads its item set as one item in its own setups
+      (``test_gate_lift_l3c`` l.119-120, ``test_gate_lift_l8b`` l.104) and its cells read ``items.all[0]``, so its
+      premise cannot be kept with ``plan.work`` cut over from a deployed genesis without editing the family.
+
+    So the ``REREVIEW``/A20 cells keep the widened ``ItemLevelBuild4`` with the l3c family's claim limit (§7.1); the
+    family's setups past ``MemoryLedger`` are not run here."""
+
+    def setUp(self):
+        from functools import partial
+        from unittest import mock
+        from ssds.admission.genesis import admit_genesis
+        from .test_gate_lift_l3d import MemoryLedger
+        with self.deployed(), mock.patch("tests.ssds.test_gate_lift_l3c.admit_genesis",
+                                         partial(admit_genesis, fixture_ruleset=True)):
+            MemoryLedger.setUp(self)
+
+    def lifecycle_refusal(self, subject):
+        from dataclasses import replace
+        from ssds.admission.request import EntryInvalid
+        from ._fixtures import sshsig
+        from .test_phase_g_7a_schema import fields
+        s = self.derive().s
+        before = self.admission
+        self.admission = replace(before, lifecycle_kinds=before.lifecycle_kinds | {"MODE_TRANSITION"})
+        try:
+            rec = record("MODE_TRANSITION", target=None, actor=self.human(),
+                         frame={"transformation": "sha256:" + "0" * 64},
+                         fields=fields(subject=subject, **{"from": dict(s.mode_spec(subject))}))
+            rec = with_id({**rec, "ruleset": dict(s.h.ruleset(len(self.entries()) - 1))})
+            with self.assertRaises(EntryInvalid) as refused:
+                self.admission.admit_lifecycle(rec, sshsig(self.private, self.admission.lifecycle_message(rec)),
+                                               self.head())
+            return str(refused.exception)
+        finally:
+            self.admission = before
+
+    def test_native_premise_is_reached_for_the_plan_only(self):
+        from ssds.admission import genesis
+        from ssds.ledger.read import CUTOVER_RULESET
+        from ._deployed_plan import DEPLOYED
+        from .test_phase_g_7a_schema import NATIVE
+        self.assertEqual((genesis.SHADOW_MODES, self.deployed_genesis), (DEPLOYED, True), "genesis is unpatched")
+        self.assertEqual(self.native_modes["*"], {"mode": "NATIVE", "ruleset": CUTOVER_RULESET}, "the family premise")
+        s = self.derive().s
+        self.assertEqual(dict(s.mode_spec("plan.work")), NATIVE)
+        self.assertEqual(sorted(i.plan for i in self.w().items.all), ["plan.boot", "plan.work"],
+                         "the carrier's item stays")
+        entries = len(self.entries())
+        for subject in ("ssds.manifest", "ssds.policy", "ssds.unclassified"):
+            with self.subTest(subject=subject):
+                self.assertEqual(s.mode(subject), "UNGOVERNED")
+                self.assertIn("REF_TARGET: a cutover names an effective non-reserved subject",
+                              self.lifecycle_refusal(subject))
+        self.assertEqual(len(self.entries()), entries, "nothing was admitted")
+        boot = [rid for rid in s.of_kind("PLAN_ACCEPTANCE")
+                if s.record(rid)["fields"]["objective"]["unit"] == "plan.boot.objective"]
+        self.assertEqual(len(boot), 1)
+        accepted = s.record(boot[0])
+        retire = self.plan_acceptance(outcome="REJECTED", objective=accepted["fields"]["objective"],
+                                      items=accepted["fields"]["items"], units=("plan.boot",), supersedes=boot)
+        self.assertEqual(self.by_human(retire).refused, ((retire["id"], ("SCHEMA_UNSUPPORTED",)),))
+        self.assertEqual(sorted(i.plan for i in self.w().items.all), ["plan.boot", "plan.work"])
+
 
 class Cache(TestCase):
     """RR-15 (§6, §8): ``checks.REASONS`` and ``SCHEMA2_GATE_REASONS`` are byte-equal to the base's, and so is the

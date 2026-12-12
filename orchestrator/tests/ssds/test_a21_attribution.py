@@ -38,6 +38,7 @@ from ssds.derivation.state import triple_key
 from ._a21_fixture import LEGACY, UNGOVERNED, Ledger, native, path_unit
 from ._fixtures import record
 from ._gate_decisions import Decisions, SchemaTwo
+from ._deployed_plan import DeployedPlan
 from ._recutover_fixture import Recut, fixture
 from ._scenario import attested, challenge, content, judgment, on_record, validity
 
@@ -100,7 +101,7 @@ class FalsePathMembers(Ledger):
         self.assertEqual(a21_lines(queries.blocked(self.w(), "code")["reasons"]), [THROUGH.format("guide", 1)])
 
 
-class Signed(SchemaTwo, Recut):
+class Signed(DeployedPlan, SchemaTwo, Recut):
     """``test_a21_frames.Signed``'s composition: 7b-iv's signed recut on activated schema 2."""
 
     def setUp(self):

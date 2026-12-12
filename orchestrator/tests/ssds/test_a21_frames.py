@@ -12,16 +12,40 @@ from unittest import TestCase
 from ssds.derivation import F, P, T, Support
 
 from ._gate_decisions import SchemaTwo
+from ._deployed_plan import DeployedPlan
 from ._recutover_fixture import Recut, fixture
 
 
-class Signed(SchemaTwo, Recut):
+class Signed(DeployedPlan, SchemaTwo, Recut):
     """``test_a18_edges.Tenure``'s composition: 7b-iv's signed recut on activated schema 2."""
 
     def setUp(self):
         super().setUp()
         self.activate()
         self.admission = replace(self.admission, entry_policy=None)
+
+
+class DeployedGenesis(Signed):
+    """Revision 3h (n5c): the ``Recut`` composition's genesis is the deployed one and its plan carrier is reached.
+    ``unwidened_source`` differs from ``PlanLedger.setUp`` by exactly the widening line (its block dedented); the
+    genesis admitted no ``NATIVE``; ``plan.work`` is ``NATIVE`` ``/4`` by the boot plan's integrated cutover."""
+
+    def test_genesis_is_deployed_and_the_plan_carrier_native(self):
+        import difflib
+        from ssds.admission import genesis
+        from ._deployed_plan import DEPLOYED, WIDENING, unwidened_source
+        from .test_phase_g_7a_schema import NATIVE
+        self.assertEqual((genesis.SHADOW_MODES, self.deployed_genesis), (DEPLOYED, True))
+        new, original = unwidened_source()
+        dropped = [line[1:].strip() for line in difflib.ndiff(original.splitlines(), new.splitlines())
+                   if line.startswith("- ") and line[1:].strip() not in [x.strip() for x in new.splitlines()]]
+        self.assertEqual(dropped, [WIDENING])
+        self.assertEqual([x.strip() for x in original.splitlines() if x.strip() != WIDENING],
+                         [x.strip() for x in new.splitlines()])
+        s = self.derive().s
+        self.assertEqual(self.genesis_modes, {"LEGACY", "UNGOVERNED"}, "the modes the admitted genesis declared")
+        self.assertEqual((dict(s.mode_spec("plan.work")), self.native_plan), (NATIVE, NATIVE))
+        self.assertEqual(s.mode("s1"), "LEGACY")
 
 
 def value(d, subject="s1"):
