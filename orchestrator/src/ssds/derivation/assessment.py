@@ -779,10 +779,15 @@ class Assessments:
                     if record["kind"] == "ADJUDICATION" and record["outcome"] == "UPHELD" and not nonind(a) \
                             and s.in_force(a) and s.cont(a) and not self._contested(a):
                         best = T
-        for d in s.of_kind("IMMATERIALITY"):
-            if rid in s.record(d)["target"]["records"] and not nonind(d):
-                best = max(best, value(("current", d)))
+        for d in self.immaterialities(rid, nonind):
+            best = max(best, value(("current", d)))
         return best
+
+    def immaterialities(self, rid: str, nonind: Callable[[str], bool]) -> list[str]:
+        """The ``IMMATERIALITY`` judgments whose currency ``disp(rid)`` reads, in ledger order."""
+
+        s = self.s
+        return [d for d in s.of_kind("IMMATERIALITY") if rid in s.record(d)["target"]["records"] and not nonind(d)]
 
     def _contested(self, rid: str) -> bool:
         s = self.s
@@ -798,16 +803,22 @@ class Assessments:
             result = min(result, max(P, self.disposition(a, value, base, nonind)))
         return result
 
+    def supports(self, subject: str, obligation: str) -> list[str]:
+        """The passing admissible assessments about ``subject`` that ``ev`` reads for ``obligation``."""
+
+        return [a for a in self.by_obligation.get(obligation, [])
+                if self.passing(a) and self.admissible(a, obligation) and self.about(a, subject)]
+
+    def held(self, a: str, value: Callable[[Any], int]) -> int:
+        held = value(("current", a))
+        real = self.real(a)
+        if real is not None and self.unavailable_needed(real):
+            held = min(held, P)  # "not T": a needed reference is unavailable (§17.4; reading F92)
+        return held
+
     def ev(self, subject: str, obligation: str, value: Callable[[Any], int], base: Callable[[str], int],
            nonind: Callable[[str], bool]) -> int:
-        best = F
-        for a in self.by_obligation.get(obligation, []):
-            if self.passing(a) and self.admissible(a, obligation) and self.about(a, subject):
-                held = value(("current", a))
-                real = self.real(a)
-                if real is not None and self.unavailable_needed(real):
-                    held = min(held, P)  # "not T": a needed reference is unavailable (§17.4; reading F92)
-                best = max(best, held)
+        best = max((self.held(a, value) for a in self.supports(subject, obligation)), default=F)
         return min(best, self.undisputed(subject, obligation, value, base, nonind))
 
     def qual(self, subject: str, value: Callable[[Any], int], base: Callable[[str], int],
@@ -817,6 +828,46 @@ class Assessments:
             if any(self.failing(a) and self.starts(a) and self.about(a, subject) for a in records):
                 result = min(result, self.undisputed(subject, obligation, value, base, nonind))
         return result
+
+    # -- A21's attribution (A-8): which records' currency carries an evidence term's or qual's P -----------------
+
+    def ev_carriers(self, subject: str, obligation: str, value: Callable[[Any], int], base: Callable[[str], int],
+                    nonind: Callable[[str], bool]) -> list[str]:
+        """For ``ev(subject, obligation) == P``: the passing assessments held at ``P`` by their own currency ``P``
+        (none when an assessment holds at ``T``), and, when ``undisputed`` is ``P``, ``dispute_carriers``. A ``P``
+        from an unavailable needed reference's cap is no record's currency and carries nothing here."""
+
+        out: list[str] = []
+        held = {a: self.held(a, value) for a in self.supports(subject, obligation)}
+        if max(held.values(), default=F) == P:
+            out += [a for a, v in held.items() if v == P and value(("current", a)) == P]
+        if self.undisputed(subject, obligation, value, base, nonind) == P:
+            out += self.dispute_carriers(subject, obligation, value, base, nonind)
+        return out
+
+    def dispute_carriers(self, subject: str, obligation: str, value: Callable[[Any], int], base: Callable[[str], int],
+                         nonind: Callable[[str], bool]) -> list[str]:
+        """For ``undisputed(subject, obligation) == P``: each counting failing assessment's ``disp`` that is ``P``,
+        through its ``IMMATERIALITY`` judgments at ``P`` (``disp`` enters only positively, so they tie with the
+        ``P`` cap and lifting them would lift it). A ``disp`` at ``F`` leaves the cap's own ``P``, and a superseding
+        reassessment's ``base`` at ``P`` is an S1 status: neither is a record's currency."""
+
+        out: list[str] = []
+        for a in self.adverse(subject, obligation, base, value):
+            if self.disposition(a, value, base, nonind) == P:
+                out += [d for d in self.immaterialities(a, nonind) if value(("current", d)) == P]
+        return out
+
+    def qual_carriers(self, subject: str, value: Callable[[Any], int], base: Callable[[str], int],
+                      nonind: Callable[[str], bool]) -> list[str]:
+        """For ``qual(subject) == P``: ``dispute_carriers`` of each obligation ``qual`` reads at ``P``."""
+
+        out: list[str] = []
+        for obligation, records in self.by_obligation.items():
+            if any(self.failing(a) and self.starts(a) and self.about(a, subject) for a in records) \
+                    and self.undisputed(subject, obligation, value, base, nonind) == P:
+                out += self.dispute_carriers(subject, obligation, value, base, nonind)
+        return out
 
     def support_nodes(self, subject: str) -> list[str]:
         """Support-graph edges 2 and 4 (§5.6): assessments, dispositions and bounding completeness judgments."""
