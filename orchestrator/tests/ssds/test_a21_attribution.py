@@ -23,9 +23,10 @@ basis entries at ``P`` (``record`` premises, equivalence hops, ``validity`` subj
 
 Every history is signed through the real Admission (``_a21_fixture.Ledger``, ``_recutover_fixture.Recut``,
 ``test_gate_slice2b.Evidence`` with the real Executor); values and lines are read from the real ``Support``,
-``blocked``, ``stale`` and gate-core owners. No support, mode or workflow fact is seeded; the fixtures' own setup
-patches (``_a21_fixture``'s genesis claim limit, ``Evidence``'s runner key) are theirs. Each cell's mutant controls are
-listed in its docstring and run outside this module.
+``blocked``, ``stale`` and gate-core owners. No support, mode or workflow fact is seeded. A ``NATIVE`` subject on ``/4``
+is declared over a cut-over cover subject's bytes from a deployed-mode genesis (``_a21_fixture.Ledger``, revision 3g);
+``Evidence``'s runner key patch is that fixture's own. Each cell's mutant controls are listed in its docstring and run
+outside this module.
 """
 import json
 from dataclasses import replace

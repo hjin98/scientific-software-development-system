@@ -21,10 +21,14 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   (output) entries are not `EXACT`. Whether that is admissible is open with the catalogue §4.3 owner first: if not,
   the defect is a pre-existing D4 Admission gap; if so, the challenge stands against catalogue §13.7 / §10.2's end
   condition and includes row 2 (a)'s revocation-free strand. SC-RR-1 on `/4` closes only as §10 qualifies it.
-- **Open blockers and dispositions.** The RR-fix check's blocker 1 (A-8's carrying channels) is with its own repair
-  (§4 A-8, §11 items 12 and 16). N5's stops keep a genesis-declared start and need the qualification owner's
-  disposition (§7.1, §11 item 18): no deployed `/4` history reaches term (3) on a `NATIVE` subject at the admitted
-  head. Acceptance is blocked until these close.
+- **Open blockers and dispositions.** The RR-fix check's blocker 1 (A-8's carrying channels) is repaired and merged
+  (revision 3f (A-8); §4 A-8, §11 items 12 and 16). The RR-fix recheck's R1 is repaired in revision 3g: every A21
+  `/4` `NATIVE` cell, term (3) included, now starts from a deployed-mode genesis (§7.1). Revision 3f's claim that no
+  deployed `/4` history reaches term (3) on a `NATIVE` subject at the admitted head was false and is withdrawn. Open
+  for the owner, not adjudicated here (§11 item 18): such a history goes through a newly declared subject over
+  `NATIVE` bytes, which starts its tenure with no acceptance; whether the accepted text (Manual §7.6, §19.4) means
+  that is flagged as a possible production gap. The stops left (`/1`-`/3` contrasts, X4's `UNCLASSIFIED` mode) keep
+  their claim limits and need the qualification owner's disposition. Acceptance is blocked until these close.
 - **Stop rules a builder must apply** (§10): a cell whose premise cannot be built through the real owners (A21's X7,
   R18 and the new fence cell, A20-9's fixture, RR-14's and A20-7's `/2` and `/3` fixtures) is never replaced by seeded facts or patched owners; the build stops and returns
   to the owner named. The same holds if a new public refusal code, wire construct or system ID appears needed.
@@ -32,6 +36,24 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   rows 2 (a) and (b)), R9 (how the brief "names" the superseded answer), A-8 (where inspectability lives), A-10
   (term (3) only for authority-bearing subjects), F-RR3-2 (`ADVERSE_CONSULTATION` moves to a derivation owner).
   The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8.
+
+**Revision 3g** (the D4 qualification builder's repair of the RR-fix recheck's blocker R1 and note N1,
+`scratch-l9-2026-11-20/RR-FIX-RECHECK-CLAUDE.md`; record `scratch-l9-2026-11-20/RR-FIX-N5B-CLAUDE.md`; no
+production behaviour change):
+- R1: revision 3f's claim that no deployed `/4` history reaches term (3) on a `NATIVE` subject at the admitted head
+  was false. A subject newly declared over a `NATIVE` subject's bytes is no tenure start, inherits `NATIVE` by
+  coverage, and is asked for no acceptance. `_a21_fixture.Ledger` now reaches every `/4` `NATIVE` premise that way
+  from a deployed-mode genesis (a cover subject cut over, then a manifest-only carrier declaring the subjects).
+  `Leg2`, `Leg2Minimums`, `Gated`, `Term3Provenance` and `LiveIndirect` no longer widen the genesis; no pinned value
+  moved, and A21-I2's revision 3f `stale` pin is restored. C2-14's structural guard lets §19.5's condition 1 read the
+  status during the fold's re-check of the covers' cutovers, and pins those reads (§7.4). The claim is withdrawn in the leading items, §7.1, §11 item 18,
+  the fixture and the A-8 module docstring. Whether the accepted text means such a subject to start its tenure with
+  no acceptance is quoted and flagged as a possible production gap, not adjudicated (§11 item 18).
+- N1: A-8's chain rule is stated once as its criterion (§4 A-8, "The criterion"). §11 item 16's threshold-read
+  exclusion and its "Ties" item are justified by it, replacing the counterfactual "the same whether `P` or `F`".
+  The `dispute_carriers`/`IMMATERIALITY` channel already follows the rule in code; its docstring
+  (`derivation/assessment.py`), which argued "lifting would lift", is restated by the rule (text only).
+- The leading item that said blocker 1 "is with its own repair" now says it is merged.
 
 **Revision 3f (A-8)** (repairs blocker 1 of the same-family check of the A-8 repair,
 `scratch-l9-2026-11-20/RR-FIX-CHECK-CLAUDE.md`; build record `scratch-l9-2026-11-20/RR-FIX-A8B-CLAUDE.md`; no
@@ -53,7 +75,8 @@ SERIOUS CHALLENGE):
 change):
 - N5: the A21 `/4` `NATIVE` populations a cutover reaches are re-realized through real cutovers from a deployed-mode
   genesis. The rest are stops with their claim limits, among them every term (3) `NATIVE` cell at the admitted head,
-  which no deployed `/4` history reaches (§7.1, §11 item 18). One pin moved (A21-I2's `stale`).
+  which no deployed `/4` history reaches (§7.1, §11 item 18). One pin moved (A21-I2's `stale`). (Revision 3g: that
+  claim was false and is withdrawn; the realization is replaced and the pin restored.)
 - The leading items and §2.1 now lead with the open SERIOUS CHALLENGE; §10 qualifies SC-RR-1's closure by it.
 - §11 item 17 and RR-7's C3 note are restated as the check narrowed them (premise, open §4.3 question, Admission's
   coverage-only minimum, both outcomes). RR-7 gains a pinned observed cell for row 2 (a)'s revocation-free strand.
@@ -389,9 +412,15 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
   - **Dependents (revisions 3e, 3f).** Only when `valid(x) == P`, `blocked(w, x)` also names the A21 subjects
     reached through the nodes that carry that `P` at the evaluated head and frame, read from the existing values and
     basis semantics (§5.5's disjunction, its factors, `qual` and `sat`), never from a list of potential dependencies.
-    - **Carrying.** S2 combines values by minimum and maximum only. A node carries a `P` when its value is `P` and
-      every expression between it and the value explained is `P`. So in a minimum every argument at `P` carries, in a
-      maximum at `P` every argument at `P` carries, and a node at `T` or `F` carries nothing.
+    - **The criterion: the chain rule (revision 3g states it once; every exclusion and tie below follows from it).**
+      A node (a record's currency or a subject's validity) is named exactly when every expression on the chain from it
+      to the value explained (the root) is at `P`, the node's own value included. Nothing else decides it: in
+      particular not a counterfactual such as "the value would rise if this node were `T`" or "the value is the same
+      whether this input is `P` or `F`". S2 combines values by minimum and maximum only, so in a minimum every
+      argument at `P` is named, in a maximum at `P` every argument at `P` is named (ties), and a node at `T` or `F`
+      ends its chain. Two kinds of step end a chain without a node: a constant (a cap, `j₀`, an S1 status, which is
+      no node), and a read through a `T` test or as a boolean (the expression above it is `F` or a boolean, never
+      `P`).
     - **A subject at `P`** (`Support.carrying_support(s)`). When the disjunction's best term is `P` (none reaches
       `T`), for each member whose term is `P`: the member itself when its currency is `P` (`j₀` is no node), and each
       of its term's factors at `P` (`factor_carriers`):
@@ -399,7 +428,10 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
       - a gate: its eligible decisions at `P`;
       - an evidence obligation (`Assessments.ev_carriers`): the supporting assessments at `P` when the best support
         is `P`, and, when the obligation is disputed at `P`, the `IMMATERIALITY` judgments at `P` of each counting
-        failing assessment whose disposition is `P` (`dispute_carriers`).
+        failing assessment whose disposition is `P` (`dispute_carriers`). By the chain rule: `undisputed` is the
+        minimum of `max(P, disp(a))`, and `disp(a)` is a maximum that reads each `IMMATERIALITY` judgment's currency.
+        The chain `undisputed = P`, `max(P, disp(a)) = P`, `disp(a) = P`, `current(d) = P` is all `P`, so `d` is named
+        even though the `P` cap ties with it. A `disp(a)` at `F` ends the chain (the `P` is then the cap's).
 
       Then, when `qual(s)` is `P`, the same disposition judgments for each obligation `qual` reads at `P`
       (`qual_carriers`). A member that does not act (a pending or replaced frame import or acceptance), is superseded
@@ -425,8 +457,8 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
       `standing` entry's `base`, a `QUALIFIED` gate cap, an unavailable needed reference's cap on an assessment, the
       `P` cap of an undisposed counting failing assessment, and `j₀` itself. `identity` entries are `T`. Offer
       currency, a bounding completeness judgment's premises (§6.5 `bound`) and an adverse assessment's staleness read
-      values only through `T` tests or as booleans, so a `P` there yields `F` or a boolean, never `P`. None of these
-      is an A21 subject's `P`.
+      values only through `T` tests or as booleans, so a `P` there yields `F` or a boolean, never `P`: by the chain
+      rule the chain ends there. None of these is an A21 subject's `P`.
     - An `x` that is `T`, or `F` for another cause, gets no dependent line; `carrying_support` repeats the guard.
     - **Activation.** Where A21 is not in force (`a19` false: frozen `/1`-`/3` and schema-1 `/4`) no `reliance`
       exists, so `blocked` returns no A21 line without asking for the support solve. The output there was already
@@ -500,30 +532,32 @@ a new public code stops the build and goes to the code register's owner.
 
 - **Owners.** Signed scratch Admission through the real derivation, Dispatcher, Admission, status and brief owners. No
   seeded facts and no patched owners, except a mutant run and the one structural guard in C2-14.
-  - **Genesis modes (revision 3f; disposition still needed for the stops).** The deployed genesis admits only
-    `LEGACY` and `UNGOVERNED` (`admission/genesis.py` l.61, 240, 413).
-    - **Realized.** On `/4`, `_a21_fixture.Ledger` declares each `NATIVE` subject `UNGOVERNED` at genesis (no
-      `SHADOW_MODES` patch) and cuts it over through the real owners: an accepted plan item of its kind (D3 `AUTHOR`,
-      D4 `MIGRATE`), the task's result in a transformation frame, a counting status record, the signed
-      `MODE_TRANSITION` (lifecycle Admission), the frame acceptance, a review and the publisher-backed integration.
-      One absorbed foreign change then moves every subject cut over, so its enactment acceptance is no member of `ACC`.
-      Classes so realized: `test_a21_reliance` `Leg1`, `Leg1Transitive`, `Leg1Required`, `Leg1Schema1`, `Leg3`,
-      `Leg3Legacy`, `Leg3Schema1`, `Order` and `Leg3Unclassified`'s `guide`; `test_a21_attribution`
-      `FalsePathMembers`, `DependentGuard`, `OwnGuard` and `GateCore`.
-    - **Two traces the accepted rules leave on every such subject.** Its enactment acceptance acts and counts for the
-      tenure the cutover starts (`State.acts`, `Support.binds_tenure`), and `queries.stale` lists it with its failing
-      content entry once the subject moves. One pin moved for this: A21-I2's `stale(code)` in `Leg1` and
-      `Leg1Transitive` also lists that entry (`F`).
+  - **Genesis modes (revisions 3f and 3g; disposition still needed for the stops).** The deployed genesis admits
+    only `LEGACY` and `UNGOVERNED` (`admission/genesis.py` l.61, 240, 413).
+    - **Realized (revision 3g, the RR-fix recheck's R1).** On `/4`, `_a21_fixture.Ledger` declares no `NATIVE`
+      subject at genesis and patches no `SHADOW_MODES`. The scope terms of each `NATIVE` subject (with its parts)
+      belong at genesis to a cover subject of its kind, `nat3` (D3) or `nat4` (D4), `UNGOVERNED`. Through the real
+      owners, each cover is cut over (an accepted plan item, D3 `AUTHOR` or D4 `MIGRATE`; the task's result in a
+      transformation frame; a counting status record; the signed `MODE_TRANSITION` by lifecycle Admission; the frame
+      acceptance; a review; the publisher-backed integration). A second carrier of the same kind then writes only the
+      manifest, declaring each subject as the class's manifest has it, `part_of` its cover. A newly declared subject
+      is no tenure start (`structural.tenure_starts` l.227-235: "A newly declared subject is neither"), so
+      `ENACTMENT_MISSING` (`admission/engine.py` l.2796-2806) asks it for no acceptance, and `modes.initial_modes`
+      (l.64-72) gives it the mode of the bytes it covers: `NATIVE`. `Ledger.carve` pins, per subject, `NATIVE` at
+      `/4`, tenure starting at that integration, no `ACCEPTANCE` or `LEGACY_ACCEPTANCE` naming it, `ACC == []` and
+      its `part_of`. So every `/4` `NATIVE` premise, term (3) at the admitted head included, is reached: all classes
+      of `test_a21_reliance` on `/4` (`Leg2`, `Leg2Minimums` and `Gated` included) and all `/4` classes of
+      `test_a21_attribution` (`Term3Provenance` and `LiveIndirect` included). Revision 3f's cutover-per-subject
+      realization and its two traces (the enactment acceptance acting and counting for the tenure, and `stale`
+      listing it) are gone, and so is A21-I2's moved `stale` pin; every pin is the one before revision 3f.
+    - **Withdrawn (revision 3f's false claim).** "No deployed `/4` history reaches term (3) on a `NATIVE` subject at
+      the admitted head" was false: it held only for subjects whose `NATIVE` tenure a cutover starts. Whether the
+      accepted text means a newly declared subject over `NATIVE` bytes to start its tenure with no acceptance is
+      recorded for the owner, not adjudicated (§11 item 18).
     - **Stops (genesis-declared start kept, claim-limited to downstream derivation from a start the deployed genesis
       refuses; each cell pins that refusal).**
-      - Term (3) on a `NATIVE` subject at the admitted head: every `/4` tenure start of a `NATIVE` subject needs a
-        passing frame acceptance (`enactment_preflight`, cutover condition 3), which then acts and counts for that
-        tenure, so term (3)'s (c) fails (`reconstruction.ancestor_records`). No deployed `/4` history reaches the
-        premise; a native genesis (N10, SD-303) would. Classes: `Leg2`, `Leg2Minimums`, `Gated`
-        (`GENESIS_NATIVE`), and `test_a21_attribution.Term3Provenance`.
-      - `test_a21_attribution.LiveIndirect`: its exact `stale(code)` pin presumes no other acceptance of `code` (the
-        module is not this repair's to edit).
-      - `/1`-`/3` `NATIVE` (`Leg1Frozen`, `Leg1Frozen2`, `Leg1Frozen3`, `Leg3Frozen`): cutover is `/4` only.
+      - `/1`-`/3` `NATIVE` (`Leg1Frozen`, `Leg1Frozen2`, `Leg1Frozen3`, `Leg3Frozen`): cutover is `/4` only, so no
+        `NATIVE` bytes exist there to declare a subject over.
       - X4's `UNCLASSIFIED` mode leg (`Leg3Unclassified`): no deployed writer at all. The cell is defensive; its
         claim is limited to the refusal it pins.
     - **Out of scope (pre-existing owner item).** The carrier fixture family that widens its own genesis
@@ -689,7 +723,10 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
   - `/1`-`/3` and schema-1 `/4` keep `F`.
   - `Support.static_deps` and `static_forced` are equal with and without A21 on the C2-1 fixture.
   - The structural guard: `reconstruction.reconstruction_status` is patched to raise while `Support.valid` is solved
-    on C2-1's and C2-4's fixtures, and the values are unchanged.
+    on C2-1's and C2-4's fixtures, and the values are unchanged. Since revision 3g the fixtures' history holds the
+    covers' cutovers, whose integration the history fold re-checks through §19.5's condition 1
+    (`cutover.conditions`, the status's one accepted reader). The patch lets that caller through, and pins that its
+    reads are exactly the covers'; every other read still raises.
   - Replay is in §8's set (slice 3); the rest of C2-14 is in slice 2 (B5).
 - **Mandatory, with stop rules.** All of them are required (§7.1). X7 (C2-13), R18 (C2-10) and C2-8 are forecasts
   whose premises the source supports but which no one has executed end to end (A21 §8; the 5c delta check). If any
@@ -909,17 +946,20 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       `QUALIFIED` gate cap, an unavailable needed reference's cap, the `P` cap of an undisposed counting failing
       assessment, and `j₀` itself.
     - **Threshold reads.** Offer currency, a bounding completeness judgment's premises and an adverse assessment's
-      staleness read values only through `T` tests or as booleans, so a `P` read there yields `F` or a boolean.
-      An A21 subject read only there therefore yields no `P` through that read. One composition is recorded for the
-      owner: such a read can keep an adverse assessment counting, or its disposition at `F`, and so leave the
-      failing assessment's `P` cap in place. That `P` is the cap's. It is the same whether the threshold input is
-      `P` (an A21 subject) or `F` (any unaccepted subject, as before A21), so A21's fallback does not make the value
-      provisional and A-8 does not name the subject. SD-313's default is A21's inspectability, and its context says
-      what it explains: "every dependent record's currency shows `P`". A counterfactual inventory ("would be `T`
-      if this subject were accepted") would also list non-A21 subjects; it would be a different, broader query.
-    - **Ties.** A node at `P` in a minimum is named even when another argument also holds the result at `P`. An
-      example is a `QUALIFIED` decision whose own currency is `P`: each such node is one of the reasons. This is
-      the rule revision 3e already applied to members.
+      staleness read values only through `T` tests or as booleans, so a `P` read there yields `F` or a boolean. By
+      A-8's chain rule (§4 A-8, "The criterion") the chain from such an input to the root has an expression that is
+      not `P`, so the input is not named. One composition is recorded for the owner: such a read can keep an adverse
+      assessment counting, or its disposition at `F`, and so leave the failing assessment's `P` cap in place. That
+      `P` is the cap's, a constant with no node, and `disp(a)` at `F` ends the chain. (Revision 3f justified this
+      exclusion by the value being "the same whether the threshold input is `P` or `F`". That is a counterfactual,
+      which is not the criterion; revision 3g replaces it.) SD-313's default is A21's inspectability, and its
+      context says what it explains: "every dependent record's currency shows `P`". A counterfactual inventory
+      ("would be `T` if this subject were accepted") would also list non-A21 subjects; it would be a different,
+      broader query.
+    - **Ties.** By the same rule, a node at `P` in a minimum, or in a maximum at `P`, is named even when another
+      argument also holds the result at `P`. Examples are a `QUALIFIED` decision whose own currency is `P`, and an
+      `IMMATERIALITY` judgment at `P` beside the `P` cap of `max(P, disp(a))` (`dispute_carriers`, whose docstring
+      revision 3g restates by the rule). This is the rule revision 3e already applied to members.
     - **Cells.** `test_a21_attribution.py` pins the false paths, the record path, the provenance, a gate core and,
       since revision 3f, the required-judgment, gate-decision, evidence and equivalence channels and the walk
       through an A21 subject. No cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution entry's reads
@@ -947,13 +987,34 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       `partitioned:*` and §13.7's wait works (the check's `ExactProbe`); C3 is then redundant with the route.
     - `CoveredMove4` is a discriminator on a history Admission admits; whether the accepted text allows that history
       is the open question above.
-18. Genesis mode widening (Sol's build review, blocker 3; the RR-fix check, blocker 2; §7.1; revision 3f). The A21
-    `/4` cells whose premise a cutover reaches now start from a deployed-mode genesis and real cutovers. What stays on
-    a genesis the deployed genesis refuses, with its claim limit: term (3) on a `NATIVE` subject at the admitted head
-    (no deployed `/4` history reaches it, because the enactment acceptance of every `/4` `NATIVE` tenure acts and
-    counts for it), `LiveIndirect`'s exact stale pin, the `/1`-`/3` `NATIVE` contrasts and X4's `UNCLASSIFIED` mode.
-    The carrier fixture family under the `REREVIEW`/A20 and frame cells is a pre-existing owner item. Whether the
-    stops' narrower claim is accepted is the S-46/S-45 qualification owner's disposition; it is not granted here.
+18. Genesis mode widening (Sol's build review, blocker 3; the RR-fix check, blocker 2; the RR-fix recheck, R1; §7.1;
+    revisions 3f and 3g). Every A21 `/4` `NATIVE` cell now starts from a deployed-mode genesis: a cover subject is cut
+    over and the subject is declared over its bytes. Revision 3f's claim that no deployed `/4` history reaches term
+    (3) on a `NATIVE` subject at the admitted head was false and is withdrawn. What stays on a genesis the deployed
+    genesis refuses, with its claim limit: the `/1`-`/3` `NATIVE` contrasts and X4's `UNCLASSIFIED` mode. The carrier
+    fixture family under the `REREVIEW`/A20 and frame cells is a pre-existing owner item. Whether the stops' narrower
+    claim is accepted is the S-46/S-45 qualification owner's disposition; it is not granted here.
+    - **Recorded for the owner, not adjudicated: a newly declared subject over `NATIVE` bytes.** The path the
+      fixture uses gives a `NATIVE` subject whose tenure starts with no acceptance. By the code, a newly declared
+      subject is neither a promotion nor a restoration (`structural.tenure_starts`), so the enactment condition asks
+      nothing of it, and it inherits the covered bytes' mode (`modes.initial_modes`). The accepted text names the
+      tenure starts that need an acceptance:
+      - Manual §7.6: "every promotion, restoration or cutover carries a prospective acceptance that counts for the
+        tenure it starts".
+      - Manual §19.4: "**Promotion** makes a part `A` of subject `P` its own subject. It needs both an admitted
+        declaration change marking `A` a subject [...] which starts `A`'s tenure; and an acceptance on
+        `(A, scope_id(A), rev(A))` in that tenure"; and "Neither widening, byte identity nor an unchanged relation
+        set substitutes for the judgment."
+      - Manual §1.6 lists what ends a tenure and that "a restoration starts a new one"; the Manual's table of
+        mechanical and judged facts (l.395) lists "acceptance of any new subject" as judged.
+
+      A subject declared directly over a `NATIVE` subject's bytes is not, by the letter, "a part `A` of subject `P`",
+      so neither §7.6 nor §19.4 names it. Declaring the same bytes first as a part and then promoting it needs an
+      acceptance; declaring them directly as a subject needs none, and the subject is `NATIVE` at once. With A21's
+      term (3) such a subject is then `P` on status records alone. This looks like a possible production gap (a
+      §7.6/§19.4 coverage question for the Manual owner, then D4 `tenure_starts`/`ENACTMENT_MISSING`). It is not
+      adjudicated here, and no production code is changed. If the owner rules that such a subject needs an
+      acceptance, the revision 3g term (3) cells lose their deployed path and return to a stop.
 
 **Non-goals.** No Manual, catalogue, register or stakeholder-record text. No change to supersession, row 2 (a)'s
 behaviour, route 4, §13.7, the derived reconstruction status, Admission's codes or the static support graph. No new

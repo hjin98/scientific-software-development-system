@@ -4,10 +4,9 @@ with no acting acceptance, on schema-2 ``ssds-rules/4`` (REREVIEW/A20/A21 detail
 Every history is signed: records go through the real Admission, and values are read from the real ``Support``,
 status, ``blocked`` and brief owners. No support, mode, tenure or workflow fact is seeded. The two exceptions §7.1
 allows are mutant runs (outside this module) and the one structural guard of C2-14 below. On ``/4`` a ``NATIVE``
-subject is reached by a real cutover from a deployed-mode genesis (``_a21_fixture.Ledger``, N5, revision 3f), except
-in the classes that set ``GENESIS_NATIVE`` (``Leg2``, ``Leg2Minimums``, ``Gated``: term (3) on a ``NATIVE`` subject at
-the admitted head, which no deployed ``/4`` history reaches), the frozen ``/1``-``/3`` contrasts (no cutover there) and
-X4's ``UNCLASSIFIED`` mode (no writer); those keep a genesis-declared start with the claim limit the fixture states.
+subject is reached from a deployed-mode genesis: a cover subject is cut over and the subject is then declared over its
+bytes (``_a21_fixture.Ledger``, N5, revision 3g). The frozen ``/1``-``/3`` contrasts (no cutover there) and X4's
+``UNCLASSIFIED`` mode (no writer) keep a genesis-declared start with the claim limit the fixture states.
 Cells that need a transformation frame (L13, L14, C2-8, C2-10, R11's pre-tenure acceptance) are in
 ``test_a21_frames``; the gate cells (C2-2, C2-11, C2-12, C2-10's P control, A21-I3's gate showing, A21-I4's
 cross-process core) are ``Gated`` below.
@@ -117,12 +116,7 @@ class Leg1(Ledger):
         w = self.w()
         self.assertEqual(a21_lines(queries.blocked(w, "code")["reasons"]), [THROUGH.format("guide", 1)])
         stale = queries.stale(w, "code")["failing_entries"]
-        # N5 (revision 3f), a moved pin: ``code`` is NATIVE by a real cutover, so ``stale`` also lists its enactment
-        # acceptance, whose content entry names the revision before the fixture's post-cutover move (F). Before N5,
-        # with NATIVE declared at genesis, the list was the relying record's entry alone.
-        enactment = self.enactment_acceptances["code"]
-        self.assertEqual([(e["record"], e["entry"]["mode"], e["sat"]) for e in stale],
-                         [(enactment, "content", "F"), (rec["id"], "validity", "P")])
+        self.assertEqual([(e["record"], e["entry"]["mode"], e["sat"]) for e in stale], [(rec["id"], "validity", "P")])
 
 
     def test_a21_i3_t_contrast_relying_on_the_a21_subject_has_no_dependent_line(self):
@@ -389,8 +383,6 @@ class Leg2(Ledger):
     UNITS = path_unit("doc", kind="D3") + path_unit("c2")
     FILES = {"doc.md": "doc\n", "c2.md": "c2\n"}
     MODES = {"guide": native(), "code": native(), "doc": native(), "c2": native(), "*": UNGOVERNED}
-    GENESIS_NATIVE = ("term (3) on a NATIVE subject at the admitted head: a cutover's enactment acceptance acts and "
-                      "counts for the tenure, so (c) fails (N5 stop; _a21_fixture.Ledger)")
 
     def value(self, subject="guide"):
         d = self.d()
@@ -443,7 +435,9 @@ class Leg2(Ledger):
         self.assertEqual(d.acceptances("guide"), [], "the acceptance names the old revision")
         self.assertEqual(record_["target"]["rev"], d.s.cur("guide"))
         self.assertTrue(d.s.cont(record_["id"]))
-        self.assertEqual([r for r in d.s.of_kind("RECONSTRUCTION_PROPOSAL")], [record_["id"]], "(b): no other")
+        # (b) is about guide's records; since revision 3g the ledger also holds the covers' cutover status records.
+        self.assertEqual([r for r in d.s.of_kind("RECONSTRUCTION_PROPOSAL")
+                          if d.s.record(r)["target"]["subject"] == "guide"], [record_["id"]], "(b): no other")
         self.assertFalse([r for r in d.s.of_kind("ACCEPTANCE", "GATE_DECISION") if d.s.record(r)["outcome"] != "PASS"
                           and d.s.record(r)["outcome"] != "ACCEPT"], "(d): nothing adverse")
         self.assertTrue(d.s.acts(accepted["id"]))
@@ -531,12 +525,28 @@ class Leg2(Ledger):
         self.assertEqual((with_a21[2], without[2]), (P, F))
 
     def guard(self, build, guide):
+        """The derived status raises for every reader but one: §19.5's cutover condition 1 (``cutover.conditions``),
+        which the history fold re-checks at each cover's cutover integration (revision 3g: the ``NATIVE`` subjects
+        are declared over cut-over covers). Those reads are pinned to be exactly the covers'."""
+        import sys
+        from ssds.derivation import reconstruction
+        from ._a21_fixture import COVER
         build()
         before = self.solved()
         self.assertEqual(before["valid", "guide"], guide, "term (3) is evaluated")
-        with mock.patch("ssds.derivation.reconstruction.reconstruction_status",
-                        side_effect=AssertionError("S2 read the derived status")):
+        real, condition_1 = reconstruction.reconstruction_status, []
+
+        def status(head, subject):
+            caller = sys._getframe(1)
+            while caller.f_globals.get("__name__") == "unittest.mock":
+                caller = caller.f_back
+            if (caller.f_globals.get("__name__"), caller.f_code.co_name) != ("ssds.derivation.cutover", "conditions"):
+                raise AssertionError("S2 read the derived status")
+            condition_1.append(subject)
+            return real(head, subject)
+        with mock.patch("ssds.derivation.reconstruction.reconstruction_status", side_effect=status):
             self.assertEqual(self.solved(), before)
+        self.assertEqual(set(condition_1), {COVER[k] for k in self.kinds})
 
     def test_c2_14_replay(self):
         """C2-14's replay (§8; slice 3): on schema-2 ``/4``, heads before and after a status record, after a
@@ -667,8 +677,6 @@ class Leg2Minimums(Ledger):
     FILES = {"spec.md": "spec\n"}
     MODES = {"guide": native(), "code": native(), "*": UNGOVERNED}
     DOMAIN_EXTRA = {"D4": 'reconstruction_minimum = "OPAQUE"\n'}
-    GENESIS_NATIVE = ("term (3) on a NATIVE subject at the admitted head: a cutover's enactment acceptance acts and "
-                      "counts for the tenure, so (c) fails (N5 stop; _a21_fixture.Ledger)")
 
     def test_c2_3_r14_an_explicit_opaque_minimum_gives_p(self):
         rec = self.proposal("OPAQUE", "code")
@@ -712,8 +720,6 @@ class Gated(Decisions, Ledger):
     UNITS = path_unit("doc", kind="D3")
     FILES = {"doc.md": "doc\n"}
     MODES = {"guide": native(), "code": LEGACY, "*": UNGOVERNED}
-    GENESIS_NATIVE = ("term (3) on a NATIVE subject at the admitted head: a cutover's enactment acceptance acts and "
-                      "counts for the tenure, so (c) fails (N5 stop; _a21_fixture.Ledger)")
 
     def policy(self):
         text = super().policy()

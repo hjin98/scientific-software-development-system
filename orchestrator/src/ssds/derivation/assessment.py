@@ -848,9 +848,11 @@ class Assessments:
     def dispute_carriers(self, subject: str, obligation: str, value: Callable[[Any], int], base: Callable[[str], int],
                          nonind: Callable[[str], bool]) -> list[str]:
         """For ``undisputed(subject, obligation) == P``: each counting failing assessment's ``disp`` that is ``P``,
-        through its ``IMMATERIALITY`` judgments at ``P`` (``disp`` enters only positively, so they tie with the
-        ``P`` cap and lifting them would lift it). A ``disp`` at ``F`` leaves the cap's own ``P``, and a superseding
-        reassessment's ``base`` at ``P`` is an S1 status: neither is a record's currency."""
+        through its ``IMMATERIALITY`` judgments at ``P``. A-8's chain rule (detailing §4 A-8): a node is named when
+        every expression on the chain from it to the root is ``P``. Here ``undisputed``, ``max(P, disp)``, ``disp``
+        and the judgment's currency are all ``P``, so the judgment is named although it ties with the ``P`` cap. A
+        ``disp`` at ``F`` ends the chain (the ``P`` is the cap's, a constant), and a superseding reassessment's
+        ``base`` at ``P`` is an S1 status: neither is a record's currency."""
 
         out: list[str] = []
         for a in self.adverse(subject, obligation, base, value):

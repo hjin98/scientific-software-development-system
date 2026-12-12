@@ -29,7 +29,9 @@ def path_unit(uid, kind="D4", path=None, extra=""):
     return f'\n[[unit]]\nid = "{uid}"\nkind = "{kind}"\nscope = [{{ path = "{path or uid + ".md"}" }}]\n{extra}'
 
 
-#: The cutover carriers' plan (``plan.work``, UNGOVERNED at genesis): one item per kind class, each naming its subjects.
+#: The carriers' plan (``plan.work``, UNGOVERNED at genesis). Per kind class D3 / D4 of the class's NATIVE subjects,
+#: ``cut3`` / ``cut4`` cut the cover ``nat3`` / ``nat4`` over to NATIVE, and ``decl3`` / ``decl4`` then declare those
+#: subjects over its bytes (an AUTHOR item of authority D3 for D3 units, a MIGRATE item for D4 units).
 PLAN_UNITS = """
 [[unit]]
 id = "plan.work"
@@ -43,42 +45,56 @@ part_of = "plan.work"
 subject = false
 scope = [{ file = "plans/work.md", heading = ["Objective"] }]
 """
-#: Classes of modules this repair does not edit (``test_a21_attribution``, the parallel A-8 builder's) that keep the
-#: genesis-declared ``NATIVE`` start: (module, class) -> the reason, as ``Ledger.GENESIS_NATIVE`` states it.
-GENESIS_NATIVE_ELSEWHERE = {
-    ("test_a21_attribution", "Term3Provenance"):
-        "term (3) on a NATIVE subject at the admitted head: a cutover's enactment acceptance acts and counts for the "
-        "tenure, so (c) fails",
-    ("test_a21_attribution", "LiveIndirect"):
-        "its exact queries.stale pin on code presumes no other ACCEPTANCE of code; a cutover's enactment acceptance "
-        "stays one, with its content entry failing once code moves",
-}
+#: The cover subject of each kind the NATIVE subjects of that kind are carved from.
+COVER = {"D3": "nat3", "D4": "nat4"}
+
+
+def toml_value(value):
+    import json
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(toml_value(v) for v in value) + "]"
+    return "{ " + ", ".join(f"{k} = {toml_value(v)}" for k, v in value.items()) + " }"
+
+
+def manifest_text(units):
+    return "schema = 1\n" + "".join("\n[[unit]]\n" + "".join(f"{k} = {toml_value(v)}\n" for k, v in u.items())
+                                    for u in units)
 
 
 class Ledger(RequestFixture):
     """``SYSTEM`` at genesis, schema 2 activated when ``SCHEMA2`` (only ``ssds-rules/4`` has A19 and A21).
     ``guide`` (D3) and ``code`` (D4) come from the genesis fixture; ``UNITS`` adds path units with their files.
 
-    **How ``NATIVE`` is reached (N5; the Sol review's blocker 3, the RR-fix check's blocker 2).** On ``ssds-rules/4``
-    a subject ``MODES`` declares ``NATIVE`` is declared ``UNGOVERNED`` at genesis, so the genesis declares only the
-    deployed modes (``genesis.SHADOW_MODES``, unpatched), and is then cut over to ``NATIVE`` through the real path
-    (``cutover``): an accepted plan item of the subject's kind (D3 ``AUTHOR``, D4 ``MIGRATE``), its task's result in
-    a transformation frame, a counting status record, the signed ``MODE_TRANSITION`` admitted by lifecycle Admission,
-    the frame acceptance, a review of the transformation and the integration through the publisher-backed
-    Admission. Every subject so cut over is then moved by an absorbed foreign change, so its enactment acceptance
-    names an earlier revision and is no member of ``ACC``. Two traces stay, by the accepted rules, and bound every
-    cell built on this start: the enactment acceptance acts and counts for the tenure the cutover starts (so term
-    (3)'s (c) fails for that subject), and ``queries.stale`` lists it with its failing content entry.
+    **How ``NATIVE`` is reached (N5, revision 3g; the RR-fix recheck's R1).** On ``ssds-rules/4`` the genesis declares
+    only deployed modes (``genesis.SHADOW_MODES``, unpatched). The subjects ``MODES`` declares ``NATIVE`` (with their
+    parts) are not declared at genesis: their scope terms belong to a cover subject of their kind, ``nat3`` (D3) or
+    ``nat4`` (D4), ``UNGOVERNED`` by ``"*"``. Then, through the real owners:
+    - each cover is cut over to ``NATIVE`` (``cut3``/``cut4``): an accepted plan item naming it (D3 ``AUTHOR``, D4
+      ``MIGRATE``), the task's result in a transformation frame, a counting status record, the signed
+      ``MODE_TRANSITION`` (lifecycle Admission), the frame acceptance, a review and the publisher-backed integration;
+    - a carrier of the same kind (``decl3``/``decl4``) writes only the manifest: it declares each subject and part as
+      the class's manifest has them, the subject with ``part_of`` its cover. A newly declared subject is no tenure
+      start (``structural.tenure_starts``), so no enactment acceptance is asked of it (``ENACTMENT_MISSING``), and it
+      takes the mode of the bytes it covers (``modes.initial_modes``): ``NATIVE``.
+    Each such subject is then ``NATIVE`` with no ``ACCEPTANCE`` record naming it, in a tenure that starts at that
+    integration (``carve`` pins it). Whether the accepted text (Manual §7.6, §19.4) means a subject newly declared
+    over ``NATIVE`` bytes to start its tenure without an acceptance is recorded, not adjudicated, in detailing §11
+    item 18.
 
-    **What keeps the genesis widening (claim-limited stops).** ``GENESIS_NATIVE`` (or ``GENESIS_NATIVE_ELSEWHERE``):
-    a class whose premise is a ``NATIVE`` subject with no acting acceptance in its tenure at the admitted head, which
-    no deployed /4 path reaches. A system other than ``/4``: no cutover exists there. A mode with no writer at all
-    (``UNCLASSIFIED``). Such a class widens ``SHADOW_MODES`` for exactly the modes its genesis declares, during
-    prepare and admit; before widening, the unpatched ``prepare_genesis`` is run on the same spec and must refuse it,
-    naming each widened mode, so every such cell pins that its start is one the deployed genesis refuses. Its cells
-    support claims about the real derivation, Admission and status owners downstream of that state, not about how
-    the state is reached. ``MODE_TRANSITION`` and ``SCHEMA_MIGRATION`` are opt-in lifecycle kinds of the fixture's
-    Admission composition (``Admission.lifecycle_kinds``), as the fixture ruleset opt-in is, for every ``/4`` cell."""
+    **What keeps a genesis-declared start (claim-limited stops).** A system other than ``/4`` (no cutover, so no
+    ``NATIVE`` bytes to declare over) and a mode with no writer at all (``UNCLASSIFIED``, X4's mode leg). Such a class
+    widens ``SHADOW_MODES`` for exactly the modes its genesis declares, during prepare and admit; before widening, the
+    unpatched ``prepare_genesis`` is run on the same spec and must refuse it, naming each widened mode, so every such
+    cell pins that its start is one the deployed genesis refuses. Its cells support claims about the real derivation,
+    Admission and status owners downstream of that state, not about how the state is reached. ``MODE_TRANSITION`` and
+    ``SCHEMA_MIGRATION`` are opt-in lifecycle kinds of the fixture's Admission composition
+    (``Admission.lifecycle_kinds``), as the fixture ruleset opt-in is, for every ``/4`` cell."""
 
     SYSTEM = CUTOVER_RULESET
     SCHEMA2 = True
@@ -87,27 +103,39 @@ class Ledger(RequestFixture):
     MODES = {"guide": LEGACY, "code": native(), "*": UNGOVERNED}
     DOMAIN_POLICY = ""  # extra lines for every D-domain table
     DOMAIN_EXTRA: dict = {}  # domain -> extra lines; "HUMAN" stands for the fixture human's key id
-    GENESIS_NATIVE = ""  # a reason: this class keeps genesis-declared NATIVE (see the class docstring)
-
-    def genesis_native(self):
-        cls = type(self)
-        return cls.GENESIS_NATIVE or GENESIS_NATIVE_ELSEWHERE.get((cls.__module__.rsplit(".", 1)[-1], cls.__name__), "")
 
     def setUp(self):
-        """``RequestFixture``'s genesis, with the fixture ruleset opt-in for ``SYSTEM``; then the cutovers."""
+        """``RequestFixture``'s genesis, with the fixture ruleset opt-in for ``SYSTEM``; then the carving."""
+        import tomllib
         from contextlib import nullcontext
         from ssds.admission.engine import Admission
         from ssds.admission.genesis import SHADOW_MODES, prepare_genesis
         from .test_admission_genesis import GenesisFixture
 
-        self.cut_over = tuple(sorted(s for s, m in self.MODES.items() if s != "*" and m.get("mode") == "NATIVE")) \
-            if self.SYSTEM == CUTOVER_RULESET and not self.genesis_native() else ()
-        self.genesis_modes = {s: (UNGOVERNED if s in self.cut_over else m) for s, m in self.MODES.items()}
-        units = self.UNITS
-        if self.cut_over:
-            units += PLAN_UNITS + "".join(item_declaration(name) for name in self.carrier_items())
-            self.FILES = {**self.FILES, "plans/work.md": self.plan_text()}
-        with mock.patch.object(test_admission_genesis, "MANIFEST", test_admission_genesis.MANIFEST + units):
+        self.carved = tuple(sorted(s for s, m in self.MODES.items() if s != "*" and m.get("mode") == "NATIVE")) \
+            if self.SYSTEM == CUTOVER_RULESET else ()
+        self.genesis_modes = {s: m for s, m in self.MODES.items() if s not in self.carved}
+        manifest = test_admission_genesis.MANIFEST + self.UNITS
+        if self.carved:
+            units = tomllib.loads(manifest)["unit"]
+            kinds = {u["id"]: u.get("kind") for u in units}
+            self.assertFalse({kinds[c] for c in self.carved} - {"D3", "D4"}, "D3 and D4 subjects only")
+            self.kinds = tuple(sorted({kinds[c] for c in self.carved}))
+            self.items = tuple(f"cut{k[1]}" for k in self.kinds) + tuple(f"decl{k[1]}" for k in self.kinds)
+            units = tomllib.loads(manifest + PLAN_UNITS + "".join(item_declaration(i) for i in self.items))["unit"]
+            kept = [u for u in units if self.carved_root(u, units) is None]
+            self.declared = {k: [{**u, "part_of": COVER[k]} if u["id"] in self.carved else u for u in units
+                                 if self.carved_root(u, units) is not None and kinds[self.carved_root(u, units)] == k]
+                             for k in ("D3", "D4")}
+            covers = [{"id": COVER[k], "kind": k, "role": "composite",
+                       "scope": [{"path": f"{COVER[k]}.md"}, *(t for u in units if u["id"] in self.carved
+                                                              and kinds[u["id"]] == k for t in u["scope"])]}
+                      for k in self.kinds]
+            self.genesis_units = [*kept, *covers]
+            manifest = manifest_text(self.genesis_units)
+            self.FILES = {**self.FILES, "plans/work.md": self.plan_text(),
+                          **{f"{COVER[k]}.md": f"{COVER[k]}\n" for k in self.kinds}}
+        with mock.patch.object(test_admission_genesis, "MANIFEST", manifest):
             GenesisFixture.setUp(self)
         widened = tuple(sorted({m["mode"] for m in self.genesis_modes.values()} - set(SHADOW_MODES)))
         spec = self.spec()
@@ -123,8 +151,8 @@ class Ledger(RequestFixture):
             admit_genesis(self.home, "demo", sshsig(self.private, prepared.message), fixture_ruleset=True)
         self.admission = Admission(self.home, "demo", self.trees, product=self.product)
         self.issuer = self.register_issue_key()
-        if self.cut_over:
-            self.cutover_all()
+        if self.carved:
+            self.carve()
         if self.SCHEMA2:
             from .test_gate_source_schema2 import SchemaFixture
             from dataclasses import replace
@@ -135,33 +163,33 @@ class Ledger(RequestFixture):
             patch.start()
             self.addCleanup(patch.stop)
 
-    # -- the cutovers (genesis UNGOVERNED -> NATIVE on /4, through the real owners) ---------------------------------
+    # -- NATIVE without a NATIVE genesis: cut a cover over, then declare the subjects over its bytes -----------
 
-    def carrier_items(self):
-        """One plan item per kind class among the subjects cut over: ``d3`` (AUTHOR, authority D3), ``d4`` (MIGRATE).
-        Read from the manifest text, since the ledger does not exist yet."""
-        import tomllib
-        text = test_admission_genesis.MANIFEST + self.UNITS
-        kinds = {u["id"]: u.get("kind") for u in tomllib.loads(text)["unit"]}
-        self._cut_kinds = {s: kinds[s] for s in self.cut_over}
-        unknown = {k for k in self._cut_kinds.values()} - {"D3", "D4"}
-        self.assertFalse(unknown, "the fixture cuts over D3 and D4 subjects only")
-        return tuple(sorted({k.lower() for k in self._cut_kinds.values()}))
+    def carved_root(self, unit, units):
+        """The carved subject ``unit`` is or belongs to (through ``part_of``), or None."""
+        by_id = {u["id"]: u for u in units}
+        while unit is not None:
+            if unit["id"] in self.carved:
+                return unit["id"]
+            unit = by_id.get(unit.get("part_of"))
+        return None
 
     def plan_text(self):
         from .test_lint import item_block
         sections = []
-        for name in self.carrier_items():
-            subjects = [s for s, k in self._cut_kinds.items() if k.lower() == name]
-            scope = "[" + ", ".join(f'"{s}"' for s in subjects) + "]"
-            block = item_block(kind="AUTHOR" if name == "d3" else "MIGRATE",
-                               extra_item='authority = "D3"\n' if name == "d3" else "",
-                               write_scope=scope, affected=scope, scientific="NOT_APPLIES", o1_verifier='"REVIEW"',
-                               secondary="[]", dependencies="{}",
+        for name in self.items:
+            kind = f"D{name[-1]}"
+            ids = [COVER[kind]] + (["ssds.manifest", *(u["id"] for u in self.declared[kind])] if "decl" in name else [])
+            scope = "[" + ", ".join(f'"{i}"' for i in ids) + "]"
+            block = item_block(kind="AUTHOR" if kind == "D3" else "MIGRATE",
+                               extra_item='authority = "D3"\n' if kind == "D3" else "",
+                               write_scope=scope, affected=scope, scientific="NOT_APPLIES",
+                               o1_verifier='"REVIEW"', secondary="[]", dependencies="{}",
                                slots='["claims", "unverified_assumptions", "deviations", "o1_content"]',
                                objective_ref=f"#{name}").replace('item = "work"', f'item = "{name}"')
-            sections.append(f"\n## {name.title()}\n\nCut the subjects over.\n\n### o1\n\nThe change is independently "
-                            f"accepted.\n\n### o2\n\nThe change is reviewed.\n\n```ssds-item\n{block}```\n")
+            sections.append(f"\n## {name.title()}\n\nMake the subjects native.\n\n### o1\n\nThe change is "
+                            "independently accepted.\n\n### o2\n\nThe change is reviewed.\n\n"
+                            f"```ssds-item\n{block}```\n")
         return "# Work\n\n## Objective\n\nNative subjects.\n" + "".join(sections)
 
     def derive_full(self):
@@ -171,16 +199,13 @@ class Ledger(RequestFixture):
         return derive(read_chain(ledger, "demo"), self.trees, ancestry=ancestry(ledger),
                       parents=commit_parents(self.product))
 
-    def cutover_all(self):
-        """Accept the plan, then one carrier per kind class cutting its subjects over; then move every subject cut
-        over (one absorbed foreign change), and pin the end state: NATIVE, the enactment acceptance acting and no
-        member of ACC."""
+    def carve(self):
+        """Accept the plan; cut each cover over; declare the NATIVE subjects over its bytes; pin the end state."""
         from dataclasses import replace
-        from .test_phase_g_7a_schema import fields as transition_fields
         before = self.admission
         self.admission = replace(self.admission, lifecycle_kinds=before.lifecycle_kinds | {"MODE_TRANSITION"})
         s = self.derive_full().s
-        items = [f"plan.work.{name}" for name in self.carrier_items()]
+        items = [f"plan.work.{name}" for name in self.items]
         objective = {"unit": "plan.work.objective", "rev": s.view.rev("plan.work.objective")}
         bound = [{"unit": u, "rev": s.view.rev(u)} for u in items]
         plan = record("PLAN_ACCEPTANCE", target={"units": ["plan.work"]}, outcome="ACCEPTED", actor=self.human(),
@@ -188,12 +213,23 @@ class Ledger(RequestFixture):
                       fields={"objective": objective, "items": bound})
         self.cut_took(plan, record("NON_AUTHORSHIP_ATTESTATION", target={"record": plan["id"]}, outcome="NOT_AUTHOR",
                                    actor=self.human()))
-        self.enactment_acceptances = {}
-        for name, unit in zip(self.carrier_items(), items):
-            subjects = sorted(x for x, k in self._cut_kinds.items() if k.lower() == name)
-            self.carry(unit, subjects, transition_fields)
+        for k in self.kinds:
+            self.carry(f"plan.work.cut{k[1]}", [COVER[k]])
         self.admission = before
-        self.move_cut_over()
+        from ssds.derivation import Support
+        declared = list(self.genesis_units)
+        for name in (i for i in self.items if i.startswith("decl")):
+            batch = self.declared[f"D{name[-1]}"]
+            declared += batch
+            self.carry(f"plan.work.{name}", [], {".ssds/manifest.toml": manifest_text(declared)})
+            d = Support(self.derive_full().s)
+            k = len(self.entries()) - 1
+            for subject in (u["id"] for u in batch if u["id"] in self.carved):
+                named = [r for r in d.s.of_kind("ACCEPTANCE", "LEGACY_ACCEPTANCE")
+                         if d.s.record(r)["target"].get("subject") == subject]
+                self.assertEqual((dict(d.s.mode_spec(subject)), d.s.tenure(subject), named, d.acceptances(subject),
+                                  d.s.view.structure.units[subject].part_of),
+                                 (native(self.SYSTEM), k, [], [], COVER[f"D{name[-1]}"]), subject)
 
     def cut_took(self, *records):
         req = RequestFixture.request(self, list(records), base_position=len(self.entries()) - 1)
@@ -203,7 +239,9 @@ class Ledger(RequestFixture):
             self.assertIn(rec["id"], got.admitted, got)
         return records[0]
 
-    def carry(self, unit, subjects, transition_fields):
+    def carry(self, unit, subjects, files=None):
+        """One carrier through the real owners: the item task's result, then for each of ``subjects`` a status
+        record, a signed ``MODE_TRANSITION`` and the frame acceptance, then a review and the integration."""
         from ssds.admission.engine import Admission
         from ssds.admission.publish import Publisher
         from ssds.content import ancestry
@@ -213,18 +251,19 @@ class Ledger(RequestFixture):
         from ssds.ledger.read import transformation_id
         from ._fixtures import git, init_repo
         from .test_gate_lift_l3c import ITEM_SLOTS
+        from .test_phase_g_7a_schema import fields as transition_fields
         w = Workflow(self.derive_full())
         o = next(item.obligation for item in w.items.all if item.unit == unit)
         n = len(self.entries()) - 1
-        task = self.issuer.issue(task_id=f"cutover-{n}-{o.kind}", obligation_id=o.id, role=o.holder,
-                                 contract_revision=w.contract_revision(o),
-                                 governs={"mode": "NATIVE", "ruleset": self.SYSTEM}, route="HARNESS",
-                                 issued_at_position=n)
-        # the carrier's candidate: the head's bytes unchanged (``_recutover_fixture.Recut.first``'s carrier)
-        git(self.product, "checkout", "-q", "--detach", self.baseline)
-        cand = commit(self.product, f"carrier {unit}")
-        x = transformation_id(self.baseline, cand)
         governs = {"mode": "NATIVE", "ruleset": self.SYSTEM}
+        task = self.issuer.issue(task_id=f"carrier-{n}-{o.kind}", obligation_id=o.id, role=o.holder,
+                                 contract_revision=w.contract_revision(o), governs=governs, route="HARNESS",
+                                 issued_at_position=n)
+        git(self.product, "checkout", "-q", "--detach", self.baseline)
+        for path, text in (files or {}).items():
+            (self.product / path).write_text(text)
+        cand = commit(self.product, f"carrier {unit}")  # no files: the head's bytes (``Recut.first``'s carrier)
+        x = transformation_id(self.baseline, cand)
         result = record("TASK_RESULT", target={"task": task.envelope["task_id"], "candidate": cand,
                                                "base": self.baseline, "transformation": x},
                         outcome="COMPLETE", frame={"transformation": x},
@@ -249,20 +288,20 @@ class Ledger(RequestFixture):
             j = record("ACCEPTANCE", target=triple, outcome="PASS", actor=self.human(),
                        basis=[content(subject, triple["rev"])], frame={"transformation": x})
             self.cut_took(*attested(j))
-            self.enactment_acceptances[subject] = j["id"]
-        basis = [content(unit, state.view.rev(unit))] + [content(u, frame.candidate_rev(u)) for u in sorted(frame.changed)]
+        basis = [content(unit, state.view.rev(unit))] + [content(u, frame.candidate_rev(u))
+                                                         for u in sorted(frame.changed)
+                                                         if frame.candidate_rev(u) is not None]
         review = record("REVIEW", target={"transformation": x}, outcome="PASS", actor=self.human(),
                         frame={"transformation": x}, basis=basis)
         self.cut_took(*attested(review))
         ledger = self.home.ledger_repository("demo")
-        governed = getattr(self, "governed", None) or init_repo(self.root / "governed")
-        self.governed = governed
+        self.governed = getattr(self, "governed", None) or init_repo(self.root / "governed")
         ref = "refs/heads/integration"
         head = Admission.expected_head(self.entries())
         git(self.product, "update-ref", ref, head)
         composed = Admission(self.home, "demo", self.trees, ancestry=ancestry(ledger),
                              parents=commit_parents(self.product),
-                             publisher=Publisher(self.product, ref, governed_product=governed, clock=lambda: 0.0))
+                             publisher=Publisher(self.product, ref, governed_product=self.governed, clock=lambda: 0.0))
         due = integration_due(Workflow(self.derive_full()), x)
         self.assertTrue(due.due, due)
         got = composed.admit(integration_request(task, cand, len(self.entries()) - 1, head))
@@ -273,24 +312,6 @@ class Ledger(RequestFixture):
         d = self.derive_full()
         for subject in subjects:
             self.assertEqual(dict(d.s.h.mode(d.s.n, subject)), native(self.SYSTEM), subject)
-
-    def move_cut_over(self):
-        """One absorbed foreign change moving every subject cut over, so each enactment acceptance names an earlier
-        revision: it acts and counts for the tenure, and is no member of ACC."""
-        from ssds.derivation import Support
-        before = self.derive_full().s
-        for subject in self.cut_over:
-            path = {"guide": "guide.md", "code": "src/tool.py"}.get(subject, f"{subject}.md")
-            target = self.product / path
-            target.write_text(target.read_text() + ("# " if path.endswith(".py") else "") + "after the cutover\n")
-        self.baseline = commit(self.product, "a foreign change after the cutovers")
-        self.admission.admit(self.human_request_empty(), self.baseline)
-        d = Support(self.derive_full().s)
-        for subject in self.cut_over:
-            j = self.enactment_acceptances[subject]
-            self.assertNotEqual(d.s.cur(subject), before.cur(subject), subject)
-            self.assertEqual((d.s.mode(subject), d.s.acts(j), d.counts_for_tenure(j, subject), d.acceptances(subject)),
-                             ("NATIVE", True, True, []), subject)
 
     def policy(self):
         h = self.human()
