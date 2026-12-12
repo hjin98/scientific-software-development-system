@@ -475,7 +475,7 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
     deduplicated and sorted by subject unit id, so the order depends on no ledger, basis or walk order (signed gate
     cores embed it). Last, one ``BUDGET_STOP_LINE`` per unit, sorted, whose equivalence search stopped at its step
     budget (a ``BUDGET_STOP`` node from ``Support.carrying_equivalences``): the lines then name only subjects reached
-    through certified hops and claim no completeness (detailing §11 item 16, SC-A8-CYC, provisional). Every search of
+    through certified hops and claim no completeness (detailing §11 item 16, SD-315). Every search of
     this call shares one ``SearchBudget``, so the call spends at most ``EQUIVALENCE_STEP_BUDGET`` search steps
     whatever the number of entries it reads; the walk's order is fixed, so the same history gives the same lines."""
 
