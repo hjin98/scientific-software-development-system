@@ -27,8 +27,11 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   deployed `/4` history reaches term (3) on a `NATIVE` subject at the admitted head was false and is withdrawn. Open
   for the owner, not adjudicated here (§11 item 18): such a history goes through a newly declared subject over
   `NATIVE` bytes, which starts its tenure with no acceptance; whether the accepted text (Manual §7.6, §19.4) means
-  that is flagged as a possible production gap. The stops left (`/1`-`/3` contrasts, X4's `UNCLASSIFIED` mode) keep
-  their claim limits and need the qualification owner's disposition. Acceptance is blocked until these close.
+  that is flagged as a possible production gap. Revision 3h (n5c) answers the narrow recheck's blocker 3: the
+  `Recut` family's plan carrier is now reached from a deployed genesis; `ItemLevelBuild4`'s `"*"` `NATIVE` premise,
+  the `/1`-`/3` `NATIVE` contrasts and X4's `UNCLASSIFIED` mode are source-bound stops, each refusal pinned in a cell
+  (§7.1). The stops keep their claim limits and need the qualification owner's disposition. Acceptance is blocked
+  until these close.
 - **Stop rules a builder must apply** (§10): a cell whose premise cannot be built through the real owners (A21's X7,
   R18 and the new fence cell, A20-9's fixture, RR-14's and A20-7's `/2` and `/3` fixtures) is never replaced by seeded facts or patched owners; the build stops and returns
   to the owner named. The same holds if a new public refusal code, wire construct or system ID appears needed.
@@ -36,6 +39,24 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   rows 2 (a) and (b)), R9 (how the brief "names" the superseded answer), A-8 (where inspectability lives), A-10
   (term (3) only for authority-bearing subjects), F-RR3-2 (`ADVERSE_CONSULTATION` moves to a derivation owner).
   The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8.
+
+**Revision 3h (n5c)** (the D4 qualification builder's follow-on to Codex Sol's narrow recheck of `c7441ce3a`,
+`scratch-l9-2026-11-20/7b0-slice2/CODEX-RR-RECHECK.md`, open blocker 3; record
+`scratch-l9-2026-11-20/RR-FIX-N5C-CLAUDE.md`; tests and records only, no production change):
+- (a) The l3c family is not edited. The RR/A21 cells get their own setup (`tests/ssds/_deployed_plan.py`).
+  `deployed_genesis()` runs `PlanLedger.setUp` with only its widening line removed (compiled from that method's own
+  source, so the family's other behaviour still reaches the cells) and asserts the deployed `SHADOW_MODES` at genesis.
+  - **Realized, `Recut`** (`test_a21_frames`, `FalsePathPendingImport`): `plan.work` is `UNGOVERNED` at genesis and
+    reaches `NATIVE` `/4` by SD-260's mode-only plan cutover through the real owners, carried by a second plan's
+    `MIGRATE` item. No pinned value moved. `test_a21_frames.DeployedGenesis` pins the unpatched genesis, the
+    one-line difference and the `NATIVE` `/4` carrier.
+  - **Stop, `ItemLevelBuild4`** (every `REREVIEW`/A20 cell): its `"*"` `NATIVE` premise is not reachable from a
+    deployed genesis (§7.1). `test_rereview_build.ItemLevelNativeStop4` reaches `plan.work` and pins the refusals.
+- (b) `/1`-`/3` `NATIVE`: no deployed writer produces it (§7.1); `test_a21_reliance.NativeUnreachable1`-`3` pin the
+  refusals. This also bounds RR-14's and A20-7's `/2` and `/3` fixtures (`ItemLevelBuild2`, `ItemLevelBuild3`).
+- (c) X4's `UNCLASSIFIED` mode: no deployed writer produces it; `UnclassifiedUnreachable4` pins the refusal. X4
+  stays a recorded stop with its claim limit.
+- §7.1 and §11 item 18 updated. The front matter is unchanged.
 
 **Revision 3g** (the D4 qualification builder's repair of the RR-fix recheck's blocker R1 and note N1,
 `scratch-l9-2026-11-20/RR-FIX-RECHECK-CLAUDE.md`; record `scratch-l9-2026-11-20/RR-FIX-N5B-CLAUDE.md`; no
@@ -561,14 +582,48 @@ a new public code stops the build and goes to the code register's owner.
       recorded for the owner, not adjudicated (§11 item 18).
     - **Stops (genesis-declared start kept, claim-limited to downstream derivation from a start the deployed genesis
       refuses; each cell pins that refusal).**
-      - `/1`-`/3` `NATIVE` (`Leg1Frozen`, `Leg1Frozen2`, `Leg1Frozen3`, `Leg3Frozen`): cutover is `/4` only, so no
-        `NATIVE` bytes exist there to declare a subject over.
-      - X4's `UNCLASSIFIED` mode leg (`Leg3Unclassified`): no deployed writer at all. The cell is defensive; its
-        claim is limited to the refusal it pins.
+      - `/1`-`/3` `NATIVE` (`Leg1Frozen`, `Leg1Frozen2`, `Leg1Frozen3`, `Leg3Frozen`; also RR-14's and A20-7's
+        `ItemLevelBuild2`/`ItemLevelBuild3`): no writer produces it (revision 3h). The cutover form is refused
+        "SCHEMA_UNSUPPORTED: subject cutover requires the /4 fixture system" (`cutover.transition_problems`
+        l.119-120); the plain subject form "a transition to or from NATIVE is a cutover or a rollback (step 7)"
+        (`mode_moves.subject_mode_problems` l.300-301); a rollback and a unit cutover are `/4` only
+        (`history._entry_system_problem` l.847-852); the system cannot change to or from `/3` or `/4`
+        (`history._system_problem` l.868-870); so there are no `NATIVE` bytes to declare a subject over
+        (`modes.initial_modes` l.65-74). Pinned through lifecycle Admission from a deployed genesis by
+        `test_a21_reliance.NativeUnreachable1`, `NativeUnreachable2`, `NativeUnreachable3`.
+      - X4's `UNCLASSIFIED` mode leg (`Leg3Unclassified`): no deployed writer at all. The plain form is refused
+        "UNCLASSIFIED has no derived meaning for a subject yet" (`mode_moves.subject_mode_problems` l.302-303) on
+        every system; a cutover's target must be `NATIVE` at the held system (`cutover.transition_problems`
+        l.157-158). Pinned by `UnclassifiedUnreachable4` (and on `/1`-`/3` by the cells above). The cell is
+        defensive; its claim is limited to the refusal it pins.
+      - `ItemLevelBuild4`'s `"*"` `NATIVE` premise (every `REREVIEW`/A20 cell on `/4`; revision 3h). `plan.work` is
+        reached (as for `Recut`, below), but the rest is not, for two reasons:
+        - The reserved subjects it makes `NATIVE` (`ssds.manifest`, `ssds.policy`, `ssds.unclassified`) cannot be cut
+          over: "REF_TARGET: a cutover names an effective non-reserved subject" (`cutover.transition_problems`
+          l.126-130). Being declared at genesis, they cannot be newly declared over `NATIVE` bytes either. (An
+          `EVIDENCE_*` cutover would also be staged and refused at integration: `staged_integrations` l.284-292,
+          `integration_effect` l.329-330.)
+        - The plan carrier's own item stays derived after its cutover integrates, because superseding its
+          `PLAN_ACCEPTANCE` is unbuilt (`judgment.CONDITIONAL_SUPERSESSION` l.1315; `authorize._supersession_unbuilt`
+          l.274-283, `SCHEMA_UNSUPPORTED` at l.202-204; the l3c family pins it). The family reads its items as one
+          item in its own setups (`test_gate_lift_l3c` l.119-120, `test_gate_lift_l8b` l.104), and its cells read
+          `items.all[0]`. So the premise cannot hold without editing the family.
+
+        `test_rereview_build.ItemLevelNativeStop4` pins the unpatched genesis, `plan.work` `NATIVE` `/4`, both
+        refusals and the two derived items. The `REREVIEW`/A20 cells keep the widened `ItemLevelBuild4` with the l3c
+        family's claim limit.
+    - **Realized (revision 3h), `Recut`** (`test_a21_frames`, `test_a21_attribution`'s `FalsePathPendingImport`). Its
+      genesis declares `plan.work` `UNGOVERNED`; `_deployed_plan.deployed_genesis()` runs `PlanLedger.setUp` with
+      only its widening line removed. Then `DeployedPlan.cut_plan` cuts `plan.work` over to `NATIVE` `/4` through the
+      real owners, by SD-260's mode-only plan cutover (S-39 P2): the accepted `MIGRATE` item `cut` of a second plan
+      `plan.boot` (write scope empty, affected `plan.work`); its task's result on an unchanged tree; the signed
+      `MODE_TRANSITION` by the plan cutover holder; the frame acceptance; a review; the publisher-backed integration.
+      The plan domain's policy gains acceptors, a cutover holder and an explicit `OPAQUE` minimum, as
+      `PlanCutover`'s does. No pinned value moved. `test_a21_frames.DeployedGenesis` pins the unpatched
+      `SHADOW_MODES`, the genesis' declared modes, the one-line source difference and the `NATIVE` `/4` carrier.
     - **Out of scope (pre-existing owner item).** The carrier fixture family that widens its own genesis
-      (`test_gate_lift_l3c.PlanLedger` l.77 and its users: `ItemLevelBuild4` under the `REREVIEW`/A20 cells, `Recut`
-      under `test_a21_frames` and `FalsePathPendingImport`) belongs to earlier accepted builds; those cells keep that
-      family's claim limit.
+      (`test_gate_lift_l3c.PlanLedger` l.77) belongs to earlier accepted builds and is not edited. Its other users
+      keep that family's claim limit.
     - `MODE_TRANSITION` and `SCHEMA_MIGRATION` are opt-in lifecycle kinds of the fixture's Admission composition, as
       the `/4` fixture-ruleset opt-in is: a shared limit of every `/4` cell.
 - **Schema matrix.**
@@ -996,8 +1051,11 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     revisions 3f and 3g). Every A21 `/4` `NATIVE` cell now starts from a deployed-mode genesis: a cover subject is cut
     over and the subject is declared over its bytes. Revision 3f's claim that no deployed `/4` history reaches term
     (3) on a `NATIVE` subject at the admitted head was false and is withdrawn. What stays on a genesis the deployed
-    genesis refuses, with its claim limit: the `/1`-`/3` `NATIVE` contrasts and X4's `UNCLASSIFIED` mode. The carrier
-    fixture family under the `REREVIEW`/A20 and frame cells is a pre-existing owner item. Whether the stops' narrower
+    genesis refuses, with its claim limit: the `/1`-`/3` `NATIVE` contrasts and X4's `UNCLASSIFIED` mode. Revision 3h
+    (n5c): the frame cells' carrier family (`Recut`) is now reached from a deployed genesis. `ItemLevelBuild4` under
+    the `REREVIEW`/A20 cells is a source-bound stop (reserved subjects cannot be cut over; the carrier's item cannot be
+    retired, and the family reads one item). Every stop's refusal is pinned in a cell (§7.1). The l3c family's own
+    widening stays a pre-existing owner item. Whether the stops' narrower
     claim is accepted is the S-46/S-45 qualification owner's disposition; it is not granted here.
     - **Recorded for the owner, not adjudicated: a newly declared subject over `NATIVE` bytes.** The path the
       fixture uses gives a `NATIVE` subject whose tenure starts with no acceptance. By the code, a newly declared
