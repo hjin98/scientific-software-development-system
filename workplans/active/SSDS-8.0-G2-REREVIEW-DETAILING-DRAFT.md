@@ -31,6 +31,14 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   (term (3) only for authority-bearing subjects), F-RR3-2 (`ADVERSE_CONSULTATION` moves to a derivation owner).
   The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8.
 
+**Revision 3e (qualification)** (the D4 qualification builder's repair of the Sol review's blockers 2-4,
+`scratch-l9-2026-11-20/RR-FIX-QUAL-CLAUDE.md`; no new reading, no production change):
+- Blocker 2 (B3): RR-11's two edge variants are built through signed Admission (RR-11's row, §11 item 15).
+- Blocker 3: C2-10's `P` and `F` controls are built in the own frame and the enacted state (§7.4); the genesis mode
+  widening is pinned as a claim limit, and its disposition is requested from the qualification owner (§7.1).
+- Blocker 4: m4 is killed by a new C3 discriminator (RR-7's row, §7.5). Its end state leaves the item with no
+  derived route; the repair record raises that against the accepted end condition.
+
 **Revision 3d** (labels text already edited; no new reading):
 - The slice-1 build and its repair edited §6 and the RR-5, RR-8 and RR-11 rows (commit `51e1373fe`). Revision 3d
   labels that text.
@@ -412,6 +420,14 @@ a new public code stops the build and goes to the code register's owner.
 
 - **Owners.** Signed scratch Admission through the real derivation, Dispatcher, Admission, status and brief owners. No
   seeded facts and no patched owners, except a mutant run and the one structural guard in C2-14.
+  - **Genesis modes (revision 3e; disposition requested, not granted).** The deployed genesis admits only `LEGACY` and
+    `UNGOVERNED` (`admission/genesis.py` l.61, 240, 413). The A21 module's `_a21_fixture.Ledger` widens that set for
+    exactly the modes a class declares (`NATIVE`; `UNCLASSIFIED` in `Leg3Unclassified` alone) and pins, per cell,
+    that the unpatched genesis refuses the spec. The `REREVIEW`/A20 fixtures (`ItemLevelBuild4` via
+    `test_gate_lift_l3c`) and the frame cells' `Recut` family (whose `plan.work` is `NATIVE` at genesis) use the same
+    lifted check. Those cells support claims downstream of a starting state the deployed genesis refuses. Whether that
+    narrower claim is accepted, or the `NATIVE` cells must be re-realized through real cutovers, is the qualification
+    owner's decision (the repair record's disposition request). `UNCLASSIFIED` mode has no deployed writer.
 - **Schema matrix.**
   - `REREVIEW`/A20 cells on `/4` run twice: on the probe's `ItemLevelBuild4` (schema 1) and with its `Schema2` mixin
     (activated schema 2), as R11 requires.
@@ -436,11 +452,11 @@ This table replaces revision 2's. Rows marked "as revision 2" keep its discrimin
 | RR-4 fresh adverse re-review, as revision 2 | a `NO_PASS` bound to `REREVIEW` is admitted; the `REVIEW` reads `REFUSED`; `REREVIEW` ends; no part: route 4 `COORDINATE(plan)`; part: that part's route; after its revocation `REREVIEW(target, original answer)` returns with the same identity, the preference excluding both revoked judges | `test_rereview_build.py` |
 | RR-5 S-30 (ii), as revision 2 | a passing sibling (a human's unbound PASS, or a `REREVIEW`-bound PASS) under an open blocking challenge: no `REREVIEW`; a result from a task issued before the challenge is refused (§6); `DISMISSED` gives `DISCHARGED`; `UPHELD` re-derives `REREVIEW`, `READY`; `PROVISIONAL` outside an override listing `REVIEW` suppresses too. A `RISK_OVERRIDE` does not reach an item-level target (`provisional_allowed` scopes by the target's subjects and items, which it has neither of; this predates the build, row 2 (a) shares it, and it is an owner item for §10.5's provisional scope), so the override cell pins `OPEN` and no `REREVIEW`. The `DISCHARGED_PROVISIONAL` leg is reached through policy (`[workflow] provisional_kinds = ["REVIEW"]`): the `REVIEW` reads `DISCHARGED_PROVISIONAL` and `REREVIEW` ends (build repair 1, B2) | same |
 | RR-6 sibling lost for another term, as revision 2 | a `BLOCKED` sibling that also fails a basis or context term, and a superseded `BLOCKED` sibling, suppress nothing: `REREVIEW` is derived | same |
-| RR-7 moved outputs, as revision 2 | a part re-integrates before, and separately after, the revocation: no `REREVIEW`, §13.7's wait, item `OPEN`; the new target's `REVIEW` is `READY` | same |
+| RR-7 moved outputs, as revision 2 | a part re-integrates before, and separately after, the revocation: no `REREVIEW`, §13.7's wait, item `OPEN`; the new target's `REVIEW` is `READY`. **C3 discriminator (revision 3e, m4):** form 1 is due; part `o1`'s output is moved by an absorbed push without re-integration, and a human's `EDITORIAL` `EQUIVALENCE` keeps its review current (its output entry is `CONSUMER:REVIEW`, not `EXACT`). Pinned first: output moved; integrated outputs, target and item-level `REVIEW` unchanged; both parts `DISCHARGED`; route `item-level-review`; answer the revoked record; no objection, no `REVALIDATE`. Then no `REREVIEW`. The end state has no derived route on the item; the repair record raises this against the end condition | same (`CoveredMove4`, both schemas) |
 | RR-8 other ends, as revision 2 | a human's unbound covering PASS on the target discharges the `REVIEW` and ends `REREVIEW`; an earlier adverse objection that stands again ends it, through the route rather than C4: it reopens the part it names (route `partitioned:*`), so the item-level `REVIEW` is no longer derived and no `REREVIEW` remains (C4 never decides; build repair 1, B1); once the item-level `REVIEW` is no longer derived (an AMEND of the item or a PARTITION answering route 4 before revocation, or a new target), no `REREVIEW`. An AMEND that changes only the plan's Objective keeps the item and its target, so after the revocation form 1 derives `REREVIEW(target, A)` | same |
 | RR-9 chained history, as revision 2 | revoke A, then `REREVIEW`, then a replacement PASS P bound to it, then challenge P (open: no `REREVIEW`), then `UPHELD` (P revoked): `REREVIEW(target, A)` again, the preference excluding A's and P's judges, and a third PASS completes; the `DISMISSED` branch completes with no new review; P stale with no part moved re-derives `REREVIEW(target, A)` and no `REVALIDATE(P)`. P has no `supersedes`, so it is off the answer's chain and (a) derives nothing | same |
 | **RR-10 supersession (amended)** | **H1 control:** no `REREVIEW`; route 4's `COORDINATE` beside `ADJUDICATE_DISAGREEMENT(A1)`. **Unrevoked answer (F-A20-2):** a human's adverse A1, never revoked, superseded by its author's passing S, S revoked. Pin: A1 stands; `o` `REFUSED`; the item routes `COORDINATE:item-level-no-part`. Exactly two `ADJUDICATE_DISAGREEMENT` obligations target `{record: A1}`, with distinct identities and distinct `params["vetoes"]`: one is H1's veto (the part's agent `PASS` on its `transformation` target, `CLEAR`), the other is S (the human's item-level `PASS`, `REVOKED`, unsuperseded). Observed at the base by a scratch probe (not committed). No `REVALIDATE` and no `REREVIEW` are derived. **H2:** A20-1 on `/4`; on `/1`-`/3`, the strand (A20-7). **H3, three variants:** A20-4. **Owner:** A20-9 | probe (updated), `test_rereview_build.py` |
-| RR-11 eligibility, as revision 2, both forms | eligible judges equal those of the item-level `REVIEW`; unknown authors: humans only; none: `WAITING` "no eligible judge" and the existing missing-judge attention (both variants need `UNKNOWN` authorship of an item-level target; it was not reached through signed Admission within the build's time box, and these two variants stay a stop, build repair 1, B3); a non-independent PASS bound to it does not discharge; the preference never changes `eligible_judges` | `test_rereview_build.py` |
+| RR-11 eligibility, as revision 2, both forms | eligible judges equal those of the item-level `REVIEW`; unknown authors: humans only; none: `WAITING` "no eligible judge" and the existing missing-judge attention; a non-independent PASS bound to it does not discharge; the preference never changes `eligible_judges`. **`UNKNOWN` (revision 3e, B3):** two absorbed pushes move part `o1`'s output away and back to its integrated revision, so that revision's producers are the part's maker and the absorption (`UNKNOWN`); nothing else changes. Humans only: authors and judges equal the item-level `REVIEW`'s, no fresh agent, `READY`, a human selected; an unattested human PASS is `nonind`, an attested one discharges. None (no humans for `plan`): `WAITING` ("no eligible judge",) and the missing-judge attention, as the item-level `REVIEW` with the same authorship | `test_rereview_build.py` (`Cells`, `NoJudge4`, both schemas) |
 | RR-12 brief (amended) | the brief carries the `CHALLENGE` and `UPHELD` `ADJUDICATION` of every revoked review of the target; it names `target`; in form 2 `carried` also holds P1 with R9's why-text; it renders review outcomes; the conformance slots are `claims`, `findings` (plus `missing_records` on schema 2). **B1:** `work(REREVIEW)` equals `work(item-level REVIEW)` on item, part, plan, subjects and domain; the brief renders the "Contract and item" section and the domain-owner reference; `carried` holds the same re-review findings entries as the item-level `REVIEW`'s brief; the `missing_records` witness branch is compared or its refusal pinned (R9). `memory_uncertainties(REREVIEW) == memory_uncertainties(item-level REVIEW)` is a consistency check, not a discriminator: both are empty on every reachable history (SD-227) | `test_rereview_build.py`, `test_interface.py` |
 | RR-13 row 2 (a), as revision 2 | `Passing4`, `Passing4Schema2` and `/1`'s `g2r11.Passing` keep today's values after R13's refactor; no `REREVIEW` appears in any passing member | probe, `test_gate_lift_g2r11_item_level.py` |
 | RR-14 frozen (amended) | on `/1`, `/2`, `/3` the RR-1 to RR-3 histories, H2 and the two-tip history derive no `REREVIEW`, and derived obligations equal the base's (SD-300, SD-307; A20-7). `/2` and `/3` variants of the item-level fixture are owed; whether they need more than `ItemLevelBuild4`'s system override is not examined. They fall under the stop rules: if one cannot be built through the real owners, the build stops and returns to S-45's owner | `test_gate_lift_g2r11_item_level.py`, `test_rereview_build.py` |
@@ -504,6 +520,10 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       Then the cell checks `P`.
   - **C2-10's `P` control.** A domain-required subject gate whose only eligible decision is `QUALIFIED`, with
     `gate_holders` named. It asserts the eligible set, that decision's currency `T`, and every other factor `T`.
+  - **C2-10's own-frame and enacted controls (revision 3e).** `test_a21_frames.OwnFrameAndEnactedGates` builds `P`
+    and `F` there, beside `PendingAbandonedEnacted`'s `T`; the admitted-head controls in `test_a21_reliance.Gated`
+    remain as additional evidence. A mutant that omits policy gates for an ordinary acceptance in a prospective tenure
+    is killed by the new controls and survives the head controls and the `T` carrier.
 - **Inspectability (A-8; B4).**
   - **A21-I1 (subject).** On E-1's L6 and on C2-1: `blocked(s)` holds the term line (and, for C2-1, names the status
     records read); a contrast subject at `T` and one at `F` hold no A21 line.
@@ -549,7 +569,7 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 | m1, no `REREVIEW` (the interim) | RR-1 to RR-3, A20-1 |
 | m2, derived on `/1`-`/3` | RR-14, A20-7 |
 | m3, C5 dropped | RR-5, RR-9 |
-| m4, C3 dropped | RR-7 |
+| m4, C3 dropped | RR-7's C3 discriminator (`CoveredMove4`, revision 3e); the two earlier RR-7 cells do not kill it |
 | m5, C4 dropped | RR-4, RR-8 |
 | c2p, C2 without its `DISCHARGED_PROVISIONAL` member (slice-1 recheck) | none: equivalent to C5 by source. Any answer current at `P` is unsuperseded, unvetoed, not `REVOKED` and not lost, so it satisfies C5, which already suppresses. `Provisional4` pins the end state but cannot tell C2's member apart. Disclosed with m4 and m5, whose survival slice 1 reports as equivalent on the reachable histories |
 | m6, `HUMAN` holder for a human's answer | RR-3 |
@@ -719,12 +739,10 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     makes it provisional, directly or through validity entries at `P` (SD-313's default, built as accepted).
 13. A20-9's built outcome (owner on a domained target): admitted, or refused with its pinned code.
 14. Revision 11's L10 entry for row 2's adverse leg ends at the build, for `/4` only.
-15. B3: RR-11's two edge variants (unknown authors: humans only; none: `WAITING`) are not executed. They need `UNKNOWN`
-    authorship of an item-level target, which was not reached through signed Admission and is not ruled out. This is
-    a recorded stop, accepted by the detailing author (the D4 coordinator, Claude) under §10's stop rule on
-    2026-12-11. Residual risk is low: `REREVIEW` shares the item-level `REVIEW`'s `judged_authors` branch, RR-11
-    asserts equal authors and judges, and m8 is killed. It is carried into slice 3's records and the Sol review as an
-    unexecuted required variant.
+15. B3 (closed in revision 3e): RR-11's two edge variants are executed through signed Admission. `UNKNOWN` authorship
+    of the item-level target is reached by absorbing part `o1`'s output away and back to its integrated revision
+    (RR-11's row). The variants run in both forms and at both schemas, each beside the item-level `REVIEW`'s own
+    behaviour with the same authorship.
 16. A-8's dependent walk (slice-2 check N4). The walk reads the bases of every member of `ACC`, as A-8 says,
     including members that do not act (for example a pending frame import). So a subject at `P` can get a
     "provisional through t" line naming an A21 subject `t` that only a non-acting member relies on, which is not the
