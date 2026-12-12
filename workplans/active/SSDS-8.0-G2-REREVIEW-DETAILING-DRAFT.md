@@ -45,9 +45,10 @@ production behaviour change):
   coverage, and is asked for no acceptance. `_a21_fixture.Ledger` now reaches every `/4` `NATIVE` premise that way
   from a deployed-mode genesis (a cover subject cut over, then a manifest-only carrier declaring the subjects).
   `Leg2`, `Leg2Minimums`, `Gated`, `Term3Provenance` and `LiveIndirect` no longer widen the genesis; no pinned value
-  moved, and A21-I2's revision 3f `stale` pin is restored. C2-14's structural guard lets §19.5's condition 1 read the
-  status during the fold's re-check of the covers' cutovers, and pins those reads (§7.4). The claim is withdrawn in the leading items, §7.1, §11 item 18,
-  the fixture and the A-8 module docstring. Whether the accepted text means such a subject to start its tenure with
+  moved, and A21-I2's revision 3f `stale` pin is restored. Two cell bodies follow the covers in the history: C2-9's
+  "(b): no other" list reads `guide`'s status records only, and C2-14's structural guard lets §19.5's condition 1
+  read the status during the fold's re-check of the covers' cutovers and pins those reads (§7.4). The claim is
+  withdrawn in the leading items, §7.1, §11 item 18, the fixture and the A-8 module docstring. Whether the accepted text means such a subject to start its tenure with
   no acceptance is quoted and flagged as a possible production gap, not adjudicated (§11 item 18).
 - N1: A-8's chain rule is stated once as its criterion (§4 A-8, "The criterion"). §11 item 16's threshold-read
   exclusion and its "Ties" item are justified by it, replacing the counterfactual "the same whether `P` or `F`".
