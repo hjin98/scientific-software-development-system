@@ -48,8 +48,9 @@ production behaviour change):
   moved, and A21-I2's revision 3f `stale` pin is restored. Two cell bodies follow the covers in the history: C2-9's
   "(b): no other" list reads `guide`'s status records only, and C2-14's structural guard lets §19.5's condition 1
   read the status during the fold's re-check of the covers' cutovers and pins those reads (§7.4). The claim is
-  withdrawn in the leading items, §7.1, §11 item 18, the fixture and the A-8 module docstring. Whether the accepted text means such a subject to start its tenure with
-  no acceptance is quoted and flagged as a possible production gap, not adjudicated (§11 item 18).
+  withdrawn in the leading items, §7.1, §11 item 18, the fixture and the A-8 module docstring. Whether the accepted
+  text means such a subject to start its tenure with no acceptance is quoted and flagged as a possible production
+  gap, not adjudicated (§11 item 18).
 - N1: A-8's chain rule is stated once as its criterion (§4 A-8, "The criterion"). §11 item 16's threshold-read
   exclusion and its "Ties" item are justified by it, replacing the counterfactual "the same whether `P` or `F`".
   The `dispute_carriers`/`IMMATERIALITY` channel already follows the rule in code; its docstring
