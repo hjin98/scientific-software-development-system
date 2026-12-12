@@ -37,6 +37,20 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   (term (3) only for authority-bearing subjects), F-RR3-2 (`ADVERSE_CONSULTATION` moves to a derivation owner).
   The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8.
 
+**Revision 3h (eqpath)** (the Codex Sol recheck's "Equivalence path limit",
+`scratch-l9-2026-11-20/7b0-slice2/CODEX-RR-RECHECK.md`; record `scratch-l9-2026-11-20/RR-FIX-EQPATH-CLAUDE.md`; no
+SERIOUS CHALLENGE):
+- `Support.carrying_equivalences` (A-8's equivalence hops) enumerated every simple path recursively, so its work grew
+  exponentially in the hops on a unit and its call depth with the path length. Nothing in catalogue §4.4 or
+  Admission bounds either, and the query feeds briefs, the inspector and signed gate cores. It is now one forward
+  and one backward search over the hops at least `P`, linear in the hops, with no recursion.
+- Admission bounds no hop's direction (only that `from` and `to` existed), so a unit's hop graph can be cyclic. On
+  an acyclic graph the new set equals the old one exactly. On a cyclic one, hops into the entry's revision and out
+  of the current revision are still excluded, but a hop on an interior cycle is now named. Such a hop lies on a walk
+  but on no simple path, and deciding simple-path membership is NP-hard in general. This is an open question for
+  A-8's owner (§11 item 16), not a SERIOUS CHALLENGE: §4.4 defines the value, which is the same over walks.
+- New module `test_a21_walk_bounds.py`: a 30-rung ladder (2**30 paths) and a cyclic case.
+
 **Revision 3g** (the D4 qualification builder's repair of the RR-fix recheck's blocker R1 and note N1,
 `scratch-l9-2026-11-20/RR-FIX-RECHECK-CLAUDE.md`; record `scratch-l9-2026-11-20/RR-FIX-N5B-CLAUDE.md`; no
 production behaviour change):
@@ -443,9 +457,10 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
       or is otherwise not current has currency `F`. Its term is `F`, so neither its basis nor its factors are read.
     - **A record at `P`** (`carrying_premises(r)`, through `entry_carriers`). Each basis entry whose `sat` is `P`:
       - a `record` entry: that record, so a `record` premise is followed through `current(record)`;
-      - a `content` or `validity` entry: the covering equivalence judgments at `P` on a path from the entry's
-        revision to the current one with every hop at least `P` (`carrying_equivalences`, §4.4's widest path), and a
-        `validity` entry's subject when it is `P`;
+      - a `content` or `validity` entry: the covering equivalence judgments at `P` on a walk from the entry's
+        revision to the current one with every hop at least `P`, leaving the entry's revision only at its start and
+        reaching the current one only at its end (`carrying_equivalences`, §4.4's widest path; one forward and one
+        backward search since revision 3h), and a `validity` entry's subject when it is `P`;
       - an `execution` entry: each read of `execution_current` at `P` (a moved unit's equivalences as above, a
         bounding judgment at `P`).
     - **The walk.** From `x`'s carrying support, breadth first, through records' premises and subjects' carrying
@@ -965,11 +980,22 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       argument also holds the result at `P`. Examples are a `QUALIFIED` decision whose own currency is `P`, and an
       `IMMATERIALITY` judgment at `P` beside the `P` cap of `max(P, disp(a))` (`dispute_carriers`, whose docstring
       revision 3g restates by the rule). This is the rule revision 3e already applied to members.
+    - **Equivalence hops on a cyclic hop graph (revision 3h; open for A-8's owner).** §4.4's value is a maximum over
+      paths that visit no revision twice. Over walks it is the same value, since a cycle never widens a bottleneck.
+      The chain rule names the hops of every path at `P`, which depends on which form of the expression is read.
+      Admission does not keep a unit's hop graph acyclic: it checks only that `from` and `to` existed, and a
+      revision is a content digest, so a unit can return to one. Deciding whether a hop lies on some simple path is
+      NP-hard in general. `carrying_equivalences` reads walks that leave the entry's revision only at the start and
+      reach the current revision only at the end. On an acyclic graph that is exactly the simple-path set. With an
+      interior cycle it also names a hop on such a walk but on no simple path (`test_a21_walk_bounds.Cycles`, hop
+      `r2 -> r1`); the recursive form did not. The owner decides whether attribution reads §4.4 over walks, or
+      needs another bounded rule. A cyclic hop graph is reachable only through admitted back hops, and no existing
+      cell has one.
     - **Cells.** `test_a21_attribution.py` pins the false paths, the record path, the provenance, a gate core and,
       since revision 3f, the required-judgment, gate-decision, evidence and equivalence channels and the walk
-      through an A21 subject. No cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution entry's reads
-      at `P`. Those channels are followed by the same helpers as the others but have no pinned cell, and M-no-qual
-      survives for want of one.
+      through an A21 subject. `test_a21_walk_bounds.py` (revision 3h) pins a 30-rung ladder and the cyclic case. No
+      cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution entry's reads at `P`. Those channels are
+      followed by the same helpers as the others but have no pinned cell, and M-no-qual survives for want of one.
 17. SERIOUS CHALLENGE, open (raised by the qualification repair, `scratch-l9-2026-11-20/RR-FIX-QUAL-CLAUDE.md`;
     narrowed and re-aimed by the RR-fix check, `scratch-l9-2026-11-20/RR-FIX-CHECK-CLAUDE.md`). **First owner: catalogue
     §4.3.**

@@ -839,9 +839,17 @@ class Support:
 
     def carrying_equivalences(self, unit: str, rev: str, cls: str, value: Callable[[Node], int]) -> list[Node]:
         """For ``content(unit, rev, cls) == P`` (§4.4's widest equivalence path): the covering equivalence judgments
-        at ``P`` on a path from ``rev`` to the current revision whose every hop is at least ``P``, visiting no
-        revision twice (as ``content`` walks). Each such path has width ``P``, so each of its ``P`` hops carries
-        it; a hop off every such path does not. In ledger order."""
+        at ``P`` that lie on a walk from ``rev`` to the current revision whose every hop is at least ``P``, that
+        leaves ``rev`` only at its start and reaches the current revision only at its end. In ledger order.
+
+        Each such walk has width ``P`` (``content`` is ``P``, so none reaches ``T``), and its ``P`` hops carry it.
+        Admission bounds no hop's direction (it checks only that ``from`` and ``to`` existed,
+        ``admission.checks`` target references; a revision is a content digest, so a unit can return to one), so the
+        hop graph can have cycles. Where it has none, every such walk is simple and this is exactly the hops on a
+        path that "visits no revision twice" (§4.4). Where an interior cycle exists, a hop on such a walk but on no
+        simple path is named too: deciding membership in a simple path is NP-hard in general, the value is the same
+        over walks as over simple paths (a cycle never widens a bottleneck), and the reading is recorded for A-8's
+        owner (detailing §11 item 16). Linear in the hops: one forward and one backward search, no recursion."""
 
         if self.content(unit, rev, cls, value) != P:
             return []
@@ -851,18 +859,32 @@ class Support:
             target = self.s.record(q)["target"]
             if covers(target["class"], cls) and value(("current", q)) >= P:
                 hops.append((q, target["from"], target["to"]))
-        on_path: set[str] = set()
-
-        def walk(at: str, path: tuple[str, ...], visited: frozenset[str]) -> None:
+        out_of: dict[str, list[str]] = {}
+        into: dict[str, list[str]] = {}
+        for _, source, to in hops:
+            out_of.setdefault(source, []).append(to)
+            into.setdefault(to, []).append(source)
+        # forward: reached from rev by a walk that never returns to rev and goes on from no current revision
+        ahead, frontier = {rev}, [rev]
+        while frontier:
+            at = frontier.pop()
             if at == current:
-                on_path.update(path)
-                return
-            for q, source, to in hops:
-                if source == at and to not in visited:
-                    walk(to, path + (q,), visited | {to})
-
-        walk(rev, (), frozenset({rev}))
-        return [("current", q) for q, _, _ in hops if q in on_path and value(("current", q)) == P]
+                continue
+            for to in out_of.get(at, ()):
+                if to != rev and to not in ahead:
+                    ahead.add(to)
+                    frontier.append(to)
+        # backward: reaching the current revision by a walk that avoids rev and meets the current revision only last
+        behind, frontier = {current}, [current]
+        while frontier:
+            at = frontier.pop()
+            for source in into.get(at, ()):
+                if source not in (rev, current) and source not in behind:
+                    behind.add(source)
+                    frontier.append(source)
+        return [("current", q) for q, source, to in hops
+                if source in ahead and source != current and to != rev and to in behind
+                and value(("current", q)) == P]
 
 
 def _triple_of(target: dict[str, Any]) -> tuple[str, str, str] | None:
