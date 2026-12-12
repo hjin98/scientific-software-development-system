@@ -2522,6 +2522,62 @@ The decisions:
 
 Not built: `REREVIEW`, A20, A21.
 
+**163. The REREVIEW/A20/A21 build's open questions (2026-12-12).**
+
+The coordinator built `REREVIEW`, A20 and A21 on branch `claude/rr-build`. The detailing is revision 3j and the final code
+commit is `75d9054104`. Codex Sol reviewed the build twice (`qualification/ssds80/RR-BUILD-REVIEW-62016C39-CODEX.md`,
+`RR-RECHECK-C7441CE3-CODEX.md`), and same-family checks followed (records `RR-REPAIR-1E097A6F-CLAUDE.md`,
+`RR-REPAIR2-75D90541-CLAUDE.md`). Two SERIOUS CHALLENGEs and two dispositions were open. The author asked in the session:
+
+> REREVIEW build, SERIOUS CHALLENGE (detailing §11 item 17): must a REVIEW's judged-content (output) entries be EXACT under catalogue §4.3? If yes, a non-EXACT entry is a pre-existing Admission gap to fix, and the covered-move strand can't arise. If no, the challenge stands against catalogue §13.7/§10.2: an item can be left OPEN with no route.
+>
+> SERIOUS CHALLENGE SC-A8-CYC: when equivalence hops form a cycle, which A-8 rule should name the subjects that make a value provisional? Exact naming is NP-hard in general. (c) is built provisionally: exact search under a 200,000-step budget per query, with an 'attribution incomplete' line if the budget runs out. The budget value and pass rule would be fixed by this ruling.
+>
+> Do you accept these REREVIEW/A21 cells as source-bound stops with claim limits? Each premise is refused by the deployed code, and a test pins the refusal. The stops: ItemLevelBuild4's '*' NATIVE premise (REREVIEW/A20 cells keep the older l3c fixture's widened genesis), /1-/3 NATIVE contrasts, and X4's UNCLASSIFIED mode.
+>
+> Manual §7.6/§19.4: should a subject declared directly over a NATIVE subject's files need a prospective acceptance, as promoting a part over the same files does? Today it needs none, so A21 can make it P on status records alone. If yes, the term-(3) NATIVE cells lose their deployed path.
+
+The options shown were:
+- question 1: "Yes, EXACT (Recommended)" and "No, non-EXACT allowed";
+- question 2: "(c) Budgeted exact (Recommended)", "(b) Certified only", "(a) Walk reading" and "(d) Refuse back hops";
+- question 3: "Accept with limits (Recommended)" and "Build first";
+- question 4: "Record as owner item (Recommended)", "Yes, require acceptance" and "No, as built".
+
+The stakeholder answered:
+
+> Yes, EXACT (Recommended); (c) Budgeted exact (Recommended); Accept with limits (Recommended); Record as owner item (Recommended)
+
+The decisions:
+- **SD-314 (catalogue §4.3, detailing §11 item 17):** a `REVIEW`'s judged-content (output) entries are target entries and
+  take `EXACT` under catalogue §4.3. Consequences:
+  - Admission's review minimum checks unit, revision and coverage but not class (`review_minimum_codes` ->
+    `workflow.covers_outputs`). A non-`EXACT` output entry is therefore a pre-existing D4 Admission gap. It goes to the D4
+    Admission owner; enforcing the class, and how already admitted records are treated, are that owner's detailing.
+  - The covered-move strand of item 17 rests on a history the accepted rule refuses, so the SERIOUS CHALLENGE is answered,
+    not routed to catalogue §13.7/§10.2.
+  - RR-7's m4 obligation (S-30 B-ii) stays open until it is closed on an admissible trajectory, or by a source-bound
+    equivalence argument.
+  - The `CoveredMove4` cells pin what derivation does on a history that Admission should refuse.
+- **SD-315 (SC-A8-CYC, A-8 attribution on cyclic hop graphs):** option (c), as built at `75d9054104`. The rule:
+  - Exact naming of the hops on paths that visit no revision twice.
+  - One step budget of 200,000 steps per `blocked` evaluation, shared by all its searches, with the two-pass rule.
+  - Only certified hops are named when the budget runs out, and the line "attribution incomplete: ..." is shown.
+
+  The budget value and the pass rule are fixed by this decision. Changing either changes signed gate cores, so a change
+  needs its owner and a derivation-version change. SC-A8-CYC is answered.
+- **SD-316 (source-bound stops):** these stops are accepted as bounded evidence, with their claim limits and pinned
+  refusals:
+  - `ItemLevelBuild4`'s `"*"` `NATIVE` premise. The `REREVIEW`/A20 cells keep the l3c family's widened genesis, which
+    stays a pre-existing owner item.
+  - The `/1`-`/3` `NATIVE` contrasts.
+  - X4's `UNCLASSIFIED` mode.
+- **SD-317 (newly declared subject over `NATIVE` files):** recorded for the Manual §7.6/§19.4 owner, with the S-46 owner
+  affected, as a possible production gap; it is not decided here. The term-(3) `NATIVE` cells keep their deployed path,
+  with the claim limit that whether the accepted text admits such a history is open.
+
+Not yet accepted: the `REREVIEW`/A20/A21 build, which waits on m4 (SD-314), one Codex Sol check of the production delta
+since its recheck, and the build's acceptance.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

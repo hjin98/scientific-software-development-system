@@ -15,7 +15,24 @@ the corrected state is recorded. It is AI-asserted, adds no PASS of its own, and
 method and detailing text. The commit that files this record and the four check records changes only
 `qualification/ssds80/*.md`, which no SSDS test reads.
 
-## Leading items: two open SERIOUS CHALLENGEs, for the stakeholder
+## Update: the stakeholder's answers (item 163, 2026-12-12)
+
+The stakeholder answered all four open questions as recommended:
+- **SD-314:** `REVIEW` output entries take `EXACT`. Item 17's challenge is answered. The Admission class check goes to
+  the D4 Admission owner. m4 stays owed, on an admissible trajectory or by a source-bound equivalence argument.
+- **SD-315:** SC-A8-CYC is answered with option (c) as built. The 200,000-step budget per `blocked` evaluation and the
+  two-pass rule are fixed.
+- **SD-316:** the source-bound stops are accepted, with their claim limits.
+- **SD-317:** the newly-declared-subject question is recorded for the Manual §7.6/§19.4 owner.
+
+The two leading items below are kept as they were filed, with the questions as asked. Still owed before acceptance:
+- m4 under SD-314;
+- one Codex Sol check of the production delta since its recheck;
+- the build's acceptance.
+
+The full suite at `75d905410` passed (see "Full suite").
+
+## Leading items as filed: two open SERIOUS CHALLENGEs, for the stakeholder
 
 **1. Detailing §11 item 17 (open since the first repair round). Question: must a `REVIEW`'s judged-content (output)
 entries be `EXACT` under catalogue §4.3?** First owner: catalogue §4.3, under Manual §4.3. The coordinator recommends
@@ -135,9 +152,9 @@ produced on `/32` by the rejected predecessor.
 - **Coordinator, `75d905410`:** N1-N4 applied. `ExactSearch.test_the_second_pass_decides_what_one_pass_leaves_open`
   pins the second pass (`fibonacci_graph(17)` completes within the module budget); the detailing gives the long-path
   timing, the query-order wording in §4 A-8 "Order", and names the pass rule beside the budget value for SC-A8-CYC's
-  owner. **Not checked since.** The detailing's statement that a one-pass mutant fails the new pin has no retained run
-  log in the scratch areas; recheck 5's measurement (one pass stops at 98,587 steps on `fibonacci_graph(17)`) supports
-  it. The new pin's own pass at `75d905410` rests on the running full suite.
+  owner. **Not checked since by a second agent.** The coordinator reran the one-pass mutant against the new pin and
+  retained it: it fails, and the control passes (see "Full suite"). The new pin passes in the full suite at
+  `75d905410`.
 
 **Claims corrected by a later check, recorded in their corrected state:**
 - **"SERIOUS CHALLENGE: none"** (eqpath report) and revision 3h's walk "decision" and "not a SERIOUS CHALLENGE":
@@ -208,10 +225,16 @@ failure):
 - None reached `test_a21_walk_bounds`, `test_fitness` or `test_rereview_build` (sorted order). The targeted module
   runs by the builders and checkers at their candidates are in the check records.
 - The `c8b738655` and `1cccce200` partial runs are in the first repair record.
-- **`75d905410`: running; result to be filed** (293 modules; untracked `scratch-l9-2026-11-20/rr-suite-75d90541/`).
+- **`75d905410`: complete** (untracked `scratch-l9-2026-11-20/rr-suite-75d90541/`, 2026-12-12 04:57-11:17 CST).
 
-RESULT AT 75d9054104: **_[placeholder: the coordinator fills in modules, tests, failures, errors, skips, expected
-failures]_**
+RESULT AT 75d9054104: 293 modules, all exit 0; 5380 tests, 0 failures, 0 errors, 11 skips, 5 expected failures.
+Later commits change only `qualification/ssds80/*.md`, which no SSDS test reads.
+
+The one-pass mutant of revision 3j's second-pass pin was rerun by the coordinator at that code and retained in
+`scratch-l9-2026-11-20/rr-onepass-mutant/`. That directory holds:
+- `onepass.diff`: the mutant, `for _ in range(1)` at `support.py` l.964;
+- `onepass.log`: `ExactSearch` fails one test, `test_the_second_pass_decides_what_one_pass_leaves_open`;
+- `noop.log`: the unmutated control, OK.
 
 ## Checks
 
@@ -240,8 +263,8 @@ session scratchpad the checks name.
 
 ## Not done
 
-- The full suite at `75d905410`; a check of `75d905410`'s own change; a retained run of the one-pass mutant against
-  the new `ExactSearch` pin.
+- An independent check of `75d905410`'s own change. That change is one test method, plus the notes of recheck 5; its
+  mutant run is retained.
 - Cells for `IMMATERIALITY` or execution reads at `P`, for the `execution` channel at the budget, and an end-to-end
   brief on the adversarial history; `INTAKE` dispositions at the strand's end state; A21-I5 (ii).
 - The `plan.boot`-retirement route (check 3's N4) and whether `REREVIEW`/A20 claims depend on the reserved subjects
