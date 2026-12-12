@@ -1,7 +1,10 @@
 # REREVIEW, A20 and A21: build record, slices 1-3
 
-**Built and checked by the same family (Claude) on signed scratch fixture ledgers; not reviewed by the other family,
-not integrated, not accepted.** Governing SSDP 7.2.1. Plan: the build detailing
+**Built and checked by the same family (Claude) on signed scratch fixture ledgers; reviewed once by the other family
+(Codex Sol: NO-PASS, blockers 1-4), repaired, not integrated, not accepted.** The Sol review is filed as
+[RR-BUILD-REVIEW-62016C39-CODEX.md](RR-BUILD-REVIEW-62016C39-CODEX.md); the repairs, their checks and their state are
+in [RR-REPAIR-1E097A6F-CLAUDE.md](RR-REPAIR-1E097A6F-CLAUDE.md), which governs wherever this record differs.
+Governing SSDP 7.2.1. Plan: the build detailing
 [`SSDS-8.0-G2-REREVIEW-DETAILING-DRAFT.md`](../../workplans/active/SSDS-8.0-G2-REREVIEW-DETAILING-DRAFT.md),
 revision 3d, a proposed draft. It realizes three accepted G2 register rows: revision 11 row 2 (b) (A13's
 `REREVIEW`), S-45 (A20's second form and SD-301's precedence) and S-46 (A21's provisional reliance). Claude (Opus 5.5)
@@ -13,22 +16,26 @@ stakeholder acceptance.
 ran at `1e371ecc9` with one F11 failure. The commit that files this record and the three check records
 (`c4a2860ad`) changes only `qualification/ssds80/*.md`, which no SSDS test reads. The coordinator then repaired F11 at
 `e8ebd1d044ced46c5dcc8eea032c8ae193916d6f`, the build's final code commit; the full suite ran again there with no
-failure (see "Full suite"). This update and the slice-3 check record are filed in a later records-only commit.
+failure (see "Full suite"). This update and the slice-3 check record are filed in a later records-only commit
+(`62016c390`). The repairs that followed run to `1e097a6f9` (detailing revision 3g); apart from this paragraph and the
+leading items, the body below is as filed at `62016c390`.
 
 ## Leading items
 
-- **SERIOUS CHALLENGE: none.** The accepted text of A13, A20 and A21 was built as written through the real owners. No
-  new refusal code, wire construct, record kind, schema or system ID was needed. The cache key moved once,
-  `ssds-derivation/31` -> `/32`.
-- **An unexecuted required check: B3.** RR-11's two edge variants are not executed: "unknown authors: humans only" and
-  "none: `WAITING` 'no eligible judge'". Both need `UNKNOWN` authorship of an item-level target, which was not reached
-  through signed Admission and is not ruled out. The detailing author accepted this as a recorded stop under §10's
-  stop rule (§11 item 15). It is a stop disposition, not D4 closure: under §7.1 and §10 a required check not executed
-  blocks acceptance, so the acceptance gate (the Sol review and the stakeholder) must dispose of it explicitly.
-  Residual risk is low: `REREVIEW` shares the item-level `REVIEW`'s `judged_authors` branch, RR-11 asserts equal
-  authors and judges in both forms, and m8 is killed.
-- **Owed before acceptance (§10):** one Codex (Sol) review of the assembled build. The same-family check of slice 3
-  is done (PASS). After any repair, the full suite runs again at the final commit.
+- **SERIOUS CHALLENGE: one open since the repair round** (detailing §11 item 17; see the repair record): whether a
+  `REVIEW`'s judged-content entries must be `EXACT` under catalogue §4.3. As built at `62016c390` none was raised: the
+  accepted text of A13, A20 and A21 was built as written through the real owners, with no new refusal code, wire
+  construct, record kind, schema or system ID. The cache key moved once, `ssds-derivation/31` -> `/32`.
+- **Sol's review of `62016c390`: NO-PASS**, blockers 1-4 (A-8 attribution; B3; C2-10's controls and N5's genesis
+  widening; m4), no SERIOUS CHALLENGE. All four are repaired to the same-family checks' satisfaction (last recheck
+  PASS at `7fcfddc9a`); one narrow Sol recheck of the repairs is owed, then acceptance. State, open owner items and
+  the full suite: the repair record.
+- **B3 is no longer a stop.** RR-11's two edge variants are executed through signed Admission (`UNKNOWN` authorship
+  by absorbing a part's output away and back), in both forms and at both schemas; §11 item 15 is closed.
+- **Superseded below:** the m4 row's equivalence claim (replaced by the `CoveredMove4` discriminator, whose premise is
+  item 17's open question); the N1 and N5 disclosures (C2-10's own-frame controls are built; every A21 `/4` cell now
+  starts from a deployed-mode genesis, with the `/1`-`/3` and X4 stops left); A-8's first walk and item 16's
+  "fails closed"; and the "owed" Sol review in "Checks" and "Not done".
 - **The full suite's F11 failure is repaired.** At `1e371ecc9`, 5342 tests ran with 1 failure: `test_fitness`'s F11
   import rule, because slice 2's F-RR3-2 move made `admission/authorize.py` import the internal module
   `ssds.derivation.outcomes`. The coordinator (Claude, D4 author) repaired it at `e8ebd1d04` by the route this record
