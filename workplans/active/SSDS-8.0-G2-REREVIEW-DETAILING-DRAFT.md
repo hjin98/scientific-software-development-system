@@ -30,14 +30,31 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   - both parts stay `DISCHARGED`, so C3 fires, and the item is left `OPEN` with no derived route. This holds for
     form 1's `REREVIEW` and for row 2 (a)'s revocation-free `REVALIDATE` alike.
 
-  **Earliest owner: catalogue §4.3**, through SD-314's owner, the stakeholder. Must each judged-content piece carry its
-  own `EXACT` entry, or may an `EXACT` entry on a containing unit cover it?
-  - If a per-piece entry is required, containment coverage is a pre-existing D4 Admission gap beside SD-314's class
-    gap, and the history is refused.
-  - If not, the challenge stands against catalogue §13.7 / §10.2: C3 reads a term-only rescope as "outputs moved",
-    while no part reopens.
+  **Containment coverage is decided, not open:** SD-165 C19 (a) (item 109, "coverage by containment"), integration
+  design I2 "Coverage reads containment" (`SSDS-8.0-G2-INTEGRATION-DESIGN.md` l.675-678) and SD-268 (a) (item 145:
+  content and containment under one structure). SD-314 is silent on containment and does not displace them, so the
+  history is admissible.
 
-  RR-7's m4 is closed either way (§7.5): this cell kills it; with per-piece entries C3 is redundant by source.
+  **Earliest owner: Manual §10 ("Routes of an item obligation": outputs have moved "while some current revision
+  differs"; a holding predicate is discharge) and §13.7 (the item-level review "waits while a part's outputs have
+  moved")**, the G1 architecture, through the stakeholder. They conflict with catalogue §1.5's `cid`, which hashes
+  term arguments, together with containment coverage. The owners of SD-165 and SD-268 (a) are co-affected.
+
+  **Not new in this build (scope: the C3 wait itself).** At the integrated base `1f5436be`, `workflow.py` l.1535-1536
+  (`_item_level_revalidations`, revision 11 row 2 (a), SD-242) already waits on the same "some part output's current
+  revision differs" test, so row 2 (a)'s strand is pre-existing in integrated code. This build (`5f0347f890`) moves
+  that wait into the shared `_item_level_route` and extends it to `REREVIEW` forms 1 and 2.
+
+  **Question for the stakeholder (not answered here):** how does Manual §10/§13.7's "outputs moved" relate to I2's
+  containment coverage when a term-only change moves a contained output's revision but not its covering container's?
+  Two natural readings, and one interim option:
+  - read "moved" on the coverage basis: a contained output counts as moved only when the entry that covers it is no
+    longer current, so this history is not a wait;
+  - a contained output's own move reopens its part (drift), although its predicate holds;
+  - accept this build with a recorded claim limit for the strand, pending an amendment.
+
+  RR-7's m4 is closed by route (a) (§7.5): this cell kills it. Route (b) is moot under accepted containment (§11 item
+  17).
 - **Open blockers and dispositions.** The RR-fix check's blocker 1 (A-8's carrying channels) is repaired and merged
   (revision 3f (A-8); §4 A-8, §11 items 12 and 16). The RR-fix recheck's R1 is repaired in revision 3g: every A21
   `/4` `NATIVE` cell, term (3) included, now starts from a deployed-mode genesis (§7.1). Revision 3f's claim that no
@@ -87,6 +104,14 @@ production behaviour change; raises SERIOUS CHALLENGE SC-RR-CONTAIN):
   So SD-314's stated consequence, that the strand rests on a history the accepted rule refuses, does not cover the
   strand in general. The coordinator's brief asked for "no SERIOUS CHALLENGE open"; that would be false and is not
   written.
+- **Repair after the same-family check** (`scratch-l9-2026-11-20/RR-FIX-CHECK-M4-CLAUDE.md`, NO-PASS, blocker B1;
+  still revision 3k). Revision 3k first put SC-RR-CONTAIN to catalogue §4.3 as an open question (must each
+  judged-content piece carry its own `EXACT` entry?). Accepted text already answers it: containment coverage is
+  admissible (SD-165 C19 (a), I2 l.675-678, SD-268 (a)), and SD-314 does not displace that. The challenge is
+  re-owned to Manual §10 / §13.7, with SD-165 and SD-268 (a) co-affected. The per-piece branch is dropped, m4 is
+  closed by route (a), and route (b) is kept only as a record, moot. The C3 wait is stated as pre-existing for row 2
+  (a) at `1f5436be` and extended to `REREVIEW` by this build. The leading items, §2.1, §7.5, §10 and §11 item 17
+  are updated.
 - **SD-316, SD-317.** §7.1 and item 18: the stops are accepted with their claim limits, and the new-subject question
   is recorded, undecided.
 - The front matter is set by the coordinator.
@@ -349,14 +374,23 @@ pass rule are fixed; changing either needs its owner and a derivation-version ch
 is a pre-existing D4 Admission gap, recorded for its owner.
 
 **Open: SC-RR-CONTAIN** (§11 item 17; revision 3k). The strand also arises when every review entry is `EXACT`. A part
-review may cover an output through an `EXACT` entry on a containing unit (the I2 coverage test). A manifest-only
-rescope, integrated by another item, then moves the output's revision without moving the container's. The part stays
-`DISCHARGED`, C3 fires, and the item has no derived route: `REREVIEW` in form 1, `REVALIDATE` in row 2 (a)
-(`ContainedMove4`, both schemas).
-- **First owner:** catalogue §4.3, through SD-314's owner. Is containment coverage of a judged-content piece
-  admissible?
-- **If it is not:** containment coverage is a pre-existing Admission gap beside SD-314's.
-- **If it is:** the challenge stands against catalogue §13.7 / §10.2's end condition.
+review may cover an output through an `EXACT` entry on a containing unit. That is decided as admissible: SD-165 C19
+(a), I2 "Coverage reads containment" (`SSDS-8.0-G2-INTEGRATION-DESIGN.md` l.675-678) and SD-268 (a); SD-314 does not
+displace it. A manifest-only rescope, integrated by another item, then moves the output's revision (catalogue §1.5's
+`cid` hashes term arguments) without moving the container's. The part's predicate holds, so it stays `DISCHARGED`, C3
+fires, and the item has no derived route: `REREVIEW` in form 1, `REVALIDATE` in row 2 (a) (`ContainedMove4`, both
+schemas).
+- **Earliest owner:** Manual §10 ("moved while some current revision differs"; a holding predicate is discharge) and
+  §13.7 (the item-level review "waits while a part's outputs have moved"), the G1 architecture, through the
+  stakeholder. The owners of SD-165 and SD-268 (a) are co-affected.
+- **Not new in this build** (scope: the C3 wait itself). At `1f5436be`, `workflow.py` l.1535-1536
+  (`_item_level_revalidations`, revision 11 row 2 (a), SD-242) already waits on the same test, so row 2 (a)'s strand
+  is pre-existing in integrated code. `5f0347f890` moves the wait into the shared `_item_level_route` and extends it
+  to `REREVIEW` forms 1 and 2.
+- **The question, not answered here:** how Manual §10/§13.7's "outputs moved" relates to I2's containment coverage
+  when a term-only change moves a contained output's revision but not its covering container's. Readings: "moved" on
+  the coverage basis (no wait here), or a contained output's own move reopens its part; or accept this build with a
+  recorded claim limit pending an amendment.
 
 The rest of this section is the trace of the other rules.
 
@@ -972,7 +1006,7 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 | m1, no `REREVIEW` (the interim) | RR-1 to RR-3, A20-1 |
 | m2, derived on `/1`-`/3` | RR-14, A20-7 |
 | m3, C5 dropped | RR-5, RR-9 |
-| m4, C3 dropped | RR-7's all-`EXACT` C3 discriminator (`ContainedMove4`, `ContainedMove4Schema2`, revision 3k: both fail at the no-`REREVIEW` assertion); `CoveredMove4` also kills it, on a history SD-314 refuses; the two earlier RR-7 cells and every other cell with per-piece `EXACT` entries do not (§11 item 17, route (b)) |
+| m4, C3 dropped | RR-7's all-`EXACT` C3 discriminator (`ContainedMove4`, `ContainedMove4Schema2`, revision 3k: both fail at the no-`REREVIEW` assertion); `CoveredMove4` also kills it, on a history SD-314 refuses; the two earlier RR-7 cells and every other cell do not (§11 item 17) |
 | m5, C4 dropped | RR-4, RR-8 |
 | c2p, C2 without its `DISCHARGED_PROVISIONAL` member (slice-1 recheck) | none: equivalent to C5 by source. Any answer current at `P` is unsuperseded, unvetoed, not `REVOKED` and not lost, so it satisfies C5, which already suppresses. `Provisional4` pins the end state but cannot tell C2's member apart. Disclosed with m4 and m5, whose survival slice 1 reports as equivalent on the reachable histories |
 | m6, `HUMAN` holder for a human's answer | RR-3 |
@@ -1127,9 +1161,9 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
   After any repair, the full suite runs again at the final commit. A required check not executed blocks acceptance.
 - **Closes when accepted.** Accepting the build closes:
   - SC-RR-1 on `/4` (SD-309) and Q-RR-2 by precedence, except the contained-move strand of §11 item 17
-    (SC-RR-CONTAIN, revision 3k): if containment coverage of a judged-content piece is admissible, that strand (row
-    2 (b)'s `REREVIEW` and row 2 (a)'s revocation-free `REVALIDATE` case) stays open against §13.7 / §10.2; if it is
-    not, it is a pre-existing Admission gap beside SD-314's class gap, neither closed by this build;
+    (SC-RR-CONTAIN, revision 3k): under accepted containment coverage, that strand (row 2 (b)'s `REREVIEW` and row 2
+    (a)'s revocation-free `REVALIDATE` case, the latter pre-existing at `1f5436be`) stays open against Manual §10 /
+    §13.7 and is not closed by this build;
   - revision 11's L10 entry for row 2's adverse leg, on `/4`;
   - SC-G2 (SD-302, SD-313) on schema-2 `/4`, with SD-304 (c)'s `P` cases built and executed, SD-313's
     inspectability on hop graphs with an interior cycle included as SD-315 decides it (§11 item 16).
@@ -1260,7 +1294,8 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       and M-no-qual survives for want of one.
 17. The moved-output strand and RR-7's m4. **Item 17's class question is answered by SD-314** (item 163): a `REVIEW`'s
     judged-content (output) entries take `EXACT` (catalogue §4.3). **New in revision 3k: SERIOUS CHALLENGE
-    SC-RR-CONTAIN, open. First owner: catalogue §4.3, through SD-314's owner.**
+    SC-RR-CONTAIN, open. Earliest owner: Manual §10 / §13.7 (G1 architecture), through the stakeholder; SD-165 and
+    SD-268 (a) co-affected.**
     - **Recorded for the D4 Admission owner (SD-314), not built here.** Admission's review minimum
       (`review_minimum_codes` -> `workflow.covers_outputs`) checks unit, revision and coverage, not class, so a
       non-`EXACT` output entry is admitted: a pre-existing gap. Enforcing the class, and how admitted records are
@@ -1273,7 +1308,11 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       - **Fixture.** `records` is a composite with member `records.body` (its heading section). Part `o1`'s review
         has no entry on `records.body`; it covers it through its `EXACT` entry on `records`. That is the one coverage
         test (`Workflow._covers_judged_content` l.1265-1281, I2): "a content entry on a unit containing it at that
-        unit's revision". Admission's minimum and every discharge consumer read it.
+        unit's revision". Admission's minimum (`admission/engine.py` l.2060, `covers_outputs`) and every discharge
+        consumer read it. **Containment coverage is decided as admissible:** SD-165 C19 (a) (item 109, "coverage by
+        containment"), I2 "Coverage reads containment" (`SSDS-8.0-G2-INTEGRATION-DESIGN.md` l.675-678: "an output
+        entry on a unit covers every unit of `Δ_F(X)` whose region it contains, at its recorded revision") and
+        SD-268 (a) (item 145). SD-314 says only that such entries take `EXACT` and does not displace them.
       - **The move.** Another plan's `MIGRATE` item integrates a candidate that changes only the manifest: it
         rescopes `records.body` from its heading to the whole file. A unit's content includes its terms
         (`TreeView.cid`), so `records.body`'s revision moves. The container's bytes, terms and semantic declarations
@@ -1287,19 +1326,35 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
         `REVIEW` is answered and `OPEN`. There is no `REVALIDATE`, `REREVIEW` or `COORDINATE`, and no ready
         agent-held obligation on its chain. §13.7's wait never ends, because no part reopens.
       - **Why this is a SERIOUS CHALLENGE.** SD-314's stated consequence, that the strand "rests on a history the
-        accepted rule refuses", holds for `CoveredMove4` but not for this history.
-      - **The question for §4.3.** Must each judged-content piece carry its own `EXACT` entry, or may an `EXACT`
-        entry on a containing unit cover it?
-        - If a per-piece entry is required, containment coverage is a second pre-existing Admission gap beside
-          SD-314's.
-        - If containment is admissible, the challenge stands against catalogue §13.7 / §10.2. C3 counts a term-only
-          rescope as "outputs moved", which same-work content (I2) counts as no change, while nothing reopens a part.
+        accepted rule refuses", holds for `CoveredMove4` but not for this admissible history. Four accepted rules
+        interact on it: catalogue §1.5's `cid` hashes term arguments, so a term-only rescope moves the piece's
+        revision; containment coverage keeps the part's review current; Manual §10 makes a holding predicate
+        discharge (drift re-dispatch only otherwise) and calls outputs moved "while some current revision differs";
+        Manual §13.7 makes the item-level review wait "while a part's outputs have moved" until a part integrates
+        again. No route re-integrates a part, so the wait never ends.
+      - **Owner.** Manual §10 / §13.7 (G1 architecture), through the stakeholder; the owners of SD-165 and SD-268
+        (a) are co-affected.
+      - **Not new in this build** (claim scope: the C3 wait test itself, not the `REREVIEW` routes). At the
+        integrated base `1f5436be`, `workflow.py` l.1535-1536 (`_item_level_revalidations`, revision 11 row 2 (a),
+        SD-242) already skips on `any(self.s.cur(u) != rev ...)` over every part's outputs, so row 2 (a)'s strand
+        is pre-existing in integrated code. This build (`5f0347f890`) moves that wait into the shared
+        `_item_level_route` (R13) and extends it to `REREVIEW` forms 1 and 2.
+      - **The question for the stakeholder, not answered here.** How does Manual §10/§13.7's "outputs moved" relate
+        to I2's containment coverage when a term-only change moves a contained output's revision but not its
+        covering container's? Two natural readings, and an interim option:
+        - read "moved" on the coverage basis: a contained output counts as moved only when the entry that covers
+          it is no longer current, so this history is not a wait (the routes would then derive; the m4 cells pin
+          today's reading and would change with it);
+        - a contained output's own move reopens its part (drift), although its predicate holds;
+        - accept this build with a recorded claim limit for the strand, pending an amendment.
       - Not examined: other moves of a contained piece that leave its container's revision unchanged.
-    - **m4 (S-30 B-ii): closed on either branch.**
-      - **(a) Containment admissible.** `ContainedMove4` and `ContainedMove4Schema2` discriminate. The m4 mutant
-        (C3 dropped) fails both at the no-`REREVIEW` assertion, and the unmutated build passes them.
-      - **(b) Per-piece `EXACT` entries required: C3 is redundant, by source.** Let `o` be an item-level `REVIEW`
-        that reaches C3 with `cur(u) != out(p)[u]` for an output `u` of a part `p`:
+    - **m4 (S-30 B-ii): closed by route (a).** `ContainedMove4` and `ContainedMove4Schema2` discriminate on an
+      admissible all-`EXACT` history. The m4 mutant (C3 dropped) fails both at the no-`REREVIEW` assertion, and the
+      unmutated build passes them. The check confirmed it independently (both classes: no-op 4 OK, mutant 4 failed).
+      - **Route (b), recorded as moot under accepted containment coverage.** It would apply only if each
+        judged-content piece had to carry its own `EXACT` entry, which accepted text does not require. Kept as a
+        source note: let `o` be an item-level `REVIEW` that reaches C3 with `cur(u) != out(p)[u]` for an output `u`
+        of a part `p`:
         1. `_item_level_route` sees only `o` in `found` (`workflow.py` l.776). `o` is derived only when the item
            routes `item-level-review` or `carried_review_owed` (l.771). Both require that no part is `OPEN`
            (`items.py` l.1582-1584 and l.1324).
