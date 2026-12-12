@@ -9,13 +9,14 @@ policy; ``search`` returns ``CANDIDATE`` items only.
 
 from __future__ import annotations
 
+from collections import deque
 from typing import Any
 
 from ssds import analyzers
 from ssds.content import (ABSENT, RESIDUAL_SUFFIX, UNCLASSIFIED, UNCOVERED, Tree, TreeView, named_spans,
                           value_to_json, write_set)
 
-from .state import F, P, T, triple_key
+from .state import F, P, T, a19, triple_key
 
 class QueryError(ValueError):
     """A query's arguments name nothing it can answer about (the Interface's refusal, never a derivation fault)."""
@@ -460,39 +461,51 @@ def blocked(w: Any, x: str) -> dict[str, Any]:
 
 def _provisional_reliance(w: Any, subject: str) -> list[str]:
     """A21's inspectability (catalogue §5.5; SD-313's default): which subject's missing acceptance makes ``subject``
-    provisional. Only when ``valid(subject) == P``. First the subject's own line, when ``j₀`` joins its validity, with
-    term (3)'s status records in ledger order. Then one line per A21 subject reached through the ``validity`` entries
-    of ``ACC``'s members, walking on through subjects at ``P`` that have no ``reliance`` of their own, deduplicated and
+    provisional. Only where A21 is in force (A19's activation; elsewhere no ``reliance`` exists and the S2 solve is
+    not asked for) and only when ``valid(subject) == P``. First the subject's own line, when ``j₀`` joins its
+    validity, with term (3)'s status records in ledger order. Then one line per A21 subject reached through support
+    that carries the ``P`` at this state's values (``Support.carrying_members`` and ``carrying_premises``): members of
+    a satisfied term whose currency is ``P``, and their ``validity`` entries on subjects at ``P`` and ``record``
+    entries on records at ``P``, walking on through subjects at ``P`` with no ``reliance`` of their own and through
+    records at ``P``. A member that does not act, is superseded or is not current carries nothing and is not read.
+    Each line names the A21 subject reached and, for term (3), its status records. The lines are deduplicated and
     sorted by subject unit id, so the order depends on no ledger, basis or walk order (signed gate cores embed it)."""
 
-    d, structure = w.d, w.s.view.structure
+    if not a19(w.s):
+        return []
+    d = w.d
     if d.valid(subject) != P:
         return []
     out = []
     own = d.reliance(subject)
     if own is not None:
-        records = f"; status records {', '.join(own.records)}" if own.records else ""
-        out.append(f"no acting acceptance: provisional under A21 term ({own.term}){records}")
-    reached: dict[str, int] = {}
-    visited, pending = {subject}, [subject]
+        out.append(f"no acting acceptance: provisional under A21 term ({own.term}){_status_records(own)}")
+    reached: dict[str, Any] = {}
+    seen: set[tuple[str, str]] = {("valid", subject)}
+    # Breadth first, members in ACC order and premises in basis order: the visit order is natural, and the sort
+    # below alone fixes the output order (A21-I5 (i) reverses it to kill an unsorted walk).
+    pending = deque(("current", rid) for rid in d.carrying_members(subject))
     while pending:
-        for rid in d.acceptances(pending.pop()):
-            for entry in w.s.record(rid)["basis"]:
-                if entry["mode"] != "validity":
-                    continue
-                t = structure.subj(entry["target"]["unit"])
-                if t is None or t in visited:
-                    continue
-                visited.add(t)
-                if d.valid(t) != P:
-                    continue
-                reliance = d.reliance(t)
-                if reliance is not None:
-                    reached[t] = reliance.term
-                else:
-                    pending.append(t)
-    out += [f"provisional through {t}: no acting acceptance (A21 term ({reached[t]}))" for t in sorted(reached)]
+        node = pending.popleft()
+        if node in seen:
+            continue
+        seen.add(node)
+        kind, key = node
+        if kind == "current":
+            pending += d.carrying_premises(key)
+            continue
+        reliance = d.reliance(key)
+        if reliance is not None:  # no member of ACC(key) acts, and valid(key) == P: j0 carries it
+            reached[key] = reliance
+        else:
+            pending += [("current", rid) for rid in d.carrying_members(key)]
+    out += [f"provisional through {t}: no acting acceptance (A21 term ({reached[t].term})){_status_records(reached[t])}"
+            for t in sorted(reached)]
     return out
+
+
+def _status_records(reliance: Any) -> str:
+    return f"; status records {', '.join(reliance.records)}" if reliance.records else ""
 
 
 def stale(w: Any, x: str) -> dict[str, Any]:

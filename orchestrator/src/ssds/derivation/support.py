@@ -677,15 +677,25 @@ class Support:
         result = F if status in ("REVOKED", "BLOCKED") else (P if status == "PROVISIONAL" else T)
         if result == F or not self.ok(subject):
             return F
+        best = max((term for _, term in self._terms(subject, acceptances, reliance, value)), default=F)
+        return min(result, best, self.a.qual(subject, value, self.base, self.j.nonind))
+
+    def _terms(self, subject: str, acceptances: list[str], reliance: Reliance | None,
+               value: Callable[[Node], int]) -> list[tuple[str | None, int]]:
+        """The disjunction of ``valid(s)`` (catalogue §5.5): each member of ``ACC(s)`` with its term's value, and
+        A21's ``j₀`` as ``None`` when ``reliance`` is set. ``_valid`` takes their maximum; ``carrying_members``
+        reads which of them carry a ``P``."""
+
+        s = self.s
         domain = s.view.structure.domain(subject)
         # A19 effect 1 (catalogue §5.5): in valid(s) only, a LEGACY subject's required human gates are empty; its
         # exact-triple, current-tenure LEGACY_ACCEPTANCE (ACC) and every other factor are unchanged.
         gates = () if s.mode(subject) == "LEGACY" and a19(s) else s.policy.get(domain, "gates")
-        best = F
-        members = [(value(("current", rid)), gates) for rid in acceptances]
+        members: list[tuple[str | None, int, Any]] = [(rid, value(("current", rid)), gates) for rid in acceptances]
         if reliance is not None:  # j0: kinds and evidence bind; gates by A19's mode rule, empty under term (3) (R-5)
-            members.append((P, () if reliance.term == 3 else gates))
-        for term, member_gates in members:
+            members.append((None, P, () if reliance.term == 3 else gates))
+        out: list[tuple[str | None, int]] = []
+        for rid, term, member_gates in members:
             for kind in s.policy.get(domain, "required_judgments"):
                 term = min(term, max([value(("current", q)) for q in self.required_judgments(subject)
                                       if s.record(q)["kind"] == kind] or [F]))
@@ -693,8 +703,56 @@ class Support:
                 term = min(term, self.gterm(subject, gate, value))
             for obligation in s.evidence.required(subject):
                 term = min(term, self.a.ev(subject, obligation, value, self.base, self.j.nonind))
-            best = max(best, term)
-        return min(result, best, self.a.qual(subject, value, self.base, self.j.nonind))
+            out.append((rid, term))
+        return out
+
+    # -- A21's attribution (A-8; SD-313's inspectability default) ------------------------------------
+
+    def carrying_members(self, subject: str) -> list[str]:
+        """The members of ``ACC(subject)`` whose own currency carries ``valid(subject) == P`` at this state's
+        values: no term of the disjunction reaches ``T``, the member's term is ``P``, and its currency is ``P``. A
+        member that does not act, is superseded or is otherwise not current has currency ``F`` and never carries; a
+        member that is ``T`` while its term is ``P`` carries through no basis entry. Empty unless
+        ``valid(subject) == P``. In ``acceptances``' order."""
+
+        if self.valid(subject) != P:
+            return []
+        owner = self.s.view.structure.subj(subject)
+        acceptances = self.acceptances(owner)
+        reliance = None if any(self.s.acts(rid) for rid in acceptances) else self.reliance(owner)
+
+        def value(node: Node) -> int:
+            return self.values.get(node, F)
+
+        terms = self._terms(owner, acceptances, reliance, value)
+        if max((term for _, term in terms), default=F) != P:
+            return []  # a term at T: valid's P comes from outside the disjunction
+        return [rid for rid, term in terms if rid is not None and term == P and value(("current", rid)) == P]
+
+    def carrying_premises(self, rid: str) -> list[Node]:
+        """The premises through which ``current(rid) == P`` is carried by its basis (§5.5's ``sat``): a ``validity``
+        entry whose subject is ``P``, as ``("valid", subject)``, and a ``record`` entry whose record is ``P``, as
+        ``("current", record)``, each only where the entry's own ``sat`` is ``P``. Empty unless ``current(rid) == P``.
+        Content hops, execution and standing entries read no subject's validity and are not followed."""
+
+        if self.current(rid) != P:
+            return []
+
+        def value(node: Node) -> int:
+            return self.values.get(node, F)
+
+        out: list[Node] = []
+        for entry in self.entries(rid):
+            mode, target = entry["mode"], entry["target"]
+            if mode not in ("validity", "record") or self.sat(entry, value, rid) != P:
+                continue
+            if mode == "record":
+                out.append(("current", target["record"]))
+                continue
+            subject = self.s.view.structure.subj(target["unit"])
+            if subject is not None and value(("valid", subject)) == P:
+                out.append(("valid", subject))
+        return out
 
 
 def _triple_of(target: dict[str, Any]) -> tuple[str, str, str] | None:
