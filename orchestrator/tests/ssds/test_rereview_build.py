@@ -1238,6 +1238,202 @@ class CoveredMove4Schema2(Schema2, CoveredMove4):
     """RR-7's C3 discriminator on activated schema-2 ``/4``."""
 
 
+SCOPE_UNITS = """
+[[unit]]
+id = "plan.scope"
+kind = "PLAN"
+role = "composite"
+scope = [{ file = "plans/scope.md" }]
+
+[[unit]]
+id = "plan.scope.objective"
+part_of = "plan.scope"
+subject = false
+scope = [{ file = "plans/scope.md", heading = ["Objective"] }]
+
+[[unit]]
+id = "plan.scope.rescope"
+part_of = "plan.scope"
+subject = false
+scope = [{ file = "plans/scope.md", heading = ["Rescope"] }]
+"""
+SCOPE_BLOCK = item_block(kind="MIGRATE", write_scope='[".ssds/manifest.toml", "records.md"]', affected='["records"]',
+                         scientific="NOT_APPLIES", o1_verifier='"REVIEW"', secondary="[]", dependencies="{}",
+                         slots='["claims","unverified_assumptions","deviations","o1_content"]',
+                         objective_ref="#rescope").replace('item = "work"', 'item = "rescope"')
+SCOPE_TEXT = ("# Scope\n\n## Objective\n\nRescope the record body.\n\n## Rescope\n\nDeclare records.body over the "
+              "whole record file.\n\n### o1\n\nThe change is independently accepted.\n\n### o2\n\nThe change is "
+              f"reviewed.\n\n```ssds-item\n{SCOPE_BLOCK}```\n")
+
+
+class ContainedMove4(Tools, ItemLevelBuild4):
+    """RR-7's C3 discriminator on a history SD-314 admits (item 163): every content entry of every review is
+    ``EXACT``. ``records`` is a composite with one member, ``records.body`` (its heading section). Part ``o1``'s
+    review covers ``records.body`` through its ``EXACT`` entry on ``records``, the containing unit at its revision
+    (the one coverage test, ``Workflow._covers_judged_content``: "a content entry on a unit containing it at that
+    unit's revision", I2). The move is another plan's governed ``MIGRATE`` item whose candidate changes only the
+    manifest: it rescopes ``records.body`` inside ``records``. A term is part of a unit's content
+    (``TreeView.cid``), so ``records.body``'s revision moves, while ``records``'s bytes, terms and semantic
+    declarations, so its revision (``TreeView.rev``), do not. (An absorbed foreign push adopts no structure:
+    ``engine`` admits adopted deltas only for the reserved leaves, so the rescope must be integrated.)"""
+
+    BODY = '[[unit]]\nid = "records.body"\npart_of = "records"\nsubject = false\n'
+    HEADING = 'scope = [{ file = "records.md", heading = ["Records"] }]\n'
+    WHOLE = 'scope = [{ file = "records.md" }]\n'
+
+    def setUp(self):
+        from unittest import mock
+        from . import test_gate_lift_l3c as l3c
+        leaf = 'id = "records"\n    kind = "EVIDENCE_RECORD"\n'
+        self.assertEqual(l3c.MANIFEST.count(leaf), 1)
+        self.EXTRA_UNITS = type(self).EXTRA_UNITS + self.BODY + self.HEADING + SCOPE_UNITS
+        self.EXTRA_FILES = {**type(self).EXTRA_FILES, "plans/scope.md": SCOPE_TEXT}
+        with mock.patch.object(l3c, "MANIFEST", l3c.MANIFEST.replace(leaf, leaf + '    role = "composite"\n')):
+            super().setUp()
+
+    def part_verdict(self, x):
+        verdict = super().part_verdict(x)
+        basis = [e for e in verdict["basis"] if e["target"]["unit"] != "records.body"]
+        return with_id({**verdict, "basis": basis})
+
+    def rescope(self):
+        """``plan.scope``'s item, accepted, worked and integrated through the real owners: its task's result on a
+        candidate changing only the manifest, a human's independent ``EXACT`` review, the Dispatcher's integrating
+        request through the composed publisher. Returns the item and the transformation."""
+        from ssds.derivation.frames import frame_of, transformation_of
+        from ssds.dispatcher.requests import integration_due, integration_request
+        from ssds.ledger.read import transformation_id
+        from ._deployed_plan import boot_slots
+        from ._scenario import attested, content
+
+        s = self.derive().s
+        objective = {"unit": "plan.scope.objective", "rev": s.view.rev("plan.scope.objective")}
+        items = [{"unit": "plan.scope.rescope", "rev": s.view.rev("plan.scope.rescope")}]
+        accepted = self.plan_acceptance(objective=objective, items=items, units=("plan.scope",))
+        self.admitted(self.by_human(accepted))
+        item = next(i for i in self.w().items.all if i.unit == "plan.scope.rescope")
+        task = self.issue_for(item.obligation)
+        manifest = self.text(".ssds/manifest.toml")
+        self.assertEqual(manifest.count(self.BODY + self.HEADING), 1)
+        head = self.head()
+        cand = self.candidate_on(head, {".ssds/manifest.toml": manifest.replace(self.BODY + self.HEADING,
+                                                                                self.BODY + self.WHOLE)})
+        x = transformation_id(head, cand)
+        result = record("TASK_RESULT", target={"task": task.envelope["task_id"], "candidate": cand, "base": head,
+                                               "transformation": x},
+                        outcome="COMPLETE", frame={"transformation": x}, fields={"slots": boot_slots(self)})
+        result = self.bind(with_id(result), task)
+        self.admitted(self.admit(self.signed(task, [result])))
+        w = self.w()
+        conformance = w.conformance(result["id"])
+        self.assertTrue(conformance.clean, conformance.view())
+        state = w.s
+        frame = frame_of(state, transformation_of(state, x))
+        basis = [content("plan.scope.rescope", state.view.rev("plan.scope.rescope"))] + [
+            content(u, frame.candidate_rev(u)) for u in sorted(frame.changed) if frame.candidate_rev(u) is not None]
+        uncertainty = conformance.uncertainty
+        review = record("REVIEW", target={"transformation": x}, outcome="PASS", actor=self.human(),
+                        frame={"transformation": x}, basis=basis,
+                        fields={"memory_uncertainty": {"obligation": uncertainty[0], "cause": uncertainty[1]}}
+                        if uncertainty is not None else {})
+        self.admitted(self.by_human(*attested(review)))
+        due = integration_due(self.w(), x)
+        self.assertTrue(due.due, due)
+        got = self.put(integration_request(task, cand, len(self.entries()) - 1, self.head()))
+        self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)
+        return item, x, sorted(frame.changed)
+
+    def stranded(self, w, answer):
+        """The end state on ``plan.work.item``'s review chain, read by item (``routes`` reads ``items.all[0]``, here
+        ``plan.scope``'s item): observed and pinned, not endorsed (detailing §11 item 17, revision 3k)."""
+        from ssds.derivation.workflow import AGENT_ROLES
+
+        item = next(i for i in w.items.all if i.unit == "plan.work.item")
+        (o,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("integrated") == "ITEM"]
+        chain = [x for x in w.obligations if (x.kind == "REVIEW" and x.target == self.target)
+                 or x.kind == "REREVIEW" or (x.kind == "REVALIDATE" and x.params.get("for") == self.o.id)]
+        self.assertEqual((item.discharge(), item.route.route, [p.discharge() for p in item.parts]),
+                         ("OPEN", "item-level-review", ["DISCHARGED", "DISCHARGED"]))
+        self.assertEqual((w.answer(o), w.discharge(o), w.readiness(o).state), (answer, "OPEN", "ANSWERED"))
+        self.assertEqual([x.kind for x in chain if x.kind != "REVIEW"], [], "no REVALIDATE, no REREVIEW")
+        self.assertEqual([x.target.get("condition") for x in w.obligations
+                          if x.kind == "COORDINATE" and x.target.get("item") == item.unit], [], "no COORDINATE")
+        self.assertEqual([x.kind for x in chain if x.holder in AGENT_ROLES and w.readiness(x).state == "READY"], [])
+
+    def test_rr7_m4_contained_output_moved_by_a_rescope(self):
+        """RR-7, C3, on an all-``EXACT`` history (SD-314). Form 1 is due. Then ``records.body``, an output of part
+        ``o1``, moves by another item's integrated manifest-only rescope inside ``records``, without re-integrating
+        the part. Shapes first: every content entry of every review is ``EXACT``; the part review has no entry on
+        ``records.body`` and covers it through ``records``; the output moved and ``records`` did not; the parts'
+        integrated outputs and the item-level target are unchanged; both parts stay ``DISCHARGED`` with part
+        ``o1``'s review current; the item routes ``item-level-review``; the item-level ``REVIEW`` is derived on the
+        same target, answered by the revoked answer and ``OPEN``, with no standing objection and no ``REVALIDATE``.
+        Then C3: no ``REREVIEW``. With C3 dropped (m4), ``REREVIEW(target, a)`` is derived here."""
+        from ssds.derivation.state import T
+
+        a = self.lost_answer()
+        rr = self.the_rereview(a["id"])
+        w = self.w()
+        item = next(i for i in w.items.all if i.unit == "plan.work.item")
+        outputs = [dict(p.outputs) for p in item.parts]
+        self.assertEqual([sorted(o) for o in outputs], [["records.body"], []], "out(o1) is the innermost unit")
+        body, whole = outputs[0]["records.body"], w.s.cur("records")
+        (part_review,) = [r for r in w.s.of_kind("REVIEW") if w.s.record(r)["target"] == {"transformation": self.x0}
+                          and w.s.record(r)["outcome"] == "PASS"]
+        self.assertEqual(sorted(e["target"]["unit"] for e in w.s.record(part_review)["basis"]),
+                         ["plan.work.item", "records"], "records.body is covered through its container")
+        self.assertTrue(w.covers_outputs(part_review, self.x0))
+        other, x, changed = self.rescope()
+        self.assertEqual((other.plan, changed), ("plan.scope", ["ssds.manifest"]), "another item; only the manifest")
+        w = self.w()
+        self.assertEqual({e["class"] for r in w.s.of_kind("REVIEW") for e in w.s.record(r)["basis"]
+                          if e["mode"] == "content"}, {"EXACT"}, "SD-314: every content entry of every review is EXACT")
+        self.assertEqual(w.s.view.structure.units["records.body"].scope[0].to_json(), {"file": "records.md"})
+        self.assertNotEqual(w.s.cur("records.body"), body, "the output moved")
+        self.assertEqual(w.s.cur("records"), whole, "its container did not")
+        item = next(i for i in w.items.all if i.unit == "plan.work.item")
+        self.assertEqual([dict(p.outputs) for p in item.parts], outputs, "the part was not re-integrated")
+        self.assertEqual(item.item_level_target, self.target)
+        self.assertEqual([p.discharge() for p in item.parts], ["DISCHARGED", "DISCHARGED"])
+        self.assertEqual((item.parts[0].predicate_terms["review"], w.d.current(part_review)), (T, T))
+        self.assertEqual((item.discharge(), item.route.route, item._objections), ("OPEN", "item-level-review", []))
+        (o,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("integrated") == "ITEM"]
+        self.assertEqual((o.id, o.target), (self.o.id, self.target))
+        self.assertEqual((w.answer(o), w.s.status1(a["id"]), w.discharge(o)), (a["id"], "REVOKED", "OPEN"))
+        self.assertEqual(self.revalidations(w), [])
+        self.assertEqual(self.rereviews(w), [], "C3: a part's outputs moved, so REREVIEW(target, a) has ended")
+        self.assertNotIn(rr.id, [x.id for x in w.obligations])
+        self.stranded(w, a["id"])
+
+    def test_row2a_strand_after_a_contained_move(self):
+        """Row 2 (a) on the same all-``EXACT`` history, with no revocation. An agent's item-level PASS discharges the
+        item; then the rescope. The PASS reads ``records.body`` through an ``EXACT`` entry, so it is lost, while both
+        parts stay ``DISCHARGED``. **Observed end state, pinned as such and not endorsed** (detailing §11 item 17,
+        revision 3k): the item ``OPEN`` on ``item-level-review``, its ``REVIEW`` answered by the lost PASS, and no
+        ``REVALIDATE``, ``REREVIEW``, ``COORDINATE`` or ready agent-held obligation on its review chain."""
+        from ssds.derivation.state import F, T
+
+        p = self.answer_item(outcome="PASS")
+        w = self.w()
+        self.assertEqual((w.discharge(self.o), w.d.current(p["id"])), ("DISCHARGED", T))
+        self.assertEqual({e["target"]["unit"]: e["class"] for e in p["basis"] if e["mode"] == "content"},
+                         {"records.body": "EXACT"}, "the PASS reads the output exactly")
+        body = w.s.cur("records.body")
+        self.rescope()
+        w = self.w()
+        self.assertEqual({e["class"] for r in w.s.of_kind("REVIEW") for e in w.s.record(r)["basis"]
+                          if e["mode"] == "content"}, {"EXACT"})
+        self.assertNotEqual(w.s.cur("records.body"), body)
+        self.assertEqual((w.d.current(p["id"]), w.d.judgment_lost(w.s.record(p["id"]), w.d.frame_of(p["id"]))),
+                         (F, True))
+        self.assertNotEqual(w.s.status1(p["id"]), "REVOKED", "no revocation")
+        self.stranded(w, p["id"])
+
+
+class ContainedMove4Schema2(Schema2, ContainedMove4):
+    """RR-7's all-``EXACT`` C3 discriminator on activated schema-2 ``/4``."""
+
+
 # -- RR-5's DISCHARGED_PROVISIONAL leg, through policy ----------------------------------------------------------------
 
 class Provisional4(Tools, ItemLevelBuild4):

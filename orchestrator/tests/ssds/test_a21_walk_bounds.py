@@ -6,7 +6,7 @@ SERIOUS CHALLENGE SC-A8-CYC, ``scratch-l9-2026-11-20/RR-FIX-CHECK3-CLAUDE.md``).
 twice from a ``content`` entry's revision to the current one (§4.4's widest path; SD-313's default through the chain
 rule). The recursive form enumerated every such path, so its work grew with the number of paths (exponential in the
 hops). Admission bounds no hop's direction, so the hop graph can be cyclic, and deciding whether a hop lies on such a
-path is then NP-hard in general. The form built here (SC-A8-CYC's option (c), provisional pending SD-313's owner)
+path is then NP-hard in general. The form built here (SC-A8-CYC's option (c), decided by SD-315, item 163)
 decides a graph without an interior cycle in linear time. Otherwise it searches exactly under
 ``EQUIVALENCE_STEP_BUDGET``, one budget per query shared by all its searches (revision 3j, the recheck's B1,
 ``scratch-l9-2026-11-20/RR-FIX-RECHECK4-CLAUDE.md``); when the budget runs out it names only certified hops, and

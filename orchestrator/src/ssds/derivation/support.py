@@ -36,7 +36,8 @@ Node = tuple[str, str]
 #: build measured about 0.32 µs a step (CPython 3.13, ``fibonacci_graph`` in ``test_a21_walk_bounds``), so the whole
 #: budget is about 0.07 s; random graphs of up to 20 hops never came near it, and the adversarial graph ``BudgetStop``
 #: admits needs more than five times the budget to decide. The value decides whether the marker line appears, so it
-#: shapes signed gate cores; SC-A8-CYC's owner is asked to fix it or bind it to the ruleset.
+#: shapes signed gate cores. SD-315 (item 163) fixes it, with the two-pass rule, as SC-A8-CYC's answer: a change
+#: needs its owner and a derivation-version change.
 EQUIVALENCE_STEP_BUDGET = 200_000
 
 #: The node kind ``Support.carrying_equivalences`` appends, as ``(BUDGET_STOP, unit)``, when its search stopped at the
@@ -888,8 +889,8 @@ class Support:
         its searches; a fresh one when none is given). When it stops there, or finds the budget already spent, only
         hops already seen on a found path are named and a ``(BUDGET_STOP, unit)`` node is appended, which
         ``queries.blocked`` shows as a marker line. A repeated ``(unit, rev, cls)`` in the same query returns the
-        memoized result and spends nothing. This reading is provisional: SERIOUS CHALLENGE SC-A8-CYC (detailing §11
-        item 16) is open for SD-313's owner."""
+        memoized result and spends nothing. This is SC-A8-CYC's option (c), decided by SD-315 (item 163; detailing
+        §11 item 16)."""
 
         budget = SearchBudget() if budget is None else budget
         key = (unit, rev, cls)
