@@ -1,12 +1,17 @@
 # REREVIEW, A20 and A21: repair record after the Sol review, to `1e097a6f9`
 
-**Repaired and checked by the same family (Claude) on signed scratch fixture ledgers; the repairs are not yet
-rechecked by the other family, not integrated, not accepted.** Governing SSDP 7.2.1. Plan: the build detailing
+**Repaired and checked by the same family (Claude) on signed scratch fixture ledgers; rechecked once by the other
+family (Codex Sol at `c7441ce3a`: NO-PASS, [RR-RECHECK-C7441CE3-CODEX.md](RR-RECHECK-C7441CE3-CODEX.md)); not
+integrated, not accepted.** Governing SSDP 7.2.1. Plan: the build detailing
 [`SSDS-8.0-G2-REREVIEW-DETAILING-DRAFT.md`](../../workplans/active/SSDS-8.0-G2-REREVIEW-DETAILING-DRAFT.md),
 revision 3g, a proposed draft. This record continues the build record
 [RR-BUILD-1E371ECC-CLAUDE.md](RR-BUILD-1E371ECC-CLAUDE.md) (slices 1-3, to `62016c390`). Claude (Opus 5.5) wrote it
 for the coordinator from git and the filed and scratch records named below; where a later check corrected a builder's
 claim, the corrected state is recorded. It is AI-asserted, adds no PASS of its own, and is not stakeholder acceptance.
+**The second repair round** (the Sol recheck, three further checks and the repairs to `75d905410`, detailing revision
+3j) is in [RR-REPAIR2-75D90541-CLAUDE.md](RR-REPAIR2-75D90541-CLAUDE.md), which governs wherever this record differs;
+it adds a second open SERIOUS CHALLENGE (SC-A8-CYC). Apart from this paragraph, the "Owed" leading item and the
+`1e097a6f9` full-suite lines, the body below is as filed at `c7441ce3a`.
 
 **The candidate.** Branch `claude/rr-build` at `1e097a6f900a921bf9a591b2baf791b8a17f9ab1` (detailing revision 3g),
 20 commits (four of them merges) on `62016c390`. Its final code and test commit is `2879bc181`; `c3ad8c7f7` to
@@ -37,8 +42,9 @@ claim, the corrected state is recorded. It is AI-asserted, adds no PASS of its o
 - **Open for owners, not granted here:** the stops on a widened genesis (`/1`-`/3` contrasts, X4's `UNCLASSIFIED`
   mode; item 18), the newly-declared-subject question (Manual §7.6 / §19.4; item 18), and the further items under
   "Open or recorded for owners". Under §7.1 and §10, acceptance is blocked until the owners dispose of them.
-- **Owed before acceptance:** one narrow Sol recheck of the repairs (`62016c390..1e097a6f9`), the full suite's result
-  at `1e097a6f9` (running), then the stakeholder's acceptance with the dispositions above.
+- **Owed when filed, now overtaken:** the narrow Sol recheck of the repairs is done (NO-PASS: blockers 1 and 2
+  closed, 4 conditional on item 17, 3's N5 widening residual, an equivalence path limit); the run at `1e097a6f9` was
+  stopped as superseded. What is owed now is in [RR-REPAIR2-75D90541-CLAUDE.md](RR-REPAIR2-75D90541-CLAUDE.md).
 
 ## Sol's blockers and their final dispositions
 
@@ -134,9 +140,9 @@ unchanged. Tests: `test_a21_attribution.py` (new, 13 tests), `_a21_fixture.py`, 
   exited 0, OK: 2806 tests, expected failures 3, no skip. Untracked `rr-suite-1cccce20/summary.txt`.
 - Neither partial run reached `test_rereview_build` (sorted order). Both ran `test_a21_attribution`,
   `test_a21_frames`, `test_a21_reliance` and `test_fitness`, at their candidates.
-- **`1e097a6f9`: running; result to be filed** (292 modules; untracked `rr-suite-1e097a6f/`).
-- **RESULT AT `1e097a6f9`: _[placeholder: the coordinator fills in modules, tests, failures, errors, skips, expected
-  failures]_**
+- **`1e097a6f9`:** stopped as superseded during the 7th of 292 modules (`test_a18_reader_history`); the 6 completed
+  modules all exited 0, OK: 54 tests, no skip. Untracked `rr-suite-1e097a6f/`. Later runs:
+  [RR-REPAIR2-75D90541-CLAUDE.md](RR-REPAIR2-75D90541-CLAUDE.md).
 
 ## Checks
 

@@ -3,7 +3,9 @@
 **Built and checked by the same family (Claude) on signed scratch fixture ledgers; reviewed once by the other family
 (Codex Sol: NO-PASS, blockers 1-4), repaired, not integrated, not accepted.** The Sol review is filed as
 [RR-BUILD-REVIEW-62016C39-CODEX.md](RR-BUILD-REVIEW-62016C39-CODEX.md); the repairs, their checks and their state are
-in [RR-REPAIR-1E097A6F-CLAUDE.md](RR-REPAIR-1E097A6F-CLAUDE.md), which governs wherever this record differs.
+in [RR-REPAIR-1E097A6F-CLAUDE.md](RR-REPAIR-1E097A6F-CLAUDE.md), and the second round (Sol's narrow recheck, NO-PASS,
+and the repairs to `75d905410`, detailing revision 3j) in
+[RR-REPAIR2-75D90541-CLAUDE.md](RR-REPAIR2-75D90541-CLAUDE.md); the later record governs wherever they differ.
 Governing SSDP 7.2.1. Plan: the build detailing
 [`SSDS-8.0-G2-REREVIEW-DETAILING-DRAFT.md`](../../workplans/active/SSDS-8.0-G2-REREVIEW-DETAILING-DRAFT.md),
 revision 3d, a proposed draft. It realizes three accepted G2 register rows: revision 11 row 2 (b) (A13's
@@ -17,19 +19,22 @@ ran at `1e371ecc9` with one F11 failure. The commit that files this record and t
 (`c4a2860ad`) changes only `qualification/ssds80/*.md`, which no SSDS test reads. The coordinator then repaired F11 at
 `e8ebd1d044ced46c5dcc8eea032c8ae193916d6f`, the build's final code commit; the full suite ran again there with no
 failure (see "Full suite"). This update and the slice-3 check record are filed in a later records-only commit
-(`62016c390`). The repairs that followed run to `1e097a6f9` (detailing revision 3g); apart from this paragraph and the
-leading items, the body below is as filed at `62016c390`.
+(`62016c390`). The repairs that followed run to `1e097a6f9` (detailing revision 3g), then to `75d905410` (revision
+3j); apart from this paragraph and the leading items, the body below is as filed at `62016c390`.
 
 ## Leading items
 
-- **SERIOUS CHALLENGE: one open since the repair round** (detailing §11 item 17; see the repair record): whether a
-  `REVIEW`'s judged-content entries must be `EXACT` under catalogue §4.3. As built at `62016c390` none was raised: the
+- **SERIOUS CHALLENGE: two open since the repair rounds** (see the repair records): detailing §11 item 17, whether a
+  `REVIEW`'s judged-content entries must be `EXACT` under catalogue §4.3; and SC-A8-CYC (§11 item 16), A-8's
+  attribution on equivalence-hop graphs with an interior cycle. As built at `62016c390` none was raised: the
   accepted text of A13, A20 and A21 was built as written through the real owners, with no new refusal code, wire
   construct, record kind, schema or system ID. The cache key moved once, `ssds-derivation/31` -> `/32`.
 - **Sol's review of `62016c390`: NO-PASS**, blockers 1-4 (A-8 attribution; B3; C2-10's controls and N5's genesis
-  widening; m4), no SERIOUS CHALLENGE. All four are repaired to the same-family checks' satisfaction (last recheck
-  PASS at `7fcfddc9a`); one narrow Sol recheck of the repairs is owed, then acceptance. State, open owner items and
-  the full suite: the repair record.
+  widening; m4), no SERIOUS CHALLENGE. All four were repaired to the same-family checks' satisfaction (recheck PASS
+  at `7fcfddc9a`). Sol's narrow recheck of `c7441ce3a` is NO-PASS: blockers 1 and 2 closed, 4 conditional on item 17,
+  3's N5 widening residual, plus an equivalence path limit; the second round's repairs to `75d905410` have a
+  same-family PASS, and one narrow Sol check of that production delta is owed, then acceptance. State, open owner
+  items and the full suite: [RR-REPAIR2-75D90541-CLAUDE.md](RR-REPAIR2-75D90541-CLAUDE.md).
 - **B3 is no longer a stop.** RR-11's two edge variants are executed through signed Admission (`UNKNOWN` authorship
   by absorbing a part's output away and back), in both forms and at both schemas; §11 item 15 is closed.
 - **Superseded below:** the m4 row's equivalence claim (replaced by the `CoveredMove4` discriminator, whose premise is
