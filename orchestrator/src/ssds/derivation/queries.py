@@ -17,7 +17,7 @@ from ssds.content import (ABSENT, RESIDUAL_SUFFIX, UNCLASSIFIED, UNCOVERED, Tree
                           value_to_json, write_set)
 
 from .state import F, P, T, a19, triple_key
-from .support import BUDGET_STOP
+from .support import BUDGET_STOP, SearchBudget
 
 
 class QueryError(ValueError):
@@ -475,7 +475,9 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
     deduplicated and sorted by subject unit id, so the order depends on no ledger, basis or walk order (signed gate
     cores embed it). Last, one ``BUDGET_STOP_LINE`` per unit, sorted, whose equivalence search stopped at its step
     budget (a ``BUDGET_STOP`` node from ``Support.carrying_equivalences``): the lines then name only subjects reached
-    through certified hops and claim no completeness (detailing §11 item 16, SC-A8-CYC, provisional)."""
+    through certified hops and claim no completeness (detailing §11 item 16, SC-A8-CYC, provisional). Every search of
+    this call shares one ``SearchBudget``, so the call spends at most ``EQUIVALENCE_STEP_BUDGET`` search steps
+    whatever the number of entries it reads; the walk's order is fixed, so the same history gives the same lines."""
 
     if not a19(w.s):
         return []
@@ -489,6 +491,7 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
     reached: dict[str, Any] = {}
     seen: set[tuple[str, str]] = {("valid", subject)}
     stopped: set[str] = set()
+    budget = SearchBudget()  # one step budget for every equivalence search of this query (§11 item 16, B1)
     # Breadth first, support in reading order and premises in basis order: the visit order is natural, and the sort
     # below alone fixes the output order (A21-I5 (i) reverses it to kill an unsorted walk).
     pending = deque(d.carrying_support(subject))
@@ -502,7 +505,7 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
             stopped.add(key)
             continue
         if kind == "current":
-            pending += d.carrying_premises(key)
+            pending += d.carrying_premises(key, budget)
             continue
         reliance = d.reliance(key)
         if reliance is not None:  # no member of ACC(key) acts, and valid(key) == P: j0 carries it

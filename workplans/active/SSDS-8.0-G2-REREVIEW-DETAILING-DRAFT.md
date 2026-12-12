@@ -57,6 +57,31 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   3h put forward a walk reading for A-8 on cyclic hop graphs as a D4 decision; it is not a D4 reading but a departure
   from SD-313's default, withdrawn as SC-A8-CYC (revision 3i).
 
+**Revision 3j** (the same-family recheck of revision 3i, `scratch-l9-2026-11-20/RR-FIX-RECHECK4-CLAUDE.md`, blocker
+B1 and notes N1-N2; record `scratch-l9-2026-11-20/RR-FIX-EQPATH3-CLAUDE.md`; SC-A8-CYC stays open):
+- **B1: one step budget per query.** Revision 3i bounded each search call, but one query made one call per `content`,
+  `validity` or moved-unit read at `P` on its walk, so its cost was the budget times a number of reads bounded only by
+  the ledger. Revision 3i's "small multiple" was unsupported and is withdrawn. Now `queries._provisional_reliance`
+  (one `blocked` evaluation) creates one `support.SearchBudget` and passes it through `carrying_premises`,
+  `entry_carriers` and `execution` to every `carrying_equivalences` call of that query.
+  - The searches of one query spend at most `EQUIVALENCE_STEP_BUDGET` (200,000) steps in all, about 0.07 s.
+  - Once it is spent, a later read still takes the linear path when its hops have no interior cycle; otherwise it is
+    stopped at once (its unit gets the marker line).
+  - A memo per `(unit, rev, cls)` in the same budget makes a repeated read free.
+  - The bound per query is in §11 item 16.
+- **Why per `blocked` evaluation.** `blocked` is the one owner of A-8's lines: each gate core embeds one evaluation,
+  Admission's rebuild makes one, the inspector answers with one, and a brief makes one per subject its work touches. A
+  budget per `Support` would let an earlier query's spending change a later query's lines, so a gate core rebuilt by
+  Admission in a fresh process could differ from the core shown. A budget per query keeps the output a function of
+  the history: the walk's order is fixed.
+- `tick` no longer overshoots by a step, so a search never spends more than it is given.
+- **N1** (item 16, the options): the budget's value decides whether the marker line appears, so it shapes signed gate
+  cores. The owner's ruling should fix the value or bind it to the ruleset.
+- **N2:** item 16 and §4 A-8 state the bound per query.
+- Cell: `test_a21_walk_bounds.QueryBudget`, through signed Admission. `BudgetStop`'s fixture is shared as
+  `Adversarial`.
+- The front matter is set by the coordinator.
+
 **Revision 3i** (the coordinator's disposition of the same-family check of revision 3h,
 `scratch-l9-2026-11-20/RR-FIX-CHECK3-CLAUDE.md`; record `scratch-l9-2026-11-20/RR-FIX-EQPATH2-CLAUDE.md`; raises
 SERIOUS CHALLENGE SC-A8-CYC):
@@ -68,7 +93,8 @@ SERIOUS CHALLENGE SC-A8-CYC):
 - **Option (c), built provisionally pending SD-313's owner** (§4 A-8, §11 item 16). `Support.carrying_equivalences`
   calls `support.simple_path_hops`. Hops into the entry's revision, out of the current one and from a revision to
   itself are dropped. If the remaining relevant hops form no cycle (a linear test), the two linear searches give the
-  exact set. Otherwise an exact iterative search runs under `EQUIVALENCE_STEP_BUDGET` (200,000 steps, about 0.07 s).
+  exact set. Otherwise an exact iterative search runs under `EQUIVALENCE_STEP_BUDGET` (200,000 steps, about 0.07 s;
+  per call here, per query since revision 3j).
   If the budget runs out, only certified hops are named, and `queries.blocked` ends with the marker line
   (`queries.BUDGET_STOP_LINE`). The marker is a reason string in the existing list: no wire construct, refusal code or
   schema change.
@@ -535,9 +561,9 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
         revision to the current one that visits no revision twice and whose every hop is at least `P`
         (`carrying_equivalences`, §4.4's widest path), and a `validity` entry's subject when it is `P`. Without an
         interior cycle, one forward and one backward search find them in linear time. With one, an exact search runs
-        under `EQUIVALENCE_STEP_BUDGET`. If the budget runs out, only hops seen on a found path are named and the
-        walk records a stop for the marker line (revision 3i; provisional under SERIOUS CHALLENGE SC-A8-CYC, §11
-        item 16);
+        under `EQUIVALENCE_STEP_BUDGET`, one budget shared by every search of the query (revision 3j). If the budget
+        runs out, only hops seen on a found path are named and the walk records a stop for the marker line (revision
+        3i; provisional under SERIOUS CHALLENGE SC-A8-CYC, §11 item 16);
       - an `execution` entry: each read of `execution_current` at `P` (a moved unit's equivalences as above, a
         bounding judgment at `P`).
     - **The walk.** From `x`'s carrying support, breadth first, through records' premises and subjects' carrying
@@ -607,7 +633,7 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
 | `derivation/reconstruction.py` | the shared applicability generator; the term (3) helper (A-5); `reconstruction_status` byte-equal | 2 |
 | `derivation/outcomes.py`; `admission/authorize.py` | `ADVERSE_CONSULTATION` moves to `outcomes.py`; `authorize.py` imports it (F-RR3-2) | 2 |
 | `derivation/queries.py` `blocked` | A21 reason lines for the subject and, when `valid(x) == P`, its dependents, in A-8's fixed order. Consumers: briefs, the inspector and signed gate cores (`gate_core.py` l.99, l.223, unedited) | 2 |
-| `derivation/support.py` `carrying_equivalences`, `simple_path_hops`, `EQUIVALENCE_STEP_BUDGET`; `queries.BUDGET_STOP_LINE` | A-8's equivalence hops: linear without an interior cycle, else an exact search under a step budget with a marker line (revisions 3h, 3i; provisional under SC-A8-CYC) | 2 |
+| `derivation/support.py` `carrying_equivalences`, `simple_path_hops`, `EQUIVALENCE_STEP_BUDGET`, `SearchBudget`; `queries.BUDGET_STOP_LINE` | A-8's equivalence hops: linear without an interior cycle, else an exact search under one step budget per query with a marker line (revisions 3h, 3i, 3j; provisional under SC-A8-CYC) | 2 |
 | Model wording | `cases_gl_review_x.py` (the "until row 2 (b) is built" clauses; §9) | 3 |
 | **No change** | Admission's checks and codes, `admission/legality.py`, Dispatcher scheduling (`select_judge` reads `revoked_reviews`), `items.py`, wire schema and records, `roles`, `conformance`, `Support.deps`, supersession, row 2 (a)'s behaviour, route 4, §13.7 | - |
 
@@ -1130,7 +1156,9 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
         - (d) close the graph upstream: Admission or catalogue §4.4 refuses back hops, which changes accepted text
           (catalogue §4.4's owner).
 
-        (b) and (c) never show a false reason.
+        (b) and (c) never show a false reason. Under (c), and under (b) if it bounds its search, the budget's value
+        decides whether the marker line appears, so it shapes signed gate cores: the ruling should fix the value or
+        bind it to the ruleset (revision 3j, the recheck's N1).
       - **Built provisionally: (c)**, which the coordinator recommends to the stakeholder.
         - `support.simple_path_hops` drops hops into the entry's revision, out of the current one and from a
           revision to itself (none lies on such a path), then keeps the hops between a revision reachable from the
@@ -1140,10 +1168,18 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
         - Otherwise each pair of revisions joined by a hop at `P` is decided by an iterative depth-first search over
           the paths to its source that avoid its target. It is pruned by two reachability tests and finished by a
           route from the target to the current revision around the path. A found path certifies every pair on it.
-        - `EQUIVALENCE_STEP_BUDGET` is 200,000 steps (one hop examined). Each pair may spend the budget left divided
-          by the pairs left. The build measured about 0.32 µs a step, so a call that spends the whole budget takes
-          about 0.07 s. The bound is a constant beyond the linear part, so the work stays polynomial. A query makes
-          one call per `content`, `validity` or moved-unit read at `P` on its walk.
+        - `EQUIVALENCE_STEP_BUDGET` is 200,000 steps (one hop examined), **per query** since revision 3j: one
+          `SearchBudget` is shared by every search of one `blocked` evaluation (the recheck's B1; revision 3i bounded
+          only each call, and its "small multiple" for a query was unsupported). Within a call, each pair may spend
+          the budget left divided by the pairs left. A repeated `(unit, rev, cls)` read in the same query is
+          memoized and spends nothing. Once the budget is spent, a read whose hops have no interior cycle still takes
+          the linear path; any other read is stopped at once.
+        - **The bound per query.** Searching spends at most 200,000 steps, about 0.07 s at the measured 0.32 µs a
+          step, whatever the number of reads. Beyond that, each distinct `(unit, rev, cls)` read at `P` costs one
+          `content` evaluation and one linear pass over that unit's hops (the fast path or the stop), as revision 3h's
+          form did. So a query's added work is O(K·H) plus the constant budget, for K distinct reads on its walk and H
+          hops on a unit. A gate core and Admission's rebuild each make one query; a brief makes one per subject
+          its work touches.
         - Within the budget the result is exactly the set on such paths. When the budget runs out, only certified
           hops are named, a `BUDGET_STOP` node reaches `queries.blocked`, and its marker line is shown (§4 A-8,
           "Order").
@@ -1152,10 +1188,11 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
         form's. Acceptance of A-8's cyclic-graph attribution waits for the owner; the rest of the build does not.
     - **Cells.** `test_a21_attribution.py` pins the false paths, the record path, the provenance, a gate core and,
       since revision 3f, the required-judgment, gate-decision, evidence and equivalence channels and the walk through
-      an A21 subject. `test_a21_walk_bounds.py` (revisions 3h, 3i) pins the search against brute-force enumeration
+      an A21 subject. `test_a21_walk_bounds.py` (revisions 3h-3j) pins the search against brute-force enumeration
       (`ExactSearch`), a 30-rung ladder with a wall-clock and a step pin (`Ladder`), exact naming on a cyclic graph
-      (`Cycles`), and a stopped search's certified hops and marker line in `blocked` and in a signed gate core that
-      Admission rebuilds (`BudgetStop`). No cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution
+      (`Cycles`), a stopped search's certified hops and marker line in `blocked` and in a signed gate core that
+      Admission rebuilds (`BudgetStop`), and one step budget across the four searches of one query, with a time pin,
+      the memo and a signed core (`QueryBudget`). No cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution
       entry's reads at `P`. Those channels are followed by the same helpers as the others but have no pinned cell,
       and M-no-qual survives for want of one.
 17. SERIOUS CHALLENGE, open (raised by the qualification repair, `scratch-l9-2026-11-20/RR-FIX-QUAL-CLAUDE.md`;

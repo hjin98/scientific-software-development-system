@@ -1,4 +1,4 @@
-"""A-8's equivalence-hop attribution on large and cyclic hop graphs (REREVIEW/A20/A21 detailing revisions 3h and 3i;
+"""A-8's equivalence-hop attribution on large and cyclic hop graphs (REREVIEW/A20/A21 detailing revisions 3h-3j;
 the Codex Sol recheck's "Equivalence path limit", ``scratch-l9-2026-11-20/7b0-slice2/CODEX-RR-RECHECK.md``, and
 SERIOUS CHALLENGE SC-A8-CYC, ``scratch-l9-2026-11-20/RR-FIX-CHECK3-CLAUDE.md``).
 
@@ -8,8 +8,9 @@ rule). The recursive form enumerated every such path, so its work grew with the 
 hops). Admission bounds no hop's direction, so the hop graph can be cyclic, and deciding whether a hop lies on such a
 path is then NP-hard in general. The form built here (SC-A8-CYC's option (c), provisional pending SD-313's owner)
 decides a graph without an interior cycle in linear time. Otherwise it searches exactly under
-``EQUIVALENCE_STEP_BUDGET``; when the budget runs out it names only certified hops, and ``blocked`` shows
-``BUDGET_STOP_LINE``.
+``EQUIVALENCE_STEP_BUDGET``, one budget per query shared by all its searches (revision 3j, the recheck's B1,
+``scratch-l9-2026-11-20/RR-FIX-RECHECK4-CLAUDE.md``); when the budget runs out it names only certified hops, and
+``blocked`` shows ``BUDGET_STOP_LINE``.
 
 - ``ExactSearch`` (no ledger): ``simple_path_hops`` against brute-force path enumeration on seeded random multigraphs,
   and the budget path on the adversarial graph ``BudgetStop`` admits.
@@ -20,6 +21,9 @@ decides a graph without an interior cycle in linear time. Otherwise it searches 
 - ``BudgetStop``: a gated subject whose acceptance is carried through an adversarial cyclic hop graph. The search
   stops at its budget: only certified hops are named, the hops on the cycle are not, and the marker line is shown by
   ``blocked`` and in a signed gate core that Admission rebuilds and admits.
+- ``QueryBudget``: four acceptances of the gated subject each read one search on that graph from a different
+  revision. One query spends at most the budget across all four, finishes within a time pin, names only certified
+  hops, shows the marker, reuses a repeated read, and its signed core is admitted.
 
 The ledger cells are signed through the real Admission (``_a21_fixture.Ledger``) and read from the real ``Support``,
 ``blocked`` and gate-core owners.
@@ -243,15 +247,12 @@ class Cycles(Chain):
         self.assertNotIn(marker("c2"), reasons)
 
 
-class BudgetStop(Decisions, Chain):
-    """``guide`` (D3, NATIVE) is gated (``test_a21_reliance.Gated``'s policy: two holders). Its acceptance ``j`` has a
-    ``MIGRATION`` content entry on ``c2``'s first revision, carried by ``fibonacci_graph(22)`` over ``c2``'s 26
-    revisions: the path hops and ``end`` rely on ``tt``, the cycle's three hops on ``loop`` (both D3, LEGACY, term
-    (1)). After a first QUALIFIED decision ``guide`` is P. The exact search stops at its budget: every hop off the
-    cycle is certified and named, none on it is, ``tt`` is named and ``loop`` is not, and ``blocked`` ends with the
-    marker line. The second holder's QUALIFIED ACCEPT is prepared by the production composition; its core carries the
-    same lines, and Admission, which rebuilds the core (``gate_reference_diagnostics``), admits the signed decision.
-    The recursive form names the same hops with no marker line, so it fails here."""
+class Adversarial(Decisions, Chain):
+    """``guide`` (D3, NATIVE) is gated (``test_a21_reliance.Gated``'s policy: two holders); ``c2`` moves ``RUNGS``
+    times and carries ``fibonacci_graph(STEPS)`` over its revisions: the path hops and ``end`` rely on ``tt``, the
+    cycle's three hops on ``loop`` (both D3, LEGACY, term (1)). A first QUALIFIED decision makes ``guide`` P; the second
+    holder's QUALIFIED ACCEPT is prepared by the production composition, signed, and admitted by Admission, which
+    rebuilds its core (``gate_reference_diagnostics``)."""
 
     STEPS = 22
     RUNGS = STEPS + 3
@@ -273,28 +274,105 @@ class BudgetStop(Decisions, Chain):
             self._finding = self.took(rec)
         return self._finding
 
-    def test_a_stopped_search_names_certified_hops_and_shows_the_marker_in_a_signed_core(self):
-        from ssds.derivation.support import BUDGET_STOP
-
-        j, revs = self.chain("guide")
+    def graph(self, revs):
+        """Admit ``fibonacci_graph(STEPS)`` over ``revs`` and the first QUALIFIED decision; the hop ids off the cycle
+        and on it."""
         graph, cycle = fibonacci_graph(self.STEPS)
         made = {name: self.hop(revs[a], revs[b], "loop" if name in cycle else "tt") for name, a, b in graph}
         self.hops(*made.values())
         self.admitted(self.decide(qualifying=[self.finding()["id"]]))
+        self.assertEqual([self.d().current(h["id"]) for h in made.values()], [P] * len(made))
+        return ({h["id"] for name, h in made.items() if name not in cycle},
+                {h["id"] for name, h in made.items() if name in cycle})
+
+    def signed_core(self):
+        """The second holder's core's blocked reasons; the signed decision must be admitted."""
+        shown = self.shown(qualifying=[self.finding()["id"]], actor=self.human_b())
+        core = json.loads(shown["objects"][shown["records"][0]["target"]["core"]])
+        signed = self.sign(shown, self.private_b, self.human_b())
+        got = self.admit(signed)
+        self.assertEqual((got.decision, got.admitted, got.refused), ("ACCEPT", (signed["records"][0]["id"],), ()),
+                         got)
+        return core["adverse_and_states"]["blocked"]["reasons"]
+
+
+class BudgetStop(Adversarial):
+    """``guide``'s acceptance ``j`` has a ``MIGRATION`` content entry on ``c2``'s first revision. The exact search
+    stops at its budget: every hop off the cycle is certified and named, none on it is, ``tt`` is named and ``loop``
+    is not, and ``blocked`` and the signed core end with the marker line. The recursive form names the same hops with
+    no marker line, so it fails here."""
+
+    def test_a_stopped_search_names_certified_hops_and_shows_the_marker_in_a_signed_core(self):
+        from ssds.derivation.support import BUDGET_STOP
+
+        j, revs = self.chain("guide")
+        off_cycle, _ = self.graph(revs)
         d = self.d()
-        self.assertEqual([d.current(h["id"]) for h in made.values()], [P] * len(made))
         self.assertEqual((d.current(j["id"]), d.valid("guide"), d.reliance("guide")), (P, P, None))
-        off_cycle = {h["id"] for name, h in made.items() if name not in cycle}
         self.assertEqual(self.search(revs)[:2], (off_cycle, False))
         self.assertEqual(self.carriers(revs), [("current", q) for q in d.equivalences("c2") if q in off_cycle]
                          + [(BUDGET_STOP, "c2")])
         reasons = queries.blocked(self.w(), "guide")["reasons"]
         self.assertEqual((a21_lines(reasons), reasons[-1]), ([THROUGH.format("tt", 1)], marker("c2")))
-        shown = self.shown(qualifying=[self.finding()["id"]], actor=self.human_b())
-        core = json.loads(shown["objects"][shown["records"][0]["target"]["core"]])
-        core_reasons = core["adverse_and_states"]["blocked"]["reasons"]
+        core_reasons = self.signed_core()
         self.assertEqual((a21_lines(core_reasons), core_reasons[-1]), ([THROUGH.format("tt", 1)], marker("c2")))
-        signed = self.sign(shown, self.private_b, self.human_b())
-        got = self.admit(signed)
-        self.assertEqual((got.decision, got.admitted, got.refused), ("ACCEPT", (signed["records"][0]["id"],), ()),
-                         got)
+
+
+class QueryBudget(Adversarial):
+    """One step budget per query (detailing §11 item 16, revision 3j; the recheck's B1). ``guide`` has ``ENTRIES``
+    acceptances, one made at each of ``c2``'s first revisions with a ``MIGRATION`` content entry on it, so one
+    ``blocked`` query reads ``ENTRIES`` distinct ``(c2, rev, MIGRATION)`` searches, each of which alone needs more than
+    the budget. Pinned, through the real ``blocked`` and gate-core owners:
+    - the searches of one query spend at most ``EQUIVALENCE_STEP_BUDGET`` steps in all, and the query finishes within
+      5 s of wall-clock time;
+    - the marker line is shown, only certified hops are named (no hop on the cycle, so no ``loop`` line), and a
+      repeated read in the same query spends nothing (the memo);
+    - the signed core carries the same lines and Admission's rebuild admits it.
+    M-per-call (each search with its own budget) spends about ``ENTRIES`` times the budget and fails here."""
+
+    ENTRIES = 4
+
+    def test_one_query_spends_one_budget_across_its_searches(self):
+        from ssds.derivation import support
+        from ssds.derivation.support import BUDGET_STOP, EQUIVALENCE_STEP_BUDGET, SearchBudget
+
+        revs, js = [self.d().s.cur("c2")], []
+        for i in range(self.RUNGS + 1):
+            if i:
+                self.move("c2.md", f"c2 {i}\n")
+                revs.append(self.d().s.cur("c2"))
+            if i < self.ENTRIES:
+                js.append(self.accept("guide", content("c2", revs[i], "MIGRATION")))
+        off_cycle, on_cycle = self.graph(revs)
+        d = self.d()
+        self.assertEqual([d.current(j["id"]) for j in js], [P] * self.ENTRIES)
+        self.assertEqual((d.valid("guide"), d.reliance("guide")), (P, None))
+
+        searched = []
+        original = support.simple_path_hops
+
+        def counted(*args, **kw):
+            got = original(*args, **kw)
+            searched.append(got[2])
+            return got
+
+        support.simple_path_hops = counted
+        try:
+            budget = SearchBudget()
+            nodes = [n for j in js for n in d.carrying_premises(j["id"], budget)]
+            self.assertEqual((len(searched), budget.spent), (self.ENTRIES, sum(searched)))
+            self.assertLessEqual(budget.spent, EQUIVALENCE_STEP_BUDGET)
+            named = {q for kind, q in nodes if kind == "current" and q in off_cycle | on_cycle}
+            self.assertTrue(named <= off_cycle and (BUDGET_STOP, "c2") in nodes, named & on_cycle)
+            again = d.carrying_premises(js[0]["id"], budget)
+            self.assertEqual((len(searched), again[-1]), (self.ENTRIES, (BUDGET_STOP, "c2")), "the memo: no search")
+            searched.clear()
+            with within(5):
+                reasons = queries.blocked(self.w(), "guide")["reasons"]
+            self.assertEqual(len(searched), self.ENTRIES)
+            self.assertLessEqual(sum(searched), EQUIVALENCE_STEP_BUDGET, searched)
+        finally:
+            support.simple_path_hops = original
+        self.assertEqual((a21_lines(reasons), reasons[-1]), ([THROUGH.format("tt", 1)], marker("c2")))
+        core_reasons = self.signed_core()
+        self.assertEqual((a21_lines(core_reasons), core_reasons[-1]), ([THROUGH.format("tt", 1)], marker("c2")))

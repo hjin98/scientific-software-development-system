@@ -28,18 +28,38 @@ from .state import ACCEPTANCE_KINDS, HUMAN_FLOOR, MACHINERY_FLOOR, F, P, State, 
 
 Node = tuple[str, str]
 
-#: The step budget of A-8's exact search for equivalence hops on a path that visits no revision twice, on a hop graph
-#: with an interior cycle (``simple_path_hops``; detailing §11 item 16, SC-A8-CYC). A step is one hop examined, by
-#: the depth-first search or by a reachability test. The bound is a constant, so a call's work stays linear in the
-#: hops plus this constant. It is sized so that a call spends well under a second: the build measured about 0.32 µs
-#: a step (CPython 3.13, ``fibonacci_graph`` in ``test_a21_walk_bounds``), so a call that spends the whole budget
-#: takes about 0.07 s; random graphs of up to 20 hops never came near it, and the adversarial graph ``BudgetStop``
-#: admits needs more than twice the budget to decide.
+#: The step budget of A-8's exact searches for equivalence hops on a path that visits no revision twice, on hop
+#: graphs with an interior cycle (``simple_path_hops``; detailing §11 item 16, SC-A8-CYC), **per query**: one
+#: ``SearchBudget`` is shared by every search of one A-8 attribution (``queries._provisional_reliance``, so one
+#: ``blocked`` evaluation). A step is one hop examined, by the depth-first search or by a reachability test, and a
+#: query never spends more than this many. It is sized so that a query spends well under a second on searching: the
+#: build measured about 0.32 µs a step (CPython 3.13, ``fibonacci_graph`` in ``test_a21_walk_bounds``), so the whole
+#: budget is about 0.07 s; random graphs of up to 20 hops never came near it, and the adversarial graph ``BudgetStop``
+#: admits needs more than five times the budget to decide. The value decides whether the marker line appears, so it
+#: shapes signed gate cores; SC-A8-CYC's owner is asked to fix it or bind it to the ruleset.
 EQUIVALENCE_STEP_BUDGET = 200_000
 
 #: The node kind ``Support.carrying_equivalences`` appends, as ``(BUDGET_STOP, unit)``, when its search stopped at the
 #: step budget: the hops named are certified, and some other hop at ``P`` may carry too (``queries.blocked``'s marker).
 BUDGET_STOP = "equivalence-budget-stop"
+
+
+class SearchBudget:
+    """One query's step budget for A-8's equivalence searches (``EQUIVALENCE_STEP_BUDGET``), shared by every
+    ``carrying_equivalences`` call of that query, with a memo per ``(unit, rev, cls)``. A query reads one ``Support``'s
+    solved values throughout, so a memoized result is the result a repeated call would give, and the walk's order is
+    fixed, so which search spends which steps is the same on every evaluation of the same history. Never shared
+    between queries: a budget left over from an earlier query would make a later query's lines depend on what was
+    asked before it (a gate core rebuilt by Admission would then differ from the one shown)."""
+
+    def __init__(self, steps: int = EQUIVALENCE_STEP_BUDGET) -> None:
+        self.left = steps
+        self.spent = 0
+        self.memo: dict[tuple[str, str, str], list[tuple[str, str]]] = {}
+
+    def charge(self, steps: int) -> None:
+        self.left -= steps
+        self.spent += steps
 
 #: Kinds whose currency S2 evaluates (support-tier judgments and observations).
 EVALUATED = frozenset(PASSING) | {"TASK_RESULT", "REALIZATION", "CHECK_EXECUTION", "EXTERNAL_CONSULTATION",
@@ -369,13 +389,14 @@ class Support:
         return best.get(current, F)
 
     def execution(self, basis: dict[str, Any], value: Callable[[Node], int], frame: Frame | None = None,
-                  trace: list[Node] | None = None) -> int:
+                  trace: list[Node] | None = None, budget: SearchBudget | None = None) -> int:
         """``sat(execution E)`` (§4.1): re-resolve each recorded term; reads and widened entries by identity. A unit
         entry whose terms moved falls back to its content, by its role when the record is a frame's (§7.3, the
         integration design I7; gate-lift plan §4.7, R59), as a ``content`` entry does.
 
         ``trace`` (A-8 only): every read that returns ``P`` is appended, a moved unit's content as the equivalence
-        judgments carrying it (``carrying_equivalences``) and a bounding judgment as its node. The value is unchanged;
+        judgments carrying it (``carrying_equivalences``, under the query's ``budget``) and a bounding judgment as its
+        node. The value is unchanged;
         ``execution_current`` is a minimum, so when the result is ``P`` each read at ``P`` carries it."""
 
         def content_sat(unit: str, rev: str) -> int:
@@ -386,7 +407,7 @@ class Support:
                     frame.enactment is not None and self.s.frame.enactment == frame.enactment))
                 result = role_sat(frame, unit, rev, in_frame, ordinary)
             if trace is not None and result == P:  # a role gives T or F; P is the ordinary content's
-                trace.extend(self.carrying_equivalences(unit, rev, "CONSUMER:REALIZATION", value))
+                trace.extend(self.carrying_equivalences(unit, rev, "CONSUMER:REALIZATION", value, budget))
             return result
 
         read = value
@@ -813,7 +834,7 @@ class Support:
         carried = set(self.carrying_support(subject))
         return [rid for rid in self.acceptances(owner) if ("current", rid) in carried] if owner else []
 
-    def carrying_premises(self, rid: str) -> list[Node]:
+    def carrying_premises(self, rid: str, budget: SearchBudget | None = None) -> list[Node]:
         """The nodes whose ``P`` carries ``current(rid) == P`` through its basis (§5.5's ``sat``), in basis order.
         Empty unless ``current(rid) == P``. Only entries whose ``sat`` is ``P`` are read (the currency is the minimum
         of ``base``, the offer currency and every ``sat``), each through ``entry_carriers``. ``base`` is an S0/S1
@@ -825,33 +846,36 @@ class Support:
         out: list[Node] = []
         for entry in self.entries(rid):
             if self.sat(entry, value, rid) == P:
-                out += self.entry_carriers(entry, value, self.frame_of(rid))
+                out += self.entry_carriers(entry, value, self.frame_of(rid), budget)
         return list(dict.fromkeys(out))
 
-    def entry_carriers(self, entry: dict[str, Any], value: Callable[[Node], int], frame: Frame | None) -> list[Node]:
+    def entry_carriers(self, entry: dict[str, Any], value: Callable[[Node], int], frame: Frame | None,
+                       budget: SearchBudget | None = None) -> list[Node]:
         """For a basis entry whose ``sat`` is ``P``, the nodes carrying it: a ``record`` entry's record; a ``content``
         or ``validity`` entry's equivalence judgments on a widest path at ``P`` (``carrying_equivalences``; a frame
         role gives ``T`` or ``F``, so a ``P`` is the ordinary content's) and a ``validity`` entry's subject when it is
         ``P``; an ``execution`` entry's moved units' equivalences and bounding judgments at ``P``. ``identity`` gives
         ``T`` and ``standing`` reads a ``base`` (an S1 status): neither carries through a node. An equivalence search
-        that stopped at its step budget adds its ``(BUDGET_STOP, unit)`` node (``carrying_equivalences``)."""
+        that stopped at its step budget adds its ``(BUDGET_STOP, unit)`` node (``carrying_equivalences``). Every
+        search spends the query's ``budget`` (a fresh one when none is given)."""
 
         mode, target, cls = entry["mode"], entry["target"], entry["class"]
         if mode == "record":
             return [("current", target["record"])] if target["record"] in self.s.records else []
         if mode in ("content", "validity"):
-            out = self.carrying_equivalences(target["unit"], target["rev"], cls, value)
+            out = self.carrying_equivalences(target["unit"], target["rev"], cls, value, budget)
             subject = self.s.view.structure.subj(target["unit"]) if mode == "validity" else None
             if subject is not None and value(("valid", subject)) == P:
                 out.append(("valid", subject))
             return out
         if mode == "execution":
             trace: list[Node] = []
-            self.execution(target, value, frame, trace)
+            self.execution(target, value, frame, trace, budget)
             return trace
         return []
 
-    def carrying_equivalences(self, unit: str, rev: str, cls: str, value: Callable[[Node], int]) -> list[Node]:
+    def carrying_equivalences(self, unit: str, rev: str, cls: str, value: Callable[[Node], int],
+                              budget: SearchBudget | None = None) -> list[Node]:
         """For ``content(unit, rev, cls) == P`` (§4.4's widest equivalence path): the covering equivalence judgments
         at ``P`` that lie on a path from ``rev`` to the current revision that visits no revision twice and whose
         every hop is at least ``P``, in ledger order (``simple_path_hops``). Each such path has width ``P``
@@ -859,26 +883,36 @@ class Support:
 
         Admission bounds no hop's direction (it checks only that ``from`` and ``to`` existed, ``admission.checks``
         target references), so the hop graph can have cycles. Without an interior cycle the set is found in linear
-        time. With one, deciding whether a hop lies on such a path is NP-hard in general, so the exact search runs
-        under ``EQUIVALENCE_STEP_BUDGET``. When it stops there, only hops already seen on a found path are named and
-        a ``(BUDGET_STOP, unit)`` node is appended, which ``queries.blocked`` shows as a marker line. This reading is
-        provisional: SERIOUS CHALLENGE SC-A8-CYC (detailing §11 item 16) is open for SD-313's owner."""
+        time, whatever the budget. With one, deciding whether a hop lies on such a path is NP-hard in general, so the
+        exact search spends the steps left in the query's ``budget`` (``SearchBudget``: one per query, shared by all
+        its searches; a fresh one when none is given). When it stops there, or finds the budget already spent, only
+        hops already seen on a found path are named and a ``(BUDGET_STOP, unit)`` node is appended, which
+        ``queries.blocked`` shows as a marker line. A repeated ``(unit, rev, cls)`` in the same query returns the
+        memoized result and spends nothing. This reading is provisional: SERIOUS CHALLENGE SC-A8-CYC (detailing §11
+        item 16) is open for SD-313's owner."""
 
-        if self.content(unit, rev, cls, value) != P:
-            return []
-        hops, at_p = [], set()
-        for q in self.equivalences(unit):
-            target = self.s.record(q)["target"]
-            got = value(("current", q)) if covers(target["class"], cls) else F
-            if got >= P:
-                hops.append((q, target["from"], target["to"]))
-            if got == P:
-                at_p.add(q)
-        on_path, complete, _ = simple_path_hops(hops, rev, self.s.cur(unit), at_p)
-        out: list[Node] = [("current", q) for q, _, _ in hops if q in on_path]
-        if not complete:
-            out.append((BUDGET_STOP, unit))
-        return out
+        budget = SearchBudget() if budget is None else budget
+        key = (unit, rev, cls)
+        if key in budget.memo:
+            return list(budget.memo[key])
+        out: list[Node] = []
+        if self.content(unit, rev, cls, value) == P:
+            hops, at_p = [], set()
+            for q in self.equivalences(unit):
+                target = self.s.record(q)["target"]
+                got = value(("current", q)) if covers(target["class"], cls) else F
+                if got >= P:
+                    hops.append((q, target["from"], target["to"]))
+                if got == P:
+                    at_p.add(q)
+            on_path, complete, steps = simple_path_hops(hops, rev, self.s.cur(unit), at_p, max(budget.left, 0))
+            budget.charge(steps)
+            out = [("current", q) for q, _, _ in hops if q in on_path]
+            if not complete:
+                out.append((BUDGET_STOP, unit))
+        budget.memo[key] = out
+        return list(out)
+
 
 class _Exhausted(Exception):
     """The search spent its share of the step budget."""
@@ -900,7 +934,8 @@ def simple_path_hops(hops: list[tuple[str, str, str]], rev: str, current: str, w
     for a route ``b .. current`` around it. A found path certifies every pair on it. Each pair may spend the budget
     left divided by the pairs left. A pair whose share runs out is undecided and ``complete`` is false: then
     ``certified`` holds only hops seen on a found path, never one that was not. Within the budget the result is
-    exactly the hops on such a path."""
+    exactly the hops on such a path. ``steps`` never exceeds ``budget``; with no budget left, a graph that needs the
+    search is stopped at once."""
 
     usable = [(q, a, b) for q, a, b in hops if b != rev and a != current and a != b]
     out_of: dict[str, dict[str, None]] = {}
@@ -918,6 +953,8 @@ def simple_path_hops(hops: list[tuple[str, str, str]], rev: str, current: str, w
         pairs.setdefault((a, b), []).append(q)
     if not _has_cycle(succ):
         return {q for q, _, _ in relevant if q in wanted}, True, 0
+    if budget <= 0 and any(q in wanted for q, _, _ in relevant):
+        return set(), False, 0  # the query's budget is spent: stopped without searching
 
     certified: set[tuple[str, str]] = set()
     asked = [pair for pair, qs in pairs.items() if any(q in wanted for q in qs)]
@@ -973,9 +1010,9 @@ class _PairSearch:
         self.succ, self.rev, self.current, self.limit, self.steps = succ, rev, current, limit, 0
 
     def tick(self) -> None:
-        self.steps += 1
-        if self.steps > self.limit:
+        if self.steps >= self.limit:
             raise _Exhausted
+        self.steps += 1
 
     def route(self, start: str, goal: str, avoid: set[str]) -> list[str] | None:
         """A path ``start .. goal`` through no revision in ``avoid`` (breadth first), or ``None``."""
