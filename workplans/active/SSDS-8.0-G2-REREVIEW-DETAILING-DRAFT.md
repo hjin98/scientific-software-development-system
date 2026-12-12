@@ -56,6 +56,9 @@ production behaviour change):
   The `dispute_carriers`/`IMMATERIALITY` channel already follows the rule in code; its docstring
   (`derivation/assessment.py`), which argued "lifting would lift", is restated by the rule (text only).
 - The leading item that said blocker 1 "is with its own repair" now says it is merged.
+- The second recheck (`scratch-l9-2026-11-20/RR-FIX-RECHECK2-CLAUDE.md`, PASS) left two text notes, applied to §11
+  item 18: N2, the Manual l.395 citation is quoted as it stands (§1.10's "never implies" column, not a list of
+  judged facts); N3, S-46's owner is named as affected, and the record says why this is not a SERIOUS CHALLENGE.
 
 **Revision 3f (A-8)** (repairs blocker 1 of the same-family check of the A-8 repair,
 `scratch-l9-2026-11-20/RR-FIX-CHECK-CLAUDE.md`; build record `scratch-l9-2026-11-20/RR-FIX-A8B-CLAUDE.md`; no
@@ -1007,15 +1010,19 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
         declaration change marking `A` a subject [...] which starts `A`'s tenure; and an acceptance on
         `(A, scope_id(A), rev(A))` in that tenure"; and "Neither widening, byte identity nor an unchanged relation
         set substitutes for the judgment."
-      - Manual §1.6 lists what ends a tenure and that "a restoration starts a new one"; the Manual's table of
-        mechanical and judged facts (l.395) lists "acceptance of any new subject" as judged.
+      - Manual §1.6 lists what ends a tenure and that "a restoration starts a new one". In §1.10's table (l.395),
+        "acceptance of any new subject" sits in the semantic-equivalence row's "never implies" column: an
+        equivalence never stands in for such an acceptance. It does not say that a new subject needs one.
 
       A subject declared directly over a `NATIVE` subject's bytes is not, by the letter, "a part `A` of subject `P`",
       so neither §7.6 nor §19.4 names it. Declaring the same bytes first as a part and then promoting it needs an
       acceptance; declaring them directly as a subject needs none, and the subject is `NATIVE` at once. With A21's
       term (3) such a subject is then `P` on status records alone. This looks like a possible production gap (a
-      §7.6/§19.4 coverage question for the Manual owner, then D4 `tenure_starts`/`ENACTMENT_MISSING`). It is not
-      adjudicated here, and no production code is changed. If the owner rules that such a subject needs an
+      §7.6/§19.4 coverage question for the Manual owner, then D4 `tenure_starts`/`ENACTMENT_MISSING`). S-46's (A21's)
+      owner is affected too: the consequence, `P` on status records alone, arises only through A21's term (3), and a
+      newly declared subject may be the main deployed case of term (3) on a `NATIVE` subject. The accepted text is
+      silent here rather than contradictory (before A21 such a subject stayed `F` until accepted), so this is not a
+      SERIOUS CHALLENGE. It is not adjudicated here, and no production code is changed. If the owner rules that such a subject needs an
       acceptance, the revision 3g term (3) cells lose their deployed path and return to a stop.
 
 **Non-goals.** No Manual, catalogue, register or stakeholder-record text. No change to supersession, row 2 (a)'s
