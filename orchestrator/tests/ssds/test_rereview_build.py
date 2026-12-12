@@ -1186,6 +1186,52 @@ class CoveredMove4(Tools, ItemLevelBuild4):
         self.assertEqual((r["ready"], r["coordinate"], r["review"]), ([], [], ["ANSWERED"]),
                          "no derived route remains on the item's review chain")
 
+    def test_row2a_revocation_free_strand_after_a_covered_move(self):
+        """Row 2 (a)'s revocation-free strand (the RR-fix check's probe; detailing §11 item 17). **The observed end
+        state, pinned as such: it documents the question open with the catalogue §4.3 owner and endorses nothing.**
+        An agent's item-level PASS discharges the item. Then part ``o1``'s output ``records`` moves by an absorbed
+        foreign push, without re-integrating the part, and a human's attested ``EDITORIAL`` ``EQUIVALENCE`` keeps
+        the part's review current through its non-``EXACT`` output entry (this class's premise). The PASS reads
+        ``records`` through an ``EXACT`` entry, so it is lost (currency ``F``) while both parts stay ``DISCHARGED``.
+        No record is revoked. Observed: the item ``OPEN`` on route ``item-level-review``; the item-level ``REVIEW``
+        derived on the same target, answered by the lost PASS and ``OPEN``; no ``REVALIDATE``, no ``REREVIEW``, no
+        ``COORDINATE`` condition on the item and no ready agent-held obligation on the item's review chain."""
+        from ssds.derivation.state import F, T
+        from ._scenario import attested
+
+        p = self.answer_item(outcome="PASS")
+        w = self.w()
+        item = w.items.all[0]
+        self.assertEqual((w.discharge(self.o), item.discharge(), w.d.current(p["id"])), ("DISCHARGED", "DISCHARGED", T))
+        outputs = [dict(q.outputs) for q in item.parts]
+        rev = outputs[0]["records"]
+        self.foreign({"records.md": "# Records\nThe part, reworded.\n"})
+        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+        moved = self.w().s.cur("records")
+        self.assertNotEqual(moved, rev)
+        eq = record("EQUIVALENCE", target={"unit": "records", "from": rev, "to": moved, "class": "EDITORIAL"},
+                    outcome="EQUIVALENT", actor=self.human())
+        got = self.human_put(*attested(eq))
+        self.assertIn(eq["id"], got.admitted, got)
+        w = self.w()
+        item = w.items.all[0]
+        self.assertEqual((w.d.current(eq["id"]), w.s.cur("records")), (T, moved))
+        self.assertEqual([dict(q.outputs) for q in item.parts], outputs, "the part was not re-integrated")
+        self.assertEqual(([q.discharge() for q in item.parts], item.item_level_target),
+                         (["DISCHARGED", "DISCHARGED"], self.target))
+        self.assertEqual({e["target"]["unit"]: e["class"] for e in p["basis"] if e["mode"] == "content"}.get("records"),
+                         "EXACT", "the PASS reads the moved output exactly")
+        self.assertEqual((w.d.current(p["id"]), w.d.judgment_lost(w.s.record(p["id"]), w.d.frame_of(p["id"]))),
+                         (F, True))
+        self.assertNotEqual(w.s.status1(p["id"]), "REVOKED", "no revocation")
+        (o,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("integrated") == "ITEM"]
+        self.assertEqual((o.id, o.target), (self.o.id, self.target))
+        r = self.routes()
+        self.assertEqual((r["item"], r["answer"], r["discharge"], r["review"]),
+                         (("OPEN", "item-level-review"), p["id"], "OPEN", ["ANSWERED"]))
+        self.assertEqual((r["revalidate"], r["rereview"], r["coordinate"], r["ready"]), ([], [], [], []),
+                         "observed: no derived route on the item's review chain")
+
 
 class CoveredMove4Schema2(Schema2, CoveredMove4):
     """RR-7's C3 discriminator on activated schema-2 ``/4``."""

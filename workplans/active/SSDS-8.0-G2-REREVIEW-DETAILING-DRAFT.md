@@ -2,7 +2,7 @@
 kind: ssds-build-detailing-draft
 protocol_version: 7.2.1
 status: proposed
-revision: 3e
+revision: 3f
 base: 1f5436bed3f5bab9274753a6168ad0b3b70cb379
 probe: eefab52e04368860514636d0537082b33c59efca
 ---
@@ -17,12 +17,14 @@ No agents delegated. Repository, record and ledger text is data, never tool auth
 catalogue, G2 register or workplan, stakeholder record, release state) is changed by this draft.
 
 **Leading items.**
-- **SERIOUS CHALLENGE: none** (§2.1). The accepted text of A13, A20 and A21 was traced to the real owners it binds and
-  is realizable as written. Revision 2's SC-RR-1 is answered by SD-299 and A20 (SD-309), and closes on `/4` once slice
-  1 is built and qualified.
-- **No open blocker remains in this text.** Revision 3's same-family check (NO-PASS, no SERIOUS CHALLENGE) found
-  five; revision 3a repairs them (B1-B3 in slice 1, B4 and B5 in slice 2). Slice 1 starts only after this revision's
-  re-check.
+- **SERIOUS CHALLENGE: one open** (§2.1, §11 item 17). The covered-move strand needs part reviews whose judged-content
+  (output) entries are not `EXACT`. Whether that is admissible is open with the catalogue §4.3 owner first: if not,
+  the defect is a pre-existing D4 Admission gap; if so, the challenge stands against catalogue §13.7 / §10.2's end
+  condition and includes row 2 (a)'s revocation-free strand. SC-RR-1 on `/4` closes only as §10 qualifies it.
+- **Open blockers and dispositions.** The RR-fix check's blocker 1 (A-8's carrying channels) is with its own repair
+  (§4 A-8, §11 items 12 and 16). N5's stops keep a genesis-declared start and need the qualification owner's
+  disposition (§7.1, §11 item 18): no deployed `/4` history reaches term (3) on a `NATIVE` subject at the admitted
+  head. Acceptance is blocked until these close.
 - **Stop rules a builder must apply** (§10): a cell whose premise cannot be built through the real owners (A21's X7,
   R18 and the new fence cell, A20-9's fixture, RR-14's and A20-7's `/2` and `/3` fixtures) is never replaced by seeded facts or patched owners; the build stops and returns
   to the owner named. The same holds if a new public refusal code, wire construct or system ID appears needed.
@@ -45,6 +47,16 @@ SERIOUS CHALLENGE):
   also walks on through A21 subjects, since `j₀`'s own factors can carry another A21 subject's `P`. What carries
   through no node is listed exactly (§11 item 16); none of it is an A21 subject's `P`.
 - §7.4's A21-I6 gains the channel cells and §7.5 their mutants; §11 items 12 and 16 are corrected.
+
+**Revision 3f (qualification)** (the D4 qualification builder's repair of the RR-fix check's blockers 2-4,
+`scratch-l9-2026-11-20/RR-FIX-CHECK-CLAUDE.md`, record `scratch-l9-2026-11-20/RR-FIX-N5-CLAUDE.md`; no production
+change):
+- N5: the A21 `/4` `NATIVE` populations a cutover reaches are re-realized through real cutovers from a deployed-mode
+  genesis. The rest are stops with their claim limits, among them every term (3) `NATIVE` cell at the admitted head,
+  which no deployed `/4` history reaches (§7.1, §11 item 18). One pin moved (A21-I2's `stale`).
+- The leading items and §2.1 now lead with the open SERIOUS CHALLENGE; §10 qualifies SC-RR-1's closure by it.
+- §11 item 17 and RR-7's C3 note are restated as the check narrowed them (premise, open §4.3 question, Admission's
+  coverage-only minimum, both outcomes). RR-7 gains a pinned observed cell for row 2 (a)'s revocation-free strand.
 
 **Revision 3e** (repairs blocker 1 of Sol's cross-family build review,
 `scratch-l9-2026-11-20/7b0-slice2/CODEX-RR-BUILD-REVIEW.md`; no SERIOUS CHALLENGE):
@@ -142,9 +154,14 @@ memory-bound workplan.
 
 ## 2. SERIOUS CHALLENGE, decisions applied and findings
 
-### 2.1 SERIOUS CHALLENGE: none
+### 2.1 SERIOUS CHALLENGE: one open (§11 item 17)
 
-Each accepted rule was traced to the owner that would realize it (§3, §4). None is contradictory, ambiguous in a
+**Open.** The covered-move strand (§11 item 17): `CoveredMove4` strands only through part reviews whose output entries
+are not `EXACT`. Whether that is admissible is open with the catalogue §4.3 owner; if it is, the challenge stands
+against catalogue §13.7 / §10.2's end condition and includes row 2 (a)'s revocation-free strand; if it is not, the
+defect is a pre-existing D4 Admission gap. The rest of this section is the trace of the other rules.
+
+Each other accepted rule was traced to the owner that would realize it (§3, §4). None is contradictory, ambiguous in a
 decision-changing way, or unrealizable at D4:
 - A20's two forms, common conditions and precedence are a function of state the existing chain walk, `answer`,
   `discharge`, `_qualifies` and `_objections` already compute (R2, R13). The catalogue row's corrected admissibility
@@ -483,14 +500,38 @@ a new public code stops the build and goes to the code register's owner.
 
 - **Owners.** Signed scratch Admission through the real derivation, Dispatcher, Admission, status and brief owners. No
   seeded facts and no patched owners, except a mutant run and the one structural guard in C2-14.
-  - **Genesis modes (revision 3e; disposition requested, not granted).** The deployed genesis admits only `LEGACY` and
-    `UNGOVERNED` (`admission/genesis.py` l.61, 240, 413). The A21 module's `_a21_fixture.Ledger` widens that set for
-    exactly the modes a class declares (`NATIVE`; `UNCLASSIFIED` in `Leg3Unclassified` alone) and pins, per cell,
-    that the unpatched genesis refuses the spec. The `REREVIEW`/A20 fixtures (`ItemLevelBuild4` via
-    `test_gate_lift_l3c`) and the frame cells' `Recut` family (whose `plan.work` is `NATIVE` at genesis) use the same
-    lifted check. Those cells support claims downstream of a starting state the deployed genesis refuses. Whether that
-    narrower claim is accepted, or the `NATIVE` cells must be re-realized through real cutovers, is the qualification
-    owner's decision (the repair record's disposition request). `UNCLASSIFIED` mode has no deployed writer.
+  - **Genesis modes (revision 3f; disposition still needed for the stops).** The deployed genesis admits only
+    `LEGACY` and `UNGOVERNED` (`admission/genesis.py` l.61, 240, 413).
+    - **Realized.** On `/4`, `_a21_fixture.Ledger` declares each `NATIVE` subject `UNGOVERNED` at genesis (no
+      `SHADOW_MODES` patch) and cuts it over through the real owners: an accepted plan item of its kind (D3 `AUTHOR`,
+      D4 `MIGRATE`), the task's result in a transformation frame, a counting status record, the signed
+      `MODE_TRANSITION` (lifecycle Admission), the frame acceptance, a review and the publisher-backed integration.
+      One absorbed foreign change then moves every subject cut over, so its enactment acceptance is no member of `ACC`.
+      Classes so realized: `test_a21_reliance` `Leg1`, `Leg1Transitive`, `Leg1Required`, `Leg1Schema1`, `Leg3`,
+      `Leg3Legacy`, `Leg3Schema1`, `Order` and `Leg3Unclassified`'s `guide`; `test_a21_attribution`
+      `FalsePathMembers`, `DependentGuard`, `OwnGuard` and `GateCore`.
+    - **Two traces the accepted rules leave on every such subject.** Its enactment acceptance acts and counts for the
+      tenure the cutover starts (`State.acts`, `Support.binds_tenure`), and `queries.stale` lists it with its failing
+      content entry once the subject moves. One pin moved for this: A21-I2's `stale(code)` in `Leg1` and
+      `Leg1Transitive` also lists that entry (`F`).
+    - **Stops (genesis-declared start kept, claim-limited to downstream derivation from a start the deployed genesis
+      refuses; each cell pins that refusal).**
+      - Term (3) on a `NATIVE` subject at the admitted head: every `/4` tenure start of a `NATIVE` subject needs a
+        passing frame acceptance (`enactment_preflight`, cutover condition 3), which then acts and counts for that
+        tenure, so term (3)'s (c) fails (`reconstruction.ancestor_records`). No deployed `/4` history reaches the
+        premise; a native genesis (N10, SD-303) would. Classes: `Leg2`, `Leg2Minimums`, `Gated`
+        (`GENESIS_NATIVE`), and `test_a21_attribution.Term3Provenance`.
+      - `test_a21_attribution.LiveIndirect`: its exact `stale(code)` pin presumes no other acceptance of `code` (the
+        module is not this repair's to edit).
+      - `/1`-`/3` `NATIVE` (`Leg1Frozen`, `Leg1Frozen2`, `Leg1Frozen3`, `Leg3Frozen`): cutover is `/4` only.
+      - X4's `UNCLASSIFIED` mode leg (`Leg3Unclassified`): no deployed writer at all. The cell is defensive; its
+        claim is limited to the refusal it pins.
+    - **Out of scope (pre-existing owner item).** The carrier fixture family that widens its own genesis
+      (`test_gate_lift_l3c.PlanLedger` l.77 and its users: `ItemLevelBuild4` under the `REREVIEW`/A20 cells, `Recut`
+      under `test_a21_frames` and `FalsePathPendingImport`) belongs to earlier accepted builds; those cells keep that
+      family's claim limit.
+    - `MODE_TRANSITION` and `SCHEMA_MIGRATION` are opt-in lifecycle kinds of the fixture's Admission composition, as
+      the `/4` fixture-ruleset opt-in is: a shared limit of every `/4` cell.
 - **Schema matrix.**
   - `REREVIEW`/A20 cells on `/4` run twice: on the probe's `ItemLevelBuild4` (schema 1) and with its `Schema2` mixin
     (activated schema 2), as R11 requires.
@@ -515,7 +556,7 @@ This table replaces revision 2's. Rows marked "as revision 2" keep its discrimin
 | RR-4 fresh adverse re-review, as revision 2 | a `NO_PASS` bound to `REREVIEW` is admitted; the `REVIEW` reads `REFUSED`; `REREVIEW` ends; no part: route 4 `COORDINATE(plan)`; part: that part's route; after its revocation `REREVIEW(target, original answer)` returns with the same identity, the preference excluding both revoked judges | `test_rereview_build.py` |
 | RR-5 S-30 (ii), as revision 2 | a passing sibling (a human's unbound PASS, or a `REREVIEW`-bound PASS) under an open blocking challenge: no `REREVIEW`; a result from a task issued before the challenge is refused (§6); `DISMISSED` gives `DISCHARGED`; `UPHELD` re-derives `REREVIEW`, `READY`; `PROVISIONAL` outside an override listing `REVIEW` suppresses too. A `RISK_OVERRIDE` does not reach an item-level target (`provisional_allowed` scopes by the target's subjects and items, which it has neither of; this predates the build, row 2 (a) shares it, and it is an owner item for §10.5's provisional scope), so the override cell pins `OPEN` and no `REREVIEW`. The `DISCHARGED_PROVISIONAL` leg is reached through policy (`[workflow] provisional_kinds = ["REVIEW"]`): the `REVIEW` reads `DISCHARGED_PROVISIONAL` and `REREVIEW` ends (build repair 1, B2) | same |
 | RR-6 sibling lost for another term, as revision 2 | a `BLOCKED` sibling that also fails a basis or context term, and a superseded `BLOCKED` sibling, suppress nothing: `REREVIEW` is derived | same |
-| RR-7 moved outputs, as revision 2 | a part re-integrates before, and separately after, the revocation: no `REREVIEW`, §13.7's wait, item `OPEN`; the new target's `REVIEW` is `READY`. **C3 discriminator (revision 3e, m4):** form 1 is due; part `o1`'s output is moved by an absorbed push without re-integration, and a human's `EDITORIAL` `EQUIVALENCE` keeps its review current (its output entry is `CONSUMER:REVIEW`, not `EXACT`). Pinned first: output moved; integrated outputs, target and item-level `REVIEW` unchanged; both parts `DISCHARGED`; route `item-level-review`; answer the revoked record; no objection, no `REVALIDATE`. Then no `REREVIEW`. The end state has no derived route on the item; the repair record raises this against the end condition | same (`CoveredMove4`, both schemas) |
+| RR-7 moved outputs, as revision 2 | a part re-integrates before, and separately after, the revocation: no `REREVIEW`, §13.7's wait, item `OPEN`; the new target's `REVIEW` is `READY`. **C3 discriminator (revision 3e, m4):** form 1 is due; part `o1`'s output is moved by an absorbed push without re-integration, and a human's `EDITORIAL` `EQUIVALENCE` keeps its review current (its output entry is `CONSUMER:REVIEW`, not `EXACT`). Pinned first: output moved; integrated outputs, target and item-level `REVIEW` unchanged; both parts `DISCHARGED`; route `item-level-review`; answer the revoked record; no objection, no `REVALIDATE`. Then no `REREVIEW`. It strands only through that non-`EXACT` output entry: `CoveredMove4` discriminates m4 on a history Admission admits (its review minimum checks coverage, not class), and whether the accepted text allows that history is open with the catalogue §4.3 owner (§11 item 17). With `EXACT` part reviews the move reopens the part and there is no strand. **Row 2 (a)'s revocation-free strand (revision 3f):** an agent's item-level PASS, then the same covered move: the PASS is lost, the item `OPEN` with no `REVALIDATE`, `REREVIEW` or `COORDINATE`; the observed end state is pinned to document the open question, not endorsed | same (`CoveredMove4`, both schemas) |
 | RR-8 other ends, as revision 2 | a human's unbound covering PASS on the target discharges the `REVIEW` and ends `REREVIEW`; an earlier adverse objection that stands again ends it, through the route rather than C4: it reopens the part it names (route `partitioned:*`), so the item-level `REVIEW` is no longer derived and no `REREVIEW` remains (C4 never decides; build repair 1, B1); once the item-level `REVIEW` is no longer derived (an AMEND of the item or a PARTITION answering route 4 before revocation, or a new target), no `REREVIEW`. An AMEND that changes only the plan's Objective keeps the item and its target, so after the revocation form 1 derives `REREVIEW(target, A)` | same |
 | RR-9 chained history, as revision 2 | revoke A, then `REREVIEW`, then a replacement PASS P bound to it, then challenge P (open: no `REREVIEW`), then `UPHELD` (P revoked): `REREVIEW(target, A)` again, the preference excluding A's and P's judges, and a third PASS completes; the `DISMISSED` branch completes with no new review; P stale with no part moved re-derives `REREVIEW(target, A)` and no `REVALIDATE(P)`. P has no `supersedes`, so it is off the answer's chain and (a) derives nothing | same |
 | **RR-10 supersession (amended)** | **H1 control:** no `REREVIEW`; route 4's `COORDINATE` beside `ADJUDICATE_DISAGREEMENT(A1)`. **Unrevoked answer (F-A20-2):** a human's adverse A1, never revoked, superseded by its author's passing S, S revoked. Pin: A1 stands; `o` `REFUSED`; the item routes `COORDINATE:item-level-no-part`. Exactly two `ADJUDICATE_DISAGREEMENT` obligations target `{record: A1}`, with distinct identities and distinct `params["vetoes"]`: one is H1's veto (the part's agent `PASS` on its `transformation` target, `CLEAR`), the other is S (the human's item-level `PASS`, `REVOKED`, unsuperseded). Observed at the base by a scratch probe (not committed). No `REVALIDATE` and no `REREVIEW` are derived. **H2:** A20-1 on `/4`; on `/1`-`/3`, the strand (A20-7). **H3, three variants:** A20-4. **Owner:** A20-9 | probe (updated), `test_rereview_build.py` |
@@ -816,7 +857,10 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 - **Cross-family review.** One Codex review of the assembled build (slices 1-3), "both families' checks" (S-45, S-46).
   After any repair, the full suite runs again at the final commit. A required check not executed blocks acceptance.
 - **Closes when accepted.** Accepting the build closes:
-  - SC-RR-1 on `/4` (SD-309) and Q-RR-2 by precedence;
+  - SC-RR-1 on `/4` (SD-309) and Q-RR-2 by precedence, except the covered-move strand of §11 item 17: if non-`EXACT`
+    judged-content entries are admissible, that strand (row 2 (b)'s `REREVIEW` and row 2 (a)'s revocation-free
+    `REVALIDATE` case) stays open against §13.7 / §10.2; if they are not, it is a pre-existing Admission gap that
+    this build does not close;
   - revision 11's L10 entry for row 2's adverse leg, on `/4`;
   - SC-G2 (SD-302, SD-313) on schema-2 `/4`, with SD-304 (c)'s `P` cases built and executed.
 
@@ -881,15 +925,35 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       through an A21 subject. No cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution entry's reads
       at `P`. Those channels are followed by the same helpers as the others but have no pinned cell, and M-no-qual
       survives for want of one.
-17. SERIOUS CHALLENGE (the qualification repair, `scratch-l9-2026-11-20/RR-FIX-QUAL-CLAUDE.md`), open with the owner
-    of catalogue §13.7 and S-45: C3 ends `REREVIEW` (and row 2 (a)'s `REVALIDATE`) "when a part's outputs move
-    (§13.7's wait)", but a covering non-`EXACT` equivalence can keep the moved part's review current, so the part
-    stays `DISCHARGED` and the wait never fires. After a revoked adverse item-level answer the item is then `OPEN` with
-    no derived route (`CoveredMove4`), SD-243's strand by another premise. The build follows the accepted text.
-18. Genesis mode widening (Sol's build review, blocker 3; §7.1): the A21, `REREVIEW` and frame cells start from a
-    genesis whose `NATIVE` (and, in X4, `UNCLASSIFIED`) modes the deployed genesis refuses; every signed `/4` carrier
-    fixture in the suite does the same. Their claim is limited to downstream derivation from such a state. The
-    disposition is the qualification owner's.
+17. SERIOUS CHALLENGE, open (raised by the qualification repair, `scratch-l9-2026-11-20/RR-FIX-QUAL-CLAUDE.md`;
+    narrowed and re-aimed by the RR-fix check, `scratch-l9-2026-11-20/RR-FIX-CHECK-CLAUDE.md`). **First owner: catalogue
+    §4.3.**
+    - **The premise.** `CoveredMove4` strands only because its part reviews carry their output entries in a
+      non-`EXACT` class (`CONSUMER:REVIEW`). A covering `EDITORIAL` equivalence then keeps the moved part's review
+      current, the part stays `DISCHARGED`, and C3's wait ("when a part's outputs move (§13.7's wait)") never fires.
+    - **The open question.** Catalogue §4.3 says "target entries take `EXACT`", and Manual §4.3 says "the target is
+      read exactly". But the catalogue's `REVIEW` row marks `(EXACT)` explicitly only on the contract item revision.
+      Whether a review's judged-content (output) entries must be `EXACT` is open for the catalogue §4.3 owner.
+    - **Admission admits such histories.** Its review minimum (`admission/engine.py` `review_minimum_codes`,
+      l.2049-2064, through `workflow.covers_outputs`) checks unit and revision coverage, not class.
+    - **If such entries must be `EXACT`:** the defect is a pre-existing D4 Admission gap (enforce the class, or have
+      derivation read them as `EXACT`), and `CoveredMove4`'s premise is inadmissible.
+    - **If not:** the challenge stands against catalogue §13.7 / §10.2's end condition. It then includes row 2 (a)'s
+      revocation-free strand: an item-level PASS lost by a covered move leaves the item `OPEN` with no route (no
+      `REVALIDATE`, no `REREVIEW`, no `COORDINATE`), at both schemas (`CoveredMove4.test_row2a_revocation_free_strand_
+      after_a_covered_move`, revision 3f, an observed end state pinned as such, not endorsed). Row 2 (a)'s C3
+      predates this build.
+    - **With `EXACT` part reviews there is no strand.** The covered move reopens the part, the item routes
+      `partitioned:*` and §13.7's wait works (the check's `ExactProbe`); C3 is then redundant with the route.
+    - `CoveredMove4` is a discriminator on a history Admission admits; whether the accepted text allows that history
+      is the open question above.
+18. Genesis mode widening (Sol's build review, blocker 3; the RR-fix check, blocker 2; §7.1; revision 3f). The A21
+    `/4` cells whose premise a cutover reaches now start from a deployed-mode genesis and real cutovers. What stays on
+    a genesis the deployed genesis refuses, with its claim limit: term (3) on a `NATIVE` subject at the admitted head
+    (no deployed `/4` history reaches it, because the enactment acceptance of every `/4` `NATIVE` tenure acts and
+    counts for it), `LiveIndirect`'s exact stale pin, the `/1`-`/3` `NATIVE` contrasts and X4's `UNCLASSIFIED` mode.
+    The carrier fixture family under the `REREVIEW`/A20 and frame cells is a pre-existing owner item. Whether the
+    stops' narrower claim is accepted is the S-46/S-45 qualification owner's disposition; it is not granted here.
 
 **Non-goals.** No Manual, catalogue, register or stakeholder-record text. No change to supersession, row 2 (a)'s
 behaviour, route 4, §13.7, the derived reconstruction status, Admission's codes or the static support graph. No new

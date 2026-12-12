@@ -1,9 +1,13 @@
 """Amendment A21 (SD-125, SD-302, SD-306, SD-308, SD-311, SD-313; register S-46): provisional reliance on a subject
 with no acting acceptance, on schema-2 ``ssds-rules/4`` (REREVIEW/A20/A21 detailing revision 3d, §4, §7.4).
 
-Every history is signed: genesis declares the modes, records go through the real Admission, and values are read from
-the real ``Support``, status, ``blocked`` and brief owners. No support, mode, tenure or workflow fact is seeded. The
-two exceptions §7.1 allows are mutant runs (outside this module) and the one structural guard of C2-14 below.
+Every history is signed: records go through the real Admission, and values are read from the real ``Support``,
+status, ``blocked`` and brief owners. No support, mode, tenure or workflow fact is seeded. The two exceptions §7.1
+allows are mutant runs (outside this module) and the one structural guard of C2-14 below. On ``/4`` a ``NATIVE``
+subject is reached by a real cutover from a deployed-mode genesis (``_a21_fixture.Ledger``, N5, revision 3f), except
+in the classes that set ``GENESIS_NATIVE`` (``Leg2``, ``Leg2Minimums``, ``Gated``: term (3) on a ``NATIVE`` subject at
+the admitted head, which no deployed ``/4`` history reaches), the frozen ``/1``-``/3`` contrasts (no cutover there) and
+X4's ``UNCLASSIFIED`` mode (no writer); those keep a genesis-declared start with the claim limit the fixture states.
 Cells that need a transformation frame (L13, L14, C2-8, C2-10, R11's pre-tenure acceptance) are in
 ``test_a21_frames``; the gate cells (C2-2, C2-11, C2-12, C2-10's P control, A21-I3's gate showing, A21-I4's
 cross-process core) are ``Gated`` below.
@@ -113,7 +117,12 @@ class Leg1(Ledger):
         w = self.w()
         self.assertEqual(a21_lines(queries.blocked(w, "code")["reasons"]), [THROUGH.format("guide", 1)])
         stale = queries.stale(w, "code")["failing_entries"]
-        self.assertEqual([(e["record"], e["entry"]["mode"], e["sat"]) for e in stale], [(rec["id"], "validity", "P")])
+        # N5 (revision 3f), a moved pin: ``code`` is NATIVE by a real cutover, so ``stale`` also lists its enactment
+        # acceptance, whose content entry names the revision before the fixture's post-cutover move (F). Before N5,
+        # with NATIVE declared at genesis, the list was the relying record's entry alone.
+        enactment = self.enactment_acceptances["code"]
+        self.assertEqual([(e["record"], e["entry"]["mode"], e["sat"]) for e in stale],
+                         [(enactment, "content", "F"), (rec["id"], "validity", "P")])
 
 
     def test_a21_i3_t_contrast_relying_on_the_a21_subject_has_no_dependent_line(self):
@@ -380,6 +389,8 @@ class Leg2(Ledger):
     UNITS = path_unit("doc", kind="D3") + path_unit("c2")
     FILES = {"doc.md": "doc\n", "c2.md": "c2\n"}
     MODES = {"guide": native(), "code": native(), "doc": native(), "c2": native(), "*": UNGOVERNED}
+    GENESIS_NATIVE = ("term (3) on a NATIVE subject at the admitted head: a cutover's enactment acceptance acts and "
+                      "counts for the tenure, so (c) fails (N5 stop; _a21_fixture.Ledger)")
 
     def value(self, subject="guide"):
         d = self.d()
@@ -656,6 +667,8 @@ class Leg2Minimums(Ledger):
     FILES = {"spec.md": "spec\n"}
     MODES = {"guide": native(), "code": native(), "*": UNGOVERNED}
     DOMAIN_EXTRA = {"D4": 'reconstruction_minimum = "OPAQUE"\n'}
+    GENESIS_NATIVE = ("term (3) on a NATIVE subject at the admitted head: a cutover's enactment acceptance acts and "
+                      "counts for the tenure, so (c) fails (N5 stop; _a21_fixture.Ledger)")
 
     def test_c2_3_r14_an_explicit_opaque_minimum_gives_p(self):
         rec = self.proposal("OPAQUE", "code")
@@ -699,6 +712,8 @@ class Gated(Decisions, Ledger):
     UNITS = path_unit("doc", kind="D3")
     FILES = {"doc.md": "doc\n"}
     MODES = {"guide": native(), "code": LEGACY, "*": UNGOVERNED}
+    GENESIS_NATIVE = ("term (3) on a NATIVE subject at the admitted head: a cutover's enactment acceptance acts and "
+                      "counts for the tenure, so (c) fails (N5 stop; _a21_fixture.Ledger)")
 
     def policy(self):
         text = super().policy()
