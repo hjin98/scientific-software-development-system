@@ -28,6 +28,19 @@ from .state import ACCEPTANCE_KINDS, HUMAN_FLOOR, MACHINERY_FLOOR, F, P, State, 
 
 Node = tuple[str, str]
 
+#: The step budget of A-8's exact search for equivalence hops on a path that visits no revision twice, on a hop graph
+#: with an interior cycle (``simple_path_hops``; detailing §11 item 16, SC-A8-CYC). A step is one hop examined, by
+#: the depth-first search or by a reachability test. The bound is a constant, so a call's work stays linear in the
+#: hops plus this constant. It is sized so that a call spends well under a second: the build measured about 0.32 µs
+#: a step (CPython 3.13, ``fibonacci_graph`` in ``test_a21_walk_bounds``), so a call that spends the whole budget
+#: takes about 0.07 s; random graphs of up to 20 hops never came near it, and the adversarial graph ``BudgetStop``
+#: admits needs more than twice the budget to decide.
+EQUIVALENCE_STEP_BUDGET = 200_000
+
+#: The node kind ``Support.carrying_equivalences`` appends, as ``(BUDGET_STOP, unit)``, when its search stopped at the
+#: step budget: the hops named are certified, and some other hop at ``P`` may carry too (``queries.blocked``'s marker).
+BUDGET_STOP = "equivalence-budget-stop"
+
 #: Kinds whose currency S2 evaluates (support-tier judgments and observations).
 EVALUATED = frozenset(PASSING) | {"TASK_RESULT", "REALIZATION", "CHECK_EXECUTION", "EXTERNAL_CONSULTATION",
                                   "ANALYZER_OUTPUT", "AVAILABILITY", "CUSTODY_ENUMERATION", "INTAKE_CLASSIFICATION",
@@ -820,7 +833,8 @@ class Support:
         or ``validity`` entry's equivalence judgments on a widest path at ``P`` (``carrying_equivalences``; a frame
         role gives ``T`` or ``F``, so a ``P`` is the ordinary content's) and a ``validity`` entry's subject when it is
         ``P``; an ``execution`` entry's moved units' equivalences and bounding judgments at ``P``. ``identity`` gives
-        ``T`` and ``standing`` reads a ``base`` (an S1 status): neither carries through a node."""
+        ``T`` and ``standing`` reads a ``base`` (an S1 status): neither carries through a node. An equivalence search
+        that stopped at its step budget adds its ``(BUDGET_STOP, unit)`` node (``carrying_equivalences``)."""
 
         mode, target, cls = entry["mode"], entry["target"], entry["class"]
         if mode == "record":
@@ -839,52 +853,189 @@ class Support:
 
     def carrying_equivalences(self, unit: str, rev: str, cls: str, value: Callable[[Node], int]) -> list[Node]:
         """For ``content(unit, rev, cls) == P`` (§4.4's widest equivalence path): the covering equivalence judgments
-        at ``P`` that lie on a walk from ``rev`` to the current revision whose every hop is at least ``P``, that
-        leaves ``rev`` only at its start and reaches the current revision only at its end. In ledger order.
+        at ``P`` that lie on a path from ``rev`` to the current revision that visits no revision twice and whose
+        every hop is at least ``P``, in ledger order (``simple_path_hops``). Each such path has width ``P``
+        (``content`` is ``P``, so none reaches ``T``), and its ``P`` hops carry it.
 
-        Each such walk has width ``P`` (``content`` is ``P``, so none reaches ``T``), and its ``P`` hops carry it.
-        Admission bounds no hop's direction (it checks only that ``from`` and ``to`` existed,
-        ``admission.checks`` target references; a revision is a content digest, so a unit can return to one), so the
-        hop graph can have cycles. Where it has none, every such walk is simple and this is exactly the hops on a
-        path that "visits no revision twice" (§4.4). Where an interior cycle exists, a hop on such a walk but on no
-        simple path is named too: deciding membership in a simple path is NP-hard in general, the value is the same
-        over walks as over simple paths (a cycle never widens a bottleneck), and the detailing author chose this
-        reading (detailing §11 item 16). Linear in the hops: one forward and one backward search, no recursion."""
+        Admission bounds no hop's direction (it checks only that ``from`` and ``to`` existed, ``admission.checks``
+        target references), so the hop graph can have cycles. Without an interior cycle the set is found in linear
+        time. With one, deciding whether a hop lies on such a path is NP-hard in general, so the exact search runs
+        under ``EQUIVALENCE_STEP_BUDGET``. When it stops there, only hops already seen on a found path are named and
+        a ``(BUDGET_STOP, unit)`` node is appended, which ``queries.blocked`` shows as a marker line. This reading is
+        provisional: SERIOUS CHALLENGE SC-A8-CYC (detailing §11 item 16) is open for SD-313's owner."""
 
         if self.content(unit, rev, cls, value) != P:
             return []
-        current = self.s.cur(unit)
-        hops = []
+        hops, at_p = [], set()
         for q in self.equivalences(unit):
             target = self.s.record(q)["target"]
-            if covers(target["class"], cls) and value(("current", q)) >= P:
+            got = value(("current", q)) if covers(target["class"], cls) else F
+            if got >= P:
                 hops.append((q, target["from"], target["to"]))
-        out_of: dict[str, list[str]] = {}
-        into: dict[str, list[str]] = {}
-        for _, source, to in hops:
-            out_of.setdefault(source, []).append(to)
-            into.setdefault(to, []).append(source)
-        # forward: reached from rev by a walk that never returns to rev and goes on from no current revision
-        ahead, frontier = {rev}, [rev]
-        while frontier:
-            at = frontier.pop()
-            if at == current:
+            if got == P:
+                at_p.add(q)
+        on_path, complete, _ = simple_path_hops(hops, rev, self.s.cur(unit), at_p)
+        out: list[Node] = [("current", q) for q, _, _ in hops if q in on_path]
+        if not complete:
+            out.append((BUDGET_STOP, unit))
+        return out
+
+class _Exhausted(Exception):
+    """The search spent its share of the step budget."""
+
+
+def simple_path_hops(hops: list[tuple[str, str, str]], rev: str, current: str, wanted: set[str],
+                     budget: int = EQUIVALENCE_STEP_BUDGET) -> tuple[set[str], bool, int]:
+    """Of the hops ``(id, from, to)``, those in ``wanted`` that lie on a path from ``rev`` to ``current`` visiting no
+    revision twice, as ``(certified, complete, steps)``. No recursion.
+
+    A hop into ``rev``, out of ``current`` or from a revision to itself lies on no such path and is dropped. The rest
+    is cut to the hops between a revision reachable from ``rev`` and one that reaches ``current`` (one forward and
+    one backward search). Every path is a walk over these hops; when they form no cycle, every such walk visits no
+    revision twice, so they are the answer, in linear time and with ``steps == 0``.
+
+    Otherwise each pair of revisions ``(a, b)`` joined by a wanted hop is decided in turn, in hop order, by an exact
+    search: a depth-first search over paths ``rev .. a`` that avoid ``b`` and ``current``, pruned where ``a`` is no
+    longer reachable or ``current`` is no longer reachable from ``b`` around the path so far, and at ``a`` a search
+    for a route ``b .. current`` around it. A found path certifies every pair on it. Each pair may spend the budget
+    left divided by the pairs left. A pair whose share runs out is undecided and ``complete`` is false: then
+    ``certified`` holds only hops seen on a found path, never one that was not. Within the budget the result is
+    exactly the hops on such a path."""
+
+    usable = [(q, a, b) for q, a, b in hops if b != rev and a != current and a != b]
+    out_of: dict[str, dict[str, None]] = {}
+    into: dict[str, dict[str, None]] = {}
+    for _, a, b in usable:
+        out_of.setdefault(a, {})[b] = None
+        into.setdefault(b, {})[a] = None
+    ahead = _reached(rev, out_of)
+    behind = _reached(current, into)
+    relevant = [(q, a, b) for q, a, b in usable if a in ahead and b in behind]
+    succ: dict[str, dict[str, None]] = {}
+    pairs: dict[tuple[str, str], list[str]] = {}
+    for q, a, b in relevant:
+        succ.setdefault(a, {})[b] = None
+        pairs.setdefault((a, b), []).append(q)
+    if not _has_cycle(succ):
+        return {q for q, _, _ in relevant if q in wanted}, True, 0
+
+    certified: set[tuple[str, str]] = set()
+    asked = [pair for pair, qs in pairs.items() if any(q in wanted for q in qs)]
+    left, complete = budget, True
+    for i, (a, b) in enumerate(asked):
+        if (a, b) in certified:
+            continue
+        search = _PairSearch(succ, rev, current, left // (len(asked) - i))
+        try:
+            path = search.run(a, b)
+        except _Exhausted:
+            path, complete = None, False
+        left -= search.steps
+        if path is not None:
+            certified.update(zip(path, path[1:]))
+    return {q for pair in certified for q in pairs[pair] if q in wanted}, complete, budget - left
+
+
+def _reached(start: str, edges: dict[str, dict[str, None]]) -> set[str]:
+    seen, frontier = {start}, [start]
+    while frontier:
+        for nxt in edges.get(frontier.pop(), ()):
+            if nxt not in seen:
+                seen.add(nxt)
+                frontier.append(nxt)
+    return seen
+
+
+def _has_cycle(succ: dict[str, dict[str, None]]) -> bool:
+    """Kahn's algorithm: a cycle exists iff some revision is never freed of incoming hops."""
+
+    indegree: dict[str, int] = {}
+    for a, nexts in succ.items():
+        indegree.setdefault(a, 0)
+        for b in nexts:
+            indegree[b] = indegree.get(b, 0) + 1
+    free = [v for v, n in indegree.items() if n == 0]
+    done = 0
+    while free:
+        v = free.pop()
+        done += 1
+        for b in succ.get(v, ()):
+            indegree[b] -= 1
+            if indegree[b] == 0:
+                free.append(b)
+    return done != len(indegree)
+
+
+class _PairSearch:
+    """``simple_path_hops``' exact search for one pair, counting steps against ``limit``."""
+
+    def __init__(self, succ: dict[str, dict[str, None]], rev: str, current: str, limit: int) -> None:
+        self.succ, self.rev, self.current, self.limit, self.steps = succ, rev, current, limit, 0
+
+    def tick(self) -> None:
+        self.steps += 1
+        if self.steps > self.limit:
+            raise _Exhausted
+
+    def route(self, start: str, goal: str, avoid: set[str]) -> list[str] | None:
+        """A path ``start .. goal`` through no revision in ``avoid`` (breadth first), or ``None``."""
+
+        parent: dict[str, str | None] = {start: None}
+        frontier = [start]
+        while frontier and goal not in parent:
+            nxt_frontier = []
+            for v in frontier:
+                for w in self.succ.get(v, ()):
+                    self.tick()
+                    if w not in parent and w not in avoid:
+                        parent[w] = v
+                        nxt_frontier.append(w)
+            frontier = nxt_frontier
+        if goal not in parent:
+            return None
+        path, v = [], goal
+        while v is not None:
+            path.append(v)
+            v = parent[v]
+        return path[::-1]
+
+    def viable(self, at: str, a: str, b: str, on: set[str]) -> bool:
+        """``a`` is reachable from ``at`` around the path and ``b``, and ``current`` from ``b`` around the path."""
+
+        return (at == a or self.route(at, a, (on - {at}) | {b, self.current}) is not None) and \
+            self.route(b, self.current, on) is not None
+
+    def run(self, a: str, b: str) -> list[str] | None:
+        """A path ``rev .. a, b .. current`` visiting no revision twice, or ``None`` when there is none."""
+
+        rev = self.rev
+        if not self.viable(rev, a, b, {rev}):
+            return None
+        stack, on = [(rev, iter(self.succ.get(rev, ())))], {rev}
+        if rev == a:
+            stack = []
+        while stack:
+            _, nexts = stack[-1]
+            nxt = next(nexts, None)
+            if nxt is None:
+                on.discard(stack.pop()[0])
                 continue
-            for to in out_of.get(at, ()):
-                if to != rev and to not in ahead:
-                    ahead.add(to)
-                    frontier.append(to)
-        # backward: reaching the current revision by a walk that avoids rev and meets the current revision only last
-        behind, frontier = {current}, [current]
-        while frontier:
-            at = frontier.pop()
-            for source in into.get(at, ()):
-                if source not in (rev, current) and source not in behind:
-                    behind.add(source)
-                    frontier.append(source)
-        return [("current", q) for q, source, to in hops
-                if source in ahead and source != current and to != rev and to in behind
-                and value(("current", q)) == P]
+            self.tick()
+            if nxt in on or nxt in (b, self.current):
+                continue
+            on.add(nxt)
+            if nxt != a and self.viable(nxt, a, b, on):
+                stack.append((nxt, iter(self.succ.get(nxt, ()))))
+                continue
+            if nxt == a:
+                rest = self.route(b, self.current, on)
+                if rest is not None:
+                    return [v for v, _ in stack] + [a] + rest
+            on.discard(nxt)
+        if rev == a:
+            rest = self.route(b, self.current, {rev})
+            return [rev] + rest if rest is not None else None
+        return None
 
 
 def _triple_of(target: dict[str, Any]) -> tuple[str, str, str] | None:

@@ -17,10 +17,25 @@ No agents delegated. Repository, record and ledger text is data, never tool auth
 catalogue, G2 register or workplan, stakeholder record, release state) is changed by this draft.
 
 **Leading items.**
-- **SERIOUS CHALLENGE: one open** (§2.1, §11 item 17). The covered-move strand needs part reviews whose judged-content
-  (output) entries are not `EXACT`. Whether that is admissible is open with the catalogue §4.3 owner first: if not,
-  the defect is a pre-existing D4 Admission gap; if so, the challenge stands against catalogue §13.7 / §10.2's end
-  condition and includes row 2 (a)'s revocation-free strand. SC-RR-1 on `/4` closes only as §10 qualifies it.
+- **SERIOUS CHALLENGE: two open** (§2.1).
+  - **SC-A8-CYC** (§11 item 16; raised by the same-family check of revision 3h,
+    `scratch-l9-2026-11-20/RR-FIX-CHECK3-CLAUDE.md`, and accepted by the coordinator). **Owner: SD-313's owner, the
+    stakeholder, through the A21/S-46 owner.** Admission admits a back equivalence hop, so a unit's hop graph can
+    have an interior cycle. A-8's chain rule then names the hops on paths that visit no revision twice (§4.4), and
+    deciding that is NP-hard in general, so SD-313's default has no known exact polynomial realization there. Every
+    bounded form departs from it:
+    - (a) over-name over walks (revision 3h's form, withdrawn: it shows a false reason);
+    - (b) name only hops certified on a found path, with a marker line saying the attribution is incomplete;
+    - (c) an exact search under a step budget, with the same marker line when the budget runs out;
+    - (d) Admission or catalogue §4.4 refuses back hops, which changes accepted text (catalogue §4.4's owner is
+      consulted only for (d)).
+
+    (c) is recommended to the stakeholder and built provisionally (revision 3i). The block covers only A-8's
+    attribution on hop graphs with an interior cycle; no value, gate or obligation depends on it.
+  - **The covered-move strand** (§11 item 17) needs part reviews whose judged-content (output) entries are not
+    `EXACT`. Whether that is admissible is open with the catalogue §4.3 owner first: if not, the defect is a
+    pre-existing D4 Admission gap; if so, the challenge stands against catalogue §13.7 / §10.2's end condition and
+    includes row 2 (a)'s revocation-free strand. SC-RR-1 on `/4` closes only as §10 qualifies it.
 - **Open blockers and dispositions.** The RR-fix check's blocker 1 (A-8's carrying channels) is repaired and merged
   (revision 3f (A-8); §4 A-8, §11 items 12 and 16). The RR-fix recheck's R1 is repaired in revision 3g: every A21
   `/4` `NATIVE` cell, term (3) included, now starts from a deployed-mode genesis (§7.1). Revision 3f's claim that no
@@ -30,19 +45,46 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   that is flagged as a possible production gap. Revision 3h (n5c) answers the narrow recheck's blocker 3: the
   `Recut` family's plan carrier is now reached from a deployed genesis; `ItemLevelBuild4`'s `"*"` `NATIVE` premise,
   the `/1`-`/3` `NATIVE` contrasts and X4's `UNCLASSIFIED` mode are source-bound stops, each refusal pinned in a cell
-  (§7.1). The stops keep their claim limits and need the qualification owner's disposition. Acceptance is blocked
-  until these close.
+  (§7.1). The stops keep their claim limits and need the qualification owner's disposition. SC-A8-CYC (above)
+  blocks acceptance of A-8's cyclic-graph attribution only. Acceptance is blocked until these close.
 - **Stop rules a builder must apply** (§10): a cell whose premise cannot be built through the real owners (A21's X7,
   R18 and the new fence cell, A20-9's fixture, RR-14's and A20-7's `/2` and `/3` fixtures) is never replaced by seeded facts or patched owners; the build stops and returns
   to the owner named. The same holds if a new public refusal code, wire construct or system ID appears needed.
 - **D4 readings put to the check** (each fail-closed; none changes accepted meaning): R13 (one shared chain owner for
   rows 2 (a) and (b)), R9 (how the brief "names" the superseded answer), A-8 (where inspectability lives), A-10
   (term (3) only for authority-bearing subjects), F-RR3-2 (`ADVERSE_CONSULTATION` moves to a derivation owner).
-  The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8.
+  The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8. Revision
+  3h put forward a walk reading for A-8 on cyclic hop graphs as a D4 decision; it is not a D4 reading but a departure
+  from SD-313's default, withdrawn as SC-A8-CYC (revision 3i).
+
+**Revision 3i** (the coordinator's disposition of the same-family check of revision 3h,
+`scratch-l9-2026-11-20/RR-FIX-CHECK3-CLAUDE.md`; record `scratch-l9-2026-11-20/RR-FIX-EQPATH2-CLAUDE.md`; raises
+SERIOUS CHALLENGE SC-A8-CYC):
+- **SC-A8-CYC** (leading items, §2.1, §11 item 16). Revision 3h's walk reading named a hop on an interior cycle. Such
+  a hop lies on no path that visits no revision twice, so by the chain rule over §4.4's expression it is on no chain:
+  a false reason in briefs, the inspector and signed gate cores. Choosing a departure from SD-313's default is not
+  within the D4 detailing author's authority. Revision 3h's "decision" and its "not a SERIOUS CHALLENGE" are
+  withdrawn.
+- **Option (c), built provisionally pending SD-313's owner** (§4 A-8, §11 item 16). `Support.carrying_equivalences`
+  calls `support.simple_path_hops`. Hops into the entry's revision, out of the current one and from a revision to
+  itself are dropped. If the remaining relevant hops form no cycle (a linear test), the two linear searches give the
+  exact set. Otherwise an exact iterative search runs under `EQUIVALENCE_STEP_BUDGET` (200,000 steps, about 0.07 s).
+  If the budget runs out, only certified hops are named, and `queries.blocked` ends with the marker line
+  (`queries.BUDGET_STOP_LINE`). The marker is a reason string in the existing list: no wire construct, refusal code or
+  schema change.
+- Item 16's precondition is corrected: one admitted back hop between two interior revisions on a forward path
+  already closes an interior cycle, and no digest needs to recur.
+- Cells (`test_a21_walk_bounds`): `ExactSearch` (against brute force; the budget path); `Ladder` gains a wall-clock
+  and a step pin (the check's N1); `Cycles` now expects exact naming; `BudgetStop` adds a signed gate core.
+- The check's N2 and N7: SC-A8-CYC is in the leading items and §2.1. N4: §7.1 and item 18 say the carrier's item
+  cannot be retired *by supersession*, and that the binding reason is the reserved subjects' `REF_TARGET` refusal.
+  N3 and N5 are disclosed in §7.1, and N5 in item 18.
+- The non-goals and §10's closure list are qualified for the step budget and SC-A8-CYC. The front matter is set by
+  the coordinator.
 
 **Revision 3h (eqpath)** (the Codex Sol recheck's "Equivalence path limit",
-`scratch-l9-2026-11-20/7b0-slice2/CODEX-RR-RECHECK.md`; record `scratch-l9-2026-11-20/RR-FIX-EQPATH-CLAUDE.md`; no
-SERIOUS CHALLENGE):
+`scratch-l9-2026-11-20/7b0-slice2/CODEX-RR-RECHECK.md`; record `scratch-l9-2026-11-20/RR-FIX-EQPATH-CLAUDE.md`; its
+walk reading is withdrawn by revision 3i as SERIOUS CHALLENGE SC-A8-CYC):
 - `Support.carrying_equivalences` (A-8's equivalence hops) enumerated every simple path recursively, so its work grew
   exponentially in the hops on a unit and its call depth with the path length. Nothing in catalogue §4.4 or
   Admission bounds either, and the query feeds briefs, the inspector and signed gate cores. It is now one forward
@@ -50,9 +92,9 @@ SERIOUS CHALLENGE):
 - Admission bounds no hop's direction (only that `from` and `to` existed), so a unit's hop graph can be cyclic. On
   an acyclic graph the new set equals the old one exactly. On a cyclic one, hops into the entry's revision and out
   of the current revision are still excluded, but a hop on an interior cycle is now named. Such a hop lies on a walk
-  but on no simple path, and deciding simple-path membership is NP-hard in general. The detailing author decides
-  that A-8 reads §4.4 over these walks, a disclosed over-naming confined to interior cycles (§11 item 16). This is
-  not a SERIOUS CHALLENGE: §4.4 defines the value, which is the same over walks.
+  but on no simple path, and deciding simple-path membership is NP-hard in general. Revision 3h adopted that walk
+  reading as a D4 decision. Revision 3i withdraws it: it shows a false reason, and the choice belongs to SD-313's
+  owner (SC-A8-CYC, §11 item 16).
 - New module `test_a21_walk_bounds.py`: a 30-rung ladder (2**30 paths) and a cyclic case.
 
 **Revision 3h (n5c)** (the D4 qualification builder's follow-on to Codex Sol's narrow recheck of `c7441ce3a`,
@@ -218,9 +260,19 @@ memory-bound workplan.
 
 ## 2. SERIOUS CHALLENGE, decisions applied and findings
 
-### 2.1 SERIOUS CHALLENGE: one open (§11 item 17)
+### 2.1 SERIOUS CHALLENGE: two open (§11 items 16 and 17)
 
-**Open.** The covered-move strand (§11 item 17): `CoveredMove4` strands only through part reviews whose output entries
+**Open: SC-A8-CYC** (§11 item 16; revision 3i). SD-313's default, through A-8's chain rule over catalogue §4.4's
+expression, names the equivalence hops on paths that visit no revision twice. Admission admits a back hop, so a hop
+graph can have an interior cycle. Deciding whether a hop lies on such a path is then NP-hard in general, so the
+default has no known exact polynomial realization there. Every bounded form departs from it, and the choice changes
+what a stakeholder-accepted inspectability output says. It belongs to SD-313's owner, the stakeholder, through the
+A21/S-46 owner; catalogue §4.4's owner is consulted only for option (d). The options are (a) over-naming over walks,
+(b) certified hops only with a marker line, (c) an exact search under a step budget with the marker line when it runs
+out, and (d) refusing back hops upstream. (c) is recommended and built provisionally. The block is A-8's attribution
+on hop graphs with an interior cycle; no value, gate or obligation depends on it.
+
+**Open: the covered-move strand** (§11 item 17): `CoveredMove4` strands only through part reviews whose output entries
 are not `EXACT`. Whether that is admissible is open with the catalogue §4.3 owner; if it is, the challenge stands
 against catalogue §13.7 / §10.2's end condition and includes row 2 (a)'s revocation-free strand; if it is not, the
 defect is a pre-existing D4 Admission gap. The rest of this section is the trace of the other rules.
@@ -479,10 +531,13 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
       or is otherwise not current has currency `F`. Its term is `F`, so neither its basis nor its factors are read.
     - **A record at `P`** (`carrying_premises(r)`, through `entry_carriers`). Each basis entry whose `sat` is `P`:
       - a `record` entry: that record, so a `record` premise is followed through `current(record)`;
-      - a `content` or `validity` entry: the covering equivalence judgments at `P` on a walk from the entry's
-        revision to the current one with every hop at least `P`, leaving the entry's revision only at its start and
-        reaching the current one only at its end (`carrying_equivalences`, §4.4's widest path; one forward and one
-        backward search since revision 3h), and a `validity` entry's subject when it is `P`;
+      - a `content` or `validity` entry: the covering equivalence judgments at `P` on a path from the entry's
+        revision to the current one that visits no revision twice and whose every hop is at least `P`
+        (`carrying_equivalences`, §4.4's widest path), and a `validity` entry's subject when it is `P`. Without an
+        interior cycle, one forward and one backward search find them in linear time. With one, an exact search runs
+        under `EQUIVALENCE_STEP_BUDGET`. If the budget runs out, only hops seen on a found path are named and the
+        walk records a stop for the marker line (revision 3i; provisional under SERIOUS CHALLENGE SC-A8-CYC, §11
+        item 16);
       - an `execution` entry: each read of `execution_current` at `P` (a moved unit's equivalences as above, a
         bounding judgment at `P`).
     - **The walk.** From `x`'s carrying support, breadth first, through records' premises and subjects' carrying
@@ -509,7 +564,11 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
     with its term (3) status records in ledger order. Then come the dependent lines, one per A21 subject reached,
     deduplicated and sorted by the subject unit id (the string `structure.subj(...)` returns). Sorting is chosen over ledger and basis order because
     it does not depend on the order of `acceptances`, on the walk's visiting order, or on several entries reaching the
-    same subject. A core rebuilt by Admission in another process is then byte-equal.
+    same subject. A core rebuilt by Admission in another process is then byte-equal. Last, when an equivalence search
+    the walk made stopped at its budget, one marker line per unit, sorted by unit id: "attribution incomplete: the
+    equivalence search on <unit> stopped at its step budget; only hops found on a path that visits no revision twice
+    are followed" (revision 3i, provisional under SC-A8-CYC). The search depends only on the admitted hops, their
+    ledger order and the budget, so the line is reproducible.
   - **Three consumers.**
     - The brief's section 6 (`render._open_states`, every subject the work touches).
     - The inspector's blocked query.
@@ -548,6 +607,7 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
 | `derivation/reconstruction.py` | the shared applicability generator; the term (3) helper (A-5); `reconstruction_status` byte-equal | 2 |
 | `derivation/outcomes.py`; `admission/authorize.py` | `ADVERSE_CONSULTATION` moves to `outcomes.py`; `authorize.py` imports it (F-RR3-2) | 2 |
 | `derivation/queries.py` `blocked` | A21 reason lines for the subject and, when `valid(x) == P`, its dependents, in A-8's fixed order. Consumers: briefs, the inspector and signed gate cores (`gate_core.py` l.99, l.223, unedited) | 2 |
+| `derivation/support.py` `carrying_equivalences`, `simple_path_hops`, `EQUIVALENCE_STEP_BUDGET`; `queries.BUDGET_STOP_LINE` | A-8's equivalence hops: linear without an interior cycle, else an exact search under a step budget with a marker line (revisions 3h, 3i; provisional under SC-A8-CYC) | 2 |
 | Model wording | `cases_gl_review_x.py` (the "until row 2 (b) is built" clauses; §9) | 3 |
 | **No change** | Admission's checks and codes, `admission/legality.py`, Dispatcher scheduling (`select_judge` reads `revoked_reviews`), `items.py`, wire schema and records, `roles`, `conformance`, `Support.deps`, supersession, row 2 (a)'s behaviour, route 4, §13.7 | - |
 
@@ -623,11 +683,19 @@ a new public code stops the build and goes to the code register's owner.
           `PLAN_ACCEPTANCE` is unbuilt (`judgment.CONDITIONAL_SUPERSESSION` l.1315; `authorize._supersession_unbuilt`
           l.274-283, `SCHEMA_UNSUPPORTED` at l.202-204; the l3c family pins it). The family reads its items as one
           item in its own setups (`test_gate_lift_l3c` l.119-120, `test_gate_lift_l8b` l.104), and its cells read
-          `items.all[0]`. So the premise cannot hold without editing the family.
+          `items.all[0]`. So the premise cannot hold without editing the family. This reason is shown for
+          supersession only. Retiring `plan.boot`'s item by another route, such as removing its declaration through
+          its own item, is not examined (revision 3i, the check's N4). The binding reason is therefore the first: the
+          reserved subjects' `REF_TARGET` refusal.
 
         `test_rereview_build.ItemLevelNativeStop4` pins the unpatched genesis, `plan.work` `NATIVE` `/4`, both
         refusals and the two derived items. The `REREVIEW`/A20 cells keep the widened `ItemLevelBuild4` with the l3c
         family's claim limit.
+
+        Not examined (revision 3i, the check's N5): whether any `REREVIEW`/A20 claim depends on the reserved subjects
+        being `NATIVE`. Neither the cells nor the slice-0 probe mention them. If no claim depends on it, a weaker
+        deployed premise might carry those claims with the family edited. Their claim limit is that the literal
+        premise is the stop.
     - **Realized (revision 3h), `Recut`** (`test_a21_frames`, `test_a21_attribution`'s `FalsePathPendingImport`). Its
       genesis declares `plan.work` `UNGOVERNED`; `_deployed_plan.deployed_genesis()` runs `PlanLedger.setUp` with
       only its widening line removed. Then `DeployedPlan.cut_plan` cuts `plan.work` over to `NATIVE` `/4` through the
@@ -637,6 +705,10 @@ a new public code stops the build and goes to the code register's owner.
       The plan domain's policy gains acceptors, a cutover holder and an explicit `OPAQUE` minimum, as
       `PlanCutover`'s does. No pinned value moved. `test_a21_frames.DeployedGenesis` pins the unpatched
       `SHADOW_MODES`, the genesis' declared modes, the one-line source difference and the `NATIVE` `/4` carrier.
+      Disclosure (revision 3i, the check's N3): `deployed_genesis()` recompiles `PlanLedger.setUp`'s source with the
+      widening `with` line removed and its block dedented by a hard-coded four spaces. If that method is re-indented,
+      or gains a zero-argument `super()` or a closure, the recompile breaks loudly (an error, not a silently
+      different setup).
     - **Out of scope (pre-existing owner item).** The carrier fixture family that widens its own genesis
       (`test_gate_lift_l3c.PlanLedger` l.77) belongs to earlier accepted builds and is not edited. Its other users
       keep that family's claim limit.
@@ -975,7 +1047,9 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     `REVALIDATE` case) stays open against §13.7 / §10.2; if they are not, it is a pre-existing Admission gap that
     this build does not close;
   - revision 11's L10 entry for row 2's adverse leg, on `/4`;
-  - SC-G2 (SD-302, SD-313) on schema-2 `/4`, with SD-304 (c)'s `P` cases built and executed.
+  - SC-G2 (SD-302, SD-313) on schema-2 `/4`, with SD-304 (c)'s `P` cases built and executed, except SD-313's
+    inspectability on hop graphs with an interior cycle, which stays open under SC-A8-CYC (§11 item 16) until its
+    owner rules.
 
   SC-A21-1 is already answered (SD-306, SD-313).
 
@@ -1036,27 +1110,54 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       argument also holds the result at `P`. Examples are a `QUALIFIED` decision whose own currency is `P`, and an
       `IMMATERIALITY` judgment at `P` beside the `P` cap of `max(P, disp(a))` (`dispute_carriers`, whose docstring
       revision 3g restates by the rule). This is the rule revision 3e already applied to members.
-    - **Equivalence hops on a cyclic hop graph (revision 3h; decided by the D4 detailing author, revision 3h).** §4.4's value is a maximum over
-      paths that visit no revision twice. Over walks it is the same value, since a cycle never widens a bottleneck.
-      The chain rule names the hops of every path at `P`, which depends on which form of the expression is read.
-      Admission does not keep a unit's hop graph acyclic: it checks only that `from` and `to` existed, and a
-      revision is a content digest, so a unit can return to one. Deciding whether a hop lies on some simple path is
-      NP-hard in general. `carrying_equivalences` reads walks that leave the entry's revision only at the start and
-      reach the current revision only at the end. On an acyclic graph that is exactly the simple-path set. With an
-      interior cycle it also names a hop on such a walk but on no simple path (`test_a21_walk_bounds.Cycles`, hop
-      `r2 -> r1`); the recursive form did not. **Decision:** A-8 reads §4.4 over these walks. A-8 is this
-      detailing's own realization of SD-313's default, not an accepted value, and §4.4's value is the same over
-      walks. A reason line must be computed in bounded time on every gate showing, and the exact simple-path set
-      has no polynomial algorithm in general. The cost is a disclosed over-naming. It is confined to a hop on an
-      interior cycle, which needs admitted back hops between recurring digests. Such a hop is itself a judgment at
-      `P` on a walk that attains the value. The lines may then name a subject reached only through such a hop.
-      No value, gate or obligation changes, because A-8 is explanation only. A later owner may choose another
-      bounded rule; the cyclic cell pins today's reading so that a change is visible.
+    - **Equivalence hops on a cyclic hop graph: SERIOUS CHALLENGE SC-A8-CYC, open for SD-313's owner (revision 3i;
+      revision 3h's walk reading withdrawn).** §4.4 defines `content` as a maximum over paths that visit no revision
+      twice, and the chain rule names the hops at `P` on those paths. A hop on no such path is an argument of no term,
+      so it is on no chain. Over walks the value is the same, since a cycle never widens a bottleneck, but attribution
+      follows the expression's arguments, not its value.
+      - **Cycles are admitted.** Admission checks only that `from` and `to` existed (`admission/checks.py`
+        l.378-382). One admitted back hop between two interior revisions on a forward path already closes an interior
+        cycle; no digest needs to recur. Whether a hop lies on such a path is then NP-hard to decide in general
+        (directed two disjoint paths), so the exact set has no known polynomial algorithm.
+      - **Revision 3h, withdrawn.** It named a hop on an interior cycle (a walk reading) and called that a D4
+        decision. In `test_a21_walk_bounds.Cycles` that hop's subject would not lift the value if accepted and does
+        not lower it while missing: a false reason. Choosing a departure from SD-313's default is not within D4
+        authority.
+      - **The options for the owner** (the check's list):
+        - (a) over-name over walks, disclosed;
+        - (b) name only hops certified on a found path, with a marker line saying the attribution is incomplete;
+        - (c) an exact search under a step budget, with the same marker line when the budget runs out;
+        - (d) close the graph upstream: Admission or catalogue §4.4 refuses back hops, which changes accepted text
+          (catalogue §4.4's owner).
+
+        (b) and (c) never show a false reason.
+      - **Built provisionally: (c)**, which the coordinator recommends to the stakeholder.
+        - `support.simple_path_hops` drops hops into the entry's revision, out of the current one and from a
+          revision to itself (none lies on such a path), then keeps the hops between a revision reachable from the
+          entry's and one that reaches the current one.
+        - If those form no cycle (Kahn's algorithm, linear), every walk over them visits no revision twice, and they
+          are the answer.
+        - Otherwise each pair of revisions joined by a hop at `P` is decided by an iterative depth-first search over
+          the paths to its source that avoid its target. It is pruned by two reachability tests and finished by a
+          route from the target to the current revision around the path. A found path certifies every pair on it.
+        - `EQUIVALENCE_STEP_BUDGET` is 200,000 steps (one hop examined). Each pair may spend the budget left divided
+          by the pairs left. The build measured about 0.32 µs a step, so a call that spends the whole budget takes
+          about 0.07 s. The bound is a constant beyond the linear part, so the work stays polynomial. A query makes
+          one call per `content`, `validity` or moved-unit read at `P` on its walk.
+        - Within the budget the result is exactly the set on such paths. When the budget runs out, only certified
+          hops are named, a `BUDGET_STOP` node reaches `queries.blocked`, and its marker line is shown (§4 A-8,
+          "Order").
+      - **Scope of the block.** Only A-8's attribution on hop graphs with an interior cycle. No value, gate or
+        obligation depends on it. Without an interior cycle, (c) gives the exact set, which equals the recursive
+        form's. Acceptance of A-8's cyclic-graph attribution waits for the owner; the rest of the build does not.
     - **Cells.** `test_a21_attribution.py` pins the false paths, the record path, the provenance, a gate core and,
-      since revision 3f, the required-judgment, gate-decision, evidence and equivalence channels and the walk
-      through an A21 subject. `test_a21_walk_bounds.py` (revision 3h) pins a 30-rung ladder and the cyclic case. No
-      cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution entry's reads at `P`. Those channels are
-      followed by the same helpers as the others but have no pinned cell, and M-no-qual survives for want of one.
+      since revision 3f, the required-judgment, gate-decision, evidence and equivalence channels and the walk through
+      an A21 subject. `test_a21_walk_bounds.py` (revisions 3h, 3i) pins the search against brute-force enumeration
+      (`ExactSearch`), a 30-rung ladder with a wall-clock and a step pin (`Ladder`), exact naming on a cyclic graph
+      (`Cycles`), and a stopped search's certified hops and marker line in `blocked` and in a signed gate core that
+      Admission rebuilds (`BudgetStop`). No cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution
+      entry's reads at `P`. Those channels are followed by the same helpers as the others but have no pinned cell,
+      and M-no-qual survives for want of one.
 17. SERIOUS CHALLENGE, open (raised by the qualification repair, `scratch-l9-2026-11-20/RR-FIX-QUAL-CLAUDE.md`;
     narrowed and re-aimed by the RR-fix check, `scratch-l9-2026-11-20/RR-FIX-CHECK-CLAUDE.md`). **First owner: catalogue
     §4.3.**
@@ -1085,8 +1186,11 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     (3) on a `NATIVE` subject at the admitted head was false and is withdrawn. What stays on a genesis the deployed
     genesis refuses, with its claim limit: the `/1`-`/3` `NATIVE` contrasts and X4's `UNCLASSIFIED` mode. Revision 3h
     (n5c): the frame cells' carrier family (`Recut`) is now reached from a deployed genesis. `ItemLevelBuild4` under
-    the `REREVIEW`/A20 cells is a source-bound stop (reserved subjects cannot be cut over; the carrier's item cannot be
-    retired, and the family reads one item). Every stop's refusal is pinned in a cell (§7.1). The l3c family's own
+    the `REREVIEW`/A20 cells is a source-bound stop. The binding reason is that the reserved subjects cannot be cut
+    over (the `REF_TARGET` refusal). The carrier's item also cannot be retired *by supersession*, and the family reads
+    one item; retiring it by another route is not examined (revision 3i, the check's N4). Every stop's refusal is
+    pinned in a cell (§7.1). Not examined (the check's N5): whether any `REREVIEW`/A20 claim depends on the reserved
+    subjects being `NATIVE`; the claim limit is that the literal premise is the stop. The l3c family's own
     widening stays a pre-existing owner item. Whether the stops' narrower
     claim is accepted is the S-46/S-45 qualification owner's disposition; it is not granted here.
     - **Recorded for the owner, not adjudicated: a newly declared subject over `NATIVE` bytes.** The path the
@@ -1117,8 +1221,9 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 
 **Non-goals.** No Manual, catalogue, register or stakeholder-record text. No change to supersession, row 2 (a)'s
 behaviour, route 4, §13.7, the derived reconstruction status, Admission's codes or the static support graph. No new
-code, budget, wire key or system ID. No production caller for the selector. No real ledger, F1 or transition owner.
-No model case or relabel.
+code, wire key or system ID, and no budget except A-8's equivalence step budget (revision 3i; an internal constant,
+provisional under SC-A8-CYC, not a wire or policy value). No production caller for the selector. No real ledger, F1
+or transition owner. No model case or relabel.
 
 **Reopen triggers.**
 - A premise of X7, R18 or C2-8, A20-9's fixture, or RR-14's and A20-7's `/2` and `/3` fixtures cannot be built

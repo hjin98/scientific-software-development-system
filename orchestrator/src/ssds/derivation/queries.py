@@ -17,6 +17,8 @@ from ssds.content import (ABSENT, RESIDUAL_SUFFIX, UNCLASSIFIED, UNCOVERED, Tree
                           value_to_json, write_set)
 
 from .state import F, P, T, a19, triple_key
+from .support import BUDGET_STOP
+
 
 class QueryError(ValueError):
     """A query's arguments name nothing it can answer about (the Interface's refusal, never a derivation fault)."""
@@ -471,7 +473,9 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
     through every subject and record at ``P``, A21 subjects included (``j₀``'s own factors can carry another A21
     subject's ``P``). Each line names the A21 subject reached and, for term (3), its status records. The lines are
     deduplicated and sorted by subject unit id, so the order depends on no ledger, basis or walk order (signed gate
-    cores embed it)."""
+    cores embed it). Last, one ``BUDGET_STOP_LINE`` per unit, sorted, whose equivalence search stopped at its step
+    budget (a ``BUDGET_STOP`` node from ``Support.carrying_equivalences``): the lines then name only subjects reached
+    through certified hops and claim no completeness (detailing §11 item 16, SC-A8-CYC, provisional)."""
 
     if not a19(w.s):
         return []
@@ -484,6 +488,7 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
         out.append(f"no acting acceptance: provisional under A21 term ({own.term}){_status_records(own)}")
     reached: dict[str, Any] = {}
     seen: set[tuple[str, str]] = {("valid", subject)}
+    stopped: set[str] = set()
     # Breadth first, support in reading order and premises in basis order: the visit order is natural, and the sort
     # below alone fixes the output order (A21-I5 (i) reverses it to kill an unsorted walk).
     pending = deque(d.carrying_support(subject))
@@ -493,6 +498,9 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
             continue
         seen.add(node)
         kind, key = node
+        if kind == BUDGET_STOP:
+            stopped.add(key)
+            continue
         if kind == "current":
             pending += d.carrying_premises(key)
             continue
@@ -502,7 +510,14 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
         pending += d.carrying_support(key)
     out += [f"provisional through {t}: no acting acceptance (A21 term ({reached[t].term})){_status_records(reached[t])}"
             for t in sorted(reached)]
+    out += [BUDGET_STOP_LINE.format(unit) for unit in sorted(stopped)]
     return out
+
+
+#: A-8's marker line (detailing §11 item 16, SC-A8-CYC): an equivalence search on ``unit`` stopped at
+#: ``EQUIVALENCE_STEP_BUDGET``, so the lines above may omit a subject reached only through an uncertified hop.
+BUDGET_STOP_LINE = ("attribution incomplete: the equivalence search on {} stopped at its step budget; only hops found "
+                    "on a path that visits no revision twice are followed")
 
 
 def _status_records(reliance: Any) -> str:
