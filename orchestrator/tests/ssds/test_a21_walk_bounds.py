@@ -323,12 +323,12 @@ class QueryBudget(Adversarial):
     acceptances, one made at each of ``c2``'s first revisions with a ``MIGRATION`` content entry on it, so one
     ``blocked`` query reads ``ENTRIES`` distinct ``(c2, rev, MIGRATION)`` searches, each of which alone needs more than
     the budget. Pinned, through the real ``blocked`` and gate-core owners:
-    - the searches of one query spend at most ``EQUIVALENCE_STEP_BUDGET`` steps in all, and the query finishes within
-      5 s of wall-clock time;
+    - the searches of one query spend at most ``EQUIVALENCE_STEP_BUDGET`` steps in all: the first spends it and the
+      other three stop at once with no step; the query finishes within 5 s of wall-clock time;
     - the marker line is shown, only certified hops are named (no hop on the cycle, so no ``loop`` line), and a
       repeated read in the same query spends nothing (the memo);
     - the signed core carries the same lines and Admission's rebuild admits it.
-    M-per-call (each search with its own budget) spends about ``ENTRIES`` times the budget and fails here."""
+    M-per-call (each search with its own budget) spends ``ENTRIES`` times the budget and fails here."""
 
     ENTRIES = 4
 
@@ -360,8 +360,10 @@ class QueryBudget(Adversarial):
         try:
             budget = SearchBudget()
             nodes = [n for j in js for n in d.carrying_premises(j["id"], budget)]
-            self.assertEqual((len(searched), budget.spent), (self.ENTRIES, sum(searched)))
-            self.assertLessEqual(budget.spent, EQUIVALENCE_STEP_BUDGET)
+            self.assertEqual(len(searched), self.ENTRIES)
+            self.assertLessEqual(sum(searched), EQUIVALENCE_STEP_BUDGET, searched)
+            self.assertEqual(searched[1:], [0] * (self.ENTRIES - 1), "the budget is spent: the rest stop at once")
+            self.assertEqual(budget.spent, sum(searched))
             named = {q for kind, q in nodes if kind == "current" and q in off_cycle | on_cycle}
             self.assertTrue(named <= off_cycle and (BUDGET_STOP, "c2") in nodes, named & on_cycle)
             again = d.carrying_premises(js[0]["id"], budget)
@@ -371,6 +373,7 @@ class QueryBudget(Adversarial):
                 reasons = queries.blocked(self.w(), "guide")["reasons"]
             self.assertEqual(len(searched), self.ENTRIES)
             self.assertLessEqual(sum(searched), EQUIVALENCE_STEP_BUDGET, searched)
+            self.assertEqual(searched[1:], [0] * (self.ENTRIES - 1), searched)
         finally:
             support.simple_path_hops = original
         self.assertEqual((a21_lines(reasons), reasons[-1]), ([THROUGH.format("tt", 1)], marker("c2")))

@@ -75,6 +75,14 @@ B1 and notes N1-N2; record `scratch-l9-2026-11-20/RR-FIX-EQPATH3-CLAUDE.md`; SC-
   Admission in a fresh process could differ from the core shown. A budget per query keeps the output a function of
   the history: the walk's order is fixed.
 - `tick` no longer overshoots by a step, so a search never spends more than it is given.
+- **A second pass inside a search.** A pair whose share ran out in the first pass gets, in a second pass, the budget
+  the first pass left unspent.
+  - Without it, a hard pair early in ledger order kept only its small share. On the adversarial graph, with hops in
+    random orders, a search then spent about 13,000-16,000 steps, so a query budget would rarely run out and one
+    budget per call could not be told apart.
+  - With it, a search that cannot decide spends what it is given.
+  - It names nothing uncertified and stays exact when complete: 300,000 random graphs matched brute force, and
+    44,900 runs at budgets 0-55 named no uncertified hop.
 - **N1** (item 16, the options): the budget's value decides whether the marker line appears, so it shapes signed gate
   cores. The owner's ruling should fix the value or bind it to the ruleset.
 - **N2:** item 16 and §4 A-8 state the bound per query.
@@ -1171,7 +1179,8 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
         - `EQUIVALENCE_STEP_BUDGET` is 200,000 steps (one hop examined), **per query** since revision 3j: one
           `SearchBudget` is shared by every search of one `blocked` evaluation (the recheck's B1; revision 3i bounded
           only each call, and its "small multiple" for a query was unsupported). Within a call, each pair may spend
-          the budget left divided by the pairs left. A repeated `(unit, rev, cls)` read in the same query is
+          the budget left divided by the pairs left, and a second pass gives the pairs still undecided what the first
+          left unspent (revision 3j). A repeated `(unit, rev, cls)` read in the same query is
           memoized and spends nothing. Once the budget is spent, a read whose hops have no interior cycle still takes
           the linear path; any other read is stopped at once.
         - **The bound per query.** Searching spends at most 200,000 steps, about 0.07 s at the measured 0.32 µs a

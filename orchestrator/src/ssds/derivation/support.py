@@ -932,7 +932,9 @@ def simple_path_hops(hops: list[tuple[str, str, str]], rev: str, current: str, w
     search: a depth-first search over paths ``rev .. a`` that avoid ``b`` and ``current``, pruned where ``a`` is no
     longer reachable or ``current`` is no longer reachable from ``b`` around the path so far, and at ``a`` a search
     for a route ``b .. current`` around it. A found path certifies every pair on it. Each pair may spend the budget
-    left divided by the pairs left. A pair whose share runs out is undecided and ``complete`` is false: then
+    left divided by the pairs left; a second pass gives the pairs whose share ran out, in the same order, the budget
+    the first pass left unspent, divided the same way (revision 3j: with one budget per query, a share that is never
+    reclaimed would leave most of it unused). A pair still undecided after both passes makes ``complete`` false: then
     ``certified`` holds only hops seen on a found path, never one that was not. Within the budget the result is
     exactly the hops on such a path. ``steps`` never exceeds ``budget``; with no budget left, a graph that needs the
     search is stopped at once."""
@@ -958,19 +960,23 @@ def simple_path_hops(hops: list[tuple[str, str, str]], rev: str, current: str, w
 
     certified: set[tuple[str, str]] = set()
     asked = [pair for pair, qs in pairs.items() if any(q in wanted for q in qs)]
-    left, complete = budget, True
-    for i, (a, b) in enumerate(asked):
-        if (a, b) in certified:
-            continue
-        search = _PairSearch(succ, rev, current, left // (len(asked) - i))
-        try:
-            path = search.run(a, b)
-        except _Exhausted:
-            path, complete = None, False
-        left -= search.steps
-        if path is not None:
-            certified.update(zip(path, path[1:]))
-    return {q for pair in certified for q in pairs[pair] if q in wanted}, complete, budget - left
+    left = budget
+    for _ in range(2):  # the second pass gives the pairs still undecided what the first left unspent
+        undecided = []
+        for i, (a, b) in enumerate(asked):
+            if (a, b) in certified:
+                continue
+            search = _PairSearch(succ, rev, current, left // (len(asked) - i))
+            try:
+                path = search.run(a, b)
+            except _Exhausted:
+                path = None
+                undecided.append((a, b))
+            left -= search.steps
+            if path is not None:
+                certified.update(zip(path, path[1:]))
+        asked = undecided
+    return {q for pair in certified for q in pairs[pair] if q in wanted}, not asked, budget - left
 
 
 def _reached(start: str, edges: dict[str, dict[str, None]]) -> set[str]:
