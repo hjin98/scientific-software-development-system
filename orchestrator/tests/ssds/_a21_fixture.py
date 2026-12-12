@@ -40,16 +40,34 @@ class Ledger(RequestFixture):
     DOMAIN_EXTRA: dict = {}  # domain -> extra lines; "HUMAN" stands for the fixture human's key id
 
     def setUp(self):
-        """``RequestFixture``'s genesis (its lifted shadow-mode check, here also admitting ``UNCLASSIFIED`` as
-        ``test_phase_g_step8c_ii.UnclassifiedExternal`` does), with the fixture ruleset opt-in for ``SYSTEM``."""
+        """``RequestFixture``'s genesis, with the fixture ruleset opt-in for ``SYSTEM``.
+
+        **Claim limit (N5; the Sol review's blocker 3).** The deployed genesis admits only ``LEGACY`` and
+        ``UNGOVERNED`` modes (``genesis.SHADOW_MODES``, checked in ``prepare_genesis`` and ``admit_genesis``).
+        Every class whose ``MODES`` declares another mode (``NATIVE``; ``UNCLASSIFIED`` in ``Leg3Unclassified``
+        alone) widens that set, for exactly the modes it declares, during prepare and admit; this is the lifted
+        check ``RequestFixture`` and the other signed fixture families use, and detailing §7.1 grants no exception
+        for it. Before widening, the unpatched ``prepare_genesis`` is run on the same spec and must refuse it, naming
+        each widened mode, so every cell here pins that its starting state is one the deployed genesis refuses. The
+        cells built on it support claims about the real derivation, Admission and status owners downstream of that
+        state, not about how the state is reached. A class declaring only deployed modes is not patched."""
+        from contextlib import nullcontext
         from ssds.admission.engine import Admission
-        from ssds.admission.genesis import prepare_genesis
+        from ssds.admission.genesis import SHADOW_MODES, prepare_genesis
         from .test_admission_genesis import GenesisFixture
 
         with mock.patch.object(test_admission_genesis, "MANIFEST", test_admission_genesis.MANIFEST + self.UNITS):
             GenesisFixture.setUp(self)
-        with mock.patch("ssds.admission.genesis.SHADOW_MODES", ("LEGACY", "UNGOVERNED", "NATIVE", "UNCLASSIFIED")):
-            prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        widened = tuple(sorted({m["mode"] for m in self.MODES.values()} - set(SHADOW_MODES)))
+        spec = self.spec()
+        if widened:
+            refused = prepare_genesis(spec, self.home, self.trees)
+            self.assertFalse(refused.valid)
+            named = {p.split()[4].rstrip(";") for p in refused.problems if p.startswith("shadow genesis declares ")}
+            self.assertEqual(named, set(widened), refused.problems)
+            self.genesis_widened = widened
+        with mock.patch("ssds.admission.genesis.SHADOW_MODES", SHADOW_MODES + widened) if widened else nullcontext():
+            prepared = prepare_genesis(spec, self.home, self.trees)
             self.assertTrue(prepared.valid, prepared.problems)
             admit_genesis(self.home, "demo", sshsig(self.private, prepared.message), fixture_ruleset=True)
         self.admission = Admission(self.home, "demo", self.trees, product=self.product)

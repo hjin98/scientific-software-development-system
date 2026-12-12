@@ -1,8 +1,10 @@
 """Amendment A21's frame cells on schema-2 ``ssds-rules/4`` (REREVIEW/A20/A21 detailing revision 3d, §7.4): C2-10's
 new-tenure frame (R18, mandatory) and SD-308's pending, abandoned and adverse states; C2-8's new schema-2 fence cell
 (mandatory); L13 and L14 (frame imports); term (3)(c)'s tenure filter on an adverse acceptance outside the tenure
-(``OutOfTenureAdverse``, slice 3, the slice-2 check's N2). Signed compositions only (``_recutover_fixture.Recut`` under
-``_gate_decisions.SchemaTwo``); no support, mode, tenure or workflow fact is seeded.
+(``OutOfTenureAdverse``, slice 3, the slice-2 check's N2); C2-10's ``P`` and ``F`` ordinary-equation controls in the own
+frame and the enacted state (``OwnFrameAndEnactedGates``, the Sol review's blocker 3). Signed compositions only
+(``_recutover_fixture.Recut`` under ``_gate_decisions.SchemaTwo``); no support, mode, tenure or workflow fact is
+seeded.
 """
 from dataclasses import replace
 from unittest import TestCase
@@ -173,6 +175,92 @@ class PendingAbandonedEnacted(TestCase):
             self.assertFalse(d.s.acts(adverse["id"]))
             self.assertEqual(proposal["target"]["rev"], admitted[2])
             self.assertEqual(value(d), (F, None))
+
+
+class GatedUngoverned(SignedUngoverned):
+    """``SignedUngoverned`` whose D3 policy (``s1``'s domain) requires the ``ordinary`` gate and names the fixture
+    human as its holder (``gate_holders``, without which the eligible set is empty and the term F). The gate is a
+    domain-required subject gate, not the carrier item's discharge gates (A21 §6, C2-10)."""
+
+    def extra_policy(self):
+        text = super().extra_policy()
+        head = f'[domains.D3]\nacceptors = ["{self.human()}"]\ncutover_holders = ["{self.human()}"]\n'
+        assert head in text
+        return text.replace(head, head + 'gates = ["ordinary"]\n' + f'gate_holders = ["{self.human()}"]\n')
+
+    def frame_workflow(self):
+        from ._recutover_fixture import frame_workflow
+        return frame_workflow(self)
+
+
+class OwnFrameAndEnactedGates(TestCase):
+    """C2-10's ``P`` and ``F`` ordinary-equation controls where A21 §6 places them (the Sol review's blocker 3): in the
+    frame of the passing frame acceptance's own enactment, and once that enactment integrates, the acceptance acts,
+    so ``j0`` is absent and the value is the ordinary equation. ``PendingAbandonedEnacted`` holds the ``T`` control
+    (the natural carrier configuration, no gate). ``P``: the required gate's only eligible decision is ``QUALIFIED``
+    (``Support.gterm``), that decision's currency is asserted ``T`` separately, and every other factor is ``T``.
+    ``F``: the required gate has no decision (R15). The own frame is a prospective tenure, the enacted state is
+    not, so an equation that dropped the policy gates for an ordinary acceptance in a prospective tenure turns the
+    own-frame values to ``T``. ``test_a21_reliance.Gated``'s admitted-head controls are additional evidence."""
+
+    def ordinary(self, d, j, decision=None):
+        """Shapes first: ``j`` acts and is ``ACC``; no ``j0``; its currency ``T``; the triple's status, kinds,
+        evidence and ``qual`` factors all ``T``; the gate's eligible decisions; then (``gterm``, value)."""
+        from ssds.derivation import Workflow
+        from ssds.derivation.state import triple_key
+        s = d.s
+        w = Workflow(d)
+        self.assertTrue(s.acts(j["id"]))
+        self.assertEqual(d.acceptances("s1"), [j["id"]])
+        self.assertIsNone(d.reliance("s1"), "j0 is absent")
+        self.assertEqual(d.current(j["id"]), T)
+        self.assertNotIn(s.status1(triple_key(*s.subject_triple("s1"))), ("REVOKED", "BLOCKED", "PROVISIONAL"))
+        self.assertTrue(d.ok("s1"))
+        self.assertEqual((list(s.policy.get("D3", "gates")), list(s.policy.get("D3", "required_judgments")),
+                          list(s.evidence.required("s1"))), (["ordinary"], [], []))
+        self.assertEqual(d.a.qual("s1", w._value, d.base, d.j.nonind), T)
+        eligible = d.eligible_gate_decisions("s1", "ordinary")
+        if decision is None:
+            self.assertEqual(eligible, [])
+        else:
+            self.assertEqual(eligible, [decision["id"]])
+            self.assertEqual((s.record(decision["id"])["fields"]["qualification"], d.current(decision["id"])),
+                             ("QUALIFIED", T))
+        return d.gterm("s1", "ordinary", w._value), value(d)
+
+    def own_frame(self, f):
+        f.proposal()
+        f.prepare()
+        f.cutover(f.cutover_record())
+        j = frame_acceptance(f)
+        own = f.frame_support()
+        self.assertEqual((own.s.mode("s1"), own.s.prospective_tenure("s1")), ("NATIVE", True))
+        return j
+
+    def enacted(self, f):
+        f.review()
+        f.publish_change()
+        d = Support(f.state())
+        self.assertEqual((d.s.mode("s1"), d.s.prospective_tenure("s1"), d.s.h.checkpoint_key(d.s.n)["schema"]),
+                         ("NATIVE", False, 2))
+        return d
+
+    def test_c2_10_p_control_own_frame_and_enacted(self):
+        from ._fixtures import record
+        with fixture(GatedUngoverned) as f:
+            j = self.own_frame(f)
+            finding = record("FINDING", target={"units": ["s1"]}, actor=f.human(), fields={"materiality": "ROUTINE"})
+            self.assertIn(finding["id"], f.by_human(finding).admitted)
+            decision = f.admitted(f.decide(qualifying=[finding["id"]]))
+            self.assertEqual(decision["frame"], {"transformation": f.x})
+            self.assertEqual(self.ordinary(f.frame_support(), j, decision), (P, (P, None)), "own frame: P")
+            self.assertEqual(self.ordinary(self.enacted(f), j, decision), (P, (P, None)), "enacted: P")
+
+    def test_c2_10_f_control_own_frame_and_enacted(self):
+        with fixture(GatedUngoverned) as f:
+            j = self.own_frame(f)
+            self.assertEqual(self.ordinary(f.frame_support(), j), (F, (F, None)), "own frame: the gate missing, F")
+            self.assertEqual(self.ordinary(self.enacted(f), j), (F, (F, None)), "enacted: F")
 
 
 class Fence(TestCase):
