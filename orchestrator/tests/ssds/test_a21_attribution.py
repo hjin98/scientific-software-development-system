@@ -266,4 +266,3 @@ class GateCore(Decisions, Ledger):
         got = self.admit(signed)
         self.assertEqual((got.decision, got.admitted, got.refused), ("ACCEPT", (signed["records"][0]["id"],), ()),
                          got)
-
