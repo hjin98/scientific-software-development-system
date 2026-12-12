@@ -31,6 +31,18 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   (term (3) only for authority-bearing subjects), F-RR3-2 (`ADVERSE_CONSULTATION` moves to a derivation owner).
   The check accepted R13, A-10 and F-RR3-2, and R9's form-2 naming; B1, B2 and B4 completed R9 and A-8.
 
+**Revision 3e** (repairs blocker 1 of Sol's cross-family build review,
+`scratch-l9-2026-11-20/7b0-slice2/CODEX-RR-BUILD-REVIEW.md`; no SERIOUS CHALLENGE):
+- A-8's dependent walk named A21 subjects behind members that carry nothing (a non-acting pending import, a
+  superseded or an independently stale member), stopped at `record` premises, and dropped term (3)'s status records
+  on dependent lines. A-8 is restated: the walk follows only the support that carries the `P`
+  (`Support.carrying_members` and `carrying_premises`), `record` premises through `current(record)`, with the status
+  records on every term (3) line, and skips the support solve where A21 is not in force.
+- §7.4 gains A21-I6 (attribution) and §7.5 its mutants; M-guard's kill moves to A21-I6's guard cells. A first
+  depth-first form of the repaired walk let M-order survive A21-I5 (i) (its visit order happened to be sorted); the
+  walk is breadth first in `ACC` and basis order, and A21-I5 (i) kills M-order again. §11 item 16 is rewritten (its
+  "fails closed" was wrong) and item 12 follows.
+
 **Revision 3d** (labels text already edited; no new reading):
 - The slice-1 build and its repair edited §6 and the RR-5, RR-8 and RR-11 rows (commit `51e1373fe`). Revision 3d
   labels that text.
@@ -334,15 +346,32 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
   - `queries.status` already returns "provisional" for `valid = P`.
   - **The subject itself.** `queries.blocked(w, x)` adds a reason line when `reliance(s)` is set and `valid(s) == P`:
     "no acting acceptance: provisional under A21 term (n)", and for term (3) the status records `reliance` read.
-  - **Dependents.** Only when `valid(x) == P`, `blocked(w, x)` also adds one line for each `validity` basis entry of
-    `x`'s acceptances
-    (`w.d.acceptances(subject)`) whose subject `t` (`structure.subj(entry.target.unit)`) has `reliance(t)` set and
-    `valid(t) == P`: "provisional through <t>: no acting acceptance (A21 term (n))". So a brief and the inspector name
-    the subject whose missing acceptance makes the value provisional. The entry walk reuses the read `queries.stale`
-    already makes. If `t` is `P` but `reliance(t)` is not set, the walk continues through `t`'s own `validity`
-    entries at `P` (a visited set bounds it) until it reaches the A21 subjects, so a dependent two or more hops away
-    is named too. Each line names the A21 subject reached, not the intermediate ones. An `x` that is `T`, or `F` for
-    another cause, gets no dependent line.
+  - **Dependents (revision 3e).** Only when `valid(x) == P`, `blocked(w, x)` also names the A21 subjects reached
+    through the support that carries that `P` at the evaluated head and frame, read from the existing values and
+    basis semantics (§5.5's disjunction and `sat`), never from a list of potential dependencies:
+    - **Members.** `Support.carrying_members(x)`: the members of `ACC(x)` whose currency is `P`, in a satisfied term
+      at `P` (no term of the disjunction reaches `T`). A member that does not act (a pending or replaced frame
+      import or acceptance), is superseded, or is otherwise not current has currency `F` and carries nothing, so its
+      basis is not read. A member that is `T` while its term is `P` carries no basis entry.
+    - **Premises.** `Support.carrying_premises(r)`, for a record `r` at `P`: each `validity` entry whose `sat` is `P`
+      and whose subject `t` is `P`, and each `record` entry whose `sat`, that is `current(record)`, is `P`. So a
+      `record` premise is followed through `current(record)` to the entries that make that record `P` (§5.5
+      transmits `P` that way).
+    - **The walk.** From `x`'s carrying members, through premises. A subject `t` reached at `P` with `reliance(t)` set
+      is an A21 subject (no member of `ACC(t)` acts, so `j₀` carries its `P`), and the walk stops there. A subject at
+      `P` with no `reliance` is walked on through its own carrying members, and a record at `P` through its carrying
+      premises. A visited set over the `valid` and `current` nodes bounds it. The walk is breadth first, members in
+      `ACC` order and premises in basis order, so A21-I5 (i)'s fixture still visits its subjects in the reverse of
+      sorted order and kills M-order. Each line names the A21 subject reached,
+      not the intermediate ones: "provisional through <t>: no acting acceptance (A21 term (n))", and for term (3)
+      "; status records <ids>", the records `reliance(t)` read, in ledger order, as on the subject line.
+    - **Not followed.** Content and execution entries (an equivalence hop at `P`), standing entries, and the
+      required-kinds, evidence, gate, `status1` and `qual` factors read no subject's validity through a basis entry
+      and are not walked (§11 item 16).
+    - An `x` that is `T`, or `F` for another cause, gets no dependent line; `carrying_members` repeats the guard.
+    - **Activation.** Where A21 is not in force (`a19` false: frozen `/1`-`/3` and schema-1 `/4`) no `reliance`
+      exists, so `blocked` returns no A21 line without asking for the support solve. The output there was already
+      empty and stays byte-equal.
   - **Order (fixed, never set iteration).** The A21 lines follow the existing reasons. The subject line comes first,
     with its term (3) status records in ledger order. Then come the dependent lines, one per A21 subject reached,
     deduplicated and sorted by the subject unit id (the string `structure.subj(...)` returns). Sorting is chosen over ledger and basis order because
@@ -531,6 +560,19 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       that seed is replaced, never skipped silently. Each then renders `blocked(x)` and the core from the persisted
       ledger and asserts that the lines are sorted. Byte-equality of the cores across the seeds may be a secondary
       assertion. With fixed ids and pinned seeds the result is reproducible, not chance.
+  - **A21-I6 (attribution; revision 3e).** In `test_a21_attribution.py`, signed through Admission:
+    - **False paths.** Sol's extension of L13: `s1`'s only import, pending in a carrier's frame, has a `validity`
+      entry on `design`, an `UNGOVERNED` term (3) subject at `P`; at the head `blocked(s1)` holds only the subject
+      line, and in the import's own frame (where it acts and is `P`) it names `design` with its status record. A
+      superseded member and an independently stale member, each relying on another A21 subject, are not named.
+    - **Live indirect path.** `code`'s acceptance has a `record` entry on `c2`'s acceptance, which relies on
+      `guide` (term (1)); `blocked(code)` names `guide`, and `stale(code)` lists the `record` entry at `P`.
+    - **Term (3) provenance.** A dependent line for a term (3) subject carries its two status records in ledger
+      order.
+    - **Gate core.** A gated subject whose acceptance has a `record` premise as above: the second holder's core,
+      prepared by the production composition, holds the line, and Admission admits the signed decision.
+    - **Guards.** A subject blocked by an open challenge, whose member stays current at `P`, gets no dependent
+      line; L10's shape (`reliance` set, `valid` `F`) gets no subject line.
 - **Contrasts and replay (C2-14).**
   - `/1`-`/3` and schema-1 `/4` keep `F`.
   - `Support.static_deps` and `static_forced` are equal with and without A21 on the C2-1 fixture.
@@ -568,7 +610,10 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 | M-nonact, an acting non-current member replaced by `P` | L3, L4, X3, N3 |
 | M-activation, A21 also on schema-1 `/4` or `/1` | C2-14's contrasts (slice 2) |
 | M-inspect, `blocked`'s A21 lines dropped (subject or dependent leg) | A21-I1, A21-I2, A21-I3, A21-I4 |
-| M-guard, the dependent leg without `valid(x) == P` | A21-I3's `T` contrast |
+| M-guard, the `valid(x) == P` guard dropped (from the root and from `carrying_members`) | A21-I6's two guard cells. Since revision 3e A21-I3's `T` contrast no longer kills it: a `T` subject has a term at `T`, so `carrying_members` is empty without the guard. The root guard alone (M-guard-root) is killed by A21-I6's subject-line guard; `carrying_members`' copy alone is equivalent, since the walk asks it only for subjects already at `P` |
+| M-all-members, every `ACC` member's basis read whatever its currency (the pre-3e walk's first fault) | A21-I6's three false paths |
+| M-no-record, `record` premises not followed | A21-I6's live indirect path and gate core |
+| M-no-records, dependent lines without term (3)'s status records | A21-I6's term (3) provenance and L13 own-frame line |
 | M-order, dependent lines unsorted (in ledger, basis or walk order) or not deduplicated | A21-I5 (i), deterministically |
 | M-order-set, dependent lines in set iteration order (only if (ii) is built) | A21-I5 (ii), under its pinned seeds. It is not a required mutant control, since (ii) is optional; (i) is the required one |
 
@@ -673,10 +718,10 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
   - Check: a same-family check of slice 1.
 - **Slice 2: A21, all three legs.**
   - Builds: §5's slice-2 rows.
-  - Cells: E-1, L13 and L14, E-3 (X1-X9), L7, C2-1 to C2-13, C2-15; A21-I1 to A21-I5; C2-14's activation contrasts
+  - Cells: E-1, L13 and L14, E-3 (X1-X9), L7, C2-1 to C2-13, C2-15; A21-I1 to A21-I6 (I6 from revision 3e); C2-14's activation contrasts
     (`/1`-`/3` and schema-1 `/4` keep `F`), static-graph equality and structural guard (B5).
   - Mutants: §7.5's A21 rows, M-activation, M-inspect, M-guard and M-order included (and M-order-set if A21-I5 (ii)
-    is built).
+    is built); from revision 3e also M-all-members, M-no-record and M-no-records.
   - Pins: §7.6, slice 2, with the moved-pin list; slice 1's schema-2 `REREVIEW` modules re-run (N3); the gate-core
     modules run (`test_gate_core_slice2`, `test_gate_core_c1`, the six `test_gate_slice2b_*` modules and
     `test_gate_lift_l9h_stakeholders`), with any moved pin listed (R-B1).
@@ -716,7 +761,9 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     policy names required kinds. Whether any policy in use does is unexamined.
 11. A-10: no reconstructed ancestor outside D1-D4, even with an explicit policy minimum.
 12. A-8: a brief's section 6 lists the subjects its work touches. For each, `blocked` names the A21 subject that
-    makes it provisional, directly or through validity entries at `P` (SD-313's default, built as accepted).
+    makes it provisional, directly or through validity entries at `P` (SD-313's default, built as accepted). Since
+    revision 3e those are the entries of the support that carries the `P`, `record` premises included, and every
+    term (3) line names its status records (item 16).
 13. A20-9's built outcome (owner on a domained target): admitted, or refused with its pinned code.
 14. Revision 11's L10 entry for row 2's adverse leg ends at the build, for `/4` only.
 15. B3: RR-11's two edge variants (unknown authors: humans only; none: `WAITING`) are not executed. They need `UNKNOWN`
@@ -725,11 +772,19 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     2026-12-11. Residual risk is low: `REREVIEW` shares the item-level `REVIEW`'s `judged_authors` branch, RR-11
     asserts equal authors and judges, and m8 is killed. It is carried into slice 3's records and the Sol review as an
     unexecuted required variant.
-16. A-8's dependent walk (slice-2 check N4). The walk reads the bases of every member of `ACC`, as A-8 says,
-    including members that do not act (for example a pending frame import). So a subject at `P` can get a
-    "provisional through t" line naming an A21 subject `t` that only a non-acting member relies on, which is not the
-    cause of its `P`. This conforms to A-8's text and fails closed: it can over-name but never hides a cause, and a
-    line is emitted only when `valid(x) == P`. No cell reached it.
+16. A-8's dependent walk (slice-2 check N4; Sol's build review, blocker 1; repaired in revision 3e). The built walk
+    read the basis of every member of `ACC`, followed only `validity` entries and dropped term (3)'s status records
+    on dependent lines. So it named an A21 subject behind a member that does not act, is superseded or is
+    independently stale (a false reason, presented as one in a brief, the inspector and a signed gate core); it
+    omitted a subject reached through a `record` premise's `current(record)`; and it omitted term (3)'s provenance.
+    The earlier text called this fail-closed; it was not: a gate showing presents the line as a reason, and the walk
+    could also hide a cause. A-8 now walks only the support that carries the `P` (members and premises), with the
+    status records on every line, and `test_a21_attribution.py` pins the false paths, the record path, the
+    provenance and a gate core. The walk still does not follow a `P` carried by an equivalence hop on a content
+    entry, by an execution entry, or by a required judgment, an evidence obligation, a gate decision, `status1` or
+    `qual`; a subject made `P` only that way shows "provisional" with no A21 line, or with only the lines its other
+    carrying members give. Naming those is a broader inventory than A-8's "through validity entries at `P`" and is
+    left to A-8's owner; no cell reaches them.
 
 **Non-goals.** No Manual, catalogue, register or stakeholder-record text. No change to supersession, row 2 (a)'s
 behaviour, route 4, §13.7, the derived reconstruction status, Admission's codes or the static support graph. No new
