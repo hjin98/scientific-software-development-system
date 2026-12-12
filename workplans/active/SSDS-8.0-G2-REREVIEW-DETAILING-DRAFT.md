@@ -58,13 +58,22 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   from SD-313's default, withdrawn as SC-A8-CYC (revision 3i).
 
 **Revision 3j** (the same-family recheck of revision 3i, `scratch-l9-2026-11-20/RR-FIX-RECHECK4-CLAUDE.md`, blocker
-B1 and notes N1-N2; record `scratch-l9-2026-11-20/RR-FIX-EQPATH3-CLAUDE.md`; SC-A8-CYC stays open):
+B1 and notes N1-N2; record `scratch-l9-2026-11-20/RR-FIX-EQPATH3-CLAUDE.md`; SC-A8-CYC stays open). Its recheck,
+`scratch-l9-2026-11-20/RR-FIX-RECHECK5-CLAUDE.md`, is PASS. Its notes are applied by the coordinator:
+- N1: a pure-function cell pins the second pass.
+- N2: the time figures now include long paths.
+- N3: §4 A-8's "Order" now names the query's earlier spending.
+- N4: the budget value and the pass rule are both for SC-A8-CYC's owner, per §11 item 16.
+
+Revision 3j's changes:
 - **B1: one step budget per query.** Revision 3i bounded each search call, but one query made one call per `content`,
   `validity` or moved-unit read at `P` on its walk, so its cost was the budget times a number of reads bounded only by
   the ledger. Revision 3i's "small multiple" was unsupported and is withdrawn. Now `queries._provisional_reliance`
   (one `blocked` evaluation) creates one `support.SearchBudget` and passes it through `carrying_premises`,
   `entry_carriers` and `execution` to every `carrying_equivalences` call of that query.
-  - The searches of one query spend at most `EQUIVALENCE_STEP_BUDGET` (200,000) steps in all, about 0.07 s.
+  - The searches of one query spend at most `EQUIVALENCE_STEP_BUDGET` (200,000) steps in all: about 0.07 s on
+    short paths, and up to about 0.22 s on paths of tens of thousands of hops, since a step's cost grows with the
+    path length (the fifth recheck's N2).
   - Once it is spent, a later read still takes the linear path when its hops have no interior cycle; otherwise it is
     stopped at once (its unit gets the marker line).
   - A memo per `(unit, rev, cls)` in the same budget makes a repeated read free.
@@ -101,8 +110,8 @@ SERIOUS CHALLENGE SC-A8-CYC):
 - **Option (c), built provisionally pending SD-313's owner** (§4 A-8, §11 item 16). `Support.carrying_equivalences`
   calls `support.simple_path_hops`. Hops into the entry's revision, out of the current one and from a revision to
   itself are dropped. If the remaining relevant hops form no cycle (a linear test), the two linear searches give the
-  exact set. Otherwise an exact iterative search runs under `EQUIVALENCE_STEP_BUDGET` (200,000 steps, about 0.07 s;
-  per call here, per query since revision 3j).
+  exact set. Otherwise an exact iterative search runs under `EQUIVALENCE_STEP_BUDGET` (200,000 steps, about 0.07 s
+  on short paths and up to about 0.22 s on very long ones; per call here, per query since revision 3j).
   If the budget runs out, only certified hops are named, and `queries.blocked` ends with the marker line
   (`queries.BUDGET_STOP_LINE`). The marker is a reason string in the existing list: no wire construct, refusal code or
   schema change.
@@ -602,7 +611,8 @@ non-D1-D4 domain with an explicit `reconstruction_minimum`) and R9 (how a brief 
     the walk made stopped at its budget, one marker line per unit, sorted by unit id: "attribution incomplete: the
     equivalence search on <unit> stopped at its step budget; only hops found on a path that visits no revision twice
     are followed" (revision 3i, provisional under SC-A8-CYC). The search depends only on the admitted hops, their
-    ledger order and the budget, so the line is reproducible.
+    ledger order, the budget and, since revision 3j, what the query's earlier searches spent, which follows the
+    walk's fixed order; so the line is reproducible.
   - **Three consumers.**
     - The brief's section 6 (`render._open_states`, every subject the work touches).
     - The inspector's blocked query.
@@ -1165,8 +1175,9 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
           (catalogue §4.4's owner).
 
         (b) and (c) never show a false reason. Under (c), and under (b) if it bounds its search, the budget's value
-        decides whether the marker line appears, so it shapes signed gate cores: the ruling should fix the value or
-        bind it to the ruleset (revision 3j, the recheck's N1).
+        decides whether the marker line appears, so it shapes signed gate cores. So does the search's pass rule
+        (revision 3j's second pass). The ruling should fix both, or bind them to the ruleset (revision 3j: the
+        recheck's N1 and the fifth recheck's N4).
       - **Built provisionally: (c)**, which the coordinator recommends to the stakeholder.
         - `support.simple_path_hops` drops hops into the entry's revision, out of the current one and from a
           revision to itself (none lies on such a path), then keeps the hops between a revision reachable from the
@@ -1183,10 +1194,13 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
           left unspent (revision 3j). A repeated `(unit, rev, cls)` read in the same query is
           memoized and spends nothing. Once the budget is spent, a read whose hops have no interior cycle still takes
           the linear path; any other read is stopped at once.
-        - **The bound per query.** Searching spends at most 200,000 steps, about 0.07 s at the measured 0.32 µs a
-          step, whatever the number of reads. Beyond that, each distinct `(unit, rev, cls)` read at `P` costs one
+        - **The bound per query.** Searching spends at most 200,000 steps, whatever the number of reads. A
+          step costs about 0.32 µs on short paths, but `_PairSearch.viable` copies a set as long as the path at each
+          step, so the cost grows with path length: about 0.7 µs at 20,000 hops and 1.1 µs (0.22 s a query) at
+          60,000 (the fifth recheck's N2). Beyond that, each distinct `(unit, rev, cls)` read at `P` costs one
           `content` evaluation and one linear pass over that unit's hops (the fast path or the stop), as revision 3h's
-          form did. So a query's added work is O(K·H) plus the constant budget, for K distinct reads on its walk and H
+          form did. So a query's added work is O(K·H) plus the bounded budget (at most 200,000 steps, each up to
+          linear in the path length), for K distinct reads on its walk and H
           hops on a unit. A gate core and Admission's rebuild each make one query; a brief makes one per subject
           its work touches.
         - Within the budget the result is exactly the set on such paths. When the budget runs out, only certified
@@ -1201,7 +1215,9 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       (`ExactSearch`), a 30-rung ladder with a wall-clock and a step pin (`Ladder`), exact naming on a cyclic graph
       (`Cycles`), a stopped search's certified hops and marker line in `blocked` and in a signed gate core that
       Admission rebuilds (`BudgetStop`), and one step budget across the four searches of one query, with a time pin,
-      the memo and a signed core (`QueryBudget`). No cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution
+      the memo and a signed core (`QueryBudget`). `ExactSearch` also pins the second pass on its own: on
+      `fibonacci_graph(17)` it completes within the module budget, which a single pass does not (the fifth recheck's N1;
+      a one-pass mutant fails it). No cell reaches a disposition (`IMMATERIALITY`) at `P` or an execution
       entry's reads at `P`. Those channels are followed by the same helpers as the others but have no pinned cell,
       and M-no-qual survives for want of one.
 17. SERIOUS CHALLENGE, open (raised by the qualification repair, `scratch-l9-2026-11-20/RR-FIX-QUAL-CLAUDE.md`;

@@ -142,6 +142,19 @@ class ExactSearch(TestCase):
         self.assertEqual((got, complete), (exact, True))
         self.assertGreater(steps, 2 * EQUIVALENCE_STEP_BUDGET, "the margin over the budget")
 
+    def test_the_second_pass_decides_what_one_pass_leaves_open(self):
+        """Revision 3j's second pass (undecided pairs get the budget the first pass left), pinned on its own (the
+        recheck's N1): ``fibonacci_graph(17)`` completes exactly within the module budget, which a single pass does
+        not. The pass rule shapes signed output (the marker line), so a change to it must show here."""
+        from ssds.derivation.support import EQUIVALENCE_STEP_BUDGET, simple_path_hops
+
+        hops, cycle = fibonacci_graph(17)
+        last = max(b for _, _, b in hops)
+        wanted = {q for q, _, _ in hops}
+        got, complete, steps = simple_path_hops(hops, 0, last, wanted)
+        self.assertEqual((got, complete), (brute_force(hops, 0, last), True))
+        self.assertLessEqual(steps, EQUIVALENCE_STEP_BUDGET)
+
 
 class Chain(Ledger):
     """A NATIVE subject is accepted with a ``MIGRATION`` content entry on ``c2``'s first revision; ``c2`` then moves
