@@ -848,8 +848,8 @@ class Support:
         hop graph can have cycles. Where it has none, every such walk is simple and this is exactly the hops on a
         path that "visits no revision twice" (§4.4). Where an interior cycle exists, a hop on such a walk but on no
         simple path is named too: deciding membership in a simple path is NP-hard in general, the value is the same
-        over walks as over simple paths (a cycle never widens a bottleneck), and the reading is recorded for A-8's
-        owner (detailing §11 item 16). Linear in the hops: one forward and one backward search, no recursion."""
+        over walks as over simple paths (a cycle never widens a bottleneck), and the detailing author chose this
+        reading (detailing §11 item 16). Linear in the hops: one forward and one backward search, no recursion."""
 
         if self.content(unit, rev, cls, value) != P:
             return []

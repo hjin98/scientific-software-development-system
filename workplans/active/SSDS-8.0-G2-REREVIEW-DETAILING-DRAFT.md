@@ -2,7 +2,7 @@
 kind: ssds-build-detailing-draft
 protocol_version: 7.2.1
 status: proposed
-revision: 3g
+revision: 3h
 base: 1f5436bed3f5bab9274753a6168ad0b3b70cb379
 probe: eefab52e04368860514636d0537082b33c59efca
 ---
@@ -47,8 +47,9 @@ SERIOUS CHALLENGE):
 - Admission bounds no hop's direction (only that `from` and `to` existed), so a unit's hop graph can be cyclic. On
   an acyclic graph the new set equals the old one exactly. On a cyclic one, hops into the entry's revision and out
   of the current revision are still excluded, but a hop on an interior cycle is now named. Such a hop lies on a walk
-  but on no simple path, and deciding simple-path membership is NP-hard in general. This is an open question for
-  A-8's owner (§11 item 16), not a SERIOUS CHALLENGE: §4.4 defines the value, which is the same over walks.
+  but on no simple path, and deciding simple-path membership is NP-hard in general. The detailing author decides
+  that A-8 reads §4.4 over these walks, a disclosed over-naming confined to interior cycles (§11 item 16). This is
+  not a SERIOUS CHALLENGE: §4.4 defines the value, which is the same over walks.
 - New module `test_a21_walk_bounds.py`: a 30-rung ladder (2**30 paths) and a cyclic case.
 
 **Revision 3g** (the D4 qualification builder's repair of the RR-fix recheck's blocker R1 and note N1,
@@ -980,7 +981,7 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       argument also holds the result at `P`. Examples are a `QUALIFIED` decision whose own currency is `P`, and an
       `IMMATERIALITY` judgment at `P` beside the `P` cap of `max(P, disp(a))` (`dispute_carriers`, whose docstring
       revision 3g restates by the rule). This is the rule revision 3e already applied to members.
-    - **Equivalence hops on a cyclic hop graph (revision 3h; open for A-8's owner).** §4.4's value is a maximum over
+    - **Equivalence hops on a cyclic hop graph (revision 3h; decided by the D4 detailing author, revision 3h).** §4.4's value is a maximum over
       paths that visit no revision twice. Over walks it is the same value, since a cycle never widens a bottleneck.
       The chain rule names the hops of every path at `P`, which depends on which form of the expression is read.
       Admission does not keep a unit's hop graph acyclic: it checks only that `from` and `to` existed, and a
@@ -988,9 +989,14 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
       NP-hard in general. `carrying_equivalences` reads walks that leave the entry's revision only at the start and
       reach the current revision only at the end. On an acyclic graph that is exactly the simple-path set. With an
       interior cycle it also names a hop on such a walk but on no simple path (`test_a21_walk_bounds.Cycles`, hop
-      `r2 -> r1`); the recursive form did not. The owner decides whether attribution reads §4.4 over walks, or
-      needs another bounded rule. A cyclic hop graph is reachable only through admitted back hops, and no existing
-      cell has one.
+      `r2 -> r1`); the recursive form did not. **Decision:** A-8 reads §4.4 over these walks. A-8 is this
+      detailing's own realization of SD-313's default, not an accepted value, and §4.4's value is the same over
+      walks. A reason line must be computed in bounded time on every gate showing, and the exact simple-path set
+      has no polynomial algorithm in general. The cost is a disclosed over-naming. It is confined to a hop on an
+      interior cycle, which needs admitted back hops between recurring digests. Such a hop is itself a judgment at
+      `P` on a walk that attains the value. The lines may then name a subject reached only through such a hop.
+      No value, gate or obligation changes, because A-8 is explanation only. A later owner may choose another
+      bounded rule; the cyclic cell pins today's reading so that a change is visible.
     - **Cells.** `test_a21_attribution.py` pins the false paths, the record path, the provenance, a gate core and,
       since revision 3f, the required-judgment, gate-decision, evidence and equivalence channels and the walk
       through an A21 subject. `test_a21_walk_bounds.py` (revision 3h) pins a 30-rung ladder and the cyclic case. No

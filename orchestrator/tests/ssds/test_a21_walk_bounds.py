@@ -10,7 +10,7 @@ Admission (``_a21_fixture.Ledger``) and read from the real ``Support`` and ``blo
 - ``Ladder``: a chain of 30 rungs with two covering hops between each pair of revisions, so the number of paths
   doubles per rung. Every hop carries, both A21 subjects are named, and the query completes.
 - ``Cycles``: hops back into the entry's revision and out of the current revision lie on no path and are not named;
-  an interior back hop lies on a walk but on no simple path and is named, the reading recorded for A-8's owner
+  an interior back hop lies on a walk but on no simple path and is named, the reading the detailing author chose
   (detailing §11 item 16).
 """
 from ssds.derivation import F, P, queries
@@ -90,7 +90,7 @@ class Cycles(Chain):
     LEGACY subject: ``r1 -> r0`` (``back``, into the entry's revision), ``r3 -> r2`` (``out``, out of the current
     revision) and ``r2 -> r1`` (``loop``, an interior cycle). ``back`` and ``out`` lie on no walk the criterion
     admits and are not named. ``loop`` lies on the walk ``r0 r1 r2 r1 r2 r3`` but on no simple path; it is named
-    (the reading recorded for A-8's owner, detailing §11 item 16; the recursive form did not name it)."""
+    (the reading the detailing author chose, detailing §11 item 16; the recursive form did not name it)."""
 
     RUNGS = 3
     UNITS = Chain.UNITS + "".join(path_unit(u, kind="D3") for u in ("back", "out", "loop"))
