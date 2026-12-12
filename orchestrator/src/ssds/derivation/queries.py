@@ -463,13 +463,15 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
     """A21's inspectability (catalogue §5.5; SD-313's default): which subject's missing acceptance makes ``subject``
     provisional. Only where A21 is in force (A19's activation; elsewhere no ``reliance`` exists and the S2 solve is
     not asked for) and only when ``valid(subject) == P``. First the subject's own line, when ``j₀`` joins its
-    validity, with term (3)'s status records in ledger order. Then one line per A21 subject reached through support
-    that carries the ``P`` at this state's values (``Support.carrying_members`` and ``carrying_premises``): members of
-    a satisfied term whose currency is ``P``, and their ``validity`` entries on subjects at ``P`` and ``record``
-    entries on records at ``P``, walking on through subjects at ``P`` with no ``reliance`` of their own and through
-    records at ``P``. A member that does not act, is superseded or is not current carries nothing and is not read.
-    Each line names the A21 subject reached and, for term (3), its status records. The lines are deduplicated and
-    sorted by subject unit id, so the order depends on no ledger, basis or walk order (signed gate cores embed it)."""
+    validity, with term (3)'s status records in ledger order. Then one line per A21 subject reached through the nodes
+    that carry the ``P`` at this state's values: ``Support.carrying_support`` for a subject (members at ``P``,
+    required judgments, eligible gate decisions, assessments and disposition judgments at ``P`` in a term or ``qual``
+    at ``P``) and ``Support.carrying_premises`` for a record (``record`` entries, equivalence hops, ``validity``
+    subjects and execution reads at ``P``). A node at ``T`` or ``F`` carries nothing and is not read. The walk passes
+    through every subject and record at ``P``, A21 subjects included (``j₀``'s own factors can carry another A21
+    subject's ``P``). Each line names the A21 subject reached and, for term (3), its status records. The lines are
+    deduplicated and sorted by subject unit id, so the order depends on no ledger, basis or walk order (signed gate
+    cores embed it)."""
 
     if not a19(w.s):
         return []
@@ -482,9 +484,9 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
         out.append(f"no acting acceptance: provisional under A21 term ({own.term}){_status_records(own)}")
     reached: dict[str, Any] = {}
     seen: set[tuple[str, str]] = {("valid", subject)}
-    # Breadth first, members in ACC order and premises in basis order: the visit order is natural, and the sort
+    # Breadth first, support in reading order and premises in basis order: the visit order is natural, and the sort
     # below alone fixes the output order (A21-I5 (i) reverses it to kill an unsorted walk).
-    pending = deque(("current", rid) for rid in d.carrying_members(subject))
+    pending = deque(d.carrying_support(subject))
     while pending:
         node = pending.popleft()
         if node in seen:
@@ -497,8 +499,7 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
         reliance = d.reliance(key)
         if reliance is not None:  # no member of ACC(key) acts, and valid(key) == P: j0 carries it
             reached[key] = reliance
-        else:
-            pending += [("current", rid) for rid in d.carrying_members(key)]
+        pending += d.carrying_support(key)
     out += [f"provisional through {t}: no acting acceptance (A21 term ({reached[t].term})){_status_records(reached[t])}"
             for t in sorted(reached)]
     return out

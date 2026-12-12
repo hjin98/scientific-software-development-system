@@ -355,20 +355,36 @@ class Support:
                     frontier.append(target["to"])
         return best.get(current, F)
 
-    def execution(self, basis: dict[str, Any], value: Callable[[Node], int], frame: Frame | None = None) -> int:
+    def execution(self, basis: dict[str, Any], value: Callable[[Node], int], frame: Frame | None = None,
+                  trace: list[Node] | None = None) -> int:
         """``sat(execution E)`` (§4.1): re-resolve each recorded term; reads and widened entries by identity. A unit
         entry whose terms moved falls back to its content, by its role when the record is a frame's (§7.3, the
-        integration design I7; gate-lift plan §4.7, R59), as a ``content`` entry does."""
+        integration design I7; gate-lift plan §4.7, R59), as a ``content`` entry does.
+
+        ``trace`` (A-8 only): every read that returns ``P`` is appended, a moved unit's content as the equivalence
+        judgments carrying it (``carrying_equivalences``) and a bounding judgment as its node. The value is unchanged;
+        ``execution_current`` is a minimum, so when the result is ``P`` each read at ``P`` carries it."""
 
         def content_sat(unit: str, rev: str) -> int:
             ordinary = self.content(unit, rev, "CONSUMER:REALIZATION", value)
-            if frame is None:
-                return ordinary
-            in_frame = self.s.frame is not None and (self.s.frame.x.id == frame.x.id or (
-                frame.enactment is not None and self.s.frame.enactment == frame.enactment))
-            return role_sat(frame, unit, rev, in_frame, ordinary)
+            result = ordinary
+            if frame is not None:
+                in_frame = self.s.frame is not None and (self.s.frame.x.id == frame.x.id or (
+                    frame.enactment is not None and self.s.frame.enactment == frame.enactment))
+                result = role_sat(frame, unit, rev, in_frame, ordinary)
+            if trace is not None and result == P:  # a role gives T or F; P is the ordinary content's
+                trace.extend(self.carrying_equivalences(unit, rev, "CONSUMER:REALIZATION", value))
+            return result
 
-        return self.a.execution_current(basis, content_sat, value)
+        read = value
+        if trace is not None:
+            def read(node: Node) -> int:
+                got = value(node)
+                if got == P:
+                    trace.append(node)
+                return got
+
+        return self.a.execution_current(basis, content_sat, read)
 
     # -- validity (§5.5) ----------------------------------------------------------------------
 
@@ -683,8 +699,17 @@ class Support:
     def _terms(self, subject: str, acceptances: list[str], reliance: Reliance | None,
                value: Callable[[Node], int]) -> list[tuple[str | None, int]]:
         """The disjunction of ``valid(s)`` (catalogue §5.5): each member of ``ACC(s)`` with its term's value, and
-        A21's ``j₀`` as ``None`` when ``reliance`` is set. ``_valid`` takes their maximum; ``carrying_members``
-        reads which of them carry a ``P``."""
+        A21's ``j₀`` as ``None`` when ``reliance`` is set. ``_valid`` takes their maximum."""
+
+        return [(rid, min([currency, *(v for v, _ in factors)]))
+                for rid, currency, factors in self._members(subject, acceptances, reliance, value)]
+
+    def _members(self, subject: str, acceptances: list[str], reliance: Reliance | None,
+                 value: Callable[[Node], int]) -> list[tuple[str | None, int, list[tuple[int, tuple[str, str]]]]]:
+        """Each member of ``valid(s)``'s disjunction (``j₀`` as ``None``) with its currency and its term's other
+        factors, each as ``(value, channel)``: ``("judgments", kind)``, ``("gate", gate)`` or ``("evidence",
+        obligation)``. The term is the minimum of the currency and the factors (``_terms``); ``carrying_support``
+        reads the same factors to find what carries a ``P``."""
 
         s = self.s
         domain = s.view.structure.domain(subject)
@@ -694,65 +719,150 @@ class Support:
         members: list[tuple[str | None, int, Any]] = [(rid, value(("current", rid)), gates) for rid in acceptances]
         if reliance is not None:  # j0: kinds and evidence bind; gates by A19's mode rule, empty under term (3) (R-5)
             members.append((None, P, () if reliance.term == 3 else gates))
-        out: list[tuple[str | None, int]] = []
-        for rid, term, member_gates in members:
+        out = []
+        for rid, currency, member_gates in members:
+            factors: list[tuple[int, tuple[str, str]]] = []
             for kind in s.policy.get(domain, "required_judgments"):
-                term = min(term, max([value(("current", q)) for q in self.required_judgments(subject)
-                                      if s.record(q)["kind"] == kind] or [F]))
+                factors.append((max([value(("current", q)) for q in self.required_judgments(subject)
+                                     if s.record(q)["kind"] == kind] or [F]), ("judgments", kind)))
             for gate in member_gates:
-                term = min(term, self.gterm(subject, gate, value))
+                factors.append((self.gterm(subject, gate, value), ("gate", gate)))
             for obligation in s.evidence.required(subject):
-                term = min(term, self.a.ev(subject, obligation, value, self.base, self.j.nonind))
-            out.append((rid, term))
+                factors.append((self.a.ev(subject, obligation, value, self.base, self.j.nonind),
+                                ("evidence", obligation)))
+            out.append((rid, currency, factors))
         return out
 
     # -- A21's attribution (A-8; SD-313's inspectability default) ------------------------------------
+    #
+    # A node "carries" a P when its value is P and every expression between it and the value explained evaluates to P
+    # (S2 combines values by minimum and maximum only, so a read at P ties with the result). The helpers below
+    # read the same factors and entries the equations do, at this state's values; they never list a potential
+    # dependency whose value does not reach the result. A P that is no record's or subject's value (base or a
+    # triple's status from a PROVISIONAL S1 status, a QUALIFIED gate cap, an unavailable reference's cap, the cap of
+    # an undisposed failing assessment, j0 itself) carries through no node.
 
-    def carrying_members(self, subject: str) -> list[str]:
-        """The members of ``ACC(subject)`` whose own currency carries ``valid(subject) == P`` at this state's
-        values: no term of the disjunction reaches ``T``, the member's term is ``P``, and its currency is ``P``. A
-        member that does not act, is superseded or is otherwise not current has currency ``F`` and never carries; a
-        member that is ``T`` while its term is ``P`` carries through no basis entry. Empty unless
-        ``valid(subject) == P``. In ``acceptances``' order."""
+    def _solved(self, node: Node) -> int:
+        return self.values.get(node, F)
+
+    def carrying_support(self, subject: str) -> list[Node]:
+        """The nodes whose ``P`` carries ``valid(subject) == P``, deduplicated, in reading order. Empty unless
+        ``valid(subject) == P``.
+
+        When the disjunction's best term is ``P`` (none reaches ``T``), for each member whose term is ``P``: the member
+        itself when its currency is ``P`` (``("current", rid)``; ``j₀`` is no node), then each factor at ``P``
+        through ``factor_carriers``. A member that does not act, is superseded or is otherwise not current has
+        currency ``F``, so its term is ``F`` and it carries nothing. Then, when ``qual(subject)`` is ``P``, the
+        disposition judgments carrying it (``Assessments.qual_carriers``). The triple's status is an S1 fact."""
 
         if self.valid(subject) != P:
             return []
         owner = self.s.view.structure.subj(subject)
         acceptances = self.acceptances(owner)
         reliance = None if any(self.s.acts(rid) for rid in acceptances) else self.reliance(owner)
+        value = self._solved
+        out: list[Node] = []
+        members = self._members(owner, acceptances, reliance, value)
+        terms = [min([currency, *(v for v, _ in factors)]) for _, currency, factors in members]
+        if max(terms, default=F) == P:
+            for (rid, currency, factors), term in zip(members, terms):
+                if term != P:
+                    continue
+                if rid is not None and currency == P:
+                    out.append(("current", rid))
+                for v, channel in factors:
+                    if v == P:
+                        out += self.factor_carriers(owner, channel, value)
+        if self.a.qual(owner, value, self.base, self.j.nonind) == P:
+            out += [("current", d) for d in self.a.qual_carriers(owner, value, self.base, self.j.nonind)]
+        return list(dict.fromkeys(out))
 
-        def value(node: Node) -> int:
-            return self.values.get(node, F)
+    def factor_carriers(self, subject: str, channel: tuple[str, str], value: Callable[[Node], int]) -> list[Node]:
+        """For a factor of ``subject``'s term at ``P`` (``_members``' channel): the records whose currency carries it.
+        A required kind: its required judgments at ``P`` (the factor is their maximum). A gate: its eligible decisions
+        at ``P`` (the term is their minimum; a ``QUALIFIED`` cap is no record's value). An evidence obligation:
+        ``Assessments.ev_carriers``."""
 
-        terms = self._terms(owner, acceptances, reliance, value)
-        if max((term for _, term in terms), default=F) != P:
-            return []  # a term at T: valid's P comes from outside the disjunction
-        return [rid for rid, term in terms if rid is not None and term == P and value(("current", rid)) == P]
+        kind, key = channel
+        if kind == "judgments":
+            return [("current", q) for q in self.required_judgments(subject)
+                    if self.s.record(q)["kind"] == key and value(("current", q)) == P]
+        if kind == "gate":
+            return [("current", rid) for rid in self.eligible_gate_decisions(subject, key)
+                    if value(("current", rid)) == P]
+        return [("current", a) for a in self.a.ev_carriers(subject, key, value, self.base, self.j.nonind)]
+
+    def carrying_members(self, subject: str) -> list[str]:
+        """The members of ``ACC(subject)`` among ``carrying_support``: those whose own currency carries
+        ``valid(subject) == P``, in ``acceptances``' order."""
+
+        owner = self.s.view.structure.subj(subject)
+        carried = set(self.carrying_support(subject))
+        return [rid for rid in self.acceptances(owner) if ("current", rid) in carried] if owner else []
 
     def carrying_premises(self, rid: str) -> list[Node]:
-        """The premises through which ``current(rid) == P`` is carried by its basis (§5.5's ``sat``): a ``validity``
-        entry whose subject is ``P``, as ``("valid", subject)``, and a ``record`` entry whose record is ``P``, as
-        ``("current", record)``, each only where the entry's own ``sat`` is ``P``. Empty unless ``current(rid) == P``.
-        Content hops, execution and standing entries read no subject's validity and are not followed."""
+        """The nodes whose ``P`` carries ``current(rid) == P`` through its basis (§5.5's ``sat``), in basis order.
+        Empty unless ``current(rid) == P``. Only entries whose ``sat`` is ``P`` are read (the currency is the minimum
+        of ``base``, the offer currency and every ``sat``), each through ``entry_carriers``. ``base`` is an S0/S1
+        constant and the offer currency is ``T`` or ``F``, so neither carries a ``P`` through a node."""
 
         if self.current(rid) != P:
             return []
-
-        def value(node: Node) -> int:
-            return self.values.get(node, F)
-
+        value = self._solved
         out: list[Node] = []
         for entry in self.entries(rid):
-            mode, target = entry["mode"], entry["target"]
-            if mode not in ("validity", "record") or self.sat(entry, value, rid) != P:
-                continue
-            if mode == "record":
-                out.append(("current", target["record"]))
-                continue
-            subject = self.s.view.structure.subj(target["unit"])
+            if self.sat(entry, value, rid) == P:
+                out += self.entry_carriers(entry, value, self.frame_of(rid))
+        return list(dict.fromkeys(out))
+
+    def entry_carriers(self, entry: dict[str, Any], value: Callable[[Node], int], frame: Frame | None) -> list[Node]:
+        """For a basis entry whose ``sat`` is ``P``, the nodes carrying it: a ``record`` entry's record; a ``content``
+        or ``validity`` entry's equivalence judgments on a widest path at ``P`` (``carrying_equivalences``; a frame
+        role gives ``T`` or ``F``, so a ``P`` is the ordinary content's) and a ``validity`` entry's subject when it is
+        ``P``; an ``execution`` entry's moved units' equivalences and bounding judgments at ``P``. ``identity`` gives
+        ``T`` and ``standing`` reads a ``base`` (an S1 status): neither carries through a node."""
+
+        mode, target, cls = entry["mode"], entry["target"], entry["class"]
+        if mode == "record":
+            return [("current", target["record"])] if target["record"] in self.s.records else []
+        if mode in ("content", "validity"):
+            out = self.carrying_equivalences(target["unit"], target["rev"], cls, value)
+            subject = self.s.view.structure.subj(target["unit"]) if mode == "validity" else None
             if subject is not None and value(("valid", subject)) == P:
                 out.append(("valid", subject))
-        return out
+            return out
+        if mode == "execution":
+            trace: list[Node] = []
+            self.execution(target, value, frame, trace)
+            return trace
+        return []
+
+    def carrying_equivalences(self, unit: str, rev: str, cls: str, value: Callable[[Node], int]) -> list[Node]:
+        """For ``content(unit, rev, cls) == P`` (§4.4's widest equivalence path): the covering equivalence judgments
+        at ``P`` on a path from ``rev`` to the current revision whose every hop is at least ``P``, visiting no
+        revision twice (as ``content`` walks). Each such path has width ``P``, so each of its ``P`` hops carries
+        it; a hop off every such path does not. In ledger order."""
+
+        if self.content(unit, rev, cls, value) != P:
+            return []
+        current = self.s.cur(unit)
+        hops = []
+        for q in self.equivalences(unit):
+            target = self.s.record(q)["target"]
+            if covers(target["class"], cls) and value(("current", q)) >= P:
+                hops.append((q, target["from"], target["to"]))
+        on_path: set[str] = set()
+
+        def walk(at: str, path: tuple[str, ...], visited: frozenset[str]) -> None:
+            if at == current:
+                on_path.update(path)
+                return
+            for q, source, to in hops:
+                if source == at and to not in visited:
+                    walk(to, path + (q,), visited | {to})
+
+        walk(rev, (), frozenset({rev}))
+        return [("current", q) for q, _, _ in hops if q in on_path and value(("current", q)) == P]
 
 
 def _triple_of(target: dict[str, Any]) -> tuple[str, str, str] | None:
