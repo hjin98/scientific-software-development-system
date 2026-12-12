@@ -9,6 +9,7 @@ policy; ``search`` returns ``CANDIDATE`` items only.
 
 from __future__ import annotations
 
+from collections import deque
 from typing import Any
 
 from ssds import analyzers
@@ -481,9 +482,11 @@ def _provisional_reliance(w: Any, subject: str) -> list[str]:
         out.append(f"no acting acceptance: provisional under A21 term ({own.term}){_status_records(own)}")
     reached: dict[str, Any] = {}
     seen: set[tuple[str, str]] = {("valid", subject)}
-    pending: list[tuple[str, str]] = [("current", rid) for rid in d.carrying_members(subject)]
+    # Breadth first, members in ACC order and premises in basis order: the visit order is natural, and the sort
+    # below alone fixes the output order (A21-I5 (i) reverses it to kill an unsorted walk).
+    pending = deque(("current", rid) for rid in d.carrying_members(subject))
     while pending:
-        node = pending.pop()
+        node = pending.popleft()
         if node in seen:
             continue
         seen.add(node)
