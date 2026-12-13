@@ -41,7 +41,8 @@ Node = tuple[str, str]
 EQUIVALENCE_STEP_BUDGET = 200_000
 
 #: The node kind ``Support.carrying_equivalences`` appends, as ``(BUDGET_STOP, unit)``, when its search stopped at the
-#: step budget: the hops named are certified, and some other hop at ``P`` may carry too (``queries.blocked``'s marker).
+#: step budget with an asked pair no found path certified (revision 3m): the hops named are certified, and some other
+#: hop at ``P`` may carry too (``queries.blocked``'s marker).
 BUDGET_STOP = "equivalence-budget-stop"
 
 
@@ -935,7 +936,8 @@ def simple_path_hops(hops: list[tuple[str, str, str]], rev: str, current: str, w
     for a route ``b .. current`` around it. A found path certifies every pair on it. Each pair may spend the budget
     left divided by the pairs left; a second pass gives the pairs whose share ran out, in the same order, the budget
     the first pass left unspent, divided the same way (revision 3j: with one budget per query, a share that is never
-    reclaimed would leave most of it unused). A pair still undecided after both passes makes ``complete`` false: then
+    reclaimed would leave most of it unused). A pair still undecided after both passes, one whose own search ran out
+    in both and that no found path certified (revision 3m), makes ``complete`` false: then
     ``certified`` holds only hops seen on a found path, never one that was not. Within the budget the result is
     exactly the hops on such a path. ``steps`` never exceeds ``budget``; with no budget left, a graph that needs the
     search is stopped at once."""
@@ -977,7 +979,10 @@ def simple_path_hops(hops: list[tuple[str, str, str]], rev: str, current: str, w
             if path is not None:
                 certified.update(zip(path, path[1:]))
         asked = undecided
-    return {q for pair in certified for q in pairs[pair] if q in wanted}, not asked, budget - left
+    # complete when no asked pair is left undecided: a pair whose share ran out in the second pass is decided
+    # after all if a later pair's path certified it (revision 3m)
+    still_open = [pair for pair in asked if pair not in certified]
+    return {q for pair in certified for q in pairs[pair] if q in wanted}, not still_open, budget - left
 
 
 def _reached(start: str, edges: dict[str, dict[str, None]]) -> set[str]:

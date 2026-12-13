@@ -24,6 +24,9 @@ decides a graph without an interior cycle in linear time. Otherwise it searches 
 - ``QueryBudget``: four acceptances of the gated subject each read one search on that graph from a different
   revision. One query spends at most the budget across all four, finishes within a time pin, names only certified
   hops, shows the marker, reuses a repeated read, and its signed core is admitted.
+- ``ExactSearch``'s late-certificate cell and ``LateCertificate`` (revision 3m, the final check's B1): a pair whose
+  share ran out in the second pass and that a later pair's path certified is decided, so the result is complete and
+  no marker line is shown, by ``blocked`` or in a signed core.
 
 The ledger cells are signed through the real Admission (``_a21_fixture.Ledger``) and read from the real ``Support``,
 ``blocked`` and gate-core owners.
@@ -83,6 +86,15 @@ def fibonacci_graph(m):
     hops = [(f"s{i}", i, i + 1) for i in range(m)] + [(f"k{i}", i, i + 2) for i in range(m - 1)]
     hops += [("c1", m, m + 1), ("c2", m + 1, m + 2), ("c3", m + 2, m), ("end", m, m + 3)]
     return hops, {"c1", "c2", "c3"}
+
+
+#: Revision 3m's late certificate, from ``r2`` to ``r1`` (found by a seeded search over small multigraphs for a
+#: result the pre-3m completion flag got wrong; the build record keeps the search). ``q3`` runs into the entry's
+#: revision and is dropped; ``r0 -> r3 -> r0`` is the interior cycle, so ``q5`` lies on no path visiting no revision
+#: twice. In the second pass ``r3 -> r1`` runs out of its 5-step share before ``r0 -> r3`` certifies it.
+LATE = [("q0", "r2", "r0"), ("q1", "r3", "r1"), ("q2", "r0", "r3"), ("q3", "r3", "r2"), ("q4", "r0", "r1"),
+        ("q5", "r3", "r0")]
+LATE_BUDGET = 26
 
 
 def brute_force(hops, rev, current):
@@ -154,6 +166,23 @@ class ExactSearch(TestCase):
         got, complete, steps = simple_path_hops(hops, 0, last, wanted)
         self.assertEqual((got, complete), (brute_force(hops, 0, last), True))
         self.assertLessEqual(steps, EQUIVALENCE_STEP_BUDGET)
+
+    def test_a_pair_certified_after_its_share_ran_out_is_decided(self):
+        """Revision 3m (the final check's B1): on ``LATE`` with a budget of ``LATE_BUDGET`` steps, pair ``r3 -> r1``
+        runs out of its share in both passes, and in the second pass the later pair ``r0 -> r3`` finds the path
+        ``r2 r0 r3 r1``, which certifies it. Every asked pair is then decided, so the result is complete and exact,
+        and the reversed hop order (which certifies ``r3 -> r1`` before it is visited) gives the same certified set
+        and completion. The pre-3m flag, which read the second pass's list of exhausted pairs and not the
+        certificates, gave ``complete`` false here and true in the reversed order."""
+        from ssds.derivation.support import simple_path_hops
+
+        wanted = {q for q, _, _ in LATE}
+        exact = brute_force(LATE, "r2", "r1")
+        self.assertEqual(exact, {"q0", "q1", "q2", "q4"})
+        got, complete, steps = simple_path_hops(LATE, "r2", "r1", wanted, LATE_BUDGET)
+        self.assertEqual((got, complete, steps), (exact, True, LATE_BUDGET), "the whole budget is spent")
+        got_r, complete_r, _ = simple_path_hops(LATE[::-1], "r2", "r1", wanted, LATE_BUDGET)
+        self.assertEqual((got_r, complete_r), (got, complete), "the reversed hop order")
 
 
 class Chain(Ledger):
@@ -392,3 +421,48 @@ class QueryBudget(Adversarial):
         self.assertEqual((a21_lines(reasons), reasons[-1]), ([THROUGH.format("tt", 1)], marker("c2")))
         core_reasons = self.signed_core()
         self.assertEqual((a21_lines(core_reasons), core_reasons[-1]), ([THROUGH.format("tt", 1)], marker("c2")))
+
+
+class LateCertificate(Adversarial):
+    """Revision 3m through the real owners: ``LATE`` admitted over ``c2``'s four revisions (``r2 r0 r3 r1``, first to
+    current; every hop relies on ``tt``) and carrying ``guide``'s acceptance. With the query's budget set to
+    ``LATE_BUDGET`` (a test-only setting of ``SearchBudget``'s default, read by the production ``blocked`` and gate-core
+    owners and by Admission's rebuild), the search spends the whole budget and decides every asked pair, so
+    ``carrying_equivalences`` names exactly the hops on a path visiting no revision twice with no ``BUDGET_STOP``
+    node, and neither ``blocked`` nor the signed core (which Admission rebuilds and admits) shows the marker line.
+    The pre-3m completion flag appended the node and showed the line here."""
+
+    RUNGS = 3
+
+    def test_a_late_certificate_shows_no_marker_in_a_signed_core(self):
+        from unittest import mock
+
+        from ssds.derivation.support import BUDGET_STOP, SearchBudget, simple_path_hops
+
+        j, revs = self.chain("guide")
+        at = dict(zip(("r2", "r0", "r3", "r1"), revs))
+        made = {}
+        for name, a, b in LATE:  # one request each, so ledger order is LATE's
+            made[name] = self.hop(at[a], at[b], "tt")
+            self.hops(made[name])
+        self.admitted(self.decide(qualifying=[self.finding()["id"]]))
+        d = self.d()
+        self.assertEqual([d.current(h["id"]) for h in made.values()], [P] * len(made))
+        self.assertEqual((d.current(j["id"]), d.valid("guide"), d.reliance("guide")), (P, P, None))
+        ids = {h["id"]: name for name, h in made.items()}
+        hops = [(q, d.s.record(q)["target"]["from"], d.s.record(q)["target"]["to"]) for q in d.equivalences("c2")]
+        self.assertEqual([ids[q] for q, _, _ in hops], [name for name, _, _ in LATE], "ledger order is LATE's")
+        named = {made[name]["id"] for name in ("q0", "q1", "q2", "q4")}
+        search = simple_path_hops(hops, revs[0], revs[-1], set(ids), LATE_BUDGET)
+        with mock.patch.object(SearchBudget.__init__, "__defaults__", (LATE_BUDGET,)):
+            carriers = self.carriers(revs)
+            reasons = queries.blocked(self.w(), "guide")["reasons"]
+            core_reasons = self.signed_core()
+        # all four observations first, so a failure shows each of them (the pre-3m flag gave False, True, True, True)
+        self.assertEqual((search[1], (BUDGET_STOP, "c2") in carriers, marker("c2") in reasons,
+                          marker("c2") in core_reasons), (True, False, False, False),
+                         "complete; no BUDGET_STOP node; no marker in blocked; none in the signed core")
+        self.assertEqual(search, (named, True, LATE_BUDGET), "the whole budget is spent")
+        self.assertEqual(carriers, [("current", q) for q in d.equivalences("c2") if q in named])
+        for shown in (reasons, core_reasons):
+            self.assertEqual(a21_lines(shown), [THROUGH.format("tt", 1)])

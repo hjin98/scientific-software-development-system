@@ -60,6 +60,19 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   3h put forward a walk reading for A-8 on cyclic hop graphs as a D4 decision; it is not a D4 reading but a departure
   from SD-313's default, withdrawn as SC-A8-CYC (revision 3i).
 
+**Revision 3m** (the Codex Sol final check's blocker B1, `scratch-l9-2026-11-20/7b0-slice2/CODEX-RR-FINAL.md`; record
+`scratch-l9-2026-11-20/RR-FIX-EQPATH4-CLAUDE.md`). `simple_path_hops` read `complete` from the second pass's list of
+pairs whose share ran out, so a pair that ran out and was then certified by a later pair's found path still made the
+search incomplete: a false marker line in `blocked` and in signed gate cores, depending on hop order. It now reads
+`complete` from the asked pairs that no found path certified. The budget, the share rule and the two-pass rule (SD-315)
+are unchanged, and the named hops are unchanged; only the completion flag, and with it the `BUDGET_STOP` node and marker
+line, changes where every asked pair was in fact decided. `test_a21_walk_bounds` pins it on a six-hop witness at a
+26-step budget (`ExactSearch`, both hop orders) and through `carrying_equivalences`, `blocked` and a signed core that
+Admission rebuilds and admits (`LateCertificate`, the same graph over `c2`'s revisions with the query budget set to 26
+steps by the test alone). With the old flag both cells fail, and the signed cell shows the false `BUDGET_STOP` node and
+marker line in all three places. Per §8, the fix stays under `/32`: the line is unintegrated, and no showing made with
+`/32` exists outside test fixtures. §11 item 16 is updated.
+
 **Revision 3l** (item 164, SD-318; no code or test change). SC-RR-CONTAIN is answered for this build: the build is
 not held for it, and the strand is a recorded claim limit of this build and of the integrated row 2 (a) route. It stays
 open for its owner, Manual §10/§13.7, with SD-165 and SD-268 (a) co-affected; an amendment draft is follow-up work,
@@ -1079,7 +1092,9 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 - **One bump.** `DERIVATION_VERSION` goes `ssds-derivation/31` -> `/32` in slice 1, the first production change. No
   branch at the base claims `/32` (checked with `git log --all -S`). Slices 2 and 3 keep `/32`, because the line is
   integrated as one. If slice 2 were integrated separately after slice 1, it would take the next unused value at its
-  integration.
+  integration. Revision 3m's completion-flag repair changes signed bytes only against this
+  unintegrated line's own earlier builds, so it stays under `/32`: no showing made with `/32` exists outside test
+  fixtures.
 - **What replay must show** (RR-15, A20-8, C2-14). On `/4` at both schemas for `REREVIEW`, and on schema-2 `/4` for
   A21, a cold replay equals a warm checkpoint at these heads:
   - before and after a revocation;
@@ -1268,8 +1283,10 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
           linear in the path length), for K distinct reads on its walk and H
           hops on a unit. A gate core and Admission's rebuild each make one query; a brief makes one per subject
           its work touches.
-        - Within the budget the result is exactly the set on such paths. When the budget runs out, only certified
-          hops are named, a `BUDGET_STOP` node reaches `queries.blocked`, and its marker line is shown (§4 A-8,
+        - Within the budget the result is exactly the set on such paths. The search is incomplete only when an asked
+          pair is still undecided after both passes: its own search ran out of its share in both, and no found path
+          certified it (revision 3m; a pair certified by a later pair's path is decided). Then only certified hops
+          are named, a `BUDGET_STOP` node reaches `queries.blocked`, and its marker line is shown (§4 A-8,
           "Order").
       - **Scope.** Only A-8's attribution on hop graphs with an interior cycle. No value, gate or obligation depends
         on it. Without an interior cycle, (c) gives the exact set, which equals the recursive form's.
