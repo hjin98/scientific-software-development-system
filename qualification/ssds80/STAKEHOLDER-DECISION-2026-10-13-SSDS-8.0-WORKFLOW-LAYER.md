@@ -2611,6 +2611,10 @@ The decision:
   - SC-RR-CONTAIN stays open for its owner, Manual §10/§13.7, with SD-165 and SD-268 (a) co-affected. An amendment draft
     resolving it is follow-up work; it is not decided here.
 
+Provenance: the last clause of SD-318's second bullet was reworded at `fb4f12fb77`, before integration, from "they flip
+if the amendment adopts the coverage-basis reading" to the present text, after the same-family recheck's N1
+(`RR-FIX-RECHECK-M4-B1642AE4-CLAUDE.md`). The clause is the author's prediction, not part of the stakeholder's choice.
+
 Not yet accepted: the `REREVIEW`/A20/A21 build, which waits on one Codex Sol check of the production delta since its
 recheck, and the build's acceptance.
 
