@@ -2578,6 +2578,42 @@ The decisions:
 Not yet accepted: the `REREVIEW`/A20/A21 build, which waits on m4 (SD-314), one Codex Sol check of the production delta
 since its recheck, and the build's acceptance.
 
+**164. SERIOUS CHALLENGE SC-RR-CONTAIN (2026-12-12).**
+
+Closing m4 under SD-314 (commit `6ed1283a`, cells `test_rereview_build.ContainedMove4` at both schemas), the builder found
+the item 17 strand on a history admitted through signed Admission in which every review content entry is `EXACT`. Part
+`o1`'s review covers the output `records.body` through its `EXACT` entry on the containing unit `records`, which accepted
+text admits (SD-165, C19 (a); integration design I2, `SSDS-8.0-G2-INTEGRATION-DESIGN.md` l.675-678; SD-268 (a)). Another
+plan's `MIGRATE` item then changes only the manifest scope of `records.body`. Catalogue §1.5's `cid` includes the term
+arguments, so `records.body`'s revision moves while `records`'s does not. The part's review stays current, both parts stay
+`DISCHARGED`, and the item-level wait of Manual §13.7 ("waits while a part's outputs have moved"; `workflow.py`
+`_item_level_route`) never ends: no `REREVIEW` for form 1, and for row 2 (a) a lost item-level `PASS` with no `REVALIDATE`.
+The item stays `OPEN` with no route. The same-family check (`RR-FIX-CHECK-M4-CLAUDE.md`) could not falsify the strand and
+re-owned it to Manual §10/§13.7. The wait itself predates the build: at the integrated base `1f5436be`, row 2 (a)
+(SD-242) already held it (`workflow.py` l.1535-1536); the build (`5f0347f890`) moved it into `_item_level_route` and
+extended it to `REREVIEW` forms 1 and 2. So SD-314's second consequence holds for `CoveredMove4`'s history, not for this
+one. The author asked in the session:
+
+> A new SERIOUS CHALLENGE (SC-RR-CONTAIN) in the REREVIEW/A20/A21 build has been confirmed by the check. Setup: a review's EXACT entry on a container unit covers its member output, which accepted text allows (SD-165, I2). Another plan then changes only the member's manifest scope. The member's revision moves but the container's doesn't. The part stays discharged, Manual §13.7's 'wait while a part's outputs have moved' never ends, and the item is stuck open with no route. The same wait already exists in integrated code for row 2(a) (SD-242); this build extends it to REREVIEW. Owner: Manual §10/§13.7. How should it be handled?
+
+The options shown were "Claim limit + amendment later (Recommended)", "Amend now: coverage basis" and "Amend now: member
+move reopens". The stakeholder answered:
+
+> Claim limit + amendment later (Recommended)
+
+The decision:
+- **SD-318 (SC-RR-CONTAIN):** the build is not held for this challenge.
+  - The strand is recorded as a claim limit of the `REREVIEW`/A20/A21 build and of the integrated row 2 (a) route: when a
+    term-only change moves a contained output's revision but not its covering container's, the item-level wait does not
+    end and the item stays `OPEN` with no route.
+  - The `ContainedMove4` cells pin today's behaviour as observed, not endorsed. They close m4 (route (a)); they flip if
+    the amendment adopts the coverage-basis reading.
+  - SC-RR-CONTAIN stays open for its owner, Manual §10/§13.7, with SD-165 and SD-268 (a) co-affected. An amendment draft
+    resolving it is follow-up work; it is not decided here.
+
+Not yet accepted: the `REREVIEW`/A20/A21 build, which waits on one Codex Sol check of the production delta since its
+recheck, and the build's acceptance.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
