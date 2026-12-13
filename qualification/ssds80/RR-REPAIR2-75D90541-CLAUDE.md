@@ -227,7 +227,7 @@ failure):
 - The `c8b738655` and `1cccce200` partial runs are in the first repair record.
 - **`75d905410`: complete** (untracked `scratch-l9-2026-11-20/rr-suite-75d90541/`, 2026-12-12 04:57-11:17 CST).
 
-RESULT AT 75d9054104: 293 modules, all exit 0; 5380 tests, 0 failures, 0 errors, 11 skips, 5 expected failures.
+RESULT AT 75d9054104: 293 modules, all exit 0; 5386 tests (the per-module `Ran` counts summed; 5380 as first filed, corrected after Codex Sol's final check), 0 failures, 0 errors, 11 skips, 5 expected failures.
 Later commits change only `qualification/ssds80/*.md`, which no SSDS test reads.
 
 The one-pass mutant of revision 3j's second-pass pin was rerun by the coordinator at that code and retained in

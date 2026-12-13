@@ -2,7 +2,7 @@
 kind: ssds-build-detailing-draft
 protocol_version: 7.2.1
 status: proposed
-revision: 3l
+revision: 3m
 base: 1f5436bed3f5bab9274753a6168ad0b3b70cb379
 probe: eefab52e04368860514636d0537082b33c59efca
 ---
@@ -37,7 +37,7 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
     co-affected. An amendment draft resolving it is follow-up work and is not decided (owner item, §11 item 17).
 
   RR-7's m4 is closed by route (a) (§7.5). `ContainedMove4` pins today's behaviour as observed, not endorsed, and
-  would flip under the coverage-basis reading. Route (b) is moot under accepted containment (§11 item 17).
+  would flip under any amendment that ends the wait. Route (b) is moot under accepted containment (§11 item 17).
 - **Open blockers and dispositions.** The RR-fix check's blocker 1 (A-8's carrying channels) is repaired and merged
   (revision 3f (A-8); §4 A-8, §11 items 12 and 16). The RR-fix recheck's R1 is repaired in revision 3g: every A21
   `/4` `NATIVE` cell, term (3) included, now starts from a deployed-mode genesis (§7.1). Revision 3f's claim that no
@@ -48,8 +48,9 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   `Recut` family's plan carrier is now reached from a deployed genesis; `ItemLevelBuild4`'s `"*"` `NATIVE` premise,
   the `/1`-`/3` `NATIVE` contrasts and X4's `UNCLASSIFIED` mode are source-bound stops, each refusal pinned in a cell
   (§7.1). Item 163 accepts these stops with their claim limits (SD-316) and records the newly-declared-subject
-  question for the Manual §7.6/§19.4 owner, with S-46 affected, undecided (SD-317). Acceptance waits on one Codex
-  Sol check of the production delta since its recheck, and then the build's acceptance (item 164).
+  question for the Manual §7.6/§19.4 owner, with S-46 affected, undecided (SD-317). Codex Sol's final check of the
+  production delta (`CODEX-RR-FINAL.md`) was NO-PASS on one blocker, B1 (a stale completion flag in the A-8 search),
+  repaired in revision 3m. Acceptance waits on Sol's narrow recheck of B1, and then the build's acceptance.
 - **Stop rules a builder must apply** (§10): a cell whose premise cannot be built through the real owners (A21's X7,
   R18 and the new fence cell, A20-9's fixture, RR-14's and A20-7's `/2` and `/3` fixtures) is never replaced by seeded facts or patched owners; the build stops and returns
   to the owner named. The same holds if a new public refusal code, wire construct or system ID appears needed.
@@ -860,7 +861,7 @@ This table replaces revision 2's. Rows marked "as revision 2" keep its discrimin
 | RR-4 fresh adverse re-review, as revision 2 | a `NO_PASS` bound to `REREVIEW` is admitted; the `REVIEW` reads `REFUSED`; `REREVIEW` ends; no part: route 4 `COORDINATE(plan)`; part: that part's route; after its revocation `REREVIEW(target, original answer)` returns with the same identity, the preference excluding both revoked judges | `test_rereview_build.py` |
 | RR-5 S-30 (ii), as revision 2 | a passing sibling (a human's unbound PASS, or a `REREVIEW`-bound PASS) under an open blocking challenge: no `REREVIEW`; a result from a task issued before the challenge is refused (§6); `DISMISSED` gives `DISCHARGED`; `UPHELD` re-derives `REREVIEW`, `READY`; `PROVISIONAL` outside an override listing `REVIEW` suppresses too. A `RISK_OVERRIDE` does not reach an item-level target (`provisional_allowed` scopes by the target's subjects and items, which it has neither of; this predates the build, row 2 (a) shares it, and it is an owner item for §10.5's provisional scope), so the override cell pins `OPEN` and no `REREVIEW`. The `DISCHARGED_PROVISIONAL` leg is reached through policy (`[workflow] provisional_kinds = ["REVIEW"]`): the `REVIEW` reads `DISCHARGED_PROVISIONAL` and `REREVIEW` ends (build repair 1, B2) | same |
 | RR-6 sibling lost for another term, as revision 2 | a `BLOCKED` sibling that also fails a basis or context term, and a superseded `BLOCKED` sibling, suppress nothing: `REREVIEW` is derived | same |
-| RR-7 moved outputs, as revision 2 | a part re-integrates before, and separately after, the revocation: no `REREVIEW`, §13.7's wait, item `OPEN`; the new target's `REVIEW` is `READY`. **C3 discriminator on an all-`EXACT` history (revision 3k, m4; SD-314):** `records` is a composite with member `records.body`; part `o1`'s review covers `records.body` through its `EXACT` entry on `records` (I2's containment); form 1 is due; another plan's `MIGRATE` item integrates a manifest-only rescope of `records.body` inside `records`. Pinned first: every content entry of every review `EXACT`; the output moved and its container did not; integrated outputs, target and item-level `REVIEW` unchanged; both parts `DISCHARGED`, part `o1`'s review current; route `item-level-review`; answer the revoked record; no objection, no `REVALIDATE`. Then no `REREVIEW`. The end state (no derived route, also for row 2 (a) without revocation) is pinned as observed, not endorsed, and would flip under the coverage-basis reading: SC-RR-CONTAIN, a recorded claim limit of this build and of the integrated row 2 (a) route (SD-318; §11 item 17). m4 is closed by route (a). **`CoveredMove4` (revision 3e/3f), relabelled by SD-314:** the same discriminator and row 2 (a) strand through non-`EXACT` (`CONSUMER:REVIEW`) output entries kept current by an `EDITORIAL` equivalence: derivation on a history Admission should refuse (its review minimum checks coverage, not class; a D4 Admission owner item) | same (`ContainedMove4`, `CoveredMove4`, both schemas) |
+| RR-7 moved outputs, as revision 2 | a part re-integrates before, and separately after, the revocation: no `REREVIEW`, §13.7's wait, item `OPEN`; the new target's `REVIEW` is `READY`. **C3 discriminator on an all-`EXACT` history (revision 3k, m4; SD-314):** `records` is a composite with member `records.body`; part `o1`'s review covers `records.body` through its `EXACT` entry on `records` (I2's containment); form 1 is due; another plan's `MIGRATE` item integrates a manifest-only rescope of `records.body` inside `records`. Pinned first: every content entry of every review `EXACT`; the output moved and its container did not; integrated outputs, target and item-level `REVIEW` unchanged; both parts `DISCHARGED`, part `o1`'s review current; route `item-level-review`; answer the revoked record; no objection, no `REVALIDATE`. Then no `REREVIEW`. The end state (no derived route, also for row 2 (a) without revocation) is pinned as observed, not endorsed, and would flip under any amendment that ends the wait: SC-RR-CONTAIN, a recorded claim limit of this build and of the integrated row 2 (a) route (SD-318; §11 item 17). m4 is closed by route (a). **`CoveredMove4` (revision 3e/3f), relabelled by SD-314:** the same discriminator and row 2 (a) strand through non-`EXACT` (`CONSUMER:REVIEW`) output entries kept current by an `EDITORIAL` equivalence: derivation on a history Admission should refuse (its review minimum checks coverage, not class; a D4 Admission owner item) | same (`ContainedMove4`, `CoveredMove4`, both schemas) |
 | RR-8 other ends, as revision 2 | a human's unbound covering PASS on the target discharges the `REVIEW` and ends `REREVIEW`; an earlier adverse objection that stands again ends it, through the route rather than C4: it reopens the part it names (route `partitioned:*`), so the item-level `REVIEW` is no longer derived and no `REREVIEW` remains (C4 never decides; build repair 1, B1); once the item-level `REVIEW` is no longer derived (an AMEND of the item or a PARTITION answering route 4 before revocation, or a new target), no `REREVIEW`. An AMEND that changes only the plan's Objective keeps the item and its target, so after the revocation form 1 derives `REREVIEW(target, A)` | same |
 | RR-9 chained history, as revision 2 | revoke A, then `REREVIEW`, then a replacement PASS P bound to it, then challenge P (open: no `REREVIEW`), then `UPHELD` (P revoked): `REREVIEW(target, A)` again, the preference excluding A's and P's judges, and a third PASS completes; the `DISMISSED` branch completes with no new review; P stale with no part moved re-derives `REREVIEW(target, A)` and no `REVALIDATE(P)`. P has no `supersedes`, so it is off the answer's chain and (a) derives nothing | same |
 | **RR-10 supersession (amended)** | **H1 control:** no `REREVIEW`; route 4's `COORDINATE` beside `ADJUDICATE_DISAGREEMENT(A1)`. **Unrevoked answer (F-A20-2):** a human's adverse A1, never revoked, superseded by its author's passing S, S revoked. Pin: A1 stands; `o` `REFUSED`; the item routes `COORDINATE:item-level-no-part`. Exactly two `ADJUDICATE_DISAGREEMENT` obligations target `{record: A1}`, with distinct identities and distinct `params["vetoes"]`: one is H1's veto (the part's agent `PASS` on its `transformation` target, `CLEAR`), the other is S (the human's item-level `PASS`, `REVOKED`, unsuperseded). Observed at the base by a scratch probe (not committed). No `REVALIDATE` and no `REREVIEW` are derived. **H2:** A20-1 on `/4`; on `/1`-`/3`, the strand (A20-7). **H3, three variants:** A20-4. **Owner:** A20-9 | probe (updated), `test_rereview_build.py` |
@@ -1010,7 +1011,7 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
 | m1, no `REREVIEW` (the interim) | RR-1 to RR-3, A20-1 |
 | m2, derived on `/1`-`/3` | RR-14, A20-7 |
 | m3, C5 dropped | RR-5, RR-9 |
-| m4, C3 dropped | closed by route (a) (SD-318): RR-7's all-`EXACT` C3 discriminator (`ContainedMove4`, `ContainedMove4Schema2`, revision 3k: both fail at the no-`REREVIEW` assertion). They pin today's behaviour as observed, not endorsed, and would flip under the coverage-basis reading. `CoveredMove4` also kills it, on a history SD-314 refuses; the two earlier RR-7 cells and every other cell do not (§11 item 17) |
+| m4, C3 dropped | closed by route (a) (SD-318): RR-7's all-`EXACT` C3 discriminator (`ContainedMove4`, `ContainedMove4Schema2`, revision 3k: both fail at the no-`REREVIEW` assertion). They pin today's behaviour as observed, not endorsed, and would flip under any amendment that ends the wait. `CoveredMove4` also kills it, on a history SD-314 refuses; the two earlier RR-7 cells and every other cell do not (§11 item 17) |
 | m5, C4 dropped | RR-4, RR-8 |
 | c2p, C2 without its `DISCHARGED_PROVISIONAL` member (slice-1 recheck) | none: equivalent to C5 by source. Any answer current at `P` is unsuperseded, unvetoed, not `REVOKED` and not lost, so it satisfies C5, which already suppresses. `Provisional4` pins the end state but cannot tell C2's member apart. Disclosed with m4 and m5, whose survival slice 1 reports as equivalent on the reachable histories |
 | m6, `HUMAN` holder for a human's answer | RR-3 |
@@ -1352,7 +1353,7 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
         claim limit of this build and of the integrated row 2 (a) route: when a term-only change moves a contained
         output's revision but not its covering container's, the item-level wait does not end and the item stays
         `OPEN` with no route. The `ContainedMove4` cells pin today's behaviour as observed, not endorsed; they close
-        m4 (route (a)) and flip if the amendment adopts the coverage-basis reading. Revision 3k's three-option
+        m4 (route (a)) and flip under any amendment that ends the wait. Revision 3k's three-option
         question is answered and removed.
       - **Owner item: Manual §10/§13.7 amendment for SC-RR-CONTAIN (SD-318).** SC-RR-CONTAIN stays open for that
         owner, with SD-165 and SD-268 (a) co-affected. An amendment draft resolving it is follow-up work, not
@@ -1361,7 +1362,7 @@ All in the A21 module unless noted, on activated schema-2 `/4`.
     - **m4 (S-30 B-ii): closed by route (a).** `ContainedMove4` and `ContainedMove4Schema2` discriminate on an
       admissible all-`EXACT` history. The m4 mutant (C3 dropped) fails both at the no-`REREVIEW` assertion, and the
       unmutated build passes them. The check confirmed it independently (both classes: no-op 4 OK, mutant 4 failed).
-      They pin today's behaviour as observed, not endorsed, and would flip under the coverage-basis reading (SD-318).
+      They pin today's behaviour as observed, not endorsed, and would flip under any amendment that ends the wait (SD-318).
       - **Route (b), recorded as moot under accepted containment coverage.** It would apply only if each
         judged-content piece had to carry its own `EXACT` entry, which accepted text does not require. Kept as a
         source note: let `o` be an item-level `REVIEW` that reaches C3 with `cur(u) != out(p)[u]` for an output `u`

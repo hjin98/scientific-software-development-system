@@ -2606,8 +2606,8 @@ The decision:
   - The strand is recorded as a claim limit of the `REREVIEW`/A20/A21 build and of the integrated row 2 (a) route: when a
     term-only change moves a contained output's revision but not its covering container's, the item-level wait does not
     end and the item stays `OPEN` with no route.
-  - The `ContainedMove4` cells pin today's behaviour as observed, not endorsed. They close m4 (route (a)); they flip if
-    the amendment adopts the coverage-basis reading.
+  - The `ContainedMove4` cells pin today's behaviour as observed, not endorsed. They close m4 (route (a)); they flip under
+    any amendment that ends the wait.
   - SC-RR-CONTAIN stays open for its owner, Manual §10/§13.7, with SD-165 and SD-268 (a) co-affected. An amendment draft
     resolving it is follow-up work; it is not decided here.
 
