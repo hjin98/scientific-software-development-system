@@ -174,6 +174,17 @@ class FrameAcceptor(unittest.TestCase):
         self.assertTrue({H} < authors and "UNKNOWN" not in authors, authors)
         self.assertEqual(judges, (O, FRESH))
 
+    def test_an_author_recorded_after_the_candidates_base_is_excluded(self) -> None:
+        """``H`` integrates the pending candidate's revision, and it is then set back: ``H`` is still its author."""
+
+        sc = ledger()
+        x, _, _ = submit(sc, {"pkg/a.py": "a = 5\n"}, agent("m"), "t0")
+        before, judges = routed(sc, x, "s1")
+        self.assertEqual(judges, (H, O, FRESH))
+        sc.integrate({"pkg/a.py": "a = 5\n", "other.md": "# Other\n"}, H, "t1")  # more than X, so not X itself
+        sc.integrate({"pkg/a.py": "a = 1\n"}, agent("b"), "t2")
+        self.assertEqual(routed(sc, x, "s1"), (before | {H}, (O, FRESH)))
+
     def test_a_policy_naming_only_humans_offers_no_agent(self) -> None:
         sc = ledger(acceptors=(H, O))
         x, _, _ = submit(sc, {"pkg/a.py": "a = 4\n"}, agent("m"), "t0")
