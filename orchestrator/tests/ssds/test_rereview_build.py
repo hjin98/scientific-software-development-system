@@ -360,14 +360,15 @@ class Cells(Tools):
 
     # -- RR-7: moved outputs ------------------------------------------------------------------------------------------
 
-    def moved_and_reintegrated(self):
+    def moved_and_reintegrated(self, route_prefix="partitioned:"):
         self.foreign({"records.md": "# Records\nmoved by someone else\n"})
         self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
         w = self.w()
         self.assertEqual((self.rereviews(w), w.items.all[0].discharge()), ([], "OPEN"), "§13.7's wait (C3)")
         self.assertNotIn(self.o.id, [o.id for o in w.obligations])
         self.assertEqual(self.revalidations(w), [])
-        self.assertTrue(w.items.all[0].route.route.startswith("partitioned:"))
+        route = w.items.all[0].route.route
+        self.assertTrue(route.startswith(route_prefix), route)
         self.issued0, self.x0 = self.work_part(0, {"records.md": "# Records\nThe part, again.\n"})
         w = self.w()
         new = w.items.all[0].item_level_target
@@ -399,7 +400,7 @@ class Cells(Tools):
         """RR-7: the adverse answer, then the part moves and re-integrates, then the answer is revoked: no
         ``REREVIEW``."""
         a = self.answer_item(outcome="NO_PASS")
-        self.moved_and_reintegrated()
+        self.moved_and_reintegrated("COORDINATE:item-level-no-part")
         self.revoke(a["id"])
         self.assertEqual(self.rereviews(), [])
 
