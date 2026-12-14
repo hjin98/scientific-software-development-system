@@ -15,6 +15,7 @@ from dataclasses import replace
 from ssds.admission.checks import on_merits
 from ssds.admission.request import EntryInvalid
 from ssds.content import decl_to_json
+from ssds.derivation.state import F, T
 from ssds.ledger.read import transformation_id, with_id
 
 from . import test_gate_lift_l3d as l3d
@@ -826,14 +827,17 @@ class ExternalCarrier(l8i.SignedCarrier):
 class ExternalInAFrame(unittest.TestCase):
     def test_14_60_external_records_in_a_pending_candidates_frame(self) -> None:
         """Q14, the open ADMITTED-frame rule for ``EXTERNAL_*`` (8c-ii's check, N1). A characterization, not an accepted
-        rule: no text requires the admitted frame, and both kinds are admitted in a real pending candidate's. Nothing
-        effective follows: the admitted state's reliance is unchanged, and an admitted-frame import cannot rest on the
-        frame's consultation."""
+        rule: no text requires the admitted frame, and both kinds are admitted in a real pending candidate's. While it
+        is pending the admitted state's reliance is unchanged, and an admitted-frame import cannot rest on the frame's
+        consultation. Once it integrates, the framed import counts, as any frame acceptance does."""
 
         with holder(ExternalCarrier) as f:
-            f.state = f.derive
-            f.prepare_change("item", l8i.NESTED, l8i.PROMOTED)
-            frame = {"transformation": f.x}
+            parent = f.acceptance("s1")
+            promoted, _ = f.prepare_change("item", l8i.NESTED, l8i.PROMOTED)
+            f.review()
+            f.acceptance("p", frame=promoted, basis=f.source_basis(parent))
+            frame, admitted_state = {"transformation": f.x}, f.state
+            f.state = f.derive  # the external helpers read a derivation
 
             def sent(rec):
                 return f.composed().admit(f.issuer.sign(f.request(
@@ -849,10 +853,10 @@ class ExternalInAFrame(unittest.TestCase):
             before = f.derive().valid("model")
             imported = with_id({**f.importing(observed["id"]), "frame": frame})
             self.assertIn(imported["id"], f.as_human(imported).admitted)
-            self.assertEqual(f.derive().valid("model"), before, "a frame record acts in its frame only")
-            effective = f.importing(observed["id"])
-            self.assertIn(effective["id"], f.as_human(effective).admitted)
-            self.assertGreater(f.derive().valid("model"), before, "the admitted-frame import does act")
+            self.assertEqual((before, f.derive().valid("model")), (F, F), "pending: it acts in its frame only")
+            f.state = admitted_state
+            f.publish_change()
+            self.assertEqual(f.derive().valid("model"), T, "integrated: no admitted-frame import exists, and it counts")
 
 
 if __name__ == "__main__":

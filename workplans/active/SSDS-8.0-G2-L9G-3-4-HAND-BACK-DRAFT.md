@@ -141,7 +141,7 @@ class `C`, method `t`.
   `AUTH_ROLE_KIND`: the bound role's template permits no `COORDINATION_DECISION` (§12.3). Observed first, then read.
 - **R-L9g4-7 (Q13 G-5; owner L8j, SD-200).** A request base before the issue position is refused by nothing on its own.
   The L8j detailing's recheck calls the two positions "independent lower bounds", and SD-200 refuses only a scope break.
-  Observed first, then read; a base and issue on either side of a break was not run.
+  Observed first, then read. With a break between base and issue the proposal is refused `REF_BASE` (the closing check's probe).
 - **R-L9g4-4 (#43/#44).** Recorded as **historical-only**, as #36 is: facts about the rules at `1b4f00de`, which SD-225's
   interim replaced. #45 is the current-rule counterpart. No HEAD test may demand the broken output.
 
@@ -349,7 +349,7 @@ check could not hold, not that the write scope was exceeded.
 - **Disposed by SD-304 (c):** Q13 E-6 and H-4's positive (SD-111); the A12 cases.
 - **Residual:** nine rows, unexecuted and **not named by SD-304**. Each needs a disposition before R8's last prerequisite
   is met (§6.2, S12). The last column says what was read at the source for this revision; the first drafts copied the
-  accounts' older reasons, and three of those were false (the checks' R1 to R3).
+  accounts' older reasons, and four of those were false (the checks' R1 to R4).
 
 | Case | Owner | Why unexecuted, and where that was read |
 |---|---|---|
@@ -359,7 +359,7 @@ check could not hold, not that the write scope was exceeded.
 | Q15-38: periodic binding-health check | SD-82 / SD-129 | Not built: `report_availability` (`dispatcher/realize.py:360`) has no production caller |
 | Q15: step 11's genesis `approval` grammar and `revisions` resume | Q-G3 (SD-107, SD-122, SD-143) | Gated on the permission request |
 | Q11/Q15: the D5 object-member registry (§10) | Disclosure | Never built; closure is shown field by field |
-| Phase G §4: a candidate frame with a non-empty adopted set `A` | A12 / I11 (SD-70, Q-G7 (a)) | Every integration is refused `SCHEMA_UNSUPPORTED` until A12 (`engine.integration_frame`). SD-304 (c) names "the A12 cases"; this is a separate account row |
+| Phase G §4: the **integration** of a candidate whose own adopted set `A` is not empty | A12 / I11 (SD-70, SD-161) | Refused `SCHEMA_UNSUPPORTED` on every branch until A12 (`engine.integration_frame`). The L9g detailing keeps this apart from "the six A9-G27 cases", so SD-304 (c) is not read as naming it |
 | 441cf5c N8 "until adopted", for a delta that changes a kind or domain | A12 / F16 | Refused `SCHEMA_UNSUPPORTED`: no record expresses the old owner's release (`structural.py:214-215`) |
 | Q12 2b-13e: S-24's production pin | L10 | Assigned to L10 by the G2 S-24 row |
 
@@ -373,11 +373,12 @@ check could not hold, not that the write scope was exceeded.
 | Q14 14.159 | **Pinned** under R-L9g4-6: `AUTH_ROLE_KIND` |
 | Q15-48: the integration-refusal set | **Pinned:** the exact set, RP-63b's, under R-L9g4-1 |
 | RP-71.1/72.2, the U→L pair | **Built** (above) |
+| Phase G §4: the **frame** of such an adopting candidate, and its review | **Bound:** `test_gate_lift_l7e::AdoptingX` (the decided review, and the integration's refusal unmoved, empty and merged). S-8 and L3's R32 supplied what the frame had waited for |
 
 - **Executed, with accepted text still to settle** (questions for the next Manual batch, not unexecuted cases):
   - Q14's `ADMITTED`-frame rule for `EXTERNAL_*`. Both kinds are **admitted** in a real pending candidate's frame and refused
-    in a frame no result fixes. Nothing effective follows from the framed record, and F1 refuses both kinds on the real
-    ledger. Pinned as a characterization: `test_gate_lift_l9g4_residual::ExternalInAFrame`. No accepted text requires
+    in a frame no result fixes. While the candidate is pending, the admitted state does not change. Once it integrates, a
+    framed import counts, as any frame acceptance does (`valid` goes `F` to `T`). F1 refuses both kinds on the real ledger. Pinned as a characterization: `test_gate_lift_l9g4_residual::ExternalInAFrame`. No accepted text requires
     the admitted frame; whether one should is the question (N37).
   - Q13 B-1 to B-15: catalogue §8.4 allocates no token for F-GR29's refusals; the exact reasons are pinned.
   - Q13 H-9 (6): GR29 reads from silence that the transition's signer needs no designation; pinned as a characterization.
@@ -391,7 +392,7 @@ check could not hold, not that the write scope was exceeded.
 revision's first draft left them out; the same-family check found that. 44 rows: **5** bound to existing tests, **35**
 built, **4** not at their expected value (#42 twice, #69) or blocked (N8's kind delta). The per-case table, with expected values,
 limits and the mutations tried, is `L9G4-RESIDUAL-12B41B5B-CLAUDE.md` §2-§3 in `qualification/ssds80/`. The cells are
-`test_gate_lift_l9g4_residual` (30 tests). Summary:
+`test_gate_lift_l9g4_residual` (30 tests; a 31st covers the `EXTERNAL_*` frame). Summary:
 
 | Legs | State |
 |---|---|
@@ -489,8 +490,8 @@ and D25 change content.
 | **N33** | **New.** SD-316: the premises pinned as source-bound stops (`ItemLevelBuild4`'s widened `NATIVE`, the `/1`-`/3` `NATIVE` contrasts, X4's `UNCLASSIFIED`) are bounded evidence; l3c's widened genesis is a pre-existing owner item | SD-316; l3c owner |
 | **N34** | **New.** SD-317: whether a subject newly declared over `NATIVE` bytes needs an acceptance is open; today it is `NATIVE` at once and can be `P` on status records alone | SD-317; Manual §7.6/§19.4 owner |
 | **N35** | **New.** A provisional override cannot reach an item-level target; no cell covers `IMMATERIALITY` or execution reads at `P` | S-30 (ii), §10.5 owner; gate-lift revision 240 |
-| **N37** | **New.** An `EXTERNAL_*` record is admitted in a pending candidate's frame; no accepted text says whether it should be | §3.3; next Manual batch |
 | **N36** | **New.** F-L9G4-2: acceptance of a D3 or D4 subject that its own carrier changed is routed to a human only, though the accepted authorship rule would allow a fresh agent | §3.3; S15 |
+| **N37** | **New.** An `EXTERNAL_*` record is admitted in a pending candidate's frame, and an import there makes the external unit valid once the candidate integrates; no accepted text says whether either should be | §3.3; next Manual batch |
 
 There are now **37** disclosures (revision 3: 27). Revision 4 closes N19 and N25, changes N7, N10, N16, N21-N24, N26
 and N27, and adds N28-N37. The closed ones stay listed for their trace.
@@ -569,7 +570,11 @@ checks stay blocking for the behavior they qualify; only their accounting can co
   (F-L9G4-1; the account legs of §3.3). Record: `qualification/ssds80/L9G4-CHECK-662DA165-CLAUDE.md`.
 - **Recheck** (`0f234357`): both blockers closed, NO-PASS on one row (RP-71.1/72.2's U→L pair was buildable). **Diff check**
   (`e0470e09`): NO-PASS on two more rows (F-5; the `EXTERNAL_*` frame). Cause: the table copied older reasons unprobed.
-  Every row was then re-read at its source, which moved eight out of the list. Record: `qualification/ssds80/L9G4-RECHECK-0F234357-CLAUDE.md`.
+  Every row was then re-read at its source, which moved nine out of the list. **Closing check** (`7601d1c7`): NO-PASS on
+  two statements (the adopting frame is executed; a framed import counts after integration), corrected here.
+- **New and changed cells of these repairs, run alone, all OK:** `RP-71.1/72.2-U`; `Section19L8i::test_promotion_destination_freeze`;
+  `Section19L8j::test_envelope_base_before_issue`; `Section15::test_cutover_source_mode_finding`; `ExternalInAFrame`;
+  14.159's and 14.60's cells. The changed modules are owed whole, with the full suite. Record: `qualification/ssds80/L9G4-RECHECK-0F234357-CLAUDE.md`.
 - Relied on, not rerun: the build's records (`qualification/ssds80/RR-*`); PG12-Q's records; revision 2's carrier runs.
 - Realized results: these are synthetic signed fixture trajectories. No scientific result was produced or reviewed.
 - Variants: one repair of F-L9G4-1 was written; its two cells were also run on the unrepaired code and fail there. The

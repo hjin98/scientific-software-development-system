@@ -232,3 +232,93 @@ whose reason is "not built" were checked by reading, not by a run.
   row's stated reason. Data: fixture ledgers only, no held-out data. Lineage: continues my two rounds on this step; their counts
   stand and are not repeated here. My first F-5 script also ran six imported test methods by accident (all OK), which I do not
   count as evidence. The author's own trials are known to me only from the records.
+
+## Closing check 7601d1c7
+
+**NO-PASS.** R2 and R3's cases are now executed, and every new or repinned cell is sound. Two statements in §3.3 are still
+false: **R4** (the adopted-`A` frame is not unexecuted) and **R5** (a framed import does take effect). Both need text and small test
+changes. No SERIOUS CHALLENGE, and no production defect was shown. The diff changes no production file.
+
+### Blocking
+
+**R4. "Phase G §4: a candidate frame with a non-empty adopted set `A`" is executable, and existing cells already execute it.** The
+reason given ("Every integration is refused") is true of the integration, not of the frame. Phase G §4 made the frame wait for the
+gate lift and for `A`'s element form. Both came: gate-lift S-8 settles the form, and L3's R32 admits a result with an `A`. I ran
+`test_gate_lift_l7e::AdoptingX`'s fixture (signed, `/1`):
+
+- the frame exists, with no structural finding;
+- `records`' scope in the frame holds the adopted file, and its `entry_deltas` row reads `ADOPTED`;
+- the key is quarantined in the admitted state and not in the frame;
+- `REVIEW(X)` is admitted, is current in the frame and discharges its obligation.
+
+`AdoptingX`'s own four tests already cover the decided review and the `SCHEMA_UNSUPPORTED` refusal on the empty, unmoved and merge
+branches; `test_gate_lift_l4b::…test_an_adopting_rebase_frame_waits_for_a12` covers the rebase frame. Repair: bind the frame to these cells
+(ideally with an assertion on the frame's structure), and keep only what does wait: an adopting **integration**, until A12
+(SD-161). Say whether SD-304 (c)'s "A12 cases" already covers that. If it does, eight rows remain.
+
+**R5. "Nothing effective follows from the framed record" is false once X integrates.** On the new cell's own `ExternalCarrier`, with
+the carrier completed and published:
+
+| Records | `valid("model")` while X is pending | After X integrates |
+|---|---|---|
+| Admitted consultation, import in X's frame | 0 (F) | **2 (T)**; the import is current |
+| Neither (control) | 0 | 0 |
+| Consultation in X's frame, import in X's frame citing it | the import is refused, `REF_RECORD` | 0 |
+
+That is how any frame acceptance behaves, so it may well be right. But N37 asks whether the frame should be allowed, and the reader
+is told that it has no effect. `ExternalInAFrame`'s docstring ("Nothing effective follows") and its assertion message ("a
+frame record acts in its frame only") say the same. Repair: state the effect in §3.3 and N37, correct both texts, and extend the cell
+through the integration. My last section listed this as not examined.
+
+### 1. The nine rows
+
+| Row | Result |
+|---|---|
+| Runs that read an `EXTERNAL` unit | Holds (read): no basis is derived for such a run, and a pin term is refused |
+| `RECONSULT` under F1 | Holds: neither answer kind is in F1's accepted kinds; a consultation was refused when run |
+| Non-git pins | Holds (read): `NotAGitPin` before any read |
+| Q15-38 | Holds: `report_availability` has no caller |
+| Step 11 | Holds (read): Q-G3 is still deferred |
+| D5 registry | Holds: nothing in `orchestrator/src` |
+| Phase G §4, adopted `A` | **Fails: R4** |
+| N8, kind or domain delta | Holds. Run with a kind delta: a signed, attested `ABSORB` is refused `SCHEMA_UNSUPPORTED`. Restoring the declaration does release it |
+| S-24's production pin | Holds (read): assigned to L10 |
+
+### 2. The moved rows
+
+- **F-5, G-5, `ExternalInAFrame`, 14.159, Q15-48, 14.60:** all pass (6 tests, 60 s). Three one-line mutants were each killed by their own
+  cell: no freeze on the prospective triple; a base before the issue refused; a framed `EXTERNAL_*` refused. 14.159 and Q15-48 now pin
+  exact codes, so they discriminate by construction. `ExternalInAFrame` stops too early (R5).
+- **F-9: the binding is fair.** Cutover and promotion use the same filter (`_prospective_candidate`). I also ran the case in L8i's own
+  shape (`LegacyRebase`: a concurrent admitted change to `p`'s scope after its prospective acceptance). The proof stops counting, and integration is
+  refused (`ENACTMENT_MISSING`, `OBLIGATION_PREDICATE_UNMET`, `STALE_RETAINED`). That would make a cheap direct cell; optional.
+- **H-9 (6), GR29's tokens, §18.1, GR27:** fairly called wording questions. GR27's quotation is accurate.
+- **R-L9g4-6: supported** by catalogue §12.3 and §8.3 step 3. **R-L9g4-7: supported** by L8j's detailing itself, not only its
+  recheck. I ran the leg it says was not run: with the base before a scope break and the issue after it, the proposal is refused `REF_BASE`; based at
+  the issue, it is admitted. Both readings change no behaviour or accepted text, so they are within a D4 author's authority.
+
+### 3. N37, counts, S12
+
+- **N37:** the question is right; its stated effect is not (R5).
+- **37 disclosures:** correct, N1 to N37, closed ones included. N37 is listed before N36.
+- **Nine rows:** correct as listed, until R4 is applied. But **nine** rows left the list, not eight (18 before, 9 now): F-5, F-9, G-5,
+  14.159, Q15-48, the `EXTERNAL_*` frame, GR29's tokens, H-9 (6), and §18.1 with GR27. Correct §7.
+- **S12:** its three categories fit the other eight rows. They fit the ninth only as an adopting integration.
+- Minor: §3.3 still gives `test_gate_lift_l9g4_residual` 30 tests; it has 31. §7 records no run of this revision's new cells.
+
+### Not examined
+
+The full suite and the large modules as a whole; F-5 under `PROVISIONAL` and `REVOKED`; the frame cases on `/3` and `/4`; an adverse consultation in
+X's frame after X integrates; a domain-only N8 delta. Rows marked "read" were not run.
+
+### Required answers for this step
+
+- **Material findings:** R4 and R5. The miscounts are minor. I launched no agents.
+- **Realized results or gate evidence:** yes, synthetic signed-fixture runs that bear on L9g.4's acceptance; no scientific result.
+  Null envelope: examined were the whole diff, the six new or changed tests, the nine rows and the moved rows, as marked above. Not examined: the list
+  above.
+- **Variants:** no analysis or model variant. One unchanged candidate, plus one scratch copy of its source holding three one-line
+  mutants, each aimed at one cell and all killed. Four scratch scripts with five cases: the adopted frame; G-5 across a break; F-9 in L8i's shape and
+  the N8 kind delta; the framed import through integration (three arms). Criterion: whether the row's or cell's statement holds. Data: fixture
+  ledgers only, no held-out data. The last script was written after the new cell had passed, because it stops before integration. Lineage: continues my three earlier sections on
+  this step, whose counts stand and are not repeated. The author's own trials are known to me only from the records.
