@@ -103,8 +103,9 @@ class `C`, method `t`.
   limits kept.
 - **SC-F-REBASE-REVIEW-1** (SD-268, option (D)). Its (a), (b) (end 9) and (c) are built on `/4` (gate-lift
   revisions 219 and 221). Revision 221 keeps the entry open for partitions; that case is SD-282's end 10, built and
-  qualified (revision 230). Proposed: **close its original `/4` legs only**: the pending carrier's relabel (SD-268) and
-  the partition (SD-282). Not closed by it: §10's interim residual on `/1`-`/3` (N5), and SC-RR-CONTAIN, which SD-318
+  qualified (revision 230). Proposed: **close its original `/4` legs only**: the pending carrier's relabel
+  (SD-268 (a)), the moved judged content that ends a carrier ((b), end 9), the coverage reading ((c)) and the partition
+  (SD-282). Not closed by it: N5's limits (§10's interim residual on `/1`-`/3`, SD-274's cost, the same-key churn), and SC-RR-CONTAIN, which SD-318
   keeps open, on `/4` too, with SD-268 (a) co-affected (N28).
 
 **Corrections to the original task's premises** (kept from revision 1):
@@ -349,8 +350,9 @@ check could not hold, not that the write scope was exceeded.
   still listed them as blocked; that was stale.
 - **Disposed by SD-304 (c):** Q13 E-6 and H-4's positive (SD-111); the A12 cases.
 - **Residual:** nine rows, unexecuted and **not named by SD-304**. Three of them owe no outstanding mandatory
-  qualification: step 11's grammar tightening is optional (Phase G §10 D4), D5's registry was one way to show closure,
-  which the field checks show, and S-24's pin is already L10's. They are listed so that nothing is silent. Each needs a disposition before R8's last prerequisite
+  qualification at L9g.4: step 11's grammar tightening is optional (Phase G §10 D4) and its `revisions` resume conditional;
+  D5's registry was one way to show closure, and the field checks show each listed field closed, not that the list is
+  complete; S-24's pin is owed at L10. They are listed so that nothing is silent. Each needs a disposition before R8's last prerequisite
   is met (§6.2, S12). The last column says what was read at the source for this revision; the first drafts copied the
   accounts' older reasons, and four of those were false (the checks' R1 to R4).
 
@@ -513,7 +515,7 @@ the integrations at `d7d9b1e9`, `1f5436be` and `7cb9d47f26`; and the build's que
 
 | Question | Interim and what it blocks |
 |---|---|
-| **P1** (Index S-5 #69, `cross_mode_move_needs_the_units_record`): the code for a unit's *legal, non-native* move (`LEGACY` to `UNGOVERNED`) that has no transition record. The register's S-5 row and the model say `STRUCT_MODE_MIXED`. The build returns `ENACTMENT_MISSING` (`mode_moves.py::move_approval_code`, which excludes `NATIVE` endpoints) with `OBLIGATION_PREDICATE_UNMET`, neither a merit code, so the carrier waits for the record. Illegal geometry stays `STRUCT_MODE_MIXED` | The built behaviour stands, disclosed. Blocks only a literal model-match claim |
+| **P1** (Index S-5 #69, `cross_mode_move_needs_the_units_record`): a unit's *legal* move between two non-native modes with no transition record. **The wait itself is decided:** SD-202 permits the frame "before transition approval and release" and enforces both at integration (gate-lift plan revision 181 says so; the L9g detailing kept P1 open without citing it). **Left open:** the register's S-5 row and the model still say `STRUCT_MODE_MIXED`, and SD-202 names no code. On `/3` and `/4` the build returns exactly `ENACTMENT_MISSING` (`mode_moves.py::move_approval_code`) and `OBLIGATION_PREDICATE_UNMET`, neither a merit code, for all three such moves (`LEGACY` to `UNGOVERNED`, to another `LEGACY`, and `UNGOVERNED` to `LEGACY`; the check's probe `p1.py`). Illegal geometry stays `STRUCT_MODE_MIXED` | The built behaviour stands, disclosed. Blocks only a literal model-match claim |
 | The same register wording read onto a legal **native** entry with no cutover record, which waits too (7b-ii; `unit_cutover`'s owner) | The cutover owner's, with the register's next revision; not part of P1 or S14 |
 | Closure of **SC-GP-R1** and **SC-F-REBASE-REVIEW-1** | Built; not closed (§1) |
 | **S12**, the residual unexecuted cases (§3.3's table) | Each at its owner; blocks R8's last prerequisite |
@@ -554,12 +556,13 @@ carries it: the full suite (§7), since production code changed and SD-319's sui
   its owner, as SD-304 did for the cases it names. Recommended: each of the nine is refused or gated by a decision already made,
   waits on a mechanism that is not built, or is assigned to L10. §3.3 says which, and where that was read.
 - **S13a.** Close SC-GP-R1, with N14, N16 and N18's limits kept (§1). Recommended.
-- **S13b.** Close SC-F-REBASE-REVIEW-1 for its original `/4` legs only: the pending carrier's relabel and the partition.
-  The wait on `/1`-`/3` stays a known limitation (N5), and SC-RR-CONTAIN stays open (SD-318, N28). Recommended.
-- **S14a (P1, #69).** A unit's legal `LEGACY` to `UNGOVERNED` move with no transition record: accept that it waits
-  (`ENACTMENT_MISSING` with `OBLIGATION_PREDICATE_UNMET`) and correct the register's S-5 row and the model at the next G2
-  revision; or keep the rule's text and carry the difference to L10 as a disclosure. Recommended: accept. The move can
-  still receive its record, so a wait is the truer answer than a structural refusal. This changes an accepted rule's text.
+- **S13b.** Close SC-F-REBASE-REVIEW-1 for its original `/4` legs only: SD-268 (a) to (c) and the partition (SD-282).
+  N5's limits stay (the wait on `/1`-`/3`, SD-274's cost, the same-key churn), and SC-RR-CONTAIN stays open (SD-318, N28). Recommended.
+- **S14a (P1, #69).** SD-202 already lets a unit's legal move between two non-native modes wait for its approval and
+  release. Confirm the code for that wait, `ENACTMENT_MISSING` with `OBLIGATION_PREDICATE_UNMET`, and bring the register's
+  S-5 row and the model into line at the next G2 revision, for `ssds-rules/3` and later (SD-202 preserves the earlier
+  systems); or leave both texts and carry the difference to L10 as a disclosure. Recommended: confirm. The move can still
+  receive its record, so `STRUCT_MODE_MIXED` would misname it.
 - **S14b (#42).** Correct the model's label only. The accepted catalogue already says what the build does (R-L9g4-5).
   Recommended.
 - **S15.** F-L9G4-2: repair the routing on `/4` as its own checked slice before L10 (recommended: the accepted rule and
@@ -587,6 +590,8 @@ checks stay blocking for the behavior they qualify; only their accounting can co
   unlisted (now built), P1 named the wrong boundary, and S13's closures lacked their scope. All accepted and corrected
   here. It passed F-L9G4-1's repair, the seven readings, HB2-HB5 and the nine residual reasons. Record:
   `qualification/ssds80/L9G4-CHECK-4AC7E4A6-CODEX.md`.
+- **Check of those repairs** (`1360dfc7`): NO-PASS on P1 only (SD-202 uncited; two of the three moves unnamed), corrected
+  here with its two notes. Text only.
 - **New and changed cells of these repairs, run alone, all OK:** `RP-71.1/72.2-U`; `Section19L8i::test_promotion_destination_freeze`;
   `Section19L8j::test_envelope_base_before_issue`; `Section15::test_cutover_source_mode_finding`; `StructuralOnly`; `ExternalInAFrame`;
   14.159's and 14.60's cells. The changed modules are owed whole, with the full suite. Record: `qualification/ssds80/L9G4-RECHECK-0F234357-CLAUDE.md`.

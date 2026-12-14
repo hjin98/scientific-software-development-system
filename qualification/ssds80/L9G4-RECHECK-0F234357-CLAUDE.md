@@ -322,3 +322,80 @@ X's frame after X integrates; a domain-only N8 delta. Rows marked "read" were no
   the N8 kind delta; the framed import through integration (three arms). Criterion: whether the row's or cell's statement holds. Data: fixture
   ledgers only, no held-out data. The last script was written after the new cell had passed, because it stops before integration. Lineage: continues my three earlier sections on
   this step, whose counts stand and are not repeated. The author's own trials are known to me only from the records.
+
+## Check 1360dfc7
+
+**NO-PASS**, on one point: **R6**, the question S14a puts to the stakeholder. R4, R5 and Codex's blockers 1 and 3 are closed. No
+SERIOUS CHALLENGE of mine; SC-RR-CONTAIN stays open as SD-318 left it. The diff changes no production file.
+
+### Blocking
+
+**R6. P1 and S14a omit the decision that already covers the case, and two of the three moves it concerns.** #69 itself is now stated
+exactly. Two things are missing.
+
+1. **SD-202 is not cited.** The stakeholder decided (item 126): "Permit an otherwise legal non-NATIVE unit-move carrier frame
+   before transition approval and release; enforce both at integration." So such a move has a frame, and its missing record cannot be a
+   structural finding. The gate-lift plan, revision 181, says of this same discrepancy that it is "settled by SD-202 … no
+   question". The L9g detailing later kept P1 open (D09, its P1 row) without citing SD-202. S14a then presents the wait as a new change to an accepted
+   rule. SD-202 does not name the refusal code; `ENACTMENT_MISSING` as a non-merit wait is L8k's detailing. What is left is to bring the register and model into line with
+   SD-202, and to confirm that code.
+2. **The scope is too narrow.** The register's sentence is "a move without its record `STRUCT_MODE_MIXED`", for any unit move, and SD-202
+   covers every legal non-native one. I ran all three on `/3` and `/4`, with no record:
+
+| Move | `/3` and `/4` |
+|---|---|
+| `LEGACY` to `UNGOVERNED` (#69) | REJECT, exactly `ENACTMENT_MISSING` and `OBLIGATION_PREDICATE_UNMET`; not on merit; X pending |
+| `LEGACY(7.2.1)` to `LEGACY(7.1.0)` | the same |
+| `UNGOVERNED` to `LEGACY(7.1.0)` | the same |
+
+   The Case Index first raised P1 on the second of these. §5 and S14a name only the first, and the new extra row covers only native entry. An
+   answer limited to #69 would leave the other two against the register with no owner.
+
+Repair, text only: say "a unit's legal move between non-native modes" with #69 as the model's case; cite SD-202 and what it
+leaves open; and scope the register correction to `/3` and later, since SD-202 preserves the earlier systems. I disagree
+with Codex on this point only: its blocker 2 was right about #69, but it did not raise SD-202 or the other two moves. I missed both
+too, in four earlier sections.
+
+S14a's alternative (keep the text, carry the difference) is fairly put. If the rule is still presented as open, it should also
+name the third choice, changing the build to match the register, and say that SD-202 speaks against it.
+
+### The five points
+
+1. **R4 and R5: closed.** The frame is bound to `AdoptingX`, and only the integration stays in the list. `ExternalInAFrame` now runs
+   through integration (F, F, then T with no admitted-frame import) and passes; §3.3 and N37 say the same. **SD-304 (c) is read correctly:** the L9g detailing lists
+   the adopting frame "separate from the six A9-G27 cases", and those six are named one by one.
+2. **Codex blocker 1: closed.** The new leg restores both of `doc.a`'s keys through a signed admission, and checks quarantine, `ok(doc)`, the
+   revision, the triple, the acceptances and an unchanged structure. It passes. A mutant that keeps the `kind` key quarantined fails in that
+   leg. I found no other unlisted leg in account §5.10 or in the rows Codex sampled: the neutral delta has an empty `aff(Q)`,
+   so it has no "until" leg.
+3. **Codex blocker 2: #69 is exact; S14a is not ready (R6).** The native-entry row is fair: its own cells assert the wait, and it has another owner. S14b is right.
+4. **Codex blocker 3: closed.** S13a keeps N14, N16 and N18. S13b keeps the `/1`-`/3` wait and SC-RR-CONTAIN, as SD-318 requires. See N1 below.
+5. **"Three of them owe no outstanding mandatory qualification": supported in substance, loose in wording.** See N2.
+
+### Not blocking; fix with R6
+
+- **N1, S13b's legs.** "The pending carrier's relabel" names only SD-268 (a). The challenge also had the moved-content leg, which (b)'s end 9
+  answers, and (c)'s coverage reading. §1 says that all three are built; the closing sentence and S13b should name them. N5 also holds SD-274's cost
+  and the same-key churn, which S13b does not mention.
+- **N2, the three rows.**
+  - *Step 11:* the grammar is optional (Phase G §10 D4). The row's other half, `revisions` folding and resume at real size, is not mentioned. Phase
+    G makes it conditional ("if the pilot's cost shows them needed"), so the conclusion holds; say so.
+  - *D5:* it is a D4 design choice that adds no behaviour, so nothing mandatory is owed. But D5's own text says that coverage "can be asserted only if" the check gets an
+    identity. The field checks show each listed field closed; they do not show that the list is complete.
+  - *S-24:* the register says "a production pin owed at L10". It is outstanding, but not at L9g.4. Write "at L9g.4".
+
+### Not examined
+
+The full suite and the large modules as a whole; the records-only and native variants of P1; `/1` and `/2` behaviour for such moves (read only);
+SC-GP-R1's and SC-F-REBASE-REVIEW-1's builds, whose records I relied on. I did not repeat Codex's runs.
+
+### Required answers for this step
+
+- **Material findings:** R6. N1 and N2 are minor. I launched no agents.
+- **Realized results or gate evidence:** yes, synthetic signed-fixture runs that bear on L9g.4's acceptance; no scientific result. Null
+  envelope: examined were the whole diff, the two changed cells, P1's three moves on two systems, account §5.10, the Codex report, and the owner text behind
+  S13, S14 and the three rows. Not examined: the list above.
+- **Variants:** no analysis or model variant. One unchanged candidate, plus one scratch copy of its source with one mutant, aimed at
+  the realignment leg and killed. Its first form did not run (a name error) and is not counted as a result. One scratch script with six arms (three moves, two systems).
+  Criterion: the accepted text and the hand-back's statement. Data: fixture ledgers only, no held-out data. Lineage: continues my four earlier sections
+  on this step, whose counts stand and are not repeated. Codex's and the author's trials are known to me only from their records.
