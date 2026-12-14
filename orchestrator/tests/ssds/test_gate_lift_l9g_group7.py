@@ -678,7 +678,7 @@ class StructuralOnly(unittest.TestCase):
     only, absorbed by real Admission (the writer of ``test_phase_g_step2c::ADeltaAtAdmission``: a human's signed
     request at an observed moved head). ``test_phase_g_step2b::StructuralOnly`` (Scenario) stays prior evidence. The
     disposition half is not executed here: an ``ABSORB`` of this kind delta fails closed ``SCHEMA_UNSUPPORTED`` (F16;
-    A12's owner). For a scope delta, "until adopted" and "until realigned" are ``test_gate_lift_l9g4_residual``'s."""
+    A12's owner); its "until realigned" is here. For a scope delta both are ``test_gate_lift_l9g4_residual``'s."""
 
     def test_structural_only_foreign_change_at_writer(self):
         with self.subTest(delta="neutral"), ledger() as f:
@@ -704,6 +704,22 @@ class StructuralOnly(unittest.TestCase):
             for subject in s0.affected_subjects:
                 self.assertFalse(support.ok(subject))
             self.assertEqual(after, prior, "the revision unchanged; routing still by the admitted structure")
+            with self.subTest(until="realigned"):  # F16 stops only the adoption: restoring both fields needs no release
+                path = f.product / MANIFEST
+                changed = path.read_text()
+                path.write_text(changed.replace('kind = "D2"\npart_of = "doc"', 'subject = false\npart_of = "doc"'))
+                self.assertNotEqual(path.read_text(), changed)
+                observed, n = commit(f.product, "the two declarations restored"), len(f.entries())
+                rec = with_id({**finding(units=("arch",), note="n8 realignment carrier"), "actor": f.human()})
+                got = f.admission.admit(f.human_request([rec]), observed)
+                self.assertIn(rec["id"], got.admitted, got)
+                self.assertEqual([e.entry["entry_kind"] for e in f.entries()[n:]], ["ABSORPTION", "ADMISSION"])
+                back = f.derived()
+                self.assertEqual((set(back.s.s0.quarantine), back.s.s0.affected_subjects), (set(), frozenset()))
+                self.assertTrue(back.ok("doc"))
+                self.assertEqual((back.s.cur("doc"), back.s.subject_triple("doc"), back.acceptances("doc"),
+                                  back.s.view.structure.subj("doc.a")), (prior[0], prior[1], prior[2], prior[4]))
+                self.assertEqual(back.s.h.sigma(back.s.n), support.s.h.sigma(support.s.n), "the structure never moved")
 
 
 

@@ -103,8 +103,9 @@ class `C`, method `t`.
   limits kept.
 - **SC-F-REBASE-REVIEW-1** (SD-268, option (D)). Its (a), (b) (end 9) and (c) are built on `/4` (gate-lift
   revisions 219 and 221). Revision 221 keeps the entry open for partitions; that case is SD-282's end 10, built and
-  qualified (revision 230). Proposed: **close**, with §10's interim
-  residual on `/1`-`/3` kept (N5).
+  qualified (revision 230). Proposed: **close its original `/4` legs only**: the pending carrier's relabel (SD-268) and
+  the partition (SD-282). Not closed by it: §10's interim residual on `/1`-`/3` (N5), and SC-RR-CONTAIN, which SD-318
+  keeps open, on `/4` too, with SD-268 (a) co-affected (N28).
 
 **Corrections to the original task's premises** (kept from revision 1):
 
@@ -347,7 +348,9 @@ check could not hold, not that the write scope was exceeded.
   which never fired: the real Admission took both fixture steps (`PG12Q-BUILD-S2A-7183008A-CLAUDE.md`). Revision 3
   still listed them as blocked; that was stale.
 - **Disposed by SD-304 (c):** Q13 E-6 and H-4's positive (SD-111); the A12 cases.
-- **Residual:** nine rows, unexecuted and **not named by SD-304**. Each needs a disposition before R8's last prerequisite
+- **Residual:** nine rows, unexecuted and **not named by SD-304**. Three of them owe no outstanding mandatory
+  qualification: step 11's grammar tightening is optional (Phase G §10 D4), D5's registry was one way to show closure,
+  which the field checks show, and S-24's pin is already L10's. They are listed so that nothing is silent. Each needs a disposition before R8's last prerequisite
   is met (§6.2, S12). The last column says what was read at the source for this revision; the first drafts copied the
   accounts' older reasons, and four of those were false (the checks' R1 to R4).
 
@@ -360,7 +363,7 @@ check could not hold, not that the write scope was exceeded.
 | Q15: step 11's genesis `approval` grammar and `revisions` resume | Q-G3 (SD-107, SD-122, SD-143) | Gated on the permission request |
 | Q11/Q15: the D5 object-member registry (§10) | Disclosure | Never built; closure is shown field by field |
 | Phase G §4: the **integration** of a candidate whose own adopted set `A` is not empty | A12 / I11 (SD-70, SD-161) | Refused `SCHEMA_UNSUPPORTED` on every branch until A12 (`engine.integration_frame`). The L9g detailing keeps this apart from "the six A9-G27 cases", so SD-304 (c) is not read as naming it |
-| 441cf5c N8 "until adopted", for a delta that changes a kind or domain | A12 / F16 | Refused `SCHEMA_UNSUPPORTED`: no record expresses the old owner's release (`structural.py:214-215`) |
+| 441cf5c N8 "until adopted", for a delta that changes a kind or domain | A12 / F16 | Refused `SCHEMA_UNSUPPORTED`: no record expresses the old owner's release (`structural.py:214-215`). Its "until realigned" is built (next table) |
 | Q12 2b-13e: S-24's production pin | L10 | Assigned to L10 by the G2 S-24 row |
 
 - **Moved out of the residual list at revision 4, each executed:**
@@ -368,11 +371,12 @@ check could not hold, not that the write scope was exceeded.
 | Case | State |
 |---|---|
 | Q13 F-5: a frozen prospective triple | **Built:** `Section19L8i::test_promotion_destination_freeze`. A never-effective triple cannot be challenged (`REF_TARGET`); a formerly effective one can, and gives the table's `FREEZE_DESTINATION` |
-| Q13 F-9: "stale evidence for changed structure" | **Bound** to Q09's three signed cells (`Prospective::test_changed_structure_acceptance_at_admission`, `…::test_structure_clause_older_head_rebase_at_admission`, `…::test_structure_clause_native_continuation_binds_once`): an acceptance made under one structure does not count under another. L8i's item names no other construction |
+| Q13 F-9: "stale evidence for changed structure" | **Bound** to Q09's three signed cells (`Prospective::test_changed_structure_acceptance_at_admission`, `…::test_structure_clause_older_head_rebase_at_admission`, `…::test_structure_clause_native_continuation_binds_once`): an acceptance made under one structure does not count under another. The closing check's probe ran the case in L8i's own shape (`LegacyRebase`, a concurrent change to `p`'s scope), signed, with the same result (`L9G4-RECHECK-0F234357-CLAUDE.md`, closing check §2) |
 | Q13 G-5: a base before the issue position | **Built** under R-L9g4-7: `Section19L8j::test_envelope_base_before_issue` |
 | Q14 14.159 | **Pinned** under R-L9g4-6: `AUTH_ROLE_KIND` |
 | Q15-48: the integration-refusal set | **Pinned:** the exact set, RP-63b's, under R-L9g4-1 |
 | RP-71.1/72.2, the U→L pair | **Built** (above) |
+| 441cf5c N8 "until realigned", for the account's own kind delta (`doc.a`'s `kind` and `subject`) | **Built:** `test_gate_lift_l9g_group7::StructuralOnly::test_structural_only_foreign_change_at_writer`, `until=realigned`. F16 stops only the adoption. Codex's recheck found this leg unlisted |
 | Phase G §4: the **frame** of such an adopting candidate, and its review | **Bound:** `test_gate_lift_l7e::AdoptingX` (the decided review, and the integration's refusal unmoved, empty and merged). S-8 and L3's R32 supplied what the frame had waited for |
 
 - **Executed, with accepted text still to settle** (questions for the next Manual batch, not unexecuted cases):
@@ -385,12 +389,13 @@ check could not hold, not that the write scope was exceeded.
   - §18.1's "basis" against "base", and whether intake discharge belongs among §8.3's integration conditions (GR27). GR27's
     advisory computation is a rejected alternative ("nothing would consume it"), not a case.
 
-**Executed, and different from the model's label (S14, not S12):** batch 10 #42, both elements, and Index S-5 #69's exact
-`LEGACY` to `UNGOVERNED` no-record case. Accepted text supports the build for #42 (R-L9g4-5); #69 is P1.
+**Executed, and different from the model's label (S14, not S12):** batch 10 #42, both elements (R-L9g4-5), and Index S-5
+#69 (P1): a unit's legal move from `LEGACY` to `UNGOVERNED` with no transition record, refused with exactly
+`ENACTMENT_MISSING` and `OBLIGATION_PREDICATE_UNMET` on `/3` and `/4`, the carrier still pending.
 
 **The account's own OWED, PARTIAL and UNEXECUTED legs (§4.3, §4.4, §5.10): settled at revision 4.** Revision 3 and this
 revision's first draft left them out; the same-family check found that. 44 rows: **5** bound to existing tests, **35**
-built, **4** not at their expected value (#42 twice, #69) or blocked (N8's kind delta). The per-case table, with expected values,
+built, **4** not at their expected value (#42 twice, #69) or blocked (N8's kind delta, adoption only; its realignment was built later). The per-case table, with expected values,
 limits and the mutations tried, is `L9G4-RESIDUAL-12B41B5B-CLAUDE.md` §2-§3 in `qualification/ssds80/`. The cells are
 `test_gate_lift_l9g4_residual` (30 tests; a 31st covers the `EXTERNAL_*` frame). Summary:
 
@@ -508,7 +513,8 @@ the integrations at `d7d9b1e9`, `1f5436be` and `7cb9d47f26`; and the build's que
 
 | Question | Interim and what it blocks |
 |---|---|
-| **P1** (Index S-5 #69): the code for a *legal* native entry that has no cutover record. The register's S-5 row and the model say `STRUCT_MODE_MIXED`; the build returns `ENACTMENT_MISSING`, non-merit, so the carrier waits for the record. Illegal geometry stays `STRUCT_MODE_MIXED` | The built behaviour stands, disclosed. Blocks only a literal model-match claim |
+| **P1** (Index S-5 #69, `cross_mode_move_needs_the_units_record`): the code for a unit's *legal, non-native* move (`LEGACY` to `UNGOVERNED`) that has no transition record. The register's S-5 row and the model say `STRUCT_MODE_MIXED`. The build returns `ENACTMENT_MISSING` (`mode_moves.py::move_approval_code`, which excludes `NATIVE` endpoints) with `OBLIGATION_PREDICATE_UNMET`, neither a merit code, so the carrier waits for the record. Illegal geometry stays `STRUCT_MODE_MIXED` | The built behaviour stands, disclosed. Blocks only a literal model-match claim |
+| The same register wording read onto a legal **native** entry with no cutover record, which waits too (7b-ii; `unit_cutover`'s owner) | The cutover owner's, with the register's next revision; not part of P1 or S14 |
 | Closure of **SC-GP-R1** and **SC-F-REBASE-REVIEW-1** | Built; not closed (§1) |
 | **S12**, the residual unexecuted cases (§3.3's table) | Each at its owner; blocks R8's last prerequisite |
 | **S15**, F-L9G4-2: who may accept a D3 or D4 subject its carrier changed | Today's human-only routing, fail-closed (N36) |
@@ -535,22 +541,27 @@ the integrations at `d7d9b1e9`, `1f5436be` and `7cb9d47f26`; and the build's que
 | Unresolved questions carry exact owners and interims | **Met** in §5, subject to that recheck |
 | Authorized disposition for any unexecuted mandatory case | SD-304 covers the cases it names. **Owed:** the residual list (S12) |
 
-So L9g.4 completes when that recheck passes and the stakeholder answers S12. S13 to S15 do not hold it.
+So L9g.4 completes when that recheck passes and the stakeholder answers S12. S13a to S15 do not hold it.
 
 ### 6.1 Before L9g.4, without the stakeholder
 
-The same-family check and the bounded cross-family recheck of revision 4. Nothing else.
+For the accounting: the same-family check and the bounded cross-family recheck of revision 4. For the candidate that
+carries it: the full suite (§7), since production code changed and SD-319's suite was bound to `fb4f12fb77`.
 
 ### 6.2 For the stakeholder
 
 - **S12.** Dispose the residual unexecuted cases of §3.3's table as disclosed known limitations at L10, each staying with
   its owner, as SD-304 did for the cases it names. Recommended: each of the nine is refused or gated by a decision already made,
   waits on a mechanism that is not built, or is assigned to L10. §3.3 says which, and where that was read.
-- **S13.** Close SC-GP-R1 and SC-F-REBASE-REVIEW-1 (§1). Recommended.
-- **S14.** P1 (#69) and #42: accept the built behaviour, and correct the register rows and the model labels at the next
-  G2 revision. For #42 the accepted catalogue already says what the build does (R-L9g4-5). For P1:
-  Recommended: a legal entry without its record can still receive one, so a wait is the truer answer than a merit
-  refusal. P1 can also be carried to L10 as a disclosure.
+- **S13a.** Close SC-GP-R1, with N14, N16 and N18's limits kept (§1). Recommended.
+- **S13b.** Close SC-F-REBASE-REVIEW-1 for its original `/4` legs only: the pending carrier's relabel and the partition.
+  The wait on `/1`-`/3` stays a known limitation (N5), and SC-RR-CONTAIN stays open (SD-318, N28). Recommended.
+- **S14a (P1, #69).** A unit's legal `LEGACY` to `UNGOVERNED` move with no transition record: accept that it waits
+  (`ENACTMENT_MISSING` with `OBLIGATION_PREDICATE_UNMET`) and correct the register's S-5 row and the model at the next G2
+  revision; or keep the rule's text and carry the difference to L10 as a disclosure. Recommended: accept. The move can
+  still receive its record, so a wait is the truer answer than a structural refusal. This changes an accepted rule's text.
+- **S14b (#42).** Correct the model's label only. The accepted catalogue already says what the build does (R-L9g4-5).
+  Recommended.
 - **S15.** F-L9G4-2: repair the routing on `/4` as its own checked slice before L10 (recommended: the accepted rule and
   Admission's own classification already agree on it), or keep human-only routing as a disclosed limitation.
 
@@ -572,8 +583,12 @@ checks stay blocking for the behavior they qualify; only their accounting can co
   (`e0470e09`): NO-PASS on two more rows (F-5; the `EXTERNAL_*` frame). Cause: the table copied older reasons unprobed.
   Every row was then re-read at its source, which moved nine out of the list. **Closing check** (`7601d1c7`): NO-PASS on
   two statements (the adopting frame is executed; a framed import counts after integration), corrected here.
+- **Cross-family recheck** (Codex, `4ac7e4a683`): NO-PASS on three accounting points: N8's kind-delta realignment was
+  unlisted (now built), P1 named the wrong boundary, and S13's closures lacked their scope. All accepted and corrected
+  here. It passed F-L9G4-1's repair, the seven readings, HB2-HB5 and the nine residual reasons. Record:
+  `qualification/ssds80/L9G4-CHECK-4AC7E4A6-CODEX.md`.
 - **New and changed cells of these repairs, run alone, all OK:** `RP-71.1/72.2-U`; `Section19L8i::test_promotion_destination_freeze`;
-  `Section19L8j::test_envelope_base_before_issue`; `Section15::test_cutover_source_mode_finding`; `ExternalInAFrame`;
+  `Section19L8j::test_envelope_base_before_issue`; `Section15::test_cutover_source_mode_finding`; `StructuralOnly`; `ExternalInAFrame`;
   14.159's and 14.60's cells. The changed modules are owed whole, with the full suite. Record: `qualification/ssds80/L9G4-RECHECK-0F234357-CLAUDE.md`.
 - Relied on, not rerun: the build's records (`qualification/ssds80/RR-*`); PG12-Q's records; revision 2's carrier runs.
 - Realized results: these are synthetic signed fixture trajectories. No scientific result was produced or reviewed.

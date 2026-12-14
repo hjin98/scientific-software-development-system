@@ -400,7 +400,7 @@ Proposed new tests live in `orchestrator/tests/ssds/test_gate_lift_l9g_group7.py
     governance-affecting, `doc` ∈ aff(Q) with `ok = F`, revision unchanged, routing still by admitted structure.
 - Expected owner: PG §4 441cf5c N8 row; Manual §18.2/§18.5; catalogue §1.6. Prior DERIV receipts remain prior. The
   disposition half (step 4) is limited: an `ABSORB` of an N8 delta fails closed `SCHEMA_UNSUPPORTED` today (F16), so
-  "until adopted" is **UNEXECUTED at A12/F16's owner**; "until realigned" is **UNEXECUTED** here only because no N8 `ABSORB` is admissible (F16); the realignment chain itself is built at gate-lift L8c (S-1, SD-113; Q12 row 4c-6).
+  "until adopted" is **UNEXECUTED at A12/F16's owner**; "until realigned" is **UNEXECUTED** here only because no N8 `ABSORB` is admissible (F16); the realignment chain itself is built at gate-lift L8c (S-1, SD-113; Q12 row 4c-6). *(L9g.4: "until realigned" is built in this test, since restoring the declaration needs no `ABSORB`; for a scope delta both legs are built. Hand-back revision 4 §3.3.)*
 
 ### 5.11 Q11 S5 §6 differing_pin_goes_to_owner
 

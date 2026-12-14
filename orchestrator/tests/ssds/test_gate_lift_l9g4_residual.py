@@ -3,7 +3,8 @@
 Case IDs ``#n`` are batch 10's (``qualification/ssds80/L9A-CASE-INDEX-ADDENDUM-5BD71A21-CLAUDE.md``, model
 ``cases_gl_cutover.py``) unless prefixed ``S-5`` (``L9A-CASE-INDEX-1B4F00DE-CLAUDE.md``, model ``cases_a11_model.py``).
 Expected values are those models'. The model's outcome "PENDING" is a REJECT with no merit code that keeps ``X``
-pending (B9-G11). Every cell runs signed records through the real Admission; test only.
+pending (B9-G11). Most cells run signed records through the real Admission. #27 injects one malformed input, and #46-48
+run the real derivation and trial readers over manufactured histories. Test only.
 """
 
 from __future__ import annotations
