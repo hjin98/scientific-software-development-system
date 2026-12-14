@@ -52,6 +52,12 @@ def resolve_symbol(path: str, data: bytes, symbol: str) -> tuple[int, int] | Non
     return None
 
 
+def symbol_matches(path: str, data: bytes, symbol: str) -> tuple[Definition, ...] | None:
+    if analyzer_for(path) == python.ANALYZER_ID:
+        return python.symbol_matches(path, data, symbol)
+    return None
+
+
 __all__ = [
     "ANALYZER_SET", "SYSTEM_READERS", "SYSTEM_SETS", "classify", "pem", "Definition", "ImportFacts", "TestFacts", "analyzer_for", "declared_requirements", "imports",
     "is_requirements_file", "is_test_file", "module_names", "parses", "public_interface", "python", "requirement_name", "resolve_symbol",

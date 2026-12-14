@@ -209,6 +209,8 @@ def explain(w: Any, ref: str) -> dict[str, Any]:
                 why.append(f"fails: {name}")
         if d.j.common_mode(ref):  # SD-48: independent only by the owner exception, shown as such (§5.10 (a))
             why.append("common-mode: admitted as independent under the owner exception; its author disposed of it")
+        for unit, rev in sorted(d.review_coverage.missing(ref)):
+            why.append(f"fails: work-review coverage of {unit} at {rev}")
         basis = [{"entry": e, "sat": _VALUE[d.sat(e, w._value, ref)]} for e in record["basis"]]
         return {"record": ref, "kind": record["kind"], "outcome": record["outcome"], "status1": s.status1(ref),
                 "base": _VALUE[d.base(ref)], "current": _VALUE[d.current(ref)], "why": why, "basis": basis}
@@ -573,24 +575,30 @@ def lineage(w: Any, unit: str) -> list[str]:
     """``unit`` and its predecessors (§1.11): former names folded over every admitted structure (``renamed_from``,
     so a removed declaration keeps its lineage) and ``SUPERSEDES``/``REPLACES`` predecessors, transitively."""
 
-    cache = w.__dict__.setdefault("_lineage_edges", {})
-    if not cache:
-        edges: dict[str, set[str]] = {}
-        for k in range(w.s.n + 1):
-            for name, decl in w.s.h.view(k).structure.units.items():
-                for former in getattr(decl, "renamed_from", ()) or ():
-                    edges.setdefault(name, set()).add(former)
-        for r in w.s.s0.relations:
-            if r.type in ("SUPERSEDES", "REPLACES"):
-                edges.setdefault(r.subject, set()).add(r.object)
-        cache.update(edges)
+    edges = lineage_edges(w.s)
     names, frontier = {unit}, [unit]
     while frontier:
-        for previous in cache.get(frontier.pop(), ()):
+        for previous in edges.get(frontier.pop(), ()):
             if previous not in names:
                 names.add(previous)
                 frontier.append(previous)
     return sorted(names)
+
+
+def lineage_edges(state) -> dict[str, set[str]]:
+    """Lineage predecessors from one authenticated prefix (catalogue §1.11)."""
+
+    if "_lineage_edges" not in state.__dict__:
+        edges: dict[str, set[str]] = {}
+        for k in range(state.n + 1):
+            for name, decl in state.h.view(k).structure.units.items():
+                for former in decl.renamed_from:
+                    edges.setdefault(name, set()).add(former)
+        for relation in state.s0.relations:
+            if relation.type in ("SUPERSEDES", "REPLACES"):
+                edges.setdefault(relation.subject, set()).add(relation.object)
+        state.__dict__["_lineage_edges"] = edges
+    return state.__dict__["_lineage_edges"]
 
 
 def content_at(w: Any, unit: str, rev: str) -> bytes | None:

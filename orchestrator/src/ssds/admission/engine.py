@@ -2709,6 +2709,15 @@ def review_codes(x: str, support: Any, workflow: Any, *, offers: Any = None) -> 
         return {"STALE_RETAINED"}  # what was reviewed is not what integrates
     if review is None or workflow.discharge(review) not in ("DISCHARGED", "DISCHARGED_PROVISIONAL"):
         return {"OBLIGATION_PREDICATE_UNMET"}  # no current, qualified, independent passing review yet
+    if s.h.ruleset(s.n)["system"] == CUTOVER_RULESET:
+        qualifying = workflow.integration_reviews(review)
+        if not qualifying:
+            return {"OBLIGATION_PREDICATE_UNMET"}
+        if offers is not None and (offers.review_required or offers.shared.own_authors) and not any(
+            offer_review_accepts(support, offers, rid) for rid in qualifying
+        ):
+            return {"REF_REVIEW"}
+        return set()
     if offers is not None and (offers.review_required or offers.shared.own_authors) and not any(
         support.j.supports_integration(rid, s.n) and not framed.j.nonind(rid)
         and framed.current(rid) > 0 and offer_review_accepts(support, offers, rid)

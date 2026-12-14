@@ -1,0 +1,192 @@
+"""Signed Admission and support discriminators for SC-COVER-1 (SD-329, SD-330)."""
+
+from unittest import TestCase
+from unittest.mock import patch
+
+from ssds.content.manifest import Term
+from ssds.content.resolve import resolve
+from ssds.content.tree import Entry, Tree
+from ssds.derivation import F, T
+from ssds.derivation.frames import frame_of, transformation_of
+from ssds.ledger.read import with_id
+
+from . import test_gate_lift_l3c as l3c
+from ._scenario import attested, content, on_record
+from .test_rereview_build import ItemLevelBuild4, Schema2, Tools, partition_spent
+
+
+class CoverageHistory(Tools, ItemLevelBuild4):
+    def setUp(self):
+        original = 'id = "records"\n    kind = "EVIDENCE_RECORD"\n    scope = [{ path = "records.md" }]'
+        replacement = 'id = "records"\n    kind = "EVIDENCE_RECORD"\n    role = "composite"\n    scope = ' + self.cover
+        self.assertIn(original, l3c.MANIFEST)
+        self.EXTRA_FILES = {**type(self).EXTRA_FILES, "records.md": self.initial}
+        self.EXTRA_UNITS = type(self).EXTRA_UNITS + self.members
+        with patch.object(l3c, "MANIFEST", l3c.MANIFEST.replace(original, replacement, 1)):
+            super().setUp()
+
+    def absorb(self, text):
+        self.foreign({"records.md": text})
+        self.admitted(self.put(self.human_request_at_head(), set_ref=False))
+
+    def parts_integrated(self):
+        partition = partition_spent(self)
+        if self.ambiguous is not None:
+            self.absorb(self.ambiguous)
+        self.a22_work_new_part(partition["id"], 0, {"records.md": self.worked})
+        self.a22_work_new_part(partition["id"], 1, {})
+        return self.w().items.all[0].item_level_target
+
+    def item_pass(self, basis):
+        review = self.item_verdict(self.target, actor=self.human(), basis=basis)
+        return review, self.by_human(*attested(review))
+
+    def part_verdict(self, transformation):
+        w = self.w()
+        frame = frame_of(w.s, transformation_of(w.s, transformation))
+        original = super().part_verdict(transformation)
+        basis = [e for e in original["basis"] if e["target"]["unit"] not in
+                 ("records", "records.branch", "records.body", "ssds.unclassified")]
+        if "records.body" not in frame.changed:
+            return with_id({**original, "basis": basis})
+        if self.ambiguous is None:
+            return with_id({**original, "basis": [*basis, content("records", frame.view.rev("records"))]})
+
+        weak = with_id({**original, "actor": self.human(), "actor_class": "HUMAN",
+                        "basis": [*basis, content("records", frame.view.rev("records"))]})
+        refusal = self.by_human(*attested(weak))
+        self.assertEqual(dict(refusal.refused).get(weak["id"]), ("REVIEW_BASIS_MINIMUM",), refusal)
+        exact = [content(u, frame.view.rev(u)) for u in sorted(frame.changed) if u != "ssds.unclassified"]
+        return with_id({**original, "basis": [*basis, *exact]})
+
+
+class MarkerRestoration(CoverageHistory):
+    cover = '[{ path = "records.md" }]'
+    members = """
+[[unit]]
+id = "records.body"
+part_of = "records"
+subject = false
+scope = [{ file = "records.md", anchor = "retained" }]
+"""
+    ambiguous = None
+    initial = "# Records\n<!-- ssds:begin retained -->\nEntry text.\n<!-- ssds:end retained -->\n"
+    worked = "# Records\nEntry text kept by the writing part.\n"
+    restored = "# Records\n<!-- ssds:begin retained -->\nEntry text kept by the writing part.\n<!-- ssds:end retained -->\n"
+
+    def test_marker_only_restoration_cuts_current_support(self):
+        w = self.w()
+        rev = w.s.cur("records")
+        review, receipt = self.item_pass([content("records", rev)])
+        self.assertIn(review["id"], receipt.admitted, receipt)
+        plan = self.plan_acceptance()
+        plan = with_id({**plan, "basis": [*plan["basis"], on_record(review["id"])]})
+        receipt = self.by_human(plan)
+        self.assertIn(plan["id"], receipt.admitted, receipt)
+        before = self.w()
+        self.assertEqual(before.items.all[0].discharge(), "DISCHARGED")
+        self.assertEqual(before.d.current(plan["id"]), T)
+
+        self.absorb(self.restored)
+        after = self.w()
+        item = after.items.all[0]
+        self.assertEqual(after.s.cur("records"), rev)
+        self.assertEqual(item.item_level_target, self.target)
+        self.assertTrue(after.s.view.regions["records.body"])
+        self.assertEqual(after.d.current(review["id"]), F)
+        self.assertEqual(after.d.base(review["id"]), T)
+        self.assertEqual(after.d.current(plan["id"]), F)
+        self.assertEqual(after.d.stale_entries(plan), [len(plan["basis"]) - 1])
+        self.assertEqual(item.parts[0].discharge(), "OPEN")
+        self.assertEqual(item.parts[0].route.route, "re-dispatch")
+        self.assertEqual(item.discharge(), "OPEN")
+        self.assertEqual(after.answer(self.o), review["id"])
+
+        late = with_id({**plan, "provenance": {"attempt": 2}})
+        refused = self.by_human(late)
+        self.assertIn("STALE_BASIS", dict(refused.refused).get(late["id"], ()), refused)
+        for mode in ("standing", "identity"):
+            kept = with_id({**plan, "basis": [*plan["basis"][:-1], on_record(review["id"], mode)]})
+            admitted = self.by_human(kept)
+            self.assertIn(kept["id"], admitted.admitted, admitted)
+
+
+class MarkerRestorationSchema2(Schema2, MarkerRestoration):
+    pass
+
+
+class DuplicateHeading(CoverageHistory):
+    cover = '[{ file = "records.md", heading = ["Records"] }]'
+    members = """
+[[unit]]
+id = "records.body"
+part_of = "records"
+subject = false
+scope = [{ file = "records.md", heading = ["Records", "Member"] }]
+"""
+    initial = "# Records\n\n## Member\n\nInitial.\n"
+    ambiguous = initial + "\n# Records\n\nAnother section.\n"
+    worked = ambiguous.replace("Initial.", "Part work.")
+
+    def test_admission_requires_a_measured_output(self):
+        review, refused = self.item_pass([content("records", self.w().s.cur("records"))])
+        self.assertEqual(dict(refused.refused).get(review["id"]), ("REVIEW_BASIS_MINIMUM",), refused)
+        review, admitted = self.item_pass([content("records.body", self.w().s.cur("records.body"))])
+        self.assertIn(review["id"], admitted.admitted, admitted)
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+
+
+class DuplicateHeadingSchema2(Schema2, DuplicateHeading):
+    pass
+
+
+class PartialComposite(DuplicateHeading):
+    cover = '[{ file = "records.md", heading = ["A"] }, { file = "records.md", heading = ["B"] }]'
+    members = """
+[[unit]]
+id = "records.branch"
+role = "composite"
+part_of = "records"
+subject = false
+scope = [{ file = "records.md", heading = ["B"] }]
+
+[[unit]]
+id = "records.body"
+part_of = "records.branch"
+subject = false
+scope = [{ file = "records.md", heading = ["B", "Member"] }]
+"""
+    initial = "# A\n\nStable.\n\n# B\n\n## Member\n\nInitial.\n"
+    ambiguous = initial + "\n# B\n\nAnother section.\n"
+    worked = ambiguous.replace("## Member\n\nInitial.\n\n", "")
+
+
+class PartialCompositeSchema2(Schema2, PartialComposite):
+    pass
+
+
+class LookupEvidence(TestCase):
+    def test_missing_requires_a_governed_successful_lookup(self):
+        cases = (
+            (Term("heading", "doc.md", ("Wanted",)), b"# Other\n", True, True),
+            (Term("heading", "doc.md", ("Wanted",)), b"# Wanted\n# Wanted\n", True, False),
+            (Term("anchor", "doc.md", "part"), b"# Other\n", True, True),
+            (Term("anchor", "doc.md", "part"), b"<!-- ssds:begin part -->\n", True, False),
+            (Term("anchor", "doc.md", "part"), b"<!-- ssds:end part extra -->\n", True, False),
+            (Term("anchor", "doc.md", "part"), b"<!-- ssds:begin part\n", True, False),
+            (Term("anchor", "src.py", "part"), b"def other(): pass\n", True, True),
+            (Term("anchor", "src.py", "part"), b"def broken(\n", True, False),
+            (Term("symbol", "src.py", "solve"), b"def other(): pass\n", True, True),
+            (Term("symbol", "src.py", "solve"), b"def solve(): pass\ndef solve(): pass\n", True, False),
+            (Term("symbol", "src.py", "solve"), b"def solve(\n", True, False),
+            (Term("symbol", "src.txt", "solve"), b"no analyzer\n", True, False),
+            (Term("file", "doc.md"), None, True, True),
+            (Term("file", "doc.md"), None, False, False),
+            (Term("heading", "doc.md", ("Wanted",)), Entry("120000", b"link"), True, False),
+        )
+        for term, body, governed, missing in cases:
+            with self.subTest(term=term, body=body, governed=governed):
+                tree = Tree({term.file: body} if body is not None else {})
+                observation = resolve(term, tree, lambda _: governed)
+                self.assertIsNone(observation.region)
+                self.assertEqual(observation.missing, missing)

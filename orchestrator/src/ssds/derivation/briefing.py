@@ -194,8 +194,14 @@ class Briefing:
             support = w._frame_support(target["transformation"]) if work_review and "transformation" in target else self.d
             if work_review and support is not None:
                 moved = support.stale_entries(record, support.frame_of(r))
+                reasons = []
                 if moved:
-                    add(r, f"the revalidated review's moved read: {[record['basis'][k] for k in moved]!r}")
+                    reasons.append(f"the revalidated review's moved read: {[record['basis'][k] for k in moved]!r}")
+                missing = sorted(support.review_coverage.missing(r))
+                if missing:
+                    reasons.append(f"the revalidated review lost judged-content coverage: {missing!r}")
+                if reasons:
+                    add(r, ". ".join(reasons))
         asked = w.subject_of(o)
         if asked is not None and asked in s.view.structure.units:
             predecessors = set(queries.lineage(w, asked)) - {asked}

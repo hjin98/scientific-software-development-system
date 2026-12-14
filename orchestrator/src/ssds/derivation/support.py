@@ -23,6 +23,7 @@ from .judgment import Judgments
 from .offer_basis import basis_value, context_lost, judgment_bases
 from .outcomes import ADVERSE_CONSULTATION, PASSING, covers
 from .realization import basis_problems
+from .review_coverage import ReviewCoverage
 from .s0 import nontrivial, strongly_connected
 from .state import ACCEPTANCE_KINDS, HUMAN_FLOOR, MACHINERY_FLOOR, F, P, State, T, a19, triple_key
 
@@ -86,6 +87,7 @@ class Support:
         # §5.10 and §6 are the one owners of what base and the evidence term read.
         self.j = judgments or Judgments(state)
         self.a = assessments or Assessments(state, self.j)
+        self.review_coverage = ReviewCoverage(self.j)
 
     # -- base (S0/S1 constants) ------------------------------------------------------------
 
@@ -281,6 +283,8 @@ class Support:
                 if result == F:
                     break
                 result = min(result, self.sat(entry, value, key))
+            if result != F and self.review_coverage.missing(key):
+                return F
             return result
         return self._valid(key, value)
 
@@ -325,9 +329,13 @@ class Support:
 
     def judgment_lost(self, record: dict[str, Any], frame: Frame | None = None) -> bool:
         """A judgment no longer current in this frame for good, as the lost-review routes read it: a basis entry fails
-        in its role (§8.3 step 6) or its named-offer context moved (SD-207)."""
+        in its role (§8.3 step 6), its named-offer context moved (SD-207), or its judged-content coverage fails
+        (SD-330)."""
 
-        return bool(self.stale_entries(record, frame)) or context_lost(self, record)
+        rid = record.get("id")
+        return bool(self.stale_entries(record, frame)) or context_lost(self, record) or (
+            rid in self.s.records and bool(self.review_coverage.missing(rid))
+        )
 
     def offer_currency(self, record: dict, value: Callable[[Node], int] | None = None) -> int:
         bases = judgment_bases(self.s, record)

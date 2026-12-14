@@ -105,7 +105,8 @@ class RecordFact:
 # authors, the candidate's makers included, so a fresh agent may be eligible there (F-L9G4-2, SD-323). A subject the
 # frame promotes, restores or newly declares keeps the admitted reading.
 # Version 34 routes item-level reviews and their recovery on /4 by open parts and reviewability (A22).
-DERIVATION_VERSION = "ssds-derivation/34"
+# /35 applies witnessed /4 work-review coverage to support and its dependencies.
+DERIVATION_VERSION = "ssds-derivation/35"
 
 
 class CheckpointInvalid(ValueError):

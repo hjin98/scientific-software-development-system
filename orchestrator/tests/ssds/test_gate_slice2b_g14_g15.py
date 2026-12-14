@@ -48,7 +48,7 @@ class LossReplay(b.Native):
         cores = {r['records'][0]['target']['core']: r['objects'][r['records'][0]['target']['core']].encode()
                  for r in (old_request, fresh)}
         self.assertEqual([json.loads(data)['context']['system'] for data in cores.values()],
-                         ['ssds-derivation/27', 'ssds-derivation/34'])  # /32 REREVIEW, A20, A21
+                         ['ssds-derivation/27', 'ssds-derivation/35'])  # /32 REREVIEW, A20, A21
         shown_loss = json.loads(json.dumps(loss))
         keys = shown_loss['fields']['controls']['trust_roots']['human_keys']
         self.assertTrue(keys and all(key.pop('public_key') for key in keys))
