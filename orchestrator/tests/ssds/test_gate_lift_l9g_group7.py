@@ -869,11 +869,13 @@ class Section15(unittest.TestCase):
             self.assertIn(SOURCE_MODE, findings(frame))
             self.assertEqual(frame.no_frame, "ill-formed")
             with self.subTest(case="integration_codes"):
-                # Q15-48 (optional): the producing task's integrating request at the composed Admission
+                # Q15-48: the producing task's integrating request at the composed Admission, its whole set: the
+                # carrier has ended with no frame, as RP-63b's has (hand-back revision 4, R-L9g4-1)
                 before = (len(f.entries()), f.head())
                 got = f.composed().admit(f.integrating_request())
                 self.assertEqual(got.decision, "REJECT", got)
-                self.assertIn("STRUCT_MODE_MIXED", got.reasons, got)
+                self.assertEqual(set(got.reasons), {"CONFORMANCE_FAILED", "OBLIGATION_PREDICATE_UNMET",
+                                                    "STRUCT_MODE_MIXED"}, got)
                 self.assertEqual((len(f.entries()), f.head()), (before[0] + 1, before[1]), "a REJECT entry only")
         with self.subTest(case="conditions"), fixture() as f:
             f.prepare(); f.cutover()
@@ -1815,6 +1817,23 @@ def l8j():
 class Section19L8j(unittest.TestCase):
     """Q13 block G (table Q13 §G; Manual §3.4, §19.3; catalogue §5.10(a); A11; the L8j draft)."""
 
+    def test_envelope_base_before_issue(self):
+        """G-5 (hand-back revision 4, R-L9g4-7): the request base and the issue position are independent lower bounds
+        (the L8j draft; its recheck of ``b362b567``), so a base one position before the issue, with the subject's
+        scope uninterrupted, refuses nothing by itself."""
+
+        from .test_gate_lift_l8j_bindings import InvestigatorReconstruction
+
+        for back in (1, 0):
+            with self.subTest(positions_before_issue=back), holder(InvestigatorReconstruction) as f:
+                issued = f.issue("MANUAL")
+                proposal, result = f.status_proposal(issued), f.own_result(issued)
+                request = f.envelope_request(issued, [proposal, result])
+                request = {**request, "base_position": issued.envelope["issued_at_position"] - back}
+                got = f.real.admit(request, f.observed)
+                self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+                self.assertTrue({proposal["id"], result["id"]} <= set(got.admitted), got)
+
     def test_supersession_by_author_only(self):
         """G-1 (§19.3: "only the status proposal's own author supersedes it", ``admission.authorize``): a peer's
         proposal superseding the owner's is refused ``AUTH_SUPERSEDES`` and the owner's keeps counting."""
@@ -2210,7 +2229,7 @@ class Section19L8i(unittest.TestCase):
     def test_promotion_source_freeze(self):
         """F-4 (L8i item 1; §19.4; catalogue §8.3 4(b)): a promotion whose source subject becomes frozen after its
         prospective acceptance is refused ``FREEZE_SOURCE`` at the frame and at signed integration; Σ unchanged.
-        F-5 (the destination triple) stays BLOCKED at the L8i item 1 owner (reachability through Admission)."""
+        F-5 (the destination triple) is :meth:`test_promotion_destination_freeze`."""
 
         for status in gr29().FROZEN_STATUSES:
             with self.subTest(case=status), holder(l8i.NativeRestoration) as f:
@@ -2227,6 +2246,50 @@ class Section19L8i(unittest.TestCase):
                 self.assertIn("FREEZE_SOURCE", got.reasons)
                 self.assertEqual((f.head(), f.ref()), before)
                 self.assertEqual(f.state().view.structure.subj("p"), "s1")
+
+    def test_promotion_destination_freeze(self):
+        """F-5 (as F-4, the prospective triple): a never-effective triple cannot be challenged (``REF_TARGET``), so the
+        freeze is reached by a restoration to a formerly effective triple that is challenged after its prospective
+        acceptance: ``FREEZE_DESTINATION``, Σ unchanged. Unchallenged, the same carrier publishes."""
+
+        def target(view):
+            return {"subject": "p", "scope_id": view.scope_id("p"), "rev": view.rev("p")}
+
+        for frozen in (True, False):
+            with self.subTest(case="destination" if frozen else "control"), holder(l8i.NativeRestoration) as f:
+                f.set_ref()
+                parent = f.acceptance("s1")
+                frame, _ = f.prepare_change("item", l8i.NESTED, l8i.PROMOTED)
+                f.review()
+                if frozen:
+                    early = gr29().challenge(target(frame.view), actor=f.human())
+                    self.assertEqual(dict(f.by_human(early).refused)[early["id"]], ("REF_TARGET",))
+                former = f.acceptance("p", frame=frame, basis=f.source_basis(parent))
+                f.publish_change()
+                effective = target(f.state().view)
+                f.prepare_change("demote", l8i.PROMOTED, l8i.ABSENT)
+                f.review()
+                f.publish_change()
+                slots = {**l8i.AUTHOR_SLOTS, "pem_activation": l8i.activation(("revert_restoration", False)),
+                         "closeout_learning": l8i.CLOSEOUT}
+                frame, _ = f.prepare_change("restore", l8i.ABSENT, l8i.PROMOTED, slots)
+                f.review()
+                f.acceptance("p", frame=frame, basis=[l8i.on_record(former["id"], mode="identity"),
+                                                      *f.source_basis(parent)])
+                self.assertEqual(target(frame.view), effective, "the restoration returns the same triple")
+                if not frozen:
+                    f.publish_change()
+                    self.assertEqual(f.state().view.structure.subj("p"), "p")
+                    continue
+                objection = gr29().challenge(effective, actor=f.human())
+                self.assertIn(objection["id"], f.by_human(objection).admitted)
+                self.assertEqual(unit_findings(f.frame()), {("FREEZE_DESTINATION", "p")})
+                before = (f.head(), f.ref())
+                got = f.composed().admit(f.integrating_request())
+                self.assertEqual(got.decision, "REJECT", got)
+                self.assertIn("FREEZE_DESTINATION", got.reasons)
+                self.assertEqual((f.head(), f.ref()), before)
+                self.assertNotIn("p", f.state().view.structure.units)
 
     def test_legacy_source_return_not_unique(self):
         """F-6 (L8i item 5: "For a LEGACY(p) source ... uncovered ... and a separate mixed-source returned scope

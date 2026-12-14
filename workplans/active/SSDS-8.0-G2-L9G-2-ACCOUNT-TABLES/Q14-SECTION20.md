@@ -211,7 +211,7 @@ Fixture key: `sc` = `scenario()` (Scenario, `/1`, all NATIVE; `a.MANIFEST` + `mo
 ## Blocked / unexecuted at owners
 
 - **External reads** (a run that reads an EXTERNAL unit): refusal only (14.18-14.22); not built, GR35 and plan §3.7 last paragraph; no later owner named in Phase G (to L10).
-- **Explicit ADMITTED-frame rule for both `EXTERNAL_*` kinds** (8c-ii check N1): today refused only by frame existence (`REF_TRANSFORMATION`, under SD-70); the rule "goes with the gate lift". The gate-lift row that holds it was not found in this section's owners: returns to the Phase G 8c-ii owner to name it.
+- **Explicit ADMITTED-frame rule for both `EXTERNAL_*` kinds** (8c-ii check N1): today refused only by frame existence (`REF_TRANSFORMATION`, under SD-70); the rule "goes with the gate lift". The gate-lift row that holds it was not found in this section's owners: returns to the Phase G 8c-ii owner to name it. *(L9g.4: L5 lifted the premise. Both kinds are admitted in a real pending candidate's frame; pinned, and the rule is a Manual question. Hand-back revision 4 §3.3.)*
 - (Repair 2) Attention ANSWER after ESCALATE is no longer blocked: built on `/3` at L8m (`NewerExternal3`); `/1` keeps the refusal (14.137).
 - **RECONSULT stranded under F1**: on an F1-composed ledger with a git-pinned EXTERNAL, RECONSULT can stay owed while F1 refuses every answer (gate-lift plan N2 disclosure). Recorded at L10 beside R148; no production no-stranded-obligation claim.
 - **Consultations of non-git pins** (package, dataset, DOI): not built (GR37, R169). Only the refusals are receipts (14.41, 14.112, 14.117, 14.124).

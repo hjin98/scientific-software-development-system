@@ -427,14 +427,14 @@ class Floors(External):
         self.assertEqual(self.state().current(i), T)
 
     def test_a_pending_frame_is_refused(self) -> None:
-        """8c-ii's check, N1: neither kind is admitted outside the admitted frame."""
+        """8c-ii's check, N1: a frame no result fixes is refused by frame existence. A real pending candidate's frame
+        is ``test_gate_lift_l9g4_residual::ExternalInAFrame``'s."""
 
         frame = {"transformation": "sha256:" + "9" * 64}
         for rec in (with_id({**self.consultation(n=11), "frame": frame}),):
             got = self.dispatch(rec)
             self.assertFalse(got[0])
-            # PG12-Q Q14 14.60: refused by frame existence at step 2 (``REF_TRANSFORMATION``); the explicit
-            # ADMITTED-frame rule for both EXTERNAL_* kinds is BLOCKED at the gate lift (8c-ii check N1)
+            # PG12-Q Q14 14.60: refused by frame existence at step 2 (``REF_TRANSFORMATION``)
             self.assertEqual(got, (False, ("REF_TRANSFORMATION",)))
 
 

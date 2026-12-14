@@ -148,3 +148,87 @@ of my processes overlapped for under a minute.
 Each was chosen to test a stated claim, and every outcome is reported. No expected value was changed after a run. There is
 no held-out data. This continues my first check of `662da165` (five probe conditions, reported there and not counted
 again). The author's own trials are known to me only from the hand-back §7 and the residual record §6.
+
+## Diff check e0470e09
+
+**NO-PASS.** R1 is closed and the mixed-offer cell is right. Two other rows of §3.3's residual table do not have a true
+reason: **R2** (Q13 F-5 is reachable and buildable) and **R3** (Q14's `EXTERNAL_*` frame row says "refused today", and the
+case is admitted). No SERIOUS CHALLENGE. No production defect was shown. The diff changes no production file.
+
+My recheck of `0f234357` missed both. It accepted F-5's "reachability undetermined" as an honest reason and did not
+probe it, and it did not test the frame row's claim. Both rows were already wrong at that commit.
+
+### Blocking
+
+**R2. Q13 F-5, "Reachability undetermined".** It is determined by a short run, and the freeze is reachable through signed
+Admission.
+
+- *Never-effective triple:* a signed `CHALLENGE` of `p`'s prospective triple is refused `REF_TARGET`, before and after its
+  prospective acceptance. This is the table's proposed construction, and it does not reach the freeze.
+- *Formerly effective triple:* Admission accepts a target that any admitted position held (`engine.py`, `triples()`). On
+  `l8i.NativeRestoration`: promote `p`, demote it, prepare, review and accept the restoration (the same triple), then
+  challenge that triple through `by_human`. The challenge is admitted and the triple is `BLOCKED`.
+
+| Demoted to | Findings | Signed integration | Σ | Control, no challenge |
+|---|---|---|---|---|
+| `ABSENT` | `FREEZE_DESTINATION` on `p`, "the prospective triple is frozen" | REJECT: `CONFORMANCE_FAILED`, `FREEZE_DESTINATION`, `OBLIGATION_PREDICATE_UNMET` | head and ref unchanged; `p` absent | ACCEPT |
+| `NESTED` | the same, and `FREEZE_SOURCE` on `p` ("the current part's triple is frozen") | REJECT: the same three and `FREEZE_SOURCE` | head and ref unchanged; `p` in `s1` | ACCEPT |
+
+The expected code is defined (catalogue §8.3 4(b), as for F-4), so none of S12's categories covers the row. Repair: build
+it beside F-4 (the `ABSENT` form isolates `FREEZE_DESTINATION`), add the `REF_TARGET` negative, remove the row, and correct
+`test_promotion_source_freeze`'s docstring and the Q13 table's F-5 entries. I ran `BLOCKED` only, not `PROVISIONAL` or `REVOKED`.
+
+**R3. Q14, an explicit `ADMITTED`-frame rule for the `EXTERNAL_*` kinds, "Refused today by frame existence".** This is
+true only of a transformation that no result fixes, which is all that row 14.60's cell tests. Its source (Phase G plan,
+8c-ii check N1) gave the premise "no pending frame can exist under SD-70", and gate-lift L5 lifted that. On an `l8i.SignedCarrier`
+(`/2`) with a git-pinned `EXTERNAL` unit and a real pending X:
+
+| Record in X's frame | Result |
+|---|---|
+| `EXTERNAL_CONSULTATION`, `ACCEPTED` | admitted (a foreign frame gives `REF_TRANSFORMATION`) |
+| `EXTERNAL_ACCEPTANCE` citing an admitted-frame consultation | admitted; `valid("model")` stays F while X is pending |
+| Admitted-frame import citing X's consultation | refused, `REF_RECORD` and `STALE_BASIS` |
+| Any of these kinds under F1's boundary | refused (`BoundaryRefused`; run with a consultation) |
+
+I saw no unsafe effect, and F1 keeps it off the real ledger. I found no accepted text that requires the admitted frame, so
+this is an open rule and not a defect. But the stakeholder would dispose the row in S12 on a false statement. Repair: state what
+happens today; pin it, or put the rule to its owner as a question; and correct the docstring of `test_a_pending_frame_is_refused`
+("neither kind is admitted outside the admitted frame").
+
+### The four points
+
+1. **R1: closed.** `RP-71.1/72.2-U` run alone: OK. 8 entries, 4 admissions, 3 admitted and 2 refused lifecycle attempts
+   re-decided, and `rp` over 8 positions, the same as my own replay. Both refusals are `ENACTMENT_FRAME`, and the carrier's
+   own frame is the control. The dict has 27 entries, so the pin is right. The account row and §3.3 are corrected.
+2. **Mixed-offer cell: right.** One offer is rejected and one left undisposed; the result is `("REF_INTAKE",)` on merit and
+   X ends. OK on the candidate. On `662da165`'s
+   source it fails with `("OBLIGATION_PREDICATE_UNMET", "REF_INTAKE")`, so it discriminates.
+3. **Notes.** M1 (S15, N36, F-L9G4-2), M2, M4 and M5 are fairly answered. M3 in part, and §3.3 says so correctly: the cells run on
+   `/4`, and `/3` rests on my probes. M6, the full suite, is still owed and stated.
+4. **Residual table.** R2 and R3 fail. Apart from the two notes below, I found the other reasons true and covered by S12.
+
+### Not blocking
+
+- **N1, Q13 G-5.** The case runs today: a `MANUAL` request based one position before its issue, with no scope break, is
+  admitted. L8j's detailing calls the two positions "independent lower bounds", which supports that result on a reading. "No
+  rule text gives the expected code" is arguable. Better: "needs a reading from the L8j owner; observed: admitted".
+- **N2, Q15-48.** "Only if made mandatory" is true, but S12's sentence has no category for an optional case. Add one.
+
+### Not examined
+
+The two large modules as a whole and the full suite; F-5 under `PROVISIONAL` and `REVOKED`, and on `/3` and `/4`; what an X-frame
+import does after X integrates, and the frame case on `/3` and `/4`; G-5 with a scope break between base and issue. The rows
+whose reason is "not built" were checked by reading, not by a run.
+
+### Required answers for this step
+
+- **Material findings:** R2 and R3 above; N1 and N2 are minor. I launched no agents.
+- **Realized results or gate evidence:** yes. I ran and reviewed synthetic signed-fixture runs that bear on L9g.4's acceptance. No
+  scientific result. Null envelope: examined were the whole diff, the new trajectory, the mixed cell, the dict count, and the residual
+  table (F-5, the frame row and G-5 by run, the others by reading). Not examined: the list above.
+- **Variants:** no analysis or model variant, and no production or test file was changed. One unchanged candidate, plus one new
+  cell on `662da165`'s source. Eight scratch scripts: one for the trajectory, three for F-5 (two challenge times; one early challenge
+  that stopped at the frame; two demotions, each with a control), three for the frame row, and one for G-5 (two bases). The second and third F-5 scripts were written after seeing the earlier result. Criterion: the accepted code or the
+  row's stated reason. Data: fixture ledgers only, no held-out data. Lineage: continues my two rounds on this step; their counts
+  stand and are not repeated here. My first F-5 script also ran six imported test methods by accident (all OK), which I do not
+  count as evidence. The author's own trials are known to me only from the records.

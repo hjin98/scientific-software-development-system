@@ -150,6 +150,7 @@
 - **E-1, E-4: SC-G2 / SD-125** (*executed since as A21's cells; hand-back revision 4 §3.2*)**.** P reliance on a LEGACY subject without an import, and the §19.5 and GR6 twins. A Manual amendment is owed at Phase G exit, and no code change is permitted. E-2 pins today's F only.
 - **E-6, and H-4's positive route: SD-111 / Q-F6(ii).** A kind or domain change with the old owner's release is not built. Only the negative `SCHEMA_UNSUPPORTED` is buildable.
 - **F-5: L8i item 1 owner.** Reachability of a frozen prospective triple through signed Admission.
+- *(L9g.4: F-5 and G-5 are built and F-9 is bound; hand-back revision 4 §3.3. The rows keep their text.)*
 - **F-9: L8i item 4 owner.** "Stale evidence for changed structure" has no defined construction.
 - **G-5: L8j / SD-200 owner.** No rule text gives the expected code for an envelope-only base before its issue position.
 - **Token allocation for GR29 subject refusals (B-1 to B-15): catalogue §8.4 / R160-R198 allocation owner.** None is allocated, so these rows pin the exact production reasons. If tokens are wanted, the allocation precedes a change to these oracles.

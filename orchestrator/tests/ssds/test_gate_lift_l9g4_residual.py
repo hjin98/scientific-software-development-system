@@ -20,8 +20,10 @@ from ssds.ledger.read import transformation_id, with_id
 from . import test_gate_lift_l3d as l3d
 from . import test_gate_lift_l7d as l7d
 from . import test_gate_lift_l7f_contract as l7f_contract
+from . import test_gate_lift_l8i_integration as l8i
 from . import test_gate_lift_l8k_unit_transition as l8k
 from . import test_gate_lift_l9b as l9b
+from . import test_phase_g_step8c_ii as step8c
 from ._fixtures import commit, git, record, sshsig
 from ._rollback_fixture import OTHER, UNGOVERNED, Rollback
 from ._recutover_fixture import NativeRecut, frame_workflow, native_fixture
@@ -35,7 +37,7 @@ from .test_gate_lift_l8b import partition_spent
 from .test_gate_lift_l8i_integration import author_block
 from .test_gate_lift_l9c import NONE_FOUND, RETAINED, ItemLevelBuild
 from .test_gate_lift_l9c_derivation import BriefBuild, CarriedBuild, MemPartFlow
-from .test_gate_lift_l9g_group7 import Section18Ledger
+from .test_gate_lift_l9g_group7 import Section18Ledger, holder
 from .test_phase_g_7a_schema import LEGACY, NATIVE, fields
 from .test_phase_g_7bi_conditions import Premises
 from .test_phase_g_7bi_conditions import fixture as premises
@@ -811,6 +813,46 @@ class StructuralOnlyUntil(Section18Ledger):
         self.absorb(manifest=original)
         self.assert_released()
         self.assertEqual(self.derived().s.h.sigma(self.derived().s.n)[self.KEY], sigma, "the structure never moved")
+
+
+class ExternalCarrier(l8i.SignedCarrier):
+    """A signed ``/2`` carrier whose admitted tree also holds a git-pinned ``EXTERNAL`` unit, ``model``."""
+
+    INITIAL = l8i.NESTED + step8c.external(step8c.GIT).replace("[[unit]]", "\n[[unit]]", 1)
+    for _name in ("triple", "admitted", "pin_git", "consultation", "importing", "as_human"):
+        locals()[_name] = getattr(step8c.External, _name)
+
+
+class ExternalInAFrame(unittest.TestCase):
+    def test_14_60_external_records_in_a_pending_candidates_frame(self) -> None:
+        """Q14, the open ADMITTED-frame rule for ``EXTERNAL_*`` (8c-ii's check, N1). A characterization, not an accepted
+        rule: no text requires the admitted frame, and both kinds are admitted in a real pending candidate's. Nothing
+        effective follows: the admitted state's reliance is unchanged, and an admitted-frame import cannot rest on the
+        frame's consultation."""
+
+        with holder(ExternalCarrier) as f:
+            f.state = f.derive
+            f.prepare_change("item", l8i.NESTED, l8i.PROMOTED)
+            frame = {"transformation": f.x}
+
+            def sent(rec):
+                return f.composed().admit(f.issuer.sign(f.request(
+                    [rec], base_position=len(f.entries()) - 1, base_commit=f.head())))
+
+            framed = with_id({**f.consultation(n=11), "frame": frame})
+            self.assertIn(framed["id"], sent(framed).admitted)
+            resting = f.importing(framed["id"])
+            refused = dict(f.as_human(resting).refused)[resting["id"]]
+            self.assertIn("REF_RECORD", refused)
+            observed = f.consultation(n=12)
+            self.assertIn(observed["id"], sent(observed).admitted)
+            before = f.derive().valid("model")
+            imported = with_id({**f.importing(observed["id"]), "frame": frame})
+            self.assertIn(imported["id"], f.as_human(imported).admitted)
+            self.assertEqual(f.derive().valid("model"), before, "a frame record acts in its frame only")
+            effective = f.importing(observed["id"])
+            self.assertIn(effective["id"], f.as_human(effective).admitted)
+            self.assertGreater(f.derive().valid("model"), before, "the admitted-frame import does act")
 
 
 if __name__ == "__main__":

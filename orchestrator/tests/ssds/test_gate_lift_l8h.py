@@ -793,4 +793,6 @@ class WrongTask(_PrincipalFixture):
                          outcome='COMPLETE', fields={'slots': dict(pf.CLAIMS)}), issued)
         got = self.admit(self.signed(issued, [result, dec]))
         self.assertNotIn(dec['id'], got.admitted, got)
+        # 14.159 (hand-back revision 4, R-L9g4-6): the item task's role template permits no COORDINATION_DECISION
+        self.assertEqual(dict(got.refused)[dec['id']], ('AUTH_ROLE_KIND',))
         self.assertEqual([x.id for x in updates(self.w())], [o.id])
