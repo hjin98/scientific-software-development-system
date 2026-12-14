@@ -4,7 +4,7 @@ replay).
 A cell names the heads of its own signed history. At each head ``h`` the cold replay of the ledger prefix through
 ``h`` must equal the warm derivation that resumes from a checkpoint taken at ``h`` (catalogue §5.9: a checkpoint
 resumes and equals the from-scratch fold). The warm history resumed from ``h`` and folded to the last entry must also
-equal the cold derivation of the whole ledger. A checkpoint keyed ``ssds-derivation/33`` is rejected
+equal the cold derivation of the whole ledger. A checkpoint keyed ``ssds-derivation/34`` is rejected
 (``CheckpointInvalid``); recomputation is the cold replay. The observation is read from the real ``Workflow``,
 ``Support`` and ``queries`` owners: every derived obligation with its discharge and readiness, every item's route,
 every subject's validity, A21 reliance and ``blocked`` reasons, and every record's currentness and status.
@@ -14,7 +14,7 @@ import json
 from ssds.derivation import DERIVATION_VERSION, CheckpointInvalid, History, State, Support, Workflow, queries
 from ssds.ledger.read import Chain
 
-STALE_VERSION = "ssds-derivation/33"
+STALE_VERSION = "ssds-derivation/34"
 
 
 def observe(state, *, blocked=True):

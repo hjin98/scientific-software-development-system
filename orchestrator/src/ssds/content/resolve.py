@@ -115,7 +115,7 @@ def _anchor_missing(path: str, data: bytes, name: str) -> bool:
     """A successful comment lookup with no marker for this name."""
 
     comment = path.lower().endswith((".md", ".markdown", ".html", ".htm"))
-    python = path.endswith(".py") and analyzers.parses(data)
+    python = path.lower().endswith(".py") and analyzers.parses(data)
     if not (comment or python) or not _utf8(data):
         return False
     for body in comment_bodies(path, data).values():

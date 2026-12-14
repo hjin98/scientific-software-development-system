@@ -15,6 +15,17 @@ from ._scenario import attested, content, on_record
 from .test_rereview_build import ItemLevelBuild4, Schema2, Tools, partition_spent
 
 
+class EarlySchema2(Schema2):
+    """Activate on the signed prefix before the partition and part work."""
+
+    def setUp(self):
+        super(Schema2, self).setUp()
+
+    def parts_integrated(self):
+        self.activate_schema_two()
+        return super().parts_integrated()
+
+
 class CoverageHistory(Tools, ItemLevelBuild4):
     def setUp(self):
         original = 'id = "records"\n    kind = "EVIDENCE_RECORD"\n    scope = [{ path = "records.md" }]'
@@ -111,7 +122,7 @@ scope = [{ file = "records.md", anchor = "retained" }]
             self.assertIn(kept["id"], admitted.admitted, admitted)
 
 
-class MarkerRestorationSchema2(Schema2, MarkerRestoration):
+class MarkerRestorationSchema2(EarlySchema2, MarkerRestoration):
     pass
 
 
@@ -136,7 +147,7 @@ scope = [{ file = "records.md", heading = ["Records", "Member"] }]
         self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
 
 
-class DuplicateHeadingSchema2(Schema2, DuplicateHeading):
+class DuplicateHeadingSchema2(EarlySchema2, DuplicateHeading):
     pass
 
 
@@ -161,7 +172,7 @@ scope = [{ file = "records.md", heading = ["B", "Member"] }]
     worked = ambiguous.replace("## Member\n\nInitial.\n\n", "")
 
 
-class PartialCompositeSchema2(Schema2, PartialComposite):
+class PartialCompositeSchema2(EarlySchema2, PartialComposite):
     pass
 
 
