@@ -64,6 +64,17 @@ Logs under `scratch-l9-2026-11-20/manual-contain/done/`, with SHA-256 digests:
 
 - `55-codex-sc-cover-dependency.log`, `45d733bbdc481102a0c6bb0e83cad9e5491e6d80546b5502d20a6fd2904d1021`. One signed baseline cell passed in 25.801 s. It holds the product and test tree at the baseline and adds the two dependent acceptances through the same scratch engine.
 
+- `56-codex-sc-cover-replay-explicit-ref.log`, `481c239dd182022ab55d6a14dbe57f22a00f296903d007bc73499490410b9cc0`. Four signed baseline cells passed in 119.536 s. Each product and ledger bundle was read back independently. The authenticated entries, signatures, objects and before/after derivation observations matched the original scratch fixtures. The early-activation anchor fixture signs its partition, transformation reviews and item review under schema 2. The first archive run, `54-codex-sc-cover-replay.log`, `68c531f34801d5786b933a67998e00e4ff07e335ea0f52ef13a7e15057144953`, reached all four expected baseline trajectories and failed during mirror transport of the ledger ref. The retry explicitly exported and imported that ref on the identical production and test tree.
+
+Each of the following directories under `manual-contain/done/` holds the local `product.bundle`, `ledger.bundle` and `evidence.json`. The manifest verifies the bundle hashes, authenticated chain and baseline observations at the two relevant prefixes. These inputs can drive a corrected reader without asking that reader to admit the original reviews again.
+
+| Fixture directory | SHA-256 of `evidence.json` |
+| --- | --- |
+| `sc-cover-replay-Duplicate-wcgmvawq` | `4058598dd310cea784f76d0d9027a182857eacac8674b0ef35fa18db05bf4ad6` |
+| `sc-cover-replay-Partial-sp7lsxze` | `01a1d3cb40532e689ecd5722db9cfaaf3df4366f5fe8f5eff16cef3a1a396ffa` |
+| `sc-cover-replay-Anchor-36uu8rbo` | `be704baf5efe519b4daf572a8a57ac5236b37756886f5e036437a69cbb8d0b63` |
+| `sc-cover-replay-AnchorEarlySchema2-1n5uspek` | `654140d57a7181d02697155e2564d212c1518b4e377f7055c223922107661a71` |
+
 ## Review handoff
 
 Independent reviewer requested by the stakeholder is Claude Opus 5.5. Falsify the exact owner wording and detailing together. Try to find either a surviving false discharge or a newly stranded admissible review. Prioritize the last-work transition selection, the preserved positive absence and rescope cases, raw versus normalized coordinates, a marker-only change in a different location, recovery of an already-answered obligation, the offer-specific sibling distinction, and the S2 dependency edge without a same-state S2/S3 cycle. Check both scopes of coverage with the actual frame owners. Report serious challenges first and distinguish desk evidence from signed repair qualification.
