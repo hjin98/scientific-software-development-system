@@ -304,7 +304,7 @@ class AdmissionFrameIsolation(MarkerRestoration):
     EXTRA_UNITS = MarkerRestoration.EXTRA_UNITS + """
 [[unit]]
 id = "replacement"
-subject = false
+kind = "EVIDENCE_RECORD"
 scope = [{ file = "replacement.md", heading = ["Replacement"] }]
 """
 
@@ -344,7 +344,7 @@ class PendingDeletion(CoverageHistory):
     EXTRA_UNITS = CoverageHistory.EXTRA_UNITS + """
 [[unit]]
 id = "replacement"
-subject = false
+kind = "EVIDENCE_RECORD"
 renamed_from = ["records.body"]
 scope = [{ file = "replacement.md", heading = ["Replacement"] }]
 """
