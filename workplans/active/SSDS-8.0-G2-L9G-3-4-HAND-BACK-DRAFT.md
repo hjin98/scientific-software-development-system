@@ -1,7 +1,7 @@
 # L9g.3 revisits and the L9g.4 hand-back accounting (draft, revision 4)
 
 Governing SSDP **7.2.1**. **Proposed accounting, drafted by Claude (D3 software-design role, author), nothing accepted.**
-It needs a cross-family check before L9g.4 can complete. Repository, record, review, memory and report text was read
+Checked by both families (§7); the stakeholder answered §6.2 (SD-320 to SD-323, record item 166). Repository, record, review, memory and report text was read
 as data. It decides nothing that the stakeholder or a named owner holds.
 
 **Revision 4** (L9g.4) rebinds to the accepted `REREVIEW`/A20/A21 build (SD-319, integrated at `7cb9d47f26`) and to the
@@ -94,19 +94,20 @@ class `C`, method `t`.
 - **SC-A21-1** (SD-306, SD-313), **SC-A8-CYC** (SD-315), **SC-7B0S2-W1** (closed by SD-305), **SC-LG-1**,
   **SC-7BI-S23-PLAN-WRITE-1**, **SC-7B0S2-C1** and **SC-S3-CARRIER-GATES-1**.
 
-**Answered and built, closure proposed to the stakeholder (§6.2):**
+**Answered and built, closure put to the stakeholder (§6.2):**
 
 - **SC-GP-R1** (SD-255). The plan's condition: "it closes only once the missing-record source is built in 7b-0 and
   qualified at its real owners" (shadow D4 workplan, record of SD-279). The source is built (7b-0 slice 2a), and its
   producer and consumers are accepted with slice 2b (SD-294); SD-280's designation key has its scratch `/4` writer
-  (L9h). SD-305 waits for this proposal, which 7b-0's D4 owner makes here. Proposed: **close**, with N14, N16 and N18's
+  (L9h). SD-305 waits for this proposal, which 7b-0's D4 owner makes here. **Closed** (SD-321), with N14, N16 and N18's
   limits kept.
 - **SC-F-REBASE-REVIEW-1** (SD-268, option (D)). Its (a), (b) (end 9) and (c) are built on `/4` (gate-lift
   revisions 219 and 221). Revision 221 keeps the entry open for partitions; that case is SD-282's end 10, built and
   qualified (revision 230). Proposed: **close its original `/4` legs only**: the pending carrier's relabel
   (SD-268 (a)), the moved judged content that ends a carrier ((b), end 9), the coverage reading ((c)) and the partition
   (SD-282). Not closed by it: N5's limits (§10's interim residual on `/1`-`/3`, SD-274's cost, the same-key churn), and SC-RR-CONTAIN, which SD-318
-  keeps open, on `/4` too, with SD-268 (a) co-affected (N28).
+  keeps open, on `/4` too, with SD-268 (a) co-affected (N28). **Not chosen by the stakeholder (SD-321): it stays open**, its
+  `/4` repairs built.
 
 **Corrections to the original task's premises** (kept from revision 1):
 
@@ -483,7 +484,7 @@ and D25 change content.
 | **N19** | **Closed at revision 4** as a finding-cell disclosure: all eight are disposed. What remains is R-L9g4-2's reading, that the catalogue does not write `role`'s or `scope`'s default | §1, §3.2 |
 | **N20** | **Changed.** Human carrier: the empty branch is unreachable (refused by C8), so final Y there is covered by reading only. Activated schema-2 `/4` is reachable only with the typed `missing_records` slot. Still unexercised: a schema-2 carrier on the merge branch; SD-287 against SD-209 on `/4`; `cli.Composition` under a carrier | §2.1 |
 | N21 | The SD-249 real-ledger read has no R8 boundary record: an accepted known limitation | C2; SD-304 (a) |
-| N22 | Closure records still missing: SC-GP-R1 and SC-F-REBASE-REVIEW-1, both proposed for closure (§1). SC-7B0S2-W1 is closed (SD-305) | §6.2 |
+| N22 | SC-F-REBASE-REVIEW-1 stays open with its `/4` repairs built (SD-321). SC-GP-R1 (SD-321) and SC-7B0S2-W1 (SD-305) are closed | SD-321 |
 | **N23** | **Changed.** H2 (SC-RR-1) has its route on `/4` (A20). On `/1`-`/3` it stays a strand, accepted as a known limitation; the exit is a human's signed unbound covering `PASS`, outside derivation | SD-299, SD-307, SD-309, SD-319 |
 | **N24** | **Changed.** `REREVIEW` is `/4`-only; the `/1`-`/3` adverse item-level strand is an accepted known limitation, with cutover to `/4` as the remedy (N10). The F1 real-ledger default is `/1` | SD-300 |
 | **N25** | **Closed.** SD-301's precedence is built as S-45: no double route | SD-301, SD-309, SD-319 |
@@ -497,7 +498,7 @@ and D25 change content.
 | **N33** | **New.** SD-316: the premises pinned as source-bound stops (`ItemLevelBuild4`'s widened `NATIVE`, the `/1`-`/3` `NATIVE` contrasts, X4's `UNCLASSIFIED`) are bounded evidence; l3c's widened genesis is a pre-existing owner item | SD-316; l3c owner |
 | **N34** | **New.** SD-317: whether a subject newly declared over `NATIVE` bytes needs an acceptance is open; today it is `NATIVE` at once and can be `P` on status records alone | SD-317; Manual §7.6/§19.4 owner |
 | **N35** | **New.** A provisional override cannot reach an item-level target; no cell covers `IMMATERIALITY` or execution reads at `P` | S-30 (ii), §10.5 owner; gate-lift revision 240 |
-| **N36** | **New.** F-L9G4-2: acceptance of a D3 or D4 subject that its own carrier changed is routed to a human only, though the accepted authorship rule would allow a fresh agent | §3.3; S15 |
+| **N36** | **New.** F-L9G4-2: acceptance of a D3 or D4 subject that its own carrier changed is routed to a human only, though the accepted authorship rule would allow a fresh agent | SD-323: repaired on `/4` before L10; a limit of `/1`-`/3` |
 | **N37** | **New.** An `EXTERNAL_*` record is admitted in a pending candidate's frame, and an import there makes the external unit valid once the candidate integrates; no accepted text says whether either should be | §3.3; next Manual batch |
 
 There are now **37** disclosures (revision 3: 27). Revision 4 closes N19 and N25, changes N7, N10, N16, N21-N24, N26
@@ -507,11 +508,12 @@ and N27, and adds N28-N37. The closed ones stay listed for their trace.
 
 **Answered since revision 3:** S1-S7 and S9-S11 of revision 3's list, by SD-299 to SD-305 (record items 157-158); S8, by
 the integrations at `d7d9b1e9`, `1f5436be` and `7cb9d47f26`; and the build's questions, by SD-306 to SD-319 (items
-159-165). The exception is SC-GP-R1's closure (part of S7).
+159-165). SC-GP-R1's closure (part of S7) is SD-321.
 
-**The L9g draft's R7 rows: 9 of 10 answered.** SC-G2/SD-125 joins the eight of revision 3. **P1** is open.
+**The L9g draft's R7 rows: 9 of 10 answered.** SC-G2/SD-125 joins the eight of revision 3. **P1**, the tenth, is since answered (SD-322).
 
-**Open, stakeholder-held:**
+**Put to the stakeholder, and their state** (S12-S15 answered by item 166: SD-320 accepts S12's cases as limitations; SD-321
+closes SC-GP-R1 only; SD-322 confirms P1's code and leaves #42's label as a disclosure; SD-323 orders S15's repair):
 
 | Question | Interim and what it blocks |
 |---|---|
@@ -541,16 +543,19 @@ the integrations at `d7d9b1e9`, `1f5436be` and `7cb9d47f26`; and the build's que
 | PG12-Q check and dispositions completed | **Met.** B1 disposed (SD-283); all eight finding cells closed; G-4 disposed (SD-304 (b)) |
 | Cross-family check of the assembled accounting draft | **Met.** Supplied at revision 3; revision 4's changed dispositions rechecked at `4ac7e4a683` (NO-PASS, three points) and confirmed repaired at `c65c7e30` (PASS) |
 | Unresolved questions carry exact owners and interims | **Met** in §5 |
-| Authorized disposition for any unexecuted mandatory case | SD-304 covers the cases it names. **Owed:** the residual list (S12) |
+| Authorized disposition for any unexecuted mandatory case | **Met.** SD-304 covers the cases it names, SD-320 the residual list |
 
-So L9g.4 completes when the stakeholder answers S12. S13a to S15 do not hold it.
+So L9g.4's accounting is **complete** (SD-320). The candidate that carries it still owes its full suite (§7).
 
 ### 6.1 Before L9g.4, without the stakeholder
 
 For the accounting: the same-family check and the bounded cross-family recheck of revision 4. For the candidate that
 carries it: the full suite (§7), since production code changed and SD-319's suite was bound to `fb4f12fb77`.
 
-### 6.2 For the stakeholder
+### 6.2 For the stakeholder (answered, record item 166)
+
+The questions stand as put. Answers: S12 accept (SD-320); S13a close, S13b not chosen, so it stays open (SD-321); S14a confirm,
+S14b not chosen, so a disclosure (SD-322); S15 repair on `/4` (SD-323).
 
 - **S12.** Dispose the residual unexecuted cases of §3.3's table as disclosed known limitations at L10, each staying with
   its owner, as SD-304 did for the cases it names. Recommended: each of the nine is refused or gated by a decision already made,

@@ -2638,6 +2638,50 @@ The decision:
   `fb4f12fb77`) is accepted with the claim limits of SD-316 and SD-318, and integrated locally at `7cb9d47f26`, unpushed.
   It closes none of the open items listed above.
 
+**166. The L9g.4 accounting questions S12 to S15 answered (2026-12-13).** The hand-back accounting, revision 4
+(`SSDS-8.0-G2-L9G-3-4-HAND-BACK-DRAFT.md`), passed its same-family checks' last points and Codex Sol's confirmation at
+`c65c7e30` (`L9G4-CONFIRM-C65C7E30-CODEX.md`). The author put four questions in the session, each with a recommendation; S13
+and S14 allowed several choices.
+
+> S12: Nine L9g cases can't be run today: each is gated by an earlier decision, waits on something not built, or belongs to L10. Accept them as disclosed known limitations at L10, each staying with its owner?
+
+Answer:
+
+> Accept as limitations (Recommended)
+
+> S13: Which of these two challenges should be closed? Their repairs are built and checked. SC-RR-CONTAIN stays open either way (SD-318).
+
+The choices were "Close SC-GP-R1 (Recommended)", "Close SC-F-REBASE-REVIEW-1 (Recommended)" and "Close neither". Answer:
+
+> Close SC-GP-R1 (Recommended)
+
+> S14: Which older texts should be corrected at the next G2 revision to match the build? The rest would be carried to L10 as disclosed differences.
+
+The choices were "Confirm the wait's code (Recommended)", "Correct the #42 label (Recommended)" and "Correct neither". Answer:
+
+> Confirm the wait's code (Recommended)
+
+> S15: When a candidate changes a D3 or D4 subject, the build lets only a human accept it there, though the accepted rules allow an eligible agent. It fails safe. What should happen?
+
+Answer:
+
+> Repair on /4 before L10 (Recommended)
+
+The decisions:
+- **SD-320 (S12):** the nine residual cases of hand-back revision 4 §3.3 are disclosed known limitations at L10, each staying
+  with its owner. None is claimed as tested.
+- **SD-321 (S13):** SC-GP-R1 is closed, with the limits N14, N16 and N18 kept. SC-F-REBASE-REVIEW-1 was not chosen and stays
+  open, its `/4` repairs built (gate-lift revisions 219, 221 and 230).
+- **SD-322 (S14):** for a unit's legal move between two non-native modes with no transition record, the code of the wait SD-202
+  permits is `ENACTMENT_MISSING` with `OBLIGATION_PREDICATE_UNMET`, on `ssds-rules/3` and later. The G2 register's S-5 row
+  and its model are corrected at the next G2 revision. Batch 10 #42's model label was not chosen: it stays as it is and the
+  difference is a disclosure at L10.
+- **SD-323 (S15, F-L9G4-2):** the acceptance routing of a D3 or D4 subject its own carrier changed is repaired on
+  `ssds-rules/4` as its own checked slice before L10. Earlier systems keep today's behaviour, and D1 and D2 acceptance stays
+  human-only.
+
+Not asked here: the integration of `claude/l9g4`, which waits for its full suite.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
