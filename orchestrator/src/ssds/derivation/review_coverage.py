@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 
 from ssds.content import Region, Term, TreeView, UNCLASSIFIED, normalized
 from ssds.ledger.read import CUTOVER_RULESET
@@ -77,6 +77,13 @@ class ReviewCoverage:
     def __init__(self, judgments: Judgments):
         self.j = judgments
         self.s = judgments.s
+        # Memoize within one Support. A class-level cache would retain every
+        # evaluated prefix and frame for the life of a Dispatcher process.
+        self.item = cache(self.item)
+        self._transformation = cache(self._transformation)
+        self.missing = cache(self.missing)
+        self._before_deletion = cache(self._before_deletion)
+        self._successor_edges = cache(self._successor_edges)
 
     def applies(self, rid: str) -> bool:
         record = self.s.record(rid)
@@ -84,7 +91,6 @@ class ReviewCoverage:
             "transformation" in record["target"] or record["target"].get("integrated") == "ITEM"
         ) and self.s.h.ruleset(self.s.position_of(rid))["system"] == CUTOVER_RULESET
 
-    @lru_cache(maxsize=None)  # noqa: B019
     def item(self, target_json: str) -> Work | None:
         target = json.loads(target_json)
         position = self.j._position_of_state(target["at"])
@@ -92,7 +98,6 @@ class ReviewCoverage:
             return None
         return Work(position, self.s.h.view(position), self.j._target_work(target_json)[0], target["of"])
 
-    @lru_cache(maxsize=None)  # noqa: B019
     def _transformation(self, transformation: str, position: int) -> Work | None:
         at = State(self.s.h, position)
         transformation = at.h.rebased(transformation, position) or transformation
@@ -106,7 +111,6 @@ class ReviewCoverage:
         return Work(position, frame.view, j._transformation_work(transformation, position)[0],
                     j._context(transformation)[1], frame)
 
-    @lru_cache(maxsize=None)  # noqa: B019
     def missing(self, rid: str, evaluated: TreeView | None = None) -> frozenset[Piece]:
         """Missing output coverage. Passing an explicit view allows Admission's trial frame."""
 
@@ -118,34 +122,45 @@ class ReviewCoverage:
         if fixed <= entries:
             return frozenset()
         target = record["target"]
-        if "transformation" in target:
-            work = self._transformation(target["transformation"], self.s.position_of(rid))
-        else:
+        admitted = self.s.position_of(rid)
+        integrated = target.get("integrated") == "ITEM"
+        if integrated:
             work = self.item(json.dumps(target, sort_keys=True))
+        else:
+            work = self._transformation(target["transformation"], admitted)
         if work is None:
             return fixed - entries
         evaluated = self.s.view if evaluated is None else evaluated
-        return frozenset(piece for piece, viable in self.alternatives(work, entries, evaluated).items() if not viable)
+        current = self.alternatives(work, entries, evaluated)
+        if integrated:
+            admitted_view = self.s.h.view(admitted)
+            if admitted != self.s.n or admitted_view is not evaluated:
+                at_admission = self.alternatives(work, entries, admitted_view, admitted)
+                for piece, viable in current.items():
+                    viable.intersection_update(at_admission[piece])
+        return frozenset(piece for piece, viable in current.items() if not viable)
 
-    def alternatives(self, work: Work, entries: set[Piece], evaluated: TreeView) -> dict[Piece, set[Piece]]:
+    def alternatives(self, work: Work, entries: set[Piece], evaluated: TreeView,
+                     through: int | None = None) -> dict[Piece, set[Piece]]:
         covered = {piece: {piece} if piece in entries else set() for piece in work.pieces}
         candidates = [(u, r) for u, r in entries if u in work.view.structure.units
                       and work.view.rev(u) == r and evaluated.regions.get(u) is not None
                       and evaluated.structure.units[u].scope == work.view.structure.units[u].scope]
+        through = self.s.n if through is None else through
         for piece, witnesses in covered.items():
             for candidate in candidates:
-                if candidate != piece and self._witness(work, piece[0], candidate[0], evaluated):
+                if candidate != piece and self._witness(work, piece[0], candidate[0], evaluated, through):
                     witnesses.add(candidate)
         return covered
 
-    def _witness(self, work: Work, member: str, cover: str, evaluated: TreeView) -> bool:
+    def _witness(self, work: Work, member: str, cover: str, evaluated: TreeView, through: int) -> bool:
         fixed = work.view
         if member == UNCLASSIFIED or cover == UNCLASSIFIED or member == cover or fixed.regions.get(cover) is None:
             return False
         for term in fixed.structure.units[member].scope:
             original = fixed.resolution(term)
             if original.region is None:
-                if not original.missing or not self._deletion(work, member, cover, term, evaluated):
+                if not original.missing or not self._deletion(work, member, cover, term, evaluated, through):
                     return False
                 continue
             if not fixed.regions.get(member) or term.is_pin:
@@ -162,13 +177,14 @@ class ReviewCoverage:
                 return False
         return bool(fixed.structure.units[member].scope)
 
-    def _deletion(self, work: Work, member: str, cover: str, term: Term, evaluated: TreeView) -> bool:
+    def _deletion(self, work: Work, member: str, cover: str, term: Term,
+                  evaluated: TreeView, through: int) -> bool:
         if term.kind == "prefix" or not _covers_lookup(work.view, cover, term) \
                 or not _covers_lookup(evaluated, cover, term) or not evaluated.resolution(term).missing:
             return False
         scope = work.view.structure.units[member].scope
         if self._restored(member, scope, work.view, work.position) \
-                or self._restored(member, scope, evaluated, self.s.n):
+                or self._restored(member, scope, evaluated, through):
             return False
         old = self._before_deletion(work, member, term)
         if old is None or cover not in old.structure.units \
@@ -177,7 +193,6 @@ class ReviewCoverage:
         extent = old.resolution(term).region
         return extent is not None and _measured(old, cover, extent) is not None
 
-    @lru_cache(maxsize=None)  # noqa: B019
     def _before_deletion(self, work: Work, member: str, term: Term) -> TreeView | None:
         frame = work.frame
         if frame is not None and member in frame.changed and frame.base_view.regions.get(member) \
@@ -187,10 +202,17 @@ class ReviewCoverage:
         if work.key is None:
             return None
         h = self.s.h
+        scope = work.view.structure.units[member].scope
+        checked = None
         for k in range(work.position, 0, -1):
             before, after = h.view(k - 1), h.view(k)
-            if not after.resolution(term).missing:
-                return None
+            # A records-only step leaves both the view and structural lineage
+            # unchanged. At every changed view check the whole known member,
+            # including returns through a different selector or successor.
+            if after is not checked:
+                if not after.resolution(term).missing or self._restored(member, scope, after, k):
+                    return None
+                checked = after
             if before.resolution(term).missing:
                 continue
             if k in h.integrations and self.j._key_of(k) == work.key and before.regions.get(member) \
@@ -221,7 +243,6 @@ class ReviewCoverage:
                 pending.append(unit)
         return False
 
-    @lru_cache(maxsize=None)  # noqa: B019
     def _successor_edges(self, evaluated: TreeView, through: int) -> dict[str, set[str]]:
         from .queries import lineage_edges
 

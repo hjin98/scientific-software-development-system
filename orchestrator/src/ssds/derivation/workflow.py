@@ -1220,7 +1220,12 @@ class Workflow:
         if x is None:
             return False
         if self.d.review_coverage.applies(review):
-            if self.s.enactment(transformation) in self.s.integrated or self.s.frame is not None:
+            enactment = self.s.enactment(transformation)
+            frame_here = self.s.frame
+            matching_frame = frame_here is not None and (
+                frame_here.x.id == transformation or (enactment is not None and frame_here.enactment == enactment)
+            )
+            if enactment in self.s.integrated or matching_frame:
                 view = self.s.view
             else:
                 frame = frame_at(self.s.h, self.s.n, x, self.s.enactment(transformation))

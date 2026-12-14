@@ -12,7 +12,7 @@ from ssds.ledger.read import with_id
 
 from . import test_gate_lift_l3c as l3c
 from ._scenario import attested, content, on_record
-from .test_rereview_build import ItemLevelBuild4, Schema2, Tools, partition_spent
+from .test_rereview_build import SCOPE_TEXT, SCOPE_UNITS, ItemLevelBuild4, Schema2, ScopePlanWork, Tools, partition_spent
 
 
 class EarlySchema2(Schema2):
@@ -222,6 +222,78 @@ class MoveBetweenEqualSpans(CoverageHistory):
 
 
 class MoveBetweenEqualSpansSchema2(EarlySchema2, MoveBetweenEqualSpans):
+    pass
+
+
+class InterruptedDeletion(ScopePlanWork, MarkerRestoration):
+    """A separate scope integration and absorption interrupt another item's absence."""
+
+    EXTRA_FILES = {**MarkerRestoration.EXTRA_FILES, "plans/scope.md": SCOPE_TEXT}
+    EXTRA_UNITS = MarkerRestoration.EXTRA_UNITS + SCOPE_UNITS
+    successor = """
+[[unit]]
+id = "records.successor"
+part_of = "records"
+subject = false
+renamed_from = ["records.body"]
+scope = [{ file = "records.md", heading = ["Returned"] }]
+"""
+
+    def parts_integrated(self):
+        partition = partition_spent(self)
+        task = self.issue_scope_task()
+        self.a22_work_new_part(partition["id"], 0, {"records.md": self.worked})
+        manifest = self.text(".ssds/manifest.toml")
+        self.work_scope_plan({
+            ".ssds/manifest.toml": manifest + "\n" + self.successor,
+            "records.md": self.worked + "\n## Returned\nEntry returned under a new selector.\n",
+        }, task=task)
+        returned = self.w().s.view
+        self.assertIsNone(returned.regions["records.body"])
+        self.assertTrue(returned.regions["records.successor"])
+        self.absorb(self.worked)
+        absent = self.w().s.view
+        self.assertIsNone(absent.regions["records.body"])
+        self.assertIsNone(absent.regions["records.successor"])
+        self.a22_work_new_part(partition["id"], 1, {})
+        return next(i for i in self.w().items.all if i.unit == "plan.work.item").item_level_target
+
+    def test_marker_only_restoration_cuts_current_support(self):
+        """The original deletion no longer witnesses the fixed item target."""
+
+        w = self.w()
+        cover = content("records", w.s.cur("records"))
+        review, refused = self.item_pass([cover])
+        self.assertEqual(dict(refused.refused).get(review["id"]), ("REVIEW_BASIS_MINIMUM",), refused)
+        direct = content("records.body", w.s.cur("records.body"))
+        review, admitted = self.item_pass([cover, direct])
+        self.assertIn(review["id"], admitted.admitted, admitted)
+        self.assertEqual(next(i for i in self.w().items.all if i.unit == "plan.work.item").discharge(), "DISCHARGED")
+
+
+class InterruptedDeletionSchema2(EarlySchema2, InterruptedDeletion):
+    pass
+
+
+class RestorationAtAdmission(MarkerRestoration):
+    """A later valid state cannot repair a witness missing at admission."""
+
+    def test_marker_only_restoration_cuts_current_support(self):
+        cover = content("records", self.w().s.cur("records"))
+        self.absorb(self.restored)
+        review, refused = self.item_pass([cover])
+        self.assertEqual(dict(refused.refused).get(review["id"]), ("REVIEW_BASIS_MINIMUM",), refused)
+        self.absorb(self.worked)
+        # The earlier request was refused. A new judgment uses the witness in
+        # its own valid state and gets a distinct identity.
+        review = self.item_verdict(self.target, actor=self.human(), basis=[cover])
+        review = with_id({**review, "provenance": {"attempt": 2}})
+        admitted = self.by_human(*attested(review))
+        self.assertIn(review["id"], admitted.admitted, admitted)
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+
+
+class RestorationAtAdmissionSchema2(EarlySchema2, RestorationAtAdmission):
     pass
 
 
