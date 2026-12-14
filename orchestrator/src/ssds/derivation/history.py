@@ -107,7 +107,8 @@ class RecordFact:
 # Version 34 routes item-level reviews and their recovery on /4 by open parts and reviewability (A22).
 # /35 applies witnessed /4 work-review coverage to support and its dependencies.
 # /36 checks deletion continuity and an item review’s original admission witness.
-DERIVATION_VERSION = "ssds-derivation/36"
+# /37 isolates admitted lineage from pending frames during coverage checks.
+DERIVATION_VERSION = "ssds-derivation/37"
 
 
 class CheckpointInvalid(ValueError):

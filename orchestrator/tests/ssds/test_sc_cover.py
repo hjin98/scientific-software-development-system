@@ -6,9 +6,10 @@ from unittest.mock import patch
 from ssds.content.manifest import Term
 from ssds.content.resolve import resolve
 from ssds.content.tree import Entry, Tree
-from ssds.derivation import F, T
-from ssds.derivation.frames import frame_of, transformation_of
-from ssds.ledger.read import with_id
+from ssds.derivation import F, T, State, Support
+from ssds.derivation.frames import Transformation, frame_at, frame_of, transformation_of
+from ssds.derivation.queries import lineage_edges
+from ssds.ledger.read import transformation_id, with_id
 
 from . import test_gate_lift_l3c as l3c
 from ._scenario import attested, content, on_record
@@ -295,6 +296,40 @@ class RestorationAtAdmission(MarkerRestoration):
 
 class RestorationAtAdmissionSchema2(EarlySchema2, RestorationAtAdmission):
     pass
+
+
+class AdmissionFrameIsolation(MarkerRestoration):
+    EXTRA_FILES = {**MarkerRestoration.EXTRA_FILES, "replacement.md": "# Replacement\nReplacement text.\n"}
+    EXTRA_UNITS = MarkerRestoration.EXTRA_UNITS + """
+[[unit]]
+id = "replacement"
+subject = false
+scope = [{ file = "replacement.md", heading = ["Replacement"] }]
+"""
+
+    def test_pending_relationship_cannot_change_a_fixed_admission(self):
+        review, admitted = self.item_pass([content("records", self.w().s.cur("records"))])
+        rid = review["id"]
+        self.assertIn(rid, admitted.admitted, admitted)
+        w = self.w()
+        self.assertEqual(w.s.position_of(rid), w.s.n)
+        self.assertEqual(w.d.current(rid), T)
+        self.assertTrue(w.s.view.regions["replacement"])
+        self.assertNotIn("replacement", lineage_edges(w.s))
+
+        head = self.head()
+        manifest = self.text(".ssds/manifest.toml").replace(
+            'scope = [{ file = "replacement.md", heading = ["Replacement"] }]',
+            'scope = [{ file = "replacement.md", heading = ["Replacement"] }]\n'
+            '[unit.semantic]\nrelations = [{ type = "REPLACES", object = "records.body" }]')
+        candidate = self.candidate_on(head, {".ssds/manifest.toml": manifest, "replacement.md": "# Elsewhere\n"})
+        pending = Transformation(transformation_id(head, candidate), head, candidate)
+        frame = frame_at(w.s.h, w.s.n, pending, None)
+        self.assertTrue(frame.exists, frame.no_frame)
+        framed = State(w.s.h, w.s.n, frame)
+        self.assertEqual(lineage_edges(framed)["replacement"], {"records.body"})
+        self.assertIsNone(framed.view.regions["replacement"])
+        self.assertEqual(Support(framed).review_coverage.missing(rid), frozenset())
 
 
 class LookupEvidence(TestCase):
