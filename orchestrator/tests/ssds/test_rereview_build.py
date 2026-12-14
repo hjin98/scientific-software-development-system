@@ -1511,6 +1511,7 @@ class ScopePlanWork:
         from ._scenario import attested, content
 
         task = self.issue_scope_task() if task is None else task
+        item = next(i for i in self.w().items.all if i.unit == "plan.scope.rescope")
         head = self.head()
         cand = self.candidate_on(head, files)
         x = transformation_id(head, cand)
@@ -1753,6 +1754,7 @@ class UncoveredRetainedWork4(ScopePlanWork, NonExactPartReviews, Tools, ItemLeve
         self.assertEqual(item.item_level_target, new_target)
         self.assertTrue(all(part.discharge() == "DISCHARGED" for part in item.parts))
         self.assertEqual(item.unreviewable_content, (("records", old),))
+        self.assertEqual((item.uncovered_failing, item.no_part_objections), ((), []))
         self.assertEqual(item.route.route, "COORDINATE:item-level-no-part")
 
 
