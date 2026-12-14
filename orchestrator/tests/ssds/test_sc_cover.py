@@ -181,6 +181,50 @@ class PartialCompositeSchema2(EarlySchema2, PartialComposite):
     pass
 
 
+class MoveBetweenEqualSpans(CoverageHistory):
+    """The member's exact review stays current while the item's indirect witness moves."""
+
+    cover = MarkerRestoration.cover
+    members = MarkerRestoration.members
+    ambiguous = None
+    original_span = "<!-- ssds:begin retained -->\nSame work.\n<!-- ssds:end retained -->\n"
+    initial = "# Records\n<!-- ssds:begin retained -->\nFirst draft.\n<!-- ssds:end retained -->\nSame work.\n"
+    worked = "# Records\n" + original_span + "Same work.\n"
+    moved = "# Records\nSame work.\n" + original_span
+
+    def part_verdict(self, transformation):
+        original = super(CoverageHistory, self).part_verdict(transformation)
+        basis = [e for e in original["basis"] if e["target"]["unit"] != "ssds.unclassified"]
+        return with_id({**original, "basis": basis})
+
+    def test_open_item_revalidates_with_a_direct_basis(self):
+        before = self.w()
+        cover_rev = before.s.cur("records")
+        member_rev = before.s.cur("records.body")
+        review, admitted = self.item_pass([content("records", cover_rev)])
+        self.assertIn(review["id"], admitted.admitted, admitted)
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+
+        self.absorb(self.moved)
+        after = self.w()
+        item = after.items.all[0]
+        self.assertEqual((after.s.cur("records"), after.s.cur("records.body")), (cover_rev, member_rev))
+        self.assertEqual([part.discharge() for part in item.parts], ["DISCHARGED", "DISCHARGED"])
+        self.assertEqual(after.d.current(review["id"]), F)
+        self.assertEqual(item.item_level_target, self.target)
+        (revalidation,) = [o for o in after.obligations if o.kind == "REVALIDATE"
+                           and o.params.get("for") == self.o.id]
+        self.assertEqual(revalidation.target, {"record": review["id"]})
+        self.assertEqual(after.readiness(revalidation).state, "READY")
+        repaired, admitted = self.item_pass([content("records", cover_rev), content("records.body", member_rev)])
+        self.assertIn(repaired["id"], admitted.admitted, admitted)
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+
+
+class MoveBetweenEqualSpansSchema2(EarlySchema2, MoveBetweenEqualSpans):
+    pass
+
+
 class LookupEvidence(TestCase):
     def test_missing_requires_a_governed_successful_lookup(self):
         cases = (
