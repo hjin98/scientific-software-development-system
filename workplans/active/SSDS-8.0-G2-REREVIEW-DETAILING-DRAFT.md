@@ -50,7 +50,8 @@ catalogue, G2 register or workplan, stakeholder record, release state) is change
   (§7.1). Item 163 accepts these stops with their claim limits (SD-316) and records the newly-declared-subject
   question for the Manual §7.6/§19.4 owner, with S-46 affected, undecided (SD-317). Codex Sol's final check of the
   production delta (`CODEX-RR-FINAL.md`) was NO-PASS on one blocker, B1 (a stale completion flag in the A-8 search),
-  repaired in revision 3m. Acceptance waits on Sol's narrow recheck of B1, and then the build's acceptance.
+  repaired in revision 3m. Sol's narrow recheck of B1 passed
+  (`RR-B1-RECHECK-FB4F12FB-CODEX.md`), and the stakeholder accepted the build (item 165, SD-319).
 - **Stop rules a builder must apply** (§10): a cell whose premise cannot be built through the real owners (A21's X7,
   R18 and the new fence cell, A20-9's fixture, RR-14's and A20-7's `/2` and `/3` fixtures) is never replaced by seeded facts or patched owners; the build stops and returns
   to the owner named. The same holds if a new public refusal code, wire construct or system ID appears needed.

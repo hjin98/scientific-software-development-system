@@ -2618,6 +2618,26 @@ if the amendment adopts the coverage-basis reading" to the present text, after t
 Not yet accepted: the `REREVIEW`/A20/A21 build, which waits on one Codex Sol check of the production delta since its
 recheck, and the build's acceptance.
 
+**165. The `REREVIEW`/A20/A21 build accepted (2026-12-13).** Both conditions left by item 164 were met: Codex Sol's final
+check was NO-PASS on one blocker (B1, `RR-FINAL-B1642AE4-CODEX.md`), repaired, and its recheck passed at the final code
+commit `fb4f12fb77` (`RR-B1-RECHECK-FB4F12FB-CODEX.md`). The full suite at that commit passed (293 modules, 5392 tests, 0
+failures, 0 errors, 11 skips, 5 expected failures), recorded in gate-lift plan revision 240 at `7cb9d47f26`. The author
+listed as still open and not part of the build the Manual §10/§13.7 amendment for SC-RR-CONTAIN (SD-318), the D4 Admission
+`EXACT` class check (SD-314), SD-317, L9g.4 and G2 itself, and asked in the session:
+
+> do you accept the REREVIEW/A20/A21 build and want me to integrate it?
+
+The choices shown were "Accept and integrate: I record the acceptance, then fast-forward the working branch
+`ssds-8.0-graph-native-architecture` and local `codex/l8-next` from `1f5436be` to `7cb9d47f26`. Nothing is pushed." and
+"Not yet: everything stays on `claude/rr-build`." The stakeholder answered:
+
+> Accept and integrate
+
+The decision:
+- **SD-319 (build accepted):** the `REREVIEW`/A20/A21 build on `ssds-rules/4` (derivation `ssds-derivation/32`, final code
+  `fb4f12fb77`) is accepted with the claim limits of SD-316 and SD-318, and integrated locally at `7cb9d47f26`, unpushed.
+  It closes none of the open items listed above.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
