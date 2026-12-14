@@ -640,7 +640,7 @@ rollback. The primitive rollback here is necessary but not evidence that the com
 L9g/PG step 12 owns complete group-7 case-to-test accounting, including S5 §7 and §19, A11 #10's lifecycle versus
 integration mapping, and L8n N5's integration-owner revisit. Preserve N3/N6/onset-cost/SD-209 with actual trigger
 status; no deferred case disappears because rollback tests pass. L10 discloses inherited challenges (SC-L9T1-1's
-open G4 part, SC-G2, SC-7BI-S23-PLAN-WRITE-1 with PLAN rollback "decision pending" and other non-D1-D4 kinds
+open G4 part, SC-G2, SC-7BI-S23-PLAN-WRITE-1 with PLAN rollback "decision pending" (superseded: decided by SD-260 and SD-273 and built on `/4`, `test_phase_g_7bi_plan_cutover`; a plan `NATIVE` from genesis still has no stay to roll back) and other non-D1-D4 kinds
 staged), SD-250's continuous-stay eligibility with its RQ-1 "subject identity" reading and register row 1's
 pending text, SD-251's bar with RQ-2's legacy-protocol consequence and its pending Manual/register wording, the
 gate-bound cells still blocked on the passing-gate chain (7b-0 slice 2 after Stage S batch 13's acceptance and

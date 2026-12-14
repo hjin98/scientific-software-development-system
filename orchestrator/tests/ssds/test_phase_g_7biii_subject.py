@@ -83,14 +83,15 @@ class Immediate(TestCase):
 
     def test_t5_target_protocol_source_token_and_native_genesis(self):
         """T5; SD-228/SD-250, R2/R3: a target other than the stay's cutover p refuses; a wrong source token is
-        REF_TARGET; a native-genesis subject (PLAN, decision pending, included) has no stay."""
+        REF_TARGET; a native-genesis subject (a PLAN included) has no stay to roll back. An enacted PLAN cutover's
+        rollback is qualified on ``/4`` in ``test_phase_g_7bi_plan_cutover`` (SD-260, SD-273)."""
         with fixture() as f:
             f.native()
             f.refused("ENACTMENT_ROLLBACK", f.rollback_record(to=OTHER, baseline={**BASELINE, "protocol": "other"}))
             f.refused("REF_TARGET", f.rollback_record(**{"from": {"mode": "NATIVE", "ruleset": "ssds-rules/3"}}))
             f.refused("REF_TARGET", f.rollback_record(subject="p"))  # a part has no mode of its own
             f.refused("REF_TARGET", f.rollback_record(subject="ssds.manifest"), subject="ssds.manifest")
-        with fixture(PlanHolders) as f:  # SC-7BI-S23-PLAN-WRITE-1 (Q10): PLAN rollback stays refused, pending
+        with fixture(PlanHolders) as f:  # a plan NATIVE from genesis: no enacted cutover to roll back
             self.assertEqual(f.state().mode_spec("plan.work"), NATIVE)
             f.refused("ENACTMENT_ROLLBACK.*genesis", f.rollback_record(subject="plan.work"), subject="plan.work")
 

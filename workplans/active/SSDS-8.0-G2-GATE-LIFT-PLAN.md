@@ -10,7 +10,7 @@ governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at 
 g2_authorization: SD-55 (shadow implementation only)
 opened_by: SD-105 (Q-G1 (a)), SD-121; drafting started on the stakeholder's "Start the gate-lift plan" (record item 91)
 sibling_plan: workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md (its step 7b and exit wait for this plan, SD-105)
-active_serious_challenge: none raised here. SC-S18 and SC-S19, raised in L8m Stage S batch 8, are resolved by SD-210, SD-212 and SD-213 (revision 165). SC-G1 (realignment after an enacted ABSORB) brings its obligation here under SD-113; SC-G2 stays with Phase G's exit amendment (SD-125); SC-U4 stays at its owner (G2 workplan §5.7)
+active_serious_challenge: none raised here. SC-S18 and SC-S19, raised in L8m Stage S batch 8, are resolved by SD-210, SD-212 and SD-213 (revision 165). SC-G1 (realignment after an enacted ABSORB) brings its obligation here under SD-113; SC-G2 is answered by amendment A21 (SD-313), built and accepted on activated schema-2 ssds-rules/4 (SD-319); SC-RR-CONTAIN is open at Manual §10/§13.7, a claim limit under SD-318; SC-U4 stays at its owner (G2 workplan §5.7)
 ---
 
 Governing SSDP version: 7.2.1.

@@ -215,7 +215,7 @@ Fixture key: `sc` = `scenario()` (Scenario, `/1`, all NATIVE; `a.MANIFEST` + `mo
 - (Repair 2) Attention ANSWER after ESCALATE is no longer blocked: built on `/3` at L8m (`NewerExternal3`); `/1` keeps the refusal (14.137).
 - **RECONSULT stranded under F1**: on an F1-composed ledger with a git-pinned EXTERNAL, RECONSULT can stay owed while F1 refuses every answer (gate-lift plan N2 disclosure). Recorded at L10 beside R148; no production no-stranded-obligation claim.
 - **Consultations of non-git pins** (package, dataset, DOI): not built (GR37, R169). Only the refusals are receipts (14.41, 14.112, 14.117, 14.124).
-- **Reliance without an import** (SC-G2): stays `F` until SC-G2's amendment (SD-125).
+- **Reliance without an import** (SC-G2): stays `F` until SC-G2's amendment (SD-125). *Executed since on activated schema-2 `/4` (A21, SD-313, SD-319; `test_a21_reliance::Leg3`); elsewhere it stays `F`.*
 - **F1 lift for the `EXTERNAL_*` kinds and the S-6 repository-to-ledger identity**: the stakeholder's (GR37, L8g, A11 decision 10).
 
 ## Settled dispositions (not blocked)

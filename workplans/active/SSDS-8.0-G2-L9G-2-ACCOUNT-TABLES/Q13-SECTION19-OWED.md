@@ -79,6 +79,8 @@
 
 ## E. Step 6 exclusions, SC-G2, kind and domain
 
+*Superseded at L9g.4 (SD-313, SD-319): E-1, E-3 and E-4 are executed as A21's cells on activated schema-2 `/4`. Locators: hand-back revision 4 §3.2. The rows keep their text as written at revision 216.*
+
 | ID | Case / subcase | Locator | Fixture and material parameters | Expected value | Expected-value owner | Real owner and boundary | Status |
 |---|---|---|---|---|---|---|---|
 | E-1 | SC-G2: native reliance on a LEGACY subject without an import is P | none | — | **undetermined: returns to SC-G2/SD-125** (Manual amendment owed at Phase G exit; no code change permitted) | Manual §19.2 vs §5.5; SD-125 | — | BLOCKED/UNEXECUTED |
@@ -145,7 +147,7 @@
 | I-8 | Whole-state replay equality (cold vs checkpoints) | `test_gate_lift_gr29_freeze::SubjectFreeze::test_pre_repair_prefix_replays_cold_and_from_checkpoints` | as receipted (manufactured suffix, FIXW) | **Strengthen:** in each of the nine cases, `assertEqual(Consequences(Support(State(History(chain, f.trees, ckpt, ancestry=..., parents=...), pos))).snapshot(), <cold snapshot>)` for `ckpt` ∈ {`prior`, `cold.checkpoint(pos)`}, with the `test_determinism.snapshot` projection. Keep the fixed-value projections | F-GR29 replay constraint; §1.6 | `History` / `Consequences.snapshot` / DERIV over FIXW suffix | LIMITED |
 
 ## Blocked/unexecuted at owners
-- **E-1, E-4: SC-G2 / SD-125.** P reliance on a LEGACY subject without an import, and the §19.5 and GR6 twins. A Manual amendment is owed at Phase G exit, and no code change is permitted. E-2 pins today's F only.
+- **E-1, E-4: SC-G2 / SD-125** (*executed since as A21's cells; hand-back revision 4 §3.2*)**.** P reliance on a LEGACY subject without an import, and the §19.5 and GR6 twins. A Manual amendment is owed at Phase G exit, and no code change is permitted. E-2 pins today's F only.
 - **E-6, and H-4's positive route: SD-111 / Q-F6(ii).** A kind or domain change with the old owner's release is not built. Only the negative `SCHEMA_UNSUPPORTED` is buildable.
 - **F-5: L8i item 1 owner.** Reachability of a frozen prospective triple through signed Admission.
 - **F-9: L8i item 4 owner.** "Stale evidence for changed structure" has no defined construction.

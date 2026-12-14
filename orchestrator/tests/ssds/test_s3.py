@@ -115,7 +115,8 @@ class IntakeAndExplanation(unittest.TestCase):
         sc.absorb({"extra.md": "x\n"})
         c = view(sc)
         quarantined = sorted(c.s.s0.quarantine)
-        self.assertTrue(quarantined, "the unadopted declaration is quarantined")
+        self.assertEqual(quarantined, [("extra", k) for k in ("kind", "role", "scope", "subject")],
+                         "the unadopted declaration is quarantined, parsed defaults included (F-Q12-2B12)")
         # keyed by intake object since Phase G step 2b (Phase F review N2; plan reading GR14): each delta by its
         # absorption and key, and the absorbed change itself, which added extra.md and the manifest's declaration
         absorption = chain_of("demo", sc.entries, sc.objects).entries[1].digest

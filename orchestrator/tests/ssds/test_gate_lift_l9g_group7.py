@@ -1333,31 +1333,29 @@ class Section18Derived(unittest.TestCase):
 
 
 class Section18Findings(unittest.TestCase):
-    """Q12 finding cells and their dispositions (R-NB5, L9g round 2). A cell still held ``expectedFailure`` asserts
-    the account's value where the real owner differs and an owner has not answered; a disposed cell pins the observed
-    value, its docstring citing the governing text that the observed value conforms to."""
+    """Q12 finding cells and their dispositions (R-NB5, L9g round 2). Each disposed cell pins the
+    observed value, its docstring citing the governing text it conforms to; none is ``expectedFailure`` since L9g.4."""
 
-    @unittest.expectedFailure
-    def test_2b_12_quarantined_keys_are_the_fields_written(self):
-        """FINDING F-Q12-2B12 (owner: the content owner, ``ssds.content.manifest._manifest``, per the table's own
-        return clause). Table row 2b-12 expects ``{("extra","kind"), ("extra","scope")}`` because "a declaration
-        holds only the fields written". Observed: ``{("extra","kind"), ("extra","role"), ("extra","scope"),
-        ("extra","subject")}``: the manifest parser always writes ``role`` (default ``"leaf"``), ``subject``
-        (default ``True``) and ``scope`` (default ``()``), and only ``kind``, ``part_of`` and ``renamed_from`` when
-        written. ``test_s3`` keeps its unstrengthened oracle until the owner settles the value.
-
-        R-NB5 (round 2): still held, an owner question. Recommendation to the content owner: correct the account to
-        the observed four keys. Catalogue §1.2's grammar marks ``subject`` "default true" and Manual §1.1 / catalogue
-        §1.1 give every unit "a role, leaf or composite", so both keys carry a value for a declared unit; the
-        stakeholder-signed shadow ledger already adopted ``ssds.manifest.role = "leaf"`` and ``subject = true`` for
-        declarations that write neither (``PHASE-F-10D-SHADOW-LEDGER-EVIDENCE-SSDS-8.0.md``). Not applied here:
-        catalogue §1.2's "A key absent from ``T`` has value ``⊥``" also reads as an unwritten key being ``⊥``, and
-        the default for ``role`` is written nowhere, so the text does not settle it unambiguously."""
+    def test_2b_12_quarantined_keys_are_the_declared_units_four_parsed_keys(self):
+        """F-Q12-2B12, disposed at L9g.4 (hand-back revision 4, reading R-L9g4-2): the account's literal, "a
+        declaration holds only the fields written", was wrong. ``decl(T)`` maps a key to the value *parsed* from
+        ``T`` (catalogue §1.2), and the parse gives every declared unit its ``role``, ``subject`` and ``scope``: §1.2
+        marks ``subject`` "default true", and §1.1 gives every unit a scope and "a **role**, leaf or composite". So
+        "a key absent from ``T`` has value ``⊥``" covers an undeclared unit and the keys with no default
+        (``kind``, ``part_of``, ``renamed_from``). The defaults ``role = "leaf"`` and ``scope = []`` are written
+        nowhere in the catalogue: they are the content owner's recorded reading, which the signed shadow ledger
+        already adopted for ``role`` and ``subject``. Writing a default out is therefore no structural change."""
 
         sc = Scenario(TWO, {"arch.md": "a1\n", "impl.md": "i1\n"})
         sc.manifest = TWO + '\n    [[unit]]\n    id = "extra"\n    kind = "D3"\n    scope = [{ path = "extra.md" }]\n'
         sc.absorb({"extra.md": "x\n"})
-        self.assertEqual(set(test_s3.view(sc).s.s0.quarantine), {("extra", "kind"), ("extra", "scope")})
+        self.assertEqual(set(test_s3.view(sc).s.s0.quarantine), {("extra", k) for k in ("kind", "role", "scope", "subject")})
+        from ssds.content.manifest import parse_manifest
+
+        bare = b'schema = 1\n[[unit]]\nid = "extra"\nkind = "D3"\n'
+        written = parse_manifest(bare + b'role = "leaf"\nsubject = true\nscope = []\n').decl
+        self.assertEqual(parse_manifest(bare).decl, written, "a default written out is the same declaration")
+        self.assertEqual(set(written), {("extra", k) for k in ("kind", "role", "scope", "subject")})
 
     def test_4a_12_superseded_by_another_absorb_reaches_the_adoption_check(self):
         """F-Q12-4A12, disposed at R-NB5 (round 2): the account's literal was wrong for this case; the observed value
@@ -1774,7 +1772,8 @@ class Section19Proposals(unittest.TestCase):
 
 
 class Section19Exclusions(unittest.TestCase):
-    """Q13 block E (SC-G2/SD-125; SD-111). E-1, E-4 and E-6 stay BLOCKED at their owners (no test)."""
+    """Q13 block E (SC-G2/SD-125; SD-111). E-1, E-3 and E-4 run as A21's cells in
+    ``test_a21_reliance`` (schema-2 ``/4``; SD-313, SD-319); E-6 stays BLOCKED (SD-111; no test)."""
 
     def test_sc_g2_today_pins_f(self):
         """E-2, characterization only: catalogue §5.5's F for a NATIVE consumer resting on a LEGACY subject without
@@ -4624,26 +4623,23 @@ class Replay(unittest.TestCase):
 
 
 class ReplayFindings(unittest.TestCase):
-    """Slice 3's finding cells and their R-NB5 dispositions (L9g round 2). A cell still held ``expectedFailure``
-    asserts the table's literal value where the real owner differs and its owner has not answered; the observed value
-    is in its docstring and the main row asserts the governed part. A disposed cell pins the observed value."""
+    """Slice 3's finding cells and their R-NB5 dispositions (L9g round 2). Each disposed cell
+    pins the observed value and the main row asserts the governed part; none is ``expectedFailure`` since L9g.4."""
 
-    @unittest.expectedFailure
-    def test_rp_63b_latched_end_is_obligation_predicate_unmet_alone(self):
-        """F-RP63B (table §D RP-63b, a hypothesis there; owner 7b-i, with ``admission/checks.py``): the table expects
-        the second carrier's integration after the first carrier's cutover integrated to be refused with exactly
-        ``{OBLIGATION_PREDICATE_UNMET}``. Observed: ``{CONFORMANCE_FAILED, OBLIGATION_PREDICATE_UNMET,
-        STRUCT_MODE_MIXED}`` (REJECT, not on merits). ``Replay`` row RP-63b asserts REJECT, the code present and the
-        non-merit reading; its replay and re-decision are equal.
+    def test_rp_63b_latched_end_refuses_each_failed_check_non_merit(self):
+        """F-RP63B, disposed at L9g.4 (hand-back revision 4, reading R-L9g4-1): the table's set, exactly
+        ``{OBLIGATION_PREDICATE_UNMET}``, was a hypothesis and wrong; its claim, a non-merit refusal that
+        integrates nothing, holds. The second carrier ended when the first carrier's cutover integrated (end 3a, no
+        frame), and catalogue §8.4 gives "one per failed check". Three independent checks fail:
 
-        R-NB5 (round 2): still held, an owner question to 7b-i. Recommendation: repin to the observed set. The table's
-        set was a hypothesis, and the receipt it cites (``Loser::test_t3_...``) asserts only that the code is present;
-        7b-i's T20 detailing says "retain 7a T4-T6 predicates and codes"; catalogue §8.4 gives "one per failed check".
-        ``STRUCT_MODE_MIXED`` follows from catalogue §7.4's well-formedness clause ("a cutover record acting in the
-        frame has ``s``'s admitted mode as its source mode"): X2's frame is ill-formed with exactly that finding
-        ("cutover source differs from the admitted mode"). ``CONFORMANCE_FAILED`` comes from
-        ``engine.conformance_codes`` on X2's conformance without a frame; no governing text names that value, so 7b-i
-        owns the answer and it is not applied here."""
+        - ``STRUCT_MODE_MIXED``: §7.4's well-formedness clause, X2's cutover source is not ``s1``'s admitted mode;
+        - ``CONFORMANCE_FAILED``: §14.1 evaluates conformance "in the candidate's frame", so with no frame nothing
+          about it holds (``conformance.py``, B4). It is not ``CONFORMANCE_INCOMPLETE``, which means X still waits on
+          a run: an ended X waits on nothing, and §11 routes a new iteration;
+        - ``OBLIGATION_PREDICATE_UNMET``: X2 is not the item's pending candidate (``engine.pending_codes``, I6/R98).
+
+        The last alone makes the refusal non-merit (F35), so no merit judgment is recorded on X2 and the entry names
+        no integration."""
 
         with fixture() as f:
             f.qualify()
@@ -4658,7 +4654,13 @@ class ReplayFindings(unittest.TestCase):
             f.publish_change()
             f.restore_carrier(second)
             got = f.composed().admit(f.integrating_request())
-            self.assertEqual((got.decision, set(got.reasons)), ("REJECT", {"OBLIGATION_PREDICATE_UNMET"}))
+            self.assertEqual((got.decision, set(got.reasons)), (
+                "REJECT", {"CONFORMANCE_FAILED", "OBLIGATION_PREDICATE_UNMET", "STRUCT_MODE_MIXED"}))
+            from ssds.admission.checks import on_merits
+
+            self.assertFalse(on_merits(got.reasons), got)
+            self.assertTrue(on_merits(set(got.reasons) - {"OBLIGATION_PREDICATE_UNMET"}), "the pending check decides")
+            self.assertIsNone(f.last().entry["admission"]["integrates"])
 
 
     def test_rp_79b_no_record_exit_refusal_is_on_merits(self):
