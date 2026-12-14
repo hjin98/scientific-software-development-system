@@ -2166,6 +2166,10 @@ class Workflow:
         target = o.target
         subject = self._subject_of(o) or (target.get("subject") if o.kind == REVISING_REVIEW else None)
         if subject is not None:
+            if o.kind == "ACCEPT":
+                framed = self._frame_acceptance_authors(subject)
+                if framed is not None:
+                    return framed
             return self.s.authors(subject, self.s.cur(subject))
         if o.kind == "PLAN_ACCEPT":
             out: set[str] = set()
@@ -2209,6 +2213,26 @@ class Workflow:
                 out |= self.d.j.root_authors(target["record"])
             return frozenset(out)
         return frozenset({UNKNOWN})
+
+    def _frame_acceptance_authors(self, subject: str) -> frozenset[str] | None:
+        """On ``ssds-rules/4``, the authors a D3 or D4 subject's acceptance in this candidate frame would be classified
+        against (F-L9G4-2, SD-323): the candidate's makers of what it produces included, as
+        ``Judgment.judged_authors`` counts them at Admission (§5.10 (b)), and, for a subject the frame promotes or
+        restores, the source content its prospective acceptance must cite (§19.4). ``None`` where the admitted reading
+        stands: outside a frame, on ``/1`` to ``/3``, and for every other domain (D1 and D2 acceptance is a human's)."""
+
+        s = self.s
+        if s.frame is None or s.h.ruleset(s.n)["system"] != CUTOVER_RULESET \
+                or s.view.structure.domain(subject) not in ("D3", "D4"):
+            return None
+        frame = s.frame
+        pieces = [(subject, s.cur(subject))]
+        if subject in frame.mode_assignments:
+            source = frame.structural.source_subject(subject)
+            if source is not None:
+                pieces.append((source, frame.head_view.rev(source)))
+        produced = self.d.j._candidate_pieces({"frame": {"transformation": frame.x.id}})
+        return frozenset().union(*(self.d.j.piece_authors(u, r, s.n, produced) for u, r in pieces))
 
     def offer_review_check(self, transformation: str):
         """Offer items for a declared carrier on the held integration effect, before reviewer qualification."""

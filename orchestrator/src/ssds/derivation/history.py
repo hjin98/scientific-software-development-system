@@ -101,7 +101,9 @@ class RecordFact:
 # Version 32 derives REREVIEW on ssds-rules/4 at any schema (A13's revision 11 row 2 (b), A20's second form, under
 # the G2 register's S-45 precedence over row 2 (a)); /1 to /3 derive as before, so their checkpoints are only
 # re-keyed.
-DERIVATION_VERSION = "ssds-derivation/32"
+# Version 33 routes, on ssds-rules/4, the acceptance of a D3 or D4 subject in a candidate's frame by the authors
+# Admission classifies it against, so a fresh agent may be eligible there (F-L9G4-2, SD-323).
+DERIVATION_VERSION = "ssds-derivation/33"
 
 
 class CheckpointInvalid(ValueError):

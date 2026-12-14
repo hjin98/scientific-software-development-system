@@ -1628,4 +1628,4 @@ class Cache(TestCase):
         self.assertEqual((len(SCHEMA2_GATE_REASONS), digest(sorted(SCHEMA2_GATE_REASONS))),
                          self.BASE["SCHEMA2_GATE_REASONS"])
         self.assertEqual(digest(read_declarations()), self.BASE["declarations"])
-        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/32")
+        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/33")

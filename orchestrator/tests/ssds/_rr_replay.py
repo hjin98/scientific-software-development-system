@@ -41,7 +41,7 @@ def prefix(chain, h):
 def assert_replay(test, chain, trees, heads, *, ancestry=None, parents=None, blocked=True):
     """At each of ``heads``: the cold prefix replay equals the warm checkpoint, and the warm history resumed from it
     equals the cold head. Returns the cold observation at each head, keyed by position, and at the last entry."""
-    test.assertEqual(DERIVATION_VERSION, "ssds-derivation/32")
+    test.assertEqual(DERIVATION_VERSION, "ssds-derivation/33")
     test.assertEqual(len(set(heads)), len(heads), "distinct heads")
     cold = History(chain, trees, ancestry=ancestry, parents=parents)
     head = observe(State(cold), blocked=blocked)
