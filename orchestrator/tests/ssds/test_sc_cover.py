@@ -108,8 +108,13 @@ scope = [{ file = "records.md", anchor = "retained" }]
         self.assertEqual(after.d.base(review["id"]), T)
         self.assertEqual(after.d.current(plan["id"]), F)
         self.assertEqual(after.d.stale_entries(plan), [len(plan["basis"]) - 1])
-        self.assertEqual(item.parts[0].discharge(), "OPEN")
-        self.assertEqual(item.parts[0].route.route, "re-dispatch")
+        part = item.parts[0]
+        self.assertEqual(part.discharge(), "OPEN")
+        self.assertTrue(part.budget_spent)
+        self.assertIsNone(part.pending)
+        self.assertEqual(part.route.route, "COORDINATE:budget-spent")
+        (decision,) = part.route.decisions
+        self.assertEqual(after.readiness(decision).state, "READY")
         self.assertEqual(item.discharge(), "OPEN")
         self.assertEqual(after.answer(self.o), review["id"])
 
