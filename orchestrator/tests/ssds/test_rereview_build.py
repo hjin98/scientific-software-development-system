@@ -1291,6 +1291,26 @@ class CoveredMove4(NonExactPartReviews, Tools, ItemLevelBuild4):
         self.assertEqual((w.answer(self.o), w.discharge(self.o)), (p["id"], "OPEN"))
         self.a22_decision(w, rev)
 
+    def test_a22_discharged_item_stays_discharged(self):
+        """A22-6: a holding older non-EXACT review can outlive current EXACT answerability."""
+        from ._scenario import content
+
+        w = self.w()
+        self.assertTrue(all(w.item_review_coverage(self.target).values()))
+        verdict = self.item_verdict(self.target, basis=[content("records", w.s.cur("records"), "CONSUMER:REVIEW")])
+        got, prior, _ = self.by_reviewer(self.o, verdict)
+        self.assertIn(prior["id"], got.admitted, got)
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+
+        self.editorial_move()
+        w = self.w()
+        item = w.items.all[0]
+        self.assertFalse(item.waived)
+        self.assertTrue(any(not choices for choices in w.item_review_coverage(self.target).values()))
+        self.assertEqual((item.discharge(), item.route.route, item.route.decisions), ("DISCHARGED", "discharged", ()))
+        self.assertNotIn(self.o.id, [o.id for o in w.obligations])
+        self.assertEqual((self.rereviews(w), self.revalidations(w)), ([], []))
+
     def test_a22_empty_repartition_reaches_discharge(self):
         from ._scenario import attested, content
 
