@@ -207,8 +207,8 @@ class ReviewCoverage:
 
         units = evaluated.structure.units
         current = units.get(member)
-        if current is not None and current.scope != scope and any(
-            not evaluated.resolution(term).missing for term in current.scope
+        if current is not None and any(
+            term not in scope and not evaluated.resolution(term).missing for term in current.scope
         ):
             return True
         successors = self._successor_edges(evaluated)
