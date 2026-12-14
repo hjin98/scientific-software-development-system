@@ -63,6 +63,28 @@ class Tools(Dispatch, HistoryTools):
         (d,) = [o for o in self.w().items.all[0].route.decisions if o.target.get("condition") == "item-level-no-part"]
         return d
 
+    def a22_work_new_part(self, partition, index, files, *, human=False):
+        from ssds.dispatcher.requests import integration_due, integration_request
+        from ._scenario import attested
+
+        item = next(i for i in self.w().items.all if i.unit == "plan.work.item")
+        part = next(p for p in item.parts if p.share[:2] == (partition, index))
+        issued = self.issue_for(part.obligation)
+        result, x = self.part_result(issued, files)
+        self.admitted(self.put(self.signed(issued, [result])))
+        verdict = self.part_verdict(x)
+        if human:
+            verdict = with_id({**verdict, "actor": self.human(), "actor_class": "HUMAN"})
+            self.admitted(self.by_human(*attested(verdict)))
+        else:
+            req, _, _ = self.reviewer_request(x, verdict, slots=NONE_FOUND)
+            self.admitted(self.put(req))
+        due = integration_due(self.w(), x)
+        self.assertTrue(due.due, due)
+        got = self.put(integration_request(issued, result["target"]["candidate"],
+                                           len(self.entries()) - 1, self.head()))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+
     def adjudicate(self, challenge_id, outcome):
         adjudication = record("ADJUDICATION", target={"record": challenge_id}, outcome=outcome, actor=self.human())
         attested = record("NON_AUTHORSHIP_ATTESTATION", target={"record": adjudication["id"]}, outcome="NOT_AUTHOR",
@@ -1188,26 +1210,6 @@ class NonExactPartReviews:
         self.assertIn(answer["id"], got.admitted, got)
         return answer["id"]
 
-    def a22_work_new_part(self, partition, index, files, *, human=False):
-        from ssds.dispatcher.requests import integration_due, integration_request
-        from ._scenario import attested
-
-        part = next(p for p in self.w().items.all[0].parts if p.share[:2] == (partition, index))
-        issued = self.issue_for(part.obligation)
-        result, x = self.part_result(issued, files)
-        self.admitted(self.put(self.signed(issued, [result])))
-        verdict = self.part_verdict(x)
-        if human:
-            verdict = with_id({**verdict, "actor": self.human(), "actor_class": "HUMAN"})
-            self.admitted(self.by_human(*attested(verdict)))
-        else:
-            req, _, _ = self.reviewer_request(x, verdict, slots=NONE_FOUND)
-            self.admitted(self.put(req))
-        due = integration_due(self.w(), x)
-        self.assertTrue(due.due, due)
-        got = self.put(integration_request(issued, result["target"]["candidate"],
-                                           len(self.entries()) - 1, self.head()))
-        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
 
 
 class CoveredMove4(NonExactPartReviews, Tools, ItemLevelBuild4):
@@ -1402,6 +1404,9 @@ class WaivedMove4(NonExactPartReviews, Tools, ItemLevelBuild4):
             item = w.items.all[0]
             self.assertTrue(item.waived)
             self.assertEqual(item.discharge(), "DISCHARGED")
+            if move:
+                self.assertTrue(any(not choices for choices in w.item_review_coverage(self.target).values()))
+            self.assertEqual(item.unreviewable_content, (), "the waived item does not trigger A22's route-4 reason")
             self.assertNotIn(self.o.id, [o.id for o in w.obligations])
             self.assertEqual((item.route.decisions, self.rereviews(w), self.revalidations(w)), ((), [], []))
 
@@ -1488,7 +1493,16 @@ SCOPE_TEXT = ("# Scope\n\n## Objective\n\nRescope the record body.\n\n## Rescope
 
 
 class ScopePlanWork:
-    def work_scope_plan(self, files):
+    def issue_scope_task(self):
+        s = self.derive().s
+        objective = {"unit": "plan.scope.objective", "rev": s.view.rev("plan.scope.objective")}
+        items = [{"unit": "plan.scope.rescope", "rev": s.view.rev("plan.scope.rescope")}]
+        accepted = self.plan_acceptance(objective=objective, items=items, units=("plan.scope",))
+        self.admitted(self.by_human(accepted))
+        item = next(i for i in self.w().items.all if i.unit == "plan.scope.rescope")
+        return self.issue_for(item.obligation)
+
+    def work_scope_plan(self, files, task=None):
         """Accept, review and integrate the second plan's candidate through signed Admission."""
         from ssds.derivation.frames import frame_of, transformation_of
         from ssds.dispatcher.requests import integration_due, integration_request
@@ -1496,13 +1510,7 @@ class ScopePlanWork:
         from ._deployed_plan import boot_slots
         from ._scenario import attested, content
 
-        s = self.derive().s
-        objective = {"unit": "plan.scope.objective", "rev": s.view.rev("plan.scope.objective")}
-        items = [{"unit": "plan.scope.rescope", "rev": s.view.rev("plan.scope.rescope")}]
-        accepted = self.plan_acceptance(objective=objective, items=items, units=("plan.scope",))
-        self.admitted(self.by_human(accepted))
-        item = next(i for i in self.w().items.all if i.unit == "plan.scope.rescope")
-        task = self.issue_for(item.obligation)
+        task = self.issue_scope_task() if task is None else task
         head = self.head()
         cand = self.candidate_on(head, files)
         x = transformation_id(head, cand)
@@ -1545,6 +1553,7 @@ class ContainedMoveFixture(ScopePlanWork, Tools, ItemLevelBuild4):
     BODY = '[[unit]]\nid = "records.body"\npart_of = "records"\nsubject = false\n'
     HEADING = 'scope = [{ file = "records.md", heading = ["Records"] }]\n'
     WHOLE = 'scope = [{ file = "records.md" }]\n'
+    SCOPE_PLAN = SCOPE_TEXT
 
     def setUp(self):
         from unittest import mock
@@ -1552,7 +1561,7 @@ class ContainedMoveFixture(ScopePlanWork, Tools, ItemLevelBuild4):
         leaf = 'id = "records"\n    kind = "EVIDENCE_RECORD"\n'
         self.assertEqual(l3c.MANIFEST.count(leaf), 1)
         self.EXTRA_UNITS = type(self).EXTRA_UNITS + self.BODY + self.HEADING + SCOPE_UNITS
-        self.EXTRA_FILES = {**type(self).EXTRA_FILES, "plans/scope.md": SCOPE_TEXT}
+        self.EXTRA_FILES = {**type(self).EXTRA_FILES, "plans/scope.md": self.SCOPE_PLAN}
         with mock.patch.object(l3c, "MANIFEST", l3c.MANIFEST.replace(leaf, leaf + '    role = "composite"\n')):
             super().setUp()
 
@@ -1561,12 +1570,12 @@ class ContainedMoveFixture(ScopePlanWork, Tools, ItemLevelBuild4):
         basis = [e for e in verdict["basis"] if e["target"]["unit"] != "records.body"]
         return with_id({**verdict, "basis": basis})
 
-    def rescope(self, replacement=None):
+    def rescope(self, replacement=None, *, task=None):
         manifest = self.text(".ssds/manifest.toml")
         declaration = self.BODY + self.HEADING
         self.assertEqual(manifest.count(declaration), 1)
         replacement = self.BODY + self.WHOLE if replacement is None else replacement
-        return self.work_scope_plan({".ssds/manifest.toml": manifest.replace(declaration, replacement)})
+        return self.work_scope_plan({".ssds/manifest.toml": manifest.replace(declaration, replacement)}, task)
 
     def finish_from_brief(self, route, direct_rev):
         """A22-1/2/7/11: an actual answer built from the brief passes the same coverage owner as derivation."""
@@ -1582,12 +1591,12 @@ class ContainedMoveFixture(ScopePlanWork, Tools, ItemLevelBuild4):
         basis = body["covering_entries"]
         for row in rows:
             self.assertIn(basis[0], row["covering_entries"])
-        bad_basis = [("STALE_BASIS", direct_rev)]
-        if "records.body" in w.s.view.structure.units:
-            bad_basis.append(("REVIEW_BASIS_MINIMUM", w.s.cur("records.body")))
-        for code, member_rev in bad_basis:
-            got, failed, _ = self.by_reviewer(route, self.item_verdict(
-                self.target, basis=[content("records.body", member_rev)]))
+        bad_basis = [("STALE_BASIS", content("records.body", direct_rev))]
+        for member in ("records.body", "records.renamed"):
+            if member in w.s.view.structure.units:
+                bad_basis.append(("REVIEW_BASIS_MINIMUM", content(member, w.s.cur(member))))
+        for code, entry in bad_basis:
+            got, failed, _ = self.by_reviewer(route, self.item_verdict(self.target, basis=[entry]))
             self.assertNotIn(failed["id"], got.admitted, got)
             self.assertIn(code, dict(got.refused).get(failed["id"], ()), got)
         got, review, _ = self.by_reviewer(route, self.item_verdict(self.target, basis=basis))
@@ -1732,7 +1741,8 @@ class UncoveredRetainedWork4(ScopePlanWork, NonExactPartReviews, Tools, ItemLeve
         self.admitted(self.by_human(*attested(verdict)))
         w = self.w()
         item = next(i for i in w.items.all if i.unit == "plan.work.item")
-        self.assertEqual(item.discharge(), "DISCHARGED")
+        self.assertEqual(item.unreviewable_content, ())
+        self.assertTrue(all(part.discharge() == "DISCHARGED" for part in item.parts))
 
         other, _, _ = self.work_scope_plan({"records.md": "# Records\nEdited by a different item.\n"})
         self.assertEqual(other.plan, "plan.scope")
@@ -1751,10 +1761,14 @@ class UncoveredRetainedWork4Schema2(Schema2, UncoveredRetainedWork4):
 
 
 class DeadMember4(ContainedMoveFixture):
+    # A declaration without a region must be named explicitly in the writer's scope.
+    SCOPE_PLAN = SCOPE_TEXT.replace('"records.md"]', '"records.md", "records.body"]')
+
     def parts_integrated(self):
-        partition_spent(self)
-        self.issued0, self.x0 = self.work_part(0, {"records.md": "# Archive\nThe Records heading was removed.\n"})
-        self.issued1, self.x1 = self.work_part(1, {})
+        partition = partition_spent(self)
+        self.scope_task = self.issue_scope_task()  # issue while the member's heading still resolves
+        self.a22_work_new_part(partition["id"], 0, {"records.md": "# Archive\nThe Records heading was removed.\n"})
+        self.a22_work_new_part(partition["id"], 1, {})
         return next(i for i in self.w().items.all if i.unit == "plan.work.item").item_level_target
 
     def test_a22_dead_member_uses_membership_coverage(self):
@@ -1764,7 +1778,7 @@ class DeadMember4(ContainedMoveFixture):
         (review,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target == self.target]
         self.assertEqual(w.readiness(review).state, "READY")
         old = w.s.cur("records.body")
-        self.rescope(replacement="")
+        self.rescope(replacement="", task=self.scope_task)
         self.assertNotIn("records.body", self.w().s.view.structure.units)
         self.finish_from_brief(review, old)
 
