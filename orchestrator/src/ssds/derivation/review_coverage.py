@@ -170,7 +170,9 @@ class ReviewCoverage:
         if term.kind == "prefix" or not _covers_lookup(work.view, cover, term) \
                 or not _covers_lookup(evaluated, cover, term) or not evaluated.resolution(term).missing:
             return False
-        if self._restored(member, work.view.structure.units[member].scope, evaluated):
+        scope = work.view.structure.units[member].scope
+        if self._restored(member, scope, work.view, work.position) \
+                or self._restored(member, scope, evaluated, self.s.n):
             return False
         old = self._before_deletion(work, member, term)
         if old is None or cover not in old.structure.units \
@@ -202,7 +204,7 @@ class ReviewCoverage:
             return None
         return None
 
-    def _restored(self, member: str, scope: tuple[Term, ...], evaluated: TreeView) -> bool:
+    def _restored(self, member: str, scope: tuple[Term, ...], evaluated: TreeView, through: int) -> bool:
         """Find a changed selector on the same unit or on its admitted successor."""
 
         units = evaluated.structure.units
@@ -211,7 +213,7 @@ class ReviewCoverage:
             term not in scope and not evaluated.resolution(term).missing for term in current.scope
         ):
             return True
-        successors = self._successor_edges(evaluated)
+        successors = self._successor_edges(evaluated, through)
         seen, pending = {member}, [member]
         while pending:
             for unit in successors.get(pending.pop(), ()):
@@ -224,11 +226,12 @@ class ReviewCoverage:
         return False
 
     @lru_cache(maxsize=None)  # noqa: B019
-    def _successor_edges(self, evaluated: TreeView) -> dict[str, set[str]]:
+    def _successor_edges(self, evaluated: TreeView, through: int) -> dict[str, set[str]]:
         from .queries import lineage_edges
 
         successors: dict[str, set[str]] = {}
-        for name, parents in lineage_edges(self.s).items():
+        state = self.s if through == self.s.n else State(self.s.h, through)
+        for name, parents in lineage_edges(state).items():
             for former in parents:
                 successors.setdefault(former, set()).add(name)
         for name, decl in evaluated.structure.units.items():
