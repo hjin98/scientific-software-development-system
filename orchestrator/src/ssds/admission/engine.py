@@ -1625,8 +1625,10 @@ class Admission:
                                                                  (currency, legality), observed=observed, carrier=carrier,
                                                                  classification=classification)
                 if ok:  # step 7's request-level checks, over what passed (Phase F steps 5b, 5d)
+                    # REF_INTAKE and REF_REVIEW are members only as merits (a standing adverse named offer; a required
+                    # offer path no review covers): no redundant OBLIGATION_PREDICATE_UNMET masks them (L8l).
                     target_refused = bool(self._integration_merits & {"REF_TARGET", "STALE_RETAINED",
-                                                                      "STRUCT_MODE_MIXED"})
+                                                                      "STRUCT_MODE_MIXED", "REF_INTAKE", "REF_REVIEW"})
                     # A terminal carrier refusal has no integration on which to decide a discharge claim.
                     # A native effect refused on any path is likewise a suppressed integration (F-7BII-HUMAN-TRIAL-1).
                     cutover_wait = bool(reasons & {"ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"}) or native_wait \
@@ -2776,7 +2778,10 @@ def integration_codes(candidate: str, support: Any, binding: Any, head: str | No
     elif one_request and offer_check.atomic_wait:
         codes.add("REF_REVIEW")
     elif not one_request:
-        codes |= review_codes(x, support, workflow, offers=offer_check)
+        judged = review_codes(x, support, workflow, offers=offer_check)
+        if integration_merits is not None:
+            integration_merits.update(judged & {"REF_REVIEW"})  # X's reviews lack an offer's path: a merit (L8l, C36)
+        codes |= judged
     contract = conformance.contract[0]
     plan = conformance.principal_plan  # a principal's: the plan whose units it writes (R118)
     if contract is None or outside_scope(frame, contract.write_scope, plan):

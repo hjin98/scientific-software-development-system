@@ -4630,7 +4630,7 @@ class ReplayFindings(unittest.TestCase):
         """F-RP63B, disposed at L9g.4 (hand-back revision 4, reading R-L9g4-1): the table's set, exactly
         ``{OBLIGATION_PREDICATE_UNMET}``, was a hypothesis and wrong; its claim, a non-merit refusal that
         integrates nothing, holds. The second carrier ended when the first carrier's cutover integrated (end 3a, no
-        frame), and catalogue §8.4 gives "one per failed check". Three independent checks fail:
+        frame), and catalogue §8.4 gives "one per failed check". Three checks fail, the first two for one cause, the missing frame:
 
         - ``STRUCT_MODE_MIXED``: §7.4's well-formedness clause, X2's cutover source is not ``s1``'s admitted mode;
         - ``CONFORMANCE_FAILED``: §14.1 evaluates conformance "in the candidate's frame", so with no frame nothing
@@ -4653,13 +4653,15 @@ class ReplayFindings(unittest.TestCase):
             f.restore_carrier(first)
             f.publish_change()
             f.restore_carrier(second)
-            got = f.composed().admit(f.integrating_request())
+            from ssds.admission.engine import pending_codes
+
+            request = f.integrating_request()
+            self.assertEqual(f.w().items.of(f.o.id).candidate_end[0], "3a no frame (ill-formed)")  # before this request
+            self.assertEqual(pending_codes(f.x, request["claims"], Support(f.state())), {"OBLIGATION_PREDICATE_UNMET"},
+                             "the pending check fails by itself, whatever the claim's trial gives")
+            got = f.composed().admit(request)
             self.assertEqual((got.decision, set(got.reasons)), (
                 "REJECT", {"CONFORMANCE_FAILED", "OBLIGATION_PREDICATE_UNMET", "STRUCT_MODE_MIXED"}))
-            from ssds.admission.checks import on_merits
-
-            self.assertFalse(on_merits(got.reasons), got)
-            self.assertTrue(on_merits(set(got.reasons) - {"OBLIGATION_PREDICATE_UNMET"}), "the pending check decides")
             self.assertIsNone(f.last().entry["admission"]["integrates"])
 
 
