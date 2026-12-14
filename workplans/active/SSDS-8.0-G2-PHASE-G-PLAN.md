@@ -45,7 +45,8 @@ ANSWERS: SD-105 to SD-111 (stakeholder record item 87): Q-G1 (a), A10's D4 and t
         Q-G4 (a) replay; Q-G5 dedicated pilot home; Q-G6 the two imports one at a time, no classification on
         ssdp-shadow-3; Q-G7 (a).
 NEXT:   step 1 (survey), and the plan for A10's D4 and the gate lift (a G2 workplan revision with its Review,
-        after the SSDS PEM lineage reconciliation) under SD-105. No Serious Challenge identified; reading GR2 (A9 emptied §18.2's
+        after the SSDS PEM lineage reconciliation) under SD-105.
+HANDOFF: qualification/ssds80/PHASE-G-CONTINUATION-HANDOFF-SSDS-8.0.md (to a Codex-family agent, 2026-12-14). No Serious Challenge identified; reading GR2 (A9 emptied §18.2's
         "uncovered" region) goes to the Manual clarification batch.
 ```
 
