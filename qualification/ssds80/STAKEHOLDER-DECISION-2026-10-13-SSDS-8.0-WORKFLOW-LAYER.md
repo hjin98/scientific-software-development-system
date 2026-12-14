@@ -2682,6 +2682,26 @@ The decisions:
 
 Not asked here: the integration of `claude/l9g4`, which waits for its full suite.
 
+**167. The exception in F-L9G4-2's repair, S16, answered (2026-12-14).** Codex Sol's review of the SD-323 slice
+(`L9G4-2-REVIEW-5039A9C7-CODEX.md`) passed the ordinary path and returned NO-PASS on one point: the repair leaves out a subject the
+candidate promotes, restores or newly declares, and SD-323 states no such exception. The same-family recheck
+(`L9G4-2-RECHECK-6047B45F-CLAUDE.md`) had read disclosure as enough. The author explained the effect and both choices in the
+session, recommended accepting the limit, and asked:
+
+> Do you accept the old routing for newly created, split-out and restored subjects as a limit disclosed at L10, or should I repair those too?
+
+Answer:
+
+> Accept the limit
+
+The decision:
+- **SD-324 (S16):** the repair SD-323 ordered may leave out the acceptance of a D3 or D4 subject that the pending candidate promotes,
+  restores or newly declares. It keeps the admitted reading there, and this is a disclosed known limitation at L10: where the
+  candidate made that subject's content, no agent is offered the acceptance, every named human is, the candidate's own maker among
+  them though that acceptance does not count, and it waits where no human is named.
+
+SD-324 does not decide F-L9G4-3 or F-L9G4-4, nor whether a newly declared subject over `NATIVE` bytes needs an acceptance (SD-317).
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

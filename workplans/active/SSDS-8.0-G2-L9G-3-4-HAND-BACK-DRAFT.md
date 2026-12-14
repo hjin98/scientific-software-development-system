@@ -498,7 +498,7 @@ and D25 change content.
 | **N33** | **New.** SD-316: the premises pinned as source-bound stops (`ItemLevelBuild4`'s widened `NATIVE`, the `/1`-`/3` `NATIVE` contrasts, X4's `UNCLASSIFIED`) are bounded evidence; l3c's widened genesis is a pre-existing owner item | SD-316; l3c owner |
 | **N34** | **New.** SD-317: whether a subject newly declared over `NATIVE` bytes needs an acceptance is open; today it is `NATIVE` at once and can be `P` on status records alone | SD-317; Manual §7.6/§19.4 owner |
 | **N35** | **New.** A provisional override cannot reach an item-level target; no cell covers `IMMATERIALITY` or execution reads at `P` | S-30 (ii), §10.5 owner; gate-lift revision 240 |
-| **N36** | **New.** F-L9G4-2: acceptance of a D3 or D4 subject that its own carrier changed is routed to a human only, though the accepted authorship rule would allow a fresh agent | SD-323: repaired on `/4` before L10 (plan revision 243, which records what the repair leaves out); a limit of `/1`-`/3` |
+| **N36** | **New.** F-L9G4-2: acceptance of a D3 or D4 subject that its own carrier changed is routed to a human only, though the accepted authorship rule would allow a fresh agent | SD-323: repaired on `/4` before L10 (plan revision 243), except for subjects the candidate promotes, restores or newly declares, a disclosed limit at L10 (SD-324, record item 167); also a limit of `/1`-`/3` |
 | **N37** | **New.** An `EXTERNAL_*` record is admitted in a pending candidate's frame, and an import there makes the external unit valid once the candidate integrates; no accepted text says whether either should be | §3.3; next Manual batch |
 
 There are now **37** disclosures (revision 3: 27). Revision 4 closes N19 and N25, changes N7, N10, N16, N21-N24, N26
