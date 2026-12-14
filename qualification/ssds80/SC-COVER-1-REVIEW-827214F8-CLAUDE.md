@@ -33,6 +33,31 @@ Request SHA-256 `c1450d9a3c71ea4a05e18f3fd113b001b04d750a4f991841dd63be4970c3d4e
 Unchanged API receipt `manual-contain/CLAUDE-OPUS55-A22-827214F8-RECEIPT.json`, SHA-256
 `e01e4ad6da7c3e2346644320625df96293cd186e540b83dd3edc3e2afb1654af`.
 
+## Implementer reproduction
+
+The serial retry at `ddaf87f8c6b1404e50561d5eecdcd30c3fbb1858` held the reviewed production
+subtree constant. All six checks ran in 131.103 seconds. The first batch of test fixtures failed in
+genesis because the new unit was declared as a part with no parent. The retry defines it as a root
+evidence-record subject.
+
+- **SC-A comparison.** The fixture signs the original item review and constructs a valid pending Y frame.
+  It adds a live `replacement REPLACES records.body` relation only inside Y. The current reader gives
+  no missing coverage. Restoring the earlier lineage-selection predicate on the same objects reports
+  `records.body` missing. The test passes when it observes that discrepancy. It does not admit Y or
+  integrate a pending X affected by the discrepancy.
+- **Fixed admission.** A Y-only relation from a successor with no effective extent in Y no longer
+  contaminates the historical admitted view, where the successor is live and the relation absent.
+- **Pending recovery.** In each schema, a signed PASS of X evaluates its own pending frame despite an
+  unrelated projection. A separate absorbed return of an admitted successor makes the indirect PASS
+  stale while X's work remains equivalent. A ready revalidation accepts a direct replacement, and an
+  open challenge on the earlier PASS leaves the qualifying replacement usable for signed integration.
+  This proves a recovery path for the live admitted successor used in the fixture.
+
+`manual-contain/done/70-codex-a22-frame-diagnostics.log`, SHA-256
+`1dd4ab4abb6064e6b553029e52f02d89bd3c1360f47f62127a9b1ca25bcc6ad5`.
+The scratch comparison source `manual-contain/done/test_codex_a22_frame_lineage.py` has SHA-256
+`5d99eaf6d498739ed7d353dfa7aee0f0c6d725a733dfd615b40adad96b364b10`.
+
 ## Reviewer's report
 
 ## Verdict: scoped technical NO-PASS
