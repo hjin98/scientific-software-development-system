@@ -132,6 +132,11 @@ class `C`, method `t`.
   merit, and I1 end 2 ends a candidate on a merit refusal; a gate's decision cannot supply the missing record. An open
   gate therefore does not keep the carrier alive, while a missing `REVIEW(X)` still does: that asymmetry is disclosed,
   as at revision 3. No behaviour changes; F-RP79B's same-family probe observed it.
+- **R-L9g4-5 (batch 10 #42; owner of the label, the G2 register's S-28 row).** The model expects `PENDING` after an
+  adverse review whose recorded uncertainty cause then drifts. Catalogue §10.4 and the integration design's I1 end 4 end
+  the candidate on the adverse review itself, and the build does that. The model case isolates template 5 and uses
+  `NO_PASS` as "no passing review". The accepted text governs; the label is the one to correct (S14). The rule #42 does
+  isolate, with no review at all, is executed and holds.
 - **R-L9g4-4 (#43/#44).** Recorded as **historical-only**, as #36 is: facts about the rules at `1b4f00de`, which SD-225's
   interim replaced. #45 is the current-rule counterpart. No HEAD test may demand the broken output.
 
@@ -335,8 +340,8 @@ check could not hold, not that the write scope was exceeded.
 - **Closed:** Q13 E-1, E-3 and E-4 and Q14's reliance row (above); Q12's conditional returns (2c-17 `a5`/`a6`, 4a-13),
   which never fired: the real Admission took both fixture steps (`PG12Q-BUILD-S2A-7183008A-CLAUDE.md`). Revision 3
   still listed them as blocked; that was stale.
-- **Disposed by SD-304 (c):** Q13 E-6 and H-4's positive (SD-111); the A12 cases and adopted-A.
-- **Residual:** unexecuted, at their named owners, and **not named by SD-304**. Each needs a disposition before R8's last
+- **Disposed by SD-304 (c):** Q13 E-6 and H-4's positive (SD-111); the A12 cases.
+- **Residual:** unexecuted, at their named owners, and **not named by SD-304**. The account rows below add to this list. Each needs a disposition before R8's last
   prerequisite is met (§6.2, S12):
 
 | Case | Owner | Why unexecuted |
@@ -355,14 +360,39 @@ check could not hold, not that the write scope was exceeded.
 | Q11/Q15: the D5 object-member registry (§10) | Disclosure | Never built |
 | Q15-48: the full integration-refusal code set | Integration owner | Only if made mandatory |
 | RP-71.1/72.2: the `UNGOVERNED` to `LEGACY` pair on `/3` | L8k | Disclosed |
+| Phase G §4: a candidate frame with a non-empty adopted set `A` | A12 / I11 (SD-70, Q-G7 (a)) | `SCHEMA_UNSUPPORTED` until A12. SD-304 (c) names "the A12 cases"; this frame is a separate account row |
+| 441cf5c N8 "until adopted", for a delta that changes a kind or domain | A12 / F16 | No record expresses the old owner's release (`structural.py:214-215`) |
+| Q12 5a-4: GR27's unconsumed advisory computation and the §18.1 wording questions | GR27; catalogue §18.1 | Not built; text questions |
+| Q12 2b-13e: S-24's production pin | L10 | Assigned to L10 |
+| Batch 10 #42, both elements; Index S-5 #69, the exact `LEGACY` to `UNGOVERNED` no-record case | G2 register, S-28 and S-5 rows | Executed; the build differs from the model's label, and accepted text supports the build for #42 (R-L9g4-5). Both are S14's, not S12's |
+
+**The account's own OWED, PARTIAL and UNEXECUTED legs (§4.3, §4.4, §5.10): settled at revision 4.** Revision 3 and this
+revision's first draft left them out; the same-family check found that. 44 rows: **5** bound to existing tests, **35**
+built, **4** not at their expected value or blocked (in the table above). The per-case table, with expected values,
+limits and the mutations tried, is `L9G4-RESIDUAL-12B41B5B-CLAUDE.md` §2-§3 in `qualification/ssds80/`. The cells are
+`test_gate_lift_l9g4_residual` (30 tests). Summary:
+
+| Legs | State |
+|---|---|
+| Batch 10 #3-#5, #10, #14, #20 el. 5, #21 el. 3-4, #23 el. 1 and 3, #24 el. 1, #25 el. 2, #27 condition 5, #28 el. 2, #32, #39, #40 el. 3-4, #41 el. 1-4, #45-#48 | **Built.** Limits: #46-#48 use hand-built ledgers; #24 and #27 use the unit form; #27's condition 5 is never false without condition 6, since both read one record |
+| Index S-5 #62 (unit), #68, #71 el. 1, #73/#78 (unit exit), #74 | **Built.** #73/#78's second code was observed first and then justified from `structural.py:220-221` |
+| 441cf5c N8 "until adopted" and "until realigned", for a scope delta | **Built.** The account's statement that no N8 `ABSORB` is admissible holds only for a kind or domain change |
+| #22; Index S-5 #63, #71 el. 2, #79 | **Bound** to tests that the suite at `fb4f12fb77` ran |
+| D34, the revision-11 assembly rerun | **Bound.** D34 names no test list; on the reading recorded there, that suite ran every module it can mean |
+
+**F-L9G4-2, found while building #68 (pre-existing; fails closed; not repaired).** When a pending carrier changes a
+subject, `Workflow.judged_authors` reads the authors of that subject's frame revision as `UNKNOWN`, because it reads
+admitted views only. So the frame's `ACCEPT` waits for a qualified human. Admission's classification of the same
+judgment does count the candidate's makers (`Judgment._authors_for`), and catalogue §5.10 (a) counts every admitted
+authoring record, which the `TASK_RESULT` is. R71 corrected the same difference for a frame `ASSESS` only. Routing and
+classification should agree (`Judgment.piece_authors`: "routing and classification alike"). The repair would let a
+fresh agent judge where only a human is routed today, and it changes derivation, so it is put to the stakeholder (S15).
 
 **Other rows:** i RN1 is closed (`b6464fc4`); its observed token `("ENACTMENT_CUTOVER", "OBLIGATION_PREDICATE_UNMET")`
-follows R-L9g4-1. #43/#44 are recorded historical-only (R-L9g4-4). R-NB1 is built (SD-319); R-NB2 to R-NB6 are done.
-**Nothing is newly buildable.**
+is an ended or waiting attempt's independent checks. #43/#44 are recorded historical-only (R-L9g4-4). R-NB1 is built
+(SD-319); R-NB2 to R-NB6 are done. Nothing else in these lists is known to be buildable now.
 
-**Counts.** Revision 3's "19 still blocked or open" and "3 newly buildable" rows become: 11 closed (F-RP63B; F-Q12-2B12;
-AB6 (d)-(e); #43/#44; Q12's conditional returns; E-1; E-4; Q14's reliance row; the 3 `REREVIEW` cells on `/4`), the rest
-disposed by SD-304 or listed in the residual table. The table, not the arithmetic, is the disposition.
+**Counts.** The tables are the disposition; no total is claimed across them.
 
 ## 4. L9g-R6 L10 disclosure delta, refreshed
 
@@ -438,9 +468,10 @@ and D25 change content.
 | **N33** | **New.** SD-316: the premises pinned as source-bound stops (`ItemLevelBuild4`'s widened `NATIVE`, the `/1`-`/3` `NATIVE` contrasts, X4's `UNCLASSIFIED`) are bounded evidence; l3c's widened genesis is a pre-existing owner item | SD-316; l3c owner |
 | **N34** | **New.** SD-317: whether a subject newly declared over `NATIVE` bytes needs an acceptance is open; today it is `NATIVE` at once and can be `P` on status records alone | SD-317; Manual §7.6/§19.4 owner |
 | **N35** | **New.** A provisional override cannot reach an item-level target; no cell covers `IMMATERIALITY` or execution reads at `P` | S-30 (ii), §10.5 owner; gate-lift revision 240 |
+| **N36** | **New.** F-L9G4-2: acceptance of a subject that its own carrier changed is routed to a human only, though the accepted authorship rule would allow a fresh agent | §3.3; S15 |
 
-There are now **35** disclosures (revision 3: 27). Revision 4 closes N19 and N25, changes N7, N10, N16, N21-N24, N26
-and N27, and adds N28-N35. The closed ones stay listed for their trace.
+There are now **36** disclosures (revision 3: 27). Revision 4 closes N19 and N25, changes N7, N10, N16, N21-N24, N26
+and N27, and adds N28-N36. The closed ones stay listed for their trace.
 
 ## 5. L9g-R7 question register, refreshed
 
@@ -457,6 +488,7 @@ the integrations at `d7d9b1e9`, `1f5436be` and `7cb9d47f26`; and the build's que
 | **P1** (Index S-5 #69): the code for a *legal* native entry that has no cutover record. The register's S-5 row and the model say `STRUCT_MODE_MIXED`; the build returns `ENACTMENT_MISSING`, non-merit, so the carrier waits for the record. Illegal geometry stays `STRUCT_MODE_MIXED` | The built behaviour stands, disclosed. Blocks only a literal model-match claim |
 | Closure of **SC-GP-R1** and **SC-F-REBASE-REVIEW-1** | Built; not closed (§1) |
 | **S12**, the residual unexecuted cases (§3.3's table) | Each at its owner; blocks R8's last prerequisite |
+| **S15**, F-L9G4-2: who may accept a subject its carrier changed | Today's human-only routing, fail-closed (N36) |
 | SD-317; SC-RR-CONTAIN's amendment (SD-318) | Claim limits (N34, N28); follow-up work, not L9g.4's |
 | F1 lift, G2/G3/G4 | Later; not asked here |
 
@@ -479,7 +511,7 @@ the integrations at `d7d9b1e9`, `1f5436be` and `7cb9d47f26`; and the build's que
 | Unresolved questions carry exact owners and interims | **Met** in §5, subject to that recheck |
 | Authorized disposition for any unexecuted mandatory case | SD-304 covers the cases it names. **Owed:** the residual list (S12) |
 
-So L9g.4 completes when that recheck passes and the stakeholder answers S12.
+So L9g.4 completes when that recheck passes and the stakeholder answers S12. S13 to S15 do not hold it.
 
 ### 6.1 Before L9g.4, without the stakeholder
 
@@ -488,12 +520,15 @@ The same-family check and the bounded cross-family recheck of revision 4. Nothin
 ### 6.2 For the stakeholder
 
 - **S12.** Dispose the residual unexecuted cases of §3.3's table as disclosed known limitations at L10, each staying with
-  its owner, as SD-304 did for the cases it names. Recommended: none has a defined, buildable positive case today, or
-  each is refused or gated by a decision already made.
+  its owner, as SD-304 did for the cases it names. Recommended: each is refused or gated by a decision already made, waits on an
+  unbuilt mechanism, has no defined construction or expected value, or is assigned to L10. §3.3 says which.
 - **S13.** Close SC-GP-R1 and SC-F-REBASE-REVIEW-1 (§1). Recommended.
-- **S14.** P1: accept the built code, and correct the register row and the model label at the next G2 revision.
+- **S14.** P1 (#69) and #42: accept the built behaviour, and correct the register rows and the model labels at the next
+  G2 revision. For #42 the accepted catalogue already says what the build does (R-L9g4-5). For P1:
   Recommended: a legal entry without its record can still receive one, so a wait is the truer answer than a merit
   refusal. P1 can also be carried to L10 as a disclosure.
+- **S15.** F-L9G4-2: repair the routing on `/4` as its own checked slice before L10 (recommended: the accepted rule and
+  Admission's own classification already agree on it), or keep human-only routing as a disclosed limitation.
 
 **No unqualified group pass, gate acceptance, plan closure or F1 lift is claimed or implied.** Required unexecuted
 checks stay blocking for the behavior they qualify; only their accounting can complete.
@@ -502,13 +537,17 @@ checks stay blocking for the behavior they qualify; only their accounting can co
 
 **Revision 4:**
 
-- Runs at this commit's tree: recorded with the plan revision; the long modules were still running when this text was committed.
-- Not rerun: the full suite. No production file changed since `fb4f12fb77`; three test modules did, and each is in the
-  runs above.
-- Relied on, not rerun: the build's records (`qualification/ssds80/RR-*`) and its suite; PG12-Q's records; revision 2's
-  carrier runs.
+- **Runs:** `test_gate_lift_l9g4_residual` (30 tests, 549 s, OK) at `12b41b5b`. After F-L9G4-1's repair, all OK: the new
+  `test_gate_lift_l9g_offer_merit` (2), `test_gate_lift_l8l_admission` (18), `…_l8l_intake_merit` (31), `…_l8l_copy` (17),
+  `test_gate_lift_l8n_human_carrier` (7), `test_phase_g_7biii_unit` (32), `test_phase_g_7bii_integration` (14), and the
+  strengthened F-RP63B cell. Logs: `scratch-l9-2026-11-20/l9g4/`.
+- **Owed:** the full suite, since production code changed. The plan revision that records it binds its result.
+- **Same-family check of the first draft** (`662da165`): NO-PASS, two blockers, both accepted and repaired here
+  (F-L9G4-1; the account legs of §3.3). Record: `qualification/ssds80/L9G4-CHECK-662DA165-CLAUDE.md`.
+- Relied on, not rerun: the build's records (`qualification/ssds80/RR-*`); PG12-Q's records; revision 2's carrier runs.
 - Realized results: these are synthetic signed fixture trajectories. No scientific result was produced or reviewed.
-- One variant of each repin was written; no alternative was run and discarded.
+- Variants: one repair of F-L9G4-1 was written; its two cells were also run on the unrepaired code and fail there. The
+  residual cells' edits after a run are counted in their report §6.
 
 **Revisions 1 to 3:**
 

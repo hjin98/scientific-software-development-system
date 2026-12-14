@@ -677,8 +677,8 @@ class StructuralOnly(unittest.TestCase):
     """Q10, 441cf5c N8 (PG §4 row; Manual §18.2/§18.5; catalogue §1.6): a foreign change to structural declarations
     only, absorbed by real Admission (the writer of ``test_phase_g_step2c::ADeltaAtAdmission``: a human's signed
     request at an observed moved head). ``test_phase_g_step2b::StructuralOnly`` (Scenario) stays prior evidence. The
-    disposition half is not executed here: an ``ABSORB`` of an N8 delta fails closed ``SCHEMA_UNSUPPORTED`` (F16), so
-    "until adopted" is UNEXECUTED at A12/F16's owner and "until realigned" is UNEXECUTED here for the same reason."""
+    disposition half is not executed here: an ``ABSORB`` of this kind delta fails closed ``SCHEMA_UNSUPPORTED`` (F16;
+    A12's owner). For a scope delta, "until adopted" and "until realigned" are ``test_gate_lift_l9g4_residual``'s."""
 
     def test_structural_only_foreign_change_at_writer(self):
         with self.subTest(delta="neutral"), ledger() as f:
