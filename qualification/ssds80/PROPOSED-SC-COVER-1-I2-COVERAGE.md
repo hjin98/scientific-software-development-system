@@ -64,9 +64,9 @@ Logs under `scratch-l9-2026-11-20/manual-contain/done/`, with SHA-256 digests:
 
 - `55-codex-sc-cover-dependency.log`, `45d733bbdc481102a0c6bb0e83cad9e5491e6d80546b5502d20a6fd2904d1021`. One signed baseline cell passed in 25.801 s. It holds the product and test tree at the baseline and adds the two dependent acceptances through the same scratch engine.
 
-- `56-codex-sc-cover-replay-explicit-ref.log`, `481c239dd182022ab55d6a14dbe57f22a00f296903d007bc73499490410b9cc0`. Four signed baseline cells passed in 119.536 s. Each product and ledger bundle was read back independently. The authenticated entries, signatures, objects and before/after derivation observations matched the original scratch fixtures. The early-activation anchor fixture signs its partition, transformation reviews and item review under schema 2. The first archive run, `54-codex-sc-cover-replay.log`, `68c531f34801d5786b933a67998e00e4ff07e335ea0f52ef13a7e15057144953`, reached all four expected baseline trajectories and failed during mirror transport of the ledger ref. The retry explicitly exported and imported that ref on the identical production and test tree.
+- `56-codex-sc-cover-replay-explicit-ref.log`, `481c239dd182022ab55d6a14dbe57f22a00f296903d007bc73499490410b9cc0`. Four signed baseline cells passed in 119.536 s. Each product and ledger bundle was read back independently. The authenticated entries, signatures, objects and observations at the captured prefixes matched the original scratch fixtures. The early-activation anchor fixture signs its partition, transformation reviews and item review under schema 2. The first archive run, `54-codex-sc-cover-replay.log`, `68c531f34801d5786b933a67998e00e4ff07e335ea0f52ef13a7e15057144953`, reached all four expected baseline trajectories and failed during mirror transport of the ledger ref. The retry explicitly exported and imported that ref on the identical production and test tree.
 
-Each of the following directories under `manual-contain/done/` holds the local `product.bundle`, `ledger.bundle` and `evidence.json`. The manifest verifies the bundle hashes, authenticated chain and baseline observations at the two relevant prefixes. These inputs can drive a corrected reader without asking that reader to admit the original reviews again.
+Each of the following directories under `manual-contain/done/` holds the local `product.bundle`, `ledger.bundle` and `evidence.json`. The manifest verifies the bundle hashes, authenticated chain and baseline observations at the two captured prefixes. During the repair, both were found to include the absorption. Requalification below uses the position of the signed item review for its earlier observation. These inputs can drive a corrected reader without asking that reader to admit the original reviews again.
 
 | Fixture directory | SHA-256 of `evidence.json` |
 | --- | --- |
@@ -75,8 +75,44 @@ Each of the following directories under `manual-contain/done/` holds the local `
 | `sc-cover-replay-Anchor-36uu8rbo` | `be704baf5efe519b4daf572a8a57ac5236b37756886f5e036437a69cbb8d0b63` |
 | `sc-cover-replay-AnchorEarlySchema2-1n5uspek` | `654140d57a7181d02697155e2564d212c1518b4e377f7055c223922107661a71` |
 
+
+## Build qualification
+
+Stakeholder decision checkpoint `82deffd4a99b5702871c9ed92b14deeb63a02a32`. The product tree under review is
+`c0a5695164caea19784cf3410c0a14cd6b161e9d` with cache identity `ssds-derivation/35`. Signed qualification
+at `00d99cc3260fbca9f16ea93d5ffb738459d9c860` and the follow-up witness test at
+`1ece1cf39e7b6fc9e40e49c1256db17046503c49` add only tests to that product tree.
+
+| Evidence | Outcome |
+| --- | --- |
+| Fresh signed Admission and current record citations | Seven tests passed. Schema 1 and early-activated schema 2 each refuse the weak heading and partial-composite basis and admit a direct covering review. Both schemas admit the legitimate anchor deletion reviews, then cut their support and the dependent plan's record support on marker-only restoration. A fresh current-record citation is refused `STALE_BASIS`; standing and identity controls are admitted. The affected part has a ready budget-spent decision and its past integration stays recorded. |
+| Authenticated cold and warm replay | All four captured chains verified against their originally signed objects. At the signed item review's own prefix, the two valid anchor-deletion fixtures still discharge; by the final prefix they reopen. In the original duplicate and partial histories the affected part and item are open at both tested prefixes under the corrected reader. |
+| Positive controls and compatibility | A22's dead-declaration removal passed under schema 1 and activated schema 2. The concrete `/1`, `/2` and `/3` controls passed, as did the selected both-schema byte-preserving rename and live-member declaration removal recoveries. |
+| Component and workflow regressions | 35 fitness, 31 Content Model, 12 review-routing, 3 offer-merit and 14 gate-core tests passed. Five repository consolidation tests passed at the owner-record checkpoint. The first legacy regression selector targeted a non-test mixin; the concrete legacy rerun corrected that selection. |
+| Revalidation and A22 route 4 | Four tests passed. Moving anchor markers between identical spans holds both covering and member revisions. The two part reviews remain current on their direct entries, the item review loses its indirect witness, a human-held revalidation is ready, and a new signed direct review discharges the item. The retained-work controls also confirm route 4 when all parts are done and no admissible basis exists. Both trajectories passed at schema 1 and activated schema 2. |
+| Focused mutations | Three product mutations in isolated code copies were rejected on the replay assertions. Removing the S2 guard left a review current after its discharge failed. Omitting historic-selector re-resolution kept the anchor-restoration item discharged. Restoring membership as proof kept the duplicate-heading history discharged. The first mutation transport attempted a read-only temporary root and ran no mutants; the retry used scratch storage. |
+
+SHA-256 bindings for these logs in `scratch-l9-2026-11-20/manual-contain/done/`:
+
+- `59-codex-a22-signed-repair.log`, `5d2292b4a429a7ffff1b7ba9f4be42915f3dcc49f1db216fb09631e6913e061a`.
+  The initial marker cases proved support loss and stopped at an incorrect expectation of immediate re-dispatch
+  after the part had spent its entire budget. The rerun checks the existing principal decision.
+- `60-codex-a22-assert-replay.log`, `f2e9116ba9d43ee53e4f779c6df846f0bf10d5e7cbfe36222c7a0f9eadf0c0b8`.
+- `61-codex-a22-repair-regression.log`, `b73069b9a27eee025baa97fa6d78bdfafcb35e7b851e6f01d47d1f8ba9caf8f77ac742`.
+- `62-codex-a22-repair-mutations.log`, `36f4eb86be81e6352439bbf188dd5064a4eac5fddcaa1184cf79ad65deb00caf`.
+- `63-codex-a22-repair-mutation-retry.log`, `408f0229821fc495c44e12ff8bec30ca0c92004d96c238007a68d37e3edd8f9d`.
+- `64-codex-a22-witness-recovery.log`, `dff973cf1ae936e912b82dfc0da2d98f133310f54ffbd4673a8f8379f8c43309`.
+
+A missing lookup can serve as indirect deletion evidence only when its owner distinguishes absence. The built
+anchor absence reader supports Markdown, HTML and parseable Python, with a separate physical path-absence case.
+Other anchor syntaxes require direct evidence where the reader cannot prove absence. The Python symbol reader
+distinguishes no match, ambiguity and parse failure using the same definition extractor. The work-review loss,
+normalization and dependency claims above concern real derivation and Admission in synthetic signed scratch
+fixtures. No deployed behavior or scientific result was evaluated. The full A22 suite and exact cross-family
+review are still owed. This receipt is a bounded implementation checkpoint.
+
 ## Review handoff
 
 Independent reviewer requested by the stakeholder is Claude Opus 5.5. Falsify the exact owner wording and detailing together. Try to find either a surviving false discharge or a newly stranded admissible review. Prioritize the last-work transition selection, the preserved positive absence and rescope cases, raw versus normalized coordinates, a marker-only change in a different location, recovery of an already-answered obligation, the offer-specific sibling distinction, and the S2 dependency edge without a same-state S2/S3 cycle. Check both scopes of coverage with the actual frame owners. Report serious challenges first and distinguish desk evidence from signed repair qualification.
 
-The offline checkout has no available Claude Opus 5.5 inference path. Earlier Claude records concern different text or code. The accepted build direction still requires independent review of the exact owner text and implementation. Its three baseline trajectories and the stage-4 control concern synthetic signed scratch software inputs. They do not evaluate a repair, a live ledger, runtime deployment or any scientific result.
+The offline checkout has no available Claude Opus 5.5 inference path. Earlier Claude records concern different text or code. The accepted build direction still requires independent review of the exact owner text and implementation. Its three baseline trajectories and the stage-4 control concern synthetic signed scratch software inputs. The build qualification above binds the corrected reader separately from the baseline observations.
