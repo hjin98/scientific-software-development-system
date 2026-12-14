@@ -2724,6 +2724,13 @@ The decisions:
 
 The stakeholder was told that the applied edits would be checked before anything is built. Not asked here: any integration.
 
+**Follow-up to item 168 (2026-12-14).** Step 1 reproduced the difference between REFUSED status and derived membership
+in signed H1 on /4 at schema 1 and activated schema 2. The stakeholder approved Codex's recommendations (“Continue with
+your recommendations.”). In the old-target route-4 case, the review remains REFUSED on query and is absent from the derived
+set. The standing objection stays actionable through its existing route. The new non-reviewable reason and no-part
+objections share the existing item-level-no-part chain and its limit of three answers. Reconcile the Manual, catalogue
+and A22-9 with this reading.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

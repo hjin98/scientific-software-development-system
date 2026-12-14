@@ -1,6 +1,8 @@
 # Proposed amendment A22 — an item-level review waits only for a part that is open
 
-**Status: proposed, revision 5. Not accepted, applied or authority to build.** Governing SSDP 7.2.1.
+**Accepted as amendment A22 (SD-325 to SD-328, record item 168 and its follow-up), with G2 register revision 21's S-47.** E1–E10 were applied to the Manual and catalogue. The follow-up resolves the Step 1 text findings by preserving the old-target route-4 behavior and the shared decision chain. The build and qualification are owed. SC-RR-CONTAIN closure remains provisional pending SC-COVER-1.
+
+**Status: accepted, revision 5 with the item 168 follow-up.** Governing SSDP 7.2.1.
 
 **Revision 1** repairs the same-family check of revision 0 (`A22-CHECK-4A0A6B98-CLAUDE.md`, NO-PASS; the core rule stood):
 B1, the new condition joins the catalogue's two closed lists (E6, E7), and the waiver and the `/4` limit are stated where they
@@ -103,9 +105,10 @@ minimum and hold now. An adverse review needs no such basis (SD-244), so "review
 already open is the item's route.
 
 The other conditions of each route (S-30 (ii), S-45's precedence, standing objections) are unchanged. A discharged item
-takes no route, whatever is reviewable. An item-level `REVIEW` that a standing adverse answer reads `REFUSED` stays derived, as
-C §10.4 already says. That only restates the catalogue and asks for no build change: under an objection naming no part, the
-build derives route 4's decision instead, and a cell pins it (`test_rereview_slice0_probe`).
+takes no route, whatever is reviewable. When the standing adverse answer takes the item to route 4, the old item-level
+`REVIEW` reads `REFUSED` on query and is absent from the derived set. The item's route 4 and any disagreement obligation
+carry the standing objection. The item 168 follow-up reconciles Manual §10.4 and catalogue §§10.4 and 13.7 with this
+existing behavior (`test_rereview_slice0_probe`).
 
 **Why letting the review proceed is sound.** A container's entry holds only if the container's terms, its bytes and the
 semantic declarations of every unit inside it are unchanged. So a member that moved inside an unchanged container changed
@@ -177,7 +180,7 @@ with
 
 with
 
-> it is derived over the parts' latest integrations, waits while a required part is `OPEN`, and is derived anew when a part integrates again (SD-37); a part whose outputs moved while its predicate holds is discharged (§10.4 route 2), so nothing waits on it. The result is **reviewable** while entries on units that exist now, at a revision they had at the target's state and still have, cover the review's judged content there, read by the coverage rule of the review's mechanical minimum (§4.3) and no other; only then can `EXACT` output entries meet that minimum and hold. The item-level `REVIEW`, one carrying an earlier objection included, its `REVALIDATE` and its `REREVIEW` are derived only while it is reviewable (a `REVIEW` whose answer is a standing adverse judgment stays derived as `REFUSED`, §10.4). While it is not, no required part is `OPEN`, the item is not discharged and policy does not waive the review, §10.4's route 4 applies, and that decision's brief names the units that cannot be covered. The brief of every item-level `REVIEW`, `REVALIDATE` and `REREVIEW` names each unit of the judged content and the units whose entries can cover it now. All of this paragraph's rule on open parts and reviewability binds on `ssds-rules/4`; on `ssds-rules/1` to `/3` nothing changes, and the recovery of a lost passing answer still waits while a part's outputs have moved *[Amendment A22, <SD>.]*;
+> it is derived over the parts' latest integrations, waits while a required part is `OPEN`, and is derived anew when a part integrates again (SD-37); a part whose outputs moved while its predicate holds is discharged (§10.4 route 2), so nothing waits on it. The result is **reviewable** while entries on units that exist now, at a revision they had at the target's state and still have, cover the review's judged content there, read by the coverage rule of the review's mechanical minimum (§4.3) and no other; only then can `EXACT` output entries meet that minimum and hold. The item-level `REVIEW`, one carrying an earlier objection included, its `REVALIDATE` and its `REREVIEW` are derived only while it is reviewable (when a standing adverse answer takes the item to route 4, querying its old `REVIEW` reads `REFUSED` while the old obligation is absent from the derived set, §10.4). While it is not, no required part is `OPEN`, the item is not discharged and policy does not waive the review, §10.4's route 4 applies, and that decision's brief names the units that cannot be covered. The brief of every item-level `REVIEW`, `REVALIDATE` and `REREVIEW` names each unit of the judged content and the units whose entries can cover it now. All of this paragraph's rule on open parts and reviewability binds on `ssds-rules/4`; on `ssds-rules/1` to `/3` nothing changes, and the recovery of a lost passing answer still waits while a part's outputs have moved *[Amendment A22, <SD>.]*;
 
 in the sentence before it, replace
 
@@ -218,6 +221,8 @@ with
 with
 
 > a spent budget, an out-of-scope NO-PASS finding or a `DISCREPANCY`, an adverse item-level review naming no part, an integrated result no longer reviewable (§13.7) *[Amendment A22, <SD>.]*),
+
+The item 168 follow-up clarifies in §10.2 that the two item-level reasons share the existing chain and its three-answer limit.
 
 **E7. C §15.5.** Replace
 
@@ -346,7 +351,7 @@ Each at schema 1 and on activated schema 2, through signed Admission and the rea
 | A22-6 | a discharged item and a waived item kind derive nothing new, reviewable or not |
 | A22-7 | the three item-level briefs name each judged unit and its covering units; an answer built only from the brief is admitted |
 | A22-8 | `/1` to `/3` derive the same obligations as the base; cold and warm replay agree; older checkpoints are rejected |
-| A22-9 | an objection naming no part carried to a newer result: its `REVIEW` is derived while reviewable, and not while not reviewable, when only the decision is; on the old target, a `REVIEW` that a standing adverse answer reads `REFUSED` is as the base derives it |
+| A22-9 | an objection naming no part carried to a newer result: its `REVIEW` is derived while reviewable, and not while not reviewable, when only the decision is; on the old target, the route-4 case reads `REFUSED` on query and the old `REVIEW` is absent from the derived set, as in the base |
 | A22-10 | an unowned output's bytes change: the parts stay discharged and the recovery is answered; the pin states that `W` excludes it where the write scope doesn't name `ssds.unclassified` |
 | A22-11 | one coverage owner: over A22-1, A22-2, A22-4 and a part that deleted a member whose dead declaration another plan then removes, "reviewable" and Admission's answer on the covering entries agree. Agreement doesn't show that the coverage is right: the histories with an unresolved container are SC-COVER-1's |
 
