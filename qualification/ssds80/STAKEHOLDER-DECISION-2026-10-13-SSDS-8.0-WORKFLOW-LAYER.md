@@ -587,6 +587,46 @@ SD-103. The author asked whether the stakeholder accepts the exit. The stakehold
   no campaign, native authority, cutover or real-ledger operation beyond what SD-55 and SD-59 already allow. The
   deferred items keep their owners as the exit evidence's §5 and SD-103 state them.
 
+**87. Phase G's questions Q-G1 to Q-G7 (2026-12-14).** Phase G plan revision 3 (`f2aec3f`) put seven questions to
+the stakeholder (plan §7). The author asked them in two batches, each with the plan's recommendation first. The
+stakeholder chose:
+
+> Q-G1: "Plan A10 D4 alongside (Recommended)"
+> Q-G2: "Keep off and unbuilt (Recommended)"
+> Q-G4: "Replay (Recommended)"
+> Q-G7: "Keep failing closed (Recommended)"
+> Q-G3: "I'll name it later"
+> Q-G5: "Dedicated pilot home (Recommended)"
+> Q-G6: "Imports, no classification (Recommended)"
+
+- **SD-105 (Q-G1):** A10's D4 and the lift of SD-70's gate run as their own planned work (a G2 workplan revision with
+  its Review, after the SSDS PEM lineage reconciliation of SD-63 and SD-64 decision 9, bringing SD-71's 5e/5f and
+  SD-73's 6f/6g), beside Phase G steps 1-6 and 8-9. Phase G's step 7b and its exit wait for it. Reading GR1 is
+  confirmed: cutovers are enacted on fixture and scratch ledgers only, and no subject of a real ledger changes mode.
+- **SD-106 (Q-G2):** `intake.neutral_auto` stays off and unbuilt through G2 and is disclosed at G3.
+- **SD-107 (Q-G3):** the permission terms (i)-(v) of plan §7 Q-G3 are accepted as the terms the external
+  repository's owner is asked to grant. The repository, and its owner's written permission recorded verbatim under
+  `qualification/ssds80/`, are still to come from the stakeholder; until then step 11 stays blocked and no
+  external-repository access happens.
+- **SD-108 (Q-G4):** the clone is observed by replay: genesis at a past commit, then the operator, not SSDS,
+  advances one local branch of the operator's own bare clone through later history, and Admission absorbs each step.
+- **SD-109 (Q-G5):** the pilot ledger lives in a dedicated `SSDS_HOME` outside every repository and apart from the
+  real home's `ssdp-shadow-3`, with a new human key the stakeholder generates; a Dispatcher issue key is declared at
+  genesis only if step 2 shows one is needed. Case C at genesis (coarse `UNGOVERNED`, `OPAQUE` subjects plus the
+  reserved leaves); Case D's mixed modes only if the owner names a legacy process; `NATIVE` never. The pilot genesis
+  remains a human gate with the stakeholder's signature.
+- **SD-110 (Q-G6):** on `ssdp-shadow-3`, one request at a time: the two `LEGACY_ACCEPTANCE` imports, each signed by
+  the stakeholder's `ssdp-shadow-3` human key, with their outcome reported as found; for `ssds8.manual` the import
+  names `438cb113`, and the stakeholder confirms that SD-66's word-for-word application counts as the accepted
+  revision; reading F1's allowlist widened for exactly those kinds. No classifier proposals on `ssdp-shadow-3` (they
+  run on the pilot and scratch ledgers only), no machinery key registered there, no `MODE_TRANSITION`, and no other
+  disposition.
+- **SD-111 (Q-G7):** the old domain owner's release and the canonical element form of an adoption set `A` stay
+  failing closed through Phase G and are disclosed.
+- None of SD-105 to SD-111 accepts the Phase G plan, accepts anything toward G3, or authorizes a campaign, native
+  authority or a cutover on a real ledger. Each real-ledger request under SD-110 still needs the stakeholder's
+  signature when it is made.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

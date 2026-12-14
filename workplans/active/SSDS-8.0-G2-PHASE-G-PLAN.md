@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 3; proposed, not accepted; same-family plan check of revision 1 NO-PASS (B1-B6), narrow re-check of revision 2 NO-PASS (RB1, RB2), both repaired; narrow re-check of revision 3 PASS; questions Q-G1 to Q-G7 open)
+status: draft (revision 3; proposed, not accepted; same-family plan check of revision 1 NO-PASS (B1-B6), narrow re-check of revision 2 NO-PASS (RB1, RB2), both repaired; narrow re-check of revision 3 PASS; questions Q-G1 to Q-G7 answered 2026-12-14, SD-105 to SD-111, except the repository named under Q-G3)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A10 accepted, SD-53, SD-55, SD-60, SD-62, SD-66)
@@ -40,8 +40,12 @@ OPEN QUESTIONS: Q-G1 cutover sequencing; Q-G2 intake.neutral_auto (Q-F18's conti
         repository and its owner's permission; Q-G4 the clone and how it is observed; Q-G5 the pilot ledger;
         Q-G6 Case B on ssdp-shadow-3; Q-G7 Q-F6 (ii) and the canonical form of A (§7).
 PRECONDITION: D-C7-OBJECTS (Phase F exit evidence §5) before any Phase G field gains a new producer (§1).
-NEXT:   the stakeholder's answers to Q-G1 to Q-G7 (Q-G1 also
-        confirms GR1); then step 1 (survey). No Serious Challenge identified; reading GR2 (A9 emptied §18.2's
+ANSWERS: SD-105 to SD-111 (stakeholder record item 87): Q-G1 (a), A10's D4 and the gate lift planned
+        alongside, GR1 confirmed; Q-G2 (a); Q-G3 terms (i)-(v) accepted, repository and permission still to come;
+        Q-G4 (a) replay; Q-G5 dedicated pilot home; Q-G6 the two imports one at a time, no classification on
+        ssdp-shadow-3; Q-G7 (a).
+NEXT:   step 1 (survey), and the plan for A10's D4 and the gate lift (a G2 workplan revision with its Review,
+        after the SSDS PEM lineage reconciliation) under SD-105. No Serious Challenge identified; reading GR2 (A9 emptied §18.2's
         "uncovered" region) goes to the Manual clarification batch.
 ```
 
