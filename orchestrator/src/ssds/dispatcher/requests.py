@@ -30,11 +30,10 @@ import json
 from typing import Any
 
 from ssds.admission.request import binding_digest, resubmitted
-from ssds.ledger.read import CUTOVER_RULESET
 from ssds.derivation import unit_cutover_codes, staged_cutover_integrations, cutover_conditions, OfferIntegrationCheck, integration_offer_check, move_approval_code
 from ssds.derivation import unit_rollback_codes  # 7b-iii-R7: native unit exits wait non-merit
 from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
-                             integration_target, integration_trial, passing, transformation_of)
+                             integration_target, integration_trial, transformation_of)
 
 from .schedule import NotIssuable, Task, ready
 
@@ -138,16 +137,8 @@ def integration_due(workflow: Workflow, x: str) -> IntegrationDue:
         unmet.add("conformance")
     review = next((r for r in workflow.binding_index().values()
                    if r.kind == "REVIEW" and r.target == {"transformation": x}), None)
-    if review is None or workflow.discharge(review) not in _DISCHARGED:
+    if review is None or not workflow.integration_review_ready(review):
         unmet.add("review")
-    elif s.h.ruleset(s.n)["system"] == CUTOVER_RULESET:
-        if not workflow.integration_reviews(review):
-            unmet.add("review")
-    else:
-        passing_reviews = [r for r in s.of_kind("REVIEW") if s.record(r)["target"] == {"transformation": x}
-                           and passing(s.record(r))]
-        if passing_reviews and not any(workflow.d.j.supports_integration(r, s.n) for r in passing_reviews):
-            unmet.add("review")
     submitting = workflow.submitting_result(x)
     offer_check = integration_offer_check(workflow.d, frame, s.record(submitting), obligation=o) \
         if submitting is not None else None

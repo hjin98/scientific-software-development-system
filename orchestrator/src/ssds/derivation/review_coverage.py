@@ -6,11 +6,7 @@ import json
 from dataclasses import dataclass
 from functools import lru_cache
 
-from ssds.content.lines import normalized
-from ssds.content.manifest import Term
-from ssds.content.resolve import Region
-from ssds.content.structure import UNCLASSIFIED
-from ssds.content.view import TreeView
+from ssds.content import Region, Term, TreeView, UNCLASSIFIED, normalized
 from ssds.ledger.read import CUTOVER_RULESET
 
 from .frames import Frame, frame_at, transformation_of

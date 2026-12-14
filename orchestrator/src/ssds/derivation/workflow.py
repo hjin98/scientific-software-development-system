@@ -1930,6 +1930,17 @@ class Workflow:
         return tuple(r for r in self._answers(review) if framed.current(r) >= minimum
                      and self._qualifies(review, r) and self.d.j.supports_integration(r, self.s.n))
 
+    def integration_review_ready(self, review: Obligation) -> bool:
+        """The Dispatcher's review condition, including the frozen legacy support reading."""
+
+        if self.discharge(review) not in (DISCHARGED, DISCHARGED_PROVISIONAL):
+            return False
+        if self.s.h.ruleset(self.s.n)["system"] == CUTOVER_RULESET:
+            return bool(self.integration_reviews(review))
+        passing = [rid for rid in self.s.of_kind("REVIEW")
+                   if self.s.record(rid)["target"] == review.target and self.d.passing(rid)]
+        return not passing or any(self.d.j.supports_integration(rid, self.s.n) for rid in passing)
+
     def discharge(self, o: Obligation) -> str:
         """§10.4: discharged iff some current, qualified, independent passing judgment of the kind on the exact
         target (in its run) satisfies the predicate, whatever the order of admission; ``REFUSED`` when it is
