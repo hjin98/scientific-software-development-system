@@ -2731,6 +2731,20 @@ set. The standing objection stays actionable through its existing route. The new
 objections share the existing item-level-no-part chain and its limit of three answers. Reconcile the Manual, catalogue
 and A22-9 with this reading.
 
+**169. SC-COVER-1 coverage and current support (2026-12-14).** The stakeholder answered "I accept your
+recommendations." The decision binds the recommended rule, compatibility, and qualification order in the
+session, detailed in `PROPOSED-SC-COVER-1-I2-COVERAGE.md` at `e5956ea70a91acc2ef3e42614f2aea37ce8aa975`.
+
+- **SD-329:** For passing work reviews admitted on `ssds-rules/4`, require an exact output entry or a witnessed
+  judged extent. A witnessed deletion requires work provenance, a governed before-image and verified absence
+  throughout the selector's lookup domain. Read initial coverage at admission and recheck the witness in the
+  evaluated state. A historical selector is still read after the declaration is removed.
+- **SD-330:** Apply the check to current support, including catalogue §5.5 dependencies and already-admitted
+  `/4` reviews. Preserve signed admission facts and identity, standing, and answer bindings. Use existing
+  revalidation and A22 recovery routes. Systems `/1` to `/3` keep their frozen reading.
+- Qualify the repair on signed historical and fresh Admission fixtures. The requested Claude Opus 5.5 review,
+  A22 freeze, full suite and separate integration decision remain open. SC-RR-CONTAIN closure is provisional.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

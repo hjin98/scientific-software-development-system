@@ -740,13 +740,18 @@ Effects are conservative in both directions: an open blocking challenge against 
 
 Values lie in the lattice `F < P < T` (non-current/invalid < provisional < current/valid), `∧ = min`, `∨ = max`, empty `∨ = F`, empty `∧ = T`. S0 and S1 are constants here. Every term is evaluated in the state at hand `G` (§5.2): `acts` and `superseded` are those of `G`, and every basis entry of an acting record is evaluated against `G`'s tree and structure, in its role for a frame record (§7.3), whatever frame the record declares.
 
+For a passing transformation or integrated-item review admitted on `ssds-rules/4`, `coverage(x)` is `T`
+when the witnessed minimum at admission still supports the work in the evaluated state (I2, SD-329 and SD-330).
+Otherwise it is `F`. For every other record `coverage(x)` is `T`. This term applies to current support and
+therefore to `record` basis entries. A signed receipt and an answer's identity remain historical facts.
+
 ```text
 base(z)  = F  if ¬acts(z) ∨ superseded(z) ∨ status1(z) ∈ {REVOKED, BLOCKED} ∨ ¬cont(z) ∨ ¬tgt(z) ∨ vetoed(z)
                  ∨ nonind(z)                                                -- §5.10 (a), (e)
            P  if status1(z) = PROVISIONAL
            T  otherwise                       (acts = cont = tgt = T for a subject-revision triple z)
 
-current(x) = base(x) ∧ ⋀_{e ∈ basis(x)} sat(e)          -- x a support-tier or observation record
+current(x) = base(x) ∧ coverage(x) ∧ ⋀_{e ∈ basis(x)} sat(e)          -- x a support-tier or observation record
 
 sat(content (u, r, k))   per §4.4
 sat(execution E)         = per §4.1: each unit entry as a content entry whose identity test re-resolves the

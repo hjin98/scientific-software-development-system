@@ -672,10 +672,19 @@ unit. Every conflict is I1's end 3a, whether or not it is also end 3.
 - **A unit the candidate deletes** (`ABSENT` in `tree(C)`), and the head changes, is a move. One the head deletes and
   the candidate changes is §7.2's delete-versus-modify conflict.
 
-**Coverage reads containment.** A review's coverage of `Δ(X)` (§4.3's output entries) is read by scope containment: an
-output entry on a unit covers every unit of `Δ_F(X)` whose region it contains, at its recorded revision. So a
-byte-preserving refinement leaves a review's coverage and currency unchanged (R6), and batch 7 B1's second horn
-(`covers_outputs` failing on a new part with no route) does not arise.
+**Coverage reads witnessed containment on `/4` (SD-329).** A passing work review's exact output entries may
+cover pieces directly. A containing entry at its recorded revision covers a present piece where its effective
+resolved extent measures the judged extent. Declared membership can identify a candidate container. A deletion
+requires a resolved before-image within the covering scope, a deletion attributable to the same work, and
+verified absence across the selector's lookup domain. An ambiguous, malformed or unreadable lookup has no such
+witness. Read initial coverage at the review's admission (SD-268(c)), including the existing one-structure
+and kind/domain guard. Read the witness again at the evaluated frame or integrated state. A later state cannot
+supply missing historical evidence. R6 retains byte-preserving refinements for which the witness still holds.
+
+Catalogue §5.5, as detailed by SD-330, applies this guard to current support and record dependencies. A missing
+current witness follows existing recovery. See the coverage and replay qualification in
+[SC-COVER-1](../../qualification/ssds80/PROPOSED-SC-COVER-1-I2-COVERAGE.md). The repair is accepted for build.
+Independent review and signed repair qualification are owed before A22 freezes.
 
 **No new Admission code.** Derivation ends `X` (I1 end 3), stops deriving `REVIEW(X)` and conformance for it ("derived
 only while what it judged can still be current", §10.4), and routes the item's next iteration. So batch 7's B2 ("names
