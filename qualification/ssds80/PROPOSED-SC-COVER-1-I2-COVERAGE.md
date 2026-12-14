@@ -98,7 +98,7 @@ SHA-256 bindings for these logs in `scratch-l9-2026-11-20/manual-contain/done/`:
   The initial marker cases proved support loss and stopped at an incorrect expectation of immediate re-dispatch
   after the part had spent its entire budget. The rerun checks the existing principal decision.
 - `60-codex-a22-assert-replay.log`, `f2e9116ba9d43ee53e4f779c6df846f0bf10d5e7cbfe36222c7a0f9eadf0c0b8`.
-- `61-codex-a22-repair-regression.log`, `b73069b9a27eee025baa97fa6d78bdfafcb35e7b851e6f01d47d1f8ba9caf8f77ac742`.
+- `61-codex-a22-repair-regression.log`, `b73069b9a27eee07ea6d78bdfafcb35e7b851e6f01d47d1f8ba9caf8f77ac742`.
 - `62-codex-a22-repair-mutations.log`, `36f4eb86be81e6352439bbf188dd5064a4eac5fddcaa1184cf79ad65deb00caf`.
 - `63-codex-a22-repair-mutation-retry.log`, `408f0229821fc495c44e12ff8bec30ca0c92004d96c238007a68d37e3edd8f9d`.
 - `64-codex-a22-witness-recovery.log`, `dff973cf1ae936e912b82dfc0da2d98f133310f54ffbd4673a8f8379f8c43309`.
@@ -115,4 +115,4 @@ review are still owed. This receipt is a bounded implementation checkpoint.
 
 Independent reviewer requested by the stakeholder is Claude Opus 5.5. Falsify the exact owner wording and detailing together. Try to find either a surviving false discharge or a newly stranded admissible review. Prioritize the last-work transition selection, the preserved positive absence and rescope cases, raw versus normalized coordinates, a marker-only change in a different location, recovery of an already-answered obligation, the offer-specific sibling distinction, and the S2 dependency edge without a same-state S2/S3 cycle. Check both scopes of coverage with the actual frame owners. Report serious challenges first and distinguish desk evidence from signed repair qualification.
 
-The offline checkout has no available Claude Opus 5.5 inference path. Earlier Claude records concern different text or code. The accepted build direction still requires independent review of the exact owner text and implementation. Its three baseline trajectories and the stage-4 control concern synthetic signed scratch software inputs. The build qualification above binds the corrected reader separately from the baseline observations.
+The exact candidate received a scoped [NO-PASS from Claude Opus 5.5](SC-COVER-1-REVIEW-E6474A43-CLAUDE.md). The implementation and evidence defects are recorded there. A22 stays before freeze. Its three baseline trajectories and the stage-4 control concern synthetic signed scratch software inputs. The build qualification above binds the corrected reader separately from the baseline observations.
