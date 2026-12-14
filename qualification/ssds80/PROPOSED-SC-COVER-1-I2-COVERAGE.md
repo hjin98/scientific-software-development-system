@@ -116,3 +116,20 @@ review are still owed. This receipt is a bounded implementation checkpoint.
 Independent reviewer requested by the stakeholder is Claude Opus 5.5. Falsify the exact owner wording and detailing together. Try to find either a surviving false discharge or a newly stranded admissible review. Prioritize the last-work transition selection, the preserved positive absence and rescope cases, raw versus normalized coordinates, a marker-only change in a different location, recovery of an already-answered obligation, the offer-specific sibling distinction, and the S2 dependency edge without a same-state S2/S3 cycle. Check both scopes of coverage with the actual frame owners. Report serious challenges first and distinguish desk evidence from signed repair qualification.
 
 The exact candidate received a scoped [NO-PASS from Claude Opus 5.5](SC-COVER-1-REVIEW-E6474A43-CLAUDE.md). The implementation and evidence defects are recorded there. A22 stays before freeze. Its three baseline trajectories and the stage-4 control concern synthetic signed scratch software inputs. The build qualification above binds the corrected reader separately from the baseline observations.
+
+The [second Claude review](SC-COVER-1-REVIEW-D3E381C7-CLAUDE.md) passed the scoped source repair
+for uninterrupted absence and the original admission view. Four baseline-signed replay chains and four
+fresh signed cases passed under the identical source at `8a4760ba` with SHA-256
+`ac6c987365c2e78a506e14366593e82eb3ed2f6afb2d0d57925f7d0aadbaa903` for
+`done/65-codex-a22-opus-followup.log`. The separate signed `/34` receipt admitted during restoration
+remains recorded at position 16. The reader at `e07d8381` leaves its current support false there and
+at position 18, after the markers are removed. Cold and warm replay agree. Archive
+`done/sc-cover-replay-AdmissionGap-q3orj6gn/evidence.json` has SHA-256
+`84a971e65d7e5e8c23ca67682655e3cce7c91d2d444b21d3363cfd1b6665d7b6`. The SHA-256 of
+`done/66-codex-a22-admission-gap-replay.log` is
+`1c1b793fca1e072c2c68a057a594e32b3cbad194237bc3be63730e42cd23612a`.
+
+**SERIOUS CHALLENGE SC-A remains open.** The [third Claude review](SC-COVER-1-REVIEW-827214F8-CLAUDE.md)
+returned a scoped NO-PASS on the follow-up frame isolation at production checkpoint `e07d8381`.
+The I2 boundary between admitted lineage and relations in the evaluated pending frame needs the
+stakeholder's decision. Freeze remains held.
