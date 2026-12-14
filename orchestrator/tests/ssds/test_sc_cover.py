@@ -6,9 +6,10 @@ from unittest.mock import patch
 from ssds.content.manifest import Term
 from ssds.content.resolve import resolve
 from ssds.content.tree import Entry, Tree
-from ssds.derivation import F, T, State, Support
+from ssds.derivation import F, T, State, Support, Workflow
 from ssds.derivation.frames import Transformation, frame_at, frame_of, transformation_of
 from ssds.derivation.queries import lineage_edges
+from ssds.dispatcher.requests import integration_due, integration_request
 from ssds.ledger.read import transformation_id, with_id
 
 from . import test_gate_lift_l3c as l3c
@@ -330,6 +331,88 @@ scope = [{ file = "replacement.md", heading = ["Replacement"] }]
         self.assertEqual(lineage_edges(framed)["replacement"], {"records.body"})
         self.assertIsNone(framed.view.regions["replacement"])
         self.assertEqual(Support(framed).review_coverage.missing(rid), frozenset())
+
+
+class PendingDeletion(CoverageHistory):
+    cover = MarkerRestoration.cover
+    members = MarkerRestoration.members
+    ambiguous = None
+    initial = MarkerRestoration.initial
+    worked = MarkerRestoration.worked
+    returned = "# Replacement\nReplacement text.\n"
+    EXTRA_FILES = {**CoverageHistory.EXTRA_FILES, "replacement.md": returned}
+    EXTRA_UNITS = CoverageHistory.EXTRA_UNITS + """
+[[unit]]
+id = "replacement"
+subject = false
+renamed_from = ["records.body"]
+scope = [{ file = "replacement.md", heading = ["Replacement"] }]
+"""
+
+    def absorb_replacement(self, text):
+        self.foreign({"replacement.md": text})
+        self.admitted(self.put(self.human_request_at_head(), set_ref=False))
+
+    def parts_integrated(self):
+        self.absorb_replacement("# Elsewhere\n")
+        partition_spent(self)
+        self.maker = self.issue_for(self.w().items.all[0].parts[0].obligation)
+        self.result, self.x = self.part_result(self.maker, {"records.md": self.worked})
+        self.admitted(self.put(self.signed(self.maker, [self.result])))
+
+    def item_review(self):
+        return self.review_obligation(self.x)
+
+    def witnessed_pass(self):
+        verdict = self.part_verdict(self.x)
+        verdict = with_id({**verdict, "actor": self.human(), "actor_class": "HUMAN"})
+        self.admitted(self.by_human(*attested(verdict)))
+        self.assertTrue(integration_due(self.w(), self.x).due)
+        return verdict
+
+    def test_pending_review_uses_its_own_frame(self):
+        review = self.witnessed_pass()
+        w = self.w()
+        head = self.head()
+        candidate = self.candidate_on(head, {"replacement.md": "# Unrelated\nOther work.\n"})
+        other = Transformation(transformation_id(head, candidate), head, candidate)
+        frame = frame_at(w.s.h, w.s.n, other, None)
+        self.assertTrue(frame.exists, frame.no_frame)
+        self.assertTrue(frame.view.regions["records.body"])
+        framed = Workflow(Support(State(w.s.h, w.s.n, frame)))
+        self.assertTrue(w.covers_outputs(review["id"], self.x))
+        self.assertTrue(framed.covers_outputs(review["id"], self.x))
+
+    def test_pending_witness_loss_has_an_admissible_recovery(self):
+        review = self.witnessed_pass()
+        self.absorb_replacement(self.returned)
+        w = self.w()
+        self.assertTrue(w.d.j.same_work_content(self.x, w.s.n))
+        framed = w.d.frame_support(self.x)
+        self.assertEqual(framed.current(review["id"]), F)
+        self.assertFalse(integration_due(w, self.x).due)
+        (route,) = self.revalidations_of_x()
+        self.assertEqual(route.target, {"record": review["id"]})
+        self.assertEqual(w.readiness(route).state, "READY")
+
+        verdict = self.part_verdict(self.x)
+        direct = content("records.body", framed.s.view.rev("records.body"))
+        verdict = with_id({**verdict, "basis": [*verdict["basis"], direct]})
+        receipt, replacement, _ = self.by_reviewer(route, verdict)
+        self.assertIn(replacement["id"], receipt.admitted, receipt)
+        challenge = self.challenge(review["id"])
+        w = self.w()
+        self.assertTrue([o for o in w.obligations if o.kind == "ADJUDICATE" and
+                         o.target == {"record": challenge["id"]}])
+        self.assertEqual(w.discharge(self.o), "DISCHARGED")
+        self.assertFalse(self.revalidations_of_x())
+        self.assertTrue(integration_due(w, self.x).due)
+        receipt = self.put(integration_request(self.maker, self.result["target"]["candidate"], w.s.n, self.head()))
+        self.assertEqual((receipt.decision, receipt.refused), ("ACCEPT", ()), receipt)
+
+
+class PendingDeletionSchema2(EarlySchema2, PendingDeletion):
+    pass
 
 
 class LookupEvidence(TestCase):
