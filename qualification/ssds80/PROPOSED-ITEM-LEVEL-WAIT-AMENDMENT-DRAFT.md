@@ -1,6 +1,6 @@
 # Proposed amendment A22 — an item-level review waits only for a part that is open
 
-**Status: proposed, revision 2. Not accepted, applied or authority to build.** Governing SSDP 7.2.1.
+**Status: proposed, revision 3. Not accepted, applied or authority to build.** Governing SSDP 7.2.1.
 
 **Revision 1** repairs the same-family check of revision 0 (`A22-CHECK-4A0A6B98-CLAUDE.md`, NO-PASS; the core rule stood):
 B1, the new condition joins the catalogue's two closed lists (E6, E7), and the waiver and the `/4` limit are stated where they
@@ -10,6 +10,12 @@ to N6 are applied.
 **Revision 2** repairs the recheck of revision 1 (`A22-RECHECK-5178E2B9-CLAUDE.md`, NO-PASS on one blocker). R1-B1: "inside"
 now says what it means for a unit the work deleted (§3, E3, F-A22-3, cell A22-12). Its notes N1 to N4 are applied, and Q-A22-1
 states the costs in full. The blocker's repair is the recheck's own wording; no further same-family check was made.
+
+**Revision 3** repairs Codex's review of revision 2 (`A22-REVIEW-BABA1298-CODEX.md`, NO-PASS, three blockers; the core rule
+stood). B1: revisions 1 and 2 had begun to redefine what an entry covers, a rule Admission and discharge also read and
+another owner holds. A22 now uses that owner's reading unchanged, and the older defect leaves this draft as
+SC-COVER-1 (§8). B2: the re-partition this route relies on is now stated in both owners (E9, E10). B3: the Manual
+delegates the rule to the catalogue, so the two can't differ (E1).
 
 It answers
 SERIOUS CHALLENGE SC-RR-CONTAIN, which SD-318 (stakeholder record item 164) left with the owner of Manual §10 and §13.7.
@@ -28,8 +34,8 @@ change can free it: a revert, or one that reopens a part for another cause.
 3. Where no part is open and the result isn't reviewable, the item goes to the principal, by §10.4's existing route 4.
 
 No new kind, record, field, wire key, refusal code or system ID. `ssds-rules/4` only. Containment coverage (SD-165,
-SD-268 (a)), the part's discharge predicate, the meaning of "moved" and the target's identity are unchanged. One older defect in the
-shared coverage helper is repaired with the build, and that changes how a part's own review is read too (F-A22-3).
+SD-268 (a)), the part's discharge predicate, the meaning of "moved" and
+the target's identity are unchanged.
 
 Author: Claude (Opus 5.5), the D3 software-design role; no agents delegated. Base `1b25604c`. **M** =
 `orchestrator/docs/ssds-8.0-architecture.md` (blob `451bf5f3`); **C** =
@@ -68,13 +74,11 @@ instruction.
 **Open part.** A required part whose discharge reads `OPEN`. What reopened it doesn't matter.
 
 **Reviewable.** Let `at` be the target's state and `W` the judged content of the item's integrated result there, a set
-of `(unit, revision)` pairs. The result is reviewable in a state when every unit of `W` is, or lies in `at` inside, a unit
-that exists now and whose revision now equals its revision in `at`. "Inside" is I2's region containment: the containing unit
-resolves in `at`, and its region there holds the unit's. Membership alone is not enough, with one exception: a unit whose terms resolve to
-nothing in `at` (one the work deleted) has no region, and is inside a composite that resolves in `at` and has it as a member.
-I2 is silent on that case, and Admission accepts it today. This is I2's coverage together with
-`EXACT` currency: it holds exactly when some set of `EXACT` output entries both covers `W` and holds now. An adverse review
-needs no such basis (SD-244), so "reviewable" is about passing answers.
+of `(unit, revision)` pairs. The result is reviewable in a state when entries on units that exist now, at a revision that
+they had in `at` and still have, cover `W`. "Cover" is the one coverage rule that Admission's review minimum and discharge
+already read (I2, SD-244, SD-268 (a)), in `at`. **A22 neither restates nor changes that rule**, and the build must call its
+owner, not copy it. So the result is reviewable exactly when some set of `EXACT` output entries would pass Admission's
+minimum and hold now. An adverse review needs no such basis (SD-244), so "reviewable" is about passing answers.
 
 **Derivation, on `ssds-rules/4`, for an item-level review that policy does not waive:**
 
@@ -98,15 +102,16 @@ semantic declarations of every unit inside it are unchanged. So a member that mo
 only in how it is delimited: rescoped, renamed, removed, made ambiguous, or its anchor lines moved. The content the review
 judges is what the parts' reviewers judged. The change that delimited it anew was judged where it was made.
 
-**Two histories where more than that changed.**
+**Where more than that can have changed.**
 - **An output outside every unit (probed by the check).** A part may also write unowned content. That content is in `out(o)`
   (as `ssds.unclassified`) but not in `W` unless the write scope names `ssds.unclassified`, and Admission accepts the part's review without an entry on it. If its bytes
   change later, the part stays discharged as today, and under A22 the recovery proceeds. The old test stopped it there, by
   stranding the item. A22 takes nothing from the review, since `W` doesn't hold that content and an unanswered review already
   proceeds. It does mean that a real byte change the review never covered no longer holds the item.
-- **A container that doesn't resolve (read at content level by the check, not run through Admission).** After a duplicated
-  heading or a missing anchor, a container's revision can stay the same while its member's bytes change. I2's reading, stated
-  above, excludes it. The built coverage helper doesn't: it counts members by membership (finding F-A22-3).
+- **A container that doesn't fully resolve (source reading; not run through Admission).** Its revision can stay the same while
+  a member's bytes change. That is a defect of the coverage rule, older than A22 (SC-COVER-1, §8). It already lets a part stay
+  discharged and an unanswered item-level review proceed. A22 extends its reach to the two recoveries, and says so in
+  Q-A22-1.
 
 **Why the third row.** If the parts stay discharged and `W` can't be covered, no passing answer can be admitted, and §10.3
 forbids leaving that without a route. The principal can re-partition the item, whose new integrations give a new target, or
@@ -118,6 +123,10 @@ cases on the `EQUIVALENCE` history:
   observed, is that the absorbed content's author is unknown;
 - a new part that edits the file: the **old** part reopened with its budget spent, and the item took that part's
   `COORDINATE(plan)`.
+
+Both owners' text reads a later split as one of undischarged obligations only, and here there are none. The build already
+accepts a split of the whole item (the Phase E plan's reading E32), and so does today's route for an item-level objection
+that names no part. E9 and E10 state that reading.
 
 The condition is the one `ItemObligation.no_part_condition` already owns: an adverse condition of the integrated item
 that no part answers. Known ways to reach it:
@@ -132,8 +141,8 @@ cover it now. Today's briefs don't (finding F-A22-1).
 
 ## 4. Owner edits (exact)
 
-Each quoted old text occurs once at the base. `<SD>` is the acceptance decision. E3 is the one owner of the rule, its waiver and
-its `/4` limit; the others point to it.
+Each quoted old text occurs once at the base. `<SD>` is the acceptance decision. E3 is the one owner of the rule, its waiver, its
+`REFUSED` case and its `/4` limit; the others point to it.
 
 **E1. M §13.7.** Replace
 
@@ -141,7 +150,7 @@ its `/4` limit; the others point to it.
 
 with
 
-> it is derived anew when a part integrates again and waits while a required part is open; it is derived only while its result is reviewable, that is, while entries on current content can still cover everything it judges (catalogue §13.7), and otherwise, with no part open, the principal decides (§10.4) *[Amendment A22, <SD>.]*;
+> it is derived anew when a part integrates again; when it waits for a part, when its result can no longer be reviewed, what is then derived instead, and the rules systems each reading binds are catalogue §13.7's *[Amendment A22, <SD>.]*;
 
 **E2. M §10.4.** Replace
 
@@ -157,7 +166,7 @@ with
 
 with
 
-> it is derived over the parts' latest integrations, waits while a required part is `OPEN`, and is derived anew when a part integrates again (SD-37); a part whose outputs moved while its predicate holds is discharged (§10.4 route 2), so nothing waits on it. The result is **reviewable** while every unit of the review's judged content at the target's state is, or lies there inside, a unit that exists now at the revision it had there, where inside means that the containing unit resolves there and its region holds the unit's, and a unit whose terms resolve to nothing there is inside a composite that resolves there and has it as a member; only then can `EXACT` output entries cover that content and hold. The item-level `REVIEW`, one carrying an earlier objection included, its `REVALIDATE` and its `REREVIEW` are derived only while it is reviewable (a `REVIEW` whose answer is a standing adverse judgment stays derived as `REFUSED`, §10.4). While it is not, no required part is `OPEN`, the item is not discharged and policy does not waive the review, §10.4's route 4 applies, and that decision's brief names the units that cannot be covered. The brief of every item-level `REVIEW`, `REVALIDATE` and `REREVIEW` names each unit of the judged content and the units whose entries can cover it now. All of this paragraph's rule on open parts and reviewability binds on `ssds-rules/4`; on `ssds-rules/1` to `/3` nothing changes, and the recovery of a lost passing answer still waits while a part's outputs have moved *[Amendment A22, <SD>.]*;
+> it is derived over the parts' latest integrations, waits while a required part is `OPEN`, and is derived anew when a part integrates again (SD-37); a part whose outputs moved while its predicate holds is discharged (§10.4 route 2), so nothing waits on it. The result is **reviewable** while entries on units that exist now, at a revision they had at the target's state and still have, cover the review's judged content there, read by the coverage rule of the review's mechanical minimum (§4.3) and no other; only then can `EXACT` output entries meet that minimum and hold. The item-level `REVIEW`, one carrying an earlier objection included, its `REVALIDATE` and its `REREVIEW` are derived only while it is reviewable (a `REVIEW` whose answer is a standing adverse judgment stays derived as `REFUSED`, §10.4). While it is not, no required part is `OPEN`, the item is not discharged and policy does not waive the review, §10.4's route 4 applies, and that decision's brief names the units that cannot be covered. The brief of every item-level `REVIEW`, `REVALIDATE` and `REREVIEW` names each unit of the judged content and the units whose entries can cover it now. All of this paragraph's rule on open parts and reviewability binds on `ssds-rules/4`; on `ssds-rules/1` to `/3` nothing changes, and the recovery of a lost passing answer still waits while a part's outputs have moved *[Amendment A22, <SD>.]*;
 
 and, in the same section's example, replace
 
@@ -201,16 +210,42 @@ with
 
 so its decision allows `AMEND`, `PARTITION` and `ESCALATE`.
 
-**E8. R, row S-47** (revision 21; the register is not edited by this draft):
+**E8. C §4.3, the `REVIEW`, `CONFORMANCE` row.** Replace
+
+> for an item-level review of a partitioned item (§13.7), output `content` on every unit the parts' latest integrated enactments changed;
+
+with
+
+> for an item-level review of a partitioned item (§13.7), output `content` on every unit the parts' latest integrated enactments changed, and for a passing one, where SD-244 binds, output `content` covering every unit of its judged content `W` (Manual §5.10 (b)), retained work included;
+
+This records SD-244, already accepted, where a reader of the minimum looks for it.
+
+**E9. M §13.7.** Replace
+
+> A later partition supersedes an earlier one only for undischarged obligations; discharged part obligations stay required.
+
+with
+
+> A later partition supersedes an earlier one only for undischarged obligations; discharged part obligations stay required. Where no part is open and the decision is on the item as a whole, the split is of all the item's obligations (catalogue §13.7) *[Amendment A22, <SD>.]*.
+
+**E10. C §13.7.** Replace
+
+> it partitions only the item's undischarged obligations, and the superseded `PARTITION`'s discharged part obligations stay as they are.
+
+with
+
+> it partitions only the item's undischarged obligations, and the superseded `PARTITION`'s discharged part obligations stay as they are. The one exception, here and in this section's lint: a `PARTITION` answering route 4's decision on the integrated item (§10.4), when no part is `OPEN`, splits the item's whole obligation set and is linted against that set; the earlier parts stay required, so one whose predicate the new parts' changes break reopens (reading E32, which changes no rules system's behaviour) *[Amendment A22, <SD>.]*.
+
+**E11. R, row S-47** (revision 21; the register is not edited by this draft):
 
 | Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
 |---|---|---|---|---|
-| §13.7 the item-level review's wait; §10.4 route 4; §10.2's `REREVIEW` and `COORDINATE(plan)` rows; §15.5's answers; revision 11 row 2 (a) and (b) (S-47; SC-RR-CONTAIN) | **REPLACE, on `ssds-rules/4`.** In row 2 (a), "no longer current while no part's outputs have moved" reads "no longer current"; row 2 (a) and (b) are derived only while no required part is `OPEN` and the result is reviewable (catalogue §13.7), and (b) ends when either stops holding. The carried item-level `REVIEW` (an objection naming no part, every part done) is derived only while the result is reviewable. Row 2's closing "Route 4 and §13.7's waits are unchanged" is superseded on `/4`. Not reviewable, with no part `OPEN` and the item `OPEN` and not waived, joins route 4's item-level condition on its existing decision chain. Derivation identity bump at build | §10.3, §10.4, §13.7 (A22) | §6's cells and mutants, through signed scratch Admission and the real owners | Closes SC-RR-CONTAIN and SD-318's claim limit on `/4` once built and qualified. `/1` to `/3` keep row 2 (a)'s strand as a known limitation. F1 is not widened |
+| §13.7 the item-level review's wait; §10.4 route 4; §10.2's `REREVIEW` and `COORDINATE(plan)` rows; §15.5's answers; §13.7's whole-item split; revision 11 row 2 (a) and (b) (S-47; SC-RR-CONTAIN) | **REPLACE, on `ssds-rules/4`.** In row 2 (a), "no longer current while no part's outputs have moved" reads "no longer current"; row 2 (a) and (b) are derived only while no required part is `OPEN` and the result is reviewable (catalogue §13.7, by the coverage owner's own predicate), and (b) ends when either stops holding. The carried item-level `REVIEW` (an objection naming no part, every part done) is derived only while the result is reviewable. Row 2's closing "Route 4 and §13.7's waits are unchanged" is superseded on `/4`. Not reviewable, with no part `OPEN` and the item `OPEN` and not waived, joins route 4's item-level condition on its existing decision chain. Derivation identity bump at build | §10.3, §10.4, §13.7 (A22) | §6's cells and mutants, through signed scratch Admission and the real owners | Closes SC-RR-CONTAIN and SD-318's claim limit on `/4` once built and qualified. `/1` to `/3` keep row 2 (a)'s strand as a known limitation. F1 is not widened |
 
 **Header lines** follow A20's form at acceptance.
 
-**Unchanged:** M §1.5, §5.10 and §10.4's definition of "moved" (it still classifies drift); C §1.5, §4.3 and §10.4's
-routes 1-3, 5 and 6; SD-165, SD-268 (a) and SD-314.
+**Unchanged:** M §1.5, §5.10 and §10.4's definition of "moved" (it still classifies drift); C §1.5, what an entry covers, and
+§10.4's routes 1-3, 5 and 6; SD-165, SD-244, SD-268 (a) and SD-314.
 
 ## 5. Alternatives
 
@@ -229,7 +264,7 @@ routes 1-3, 5 and 6; SD-165, SD-268 (a) and SD-314.
 ### 6.1 Probe (a scratch prototype, not a build)
 
 The prototype adds 26 lines and removes 3 in `workflow.py` and `items.py`: §3's rule for the two recoveries and route 4. It leaves out the
-briefs, the region reading of "inside" (it uses the built membership reading) and the carried review. It ran on
+briefs and the carried review, and it copies the coverage rule where the build must call it. It ran on
 `ssds-rules/4` at schema 1, over the signed fixtures of `test_rereview_build` (`ContainedMove4`, `CoveredMove4`), at base
 `1b25604c`, and for the two contained recoveries also on activated schema 2, with the same results. The diff, the cells and the log are in scratch (`manual-contain/`), uncommitted.
 
@@ -259,12 +294,11 @@ Each at schema 1 and on activated schema 2, through signed Admission and the rea
 | A22-8 | `/1` to `/3` derive the same obligations as the base; cold and warm replay agree; older checkpoints are rejected |
 | A22-9 | an objection naming no part carried to a newer result: its `REVIEW` is derived while reviewable, and not while not reviewable, when only the decision is |
 | A22-10 | an unowned output's bytes change: the parts stay discharged and the recovery is answered; the pin states that `W` excludes it where the write scope doesn't name `ssds.unclassified` |
-| A22-11 | a container that stops resolving, its member's bytes then edited: not reviewable, and Admission's coverage reads the same (F-A22-3); or pinned as unreachable through conformance |
-| A22-12 | a part deletes a member of a composite, and another plan later removes the member's dead declaration: the result is reviewable and the composite's entry completes it; Admission still accepts a part's review that covers a deletion through its composite. The cell also settles a composite with several terms, one unresolved, whose member under that term comes back |
+| A22-11 | one coverage owner: over A22-1, A22-2, A22-4 and a part that deleted a member whose dead declaration another plan then removes, "reviewable" and Admission's answer on the covering entries agree |
 
 **Mutants, each to be killed:** the old wait restored (A22-1); reviewability dropped (A22-4); containment dropped from it
 (A22-1); the revision compared now with now, not with `at` (A22-4); the open-part condition dropped from route 4's new
-clause (A22-3); the carried review left unguarded (A22-9); membership read as containment (A22-11); the deleted unit's clause dropped (A22-12); the waiver dropped (A22-6;
+clause (A22-3); the carried review left unguarded (A22-9); a private copy of the coverage rule that reads regions only (A22-11); the waiver dropped (A22-6;
 the check found it may be unkillable, and then it is recorded as equivalent); the rule applied on `/3` (A22-8).
 
 ## 7. Questions
@@ -275,10 +309,15 @@ the check found it may be unkillable, and then it is recorded as equivalent); th
     review covers it, unless the write scope named `ssds.unclassified`;
   - where the result isn't reviewable, the principal must re-partition or amend. The one re-partition seen to complete the
     item changed nothing and had an attested human reviewer. One that edits the content reopens the old part.
+    This condition shares its decision chain with objections that name no part, so if those were already answered three
+    times, it goes straight to the hold for a person;
+  - the two recoveries inherit the coverage defect of SC-COVER-1 until that is settled.
 - **Q-A22-2 (stakeholder).** `/1` to `/3` keep the strand as a known limitation, with cutover to `/4` as the remedy?
   *Recommended:* yes, as SD-267, SD-300 and SD-307 decided for their like.
 - **Q-A22-3 (stakeholder).** Build it before L10, or carry SD-318's limit to L10 and build later? *Recommended:* before
   L10. The change is small, and it removes a disclosed limit instead of carrying it.
+- **Q-A22-4 (stakeholder).** Take SC-COVER-1 (§8) as its own small round, before L10? *Recommended:* yes. It touches what
+  Admission accepts and when a part is discharged, so it needs its own decision and probes, not a clause in A22.
 
 ## 8. Findings and limits
 
@@ -288,13 +327,20 @@ the check found it may be unkillable, and then it is recorded as equivalent); th
   the `REREVIEW` build. E3's sentence on the brief covers it.
 - **F-A22-2.** The unanswered item-level `REVIEW` already doesn't wait on moved outputs, against §13.7's text. A22 makes
   the text match that behaviour.
-- **F-A22-3 (D4, older than A22; found by the check).** `TreeView.inside` lists a composite's members even where the composite
-  doesn't resolve, and the shared coverage helper (`_covers_judged_content`) uses that list. I2 says "whose region it
-  contains". Admission's review minimum and every discharge consumer read the helper. The build repairs it on `/4` to §3's
-  reading, the deleted unit's clause included (A22-11, A22-12), or reports why the state can't be reached. The repair changes
-  how a part's own review is read as well as the item's.
-- **A tension older than A22.** C §13.7 lets a later partition cover "only the item's undischarged obligations". Where every
-  part is discharged there are none. The build follows the Phase E plan's reading E32, which accepts a whole new split.
+- **SERIOUS CHALLENGE SC-COVER-1 (owners: integration design I2 and SD-268 (a); older than A22).** A review's entry on a
+  container can stand for content that the container's revision doesn't measure.
+  - *Where.* I2 says an entry covers a unit "whose region it contains". The built rule (`TreeView.inside`, read by
+    `_covers_judged_content`) also counts members by membership, wherever the container resolves. I2 says nothing about a unit
+    the work deleted, which has no region, and the build accepts those.
+  - *Histories.* The check found at content level that, under a duplicated heading or a missing anchor, the container's revision held while
+    its member's bytes changed. Codex found by source reading that a composite with one term resolved and one ambiguous can
+    stand for a deleted child, which is later restored without moving the composite's revision.
+  - *Effect.* Where Admission lets such a state in, a part could stay discharged after its content changed.
+    **Whether it does is not shown:** nobody has run either history through signed Admission.
+  - *Why it isn't repaired here.* It governs every review, not only item-level ones, and the two readings tried in this draft
+    each opened another gap.
+- **Older text, now stated.** Both owners restricted a later split to undischarged obligations. E9 and E10 record the built
+  reading (E32).
 - **Extra churn:** none expected. No part is dispatched that isn't today.
 - **Repeated decisions:** if the principal's answer leaves the result non-reviewable, route 4 asks again, as it does today
   for its other conditions. They share one decision chain, so earlier answers count toward its limit of three.
