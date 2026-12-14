@@ -2702,6 +2702,28 @@ The decision:
 
 SD-324 does not decide F-L9G4-3 or F-L9G4-4, nor whether a newly declared subject over `NATIVE` bytes needs an acceptance (SD-317).
 
+**168. Amendment A22 accepted: an item-level review waits only for an open part (2026-12-14).** A22 revision 5
+(`PROPOSED-ITEM-LEVEL-WAIT-AMENDMENT-DRAFT.md`, commit `8964dedf`, blob `cdb8cdd9`) answers SERIOUS CHALLENGE SC-RR-CONTAIN, which
+SD-318 left with the owner of Manual §10 and §13.7. Codex Sol's recheck of revision 4 (`A22-RECHECK-B4BBA369-CODEX.md`) was NO-PASS on
+text only; revision 5 makes its repairs. The author told the stakeholder that nobody had reviewed them since, put Q-A22-1 to
+Q-A22-4 in the session with their costs and a recommendation of yes on each, and asked:
+
+> Do you accept amendment A22 with all four recommended answers: accept all four, or not yet?
+
+Answer:
+
+> Accept all four
+
+The decisions:
+- **SD-325 (Q-A22-1):** A22's rule is adopted, with the costs its §7 lists, and may be built. The claim that it closes SC-RR-CONTAIN
+  stays provisional, excluding items whose containers do not fully resolve, until SC-COVER-1 is resolved.
+- **SD-326 (Q-A22-2):** `ssds-rules/1` to `/3` keep the strand as a known limitation, with cutover to `/4` as the remedy.
+- **SD-327 (Q-A22-3):** A22 is built before L10.
+- **SD-328 (Q-A22-4):** SERIOUS CHALLENGE SC-COVER-1 (A22 §8) is taken as its own small round before L10. It starts by running both
+  its histories through signed Admission.
+
+The stakeholder was told that the applied edits would be checked before anything is built. Not asked here: any integration.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
