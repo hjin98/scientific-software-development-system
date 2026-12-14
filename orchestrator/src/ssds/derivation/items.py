@@ -45,6 +45,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds.content import Item, ItemPart
+from ssds.ledger.read import CUTOVER_RULESET
 
 from .context import derived_context
 from .plans import contained, partition_violations, resolve, work_key
@@ -67,7 +68,6 @@ def _integrated_changes(history: Any, position: int) -> set[str]:
     systems keep their recorded revision-based interpretation.
     """
     from ssds.content import write_set
-    from ssds.ledger.read import CUTOVER_RULESET
     from .modes import write_modes
 
     before, after = history.view(position - 1), history.view(position)
@@ -1277,12 +1277,24 @@ class ItemObligation(PendingReading):
         return min(value, max((self.d.current(r) for r in reviews), default=F))
 
     @cached_property
+    def unreviewable_content(self) -> tuple[tuple[str, str], ...]:
+        """A22's additional route-4 reason, evaluated independently of the composite route."""
+
+        if self.s.h.ruleset(self.s.n)["system"] != CUTOVER_RULESET or self.waived:
+            return ()
+        if self.item_level_target is None or any(part.discharge() == "OPEN" for part in self.parts):
+            return ()
+        return tuple(sorted(piece for piece, entries in
+                            self.w.item_review_coverage(self.item_level_target, alternatives=False).items()
+                            if not entries))
+
+    @cached_property
     def no_part_condition(self) -> bool:
         """An adverse condition of the integrated item that no part answers: a standing item-level objection naming
         no part, or failing retained work no part covers (reading E32). Its decision stays owed while it holds,
         whatever part integrates meanwhile (review 879fa490 B9)."""
 
-        return bool(self.uncovered_failing) or bool(self.no_part_objections)
+        return bool(self.uncovered_failing or self.no_part_objections or self.unreviewable_content)
 
     @property
     def no_part_objections(self) -> list[str]:
@@ -1323,7 +1335,8 @@ class ItemObligation(PendingReading):
             return False
         if any(part.discharge() == "OPEN" for part in self.parts):
             return False
-        return any(not self._named_parts(r) and self.s.record(r)["target"] != target for r in self._objections)
+        return not self.unreviewable_content and any(
+            not self._named_parts(r) and self.s.record(r)["target"] != target for r in self._objections)
 
     def discharge(self) -> str:
         from .workflow import DISCHARGED, DISCHARGED_PROVISIONAL, OPEN

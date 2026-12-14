@@ -54,7 +54,7 @@ class Core(CoreFixture):
         self.assertEqual(set(core['context']), {'ledger', 'genesis', 'position', 'entry', 'schema', 'ruleset',
             'system', 'protocol', 'head', 'frame', 'subject', 'gate', 'run', 'qualification_ref'})
         self.assertEqual(core['context']['schema'], 2)
-        self.assertEqual(core['context']['system'], 'ssds-derivation/33')  # SD-285/SD-287's bump past /24 (/25); I1 end 10 (SD-282) /26; /32 REREVIEW, A20, A21
+        self.assertEqual(core['context']['system'], 'ssds-derivation/34')  # SD-285/SD-287's bump past /24 (/25); I1 end 10 (SD-282) /26; /32 REREVIEW, A20, A21
         self.assertEqual(len(core['missing_records']['roots']), 1)
         row, = core['missing_records']['roots']
         self.assertEqual((row['gap'], row['classifier'], row['effective_class']), (root, result['actor'], 'BLOCKER'))
