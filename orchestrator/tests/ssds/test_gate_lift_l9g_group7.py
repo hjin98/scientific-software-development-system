@@ -4255,8 +4255,8 @@ def rp_73(t):
 def rp_71_1_72_2(t):
     """RP-71.1/72.2, #71 element 1 / #72 element 2 on ``/3`` (the L -> L' form): the ``test_gate_lift_l9b::L8kTokens``
     fixture's own ``test_a_wrong_frame_is_enactment_frame`` (two refusals) and ``test_an_ended_carrier_is_enactment_frame``
-    (one) run as builders, each on its own ledger; every refused attempt re-decided identical. The U -> L pair stays
-    UNEXECUTED (Addendum §2: no ``/3`` U-source fixture)."""
+    (one) run as builders, each on its own ledger; every refused attempt re-decided identical. The U -> L pair is
+    ``rp_71_1_72_2_u``'s."""
 
     from . import test_gate_lift_l9b as l9b
 
@@ -4268,6 +4268,34 @@ def rp_71_1_72_2(t):
                 if a.outcome[0] == "REFUSED":
                     t.assertRegex(a.outcome[1], r"^the lifecycle record cannot be admitted: \[['\"]ENACTMENT_FRAME:")
             run.replay(subjects=("s1", "s2"), refused=refused)
+
+
+def rp_71_1_72_2_u(t):
+    """RP-71.1/72.2's U -> L pair on ``/3``: L8k's own ``UNGOVERNED``-source unit move. Its transition is refused in an
+    ``ADMITTED`` and in a foreign frame, admitted in the carrier's, and the carrier integrates; every step re-decided."""
+
+    from . import test_gate_lift_l8k_unit_transition as l8k
+
+    with built(t, holder(l8k.UngovernedSourceMove)) as run:
+        f = run.f
+        f.prepare_change("item", l8k.INITIAL, l8k.MOVED)
+        f.review()
+        run.mark("E1")
+
+        def transition(frame):
+            rec = record("MODE_TRANSITION", target=None, actor=f.human(), frame=frame,
+                         fields={"unit": "p", "from": l8k.UNGOVERNED, "to": l8k.DESTINATION_MODE})
+            rec = with_id({**rec, "recorded_at": f"2026-01-01T00:00:{f.last().position:02d}Z"})
+            return f.admission.admit_lifecycle(rec, sshsig(f.private, f.admission.lifecycle_message(rec)), f.head())
+
+        run.refused("admitted frame", "ENACTMENT_FRAME", lambda: transition("ADMITTED"))
+        run.refused("foreign frame", "ENACTMENT_FRAME", lambda: transition({"transformation": "sha256:" + "f" * 64}))
+        transition({"transformation": f.x})
+        run.mark("E2")
+        f.publish_change()
+        run.mark("E3")
+        t.assertEqual(f.state().view.structure.subj("p"), "s2")
+        run.replay(subjects=("s1", "s2"), refused=2)
 
 
 #: ``Q16-A10-CASE24.md``'s per-builder rows, transcribed: (i, generated test, slice module, class, method,
@@ -4594,6 +4622,7 @@ TRAJECTORIES = {
     "RP-71.2-L": lambda t: rp_71_2(t, "L"),
     "RP-72": lambda t: rp_unit_exit(t, no_baseline=False),
     "RP-71.1/72.2": rp_71_1_72_2,
+    "RP-71.1/72.2-U": rp_71_1_72_2_u,
     "RP-73": rp_73,
     "RP-76": rp_76,
     "RP-79a": lambda t: rp_unit_exit(t, no_baseline=True),
@@ -4613,7 +4642,7 @@ class Replay(unittest.TestCase):
     maxDiff = None
 
     def test_group7_and_a10_replay_receipts(self):
-        self.assertEqual(len(TRAJECTORIES), 26, "table §D's 26 rows")
+        self.assertEqual(len(TRAJECTORIES), 27, "table §D's 26 rows and its U -> L pair (L9g.4)")
         with self.subTest(trajectory="A10-24"):
             a10_case24(self)
         for name, trajectory in TRAJECTORIES.items():
@@ -4630,7 +4659,8 @@ class ReplayFindings(unittest.TestCase):
         """F-RP63B, disposed at L9g.4 (hand-back revision 4, reading R-L9g4-1): the table's set, exactly
         ``{OBLIGATION_PREDICATE_UNMET}``, was a hypothesis and wrong; its claim, a non-merit refusal that
         integrates nothing, holds. The second carrier ended when the first carrier's cutover integrated (end 3a, no
-        frame), and catalogue §8.4 gives "one per failed check". Three checks fail, the first two for one cause, the missing frame:
+        frame), and catalogue §8.4 gives "one per failed check". Three checks fail, the first
+        two for one cause, the missing frame:
 
         - ``STRUCT_MODE_MIXED``: §7.4's well-formedness clause, X2's cutover source is not ``s1``'s admitted mode;
         - ``CONFORMANCE_FAILED``: §14.1 evaluates conformance "in the candidate's frame", so with no frame nothing

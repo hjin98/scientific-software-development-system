@@ -259,8 +259,9 @@ The sixteen inherited cells (Account §3.3): **13 closed** before revision 1 (`6
 **F-L9G4-1: an offer's merit refusal was masked on an item carrier (found by this revision's same-family check;
 repaired).** `integration_codes` now records `REF_REVIEW` as a merit beside the adverse `REF_INTAKE` it already
 recorded, and the claim is not tested on an integration either one suppressed (`orchestrator/src/ssds/admission/engine.py`).
-The undisposed `REF_INTAKE` wait is unchanged. Cells: `test_gate_lift_l9g_offer_merit::ItemCarrierOfferMerit` (two, each
-failing on the unrepaired code with exactly the masked pair). Authority: L8l's detailing, "ensure no redundant
+The undisposed `REF_INTAKE` wait is unchanged, its redundant `OBLIGATION_PREDICATE_UNMET` included: both are non-merit.
+Cells: `test_gate_lift_l9g_offer_merit::ItemCarrierOfferMerit` (three; the first two fail on the unrepaired code with
+exactly the masked pair). They run on `/4`; the recheck's probes gave the same results on `/3`. Authority: L8l's detailing, "ensure no redundant
 OBLIGATION_PREDICATE_UNMET masks that merit failure". Reach: the fixture offer route on `/3` and `/4`.
 
 **SC-G2's P cases: built and executed** (SD-304 (c), SD-313, SD-319), on activated schema-2 `/4`, through signed
@@ -333,7 +334,7 @@ check could not hold, not that the write scope was exceeded.
 | RP-362: positive gate decision (R-NB4) | **Closed: built** | `…::test_rp_362_positive_gate_decision_on_schema_2`. The report gives 13 entries; each named prefix is checkpointed and the journals are varied |
 | RP-362: reissued cutover task | **UNEXECUTED, disposed** by SD-304 (c) | R-NB4's run asserts that `reissues` issues none; `dispatcher/requests.py:176-204` is unchanged in frame handling |
 | RP-73's positive move | **BLOCKED (SD-111), disposed** by SD-304 (c) | |
-| RP-71.1/72.2 U→L pair on `/3` | **UNEXECUTED/DISCLOSED**; not named by SD-304; in §6.2's residual list | |
+| RP-71.1/72.2 U→L pair on `/3` | **Closed at revision 4: built.** The recorded reason, "no `/3` U-source fixture", was wrong | `test_gate_lift_l9g_group7`, trajectory `RP-71.1/72.2-U` |
 
 **Q-table blocked lists at revision 4:**
 
@@ -359,16 +360,18 @@ check could not hold, not that the write scope was exceeded.
 | Q15: step 11's genesis `approval` grammar and `revisions` resume | Q-G3 (SD-107, SD-122) | Authorization-gated |
 | Q11/Q15: the D5 object-member registry (§10) | Disclosure | Never built |
 | Q15-48: the full integration-refusal code set | Integration owner | Only if made mandatory |
-| RP-71.1/72.2: the `UNGOVERNED` to `LEGACY` pair on `/3` | L8k | Disclosed |
 | Phase G §4: a candidate frame with a non-empty adopted set `A` | A12 / I11 (SD-70, Q-G7 (a)) | `SCHEMA_UNSUPPORTED` until A12. SD-304 (c) names "the A12 cases"; this frame is a separate account row |
 | 441cf5c N8 "until adopted", for a delta that changes a kind or domain | A12 / F16 | No record expresses the old owner's release (`structural.py:214-215`) |
 | Q12 5a-4: GR27's unconsumed advisory computation and the §18.1 wording questions | GR27; catalogue §18.1 | Not built; text questions |
 | Q12 2b-13e: S-24's production pin | L10 | Assigned to L10 |
-| Batch 10 #42, both elements; Index S-5 #69, the exact `LEGACY` to `UNGOVERNED` no-record case | G2 register, S-28 and S-5 rows | Executed; the build differs from the model's label, and accepted text supports the build for #42 (R-L9g4-5). Both are S14's, not S12's |
+| Q14 14.159: the refusal code for a principal's answer bound to another task's obligation | L8h (R178) | The refusal is executed; the observed code `AUTH_ROLE_KIND` has no tabled expected value, so it is not pinned |
+
+**Executed, and different from the model's label (S14, not S12):** batch 10 #42, both elements, and Index S-5 #69's exact
+`LEGACY` to `UNGOVERNED` no-record case. Accepted text supports the build for #42 (R-L9g4-5); #69 is P1.
 
 **The account's own OWED, PARTIAL and UNEXECUTED legs (§4.3, §4.4, §5.10): settled at revision 4.** Revision 3 and this
 revision's first draft left them out; the same-family check found that. 44 rows: **5** bound to existing tests, **35**
-built, **4** not at their expected value or blocked (in the table above). The per-case table, with expected values,
+built, **4** not at their expected value (#42 twice, #69) or blocked (N8's kind delta). The per-case table, with expected values,
 limits and the mutations tried, is `L9G4-RESIDUAL-12B41B5B-CLAUDE.md` §2-§3 in `qualification/ssds80/`. The cells are
 `test_gate_lift_l9g4_residual` (30 tests). Summary:
 
@@ -381,12 +384,12 @@ limits and the mutations tried, is `L9G4-RESIDUAL-12B41B5B-CLAUDE.md` §2-§3 in
 | D34, the revision-11 assembly rerun | **Bound.** D34 names no test list; on the reading recorded there, that suite ran every module it can mean |
 
 **F-L9G4-2, found while building #68 (pre-existing; fails closed; not repaired).** When a pending carrier changes a
-subject, `Workflow.judged_authors` reads the authors of that subject's frame revision as `UNKNOWN`, because it reads
+D3 or D4 subject, `Workflow.judged_authors` reads the authors of that subject's frame revision as `UNKNOWN`, because it reads
 admitted views only. So the frame's `ACCEPT` waits for a qualified human. Admission's classification of the same
 judgment does count the candidate's makers (`Judgment._authors_for`), and catalogue §5.10 (a) counts every admitted
 authoring record, which the `TASK_RESULT` is. R71 corrected the same difference for a frame `ASSESS` only. Routing and
 classification should agree (`Judgment.piece_authors`: "routing and classification alike"). The repair would let a
-fresh agent judge where only a human is routed today, and it changes derivation, so it is put to the stakeholder (S15).
+fresh agent judge where only a human is routed today (D1 and D2 acceptance is a human's by rule, unaffected), and it changes derivation, so it is put to the stakeholder (S15).
 
 **Other rows:** i RN1 is closed (`b6464fc4`); its observed token `("ENACTMENT_CUTOVER", "OBLIGATION_PREDICATE_UNMET")`
 is an ended or waiting attempt's independent checks. #43/#44 are recorded historical-only (R-L9g4-4). R-NB1 is built
@@ -468,7 +471,7 @@ and D25 change content.
 | **N33** | **New.** SD-316: the premises pinned as source-bound stops (`ItemLevelBuild4`'s widened `NATIVE`, the `/1`-`/3` `NATIVE` contrasts, X4's `UNCLASSIFIED`) are bounded evidence; l3c's widened genesis is a pre-existing owner item | SD-316; l3c owner |
 | **N34** | **New.** SD-317: whether a subject newly declared over `NATIVE` bytes needs an acceptance is open; today it is `NATIVE` at once and can be `P` on status records alone | SD-317; Manual §7.6/§19.4 owner |
 | **N35** | **New.** A provisional override cannot reach an item-level target; no cell covers `IMMATERIALITY` or execution reads at `P` | S-30 (ii), §10.5 owner; gate-lift revision 240 |
-| **N36** | **New.** F-L9G4-2: acceptance of a subject that its own carrier changed is routed to a human only, though the accepted authorship rule would allow a fresh agent | §3.3; S15 |
+| **N36** | **New.** F-L9G4-2: acceptance of a D3 or D4 subject that its own carrier changed is routed to a human only, though the accepted authorship rule would allow a fresh agent | §3.3; S15 |
 
 There are now **36** disclosures (revision 3: 27). Revision 4 closes N19 and N25, changes N7, N10, N16, N21-N24, N26
 and N27, and adds N28-N36. The closed ones stay listed for their trace.
@@ -488,7 +491,7 @@ the integrations at `d7d9b1e9`, `1f5436be` and `7cb9d47f26`; and the build's que
 | **P1** (Index S-5 #69): the code for a *legal* native entry that has no cutover record. The register's S-5 row and the model say `STRUCT_MODE_MIXED`; the build returns `ENACTMENT_MISSING`, non-merit, so the carrier waits for the record. Illegal geometry stays `STRUCT_MODE_MIXED` | The built behaviour stands, disclosed. Blocks only a literal model-match claim |
 | Closure of **SC-GP-R1** and **SC-F-REBASE-REVIEW-1** | Built; not closed (§1) |
 | **S12**, the residual unexecuted cases (§3.3's table) | Each at its owner; blocks R8's last prerequisite |
-| **S15**, F-L9G4-2: who may accept a subject its carrier changed | Today's human-only routing, fail-closed (N36) |
+| **S15**, F-L9G4-2: who may accept a D3 or D4 subject its carrier changed | Today's human-only routing, fail-closed (N36) |
 | SD-317; SC-RR-CONTAIN's amendment (SD-318) | Claim limits (N34, N28); follow-up work, not L9g.4's |
 | F1 lift, G2/G3/G4 | Later; not asked here |
 
@@ -538,12 +541,14 @@ checks stay blocking for the behavior they qualify; only their accounting can co
 **Revision 4:**
 
 - **Runs:** `test_gate_lift_l9g4_residual` (30 tests, 549 s, OK) at `12b41b5b`. After F-L9G4-1's repair, all OK: the new
-  `test_gate_lift_l9g_offer_merit` (2), `test_gate_lift_l8l_admission` (18), `…_l8l_intake_merit` (31), `…_l8l_copy` (17),
+  `test_gate_lift_l9g_offer_merit` (3), `test_gate_lift_l8l_admission` (18), `…_l8l_intake_merit` (31), `…_l8l_copy` (17),
   `test_gate_lift_l8n_human_carrier` (7), `test_phase_g_7biii_unit` (32), `test_phase_g_7bii_integration` (14), and the
   strengthened F-RP63B cell. Logs: `scratch-l9-2026-11-20/l9g4/`.
 - **Owed:** the full suite, since production code changed. The plan revision that records it binds its result.
 - **Same-family check of the first draft** (`662da165`): NO-PASS, two blockers, both accepted and repaired here
   (F-L9G4-1; the account legs of §3.3). Record: `qualification/ssds80/L9G4-CHECK-662DA165-CLAUDE.md`.
+- **Recheck** (`0f234357`): both blockers closed, NO-PASS on one row (RP-71.1/72.2's U→L pair was buildable), repaired here
+  with its notes. Record: `qualification/ssds80/L9G4-RECHECK-0F234357-CLAUDE.md`.
 - Relied on, not rerun: the build's records (`qualification/ssds80/RR-*`); PG12-Q's records; revision 2's carrier runs.
 - Realized results: these are synthetic signed fixture trajectories. No scientific result was produced or reviewed.
 - Variants: one repair of F-L9G4-1 was written; its two cells were also run on the unrepaired code and fail there. The

@@ -37,9 +37,9 @@ class ItemCarrierOfferMerit(unittest.TestCase):
             f.composed = lambda *a, **k: replace(composed(*a, **k), fixture_offers=True)
             yield f
 
-    def offered(self, f, commit, base):
+    def offered(self, f, commit, base, locator="fixture:item-carrier-offer"):
         offer = record("INTAKE_OFFER", target={"commit": commit, "base": base}, actor=f.human())
-        offer = with_id({**offer, "provenance": {"locator": "fixture:item-carrier-offer"}})
+        offer = with_id({**offer, "provenance": {"locator": locator}})
         self.assertIn(offer["id"], f.by_human(offer).admitted)
         return offer
 
@@ -48,6 +48,23 @@ class ItemCarrierOfferMerit(unittest.TestCase):
                              basis=[on_record(offer["id"], mode="identity")])
         sent = attested(disposition) if outcome == "ABSORB" else [disposition]
         self.assertIn(disposition["id"], f.by_human(*sent).admitted)
+
+    def naming(self, f, count):
+        """A carrier whose result names ``count`` admitted offers of the very commit it submits."""
+
+        offers = []
+
+        def submission(task, files, **kwargs):
+            result, x = type(f).submission(f, task, files, **kwargs)
+            target = result["target"]
+            offers.extend(self.offered(f, target["candidate"], target["base"], f"fixture:named-{n}")
+                          for n in range(count))
+            fields = {**result["fields"], "offers": sorted(offer["id"] for offer in offers)}
+            return with_id({**result, "fields": fields}), x
+
+        f.submission = submission
+        f.carrier("again", FILES)
+        return offers
 
     def item(self, f):
         return f.w().items.of(f.o.id)
@@ -73,26 +90,21 @@ class ItemCarrierOfferMerit(unittest.TestCase):
 
     def test_a_named_offer_waits_undisposed_and_is_a_merit_refusal_once_rejected(self):
         with self.opened() as f:
-            offers = []
-
-            def naming(task, files, **kwargs):
-                """The fixture's submission, its result naming an offer of the very commit it submits."""
-
-                result, x = type(f).submission(f, task, files, **kwargs)
-                target = result["target"]
-                offers.append(self.offered(f, target["candidate"], target["base"]))
-                return with_id({**result, "fields": {**result["fields"], "offers": [offers[0]["id"]]}}), x
-
-            f.submission = naming
-            f.carrier("again", FILES)
-            offer, = offers
-
+            offer, = self.naming(f, 1)
             waiting = f.composed().admit(f.integrating_request())
             self.assertEqual(waiting.decision, "REJECT")
             self.assertIn("REF_INTAKE", waiting.reasons)
             self.assertIsNone(f.last().entry["admission"]["integrates"])  # undisposed: a wait, X still pending
 
             self.disposed(f, offer, "REJECT")
+            self.refused_on_merit(f, "REF_INTAKE")
+
+    def test_one_rejected_offer_is_a_merit_refusal_beside_an_undisposed_one(self):
+        """L8l: "including a mixed set of adverse and pending offers"."""
+
+        with self.opened() as f:
+            rejected, _ = self.naming(f, 2)
+            self.disposed(f, rejected, "REJECT")
             self.refused_on_merit(f, "REF_INTAKE")
 
 
