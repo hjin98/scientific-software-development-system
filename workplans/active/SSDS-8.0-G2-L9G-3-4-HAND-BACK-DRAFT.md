@@ -539,11 +539,11 @@ the integrations at `d7d9b1e9`, `1f5436be` and `7cb9d47f26`; and the build's que
 | R8 L9g.4 prerequisite | State at revision 4 |
 |---|---|
 | PG12-Q check and dispositions completed | **Met.** B1 disposed (SD-283); all eight finding cells closed; G-4 disposed (SD-304 (b)) |
-| Cross-family check of the assembled accounting draft | Supplied at revision 3. **Owed:** a bounded recheck of revision 4's changed dispositions |
-| Unresolved questions carry exact owners and interims | **Met** in §5, subject to that recheck |
+| Cross-family check of the assembled accounting draft | **Met.** Supplied at revision 3; revision 4's changed dispositions rechecked at `4ac7e4a683` (NO-PASS, three points) and confirmed repaired at `c65c7e30` (PASS) |
+| Unresolved questions carry exact owners and interims | **Met** in §5 |
 | Authorized disposition for any unexecuted mandatory case | SD-304 covers the cases it names. **Owed:** the residual list (S12) |
 
-So L9g.4 completes when that recheck passes and the stakeholder answers S12. S13a to S15 do not hold it.
+So L9g.4 completes when the stakeholder answers S12. S13a to S15 do not hold it.
 
 ### 6.1 Before L9g.4, without the stakeholder
 
@@ -592,6 +592,8 @@ checks stay blocking for the behavior they qualify; only their accounting can co
   `qualification/ssds80/L9G4-CHECK-4AC7E4A6-CODEX.md`.
 - **Check of those repairs** (`1360dfc7`): NO-PASS on P1 only (SD-202 uncited; two of the three moves unnamed), corrected
   here with its two notes. Text only.
+- **Cross-family confirmation** (Codex, `c65c7e30`): PASS, no blocker in scope. Record:
+  `qualification/ssds80/L9G4-CONFIRM-C65C7E30-CODEX.md`.
 - **New and changed cells of these repairs, run alone, all OK:** `RP-71.1/72.2-U`; `Section19L8i::test_promotion_destination_freeze`;
   `Section19L8j::test_envelope_base_before_issue`; `Section15::test_cutover_source_mode_finding`; `StructuralOnly`; `ExternalInAFrame`;
   14.159's and 14.60's cells. The changed modules are owed whole, with the full suite. Record: `qualification/ssds80/L9G4-RECHECK-0F234357-CLAUDE.md`.
