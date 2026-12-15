@@ -139,3 +139,38 @@ The stakeholder approved the I2 frame-lineage reading in the follow-up to item 1
 history through the position read. For `REPLACES` and `SUPERSEDES`, the fixed check reads the original
 admitting view and each current check reads its own evaluated view. SC-A stays open for implementation
 qualification. See [I2](../../workplans/active/SSDS-8.0-G2-INTEGRATION-DESIGN.md).
+
+## Owning-view qualification
+
+The implementation at `0a52acd9afba7ef69d8987473c04ca052de49a05` implements the approved I2
+reading with derivation identity `ssds-derivation/38`. The [independent Claude Opus 5.5 review and
+signed verification](SC-COVER-1-REVIEW-0A52ACD9-CLAUDE.md) found no serious challenge in the source
+delta and exercised the SC-A counterexample at signed Admission. The byte-identical reviewed
+production subtree is `acda943641b854afc9b83f3a7c1eff0e4b2e3785`.
+
+The scratch controls exercised offer merit and current coverage on two different signed reviews,
+a section that cannot prove file-wide absence, and a malformed anchor with an exact-basis control.
+The zero-length case passed with the independent empty part integrated before the file-writing
+part. This isolates the judged zero-byte extent from a separate retained-work question. An earlier
+version that integrated the file-writing part first submitted an insufficient review of the second
+part and was refused; that outcome stays in the scratch logs.
+
+Seven single-discriminator mutations failed their expected checks on `a6f5bb54`: original
+admission, measured extent, deletion provenance, lookup domain, rechecking absence, same-review
+offer qualification, and pending loss routing. Evidence `done/83-codex-a22-mutations.log`,
+SHA-256 `c6e8c71ce2edd2c74d1fda6e1d2652bbbc26c49b3c2c16bc972ec8afef7aa752`. The scratch
+mutant outputs identify each deliberate source variant and the failed assertion.
+
+The SD-323 RecordedAuthor dispatch test is an inherited qualification failure. It passes on
+`1360dfc7`, fails on `1b25604c`, and fails on the A22 candidate. The first failing baseline's
+`ACCEPT(s1)` is WAITING on no eligible judge. The named holder is among the authors, and an
+unresolved input to the producing session adds UNKNOWN to the authentic attestation closure.
+The fixture permits fresh-agent acceptance and names no independent human acceptor. Earlier
+checkpoint logs are `done/73-codex-a22-sd323-baseline.log`, `done/74-codex-a22-l9g4-baseline.log`,
+and `done/77-codex-a22-sd323-diagnostic.log`. This finding remains separate from SC-A and from
+any branch integration authority.
+
+The candidate for the full qualification run is `93dc9204b532e1142d0861593bb483f987e390ec`.
+The candidate binds the exact implementation and test tree; subsequent handoff evidence carries
+no runtime differences. The full suite follows the dedicated serial scratch worker. An inherited
+failure still blocks integration qualification.
