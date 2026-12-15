@@ -517,13 +517,14 @@ class OfferSiblings(PendingDeletion):
         offer = record("INTAKE_OFFER", target={"commit": submitted["candidate"], "base": submitted["base"]},
                        actor=self.human())
         offer = with_id({**offer, "provenance": {"locator": "fixture:a22-offer-siblings"}})
-        self.admitted(self.by_human(offer))
+        self.admitted(self.human_put(offer))
         return offer
 
     def disposition(self, offer, outcome):
         decided = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome=outcome,
                          actor=self.human(), basis=[on_record(offer["id"], "identity")])
-        self.admitted(self.by_human(*attested(decided) if outcome == "ABSORB" else [decided]))
+        records = attested(decided) if outcome == "ABSORB" else [decided]
+        self.admitted(self.human_put(*records))
 
     def test_integration_requires_offer_merit_and_current_coverage_on_one_review(self):
         offer = self.signed_offer()
@@ -531,12 +532,12 @@ class OfferSiblings(PendingDeletion):
         weak = self.part_verdict(self.x)
         weak = with_id({**weak, "actor": self.human(), "actor_class": "HUMAN",
                         "fields": {**weak["fields"], "offer_acceptance": ["records.md"]}})
-        self.admitted(self.by_human(*attested(weak)))
+        self.admitted(self.human_put(*attested(weak)))
         w = self.w()
         framed = w.d.frame_support(self.x)
         direct = content("records.body", framed.s.view.rev("records.body"))
         healthy = with_id({**weak, "basis": [*weak["basis"], direct], "fields": {}})
-        self.admitted(self.by_human(*attested(healthy)))
+        self.admitted(self.human_put(*attested(healthy)))
         self.absorb_replacement(self.returned)
         self.disposition(offer, "REJECT")
 
@@ -574,12 +575,36 @@ class DeletionLookupDomain(MarkerRestoration):
         self.assertIn(review["id"], admitted.admitted, admitted)
 
 
+class MalformedAnchor(DeletionLookupDomain):
+    cover = MarkerRestoration.cover
+    worked = MarkerRestoration.worked + "<!-- ssds:begin retained -->\n"
+
+    def test_marker_only_restoration_cuts_current_support(self):
+        state = self.w().s
+        term, = state.view.structure.units["records.body"].scope
+        resolution = state.view.resolution(term)
+        self.assertIsNone(resolution.region)
+        self.assertFalse(resolution.missing)
+        super().test_marker_only_restoration_cuts_current_support()
+
+
 class EmptyFile(CoverageHistory):
     cover = MarkerRestoration.cover
     members = MarkerRestoration.members.replace('file = "records.md", anchor = "retained"', 'file = "records.md"')
     ambiguous = None
     initial = "# Records\nSome contents.\n"
     worked = ""
+
+    def part_verdict(self, transformation):
+        # Preserve the retained-output basis on the empty second part as well.
+        verdict = super(CoverageHistory, self).part_verdict(transformation)
+        basis = verdict["basis"]
+        if not any(e["target"]["unit"] == "records.body" for e in basis):
+            return verdict
+        kept = [e for e in basis if e["target"]["unit"] not in ("records", "records.body")]
+        state = self.w().s
+        frame = frame_of(state, transformation_of(state, transformation))
+        return with_id({**verdict, "basis": [*kept, content("records", frame.view.rev("records"))]})
 
     def test_resolved_zero_length_extent_is_coverable(self):
         state = self.w().s
