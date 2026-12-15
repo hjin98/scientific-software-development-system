@@ -1,5 +1,6 @@
 """Signed Admission and support discriminators for SC-COVER-1 (SD-329, SD-330)."""
 
+from dataclasses import replace
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -8,11 +9,13 @@ from ssds.content.resolve import resolve
 from ssds.content.tree import Entry, Tree
 from ssds.derivation import F, T, State, Support, Workflow
 from ssds.derivation.frames import Transformation, frame_at, frame_of, transformation_of
+from ssds.derivation.offers import offer_review_accepts
 from ssds.derivation.queries import lineage_edges
 from ssds.dispatcher.requests import integration_due, integration_request
 from ssds.ledger.read import transformation_id, with_id
 
 from . import test_gate_lift_l3c as l3c
+from ._fixtures import record
 from ._scenario import attested, content, on_record
 from .test_rereview_build import SCOPE_TEXT, SCOPE_UNITS, ItemLevelBuild4, Schema2, ScopePlanWork, Tools, partition_spent
 
@@ -503,6 +506,88 @@ scope = [{ file = "replacement.md", heading = ["Replacement"] }]
 
 class PendingDeletionSchema2(EarlySchema2, PendingDeletion):
     pass
+
+
+class OfferSiblings(PendingDeletion):
+    def composed(self, set_ref=True):
+        return replace(super().composed(set_ref), fixture_offers=True)
+
+    def signed_offer(self):
+        submitted = self.result["target"]
+        offer = record("INTAKE_OFFER", target={"commit": submitted["candidate"], "base": submitted["base"]},
+                       actor=self.human())
+        offer = with_id({**offer, "provenance": {"locator": "fixture:a22-offer-siblings"}})
+        self.admitted(self.by_human(offer))
+        return offer
+
+    def disposition(self, offer, outcome):
+        decided = record("INTAKE_DISPOSITION", target={"offer": offer["id"]}, outcome=outcome,
+                         actor=self.human(), basis=[on_record(offer["id"], "identity")])
+        self.admitted(self.by_human(*attested(decided) if outcome == "ABSORB" else [decided]))
+
+    def test_integration_requires_offer_merit_and_current_coverage_on_one_review(self):
+        offer = self.signed_offer()
+        self.disposition(offer, "ABSORB")
+        weak = self.part_verdict(self.x)
+        weak = with_id({**weak, "actor": self.human(), "actor_class": "HUMAN",
+                        "fields": {**weak["fields"], "offer_acceptance": ["records.md"]}})
+        self.admitted(self.by_human(*attested(weak)))
+        w = self.w()
+        framed = w.d.frame_support(self.x)
+        direct = content("records.body", framed.s.view.rev("records.body"))
+        healthy = with_id({**weak, "basis": [*weak["basis"], direct], "fields": {}})
+        self.admitted(self.by_human(*attested(healthy)))
+        self.absorb_replacement(self.returned)
+        self.disposition(offer, "REJECT")
+
+        w = self.w()
+        framed = w.d.frame_support(self.x)
+        check = w.offer_review_check(self.x)
+        self.assertEqual(check.review_required, {"records.md"})
+        self.assertTrue(offer_review_accepts(w.d, check, weak["id"]))
+        self.assertFalse(offer_review_accepts(w.d, check, healthy["id"]))
+        self.assertEqual((framed.current(weak["id"]), framed.current(healthy["id"])), (F, T))
+        self.assertEqual(w.integration_reviews(self.o), (healthy["id"],))
+        receipt = self.put(integration_request(self.maker, self.result["target"]["candidate"], w.s.n, self.head()))
+        self.assertEqual((receipt.decision, receipt.reasons), ("REJECT", ("REF_REVIEW",)), receipt)
+
+
+class DeletionLookupDomain(MarkerRestoration):
+    cover = '[{ file = "records.md", heading = ["Records"] }]'
+
+    def part_verdict(self, transformation):
+        base = super().part_verdict(transformation)
+        state = self.w().s
+        frame = frame_of(state, transformation_of(state, transformation))
+        if "records.body" not in frame.changed:
+            return base
+        return with_id({**base, "basis": [*base["basis"], content("records.body", frame.view.rev("records.body"))]})
+
+    def test_marker_only_restoration_cuts_current_support(self):
+        """A measured before-image in a section cannot establish absence across the file."""
+
+        state = self.w().s
+        cover = content("records", state.cur("records"))
+        review, refused = self.item_pass([cover])
+        self.assertEqual(dict(refused.refused).get(review["id"]), ("REVIEW_BASIS_MINIMUM",), refused)
+        review, admitted = self.item_pass([cover, content("records.body", state.cur("records.body"))])
+        self.assertIn(review["id"], admitted.admitted, admitted)
+
+
+class EmptyFile(CoverageHistory):
+    cover = MarkerRestoration.cover
+    members = MarkerRestoration.members.replace('file = "records.md", anchor = "retained"', 'file = "records.md"')
+    ambiguous = None
+    initial = "# Records\nSome contents.\n"
+    worked = ""
+
+    def test_resolved_zero_length_extent_is_coverable(self):
+        state = self.w().s
+        span, = state.view.regions["records.body"]
+        self.assertEqual((span.path, span.start, span.end), ("records.md", 0, 0))
+        review, receipt = self.item_pass([content("records", state.cur("records"))])
+        self.assertIn(review["id"], receipt.admitted, receipt)
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
 
 
 class LookupEvidence(TestCase):
