@@ -7,6 +7,7 @@ from dataclasses import replace
 from unittest import TestCase, mock
 
 from ssds.derivation import F, P, T, Workflow, Support
+from ssds.derivation.state import UNKNOWN
 from ssds.interface.operations import Refused
 from ssds.interface.render import Renderer
 from ssds.ledger.read import ledger_ref, with_id
@@ -14,6 +15,7 @@ from . import test_gate_slice2b as b
 from ._fixtures import commit, git, record, sshsig
 from ._gate_decisions import SchemaTwo, gated_recut
 from ._recutover_fixture import fixture
+from ._scenario import attested, content
 from . import test_gate_lift_l8i_integration as carrier
 
 
@@ -91,27 +93,42 @@ class NativeD2(Native):
 
 @b.without_inherited
 class RecordedAuthor(b.Repeatable):
+    def extra_policy(self):
+        # The producer's open lineage requires an independent human acceptance.
+        return super().extra_policy().replace('acceptors = ["class:AGENT"]', f'acceptors = ["{self.peer()}"]')
+
     def issue_for(self, obligation, contract=None, route='HARNESS', *, ruleset=None):
         if obligation.kind != 'AUTHOR':
             return super().issue_for(obligation, contract, route, ruleset=ruleset)
         original = type(self.issuer).issue
 
         def issue(instance, **kwargs):
+            # Preserve the holder's recorded input and let Admission mark the unattested input UNKNOWN.
             return original(instance, **{**kwargs, 'input_sessions': [self.human()]})
 
         with mock.patch.object(type(self.issuer), 'issue', issue):
             return super().issue_for(obligation, contract, route, ruleset=ruleset)
 
     def test_g03_recorded_author_holder_accepts_and_rejects(self):
-        result = self.cover()
-        self.assertIn(self.human(), self.result['binding']['lineage'])
         w = self.gate_workflow()
-        # This is the recorded candidate author, before integration; History.authors reads admitted bytes.
-        authors = w.d.j.judged_authors(self.covering_review['id'])
+        acceptance, = w.of_kind('ACCEPT')
+        authors = w.judged_authors(acceptance)
         self.assertIn(self.human(), authors)
-        # The holder is a recorded author, not an inference from UNKNOWN authorship. Q needs no completeness
-        # conclusion about the unchanged genesis pieces, which remain outside this contrast.
-        self.admitted(self.decide(qualifying=[result['id']]))
+        self.assertIn(UNKNOWN, authors)
+        self.assertEqual(w.eligible_judges(acceptance), (self.peer(),))
+
+        verdict = record('ACCEPTANCE', target=acceptance.target, outcome='PASS', actor=self.peer(),
+                         frame=self.frame_name(), basis=[content(self.SUBJECT, acceptance.target['rev'])])
+        request = self.request(attested(verdict), base_position=w.s.n)
+        got = self.admit(self.sign(request, self.private_b, self.peer()))
+        self.assertIn(verdict['id'], got.admitted, got)
+        w = self.gate_workflow()
+        self.assertFalse(w.d.j.nonind(verdict['id']))
+        self.assertEqual(w.d.j.judged_authors(verdict['id']), authors)
+        self.assertEqual(w.discharge(acceptance), 'DISCHARGED')
+
+        # The holder signs the gate decision; the peer's content acceptance keeps its own actor and evidence.
+        self.admitted(self.decide(qualifying=[self.result['id']]))
         self.assertEqual(self.gate(), (P, 'OPEN'))
         self.admitted(self.decide('REJECT'))
         self.assertEqual(self.gate(), (F, 'REFUSED'))
