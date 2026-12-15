@@ -10,7 +10,7 @@ from ssds.derivation import F, P, T, Workflow, Support
 from ssds.derivation.state import UNKNOWN
 from ssds.interface.operations import Refused
 from ssds.interface.render import Renderer
-from ssds.ledger.read import ledger_ref, with_id
+from ssds.ledger.read import CUTOVER_RULESET, ledger_ref, with_id
 from . import test_gate_slice2b as b
 from ._fixtures import commit, git, record, sshsig
 from ._gate_decisions import SchemaTwo, gated_recut
@@ -94,8 +94,9 @@ class NativeD2(Native):
 @b.without_inherited
 class RecordedAuthor(b.Repeatable):
     def extra_policy(self):
-        # The producer's open lineage requires an independent human acceptance.
-        return super().extra_policy().replace('acceptors = ["class:AGENT"]', f'acceptors = ["{self.peer()}"]')
+        # Both holders have policy authority. Authorship excludes the producing holder.
+        return super().extra_policy().replace('acceptors = ["class:AGENT"]',
+                                              f'acceptors = ["{self.human()}", "{self.peer()}"]')
 
     def issue_for(self, obligation, contract=None, route='HARNESS', *, ruleset=None):
         if obligation.kind != 'AUTHOR':
@@ -111,26 +112,55 @@ class RecordedAuthor(b.Repeatable):
 
     def test_g03_recorded_author_holder_accepts_and_rejects(self):
         w = self.gate_workflow()
+        self.assertEqual(w.s.h.ruleset(w.s.n)['system'], CUTOVER_RULESET)
+        binding = w.s.record(self.result['id'])['binding']
+        self.assertEqual(binding['lineage_class'], 'ATTESTED_FRESH')
+        self.assertIn(self.human(), binding['lineage'])
+        self.assertIn(UNKNOWN, binding['lineage'])
+
         acceptance, = w.of_kind('ACCEPT')
         authors = w.judged_authors(acceptance)
         self.assertIn(self.human(), authors)
         self.assertIn(UNKNOWN, authors)
+        self.assertNotIn(self.peer(), authors)
         self.assertEqual(w.eligible_judges(acceptance), (self.peer(),))
 
+        basis = [content(self.SUBJECT, acceptance.target['rev'])]
+        own = record('ACCEPTANCE', target=acceptance.target, outcome='PASS', actor=self.human(),
+                     frame=self.frame_name(), basis=basis)
+        unattested = record('ACCEPTANCE', target=acceptance.target, outcome='PASS', actor=self.peer(),
+                            frame=self.frame_name(), basis=basis)
+        for attempt, verdict, records, key in (
+                ('holder with attestation', own, attested(own), self.private),
+                ('peer without attestation', unattested, [unattested], self.private_b)):
+            with self.subTest(attempt=attempt):
+                before = self.gate_workflow()
+                request = self.request(records, base_position=before.s.n)
+                got = self.admit(self.sign(request, key, verdict['actor']))
+                self.assertIn(verdict['id'], got.admitted, got)
+                after = self.gate_workflow()
+                self.assertTrue(after.d.j.nonind(verdict['id']))
+                self.assertEqual(after.discharge(acceptance), 'OPEN')
+
+        w = self.gate_workflow()
         verdict = record('ACCEPTANCE', target=acceptance.target, outcome='PASS', actor=self.peer(),
-                         frame=self.frame_name(), basis=[content(self.SUBJECT, acceptance.target['rev'])])
+                         frame=self.frame_name(), basis=basis)
+        verdict = with_id({**verdict, 'provenance': {'attempt': 2}})
         request = self.request(attested(verdict), base_position=w.s.n)
         got = self.admit(self.sign(request, self.private_b, self.peer()))
         self.assertIn(verdict['id'], got.admitted, got)
         w = self.gate_workflow()
+        self.assertTrue(w.d.j.requirement(w.s.record(verdict['id'])))
+        self.assertFalse(w.d.j.common_mode(verdict['id']))
         self.assertFalse(w.d.j.nonind(verdict['id']))
-        self.assertEqual(w.d.j.judged_authors(verdict['id']), authors)
+        self.assertEqual(w.d.j.judged_authors(verdict['id'], w.s.position_of(verdict['id'])), authors)
         self.assertEqual(w.discharge(acceptance), 'DISCHARGED')
 
         # The holder signs the gate decision; the peer's content acceptance keeps its own actor and evidence.
-        self.admitted(self.decide(qualifying=[self.result['id']]))
+        decision = self.admitted(self.decide(qualifying=[self.result['id']]))
         self.assertEqual(self.gate(), (P, 'OPEN'))
-        self.admitted(self.decide('REJECT'))
+        self.admitted(self.decide('REJECT', supersedes=[decision['id']]))
+        self.assertTrue(self.gate_workflow().s.superseded(decision['id']))
         self.assertEqual(self.gate(), (F, 'REFUSED'))
 
 
