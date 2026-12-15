@@ -2745,6 +2745,13 @@ session, detailed in `PROPOSED-SC-COVER-1-I2-COVERAGE.md` at `e5956ea70a91acc2ef
 - Qualify the repair on signed historical and fresh Admission fixtures. The requested Claude Opus 5.5 review,
   A22 freeze, full suite and separate integration decision remain open. SC-RR-CONTAIN closure is provisional.
 
+**Follow-up to item 169 (2026-12-14).** The stakeholder answered “Yes I approve. Proceed autonomously
+and leave only questions you cannot decide to me in the end.” The approved I2 reading retains admitted
+rename history. It reads `REPLACES` and `SUPERSEDES` from the original admitting view for the fixed
+admission check and from the evaluated tree for the current check, including the actual pending frame.
+This adjudicates the lineage rule exposed by SC-A. Qualification, freeze and integration retain their
+separate evidence and authorities.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

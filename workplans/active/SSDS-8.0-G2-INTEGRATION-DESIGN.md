@@ -680,6 +680,10 @@ verified absence across the selector's lookup domain. An ambiguous, malformed or
 witness. Read initial coverage at the review's admission (SD-268(c)), including the existing one-structure
 and kind/domain guard. Read the witness again at the evaluated frame or integrated state. A later state cannot
 supply missing historical evidence. R6 retains byte-preserving refinements for which the witness still holds.
+For deletion continuity, fold admitted rename history through the position being read. Read
+`REPLACES` and `SUPERSEDES` from the tree that owns that view. The fixed admission check uses the
+original admitting view and the current check uses the evaluated integrated view or the actual frame
+being evaluated. An unrelated pending frame contributes no relations. See item 169's lineage follow-up.
 
 Catalogue §5.5, as detailed by SD-330, applies this guard to current support and record dependencies. A missing
 current witness follows existing recovery. See the coverage and replay qualification in

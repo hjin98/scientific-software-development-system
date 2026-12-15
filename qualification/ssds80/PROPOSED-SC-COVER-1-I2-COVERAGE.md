@@ -133,3 +133,9 @@ at position 18, after the markers are removed. Cold and warm replay agree. Archi
 returned a scoped NO-PASS on the follow-up frame isolation at production checkpoint `e07d8381`.
 The I2 boundary between admitted lineage and relations in the evaluated pending frame needs the
 stakeholder's decision. Freeze remains held.
+
+
+The stakeholder approved the I2 frame-lineage reading in the follow-up to item 169. Retain admitted rename
+history through the position read. For `REPLACES` and `SUPERSEDES`, the fixed check reads the original
+admitting view and each current check reads its own evaluated view. SC-A stays open for implementation
+qualification. See [I2](../../workplans/active/SSDS-8.0-G2-INTEGRATION-DESIGN.md).
