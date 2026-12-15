@@ -128,10 +128,13 @@ class RecordedAuthor(b.Repeatable):
         basis = [content(self.SUBJECT, acceptance.target['rev'])]
         own = record('ACCEPTANCE', target=acceptance.target, outcome='PASS', actor=self.human(),
                      frame=self.frame_name(), basis=basis)
+        # Deliberately false claim: SD-287 prevents a known author from gaining independence by attesting.
+        false_claim = record('NON_AUTHORSHIP_ATTESTATION', target={'record': own['id']},
+                             outcome='NOT_AUTHOR', actor=self.human())
         unattested = record('ACCEPTANCE', target=acceptance.target, outcome='PASS', actor=self.peer(),
                             frame=self.frame_name(), basis=basis)
         for attempt, verdict, records, key in (
-                ('holder with attestation', own, attested(own), self.private),
+                ('holder with attestation', own, [own, false_claim], self.private),
                 ('peer without attestation', unattested, [unattested], self.private_b)):
             with self.subTest(attempt=attempt):
                 before = self.gate_workflow()
@@ -141,6 +144,17 @@ class RecordedAuthor(b.Repeatable):
                 after = self.gate_workflow()
                 self.assertTrue(after.d.j.nonind(verdict['id']))
                 self.assertEqual(after.discharge(acceptance), 'OPEN')
+
+        w = self.gate_workflow()
+        gate = w.required_gate(self.gate_target())
+        self.assertIn(self.human(), w.eligible_judges(gate))
+        decision = self.admitted(self.decide(qualifying=[self.result['id']]))
+        self.assertEqual(self.gate(), (P, 'OPEN'))
+        self.assertEqual(self.gate_workflow().discharge(acceptance), 'OPEN')
+        self.admitted(self.decide('REJECT', supersedes=[decision['id']]))
+        self.assertTrue(self.gate_workflow().s.superseded(decision['id']))
+        self.assertEqual(self.gate(), (F, 'REFUSED'))
+        self.assertEqual(self.gate_workflow().discharge(acceptance), 'OPEN')
 
         w = self.gate_workflow()
         verdict = record('ACCEPTANCE', target=acceptance.target, outcome='PASS', actor=self.peer(),
@@ -155,12 +169,6 @@ class RecordedAuthor(b.Repeatable):
         self.assertFalse(w.d.j.nonind(verdict['id']))
         self.assertEqual(w.d.j.judged_authors(verdict['id'], w.s.position_of(verdict['id'])), authors)
         self.assertEqual(w.discharge(acceptance), 'DISCHARGED')
-
-        # The holder signs the gate decision; the peer's content acceptance keeps its own actor and evidence.
-        decision = self.admitted(self.decide(qualifying=[self.result['id']]))
-        self.assertEqual(self.gate(), (P, 'OPEN'))
-        self.admitted(self.decide('REJECT', supersedes=[decision['id']]))
-        self.assertTrue(self.gate_workflow().s.superseded(decision['id']))
         self.assertEqual(self.gate(), (F, 'REFUSED'))
 
 
