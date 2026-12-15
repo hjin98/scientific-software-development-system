@@ -308,7 +308,7 @@ kind = "EVIDENCE_RECORD"
 scope = [{ file = "replacement.md", heading = ["Replacement"] }]
 """
 
-    def test_pending_relationship_cannot_change_a_fixed_admission(self):
+    def reviewed_item(self):
         review, admitted = self.item_pass([content("records", self.w().s.cur("records"))])
         rid = review["id"]
         self.assertIn(rid, admitted.admitted, admitted)
@@ -317,20 +317,110 @@ scope = [{ file = "replacement.md", heading = ["Replacement"] }]
         self.assertEqual(w.d.current(rid), T)
         self.assertTrue(w.s.view.regions["replacement"])
         self.assertNotIn("replacement", lineage_edges(w.s))
+        return w, rid
 
+    def projected_successor(self, w, *, live):
         head = self.head()
-        manifest = self.text(".ssds/manifest.toml").replace(
-            'scope = [{ file = "replacement.md", heading = ["Replacement"] }]',
-            'scope = [{ file = "replacement.md", heading = ["Replacement"] }]\n'
-            '[unit.semantic]\nrelations = [{ type = "REPLACES", object = "records.body" }]')
-        candidate = self.candidate_on(head, {".ssds/manifest.toml": manifest, "replacement.md": "# Elsewhere\n"})
+        scope = 'scope = [{ file = "replacement.md", heading = ["Replacement"] }]'
+        manifest = self.text(".ssds/manifest.toml")
+        self.assertIn(scope, manifest)
+        manifest = manifest.replace(scope, scope + '\n[unit.semantic]\n'
+                                    'relations = [{ type = "REPLACES", object = "records.body" }]')
+        files = {".ssds/manifest.toml": manifest}
+        if not live:
+            files["replacement.md"] = "# Elsewhere\n"
+        candidate = self.candidate_on(head, files)
         pending = Transformation(transformation_id(head, candidate), head, candidate)
         frame = frame_at(w.s.h, w.s.n, pending, None)
         self.assertTrue(frame.exists, frame.no_frame)
         framed = State(w.s.h, w.s.n, frame)
         self.assertEqual(lineage_edges(framed)["replacement"], {"records.body"})
+        return framed
+
+    def test_pending_relationship_cannot_change_a_fixed_admission(self):
+        w, rid = self.reviewed_item()
+        framed = self.projected_successor(w, live=False)
         self.assertIsNone(framed.view.regions["replacement"])
         self.assertEqual(Support(framed).review_coverage.missing(rid), frozenset())
+
+    def test_live_frame_successor_invalidates_the_current_witness(self):
+        w, rid = self.reviewed_item()
+        framed = self.projected_successor(w, live=True)
+        self.assertTrue(framed.view.regions["replacement"])
+        coverage = Support(framed).review_coverage
+        self.assertEqual({unit for unit, _ in coverage.missing(rid)}, {"records.body"})
+        self.assertEqual(coverage.missing(rid, w.s.view), frozenset())
+
+    def test_frame_relation_removal_uses_the_evaluated_tree(self):
+        w, rid = self.reviewed_item()
+        old_manifest = self.text(".ssds/manifest.toml")
+        proposed = self.projected_successor(w, live=True).frame.x.candidate
+        self.foreign({".ssds/manifest.toml": self.text(".ssds/manifest.toml", at=proposed)})
+        self.admitted(self.put(self.human_request_at_head(), set_ref=False))
+        admitted = self.w()
+        self.assertEqual(lineage_edges(admitted.s)["replacement"], {"records.body"})
+        self.assertEqual(admitted.d.current(rid), F)
+
+        head = self.head()
+        candidate = self.candidate_on(head, {".ssds/manifest.toml": old_manifest})
+        pending = Transformation(transformation_id(head, candidate), head, candidate)
+        frame = frame_at(admitted.s.h, admitted.s.n, pending, None)
+        self.assertTrue(frame.exists, frame.no_frame)
+        framed = State(admitted.s.h, admitted.s.n, frame)
+        self.assertNotIn("replacement", lineage_edges(framed))
+        self.assertEqual(Support(framed).review_coverage.missing(rid), frozenset())
+
+
+class AdmissionFrameIsolationSchema2(EarlySchema2, AdmissionFrameIsolation):
+    pass
+
+
+class AuthoredSuccessor(CoverageHistory):
+    cover = MarkerRestoration.cover
+    members = MarkerRestoration.members + """
+[[unit]]
+id = "records.successor"
+part_of = "records"
+subject = false
+scope = [{ file = "records.md", heading = ["Records", "Successor"] }]
+"""
+    ambiguous = None
+    successor = "\n## Successor\nReplacement text.\n"
+    initial = MarkerRestoration.initial + successor
+    worked = MarkerRestoration.worked + successor.replace(
+        "Replacement text.", "<!-- ssds:rel REPLACES records.body -->\nReplacement text.")
+
+    def parts_integrated(self):
+        partition_spent(self)
+        self.maker = self.issue_for(self.w().items.all[0].parts[0].obligation)
+        self.result, self.x = self.part_result(self.maker, {"records.md": self.worked})
+        self.admitted(self.put(self.signed(self.maker, [self.result])))
+
+    def item_review(self):
+        return self.review_obligation(self.x)
+
+    def test_signed_review_reads_live_successor_in_its_admitting_frame(self):
+        w = self.w()
+        framed = w.d.frame_support(self.x)
+        self.assertNotIn("records.successor", lineage_edges(w.s))
+        self.assertEqual(lineage_edges(framed.s)["records.successor"], {"records.body"})
+        self.assertTrue(framed.s.view.regions["records.successor"])
+        self.assertIsNone(framed.s.view.regions["records.body"])
+        weak = self.part_verdict(self.x)
+        weak = with_id({**weak, "actor": self.human(), "actor_class": "HUMAN"})
+        refused = self.by_human(*attested(weak))
+        self.assertEqual(dict(refused.refused).get(weak["id"]), ("REVIEW_BASIS_MINIMUM",), refused)
+        direct = content("records.body", framed.s.view.rev("records.body"))
+        better = with_id({**weak, "basis": [*weak["basis"], direct]})
+        self.admitted(self.by_human(*attested(better)))
+        w = self.w()
+        self.assertTrue(integration_due(w, self.x).due)
+        integrated = self.put(integration_request(self.maker, self.result["target"]["candidate"], w.s.n, self.head()))
+        self.assertEqual((integrated.decision, integrated.refused), ("ACCEPT", ()), integrated)
+
+
+class AuthoredSuccessorSchema2(EarlySchema2, AuthoredSuccessor):
+    pass
 
 
 class PendingDeletion(CoverageHistory):

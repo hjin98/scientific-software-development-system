@@ -16,6 +16,8 @@ from ssds import analyzers
 from ssds.content import (ABSENT, RESIDUAL_SUFFIX, UNCLASSIFIED, UNCOVERED, Tree, TreeView, named_spans,
                           value_to_json, write_set)
 
+from .history import manifest_decl
+from .s0 import StructureFacts
 from .state import F, P, T, a19, triple_key
 from .support import BUDGET_STOP, SearchBudget
 
@@ -585,20 +587,25 @@ def lineage(w: Any, unit: str) -> list[str]:
     return sorted(names)
 
 
-def lineage_edges(state) -> dict[str, set[str]]:
-    """Lineage predecessors from one authenticated prefix (catalogue §1.11)."""
+def lineage_edges(state, evaluated: TreeView | None = None) -> dict[str, set[str]]:
+    """Fold admitted names through the prefix and read predecessor relations in the selected view (§1.11)."""
 
-    if "_lineage_edges" not in state.__dict__:
-        edges: dict[str, set[str]] = {}
-        for k in range(state.n + 1):
-            for name, decl in state.h.view(k).structure.units.items():
-                for former in decl.renamed_from:
-                    edges.setdefault(name, set()).add(former)
-        for relation in state.s0.relations:
-            if relation.type in ("SUPERSEDES", "REPLACES"):
-                edges.setdefault(relation.subject, set()).add(relation.object)
+    view = state.view if evaluated is None else evaluated
+    own_view = view is state.view
+    if own_view and "_lineage_edges" in state.__dict__:
+        return state.__dict__["_lineage_edges"]
+    edges: dict[str, set[str]] = {}
+    for k in range(state.n + 1):
+        for name, decl in state.h.view(k).structure.units.items():
+            for former in decl.renamed_from:
+                edges.setdefault(name, set()).add(former)
+    facts = state.s0 if own_view else StructureFacts(view, manifest_decl(view))
+    for relation in facts.relations:
+        if relation.type in ("SUPERSEDES", "REPLACES"):
+            edges.setdefault(relation.subject, set()).add(relation.object)
+    if own_view:
         state.__dict__["_lineage_edges"] = edges
-    return state.__dict__["_lineage_edges"]
+    return edges
 
 
 def content_at(w: Any, unit: str, rev: str) -> bytes | None:

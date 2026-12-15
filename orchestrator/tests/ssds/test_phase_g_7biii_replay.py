@@ -42,7 +42,7 @@ class Replay(TestCase):
             chain = read_chain(f.ledger, "demo")
             cold = History(chain, f.trees, ancestry=f.graph, parents=f.admission.parents)
             expected = observations(State(cold))
-            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/37", "R8: beyond 7b-ii's /9, slice 1's /10, slice 2's /11, the repair's /12 (7b-iv: /13, its repair /14, F-REVAL-1 /15, SD-268 or SD-264 /16, both /17, I1 end 9 or 7b-i-R13 /18, both /19; SD-285 and SD-287 /25; I1 end 10, SD-282, /26; /32 REREVIEW, A20, A21)")
+            self.assertEqual(DERIVATION_VERSION, "ssds-derivation/38", "R8: beyond 7b-ii's /9, slice 1's /10, slice 2's /11, the repair's /12 (7b-iv: /13, its repair /14, F-REVAL-1 /15, SD-268 or SD-264 /16, both /17, I1 end 9 or 7b-i-R13 /18, both /19; SD-285 and SD-287 /25; I1 end 10, SD-282, /26; /32 REREVIEW, A20, A21)")
             for at in (k_cut - 1, k_cut, k - 1, k, len(chain.entries) - 1):
                 with self.subTest(checkpoint=at):
                     warm = History(chain, f.trees, cold.checkpoint(at), ancestry=f.graph, parents=f.admission.parents)

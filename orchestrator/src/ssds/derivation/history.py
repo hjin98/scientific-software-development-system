@@ -108,7 +108,8 @@ class RecordFact:
 # /35 applies witnessed /4 work-review coverage to support and its dependencies.
 # /36 checks deletion continuity and an item review’s original admission witness.
 # /37 isolates admitted lineage from pending frames during coverage checks.
-DERIVATION_VERSION = "ssds-derivation/37"
+# /38 reads predecessor relations in the exact tree evaluated by the work-review guard.
+DERIVATION_VERSION = "ssds-derivation/38"
 
 
 class CheckpointInvalid(ValueError):

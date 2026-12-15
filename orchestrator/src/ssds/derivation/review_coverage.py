@@ -247,8 +247,8 @@ class ReviewCoverage:
         from .queries import lineage_edges
 
         successors: dict[str, set[str]] = {}
-        state = self.s if self.s.frame is None and through == self.s.n else State(self.s.h, through)
-        for name, parents in lineage_edges(state).items():
+        state = self.s if through == self.s.n else State(self.s.h, through)
+        for name, parents in lineage_edges(state, evaluated).items():
             for former in parents:
                 successors.setdefault(former, set()).add(name)
         for name, decl in evaluated.structure.units.items():
