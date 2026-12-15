@@ -423,7 +423,7 @@ scope = [{ file = "records.md", heading = ["Records", "Successor"] }]
 
 
 class AuthoredSuccessorSchema2(EarlySchema2, AuthoredSuccessor):
-    pass
+    worked = AuthoredSuccessor.worked.replace("ssds:rel REPLACES", "ssds:rel SUPERSEDES")
 
 
 class PendingDeletion(CoverageHistory):
@@ -467,12 +467,15 @@ scope = [{ file = "replacement.md", heading = ["Replacement"] }]
         review = self.witnessed_pass()
         w = self.w()
         head = self.head()
-        candidate = self.candidate_on(head, {"replacement.md": "# Unrelated\nOther work.\n"})
+        candidate = self.candidate_on(head, {"replacement.md": self.returned.replace(
+            "Replacement text.", "<!-- ssds:rel REPLACES records.body -->\nReplacement text.")})
         other = Transformation(transformation_id(head, candidate), head, candidate)
         frame = frame_at(w.s.h, w.s.n, other, None)
         self.assertTrue(frame.exists, frame.no_frame)
         self.assertTrue(frame.view.regions["records.body"])
         framed = Workflow(Support(State(w.s.h, w.s.n, frame)))
+        self.assertIn(("replacement", "REPLACES", "records.body"),
+                      {(r.subject, r.type, r.object) for r in framed.s.s0.relations})
         self.assertTrue(w.covers_outputs(review["id"], self.x))
         self.assertTrue(framed.covers_outputs(review["id"], self.x))
 
@@ -595,16 +598,11 @@ class EmptyFile(CoverageHistory):
     initial = "# Records\nSome contents.\n"
     worked = ""
 
-    def part_verdict(self, transformation):
-        # Preserve the retained-output basis on the empty second part as well.
-        verdict = super(CoverageHistory, self).part_verdict(transformation)
-        basis = verdict["basis"]
-        if not any(e["target"]["unit"] == "records.body" for e in basis):
-            return verdict
-        kept = [e for e in basis if e["target"]["unit"] not in ("records", "records.body")]
-        state = self.w().s
-        frame = frame_of(state, transformation_of(state, transformation))
-        return with_id({**verdict, "basis": [*kept, content("records", frame.view.rev("records"))]})
+    def parts_integrated(self):
+        partition = partition_spent(self)
+        self.a22_work_new_part(partition["id"], 1, {})
+        self.a22_work_new_part(partition["id"], 0, {"records.md": self.worked})
+        return self.w().items.all[0].item_level_target
 
     def test_resolved_zero_length_extent_is_coverable(self):
         state = self.w().s
