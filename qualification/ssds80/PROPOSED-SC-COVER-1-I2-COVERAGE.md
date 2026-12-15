@@ -174,3 +174,9 @@ The candidate for the full qualification run is `93dc9204b532e1142d0861593bb483f
 The candidate binds the exact implementation and test tree; subsequent handoff evidence carries
 no runtime differences. The full suite follows the dedicated serial scratch worker. An inherited
 failure still blocks integration qualification.
+
+The pinned candidate passed 36 focused tests in job 84, including the complete SC-COVER-1 module
+and the frozen /1, /2 and /3 controls. Log `done/84-codex-a22-final-focused.log`, SHA-256
+`262e6cbfad2be81988f2251034d58ebe51ce2c35674957604ad6f98e5a3a5ec2`. The dedicated offline
+worker began the full suite at 20:57 CST on December 14. It binds the same commit in
+`scratch-l9-2026-11-20/l9g4/full-a22-93dc9204/summary.txt`. The result is pending.
