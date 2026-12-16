@@ -67,8 +67,9 @@ class IntakeOrigin(Lifted):
 
     def cli(self, *args):
         launcher = Path(__file__).resolve().parents[2] / "bin" / "ssds"
-        env = {**os.environ, "SSDS_HOME": str(self.home.root)}
-        env.pop("PYTHONPATH", None)
+        env = {key: value for key, value in os.environ.items()
+               if key != "PYTHONPATH" and not key.startswith(("GIT_", "SSDS_"))}
+        env["SSDS_HOME"] = str(self.home.root)
         result = subprocess.run(
             [sys.executable, "-B", str(launcher), *args, "--ledger", "demo", "--repository", str(self.product)],
             env=env, cwd=self.root, capture_output=True, text=True, check=False, timeout=60,
@@ -83,30 +84,40 @@ class IntakeOrigin(Lifted):
         self.assertEqual(decision.decision, "ACCEPT", decision)
         admitted = self.last()
         self.assertEqual(admitted.entry["admission"]["integrates"], self.x)
+        refs = git(self.product, "for-each-ref", "--format=%(refname) %(objectname)")
+        self.assertEqual(self.ref(), self.cand)
 
         status = self.cli("status")
         self.assertTrue(status["current_assertion"], status["assertion_withheld"])
         self.assertEqual(status["head"]["position"], admitted.position)
-        self.assertEqual(self.cli("read", self.PATH)["answer"]["content"], self.TEXT)
-        self.assertFalse([o for o in status["obligations"] if o["kind"] == "INTAKE"])
+        read = self.cli("read", self.PATH)
+        self.assertEqual((read["head"]["position"], read["answer"]["content"]), (admitted.position, self.TEXT))
+        obligations = [(o.id, o.kind) for o in self.workflow().obligations]
+        self.assertTrue(obligations, "the integrated history retains other duties")
+        self.assertCountEqual([(o["id"], o["kind"]) for o in status["obligations"]], obligations)
+        self.assertNotIn("INTAKE", [kind for _, kind in obligations])
+        self.assertEqual(git(self.product, "for-each-ref", "--format=%(refname) %(objectname)"), refs)
 
     def test_observe_only_cli_absorbs_and_reports_the_foreign_commit(self):
         """The production observe-only command absorbs a scratch ref advance exactly once."""
         before = len(self.entries())
-        git(self.product, "update-ref", INTEGRATION_REF, self.cand)
+        git(self.product, "update-ref", INTEGRATION_REF, self.head())
+        git(self.product, "update-ref", INTEGRATION_REF, self.cand, self.head())
         refs = git(self.product, "for-each-ref", "--format=%(refname) %(objectname)")
         serve = ("admission", "serve", "--observed-ref", INTEGRATION_REF.removeprefix("refs/heads/"))
 
         result = self.cli(*serve)
         self.assertEqual((result["obs"], result["absorbed"]), (self.cand, True))
         (entry,) = self.entries()[before:]
-        self.assertEqual(entry.entry["entry_kind"], "ABSORPTION")
+        self.assertEqual((entry.entry["entry_kind"], entry.entry["obs"]), ("ABSORPTION", self.cand))
+        self.assertIsNone(entry.entry["absorption"]["fence"])
         self.assertEqual(result["position"], entry.position)
         status = self.cli("status")
         self.assertTrue(status["current_assertion"], status["assertion_withheld"])
         self.assertEqual(status["head"]["position"], entry.position)
         (obligation,) = [o for o in status["obligations"] if o["kind"] == "INTAKE"]
-        self.assertEqual((obligation["target"], obligation["holder"]), ({"change": entry.digest}, INVESTIGATOR))
+        self.assertEqual((obligation["target"], obligation["holder"]), ({"change": entry.digest}, "INVESTIGATOR"))
         self.assertFalse(self.cli(*serve)["absorbed"])
         self.assertEqual(len(self.entries()), before + 1)
+        self.assertEqual(self.cli("status"), status)
         self.assertEqual(git(self.product, "for-each-ref", "--format=%(refname) %(objectname)"), refs)
