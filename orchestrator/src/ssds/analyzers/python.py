@@ -63,8 +63,10 @@ def definitions(data: bytes) -> tuple[Definition, ...]:
     """Every function and class definition, by qualified name within the module."""
 
     tree = _parse(data)
-    if tree is None:
-        return ()
+    return _definitions(tree, data) if tree is not None else ()
+
+
+def _definitions(tree: ast.Module, data: bytes) -> tuple[Definition, ...]:
     offsets = _line_offsets(data)
     out: list[Definition] = []
 
@@ -98,14 +100,21 @@ def resolve_symbol(path: str, data: bytes, symbol: str) -> tuple[int, int] | Non
     the file's module names.
     """
 
-    matches = []
-    names = module_names(path)
-    for definition in definitions(data):
-        if symbol == definition.qualname or any(symbol == f"{m}.{definition.qualname}" for m in names):
-            matches.append(definition)
-    if len(matches) != 1:
+    matches = symbol_matches(path, data, symbol)
+    if matches is None or len(matches) != 1:
         return None
     return matches[0].start, matches[0].end
+
+
+def symbol_matches(path: str, data: bytes, symbol: str) -> tuple[Definition, ...] | None:
+    """Distinguish an unreadable module from a successful search with zero or multiple matches."""
+
+    tree = _parse(data)
+    if tree is None:
+        return None
+    names = module_names(path)
+    return tuple(d for d in _definitions(tree, data)
+                 if symbol == d.qualname or any(symbol == f"{m}.{d.qualname}" for m in names))
 
 
 #: Retained ``imports`` facts, least recently used first (Phase F cost inquiry: one study iteration analyzed 718

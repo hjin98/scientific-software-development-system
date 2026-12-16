@@ -1210,75 +1210,90 @@ class Workflow:
         return self.__dict__['_known_obligation_ids']
 
     def covers_outputs(self, review: str, transformation: str) -> bool:
-        """A transformation review covers all of ``W`` (register §4.3, SD-46; Manual §5.10 (b)), including
-        retained work; currentness and support for a later integration are separate tests.
+        """The /4 guard uses the admitting frame and the evaluated view (I2, SD-329 and SD-330).
+        Older systems keep the fixed base frame and its original containment reading."""
 
-        On ``ssds-rules/4``, the system in force where the review is admitted, coverage is read in the state the
-        review is admitted in (SD-268 (c); SD-244's wording, to which G2 revision 11 row 3's "in ``X``'s fixed base
-        frame" yields): ``W`` read in ``D_p[X]`` at the review's own position ``p``, by content and containment under
-        that frame's one structure (``Judgments.same_work_content``, SD-268 (a)), its pieces covered there (I2).
-        Admission's minimum (the trial's ``p``) and every discharge consumer (the admitted ``p``) read the same
-        position, so no later head, nor a later ruleset adoption, flips a review's coverage. ``ssds-rules/1`` to
-        ``/3`` keep the built reading, frozen (7a-R1, SD-229): containment in the fixed base frame that defines ``W``
-        of ``id(X)``."""
-
-        from ssds.ledger.read import CUTOVER_RULESET
         from .frames import frame_at, transformation_of
 
         transformation = self.s.h.rebased(transformation, self.s.n) or transformation
         x = transformation_of(self.s, transformation)
         if x is None:
             return False
-        admitted = self.s.position_of(review) if review in self.s.records else self.s.n
-        if self.s.h.ruleset(admitted)["system"] == CUTOVER_RULESET:
-            return self._covers_where_admitted(review, transformation, x, admitted)
+        if self.d.review_coverage.applies(review):
+            enactment = self.s.enactment(transformation)
+            frame_here = self.s.frame
+            matching_frame = frame_here is not None and (
+                frame_here.x.id == transformation or (enactment is not None and frame_here.enactment == enactment)
+            )
+            if enactment in self.s.integrated or matching_frame:
+                view = self.s.view
+            else:
+                frame = frame_at(self.s.h, self.s.n, x, self.s.enactment(transformation))
+                if frame.merged is None:
+                    return False
+                view = frame.view
+            return not self.d.review_coverage.missing(review, view)
         position = self.d.j._base_position(x)
         if position is None:
             return False
         frame = frame_at(self.s.h, position, x, self.s.enactment(transformation))
         return frame.merged is not None and self._covers_judged_content(review, frame.view)
 
-    def _covers_where_admitted(self, review: str, transformation: str, x: Any, admitted: int) -> bool:
-        """``/4``: a content entry on every piece of ``W`` exactly, or ``W`` read in ``D_admitted[X]``, where the
-        state there gives ``X``'s work the content ``W`` judged, with every piece of it covered there (I2)."""
-
-        from .frames import frame_at
-
-        if self._covers_judged_content(review, None):
-            return True
-        if not self.d.j.same_work_content(transformation, admitted):
-            return False
-        frame = frame_at(self.s.h, admitted, x, self.s.enactment(transformation))
-        there = self.d.j._transformation_work(transformation, admitted)[0]
-        return frame.merged is not None and self._covers_judged_content(review, frame.view, there)
-
     def covers_judged_content(self, review: str) -> bool:
         """An integrated-result review covers every piece of ``W`` at its target's fixed state (register §4.3,
         SD-46; Manual §4.2: an actor can add to the mechanical minimum, never remove from it)."""
 
-        from .state import State
-
+        if self.d.review_coverage.applies(review):
+            return not self.d.review_coverage.missing(review)
         position = self.entry_position(self.s.record(review)["target"].get("at"))
-        view = State(self.s.h, position).view if position is not None else None
+        view = self.s.h.view(position) if position is not None else None
         return self._covers_judged_content(review, view)
 
-    def _covers_judged_content(self, review: str, view: TreeView | None,
-                               judged: frozenset[tuple[str, str]] | None = None) -> bool:
-        """One coverage test for work: every ``(unit, rev)`` in the judged-content owner's ``W`` (or ``judged``, ``W``
-        as the state ``view`` reads it, on ``/4``) has a content entry, or a content entry on a unit containing it at
-        that unit's revision in the target's state (I2). Empty ``W`` is covered vacuously."""
+    def _covers_judged_content(self, review: str, view: TreeView | None) -> bool:
+        """Frozen work-review minimum for /1 through /3."""
 
         record = self.s.record(review)
-        judged = self.d.j.judged_content(review) if judged is None else judged
         entries = {(e["target"].get("unit"), e["target"].get("rev")) for e in record["basis"]
                    if e["mode"] == "content" and isinstance(e.get("target"), dict)}
-        if judged <= entries:
-            return True
-        if view is None:
-            return False
-        covering = [u for u, rev in entries if u in view.structure.units and rev == view.rev(u)]
-        inside = {u: set(view.inside(u)) for u in covering}
-        return all(piece in entries or any(piece[0] in inside[u] for u in covering) for piece in judged)
+        judged = self.d.j.judged_content(review)
+        return judged <= entries or all(self._judged_coverage(judged, entries, view).values())
+
+    @staticmethod
+    def _judged_coverage(judged: frozenset[tuple[str, str]], entries: set[tuple[str, str]],
+                          view: TreeView | None) -> dict[tuple[str, str], set[tuple[str, str]]]:
+        """Each piece of W is covered exactly or by an entry on a containing unit at its target-state revision."""
+
+        covered = {piece: {piece} if piece in entries else set() for piece in judged}
+        if view is None or not judged:
+            return covered
+        by_unit = {unit: (unit, rev) for unit, rev in judged}
+        for unit, rev in entries:
+            if unit in view.structure.units and rev == view.rev(unit):
+                for member in view.inside(unit):
+                    if member in by_unit:
+                        covered[by_unit[member]].add((unit, rev))
+        return covered
+
+    def item_review_coverage(self, target: dict[str, Any], *, alternatives: bool = True
+                             ) -> dict[tuple[str, str], set[tuple[str, str]]]:
+        """A22: EXACT output entries at the target revision that also hold in the evaluated state.
+
+        Routes need only know whether each piece is covered. Briefs enumerate the alternatives.
+        """
+
+        work = self.d.review_coverage.item(json.dumps(target, sort_keys=True))
+        if work is None or not work.pieces:
+            return {}
+        current_units = self.s.view.structure.units
+        direct = {piece for piece in work.pieces if piece[0] in current_units and self.s.cur(piece[0]) == piece[1]}
+        if not alternatives and work.pieces <= direct:
+            return {piece: {piece} for piece in work.pieces}
+        entries = set(direct)
+        for unit in work.view.structure.units.keys() & current_units.keys():
+            rev = work.view.rev(unit)
+            if self.s.cur(unit) == rev:
+                entries.add((unit, rev))
+        return self.d.review_coverage.alternatives(work, entries, self.s.view)
 
     def submitting_result(self, transformation: str) -> str | None:
         """The task result that first submitted ``X`` (§7.1); a rebase ``X'``'s is ``X``'s, mapped back through
@@ -1533,8 +1548,9 @@ class Workflow:
         """Revision 11 row 2 (a) (SD-242) and row 2 (b) (A13's ``REREVIEW``, A20's second form) for one item-level
         ``REVIEW`` ``o``, from one chain owner (catalogue §10.2's ``REREVIEW`` row; G2 register S-30, S-45).
 
-        Common conditions: ``o`` is not ``DISCHARGED``, ``DISCHARGED_PROVISIONAL`` or ``REFUSED``; the item resolves and
-        no part's outputs moved (§13.7's wait); S-30 invariant (ii): no review on the target that is unsuperseded,
+        Common conditions: ``o`` is not ``DISCHARGED``, ``DISCHARGED_PROVISIONAL`` or ``REFUSED``; the item resolves;
+        on /4 the parent obligation is derived only while the result is reviewable and no part is open (A22).
+        Older systems still wait on moved outputs. S-30 invariant (ii): no review on the target that is unsuperseded,
         unvetoed, not ``REVOKED``, not lost and qualifying waits on its open challenge. The chain of the answer is
         walked once: it and every record acting here that names it, or a record so reached, in ``supersedes`` on
         ``o``'s target; its live records are those not superseded here.
@@ -1557,8 +1573,11 @@ class Workflow:
                 or self.discharge(o) in (DISCHARGED, DISCHARGED_PROVISIONAL, REFUSED):
             return []
         item = self.item_of_target(o.target)
-        if item is None or any(self.s.cur(u) != rev for p in item.parts for u, rev in p.outputs.items()):
-            return []  # §13.7: wait for parts whose outputs moved, and their new integrated result
+        if item is None:
+            return []
+        if self.s.h.ruleset(self.s.n)["system"] != CUTOVER_RULESET and any(
+                self.s.cur(u) != rev for part in item.parts for u, rev in part.outputs.items()):
+            return []  # historical §13.7 wait
         answer = self.answer(o)
         if answer is None:
             return []
@@ -1905,6 +1924,27 @@ class Workflow:
         if o.kind == "REVIEW" and "integrated" in o.target and not self.covers_judged_content(rid):
             return False  # the item-level review's mechanical minimum (NF-1)
         return not (o.kind in INDEPENDENT and self.d.j.nonind(rid))
+
+    def integration_reviews(self, review: Obligation) -> tuple[str, ...]:
+        """The same /4 review must be current, qualify and support the work that integrates."""
+
+        framed = self._support_for(review)
+        if framed is None:
+            return ()
+        minimum = P if self.provisional_allowed(review, self._subject_of(review)) else T
+        return tuple(r for r in self._answers(review) if framed.current(r) >= minimum
+                     and self._qualifies(review, r) and self.d.j.supports_integration(r, self.s.n))
+
+    def integration_review_ready(self, review: Obligation) -> bool:
+        """The Dispatcher's review condition, including the frozen legacy support reading."""
+
+        if self.discharge(review) not in (DISCHARGED, DISCHARGED_PROVISIONAL):
+            return False
+        if self.s.h.ruleset(self.s.n)["system"] == CUTOVER_RULESET:
+            return bool(self.integration_reviews(review))
+        passing = [rid for rid in self.s.of_kind("REVIEW")
+                   if self.s.record(rid)["target"] == review.target and self.d.passing(rid)]
+        return not passing or any(self.d.j.supports_integration(rid, self.s.n) for rid in passing)
 
     def discharge(self, o: Obligation) -> str:
         """§10.4: discharged iff some current, qualified, independent passing judgment of the kind on the exact

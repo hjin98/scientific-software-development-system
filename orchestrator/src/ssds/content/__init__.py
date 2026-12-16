@@ -4,6 +4,7 @@ and scope identities. Never stores status or decides which structure is effectiv
 """
 
 from .git import GitReadError, ancestry, branch_head, commit_parents, read_tree
+from .lines import normalized
 from .manifest import (
     DEFAULT_MANIFEST_PATH,
     GOVERNED_KEY,
@@ -64,5 +65,5 @@ __all__ = [
     "KINDS", "MODES", "Manifest", "ManifestFailure", "RESIDUAL_SUFFIX", "Region", "SYSTEM_UNITS", "Segment",
     "Span", "StaticError", "Structure", "Term", "Tree", "TreeView", "UNCLASSIFIED", "UNCOVERED", "Unit",
     "decl_from_json", "decl_to_json", "ignored", "jcs", "merge3", "merge_text", "parse_manifest", "parse_scope_term", "parse_term", "read_tree", "ancestry", "branch_head", "commit_parents", "recorded_identity", "scope_identity", "static_errors",
-    "ModeKey", "value_from_json", "value_to_json", "write_set",
+    "ModeKey", "value_from_json", "value_to_json", "write_set", "normalized",
 ]

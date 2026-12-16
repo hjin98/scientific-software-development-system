@@ -786,6 +786,7 @@ class Renderer:
              + "\n\nRequired slots:\n" + "\n".join(f"- {SLOT_DUTIES.get(s_, s_)}" for s_ in slots)),
             ("Allowed outcomes", JUDGMENT_OUTCOMES.get(o.kind, "PASS, NO_PASS")),
             ("Governing content", self._governing_inline(governing)),
+            *self._item_review_basis_section(o),
             ("Contract and item", (_json(_contract_json(contract)) if contract is not None else "no contract")
              + "\n\n" + self._item_text(work)),
             ("Candidate diff and machine-produced facts", candidate),
@@ -802,6 +803,25 @@ class Renderer:
             ("Incompleteness notices", self._incompleteness(work, notices)),
         )
         return Brief("REVIEW", o.id, governs, tuple(ids), sections)
+
+    def _item_review_basis_section(self, o: Any) -> tuple[tuple[str, str], ...]:
+        if self.s.h.ruleset(self.s.n)["system"] != "ssds-rules/4":
+            return ()
+        target = o.target
+        if o.kind == "REVALIDATE" and target.get("record") in self.s.records:
+            target = self.s.record(target["record"])["target"]
+        if o.kind not in ("REVIEW", "REVALIDATE", "REREVIEW") or not isinstance(target, dict) \
+                or target.get("integrated") != "ITEM":
+            return ()
+        coverage = self.w.item_review_coverage(target)
+        rows = [
+            {"judged": {"unit": unit, "rev": rev},
+             "covering_entries": [{"mode": "content", "class": "EXACT", "target": {"unit": u, "rev": r}}
+                                  for u, r in sorted(coverage[(unit, rev)])]}
+            for unit, rev in sorted(coverage)
+        ]
+        return (("Item-level review basis", "For the output basis, choose at least one covering entry per judged unit. "
+                 "An entry may cover several units.\n\n" + _json(rows)),)
 
     def _plan_lint_section(self, o: Any) -> tuple[tuple[str, str], ...]:
         """A plan acceptance's brief carries the plan's lint findings (gate-lift plan R122): ``PLAN_ACCEPT`` no longer
@@ -929,6 +949,9 @@ class Renderer:
                          f"findings {_json(self.w.items.findings_of(r))}")
         if item.uncovered_failing:
             lines.append(f"  - failing retained work no part covers: {_json(list(item.uncovered_failing))}")
+        if item.unreviewable_content:
+            units = [{"unit": unit, "rev": rev} for unit, rev in item.unreviewable_content]
+            lines.append(f"  - judged content with no current covering entry: {_json(units)}")
         return lines
 
     def decision(self, o: Any) -> Brief:

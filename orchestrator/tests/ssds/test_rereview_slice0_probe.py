@@ -75,6 +75,9 @@ class Schema2:
 
     def setUp(self):
         super().setUp()
+        self.activate_schema_two()
+
+    def activate_schema_two(self):
         kinds = self.admission.lifecycle_kinds
         self.admission = replace(self.admission, lifecycle_kinds=frozenset({"SCHEMA_MIGRATION"}))
         rec = record("SCHEMA_MIGRATION", target=None, actor=self.human(),

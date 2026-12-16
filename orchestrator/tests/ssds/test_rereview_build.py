@@ -59,6 +59,32 @@ class Tools(Dispatch, HistoryTools):
         return [(o.target["record"], o.holder) for o in w.obligations
                 if o.kind == "REVALIDATE" and o.params.get("for") == self.o.id]
 
+    def route_4_decision(self):
+        (d,) = [o for o in self.w().items.all[0].route.decisions if o.target.get("condition") == "item-level-no-part"]
+        return d
+
+    def a22_work_new_part(self, partition, index, files, *, human=False):
+        from ssds.dispatcher.requests import integration_due, integration_request
+        from ._scenario import attested
+
+        item = next(i for i in self.w().items.all if i.unit == "plan.work.item")
+        part = next(p for p in item.parts if p.share[:2] == (partition, index))
+        issued = self.issue_for(part.obligation)
+        result, x = self.part_result(issued, files)
+        self.admitted(self.put(self.signed(issued, [result])))
+        verdict = self.part_verdict(x)
+        if human:
+            verdict = with_id({**verdict, "actor": self.human(), "actor_class": "HUMAN"})
+            self.admitted(self.by_human(*attested(verdict)))
+        else:
+            req, _, _ = self.reviewer_request(x, verdict, slots=NONE_FOUND)
+            self.admitted(self.put(req))
+        due = integration_due(self.w(), x)
+        self.assertTrue(due.due, due)
+        got = self.put(integration_request(issued, result["target"]["candidate"],
+                                           len(self.entries()) - 1, self.head()))
+        self.assertEqual((got.decision, got.refused), ("ACCEPT", ()), got)
+
     def adjudicate(self, challenge_id, outcome):
         adjudication = record("ADJUDICATION", target={"record": challenge_id}, outcome=outcome, actor=self.human())
         attested = record("NON_AUTHORSHIP_ATTESTATION", target={"record": adjudication["id"]}, outcome="NOT_AUTHOR",
@@ -334,11 +360,15 @@ class Cells(Tools):
 
     # -- RR-7: moved outputs ------------------------------------------------------------------------------------------
 
-    def moved_and_reintegrated(self):
+    def moved_and_reintegrated(self, route_prefix="partitioned:"):
         self.foreign({"records.md": "# Records\nmoved by someone else\n"})
         self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
         w = self.w()
         self.assertEqual((self.rereviews(w), w.items.all[0].discharge()), ([], "OPEN"), "§13.7's wait (C3)")
+        self.assertNotIn(self.o.id, [o.id for o in w.obligations])
+        self.assertEqual(self.revalidations(w), [])
+        route = w.items.all[0].route.route
+        self.assertTrue(route.startswith(route_prefix), route)
         self.issued0, self.x0 = self.work_part(0, {"records.md": "# Records\nThe part, again.\n"})
         w = self.w()
         new = w.items.all[0].item_level_target
@@ -354,11 +384,23 @@ class Cells(Tools):
         self.the_rereview(a["id"])
         self.moved_and_reintegrated()
 
+    def test_a22_revalidation_waits_for_the_open_part(self):
+        passing = self.answer_item(outcome="PASS")
+        self.revoke(passing["id"])
+        self.assertEqual(self.revalidations(), [(passing["id"], "REVIEWER")])
+        self.moved_and_reintegrated()
+        self.o = self.item_review()
+        self.target = self.o.target
+        passing = self.answer_item(outcome="PASS")
+        self.revoke(passing["id"])
+        (route,) = self.recovery()
+        self.assertEqual((route.target, self.w().readiness(route).state), ({"record": passing["id"]}, "READY"))
+
     def test_rr7_part_reintegrates_before_the_revocation(self):
         """RR-7: the adverse answer, then the part moves and re-integrates, then the answer is revoked: no
         ``REREVIEW``."""
         a = self.answer_item(outcome="NO_PASS")
-        self.moved_and_reintegrated()
+        self.moved_and_reintegrated("COORDINATE:item-level-no-part")
         self.revoke(a["id"])
         self.assertEqual(self.rereviews(), [])
 
@@ -372,10 +414,6 @@ class Cells(Tools):
         w = self.w()
         self.assertEqual((w.discharge(self.o), w.items.all[0].discharge(), self.rereviews(w)),
                          ("DISCHARGED", "DISCHARGED", []))
-
-    def route_4_decision(self):
-        (d,) = [o for o in self.w().items.all[0].route.decisions if o.target.get("condition") == "item-level-no-part"]
-        return d
 
     def test_rr8_route_4_amend_before_the_revocation_observed(self):
         """RR-8's ``AMEND`` branch, observed (its forecast premise does not hold; reported). An adverse answer naming
@@ -946,7 +984,7 @@ class Cells(Tools):
     def test_rr15_replay_form_1(self):
         """RR-15 (§8): form 1's history on ``/4``. At the heads before and after the revocation, and after the
         ``REREVIEW`` completes, the cold prefix replay equals the warm checkpoint and the resumed history equals the
-        cold head; a ``/31`` checkpoint is rejected. The replayed values are the build's: ``REREVIEW`` is derived
+        cold head; a ``/33`` checkpoint is rejected. The replayed values are the build's: ``REREVIEW`` is derived
         at the revocation's head only, with ``lost`` the revoked answer."""
         lost, (before, after, done) = self.replay_heads(1)
         seen, head = self.replay([before, after, done])
@@ -1035,7 +1073,7 @@ class FrozenCells(Tools):
 
     def test_rr15_replay_frozen_form_1(self):
         """RR-15 (§8) on the frozen systems: form 1's history replays cold and warm alike at the heads before and
-        after the revocation, a ``/31`` checkpoint is rejected, and no ``REREVIEW`` is derived at any head (SD-300).
+        after the revocation, a ``/33`` checkpoint is rejected, and no ``REREVIEW`` is derived at any head (SD-300).
         Equality with the base's own values is the slice-3 differential run's, not this cell's (build record)."""
         self.frozen_replay(1)
 
@@ -1119,7 +1157,7 @@ class NoJudge4Schema2(Schema2, NoJudge4):
 
 # -- RR-7's C3 discriminator (m4; Sol review blocker 4) --------------------------------------------------------------
 
-class CoveredMove4(Tools, ItemLevelBuild4):
+class NonExactPartReviews:
     """``ItemLevelBuild4`` whose part reviews carry their output entries in class ``CONSUMER:REVIEW`` instead of
     ``EXACT`` (the contract item revision's entry stays ``EXACT``). Admission's minimum (``review_minimum_codes``,
     ``covers_outputs``) reads only the ``(unit, rev)`` pairs, so these reviews are admitted as before; catalogue §4.4
@@ -1132,18 +1170,66 @@ class CoveredMove4(Tools, ItemLevelBuild4):
                  for e in verdict["basis"]]
         return with_id({**verdict, "basis": basis})
 
-    def test_rr7_m4_moved_output_kept_discharged_by_an_equivalence(self):
-        """RR-7, C3 (the Sol review's discriminator for m4): form 1 is due; then part ``o1``'s output ``records`` is
-        moved by an absorbed foreign push, without re-integrating the part, and a human's attested ``EDITORIAL``
-        ``EQUIVALENCE`` from the integrated revision to the new one keeps the part's review current. Shapes first:
-        the output moved, the parts' integrated outputs and the item-level target are unchanged, both parts are
-        ``DISCHARGED`` with part ``o1``'s review term ``T``, the item routes ``item-level-review``, the item-level
-        ``REVIEW`` is derived on the same target, answered by the revoked answer and ``OPEN``, no standing objection
-        and no ``REVALIDATE``. Then C3: no ``REREVIEW`` (catalogue §10.2's row: it ends "when a part's outputs move
-        (§13.7's wait)"). The cell also pins what follows on this history: no ready obligation and no ``COORDINATE``
-        on the item's review chain (disclosed in the repair record)."""
-        from ssds.derivation.state import T
+    def move_output(self):
+        old = self.w().s.cur("records")
+        self.foreign({"records.md": "# Records\nThe part, reworded.\n"})
+        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+        moved = self.w().s.cur("records")
+        self.assertNotEqual(old, moved)
+        return old, moved
+
+    def admit_equivalence(self, old, moved):
         from ._scenario import attested
+
+        eq = record("EQUIVALENCE", target={"unit": "records", "from": old, "to": moved, "class": "EDITORIAL"},
+                    outcome="EQUIVALENT", actor=self.human())
+        got = self.human_put(*attested(eq))
+        self.assertIn(eq["id"], got.admitted, got)
+        return eq
+
+    def editorial_move(self):
+        old, moved = self.move_output()
+        self.admit_equivalence(old, moved)
+        return old
+
+    def a22_partition(self, decision, *, records_scope=True):
+        import hashlib
+        from .test_gate_lift_l7f import CLAIMS
+
+        issued = self.issue_for(decision)
+        spec = json.dumps({"parts": [{"obligations": ["o1"], "write_scope": ["records.md"] if records_scope else []},
+                                     {"obligations": ["o2"], "write_scope": []}], "order": []},
+                          sort_keys=True, separators=(",", ":"))
+        digest = "sha256:" + hashlib.sha256(spec.encode()).hexdigest()
+        answer = record("COORDINATION_DECISION", target={"records": [decision.id]}, outcome="PARTITION",
+                        fields={"tasks": []})
+        answer = self.bind(with_id({**answer, "refs": [{"store": "LEDGER", "digest": digest,
+                                                       "media_type": "application/json"}]}), issued)
+        result = self.bind(record("TASK_RESULT", target={"task": issued.envelope["task_id"]}, outcome="COMPLETE",
+                                  fields={"slots": dict(CLAIMS)}), issued)
+        got = self.put(self.signed(issued, [answer, result], objects={digest: spec}))
+        self.assertIn(answer["id"], got.admitted, got)
+        return answer["id"]
+
+
+
+class CoveredMove4(NonExactPartReviews, Tools, ItemLevelBuild4):
+    def a22_decision(self, w, uncovered_rev):
+        item = w.items.all[0]
+        self.assertEqual((item.discharge(), item.route.route), ("OPEN", "COORDINATE:item-level-no-part"))
+        (decision,) = [o for o in item.route.decisions if o.target.get("condition") == "item-level-no-part"]
+        self.assertEqual(w.readiness(decision).state, "READY")
+        brief = self.brief(decision, w).text
+        self.assertIn("judged content with no current covering entry", brief)
+        self.assertIn(uncovered_rev, brief)
+        self.assertIn('"unit": "records"', brief)
+        self.assertNotIn(self.o.id, [o.id for o in w.obligations])
+        self.assertEqual((self.revalidations(w), self.rereviews(w)), ([], []))
+        return decision
+
+    def test_rr7_m4_moved_output_kept_discharged_by_an_equivalence(self):
+        """A22-4: the equivalence keeps the parts discharged, but only the principal can handle the old target."""
+        from ssds.derivation.state import T
 
         a = self.lost_answer()
         rr = self.the_rereview(a["id"])
@@ -1155,18 +1241,15 @@ class CoveredMove4(Tools, ItemLevelBuild4):
                           and w.s.record(r)["outcome"] == "PASS"]
         self.assertEqual({e["target"]["unit"]: e["class"] for e in w.s.record(part_review)["basis"]},
                          {"plan.work.item": "EXACT", "records": "CONSUMER:REVIEW"})
-        self.foreign({"records.md": "# Records\nThe part, reworded.\n"})
-        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+        old, moved = self.move_output()
+        self.assertEqual(old, rev)
         w = self.w()
-        moved = w.s.cur("records")
-        self.assertNotEqual(moved, rev)
         self.assertEqual(([p.discharge() for p in w.items.all[0].parts], self.rereviews(w)),
                          (["OPEN", "DISCHARGED"], []),
                          "without the equivalence the move reopens the part (the existing RR-7 structure)")
-        eq = record("EQUIVALENCE", target={"unit": "records", "from": rev, "to": moved, "class": "EDITORIAL"},
-                    outcome="EQUIVALENT", actor=self.human())
-        got = self.human_put(*attested(eq))
-        self.assertIn(eq["id"], got.admitted, got)
+        self.assertEqual(w.items.all[0].route.route.split(":", 1)[0], "partitioned")
+        self.assertNotIn(self.o.id, [o.id for o in w.obligations])
+        eq = self.admit_equivalence(rev, moved)
         w = self.w()
         item = w.items.all[0]
         self.assertEqual((w.d.current(eq["id"]), w.d.j.nonind(eq["id"])), (T, False))
@@ -1176,29 +1259,14 @@ class CoveredMove4(Tools, ItemLevelBuild4):
         self.assertEqual([p.discharge() for p in item.parts], ["DISCHARGED", "DISCHARGED"])
         self.assertEqual(item.parts[0].predicate_terms["review"], T)
         self.assertEqual(w.d.current(part_review), T)
-        self.assertEqual((item.discharge(), item.route.route, item._objections), ("OPEN", "item-level-review", []))
-        (o,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("integrated") == "ITEM"]
-        self.assertEqual((o.id, o.target), (self.o.id, self.target))
-        self.assertEqual((w.answer(o), w.s.status1(a["id"]), w.discharge(o)), (a["id"], "REVOKED", "OPEN"))
-        self.assertEqual(self.revalidations(w), [])
-        self.assertEqual(self.rereviews(w), [], "C3: a part's outputs moved, so REREVIEW(target, a) has ended")
+        self.assertEqual(item._objections, [])
+        self.assertEqual((w.answer(self.o), w.s.status1(a["id"]), w.discharge(self.o)), (a["id"], "REVOKED", "OPEN"))
         self.assertNotIn(rr.id, [x.id for x in w.obligations])
-        r = self.routes()
-        self.assertEqual((r["ready"], r["coordinate"], r["review"]), ([], [], ["ANSWERED"]),
-                         "no derived route remains on the item's review chain")
+        self.a22_decision(w, rev)
 
     def test_row2a_revocation_free_strand_after_a_covered_move(self):
-        """Row 2 (a)'s revocation-free strand (the RR-fix check's probe; detailing §11 item 17). **The observed end
-        state, pinned as such: it documents the question open with the catalogue §4.3 owner and endorses nothing.**
-        An agent's item-level PASS discharges the item. Then part ``o1``'s output ``records`` moves by an absorbed
-        foreign push, without re-integrating the part, and a human's attested ``EDITORIAL`` ``EQUIVALENCE`` keeps
-        the part's review current through its non-``EXACT`` output entry (this class's premise). The PASS reads
-        ``records`` through an ``EXACT`` entry, so it is lost (currency ``F``) while both parts stay ``DISCHARGED``.
-        No record is revoked. Observed: the item ``OPEN`` on route ``item-level-review``; the item-level ``REVIEW``
-        derived on the same target, answered by the lost PASS and ``OPEN``; no ``REVALIDATE``, no ``REREVIEW``, no
-        ``COORDINATE`` condition on the item and no ready agent-held obligation on the item's review chain."""
+        """A22-4: route 4 also handles a vanished passing answer when the result cannot be reviewed."""
         from ssds.derivation.state import F, T
-        from ._scenario import attested
 
         p = self.answer_item(outcome="PASS")
         w = self.w()
@@ -1206,14 +1274,10 @@ class CoveredMove4(Tools, ItemLevelBuild4):
         self.assertEqual((w.discharge(self.o), item.discharge(), w.d.current(p["id"])), ("DISCHARGED", "DISCHARGED", T))
         outputs = [dict(q.outputs) for q in item.parts]
         rev = outputs[0]["records"]
-        self.foreign({"records.md": "# Records\nThe part, reworded.\n"})
-        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
-        moved = self.w().s.cur("records")
+        old, moved = self.move_output()
+        self.assertEqual(old, rev)
         self.assertNotEqual(moved, rev)
-        eq = record("EQUIVALENCE", target={"unit": "records", "from": rev, "to": moved, "class": "EDITORIAL"},
-                    outcome="EQUIVALENT", actor=self.human())
-        got = self.human_put(*attested(eq))
-        self.assertIn(eq["id"], got.admitted, got)
+        eq = self.admit_equivalence(rev, moved)
         w = self.w()
         item = w.items.all[0]
         self.assertEqual((w.d.current(eq["id"]), w.s.cur("records")), (T, moved))
@@ -1225,17 +1289,200 @@ class CoveredMove4(Tools, ItemLevelBuild4):
         self.assertEqual((w.d.current(p["id"]), w.d.judgment_lost(w.s.record(p["id"]), w.d.frame_of(p["id"]))),
                          (F, True))
         self.assertNotEqual(w.s.status1(p["id"]), "REVOKED", "no revocation")
-        (o,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("integrated") == "ITEM"]
-        self.assertEqual((o.id, o.target), (self.o.id, self.target))
-        r = self.routes()
-        self.assertEqual((r["item"], r["answer"], r["discharge"], r["review"]),
-                         (("OPEN", "item-level-review"), p["id"], "OPEN", ["ANSWERED"]))
-        self.assertEqual((r["revalidate"], r["rereview"], r["coordinate"], r["ready"]), ([], [], [], []),
-                         "observed: no derived route on the item's review chain")
+        self.assertEqual((w.answer(self.o), w.discharge(self.o)), (p["id"], "OPEN"))
+        self.a22_decision(w, rev)
+
+    def test_a22_discharged_item_stays_discharged(self):
+        """A22-6: a holding older non-EXACT review can outlive current EXACT answerability."""
+        from ._scenario import content
+
+        w = self.w()
+        self.assertTrue(all(w.item_review_coverage(self.target).values()))
+        verdict = self.item_verdict(self.target, basis=[content("records", w.s.cur("records"), "CONSUMER:REVIEW")])
+        got, prior, _ = self.by_reviewer(self.o, verdict)
+        self.assertIn(prior["id"], got.admitted, got)
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+
+        self.editorial_move()
+        w = self.w()
+        item = w.items.all[0]
+        self.assertFalse(item.waived)
+        self.assertTrue(any(not choices for choices in w.item_review_coverage(self.target).values()))
+        self.assertEqual((item.discharge(), item.route.route, item.route.decisions), ("DISCHARGED", "discharged", ()))
+        self.assertNotIn(self.o.id, [o.id for o in w.obligations])
+        self.assertEqual((self.rereviews(w), self.revalidations(w)), ([], []))
+
+    def test_a22_empty_repartition_reaches_discharge(self):
+        from ._scenario import attested, content
+
+        self.answer_item(outcome="PASS")
+        rev = self.editorial_move()
+        decision = self.a22_decision(self.w(), rev)
+        partition = self.a22_partition(decision)
+        self.a22_work_new_part(partition, 0, {}, human=True)
+        self.a22_work_new_part(partition, 1, {})
+        w = self.w()
+        item = w.items.all[0]
+        new_target = item.item_level_target
+        self.assertNotEqual(new_target, self.target)
+        (review,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target == new_target]
+        self.assertEqual(w.readiness(review).state, "READY")
+        v = self.item_verdict(new_target, actor=self.human(), basis=[content("records", w.s.cur("records"))])
+        self.admitted(self.by_human(*attested(v)))
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+
+    def test_a22_editing_repartition_reopens_old_part(self):
+        self.answer_item(outcome="PASS")
+        rev = self.editorial_move()
+        old = self.w().items.all[0].parts[0].obligation.id
+        partition = self.a22_partition(self.a22_decision(self.w(), rev))
+        self.a22_work_new_part(partition, 0, {"records.md": "# Records\nThe part, again.\n"})
+        old_part = next(p for p in self.w().items.all[0].parts if p.obligation.id == old)
+        self.assertEqual((old_part.discharge(), old_part.route.route), ("OPEN", "COORDINATE:budget-spent"))
+
+    def test_a22_amend_prose_retires_old_obligation(self):
+        self.answer_item(outcome="PASS")
+        rev = self.editorial_move()
+        current = self.w()
+        decision = self.a22_decision(current, rev)
+        key = current.items.all[0].key
+        req, *_ = self.principal(decision, files={"plans/work.md": plan_text(self.BLOCK, prose="Reframe the item.\n")})
+        self.admitted(self.put(req))
+        w = self.w()
+        self.assertFalse(any(i.key == key for i in w.items.all))
+        self.assertNotIn(self.o.id, [o.id for o in w.obligations])
+        self.assertNotIn(decision.id, [o.id for o in w.obligations])
+
+    def test_a22_carried_review_requires_covering_entries(self):
+        self.answer_item(outcome="NO_PASS")
+        w = self.w()
+        self.assertEqual(w.discharge(self.o), "REFUSED")
+        self.assertNotIn(self.o.id, [o.id for o in w.obligations])
+        partition = self.a22_partition(self.route_4_decision())
+        self.a22_work_new_part(partition, 0, {"records.md": "# Records\nRedone.\n"})
+        self.a22_work_new_part(partition, 1, {})
+        w = self.w()
+        carried = w.items.all[0].item_level_target
+        (review,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target == carried]
+        self.assertNotEqual(review.id, self.o.id)
+        decision = self.route_4_decision()
+        self.assertEqual(w.readiness(review).state, "READY")
+        self.editorial_move()
+        w = self.w()
+        self.assertEqual(w.items.all[0].item_level_target, carried)
+        self.assertTrue(all(p.discharge() == "DISCHARGED" for p in w.items.all[0].parts))
+        self.assertNotIn(review.id, [o.id for o in w.obligations])
+        self.assertEqual(self.route_4_decision().id, decision.id, "the same item-level-no-part chain remains")
 
 
 class CoveredMove4Schema2(Schema2, CoveredMove4):
     """RR-7's C3 discriminator on activated schema-2 ``/4``."""
+
+
+class FrozenCoveredMove(NonExactPartReviews, Tools):
+    assert_strand = FrozenCells.assert_strand
+
+    def test_a22_historical_covered_move_still_waits(self):
+        passing = self.answer_item(outcome="PASS")
+        self.editorial_move()
+        self.assertEqual([p.discharge() for p in self.w().items.all[0].parts], ["DISCHARGED", "DISCHARGED"])
+        self.assert_strand(passing["id"])
+
+
+class FrozenCoveredMove1(FrozenCoveredMove, g2r11.ItemLevelBuild):
+    """Only the moved-output wait is needed here; RR-14/RR-15 cover the other frozen legs."""
+
+
+class FrozenCoveredMove2(FrozenCoveredMove, ItemLevelBuild2):
+    """A22-8's historical wait on /2."""
+
+
+class FrozenCoveredMove3(FrozenCoveredMove, ItemLevelBuild3):
+    """A22-8's historical wait on /3."""
+
+
+class WaivedMove4(NonExactPartReviews, Tools, ItemLevelBuild4):
+    def extra_policy(self):
+        return super().extra_policy() + '[workflow]\nwaive_item_level_review = ["DOCUMENT"]\n'
+
+    def parts_integrated(self):
+        partition_spent(self)
+        self.issued0, self.x0 = self.work_part(0, {"records.md": "# Records\nThe part.\n"})
+        self.issued1, self.x1 = self.work_part(1, {})
+        return self.w().items.all[0].item_level_target
+
+    def item_review(self):
+        # The base fixture saves the canonical identity before the test. A waived item never derives it.
+        from ssds.derivation.workflow import make
+
+        return make("REVIEW", self.target, plan=self.w().items.all[0].plan)
+
+    def test_a22_waived_item_stays_discharged(self):
+        for move in (False, True):
+            if move:
+                self.editorial_move()
+            w = self.w()
+            item = w.items.all[0]
+            self.assertTrue(item.waived)
+            self.assertEqual(item.discharge(), "DISCHARGED")
+            if move:
+                self.assertTrue(any(not choices for choices in w.item_review_coverage(self.target).values()))
+            self.assertEqual(item.unreviewable_content, (), "the waived item does not trigger A22's route-4 reason")
+            self.assertNotIn(self.o.id, [o.id for o in w.obligations])
+            self.assertEqual((item.route.decisions, self.rereviews(w), self.revalidations(w)), ((), [], []))
+
+
+class WaivedMove4Schema2(Schema2, WaivedMove4):
+    """A22-6 with activated schema 2."""
+
+
+class UnownedMove4(Tools, ItemLevelBuild4):
+    """A22-10: the write scope covers a path but does not name the unclassified unit."""
+
+    BLOCK = item_block(kind="DOCUMENT", write_scope='["records.md", "loose.md"]', affected='["records.md", "loose.md"]',
+                       o1_verifier='"REVIEW"', secondary="[]", dependencies="{}", budget=1)
+
+    def setUp(self):
+        self.EXTRA_FILES = {**type(self).EXTRA_FILES, "loose.md": "initial\n"}
+        super().setUp()
+
+    def part_verdict(self, x):
+        verdict = super().part_verdict(x)
+        return with_id({**verdict, "basis": [e for e in verdict["basis"] if e["target"]["unit"] != "ssds.unclassified"]})
+
+    def item_verdict(self, *args, **kwargs):
+        verdict = super().item_verdict(*args, **kwargs)
+        return with_id({**verdict, "basis": [e for e in verdict["basis"] if e["target"]["unit"] != "ssds.unclassified"]})
+
+    def parts_integrated(self):
+        partition_spent(self, part0_scope=["records.md", "loose.md"])
+        self.issued0, self.x0 = self.work_part(0, {"records.md": "# Records\nThe part.\n", "loose.md": "loose\n"})
+        self.issued1, self.x1 = self.work_part(1, {})
+        return self.w().items.all[0].item_level_target
+
+    def test_a22_unowned_output_does_not_wait(self):
+        from ._scenario import content
+
+        lost = self.lost_answer()
+        rev = self.w().s.cur("ssds.unclassified")
+        self.foreign({"loose.md": "edited by someone else\n"})
+        self.assertEqual(self.put(self.human_request_at_head(), set_ref=False).decision, "ACCEPT")
+        w = self.w()
+        self.assertNotEqual(w.s.cur("ssds.unclassified"), rev)
+        item = w.items.all[0]
+        self.assertIn("ssds.unclassified", item.parts[0].outputs)
+        self.assertEqual([p.discharge() for p in item.parts], ["DISCHARGED", "DISCHARGED"])
+        (judged,) = w.item_review_coverage(self.target)
+        self.assertEqual(judged, ("records", w.s.cur("records")))
+        route = self.the_rereview(lost["id"])
+        got, review, _ = self.by_reviewer(route, self.item_verdict(
+            self.target, basis=[content(*judged)]))
+        self.assertIn(review["id"], got.admitted, got)
+        self.assertEqual(self.w().items.all[0].discharge(), "DISCHARGED")
+
+
+class UnownedMove4Schema2(Schema2, UnownedMove4):
+    """A22-10 with activated schema 2."""
 
 
 SCOPE_UNITS = """
@@ -1266,58 +1513,28 @@ SCOPE_TEXT = ("# Scope\n\n## Objective\n\nRescope the record body.\n\n## Rescope
               f"reviewed.\n\n```ssds-item\n{SCOPE_BLOCK}```\n")
 
 
-class ContainedMove4(Tools, ItemLevelBuild4):
-    """RR-7's C3 discriminator on a history SD-314 admits (item 163): every content entry of every review is
-    ``EXACT``. ``records`` is a composite with one member, ``records.body`` (its heading section). Part ``o1``'s
-    review covers ``records.body`` through its ``EXACT`` entry on ``records``, the containing unit at its revision
-    (the one coverage test, ``Workflow._covers_judged_content``: "a content entry on a unit containing it at that
-    unit's revision", I2). The move is another plan's governed ``MIGRATE`` item whose candidate changes only the
-    manifest: it rescopes ``records.body`` inside ``records``. A term is part of a unit's content
-    (``TreeView.cid``), so ``records.body``'s revision moves, while ``records``'s bytes, terms and semantic
-    declarations, so its revision (``TreeView.rev``), do not. (An absorbed foreign push adopts no structure:
-    ``engine`` admits adopted deltas only for the reserved leaves, so the rescope must be integrated.)"""
-
-    BODY = '[[unit]]\nid = "records.body"\npart_of = "records"\nsubject = false\n'
-    HEADING = 'scope = [{ file = "records.md", heading = ["Records"] }]\n'
-    WHOLE = 'scope = [{ file = "records.md" }]\n'
-
-    def setUp(self):
-        from unittest import mock
-        from . import test_gate_lift_l3c as l3c
-        leaf = 'id = "records"\n    kind = "EVIDENCE_RECORD"\n'
-        self.assertEqual(l3c.MANIFEST.count(leaf), 1)
-        self.EXTRA_UNITS = type(self).EXTRA_UNITS + self.BODY + self.HEADING + SCOPE_UNITS
-        self.EXTRA_FILES = {**type(self).EXTRA_FILES, "plans/scope.md": SCOPE_TEXT}
-        with mock.patch.object(l3c, "MANIFEST", l3c.MANIFEST.replace(leaf, leaf + '    role = "composite"\n')):
-            super().setUp()
-
-    def part_verdict(self, x):
-        verdict = super().part_verdict(x)
-        basis = [e for e in verdict["basis"] if e["target"]["unit"] != "records.body"]
-        return with_id({**verdict, "basis": basis})
-
-    def rescope(self):
-        """``plan.scope``'s item, accepted, worked and integrated through the real owners: its task's result on a
-        candidate changing only the manifest, a human's independent ``EXACT`` review, the Dispatcher's integrating
-        request through the composed publisher. Returns the item and the transformation."""
-        from ssds.derivation.frames import frame_of, transformation_of
-        from ssds.dispatcher.requests import integration_due, integration_request
-        from ssds.ledger.read import transformation_id
-        from ._deployed_plan import boot_slots
-        from ._scenario import attested, content
-
+class ScopePlanWork:
+    def issue_scope_task(self):
         s = self.derive().s
         objective = {"unit": "plan.scope.objective", "rev": s.view.rev("plan.scope.objective")}
         items = [{"unit": "plan.scope.rescope", "rev": s.view.rev("plan.scope.rescope")}]
         accepted = self.plan_acceptance(objective=objective, items=items, units=("plan.scope",))
         self.admitted(self.by_human(accepted))
         item = next(i for i in self.w().items.all if i.unit == "plan.scope.rescope")
-        task = self.issue_for(item.obligation)
-        manifest = self.text(".ssds/manifest.toml")
-        self.assertEqual(manifest.count(self.BODY + self.HEADING), 1)
+        return self.issue_for(item.obligation)
+
+    def work_scope_plan(self, files, task=None):
+        """Accept, review and integrate the second plan's candidate through signed Admission."""
+        from ssds.derivation.frames import frame_of, transformation_of
+        from ssds.dispatcher.requests import integration_due, integration_request
+        from ssds.ledger.read import transformation_id
+        from ._deployed_plan import boot_slots
+        from ._scenario import attested, content
+
+        task = self.issue_scope_task() if task is None else task
+        item = next(i for i in self.w().items.all if i.unit == "plan.scope.rescope")
         head = self.head()
-        cand = self.candidate_on(head, {".ssds/manifest.toml": manifest.replace(self.BODY + self.HEADING,
-                                                                                self.BODY + self.WHOLE)})
+        cand = self.candidate_on(head, files)
         x = transformation_id(head, cand)
         result = record("TASK_RESULT", target={"task": task.envelope["task_id"], "candidate": cand, "base": head,
                                                "transformation": x},
@@ -1343,22 +1560,118 @@ class ContainedMove4(Tools, ItemLevelBuild4):
         self.assertEqual((got.decision, got.reasons), ("ACCEPT", ()), got)
         return item, x, sorted(frame.changed)
 
-    def stranded(self, w, answer):
-        """The end state on ``plan.work.item``'s review chain, read by item (``routes`` reads ``items.all[0]``, here
-        ``plan.scope``'s item): observed and pinned, not endorsed (detailing §11 item 17, revision 3k)."""
-        from ssds.derivation.workflow import AGENT_ROLES
 
-        item = next(i for i in w.items.all if i.unit == "plan.work.item")
-        (o,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target.get("integrated") == "ITEM"]
-        chain = [x for x in w.obligations if (x.kind == "REVIEW" and x.target == self.target)
-                 or x.kind == "REREVIEW" or (x.kind == "REVALIDATE" and x.params.get("for") == self.o.id)]
-        self.assertEqual((item.discharge(), item.route.route, [p.discharge() for p in item.parts]),
-                         ("OPEN", "item-level-review", ["DISCHARGED", "DISCHARGED"]))
-        self.assertEqual((w.answer(o), w.discharge(o), w.readiness(o).state), (answer, "OPEN", "ANSWERED"))
-        self.assertEqual([x.kind for x in chain if x.kind != "REVIEW"], [], "no REVALIDATE, no REREVIEW")
-        self.assertEqual([x.target.get("condition") for x in w.obligations
-                          if x.kind == "COORDINATE" and x.target.get("item") == item.unit], [], "no COORDINATE")
-        self.assertEqual([x.kind for x in chain if x.holder in AGENT_ROLES and w.readiness(x).state == "READY"], [])
+class ContainedMoveFixture(ScopePlanWork, Tools, ItemLevelBuild4):
+    """RR-7's C3 discriminator on a history SD-314 admits (item 163): every content entry of every review is
+    ``EXACT``. ``records`` is a composite with one member, ``records.body`` (its heading section). Part ``o1``'s
+    review covers ``records.body`` through its ``EXACT`` entry on ``records``, the containing unit at its revision
+    (the one coverage test, ``Workflow._covers_judged_content``: "a content entry on a unit containing it at that
+    unit's revision", I2). The move is another plan's governed ``MIGRATE`` item whose candidate changes only the
+    manifest: it rescopes ``records.body`` inside ``records``. A term is part of a unit's content
+    (``TreeView.cid``), so ``records.body``'s revision moves, while ``records``'s bytes, terms and semantic
+    declarations, so its revision (``TreeView.rev``), do not. (An absorbed foreign push adopts no structure:
+    ``engine`` admits adopted deltas only for the reserved leaves, so the rescope must be integrated.)"""
+
+    BODY = '[[unit]]\nid = "records.body"\npart_of = "records"\nsubject = false\n'
+    HEADING = 'scope = [{ file = "records.md", heading = ["Records"] }]\n'
+    WHOLE = 'scope = [{ file = "records.md" }]\n'
+    SCOPE_PLAN = SCOPE_TEXT
+
+    def setUp(self):
+        from unittest import mock
+        from . import test_gate_lift_l3c as l3c
+        leaf = 'id = "records"\n    kind = "EVIDENCE_RECORD"\n'
+        self.assertEqual(l3c.MANIFEST.count(leaf), 1)
+        self.EXTRA_UNITS = type(self).EXTRA_UNITS + self.BODY + self.HEADING + SCOPE_UNITS
+        self.EXTRA_FILES = {**type(self).EXTRA_FILES, "plans/scope.md": self.SCOPE_PLAN}
+        with mock.patch.object(l3c, "MANIFEST", l3c.MANIFEST.replace(leaf, leaf + '    role = "composite"\n')):
+            super().setUp()
+
+    def part_verdict(self, x):
+        verdict = super().part_verdict(x)
+        basis = [e for e in verdict["basis"] if e["target"]["unit"] != "records.body"]
+        return with_id({**verdict, "basis": basis})
+
+    def rescope(self, replacement=None, *, task=None):
+        manifest = self.text(".ssds/manifest.toml")
+        declaration = self.BODY + self.HEADING
+        self.assertEqual(manifest.count(declaration), 1)
+        replacement = self.BODY + self.WHOLE if replacement is None else replacement
+        return self.work_scope_plan({".ssds/manifest.toml": manifest.replace(declaration, replacement)}, task)
+
+    def finish_from_brief(self, route, direct_rev):
+        """A22-1/2/7/11: an actual answer built from the brief passes the same coverage owner as derivation."""
+        from ._scenario import content
+
+        w = self.w()
+        self.assertEqual(w.readiness(route).state, "READY")
+        section = dict(self.brief(route, w).sections)["Item-level review basis"]
+        rows = json.loads(section.split("\n\n", 1)[1])
+        body = next(row for row in rows if row["judged"]["unit"] == "records.body")
+        self.assertEqual(body["judged"]["rev"], direct_rev)
+        self.assertEqual(body["covering_entries"], [content("records", w.s.cur("records"))])
+        basis = body["covering_entries"]
+        for row in rows:
+            self.assertIn(basis[0], row["covering_entries"])
+        bad_basis = [("STALE_BASIS", content("records.body", direct_rev))]
+        for member in ("records.body", "records.renamed"):
+            if member in w.s.view.structure.units:
+                bad_basis.append(("REVIEW_BASIS_MINIMUM", content(member, w.s.cur(member))))
+        for code, entry in bad_basis:
+            got, failed, _ = self.by_reviewer(route, self.item_verdict(self.target, basis=[entry]))
+            self.assertNotIn(failed["id"], got.admitted, got)
+            self.assertIn(code, dict(got.refused).get(failed["id"], ()), got)
+        got, review, _ = self.by_reviewer(route, self.item_verdict(self.target, basis=basis))
+        self.assertIn(review["id"], got.admitted, got)
+        item = next(i for i in self.w().items.all if i.unit == "plan.work.item")
+        self.assertEqual(item.discharge(), "DISCHARGED")
+
+    def finish_revalidation(self, direct_rev):
+        (revalidation,) = [o for o in self.w().obligations
+                           if o.kind == "REVALIDATE" and o.params.get("for") == self.o.id]
+        self.finish_from_brief(revalidation, direct_rev)
+
+
+class ContainedMove4(ContainedMoveFixture):
+    def test_a22_unanswered_review_brief(self):
+        direct_rev = self.w().s.cur("records.body")
+        self.rescope()
+        (review,) = [o for o in self.w().obligations if o.kind == "REVIEW" and o.target == self.target]
+        before = self.head_position()
+        self.finish_from_brief(review, direct_rev)
+        seen, after = self.replay([before])
+        self.assertIn("REVIEW", self.kinds(seen[before]))
+        self.assertNotIn(review.id, [o[3] for o in after["obligations"]])
+
+    def test_a22_removed_member_revalidation(self):
+        self.answer_item(outcome="PASS")
+        direct_rev = self.w().s.cur("records.body")
+        self.rescope(replacement="")
+        self.assertNotIn("records.body", self.w().s.view.structure.units)
+        self.finish_revalidation(direct_rev)
+
+    def test_a22_removed_member_rereview(self):
+        lost = self.lost_answer()
+        direct_rev = self.w().s.cur("records.body")
+        self.rescope(replacement="")
+        (route,) = self.rereviews()
+        self.assertEqual(route.params, {"lost": lost["id"]})
+        self.finish_from_brief(route, direct_rev)
+
+    def test_a22_renamed_member_revalidation(self):
+        self.answer_item(outcome="PASS")
+        direct_rev = self.w().s.cur("records.body")
+        self.rescope(replacement=self.BODY.replace("records.body", "records.renamed") + self.HEADING)
+        self.assertIn("records.renamed", self.w().s.view.structure.units)
+        self.finish_revalidation(direct_rev)
+
+    def test_a22_renamed_member_rereview(self):
+        lost = self.lost_answer()
+        direct_rev = self.w().s.cur("records.body")
+        self.rescope(replacement=self.BODY.replace("records.body", "records.renamed") + self.HEADING)
+        (route,) = self.rereviews()
+        self.assertEqual(route.params, {"lost": lost["id"]})
+        self.finish_from_brief(route, direct_rev)
 
     def test_rr7_m4_contained_output_moved_by_a_rescope(self):
         """RR-7, C3, on an all-``EXACT`` history (SD-314). Form 1 is due. Then ``records.body``, an output of part
@@ -1368,7 +1681,7 @@ class ContainedMove4(Tools, ItemLevelBuild4):
         integrated outputs and the item-level target are unchanged; both parts stay ``DISCHARGED`` with part
         ``o1``'s review current; the item routes ``item-level-review``; the item-level ``REVIEW`` is derived on the
         same target, answered by the revoked answer and ``OPEN``, with no standing objection and no ``REVALIDATE``.
-        Then C3: no ``REREVIEW``. With C3 dropped (m4), ``REREVIEW(target, a)`` is derived here."""
+        Under A22 the existing REREVIEW survives and can be answered from its brief."""
         from ssds.derivation.state import T
 
         a = self.lost_answer()
@@ -1401,16 +1714,11 @@ class ContainedMove4(Tools, ItemLevelBuild4):
         self.assertEqual((o.id, o.target), (self.o.id, self.target))
         self.assertEqual((w.answer(o), w.s.status1(a["id"]), w.discharge(o)), (a["id"], "REVOKED", "OPEN"))
         self.assertEqual(self.revalidations(w), [])
-        self.assertEqual(self.rereviews(w), [], "C3: a part's outputs moved, so REREVIEW(target, a) has ended")
-        self.assertNotIn(rr.id, [x.id for x in w.obligations])
-        self.stranded(w, a["id"])
+        self.assertEqual(self.rereviews(w), [rr])
+        self.finish_from_brief(rr, body)
 
     def test_row2a_strand_after_a_contained_move(self):
-        """Row 2 (a) on the same all-``EXACT`` history, with no revocation. An agent's item-level PASS discharges the
-        item; then the rescope. The PASS reads ``records.body`` through an ``EXACT`` entry, so it is lost, while both
-        parts stay ``DISCHARGED``. **Observed end state, pinned as such and not endorsed** (detailing §11 item 17,
-        revision 3k): the item ``OPEN`` on ``item-level-review``, its ``REVIEW`` answered by the lost PASS, and no
-        ``REVALIDATE``, ``REREVIEW``, ``COORDINATE`` or ready agent-held obligation on its review chain."""
+        """A22-1: the contained move loses an EXACT item-level PASS without reopening its parts."""
         from ssds.derivation.state import F, T
 
         p = self.answer_item(outcome="PASS")
@@ -1427,11 +1735,80 @@ class ContainedMove4(Tools, ItemLevelBuild4):
         self.assertEqual((w.d.current(p["id"]), w.d.judgment_lost(w.s.record(p["id"]), w.d.frame_of(p["id"]))),
                          (F, True))
         self.assertNotEqual(w.s.status1(p["id"]), "REVOKED", "no revocation")
-        self.stranded(w, p["id"])
+        self.finish_revalidation(body)
 
 
 class ContainedMove4Schema2(Schema2, ContainedMove4):
     """RR-7's all-``EXACT`` C3 discriminator on activated schema-2 ``/4``."""
+
+
+class UncoveredRetainedWork4(ScopePlanWork, NonExactPartReviews, Tools, ItemLevelBuild4):
+    EXTRA_FILES = {**ItemLevelBuild4.EXTRA_FILES, "plans/scope.md": SCOPE_TEXT}
+    EXTRA_UNITS = ItemLevelBuild4.EXTRA_UNITS + SCOPE_UNITS
+
+    def test_a22_retained_work_outside_every_part(self):
+        from ._scenario import attested, content
+
+        self.answer_item(outcome="NO_PASS")
+        partition = self.a22_partition(self.route_4_decision(), records_scope=False)
+        self.a22_work_new_part(partition, 0, {}, human=True)
+        self.a22_work_new_part(partition, 1, {}, human=True)
+        w = self.w()
+        item = next(i for i in w.items.all if i.unit == "plan.work.item")
+        new_target = item.item_level_target
+        self.assertNotEqual(new_target, self.target)
+        self.assertEqual(item.uncovered_subjects, {"records"})
+        old = w.s.cur("records")
+        verdict = self.item_verdict(new_target, actor=self.human(), basis=[content("records", old)])
+        self.admitted(self.by_human(*attested(verdict)))
+        w = self.w()
+        item = next(i for i in w.items.all if i.unit == "plan.work.item")
+        self.assertEqual(item.unreviewable_content, ())
+        self.assertTrue(all(part.discharge() == "DISCHARGED" for part in item.parts))
+
+        other, _, _ = self.work_scope_plan({"records.md": "# Records\nEdited by a different item.\n"})
+        self.assertEqual(other.plan, "plan.scope")
+        w = self.w()
+        item = next(i for i in w.items.all if i.unit == "plan.work.item")
+        self.assertNotEqual(w.s.cur("records"), old)
+        self.assertEqual(item.uncovered_subjects, {"records"})
+        self.assertEqual(item.item_level_target, new_target)
+        self.assertTrue(all(part.discharge() == "DISCHARGED" for part in item.parts))
+        self.assertEqual(item.unreviewable_content, (("records", old),))
+        self.assertEqual((item.uncovered_failing, item.no_part_objections), ((), []))
+        self.assertEqual(item.route.route, "COORDINATE:item-level-no-part")
+
+
+class UncoveredRetainedWork4Schema2(Schema2, UncoveredRetainedWork4):
+    """A22-5 with activated schema 2."""
+
+
+class DeadMember4(ContainedMoveFixture):
+    # A declaration without a region must be named explicitly in the writer's scope.
+    SCOPE_PLAN = SCOPE_TEXT.replace('"records.md"]', '"records.md", "records.body"]')
+
+    def parts_integrated(self):
+        partition = partition_spent(self)
+        self.scope_task = self.issue_scope_task()  # issue while the member's heading still resolves
+        self.a22_work_new_part(partition["id"], 0, {"records.md": "# Archive\nThe Records heading was removed.\n"})
+        self.a22_work_new_part(partition["id"], 1, {})
+        return next(i for i in self.w().items.all if i.unit == "plan.work.item").item_level_target
+
+    def test_a22_dead_member_uses_membership_coverage(self):
+        w = self.w()
+        self.assertIn("records.body", w.s.view.structure.units)
+        self.assertFalse(w.s.view.regions.get("records.body"))
+        (review,) = [o for o in w.obligations if o.kind == "REVIEW" and o.target == self.target]
+        self.assertEqual(w.readiness(review).state, "READY")
+        old = w.s.cur("records.body")
+        self.rescope(replacement="", task=self.scope_task)
+        self.assertNotIn("records.body", self.w().s.view.structure.units)
+        self.finish_from_brief(review, old)
+
+
+
+class DeadMember4Schema2(Schema2, DeadMember4):
+    """A22-11's deleted member with activated schema 2."""
 
 
 # -- RR-5's DISCHARGED_PROVISIONAL leg, through policy ----------------------------------------------------------------
@@ -1628,4 +2005,4 @@ class Cache(TestCase):
         self.assertEqual((len(SCHEMA2_GATE_REASONS), digest(sorted(SCHEMA2_GATE_REASONS))),
                          self.BASE["SCHEMA2_GATE_REASONS"])
         self.assertEqual(digest(read_declarations()), self.BASE["declarations"])
-        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/33")
+        self.assertEqual(DERIVATION_VERSION, "ssds-derivation/38")

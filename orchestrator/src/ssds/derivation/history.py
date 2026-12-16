@@ -104,7 +104,12 @@ class RecordFact:
 # Version 33 routes, on ssds-rules/4, the acceptance of a D3 or D4 subject in a candidate's frame by its revision's
 # authors, the candidate's makers included, so a fresh agent may be eligible there (F-L9G4-2, SD-323). A subject the
 # frame promotes, restores or newly declares keeps the admitted reading.
-DERIVATION_VERSION = "ssds-derivation/33"
+# Version 34 routes item-level reviews and their recovery on /4 by open parts and reviewability (A22).
+# /35 applies witnessed /4 work-review coverage to support and its dependencies.
+# /36 checks deletion continuity and an item review’s original admission witness.
+# /37 isolates admitted lineage from pending frames during coverage checks.
+# /38 reads predecessor relations in the exact tree evaluated by the work-review guard.
+DERIVATION_VERSION = "ssds-derivation/38"
 
 
 class CheckpointInvalid(ValueError):

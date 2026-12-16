@@ -277,7 +277,8 @@ def condition_1(records_at_integration, records_at_base, triple, minimum, qualif
     return ORDER[status(recs, triple, qualified=qualified, gate_holder=gate_holder)] >= ORDER[minimum]
 
 
-def unit_move(src_mode: str, dst_mode: str, rec, reading: str = "settled", **facts) -> str:
+def unit_move(src_mode: str, dst_mode: str, rec, reading: str = "settled", *,
+              rules_system: int = 4, legal_geometry: bool = True, **facts) -> str | tuple[str, str]:
     """A transformation moving unit u from subject S (src_mode) to subject T (dst_mode).
 
     rec: None or {from, to, frame} for u. facts: release (a LEGACY_RELEASE of u's scope by p's owner),
@@ -289,7 +290,11 @@ def unit_move(src_mode: str, dst_mode: str, rec, reading: str = "settled", **fac
         return "REF_MODE"                    # GR29: no transition into or out of UNCLASSIFIED
     if src_mode == dst_mode:
         return "ADMIT"
+    if not legal_geometry:
+        return "STRUCT_MODE_MIXED"
     if rec is None:
+        if rules_system >= 3 and "NATIVE" not in (src_mode, dst_mode):
+            return ("ENACTMENT_MISSING", "OBLIGATION_PREDICATE_UNMET")  # SD-322
         return "STRUCT_MODE_MIXED"
     if (rec["from"], rec["to"]) != (src_mode, dst_mode):
         return "REF_TARGET"

@@ -2702,6 +2702,56 @@ The decision:
 
 SD-324 does not decide F-L9G4-3 or F-L9G4-4, nor whether a newly declared subject over `NATIVE` bytes needs an acceptance (SD-317).
 
+**168. Amendment A22 accepted: an item-level review waits only for an open part (2026-12-14).** A22 revision 5
+(`PROPOSED-ITEM-LEVEL-WAIT-AMENDMENT-DRAFT.md`, commit `8964dedf`, blob `cdb8cdd9`) answers SERIOUS CHALLENGE SC-RR-CONTAIN, which
+SD-318 left with the owner of Manual §10 and §13.7. Codex Sol's recheck of revision 4 (`A22-RECHECK-B4BBA369-CODEX.md`) was NO-PASS on
+text only; revision 5 makes its repairs. The author told the stakeholder that nobody had reviewed them since, put Q-A22-1 to
+Q-A22-4 in the session with their costs and a recommendation of yes on each, and asked:
+
+> Do you accept amendment A22 with all four recommended answers: accept all four, or not yet?
+
+Answer:
+
+> Accept all four
+
+The decisions:
+- **SD-325 (Q-A22-1):** A22's rule is adopted, with the costs its §7 lists, and may be built. The claim that it closes SC-RR-CONTAIN
+  stays provisional, excluding items whose containers do not fully resolve, until SC-COVER-1 is resolved.
+- **SD-326 (Q-A22-2):** `ssds-rules/1` to `/3` keep the strand as a known limitation, with cutover to `/4` as the remedy.
+- **SD-327 (Q-A22-3):** A22 is built before L10.
+- **SD-328 (Q-A22-4):** SERIOUS CHALLENGE SC-COVER-1 (A22 §8) is taken as its own small round before L10. It starts by running both
+  its histories through signed Admission.
+
+The stakeholder was told that the applied edits would be checked before anything is built. Not asked here: any integration.
+
+**Follow-up to item 168 (2026-12-14).** Step 1 reproduced the difference between REFUSED status and derived membership
+in signed H1 on /4 at schema 1 and activated schema 2. The stakeholder approved Codex's recommendations (“Continue with
+your recommendations.”). In the old-target route-4 case, the review remains REFUSED on query and is absent from the derived
+set. The standing objection stays actionable through its existing route. The new non-reviewable reason and no-part
+objections share the existing item-level-no-part chain and its limit of three answers. Reconcile the Manual, catalogue
+and A22-9 with this reading.
+
+**169. SC-COVER-1 coverage and current support (2026-12-14).** The stakeholder answered "I accept your
+recommendations." The decision binds the recommended rule, compatibility, and qualification order in the
+session, detailed in `PROPOSED-SC-COVER-1-I2-COVERAGE.md` at `e5956ea70a91acc2ef3e42614f2aea37ce8aa975`.
+
+- **SD-329:** For passing work reviews admitted on `ssds-rules/4`, require an exact output entry or a witnessed
+  judged extent. A witnessed deletion requires work provenance, a governed before-image and verified absence
+  throughout the selector's lookup domain. Read initial coverage at admission and recheck the witness in the
+  evaluated state. A historical selector is still read after the declaration is removed.
+- **SD-330:** Apply the check to current support, including catalogue §5.5 dependencies and already-admitted
+  `/4` reviews. Preserve signed admission facts and identity, standing, and answer bindings. Use existing
+  revalidation and A22 recovery routes. Systems `/1` to `/3` keep their frozen reading.
+- Qualify the repair on signed historical and fresh Admission fixtures. The requested Claude Opus 5.5 review,
+  A22 freeze, full suite and separate integration decision remain open. SC-RR-CONTAIN closure is provisional.
+
+**Follow-up to item 169 (2026-12-14).** The stakeholder answered “Yes I approve. Proceed autonomously
+and leave only questions you cannot decide to me in the end.” The approved I2 reading retains admitted
+rename history. It reads `REPLACES` and `SUPERSEDES` from the original admitting view for the fixed
+admission check and from the evaluated tree for the current check, including the actual pending frame.
+This adjudicates the lineage rule exposed by SC-A. Qualification, freeze and integration retain their
+separate evidence and authorities.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

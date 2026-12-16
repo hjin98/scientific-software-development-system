@@ -18,7 +18,7 @@ from ssds.core.api.v1 import canonical_json
 
 from .lines import directives, normalized
 from .manifest import DEFAULT_MANIFEST_PATH, GOVERNED_KEY, Manifest, Term, parse_manifest, parse_term
-from .resolve import Region, Span, resolve
+from .resolve import Region, Resolution, Span, resolve
 from .structure import RESIDUAL_SUFFIX, UNCLASSIFIED, UNCOVERED, Structure
 from .tree import Tree
 
@@ -106,10 +106,18 @@ class TreeView:
     def governed(self, path: str) -> bool:
         return path in self.tree and self.structure.governed(path)
 
-    def term_region(self, term: Term) -> Region | None:
-        """One scope term's §1.3 resolution in this tree, before any ownership test; None is ``ABSENT``."""
+    def resolution(self, term: Term) -> Resolution:
+        """One scope term's §1.3 lookup with its evidence of absence."""
 
-        return resolve(term, self.tree, self.governed).region
+        observations = self.__dict__.setdefault("_resolutions", {})
+        if term not in observations:
+            observations[term] = resolve(term, self.tree, self.structure.governed)
+        return observations[term]
+
+    def term_region(self, term: Term) -> Region | None:
+        """The term's region before any ownership test. None is ``ABSENT``."""
+
+        return self.resolution(term).region
 
     @cached_property
     def term_resolutions(self) -> dict[str, tuple[Region | None, ...]]:
@@ -117,7 +125,7 @@ class TreeView:
 
         out = {}
         for uid, unit in self.structure.units.items():
-            out[uid] = tuple(resolve(t, self.tree, self.governed).region for t in unit.scope)
+            out[uid] = tuple(self.term_region(t) for t in unit.scope)
         return out
 
     @cached_property
@@ -125,7 +133,7 @@ class TreeView:
         bad = set()
         for uid, unit in self.structure.units.items():
             for term in unit.scope:
-                if term.kind == "anchor" and resolve(term, self.tree, self.governed).malformed_anchor:
+                if term.kind == "anchor" and self.resolution(term).malformed_anchor:
                     bad.add(uid)
         return frozenset(bad)
 

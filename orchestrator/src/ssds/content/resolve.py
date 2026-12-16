@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from ssds import analyzers
 
-from .lines import Line, directives, split_lines
+from .lines import Line, comment_bodies, directives, split_lines
 from .manifest import Term
 from .tree import Tree
 
@@ -36,6 +36,7 @@ Region = tuple[Span, ...]
 class Resolution:
     region: Region | None  # None is ABSENT
     malformed_anchor: bool = False
+    missing: bool = False  # the governed lookup determinately found no match
 
 
 def resolve(term: Term, tree: Tree, governed: Callable[[str], bool]) -> Resolution:
@@ -45,23 +46,27 @@ def resolve(term: Term, tree: Tree, governed: Callable[[str], bool]) -> Resoluti
         paths = [p for p in tree if p.startswith(term.file) and governed(p)]
         return Resolution(tuple(Span(p, 0, len(tree[p].data)) for p in paths))
     entry = tree.get(term.file)
-    if entry is None or not governed(term.file):
+    if not governed(term.file):
         return Resolution(None)
+    if entry is None:
+        return Resolution(None, missing=True)
     if term.kind in ("path", "file"):
         return Resolution((Span(term.file, 0, len(entry.data)),))
     if not entry.is_text_file:
         return Resolution(None)
     if term.kind == "heading":
-        span = _heading(term.file, entry.data, term.arg)  # type: ignore[arg-type]
-        return Resolution(None if span is None else (Span(term.file, *span),))
+        return _heading(term.file, entry.data, term.arg)  # type: ignore[arg-type]
     if term.kind == "symbol":
-        span = analyzers.resolve_symbol(term.file, entry.data, str(term.arg))
-        return Resolution(None if span is None else (Span(term.file, *span),))
+        matches = analyzers.symbol_matches(term.file, entry.data, str(term.arg))
+        if matches is None or len(matches) != 1:
+            return Resolution(None, missing=matches == ())
+        return Resolution((Span(term.file, matches[0].start, matches[0].end),))
     span, malformed = _anchor(term.file, entry.data, str(term.arg))
-    return Resolution(None if span is None else (Span(term.file, *span),), malformed)
+    missing = span is None and not malformed and _anchor_missing(term.file, entry.data, str(term.arg))
+    return Resolution(None if span is None else (Span(term.file, *span),), malformed, missing)
 
 
-def _heading(path: str, data: bytes, wanted: tuple[str, ...]) -> tuple[int, int] | None:
+def _heading(path: str, data: bytes, wanted: tuple[str, ...]) -> Resolution:
     lines = split_lines(data)
     headings: list[tuple[Line, int, tuple[str, ...]]] = []
     stack: list[tuple[int, str]] = []
@@ -87,7 +92,7 @@ def _heading(path: str, data: bytes, wanted: tuple[str, ...]) -> tuple[int, int]
         headings.append((line, level, tuple(t for _, t in stack)))
     matches = [i for i, (_, _, chain) in enumerate(headings) if chain[-len(wanted) :] == wanted]
     if len(matches) != 1:
-        return None
+        return Resolution(None, missing=not matches and _utf8(data))
     index = matches[0]
     line, level, _ = headings[index]
     end = len(data)
@@ -95,7 +100,36 @@ def _heading(path: str, data: bytes, wanted: tuple[str, ...]) -> tuple[int, int]
         if later_level <= level:
             end = later.start
             break
-    return line.start, end
+    return Resolution((Span(path, line.start, end),))
+
+
+def _utf8(data: bytes) -> bool:
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def _anchor_missing(path: str, data: bytes, name: str) -> bool:
+    """A successful comment lookup with no marker for this name."""
+
+    comment = path.lower().endswith((".md", ".markdown", ".html", ".htm"))
+    python = path.lower().endswith(".py") and analyzers.parses(data)
+    if not (comment or python) or not _utf8(data):
+        return False
+    for body in comment_bodies(path, data).values():
+        fields = body.split()
+        if len(fields) >= 2 and fields[0] in ("ssds:begin", "ssds:end") and fields[1] == name:
+            return False
+    if comment:
+        # An unterminated marker is not a complete HTML comment, so the normal
+        # classifier cannot report it. Its presence prevents absence credit.
+        pattern = rb"^[ \t]*<!--[ \t]*ssds:(?:begin|end)[ \t]+" + re.escape(name.encode()) + rb"(?=[ \t\r\n-]|$)"
+        for line in split_lines(data):
+            if re.match(pattern, line.text) and b"-->" not in line.text:
+                return False
+    return True
 
 
 def _anchor(path: str, data: bytes, name: str) -> tuple[tuple[int, int] | None, bool]:
